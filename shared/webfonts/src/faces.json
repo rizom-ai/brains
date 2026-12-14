@@ -1,0 +1,317 @@
+[
+  {
+    "family": "Barlow",
+    "style": "normal",
+    "weight": "300",
+    "file": "barlow-300.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Barlow",
+    "style": "normal",
+    "weight": "400",
+    "file": "barlow-400.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Barlow",
+    "style": "normal",
+    "weight": "500",
+    "file": "barlow-500.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Barlow",
+    "style": "normal",
+    "weight": "600",
+    "file": "barlow-600.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Barlow",
+    "style": "normal",
+    "weight": "700",
+    "file": "barlow-700.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Barlow",
+    "style": "italic",
+    "weight": "400",
+    "file": "barlow-400-italic.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Barlow",
+    "style": "italic",
+    "weight": "500",
+    "file": "barlow-500-italic.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Fraunces",
+    "style": "normal",
+    "weight": "300 900",
+    "file": "fraunces.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Fraunces",
+    "style": "italic",
+    "weight": "300 900",
+    "file": "fraunces-italic.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "JetBrains Mono",
+    "style": "normal",
+    "weight": "400",
+    "file": "jetbrains-mono.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "JetBrains Mono",
+    "style": "normal",
+    "weight": "500",
+    "file": "jetbrains-mono.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "JetBrains Mono",
+    "style": "normal",
+    "weight": "600",
+    "file": "jetbrains-mono.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "IBM Plex Sans",
+    "style": "normal",
+    "weight": "300",
+    "file": "ibm-plex-sans.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "IBM Plex Sans",
+    "style": "normal",
+    "weight": "400",
+    "file": "ibm-plex-sans.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "IBM Plex Sans",
+    "style": "normal",
+    "weight": "500",
+    "file": "ibm-plex-sans.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "IBM Plex Sans",
+    "style": "normal",
+    "weight": "600",
+    "file": "ibm-plex-sans.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "IBM Plex Sans",
+    "style": "italic",
+    "weight": "400",
+    "file": "ibm-plex-sans-italic.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "IBM Plex Mono",
+    "style": "normal",
+    "weight": "400",
+    "file": "ibm-plex-mono-400.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "IBM Plex Mono",
+    "style": "normal",
+    "weight": "500",
+    "file": "ibm-plex-mono-500.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "IBM Plex Mono",
+    "style": "normal",
+    "weight": "600",
+    "file": "ibm-plex-mono-600.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Young Serif",
+    "style": "normal",
+    "weight": "400",
+    "file": "young-serif.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Figtree",
+    "style": "normal",
+    "weight": "400",
+    "file": "figtree.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Figtree",
+    "style": "normal",
+    "weight": "500",
+    "file": "figtree.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Figtree",
+    "style": "normal",
+    "weight": "600",
+    "file": "figtree.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Bricolage Grotesque",
+    "style": "normal",
+    "weight": "400",
+    "file": "bricolage-grotesque.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Bricolage Grotesque",
+    "style": "normal",
+    "weight": "800",
+    "file": "bricolage-grotesque.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Space Grotesk",
+    "style": "normal",
+    "weight": "400",
+    "file": "space-grotesk.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Space Grotesk",
+    "style": "normal",
+    "weight": "500",
+    "file": "space-grotesk.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Big Shoulders Stencil",
+    "style": "normal",
+    "weight": "700",
+    "file": "big-shoulders-stencil.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Big Shoulders Stencil",
+    "style": "normal",
+    "weight": "800",
+    "file": "big-shoulders-stencil.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Archivo Narrow",
+    "style": "normal",
+    "weight": "400",
+    "file": "archivo-narrow.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Archivo Narrow",
+    "style": "normal",
+    "weight": "500",
+    "file": "archivo-narrow.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Archivo Narrow",
+    "style": "normal",
+    "weight": "600",
+    "file": "archivo-narrow.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Limelight",
+    "style": "normal",
+    "weight": "400",
+    "file": "limelight.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Special Elite",
+    "style": "normal",
+    "weight": "400",
+    "file": "special-elite.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Cormorant Garamond",
+    "style": "normal",
+    "weight": "500",
+    "file": "cormorant-garamond.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Cormorant Garamond",
+    "style": "normal",
+    "weight": "600",
+    "file": "cormorant-garamond.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Cormorant Garamond",
+    "style": "italic",
+    "weight": "500",
+    "file": "cormorant-garamond-italic.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Work Sans",
+    "style": "normal",
+    "weight": "400",
+    "file": "work-sans.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Work Sans",
+    "style": "normal",
+    "weight": "500",
+    "file": "work-sans.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Inter Tight",
+    "style": "normal",
+    "weight": "700",
+    "file": "inter-tight.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Inter Tight",
+    "style": "normal",
+    "weight": "800",
+    "file": "inter-tight.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Inter",
+    "style": "normal",
+    "weight": "400",
+    "file": "inter.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Inter",
+    "style": "normal",
+    "weight": "500",
+    "file": "inter.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  },
+  {
+    "family": "Inter",
+    "style": "normal",
+    "weight": "600",
+    "file": "inter.woff2",
+    "unicodeRange": "U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef"
+  }
+]

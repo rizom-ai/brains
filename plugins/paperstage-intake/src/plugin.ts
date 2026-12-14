@@ -64,6 +64,7 @@ import {
   openingPage,
   pastedPage,
 } from "./page";
+import { workshopResponse } from "./workshop";
 import { PaperstageEditing, type EditRuntime } from "./edit";
 import {
   PASTE_FORM,
@@ -199,6 +200,8 @@ export function pastePageRoute(
           status: 301,
           headers: { Location: `${EDITOR_PAGE_PATH}${url.search}` },
         });
+      const workshop = workshopResponse(segment, request);
+      if (workshop) return workshop;
       if (segment === "paperstage.js") return SCRIPT_RESPONSE(request);
       if (segment === "theme.js") return THEME_RESPONSE(request);
       if (segment === "live.js") return LIVE_RESPONSE(request);
@@ -272,6 +275,8 @@ export function pastePageRoute(
             paperstage.metadata.status !== "published",
           served: servedImages(await servedSets(runtime)),
           drawings: await drawingsOf(redrawing, paperstage.content),
+          signedIn: (await editing?.signedIn(request)) === true,
+          owner: (await editing?.owns(request, id)) === true,
         }),
         { headers: PAGE_HEADERS },
       );

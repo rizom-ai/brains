@@ -174,6 +174,7 @@ const waitlistSchema: z.ZodObject<{
   invalidEmail: z.ZodString;
   rateLimited: z.ZodString;
   unavailable: z.ZodString;
+  privacy: z.ZodDefault<z.ZodString>;
 }> = z.object({
   heading: z.string(),
   text: z.string(),
@@ -186,6 +187,8 @@ const waitlistSchema: z.ZodObject<{
   rateLimited: z.string(),
   /** Said when the brain cannot take addresses. */
   unavailable: z.string(),
+  /** The small print's link to the privacy page. */
+  privacy: z.string().default("How we handle your email"),
 });
 type Waitlist = z.infer<typeof waitlistSchema>;
 
@@ -199,7 +202,11 @@ export const waitlistContent: Waitlist = {
   invalidEmail: "That doesn't look like an email address.",
   rateLimited: "Too many tries from here. Try again in an hour.",
   unavailable: "The list can't take addresses right now. Try again later.",
+  privacy: "How we handle your email",
 };
+
+/** The site's privacy page, linked in the small print. */
+const PRIVACY = "/privacy";
 
 /** Where the brain keeps the list: its notice (GET) and joining (POST). */
 const WAITLIST_PATH = "/paperstage/waitlist";
@@ -240,7 +247,7 @@ const WAITLIST_SCRIPT = `(function () {
   });
 })();`;
 
-function PricingWaitlist({
+export function PricingWaitlist({
   heading,
   text,
   label,
@@ -250,6 +257,7 @@ function PricingWaitlist({
   invalidEmail,
   rateLimited,
   unavailable,
+  privacy,
 }: Waitlist): JSX.Element {
   return (
     <section className="ps-pricing__wait" id="waitlist">
@@ -285,6 +293,9 @@ function PricingWaitlist({
         </div>
         <p className="ps-pricing__notice" data-waitlist-notice="" />
         <p className="ps-pricing__status" role="status" aria-live="polite" />
+        <p className="ps-pricing__fine">
+          <a href={PRIVACY}>{privacy}</a>
+        </p>
       </form>
       <script dangerouslySetInnerHTML={{ __html: WAITLIST_SCRIPT }} />
     </section>
@@ -330,6 +341,8 @@ export const pricingCSS = `
 .ps-pricing__row .ps-btn { min-height: 2.9rem; }
 .ps-pricing__notice { margin: 0.6rem 0 0; font-family: var(--font-sans); font-size: 0.85rem; line-height: 1.45; color: var(--color-text-muted); }
 .ps-pricing__notice:empty, .ps-pricing__status:empty { display: none; }
+.ps-pricing__fine { margin: 0.6rem 0 0; font-family: var(--font-sans); font-size: 0.85rem; line-height: 1.45; color: var(--color-text-muted); }
+.ps-pricing__fine a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .ps-pricing__status { margin: 0.75rem 0 0; font-family: var(--font-sans); font-size: 0.95rem; font-weight: 600; color: var(--color-text); }
 .ps-pricing__status[data-tone="invalidEmail"], .ps-pricing__status[data-tone="rateLimited"], .ps-pricing__status[data-tone="unavailable"] { color: var(--color-accent); }
 `;

@@ -14,6 +14,7 @@ import {
   publicSkillsOf,
   sharedUploadsOf,
 } from "../internal/first-party-runtime";
+import { ownerSettingsFor } from "../internal/owner-setting";
 import { firstPartyStudioOf } from "../operator/studio-workspace-runtime";
 import type { ServicePluginContext } from "./context";
 import { entityMirrorOf } from "./entity-mirror";
@@ -94,6 +95,7 @@ function identityBindingOf(
   | "profileKinds"
   | "auth"
   | "sealer"
+  | "ownerSetting"
   | "authAuthority"
   | "assignableMembers"
   | "accountSettings"
@@ -105,6 +107,7 @@ function identityBindingOf(
     profileKinds: context.profileKinds,
     auth: () => context.auth.get(),
     sealer: (purpose) => context.sealing.forPurpose(purpose),
+    ownerSetting: ownerSettingsFor(context.runtimeState, context.sealing),
     authAuthority: hooks.authAuthority(),
     assignableMembers: () => context.auth.listAssignableMembers(),
     accountSettings: hooks.accountSettings(),

@@ -1,5 +1,60 @@
 # @brains/http-host
 
+## 0.2.0-alpha.1012
+
+### Patch Changes
+
+- Updated dependencies [[`c375c00`](https://github.com/rizom-ai/brains/commit/c375c006135f3d1e87b65e7f3334de9b4721d415)]:
+  - @brains/contracts@0.2.0-alpha.1012
+  - @brains/plugins@0.2.0-alpha.1012
+  - @brains/utils@0.2.0-alpha.1012
+
+## 0.2.0-alpha.1011
+
+### Patch Changes
+
+- Updated dependencies [[`e98aa6c`](https://github.com/rizom-ai/brains/commit/e98aa6c6724196355561fb802abb6d4419844c7a)]:
+  - @brains/utils@0.2.0-alpha.1011
+  - @brains/contracts@0.2.0-alpha.1011
+  - @brains/plugins@0.2.0-alpha.1011
+
+## 0.2.0-alpha.1010
+
+### Patch Changes
+
+- [#1461](https://github.com/rizom-ai/brains/pull/1461) [`0008a90`](https://github.com/rizom-ai/brains/commit/0008a902859c794a6803696b65cff2ddd72f3e7e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let a site publish no pages for an entity type (`pages: false`) and name a type's index page (`index.title`, `index.description`). Describe an entry's page with its own description, give every page an absolute canonical URL and an `og:url`, home included, and answer `HEAD` on a page only a `GET` route serves. A form's thanks page now shows only after a post, and a form whose posts open a page of their own has none. Paperstage's home talk can carry the ways out its site names, the gallery leaves out the home talk, names each date once and starts a card's opening before it comes into view, and the editor's page is titled "Write a talk — Paperstage".
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.1010
+  - @brains/contracts@0.2.0-alpha.1010
+  - @brains/utils@0.2.0-alpha.1010
+
+## 0.2.0-alpha.1009
+
+### Patch Changes
+
+- Updated dependencies [[`04ff979`](https://github.com/rizom-ai/brains/commit/04ff979c91c7d27c02f775d86623f58515f59264), [`f0350f4`](https://github.com/rizom-ai/brains/commit/f0350f4cd30eccdacbb04fb72e34359884c1206d)]:
+  - @brains/contracts@0.2.0-alpha.1009
+  - @brains/plugins@0.2.0-alpha.1009
+  - @brains/utils@0.2.0-alpha.1009
+
+## 0.2.0-alpha.1008
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1008
+  - @brains/utils@0.2.0-alpha.1008
+  - @brains/plugins@0.2.0-alpha.1008
+
+## 0.2.0-alpha.1007
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1007
+  - @brains/utils@0.2.0-alpha.1007
+  - @brains/plugins@0.2.0-alpha.1007
+
 ## 0.2.0-alpha.1006
 
 ### Patch Changes

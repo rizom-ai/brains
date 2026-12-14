@@ -178,4 +178,5 @@ export {
   type WebRouteTransportContext,
 } from "@brains/plugins";
 // The daemon an interface runs its scheduled maintenance as.
+export { OwnerConnection, ownerRoutes } from "@brains/plugins";
 export { createScheduledMaintenanceDaemon } from "@brains/scheduler/maintenance";

@@ -540,6 +540,24 @@ export class ServerManager {
       requestMethod,
       requestPath,
     );
+    // HEAD on a path only a GET route serves is answered as GET is, without
+    // the body: a link checker sees what a browser would.
+    if (!handlerRoute && requestMethod === "HEAD") {
+      const getRoute = findHandlerRoute(this.routes, "GET", requestPath);
+      if (getRoute && (opts.healthEndpoint || getRoute.preview === true)) {
+        if (getRoute.sharedHostAdmission === "deny")
+          return c.text("Unauthorized", 401);
+        const transport = this.transport.get(c.req.raw);
+        const answered = await getRoute.handler(
+          new Request(c.req.raw, { method: "GET" }),
+          transport,
+        );
+        return new Response(null, {
+          status: answered.status,
+          headers: answered.headers,
+        });
+      }
+    }
     if (handlerRoute) {
       if (!opts.healthEndpoint && handlerRoute.preview !== true) return null;
       if (handlerRoute.sharedHostAdmission === "deny") {

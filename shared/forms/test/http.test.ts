@@ -94,6 +94,7 @@ const quiz = formDefinitionSchema.parse({
 
 async function handlers(
   render?: FormHttpOptions["render"],
+  options: Partial<FormHttpOptions> = {},
 ): Promise<FormHttpHandlers> {
   const harness = createPluginHarness();
   harness
@@ -125,6 +126,7 @@ async function handlers(
     {
       receipts: new FormReceipts(state, "forms.quiz.receipts", 120),
       ...(render ? { render } : {}),
+      ...options,
     },
   );
 }
@@ -166,14 +168,21 @@ describe("a scored form over HTTP", () => {
     ).text();
     expect(thanks).toContain('data-dimension="identity" data-outcome="play"');
     expect(thanks).toContain('data-dimension="audience" data-outcome="care"');
-    // Without the receipt the page thanks, and shows no one's results.
-    const bare = await (
-      await http.handle(new Request(`${origin}/quiz/thanks`), {
-        remoteAddress: peer,
-      })
+    // Reached without a post, it thanks no one: the visitor goes to the form.
+    const bare = await http.handle(new Request(`${origin}/quiz/thanks`), {
+      remoteAddress: peer,
+    });
+    expect(bare.status).toBe(303);
+    expect(bare.headers.get("location")).toBe("/quiz");
+    // A receipt it cannot read thanks, and shows no one's results.
+    const unread = await (
+      await http.handle(
+        new Request(`${origin}/quiz/thanks?receipt=${"0".repeat(64)}`),
+        { remoteAddress: peer },
+      )
     ).text();
-    expect(bare).toContain("<h1>Your result</h1>");
-    expect(bare).not.toContain('class="form__outcome"');
+    expect(unread).toContain("<h1>Your result</h1>");
+    expect(unread).not.toContain('class="form__outcome"');
   });
 });
 
@@ -188,6 +197,20 @@ describe("a form with its own page", () => {
     ).text();
     expect(html).toMatch(/data-own="quiz" data-token="[a-f0-9]{64}"/);
     expect(html).not.toContain('<form method="post"');
+  });
+
+  it("lets the site's analytics beacon load and report", async () => {
+    const http = await handlers(own);
+    const page = await http.handle(new Request(`${origin}/quiz`), {
+      remoteAddress: peer,
+    });
+    const policy = page.headers.get("content-security-policy") ?? "";
+    expect(policy).toMatch(
+      /script-src [^;]*https:\/\/static\.cloudflareinsights\.com/,
+    );
+    expect(policy).toMatch(
+      /connect-src [^;]*https:\/\/cloudflareinsights\.com/,
+    );
   });
 
   it("shows it again, with the draft and why, when a post is refused", async () => {
@@ -367,5 +390,64 @@ describe("visitors behind the brain's proxy", () => {
     expect(first.map((page) => page.status)).toEqual(Array(5).fill(200));
     expect((await open("203.0.113.7")).status).toBe(429);
     expect((await open("198.51.100.9")).status).toBe(200);
+  });
+});
+
+describe("a form's thanks page", () => {
+  async function sendQuiz(http: FormHttpHandlers): Promise<Response> {
+    const page = await http.handle(new Request(`${origin}/quiz`), {
+      remoteAddress: peer,
+    });
+    const token = (await page.text()).match(
+      /name="token" value="([a-f0-9]+)"/,
+    )?.[1];
+    if (!token) throw new Error("Missing token");
+    return http.handle(
+      new Request(`${origin}/quiz`, {
+        method: "POST",
+        headers: {
+          origin,
+          "content-type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams([
+          ["token", token],
+          ["q1", "b"],
+        ]),
+      }),
+      { remoteAddress: peer },
+    );
+  }
+
+  it("thanks only after a post: reached directly, it sends the visitor to the form", async () => {
+    const http = await handlers(undefined, { receipts: undefined });
+    const sent = await sendQuiz(http);
+    expect(sent.status).toBe(303);
+    const location = sent.headers.get("location") ?? "";
+    expect(location).toBe("/quiz/thanks?sent=1");
+    const thanks = await http.handle(new Request(`${origin}${location}`), {
+      remoteAddress: peer,
+    });
+    expect(thanks.status).toBe(200);
+    expect(await thanks.text()).toContain("<h1>Your result</h1>");
+    const direct = await http.handle(new Request(`${origin}/quiz/thanks`), {
+      remoteAddress: peer,
+    });
+    expect(direct.status).toBe(303);
+    expect(direct.headers.get("location")).toBe("/quiz");
+  });
+
+  it("is never the place for a form whose posts go to a page of their own", async () => {
+    const http = await handlers(undefined, {
+      receipts: undefined,
+      saved: (id) => `/notes/${id}`,
+    });
+    const sent = await sendQuiz(http);
+    expect(sent.headers.get("location")).toMatch(/^\/notes\//);
+    const thanks = await http.handle(
+      new Request(`${origin}/quiz/thanks?sent=1`),
+      { remoteAddress: peer },
+    );
+    expect(thanks.status).toBe(303);
+    expect(thanks.headers.get("location")).toBe("/quiz");
   });
 });

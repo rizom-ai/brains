@@ -98,6 +98,7 @@ export function rankedTopicExtractionJob(
   context: TopicsContext,
   config: TopicsPluginConfig,
   logger: Logger,
+  enabled: () => Promise<boolean>,
 ): FirstPartyJobHandler {
   const deps = topicExtractionDeps(context, config, logger);
   const leases = context.runtimeState.scoped({
@@ -113,6 +114,7 @@ export function rankedTopicExtractionJob(
     exclusive: true,
     process: async ({ signal }): Promise<TopicExtractionResult> => {
       signal.throwIfAborted();
+      if (!(await enabled())) return { calls: 0, remaining: 0 };
       const lease = await acquireExtractionLease(context, leases);
       if (!lease) return { calls: 0, remaining: 0 };
       try {
@@ -124,7 +126,7 @@ export function rankedTopicExtractionJob(
         await run.rescan();
         await run.select();
         const remaining = run.remaining();
-        if (remaining > 0 || run.selectionPending())
+        if ((remaining > 0 || run.selectionPending()) && (await enabled()))
           await enqueueTopicExtraction(context);
         return { calls: run.calls, remaining };
       } finally {

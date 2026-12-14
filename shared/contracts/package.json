@@ -1,7 +1,7 @@
 {
   "name": "@brains/contracts",
   "license": "Apache-2.0",
-  "version": "0.2.0-alpha.1006",
+  "version": "0.2.0-alpha.1012",
   "dependencies": {
     "@brains/utils": "workspace:*"
   },
@@ -16,6 +16,14 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./owner-capability": {
+      "types": "./src/owner-capability.ts",
+      "default": "./src/owner-capability.ts"
+    },
+    "./owner-connection": {
+      "types": "./src/owner-connection.ts",
+      "default": "./src/owner-connection.ts"
     },
     "./chat": {
       "types": "./src/chat.ts",

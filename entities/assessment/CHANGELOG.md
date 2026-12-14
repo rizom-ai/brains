@@ -1,5 +1,59 @@
 # @brains/assessment
 
+## 0.2.0-alpha.1012
+
+### Patch Changes
+
+- Updated dependencies [[`c375c00`](https://github.com/rizom-ai/brains/commit/c375c006135f3d1e87b65e7f3334de9b4721d415)]:
+  - @brains/sdk@0.2.0-alpha.1012
+  - @brains/content-formatters@0.2.0-alpha.1012
+  - @brains/utils@0.2.0-alpha.1012
+
+## 0.2.0-alpha.1011
+
+### Patch Changes
+
+- Updated dependencies [[`e98aa6c`](https://github.com/rizom-ai/brains/commit/e98aa6c6724196355561fb802abb6d4419844c7a)]:
+  - @brains/utils@0.2.0-alpha.1011
+  - @brains/sdk@0.2.0-alpha.1011
+  - @brains/content-formatters@0.2.0-alpha.1011
+
+## 0.2.0-alpha.1010
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1010
+  - @brains/content-formatters@0.2.0-alpha.1010
+  - @brains/utils@0.2.0-alpha.1010
+
+## 0.2.0-alpha.1009
+
+### Patch Changes
+
+- Updated dependencies [[`f0350f4`](https://github.com/rizom-ai/brains/commit/f0350f4cd30eccdacbb04fb72e34359884c1206d)]:
+  - @brains/utils@0.2.0-alpha.1009
+  - @brains/sdk@0.2.0-alpha.1009
+  - @brains/content-formatters@0.2.0-alpha.1009
+
+## 0.2.0-alpha.1008
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1008
+  - @brains/content-formatters@0.2.0-alpha.1008
+  - @brains/utils@0.2.0-alpha.1008
+
+## 0.2.0-alpha.1007
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1007
+  - @brains/content-formatters@0.2.0-alpha.1007
+  - @brains/utils@0.2.0-alpha.1007
+
 ## 0.2.0-alpha.1006
 
 ### Patch Changes

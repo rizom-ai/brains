@@ -1,5 +1,89 @@
 # @brains/studio
 
+## 0.2.0-alpha.1012
+
+### Patch Changes
+
+- [#1469](https://github.com/rizom-ai/brains/pull/1469) [`c375c00`](https://github.com/rizom-ai/brains/commit/c375c006135f3d1e87b65e7f3334de9b4721d415) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let admins manage delegated Slack Socket Mode, Matrix bots, outgoing Resend mail, Buttondown or Resend newsletter delivery and publishing schedules in Studio. Pause and resume approved connections, including Discord, without removing their credentials. Existing deployments retain control unless explicitly delegated.
+- Updated dependencies [[`c375c00`](https://github.com/rizom-ai/brains/commit/c375c006135f3d1e87b65e7f3334de9b4721d415)]:
+  - @brains/sdk@0.2.0-alpha.1012
+  - @brains/contracts@0.2.0-alpha.1012
+  - @brains/operator-view-react@0.2.0-alpha.1012
+  - @brains/document@0.2.0-alpha.1012
+  - @brains/app-ui-react@0.2.0-alpha.1012
+  - @brains/console-theme@0.2.0-alpha.1012
+  - @brains/utils@0.2.0-alpha.1012
+
+## 0.2.0-alpha.1011
+
+### Patch Changes
+
+- [#1434](https://github.com/rizom-ai/brains/pull/1434) [`e98aa6c`](https://github.com/rizom-ai/brains/commit/e98aa6c6724196355561fb802abb6d4419844c7a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let themes that embed their fonts opt out of remote console font links. Studio can take its mark, selection and writing surface styles from the configured theme. Studio keeps new text typed during a save, makes Markdown easier to find and returns focus when the Details sheet closes. Improve list semantics in the docs index and guide navigation. Fingerprint the final stylesheet and site-provided scripts and styles so returning readers load the assets that match the page.
+
+  Accept spaces within source IDs in references and shared copies, preserving the author's exact ID instead of requiring a slug.
+
+- Updated dependencies [[`e98aa6c`](https://github.com/rizom-ai/brains/commit/e98aa6c6724196355561fb802abb6d4419844c7a)]:
+  - @brains/utils@0.2.0-alpha.1011
+  - @brains/console-theme@0.2.0-alpha.1011
+  - @brains/sdk@0.2.0-alpha.1011
+  - @brains/contracts@0.2.0-alpha.1011
+  - @brains/document@0.2.0-alpha.1011
+  - @brains/operator-view-react@0.2.0-alpha.1011
+  - @brains/app-ui-react@0.2.0-alpha.1011
+
+## 0.2.0-alpha.1010
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1010
+  - @brains/operator-view-react@0.2.0-alpha.1010
+  - @brains/app-ui-react@0.2.0-alpha.1010
+  - @brains/console-theme@0.2.0-alpha.1010
+  - @brains/contracts@0.2.0-alpha.1010
+  - @brains/document@0.2.0-alpha.1010
+  - @brains/utils@0.2.0-alpha.1010
+
+## 0.2.0-alpha.1009
+
+### Patch Changes
+
+- [#1463](https://github.com/rizom-ai/brains/pull/1463) [`04ff979`](https://github.com/rizom-ai/brains/commit/04ff979c91c7d27c02f775d86623f58515f59264) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let admins connect and manage an encrypted shared Discord bot under Studio → Brain → Connections when the operator delegates it. New web-enabled scaffolds opt in. Existing deployment credentials remain authoritative. Changes to the Studio connection do not require a restart or interrupt Slack and Matrix.
+- Updated dependencies [[`04ff979`](https://github.com/rizom-ai/brains/commit/04ff979c91c7d27c02f775d86623f58515f59264), [`f0350f4`](https://github.com/rizom-ai/brains/commit/f0350f4cd30eccdacbb04fb72e34359884c1206d)]:
+  - @brains/contracts@0.2.0-alpha.1009
+  - @brains/utils@0.2.0-alpha.1009
+  - @brains/sdk@0.2.0-alpha.1009
+  - @brains/document@0.2.0-alpha.1009
+  - @brains/operator-view-react@0.2.0-alpha.1009
+  - @brains/app-ui-react@0.2.0-alpha.1009
+  - @brains/console-theme@0.2.0-alpha.1009
+
+## 0.2.0-alpha.1008
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1008
+  - @brains/app-ui-react@0.2.0-alpha.1008
+  - @brains/console-theme@0.2.0-alpha.1008
+  - @brains/contracts@0.2.0-alpha.1008
+  - @brains/document@0.2.0-alpha.1008
+  - @brains/operator-view-react@0.2.0-alpha.1008
+  - @brains/utils@0.2.0-alpha.1008
+
+## 0.2.0-alpha.1007
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1007
+  - @brains/app-ui-react@0.2.0-alpha.1007
+  - @brains/console-theme@0.2.0-alpha.1007
+  - @brains/contracts@0.2.0-alpha.1007
+  - @brains/document@0.2.0-alpha.1007
+  - @brains/operator-view-react@0.2.0-alpha.1007
+  - @brains/utils@0.2.0-alpha.1007
+
 ## 0.2.0-alpha.1006
 
 ### Patch Changes

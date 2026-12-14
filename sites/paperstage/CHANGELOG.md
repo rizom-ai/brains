@@ -1,5 +1,28 @@
 # @rizom/site-storyfold
 
+## 0.2.0-alpha.22
+
+### Patch Changes
+
+- [#1464](https://github.com/rizom-ai/brains/pull/1464) [`ce8b0e9`](https://github.com/rizom-ai/brains/commit/ce8b0e9e6979f82d0b7d9f8db21034008c86a007) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add a privacy page at /privacy, its words kept in the brain, linked in the footer beside Pricing and in the small print under the footer's newsletter signup and the paid waitlist.
+
+## 0.2.0-alpha.21
+
+### Patch Changes
+
+- [#1461](https://github.com/rizom-ai/brains/pull/1461) [`0008a90`](https://github.com/rizom-ai/brains/commit/0008a902859c794a6803696b65cff2ddd72f3e7e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let a site publish no pages for an entity type (`pages: false`) and name a type's index page (`index.title`, `index.description`).
+
+  Publish only Paperstage's own pages: no notes, links, topics, agents, skills, summaries or newsletters. The gallery is titled "Gallery — Paperstage", the home talk offers the gallery, About, Pricing and GitHub under its ⋯, and the footer links the library on npm beside GitHub.
+
+- Updated dependencies [[`0008a90`](https://github.com/rizom-ai/brains/commit/0008a902859c794a6803696b65cff2ddd72f3e7e)]:
+  - @rizom/site@0.2.0-alpha.261
+
+## 0.2.0-alpha.20
+
+### Patch Changes
+
+- [#1457](https://github.com/rizom-ai/brains/pull/1457) [`df8ffc6`](https://github.com/rizom-ai/brains/commit/df8ffc6904fdc23f1a5d262f4675e2f2c4d7ae56) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Give optional details their own row on small screens so they don't cover playback controls or the page action.
+
 ## 0.2.0-alpha.19
 
 ### Patch Changes

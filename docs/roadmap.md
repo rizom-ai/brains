@@ -46,6 +46,8 @@ The roadmap is organized around the product and its shared substrate: **§1 the 
 
 ### 1. The brain and its bundles
 
+The operator chooses trusted code, infrastructure, permissions and [which controls to delegate](../packages/brain-cli/docs/brain-yaml-reference.md#owner-delegation). Admins can manage shared connections and approved background work in [Studio](./studio.md), independently of installation. Individuals keep control of personal identities, sessions and grants. These controls do not change content visibility or provider selection policy.
+
 The product is one brain composed from fixed capability bundles:
 
 - **`core`** — identity, markdown knowledge, Inbox, MCP stdio, A2A, and agent discovery;

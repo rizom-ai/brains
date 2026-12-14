@@ -11,6 +11,7 @@ bundles:
 
 add:
   - site-content
+  - notifications
   - contact
 
 # Local test app: Admin tools (build-site etc.) available over MCP

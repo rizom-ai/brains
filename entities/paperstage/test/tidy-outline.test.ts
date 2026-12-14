@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  cutHeadings,
   inventedWords,
   lostScreens,
   tidyFaults,
@@ -124,7 +125,7 @@ describe("a detail's heading", () => {
   const headed = (label: string): string =>
     TIDIED.replace("### Average time to hire", `### ${label}`);
 
-  it("may be a line or a bold phrase moved up, a table's header, the first words of what moves behind, or the screen's heading", () => {
+  it("says no words of its own when it is a line or a bold phrase moved up, a table's header, the first words of what moves behind, or the screen's heading", () => {
     for (const label of [
       "Average time to hire",
       "Average time",
@@ -152,6 +153,44 @@ describe("a detail's heading", () => {
     ).toHaveLength(1);
   });
 
+  it("is a whole line or phrase, never a line cut off mid-phrase", () => {
+    // The live fault: a list item cut off in the middle of what it says.
+    const cut = TIDIED.replace("### By region", "### New customers in three");
+    expect(cutHeadings(IMPORTED, cut)).toEqual([
+      'The heading "### New customers in three" on "Revenue grew 12%" cuts "New customers in three regions" off mid-phrase: head a detail with a whole line or phrase (a line or bold phrase moved up, the phrase before a colon or dash, a table\'s header or cell, or the screen\'s heading).',
+    ]);
+    // Asked about once more, but not refused for it.
+    for (const fault of cutHeadings(IMPORTED, cut))
+      expect(tidyFaults(IMPORTED, cut)).toContain(fault);
+    expect(inventedWords(IMPORTED, cut)).toEqual([]);
+    // A fragment of the screen's own heading is cut off as well.
+    expect(cutHeadings(IMPORTED, headed("What slowed"))).toHaveLength(1);
+    expect(cutHeadings(IMPORTED, headed("Average time"))).toHaveLength(1);
+    // A whole phrase: before a colon, a table's cell, the whole heading.
+    for (const label of ["Average time to hire", "What slowed us down"])
+      expect(cutHeadings(IMPORTED, headed(label))).toEqual([]);
+    expect(
+      cutHeadings(IMPORTED, TIDIED.replace("### By region", "### Region")),
+    ).toEqual([]);
+    expect(cutHeadings(IMPORTED, TIDIED)).toEqual([]);
+  });
+
+  it("asks once more about a cut heading, and hands back a second try that is whole", async () => {
+    const cut = headed("Average time");
+    const asked: string[] = [];
+    const tidied = await tidyOutline(
+      async (prompt) => {
+        asked.push(prompt);
+        return { outline: asked.length === 1 ? cut : TIDIED };
+      },
+      { outline: IMPORTED, stage: "paper" },
+    );
+    expect(tidied.outline).toBe(TIDIED);
+    expect(asked[1]).toContain(
+      'cuts "Average time to hire: 71 days" off mid-phrase',
+    );
+  });
+
   it("may not borrow words from another screen", () => {
     expect(inventedWords(IMPORTED, headed("Hire in pairs"))).toHaveLength(1);
   });
@@ -160,7 +199,7 @@ describe("a detail's heading", () => {
     const repeated = headed("Average time to hire: 71 days");
     expect(inventedWords(IMPORTED, repeated)).toEqual([]);
     expect(tidyFaults(IMPORTED, repeated)).toEqual([
-      'The heading "### Average time to hire: 71 days" on "What slowed us down" repeats a whole line: head it with that line\'s first few words, a table\'s header, or the screen\'s heading.',
+      'The heading "### Average time to hire: 71 days" on "What slowed us down" repeats a whole line: move that line up to head it, or head it with the whole phrase before its colon or dash, a table\'s header, or the screen\'s heading.',
     ]);
     const tidied = await tidyOutline(async () => ({ outline: repeated }), {
       outline: IMPORTED,
@@ -264,6 +303,8 @@ describe("what tidying asks and refuses", () => {
     expect(prompt).toContain("### ");
     expect(prompt).toContain('role="counter"');
     expect(prompt).not.toContain("make them one screen");
+    expect(prompt).toContain("never a line cut off mid-phrase");
+    expect(prompt).not.toContain("first two to four words");
     expect(prompt).toContain(IMPORTED.trim());
   });
 

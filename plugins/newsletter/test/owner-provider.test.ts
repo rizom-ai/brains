@@ -1,0 +1,121 @@
+import { expect, it } from "bun:test";
+import {
+  instantiatePluginPackageDefinition,
+  SYSTEM_CHANNELS,
+} from "@brains/plugins";
+import {
+  publishRegisterContract,
+  type PublishProvider,
+} from "@brains/contracts";
+import {
+  createPluginHarness,
+  createMockAuthBackend,
+} from "@brains/plugins/test";
+import { selectNewsletterPackages } from "../src";
+import { ownerNewsletterPackage } from "../src/provider/owner-provider";
+
+it("selects one provider and preserves the deployment's authority", () => {
+  expect(selectNewsletterPackages({ ownerDelivery: true }).provider?.kind).toBe(
+    "owner-newsletter",
+  );
+  expect(
+    selectNewsletterPackages({
+      ownerDelivery: true,
+      provider: { type: "buttondown", apiKey: "fixture" },
+    }).provider?.kind,
+  ).toBe("buttondown");
+});
+
+it("a registered publisher follows the current key, refuses a cross-provider credential replay and observes a pause", async () => {
+  const harness = createPluginHarness({ encryptionKey: "a".repeat(32) });
+  const shell = harness.getMockShell();
+  shell.getAuthRegistry().bindBackend(
+    createMockAuthBackend({
+      resolveSession: async () => ({
+        userId: "owner",
+        personId: "person",
+        displayName: "Owner",
+        status: "active",
+        permissionLevel: "admin",
+        role: "admin",
+        isAnchor: true,
+      }),
+    }),
+  );
+  const calls: string[] = [];
+  const [plugin] = instantiatePluginPackageDefinition(
+    ownerNewsletterPackage(async (url, init) => {
+      calls.push(new URL(String(url)).hostname);
+      if (String(url).endsWith("/domains"))
+        return Response.json({
+          data: [{ name: "example.org", status: "verified" }],
+        });
+      if (init?.method === "POST") return Response.json({ id: "sent" });
+      return Response.json({ id: "segment" });
+    }),
+    { autoSendOnPublish: false },
+    { name: "@brains/newsletter", version: "0.0.0-test" },
+    { pluginId: "owner-newsletter" },
+  );
+  if (!plugin) throw new Error("No newsletter provider");
+  const providers: PublishProvider[] = [];
+  harness.subscribe<{ provider: PublishProvider }>(
+    publishRegisterContract.name,
+    async (msg) => {
+      providers.push(msg.payload.provider);
+      return { success: true };
+    },
+  );
+  await harness.installPlugin(plugin);
+  await harness.sendMessage(
+    SYSTEM_CHANNELS.pluginsRegistered,
+    { timestamp: new Date().toISOString(), pluginCount: 1 },
+    "shell",
+    true,
+  );
+  const publisher = providers[0];
+  const route = plugin
+    .getWebRoutes?.()
+    .find(
+      (r) => r.method === "POST" && r.path === "/api/connections/newsletter",
+    );
+  if (!route || !publisher) throw new Error("Missing settings or publisher");
+  const change = async (
+    action: string,
+    revision: number,
+    input?: unknown,
+  ): Promise<Response> =>
+    route.handler(
+      new Request("https://brain.test/api/connections/newsletter", {
+        method: "POST",
+        headers: {
+          origin: "https://brain.test",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ action, revision, input }),
+      }),
+      { remoteAddress: "127.0.0.1" },
+    );
+  const save = {
+    provider: "resend",
+    sender: "news@example.org",
+    segment: "segment",
+    apiKey: "re_fixture",
+  };
+  expect(await publisher.validateCredentials?.()).toBe(false);
+  expect((await change("save", 0, save)).status).toBe(200);
+  expect(await publisher.validateCredentials?.()).toBe(true);
+  expect((await change("save", 1, { provider: "buttondown" })).status).toBe(
+    422,
+  );
+  expect(calls.every((host) => host === "api.resend.com")).toBe(true);
+  expect((await change("pause", 1)).status).toBe(200);
+  expect(await publisher.validateCredentials?.()).toBe(false);
+  expect((await change("disconnect", 2)).status).toBe(200);
+  expect(
+    (await change("save", 3, { provider: "buttondown", apiKey: "fixture" }))
+      .status,
+  ).toBe(200);
+  expect(calls.at(-1)).toContain("buttondown");
+  await harness.reset();
+});

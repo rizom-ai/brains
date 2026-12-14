@@ -5,7 +5,10 @@ import {
   spaceNoticeContract,
 } from "@brains/contracts";
 import { createActionItem } from "@brains/action-items";
-import { SYSTEM_CHANNELS } from "@brains/plugins";
+import {
+  SYSTEM_CHANNELS,
+  CONVERSATION_MESSAGE_ADDED_CHANNEL,
+} from "@brains/plugins";
 import { channelBookmarks } from "../src/lib/channel-pickup/pickup";
 import { channelPickupJob } from "../src/lib/channel-pickup/trigger";
 import {
@@ -113,6 +116,35 @@ describe("the conversation-memory package", () => {
     );
     expect(enqueue).not.toHaveBeenCalled();
   });
+
+  it.each(["enabled", "paused"] as const)(
+    "follows %s pickup policy without widening the operator's spaces",
+    async (ownerAutomation) => {
+      const shell = harness.getMockShell();
+      shell.getSpaces = (): string[] => ["discord:1466"];
+      await installConversationMemory(harness, { ownerAutomation });
+      for (const spaceId of ["discord:1466", "discord:9999"]) {
+        await harness.sendMessage(CONVERSATION_MESSAGE_ADDED_CHANNEL, {
+          conversationId: spaceId,
+          messageId: "m1",
+          role: "user",
+          content: "Plan a meetup",
+          metadata: { spaceId },
+          timestamp: new Date().toISOString(),
+        });
+      }
+      const jobs = await shell.getJobQueueService().getActiveJobs();
+      expect(
+        jobs
+          .filter((job) => job.type.endsWith("channel-action-items"))
+          .map((job) => JSON.parse(job.data)),
+      ).toEqual(
+        ownerAutomation === "enabled"
+          ? [{ conversationId: "discord:1466" }]
+          : [],
+      );
+    },
+  );
 
   describe("posting channel notices", () => {
     const ROOM = "discord-discord:guild-1:1466";

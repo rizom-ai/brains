@@ -42,6 +42,15 @@ import { ChatResponseCoordinator } from "./chat-response-coordinator";
 import { ChatUploadCoordinator } from "./chat-upload-coordinator";
 import { toPlatformPostOutput } from "./chat-output";
 import { postToThread } from "./chat-post";
+import { DiscordConnection, type DiscordSession } from "./discord-connection";
+import {
+  ChatSlot,
+  chatConnections,
+  ownerMatrixDelivery,
+  type ChatConnections,
+  type OwnerSlack,
+  type ChatSession,
+} from "./owner-chat";
 import { DiscordGatewayLoop } from "./discord-gateway-loop";
 import { SlackSocketLoop } from "./slack-socket-loop";
 import { ChatSdkAppHost, type ChatSdkApp } from "./chat-sdk-app";
@@ -63,7 +72,11 @@ import {
   createThreadSubscriptionStore,
   type ChatThreadSubscriptionStore,
 } from "./subscription-state";
-import { getThreadIdParts, isBotCreatedDiscordThread } from "./discord-routing";
+import {
+  getThreadIdParts,
+  isBotCreatedDiscordThread,
+  isAllowedChannel,
+} from "./discord-routing";
 import {
   ChatTurnController,
   isEnabledChatPlatform,
@@ -152,6 +165,9 @@ interface ChatState {
   readonly uploadCoordinator: ChatUploadCoordinator;
   readonly responseCoordinator: ChatResponseCoordinator;
   readonly gatewayLoop: DiscordGatewayLoop;
+  readonly discord: DiscordConnection;
+  readonly connections: ChatConnections;
+  readonly effective: ChatConfig;
   readonly slackSocketLoop: SlackSocketLoop;
   readonly chatApp: ChatSdkAppHost;
   /** The Matrix bot's password, when it comes from the brain's homeserver. */
@@ -231,7 +247,106 @@ export function createChatInterface(
         logger,
       });
       const matrixCredentials: MatrixCredentials = { password: undefined };
+      const listenerLogger = {
+        debug: (message: string): void => logger.debug(message),
+        error: (message: string): void => logger.error(message),
+      };
+      const discord = new DiscordConnection({
+        runtime,
+        config,
+        fetch: deps.fetch,
+        clearThreads: (): void => threadRegistry.clearPlatform("discord"),
+        operatorListening: (): boolean => state.gatewayLoop.isRunning(),
+        build: (adapter): DiscordSession => {
+          const listener = new DiscordGatewayLoop({
+            getApp: (): ChatSdkApp | undefined => discord.app,
+            gatewayRunMs: config.gatewayRunMs,
+            gatewayRestartDelayMs: config.gatewayRestartDelayMs,
+            logger: listenerLogger,
+          });
+          const app = createChatSdkApp({
+            userName: config.userName,
+            discord: adapter,
+            ownerDiscordWarning: (message): void => logger.warn(message),
+            slack: undefined,
+            matrix: undefined,
+            gatewayLoop: listener,
+            slackSocketLoop: state.slackSocketLoop,
+            runtimeState: runtime.classRuntimeState,
+          });
+          turnController.registerHandlers(app);
+          return { app, listener };
+        },
+      });
+      const slack = new ChatSlot<OwnerSlack>(
+        (value): ChatSession => {
+          const listener = new SlackSocketLoop({
+            listenerRunMs: config.gatewayRunMs,
+            restartDelayMs: config.gatewayRestartDelayMs,
+            logger: listenerLogger,
+          });
+          const app = createChatSdkApp({
+            userName: config.userName,
+            discord: undefined,
+            slack: value.adapter,
+            ownerSlack: value,
+            matrix: undefined,
+            privateWarning: (message) => logger.warn(message),
+            gatewayLoop: state.gatewayLoop,
+            slackSocketLoop: listener,
+            runtimeState: runtime.classRuntimeState,
+          });
+          turnController.registerHandlers(app);
+          return { app, listener };
+        },
+        () => threadRegistry.clearPlatform("slack"),
+      );
+      const matrixSlot = new ChatSlot<MatrixChatAdapterConfig>(
+        (matrix): ChatSession => {
+          const app = createChatSdkApp({
+            userName: config.userName,
+            discord: undefined,
+            slack: undefined,
+            matrix,
+            privateWarning: (message) => logger.warn(message),
+            gatewayLoop: state.gatewayLoop,
+            slackSocketLoop: state.slackSocketLoop,
+            runtimeState: runtime.classRuntimeState,
+            // Delegated bots must already belong to the approved rooms.
+            acceptMatrixInvite: async (invite) =>
+              Boolean(invite.inviter && invite.isDirect && matrix.allowDMs),
+          });
+          turnController.registerHandlers(app);
+          return { app };
+        },
+        () => threadRegistry.clearPlatform("matrix"),
+      );
+      const connections = chatConnections(
+        runtime,
+        config,
+        deps.fetch ?? fetch,
+        slack,
+        matrixSlot,
+      );
+      const effective: ChatConfig = {
+        ...config,
+        adapters: {
+          ...config.adapters,
+          get slack() {
+            return config.adapters.slack ?? slack.value?.adapter;
+          },
+          get matrix() {
+            return config.adapters.matrix ?? matrixSlot.value;
+          },
+          get discord() {
+            return config.adapters.discord ?? discord.adapter;
+          },
+        },
+      };
       const state: ChatState = {
+        discord,
+        connections,
+        effective,
         threadRegistry,
         toolStatusMessenger,
         compactingSlackApprovalToolStatuses: new Set<string>(),
@@ -245,7 +360,7 @@ export function createChatInterface(
             threadId,
             messageId,
           ): Promise<void> => {
-            const botToken = config.adapters.discord?.botToken;
+            const botToken = effective.adapters.discord?.botToken;
             if (!botToken) return;
             await clearDiscordMessageComponents({
               threadId,
@@ -329,14 +444,15 @@ export function createChatInterface(
 
       let discordSubscriptions: ChatThreadSubscriptionStore | undefined;
       let slackSubscriptions: ChatThreadSubscriptionStore | undefined;
-      const matrixSubscriptions = config.adapters.matrix
-        ? createThreadSubscriptionStore(runtime.classRuntimeState, "matrix")
-        : undefined;
-      if (config.adapters.discord)
+      const matrixSubscriptions =
+        config.adapters.matrix || config.ownerMatrix
+          ? createThreadSubscriptionStore(runtime.classRuntimeState, "matrix")
+          : undefined;
+      if (config.adapters.discord || config.ownerDiscord)
         discordSubscriptions = createDiscordThreadSubscriptionStore(
           runtime.classRuntimeState,
         );
-      if (config.adapters.slack)
+      if (config.adapters.slack || config.ownerSlack)
         slackSubscriptions = createSlackThreadSubscriptionStore(
           runtime.classRuntimeState,
         );
@@ -345,7 +461,7 @@ export function createChatInterface(
         identityAccess:
           deps.identityAccess ??
           ((): ChatIdentityAccess | undefined => runtime.auth()),
-        config,
+        config: effective,
         host: {
           context: runtime,
           startProcessingInput: (channelId): void => {
@@ -409,23 +525,51 @@ export function createChatInterface(
           error: (message, details): void => logger.error(message, details),
         },
       });
-      turnController.registerHandlers(
-        state.chatApp.build(runtime.classRuntimeState),
-      );
+      if (
+        config.adapters.discord ||
+        config.adapters.slack ||
+        config.adapters.matrix
+      ) {
+        turnController.registerHandlers(
+          state.chatApp.build(runtime.classRuntimeState),
+        );
+      }
 
       // Another plugin's note for a configured space, e.g. the cards a
       // channel pickup added; posted where the chat app runs.
-      runtime.answer(spaceNoticeContract, async ({ request }) =>
-        postSpaceNotice(
+      runtime.answer(spaceNoticeContract, async ({ request }) => {
+        const { interfaceType, channelId } = request;
+        let app = state.chatApp.instance;
+        if (
+          interfaceType === "discord" ||
+          interfaceType === "slack" ||
+          interfaceType === "matrix"
+        ) {
+          const policy = effective.adapters[interfaceType];
+          if (
+            !policy ||
+            !channelId.startsWith(`${interfaceType}:`) ||
+            !isAllowedChannel({ id: channelId, channelId, isDM: false }, policy)
+          )
+            throw new Error("Space notice channel is not enabled");
+          if (!config.adapters[interfaceType])
+            app =
+              interfaceType === "discord"
+                ? discord.app
+                : interfaceType === "slack"
+                  ? slack.app
+                  : matrixSlot.app;
+        }
+        return postSpaceNotice(
           {
-            app: state.chatApp.instance,
-            discordBotToken: config.adapters.discord?.botToken,
+            app,
+            discordBotToken: effective.adapters.discord?.botToken,
             logger,
             fetchFn: deps.fetch,
           },
           request,
-        ),
-      );
+        );
+      });
       return state;
     },
   });
@@ -434,7 +578,7 @@ export function createChatInterface(
   const withPlatformChannels = withChannels(chat, (context) => {
     const { config } = context;
     return [
-      ...(config.adapters.discord
+      ...(config.adapters.discord || config.ownerDiscord
         ? [
             {
               descriptor: {
@@ -447,7 +591,7 @@ export function createChatInterface(
             },
           ]
         : []),
-      ...(config.adapters.slack
+      ...(config.adapters.slack || config.ownerSlack
         ? [
             {
               descriptor: {
@@ -460,7 +604,7 @@ export function createChatInterface(
             },
           ]
         : []),
-      ...(config.adapters.matrix
+      ...(config.adapters.matrix || config.ownerMatrix
         ? [
             {
               descriptor: {
@@ -471,9 +615,15 @@ export function createChatInterface(
               },
               // Straight to the homeserver: the worker delivers too, and no
               // Matrix sync runs there.
-              delivery: matrixDelivery(config.adapters.matrix, deps.fetch, () =>
-                homeserverBotPassword(interfaceRuntime(context)),
-              ),
+              delivery: config.adapters.matrix
+                ? matrixDelivery(config.adapters.matrix, deps.fetch, () =>
+                    homeserverBotPassword(interfaceRuntime(context)),
+                  )
+                : ownerMatrixDelivery(
+                    interfaceRuntime(context),
+                    config,
+                    deps.fetch ?? fetch,
+                  ),
             },
           ]
         : []),
@@ -483,7 +633,11 @@ export function createChatInterface(
   /** The Discord and Slack webhooks, delegated to the Chat SDK app. */
   const withWebhooks = withWebRoutes(
     withPlatformChannels,
-    ({ state }: ChatSlotContext) => state.chatApp.getWebRoutes(),
+    ({ state }: ChatSlotContext) => [
+      ...state.chatApp.getWebRoutes(() => state.discord.app),
+      ...state.discord.routes(),
+      ...state.connections.routes(),
+    ],
   );
 
   /** chat:chat, the Chat SDK app and its gateway and socket listeners. */
@@ -492,17 +646,16 @@ export function createChatInterface(
     ({ config, state }: ChatSlotContext) => {
       const discordEnabled = Boolean(config.adapters.discord);
       const slackSocketEnabled = config.adapters.slack?.mode === "socket";
-      if (
-        !discordEnabled &&
-        !config.adapters.slack &&
-        !config.adapters.matrix
-      ) {
-        return undefined;
-      }
+      const hasStaticApp =
+        discordEnabled ||
+        Boolean(config.adapters.slack ?? config.adapters.matrix);
 
       return {
         id: CHAT_INTERFACE_ID,
         start: async (): Promise<void> => {
+          await state.discord.start();
+          await state.connections.start();
+          if (!hasStaticApp) return;
           const startApp = async (): Promise<void> => {
             await state.prepareMatrix();
             await state.chatApp.initialize();
@@ -532,6 +685,8 @@ export function createChatInterface(
         },
         stop: async (): Promise<void> => {
           clearTimeout(state.startRetry);
+          await state.connections.stop();
+          await state.discord.stop();
           state.startRetry = undefined;
           await state.gatewayLoop.stop();
           await state.slackSocketLoop.stop();
@@ -544,12 +699,21 @@ export function createChatInterface(
         },
         healthCheck: async (): Promise<DaemonHealth> => {
           const healthy =
-            state.chatAppRunning &&
+            state.discord.ready &&
+            state.connections.ready() &&
+            (!hasStaticApp || state.chatAppRunning) &&
             (!discordEnabled || state.gatewayLoop.isRunning()) &&
             (!slackSocketEnabled || state.slackSocketLoop.isRunning());
           return {
             status: healthy ? "healthy" : "error",
-            message: healthy ? "Chat SDK app running" : "Chat SDK app stopped",
+            message: !healthy
+              ? "Chat SDK app stopped"
+              : hasStaticApp ||
+                  state.discord.app ||
+                  state.effective.adapters.slack ||
+                  state.effective.adapters.matrix
+                ? "Chat SDK app running"
+                : "Chat ready for configuration",
             lastCheck: new Date(),
           };
         },
@@ -565,7 +729,8 @@ export function createChatInterface(
   return withMessageTransport(
     withChatApp,
     (context: ChatSlotContext): MessageTransport => {
-      const { config, state } = context;
+      const { state } = context;
+      const config = state.effective;
       const runtime = interfaceRuntime(context);
       const { logger } = runtime;
       return {

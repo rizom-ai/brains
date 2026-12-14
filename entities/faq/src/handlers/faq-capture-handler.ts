@@ -73,6 +73,7 @@ export type FaqCaptureResult =
   | {
       captured: false;
       reason:
+        | "paused"
         | "answer-not-found"
         | "no-question"
         | "already-captured"
@@ -168,11 +169,17 @@ function findQuestion(
  * never readable more widely than the content the answer could draw on, and a
  * reply only merges into a FAQ of exactly that visibility.
  */
-export function faqCaptureJob(deps: FaqCaptureDeps): FirstPartyJobHandler {
+export function faqCaptureJob(
+  deps: FaqCaptureDeps,
+  enabled: () => Promise<boolean>,
+): FirstPartyJobHandler {
   return firstPartyJobHandler<FaqCaptureJobData>({
     type: "faq-capture",
     input: faqCaptureJobSchema,
-    process: ({ input, signal }) => captureReply(deps, input, signal),
+    process: async ({ input, signal }): Promise<FaqCaptureResult> =>
+      (await enabled())
+        ? captureReply(deps, input, signal)
+        : { captured: false, reason: "paused" },
   });
 }
 

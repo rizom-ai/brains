@@ -233,11 +233,23 @@ function writeBrainYaml(
   // may stay unset: the brain then logs the setup link and offers manual
   // invitation links instead.
   if (recipe !== "headless") {
+    plugins["chat"] = { ownerDiscord: true, ownerSlack: true };
+    for (const id of ["topics", "faq", "conversation-memory"]) {
+      plugins[id] = { ...plugins[id], ownerAutomation: "enabled" };
+    }
+    if (expansion.bundles?.includes("publishing")) {
+      plugins["newsletter"] = { ...plugins["newsletter"], ownerDelivery: true };
+      plugins["content-pipeline"] = {
+        ...plugins["content-pipeline"],
+        ownerSchedule: true,
+      };
+    }
     plugins["auth-service"] = { setupEmail: "${MAIL_TO}" };
     plugins["notifications"] = {
       defaultRecipient: { type: "email", address: "${MAIL_TO}" },
     };
     plugins["email"] = {
+      ownerResend: true,
       transport: "resend",
       apiKey: "${MAIL_API_KEY}",
       from: "${MAIL_FROM}",

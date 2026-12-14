@@ -1,5 +1,7 @@
 import type { JSX } from "react";
-import { CUTOUT_SETS, STAGE_FONTS, renderPaperstage } from "paperstage";
+import { CUTOUT_SETS, renderPaperstage } from "paperstage";
+import { z } from "@brains/utils/zod";
+import { STAGE_FONTS, stageFontPreloads } from "./stage-fonts";
 import { pieceArt, piecePalette } from "./piece-art";
 
 /** The stage a paperstage states, if it states one. */
@@ -69,6 +71,51 @@ function withWaysOut(props: unknown): unknown {
   };
 }
 
+/** What loading order reads of a page: its pictures and its opening screen's actors. */
+const loadingSchema = z.object({
+  images: z.record(z.string(), z.string()).catch({}),
+  model: z
+    .object({
+      screens: z.array(
+        z.object({
+          faces: z.array(
+            z.object({
+              parts: z.array(
+                z.object({ kind: z.string(), src: z.string().optional() }),
+              ),
+            }),
+          ),
+        }),
+      ),
+    })
+    .catch({ screens: [] }),
+});
+
+/**
+ * The page's pictures in the order a reader needs them: the opening
+ * screen's first, every later screen's after, so a slow connection paints
+ * the first screen before it fetches the rest.
+ */
+function inLoadingOrder(html: string, props: unknown): string {
+  const page = loadingSchema.safeParse(props);
+  if (!page.success) return html;
+  const { images, model } = page.data;
+  const first = new Set(
+    (model.screens[0]?.faces ?? [])
+      .flatMap((face) => face.parts)
+      .flatMap((part) => {
+        const url =
+          part.kind === "actor" && part.src ? images[part.src] : undefined;
+        return url ? [url] : [];
+      }),
+  );
+  return html.replace(
+    /<img src="([^"]*)"/g,
+    (img, src: string) =>
+      `${img} fetchpriority="${first.has(src.replace(/&amp;/g, "&")) ? "high" : "low"}"`,
+  );
+}
+
 /**
  * The paperstage page as a brain template: the paperstage library's outline,
  * which the paperstage script turns into the live presentation, with the
@@ -81,10 +128,24 @@ export function PaperstageDetail(props: unknown): JSX.Element {
   return (
     <>
       {fonts && <link rel="stylesheet" href={fonts} />}
+      {stage &&
+        stageFontPreloads(stage).map((href) => (
+          <link
+            key={href}
+            rel="preload"
+            href={href}
+            as="font"
+            type="font/woff2"
+            crossOrigin=""
+          />
+        ))}
       <div
         style={{ display: "contents" }}
         dangerouslySetInnerHTML={{
-          __html: renderPaperstage(withPieces(withWaysOut(props), stage)),
+          __html: inLoadingOrder(
+            renderPaperstage(withPieces(withWaysOut(props), stage)),
+            props,
+          ),
         }}
       />
     </>

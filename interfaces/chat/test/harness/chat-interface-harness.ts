@@ -455,10 +455,20 @@ void mock.module("chat", () => ({
 }));
 
 void mock.module("@chat-adapter/discord", () => ({
+  DiscordAdapter: class {
+    constructor(config: DiscordAdapterFactoryConfig) {
+      Object.assign(this, createDiscordAdapterMock(config));
+    }
+  },
   createDiscordAdapter: createDiscordAdapterMock,
 }));
 
 void mock.module("@chat-adapter/slack", () => ({
+  SlackAdapter: class {
+    constructor(config: SlackAdapterFactoryConfig) {
+      Object.assign(this, createSlackAdapterMock(config));
+    }
+  },
   createSlackAdapter: createSlackAdapterMock,
 }));
 
@@ -959,7 +969,9 @@ function expectNoNetwork(): void {
  * harness wired to a mock agent service. The returned context is mutated in place, so suites read
  * `context.harness` inside their tests rather than destructuring it.
  */
-export function setupChatInterfaceTest(): ChatInterfaceTestContext {
+export function setupChatInterfaceTest(
+  options: { encryptionKey?: string } = {},
+): ChatInterfaceTestContext {
   const context: ChatInterfaceTestContext = {
     harness: createPluginHarness<ChatInterfaceInstance>(),
     agentService: createAgentService(),
@@ -981,7 +993,7 @@ export function setupChatInterfaceTest(): ChatInterfaceTestContext {
     createMatrixAdapterMock.mockClear();
     createMemoryStateMock.mockClear();
     context.agentService = createAgentService();
-    context.harness = createPluginHarness<ChatInterfaceInstance>();
+    context.harness = createPluginHarness<ChatInterfaceInstance>(options);
     context.harness.setAgentService(context.agentService);
   });
 

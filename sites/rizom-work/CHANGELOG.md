@@ -1,5 +1,21 @@
 # @rizom/site-rizom-work
 
+## 0.2.0-alpha.267
+
+### Patch Changes
+
+- [#1434](https://github.com/rizom-ai/brains/pull/1434) [`e98aa6c`](https://github.com/rizom-ai/brains/commit/e98aa6c6724196355561fb802abb6d4419844c7a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Apply the open-joint identity and locally served type to Rizom, Work and the standalone docs site. Give the handover inline illustrations, editable Studio views, alternative replies and an inspectable Markdown worksheet. Keep the Foundation drawing through governance and connect the filterable Writing archive to its essays. Keep the handbook and guides on docs.rizom.ai. The new homepage text and images are separate Brain content.
+- Updated dependencies [[`e98aa6c`](https://github.com/rizom-ai/brains/commit/e98aa6c6724196355561fb802abb6d4419844c7a)]:
+  - @rizom/site-rizom-ai@0.2.0-alpha.325
+
+## 0.2.0-alpha.266
+
+### Patch Changes
+
+- Updated dependencies [[`0008a90`](https://github.com/rizom-ai/brains/commit/0008a902859c794a6803696b65cff2ddd72f3e7e)]:
+  - @rizom/site@0.2.0-alpha.261
+  - @rizom/site-rizom-ai@0.2.0-alpha.324
+
 ## 0.2.0-alpha.265
 
 ### Patch Changes

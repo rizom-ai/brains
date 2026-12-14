@@ -1,5 +1,63 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1012
+
+### Patch Changes
+
+- [#1469](https://github.com/rizom-ai/brains/pull/1469) [`c375c00`](https://github.com/rizom-ai/brains/commit/c375c006135f3d1e87b65e7f3334de9b4721d415) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let admins manage delegated Slack Socket Mode, Matrix bots, outgoing Resend mail, Buttondown or Resend newsletter delivery and publishing schedules in Studio. Pause and resume approved connections, including Discord, without removing their credentials. Existing deployments retain control unless explicitly delegated.
+
+- [#1465](https://github.com/rizom-ai/brains/pull/1465) [`90ac773`](https://github.com/rizom-ai/brains/commit/90ac773dcc8410a0096cafa6d6e1d76b4fa301b8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Serve webfonts from the brain's own site. Every site build writes the fonts the default theme and Paperstage's stages set (Barlow, Fraunces, JetBrains Mono, IBM Plex Sans and Mono, and each stage's families) under `/fonts`, with their licenses, so a visitor's browser asks no font host. A Paperstage page loads its stage's typefaces from the site and preloads the ones its first screen sets.
+
+## 0.2.0-alpha.1011
+
+### Patch Changes
+
+- [#1434](https://github.com/rizom-ai/brains/pull/1434) [`e98aa6c`](https://github.com/rizom-ai/brains/commit/e98aa6c6724196355561fb802abb6d4419844c7a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let themes that embed their fonts opt out of remote console font links. Studio can take its mark, selection and writing surface styles from the configured theme. Studio keeps new text typed during a save, makes Markdown easier to find and returns focus when the Details sheet closes. Improve list semantics in the docs index and guide navigation. Fingerprint the final stylesheet and site-provided scripts and styles so returning readers load the assets that match the page.
+
+  Accept spaces within source IDs in references and shared copies, preserving the author's exact ID instead of requiring a slug.
+
+## 0.2.0-alpha.1010
+
+No changes in this release.
+
+## 0.2.0-alpha.1009
+
+### Patch Changes
+
+- [#1463](https://github.com/rizom-ai/brains/pull/1463) [`04ff979`](https://github.com/rizom-ai/brains/commit/04ff979c91c7d27c02f775d86623f58515f59264) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let admins connect and manage an encrypted shared Discord bot under Studio → Brain → Connections when the operator delegates it. New web-enabled scaffolds opt in. Existing deployment credentials remain authoritative. Changes to the Studio connection do not require a restart or interrupt Slack and Matrix.
+
+## 0.2.0-alpha.1008
+
+### Patch Changes
+
+- [#1458](https://github.com/rizom-ai/brains/pull/1458) [`20b893f`](https://github.com/rizom-ai/brains/commit/20b893fd666291b53a26736d1e5fe53ee6e909f8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When the brain's agent asks `workspace_read` or `workspace_run` for a workspace that does not exist, such as "Inbox" instead of `unified-inbox:inbox`, the error names the workspaces the caller may open, so the agent reads the one it meant instead of giving up.
+
+## 0.2.0-alpha.1007
+
+### Patch Changes
+
+- [#1448](https://github.com/rizom-ai/brains/pull/1448) [`19f6a9b`](https://github.com/rizom-ai/brains/commit/19f6a9ba14d0b5a8d494895bf3dc74e766affa00) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain's agent adds and moves Board cards through the Board's own actions, and `action_item_create` and `action_item_update` are removed. The Board's New card takes a due date, picked with a new `date` form control. A card the agent adds in a conversation records that conversation as its origin, and the Board tells the agent which member its caller is, so a card can be assigned to them.
+
+  `workspace_read` and `workspace_run` serve every caller at the level the brain gives them, as other tools do: a chat speaker with no linked account and a local MCP stdio client included. An action records such a caller as its doer. `OperatorCaller` gains `ref`, the caller as the brain knows them.
+
+  `workspace_run` runs a single item of an action that Studio runs in one click straight away, as Studio does; a batch, or an action that confirms in Studio, still asks first. When a system tool refuses an action its policy never allows, it points to the workspace tools, and the agent's instructions name them.
+
+  Eval criteria can name a list item in a tool argument by its index, such as `inputs.0.dueDate`.
+
+- [#1441](https://github.com/rizom-ai/brains/pull/1441) [`4a62935`](https://github.com/rizom-ai/brains/commit/4a62935eba7ed928430c257af9c6d7c524f8e617) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain's agent reads and works Studio workspaces in chat through two new tools. `workspace_read` lists the workspaces the person may open and returns one workspace's data, its filters and the actions they may run. `workspace_run` runs one action on up to 50 items with a single confirmation that lists every item. Runs go through the workspace's own actions, so its permissions, lifecycle steps and confirmations hold as they do in Studio. An item whose prepared confirmation changed since it was confirmed is skipped, and one that fails does not stop the rest.
+
+  A workspace action can be kept from the agent with `agent: false`. The actions whose result is a credential are kept from it: the Matrix recovery key, passkey and invitation setup links, and Matrix account linking. A workspace loader is told `reading: "agent"` when the agent reads it. The Inbox then leaves out an item's original text, and Memory records no visit.
+
+  A confirmed tool run now receives whether its caller is the anchor, as the request that asked for it did.
+
+  An Inbox action its source confirms no longer runs from a request that leaves out its confirmation: it runs only through the prepared confirmation.
+
+- [#1447](https://github.com/rizom-ai/brains/pull/1447) [`18764ad`](https://github.com/rizom-ai/brains/commit/18764ad55fff51970c98032be511f89c78227bb2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Workspaces belong to the brain now, not to Studio. Every brain keeps its workspaces and offers `workspace_read` and `workspace_run`, so a brain without Studio, such as a core-only one, reads and works its Inbox and other workspaces in chat too. Studio, when installed, draws the same workspaces at their URLs.
+
+  `inbox_list` is removed. The agent reads the Inbox with `workspace_read` instead.
+
+  A plugin's workspace registration answers its Studio URL only when Studio is installed. The `studio:register-workspace` and `studio:unregister-workspace` bus contracts are removed: a plugin registers through `context.studio`, and Studio reads the brain's workspace registry.
+
 ## 0.2.0-alpha.1006
 
 ### Patch Changes

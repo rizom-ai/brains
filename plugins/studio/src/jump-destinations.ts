@@ -2,7 +2,11 @@ import type {
   ConsoleJumpDestination,
   SurfacePermissionLevel,
 } from "@brains/contracts";
-import { listBuiltInStudioWorkspaces } from "./account-workspace";
+import {
+  listBuiltInStudioWorkspaces,
+  studioConnections,
+  studioCapabilities,
+} from "./account-workspace";
 import { STUDIO_CHAT_ROUTE_PATH } from "./chat-workspace";
 import {
   entityTypeLabels,
@@ -40,7 +44,11 @@ export function studioJumpDestinations(options: {
     ...options.workspaceRegistry
       .listOffered()
       .filter((workspace) => RANK[workspace.permission] <= rank),
-    ...listBuiltInStudioWorkspaces(options.permissionLevel),
+    ...listBuiltInStudioWorkspaces(
+      options.permissionLevel,
+      studioConnections(options.context),
+      studioCapabilities(options.context),
+    ),
   ]
     .sort((a, b) => a.priority - b.priority || a.id.localeCompare(b.id))
     .map((workspace) => ({

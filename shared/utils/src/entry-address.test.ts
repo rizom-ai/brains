@@ -93,10 +93,25 @@ describe("a field holding another brain's entry address", () => {
     ).toBe(true);
   });
 
+  it("keeps internal spaces in the id exactly as the source wrote them", () => {
+    const written = "@author.example/post/Field  Notes from May";
+    const address = parseEntryAddress(otherBrainAddressSchema.parse(written));
+    expect(address?.id).toBe("Field  Notes from May");
+    expect(address && formatEntryAddress(address)).toBe(written);
+  });
+
   it("refuses this brain's entry, a heading, and anything not an address", () => {
     for (const written of [
       "post/scale",
       "@yeehaa.io/post/scale#part",
+      "@yeehaa.io/post/A title#part",
+      "@yeehaa.io/post/  ",
+      "@yeehaa.io/post/ leading",
+      "@yeehaa.io/post/trailing ",
+      "@yeehaa.io/post/a\tb",
+      "@yeehaa.io/post/a\nb",
+      "@bad host/post/a",
+      "@yeehaa.io/bad type/a",
       "@yeehaa.io/post",
       "@Yeehaa.io/post/scale",
       "yeehaa.io/post/scale",

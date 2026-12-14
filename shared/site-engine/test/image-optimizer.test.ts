@@ -56,6 +56,8 @@ describe("ImageOptimizer", () => {
       );
       expect(result.width).toBe(960);
       expect(result.height).toBe(480); // 960 * (1000/2000)
+      // The largest, for a renderer that takes one picture.
+      expect(result.largest).toContain("1920w.webp");
 
       const hash = createHash("sha256")
         .update(buffer)
@@ -83,7 +85,7 @@ describe("ImageOptimizer", () => {
       }
     });
 
-    test("should skip variants larger than source width", async () => {
+    test("never upscales, and keeps one variant at the source's own width", async () => {
       const buffer = await createTestPng(800, 600);
       const optimizer = new ImageOptimizer(imagesDir, logger);
 
@@ -92,16 +94,25 @@ describe("ImageOptimizer", () => {
       expect(result).not.toBeNull();
       if (!result) return;
       expect(result.srcset).toContain("480w");
+      expect(result.srcset).toContain("800w");
       expect(result.srcset).not.toContain("960w");
       expect(result.srcset).not.toContain("1920w");
-      // Fallback should be the largest available (480w)
-      expect(result.src).toContain("480w.webp");
-      const files = await fs.readdir(imagesDir);
-      expect(files).toHaveLength(1);
-      const metadata = await new Bun.Image(
-        await fs.readFile(join(imagesDir, files[0] ?? "missing")),
-      ).metadata();
-      expect(metadata).toMatchObject({ width: 480, height: 360 });
+      // The fallback and the largest: the source's own width, nothing lost.
+      expect(result.src).toContain("800w.webp");
+      expect(result.largest).toBe(result.src);
+      const files = (await fs.readdir(imagesDir)).sort();
+      expect(files).toHaveLength(2);
+      const widths = await Promise.all(
+        files.map(
+          async (file) =>
+            (
+              await new Bun.Image(
+                await fs.readFile(join(imagesDir, file)),
+              ).metadata()
+            ).width,
+        ),
+      );
+      expect(widths.sort((a, b) => a - b)).toEqual([480, 800]);
     });
 
     test("should return null for images smaller than all variants", async () => {

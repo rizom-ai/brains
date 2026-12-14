@@ -44,6 +44,8 @@ const notFetchedByAnEvalBrain: Readonly<Record<string, string>> = {
   "fonts.googleapis.com": "a stylesheet link in served HTML, read by a browser",
   "fonts.gstatic.com": "a preconnect hint in served HTML, read by a browser",
   "static.cloudflareinsights.com": "the analytics beacon's script tag",
+  "cloudflareinsights.com":
+    "where the analytics beacon reports, allowed in a page's policy for the browser",
   "api.hetzner.cloud": "deploy tooling, never part of a brain",
   "github.com": "a content git remote, which an eval brain never configures",
   "jetstream2.us-east.bsky.network":

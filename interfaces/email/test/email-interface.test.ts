@@ -393,6 +393,7 @@ describe("EmailInterface", () => {
       providerDeliveryId: "resend_123",
     });
     expect(fetchImpl).toHaveBeenCalledWith("https://api.resend.com/emails", {
+      redirect: "error",
       method: "POST",
       headers: {
         Authorization: "Bearer resend-key",
@@ -442,6 +443,7 @@ describe("EmailInterface", () => {
       }),
     ).toEqual({ status: "sent", providerDeliveryId: "resend_alert_1" });
     expect(fetchImpl).toHaveBeenCalledWith("https://api.resend.com/emails", {
+      redirect: "error",
       method: "POST",
       headers: {
         Authorization: "Bearer resend-key",
@@ -513,6 +515,7 @@ describe("EmailInterface", () => {
       providerDeliveryId: "resend_reply_1",
     });
     expect(fetchImpl).toHaveBeenCalledWith("https://api.resend.com/emails", {
+      redirect: "error",
       method: "POST",
       headers: {
         Authorization: "Bearer resend-key",

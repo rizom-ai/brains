@@ -2,7 +2,7 @@
 
 A brain publishes to its own site out of the box. This page covers the integrations that carry content further (LinkedIn, newsletters, the AT Protocol), the services that support publishing (analytics, stock photos, LinkedIn profile import) and the opt-in site add-ons that collect input from visitors (contact form, quizzes and other forms).
 
-Each integration is off until it is selected and given its credentials. Some are members of a bundle; others are add-ons selected with `add:`. Secrets go in `.env` and are referenced from `brain.yaml` with `${VAR}`, except the few the brain reads directly (noted below). The full variable list is in the [brain.yaml Reference](../packages/brain-cli/docs/brain-yaml-reference.md#integrations). A deployed brain receives only the variables listed under `env.secret` in `config/deploy.yml`, so add any you use there (see the [Deployment Guide](../packages/brain-cli/docs/deployment-guide.md)).
+Each integration is off until it is selected and given its credentials. Some are members of a bundle; others are add-ons selected with `add:`. Operator-managed secrets go in `.env` and are referenced from `brain.yaml` with `${VAR}`, except the few the brain reads directly (noted below). The full variable list is in the [brain.yaml Reference](../packages/brain-cli/docs/brain-yaml-reference.md#integrations). A deployed brain receives only the variables listed under `env.secret` in `config/deploy.yml`, so add any you use there (see the [Deployment Guide](../packages/brain-cli/docs/deployment-guide.md)).
 
 ## At a glance
 
@@ -42,7 +42,13 @@ Posts move through the Publishing board in Studio like any publishable type: Dra
 
 ## Newsletter
 
-The `newsletter` capability (in the `publishing` bundle) keeps `newsletter` entries and, with a delivery provider, sends them. Configure one provider, Buttondown or Resend:
+The `newsletter` capability (in the `publishing` bundle) keeps `newsletter` entries and, with a delivery provider, sends them. Choose one provider, Buttondown or Resend.
+
+With `plugins.newsletter.ownerDelivery: true` and no deployment provider, admins configure **Studio → Brain → Connections → Newsletter**. Supply a Buttondown key (double opt-in) or a Resend key with access to the verified sender domain and segment. Use a separate key from transactional mail. Testing checks read access without creating subscribers or sending. Disconnect before switching provider or segment. Rebuild the site after connecting, pausing or removing newsletter delivery to update the signup form. The operator controls `autoSendOnPublish`; pausing suppresses automatic sends, without replaying skipped posts.
+
+With `plugins.content-pipeline.ownerSchedule: true`, **Publishing schedules** controls scheduled publication, queued checks and scheduled draft generation together. Pausing stops the scheduler, not manual publishing, other automations or deliveries already in progress. The queue remains and overdue work may run on resume. The operator sets cron expressions. Personal LinkedIn OAuth stays with the Anchor in Publish, not in shared connections.
+
+For deployment-managed newsletter credentials:
 
 ```yaml
 plugins:

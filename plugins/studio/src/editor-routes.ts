@@ -39,7 +39,11 @@ import {
 import { SITE_TEXT_TYPE, sectionFields } from "./section-fields";
 import { renderEditorShellHtml } from "./editor-shell";
 import { normalizeStudioBasePath } from "./studio-paths";
-import { listBuiltInStudioWorkspaces } from "./account-workspace";
+import {
+  listBuiltInStudioWorkspaces,
+  studioConnections,
+  studioCapabilities,
+} from "./account-workspace";
 import {
   listBuiltInStudioChatWorkspaces,
   STUDIO_CHAT_ROUTE_PATH,
@@ -1030,7 +1034,11 @@ async function handleListTypes(
       access.permissionLevel,
       resolveStudioChatApiPath(context),
     ),
-    ...listBuiltInStudioWorkspaces(access.permissionLevel),
+    ...listBuiltInStudioWorkspaces(
+      access.permissionLevel,
+      studioConnections(context),
+      studioCapabilities(context),
+    ),
     ...(await workspaceRegistry.listDescriptors(
       toStudioWorkspaceActor(access),
     )),

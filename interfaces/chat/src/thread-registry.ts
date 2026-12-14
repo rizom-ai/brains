@@ -52,6 +52,13 @@ export class ThreadRegistry {
     return this.sentMessages.get(this.messageKey(channelId, messageId));
   }
 
+  clearPlatform(platform: "discord" | "slack" | "matrix"): void {
+    for (const key of this.threads.keys())
+      if (key.startsWith(`${platform}:`)) this.threads.delete(key);
+    for (const key of this.sentMessages.keys())
+      if (key.startsWith(`${platform}:`)) this.sentMessages.delete(key);
+  }
+
   clear(): void {
     this.threads.clear();
     this.sentMessages.clear();

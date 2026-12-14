@@ -138,6 +138,12 @@ describe("brain init", () => {
       expect(yaml).toContain("brain: brain");
       expect(yaml).toContain("bundles:");
       expect(yaml).toContain("domain: mybrain.rizom.ai");
+      expect(yaml).toContain("ownerDiscord: true");
+      expect(yaml).toContain("ownerSlack: true");
+      expect(yaml.match(/ownerAutomation: enabled/g)).toHaveLength(3);
+      expect(yaml).toContain("ownerResend: true");
+      expect(yaml).not.toContain("ownerDelivery:");
+      expect(yaml).not.toContain("ownerSchedule:");
     });
 
     it("should declare each recipe's anchor flavor and semantic profile kind", () => {
@@ -222,6 +228,8 @@ describe("brain init", () => {
       scaffold(testDir, { recipe: "professional" });
 
       const yaml = readFileSync(join(testDir, "brain.yaml"), "utf-8");
+      expect(yaml).toContain("ownerDelivery: true");
+      expect(yaml).toContain("ownerSchedule: true");
       expect(yaml).toContain('package: "@brains/site-default"');
       expect(yaml).toContain('theme: "@rizom/theme-default"');
     });
@@ -230,6 +238,9 @@ describe("brain init", () => {
       scaffold(testDir, { recipe: "headless" });
 
       const yaml = readFileSync(join(testDir, "brain.yaml"), "utf-8");
+      expect(yaml).not.toMatch(
+        /owner(Discord|Slack|Resend|Delivery|Schedule|Automation):/,
+      );
       expect(yaml).toContain("bundles:\n  - core\n");
     });
 

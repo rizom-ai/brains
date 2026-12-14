@@ -38,12 +38,12 @@ Inside each screen, rearrange it so a room sees one idea at a time:
 - A screen's lines may come on one press at a time: <!-- .place: center beat="1" --> before them.
 - A screen's detail always comes last, after everything on its face and, on a screen that turns over, after its back. A "###" before <!-- .back --> would take the back with it.
 
-A detail's "###" heading uses only the screen's own words, never words of yours:
+A detail's "###" heading uses only the screen's own words, never words of yours, and only a whole line or a whole phrase, never a line cut off mid-phrase:
 - best, a label line of the screen moved up to head it: a bold phrase on its own line ("**By region**" becomes "### By region"). Never move up a list's item or the line that carries the screen's idea: they stay where they are;
 - else a table's header ("### Region · Growth" over its rows);
-- else the first two to four words of the first line moved behind it, not the whole line ("### Average time to hire" over "- Average time to hire: 71 days");
+- else the whole phrase that opens the first line moved behind it, up to its colon or dash, not the whole line ("### Average time to hire" over "- Average time to hire: 71 days");
 - else the screen's own heading.
-"### Regional figures" over "- North · 18%" adds words the outline does not say: never write that.
+"### Regional figures" over "- North · 18%" adds words the outline does not say, and "### New customers in three" over "- New customers in three regions" cuts a line off mid-phrase: never write either.
 
 A screen that turns over, with detail behind it, in this order. Before:
 
@@ -174,6 +174,51 @@ function borrowed(said: Section, label: string): boolean {
       return words.every((word, at) => from[at] === word);
     })
   );
+}
+
+/** Where a phrase ends: punctuation at a word's end, or a dash, bracket or table cell after it. */
+const PHRASE_END = /[:;,.!?)\]]$/;
+const PHRASE_NEXT = /^(?:[—–-]|\(|$)/;
+
+/**
+ * Whether the first `count` words of a line or phrase end a phrase there:
+ * the whole of it, or words up to a colon, a dash or a table's next cell.
+ */
+function endsPhrase(source: string, count: number): boolean {
+  const pieces = source.split(/([\s·|]+)/);
+  const words = pieces
+    .map((piece, at) => ({ piece, at }))
+    .filter(
+      ({ piece, at }) =>
+        at % 2 === 0 &&
+        piece.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "") !== "",
+    );
+  const last = words[count - 1];
+  if (!last) return false;
+  if (count === words.length) return true;
+  if (PHRASE_END.test(last.piece)) return true;
+  const between = pieces[last.at + 1] ?? "";
+  if (/[·|]/.test(between)) return true;
+  return PHRASE_NEXT.test(pieces[last.at + 2] ?? "");
+}
+
+/**
+ * A detail's heading borrowed as a line's first words but cut off before
+ * its phrase ends: the line it cuts, else undefined.
+ */
+function cutFrom(said: Section, label: string): string | undefined {
+  const words = tokens(label);
+  if (words.length === 0) return undefined;
+  const sources = [said.heading, ...said.lines, ...said.bold].filter(
+    (source) => {
+      const from = tokens(source);
+      return words.every((word, at) => from[at] === word);
+    },
+  );
+  if (sources.length === 0) return undefined;
+  return sources.some((source) => endsPhrase(source, words.length))
+    ? undefined
+    : sources[0];
 }
 
 const EMPTY: Section = { heading: "", lines: [], labels: [], bold: [] };
@@ -341,7 +386,28 @@ export function tidyFaults(original: string, tidied: string): string[] {
     ...tidyBreaks(original, tidied),
     ...emptiedFaces(original, tidied),
     ...repeatedLines(tidied),
+    ...cutHeadings(original, tidied),
   ];
+}
+
+/**
+ * Details headed with words cut off a line mid-phrase ("### New customers
+ * in three" over "- New customers in three regions"): the screen's own
+ * words, so not refused, but no heading; asked about once more.
+ */
+export function cutHeadings(original: string, tidied: string): string[] {
+  const said = keyed(sections(original));
+  return [...keyed(sections(tidied))].flatMap(([key, section]) => {
+    const own = said.get(key) ?? EMPTY;
+    return section.labels.flatMap((label) => {
+      const cut = cutFrom(own, label);
+      return cut
+        ? [
+            `The heading "### ${label}" on ${named(section)} cuts "${cut}" off mid-phrase: head a detail with a whole line or phrase (a line or bold phrase moved up, the phrase before a colon or dash, a table's header or cell, or the screen's heading).`,
+          ]
+        : [];
+    });
+  });
 }
 
 /**
@@ -354,7 +420,7 @@ function repeatedLines(tidied: string): string[] {
       .filter((label) => section.lines.includes(label))
       .map(
         (label) =>
-          `The heading "### ${label}" on ${named(section)} repeats a whole line: head it with that line's first few words, a table's header, or the screen's heading.`,
+          `The heading "### ${label}" on ${named(section)} repeats a whole line: move that line up to head it, or head it with the whole phrase before its colon or dash, a table's header, or the screen's heading.`,
       ),
   );
 }
@@ -468,6 +534,7 @@ export const tidyOutlineEval = async (
         wordsKept: tidyBreaks(asked.outline, tidied.outline).length === 0,
         facesKept: tidyFaults(asked.outline, tidied.outline).length === 0,
         noNewWords: inventedWords(asked.outline, tidied.outline).length === 0,
+        headingsWhole: cutHeadings(asked.outline, tidied.outline).length === 0,
         screensKept: lostScreens(asked.outline, tidied.outline).length === 0,
         hasLayers: hasDetail || counters > 0,
       };
@@ -479,6 +546,7 @@ export const tidyOutlineEval = async (
       clean: false,
       wordsKept: false,
       noNewWords: false,
+      headingsWhole: false,
       screensKept: false,
       hasLayers: false,
     }),

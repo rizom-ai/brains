@@ -108,7 +108,7 @@ export class ReactBuilder implements StaticSiteBuilder {
     // Styles come last: Tailwind reads the classes the pages use and scans
     // the runtime scripts that toggle classes on them, so both must be done.
     reportProgress("Processing Tailwind CSS");
-    await this.processStyles(
+    const stylesheet = await this.processStyles(
       preparedBuild.themeCSS ?? "",
       candidates,
       rendered,
@@ -116,6 +116,12 @@ export class ReactBuilder implements StaticSiteBuilder {
     );
     signal.throwIfAborted();
 
+    await versionPageAssets(
+      rendered,
+      preparedBuild.staticAssets,
+      stylesheet,
+      signal,
+    );
     reportProgress("React build complete");
   }
 
@@ -256,19 +262,23 @@ export class ReactBuilder implements StaticSiteBuilder {
         description: route.description || siteLayoutInfo.description,
       };
 
-      if (route.path !== "/") {
-        headProps.canonicalUrl = route.path;
-      }
-
       headCollector.setHeadProps(headProps);
     }
 
-    // A page with no image of its own previews with the site's.
+    // A page with no image of its own previews with the site's; every page
+    // names its own address in full, as its canonical and its og:url.
     const head = headCollector.getHeadProps();
     const siteImage = siteOgImage(preparedBuild);
-    if (head && !head.ogImage && siteImage) {
+    if (head) {
       headCollector.reset();
-      headCollector.setHeadProps({ ...head, ogImage: siteImage });
+      headCollector.setHeadProps({
+        ...head,
+        ...(!head.ogImage && siteImage && { ogImage: siteImage }),
+        canonicalUrl: absoluteUrl(
+          head.canonicalUrl ?? route.path,
+          preparedBuild.siteUrl,
+        ),
+      });
     }
 
     const allHeadScripts = [
@@ -330,7 +340,7 @@ export class ReactBuilder implements StaticSiteBuilder {
     candidates: TailwindCandidates,
     rendered: ReadonlySet<string>,
     signal: AbortSignal,
-  ): Promise<void> {
+  ): Promise<string> {
     signal.throwIfAborted();
     this.logger.debug("Processing CSS styles");
 
@@ -380,8 +390,11 @@ export class ReactBuilder implements StaticSiteBuilder {
     // Theme imports override base imports (if theme has fonts, use only those)
     const finalImports = themeImports.length > 0 ? themeImports : baseImports;
 
+    const finalCSS =
+      finalImports.length > 0
+        ? finalImports.join("\n") + "\n\n" + processedCSS
+        : processedCSS;
     if (finalImports.length > 0) {
-      const finalCSS = finalImports.join("\n") + "\n\n" + processedCSS;
       await fs.writeFile(outputPath, finalCSS, {
         encoding: "utf-8",
         signal,
@@ -389,6 +402,7 @@ export class ReactBuilder implements StaticSiteBuilder {
     }
 
     this.logger.debug("CSS processed successfully with font imports");
+    return finalCSS;
   }
 
   private async writePublicAssets(
@@ -403,6 +417,45 @@ export class ReactBuilder implements StaticSiteBuilder {
     signal: AbortSignal,
   ): Promise<void> {
     return writeInlineStaticAssets(assets, signal, this.outputDir, this.logger);
+  }
+}
+
+/** Tailwind needs the pages before we know the final stylesheet hash. Process
+ * only rendered pages, one at a time, without retaining their HTML. Match
+ * known local files exactly: leave external and already versioned URLs alone. */
+async function versionPageAssets(
+  pages: ReadonlySet<string>,
+  assets: Record<string, string>,
+  stylesheet: string,
+  signal: AbortSignal,
+): Promise<void> {
+  const versions = new Map<string, string>();
+  for (const [path, content] of Object.entries(assets)) {
+    if (/\.(?:css|m?js)$/.test(path)) {
+      versions.set(
+        path.startsWith("/") ? path : `/${path}`,
+        sha256Hex(content).slice(0, 12),
+      );
+    }
+  }
+  versions.set("/styles/main.css", sha256Hex(stylesheet).slice(0, 12));
+  const rewriter = new HTMLRewriter().on(
+    'script[src], link[rel~="stylesheet"][href], link[rel="modulepreload"][href], link[rel="preload"][as="style"][href], link[rel="preload"][as="script"][href]',
+    {
+      element(element) {
+        const key = element.tagName === "script" ? "src" : "href";
+        const path = element.getAttribute(key);
+        if (!path) return;
+        const version = versions.get(path);
+        if (version) element.setAttribute(key, `${path}?v=${version}`);
+      },
+    },
+  );
+  for (const file of pages) {
+    signal.throwIfAborted();
+    const html = await fs.readFile(file, { encoding: "utf8", signal });
+    const output = rewriter.transform(html);
+    if (output !== html) await fs.writeFile(file, output, { signal });
   }
 }
 
@@ -568,4 +621,10 @@ function siteOgImage(preparedBuild: {
   if (!src) return undefined;
   if (/^https?:\/\//i.test(src) || !preparedBuild.siteUrl) return src;
   return `${preparedBuild.siteUrl.replace(/\/+$/, "")}/${src.replace(/^\//, "")}`;
+}
+
+/** A path at the site's address; a full URL, or a path with no site address, as it is. */
+function absoluteUrl(path: string, siteUrl: string | undefined): string {
+  if (/^https?:\/\//i.test(path) || !siteUrl) return path;
+  return `${siteUrl.replace(/\/+$/, "")}/${path.replace(/^\//, "")}`;
 }

@@ -4,9 +4,87 @@
  * names no stage on it too (theme-rizom-ai). It names its type itself, so it
  * reads as rizom.ai on a site set in other fonts.
  */
-@import url("https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..900,0..100;1,9..144,300..900,0..100&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap");
+/* Served from the brain's own site (@brains/webfonts): no font host is asked. */
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-weight: 300 900;
+  font-display: swap;
+  src: url("/fonts/fraunces.woff2") format("woff2");
+  unicode-range: U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef;
+}
+@font-face {
+  font-family: "Fraunces";
+  font-style: italic;
+  font-weight: 300 900;
+  font-display: swap;
+  src: url("/fonts/fraunces-italic.woff2") format("woff2");
+  unicode-range: U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-sans.woff2") format("woff2");
+  unicode-range: U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-sans.woff2") format("woff2");
+  unicode-range: U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-sans.woff2") format("woff2");
+  unicode-range: U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-sans.woff2") format("woff2");
+  unicode-range: U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-sans-italic.woff2") format("woff2");
+  unicode-range: U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-mono-400.woff2") format("woff2");
+  unicode-range: U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-mono-500.woff2") format("woff2");
+  unicode-range: U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/ibm-plex-mono-600.woff2") format("woff2");
+  unicode-range: U+20-7e, U+a0-101, U+106-109, U+112-113, U+11c-11d, U+122-125, U+128-12b, U+134-137, U+139-13c, U+143-146, U+14c-14d, U+154-157, U+15a-15f, U+162-163, U+168-16b, U+16e-16f, U+174-17a, U+1d5-1d8, U+1db-1dc, U+1de-1df, U+1e2-1e3, U+1f4-1f5, U+1f8-1ff, U+228-22d, U+232-233, U+300-304, U+308, U+30a, U+327, U+385, U+1e08-1e09, U+1e10-1e11, U+1e14-1e17, U+1e20-1e21, U+1e26-1e29, U+1e2e-1e31, U+1e3e-1e3f, U+1e4c-1e55, U+1e78-1e7d, U+1e80-1e85, U+1e8c-1e8d, U+1e90-1e91, U+1e97-1e99, U+1ea4-1ea7, U+1eaa-1eab, U+1ebc-1ec1, U+1ec4-1ec5, U+1ed0-1ed3, U+1ed6-1ed7, U+1ef2-1ef3, U+1ef8-1ef9, U+1fed, U+2013-2014, U+2018-201a, U+201c-201e, U+2022, U+2026, U+2032-2033, U+2039-203a, U+20ac, U+2122, U+2190-2193, U+2212, U+22ef;
+}
 
 /*
  * A paperstage's stage (see the paperstage library's stage contract): the rizom.ai

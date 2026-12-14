@@ -26,6 +26,7 @@ import {
   idOf,
   keyInLink,
 } from "./state";
+import { PRIVACY_PATH } from "./paper";
 
 const statusSchema: z.ZodEnum<{ new: "new"; handled: "handled" }> = z.enum([
   "new",
@@ -356,6 +357,7 @@ export const CLAIM_COPY: FormCopy = {
     "invalid-submission": "Check the link and the email before retrying.",
   },
   refusedTitle: "Claiming unavailable",
+  privacy: "How we handle your email",
 };
 
 /** A link from a paperstage's page fills in the link field. */
@@ -370,6 +372,7 @@ export const CLAIM_FORM: BuiltInForm = {
     id: "paperstage-claim",
     target: "paperstage-claim",
     path: `${PASTE_PAGE_PATH}/claim`,
+    privacy: PRIVACY_PATH,
     title: "Keep your paperstage",
     pageTitle: "Keep your paperstage",
     intro:

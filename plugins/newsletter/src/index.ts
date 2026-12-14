@@ -1,6 +1,7 @@
 import { PluginConfigValidationError } from "@brains/sdk/internal/service-runtime";
 import type { PluginPackageDefinition } from "@brains/sdk";
 import { z } from "@brains/utils/zod";
+import { ownerNewsletterPackage } from "./provider/owner-provider";
 import { newsletterEntityPackage } from "./entity";
 import { createButtondownPackage, createResendPackage } from "./provider";
 
@@ -115,12 +116,14 @@ const newsletterProviderConfigSchema: NewsletterProviderConfigSchema =
   ]);
 
 type NewsletterCompositeConfigSchema = z.ZodObject<{
+  ownerDelivery: z.ZodOptional<z.ZodBoolean>;
   provider: z.ZodOptional<NewsletterProviderConfigSchema>;
   autoSendOnPublish: z.ZodDefault<z.ZodBoolean>;
 }>;
 
 export const newsletterCompositeConfigSchema: NewsletterCompositeConfigSchema =
   z.strictObject({
+    ownerDelivery: z.boolean().optional(),
     provider: newsletterProviderConfigSchema.optional(),
     autoSendOnPublish: z
       .boolean()
@@ -163,7 +166,9 @@ export interface SelectedNewsletterPackage {
 export interface SelectedNewsletterPackages {
   readonly entity: SelectedNewsletterPackage;
   readonly provider?:
-    | (SelectedNewsletterPackage & { readonly kind: "buttondown" | "resend" })
+    | (SelectedNewsletterPackage & {
+        readonly kind: "buttondown" | "resend" | "owner-newsletter";
+      })
     | undefined;
 }
 
@@ -198,6 +203,15 @@ export function selectNewsletterPackages(
 
   const parsed = parsedConfig.data;
   const entity = { definition: newsletterEntityPackage, config: {} };
+  if (!parsed.provider && parsed.ownerDelivery)
+    return {
+      entity,
+      provider: {
+        kind: "owner-newsletter",
+        definition: ownerNewsletterPackage(),
+        config: { autoSendOnPublish: parsed.autoSendOnPublish },
+      },
+    };
   if (!parsed.provider) return { entity };
 
   if (parsed.provider.type === "buttondown") {

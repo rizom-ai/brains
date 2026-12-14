@@ -1,3 +1,4 @@
+import { WEBFACES } from "@brains/webfonts";
 import { createMockServicePluginContext } from "@brains/plugins/test";
 import { afterEach, describe, expect, it, mock } from "bun:test";
 import type { BuildRoute } from "../../src/lib/collect-build-routes";
@@ -512,11 +513,29 @@ describe("prepareSiteBuild", () => {
     expect(bare.preparedBuild.staticAssets["/favicon.svg"]).toBe(
       DEFAULT_FAVICON_SVG,
     );
+    // Drawn as /favicon.ico too, for a page that links no icon.
+    expect(
+      Object.keys(bare.preparedBuild.generatedAssets ?? {}).filter(
+        (path) => !path.startsWith("/fonts/"),
+      ),
+    ).toEqual(["/favicon.ico"]);
 
     const own = await prepare({ "/favicon.svg": "<svg>own</svg>" });
     expect(own.preparedBuild.staticAssets["/favicon.svg"]).toBe(
       "<svg>own</svg>",
     );
+  });
+
+  it("writes the brain's webfonts and their licenses with every site, so no page asks a font host", async () => {
+    const routes = [createRoute({ heading: "Prepared heading" })];
+    const built = await prepareAll({
+      ...sourceOptions(routes),
+      buildOptions: {},
+    });
+    const generated = built.preparedBuild.generatedAssets ?? {};
+    for (const face of WEBFACES)
+      expect(generated[`/fonts/${face.file}`]).toBeDefined();
+    expect(generated["/fonts/licenses/inter.txt"]).toBeDefined();
   });
 
   it("makes an installable site's manifest and worker, named after the site, and links them on every page", async () => {
@@ -555,8 +574,15 @@ describe("prepareSiteBuild", () => {
     expect(staticAssets["/site-sw.js"]).toContain('addEventListener("fetch"');
     // PNG icons drawn from the lantern, written as files beside the pages.
     expect(
-      Object.keys(installed.preparedBuild.generatedAssets ?? {}).sort(),
-    ).toEqual(["/apple-touch-icon.png", "/icon-192.png", "/icon-512.png"]);
+      Object.keys(installed.preparedBuild.generatedAssets ?? {})
+        .filter((path) => !path.startsWith("/fonts/"))
+        .sort(),
+    ).toEqual([
+      "/apple-touch-icon.png",
+      "/favicon.ico",
+      "/icon-192.png",
+      "/icon-512.png",
+    ]);
     expect(globalHeadScripts[0]).toBe('<script id="global"></script>');
     expect(globalHeadScripts.join("\n")).toContain(
       '<link rel="manifest" href="/site.webmanifest">',

@@ -137,6 +137,10 @@ export class ChatTurnController {
     });
 
     app.onSubscribedMessage(async (thread, message, context) => {
+      // A saved subscription can outlive channel access. The router itself may
+      // post a mention notice, so check policy before looking up participants.
+      const policy = this.getPlatformConfig(thread);
+      if (!policy || !shouldRouteChatMessage(thread, message, policy)) return;
       if (
         !(await this.deps.subscriptionRouter.shouldRouteSubscribedMessage(
           thread,
@@ -583,6 +587,7 @@ export class ChatTurnController {
     if (!isEnabledChatPlatform(this.deps.config, platform)) return;
     const platformConfig = this.getPlatformConfig(thread);
     if (!platformConfig?.captureUrls) return;
+    if (thread.isDM && !platformConfig.allowDMs) return;
     if (!platformConfig.requireMention) return;
     if (!isAllowedChannel(thread, platformConfig)) return;
     if (message.author.isMe) return;

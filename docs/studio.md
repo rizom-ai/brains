@@ -107,6 +107,11 @@ Brain holds the brain's own records and settings, grouped by what they are for:
 
 Pages in Brain:
 
+- **Capabilities** (Admin): enable or pause [delegated automation](../packages/brain-cli/docs/brain-yaml-reference.md#background-capabilities). Each control explains the affected data and how work resumes. **Enabled** permits work; it does not guarantee that any job has run. Pausing keeps existing content and permissions. Jobs already running may finish; queued jobs that start during the pause skip that step. Enabling AI work can incur model charges.
+  - **Topic discovery** catches up on eligible entries on the next relevant change or restart.
+  - **FAQ drafts** considers new public replies only. Pausing doesn't hide published answers or stop checks for duplicates.
+  - **Shared space memory** needs configured chat spaces. Pausing does not turn off recording or pending notices. After enabling, pickup can include messages recorded during the pause.
+- **Connections** (Admin): manage [shared bots and outgoing email](./interface-setup.md#shared-connections-in-studio), [newsletter delivery](./publishing-integrations.md#newsletter) and publishing schedules, where delegated by the operator. Expand a row to check credentials, save changes, pause or resume. Pausing keeps credentials; disconnecting forgets them but does not revoke them with the provider. Neither deletes existing content. A started listener or a successful check does not confirm delivery. Personal grants stay separate.
 - **Content sync** (Admin): the state of directory sync and git, recorded issues, and **Sync now**.
 - **Administration** (Admin), with three tabs:
   - **People**: everyone with access, their role, connected channels and status, and the brain's relationships with peer brains.

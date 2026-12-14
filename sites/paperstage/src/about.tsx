@@ -36,8 +36,8 @@ export const introContent: Intro = {
   ],
 };
 
-/** A web or site address a paragraph may link to; nothing else is a link. */
-const LINK = /\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]*)\)/g;
+/** A web, mail or site address a paragraph may link to; nothing else is a link. */
+const LINK = /\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+|\/[^\s)]*)\)/g;
 
 /** A paragraph, its `[text](address)` links as links and the rest as text. */
 export function Paragraph({ text }: { text: string }): JSX.Element {

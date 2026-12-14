@@ -13,7 +13,7 @@ import { emphasize, renderHighlightedText } from "@rizom/site-rizom-ai";
 
 const doorSchema = z.object({ label: z.string(), href: z.string() });
 
-const ACCENT = "italic font-[400] text-accent";
+const ACCENT = "text-accent";
 const TERM = "font-medium not-italic text-theme";
 
 const Doors = ({

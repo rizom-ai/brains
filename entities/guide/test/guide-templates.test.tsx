@@ -124,6 +124,9 @@ describe("GuideDetailTemplate", () => {
   });
 
   test("lists the stages on a rail that links to them", () => {
+    expect(html).toMatch(
+      /data-guide-rail-fill="true" aria-hidden="true"><\/i><ol><li /,
+    );
     expect(html).toContain('href="#bring-your-drafts-in"');
     expect(html).toContain('href="#a-week-later"');
   });

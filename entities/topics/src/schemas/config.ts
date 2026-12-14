@@ -1,5 +1,6 @@
 import type { ProjectionSourceRole } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
+import { automationPolicySchema } from "@brains/contracts/owner-capability";
 
 /**
  * Configuration schema for the Topics plugin
@@ -96,6 +97,7 @@ export const topicsPluginConfigSchema: z.ZodObject<{
   autoMerge: z.ZodDefault<z.ZodBoolean>;
   extractableStatuses: z.ZodDefault<z.ZodArray<z.ZodString>>;
   excludeTitleTerms: z.ZodDefault<z.ZodArray<z.ZodString>>;
+  ownerAutomation: z.ZodOptional<typeof automationPolicySchema>;
   enableAutoExtraction: z.ZodDefault<z.ZodBoolean>;
   extractionVisibility: z.ZodDefault<typeof extractionVisibilitySchema>;
   sourceChangeBatchDelayMs: z.ZodDefault<z.ZodNumber>;
@@ -105,6 +107,7 @@ export const topicsPluginConfigSchema: z.ZodObject<{
    * selection default-open.
    */
   excludeEntityTypes: z.array(z.string()).default([]),
+  ownerAutomation: automationPolicySchema.optional(),
 
   /**
    * Minimum relevance score for topic extraction

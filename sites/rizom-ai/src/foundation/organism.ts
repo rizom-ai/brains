@@ -1,26 +1,23 @@
 /**
- * The Foundation's drawing: one population of lights, the members' Brains,
+ * The Foundation's drawing: the same fourteen Brains,
  * each holding its own memory, rearranged chapter by chapter. The Foundation
- * is never a light among them and never in the middle; it is the ground they
+ * is never a node among them and never in the middle; it is the ground they
  * stand on.
  *
  * 0. The case: Brains joined to their neighbors, with no center.
  * 1. Members' writing: four authors keep an article beside them; the
  *    Foundation's selection is a thread through the articles, not a hub.
- * 2. The mission: the lights move out of the middle and connect around it.
- * 3. Events: the same lights meet at a roundtable, around the work shown
- *    live, and at a public program.
- * 4. Founding supporters: the commons appears as a root under the network,
- *    and gifts run into it.
- * 5. Why a foundation: the code, the method and the name are held in the
- *    root, and every Brain stands on it. The board and the follow chapters
- *    keep this stage.
+ * 2. The mission: the Brains move out of the middle and connect around it.
+ * 3. Events: the same Brains meet in three smaller groups.
+ * 4. Supporters contribute to a common line, not to a central owner.
+ * 5. The ring returns above that line. The drawing leaves with this chapter.
  */
+import { illustratedOrganism, nodeIcon } from "../story/glyph";
+import commonsStyles from "./commons.css" with { type: "text" };
 import {
   gathered,
-  organism,
   placed,
-  scatter,
+  ring,
   type Label,
   type NodePlace,
   type Organism,
@@ -61,17 +58,6 @@ const scattered: Point[] = [
 ];
 const L = ids(scattered.length, "L");
 
-// Each Brain's own memory: two small lights beside it.
-const memory: Point[] = scattered.flatMap(([x, y], i) =>
-  [0, 1].map((k): Point => {
-    const a = scatter(i * 2 + k + 3) * Math.PI * 2;
-    return [x + Math.cos(a) * 22, y + Math.sin(a) * 22];
-  }),
-);
-const holding = threads(
-  "lm",
-  memory.map((_, i) => [`L${Math.floor(i / 2)}`, `S${i}`] as const),
-);
 const neighbors = threads("nb", [
   ["L0", "L1", -12],
   ["L1", "L6", 10],
@@ -94,11 +80,13 @@ const neighbors = threads("nb", [
 
 /* ---- members' writing: articles beside their authors ---- */
 
-const authors = [1, 4, 9, 12];
-const articleAt: Point[] = authors.map((a) => {
-  const [x, y] = pointAt(scattered, a);
-  return [x + (x > C ? -34 : 34), y + 30];
-});
+const authors = [0, 3, 8, 11];
+const articleAt: Point[] = [
+  [187, 181],
+  [421, 164],
+  [160, 357],
+  [402, 423],
+];
 const D = ids(articleAt.length, "D");
 const authorship = threads(
   "au",
@@ -118,16 +106,12 @@ const angleOrder = scattered
   .map(([x, y], i) => ({ i, a: Math.atan2(y - C, x - C) }))
   .sort((p, q) => p.a - q.a)
   .map(({ i }) => i);
-const decentered: Point[] = scattered.map((_, i) => {
-  const k = angleOrder.indexOf(i);
-  const a =
-    -Math.PI +
-    ((k + 0.5) / scattered.length) * Math.PI * 2 +
-    (scatter(i + 30) - 0.5) * 0.18;
-  const r = 185 + scatter(i + 40) * 55;
-  return [C + Math.cos(a) * r, C + Math.sin(a) * r];
-});
-// Each light to the next around the middle, and a few to a near neighbor.
+// Preserve angular order, so no two participants swap seats on the way out.
+const seats = ring(L.length, 229, -Math.PI + Math.PI / L.length);
+const decentered = scattered.map((_, i) =>
+  pointAt(seats, angleOrder.indexOf(i)),
+);
+// Each participant connects to the next, never to a hub.
 const byAngle = angleOrder.map((i) => `L${i}`);
 const around = threads(
   "ar",
@@ -136,110 +120,88 @@ const around = threads(
 
 /* ---- events: the same lights meet ---- */
 
-const table: Point = [175, 190];
-const tableSeats = [0, 1, 6, 7, 2];
-const screen: Point = [455, 205];
-const watchers = [3, 4, 5, 11];
-const program: Point = [300, 440];
-const programPeople = [8, 9, 10, 12, 13];
-const seat = (c: Point, k: number, n: number, r: number): Point => {
-  const a = -Math.PI / 2 + ((k + scatter(k + n * 7) * 0.6) / n) * Math.PI * 2;
-  const d = r * (0.7 + scatter(k + n * 11) * 0.5);
-  return [c[0] + Math.cos(a) * d, c[1] + Math.sin(a) * d];
+const table = byAngle.slice(0, 5);
+const watchers = byAngle.slice(5, 9);
+const program = byAngle.slice(9);
+const screen: Point = [458, 145];
+const circle = (
+  group: string[],
+  x: number,
+  y: number,
+  start: number,
+): (readonly [string, NodePlace])[] => {
+  const points = ring(group.length, 82, start, x, y);
+  return group.map((id, k) => [id, at(pointAt(points, k), 6)] as const);
 };
-const met: Record<string, NodePlace> = Object.fromEntries([
-  ...tableSeats.map((l, k) => [`L${l}`, at(seat(table, k, 5, 52), 6)]),
-  ...watchers.map((l, k) => [
-    `L${l}`,
-    at([screen[0] - 66 + k * 44, screen[1] + 70 + Math.abs(k - 1.5) * 10], 6),
-  ]),
-  ...programPeople.map((l, k) => [`L${l}`, at(seat(program, k, 5, 62), 6)]),
+const met = Object.fromEntries([
+  ...circle(table, 146, 145, -Math.PI),
+  ...watchers.map((id, k) => [id, at([368 + k * 60, 248], 6)] as const),
+  ...circle(program, C, 433, 0),
 ]);
-// Each gathering joined around itself, in the order its people sit.
-const gathering = (prefix: string, people: number[], c: Point): Thread[] => {
-  const seated = people
-    .map((l) => {
-      const [x, y] = met[`L${l}`] ?? [c[0], c[1]];
-      return { l, a: Math.atan2(y - c[1], x - c[0]) };
-    })
-    .sort((p, q) => p.a - q.a)
-    .map(({ l }) => `L${l}`);
-  return threads(
+const gathering = (prefix: string, group: string[]): Thread[] =>
+  threads(
     prefix,
-    seated.map((id, k) => [id, seated[(k + 1) % seated.length] ?? id, 10]),
+    group.map((id, k) => [id, group[(k + 1) % group.length] ?? id, -24]),
   );
-};
-const atTable = gathering("tb", tableSeats, table);
+const atTable = gathering("tb", table);
 const watching = threads(
   "wa",
-  watchers.map((l) => [`L${l}`, "SV"] as const),
+  watchers.map((id) => [id, "SV"]),
 );
-const together = gathering("pg", programPeople, program);
+const together = gathering("pg", program);
 
 /* ---- the root: the commons under the network ---- */
 
-const rootAt: Point[] = Array.from({ length: 9 }, (_, i) => [
-  60 + i * 60,
-  535 + Math.sin(i * 1.3) * 10,
-]);
-const R = ids(rootAt.length, "R");
-const root = threads(
-  "rt",
-  R.slice(0, -1).map((r, i) => [r, R[i + 1] ?? r, i % 2 ? 8 : -8] as const),
-);
+const rootAt: Point[] = Array.from({ length: 9 }, (_, i) => [60 + i * 60, 508]);
+const root = threads("rt", [["R0", "R8"]]);
 // The network above it, lifted to leave the root its room.
-const lifted: Point[] = scattered.map(([x, y]) => [x, 60 + (y - 60) * 0.78]);
-const nearestRoot = (x: number): string =>
-  `R${Math.min(R.length - 1, Math.max(0, Math.round((x - 60) / 60)))}`;
-
-// Gifts: small lights coming in from both sides, each running into the root.
-const giftAt: Point[] = Array.from({ length: 9 }, (_, i) => [
-  75 + i * 56 + (scatter(i + 60) - 0.5) * 24,
-  468 + scatter(i + 70) * 30,
-]);
+const lifted: Point[] = scattered.map(([x, y]) => [x, 0.7 * y]);
+const giftAt: Point[] = rootAt.map(([x], i) => [x, 453 - (i % 3) * 12]);
 const G = ids(giftAt.length, "G");
 const giving = threads(
   "gv",
-  giftAt.map(
-    ([x], i) => [`G${i}`, nearestRoot(x), (scatter(i) - 0.5) * 20] as const,
-  ),
+  G.map((id, i) => [id, `R${i}`]),
 );
 
 /* ---- why a foundation: held in the root, every Brain standing on it ---- */
 
-const heldAt: Point[] = [
-  [200, 535],
-  [300, 545],
-  [400, 535],
-];
-const H = ["CODE", "METHOD", "NAME"];
-const lowest = [8, 13, 12, 11];
-const standing = threads(
-  "st",
-  lowest.map((l) => [`L${l}`, nearestRoot(pointAt(lifted, l)[0]), 10] as const),
-);
+const held: Point[] = decentered.map(([x, y]) => [
+  C + (x - C) * 0.82,
+  229 + (y - C) * 0.82,
+]);
+const rootPlaced = placed(rootAt, "R", 0);
 
-const rootPlaced = placed(rootAt, "R", 2.2, 0.8);
-
-export const foundationOrganism: Organism = organism({
+export const foundationOrganism: Organism = illustratedOrganism({
   id: "commons-org",
+  styles: commonsStyles,
+  artwork: {
+    ...Object.fromEntries(L.map((id) => [id, nodeIcon("brain", 52)])),
+    ...Object.fromEntries(D.map((id) => [id, nodeIcon("file", 46)])),
+    SV: nodeIcon("site", 64),
+    CODE: nodeIcon("terminal", 56),
+    METHOD: nodeIcon("file", 56),
+    NAME: nodeIcon("brain", 56),
+  },
   kinds: {
     ...Object.fromEntries(L.map((l) => [l, "lantern"])),
     ...Object.fromEntries(D.map((d) => [d, "doc"])),
-    ...Object.fromEntries(H.map((h) => [h, "doc"])),
     ...Object.fromEntries(G.map((g) => [g, "lit"])),
     SV: "doc",
   },
   stages: [
     // 0. The case.
-    { ...placed(scattered, "L", 8), ...placed(memory, "S", 2.6, 0.85) },
+    placed(scattered, "L"),
     // 1. Members' writing.
     {
-      ...placed(scattered, "L", 6, 0.55),
+      ...placed(scattered, "L", 6, 0.32),
+      // Leave the selection thread clear of the other members' marks.
+      L2: at([350, 70], 6, 0.32),
+      L5: at([356, 257], 6, 0.32),
+      L7: at([92, 273], 6, 0.32),
+      L9: at([237, 460], 6, 0.32),
       ...Object.fromEntries(
         authors.map((a) => [`L${a}`, at(pointAt(scattered, a), 8)]),
       ),
-      ...gathered(memory, "S", [C, C]),
       ...placed(articleAt, "D"),
     },
     // 2. The mission.
@@ -250,20 +212,19 @@ export const foundationOrganism: Organism = organism({
     {
       ...placed(lifted, "L", 7, 0.8),
       ...rootPlaced,
-      ...placed(giftAt, "G", 3.4),
+      ...placed(giftAt, "G", 7),
     },
     // 5. Why a foundation.
     {
-      ...placed(lifted, "L", 7),
+      ...placed(held, "L"),
       ...rootPlaced,
-      CODE: at(pointAt(heldAt, 0), 1),
-      METHOD: at(pointAt(heldAt, 1), 1),
-      NAME: at(pointAt(heldAt, 2), 1),
-      ...gathered(giftAt, "G", [C, 540]),
+      CODE: at(pointAt(rootAt, 2), 1),
+      METHOD: at(pointAt(rootAt, 4), 1),
+      NAME: at(pointAt(rootAt, 6), 1),
+      ...placed(rootAt, "G", 0, 0),
     },
   ],
   links: [
-    ...holding,
     ...neighbors,
     ...authorship,
     ...selection,
@@ -273,15 +234,14 @@ export const foundationOrganism: Organism = organism({
     ...together,
     ...root,
     ...giving,
-    ...standing,
   ],
   visible: [
-    [...names(holding), ...names(neighbors)],
+    names(neighbors),
     [...names(authorship), ...names(selection)],
     names(around),
     [...names(atTable), ...names(watching), ...names(together)],
     [...names(neighbors), ...names(root), ...names(giving)],
-    [...names(neighbors), ...names(root), ...names(standing)],
+    [...names(around), ...names(root)],
   ],
   flowing: [
     ["nb2", "nb9", "nb14"],
@@ -289,19 +249,16 @@ export const foundationOrganism: Organism = organism({
     names(around).filter((_, i) => i % 3 === 0),
     names(watching),
     names(giving).filter((_, i) => i % 2 === 0),
-    names(standing).filter((_, i) => i % 3 === 0),
+    [],
   ],
   labels: [
     [],
-    [
-      [C, C + 4, "the Foundation's selection"],
-      [C, 586, "each article stays beside its author"],
-    ],
+    [[C, 584, "each article stays beside its author"]],
     [[C, C + 4, "no one in the middle"]],
     [
-      [table[0], table[1] + 82, "a roundtable"],
-      [screen[0], screen[1] - 22, "the work, shown live"],
-      [program[0], program[1] + 92, "a public program"],
+      [146, 284, "a roundtable"],
+      [421, 56, "the work, shown live"],
+      [C, 578, "a public program"],
     ],
     [[C, 584, "the first year, started by founding supporters"]],
     [[C, 584, "the code, the method, the name, held in common"]],

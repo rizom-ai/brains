@@ -1,3 +1,5 @@
+import { readWebfontFiles } from "@brains/webfonts";
+import { faviconIco } from "./favicon-ico";
 import { installableSite } from "./installable-site";
 import type { SectionDefinition, SiteMetadata } from "@brains/site-composition";
 import {
@@ -145,6 +147,14 @@ export async function prepareSiteBuild(
       })
     : undefined;
   const staticAssets = { ...siteAssets, ...installable?.staticAssets };
+  // Files the build writes beside the pages: the brain's webfonts, so no
+  // page asks a font host, /favicon.ico for every site, and an installable
+  // site's PNG icons.
+  const generatedAssets = {
+    ...(await readWebfontFiles()),
+    ...(await faviconIco(siteAssets, Object.keys(publicAssets))),
+    ...installable?.generatedAssets,
+  };
 
   const publicAssetPaths = new Set(Object.keys(publicAssets));
   for (const staticAssetPath of Object.keys(staticAssets)) {
@@ -173,7 +183,7 @@ export async function prepareSiteBuild(
     links: { ...options.buildOptions.entryLinks, ...siteLinks(options.routes) },
     staticAssets,
     publicAssets,
-    ...(installable && { generatedAssets: installable.generatedAssets }),
+    ...(Object.keys(generatedAssets).length > 0 && { generatedAssets }),
     globalHeadScripts: [
       ...(options.buildOptions.headScripts ?? []),
       ...(installable?.headScripts ?? []),
@@ -374,6 +384,7 @@ async function prepareSection(
         pipelineContext: options.pipelineContext,
         imageBuildService: options.imageBuildService,
         siteUrl: options.siteUrl,
+        signal: options.signal,
       },
     );
     options.signal.throwIfAborted();

@@ -122,7 +122,7 @@ function extractionOptions(
   return {
     isSourceType: (type: string): boolean => type !== "topic",
     isEligibleSource: (entity) => isTopicSourceEligible(entity, extraction),
-    autoExtraction: true,
+    autoExtraction: async () => true,
     countSources: async (sources) =>
       countTopicSources({
         sources,
@@ -515,7 +515,7 @@ describe("topic-distribution report", () => {
 
     const result = await runReport({
       ...options,
-      autoExtraction: false,
+      autoExtraction: async () => false,
     })(shell.getEntityService(), "public");
 
     const unextracted = unextractedSchema.parse(result["unextracted"]);

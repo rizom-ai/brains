@@ -1,3 +1,4 @@
+import type { ConnectionId } from "@brains/contracts/owner-connection";
 import type { StudioMember } from "../../src/editor-contracts";
 import {
   studioPaletteSchema,
@@ -47,7 +48,12 @@ import {
 
 import type { StudioEntityTypeInfo } from "../../src/editor-contracts";
 import type { PageTexts, SectionReference } from "../../src/section-fields";
-import type { STUDIO_ACCOUNT_WORKSPACE_RENDERER } from "../../src/account-workspace";
+import type {
+  STUDIO_ACCOUNT_WORKSPACE_RENDERER,
+  STUDIO_CONNECTIONS_RENDERER,
+  STUDIO_CAPABILITIES_RENDERER,
+} from "../../src/account-workspace";
+import type { CapabilityId } from "@brains/contracts/owner-capability";
 import type { STUDIO_CHAT_WORKSPACE_RENDERER } from "../../src/chat-workspace";
 import { parseStudioHome, type StudioHome } from "../../src/home-contract";
 
@@ -67,9 +73,13 @@ export interface StudioWorkspaceInfo extends Omit<
 > {
   rendererName:
     | StudioWorkspaceDescriptor["rendererName"]
+    | typeof STUDIO_CONNECTIONS_RENDERER
+    | typeof STUDIO_CAPABILITIES_RENDERER
     | typeof STUDIO_ACCOUNT_WORKSPACE_RENDERER
     | typeof STUDIO_CHAT_WORKSPACE_RENDERER;
   chatApiPath?: string;
+  connections?: readonly (ConnectionId | "discord")[];
+  capabilities?: readonly CapabilityId[];
 }
 
 export interface StudioNavigation {

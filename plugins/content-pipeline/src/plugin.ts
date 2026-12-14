@@ -1,10 +1,13 @@
 import {
   defineServicePlugin,
+  z,
   type ServicePackageDefinition,
 } from "@brains/sdk/services";
 import {
   serviceRuntime,
   withTools,
+  withWebRoutes,
+  OwnerConnection,
   type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
 import { QueueManager } from "./queue-manager";
@@ -37,6 +40,7 @@ export interface ContentPipelineServices {
   readonly publishAssetRegistry: PublishAssetRegistry;
   readonly publishAssetPreflight: PublishAssetPreflight;
   readonly scheduler: ContentScheduler;
+  readonly scheduling?: OwnerConnection<true, never>;
 }
 
 export interface ContentPipelineDeps {
@@ -107,7 +111,26 @@ function setUpContentPipeline(
     publishExecutor,
     logger,
   });
+  const scheduling = config.ownerSchedule
+    ? new OwnerConnection<true, never>(runtime, {
+        id: "publishing",
+        delegated: true,
+        initial: true,
+        schema: z.literal(true),
+        input: z.never(),
+        prepare: async () => true as const,
+        describe: (): { identity: string } => ({
+          identity: "Publishing and draft schedules",
+        }),
+        listener: {
+          running: (): boolean => scheduler.isRunning(),
+          apply: async (enabled): Promise<void> =>
+            enabled ? scheduler.start() : scheduler.stop(),
+        },
+      })
+    : undefined;
   const services: ContentPipelineServices = {
+    ...(scheduling ? { scheduling } : {}),
     context,
     queueManager,
     publicationQueueService,
@@ -144,13 +167,22 @@ function setUpContentPipeline(
       retryTracker,
       publishExecutor,
     });
-    await scheduler.start();
+    if (scheduling)
+      await scheduling
+        .start()
+        .catch(() =>
+          logger.warn(
+            "Publishing schedules are stopped. Check the Brain encryption key.",
+          ),
+        );
+    else await scheduler.start();
     logger.info("Content pipeline plugin started");
   });
   onCleanup(async () => {
     // Withdrawing a workspace that never registered changes nothing.
     await runtime.studio.unregister("content-pipeline:publishing");
-    await scheduler.stop();
+    if (scheduling) await scheduling.stop();
+    else await scheduler.stop();
   });
   return services;
 }
@@ -178,7 +210,10 @@ export function createContentPipelinePackage(
     },
   });
   return withTools<typeof contentPipelineConfigSchema, ContentPipelineServices>(
-    service,
+    withWebRoutes<typeof contentPipelineConfigSchema, ContentPipelineServices>(
+      service,
+      ({ state }) => state.scheduling?.routes() ?? [],
+    ),
     ({ state }) => [
       createPublishingManageTool(state.context, {
         queueManager: state.queueManager,

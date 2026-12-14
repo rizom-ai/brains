@@ -420,6 +420,15 @@ describe("My paperstages", () => {
     expect(html).toContain('action="/paperstage/signout"');
   });
 
+  it("tells a new talk's page whether the browser is signed in, so a visitor asks to keep nothing", async () => {
+    const s = await setup();
+    const made = await make(s);
+    const page = (cookie?: string): Promise<string> =>
+      open(s, `/paperstage/${made.key}?new=1`, cookie).then((r) => r.text());
+    expect(await page(SIGNED_IN)).toContain("data-signed-in");
+    expect(await page()).not.toContain("data-signed-in");
+  });
+
   it("claims for the signed-in email what this browser made: kept, listed, editable anywhere, no alert", async () => {
     const s = await setup();
     const made = await make(s);
@@ -546,23 +555,32 @@ describe("My paperstages", () => {
 });
 
 describe("Edit, where it shows", () => {
-  it("shows Edit to the claim's email, and on a claimed paperstage to anyone", async () => {
+  it("shows Edit to the claim's email at once, and keeps it from anyone the talk is sent to", async () => {
     const s = await setup();
     const { key } = await make(s);
     await claimIt(s, key);
     const edit = `<a class="ps-paste-edit" href="/write?edit=${key}">Edit</a>`;
-    expect(
-      await (await open(s, `/paperstage/${key}`, SIGNED_IN)).text(),
-    ).toContain(edit);
-    expect(await (await open(s, `/paperstage/${key}`)).text()).toContain(edit);
+    const owners = await (
+      await open(s, `/paperstage/${key}`, SIGNED_IN)
+    ).text();
+    expect(owners).toContain(
+      `<aside class="ps-paste-note" data-owner-only data-signed-in>${edit}`,
+    );
+    const others = await (await open(s, `/paperstage/${key}`)).text();
+    expect(others).toContain(
+      `<aside class="ps-paste-note" data-owner-only hidden>${edit}`,
+    );
   });
 
-  it("keeps Edit hidden on an unclaimed paperstage, for the browser that made it to show", async () => {
+  it("keeps the note hidden on an unclaimed paperstage, for the browser that made it to show", async () => {
     const s = await setup();
     const { key } = await make(s);
     const html = await (await open(s, `/paperstage/${key}`)).text();
     expect(html).toContain(
-      `<a class="ps-paste-edit" href="/write?edit=${key}" data-edit-own hidden>Edit</a>`,
+      `<aside class="ps-paste-note" data-owner-only hidden>`,
+    );
+    expect(html).toContain(
+      `<a class="ps-paste-edit" href="/write?edit=${key}">Edit</a>`,
     );
     const note = await (await open(s, "/paperstage/note.js")).text();
     expect(note).toContain("paperstage-made");
@@ -703,7 +721,7 @@ describe("editing a paperstage shown in the gallery", () => {
     expect(html).not.toContain(`href="/paperstage/${made.key}"`);
     // Edit stays the making browser's: the to-do is no claim.
     expect(await (await open(s, `/paperstage/${made.key}`)).text()).toContain(
-      "data-edit-own hidden",
+      "data-owner-only hidden",
     );
   });
 
