@@ -41,6 +41,8 @@ export class ImageBuildService {
   private imageMap: BuildImageMap = {};
   private imagesDir: string;
   private optimizer: ImageOptimizer;
+  /** Images being prepared on demand, so two pages asking prepare one once. */
+  private readonly preparing = new Map<string, Promise<void>>();
 
   constructor(
     entityService: ImageEntityReader,
@@ -131,6 +133,7 @@ export class ImageBuildService {
         ...(alt && { alt }),
         src: variants.src,
         original: originalUrl,
+        largest: variants.largest,
         srcset: variants.srcset,
         sizes: variants.sizes,
         width: variants.width,
@@ -149,6 +152,33 @@ export class ImageBuildService {
       imageId,
       optimized: Boolean(variants),
     });
+  }
+
+  /**
+   * Prepare an image a page names as the page is prepared: once, however
+   * many pages ask, and kept with the rest.
+   */
+  async resolve(
+    imageId: string,
+    signal: AbortSignal,
+  ): Promise<ResolvedBuildImage | undefined> {
+    const known = this.imageMap[imageId];
+    if (known) return known;
+    const preparing =
+      this.preparing.get(imageId) ??
+      fs
+        .mkdir(this.imagesDir, { recursive: true })
+        .then(() => this.resolveImage(imageId, signal))
+        .catch((error: unknown) => {
+          signal.throwIfAborted();
+          this.logger.warn("Failed to resolve image", {
+            imageId,
+            error: getErrorMessage(error),
+          });
+        });
+    this.preparing.set(imageId, preparing);
+    await preparing;
+    return this.imageMap[imageId];
   }
 
   get(imageId: string): ResolvedBuildImage | undefined {

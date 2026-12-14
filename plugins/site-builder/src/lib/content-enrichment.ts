@@ -74,6 +74,32 @@ export interface ContentEnrichmentOptions {
   pipelineContext: Pick<BuildPipelineContext, "services" | "entityDisplay">;
   imageBuildService?: SiteImageLookup | null | undefined;
   siteUrl?: string | undefined;
+  /** Ends preparing images a section names when the build is cancelled. */
+  signal?: AbortSignal | undefined;
+}
+
+/** A whole value naming an image, as markdown does: `entity://image/<id>`. */
+const IMAGE_REFERENCE = /^entity:\/\/image\/([^\s/]+)$/;
+
+/**
+ * An image a section's data names by reference, as its prepared file: the
+ * largest optimized variant, else the file as built. A reference the build
+ * cannot prepare is left as it is.
+ */
+async function servedImage(
+  reference: string,
+  options: ContentEnrichmentOptions,
+): Promise<string> {
+  const id = IMAGE_REFERENCE.exec(reference)?.[1];
+  const images = options.imageBuildService;
+  if (!id || !images) return reference;
+  const prepared =
+    images.get(id) ??
+    (await images.resolve?.(
+      id,
+      options.signal ?? new AbortController().signal,
+    ));
+  return prepared ? (prepared.largest ?? prepared.src) : reference;
 }
 
 /**
@@ -104,6 +130,10 @@ async function enrichValue(
     return Promise.all(
       data.map((item) => enrichValue(item, options, urlGenerator)),
     );
+  }
+
+  if (typeof data === "string") {
+    return servedImage(data, options);
   }
 
   if (typeof data !== "object") {
