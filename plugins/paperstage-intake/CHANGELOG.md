@@ -1,5 +1,20 @@
 # @brains/storyfold-intake
 
+## 0.2.0-alpha.1014
+
+### Patch Changes
+
+- [#1474](https://github.com/rizom-ai/brains/pull/1474) [`756cb2d`](https://github.com/rizom-ai/brains/commit/756cb2d35ba6b7f3ee30e35ed16b67c1ab53b01b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Small things in Paperstage's editor: the outline's field shows a focus ring; a wide screen's popovers (Add a picture among them) end above the bottom of the screen and scroll, so a notice under Draw it, such as Drawing is paused, comes into view; and Write it's clock counts every second from the moment it is asked, saying it takes about 15 seconds instead of a minute.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1014
+  - @rizom/brain-ui@0.2.0-alpha.1014
+  - @brains/assets@0.2.0-alpha.1014
+  - @brains/contracts@0.2.0-alpha.1014
+  - @brains/forms@0.2.0-alpha.1014
+  - @brains/paperstage-format@0.2.0-alpha.1014
+  - @brains/site-composition@0.2.0-alpha.1014
+  - @brains/utils@0.2.0-alpha.1014
+
 ## 0.2.0-alpha.1013
 
 ### Patch Changes
