@@ -1,6 +1,7 @@
 import {
   defineAccountSettings,
   defineDashboardWidget,
+  defineRead,
   defineStudioWorkspace,
   defineWorkspaceAction,
   entityLifecycleSchema,
@@ -19,6 +20,7 @@ import {
   type OperatorQueryReader,
   type OperatorReading,
   type OperatorView,
+  type ReadDefinition,
   type StudioWorkspaceDefinition,
   type StudioWorkspaceView,
   type StudioWorkspaceViewBlock,
@@ -215,4 +217,19 @@ export const archiveWidget: DashboardWidgetDefinition<
     };
     return view;
   },
+});
+
+// A read, its name and schemas written through its own type.
+const archiveReadInput = z.object({ limit: z.number().int().default(10) });
+const archiveReadOutput = z.object({ archived: z.array(z.string()) });
+export const archiveRead: ReadDefinition<
+  "archived",
+  typeof archiveReadInput,
+  typeof archiveReadOutput
+> = defineRead({
+  name: "archived",
+  description: "List the archived entries, newest first.",
+  permission: "trusted",
+  input: archiveReadInput,
+  output: archiveReadOutput,
 });

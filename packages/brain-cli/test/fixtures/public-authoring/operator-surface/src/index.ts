@@ -6,6 +6,7 @@ import {
   defineRoute,
   defineStudioWorkspace,
   defineDashboardWidget,
+  defineRead,
   defineServicePlugin,
   defineWorkspaceAction,
   protocol,
@@ -334,6 +335,30 @@ const readingWidget = defineDashboardWidget({
   },
 });
 
+// The agent's own way into the package's work: the runtime offers it as the
+// tool `reading-operator_list` at the read's permission, parses its input and
+// output once, and runs it as the caller, ending it with the caller's request.
+const savedReadings = defineRead({
+  name: "list",
+  description:
+    "List the reader's saved bookmarks with their ids and tags, optionally by tag.",
+  permission: "trusted",
+  input: z.object({
+    tag: z.string().min(1).optional(),
+    limit: z.number().int().min(1).max(50).default(20),
+  }),
+  output: z.object({
+    bookmarks: z.array(
+      z.object({
+        id: z.string(),
+        title: z.string(),
+        tags: z.array(z.string()),
+      }),
+    ),
+    total: z.number().int().min(0),
+  }),
+});
+
 export default defineServicePlugin(
   {
     id: "reading-operator",
@@ -372,6 +397,27 @@ export default defineServicePlugin(
             return { connection: "failed" };
           }
         },
+      }),
+    ],
+
+    // A read binds like a widget: its loader reads at the caller's visibility.
+    operations: (context) => [
+      savedReadings.bind(context, async ({ input, entities, signal }) => {
+        signal.throwIfAborted();
+        const saved = await entities.list(bookmark);
+        const matching = input.tag
+          ? saved.filter((entry) =>
+              entry.metadata.tags.includes(input.tag ?? ""),
+            )
+          : saved;
+        return {
+          bookmarks: matching.slice(0, input.limit).map((entry) => ({
+            id: entry.id,
+            title: entry.metadata.title,
+            tags: entry.metadata.tags,
+          })),
+          total: matching.length,
+        };
       }),
     ],
 

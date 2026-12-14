@@ -485,6 +485,13 @@ blocks for authenticated Studio operations. Studio-only capabilities include:
   intents resolved by the host, including Inbox detail, Chat discussion, and
   note-capture handoffs without author-supplied URLs.
 
+A service can also declare what the brain's agent reads about its work with
+`defineRead()`, bound in the `operations` slot. The agent is offered each read
+as the tool `<package id>_<name>`, at the read's permission; `load` runs as the
+caller, reads only, and answers the read's `output` schema. A Studio page's
+`load` may call the same service code, so the agent and the page agree, but
+the agent never reads the page.
+
 Widgets and workspaces do not reference or discover each other. A missing
 optional host is a true no-op, and execution-only workers do not bind operator
 callbacks. See the checked [operator fixture](../packages/brain-cli/test/fixtures/public-authoring/operator-surface/src/index.ts)
