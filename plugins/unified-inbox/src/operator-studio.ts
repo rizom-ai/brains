@@ -162,7 +162,7 @@ function entryFollowUps(entry: InboxEntry): InboxLink[] {
       target: { entity: personEntity, id: entry.item.contact.personId },
     });
   }
-  for (const followUp of entry.followUps) {
+  for (const followUp of entry.followUps ?? []) {
     if (followUp.kind === "discuss-in-chat") {
       links.push({
         label: followUp.label,
@@ -608,8 +608,26 @@ export async function loadInboxWorkspace(
         );
   return {
     query: normalized,
-    snapshot,
+    snapshot: reading === "agent" ? withoutFollowUps(snapshot) : snapshot,
     ...(detail ? { detail } : {}),
+  };
+}
+
+/**
+ * The snapshot as the agent reads it. Each follow-up opens a Studio page,
+ * which the agent cannot, and together they were over half of each entry.
+ */
+function withoutFollowUps(
+  snapshot: InboxWorkspaceSnapshot,
+): InboxWorkspaceSnapshot {
+  const strip = ({ followUps: _followUps, ...entry }: InboxEntry): InboxEntry =>
+    entry;
+  return {
+    ...snapshot,
+    entries: snapshot.entries.map(strip),
+    ...(snapshot.selectedEntry
+      ? { selectedEntry: strip(snapshot.selectedEntry) }
+      : {}),
   };
 }
 

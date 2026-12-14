@@ -87,6 +87,20 @@ describe("the Inbox read by the brain's agent", () => {
     expect(data).not.toContain("Original request");
   });
 
+  it("leaves out the follow-ups, which only Studio's pages can open", async () => {
+    const { workspace } = await setup();
+
+    const query = { selected: "mail-items:mail-1" };
+    const page = JSON.stringify(await workspace.dataProvider(admin, query));
+    const data = JSON.stringify(
+      await workspace.agent?.dataProvider(agent, query),
+    );
+
+    expect(page).toContain("Track as action item");
+    expect(data).toContain('"id":"mail-1"');
+    expect(data).not.toContain("followUps");
+  });
+
   it("does not run an action its source confirms without that confirmation", async () => {
     const { workspace, actors } = await setup();
 
