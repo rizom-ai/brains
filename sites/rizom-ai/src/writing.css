@@ -318,7 +318,7 @@
     align-items: baseline;
   }
   .blog-post-section h1 {
-    font-size: clamp(2.4rem, 11.3vw, 4.4rem);
+    font-size: clamp(min(2.4rem, 1rem + 8vw), 11.3vw, 4.4rem);
   }
   .archive-return {
     max-width: 42rem;

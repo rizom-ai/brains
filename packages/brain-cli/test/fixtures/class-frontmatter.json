@@ -2705,7 +2705,7 @@
         },
         "address": {
           "type": "string",
-          "pattern": "^@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\\d+)?\\/[a-z][a-z0-9-]*\\/[^#\\s]+$",
+          "pattern": "^@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\\d+)?\\/[a-z][a-z0-9-]*\\/[^#\\s]+(?: +[^#\\s]+)*$",
           "studioWidget": "provenance"
         }
       },
@@ -2729,7 +2729,7 @@
         },
         "address": {
           "type": "string",
-          "pattern": "^@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\\d+)?\\/[a-z][a-z0-9-]*\\/[^#\\s]+$",
+          "pattern": "^@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\\d+)?\\/[a-z][a-z0-9-]*\\/[^#\\s]+(?: +[^#\\s]+)*$",
           "studioWidget": "provenance"
         },
         "sourceState": {
