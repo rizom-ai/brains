@@ -137,6 +137,10 @@ export class ChatTurnController {
     });
 
     app.onSubscribedMessage(async (thread, message, context) => {
+      // A saved subscription can outlive channel access. The router itself may
+      // post a mention notice, so check policy before looking up participants.
+      const policy = this.getPlatformConfig(thread);
+      if (!policy || !shouldRouteChatMessage(thread, message, policy)) return;
       if (
         !(await this.deps.subscriptionRouter.shouldRouteSubscribedMessage(
           thread,

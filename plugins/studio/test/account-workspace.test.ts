@@ -38,8 +38,13 @@ describe("Studio Account workspace declaration", () => {
       role: "admin" | "trusted" | "public",
       chat: boolean,
     ): string[] =>
-      listBuiltInStudioWorkspaces(role, chat).map((workspace) => workspace.id);
+      listBuiltInStudioWorkspaces(role, chat ? ["discord"] : []).map(
+        (workspace) => workspace.id,
+      );
     expect(destinations("admin", true)).toContain("studio:connections");
+    expect(
+      listBuiltInStudioWorkspaces("admin", ["mail"]).at(-1)?.connections,
+    ).toEqual(["mail"]);
     expect(destinations("admin", false)).not.toContain("studio:connections");
     expect(destinations("trusted", true)).not.toContain("studio:connections");
     expect(destinations("public", true)).not.toContain("studio:connections");

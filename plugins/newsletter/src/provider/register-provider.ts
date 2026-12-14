@@ -19,6 +19,7 @@ export interface NewsletterProviderRegistration {
   signupAction: string;
   signupSuccessMessage: string;
   autoSendOnPublish: boolean;
+  available?: () => Promise<boolean>;
 }
 
 /**
@@ -77,18 +78,21 @@ export function registerNewsletterProvider(
   // process never emits pluginsRegistered, so the signup answers there.
   runtime.answer(
     siteBuilderSlotsContract,
-    () => [
-      {
-        pluginId: options.pluginId,
-        slotName: "footer-top",
-        render: (): ReactElement =>
-          h(NewsletterSignup, {
-            variant: "inline",
-            action: options.signupAction,
-            successMessage: options.signupSuccessMessage,
-          }),
-      },
-    ],
+    async () =>
+      options.available && !(await options.available())
+        ? []
+        : [
+            {
+              pluginId: options.pluginId,
+              slotName: "footer-top",
+              render: (): ReactElement =>
+                h(NewsletterSignup, {
+                  variant: "inline",
+                  action: options.signupAction,
+                  successMessage: options.signupSuccessMessage,
+                }),
+            },
+          ],
     { everyProcess: true },
   );
 
@@ -97,6 +101,7 @@ export function registerNewsletterProvider(
   runtime.listen(
     publishCompletedChannel,
     async ({ payload }) => {
+      if (options.available && !(await options.available())) return;
       const result = await handlePublishCompleted(
         payload,
         provider,

@@ -612,7 +612,7 @@ export function App(): ReactElement {
             }
           >
             {connections ? (
-              <LazyConnections />
+              <LazyConnections ids={activeWorkspace.connections ?? []} />
             ) : (
               <LazyAccountApp
                 bootstrap={accountBootstrap(

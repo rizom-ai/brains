@@ -464,6 +464,11 @@ void mock.module("@chat-adapter/discord", () => ({
 }));
 
 void mock.module("@chat-adapter/slack", () => ({
+  SlackAdapter: class {
+    constructor(config: SlackAdapterFactoryConfig) {
+      Object.assign(this, createSlackAdapterMock(config));
+    }
+  },
   createSlackAdapter: createSlackAdapterMock,
 }));
 

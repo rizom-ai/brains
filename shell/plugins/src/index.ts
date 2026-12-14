@@ -1381,6 +1381,8 @@ export type {
 } from "./contracts/analytics";
 
 // ============================================================================
+export { OwnerConnection, ownerRoutes } from "./internal/owner-connection";
+
 // HTTP: the brain's origin and same-origin guards for browser routes
 // ============================================================================
 export {

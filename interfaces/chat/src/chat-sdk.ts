@@ -3,6 +3,8 @@ import { Chat, type Adapter } from "chat";
 import { createDiscordAdapter } from "@chat-adapter/discord";
 import { OwnerDiscordAdapter } from "./owner-discord-adapter";
 import { createSlackAdapter } from "@chat-adapter/slack";
+import { OwnerSlackAdapter, privateChatLogger } from "./owner-slack-adapter";
+import type { OwnerSlack } from "./owner-chat";
 import { createMatrixAdapter } from "@beeper/chat-adapter-matrix";
 import { createMemoryState } from "@chat-adapter/state-memory";
 import { createChatSubscriptionStateAdapter } from "./subscription-state";
@@ -31,6 +33,8 @@ interface CreateChatSdkAppOptions {
   userName: string;
   discord: DiscordChatAdapterConfig | undefined;
   ownerDiscordWarning?: (message: string) => void;
+  ownerSlack?: OwnerSlack;
+  privateWarning?: (message: string) => void;
   slack: SlackChatAdapterConfig | undefined;
   matrix: MatrixChatAdapterConfig | undefined;
   /**
@@ -75,26 +79,32 @@ export function createChatSdkApp(options: CreateChatSdkAppOptions): ChatSdkApp {
   const compatibleDiscordAdapter = discordAdapter as
     (DiscordChatAdapter & Adapter) | undefined;
 
-  const slackAdapter = slack
-    ? createSlackAdapter(
-        slack.mode === "socket"
-          ? {
-              botToken: slack.botToken,
-              mode: "socket",
-              appToken: requireConfigValue(
-                slack.appToken,
-                "Slack app token is required in socket mode",
-              ),
-            }
-          : {
-              botToken: slack.botToken,
-              signingSecret: requireConfigValue(
-                slack.signingSecret,
-                "Slack signing secret is required in webhook mode",
-              ),
-            },
-      )
+  const privateLogger = options.privateWarning
+    ? privateChatLogger(options.privateWarning)
     : undefined;
+  const slackAdapter =
+    options.ownerSlack && privateLogger
+      ? new OwnerSlackAdapter(options.ownerSlack, privateLogger)
+      : slack
+        ? createSlackAdapter(
+            slack.mode === "socket"
+              ? {
+                  botToken: slack.botToken,
+                  mode: "socket",
+                  appToken: requireConfigValue(
+                    slack.appToken,
+                    "Slack app token is required in socket mode",
+                  ),
+                }
+              : {
+                  botToken: slack.botToken,
+                  signingSecret: requireConfigValue(
+                    slack.signingSecret,
+                    "Slack signing secret is required in webhook mode",
+                  ),
+                },
+          )
+        : undefined;
   // Under exactOptionalPropertyTypes, the Chat SDK adapters' botUserId
   // (string | undefined) does not satisfy Adapter's optional botUserId (absent
   // or string). The runtime contract is the same.
@@ -110,6 +120,7 @@ export function createChatSdkApp(options: CreateChatSdkAppOptions): ChatSdkApp {
   const createdMatrixAdapter = matrix
     ? createMatrixAdapter({
         baseURL: matrix.baseUrl,
+        ...(privateLogger ? { logger: privateLogger } : {}),
         auth: {
           type: "password",
           username: matrix.userId.slice(1).split(":")[0] ?? "",
@@ -165,10 +176,18 @@ export function createChatSdkApp(options: CreateChatSdkAppOptions): ChatSdkApp {
       ? createChatSubscriptionStateAdapter(
           options.runtimeState,
           enabledPlatforms,
+          createMemoryState(),
+          !privateLogger,
         )
       : createMemoryState();
 
+  const appLogger =
+    privateLogger ??
+    (options.ownerDiscordWarning
+      ? privateChatLogger(options.ownerDiscordWarning)
+      : undefined);
   return new Chat({
+    ...(appLogger ? { logger: appLogger } : {}),
     userName: options.userName,
     adapters,
     ...(enabledPlatforms.length > 0

@@ -66,6 +66,61 @@ async function show(
   );
 }
 
+it("shows only delegated controls and never posts Slack secrets to a generic Studio workspace", async () => {
+  const calls: string[] = [];
+  const posts: RequestInit[] = [];
+  const api = new StudioApi({
+    basePath: "/studio",
+    fetch: async (path, init): Promise<Response> => {
+      calls.push(String(path));
+      if (init?.method === "POST") posts.push(init);
+      return Response.json({
+        management: "owner",
+        state: "empty",
+        details: null,
+        revision: 0,
+        verified: "T1",
+      });
+    },
+  });
+  await act(async () =>
+    root.render(
+      <StudioApiProvider api={api}>
+        <StudioConnections ids={["slack"]} />
+      </StudioApiProvider>,
+    ),
+  );
+  const fields = document.querySelectorAll<HTMLInputElement>(
+    "input[type=password]",
+  );
+  expect(fields).toHaveLength(2);
+  for (const [index, field] of fields.entries()) {
+    field.value = index === 0 ? "xoxb-fixture" : "xapp-fixture";
+    expect(field.name).toBe("");
+  }
+  const channels = document.querySelector<HTMLInputElement>(
+    "input[name=channels]",
+  );
+  const button =
+    document.querySelector<HTMLButtonElement>("button[value=test]");
+  if (!channels || !button) throw new Error("Slack form not loaded");
+  channels.value = "C0123456789";
+  await act(async () => button.click());
+  expect(calls).toEqual(["/api/connections/slack", "/api/connections/slack"]);
+  expect(posts[0]?.redirect).toBe("error");
+  expect(JSON.parse(String(posts[0]?.body))).toMatchObject({
+    action: "test",
+    input: {
+      botToken: "xoxb-fixture",
+      appToken: "xapp-fixture",
+      allowedChannels: [channels.value],
+      allowDMs: false,
+      requireMention: true,
+    },
+  });
+  expect(document.body.textContent).toContain("Checked T1");
+});
+
 for (const [management, message] of [
   ["operator", "operator manages"],
   ["missing-key", "encryption key"],

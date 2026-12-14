@@ -17,6 +17,11 @@ export const WEB_ROUTE_ROLES = [
   "chat-api",
   /** The brain's contact form, its GET and its POST. */
   "contact-form",
+  "connection-slack",
+  "connection-matrix",
+  "connection-mail",
+  "connection-newsletter",
+  "connection-publishing",
 ] as const;
 
 export type WebRouteRole = (typeof WEB_ROUTE_ROLES)[number];

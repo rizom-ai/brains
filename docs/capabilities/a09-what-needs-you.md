@@ -10,5 +10,5 @@ packages:
 bundles: [web]
 docs: [docs/studio]
 maturity: Shipped
-checkedAt: 0.2.0-alpha.1006
+checkedAt: 0.2.0-alpha.1008
 ---
