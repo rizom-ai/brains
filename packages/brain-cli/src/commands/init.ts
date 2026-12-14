@@ -276,6 +276,21 @@ function writeBrainYaml(
       domain,
       ...(model ? { model } : {}),
       ...(imageModel ? { imageModel } : {}),
+      ...(recipe !== "headless" && {
+        ownerModels: {
+          model: [
+            "openai:gpt-5.4-mini",
+            "anthropic:claude-haiku-4-5-20251001",
+            "google:gemini-2.5-flash",
+          ],
+          embeddingModel: [
+            "openai:text-embedding-3-small",
+            "openai:text-embedding-3-large",
+          ],
+          reasoningEffort: ["low", "medium", "high"],
+          imageModel: ["openai:gpt-image-2"],
+        },
+      }),
       bundles: expansion.bundles,
       ...(expansion.add ? { add: expansion.add } : {}),
       ...(expansion.remove ? { remove: expansion.remove } : {}),

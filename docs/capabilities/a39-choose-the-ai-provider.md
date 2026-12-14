@@ -2,8 +2,8 @@
 id: A39
 theme: Ownership and control
 title: Choose the AI provider, or run it locally
-canDo: Run the brain's writing, answers and search indexing on OpenAI, Anthropic or Google models, or on local models on their own hardware, chosen in config with no code change
-feature: Per-provider keys; configurable `model` and `embeddingModel`; `local:` models through an Ollama sidecar
+canDo: Choose approved AI models in Studio or deployment settings. Run chat on OpenAI, Anthropic, Google or local models, and index content with OpenAI or supported local embedding models
+feature: Encrypted AI connections and `ownerModels` in Studio; deployment `model` and `embeddingModel`; `local:` models through an Ollama sidecar
 packages:
   - "@brains/ai-service"
   - "@brains/deploy-support"
@@ -15,5 +15,5 @@ maturity:
     note: OpenAI is the exercised path
   - part: local models
     tag: Pilot
-checkedAt: 0.2.0-alpha.998
+checkedAt: 0.2.0-alpha.1019
 ---

@@ -52,6 +52,7 @@
     "./internal/http-route-snapshot": "./src/internal/http-route-snapshot.ts",
     "./internal/http-host": "./src/internal/http-host.ts",
     "./internal/sealing": "./src/internal/sealing.ts",
+    "./internal/owner-setting": "./src/internal/owner-setting.ts",
     "./contracts/daemons": "./src/manager/daemon-types.ts",
     "./test": "./test.ts",
     "./site-declaration": "./src/site/site-declaration-entry.ts"

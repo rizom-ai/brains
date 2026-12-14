@@ -21,6 +21,10 @@
       "types": "./src/owner-capability.ts",
       "default": "./src/owner-capability.ts"
     },
+    "./owner-models": {
+      "types": "./src/owner-models.ts",
+      "default": "./src/owner-models.ts"
+    },
     "./owner-connection": {
       "types": "./src/owner-connection.ts",
       "default": "./src/owner-connection.ts"

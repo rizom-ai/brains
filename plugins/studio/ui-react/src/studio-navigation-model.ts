@@ -10,12 +10,14 @@ import {
   MOBILE_GROUPING_PREFIX,
   workspaceBadge,
 } from "./studio-navigation-parts";
+import { STUDIO_MODELS_ID } from "../../src/account-workspace";
 import { STUDIO_CHAT_WORKSPACE_ID } from "../../src/chat-workspace";
 
 export interface NavigationTypeGroup {
   /** None where the section holds only this list. */
   label?: string | undefined;
   types: EntityTypeInfo[];
+  workspaces?: StudioWorkspaceInfo[];
 }
 
 /** One of Studio's five fixed sections, as navigation lists it. */
@@ -123,7 +125,9 @@ export function deriveNavigationModel(
   );
   const libraryWorkspaces = inSection("library");
   const publishWorkspaces = inSection("publish");
-  const brainWorkspaces = inSection("brain");
+  const brain = inSection("brain");
+  const brainWorkspaces = brain.filter((page) => page.id !== STUDIO_MODELS_ID);
+  const models = brain.filter((page) => page.id === STUDIO_MODELS_ID);
   const groups = (["Content", "Site", "System"] as const)
     .map((label) => ({
       label,
@@ -160,6 +164,9 @@ export function deriveNavigationModel(
     ...SYSTEM_TYPE_GROUPS.map((group) => ({
       label: group.label,
       types: systemTypes([...group.types]),
+      ...(group.label === "Intelligence" && models.length
+        ? { workspaces: models }
+        : {}),
     })),
     ...groups.filter((group) => group.label === "Site"),
     {
@@ -172,7 +179,10 @@ export function deriveNavigationModel(
           ),
       ),
     },
-  ].filter((group) => group.types.length > 0);
+  ].filter(
+    (group: NavigationTypeGroup) =>
+      group.types.length > 0 || group.workspaces?.length,
+  );
   const openWorkspace = workspaces.find(
     (workspace) => workspace.id === input.activeWorkspace,
   );

@@ -1699,6 +1699,7 @@ export interface EntityServiceClient extends ICoreEntityService {
     body: string;
   }): Promise<RestatedEntity | null>;
   isIndexReady(): boolean;
+  getIndexReadinessStatus(): Promise<IndexReadinessStatus>;
   awaitIndexReady(
     options: IndexReadinessOptions,
   ): Promise<IndexReadinessStatus>;

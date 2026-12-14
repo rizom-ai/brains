@@ -51,6 +51,7 @@ export default function StudioConnections({
   const api = useStudioApi();
   const [views, setViews] = useState<Record<string, ConnectionView | null>>({});
   const [catalog, setCatalog] = useState(false);
+  const [refresh, setRefresh] = useState(0);
   const [selection, setSelection] = useState<Selection>();
   const [notice, setNotice] = useState("");
   useEffect(() => {
@@ -74,7 +75,7 @@ export default function StudioConnections({
         .catch(() => update(null));
     }
     return (): void => controller.abort();
-  }, [api, types]);
+  }, [api, types, refresh]);
   const accounts = types.flatMap((type) =>
     (views[type.id]?.instances ?? []).map((instance) => ({ type, instance })),
   );
@@ -115,10 +116,9 @@ export default function StudioConnections({
           view={selection.view}
           onBack={() => setSelection(undefined)}
           onSaved={(view, message) => {
-            setViews((previous) => ({
-              ...previous,
-              [selection.type.id]: view,
-            }));
+            // Related accounts can share a single settings revision.
+            setViews({ [selection.type.id]: view });
+            if (types.length > 1) setRefresh((n) => n + 1);
             setSelection(undefined);
             setCatalog(false);
             setNotice(message);

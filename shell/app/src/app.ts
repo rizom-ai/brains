@@ -56,7 +56,7 @@ export class App {
     }
   }
 
-  public async migrate(): Promise<void> {
+  public async migrate(options?: { activateModels: boolean }): Promise<void> {
     const logger = ConsoleLogger.getInstance();
     const migrationManager = new MigrationManager(logger);
     // Pass database URL overrides from shellConfig or simple config
@@ -66,27 +66,39 @@ export class App {
       conversationDatabase: this.config.shellConfig?.conversationDatabase?.url,
       runtimeStateDatabase: this.config.shellConfig?.runtimeStateDatabase?.url,
     });
+    // The supervisor runs this once, before either child starts. Worker
+    // replacements read the same assignment until the next full restart.
+    if (options?.activateModels && this.config.shellConfig?.ownerModels)
+      await Shell.prepareModels(buildShellConfig(this.config), true);
   }
 
-  private createShell(
-    options?: InitializeOptions,
-    runtimeOptions?: AppRuntimeOptions,
-  ): void {
+  private async createShell(
+    options: InitializeOptions,
+    runtimeOptions: AppRuntimeOptions,
+  ): Promise<void> {
     // Let shellInitializer build the logger from shellConfig.logging so
     // logFile, format, and level take effect. ConsoleLogger.getInstance() ignores
     // options on a pre-existing singleton.
-    this.shell = Shell.createFresh(
-      buildShellConfig(this.config, options),
-      undefined,
-      {
-        ...(runtimeOptions?.processRole && {
-          processRole: runtimeOptions.processRole,
-        }),
-        ...(runtimeOptions?.peerChannel && {
-          peerChannel: runtimeOptions.peerChannel,
-        }),
-      },
+    const config = buildShellConfig(this.config, options);
+    const runtime = {
+      ...(runtimeOptions.processRole && {
+        processRole: runtimeOptions.processRole,
+      }),
+      ...(runtimeOptions.peerChannel && {
+        peerChannel: runtimeOptions.peerChannel,
+      }),
+    };
+    if (!config.ownerModels) {
+      this.shell = Shell.createFresh(config, undefined, runtime);
+      return;
+    }
+    const create = await Shell.prepareModels(
+      config,
+      !runtimeOptions.processRole &&
+        !options?.mode &&
+        !this.wantsCLI(runtimeOptions),
     );
+    if (!this.stopPromise) this.shell = create(runtime);
   }
 
   private wantsCLI(runtimeOptions?: AppRuntimeOptions): boolean {
@@ -96,7 +108,7 @@ export class App {
   private async registerCLIInterface(
     runtimeOptions?: AppRuntimeOptions,
   ): Promise<void> {
-    if (!this.wantsCLI(runtimeOptions)) return;
+    if (this.stopPromise || !this.wantsCLI(runtimeOptions)) return;
 
     const pluginManager = this.getShell().getPluginManager();
     for (const plugin of await createCliInterface(this.config.cliConfig)) {
@@ -146,7 +158,7 @@ export class App {
     if (!this.shell) {
       if (!runtime.migrationsCompleted) await this.migrate();
       if (this.stopPromise) return;
-      this.createShell(options, runtime);
+      await this.createShell(options, runtime);
     }
     await this.registerCLIInterface(runtime);
   }

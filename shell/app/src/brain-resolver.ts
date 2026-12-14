@@ -512,6 +512,11 @@ function resolveRuntimeDefinition(
 
   // Merge any extra config (escape hatch)
   applyExtraConfig(appConfig, definition);
+  if (overrides?.ownerModels)
+    appConfig.shellConfig = {
+      ...appConfig.shellConfig,
+      ownerModels: overrides.ownerModels,
+    };
   applyEmbeddingConfig(appConfig, overrides?.embedding);
   applyJobQueueConfig(appConfig, overrides?.jobQueue);
   applySharedTheme(appConfig, theme);

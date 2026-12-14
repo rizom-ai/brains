@@ -7,6 +7,7 @@ import {
   selectTextProvider,
   unsupportedEmbeddingModelMessage,
 } from "@brains/ai-service";
+import { modelPolicySchema } from "@brains/contracts/owner-models";
 import { reasoningEffortSchema } from "@brains/contracts";
 import { dbConfigSchema } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
@@ -76,6 +77,7 @@ export const shellConfigSchema: z.ZodObject<{
   >;
   conversationDatabase: typeof dbConfigSchema;
   runtimeStateDatabase: typeof dbConfigSchema;
+  ownerModels: z.ZodOptional<typeof modelPolicySchema>;
   embeddingDatabase: typeof dbConfigSchema;
   ai: z.ZodObject<{
     providerKeys: z.ZodDefault<typeof providerKeysSchema>;
@@ -133,6 +135,7 @@ export const shellConfigSchema: z.ZodObject<{
     .prefault({}),
   conversationDatabase: dbConfigSchema,
   runtimeStateDatabase: dbConfigSchema,
+  ownerModels: modelPolicySchema.optional(),
   embeddingDatabase: dbConfigSchema,
 
   ai: z
@@ -255,6 +258,8 @@ export type ShellConfig = Omit<
   profile?: AnchorProfile;
   agentInstructions?: string[];
   evalHandlerRegistry?: IEvalHandlerRegistry;
+  /** A key delegated to a non-image role must not activate the implicit image model. */
+  disableDefaultImageModel?: boolean;
   entityDisplay?: Record<string, EntityDisplayEntry>;
 };
 

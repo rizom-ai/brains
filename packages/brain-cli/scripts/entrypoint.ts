@@ -113,7 +113,7 @@ setBootFn(async (cwd, definition, flags): Promise<BootedBrain | void> => {
 
   if (flags.operation === "migrate") {
     const app = App.create(config);
-    await app.migrate();
+    await app.migrate({ activateModels: true });
     return;
   }
 

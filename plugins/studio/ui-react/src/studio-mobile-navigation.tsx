@@ -135,9 +135,10 @@ export function MobileNavigation(props: MobileNavigationProps): ReactElement {
       area: "brain" as const,
       label: "Brain",
       options: [
-        ...brainTypeGroups.flatMap((group) =>
-          group.types.map(mobileTypeOption),
-        ),
+        ...brainTypeGroups.flatMap((group) => [
+          ...(group.workspaces ?? []).map(mobileWorkspaceOption),
+          ...group.types.map(mobileTypeOption),
+        ]),
         ...brainWorkspaces.map(mobileWorkspaceOption),
       ],
     },

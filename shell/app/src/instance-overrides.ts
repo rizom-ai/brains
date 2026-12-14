@@ -6,6 +6,7 @@ import {
 } from "@brains/templates";
 import { z } from "@brains/utils/zod";
 import { brainAnchorConfigKindSchema } from "./brain-definition";
+import { modelPolicySchema } from "@brains/contracts/owner-models";
 import { reasoningEffortSchema } from "@brains/contracts";
 import {
   httpSettingsSchema,
@@ -96,6 +97,7 @@ type InstanceOverridesSchema = z.ZodObject<
     >;
     model: z.ZodOptional<z.ZodString>;
     embeddingModel: z.ZodOptional<z.ZodString>;
+    ownerModels: z.ZodOptional<typeof modelPolicySchema>;
     answerModel: z.ZodOptional<z.ZodString>;
     visionModel: z.ZodOptional<z.ZodString>;
     imageModel: z.ZodOptional<z.ZodString>;
@@ -219,6 +221,7 @@ const instanceOverridesSchema: InstanceOverridesSchema = z.strictObject({
 
   /** Embedding model, e.g. "openai:text-embedding-3-large". Changing it rebuilds the semantic index. */
   embeddingModel: z.string().optional(),
+  ownerModels: modelPolicySchema.optional(),
 
   /** A `local:` model that answers tool results while `model` chooses tools. */
   answerModel: z.string().optional(),

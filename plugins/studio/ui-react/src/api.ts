@@ -55,6 +55,7 @@ import type {
   STUDIO_ACCOUNT_WORKSPACE_RENDERER,
   STUDIO_CONNECTIONS_RENDERER,
   STUDIO_CAPABILITIES_RENDERER,
+  STUDIO_MODELS_RENDERER,
 } from "../../src/account-workspace";
 import type { STUDIO_CHAT_WORKSPACE_RENDERER } from "../../src/chat-workspace";
 import { parseStudioHome, type StudioHome } from "../../src/home-contract";
@@ -77,6 +78,7 @@ export interface StudioWorkspaceInfo extends Omit<
     | StudioWorkspaceDescriptor["rendererName"]
     | typeof STUDIO_CONNECTIONS_RENDERER
     | typeof STUDIO_CAPABILITIES_RENDERER
+    | typeof STUDIO_MODELS_RENDERER
     | typeof STUDIO_ACCOUNT_WORKSPACE_RENDERER
     | typeof STUDIO_CHAT_WORKSPACE_RENDERER;
   chatApiPath?: string;

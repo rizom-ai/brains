@@ -172,9 +172,40 @@ reasoningEffort: low
 
 An explicit `provider:` prefix selects the provider; a bare name is matched to one. Supported providers are `anthropic`, `openai`, `google` and `local` (the model runtime, below); any other prefix fails config validation.
 
+### `ownerModels`
+
+An optional per-role list of choices an Admin may select in **Studio → Brain → Intelligence → Models**. New non-headless scaffolds include example cloud choices; older installations keep their deployment settings until you add this block and restart. Omit a role to keep it deployment-managed. Use fully qualified model names; provider support and account access still apply.
+
+```yaml
+ownerModels:
+  model:
+    [
+      "openai:gpt-5.4-mini",
+      "anthropic:claude-haiku-4-5-20251001",
+      "google:gemini-2.5-flash",
+      "local:qwen3:14b",
+    ]
+  embeddingModel:
+    [
+      "openai:text-embedding-3-small",
+      "openai:text-embedding-3-large",
+      "local:embeddinggemma-2:270m",
+    ]
+  reasoningEffort: [low, medium, high]
+  answerModel: ["local:qwen3:4b"]
+  visionModel: ["local:gemma3:4b"]
+  imageModel: ["openai:gpt-image-2"]
+```
+
+Keep working deployment defaults and their keys: the Brain must pass startup checks before it can open Studio. The deployment controls `modelRuntime.url` and must provision local models before offering them. The list does not install or download models. **Check local runtime** asks for its model list, not a generation.
+
+For a cloud provider without a deployment key, open **Connections → Add connection → AI providers**. Testing and saving request the provider's model list with the supplied key, without sending Brain content. This checks access to that endpoint, not model availability, quotas or inference. Deployment keys are read-only and take precedence. Selecting a cloud model can send content to that provider and incur charges. Saving a key alone does not select a model. Switch away and restart before pausing or disconnecting a key in use.
+
+Use the same stable `BRAIN_ENCRYPTION_KEY` for all processes. Settings are encrypted, separate from YAML, and staged until the operator stops the Brain and starts it again. A worker-only restart does not apply them. Changing the embedding model requires confirmation and rebuilds the full index; Studio shows progress. Back up the database and key separately. Restore the original policy and key if a saved choice becomes unreadable or is no longer allowed. To recover with deployment defaults, remove `ownerModels` and restart; this can also rebuild the index. It does not forget the encrypted settings, which return if you delegate again.
+
 ### `embeddingModel`
 
-Select the model that builds the semantic index. Defaults to `openai:text-embedding-3-small`; `openai:text-embedding-3-large` and `local:embeddinggemma-2:270m` are also supported, and any other model fails config validation.
+Select the model that builds the semantic index. Defaults to `openai:text-embedding-3-small`; `openai:text-embedding-3-large`, `local:embeddinggemma-2:270m` and `local:nomic-embed-text:v1.5` are also supported, and any other model fails config validation.
 
 ```yaml
 embeddingModel: openai:text-embedding-3-large

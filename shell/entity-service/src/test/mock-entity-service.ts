@@ -254,6 +254,16 @@ export function createMockEntityService(
       Promise.resolve({ rewritten: 0, restated: [] }),
     ),
     isIndexReady: mock(() => true),
+    getIndexReadinessStatus: mock(async () => ({
+      ready: true,
+      degraded: false,
+      activeEmbeddingJobs: 0,
+      missingEmbeddings: 0,
+      staleEmbeddings: 0,
+      failedEmbeddings: 0,
+      embeddableEntities: 0,
+      embeddedEntities: 0,
+    })),
     awaitIndexReady: mock(() =>
       Promise.resolve({
         ready: true,
