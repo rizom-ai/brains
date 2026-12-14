@@ -1,5 +1,27 @@
 # @brains/app
 
+## 0.2.0-alpha.1023
+
+### Patch Changes
+
+- [#1489](https://github.com/rizom-ai/brains/pull/1489) [`46eec78`](https://github.com/rizom-ai/brains/commit/46eec78f15d95e670f33b5970236c292dc768b50) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Choose models by task and connect providers without leaving Studio’s Models page. Review data sharing and search rebuilds before saving. Supervised Brains with `ownerModels.allowRestart` can apply saved changes by restarting web and worker together.
+- Updated dependencies [[`46eec78`](https://github.com/rizom-ai/brains/commit/46eec78f15d95e670f33b5970236c292dc768b50)]:
+  - @brains/core@0.2.0-alpha.1023
+  - @brains/contracts@0.2.0-alpha.1023
+  - @brains/chat-repl@0.2.0-alpha.1023
+  - @brains/sdk@0.2.0-alpha.1023
+  - @brains/site-composition@0.2.0-alpha.1023
+  - @brains/conversation-service@0.2.0-alpha.1023
+  - @brains/entity-service@0.2.0-alpha.1023
+  - @brains/job-queue@0.2.0-alpha.1023
+  - @brains/mcp-service@0.2.0-alpha.1023
+  - @brains/messaging-service@0.2.0-alpha.1023
+  - @brains/plugins@0.2.0-alpha.1023
+  - @brains/templates@0.2.0-alpha.1023
+  - @brains/theme-base@0.2.0-alpha.1023
+  - @brains/utils@0.2.0-alpha.1023
+  - @brains/runtime-state@0.2.0-alpha.1023
+
 ## 0.2.0-alpha.1022
 
 ### Patch Changes
