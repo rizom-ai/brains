@@ -125,7 +125,7 @@ function mark(...classes: string[]): Mark {
   };
 }
 
-type Parts = Record<"line" | "done" | "open" | "go" | "undo", Mark>;
+type Parts = Record<"line" | "done" | "acts" | "open" | "go" | "undo", Mark>;
 type Marks = (parts: Parts, done: boolean) => void;
 
 describe("the card and the sheet once a deck is tidied", () => {
@@ -133,6 +133,7 @@ describe("the card and the sheet once a deck is tidied", () => {
   const parts = (): Parts => ({
     line: mark(),
     done: Object.assign(mark(), { hidden: true }),
+    acts: mark(),
     open: mark("ps-btn", "ps-btn--primary", "ps-import-offer__tidy"),
     go: mark("ps-btn", "ps-btn--primary", "ps-btn--big"),
     undo: Object.assign(mark("ps-btn", "ps-btn--secondary"), { hidden: true }),
@@ -143,6 +144,8 @@ describe("the card and the sheet once a deck is tidied", () => {
     tidyMarks(tidied, true);
     expect(tidied.line.hidden).toBe(true);
     expect(tidied.done.hidden).toBe(false);
+    // The card offers Tidy it into layers no more: Tidied, Put mine back is all it says.
+    expect(tidied.acts.hidden).toBe(true);
     expect(tidied.open.classes.has("ps-btn--primary")).toBe(false);
     expect(tidied.open.classes.has("ps-import-offer__tidy")).toBe(false);
     expect(tidied.open.classes.has("ps-btn--quiet")).toBe(true);
@@ -157,6 +160,7 @@ describe("the card and the sheet once a deck is tidied", () => {
     tidyMarks(back, false);
     expect(back.line.hidden).toBe(false);
     expect(back.done.hidden).toBe(true);
+    expect(back.acts.hidden).toBe(false);
     expect(back.open.classes.has("ps-btn--primary")).toBe(true);
     expect(back.go.classes.has("ps-btn--primary")).toBe(true);
     expect(back.undo.hidden).toBe(true);
