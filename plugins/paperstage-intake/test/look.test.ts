@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { formDefinitionSchema } from "@brains/forms";
-import { renderEditor } from "../src/editor";
+import { EDITOR_SCRIPT, renderEditor } from "../src/editor";
 import { PASTE_FORM } from "../src";
 import { PAPER_CSS } from "../src/paper";
 
@@ -129,6 +129,31 @@ describe("Motion, in the editor", () => {
       )?.[1] ?? "";
     expect(reduced).toContain(
       ".ps-editor__frame :is(.ps-editor__pictures, .ps-editor__menu, .ps-editor__inspector) { animation: none; }",
+    );
+  });
+});
+
+describe("small things in the editor", () => {
+  it("rings the outline's field when it has the focus", () => {
+    expect(editor()).toMatch(
+      /\.ps-editor__write textarea:focus-visible \{[^}]*outline: 2px solid/,
+    );
+  });
+
+  it("brings a drawing's notice into view in the pictures sheet", () => {
+    const note = EDITOR_SCRIPT.slice(
+      EDITOR_SCRIPT.indexOf("const note = (say) =>"),
+    );
+    expect(note.slice(0, 400)).toContain(
+      'scrollIntoView({ block: "nearest" })',
+    );
+  });
+});
+
+describe("a popover on a wide screen", () => {
+  it("ends above the bottom of the screen however much it grows, and scrolls", () => {
+    expect(editor()).toContain(
+      "max-height: calc(100% - var(--ps-pop-y, 5rem) - 1rem)",
     );
   });
 });

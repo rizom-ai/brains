@@ -14,6 +14,7 @@ interface Logic {
     doing: "Drawing" | "Writing",
     since: number,
     now: number,
+    about?: string,
   ): string;
   stillComing(stored: unknown, now: number): Pending[];
   comingSay(
@@ -48,6 +49,30 @@ describe("what the page says while a drawing or an outline is on its way", () =>
     expect(logic.waitSay({ status: "writing" }, "Writing", 1_000, 83_000)).toBe(
       "Writing… 1:22. This takes about a minute.",
     );
+  });
+
+  it("says how long its own kind takes", () => {
+    expect(
+      logic.waitSay(
+        { status: "writing" },
+        "Writing",
+        0,
+        4_000,
+        "about 15 seconds",
+      ),
+    ).toBe("Writing… 0:04. This takes about 15 seconds.");
+  });
+});
+
+describe("Write it, while it writes", () => {
+  it("counts from the moment it is asked, every second, not from the first answer", () => {
+    const ask = EDITOR_SCRIPT.slice(
+      EDITOR_SCRIPT.indexOf("const askWrite = () =>"),
+    );
+    expect(ask.slice(0, 1200)).toContain("startWriteClock()");
+    expect(EDITOR_SCRIPT).toContain("setInterval(tickWriting, 1000)");
+    expect(EDITOR_SCRIPT).not.toContain("Writing… this takes about a minute.");
+    expect(EDITOR_SCRIPT).toContain('"about 15 seconds"');
   });
 });
 
