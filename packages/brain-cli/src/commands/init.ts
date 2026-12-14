@@ -233,6 +233,7 @@ function writeBrainYaml(
   // may stay unset: the brain then logs the setup link and offers manual
   // invitation links instead.
   if (recipe !== "headless") {
+    plugins["chat"] = { ownerDiscord: true };
     plugins["auth-service"] = { setupEmail: "${MAIL_TO}" };
     plugins["notifications"] = {
       defaultRecipient: { type: "email", address: "${MAIL_TO}" },
