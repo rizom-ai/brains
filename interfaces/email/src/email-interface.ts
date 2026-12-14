@@ -25,15 +25,14 @@ import {
   hasMailDelegation,
   ownerManagesMail,
   mailConnection,
-  ownerSmtpSchema,
 } from "./owner-mail";
+import { emailConfigSchema, type EmailConfig } from "./config";
 import { type FetchLike } from "@brains/utils/fetch-like";
 import { z } from "@brains/utils/zod";
 import {
   createInboundEmailClient,
   InboundEmailHold,
   intakeInboundEmail,
-  emailImapConfigSchema,
   type EmailImapConfig,
   type InboundEmailClientFactory,
   type InboundEmailCursor,
@@ -62,59 +61,6 @@ import {
  * itself unhealthy: past it, mail is stuck rather than briefly delayed.
  */
 export const INBOUND_EMAIL_HELD_THRESHOLD_MS: number = 30 * 60_000;
-
-// Unset env vars interpolate to empty strings in brain.yaml; an optional
-// outbound setting left empty means "absent", not invalid — inbound-only
-// postures must still boot.
-const optionalConfigString: z.ZodOptional<
-  z.ZodUnion<
-    [z.ZodPipe<z.ZodString, z.ZodTransform<undefined, string>>, z.ZodString]
-  >
-> = z
-  .string()
-  .max(0)
-  .transform((): undefined => undefined)
-  .or(z.string().min(1))
-  .optional();
-
-type SmtpConfigSchema = z.ZodObject<{
-  host: typeof optionalConfigString;
-  port: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
-  user: typeof optionalConfigString;
-  password: typeof optionalConfigString;
-}>;
-/** The relay an SMTP transport hands mail to. Port 587 takes STARTTLS,
- * which is required; port 465 takes implicit TLS. */
-const smtpConfigSchema: SmtpConfigSchema = z.object({
-  host: optionalConfigString,
-  port: z.coerce.number().int().min(1).max(65_535).default(587),
-  user: optionalConfigString,
-  password: optionalConfigString,
-});
-
-export const emailConfigSchema: z.ZodObject<{
-  ownerResend: z.ZodOptional<z.ZodBoolean>;
-  ownerLettermint: z.ZodOptional<z.ZodBoolean>;
-  ownerSmtp: z.ZodOptional<typeof ownerSmtpSchema>;
-  transport: z.ZodDefault<z.ZodEnum<{ resend: "resend"; smtp: "smtp" }>>;
-  apiKey: typeof optionalConfigString;
-  from: typeof optionalConfigString;
-  smtp: z.ZodOptional<SmtpConfigSchema>;
-  imap: z.ZodOptional<typeof emailImapConfigSchema>;
-}> = z.object({
-  ownerResend: z.boolean().optional(),
-  ownerLettermint: z.boolean().optional(),
-  ownerSmtp: ownerSmtpSchema.optional(),
-  transport: z.enum(["resend", "smtp"]).default("resend"),
-  apiKey: optionalConfigString,
-  /** The address mail is sent from; the brain's name goes before it. */
-  from: optionalConfigString,
-  smtp: smtpConfigSchema.optional(),
-  imap: emailImapConfigSchema.optional(),
-});
-
-export type EmailConfig = z.output<typeof emailConfigSchema>;
-export type EmailConfigInput = z.input<typeof emailConfigSchema>;
 
 const resendEmailResponseSchema: z.ZodObject<
   { id: z.ZodOptional<z.ZodString> },

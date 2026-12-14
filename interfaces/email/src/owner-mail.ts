@@ -10,7 +10,7 @@ import type {
 import type { FetchLike } from "@brains/utils/fetch-like";
 import { sha256Hex } from "@brains/utils/hash";
 import { z } from "@brains/utils/zod";
-import type { EmailConfig } from "./email-interface";
+import { ownerSmtpSchema, type EmailConfig } from "./config";
 import { smtpOptions, type SmtpTransportFactory } from "./smtp";
 
 const resendKey = z
@@ -24,18 +24,7 @@ const login = z
   .min(1)
   .max(1024)
   .regex(/^[^\r\n\0]+$/);
-export const ownerSmtpSchema: z.ZodObject<
-  {
-    host: z.ZodPipe<z.ZodString, z.ZodCustomStringFormat<"hostname">>;
-    port: z.ZodDefault<
-      z.ZodUnion<readonly [z.ZodLiteral<465>, z.ZodLiteral<587>]>
-    >;
-  },
-  z.core.$strict
-> = z.strictObject({
-  host: z.string().trim().toLowerCase().pipe(z.hostname()),
-  port: z.union([z.literal(465), z.literal(587)]).default(587),
-});
+
 const sender = z.email().max(254);
 const settings = z.union([
   // Existing encrypted Resend records have no provider tag.
