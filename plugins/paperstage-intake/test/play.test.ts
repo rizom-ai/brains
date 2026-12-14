@@ -108,6 +108,35 @@ describe("Play in the editor", () => {
     expect(() => new Function(EDITOR_SCRIPT)).not.toThrow();
   });
 
+  it("settles a later Play entry before measuring its threads, leaving the opening animated", () => {
+    const start = EDITOR_SCRIPT.indexOf("const settleStage =");
+    const end = EDITOR_SCRIPT.indexOf(
+      "afterInspect.push(settleHandles)",
+      start,
+    );
+    const run = new Function(
+      "p",
+      `${EDITOR_SCRIPT.slice(start, end)}; settleStage(p);`,
+    );
+    const calls: string[] = [];
+    const animation = (name: string, endTime: number): object => ({
+      playState: "running",
+      effect: { getComputedTiming: () => ({ endTime }) },
+      finish: () => calls.push(name),
+    });
+    run({
+      root: {
+        getAnimations: () => [
+          animation("entrance", 940),
+          animation("loop", Infinity),
+        ],
+      },
+      routeThreads: () => calls.push("threads"),
+    });
+    expect(calls).toEqual(["entrance", "threads"]);
+    expect(PLAY_SCRIPT).toContain("if (p.position > 0) settleStage(p)");
+  });
+
   it("keeps a delayed preview from replacing the active player after typing", () => {
     const start = EDITOR_SCRIPT.indexOf("const play = () => {");
     const end = EDITOR_SCRIPT.indexOf("const effects =", start);

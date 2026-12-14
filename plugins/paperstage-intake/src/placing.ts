@@ -73,11 +73,12 @@ export const PLACING_SCRIPT: string = String.raw`
   };
   // Remounting after every edit must not replay a set's opening animation
   // or measure threads against a half-entered cutout. Step and Play still animate.
-  const settleStage = () => {
-    for (const a of stage.getAnimations({ subtree: true })) {
+  const settleStage = (p = player()) => {
+    if (!p) return;
+    for (const a of p.root.getAnimations({ subtree: true })) {
       if (a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime)) a.finish();
     }
-    player()?.routeThreads();
+    p.routeThreads();
   };
   afterInspect.push(settleHandles);
   afterPlay.push(() => {
