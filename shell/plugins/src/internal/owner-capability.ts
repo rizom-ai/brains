@@ -1,10 +1,8 @@
 import {
   automationPolicySchema,
   capabilityChangeSchema,
-  capabilityPath,
   capabilityViewSchema,
   type AutomationPolicy,
-  type CapabilityId,
   type CapabilityView,
 } from "@brains/contracts/owner-capability";
 import type { ServiceRuntime } from "../service/service-runtime";
@@ -12,8 +10,10 @@ import type { WebRouteDefinition } from "../types/web-routes";
 import { ownerRoutes } from "./owner-connection";
 import { hasOwnerSetting } from "./owner-setting";
 
+import type { CapabilityType } from "@brains/contracts/owner-connection";
+
 interface Options {
-  id: CapabilityId;
+  surface: CapabilityType;
   /** Absence retains deployment authority, including when the Brain has an older saved switch. */
   policy: AutomationPolicy | undefined;
   scope: string;
@@ -30,7 +30,8 @@ export function ownerCapability(
   runtime: Pick<ServiceRuntime, "ownerSetting" | "auth" | "classRuntimeState">,
   options: Options,
 ): OwnerCapability {
-  const { policy, id, scope, prerequisite, allowed = true } = options;
+  const { policy, surface, scope, prerequisite, allowed = true } = options;
+  const { id } = surface;
   const key = `capability.${id}`;
   const store =
     policy && allowed
@@ -69,8 +70,7 @@ export function ownerCapability(
     },
     routes: (): WebRouteDefinition[] => {
       if (!policy) return [];
-      const path = capabilityPath(id);
-      return ownerRoutes(runtime, path, async (actor, request) => {
+      return ownerRoutes(runtime, surface, async (actor, request) => {
         const headers = { "Cache-Control": "no-store" };
         const fail = (status: number): Response =>
           Response.json(
@@ -97,11 +97,7 @@ export function ownerCapability(
         return Response.json(capabilityViewSchema.parse(await view()), {
           headers,
         });
-      }).map((route) =>
-        route.method === "GET"
-          ? { ...route, role: `capability-${id}` as const }
-          : route,
-      );
+      });
     },
   };
 }

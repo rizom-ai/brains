@@ -61,6 +61,7 @@ export {
 export {
   internalFullScope,
   OwnerConnection,
+  ownerRoutes,
   ownerCapability,
   type OwnerCapability,
 } from "@brains/plugins";

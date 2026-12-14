@@ -15,6 +15,8 @@ import {
   type MatrixChatAdapterConfig,
   type SlackChatAdapterConfig,
 } from "./config";
+import { matrixType, slackType } from "./connection-types";
+import type { ConnectionDetails } from "@brains/contracts/owner-connection";
 import { MatrixDelivery } from "./matrix-delivery";
 
 const options = {
@@ -255,19 +257,15 @@ export class ChatSlot<T> {
 function describe(
   adapter: MatrixChatAdapterConfig | OwnerSlack["adapter"],
   identity: string,
-): {
-  identity: string;
-  channels: string[];
-  requireMention: boolean;
-  allowDMs: boolean;
-  captureUrls: boolean;
-} {
+): ConnectionDetails {
   return {
     identity,
-    channels: adapter.allowedChannels,
-    requireMention: adapter.requireMention,
-    allowDMs: adapter.allowDMs,
-    captureUrls: adapter.captureUrls,
+    values: {
+      allowedChannels: adapter.allowedChannels,
+      requireMention: adapter.requireMention,
+      allowDMs: adapter.allowDMs,
+      captureUrls: adapter.captureUrls,
+    },
   };
 }
 function matrixConnection(
@@ -278,7 +276,7 @@ function matrixConnection(
 ): OwnerConnection<MatrixChatAdapterConfig, z.output<typeof matrixInput>> {
   const policy = config.ownerMatrix;
   return new OwnerConnection(runtime, {
-    id: "matrix",
+    surface: matrixType,
     delegated: Boolean(policy && !config.adapters.matrix),
     prerequisite: policy ? `${policy.userId} at ${policy.baseUrl}` : undefined,
     input: matrixInput,
@@ -360,7 +358,7 @@ export function chatConnections(
   if (config.ownerSlack)
     connections.push(
       new OwnerConnection(runtime, {
-        id: "slack",
+        surface: slackType,
         delegated: !config.adapters.slack,
         input: slackInput,
         schema: slackSchema,

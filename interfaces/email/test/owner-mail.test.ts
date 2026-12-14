@@ -57,7 +57,12 @@ it("reads active mail credentials per delivery and never sends a verification em
           origin: "https://brain.test",
           "content-type": "application/json",
         },
-        body: JSON.stringify({ action, revision, input }),
+        body: JSON.stringify({
+          action,
+          revision,
+          input,
+          instanceId: revision ? "primary" : undefined,
+        }),
       }),
       { remoteAddress: "127.0.0.1" },
     );

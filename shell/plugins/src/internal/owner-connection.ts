@@ -3,7 +3,9 @@ import {
   connectionViewSchema,
   connectionChangeSchema,
   type ConnectionDetails,
-  type ConnectionId,
+  type ConnectionType,
+  type OwnerSurface,
+  ownerSurfaceSchema,
   type ConnectionView,
 } from "@brains/contracts/owner-connection";
 import { z } from "@brains/utils/zod";
@@ -14,7 +16,12 @@ import {
   issuerFromRequest,
   requireSameOriginJson,
 } from "../http/same-origin";
-import type { WebRouteDefinition } from "../types/web-routes";
+import type {
+  WebRouteDefinition,
+  RegisteredWebRoute,
+  WebRouteHandler,
+} from "../types/web-routes";
+import { capabilityPath } from "@brains/contracts/owner-capability";
 import type { OpenOwnerSetting, OwnerSnapshot } from "./owner-setting";
 
 interface Runtime {
@@ -22,7 +29,7 @@ interface Runtime {
   auth(): AuthBackend | undefined;
 }
 interface ConnectionSpec<T, I> {
-  id: ConnectionId;
+  surface: ConnectionType;
   delegated: boolean;
   /** Supplied by the operator, never a credential or a browser-defined destination. */
   prerequisite?: string | undefined;
@@ -32,7 +39,6 @@ interface ConnectionSpec<T, I> {
   describe(value: T): ConnectionDetails;
   /** Only listeners have an in-process lifecycle. Delivery reads durable state on every use. */
   listener?: { apply(value: T | null): Promise<void>; running(): boolean };
-  initial?: T;
 }
 interface Stored<T> {
   config: T;
@@ -46,14 +52,47 @@ function error(message: string, status: number): Response {
   );
 }
 
+// Only paired, host-created handlers on the same plugin can advertise a form.
+// A public route, workspace, or lookalike path alone cannot collect credentials.
+const declarations = new WeakMap<
+  WebRouteHandler,
+  { surface: OwnerSurface; path: string; post: WebRouteHandler }
+>();
+export function ownerSurfaces(
+  routes: readonly RegisteredWebRoute[],
+): OwnerSurface[] {
+  const result: OwnerSurface[] = [];
+  for (const { pluginId, definition, fullPath } of routes) {
+    const pair = declarations.get(definition.handler);
+    if (!pair || definition.method !== "GET" || pair.path !== fullPath)
+      continue;
+    if (
+      routes.some(
+        (r) =>
+          r.pluginId === pluginId &&
+          r.fullPath === fullPath &&
+          r.definition.method === "POST" &&
+          r.definition.handler === pair.post,
+      )
+    )
+      result.push(pair.surface);
+  }
+  return result;
+}
+
 /** The only mutation surface for shared credentials is an authenticated browser.
  * Keep validation, transport errors and request bodies out of responses and logs. */
 export function ownerRoutes(
   runtime: Pick<Runtime, "auth">,
-  path: string,
+  declaration: OwnerSurface,
   handle: (userId: string, request: Request) => Promise<Response>,
 ): WebRouteDefinition[] {
-  return (["GET", "POST"] as const).map((method) => ({
+  const surface = ownerSurfaceSchema.parse(declaration);
+  const path =
+    surface.kind === "connection"
+      ? connectionPath(surface.id)
+      : capabilityPath(surface.id);
+  const routes = (["GET", "POST"] as const).map((method) => ({
     path,
     method,
     public: true,
@@ -70,7 +109,28 @@ export function ownerRoutes(
           if (!origin.startsWith("https://") && !isLoopbackIssuer(origin))
             return error("Use HTTPS for connections.", 403);
         }
-        return await handle(principal.userId, request);
+        const result = await handle(principal.userId, request);
+        if (!result.ok || surface.kind !== "connection") return result;
+        // No secret or undeclared fields can be round-tripped as editable defaults.
+        const view = connectionViewSchema.parse(await result.json());
+        for (const { values } of view.instances) {
+          const variant = surface.variants?.find(
+            (v) => v.id === values["provider"],
+          );
+          const allowed = new Set(
+            [...surface.fields, ...(variant?.fields ?? [])]
+              .filter(
+                (field) => field.kind !== "secret" && field.kind !== "password",
+              )
+              .map((field) => field.key),
+          );
+          if (variant) allowed.add("provider");
+          if (Object.keys(values).some((key) => !allowed.has(key)))
+            throw new Error("Unexpected connection fields");
+        }
+        return Response.json(view, {
+          headers: { "Cache-Control": "no-store" },
+        });
       } catch {
         // The outcome may be ambiguous after a provider, storage or activation failure.
         return error(
@@ -80,8 +140,13 @@ export function ownerRoutes(
       }
     },
   }));
+  const [get, post] = routes;
+  if (get && post)
+    declarations.set(get.handler, { surface, path, post: post.handler });
+  return routes;
 }
 
+/** One shared account. Providers with parallel listeners own their collection and use ownerRoutes directly. */
 export class OwnerConnection<T, I> {
   private readonly runtime: Runtime;
   private readonly spec: ConnectionSpec<T, I>;
@@ -92,10 +157,12 @@ export class OwnerConnection<T, I> {
 
   constructor(runtime: Runtime, spec: ConnectionSpec<T, I>) {
     this.runtime = runtime;
+    if (spec.surface.limit !== 1)
+      throw new Error("Single-account connection requires a limit of one");
     this.spec = spec;
     this.store = spec.delegated
       ? runtime.ownerSetting(
-          `connection.${spec.id}`,
+          `connection.${spec.surface.id}`,
           z.strictObject({ config: spec.schema, paused: z.boolean() }),
         )
       : undefined;
@@ -107,8 +174,6 @@ export class OwnerConnection<T, I> {
       value: null,
       history: [],
     };
-    if (!row.revision && this.spec.initial !== undefined && this.store)
-      return { ...row, value: { config: this.spec.initial, paused: false } };
     return row;
   }
 
@@ -159,103 +224,97 @@ export class OwnerConnection<T, I> {
         : !store
           ? "missing-key"
           : "owner",
-      details: value ? spec.describe(value.config) : null,
-      state: !value
-        ? "empty"
-        : value.paused
-          ? "paused"
-          : !spec.listener
-            ? "saved"
-            : this.applied === revision && spec.listener.running()
-              ? "started"
-              : "stopped",
+      instances: value
+        ? [
+            {
+              ...spec.describe(value.config),
+              id: "primary",
+              state: value.paused
+                ? "paused"
+                : !spec.listener
+                  ? "saved"
+                  : this.applied === revision && spec.listener.running()
+                    ? "started"
+                    : "stopped",
+            },
+          ]
+        : [],
       prerequisite: spec.prerequisite,
       verified,
     };
-    return Response.json(connectionViewSchema.parse(body), {
-      headers: { "Cache-Control": "no-store" },
-    });
+    return Response.json(body);
   }
   routes(): WebRouteDefinition[] {
     const { spec } = this;
-    const routes = ownerRoutes(
-      this.runtime,
-      connectionPath(spec.id),
-      async (actor, request) => {
-        const change =
-          request.method === "POST"
-            ? connectionChangeSchema.safeParse(
-                await request.json().catch(() => null),
-              )
-            : undefined;
-        return this.queue.run(async () => {
-          const row = await this.snapshot();
-          if (!change) return this.view(row);
-          if (!change.success) return error("Invalid connection request.", 400);
-          if (!this.store || (spec.listener && !this.serving))
-            return error("This connection cannot be changed here.", 403);
-          const input = change.data;
-          const conflict = (): Response =>
-            error("Connection changed. Reload before editing.", 409);
-          if (row.revision !== input.revision) return conflict();
-          let next: Stored<T> | null;
-          if ("input" in input) {
-            const parsed = spec.input.safeParse(input.input);
-            if (!parsed.success)
-              return error("Check the fields and try again.", 400);
-            let config: T;
-            try {
-              config = spec.schema.parse(
-                await spec.prepare(parsed.data, row.value?.config ?? null),
-              );
-            } catch {
-              return error(
-                "Could not verify these settings. Check credentials, identity and permissions.",
-                422,
-              );
-            }
-            if (input.action === "test")
-              return this.view(row, spec.describe(config).identity);
-            next = { config, paused: row.value?.paused ?? false };
-          } else {
-            if (
-              !row.value ||
-              (spec.initial !== undefined && input.action === "disconnect")
+    return ownerRoutes(this.runtime, spec.surface, async (actor, request) => {
+      const change =
+        request.method === "POST"
+          ? connectionChangeSchema.safeParse(
+              await request.json().catch(() => null),
             )
-              return conflict();
-            next =
-              input.action === "disconnect"
-                ? null
-                : { ...row.value, paused: input.action === "pause" };
-          }
-          const saved = await this.store.replace(row.revision, actor, next);
-          if (!saved) return conflict();
+          : undefined;
+      return this.queue.run(async () => {
+        const row = await this.snapshot();
+        if (!change) return this.view(row);
+        if (!change.success) return error("Invalid connection request.", 400);
+        if (!this.store || (spec.listener && !this.serving))
+          return error("This connection cannot be changed here.", 403);
+        const input = change.data;
+        const conflict = (): Response =>
+          error("Connection changed. Reload before editing.", 409);
+        if (
+          row.revision !== input.revision ||
+          input.instanceId !== (row.value ? "primary" : undefined)
+        )
+          return conflict();
+        let next: Stored<T> | null;
+        if ("input" in input) {
+          const parsed = spec.input.safeParse(input.input);
+          if (!parsed.success)
+            return error("Check the fields and try again.", 400);
+          let config: T;
           try {
-            await this.apply(saved);
+            config = spec.schema.parse(
+              await spec.prepare(parsed.data, row.value?.config ?? null),
+            );
           } catch {
-            // Never resurrect a paused or removed connection. Roll back a failed
-            // activation only if this write still owns the latest revision.
-            if (next && !next.paused) {
-              const restored = await this.store.replace(
-                saved.revision,
-                actor,
-                row.value,
-              );
-              if (restored) await this.apply(restored);
-            }
             return error(
-              "Could not apply the connection. Reload to check the current settings.",
-              503,
+              "Could not verify these settings. Check credentials, identity and permissions.",
+              422,
             );
           }
-          return this.view(saved);
-        });
-      },
-    );
-    return routes.map((route) =>
-      route.method === "GET"
-        ? { ...route, role: `connection-${spec.id}` as const }
-        : route,
-    );
+          if (input.action === "test")
+            return this.view(row, spec.describe(config).identity);
+          next = { config, paused: row.value?.paused ?? false };
+        } else {
+          if (!row.value) return conflict();
+          next =
+            input.action === "disconnect"
+              ? null
+              : { ...row.value, paused: input.action === "pause" };
+        }
+        const saved = await this.store.replace(row.revision, actor, next);
+        if (!saved) return conflict();
+        try {
+          await this.apply(saved);
+        } catch {
+          // Never resurrect a paused or removed connection. Roll back a failed
+          // activation only if this write still owns the latest revision.
+          if (next && !next.paused) {
+            const restored = await this.store.replace(
+              saved.revision,
+              actor,
+              row.value,
+            );
+            if (restored) await this.apply(restored);
+          }
+          return error(
+            "Could not apply the connection. Reload to check the current settings.",
+            503,
+          );
+        }
+        return this.view(saved);
+      });
+    });
   }
 }

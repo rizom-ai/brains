@@ -101,7 +101,7 @@ export class ChatSdkAppHost {
   }
 
   getWebRoutes(
-    ownerDiscord?: () => ChatSdkApp | undefined,
+    ownerDiscord?: (request: Request) => Promise<ChatSdkApp | undefined>,
   ): WebRouteDefinition[] {
     return [
       {
@@ -109,7 +109,7 @@ export class ChatSdkAppHost {
         method: "POST",
         public: true,
         handler: async (request: Request): Promise<Response> => {
-          const app = ownerDiscord?.() ?? this.app;
+          const app = (await ownerDiscord?.(request)) ?? this.app;
           if (!app?.webhooks?.discord) {
             return new Response("Discord chat webhook not configured", {
               status: 404,

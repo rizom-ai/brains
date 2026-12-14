@@ -60,7 +60,16 @@ const memoryService = withJobHandlers<
       const { ownerAutomation, memoryVisibility, captureInsights } =
         setupContext.config;
       const gate = ownerCapability(runtime, {
-        id: "channel-pickup",
+        surface: {
+          kind: "capability",
+          id: "channel-pickup",
+          title: "Shared space memory",
+          group: "Memory",
+          description:
+            "Pick up decisions and action items from shared conversations.",
+          resume:
+            "Chat recording and pending notices continue while paused. The next message or catch-up can include messages from the pause.",
+        },
         policy: ownerAutomation,
         scope: `New items are ${memoryVisibility}. ${captureInsights ? "Includes insights." : "Insights are off."}`,
         prerequisite:

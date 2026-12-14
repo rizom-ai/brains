@@ -4,6 +4,7 @@ import type { ChatThread } from "./types";
 const DEFAULT_TTL_MS = 60 * 60 * 1000;
 
 interface ThreadEntry {
+  owner: string | undefined;
   expiresAt: number;
   thread: ChatThread;
 }
@@ -20,10 +21,24 @@ export class ThreadRegistry {
     this.ttlMs = ttlMs;
   }
 
-  set(thread: ChatThread): void {
+  ownerOf(id: string): string | undefined {
+    return this.threads.get(id)?.owner;
+  }
+
+  clearOwner(owner: string): void {
+    for (const [id, entry] of this.threads)
+      if (entry.owner === owner) {
+        this.threads.delete(id);
+        for (const key of this.sentMessages.keys())
+          if (key.startsWith(`${id}:`)) this.sentMessages.delete(key);
+      }
+  }
+
+  set(thread: ChatThread, owner?: string): void {
     this.cleanup();
     this.threads.set(thread.id, {
       thread,
+      owner,
       expiresAt: Date.now() + this.ttlMs,
     });
   }

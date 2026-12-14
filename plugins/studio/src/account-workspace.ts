@@ -1,11 +1,7 @@
-import {
-  connectionIds,
-  type ConnectionId,
+import type {
+  CapabilityType,
+  ConnectionType,
 } from "@brains/contracts/owner-connection";
-import {
-  capabilityIds,
-  type CapabilityId,
-} from "@brains/contracts/owner-capability";
 import type { StudioContext } from "./studio-context";
 import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 
@@ -44,8 +40,8 @@ interface StudioPrivateWorkspaceDescriptor extends Omit<
   "id" | "rendererName"
 > {
   readonly section: "brain";
-  readonly connections?: readonly (ConnectionId | "discord")[];
-  readonly capabilities?: readonly CapabilityId[];
+  readonly connections?: readonly ConnectionType[];
+  readonly capabilities?: readonly CapabilityType[];
   readonly id:
     | typeof STUDIO_ACCOUNT_WORKSPACE_ID
     | typeof STUDIO_CONNECTIONS_ID
@@ -76,22 +72,17 @@ const permissionRank: Record<UserPermissionLevel, number> = {
   admin: 2,
 };
 
-export function studioConnections(
-  context: StudioContext,
-): (ConnectionId | "discord")[] {
-  return [
-    ...(context.hasPlugin("chat") ? ["discord" as const] : []),
-    ...connectionIds.filter((id) => context.routeByRole(`connection-${id}`)),
-  ];
+export function studioConnections(context: StudioContext): ConnectionType[] {
+  return context.ownerSurfaces().filter((item) => item.kind === "connection");
 }
 
-export function studioCapabilities(context: StudioContext): CapabilityId[] {
-  return capabilityIds.filter((id) => context.routeByRole(`capability-${id}`));
+export function studioCapabilities(context: StudioContext): CapabilityType[] {
+  return context.ownerSurfaces().filter((item) => item.kind === "capability");
 }
 export function listBuiltInStudioWorkspaces(
   permissionLevel: UserPermissionLevel,
-  available: readonly (ConnectionId | "discord")[] = [],
-  capabilities: readonly CapabilityId[] = [],
+  available: readonly ConnectionType[] = [],
+  capabilities: readonly CapabilityType[] = [],
 ): StudioPrivateWorkspaceDescriptor[] {
   if (
     permissionRank[permissionLevel] <

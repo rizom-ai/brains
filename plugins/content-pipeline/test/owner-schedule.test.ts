@@ -33,7 +33,7 @@ it("allows the owner to pause and resume the installed scheduler, never replace 
       .find(
         (route) =>
           route.method === "POST" &&
-          route.path === "/api/connections/publishing",
+          route.path === "/api/capabilities/publishing",
       );
     if (!post) throw new Error("Missing scheduling route");
     const change = async (
@@ -42,7 +42,7 @@ it("allows the owner to pause and resume the installed scheduler, never replace 
       input?: unknown,
     ): Promise<Response> =>
       post.handler(
-        new Request("https://brain.test/api/connections/publishing", {
+        new Request("https://brain.test/api/capabilities/publishing", {
           method: "POST",
           headers: {
             origin: "https://brain.test",
@@ -55,10 +55,10 @@ it("allows the owner to pause and resume the installed scheduler, never replace 
     expect(scheduler.isRunning()).toBe(true);
     expect((await change("pause", 0)).status).toBe(200);
     expect(scheduler.isRunning()).toBe(false);
-    expect((await change("resume", 0)).status).toBe(409);
+    expect((await change("enable", 0)).status).toBe(409);
     expect((await change("save", 1, { enabled: true })).status).toBe(400);
     expect(scheduler.isRunning()).toBe(false);
-    expect((await change("resume", 1)).status).toBe(200);
+    expect((await change("enable", 1)).status).toBe(200);
     expect(scheduler.isRunning()).toBe(true);
   } finally {
     await harness.reset();

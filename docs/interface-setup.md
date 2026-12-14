@@ -266,7 +266,7 @@ On **Studio → Brain → Connections**, admins can manage the shared connection
 
 New web-enabled instances delegate Discord, Slack Socket Mode and outgoing Resend mail. Existing installations opt in under `plugins` in `brain.yaml` and restart once. [Delegation settings](../packages/brain-cli/docs/brain-yaml-reference.md#owner-delegation) do not install plugins, change permissions or override deployment credentials. A deployment override can mask a saved connection; disconnect before a permanent handover. Do not point two web listeners at one bot. Workers read active delivery settings when sending, never start listeners.
 
-**Test connection** checks access without saving or sending messages. **Save** checks again. Leave credentials blank on edits to keep them. A pause prevents new activity but retains settings; already admitted work can finish and queued deliveries may fail or retry. Save while paused to rotate credentials without resuming. **Disconnect** forgets credentials here, not at the provider. Existing conversations and content stay. Revoke credentials at the provider when retiring a bot. Delivery still depends on provider permissions, event subscriptions and availability.
+Use **Add connection** to see installed services, setup requirements and account limits. Select **Manage** on an existing account to change it. **Test connection** checks access without saving or sending messages. Review the verified identity and access, then **Connect** or **Save changes** to check again and apply. Leave credentials blank on edits to keep them. A pause prevents new activity but retains settings; already admitted work can finish and queued deliveries may fail or retry. Save while paused to rotate credentials without resuming. **Disconnect** forgets credentials here, not at the provider. Existing conversations and content stay. Revoke credentials at the provider when retiring a bot. Delivery still depends on provider permissions, event subscriptions and availability.
 
 ### Discord adapter
 
@@ -276,10 +276,12 @@ Create a Discord application and bot in the [Discord Developer Portal](https://d
 
 On a new web-enabled scaffold, the operator supplies a stable `BRAIN_ENCRYPTION_KEY` (at least 32 characters of high-entropy secret material). Keep this key outside the content repository and back it up separately from the runtime database. On an existing installation also enable `plugins.chat.ownerDiscord: true` and restart. This requires the `chat` interface, Studio and authentication. It does not install code.
 
-1. As an admin, open **Studio → Brain → Connections**. Use HTTPS or local loopback. Enter the bot token here, never in conversation.
+1. As an admin, open **Studio → Brain → Connections → Add connection** and choose **Discord**. Give the connection a recognizable name. Use HTTPS or local loopback. Enter the bot token here, never in conversation.
 2. Add one to twenty text or announcement channel IDs. Use Discord's Developer Mode to copy IDs. DMs and background link capture start off. Mentions and threaded replies start on. `spaces` can still record messages independently of replies.
 3. **Test connection** reads the application and channels from Discord without saving or sending a message. **Connect Discord** repeats the check, stores the encrypted settings and starts the listener. Mention the bot in a selected channel to check actual delivery. A running listener is not a delivery receipt.
 4. Change options and save, leaving the token blank to keep it, or paste a replacement for the same application. **Disconnect** stops the listener and clears the saved connection. It does not revoke the token at Discord or erase existing knowledge. Disconnect before switching bots or transferring management to the deployment.
+
+You can add up to ten Discord connections. Each needs a distinct Discord application and its own channel list. To add channels to the same bot, use **Manage** instead. Paused connections keep their bot and channels reserved. Pausing, rotating or disconnecting one bot does not restart the others. Slack, Matrix, outgoing email and newsletter delivery each have one shared account per Brain.
 
 An operator-configured Discord adapter takes precedence and is read-only in Studio. Removing delegation, setting deployment credentials or losing the key does **not** delete the encrypted connection. Restoring delegation with the original key and no operator adapter restores that connection. Use Disconnect first if it must not resume.
 

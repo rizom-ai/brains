@@ -4,437 +4,439 @@ import {
   connectionPath,
   connectionViewSchema,
   type ConnectionChange,
+  type ConnectionType,
+  type ConnectionField,
+  type ConnectionInstance,
   type ConnectionView,
-  type ConnectionId,
 } from "@brains/contracts/owner-connection";
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useRef, useState, type ReactElement } from "react";
 import { useStudioApi } from "./studio-api-context";
 import {
   accountClass as css,
   accountStyles as styles,
 } from "./studio-account.styles";
 
-const labels = {
-  slack: "Slack",
-  matrix: "Matrix",
-  mail: "Outgoing email",
-  newsletter: "Newsletter",
-  publishing: "Publishing schedules",
-};
-const guidance = {
-  slack:
-    "Enable Socket Mode and event subscriptions in your Slack app. Use bot and app tokens from the same app. Invite the bot to each channel. Testing checks both tokens and channel membership, not event delivery.",
-  matrix:
-    "Use the dedicated bot account on the approved homeserver. Join the rooms first. Testing signs in temporarily, checks membership and signs out.",
-  mail: "Use a Resend key with domain read and sending access. Testing checks the sender’s domain without sending mail. Pausing also stops new invitations and notifications by email.",
-  newsletter:
-    "Use a separate newsletter key. Buttondown requires subscriber confirmation. Resend needs a verified sender and segment. Rebuild the site after connecting or pausing to update signup forms.",
-  publishing:
-    "Controls scheduled publishing, queued publication checks and automatic draft generation. Manual publishing remains available. Pausing keeps queued items. Overdue items may run when you resume.",
-};
-const states = {
-  empty: "Not connected",
-  saved: "Saved",
-  started: "Started",
-  paused: "Paused",
-  stopped: "Stopped",
-};
-function status(view: ConnectionView | undefined, error: boolean): string {
-  if (!view) return error ? "Unavailable" : "Loading…";
-  if (view.management === "operator") return "Operator managed";
-  if (view.management === "missing-key") return "Needs encryption key";
-  return states[view.state];
-}
 interface Props {
-  id: ConnectionId;
+  type: ConnectionType;
+  instance: ConnectionInstance | undefined;
   view: ConnectionView;
-  busy: boolean;
-  run: (input: ConnectionChange) => void;
+  onBack(): void;
+  onSaved(view: ConnectionView, message: string): void;
 }
-function Controls({ id, view, busy, run }: Props): ReactElement {
-  const [confirm, setConfirm] = useState<"disconnect" | "pause" | "resume">();
-  const { details, revision } = view;
-  const [provider, setProvider] = useState(details?.provider ?? "buttondown");
-  const [mention, setMention] = useState(details?.requireMention ?? true);
-  const [direct, setDirect] = useState(details?.allowDMs ?? false);
-  const [capture, setCapture] = useState(details?.captureUrls ?? false);
-  const secret = useRef<HTMLInputElement>(null);
-  const app = useRef<HTMLInputElement>(null);
-  const chat = id === "slack" || id === "matrix";
-  const schedule = id === "publishing";
-  const resume = view.state === "paused" || view.state === "stopped";
-  const title = labels[id];
-  const info = css("", styles.intro);
-  const field = css("", styles.field);
-  const caption = css("", styles.formLabel);
-  if (view.management !== "owner")
-    return (
-      <p className={info}>
-        {view.management === "operator"
-          ? "The deployment manages this connection. Studio cannot replace it."
-          : "Ask the operator to configure a stable Brain encryption key."}
-      </p>
-    );
-  if (!window.isSecureContext)
-    return (
-      <p className={info}>
-        Open Studio over HTTPS or localhost to change this connection.
-      </p>
-    );
-  return (
-    <>
-      {view.prerequisite && <p className={info}>{view.prerequisite}</p>}
-      <p className={info}>{guidance[id]}</p>
-      {details && !schedule && <p className={info}>{details.identity}</p>}
-      <form
-        method="post"
-        className={css("", styles.form)}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (busy || schedule) return;
-          const fields = new FormData(event.currentTarget);
-          const get = (key: string): string =>
-            String(fields.get(key) ?? "").trim();
-          const token =
-            id === "matrix"
-              ? secret.current?.value
-              : secret.current?.value.trim();
-          const appToken = app.current?.value.trim();
-          const button =
-            event.nativeEvent instanceof SubmitEvent
-              ? event.nativeEvent.submitter
-              : null;
-          if (!button) return;
-          const input = chat
-            ? {
-                allowedChannels: get("channels")
-                  .split(/[,\s]+/)
-                  .filter(Boolean),
-                requireMention: mention,
-                allowDMs: direct,
-                captureUrls: mention && capture,
-                ...(id === "matrix"
-                  ? { password: token === "" ? undefined : token }
-                  : {
-                      botToken: token === "" ? undefined : token,
-                      appToken: appToken === "" ? undefined : appToken,
-                    }),
-              }
-            : {
-                apiKey: token === "" ? undefined : token,
-                ...(id === "mail"
-                  ? { from: get("sender") }
-                  : {
-                      provider,
-                      ...(provider === "resend"
-                        ? { sender: get("sender"), segment: get("segment") }
-                        : {}),
-                    }),
-              };
-          run({
-            revision,
-            action: button.getAttribute("value") === "test" ? "test" : "save",
-            input,
-          });
-        }}
-      >
-        {id === "newsletter" && (
-          <label className={field}>
-            <span className={caption}>Delivery provider</span>
-            <select
-              value={provider}
-              disabled={busy || !!details}
-              onChange={(event) => setProvider(event.currentTarget.value)}
-            >
-              <option value="buttondown">Buttondown</option>
-              <option value="resend">Resend</option>
-            </select>
-          </label>
-        )}
-        {!schedule && (
-          <label className={field}>
-            <span className={caption}>
-              {id === "matrix"
-                ? "Bot password"
-                : id === "slack"
-                  ? "Bot token (xoxb-)"
-                  : "API key"}
-            </span>
-            <Input
-              key={provider}
-              ref={secret}
-              disabled={busy}
-              type="password"
-              autoComplete="off"
-              required={!details}
-              placeholder={
-                details ? "Leave blank to keep the current credential" : ""
-              }
-            />
-          </label>
-        )}
-        {id === "slack" && (
-          <label className={field}>
-            <span className={caption}>App token (xapp-)</span>
-            <Input
-              ref={app}
-              type="password"
-              autoComplete="off"
-              required={!details}
-              disabled={busy}
-              placeholder={
-                details ? "Leave blank to keep the current token" : ""
-              }
-            />
-          </label>
-        )}
-        {(id === "mail" || (id === "newsletter" && provider === "resend")) && (
-          <label className={field}>
-            <span className={caption}>Sender address</span>
-            <Input
-              name="sender"
-              type="email"
-              defaultValue={details?.sender}
-              required
-              disabled={busy}
-            />
-          </label>
-        )}
-        {id === "newsletter" && provider === "resend" && (
-          <label className={field}>
-            <span className={caption}>Segment ID</span>
-            <Input
-              name="segment"
-              defaultValue={details?.segment}
-              required
-              readOnly={!!details}
-              disabled={busy}
-            />
-          </label>
-        )}
-        {chat && (
-          <>
-            <label className={field}>
-              <span className={caption}>
-                {id === "matrix" ? "Room IDs" : "Channel IDs"} · up to 20,
-                separated by commas
-              </span>
-              <Input
-                name="channels"
-                required
-                disabled={busy}
-                defaultValue={details?.channels?.join(", ")}
-                placeholder={
-                  id === "matrix" ? "!room:example.org" : "C0123456789"
-                }
-              />
-            </label>
-            {(
-              [
-                ["Require a mention", mention, setMention],
-                ["Allow direct messages", direct, setDirect],
-                [
-                  "Capture links without a mention",
-                  mention && capture,
-                  setCapture,
-                ],
-              ] as const
-            ).map(([label, checked, set], index) => (
-              <label className={css("", styles.row)} key={label}>
-                <span className={css("", styles.rowWhat)}>{label}</span>
-                <Switch
-                  className={css("", styles.fixedControl)}
-                  checked={checked}
-                  disabled={busy || (index === 2 && !mention)}
-                  onCheckedChange={set}
-                />
-              </label>
-            ))}
-            <span className={css("", styles.rowDetail)}>
-              Shared spaces can record messages even when replies require a
-              mention. Direct messages are outside the selected rooms.
-            </span>
-          </>
-        )}
-        <div className={css("", styles.actions)}>
-          {!schedule && (
-            <>
-              <Button type="submit" value="save" disabled={busy}>
-                {details ? "Save changes" : "Connect"}
-              </Button>
-              <Button
-                type="submit"
-                value="test"
-                disabled={busy}
-                variant="outline"
-              >
-                Test connection
-              </Button>
-            </>
-          )}
-          {details && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy}
-              onClick={() => setConfirm(resume ? "resume" : "pause")}
-            >
-              {resume ? "Resume" : "Pause"}
-            </Button>
-          )}
-          {details && !schedule && (
-            <Button
-              type="button"
-              variant="link"
-              xstyle={styles.quietDanger}
-              disabled={busy}
-              onClick={() => setConfirm("disconnect")}
-            >
-              Disconnect
-            </Button>
-          )}
-        </div>
-      </form>
-      {confirm && (
-        <ConfirmDialog
-          titleId={`confirm-${id}`}
-          title={`${confirm === "disconnect" ? "Disconnect" : confirm === "pause" ? "Pause" : "Resume"} ${title}?`}
-          mark="!"
-          cancelLabel="Cancel"
-          confirmLabel={
-            confirm === "disconnect"
-              ? "Disconnect"
-              : confirm === "pause"
-                ? "Pause"
-                : "Resume"
-          }
-          pending={busy}
-          onCancel={() => setConfirm(undefined)}
-          onConfirm={() => {
-            run({ revision, action: confirm });
-            setConfirm(undefined);
-          }}
-        >
-          <p>
-            {schedule
-              ? guidance.publishing
-              : confirm === "disconnect"
-                ? "This removes the saved credentials, not provider access or existing content. Revoke access separately with the provider."
-                : confirm === "pause"
-                  ? "This stops new activity but keeps the settings. Work already in progress can finish. Queued deliveries may fail or retry."
-                  : "This reactivates the saved settings. Pending work may run."}
-          </p>
-        </ConfirmDialog>
-      )}
-    </>
-  );
+const labels = { disconnect: "Disconnect", pause: "Pause", resume: "Resume" };
+const consequences = {
+  disconnect:
+    "This removes the saved credentials from this Brain. Existing content stays. Revoke access separately with the provider.",
+  pause:
+    "This stops new activity but keeps your settings. Work already running can finish. Queued deliveries may fail or retry.",
+  resume: "This reactivates the saved settings. Pending work may run.",
+};
+function secret(field: ConnectionField): boolean {
+  return field.kind === "secret" || field.kind === "password";
 }
+const uncertain =
+  "Could not confirm the change. Reload to check the saved settings before trying again.";
+const fieldClass = css("", styles.field);
+const caption = css("", styles.formLabel);
+const detail = css("", styles.rowDetail);
 
-export function ManagedConnection({ id }: { id: ConnectionId }): ReactElement {
+export function ManagedConnection({
+  type,
+  instance,
+  view,
+  onBack,
+  onSaved,
+}: Props): ReactElement {
   const api = useStudioApi();
-  const path = connectionPath(id);
-  const [view, setView] = useState<ConnectionView>();
-  const [message, setMessage] = useState("");
+  const [provider, setProvider] = useState(
+    String(instance?.values["provider"] ?? type.variants?.[0]?.id ?? ""),
+  );
+  const variant = type.variants?.find((option) => option.id === provider);
+  const fields = [...type.fields, ...(variant?.fields ?? [])];
+  const [toggles, setToggles] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
-  useEffect(() => {
-    const controller = new AbortController();
-    void api
-      .fetch(path, {
-        signal: controller.signal,
-        cache: "no-store",
-        redirect: "error",
-      })
-      .then(async (response) => {
-        const current = connectionViewSchema.parse(await response.json());
-        if (!controller.signal.aborted) setView(current);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) {
-          setError(true);
-          setMessage(
-            "Could not read settings. Check the encryption key and reload.",
-          );
-        }
-      });
-    return (): void => controller.abort();
-  }, [api, path]);
-  async function run(input: ConnectionChange): Promise<void> {
+  const [error, setError] = useState("");
+  const [blocked, setBlocked] = useState(false);
+  const [review, setReview] = useState<{
+    identity: string;
+    summary: string[];
+  }>();
+  const [confirm, setConfirm] = useState<keyof typeof labels>();
+  const secrets = useRef(new Map<string, HTMLInputElement>());
+  const resume = instance?.state === "paused" || instance?.state === "stopped";
+  const title = instance?.name ?? type.title;
+  const disabled = busy || blocked;
+  function checked(key: string): boolean {
+    return (
+      toggles[key] ??
+      Boolean(
+        instance?.values[key] ?? fields.find((f) => f.key === key)?.checked,
+      )
+    );
+  }
+  function invalidate(): void {
+    setReview(undefined);
+    if (!blocked) setError("");
+  }
+  async function run(
+    change: ConnectionChange,
+    summary: string[] = [],
+  ): Promise<void> {
+    if (disabled || !window.isSecureContext || view.management !== "owner")
+      return;
     setBusy(true);
-    setError(false);
-    setMessage("Checking…");
+    setError("");
     try {
-      const response = await api.fetch(path, {
+      const response = await api.fetch(connectionPath(type.id), {
         method: "POST",
         mode: "same-origin",
         redirect: "error",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
+        body: JSON.stringify(change),
       });
       if (!response.ok) {
-        setError(true);
-        setMessage(
-          response.status === 409
-            ? "Settings changed. Reload to continue."
-            : response.status === 422
-              ? "Check the credentials, identity and permissions. Disconnect before switching accounts or lists."
-              : response.status === 400
-                ? "Check the fields and try again."
-                : "Could not confirm the change. Reload to check the saved settings.",
-        );
+        setReview(undefined);
+        switch (response.status) {
+          case 400:
+            setError("Check the fields and their required formats.");
+            break;
+          case 412:
+            setError(
+              "Use a different account and channels for each connection. Edit the existing connection to change its settings.",
+            );
+            break;
+          case 422:
+            setError(
+              "Could not verify the account. Check the credentials, access and permissions.",
+            );
+            break;
+          default:
+            setBlocked(true);
+            setError(
+              response.status === 409
+                ? "Another admin changed these settings. Reload before editing."
+                : uncertain,
+            );
+        }
         return;
       }
       const next = connectionViewSchema.parse(await response.json());
-      setView(next);
-      setMessage(
-        input.action === "test"
-          ? `Checked ${next.verified}. No message was sent or settings saved.`
-          : input.action === "disconnect"
-            ? "Disconnected."
-            : next.state === "paused"
-              ? "Paused. Settings retained."
-              : id === "publishing"
-                ? "Schedules resumed."
-                : "Saved. Check delivery separately.",
-      );
+      if (change.action === "test") {
+        if (!next.verified) throw new Error("Missing verification");
+        setReview({ identity: next.verified, summary });
+        return;
+      }
+      for (const input of secrets.current.values()) input.value = "";
+      const message =
+        change.action === "disconnect"
+          ? `${title} disconnected.`
+          : change.action === "pause"
+            ? `${title} paused. Settings retained.`
+            : change.action === "resume"
+              ? `${title} resumed.`
+              : instance?.state === "paused"
+                ? `${title} saved. Still paused.`
+                : `${title} saved. Check delivery separately.`;
+      onSaved(next, [message, type.afterChange].filter(Boolean).join(" "));
     } catch {
-      // Never display provider payloads or automatically retry an ambiguous write.
-      setError(true);
-      setMessage("Could not confirm the change. Reload to check settings.");
+      // A write may have committed. Never retry or render an untrusted provider response.
+      setBlocked(true);
+      setError(uncertain);
     } finally {
       setBusy(false);
+      setConfirm(undefined);
     }
   }
   return (
-    <details className={css("", styles.rows)}>
-      <summary className={css("", styles.disclosure)}>
-        {labels[id]}{" "}
-        <span
-          className={css(
-            "",
-            view?.state === "started" ? styles.here : styles.role,
-          )}
-        >
-          {status(view, error)}
-        </span>
-      </summary>
-      <div className={css("", styles.connectionBody)}>
-        {view && (
-          <Controls
-            id={id}
-            key={view.revision}
-            view={view}
-            busy={busy}
-            run={(input) => void run(input)}
-          />
-        )}
-        <p
-          role="status"
-          className={css("", styles.feedback, error && styles.feedbackError)}
-        >
-          {message}
+    <section className={css("", styles.section)}>
+      <Button variant="link" disabled={busy} onClick={onBack}>
+        ← {instance ? "Connections" : "Add connection"}
+      </Button>
+      {instance && (
+        <p className={css("", styles.note)}>
+          {instance.identity}
+          {instance.state === "paused" ? " · Paused" : ""}
         </p>
-      </div>
-    </details>
+      )}
+      {view.prerequisite && (
+        <p className={css("", styles.note)}>{view.prerequisite}</p>
+      )}
+      <form
+        method="post"
+        autoComplete="off"
+        onInput={invalidate}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (disabled) return;
+          const submitter =
+            event.nativeEvent instanceof SubmitEvent
+              ? event.nativeEvent.submitter
+              : null;
+          const save = review && submitter?.getAttribute("value") === "save";
+          const data = new FormData(event.currentTarget);
+          const input: Record<string, unknown> = {};
+          const summary: string[] = [];
+          const name = String(data.get("_name") ?? "").trim();
+          if (name) summary.push(`Connection: ${name}`);
+          if (variant) {
+            input["provider"] = variant.id;
+            summary.push(`Provider: ${variant.title}`);
+          }
+          for (const field of fields) {
+            const { key, kind, label, enabledBy } = field;
+            if (secret(field)) {
+              const raw = secrets.current.get(key)?.value ?? "";
+              const value = kind === "secret" ? raw.trim() : raw;
+              if (value) input[key] = value;
+            } else if (kind === "toggle") {
+              const value = (!enabledBy || checked(enabledBy)) && checked(key);
+              input[key] = value;
+              summary.push(`${label}: ${value ? "Yes" : "No"}`);
+            } else {
+              const text = String(data.get(key) ?? "").trim();
+              input[key] =
+                kind === "list" ? text.split(/[,\s]+/).filter(Boolean) : text;
+              summary.push(`${label}: ${text}`);
+            }
+          }
+          void run(
+            {
+              action: save ? "save" : "test",
+              instanceId: instance?.id,
+              revision: view.revision,
+              name: name || undefined,
+              input,
+            },
+            summary,
+          );
+        }}
+      >
+        <div hidden={!!review}>
+          <div className={css("", styles.stack)}>
+            <h2 className={css("", styles.subsection, styles.subTitle)}>
+              {instance ? "Edit settings" : "Set up your account"}
+            </h2>
+            <span className={detail}>{type.guidance}</span>
+            {type.limit > 1 && (
+              <label className={fieldClass}>
+                <span className={caption}>Connection name</span>
+                <Input
+                  name="_name"
+                  defaultValue={instance?.name}
+                  maxLength={64}
+                  required
+                  disabled={disabled}
+                  placeholder="A name your team will recognize"
+                />
+              </label>
+            )}
+            {type.variants && (
+              <label className={fieldClass}>
+                <span className={caption}>Delivery provider</span>
+                <select
+                  disabled={disabled || !!instance}
+                  value={provider}
+                  onChange={(event) => {
+                    setProvider(event.currentTarget.value);
+                    setToggles({});
+                    invalidate();
+                  }}
+                >
+                  {type.variants.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {fields
+              .filter((f) => f.kind !== "toggle")
+              .map((field) => {
+                const value = instance?.values[field.key];
+                return (
+                  <label
+                    key={`${provider}-${field.key}`}
+                    className={fieldClass}
+                  >
+                    <span className={caption}>{field.label}</span>
+                    {secret(field) ? (
+                      <Input
+                        type="password"
+                        required={!instance}
+                        autoComplete="off"
+                        disabled={disabled}
+                        placeholder={
+                          instance
+                            ? "Leave blank to keep the current credential"
+                            : undefined
+                        }
+                        ref={(node) => {
+                          if (node) secrets.current.set(field.key, node);
+                          else secrets.current.delete(field.key);
+                        }}
+                      />
+                    ) : (
+                      <Input
+                        name={field.key}
+                        required
+                        disabled={disabled}
+                        readOnly={!!instance && field.fixed}
+                        type={field.kind === "email" ? "email" : "text"}
+                        defaultValue={
+                          Array.isArray(value)
+                            ? value.join(", ")
+                            : String(value ?? "")
+                        }
+                      />
+                    )}
+                    {field.hint && <span className={detail}>{field.hint}</span>}
+                  </label>
+                );
+              })}
+          </div>
+          {fields.some((field) => field.kind === "toggle") && (
+            <div className={css("", styles.rows)}>
+              {fields
+                .filter((f) => f.kind === "toggle")
+                .map((field) => {
+                  const enabled = !field.enabledBy || checked(field.enabledBy);
+                  return (
+                    <label key={field.key} className={css("", styles.row)}>
+                      <span className={css("", styles.rowWhat)}>
+                        <span className={css("", styles.rowName)}>
+                          {field.label}
+                        </span>
+                        {field.hint && (
+                          <span className={detail}>{field.hint}</span>
+                        )}
+                      </span>
+                      <Switch
+                        aria-label={field.label}
+                        className={css("", styles.fixedControl)}
+                        checked={enabled && checked(field.key)}
+                        disabled={!enabled || disabled}
+                        onCheckedChange={(value) => {
+                          invalidate();
+                          setToggles((current) => ({
+                            ...current,
+                            [field.key]: value,
+                          }));
+                        }}
+                      />
+                    </label>
+                  );
+                })}
+            </div>
+          )}
+        </div>
+        {review && (
+          <div role="status" className={css("", styles.rows)}>
+            <h2 className={css("", styles.subTitle)}>Review {type.title}</h2>
+            <p className={css("", styles.intro)}>
+              Checked {review.identity}. Nothing was sent or saved.
+            </p>
+            {review.summary.map((line, index) => (
+              <span className={detail} key={index}>
+                {line}
+              </span>
+            ))}
+            {instance?.state === "paused" && (
+              <p className={detail}>
+                Saving changes won’t resume this connection.
+              </p>
+            )}
+          </div>
+        )}
+        <div className={css("", styles.actions)}>
+          {review ? (
+            <>
+              <Button
+                type="submit"
+                variant="primary"
+                value="save"
+                disabled={disabled}
+              >
+                {instance ? "Save changes" : `Connect ${type.title}`}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={invalidate}
+                disabled={busy}
+              >
+                Back to settings
+              </Button>
+            </>
+          ) : (
+            <Button
+              type="submit"
+              variant="primary"
+              value="test"
+              disabled={disabled}
+            >
+              Test connection
+            </Button>
+          )}
+        </div>
+      </form>
+      {busy && (
+        <p role="status" className={css("", styles.note)}>
+          Checking…
+        </p>
+      )}
+      {error && (
+        <p
+          role="alert"
+          className={css("", styles.feedback, styles.feedbackError)}
+        >
+          {error}
+        </p>
+      )}
+      {instance && !review && (
+        <div className={css("", styles.actions)}>
+          <Button
+            variant="outline"
+            disabled={disabled}
+            onClick={() => setConfirm(resume ? "resume" : "pause")}
+          >
+            {resume ? "Resume" : "Pause"}
+          </Button>
+          <Button
+            variant="link"
+            disabled={disabled}
+            xstyle={styles.quietDanger}
+            onClick={() => setConfirm("disconnect")}
+          >
+            Disconnect
+          </Button>
+        </div>
+      )}
+      {confirm && instance && (
+        <ConfirmDialog
+          titleId="connection-change"
+          title={`${labels[confirm]} ${title}?`}
+          mark="!"
+          confirmLabel={labels[confirm]}
+          cancelLabel="Cancel"
+          pending={busy}
+          onCancel={() => setConfirm(undefined)}
+          onConfirm={() =>
+            void run({
+              revision: view.revision,
+              action: confirm,
+              instanceId: instance.id,
+            })
+          }
+          {...(confirm === "disconnect"
+            ? { confirmVariant: "danger" as const }
+            : {})}
+        >
+          <p>
+            {consequences[confirm]} {type.afterChange}
+          </p>
+        </ConfirmDialog>
+      )}
+    </section>
   );
 }

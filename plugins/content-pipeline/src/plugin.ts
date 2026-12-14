@@ -1,15 +1,14 @@
 import {
   defineServicePlugin,
-  z,
   type ServicePackageDefinition,
 } from "@brains/sdk/services";
 import {
   serviceRuntime,
   withTools,
   withWebRoutes,
-  OwnerConnection,
   type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
+import { ownerSchedule } from "./owner-schedule";
 import { QueueManager } from "./queue-manager";
 import { createPublishingManageTool } from "./tools";
 import { ProviderRegistry } from "./provider-registry";
@@ -40,7 +39,7 @@ export interface ContentPipelineServices {
   readonly publishAssetRegistry: PublishAssetRegistry;
   readonly publishAssetPreflight: PublishAssetPreflight;
   readonly scheduler: ContentScheduler;
-  readonly scheduling?: OwnerConnection<true, never>;
+  readonly scheduling?: ReturnType<typeof ownerSchedule>;
 }
 
 export interface ContentPipelineDeps {
@@ -112,22 +111,7 @@ function setUpContentPipeline(
     logger,
   });
   const scheduling = config.ownerSchedule
-    ? new OwnerConnection<true, never>(runtime, {
-        id: "publishing",
-        delegated: true,
-        initial: true,
-        schema: z.literal(true),
-        input: z.never(),
-        prepare: async () => true as const,
-        describe: (): { identity: string } => ({
-          identity: "Publishing and draft schedules",
-        }),
-        listener: {
-          running: (): boolean => scheduler.isRunning(),
-          apply: async (enabled): Promise<void> =>
-            enabled ? scheduler.start() : scheduler.stop(),
-        },
-      })
+    ? ownerSchedule(runtime, scheduler)
     : undefined;
   const services: ContentPipelineServices = {
     ...(scheduling ? { scheduling } : {}),

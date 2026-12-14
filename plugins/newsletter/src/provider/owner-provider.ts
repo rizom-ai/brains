@@ -98,7 +98,34 @@ export function ownerNewsletterPackage(
             );
       }
       const connection = new OwnerConnection(runtime, {
-        id: "newsletter",
+        surface: {
+          kind: "connection",
+          id: "newsletter",
+          title: "Newsletter",
+          group: "Publishing",
+          description: "Send newsletters through Buttondown or Resend.",
+          guidance:
+            "Use a separate newsletter key. Buttondown requires subscriber confirmation. Resend needs a verified sender and segment. Disconnect before switching providers or lists.",
+          afterChange: "Rebuild the site to update signup forms.",
+          limit: 1,
+          fields: [{ kind: "secret", key: "apiKey", label: "API key" }],
+          variants: [
+            { id: "buttondown", title: "Buttondown", fields: [] },
+            {
+              id: "resend",
+              title: "Resend",
+              fields: [
+                { kind: "email", key: "sender", label: "Sender address" },
+                {
+                  kind: "text",
+                  key: "segment",
+                  label: "Segment ID",
+                  fixed: true,
+                },
+              ],
+            },
+          ],
+        },
         delegated: true,
         schema: settings,
         input,
@@ -109,13 +136,15 @@ export function ownerNewsletterPackage(
           value.provider === "buttondown"
             ? {
                 identity: "Buttondown · double opt-in",
-                provider: value.provider,
+                values: { provider: value.provider },
               }
             : {
                 identity: `Resend · ${value.sender}`,
-                provider: value.provider,
-                segment: value.segment,
-                sender: value.sender,
+                values: {
+                  provider: value.provider,
+                  segment: value.segment,
+                  sender: value.sender,
+                },
               },
         prepare: async (next, old): Promise<z.output<typeof settings>> => {
           // Never reuse a saved credential against a different provider or list.

@@ -14,6 +14,7 @@ import {
   publicSkillsOf,
   sharedUploadsOf,
 } from "../internal/first-party-runtime";
+import { ownerSurfaces } from "../internal/owner-connection";
 import { ownerSettingsFor } from "../internal/owner-setting";
 import { firstPartyStudioOf } from "../operator/studio-workspace-runtime";
 import type { ServicePluginContext } from "./context";
@@ -310,6 +311,7 @@ function operatorBindingOf(
   | "inboxFollowUps"
   | "inboxFollowUpKind"
   | "routeByRole"
+  | "ownerSurfaces"
   | "consoleSurfaces"
   | "endpoint"
   | "interaction"
@@ -338,6 +340,7 @@ function operatorBindingOf(
       context.inboxFollowUps.registerKind(kind);
     },
     routeByRole: (role) => context.webRoutes.findByRole(role),
+    ownerSurfaces: () => ownerSurfaces(context.webRoutes.getRoutes()),
     consoleSurfaces: (options) =>
       deriveConsoleSurfaces(context.webRoutes.getRoutes(), options),
     endpoint: (endpoint): void => {

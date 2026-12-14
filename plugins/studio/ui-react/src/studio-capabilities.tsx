@@ -3,10 +3,10 @@ import { Button, ConfirmDialog } from "@brains/app-ui-react";
 import {
   capabilityPath,
   capabilityViewSchema,
-  type CapabilityId,
   type CapabilityView,
   type CapabilityChange,
 } from "@brains/contracts/owner-capability";
+import type { CapabilityType } from "@brains/contracts/owner-connection";
 import { useState, useEffect, type ReactElement } from "react";
 import { useStudioApi } from "./studio-api-context";
 import {
@@ -16,32 +16,12 @@ import {
 import { StudioPageHead, studioAccessRequirement } from "./studio-page-head";
 import { headStyles } from "./studio-page-head.styles";
 
-const descriptions = {
-  "topic-extraction": {
-    title: "Topic discovery",
-    effect: "Find recurring themes across eligible entries.",
-    resume:
-      "The next eligible edit or restart can catch up on earlier content.",
-  },
-  "faq-capture": {
-    title: "FAQ drafts",
-    effect: "Save reusable answers from public chats as FAQ drafts.",
-    resume:
-      "Only new replies trigger capture. Published answers and duplicate checks stay available while paused.",
-  },
-  "channel-pickup": {
-    title: "Shared space memory",
-    effect: "Pick up decisions and action items from shared conversations.",
-    resume:
-      "Chat recording and pending notices continue while paused. The next message or catch-up can include messages from the pause.",
-  },
-};
 const pause =
   "Work already running can finish. Jobs that start while paused skip this step. No content is deleted.";
-function Capability({ id }: { id: CapabilityId }): ReactElement {
+function Capability({ type }: { type: CapabilityType }): ReactElement {
+  const { id, title, description: effect, resume } = type;
   const api = useStudioApi();
   const path = capabilityPath(id);
-  const { title, effect, resume } = descriptions[id];
   const [view, setView] = useState<CapabilityView>();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -96,7 +76,7 @@ function Capability({ id }: { id: CapabilityId }): ReactElement {
     }
   }
   const action = view?.enabled ? "Pause" : "Enable";
-  const label = `${action} ${id === "faq-capture" ? title : title.toLowerCase()}`;
+  const label = `${action} ${title}`;
   const status = error
     ? "Unknown"
     : !view
@@ -120,7 +100,7 @@ function Capability({ id }: { id: CapabilityId }): ReactElement {
       className={css("", styles.section)}
       aria-labelledby={`title-${id}`}
     >
-      <h2 id={`title-${id}`} className={css("", styles.subTitle)}>
+      <h3 id={`title-${id}`} className={css("", styles.subTitle)}>
         {title}{" "}
         <span
           role="status"
@@ -128,7 +108,7 @@ function Capability({ id }: { id: CapabilityId }): ReactElement {
         >
           {status}
         </span>
-      </h2>
+      </h3>
       <p className={css("", styles.intro)}>
         {effect} {view?.scope}
       </p>
@@ -173,7 +153,7 @@ function Capability({ id }: { id: CapabilityId }): ReactElement {
         >
           <p>
             {view.enabled
-              ? pause
+              ? (type.pause ?? pause)
               : "New work uses the Brain’s configured AI model and can incur charges."}{" "}
             {resume}
           </p>
@@ -183,9 +163,9 @@ function Capability({ id }: { id: CapabilityId }): ReactElement {
   );
 }
 export default function StudioCapabilities({
-  ids,
+  types,
 }: {
-  ids: readonly CapabilityId[];
+  types: readonly CapabilityType[];
 }): ReactElement {
   return (
     <div className={css("", styles.connectionPage, headStyles.inset)}>
@@ -197,8 +177,15 @@ export default function StudioCapabilities({
         }}
         intro="Choose what this Brain does automatically. These controls apply to everyone. They don’t change access or install software."
       />
-      {ids.map((id) => (
-        <Capability id={id} key={id} />
+      {[...new Set(types.map((item) => item.group))].sort().map((group) => (
+        <section key={group} className={css("", styles.section)}>
+          <h2 className={css("", styles.sectionTitle)}>{group}</h2>
+          {types
+            .filter((item) => item.group === group)
+            .map((type) => (
+              <Capability type={type} key={type.id} />
+            ))}
+        </section>
       ))}
     </div>
   );

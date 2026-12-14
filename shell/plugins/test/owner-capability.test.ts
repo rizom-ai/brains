@@ -34,6 +34,14 @@ it("gates web and worker from durable operator-approved policy and never reopens
           : undefined,
     });
     const key = "a".repeat(32);
+    const surface = {
+      kind: "capability",
+      id: "topic-extraction",
+      title: "Topics",
+      group: "Knowledge",
+      description: "Find topics",
+      resume: "Can catch up",
+    } as const;
     const gate = (
       db: RuntimeStateService,
       secret: string | undefined,
@@ -46,7 +54,7 @@ it("gates web and worker from durable operator-approved policy and never reopens
           classRuntimeState: db,
         },
         {
-          id: "topic-extraction",
+          surface,
           policy: "enabled",
           scope: "public",
           ...overrides,
@@ -94,7 +102,11 @@ it("gates web and worker from durable operator-approved policy and never reopens
     expect(await sending.enabled()).toBe(false);
     expect(await lost.enabled()).toBe(false);
     expect(await gate(worker, "w".repeat(32)).enabled()).toBe(false);
-    expect(await gate(worker, key, { id: "faq-capture" }).enabled()).toBe(true);
+    expect(
+      await gate(worker, key, {
+        surface: { ...surface, id: "faq-capture" },
+      }).enabled(),
+    ).toBe(true);
     const operator = gate(worker, key, { policy: undefined });
     expect(operator.routes()).toEqual([]);
     expect(await operator.enabled()).toBe(true);

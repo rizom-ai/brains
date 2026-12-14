@@ -363,7 +363,7 @@ Set the same stable `BRAIN_ENCRYPTION_KEY` in both processes. Without a key, onl
 
 ### `chat.ownerDiscord`
 
-Set to `true` to let admins connect a shared Discord bot under **Studio → Brain → Connections**. New non-headless scaffolds set this flag. It defaults to `false` for existing installations. Select the `chat` interface and configure a stable `BRAIN_ENCRYPTION_KEY` before saving credentials. A configured `plugins.chat.adapters.discord` or the complete Discord environment trio takes precedence over Studio and makes its settings read-only. See [Discord setup](../../../docs/interface-setup.md#studio-managed-bot).
+Set to `true` to let admins add up to ten named Discord bots under **Studio → Brain → Connections**. Each requires a distinct application and separate channels, even while paused. New non-headless scaffolds set this flag. It defaults to `false` for existing installations. Select the `chat` interface and configure a stable `BRAIN_ENCRYPTION_KEY` before saving credentials. A configured `plugins.chat.adapters.discord` or the complete Discord environment trio takes precedence over Studio and makes its settings read-only. See [Discord setup](../../../docs/interface-setup.md#studio-managed-bot).
 
 ### `conversation-memory`
 

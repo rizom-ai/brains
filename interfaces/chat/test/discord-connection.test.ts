@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { createMockAuthBackend } from "@brains/plugins/test";
-import { DISCORD_CONNECTION_PATH } from "@brains/contracts/chat";
+import { connectionPath } from "@brains/contracts/owner-connection";
 import {
   baseDiscordConfig,
   baseSlackConfig,
@@ -26,8 +26,7 @@ const options = {
 const save = {
   action: "save",
   revision: 0,
-  botToken: "synthetic-secret",
-  options,
+  input: { botToken: "synthetic-secret", ...options },
 };
 const auth = createMockAuthBackend({
   resolveSession: async (request) => {
@@ -50,7 +49,7 @@ async function call(
   body?: unknown,
   cookie = "session=admin",
   from = origin,
-  path = DISCORD_CONNECTION_PATH,
+  path = connectionPath("discord"),
 ): Promise<Response> {
   const method = body ? "POST" : "GET";
   const route = plugin
@@ -72,6 +71,7 @@ describe("Studio Discord connection", () => {
     const plugin = createChatPlugin({ ownerDiscord: true });
     await suite.harness.installPlugin(plugin);
     suite.harness.getMockShell().getAuthRegistry().bindBackend(auth);
+    await suite.harness.getMockShell().getDaemonRegistry().startPlugin("chat");
     expect((await call(plugin, undefined, "")).status).toBe(403);
     expect((await call(plugin, save, "session=trusted")).status).toBe(403);
     expect(
@@ -82,7 +82,7 @@ describe("Studio Discord connection", () => {
       (
         await call(plugin, {
           ...save,
-          options: { ...options, allowedChannels: [] },
+          input: { ...save.input, allowedChannels: [] },
         })
       ).status,
     ).toBe(400);
@@ -90,7 +90,7 @@ describe("Studio Discord connection", () => {
       (
         await call(plugin, {
           ...save,
-          options: { ...options, allowedChannels: ["../users"] },
+          input: { ...save.input, allowedChannels: ["../users"] },
         })
       ).status,
     ).toBe(400);
@@ -108,6 +108,112 @@ describe("Studio Discord connection", () => {
     expect(text).not.toContain(baseDiscordConfig.botToken);
     expect(JSON.parse(text)).toMatchObject({ management: "operator" });
     expect((await call(plugin, save)).status).toBe(403);
+  });
+  it("keeps two bots separate across edits, pause, restart and disconnect", async () => {
+    const second = "333333333333333333";
+    const other = "444444444444444444";
+    const plugin = createChatPlugin({ ownerDiscord: true }, () => undefined, {
+      fetch: async (url, init) => {
+        const id =
+          new Headers(init?.headers).get("authorization") === "Bot second"
+            ? second
+            : applicationId;
+        return Response.json(
+          String(url).endsWith("@me")
+            ? { id, name: "Bot", verify_key: "a".repeat(64) }
+            : { id: String(url).split("/").at(-1), type: 0, guild_id: "guild" },
+        );
+      },
+    });
+    await suite.harness.installPlugin(plugin);
+    const shell = suite.harness.getMockShell();
+    shell.getAuthRegistry().bindBackend(auth);
+    const registry = shell.getDaemonRegistry();
+    await registry.startPlugin("chat");
+    expect((await call(plugin, { ...save, name: "Community" })).status).toBe(
+      200,
+    );
+    const first = MockChatSdk.instances[0];
+    if (!first) throw new Error("Missing first session");
+    const add = {
+      ...save,
+      name: "Developers",
+      revision: 1,
+      input: { ...options, botToken: "second", allowedChannels: [other] },
+    };
+    expect(
+      (
+        await call(plugin, {
+          ...add,
+          input: { ...add.input, allowedChannels: [room] },
+        })
+      ).status,
+    ).toBe(412);
+    expect(
+      (
+        await call(plugin, {
+          ...add,
+          input: { ...add.input, botToken: "same" },
+        })
+      ).status,
+    ).toBe(412);
+    expect(await (await call(plugin, add)).json()).toMatchObject({
+      instances: [
+        { name: "Community", state: "started" },
+        { name: "Developers", state: "started" },
+      ],
+    });
+    const next = MockChatSdk.instances[1];
+    if (!next) throw new Error("Missing second session");
+    const mention = next.handlers.mentions[0];
+    if (!mention) throw new Error("Missing handler");
+    for (const id of [room, other])
+      await mention(
+        createThread({
+          id: `discord:guild:${id}`,
+          channelId: `discord:guild:${id}`,
+        }),
+        createMessage(),
+      );
+    expect(suite.agentService.chat).toHaveBeenCalledTimes(1);
+    expect(
+      (
+        await call(plugin, {
+          action: "pause",
+          revision: 2,
+          instanceId: applicationId,
+        })
+      ).status,
+    ).toBe(200);
+    expect(first.shutdown).toHaveBeenCalledTimes(1);
+    expect(next.shutdown).not.toHaveBeenCalled();
+    await registry.stopPlugin("chat");
+    await registry.startPlugin("chat");
+    expect(await (await call(plugin)).json()).toMatchObject({
+      instances: [
+        { id: applicationId, state: "paused" },
+        { id: second, state: "started" },
+      ],
+    });
+    expect(
+      await (
+        await call(plugin, {
+          action: "disconnect",
+          revision: 3,
+          instanceId: applicationId,
+        })
+      ).json(),
+    ).toMatchObject({ instances: [{ id: second, state: "started" }] });
+    expect(
+      (
+        await call(plugin, {
+          action: "disconnect",
+          revision: 4,
+          instanceId: applicationId,
+        })
+      ).status,
+    ).toBe(409);
+    await registry.stopPlugin("chat");
   });
   it("verifies, activates, rotates and disconnects without stopping Slack; restores only the saved revision", async () => {
     const tokens: string[] = [];
@@ -141,20 +247,18 @@ describe("Studio Discord connection", () => {
     expect(
       await (await call(plugin, { ...save, action: "test" })).json(),
     ).toMatchObject({
-      verifiedApplication: "Field notes",
-      listening: false,
+      verified: "Field notes",
+      instances: [],
       revision: 0,
     });
     expect(MockChatSdk.instances).toHaveLength(1);
     const results = await Promise.all([call(plugin, save), call(plugin, save)]);
     expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
     const view = await (await call(plugin)).text();
-    expect(view).not.toContain(save.botToken);
+    expect(view).not.toContain(save.input.botToken);
     expect(JSON.parse(view)).toMatchObject({
-      applicationId,
-      listening: true,
+      instances: [{ id: applicationId, state: "started", values: options }],
       revision: 1,
-      options,
     });
     const old = MockChatSdk.instances[1];
     if (!old) throw new Error("Missing Discord app");
@@ -172,7 +276,8 @@ describe("Studio Discord connection", () => {
     const failure = await call(plugin, {
       ...save,
       revision: 1,
-      botToken: "rejected-secret",
+      instanceId: applicationId,
+      input: { ...options, botToken: "rejected-secret" },
     });
     expect(failure.status).toBe(422);
     expect(await failure.text()).not.toContain("rejected-secret");
@@ -182,11 +287,12 @@ describe("Studio Discord connection", () => {
         await call(plugin, {
           action: "save",
           revision: 1,
-          options: { ...options, allowDMs: true },
+          instanceId: applicationId,
+          input: { ...options, allowDMs: true },
         })
       ).status,
     ).toBe(200);
-    expect(tokens.at(-1)).toBe(`Bot ${save.botToken}`);
+    expect(tokens.at(-1)).toBe(`Bot ${save.input.botToken}`);
     await MockChatSdk.instances[2]?.handlers.mentions[0]?.(
       createThread({ isDM: true }),
       createMessage(),
@@ -194,8 +300,14 @@ describe("Studio Discord connection", () => {
     expect(suite.agentService.chat).toHaveBeenCalledTimes(2);
     expect(old.shutdown).toHaveBeenCalledTimes(1);
     expect(
-      (await call(plugin, { ...save, revision: 2, botToken: "rotated-secret" }))
-        .status,
+      (
+        await call(plugin, {
+          ...save,
+          revision: 2,
+          instanceId: applicationId,
+          input: { ...options, botToken: "rotated-secret" },
+        })
+      ).status,
     ).toBe(200);
     expect(tokens.at(-1)).toBe("Bot rotated-secret");
     expect(slack.shutdown).not.toHaveBeenCalled();
@@ -204,31 +316,47 @@ describe("Studio Discord connection", () => {
     await Bun.sleep(0);
     expect(lastAdapter.discord?.startGatewayListener).toHaveBeenCalled();
     expect(await (await call(plugin)).json()).toMatchObject({
-      listening: true,
+      instances: [{ state: "started" }],
       revision: 3,
     });
-    expect((await call(plugin, { action: "pause", revision: 3 })).status).toBe(
-      200,
-    );
-    await registry.stopPlugin("chat");
-    await registry.startPlugin("chat");
-    expect(await (await call(plugin)).json()).toMatchObject({
-      paused: true,
-      listening: false,
-      revision: 4,
-    });
     expect(
-      await (await call(plugin, { action: "resume", revision: 4 })).json(),
-    ).toMatchObject({ listening: true, revision: 5 });
-    expect(
-      (await call(plugin, { action: "disconnect", revision: 5 })).status,
+      (
+        await call(plugin, {
+          action: "pause",
+          revision: 3,
+          instanceId: applicationId,
+        })
+      ).status,
     ).toBe(200);
     await registry.stopPlugin("chat");
     await registry.startPlugin("chat");
     expect(await (await call(plugin)).json()).toMatchObject({
-      listening: false,
+      instances: [{ state: "paused" }],
+      revision: 4,
+    });
+    expect(
+      await (
+        await call(plugin, {
+          action: "resume",
+          revision: 4,
+          instanceId: applicationId,
+        })
+      ).json(),
+    ).toMatchObject({ instances: [{ state: "started" }], revision: 5 });
+    expect(
+      (
+        await call(plugin, {
+          action: "disconnect",
+          revision: 5,
+          instanceId: applicationId,
+        })
+      ).status,
+    ).toBe(200);
+    await registry.stopPlugin("chat");
+    await registry.startPlugin("chat");
+    expect(await (await call(plugin)).json()).toMatchObject({
+      instances: [],
       revision: 6,
-      options: null,
     });
     await registry.stopPlugin("chat");
   });
@@ -276,8 +404,17 @@ describe("delegated Slack and Matrix", () => {
     shell.getAuthRegistry().bindBackend(auth);
     const registry = shell.getDaemonRegistry();
     await registry.startPlugin("chat");
-    const send = (id: string, body?: unknown): Promise<Response> =>
-      call(plugin, body, "session=admin", origin, `/api/connections/${id}`);
+    const send = (
+      id: string,
+      body?: { action: string; revision: number; input?: unknown },
+    ): Promise<Response> =>
+      call(
+        plugin,
+        body && { ...body, instanceId: body.revision ? "primary" : undefined },
+        "session=admin",
+        origin,
+        `/api/connections/${id}`,
+      );
     const { useThreads: _, ...chatOptions } = options;
     const slack = {
       ...chatOptions,
@@ -314,9 +451,13 @@ describe("delegated Slack and Matrix", () => {
       input: slack,
     });
     expect(await saved.json()).toMatchObject({
-      state: "started",
+      instances: [
+        {
+          state: "started",
+          values: { allowedChannels: slack.allowedChannels },
+        },
+      ],
       revision: 1,
-      details: { channels: slack.allowedChannels },
     });
     const old = MockChatSdk.instances[0];
     if (!old) throw new Error("Slack did not start");
@@ -362,7 +503,7 @@ describe("delegated Slack and Matrix", () => {
     );
     expect(
       await (await send("matrix", { action: "pause", revision: 1 })).json(),
-    ).toMatchObject({ state: "paused" });
+    ).toMatchObject({ instances: [{ state: "paused" }] });
     expect(await delivery?.isAvailable()).toBe(false);
     expect(old.shutdown).not.toHaveBeenCalled();
     expect(
@@ -371,14 +512,14 @@ describe("delegated Slack and Matrix", () => {
     await registry.stopPlugin("chat");
     await registry.startPlugin("chat");
     expect(await (await send("matrix")).json()).toMatchObject({
-      state: "paused",
+      instances: [{ state: "paused" }],
     });
     expect(await (await send("slack")).json()).toMatchObject({
-      state: "started",
+      instances: [{ state: "started" }],
     });
     expect(
       await (await send("matrix", { action: "resume", revision: 2 })).json(),
-    ).toMatchObject({ state: "started" });
+    ).toMatchObject({ instances: [{ state: "started" }] });
     expect(await delivery?.isAvailable()).toBe(true);
     expect(
       (await send("matrix", { action: "disconnect", revision: 3 })).status,

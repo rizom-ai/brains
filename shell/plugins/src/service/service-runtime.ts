@@ -69,6 +69,7 @@ import type {
 } from "../channel-registry";
 import type { AuthBackend } from "../contracts/auth";
 import type { Sealer } from "../contracts/sealing";
+import type { OwnerSurface } from "@brains/contracts/owner-connection";
 import type { OpenOwnerSetting } from "../internal/owner-setting";
 import type {
   AccountSettingsBackend,
@@ -642,6 +643,7 @@ export interface ServiceRuntime {
     Readonly<Record<string, EntityDisplayEntry>> | undefined;
   /** The route another plugin mounts for a well-known role, if any. */
   routeByRole(role: WebRouteRole): RegisteredWebRoute | undefined;
+  ownerSurfaces(): OwnerSurface[];
   /**
    * The console surface strip for a caller, as Dashboard's class derived it
    * from every registered web route: read when asked, so a surface whose

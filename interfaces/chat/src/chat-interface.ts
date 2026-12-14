@@ -255,11 +255,12 @@ export function createChatInterface(
         runtime,
         config,
         fetch: deps.fetch,
-        clearThreads: (): void => threadRegistry.clearPlatform("discord"),
+        clearThreads: (id): void => threadRegistry.clearOwner(id),
         operatorListening: (): boolean => state.gatewayLoop.isRunning(),
         build: (adapter): DiscordSession => {
           const listener = new DiscordGatewayLoop({
-            getApp: (): ChatSdkApp | undefined => discord.app,
+            getApp: (): ChatSdkApp | undefined =>
+              discord.app(adapter.applicationId),
             gatewayRunMs: config.gatewayRunMs,
             gatewayRestartDelayMs: config.gatewayRestartDelayMs,
             logger: listenerLogger,
@@ -274,7 +275,19 @@ export function createChatInterface(
             slackSocketLoop: state.slackSocketLoop,
             runtimeState: runtime.classRuntimeState,
           });
-          turnController.registerHandlers(app);
+          const owner = adapter.applicationId;
+          new ChatTurnController({
+            ...turnDeps,
+            owner,
+            config: {
+              ...config,
+              adapters: {
+                get discord(): ChatConfig["adapters"]["discord"] {
+                  return discord.app(owner) === app ? adapter : undefined;
+                },
+              },
+            },
+          }).registerHandlers(app);
           return { app, listener };
         },
       });
@@ -339,7 +352,7 @@ export function createChatInterface(
             return config.adapters.matrix ?? matrixSlot.value;
           },
           get discord() {
-            return config.adapters.discord ?? discord.adapter;
+            return config.adapters.discord ?? discord.active;
           },
         },
       };
@@ -360,7 +373,11 @@ export function createChatInterface(
             threadId,
             messageId,
           ): Promise<void> => {
-            const botToken = effective.adapters.discord?.botToken;
+            const owner = threadRegistry.ownerOf(threadId);
+            const botToken =
+              config.adapters.discord?.botToken ??
+              (owner ? discord.adapter(owner) : discord.forChannel(threadId))
+                ?.botToken;
             if (!botToken) return;
             await clearDiscordMessageComponents({
               threadId,
@@ -457,7 +474,7 @@ export function createChatInterface(
           runtime.classRuntimeState,
         );
 
-      const turnController = new ChatTurnController({
+      const turnDeps: ConstructorParameters<typeof ChatTurnController>[0] = {
         identityAccess:
           deps.identityAccess ??
           ((): ChatIdentityAccess | undefined => runtime.auth()),
@@ -524,7 +541,8 @@ export function createChatInterface(
           debug: (message, details): void => logger.debug(message, details),
           error: (message, details): void => logger.error(message, details),
         },
-      });
+      };
+      const turnController = new ChatTurnController(turnDeps);
       if (
         config.adapters.discord ||
         config.adapters.slack ||
@@ -540,12 +558,16 @@ export function createChatInterface(
       runtime.answer(spaceNoticeContract, async ({ request }) => {
         const { interfaceType, channelId } = request;
         let app = state.chatApp.instance;
+        const bot = config.adapters.discord ?? discord.forChannel(channelId);
         if (
           interfaceType === "discord" ||
           interfaceType === "slack" ||
           interfaceType === "matrix"
         ) {
-          const policy = effective.adapters[interfaceType];
+          const policy =
+            interfaceType === "discord"
+              ? bot
+              : effective.adapters[interfaceType];
           if (
             !policy ||
             !channelId.startsWith(`${interfaceType}:`) ||
@@ -555,7 +577,7 @@ export function createChatInterface(
           if (!config.adapters[interfaceType])
             app =
               interfaceType === "discord"
-                ? discord.app
+                ? bot && discord.app(bot.applicationId)
                 : interfaceType === "slack"
                   ? slack.app
                   : matrixSlot.app;
@@ -563,7 +585,7 @@ export function createChatInterface(
         return postSpaceNotice(
           {
             app,
-            discordBotToken: effective.adapters.discord?.botToken,
+            discordBotToken: bot?.botToken,
             logger,
             fetchFn: deps.fetch,
           },
@@ -634,7 +656,9 @@ export function createChatInterface(
   const withWebhooks = withWebRoutes(
     withPlatformChannels,
     ({ state }: ChatSlotContext) => [
-      ...state.chatApp.getWebRoutes(() => state.discord.app),
+      ...state.chatApp.getWebRoutes((request) =>
+        state.discord.webhook(request),
+      ),
       ...state.discord.routes(),
       ...state.connections.routes(),
     ],
@@ -709,7 +733,7 @@ export function createChatInterface(
             message: !healthy
               ? "Chat SDK app stopped"
               : hasStaticApp ||
-                  state.discord.app ||
+                  state.discord.active ||
                   state.effective.adapters.slack ||
                   state.effective.adapters.matrix
                 ? "Chat SDK app running"
