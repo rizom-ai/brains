@@ -1,5 +1,19 @@
 # @brains/entity-service
 
+## 0.2.0-alpha.1021
+
+### Patch Changes
+
+- [#1486](https://github.com/rizom-ai/brains/pull/1486) [`3987c2c`](https://github.com/rizom-ai/brains/commit/3987c2c7143f1f9190dd14085ef73e2675d47918) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Connect AI providers in Studio and select operator-approved models for the next full restart. Model changes are shared by the web process and its workers. Embedding changes require explicit confirmation and show search indexing progress.
+- Updated dependencies [[`3987c2c`](https://github.com/rizom-ai/brains/commit/3987c2c7143f1f9190dd14085ef73e2675d47918)]:
+  - @brains/contracts@0.2.0-alpha.1021
+  - @brains/content-formatters@0.2.0-alpha.1021
+  - @brains/job-queue@0.2.0-alpha.1021
+  - @brains/messaging-service@0.2.0-alpha.1021
+  - @brains/assets@0.2.0-alpha.1021
+  - @brains/db@0.2.0-alpha.1021
+  - @brains/utils@0.2.0-alpha.1021
+
 ## 0.2.0-alpha.1020
 
 ### Patch Changes

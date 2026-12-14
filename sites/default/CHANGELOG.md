@@ -1,5 +1,12 @@
 # @brains/site-default
 
+## 0.2.0-alpha.1021
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/site-professional@0.2.0-alpha.1021
+
 ## 0.2.0-alpha.1020
 
 ### Patch Changes
