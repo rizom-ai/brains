@@ -1,5 +1,20 @@
 # @brains/storyfold-intake
 
+## 0.2.0-alpha.1017
+
+### Patch Changes
+
+- [#1479](https://github.com/rizom-ai/brains/pull/1479) [`681ae38`](https://github.com/rizom-ai/brains/commit/681ae3818c3fd5b86c29f3b5b5fb632f1332f6b2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A deleted talk's cover image goes with it, as its drawn pieces do, unless another record still shows it. Drawn pieces no talk or set shows are swept once they are 60 days old, twice as long as the editor keeps a draft, so a picture drawn for a talk still being written stays: this takes the pictures of talks deleted before they went with their talk, and those drawn for a talk never made.
+- Updated dependencies [[`e30222b`](https://github.com/rizom-ai/brains/commit/e30222bd3016aec284cdc161a3117bacede3914c)]:
+  - @brains/contracts@0.2.0-alpha.1017
+  - @brains/sdk@0.2.0-alpha.1017
+  - @rizom/brain-ui@0.2.0-alpha.1017
+  - @brains/forms@0.2.0-alpha.1017
+  - @brains/paperstage-format@0.2.0-alpha.1017
+  - @brains/site-composition@0.2.0-alpha.1017
+  - @brains/assets@0.2.0-alpha.1017
+  - @brains/utils@0.2.0-alpha.1017
+
 ## 0.2.0-alpha.1016
 
 ### Patch Changes

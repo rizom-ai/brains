@@ -1,5 +1,14 @@
 # @brains/matrix-server
 
+## 0.2.0-alpha.1017
+
+### Patch Changes
+
+- Updated dependencies [[`e30222b`](https://github.com/rizom-ai/brains/commit/e30222bd3016aec284cdc161a3117bacede3914c)]:
+  - @brains/contracts@0.2.0-alpha.1017
+  - @brains/sdk@0.2.0-alpha.1017
+  - @brains/utils@0.2.0-alpha.1017
+
 ## 0.2.0-alpha.1016
 
 ### Patch Changes

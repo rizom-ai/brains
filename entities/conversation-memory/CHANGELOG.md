@@ -1,5 +1,20 @@
 # @brains/conversation-memory
 
+## 0.2.0-alpha.1017
+
+### Patch Changes
+
+- [#1478](https://github.com/rizom-ai/brains/pull/1478) [`e30222b`](https://github.com/rizom-ai/brains/commit/e30222bd3016aec284cdc161a3117bacede3914c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add shared accounts from a catalog supplied by installed plugins. Review access before saving, manage named Discord bots independently, and find publishing schedules under Capabilities.
+- Updated dependencies [[`e30222b`](https://github.com/rizom-ai/brains/commit/e30222bd3016aec284cdc161a3117bacede3914c)]:
+  - @brains/contracts@0.2.0-alpha.1017
+  - @brains/sdk@0.2.0-alpha.1017
+  - @rizom/brain-ui@0.2.0-alpha.1017
+  - @brains/dashboard@0.2.0-alpha.1017
+  - @brains/action-items@0.2.0-alpha.1017
+  - @brains/content-formatters@0.2.0-alpha.1017
+  - @brains/conversation-service@0.2.0-alpha.1017
+  - @brains/utils@0.2.0-alpha.1017
+
 ## 0.2.0-alpha.1016
 
 ### Patch Changes
