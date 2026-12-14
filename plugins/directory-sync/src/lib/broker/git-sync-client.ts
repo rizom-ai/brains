@@ -3,6 +3,8 @@ import type {
   GitReconciliationCheckpoint,
   GitReconciliationDelta,
   GitSyncStatus,
+  HistoryPurgeRequest,
+  HistoryPurgeResult,
   PullResult,
 } from "../../types";
 import { BrokerUnavailableError } from "./errors";
@@ -220,6 +222,19 @@ export class BrokerGitSync {
     return this.#run({
       name: "get-reconciliation-delta",
       ...(checkpoint === undefined ? {} : { checkpoint }),
+    });
+  }
+
+  purgeDeletedHistory(
+    request: HistoryPurgeRequest,
+  ): Promise<HistoryPurgeResult> {
+    return this.#run({
+      name: "purge-deleted-history",
+      directories: request.directories,
+      deletedBefore: request.deletedBefore,
+      ...(request.checkpoint === undefined
+        ? {}
+        : { checkpoint: request.checkpoint }),
     });
   }
 

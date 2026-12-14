@@ -55,6 +55,10 @@ describe("git operation results", () => {
       "log-file": [
         { sha: "c".repeat(40), date: "2026-01-01", message: "hello" },
       ],
+      "purge-deleted-history": {
+        purged: ["talk/gone.md"],
+        checkpoint: CHECKPOINT,
+      },
     };
 
     for (const name of GIT_OPERATIONS) {

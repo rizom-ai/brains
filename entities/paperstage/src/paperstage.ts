@@ -98,7 +98,12 @@ export const paperstage: EntityDefinition<
     "A presentation in layers: sliding screens that keep their place, turn over and open onto detail.",
   metadata: paperstageMetadataSchema,
   markdown: paperstageMarkdown,
-  config: { weight: 1.5, projectionSourceRole: "primary" },
+  config: {
+    weight: 1.5,
+    projectionSourceRole: "primary",
+    // A deleted talk leaves the content repo's history too: privacy promises it.
+    deletedHistory: "purged",
+  },
   coverImage: true,
   instructions:
     "A paperstage is a presentation written as a markdown outline: `##` screens, `###` detail screens behind them, and `<!-- .screen: … -->`, `<!-- .place: … -->`, `<!-- .actor: … -->` and `<!-- .remove: … -->` directives for roles, anchors, cut-outs and layers. Use it for presentations in layers; use a deck for plain slides. system_generate writes one from a prompt and the brain's notes; system_create with sourceEntityType deck converts a deck.",

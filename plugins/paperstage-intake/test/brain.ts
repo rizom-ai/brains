@@ -59,12 +59,13 @@ const paperstagePackage = defineEntityPackage({
   ],
 });
 
-export async function brain(): Promise<{
+export async function brain(options: { domain?: string } = {}): Promise<{
   harness: Harness;
   now: { value: number };
 }> {
   const harness = createPluginHarness({
     logger: createSilentLogger("paperstage-intake"),
+    ...options,
   });
   const [paperstagePlugin] = instantiatePluginPackageDefinition(
     paperstagePackage,

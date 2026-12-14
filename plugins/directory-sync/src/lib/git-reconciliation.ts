@@ -116,6 +116,36 @@ export class GitReconciliationService {
     });
   }
 
+  /**
+   * Take the files deleted from every type whose deleted history goes out
+   * of the branch's history, once one is due, and keep the checkpoint
+   * pointing at the same work on the rewritten commits. A checkpoint the
+   * rewrite could not carry over makes the next sync a full scan, which is
+   * what a checkpoint naming a commit that no longer exists would do anyway.
+   */
+  async purgeDeletedHistory(options: {
+    gitSync: IGitSync;
+    context: DirectorySyncCore;
+    deletedBefore: number;
+  }): Promise<string[]> {
+    const directories = purgedDirectories(options.context);
+    if (directories.length === 0) return [];
+    const before = (await this.store.snapshot()).checkpoint;
+    const result = await options.gitSync.purgeDeletedHistory({
+      directories,
+      deletedBefore: options.deletedBefore,
+      ...(before ? { checkpoint: before } : {}),
+    });
+    if (result.purged.length === 0) return [];
+    await this.store.mutate((state) => {
+      // Advanced past the purge meanwhile: already on the new commits.
+      if (!sameCheckpoint(state.checkpoint, before)) return;
+      if (result.checkpoint) state.checkpoint = result.checkpoint;
+      else state.fullScanRequest = createId();
+    });
+    return result.purged;
+  }
+
   /** Pull, derive all work since the durable checkpoint, queue, then advance. */
   async pullAndQueue(
     options: QueueReconciliationOptions,
@@ -259,4 +289,28 @@ function sameTypes(
     recorded?.length === current.length &&
     recorded.every((type, index) => type === current[index])
   );
+}
+
+/**
+ * The folders whose deleted files leave history: one per type that says so.
+ * A contained type shares its container's folder, so it is never purged by
+ * folder; it goes with its container.
+ */
+function purgedDirectories(context: DirectorySyncCore): string[] {
+  const { entityService } = context;
+  return entityService
+    .getEntityTypes()
+    .filter((type) => {
+      const config = entityService.getEntityTypeConfig(type);
+      return config.deletedHistory === "purged" && !config.containedIn;
+    })
+    .sort()
+    .map((type) => `${type}/`);
+}
+
+function sameCheckpoint(
+  a: GitReconciliationCheckpoint | undefined,
+  b: GitReconciliationCheckpoint | undefined,
+): boolean {
+  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 }

@@ -703,3 +703,83 @@ describe("GitReconciliationService", () => {
     expect(acknowledgePullConflicts).toHaveBeenCalledWith(["a".repeat(64)]);
   });
 });
+
+describe("GitReconciliationService history purge", () => {
+  const purgedTypes = (
+    types: Record<string, "kept" | "purged">,
+  ): ReturnType<typeof createTypedContext> =>
+    createTypedContext(Object.keys(types));
+
+  it("purges the folders of the types whose deleted history goes, and keeps the checkpoint on the rewritten history", async () => {
+    const { context } = purgedTypes({ talk: "purged", note: "kept" });
+    context.entityService.getEntityTypeConfig = mock((type: string) =>
+      type === "talk" ? { deletedHistory: "purged" as const } : {},
+    );
+    const service = new GitReconciliationService(createContext().runtimeState);
+    await service.saveCheckpoint(BASELINE);
+    const purgeDeletedHistory = mock(async () => ({
+      purged: ["talk/gone.md"],
+      checkpoint: TARGET,
+    }));
+    const gitSync = createMockGitSync({ purgeDeletedHistory });
+
+    const purged = await service.purgeDeletedHistory({
+      gitSync,
+      context,
+      deletedBefore: 1_000,
+    });
+
+    expect(purged).toEqual(["talk/gone.md"]);
+    expect(purgeDeletedHistory).toHaveBeenCalledWith({
+      directories: ["talk/"],
+      deletedBefore: 1_000,
+      checkpoint: BASELINE,
+    });
+    expect(await service.getCheckpoint()).toEqual(TARGET);
+  });
+
+  it("asks nothing of Git when no type purges its deleted history", async () => {
+    const { context } = purgedTypes({ note: "kept" });
+    context.entityService.getEntityTypeConfig = mock(() => ({}));
+    const service = new GitReconciliationService(createContext().runtimeState);
+    const purgeDeletedHistory = mock(async () => ({
+      purged: [],
+      checkpoint: null,
+    }));
+
+    await service.purgeDeletedHistory({
+      gitSync: createMockGitSync({ purgeDeletedHistory }),
+      context,
+      deletedBefore: 1_000,
+    });
+
+    expect(purgeDeletedHistory).not.toHaveBeenCalled();
+  });
+
+  it("rescans rather than keep a checkpoint the rewrite could not carry over", async () => {
+    const { context } = purgedTypes({ talk: "purged" });
+    context.entityService.getEntityTypeConfig = mock(() => ({
+      deletedHistory: "purged" as const,
+    }));
+    const service = new GitReconciliationService(createContext().runtimeState);
+    await service.saveCheckpoint(BASELINE, ["talk"]);
+    const getReconciliationDelta = fullOrIncremental();
+    const gitSync = createMockGitSync({
+      purgeDeletedHistory: mock(async () => ({
+        purged: ["talk/gone.md"],
+        checkpoint: null,
+      })),
+      getReconciliationDelta,
+    });
+
+    await service.purgeDeletedHistory({ gitSync, context, deletedBefore: 0 });
+    await service.replayAndQueue({
+      gitSync,
+      directorySync: createMockDirectorySync(),
+      context,
+      source: "test",
+    });
+
+    expect(getReconciliationDelta).toHaveBeenCalledWith(undefined);
+  });
+});

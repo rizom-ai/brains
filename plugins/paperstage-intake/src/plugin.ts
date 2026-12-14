@@ -30,9 +30,11 @@ import {
 import type { ServicePackageDefinition } from "@brains/sdk/services";
 import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
 import {
+  entityDeletedChannel,
   internalFullScope,
   type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
+import { removeDrawingsOf } from "./drawings";
 import {
   CLAIM_FORM,
   claimAsksGallery,
@@ -717,6 +719,16 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
       const inked = new InkedPictures(inkedRuntime(runtime));
       const editing = new PaperstageEditing(editRuntime(runtime, use), access);
       const waitlist = new PaidWaitlist(accessRuntime(runtime));
+      // A deleted talk takes the pictures drawn for it, whoever deleted it:
+      // its expiry, its owner, or the brain's owner.
+      runtime.listen(
+        entityDeletedChannel,
+        async ({ payload }): Promise<void> => {
+          if (payload.entityType !== "paperstage" || !payload.entity) return;
+          await removeDrawingsOf(runtime, payload.entity.content);
+        },
+        { mode: "observe" },
+      );
       return {
         routes: [
           pastePageRoute(runtime, {

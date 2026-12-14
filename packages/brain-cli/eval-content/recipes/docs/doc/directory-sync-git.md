@@ -184,6 +184,32 @@ git merge --no-edit refs/remotes/origin/main
 
 If files changed, it queues imports through the job system. Resulting entity changes are committed and pushed by auto-commit. `syncInterval` sets the period in minutes (default 2).
 
+## Purging deleted files from history
+
+A deleted entity's file leaves the checkout, but every earlier commit still holds it. An entity type whose records must really go when deleted declares `deletedHistory: "purged"` (Paperstage talks, their drawn pictures and claims do). Each periodic sync, after its pull, checks the folders of those types:
+
+```text
+files deleted under <type>/ that HEAD no longer holds
+  -> none                                   : nothing happens
+  -> none deleted historyPurgeDelay ago     : wait (24 hours by default)
+  -> a merge is in progress                 : wait for the next sync
+  -> origin/main has commits HEAD lacks     : wait; the next pull merges them
+  -> otherwise: rewrite the branch without every one of those files
+       git update-ref refs/heads/main <rewritten> <old>
+       git push --force-with-lease=refs/heads/main:<origin/main> origin main
+         -> refused (someone pushed since) : restore refs/heads/main, try next sync
+       git reflog expire --expire=now --all
+       git gc --prune=now
+```
+
+So the first deletion starts a 24-hour wait, and the purge then takes every file deleted so far: a day's deletions are one rewrite. Each rewritten commit keeps its author, committer, dates and message; a commit that held none of the files, and whose parents did not change, keeps its id. The rewrite uses Git's own plumbing (`read-tree`, `rm --cached`, `write-tree`, `hash-object`), so nothing beyond Git is needed. A file that exists again at HEAD keeps its history.
+
+The reconciliation checkpoint is moved onto the rewritten commits. If it cannot be (it named a commit the rewrite does not map), the next sync is a full scan.
+
+A rewrite makes every other clone diverge. Reset a clone to the remote rather than merging (`git fetch && git reset --hard origin/main`); a clone that merges and pushes the old commits back brings the files back into history, and the next purge takes them out again.
+
+GitHub keeps commits that no branch reaches any more for a while: anyone with access to the repository who knows a removed commit's id can still open it, and GitHub does not say when it garbage-collects them. GitHub Support can be asked to remove them sooner.
+
 ## Full rescans and newly enabled entity types
 
 With git configured, a sync imports only what changed since its checkpoint, and the checkpoint records which entity types the last scan covered. When that set changes, for example after you enable a plugin that adds an entity type, the next sync rescans every file instead of only what changed since the checkpoint. Files under `brain-data/<new-type>/` that earlier syncs skipped are imported by that sync, usually the startup sync after the change, with no manual rescan.

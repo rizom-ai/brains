@@ -10,6 +10,7 @@ import type {
   GitLogEntry,
   GitReconciliationCheckpoint,
   GitReconciliationDelta,
+  HistoryPurgeResult,
   GitSyncStatus,
   ImportResult,
   PullConflict,
@@ -150,10 +151,28 @@ export interface IGitSync {
   getReconciliationDelta(
     checkpoint?: GitReconciliationCheckpoint,
   ): Promise<GitReconciliationDelta>;
+  /**
+   * Take every file deleted under these folders out of the branch's whole
+   * history, here and on the remote, once one was deleted by
+   * `deletedBefore` (ms since the epoch). The checkpoint, when given, is
+   * answered as it reads on the rewritten history.
+   */
+  purgeDeletedHistory(
+    request: HistoryPurgeRequest,
+  ): Promise<HistoryPurgeResult>;
   cleanup(): Promise<void>;
 
   /** Get commit history for a specific file path (relative to data dir) */
   log(filePath: string, limit?: number): Promise<GitLogEntry[]>;
   /** Get file content at a specific commit */
   show(sha: string, filePath: string): Promise<string>;
+}
+
+/** Which deleted files to take out of history, and from when. */
+export interface HistoryPurgeRequest {
+  /** Folders of the checkout, each ending in `/`. */
+  directories: string[];
+  /** Nothing is rewritten until one of their files was deleted by then. */
+  deletedBefore: number;
+  checkpoint?: GitReconciliationCheckpoint | undefined;
 }

@@ -781,3 +781,28 @@ describe("the home and action fields", () => {
     expect(decoded.metadata).not.toHaveProperty("actionLabel");
   });
 });
+
+describe("what a deleted paperstage leaves behind", () => {
+  it("purges a deleted talk's and a deleted drawing's file from the content repo's history", async () => {
+    const harness = createPluginHarness({
+      logger: createSilentLogger("paperstage"),
+    });
+    await harness.installPlugin(paperstagePlugin());
+    const [piece] = instantiatePluginPackageDefinition(
+      paperstagePiecePackage,
+      {},
+      { name: "@brains/paperstage", version: "0.0.0-test" },
+      { pluginId: "paperstage-piece" },
+    );
+    if (!piece) throw new Error("No piece plugin");
+    await harness.installPlugin(piece);
+    const registry = harness.getEntityRegistry();
+
+    expect(registry.getEntityTypeConfig("paperstage").deletedHistory).toBe(
+      "purged",
+    );
+    expect(
+      registry.getEntityTypeConfig("paperstage-piece").deletedHistory,
+    ).toBe("purged");
+  });
+});
