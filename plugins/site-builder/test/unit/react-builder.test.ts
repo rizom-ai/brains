@@ -594,6 +594,69 @@ describe("ReactBuilder", () => {
     expect(html).not.toContain("hreflang");
   });
 
+  it("names each page's address in full, home included, as its canonical and its og:url", async () => {
+    const builder = createReactBuilder({
+      logger,
+      outputDir,
+      workingDir,
+      cssProcessor: new MockCSSProcessor(),
+    });
+    const TestComponent = (props: Record<string, unknown>): ReactElement =>
+      h("div", {}, titlePropsSchema.parse(props).title);
+    const route = (id: string, path: string): RouteDefinition => ({
+      id,
+      path,
+      title: "Page",
+      description: "Page",
+      layout: "default",
+      sections: [{ id: "s", template: "test", content: { title: "x" } }],
+    });
+
+    await builder.build(
+      {
+        routes: [route("home", "/"), route("about", "/about")],
+        siteUrl: "https://site.example/",
+        getViewTemplate: (name: string): SiteViewTemplate | undefined =>
+          name === "test"
+            ? {
+                name: "test",
+                schema: titlePropsSchema,
+                pluginId: "test-plugin",
+                renderers: { web: TestComponent },
+              }
+            : undefined,
+        siteConfig: { title: "Test Site", description: "Test" },
+        getContent: async (_route, section) => section.content ?? null,
+        layouts: { default: TestLayout },
+        getSiteLayoutInfo: async () => ({
+          title: "Test Site",
+          description: "Test",
+          navigation: { primary: [], secondary: [] },
+          copyright: "©",
+        }),
+      },
+      () => {},
+    );
+
+    const home = await fs.readFile(join(outputDir, "index.html"), "utf-8");
+    expect(home).toContain(
+      '<link rel="canonical" href="https://site.example/">',
+    );
+    expect(home).toContain(
+      '<meta property="og:url" content="https://site.example/">',
+    );
+    const about = await fs.readFile(
+      join(outputDir, "about/index.html"),
+      "utf-8",
+    );
+    expect(about).toContain(
+      '<link rel="canonical" href="https://site.example/about">',
+    );
+    expect(about).toContain(
+      '<meta property="og:url" content="https://site.example/about">',
+    );
+  });
+
   it("should fall back to site layout metadata when route metadata is omitted", async () => {
     const builder = createReactBuilder({
       logger,

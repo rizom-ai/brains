@@ -262,19 +262,23 @@ export class ReactBuilder implements StaticSiteBuilder {
         description: route.description || siteLayoutInfo.description,
       };
 
-      if (route.path !== "/") {
-        headProps.canonicalUrl = route.path;
-      }
-
       headCollector.setHeadProps(headProps);
     }
 
-    // A page with no image of its own previews with the site's.
+    // A page with no image of its own previews with the site's; every page
+    // names its own address in full, as its canonical and its og:url.
     const head = headCollector.getHeadProps();
     const siteImage = siteOgImage(preparedBuild);
-    if (head && !head.ogImage && siteImage) {
+    if (head) {
       headCollector.reset();
-      headCollector.setHeadProps({ ...head, ogImage: siteImage });
+      headCollector.setHeadProps({
+        ...head,
+        ...(!head.ogImage && siteImage && { ogImage: siteImage }),
+        canonicalUrl: absoluteUrl(
+          head.canonicalUrl ?? route.path,
+          preparedBuild.siteUrl,
+        ),
+      });
     }
 
     const allHeadScripts = [
@@ -617,4 +621,10 @@ function siteOgImage(preparedBuild: {
   if (!src) return undefined;
   if (/^https?:\/\//i.test(src) || !preparedBuild.siteUrl) return src;
   return `${preparedBuild.siteUrl.replace(/\/+$/, "")}/${src.replace(/^\//, "")}`;
+}
+
+/** A path at the site's address; a full URL, or a path with no site address, as it is. */
+function absoluteUrl(path: string, siteUrl: string | undefined): string {
+  if (/^https?:\/\//i.test(path) || !siteUrl) return path;
+  return `${siteUrl.replace(/\/+$/, "")}/${path.replace(/^\//, "")}`;
 }
