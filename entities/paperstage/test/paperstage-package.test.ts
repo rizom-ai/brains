@@ -100,6 +100,10 @@ describe("the paperstage package", () => {
     expect(detail?.staticAssets?.["/scripts/paperstage.js"]).toContain(
       "class Paperstage",
     );
+    // Each stage's typefaces, served by the site and not a font host.
+    expect(detail?.staticAssets?.["/fonts/stage-riso.css"]).toContain(
+      'src: url("/fonts/bricolage-grotesque.woff2")',
+    );
     expect([...harness.getDataSources().keys()]).toContain(
       "paperstage:entities",
     );

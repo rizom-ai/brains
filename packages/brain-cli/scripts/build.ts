@@ -80,6 +80,8 @@ const onboardingContentSourceDir = join(
   "playbook",
 );
 const bundledOnboardingContentDir = join(outdir, "onboarding");
+const webfontsSourceDir = join(monorepoRoot, "shared", "webfonts", "fonts");
+const bundledWebfontsDir = join(outdir, "webfonts");
 const sharedInstanceTsConfigPath = join(
   monorepoRoot,
   "shared",
@@ -411,6 +413,11 @@ rmSync(bundledOnboardingContentDir, { recursive: true, force: true });
 cpSync(onboardingContentSourceDir, bundledOnboardingContentDir, {
   recursive: true,
 });
+
+// ─── Copy the brain's webfonts, which every site build writes ───────────
+
+rmSync(bundledWebfontsDir, { recursive: true, force: true });
+cpSync(webfontsSourceDir, bundledWebfontsDir, { recursive: true });
 
 // ─── Copy bundled web chat UI asset ───────────────────────────────────────
 

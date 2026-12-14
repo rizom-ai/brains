@@ -12,6 +12,7 @@ import {
   PaperstageDetail,
   paperstageMetadataSchema,
   paperstageScript,
+  STAGE_FONT_SHEETS,
   USE_BEACON_SCRIPT,
   USE_BEACON_SRC,
 } from "@brains/paperstage-format";
@@ -73,6 +74,8 @@ const FULL_SCREEN_PAGE = {
     [PAPERSTAGE_SCRIPT_SRC]: paperstageScript,
     [FLAT_INK_SCRIPT_SRC]: flatInkScript,
     [USE_BEACON_SRC]: USE_BEACON_SCRIPT,
+    // Each stage's typefaces, from the site's own webfonts.
+    ...STAGE_FONT_SHEETS,
   },
 };
 
