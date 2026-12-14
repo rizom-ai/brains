@@ -1780,6 +1780,7 @@
         "@tailwindcss/typography": "^0.5.20",
         "react": "^19.2.7",
         "react-dom": "^19.2.7",
+        "tailwindcss": "^4.3.1",
       },
       "devDependencies": {
         "@brains/entity-service": "workspace:*",

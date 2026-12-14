@@ -1,17 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import {
-  mkdir,
-  mkdtemp,
-  readFile,
-  rm,
-  symlink,
-  writeFile,
-} from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TailwindCSSProcessor } from "@brains/site-engine";
 import { createSilentLogger } from "@brains/test-utils";
-import baseCSS from "../../src/styles/base.css" with { type: "text" };
+import { baseCSS } from "../../src/styles/base";
 
 describe("site base stylesheet", () => {
   it("paints the page colour on the document canvas, so overscroll past the footer is never white", () => {
@@ -21,13 +14,8 @@ describe("site base stylesheet", () => {
   });
 
   it("generates utilities from the built scripts and the pages' collected classes, never from the working directory", async () => {
-    // Outside the repository, linked to its packages so the stylesheet
-    // resolves its Tailwind imports.
+    // A global CLI install has Tailwind; a freshly scaffolded instance does not.
     const buildRoot = await mkdtemp(join(tmpdir(), "site-css-build-"));
-    await symlink(
-      join(import.meta.dir, "..", "..", "..", "..", "node_modules"),
-      join(buildRoot, "node_modules"),
-    );
     const outputDir = join(buildRoot, "output");
     await mkdir(outputDir);
     const workingDir = await mkdtemp(join(tmpdir(), "site-css-cwd-"));

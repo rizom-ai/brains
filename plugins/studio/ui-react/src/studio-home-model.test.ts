@@ -1,5 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import { homeDate, homeSentence, noteFromText } from "./studio-home-model";
+import {
+  homeDate,
+  homeSentence,
+  noteAudiences,
+  noteFromText,
+} from "./studio-home-model";
 
 // Home opens on one sentence that says how much needs the person, so a
 // calm day reads as calm.
@@ -29,6 +34,20 @@ describe("Home's date", () => {
 });
 
 describe("a note captured on Home", () => {
+  it("names the public default and offers only audiences the author can write", () => {
+    expect(noteAudiences("public")).toEqual([
+      { value: "public", label: "Public · Everyone" },
+    ]);
+    expect(noteAudiences("trusted").map((a) => a.value)).toEqual([
+      "public",
+      "shared",
+    ]);
+    expect(noteAudiences("admin").map((a) => a.value)).toEqual([
+      "public",
+      "shared",
+      "restricted",
+    ]);
+  });
   it("takes its first line as the heading and the rest as its body", () => {
     expect(
       noteFromText("Walkthrough capture\nA note saved from Home."),

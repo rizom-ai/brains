@@ -1016,7 +1016,7 @@ describe("OperatorViewRenderer confirmations", () => {
           }}
           onAction={async (action) => {
             invocations.push(action);
-            return {};
+            return { accepted: true };
           }}
           onOpenEntity={() => {}}
         />,
@@ -1041,6 +1041,8 @@ describe("OperatorViewRenderer confirmations", () => {
     );
     expect(disabled?.disabled).toBe(true);
     await clickButton("Retry publication");
+    expect(container.textContent).toContain("Request accepted.");
+    expect(container.textContent).not.toContain("Completed.");
     expect(invocations).toMatchObject([
       { actionId: "retry", input: { id: "exact:123" } },
     ]);

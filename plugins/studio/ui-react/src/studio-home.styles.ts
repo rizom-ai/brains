@@ -10,6 +10,7 @@ export const homeStyles: Record<
   | "composer"
   | "composerInput"
   | "composerBar"
+  | "audience"
   | "composerHint"
   | "composerNote"
   | "columns"
@@ -85,6 +86,10 @@ export const homeStyles: Record<
     fontStyle: { default: "normal", ":placeholder-shown": "italic" },
     fontSize: 17,
     lineHeight: 1.5,
+  },
+  audience: {
+    width: "auto",
+    maxWidth: "100%",
   },
   composerBar: {
     display: "flex",

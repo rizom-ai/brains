@@ -155,7 +155,9 @@ export function studioContextOf(runtime: ServiceRuntime): StudioContext {
     assignableMembers: () => runtime.assignableMembers(),
     hasPlugin: (pluginId) => runtime.hasPlugin(pluginId),
     templateFields: (templateName) => runtime.templateFields(templateName),
-    siteUrl: runtime.siteUrl,
+    siteUrl: runtime.preferLocalUrls
+      ? (runtime.localSiteUrl ?? runtime.siteUrl)
+      : runtime.siteUrl,
   } satisfies StudioContext);
 }
 

@@ -8,9 +8,12 @@ Canonical brain runtime and CLI.
 bun add -g @rizom/brain
 brain init my-brain --recipe personal
 cd my-brain
-# set OPENAI_API_KEY in .env
-brain start
+bun install
+# If you skipped the key prompt, copy .env.example to .env and set OPENAI_API_KEY
+bunx brain start
 ```
+
+Open the one-time `/setup` link to register a passkey. Connect an OAuth-capable assistant to `http://localhost:8080/mcp`. Before importing Markdown, [choose who can read it](https://github.com/rizom-ai/brains/blob/main/docs/guides/self-hosting.md#bring-a-folder): notes default to `public`.
 
 ## Write a package
 

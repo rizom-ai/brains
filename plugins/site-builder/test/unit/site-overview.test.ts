@@ -3,7 +3,23 @@ import {
   buildHistory,
   siteChanges,
   siteHeadline,
+  siteWorkspaceUrls,
 } from "../../src/lib/site-overview";
+
+it("keeps the local port for both hosts without changing deployed links", () => {
+  const deployed = {
+    siteUrl: "https://demo.example",
+    previewUrl: "https://preview.demo.example",
+  };
+  const runtime = { ...deployed, localSiteUrl: "http://localhost:8456" };
+  expect(siteWorkspaceUrls({ ...runtime, preferLocalUrls: true })).toEqual({
+    siteUrl: "http://localhost:8456",
+    previewUrl: "http://preview.localhost:8456",
+  });
+  expect(siteWorkspaceUrls({ ...runtime, preferLocalUrls: false })).toEqual(
+    deployed,
+  );
+});
 
 const liveAt = "2026-11-20T10:00:00.000Z";
 const entry = (
@@ -113,9 +129,9 @@ describe("the site's headline", () => {
     ).toBe("The preview is 1 change ahead of your live site.");
   });
 
-  it("says when they match, and when the site is not live yet", () => {
+  it("does not infer matching content from build times", () => {
     expect(siteHeadline(environments(liveAt, liveAt), 0)).toBe(
-      "Your live site matches the preview.",
+      "Your site is live. Drafts stay in preview.",
     );
     expect(siteHeadline(environments(liveAt, undefined), 0)).toBe(
       "Your site is not live yet.",

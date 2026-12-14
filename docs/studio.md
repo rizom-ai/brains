@@ -31,6 +31,8 @@ Studio's sidebar has five fixed sections: **Home**, **Library**, **Publish**, **
 
 Home is the page Studio opens on (Trusted and Admin). It starts with one sentence that says how much needs you, and a box where you write something down: **Save as note** saves it as a note, and **Ask** sends it to Chat.
 
+Choose who can read the note before saving. **Public** (the default) includes public callers. **Shared** is for trusted users and admins, and **Restricted** is for admins only. You can only select levels you can read. Shift+Enter saves with the same selection. [File sync and backups](./guides/self-hosting.md#back-up-and-recover-a-local-brain) are separate from saving in Studio.
+
 Below that are three bands:
 
 - **Needs you** lists only what waits, each item with the action that clears it, such as **Open inbox** or **Review invitations**.
@@ -75,7 +77,7 @@ A new entry of a publishable type starts as a draft. Studio asks only for what t
 
 **Site** (Trusted, with `site-builder`) leads with one sentence on how the preview stands against the live site, links to **Open preview** and **Open live site**, and two actions:
 
-- **Build preview** (Trusted) rebuilds the preview site, which includes drafts.
+- **Build preview** (Trusted) requests a rebuild of the preview site, which includes drafts. Check the latest build in **Builds** before inspecting the result. Locally, preview uses `http://preview.localhost:8080` and the live build uses `http://localhost:8080` (replace `8080` if configured differently).
 - **Publish site** (Admin) builds and publishes the production site, after a confirmation. Production includes only published entries.
 
 Build details, routes and automation follow under **Technical**.

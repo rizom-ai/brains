@@ -15,13 +15,16 @@ A brain is a private AI runtime whose durable knowledge is markdown. One canonic
 bun add -g @rizom/brain
 brain init my-brain --recipe personal
 cd my-brain
-# edit .env: set OPENAI_API_KEY
-brain start
+bun install
+# If you skipped the key prompt, copy .env.example to .env and set OPENAI_API_KEY
+bunx brain start
 ```
 
 `OPENAI_API_KEY` is the only required variable for the default models. A brain on other models needs the key of each model's provider (`ANTHROPIC_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`), and `brain start` names any that is missing; a brain whose `model` and `embeddingModel` are both `local:` (see the brain.yaml reference) runs without a key. On first start the brain prints a one-time `/setup` link in the terminal; open it to register your passkey.
 
 To receive setup links and invitations by email instead, set `MAIL_TO` (the address to send the first setup link to), `MAIL_API_KEY` (a Resend API key), and `MAIL_FROM` (a verified Resend sender). The personal, professional, and team recipes wire these into `brain.yaml`. People are added in Studio under Brain → Administration → Invitations → Add a person; the invitation is emailed only once setup email is configured, and otherwise you copy the invite link and send it yourself.
+
+Before importing a folder, [choose who can read the notes](../../../docs/guides/self-hosting.md#bring-a-folder). Without `visibility` in the frontmatter, notes are `public` even in the personal recipe. For a first private note, select **Restricted · Admins only** on Studio Home before saving.
 
 `brain init` writes explicit bundle selection. Recipes are compile-time scaffolding only.
 

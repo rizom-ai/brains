@@ -15,7 +15,6 @@ import {
 import {
   fetchRecentEntities,
   fetchSiteInfo,
-  requireCta,
   type SiteInfoBody,
   type SiteInfoCTA,
 } from "@brains/site-info";
@@ -57,7 +56,7 @@ interface HomepageDataSourceOutput {
   decks: DeckWithData[];
   postsListUrl: string;
   decksListUrl: string;
-  cta: SiteInfoCTA;
+  cta: SiteInfoCTA | null;
   sections: HomepageSections;
   opening?: HomepageOpeningData | null;
   atlas?: HomepageAtlasData | null;
@@ -165,7 +164,7 @@ export function homepageListDataSource(
         decks,
         postsListUrl,
         decksListUrl,
-        cta: requireCta(siteInfo.cta),
+        cta: siteInfo.cta ?? null,
         sections: siteInfo.sections ?? {},
         ...(await loadHomepagePlacement(placement(runtime, context), build)),
       };

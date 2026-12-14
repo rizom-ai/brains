@@ -10,6 +10,7 @@ import {
 import { basename, join } from "path";
 import { tmpdir } from "os";
 import { scaffold } from "../src/commands/init";
+import cliPackage from "../package.json" with { type: "json" };
 import { buildInstanceEnvSchema } from "../src/lib/env-schema";
 import { renderDockerfile } from "@brains/deploy-support";
 
@@ -393,7 +394,7 @@ describe("brain init", () => {
       const pkg = JSON.parse(
         readFileSync(join(testDir, "package.json"), "utf-8"),
       );
-      expect(pkg.dependencies["@rizom/brain"]).toMatch(/^[\^~]?\d+\.\d+\.\d+/);
+      expect(pkg.dependencies["@rizom/brain"]).toBe(cliPackage.version);
     });
 
     it("should pin the independent site SDK exactly", () => {

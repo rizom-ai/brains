@@ -26,9 +26,9 @@ Install Bun first, then:
 bun add -g @rizom/brain
 brain init mybrain --recipe personal
 cd mybrain
-cp .env.example .env
-# edit .env and set OPENAI_API_KEY
-brain start
+bun install
+# If you skipped the key prompt, copy .env.example to .env and set OPENAI_API_KEY
+bunx brain start
 ```
 
 This creates a new brain instance with:
@@ -39,15 +39,25 @@ This creates a new brain instance with:
 - `tsconfig.json`, `.gitignore`, and a local `README.md`
 - `brain-data/` — created/seeded on first run when file sync is active
 
-On first start, site-enabled instances print a one-time `/setup` URL. Open it locally, register a passkey, and use that passkey for browser and OAuth-based MCP access. Auth state is stored in `./data/auth`; keep it when deploying or backing up.
+On first start, instances with the `web` bundle (including personal) print a one-time `/setup` URL. Open it locally, register a passkey, and use that passkey for browser and OAuth-based MCP access. Auth state is stored in `./data/auth`; keep it when deploying or backing up.
 
-For the full walkthrough, see [Getting Started](packages/brain-cli/docs/getting-started.md).
+**Before importing notes:** Markdown without a visibility setting defaults to `public`, even on a personal brain. Use `visibility: restricted` in the YAML frontmatter for admin-only notes. See [import and backup guidance](docs/guides/self-hosting.md#bring-a-folder) and [Getting Started](packages/brain-cli/docs/getting-started.md).
 
 ## Connect Claude, Cursor, or another MCP client
 
 MCP is the protocol many AI apps use to connect to external tools and data.
 
-For local stdio MCP, point the client at your brain directory:
+For a running personal brain, connect an OAuth-capable client to `http://localhost:8080/mcp` and approve access in the browser.
+
+For stdio instead, stop the running instance. The client will launch it. Add `mcp` under the existing `plugins` key in `brain.yaml`:
+
+```yaml
+plugins:
+  mcp:
+    transport: stdio
+```
+
+Point the client at your brain directory:
 
 ```json
 {
@@ -61,13 +71,7 @@ For local stdio MCP, point the client at your brain directory:
 }
 ```
 
-For HTTP MCP, use:
-
-```text
-http://localhost:8080/mcp
-```
-
-or, after deployment:
+For HTTP MCP after deployment:
 
 ```text
 https://your-domain.com/mcp

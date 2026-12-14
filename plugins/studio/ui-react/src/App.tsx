@@ -135,6 +135,13 @@ const ACCOUNT_ROLES: readonly AuthAccountRole[] = [
   "admin",
 ];
 
+function principalRole(): AuthAccountRole {
+  const role = document
+    .querySelector("[data-studio-root]")
+    ?.getAttribute("data-studio-principal-role");
+  return ACCOUNT_ROLES.find((candidate) => candidate === role) ?? "public";
+}
+
 function accountBootstrap(
   routePath: string,
   studioPath: string,
@@ -143,9 +150,7 @@ function accountBootstrap(
   const root = document.querySelector("[data-studio-root]");
   const displayName =
     root?.getAttribute("data-studio-principal-name") ?? "Your account";
-  const rawRole = root?.getAttribute("data-studio-principal-role");
-  const role =
-    ACCOUNT_ROLES.find((candidate) => candidate === rawRole) ?? "public";
+  const role = principalRole();
   const mcpUrl = root?.getAttribute("data-studio-mcp-url") ?? undefined;
   const davUrl = root?.getAttribute("data-studio-dav-url") ?? undefined;
   const initialSection =
@@ -730,6 +735,7 @@ export function App(): ReactElement {
         homeView={
           activeWorkspaceId === STUDIO_OVERVIEW_WORKSPACE_ID ? (
             <StudioHomeView
+              role={principalRole()}
               chatApiPath={chatWorkspace?.chatApiPath}
               onNavigate={(href) => router.history.push(href)}
               onAsk={(text) => {
