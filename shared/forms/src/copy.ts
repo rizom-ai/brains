@@ -23,6 +23,8 @@ export interface FormCopy {
   newForm: string;
   /** Where the owner's name stands when the site names none. */
   ownerFallback: string;
+  /** The small print's link to the site's privacy page, when the form names one. */
+  privacy: string;
   fields: FormFieldMessages;
   /** The buttons and progress of a form shown one step at a time. */
   steps: FormStepCopy;
@@ -30,6 +32,7 @@ export interface FormCopy {
 
 export const FORM_COPY: FormCopy = {
   optional: "(optional)",
+  privacy: "How we handle what you send",
   trap: "Leave this empty",
   denials: {
     "invalid-network": "Submissions can’t be sent from this connection.",
@@ -63,6 +66,7 @@ export const FORM_COPY: FormCopy = {
  * corrected by native speakers. */
 const FORM_COPY_ZH_TW: FormCopy = {
   optional: "（選填）",
+  privacy: "我們如何處理你送出的內容",
   trap: "請留空",
   denials: {
     "invalid-network": "無法從這個連線送出。",

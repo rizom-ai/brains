@@ -3,6 +3,10 @@ import { EDITOR_PAGE_PATH, MINE_PATH, PASTE_PAGE_PATH } from "./state";
 
 /** Where the gallery of paperstages is: the site's own page. */
 export const GALLERY_PATH = "/paperstages";
+/** The site's privacy page, linked in the small print under every email form. */
+export const PRIVACY_PATH = "/privacy";
+/** That link, as the small print says it. */
+export const PRIVACY_LINK: string = `<a href="${PRIVACY_PATH}">How we handle your email</a>`;
 
 /** One address for the tutorial, which leads to the paperstage marked `tutorial: true`. */
 export const TUTORIAL_PATH: string = `${PASTE_PAGE_PATH}/tutorial`;
