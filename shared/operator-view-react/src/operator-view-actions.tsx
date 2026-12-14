@@ -162,7 +162,12 @@ export function OperatorActionButton(props: {
       if (mounted.current) {
         setResult(presented);
         if (presented || !invocation.form) {
-          setMessage("Completed.");
+          const accepted =
+            typeof output === "object" &&
+            output !== null &&
+            "accepted" in output &&
+            output.accepted === true;
+          setMessage(accepted ? "Request accepted." : "Completed.");
         } else {
           setCompletions((count) => count + 1);
           setExpanded(false);
