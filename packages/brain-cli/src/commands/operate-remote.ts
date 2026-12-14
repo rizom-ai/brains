@@ -2,23 +2,14 @@ import type { CommandResult } from "../lib/command-result";
 import type { MCPClient } from "../lib/mcp-client";
 import { getErrorMessage } from "@brains/utils/error";
 import { isPlainRecord } from "@brains/utils/predicates";
-import type { CliToolField } from "@brains/mcp-service";
 
 /** A single tool from the MCP listTools response. */
 export type RemoteTool = Awaited<ReturnType<MCPClient["listTools"]>>[number];
 
-/**
- * The subset of `MCPClient` that `operateRemote` actually uses.
- *
- * Declared structurally so tests can supply an honest fake without casting
- * or replacing the module.
- */
-export interface RemoteToolClient {
-  connect(): Promise<void>;
-  close(): Promise<void>;
-  listTools(): Promise<RemoteTool[]>;
-  callTool(name: string, input: Record<string, unknown>): Promise<string>;
-}
+export type RemoteToolClient = Pick<
+  MCPClient,
+  "connect" | "close" | "listTools" | "callTool"
+>;
 
 /** Builds the client `operateRemote` talks to. Injected so tests can fake it. */
 export type RemoteToolClientFactory = (
@@ -26,95 +17,69 @@ export type RemoteToolClientFactory = (
   token: string | undefined,
 ) => Promise<RemoteToolClient>;
 
-/**
- * Default factory: imports the MCP SDK lazily.
- *
- * The dynamic import keeps `@modelcontextprotocol/client` off the startup path
- * for every CLI invocation that never goes remote — do not hoist it.
- */
+// Keep the MCP client SDK off the startup path of local commands.
 const createMCPClient: RemoteToolClientFactory = async (url, token) => {
   const { MCPClient: ClientClass } = await import("../lib/mcp-client");
   return new ClientClass(url, token);
 };
 
-/**
- * Find a remote tool by CLI command name.
- * Matches tools whose name ends with `_<commandName>`.
- * E.g. "list" matches "system_list", "sync" matches "directory_sync".
- */
-function findToolByCliName(
-  tools: readonly RemoteTool[],
-  commandName: string,
-): RemoteTool | undefined {
-  const suffix = `_${commandName}`;
-  return tools.find((t) => t.name.endsWith(suffix));
+/** Never let registration order choose between two mutations named `generate`. */
+function remoteCommands(
+  tools: RemoteTool[],
+  cliNameKey: string,
+): {
+  matches(name: string): RemoteTool[];
+  available: string[];
+} {
+  function alias(tool: RemoteTool): string | undefined {
+    const name = tool._meta?.[cliNameKey];
+    return typeof name === "string" && name ? name : undefined;
+  }
+  function matches(name: string): RemoteTool[] {
+    const exact = tools.find((tool) => tool.name === name);
+    if (exact) return [exact];
+    const declared = tools.filter((tool) => alias(tool) === name);
+    if (declared.length) return declared;
+    return tools.filter((tool) => tool.name.endsWith(`_${name}`));
+  }
+  const available = tools.map((tool) => {
+    const short = alias(tool) ?? tool.name.slice(tool.name.indexOf("_") + 1);
+    const candidates = matches(short);
+    return candidates.length === 1 && candidates[0] === tool
+      ? short
+      : tool.name;
+  });
+  return { matches, available };
 }
 
-/**
- * Map positional args to tool input using JSON Schema (remote equivalent of schema-map).
- *
- * Uses `properties` key order from the remote tool's inputSchema.
- */
-function mapArgsFromJsonSchema(
-  schema: RemoteTool["inputSchema"],
-  args: string[],
-  flags: Record<string, unknown>,
-): Record<string, unknown> {
-  const properties = schema.properties ?? {};
-  const fieldNames = Object.keys(properties);
-  const result: Record<string, unknown> = {};
-
-  let argIdx = 0;
-  for (const name of fieldNames) {
-    // Flag takes precedence
-    if (name in flags) {
-      const value = flags[name];
-      const propType = getJsonSchemaPropertyType(properties[name]);
-      result[name] = coerce(value, propType);
-      continue;
-    }
-
-    // Map next positional arg
-    if (argIdx < args.length) {
-      const arg = args[argIdx];
-      const propType = getJsonSchemaPropertyType(properties[name]);
-      if (arg !== undefined) {
-        result[name] = coerce(arg, propType);
-      }
-      argIdx++;
+/** Older Brain servers return the response envelope as JSON text only. */
+function remoteResult(
+  result: Awaited<ReturnType<MCPClient["callTool"]>>,
+): CommandResult {
+  const text = result.content.find((item) => item.type === "text")?.text;
+  let reply: unknown = result.structuredContent;
+  if (reply === undefined && text?.trimStart().startsWith("{")) {
+    try {
+      reply = JSON.parse(text);
+    } catch {
+      // A plain-text MCP result need not be JSON.
+      reply = undefined;
     }
   }
-
-  return result;
+  if (isPlainRecord(reply) && reply["success"] === false) {
+    const error = reply["error"];
+    return {
+      success: false,
+      message: typeof error === "string" ? error : "Remote tool failed",
+    };
+  }
+  if (result.isError)
+    return { success: false, message: text ?? "Remote tool failed" };
+  if (text !== undefined) console.log(text);
+  else if (reply !== undefined) console.log(JSON.stringify(reply, null, 2));
+  return { success: true };
 }
 
-/** The input fields a remote tool's JSON Schema declares. */
-function remoteToolFields(schema: RemoteTool["inputSchema"]): CliToolField[] {
-  return Object.entries(schema.properties ?? {}).map(([name, property]) => ({
-    name,
-    boolean: getJsonSchemaPropertyType(property) === "boolean",
-  }));
-}
-
-function getJsonSchemaPropertyType(value: unknown): string | undefined {
-  if (!isPlainRecord(value)) return undefined;
-  const type = value["type"];
-  return typeof type === "string" ? type : undefined;
-}
-
-function coerce(value: unknown, type: string | undefined): unknown {
-  if (typeof value !== "string") return value;
-  if (type === "number" || type === "integer") return Number(value);
-  if (type === "boolean") return value === "true";
-  return value;
-}
-
-/**
- * Execute a CLI command against a remote brain via MCP HTTP.
- *
- * Connects to the remote /mcp endpoint, lists tools, matches by CLI name,
- * maps args via JSON Schema, calls the tool, and prints the result.
- */
 export async function operateRemote(
   url: string,
   commandName: string,
@@ -124,38 +89,56 @@ export async function operateRemote(
   createClient: RemoteToolClientFactory = createMCPClient,
 ): Promise<CommandResult> {
   const client = await createClient(url, token);
-
   try {
     await client.connect();
     const tools = await client.listTools();
-    const tool = findToolByCliName(tools, commandName);
-
-    if (!tool) {
-      const available = tools
-        .map((t) => {
-          const parts = t.name.split("_");
-          return parts[parts.length - 1];
-        })
-        .join(", ");
+    const {
+      CLI_NAME_META_KEY,
+      jsonToolFields,
+      mapCliFields,
+      resolveCliToolFlags,
+    } = await import("@brains/mcp-service");
+    const commands = remoteCommands(tools, CLI_NAME_META_KEY);
+    const help = commandName === "help";
+    const name = help ? args[0] : commandName;
+    if (!name)
+      return {
+        success: true,
+        message: `Remote commands: ${commands.available.join(", ")}`,
+      };
+    const candidates = commands.matches(name);
+    if (candidates.length > 1)
       return {
         success: false,
-        message: `Unknown command: ${commandName}. Available: ${available}`,
+        message: `Ambiguous command: ${name}. Use one of: ${candidates.map((tool) => tool.name).join(", ")}`,
+      };
+    const tool = candidates[0];
+    if (!tool) {
+      const basic =
+        tools.length === 2 &&
+        tools.every((t) => t.name === "chat" || t.name === "confirm");
+      return {
+        success: false,
+        message: `Unknown command: ${name}. Available: ${commands.available.join(", ")}${basic ? ". Basic MCP exposes only chat and confirm." : ""}`,
       };
     }
-
-    // Imported here, like the MCP client, to keep it off every other command.
-    const { resolveCliToolFlags } = await import("@brains/mcp-service");
-    const resolved = resolveCliToolFlags(
-      commandName,
-      remoteToolFields(tool.inputSchema),
-      flags,
-    );
+    const fields = jsonToolFields(tool.inputSchema.properties ?? {});
+    if (help)
+      return {
+        success: true,
+        message: [
+          tool.name,
+          tool.description,
+          ...fields.map(
+            (field) =>
+              `  --${field.name}${field.boolean ? "" : field.coerce === "json" ? " <json>" : " <value>"}`,
+          ),
+        ].join("\n"),
+      };
+    const resolved = resolveCliToolFlags(name, fields, flags);
     if ("error" in resolved) return { success: false, message: resolved.error };
-    const input = mapArgsFromJsonSchema(tool.inputSchema, args, resolved.flags);
-    const result = await client.callTool(tool.name, input);
-
-    console.log(result);
-    return { success: true };
+    const input = mapCliFields(fields, args, resolved.flags, tool.name);
+    return remoteResult(await client.callTool(tool.name, input));
   } catch (error) {
     return {
       success: false,

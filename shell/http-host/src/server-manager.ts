@@ -9,6 +9,7 @@ import {
 } from "@brains/utils/drain-server";
 import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
+import { visitorAddress } from "@brains/utils/network";
 import type { RouteToolExecutor } from "./route-tool-executor";
 import type { PublicHealthInfo, RuntimeReadiness } from "@brains/plugins";
 import {
@@ -59,10 +60,18 @@ export interface ServerManagerOptions {
   shutdownDrainMs?: number;
   /** Override for `Bun.serve`, for tests. Defaults to `Bun.serve`. */
   serve?: ServeFn;
+  /**
+   * Seconds a CDN edge may keep a production site page
+   * (`CDN-Cache-Control`); browsers then keep it a minute. Absent: no edge
+   * directive. Only the site's own files carry it, never a route's response.
+   */
+  edgeCacheSeconds?: number;
 }
 
 const CACHE_IMMUTABLE = "public, max-age=31536000, immutable";
 const CACHE_PRODUCTION = "public, max-age=3600";
+/** Browsers recheck an edge-cached page within a minute of a purge. */
+const CACHE_PRODUCTION_BEHIND_EDGE = "public, max-age=60";
 
 /**
  * A file named by its bytes' hash, as the image optimizer names its resized
@@ -97,6 +106,8 @@ interface AppOptions {
   compress: boolean;
   /** Cache-Control for any response not named by its content's hash */
   defaultCache: string;
+  /** CDN-Cache-Control sent beside `defaultCache`, if any */
+  edgeCache?: string;
   /**
    * File extensions that must revalidate on every request (no-cache).
    * For assets at stable URLs whose content changes on rebuild (main.css,
@@ -212,7 +223,12 @@ export class ServerManager {
     const productionApp = this.createApp({
       distDir: this.options.productionDistDir,
       compress: true,
-      defaultCache: CACHE_PRODUCTION,
+      ...(this.options.edgeCacheSeconds
+        ? {
+            defaultCache: CACHE_PRODUCTION_BEHIND_EDGE,
+            edgeCache: `max-age=${this.options.edgeCacheSeconds}`,
+          }
+        : { defaultCache: CACHE_PRODUCTION }),
       revalidateExtensions: /\.(js|css)$/,
       healthEndpoint: true,
     });
@@ -239,11 +255,16 @@ export class ServerManager {
               headers: { Connection: "close", "Retry-After": "5" },
             });
           }
-          // Capture Bun's socket peer before routing. Headers are not peer identity.
+          // Capture Bun's socket peer before routing. Headers are not peer
+          // identity; behind a private proxy they name the visitor.
           const remoteAddress = server?.requestIP(req)?.address;
+          const visitor = visitorAddress(remoteAddress, req.headers);
           this.transport.set(
             req,
-            Object.freeze({ ...(remoteAddress ? { remoteAddress } : {}) }),
+            Object.freeze({
+              ...(remoteAddress ? { remoteAddress } : {}),
+              ...(visitor ? { visitorAddress: visitor } : {}),
+            }),
           );
           const fastResponse = await this.serveImageFastPath(req);
           if (fastResponse) return fastResponse;
@@ -415,6 +436,7 @@ export class ServerManager {
         c.header("Cache-Control", CACHE_IMMUTABLE);
       } else {
         c.header("Cache-Control", opts.defaultCache);
+        if (opts.edgeCache) c.header("CDN-Cache-Control", opts.edgeCache);
       }
     });
 

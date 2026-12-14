@@ -1,3 +1,4 @@
+import { spendCapacity } from "./capacity";
 import {
   SdkError,
   spendAdoptBudgetContract,
@@ -5,6 +6,7 @@ import {
   spendSettleContract,
   spendSettledChannel,
   spendStatusContract,
+  capacityReportContract,
 } from "@brains/contracts";
 import {
   defineServicePlugin,
@@ -76,6 +78,11 @@ const publicSpendPackage: ServicePackageDefinition<
       runtime.answer(spendStatusContract, () => ledger.status(), {
         everyProcess: true,
       });
+      // The budget and this month's charge, for the operator's capacity
+      // report, which the web process gathers.
+      runtime.answer(capacityReportContract, async () =>
+        spendCapacity(await ledger.status()),
+      );
       // A settlement announced by a caller that can only publish, such as
       // the job that drew a Paperstage piece in a worker.
       runtime.listen(

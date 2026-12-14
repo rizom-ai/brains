@@ -1,4 +1,5 @@
 export { MCPService } from "./mcp-service";
+export { CLI_NAME_META_KEY } from "./mcp-registration";
 export type { IMCPService, IMCPTransport, ToolInfo } from "./types";
 export type {
   ToolVisibility,
@@ -38,6 +39,8 @@ export {
 } from "./tool-helpers";
 export {
   cliToolFields,
+  jsonToolFields,
+  mapCliFields,
   mapArgsToInput,
   resolveCliToolFlags,
   type CliToolField,

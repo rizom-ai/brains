@@ -1,5 +1,165 @@
 # @brains/recurring-checks
 
+## 0.2.0-alpha.1008
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1008
+  - @brains/job-queue@0.2.0-alpha.1008
+  - @brains/runtime-state@0.2.0-alpha.1008
+  - @brains/scheduler@0.2.0-alpha.1008
+
+## 0.2.0-alpha.1007
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1007
+  - @brains/job-queue@0.2.0-alpha.1007
+  - @brains/runtime-state@0.2.0-alpha.1007
+  - @brains/scheduler@0.2.0-alpha.1007
+
+## 0.2.0-alpha.1006
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1006
+  - @brains/job-queue@0.2.0-alpha.1006
+  - @brains/runtime-state@0.2.0-alpha.1006
+  - @brains/scheduler@0.2.0-alpha.1006
+
+## 0.2.0-alpha.1005
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/job-queue@0.2.0-alpha.1005
+  - @brains/utils@0.2.0-alpha.1005
+  - @brains/runtime-state@0.2.0-alpha.1005
+  - @brains/scheduler@0.2.0-alpha.1005
+
+## 0.2.0-alpha.1004
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/job-queue@0.2.0-alpha.1004
+  - @brains/utils@0.2.0-alpha.1004
+  - @brains/runtime-state@0.2.0-alpha.1004
+  - @brains/scheduler@0.2.0-alpha.1004
+
+## 0.2.0-alpha.1003
+
+### Patch Changes
+
+- Updated dependencies [[`5efb898`](https://github.com/rizom-ai/brains/commit/5efb898864de78b70f194505b2c14475d4e3dbb2)]:
+  - @brains/utils@0.2.0-alpha.1003
+  - @brains/job-queue@0.2.0-alpha.1003
+  - @brains/runtime-state@0.2.0-alpha.1003
+  - @brains/scheduler@0.2.0-alpha.1003
+
+## 0.2.0-alpha.1002
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1002
+  - @brains/job-queue@0.2.0-alpha.1002
+  - @brains/runtime-state@0.2.0-alpha.1002
+  - @brains/scheduler@0.2.0-alpha.1002
+
+## 0.2.0-alpha.1001
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1001
+  - @brains/job-queue@0.2.0-alpha.1001
+  - @brains/runtime-state@0.2.0-alpha.1001
+  - @brains/scheduler@0.2.0-alpha.1001
+
+## 0.2.0-alpha.1000
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/job-queue@0.2.0-alpha.1000
+  - @brains/utils@0.2.0-alpha.1000
+  - @brains/runtime-state@0.2.0-alpha.1000
+  - @brains/scheduler@0.2.0-alpha.1000
+
+## 0.2.0-alpha.999
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.999
+  - @brains/job-queue@0.2.0-alpha.999
+  - @brains/runtime-state@0.2.0-alpha.999
+  - @brains/scheduler@0.2.0-alpha.999
+
+## 0.2.0-alpha.998
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.998
+  - @brains/job-queue@0.2.0-alpha.998
+  - @brains/runtime-state@0.2.0-alpha.998
+  - @brains/scheduler@0.2.0-alpha.998
+
+## 0.2.0-alpha.997
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/job-queue@0.2.0-alpha.997
+  - @brains/utils@0.2.0-alpha.997
+  - @brains/runtime-state@0.2.0-alpha.997
+  - @brains/scheduler@0.2.0-alpha.997
+
+## 0.2.0-alpha.996
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.996
+  - @brains/job-queue@0.2.0-alpha.996
+  - @brains/runtime-state@0.2.0-alpha.996
+  - @brains/scheduler@0.2.0-alpha.996
+
+## 0.2.0-alpha.995
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.995
+  - @brains/job-queue@0.2.0-alpha.995
+  - @brains/runtime-state@0.2.0-alpha.995
+  - @brains/scheduler@0.2.0-alpha.995
+
+## 0.2.0-alpha.994
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.994
+  - @brains/job-queue@0.2.0-alpha.994
+  - @brains/runtime-state@0.2.0-alpha.994
+  - @brains/scheduler@0.2.0-alpha.994
+
+## 0.2.0-alpha.993
+
+### Patch Changes
+
+- Updated dependencies [[`8743e07`](https://github.com/rizom-ai/brains/commit/8743e07d117a54ec3c028251510741c5cf1c4790)]:
+  - @brains/job-queue@0.2.0-alpha.993
+  - @brains/utils@0.2.0-alpha.993
+  - @brains/runtime-state@0.2.0-alpha.993
+  - @brains/scheduler@0.2.0-alpha.993
+
 ## 0.2.0-alpha.992
 
 ### Patch Changes

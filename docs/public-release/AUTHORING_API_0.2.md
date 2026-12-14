@@ -391,6 +391,7 @@ Types:
 - `DashboardOperatorViewBlock`
 - `DashboardWidgetDefinition`
 - `OperatorCaller`
+- `OperatorConversation`
 - `OperatorCapabilityDefinition`
 - `OperatorCardBlock`
 - `OperatorColumnsBlock`
@@ -414,6 +415,10 @@ Types:
 - `ServiceJobStatus`
 - `ServicePackageDefinition`
 - `ServiceTemplateGenerationDefinition`
+- `ServiceToolDefinition`
+- `InterfaceRouteDefinition`
+- `ProtocolSecurityDefinition`
+- `ReturnToRouteDefinition`
 - `SharedState`
 - `WorkspaceActionConfirmation`
 - `WorkspaceActionDefinition`
@@ -450,6 +455,8 @@ A record the package shares with other packages is declared once with `defineSha
 Refusals are `SdkError`s: `permission_denied` for an unowned type or a policy the caller does not meet, `invalid_input` for metadata the schema refuses, `not_found` for a record the caller cannot see, and `conflict` for a taken id or a changed record.
 
 ### Failures, tools and jobs
+
+You can export the result of `defineTool()` directly, for example to call `brain.tool(greet, input)` in another module. TypeScript can name the inferred `ServiceToolDefinition` in your package's declarations without an annotation. The same applies to `defineRoute()` and `protocol()` on both the service and interface entries.
 
 `SdkError` is a coded failure. Its `code` (`SdkErrorCode`, validated by `sdkErrorCodeSchema`) survives every supported boundary; its message is diagnostic and stays local, and only an explicit, bounded `publicMessage` is ever published. `toJSON()` returns `SdkErrorData` (`{ code, message }`, validated by `sdkErrorSchema`) with the public message alone. Check the code, not the class or the wording: a copy of the SDK bundled into another package, or an error that crossed a process, is not the same class.
 
@@ -548,6 +555,14 @@ Account settings types:
 - `AccountSettingsDefinition`
 - `AccountSettingsFieldDefinition`
 - `AccountSettingsValue`
+
+Inferred types for exported `defineDaemon()`, `defineRoute()` and `protocol()` declarations:
+
+- `AccountInterfaceDaemonDefinition`
+- `InterfaceDaemonDefinition`
+- `InterfaceRouteDefinition`
+- `ProtocolSecurityDefinition`
+- `ReturnToRouteDefinition`
 
 Failures:
 

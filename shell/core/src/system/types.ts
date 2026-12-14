@@ -13,9 +13,13 @@ import type {
   IRuntimeUploadsNamespace,
   RuntimeAppInfo,
 } from "@brains/plugins";
-import type { IAnalyticsRegistry } from "@brains/plugins";
+import type {
+  IAnalyticsRegistry,
+  StudioWorkspaceRegistry,
+} from "@brains/plugins";
 import type { PermissionService } from "@brains/templates";
 import type { SearchBudget } from "./search-excerpt";
+import type { CapacityReport } from "../capacity";
 
 /**
  * Services required by system tools.
@@ -40,12 +44,17 @@ export interface SystemServices {
   getIdentity: () => BrainCharacter;
   getProfile: () => AnchorProfile;
   getAppInfo: () => Promise<RuntimeAppInfo>;
+  /** Every limit the brain runs under, the shell's and each plugin's */
+  getCapacity: () => Promise<CapacityReport>;
 
   /** How many search hits, and how long, the model receives */
   searchBudget: SearchBudget;
 
   /** The system_analytics reports, core's and plugins' */
   analytics: IAnalyticsRegistry;
+
+  /** The brain's Studio workspaces, which workspace_read and workspace_run reach. */
+  studioWorkspaces: StudioWorkspaceRegistry;
 
   /** Permission checks for entity mutations */
   permissionService: PermissionService;

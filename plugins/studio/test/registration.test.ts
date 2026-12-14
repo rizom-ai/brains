@@ -7,8 +7,6 @@ import {
   baseEntitySchema,
   studioOverviewContributionRegisterContract,
   studioOverviewContributionUnregisterContract,
-  studioWorkspaceRegisterContract,
-  studioWorkspaceUnregisterContract,
   type Plugin,
   type PluginCapabilities,
 } from "@brains/plugins";
@@ -66,7 +64,7 @@ async function installed(
  * source and its validators once every plugin has registered.
  */
 describe("the Studio package's registered surface", () => {
-  it("is the grouping-definitions type and the studio service, with no tools and the editor's routes", async () => {
+  it("is the grouping-definitions type and the studio service, with the editor's routes", async () => {
     const { plugins, capabilities } = await installed();
     expect(
       plugins.map(({ id, type, packageName, dependencies }) => [
@@ -79,6 +77,7 @@ describe("the Studio package's registered surface", () => {
       ["grouping-definitions", "entity", "@brains/studio", []],
       ["studio", "service", "@brains/studio", []],
     ]);
+    // The agent's workspace tools are the shell's, Studio or not.
     expect(capabilities.flatMap(({ tools }) => tools)).toEqual([]);
     expect(capabilities.flatMap(({ resources }) => resources)).toEqual([]);
     const routes = plugins.flatMap((plugin) => plugin.getWebRoutes?.() ?? []);
@@ -184,8 +183,6 @@ describe("the Studio package's registered surface", () => {
       expect({
         executionOnly,
         jump: count(consoleJumpDestinationsContract.name),
-        register: count(studioWorkspaceRegisterContract.name),
-        unregister: count(studioWorkspaceUnregisterContract.name),
         contribute: count(studioOverviewContributionRegisterContract.name),
         withdraw: count(studioOverviewContributionUnregisterContract.name),
         jobProgress: count("job-progress"),
@@ -195,8 +192,6 @@ describe("the Studio package's registered surface", () => {
       }).toEqual({
         executionOnly,
         jump: expected,
-        register: expected,
-        unregister: expected,
         contribute: expected,
         withdraw: expected,
         jobProgress: expected,

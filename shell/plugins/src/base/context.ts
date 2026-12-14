@@ -10,12 +10,14 @@ import type {
 } from "@brains/entity-service";
 import type { PluginRegistrationContext } from "../interfaces";
 import type { RuntimeReadiness } from "../contracts/runtime-health";
+import type { CapacityReport } from "@brains/contracts";
 import type { EntityDisplayEntry } from "@brains/site-composition";
 import type { JobsNamespace } from "@brains/job-queue";
 import type { IRecurringChecksNamespace } from "@brains/recurring-checks";
 import type { IRuntimeStateNamespace } from "@brains/runtime-state";
 import type { IAttachmentsNamespace } from "../service/attachment-registry";
 import type { AccountSettingsRegistry } from "../operator/account-settings-registry";
+import type { StudioWorkspaceRegistry } from "../operator/studio-workspace-registry";
 import type { IAuthNamespace } from "../contracts/auth";
 import type { ISealingNamespace } from "../contracts/sealing";
 import type { AtprotoProjectionRegistry } from "@brains/atproto-contracts";
@@ -171,6 +173,8 @@ export interface BasePluginContext {
 
   /** Runtime dependency readiness and bounded resource signals. */
   readonly readiness: () => Promise<RuntimeReadiness>;
+  /** Every limit the brain runs under, with current use: for operators. */
+  readonly capacity: () => Promise<CapacityReport>;
 
   // ============================================================================
   // Entity Service (Read-Only)
@@ -209,6 +213,12 @@ export interface BasePluginContext {
 
   /** Studio workspace contribution */
   readonly studio: IStudioNamespace;
+
+  /**
+   * The brain's Studio workspaces, as Studio hosts and reads them. Other
+   * plugins register theirs through `studio`.
+   */
+  readonly studioWorkspaceRegistry: StudioWorkspaceRegistry;
 
   // ============================================================================
   // Job Queue (monitoring + scoped write)
@@ -346,6 +356,7 @@ export function createBasePluginContext(
 
     appInfo: getAppInfo,
     readiness: () => shell.getRuntimeReadiness(),
+    capacity: () => shell.getCapacity(),
     operationalHealth: createOperationalHealthNamespace(shell, pluginId),
     judge: (input) => shell.judge(input),
 
@@ -370,10 +381,11 @@ export function createBasePluginContext(
       (channel) => shell.getMessageBus().hasHandlers?.(channel) ?? false,
     ),
     studio: createStudioNamespace(
-      messaging,
+      shell.getStudioWorkspaceRegistry(),
       pluginId,
-      (channel) => shell.getMessageBus().hasHandlers?.(channel) ?? false,
+      executionOnly,
     ),
+    studioWorkspaceRegistry: shell.getStudioWorkspaceRegistry(),
 
     jobs: createJobsNamespace(shell, pluginId),
     jobAuthority: createJobAuthorityNamespace(shell, pluginId),

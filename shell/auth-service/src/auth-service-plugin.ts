@@ -20,6 +20,7 @@ import type {
   ChannelDescriptor,
   Tool,
   WebRouteDefinition,
+  WebRouteTransportContext,
 } from "@brains/plugins";
 import { z } from "@brains/utils/zod";
 import { AUTH_BRAIN_ANCHOR_CONFIG_KINDS } from "@brains/contracts";
@@ -415,8 +416,11 @@ export const authServicePackage: ServicePackageDefinition<
 > = withWebRoutes<typeof authServiceConfigSchema, AuthServiceState>(
   withAuthTools,
   ({ state }): readonly WebRouteDefinition[] => {
-    const handler = (request: Request): Promise<Response> =>
-      state.service.handleRequest(request);
+    const handler = (
+      request: Request,
+      transport?: WebRouteTransportContext,
+    ): Promise<Response> =>
+      state.service.handleRequest(request, transport?.visitorAddress);
     return [
       {
         path: "/.well-known/oauth-authorization-server",

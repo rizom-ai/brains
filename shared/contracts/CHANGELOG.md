@@ -1,5 +1,121 @@
 # @brains/contracts
 
+## 0.2.0-alpha.1008
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1008
+
+## 0.2.0-alpha.1007
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1007
+
+## 0.2.0-alpha.1006
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1006
+
+## 0.2.0-alpha.1005
+
+### Patch Changes
+
+- [#1452](https://github.com/rizom-ai/brains/pull/1452) [`841b5b3`](https://github.com/rizom-ai/brains/commit/841b5b384dc7c0d8e66898d3ed51060bc9235292) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add `system_capacity` (`brain capacity`, admin only): every limit the brain runs under in one list, each with its configured value, current use where known, and where to change it. It covers worker and per-type job slots, the HTTP host, each form's admission policy with this window's use, and the public-spend budget with this month's charge. Plugins report their limits over the new `capacityReportContract`.
+
+- [#1453](https://github.com/rizom-ai/brains/pull/1453) [`4a30f40`](https://github.com/rizom-ai/brains/commit/4a30f40e7a3ace0af2d7b2a7bc0a1a9e6d948ca4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio shows the capacity report under Brain → Capacity, for admins only: every limit with its setting, how much is in use, and where to change it, with a warning when a plugin did not report. Plugins can read the report through `capacity()` on their runtime.
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1005
+
+## 0.2.0-alpha.1004
+
+### Patch Changes
+
+- [#1438](https://github.com/rizom-ai/brains/pull/1438) [`c10e3b5`](https://github.com/rizom-ai/brains/commit/c10e3b57b4c195c067ad8988cf9534a93d9f6d83) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let the brain own its edge caching. With `http.edgeCacheSeconds`, production site pages tell a CDN how long to keep them (`CDN-Cache-Control`) while browsers keep them a minute; a route's own response never carries it, so form and sign-in pages stay uncached without a path list. After each production build the site builder asks for the edge to be emptied, and the new `cloudflare-cache` plugin does that with a zone-scoped purge token.
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1004
+
+## 0.2.0-alpha.1003
+
+### Patch Changes
+
+- Updated dependencies [[`5efb898`](https://github.com/rizom-ai/brains/commit/5efb898864de78b70f194505b2c14475d4e3dbb2)]:
+  - @brains/utils@0.2.0-alpha.1003
+
+## 0.2.0-alpha.1002
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1002
+
+## 0.2.0-alpha.1001
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1001
+
+## 0.2.0-alpha.1000
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1000
+
+## 0.2.0-alpha.999
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.999
+
+## 0.2.0-alpha.998
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.998
+
+## 0.2.0-alpha.997
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.997
+
+## 0.2.0-alpha.996
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.996
+
+## 0.2.0-alpha.995
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.995
+
+## 0.2.0-alpha.994
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.994
+
+## 0.2.0-alpha.993
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.993
+
 ## 0.2.0-alpha.992
 
 ### Patch Changes

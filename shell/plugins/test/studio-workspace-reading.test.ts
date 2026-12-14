@@ -5,10 +5,10 @@ import {
   defineServicePlugin,
   defineStudioWorkspace,
   instantiatePluginPackageDefinition,
-  studioWorkspaceRegisterContract,
   type StudioWorkspaceActor,
   type StudioWorkspaceRegistration,
 } from "../src";
+import { recordStudioWorkspaces } from "../src/test/record-studio-workspaces";
 
 // A loader is told why its data is read: for the page a person opened, or
 // for the navigation, which counts the page's badge and what needs the
@@ -38,16 +38,9 @@ async function registered(
   readings: string[],
 ): Promise<StudioWorkspaceRegistration> {
   const shell = createMockShell();
-  const workspaces: StudioWorkspaceRegistration[] = [];
-  shell
-    .getMessageBus()
-    .subscribe<StudioWorkspaceRegistration>(
-      studioWorkspaceRegisterContract.name,
-      (message) => {
-        workspaces.push(message.payload);
-        return { success: true, data: { workspaceUrl: "/studio/visits" } };
-      },
-    );
+  const { registered: workspaces } = recordStudioWorkspaces(shell, {
+    host: () => "/studio/visits",
+  });
   const [service] = instantiatePluginPackageDefinition(
     defineServicePlugin(
       { id: "fixture-visits", config: z.object({}) },

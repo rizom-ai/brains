@@ -38,7 +38,7 @@ import {
   type PreparedSiteEnvelope,
 } from "@brains/site-engine";
 // Import base CSS as text so it's inlined in the bundle (avoids __dirname issues)
-import baseCSS from "../styles/base.css" with { type: "text" };
+import { baseCSS } from "../styles/base";
 import { resolveSafeOutputFile } from "./output-path";
 import { extractFontImports } from "./font-imports";
 

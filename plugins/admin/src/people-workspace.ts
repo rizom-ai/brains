@@ -182,6 +182,8 @@ const revokePasskey = defineWorkspaceAction({
 const startPasskeyRegistration = defineWorkspaceAction({
   name: "start-person-passkey-registration",
   label: "Create setup link",
+  // Its output is a setup link, a credential: shown in Studio, never to the agent.
+  agent: false,
   permission: "admin",
   confirmation: {
     kind: "static",

@@ -58,6 +58,13 @@ describe("system instructions", () => {
     expect(instructions).not.toContain("Available entity types:");
   });
 
+  it("sends work a workspace owns to the workspace tools", () => {
+    const instructions = createSystemInstructions(createMockSystemServices());
+
+    expect(instructions).toContain("workspace_read");
+    expect(instructions).toContain("workspace_run");
+  });
+
   it("stays a short preamble to the entity type list", () => {
     const instructions = createSystemInstructions(createMockSystemServices());
 

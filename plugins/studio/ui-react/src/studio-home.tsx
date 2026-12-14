@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
-import { Button } from "@brains/app-ui-react";
+import { Button, NativeSelect } from "@brains/app-ui-react";
+import type { AuthAccountRole } from "@brains/contracts";
 import type { ChatSession } from "@brains/contracts/chat";
 import { useAppFetch } from "@brains/app-ui-react";
 import type * as stylex from "@stylexjs/stylex";
@@ -17,7 +18,12 @@ import type { StudioHome, StudioHomeAttention } from "../../src/home-contract";
 import { isPlainLinkClick } from "./link-click";
 import { useStudioApi } from "./studio-api-context";
 import { homeStyles as styles } from "./studio-home.styles";
-import { homeDate, homeSentence, noteFromText } from "./studio-home-model";
+import {
+  homeDate,
+  homeSentence,
+  noteAudiences,
+  noteFromText,
+} from "./studio-home-model";
 import { editorClassName } from "./studio-editor.styles";
 import { StudioStatus } from "./studio-status";
 import { formatUpdated } from "./ui-utils";
@@ -28,6 +34,7 @@ const HOME_REFRESH_MS = 15_000;
 const CONVERSATION_LIMIT = 2;
 
 export interface StudioHomeProps {
+  role: AuthAccountRole;
   /** Opens a Studio path in place. */
   onNavigate: (href: string) => void;
   /** Opens Chat with the text ready to send. */
@@ -206,12 +213,14 @@ function RecentlyPublished(props: {
 
 /** The capture box: a note saved without choosing a type, or a question for Chat. */
 function Composer(props: {
+  role: StudioHomeProps["role"];
   onAsk: (text: string) => void;
   onNavigate: (href: string) => void;
   canAsk: boolean;
 }): ReactElement {
   const api = useStudioApi();
   const [text, setText] = useState("");
+  const [visibility, setVisibility] = useState("public");
   const [saved, setSaved] = useState<{ href: string; title: string } | null>(
     null,
   );
@@ -223,7 +232,7 @@ function Composer(props: {
       const result = await api.createEntity({
         entityType: "note",
         idPath: [note.slug],
-        frontmatter: {},
+        frontmatter: { visibility },
         body: note.body,
       });
       return { title: note.title, entityId: result.entityId };
@@ -271,6 +280,19 @@ function Composer(props: {
         onKeyDown={onKeyDown}
       />
       <div className={cx(styles.composerBar)}>
+        <NativeSelect
+          aria-label="Who can read this note"
+          xstyle={styles.audience}
+          value={visibility}
+          disabled={save.isPending}
+          onChange={(event) => setVisibility(event.currentTarget.value)}
+        >
+          {noteAudiences(props.role).map(({ value, label }) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </NativeSelect>
         <Button
           type="button"
           variant={trimmed ? "default" : "secondary"}
@@ -382,6 +404,7 @@ export function StudioHomeView(props: StudioHomeProps): ReactElement {
         </h1>
       </header>
       <Composer
+        role={props.role}
         onAsk={props.onAsk}
         onNavigate={props.onNavigate}
         canAsk={props.chatApiPath !== undefined}

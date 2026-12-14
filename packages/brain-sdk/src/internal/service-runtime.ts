@@ -126,13 +126,21 @@ export {
   type RuntimeStudioOperatorRegionBlock,
   type RuntimeStudioWorkspaceData,
   type StudioWorkspaceActor,
+  type StudioWorkspaceAgentAction,
+  type StudioWorkspaceAgentConfirmation,
+  type StudioWorkspaceAgentSurface,
+} from "@brains/plugins";
+export {
+  StudioWorkspaceRegistry,
+  type StoredStudioWorkspace,
+  type StudioPaletteWorkspaceAction,
+  type StudioWorkspaceAttention,
+  type StudioWorkspaceHost,
 } from "@brains/plugins";
 export {
   assertStudioWorkspaceAdmin,
   studioAttentionItemSchema,
-  studioWorkspaceRegisterContract,
   studioWorkspaceRegistrationSchema,
-  studioWorkspaceUnregisterContract,
   studioOverviewContributionRegisterContract,
   studioOverviewContributionSchema,
   studioOverviewContributionUnregisterContract,
@@ -245,6 +253,8 @@ export { findRelatedEntities } from "@brains/plugins";
 export {
   ConfirmationArgsStore,
   PluginConfigValidationError,
+  createConfirmationGate,
+  type ConfirmationGate,
   SerialQueue,
   SerializedStatusStore,
   createAdminListTool,

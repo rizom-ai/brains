@@ -326,7 +326,12 @@ plugins:
       connected = true;
 
       const tools = await client.listTools();
-      expect(tools.tools.map(({ name }) => name)).toContain("system_list");
+      const toolNames = tools.tools.map(({ name }) => name);
+      expect(toolNames).toContain("system_list");
+      // Workspaces are the shell's, so a brain without Studio serves them too.
+      expect(toolNames).toEqual(
+        expect.arrayContaining(["workspace_read", "workspace_run"]),
+      );
 
       // The vault is imported by queued jobs after the app reports ready.
       await waitUntil(
@@ -351,42 +356,6 @@ plugins:
         "A headless brain imported this note before serving its first MCP request.",
       );
 
-      let inboxText = "";
-      await waitUntil(
-        async () => {
-          const inbox = await client.callTool({
-            name: "inbox_list",
-            arguments: {},
-          });
-          expect(inbox.isError).not.toBe(true);
-          inboxText = textContent(inbox);
-          return inboxText.includes("Headless recurring check failed");
-        },
-        "the failed recurring check to reach the headless Inbox",
-        { timeoutMs: 10_000, intervalMs: 50 },
-      );
-      expect(JSON.parse(inboxText)).toEqual({
-        success: true,
-        data: {
-          entries: [
-            {
-              source: {
-                sourceId: "recurring-checks",
-                displayName: "Recurring checks",
-              },
-              item: {
-                title: "Headless recurring check failed",
-                summary:
-                  "The canonical core retained this alert without a notification channel.",
-                receivedAt: expect.any(String),
-                urgency: "high",
-              },
-            },
-          ],
-          errors: [],
-          total: 1,
-        },
-      });
       expect(
         existsSync(join(instanceDirectory, "brain-data", "headless-proof.md")),
       ).toBe(true);

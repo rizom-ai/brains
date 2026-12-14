@@ -51,6 +51,7 @@ describe("built-in dashboard widget scope", () => {
     await registered.dataProvider({
       caller: {
         actor: { id: "owner" },
+        ref: { kind: "user", userId: "owner" },
         permission: "admin",
         isAnchor: true,
       },

@@ -1,11 +1,9 @@
-import { createMockShell } from "@brains/plugins/test";
+import { createMockShell, recordStudioWorkspaces } from "@brains/plugins/test";
 import { describe, expect, it } from "bun:test";
 import { authServicePlugin } from "@brains/auth-service";
 import {
   studioOverviewContributionRegisterContract,
-  studioWorkspaceRegisterContract,
   type StudioOverviewContributionRegistration,
-  type StudioWorkspaceRegistration,
 } from "@brains/plugins";
 import { createTempDir } from "@brains/test-utils";
 import { createAdminPlugin } from "./admin-plugin";
@@ -40,7 +38,6 @@ describe("administration workspace provider", () => {
       storageDir: await createTempDir("brains-admin-workspace-provider-"),
     });
     await authPlugin.register(shell);
-    const registrations: StudioWorkspaceRegistration[] = [];
     const overviewContributions: StudioOverviewContributionRegistration[] = [];
     shell
       .getMessageBus()
@@ -51,20 +48,7 @@ describe("administration workspace provider", () => {
           return { success: true };
         },
       );
-    shell
-      .getMessageBus()
-      .subscribe<StudioWorkspaceRegistration, { workspaceUrl: string }>(
-        studioWorkspaceRegisterContract.name,
-        async (message) => {
-          registrations.push(message.payload);
-          return {
-            success: true,
-            data: {
-              workspaceUrl: `/studio/workspaces/${encodeURIComponent(message.payload.id)}`,
-            },
-          };
-        },
-      );
+    const { registered: registrations } = recordStudioWorkspaces(shell);
     const plugin = createAdminPlugin();
 
     await plugin.register(shell);
@@ -96,6 +80,7 @@ describe("administration workspace provider", () => {
       await contribution.dataProvider({
         caller: {
           actor: { id: "admin-user" },
+          ref: { kind: "user", userId: "admin-user" },
           permission: "admin",
           isAnchor: true,
         },

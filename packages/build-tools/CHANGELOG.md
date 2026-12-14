@@ -1,5 +1,69 @@
 # @brains/build-tools
 
+## 0.2.0-alpha.1008
+
+No changes in this release.
+
+## 0.2.0-alpha.1007
+
+No changes in this release.
+
+## 0.2.0-alpha.1006
+
+No changes in this release.
+
+## 0.2.0-alpha.1005
+
+No changes in this release.
+
+## 0.2.0-alpha.1004
+
+No changes in this release.
+
+## 0.2.0-alpha.1003
+
+No changes in this release.
+
+## 0.2.0-alpha.1002
+
+No changes in this release.
+
+## 0.2.0-alpha.1001
+
+No changes in this release.
+
+## 0.2.0-alpha.1000
+
+No changes in this release.
+
+## 0.2.0-alpha.999
+
+No changes in this release.
+
+## 0.2.0-alpha.998
+
+No changes in this release.
+
+## 0.2.0-alpha.997
+
+No changes in this release.
+
+## 0.2.0-alpha.996
+
+No changes in this release.
+
+## 0.2.0-alpha.995
+
+No changes in this release.
+
+## 0.2.0-alpha.994
+
+No changes in this release.
+
+## 0.2.0-alpha.993
+
+No changes in this release.
+
 ## 0.2.0-alpha.992
 
 No changes in this release.

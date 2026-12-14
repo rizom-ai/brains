@@ -473,6 +473,7 @@ describe("interface and operator jobs read as their requester", () => {
         shell,
         await jobFor({
           actor: { id: "usr_viewer" },
+          ref: { kind: "user", userId: "usr_viewer" },
           permission: "admin",
           isAnchor: false,
         }),

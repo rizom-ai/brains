@@ -50,8 +50,11 @@ export {
   type PaperstageModel,
 } from "paperstage";
 export {
+  paperstageAction,
+  paperstageActionSchema,
   paperstageMetadataSchema,
   paperstageStatusSchema,
+  type PaperstageAction,
   type PaperstageMetadata,
   type PaperstageStage,
 } from "./metadata";
@@ -121,6 +124,15 @@ export {
   type WriteOutlineInput,
   type WrittenOutline,
 } from "./outlines";
+export {
+  outlineHeadings,
+  outlineWords,
+  tidiedOutlineSchema,
+  tidyOutlineInputSchema,
+  tidyOutlineJobContract,
+  type TidiedOutline,
+  type TidyOutlineInput,
+} from "./tidy";
 export { PAPERSTAGE_POSTER_CSS, PHONE_QUERY, PaperstagePoster } from "./poster";
 export { INKED_PATH, inkedImage, inkedImageUrl, isOneInk } from "./ink";
 export {
@@ -131,4 +143,11 @@ export {
   piecePalette,
   type FlatTone,
 } from "./piece-art";
+export {
+  BROWSER_USE_KINDS,
+  USE_BEACON_SCRIPT,
+  USE_BEACON_SRC,
+  USE_EVENTS_PATH,
+  type BrowserUseKind,
+} from "./use-beacon";
 export { EMBED_PATH, embedAddresses, embeddableMarkdown } from "./embed";

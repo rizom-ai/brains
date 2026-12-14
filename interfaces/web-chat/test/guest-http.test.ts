@@ -22,7 +22,6 @@ import {
 import {
   BaseEntityAdapter,
   baseEntitySchema,
-  studioWorkspaceRegisterContract,
   type BaseEntity,
   type IAgentService,
   type IConversationService,
@@ -33,6 +32,7 @@ import { z } from "@brains/utils/zod";
 import {
   createPluginHarness,
   type PluginTestHarness,
+  recordStudioWorkspaces,
 } from "@brains/plugins/test";
 import { deferred } from "@brains/utils/deferred";
 import { createWebChatPlugin, type WebChatPlugin } from "./web-chat-plugin";
@@ -257,22 +257,12 @@ async function setup(
     },
     invalidateAgent: (): void => {},
   });
-  const workspaces: StudioWorkspaceRegistration[] = [];
-  harness
-    .getMockShell()
-    .getMessageBus()
-    .subscribe<StudioWorkspaceRegistration>(
-      studioWorkspaceRegisterContract.name,
-      (registration) => {
-        workspaces.push(registration.payload);
-        return {
-          success: true,
-          data: {
-            workspaceUrl: `/studio/workspaces/${registration.payload.id}`,
-          },
-        };
-      },
-    );
+  const { registered: workspaces } = recordStudioWorkspaces(
+    harness.getMockShell(),
+    {
+      host: (id) => `/studio/workspaces/${id}`,
+    },
+  );
   // Stands in for the note plugin: it answers captures and owns the note type.
   const captured: NoteCaptureRequest[] = [];
   // Stands in for the topics plugin: it answers with its public topic titles.

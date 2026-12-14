@@ -2,14 +2,13 @@ import { afterEach, describe, expect, it } from "bun:test";
 import {
   SYSTEM_CHANNELS,
   dashboardWidgetRegisterContract,
-  studioWorkspaceRegisterContract,
-  studioWorkspaceUnregisterContract,
   type Plugin,
   type PluginCapabilities,
 } from "@brains/plugins";
 import {
   createMockShell,
   type MockShell,
+  recordStudioWorkspaces,
   registerAll,
 } from "@brains/plugins/test";
 import { createContentPipelinePlugins } from "./content-pipeline-plugins";
@@ -45,23 +44,18 @@ async function installed(
   const shell = createMockShell();
   const bus = shell.getMessageBus();
   const events: string[] = [];
-  bus.subscribe<{ id: string; pluginId: string }, { workspaceUrl: string }>(
-    studioWorkspaceRegisterContract.name,
-    async (message) => {
-      events.push(`workspace ${message.payload.id}`);
-      return {
-        success: true,
-        data: { workspaceUrl: `/studio/workspaces/${message.payload.id}` },
-      };
-    },
-  );
-  bus.subscribe<{ workspaceId: string }>(
-    studioWorkspaceUnregisterContract.name,
-    async (message) => {
-      events.push(`unregister ${message.payload.workspaceId}`);
-      return { success: true };
-    },
-  );
+  recordStudioWorkspaces(shell, { host: (id) => `/studio/workspaces/${id}` });
+  const workspaces = shell.getStudioWorkspaceRegistry();
+  const register = workspaces.register.bind(workspaces);
+  const withdraw = workspaces.withdraw.bind(workspaces);
+  workspaces.register = (input): ReturnType<typeof register> => {
+    events.push(`workspace ${input.id}`);
+    return register(input);
+  };
+  workspaces.withdraw = (pluginId, workspaceId): boolean => {
+    events.push(`unregister ${workspaceId}`);
+    return withdraw(pluginId, workspaceId);
+  };
   bus.subscribe<{ id: string; pluginId: string }>(
     dashboardWidgetRegisterContract.name,
     async (message) => {

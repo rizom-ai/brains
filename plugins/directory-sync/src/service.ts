@@ -521,8 +521,11 @@ export class DirectorySyncService {
 
   /** When the package shuts down, where the class's onShutdown ran. */
   async shutdown(): Promise<void> {
-    await this.workspaceProvider?.unregisterStudioWorkspace();
-    await this.stopGeneration(this.runtime, this.directorySync, this.gitSync);
+    try {
+      await this.workspaceProvider?.unregisterStudioWorkspace();
+    } finally {
+      await this.stopGeneration(this.runtime, this.directorySync, this.gitSync);
+    }
 
     this.watcherOwned = false;
     this.gitBackgroundStarted = false;
@@ -722,6 +725,13 @@ export class DirectorySyncService {
     }
     try {
       await directorySync?.stopWatching();
+    } catch (error) {
+      failures.push(error);
+    }
+    // The runtime has joined its timers and watcher. Flush writes that were
+    // still debounced while the checkout and export checkpoint are available.
+    try {
+      await this.entityExportDispatcher?.flushOnShutdown();
     } catch (error) {
       failures.push(error);
     }

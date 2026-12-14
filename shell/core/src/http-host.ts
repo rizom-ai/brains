@@ -174,6 +174,9 @@ export function createHttpHostDaemon(options: HttpHostDaemonOptions): Daemon {
         sharedImagesDir: directories.sharedImagesDir,
         productionPort: config.port,
         ...(config.hostname ? { hostname: config.hostname } : {}),
+        ...(config.edgeCacheSeconds
+          ? { edgeCacheSeconds: config.edgeCacheSeconds }
+          : {}),
         ...(config.preview && { previewDistDir: directories.previewDistDir }),
         getOperationalInfo: options.getOperationalInfo,
         getReadinessData: options.getReadinessData,

@@ -157,7 +157,9 @@ describe("MCPService", () => {
     // whole bus, so a member added to IMessageBus does not silently leave this
     // stub incomplete.
     mockMessageBus = createMockMessageBus({
-      returns: { send: { success: true, data: "test" } },
+      returns: {
+        send: { success: true, data: { success: true, data: "test" } },
+      },
     });
 
     mcpService = MCPService.createFresh(mockMessageBus, createSilentLogger());
@@ -1130,10 +1132,78 @@ describe("MCPService", () => {
       }
     });
 
+    it("advertises the parsed data and returns the same envelope as JSON and structured content", async () => {
+      const responses = [
+        { success: true, data: { count: 4 } },
+        {
+          needsConfirmation: true,
+          toolName: "typed_count",
+          summary: "Count?",
+          args: {},
+        },
+        { success: false, code: "not_found", error: "No match" },
+      ];
+      const queue = [...responses];
+      spyOn(mockMessageBus, "send").mockImplementation(async () => ({
+        success: true,
+        data: queue.shift(),
+      }));
+      mcpService.registerTool("test", {
+        name: "typed_count",
+        description: "Count entries",
+        visibility: "public",
+        directMcpExposure: "basic",
+        inputSchema: {},
+        // The handler already parsed its output. Do not run its transform twice.
+        outputSchema: z.object({
+          count: z.string().transform(Number).pipe(z.number()),
+        }),
+        handler: async () => ({ success: true, data: { count: 4 } }),
+      });
+      const client = new Client({ name: "output-test", version: "1.0.0" });
+      const server = mcpService.createMcpServer("public");
+      const [local, remote] = InMemoryTransport.createLinkedPair();
+      await server.connect(remote);
+      await client.connect(local);
+      try {
+        const { tools } = await client.listTools();
+        expect(tools[0]?.outputSchema).toMatchObject({
+          type: "object",
+          anyOf: expect.arrayContaining([
+            expect.objectContaining({
+              properties: expect.objectContaining({
+                data: expect.objectContaining({
+                  properties: { count: { type: "number" } },
+                }),
+              }),
+            }),
+          ]),
+        });
+        for (const response of responses) {
+          const answer = await client.callTool({
+            name: "typed_count",
+            arguments: {},
+          });
+          expect(answer.structuredContent).toEqual(response);
+          expect(answer.content).toEqual([
+            {
+              type: "text",
+              text: JSON.stringify(answer.structuredContent, null, 2),
+            },
+          ]);
+          expect(answer.isError === true).toBe(response.success === false);
+        }
+      } finally {
+        await client.close();
+        await server.close();
+      }
+    });
+
     it("enforces strict operation branches and root fields over the real protocol", async () => {
       mcpService.registerTool("test", {
         name: "typed_update",
         description: "Typed update",
+        cli: { name: "edit" },
         visibility: "public",
         directMcpExposure: "basic",
         inputSchema: {
@@ -1160,6 +1230,7 @@ describe("MCPService", () => {
       await client.connect(clientTransport);
       try {
         const listed = await client.listTools();
+        expect(listed.tools[0]?._meta?.["rizom.ai/cliName"]).toBe("edit");
         expect(listed.tools[0]?.inputSchema).toMatchObject({
           additionalProperties: false,
           properties: {

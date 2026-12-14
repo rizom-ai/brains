@@ -1,5 +1,231 @@
 # @brains/storyfold-intake
 
+## 0.2.0-alpha.1008
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1008
+  - @rizom/brain-ui@0.2.0-alpha.1008
+  - @brains/assets@0.2.0-alpha.1008
+  - @brains/contracts@0.2.0-alpha.1008
+  - @brains/forms@0.2.0-alpha.1008
+  - @brains/paperstage-format@0.2.0-alpha.1008
+  - @brains/site-composition@0.2.0-alpha.1008
+  - @brains/utils@0.2.0-alpha.1008
+
+## 0.2.0-alpha.1007
+
+### Patch Changes
+
+- [#1457](https://github.com/rizom-ai/brains/pull/1457) [`df8ffc6`](https://github.com/rizom-ai/brains/commit/df8ffc6904fdc23f1a5d262f4675e2f2c4d7ae56) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open an editable copy of a published Paperstage example from a link. Show the blank writing option up front and put featured talks first in the gallery and editor.
+- Updated dependencies [[`df8ffc6`](https://github.com/rizom-ai/brains/commit/df8ffc6904fdc23f1a5d262f4675e2f2c4d7ae56)]:
+  - @brains/paperstage-format@0.2.0-alpha.1007
+  - @brains/sdk@0.2.0-alpha.1007
+  - @rizom/brain-ui@0.2.0-alpha.1007
+  - @brains/assets@0.2.0-alpha.1007
+  - @brains/contracts@0.2.0-alpha.1007
+  - @brains/forms@0.2.0-alpha.1007
+  - @brains/site-composition@0.2.0-alpha.1007
+  - @brains/utils@0.2.0-alpha.1007
+
+## 0.2.0-alpha.1006
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.1006
+  - @brains/sdk@0.2.0-alpha.1006
+  - @brains/assets@0.2.0-alpha.1006
+  - @brains/contracts@0.2.0-alpha.1006
+  - @brains/forms@0.2.0-alpha.1006
+  - @brains/paperstage-format@0.2.0-alpha.1006
+  - @brains/site-composition@0.2.0-alpha.1006
+  - @brains/utils@0.2.0-alpha.1006
+
+## 0.2.0-alpha.1005
+
+### Patch Changes
+
+- Updated dependencies [[`841b5b3`](https://github.com/rizom-ai/brains/commit/841b5b384dc7c0d8e66898d3ed51060bc9235292), [`4a30f40`](https://github.com/rizom-ai/brains/commit/4a30f40e7a3ace0af2d7b2a7bc0a1a9e6d948ca4)]:
+  - @brains/contracts@0.2.0-alpha.1005
+  - @brains/forms@0.2.0-alpha.1005
+  - @brains/sdk@0.2.0-alpha.1005
+  - @rizom/brain-ui@0.2.0-alpha.1005
+  - @brains/paperstage-format@0.2.0-alpha.1005
+  - @brains/site-composition@0.2.0-alpha.1005
+  - @brains/assets@0.2.0-alpha.1005
+  - @brains/utils@0.2.0-alpha.1005
+
+## 0.2.0-alpha.1004
+
+### Patch Changes
+
+- Updated dependencies [[`c10e3b5`](https://github.com/rizom-ai/brains/commit/c10e3b57b4c195c067ad8988cf9534a93d9f6d83)]:
+  - @brains/contracts@0.2.0-alpha.1004
+  - @brains/sdk@0.2.0-alpha.1004
+  - @rizom/brain-ui@0.2.0-alpha.1004
+  - @brains/forms@0.2.0-alpha.1004
+  - @brains/paperstage-format@0.2.0-alpha.1004
+  - @brains/site-composition@0.2.0-alpha.1004
+  - @brains/assets@0.2.0-alpha.1004
+  - @brains/utils@0.2.0-alpha.1004
+
+## 0.2.0-alpha.1003
+
+### Patch Changes
+
+- [#1435](https://github.com/rizom-ai/brains/pull/1435) [`5efb898`](https://github.com/rizom-ai/brains/commit/5efb898864de78b70f194505b2c14475d4e3dbb2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Tell visitors apart behind the brain's own proxy. Routes now get `visitorAddress` beside the socket peer: behind a private proxy it is the address Cloudflare saw, else the address the proxy forwarded. Form limits count per visitor instead of treating everyone behind the proxy as one network, and OAuth client registration no longer trusts address headers from anyone who sends them.
+- Updated dependencies [[`5efb898`](https://github.com/rizom-ai/brains/commit/5efb898864de78b70f194505b2c14475d4e3dbb2)]:
+  - @brains/utils@0.2.0-alpha.1003
+  - @brains/forms@0.2.0-alpha.1003
+  - @brains/sdk@0.2.0-alpha.1003
+  - @rizom/brain-ui@0.2.0-alpha.1003
+  - @brains/assets@0.2.0-alpha.1003
+  - @brains/contracts@0.2.0-alpha.1003
+  - @brains/paperstage-format@0.2.0-alpha.1003
+  - @brains/site-composition@0.2.0-alpha.1003
+
+## 0.2.0-alpha.1002
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1002
+  - @rizom/brain-ui@0.2.0-alpha.1002
+  - @brains/assets@0.2.0-alpha.1002
+  - @brains/contracts@0.2.0-alpha.1002
+  - @brains/forms@0.2.0-alpha.1002
+  - @brains/paperstage-format@0.2.0-alpha.1002
+  - @brains/site-composition@0.2.0-alpha.1002
+  - @brains/utils@0.2.0-alpha.1002
+
+## 0.2.0-alpha.1001
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1001
+  - @rizom/brain-ui@0.2.0-alpha.1001
+  - @brains/assets@0.2.0-alpha.1001
+  - @brains/contracts@0.2.0-alpha.1001
+  - @brains/forms@0.2.0-alpha.1001
+  - @brains/paperstage-format@0.2.0-alpha.1001
+  - @brains/site-composition@0.2.0-alpha.1001
+  - @brains/utils@0.2.0-alpha.1001
+
+## 0.2.0-alpha.1000
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1000
+  - @brains/forms@0.2.0-alpha.1000
+  - @rizom/brain-ui@0.2.0-alpha.1000
+  - @brains/assets@0.2.0-alpha.1000
+  - @brains/contracts@0.2.0-alpha.1000
+  - @brains/paperstage-format@0.2.0-alpha.1000
+  - @brains/site-composition@0.2.0-alpha.1000
+  - @brains/utils@0.2.0-alpha.1000
+
+## 0.2.0-alpha.999
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.999
+  - @rizom/brain-ui@0.2.0-alpha.999
+  - @brains/assets@0.2.0-alpha.999
+  - @brains/contracts@0.2.0-alpha.999
+  - @brains/forms@0.2.0-alpha.999
+  - @brains/paperstage-format@0.2.0-alpha.999
+  - @brains/site-composition@0.2.0-alpha.999
+  - @brains/utils@0.2.0-alpha.999
+
+## 0.2.0-alpha.998
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.998
+  - @rizom/brain-ui@0.2.0-alpha.998
+  - @brains/assets@0.2.0-alpha.998
+  - @brains/contracts@0.2.0-alpha.998
+  - @brains/forms@0.2.0-alpha.998
+  - @brains/paperstage-format@0.2.0-alpha.998
+  - @brains/site-composition@0.2.0-alpha.998
+  - @brains/utils@0.2.0-alpha.998
+
+## 0.2.0-alpha.997
+
+### Patch Changes
+
+- Updated dependencies [[`20c0126`](https://github.com/rizom-ai/brains/commit/20c012601fb2161db2d272ffff544c889f207ea0)]:
+  - @brains/sdk@0.2.0-alpha.997
+  - @brains/forms@0.2.0-alpha.997
+  - @rizom/brain-ui@0.2.0-alpha.997
+  - @brains/assets@0.2.0-alpha.997
+  - @brains/contracts@0.2.0-alpha.997
+  - @brains/paperstage-format@0.2.0-alpha.997
+  - @brains/site-composition@0.2.0-alpha.997
+  - @brains/utils@0.2.0-alpha.997
+
+## 0.2.0-alpha.996
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.996
+  - @rizom/brain-ui@0.2.0-alpha.996
+  - @brains/assets@0.2.0-alpha.996
+  - @brains/contracts@0.2.0-alpha.996
+  - @brains/forms@0.2.0-alpha.996
+  - @brains/paperstage-format@0.2.0-alpha.996
+  - @brains/site-composition@0.2.0-alpha.996
+  - @brains/utils@0.2.0-alpha.996
+
+## 0.2.0-alpha.995
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.995
+  - @rizom/brain-ui@0.2.0-alpha.995
+  - @brains/assets@0.2.0-alpha.995
+  - @brains/contracts@0.2.0-alpha.995
+  - @brains/forms@0.2.0-alpha.995
+  - @brains/paperstage-format@0.2.0-alpha.995
+  - @brains/site-composition@0.2.0-alpha.995
+  - @brains/utils@0.2.0-alpha.995
+
+## 0.2.0-alpha.994
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.994
+  - @rizom/brain-ui@0.2.0-alpha.994
+  - @brains/assets@0.2.0-alpha.994
+  - @brains/contracts@0.2.0-alpha.994
+  - @brains/forms@0.2.0-alpha.994
+  - @brains/paperstage-format@0.2.0-alpha.994
+  - @brains/site-composition@0.2.0-alpha.994
+  - @brains/utils@0.2.0-alpha.994
+
+## 0.2.0-alpha.993
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.993
+  - @brains/forms@0.2.0-alpha.993
+  - @rizom/brain-ui@0.2.0-alpha.993
+  - @brains/assets@0.2.0-alpha.993
+  - @brains/contracts@0.2.0-alpha.993
+  - @brains/paperstage-format@0.2.0-alpha.993
+  - @brains/site-composition@0.2.0-alpha.993
+  - @brains/utils@0.2.0-alpha.993
+
 ## 0.2.0-alpha.992
 
 ### Patch Changes

@@ -67,6 +67,7 @@ These are useful once you are extending or contributing to the framework:
 
 ## Status and contributing
 
+- [Product Strategy](./product-strategy.md) — who Rizom Brain serves, what the SDK is for and what would change our priorities
 - [Roadmap](./roadmap.md) — maintainer roadmap and release priorities
 - [Stability Policy](../STABILITY.md) — what is stable during the `0.x` series
 - [Changelog](../CHANGELOG.md)

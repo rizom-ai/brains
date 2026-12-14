@@ -1,7 +1,10 @@
 import {
+  createStudioCapacityWorkspace,
+  STUDIO_CAPACITY_WORKSPACE_ID,
+} from "./capacity-workspace";
+import {
   CHAT_INTERACTION_ID,
   STUDIO_INTERACTION_ID,
-  SdkError,
   consoleJumpDestinationsContract,
   studioEntryContextContract,
 } from "@brains/contracts";
@@ -10,8 +13,6 @@ import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 import {
   studioOverviewContributionRegisterContract,
   studioOverviewContributionUnregisterContract,
-  studioWorkspaceRegisterContract,
-  studioWorkspaceUnregisterContract,
   serviceRuntime,
   withWebRoutes,
 } from "@brains/sdk/internal/service-runtime";
@@ -34,7 +35,7 @@ import { registerGroupingDefinitions } from "./grouping-definitions";
 import type { GroupingDefinitionSource } from "./grouping-definition-source";
 import type { GroupingDefinitionsSnapshot } from "./grouping-definitions-contract";
 import { groupingDefinitionsEntity } from "./entity/grouping-definitions-entity";
-import { StudioWorkspaceRegistry } from "./workspace-registry";
+import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { studioContextOf, type StudioContext } from "./studio-context";
 
 import { STUDIO_ACCOUNT_WORKSPACE_ID } from "./account-workspace";
@@ -154,7 +155,20 @@ const studioService = defineServicePlugin({
     const { routePath } = slot.config;
     const entityDisplay = (): StudioEntityDisplayMap | undefined =>
       slot.config.entityDisplay ?? parseEntityDisplay(context.entityDisplay);
-    const workspaceRegistry = new StudioWorkspaceRegistry();
+    // The shell keeps the brain's workspaces, Studio or not; Studio serves
+    // them at its URLs and keeps its own ids to itself.
+    const workspaceRegistry = runtime.workspaceRegistry();
+    workspaceRegistry.mountHost({
+      pluginId: "studio",
+      workspaceUrl: (id) => studioWorkspacePath(routePath, id),
+      reservedIds: [
+        STUDIO_ACCOUNT_WORKSPACE_ID,
+        STUDIO_CHAT_WORKSPACE_ID,
+        STUDIO_OVERVIEW_WORKSPACE_ID,
+        STUDIO_HISTORY_WORKSPACE_ID,
+        STUDIO_CAPACITY_WORKSPACE_ID,
+      ],
+    });
     // The feed outlives a restart: kept in runtime state, a day at a time.
     const overviewRegistry = new StudioOverviewRegistry({
       store: slot.runtimeState({
@@ -251,6 +265,7 @@ const studioService = defineServicePlugin({
     };
     workspaceRegistry.register(createStudioHomeWorkspace(homeSources));
     workspaceRegistry.register(createStudioHistoryWorkspace(homeSources));
+    workspaceRegistry.register(createStudioCapacityWorkspace(context));
     registerStudioOverviewActivity(
       context,
       runtime.listen,
@@ -331,34 +346,6 @@ const studioService = defineServicePlugin({
             }
           : undefined,
     });
-
-    runtime.answer(
-      studioWorkspaceRegisterContract,
-      async ({ request: registration }) => {
-        if (
-          registration.id === STUDIO_ACCOUNT_WORKSPACE_ID ||
-          registration.id === STUDIO_CHAT_WORKSPACE_ID ||
-          registration.id === STUDIO_OVERVIEW_WORKSPACE_ID ||
-          registration.id === STUDIO_HISTORY_WORKSPACE_ID
-        ) {
-          throw new SdkError("invalid_input", {
-            publicMessage: `Studio workspace id is reserved by the host: ${registration.id}`,
-          });
-        }
-        const workspace = workspaceRegistry.register(registration);
-        return {
-          workspaceUrl: studioWorkspacePath(routePath, workspace.id),
-        };
-      },
-    );
-    runtime.answer(
-      studioWorkspaceUnregisterContract,
-      async ({ request: { pluginId, workspaceId } }) => {
-        if (pluginId !== "studio") {
-          workspaceRegistry.unregister(pluginId, workspaceId);
-        }
-      },
-    );
 
     return {
       context,

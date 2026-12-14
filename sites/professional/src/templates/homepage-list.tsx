@@ -37,7 +37,7 @@ export interface HomepageListData {
   decks: DeckView[];
   postsListUrl: string;
   decksListUrl: string;
-  cta: SiteInfoCTA;
+  cta: SiteInfoCTA | null;
   sections: HomepageSections;
   /** Placement is separate from copy availability; never synthesize absent copy. */
   homepageOpening?: boolean | undefined;
@@ -230,11 +230,13 @@ export const HomepageListLayout = ({
         )}
 
         {/* CTA Section — Full-width */}
-        <CTASection
-          cta={cta}
-          variant="editorial"
-          {...(socialLinks ? { socialLinks } : {})}
-        />
+        {cta && (
+          <CTASection
+            cta={cta}
+            variant="editorial"
+            {...(socialLinks ? { socialLinks } : {})}
+          />
+        )}
       </div>
     </>
   );

@@ -88,7 +88,6 @@ function printToolResult(
   }
 
   if (!result.success) {
-    console.error(`❌ ${result.error}`);
     return { success: false, message: result.error };
   }
 
@@ -145,6 +144,7 @@ async function operateBuiltin(
       match.tool.inputSchema,
       args,
       resolved.flags,
+      match.tool.name,
     );
 
     const result = await match.tool.handler(

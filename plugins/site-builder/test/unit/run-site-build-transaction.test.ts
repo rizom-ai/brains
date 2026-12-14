@@ -1,6 +1,9 @@
 import { createTestPipelineContext } from "../pipeline-context";
 import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
-import { siteBuildStagingContract } from "@brains/contracts";
+import {
+  siteBuildStagingContract,
+  siteEdgePurgeContract,
+} from "@brains/contracts";
 import { promises as fs } from "fs";
 import { tmpdir } from "os";
 import { dirname, join } from "path";
@@ -592,5 +595,95 @@ describe("runSiteBuild transactional output", () => {
     expect(
       await fs.readdir(join(testDir, ".site-builds", "preview")),
     ).toHaveLength(1);
+  });
+
+  describe("emptying the edge after a publish", () => {
+    const stableFactory: StaticSiteBuilderFactory = (options) => ({
+      clean: mock(async () => undefined),
+      build: mock(async (context: SiteBuildContext) => {
+        await writeStaticAssets(context, options.outputDir);
+        await fs.mkdir(join(options.outputDir, "styles"), { recursive: true });
+        await fs.writeFile(join(options.outputDir, "index.html"), "stable");
+        await fs.writeFile(
+          join(options.outputDir, "styles/main.css"),
+          "body{}",
+        );
+      }),
+    });
+    const optionsFor = (
+      environment: "preview" | "production",
+    ): Parameters<typeof runSiteBuild>[0]["buildOptions"] => ({
+      environment,
+      outputDir,
+      sharedImagesDir: join(testDir, "images"),
+      enableContentGeneration: false,
+      cleanBeforeBuild: true,
+      siteConfig: { title: "Edge Site", description: "Edge fixture" },
+      siteUrl: "https://edge.example",
+      layouts: { default: TestLayout },
+    });
+    const purging = (
+      purge: () => Promise<void> = async (): Promise<void> => undefined,
+    ): { context: BuildPipelineContext; purges: () => number } => {
+      const base = createPipelineContext();
+      let count = 0;
+      return {
+        purges: (): number => count,
+        context: {
+          ...base,
+          services: {
+            ...base.services,
+            command: async (contract, payload): Promise<void> => {
+              if (contract.name === siteEdgePurgeContract.name) {
+                count += 1;
+                return purge();
+              }
+              return base.services.command(contract, payload);
+            },
+          },
+        },
+      };
+    };
+    const build = (
+      environment: "preview" | "production",
+      context: BuildPipelineContext,
+    ): ReturnType<typeof runSiteBuild> =>
+      runSiteBuild({
+        buildOptions: optionsFor(environment),
+        progress: undefined,
+        pipelineContext: context,
+        staticSiteBuilderFactory: stableFactory,
+        signal: new AbortController().signal,
+      });
+
+    it("asks once, after a production build publishes", async () => {
+      const { context, purges } = purging();
+      expect((await build("production", context)).success).toBe(true);
+      expect(purges()).toBe(1);
+    });
+
+    it("does not ask after a preview build", async () => {
+      const preview = purging();
+      expect((await build("preview", preview.context)).success).toBe(true);
+      expect(preview.purges()).toBe(0);
+    });
+
+    it("does not ask when nothing new was published", async () => {
+      // One context for both: the fingerprint includes its command.
+      const { context, purges } = purging();
+      await build("production", context);
+      expect(await build("production", context)).toMatchObject({
+        skipped: true,
+      });
+      expect(purges()).toBe(1);
+    });
+
+    it("keeps a published build a success when the purge fails", async () => {
+      const { context, purges } = purging(async () => {
+        throw new Error("zone unreachable");
+      });
+      expect((await build("production", context)).success).toBe(true);
+      expect(purges()).toBe(1);
+    });
   });
 });

@@ -159,6 +159,20 @@ function scopeRegistry<T extends object>(
   });
 }
 
+/** A workspace the registry stored, as scopeRegistry hands it back untyped. */
+function isRegisteredWorkspace(
+  value: unknown,
+): value is { id: string; pluginId: string } {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "id" in value &&
+    typeof value.id === "string" &&
+    "pluginId" in value &&
+    typeof value.pluginId === "string"
+  );
+}
+
 /** A registry's returned release function, as scopeRegistry hands it back untyped. */
 function isRelease(value: unknown): value is () => void {
   return typeof value === "function";
@@ -363,6 +377,21 @@ export function createPluginScopedShell(
       );
     },
   );
+  const studioWorkspaceRegistry = shell.getStudioWorkspaceRegistry();
+  const scopedStudioWorkspaceRegistry = scopeRegistry(
+    studioWorkspaceRegistry,
+    ["register", "mountHost"],
+    resources,
+    (_args, result): void => {
+      // mountHost answers its unmount; register the workspace it stored.
+      if (isRelease(result)) {
+        result();
+        return;
+      }
+      if (isRegisteredWorkspace(result))
+        studioWorkspaceRegistry.unregister(result.pluginId, result.id);
+    },
+  );
   const scopedAuthRegistry = scopeRegistry(
     shell.getAuthRegistry(),
     ["bindBackend"],
@@ -453,6 +482,9 @@ export function createPluginScopedShell(
       }
       if (property === "getAccountSettingsRegistry") {
         return () => scopedAccountSettingsRegistry;
+      }
+      if (property === "getStudioWorkspaceRegistry") {
+        return () => scopedStudioWorkspaceRegistry;
       }
       if (property === "getAuthRegistry") {
         return () => scopedAuthRegistry;

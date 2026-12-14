@@ -9,4 +9,4 @@ export {
 export type { GroupingDefinitionSource } from "../src/grouping-definition-source";
 export type { GroupingDefinitionsFrontmatter } from "../src/grouping-definitions-contract";
 export { createEditorRoutes } from "../src/editor-routes";
-export { StudioWorkspaceRegistry } from "../src/workspace-registry";
+export { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";

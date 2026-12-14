@@ -1,4 +1,3 @@
-import type { MessageResponse } from "@brains/messaging-service";
 import { type Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
 import { toolResponseSchema, type Tool, type ToolResponse } from "./types";
@@ -16,9 +15,10 @@ function invalidToolResponse(toolName: string): ToolResponse {
   };
 }
 
-function invalidEnvelopeResponse(
-  toolName: string,
-): MessageResponse<ToolResponse> {
+type ToolExecutionResponse =
+  { success: true; data: ToolResponse } | { success: false; error: string };
+
+function invalidEnvelopeResponse(toolName: string): ToolExecutionResponse {
   return {
     success: false,
     error: `Tool ${toolName} returned an invalid message response envelope`,
@@ -78,7 +78,7 @@ export function normalizeToolResponse(
 export function normalizeToolExecutionMessageResponse(
   response: unknown,
   context: ToolResponseValidationContext,
-): MessageResponse<ToolResponse> {
+): ToolExecutionResponse {
   const parsed = toolExecutionEnvelopeSchema.safeParse(response);
 
   if (!parsed.success) {

@@ -67,6 +67,7 @@ describe("the paperstage package", () => {
       "paperstage:generation",
       "paperstage:og-image",
       "paperstage:paperstage-detail",
+      "paperstage:paperstage-home",
       "paperstage:paperstage-list",
     ]);
     expect(
@@ -87,7 +88,12 @@ describe("the paperstage package", () => {
     expect(detail?.runtimeScripts).toEqual([
       { src: "/scripts/paperstage.js", defer: true },
       { src: "/scripts/paperstage-flat.js", defer: true },
+      // Counts a play and each save, in counts only.
+      { src: "/scripts/paperstage-use.js", defer: true },
     ]);
+    expect(detail?.staticAssets?.["/scripts/paperstage-use.js"]).toContain(
+      "/paperstage/events",
+    );
     expect(detail?.staticAssets?.["/scripts/paperstage-flat.js"]).toContain(
       "inkFlat",
     );
@@ -97,6 +103,50 @@ describe("the paperstage package", () => {
     expect([...harness.getDataSources().keys()]).toContain(
       "paperstage:entities",
     );
+  });
+
+  it("leads with featured examples without changing publication order within each group", async () => {
+    const harness = await installed();
+    const shell = harness.getMockShell();
+    shell.addEntities([
+      ...[
+        ["recent", "2026-12-13", false],
+        ["lesson", "2026-12-09", true],
+        ["pitch", "2026-12-08", true],
+        ["older", "2026-12-01", false],
+      ].map(([id, date, featured]) => ({
+        ...storedPaperstage(
+          String(id),
+          {
+            title: String(id),
+            slug: String(id),
+            status: "published",
+            publishedAt: String(date),
+          },
+          `# ${id}\n`,
+        ),
+        metadata: {
+          title: String(id),
+          slug: String(id),
+          status: "published",
+          publishedAt: String(date),
+          ...(featured === true && { featured: true }),
+        },
+      })),
+    ]);
+    const source = harness.getDataSources().get("paperstage:entities");
+    if (!source?.fetch) throw new Error("No paperstage data source");
+    const list = await source.fetch(
+      { entityType: "paperstage" },
+      z.object({ paperstage: z.array(z.object({ id: z.string() })) }),
+      { entityService: shell.getEntityService() },
+    );
+    expect(list.paperstage.map((item) => item.id)).toEqual([
+      "lesson",
+      "pitch",
+      "recent",
+      "older",
+    ]);
   });
 
   it("lists paperstage by their frontmatter and parses one for its page", async () => {
@@ -520,5 +570,170 @@ describe("embedding a paperstage's page", () => {
       { entityService: shell.getEntityService() },
     );
     expect(page.embed).toBeNull();
+  });
+});
+
+describe("the home page's paperstage", () => {
+  const pageSchema = z.object({
+    title: z.string(),
+    id: z.string().nullable(),
+    action: z.object({ label: z.string(), href: z.string() }).nullable(),
+  });
+
+  async function homeOf(
+    entities: BaseEntity[],
+  ): Promise<z.output<typeof pageSchema>> {
+    const harness = await installed();
+    const shell = harness.getMockShell();
+    shell.addEntities(entities);
+    const source = harness.getDataSources().get("paperstage:home");
+    if (!source?.fetch) throw new Error("No home data source");
+    return source.fetch({}, pageSchema, {
+      entityService: shell.getEntityService(),
+    });
+  }
+
+  const talk = (id: string, frontmatter: Record<string, string>): BaseEntity =>
+    storedPaperstage(
+      id,
+      { title: id, slug: id, status: "published", ...frontmatter },
+      `# ${id}\n\n## One\n\nWords.\n`,
+    );
+
+  it("is offered as its own full-screen template", async () => {
+    const harness = await installed();
+    const home = harness.getTemplates().get("paperstage:paperstage-home");
+    expect(home?.dataSourceId).toBe("paperstage:home");
+    expect(home?.layout?.fullscreen).toBe(true);
+    expect(home?.runtimeScripts).toEqual(
+      harness.getTemplates().get("paperstage:paperstage-detail")
+        ?.runtimeScripts,
+    );
+  });
+
+  it("plays the published paperstage marked as home, with its action", async () => {
+    const page = await homeOf(
+      [
+        talk("tutorial", { publishedAt: "2026-12-02" }),
+        storedPaperstage(
+          "intro",
+          { title: "Paperstage", slug: "intro", status: "published" },
+          "# Paperstage\n\n## One\n\nWords.\n",
+        ),
+      ].map((entity) =>
+        entity.id === "intro"
+          ? {
+              ...entity,
+              metadata: {
+                ...entity.metadata,
+                home: true,
+                actionLabel: "Make one",
+                actionHref: "/write",
+              },
+            }
+          : entity,
+      ),
+    );
+    expect(page).toEqual({
+      title: "Paperstage",
+      id: "intro",
+      action: { label: "Make one", href: "/write" },
+    });
+  });
+
+  it("passes over a draft marked as home", async () => {
+    const draft = talk("draft", { status: "draft" });
+    const live = talk("live", {});
+    const page = await homeOf([
+      { ...draft, metadata: { ...draft.metadata, home: true } },
+      { ...live, metadata: { ...live.metadata, home: true } },
+    ]);
+    expect(page.id).toBe("live");
+  });
+
+  it("says so when no published paperstage is marked as home", async () => {
+    expect(homeOf([talk("tutorial", {})])).rejects.toThrow(
+      "No published paperstage is marked home: true",
+    );
+  });
+});
+
+describe("featured examples", () => {
+  it("round-trips a true marker and ignores other values", () => {
+    const decoded = paperstageMarkdown.decode({
+      content: "# A lesson",
+      frontmatter: { featured: true },
+    });
+    expect(decoded.metadata.featured).toBe(true);
+    expect(
+      paperstageMarkdown.encode?.({
+        content: decoded.content,
+        metadata: {
+          title: "A lesson",
+          slug: "lesson",
+          status: "published",
+          featured: true,
+        },
+      }).frontmatter["featured"],
+    ).toBe(true);
+    for (const featured of [false, "true", 1]) {
+      expect(
+        paperstageMarkdown.decode({
+          content: "# A lesson",
+          frontmatter: { featured },
+        }).metadata,
+      ).not.toHaveProperty("featured");
+    }
+  });
+});
+
+describe("the home and action fields", () => {
+  it("reads home, tutorial and a well-formed action, and writes them back", () => {
+    const decoded = paperstageMarkdown.decode({
+      content: "# Paperstage",
+      frontmatter: {
+        title: "Paperstage",
+        slug: "intro",
+        home: true,
+        tutorial: true,
+        actionLabel: "Make one",
+        actionHref: "/write",
+      },
+    });
+    expect(decoded.metadata).toMatchObject({
+      home: true,
+      tutorial: true,
+      actionLabel: "Make one",
+      actionHref: "/write",
+    });
+    expect(
+      paperstageMarkdown.encode?.({
+        content: "# Paperstage",
+        metadata: {
+          title: "Paperstage",
+          slug: "intro",
+          status: "published",
+          home: true,
+          tutorial: true,
+          actionLabel: "Make one",
+          actionHref: "/write",
+        },
+      }).frontmatter,
+    ).toMatchObject({
+      home: true,
+      tutorial: true,
+      actionLabel: "Make one",
+      actionHref: "/write",
+    });
+  });
+
+  it("drops a home that is not true and an action without a label or address", () => {
+    const decoded = paperstageMarkdown.decode({
+      content: "# T",
+      frontmatter: { home: "yes", tutorial: 1, actionLabel: "Make one" },
+    });
+    expect(decoded.metadata).not.toHaveProperty("home");
+    expect(decoded.metadata).not.toHaveProperty("tutorial");
+    expect(decoded.metadata).not.toHaveProperty("actionLabel");
   });
 });

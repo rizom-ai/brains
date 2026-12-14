@@ -104,6 +104,47 @@ describe("DirectorySyncPlugin - Initial Sync Completion", () => {
     ).toEqual([{ success: true, data: { success: true } }]);
   });
 
+  it("exports the latest restricted revision before shutdown cancels its debounce", async () => {
+    const service = harness.getEntityService();
+    const entity = createTestEntity("note", {
+      id: "handover",
+      content: "# Handover",
+    });
+    await service.createEntity({ entity });
+    const { plugin } = await installAndTriggerInitialSync();
+    await plugin.ready();
+    const file = Bun.file(join(syncPath, "handover.md"));
+    expect(await file.text()).not.toContain("visibility: restricted");
+    await service.upsertEntity({
+      entity: {
+        ...entity,
+        visibility: "restricted",
+        content: "---\nvisibility: restricted\n---\n# Handover",
+      },
+    });
+    expect(await service.hasPendingEntityExports()).toBe(true);
+    await plugin.shutdown();
+    expect(await file.text()).toContain("visibility: restricted");
+    expect(await service.hasPendingEntityExports()).toBe(false);
+  });
+
+  it("leaves a failed shutdown export pending for the next startup", async () => {
+    const service = harness.getEntityService();
+    const { plugin } = await installAndTriggerInitialSync();
+    await plugin.ready();
+    const sync = plugin.getDirectorySync();
+    if (!sync) throw new Error("Directory sync did not start");
+    sync.writeEntityFile = async (): Promise<never> => {
+      throw new Error("Destination unavailable");
+    };
+    await service.createEntity({
+      entity: createTestEntity("note", { id: "retry-on-start" }),
+    });
+    const failure = await plugin.shutdown().catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(Error);
+    expect(await service.hasPendingEntityExports()).toBe(true);
+  });
+
   it("exports a service-created entity whose lifecycle event was previously lost", async () => {
     const entityService = harness.getEntityService();
     const entity = createTestEntity("note", {

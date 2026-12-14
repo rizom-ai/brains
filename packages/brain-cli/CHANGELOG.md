@@ -1,5 +1,129 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1008
+
+### Patch Changes
+
+- [#1458](https://github.com/rizom-ai/brains/pull/1458) [`20b893f`](https://github.com/rizom-ai/brains/commit/20b893fd666291b53a26736d1e5fe53ee6e909f8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When the brain's agent asks `workspace_read` or `workspace_run` for a workspace that does not exist, such as "Inbox" instead of `unified-inbox:inbox`, the error names the workspaces the caller may open, so the agent reads the one it meant instead of giving up.
+
+## 0.2.0-alpha.1007
+
+### Patch Changes
+
+- [#1448](https://github.com/rizom-ai/brains/pull/1448) [`19f6a9b`](https://github.com/rizom-ai/brains/commit/19f6a9ba14d0b5a8d494895bf3dc74e766affa00) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain's agent adds and moves Board cards through the Board's own actions, and `action_item_create` and `action_item_update` are removed. The Board's New card takes a due date, picked with a new `date` form control. A card the agent adds in a conversation records that conversation as its origin, and the Board tells the agent which member its caller is, so a card can be assigned to them.
+
+  `workspace_read` and `workspace_run` serve every caller at the level the brain gives them, as other tools do: a chat speaker with no linked account and a local MCP stdio client included. An action records such a caller as its doer. `OperatorCaller` gains `ref`, the caller as the brain knows them.
+
+  `workspace_run` runs a single item of an action that Studio runs in one click straight away, as Studio does; a batch, or an action that confirms in Studio, still asks first. When a system tool refuses an action its policy never allows, it points to the workspace tools, and the agent's instructions name them.
+
+  Eval criteria can name a list item in a tool argument by its index, such as `inputs.0.dueDate`.
+
+- [#1441](https://github.com/rizom-ai/brains/pull/1441) [`4a62935`](https://github.com/rizom-ai/brains/commit/4a62935eba7ed928430c257af9c6d7c524f8e617) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain's agent reads and works Studio workspaces in chat through two new tools. `workspace_read` lists the workspaces the person may open and returns one workspace's data, its filters and the actions they may run. `workspace_run` runs one action on up to 50 items with a single confirmation that lists every item. Runs go through the workspace's own actions, so its permissions, lifecycle steps and confirmations hold as they do in Studio. An item whose prepared confirmation changed since it was confirmed is skipped, and one that fails does not stop the rest.
+
+  A workspace action can be kept from the agent with `agent: false`. The actions whose result is a credential are kept from it: the Matrix recovery key, passkey and invitation setup links, and Matrix account linking. A workspace loader is told `reading: "agent"` when the agent reads it. The Inbox then leaves out an item's original text, and Memory records no visit.
+
+  A confirmed tool run now receives whether its caller is the anchor, as the request that asked for it did.
+
+  An Inbox action its source confirms no longer runs from a request that leaves out its confirmation: it runs only through the prepared confirmation.
+
+- [#1447](https://github.com/rizom-ai/brains/pull/1447) [`18764ad`](https://github.com/rizom-ai/brains/commit/18764ad55fff51970c98032be511f89c78227bb2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Workspaces belong to the brain now, not to Studio. Every brain keeps its workspaces and offers `workspace_read` and `workspace_run`, so a brain without Studio, such as a core-only one, reads and works its Inbox and other workspaces in chat too. Studio, when installed, draws the same workspaces at their URLs.
+
+  `inbox_list` is removed. The agent reads the Inbox with `workspace_read` instead.
+
+  A plugin's workspace registration answers its Studio URL only when Studio is installed. The `studio:register-workspace` and `studio:unregister-workspace` bus contracts are removed: a plugin registers through `context.studio`, and Studio reads the brain's workspace registry.
+
+## 0.2.0-alpha.1006
+
+### Patch Changes
+
+- [#1455](https://github.com/rizom-ai/brains/pull/1455) [`8bb4781`](https://github.com/rizom-ai/brains/commit/8bb4781a2fa446651c2febb7065a431cb7e2ac9b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Flush pending Markdown exports on graceful shutdown and let people choose note visibility on Studio Home. New instances pin the CLI version. Global installs can build the starter site without a local Tailwind install, Studio links to the local site and preview during development, and the professional homepage no longer needs a call to action. Background actions that report acceptance no longer claim the work is complete.
+
+## 0.2.0-alpha.1005
+
+### Patch Changes
+
+- [#1452](https://github.com/rizom-ai/brains/pull/1452) [`841b5b3`](https://github.com/rizom-ai/brains/commit/841b5b384dc7c0d8e66898d3ed51060bc9235292) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add `system_capacity` (`brain capacity`, admin only): every limit the brain runs under in one list, each with its configured value, current use where known, and where to change it. It covers worker and per-type job slots, the HTTP host, each form's admission policy with this window's use, and the public-spend budget with this month's charge. Plugins report their limits over the new `capacityReportContract`.
+
+- [#1453](https://github.com/rizom-ai/brains/pull/1453) [`4a30f40`](https://github.com/rizom-ai/brains/commit/4a30f40e7a3ace0af2d7b2a7bc0a1a9e6d948ca4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio shows the capacity report under Brain → Capacity, for admins only: every limit with its setting, how much is in use, and where to change it, with a warning when a plugin did not report. Plugins can read the report through `capacity()` on their runtime.
+
+## 0.2.0-alpha.1004
+
+### Patch Changes
+
+- [#1438](https://github.com/rizom-ai/brains/pull/1438) [`c10e3b5`](https://github.com/rizom-ai/brains/commit/c10e3b57b4c195c067ad8988cf9534a93d9f6d83) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let the brain own its edge caching. With `http.edgeCacheSeconds`, production site pages tell a CDN how long to keep them (`CDN-Cache-Control`) while browsers keep them a minute; a route's own response never carries it, so form and sign-in pages stay uncached without a path list. After each production build the site builder asks for the edge to be emptied, and the new `cloudflare-cache` plugin does that with a zone-scoped purge token.
+
+## 0.2.0-alpha.1003
+
+### Patch Changes
+
+- [#1435](https://github.com/rizom-ai/brains/pull/1435) [`5efb898`](https://github.com/rizom-ai/brains/commit/5efb898864de78b70f194505b2c14475d4e3dbb2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Tell visitors apart behind the brain's own proxy. Routes now get `visitorAddress` beside the socket peer: behind a private proxy it is the address Cloudflare saw, else the address the proxy forwarded. Form limits count per visitor instead of treating everyone behind the proxy as one network, and OAuth client registration no longer trusts address headers from anyone who sends them.
+
+## 0.2.0-alpha.1002
+
+### Patch Changes
+
+- [#1445](https://github.com/rizom-ai/brains/pull/1445) [`c5770b3`](https://github.com/rizom-ai/brains/commit/c5770b3bff6e25b339849fbde2807ae72439ee56) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Provisioning now gives each brain's server a Hetzner firewall: SSH stays open, and ports 80 and 443 answer only Cloudflare's address ranges, refreshed on every deploy. A request can no longer skip the edge and name its own visitor address. The rover-pilot deploy workflow checks origin TLS through Cloudflare instead of at the server's address.
+
+## 0.2.0-alpha.1001
+
+### Patch Changes
+
+- [#1451](https://github.com/rizom-ai/brains/pull/1451) [`2076139`](https://github.com/rizom-ai/brains/commit/2076139d37deae4ad7a65c700c73d7b293abef61) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Score structured MCP chat and confirmation failures as failed turns instead of aborting the case. Keep protocol errors distinct. Exercise job lookup and cancellation followed by a replacement approval in the canonical eval suites.
+
+## 0.2.0-alpha.1000
+
+### Patch Changes
+
+- [#1449](https://github.com/rizom-ai/brains/pull/1449) [`4f0f3b7`](https://github.com/rizom-ai/brains/commit/4f0f3b7060e61a703552b9d5a10052251e24b7e8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Expose MCP output schemas and structured results alongside JSON text. Report failed calls to MCP and remote CLI clients, support declared tool approvals, and poll individual jobs by ID. Discover remote commands with `help`, resolve ambiguous names explicitly, and pass structured CLI fields as JSON. Basic MCP still exposes only `chat` and `confirm`.
+
+- [#1450](https://github.com/rizom-ai/brains/pull/1450) [`009c48a`](https://github.com/rizom-ai/brains/commit/009c48adf20cb459c305565d09da2cf61a7692f1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Tidy it into layers keeps every screen and every word. A tidied deck keeps each `##` screen, under its own heading and in its place: no slide is merged into the one before or split off. A detail's `###` heading is taken from the screen's own words (a bold label moved up, a table's header, the first words of what moves behind, or the screen's heading), never written anew. A tidying that merges, splits or reorders screens, or says a word the deck does not say on that screen, is asked for again and then refused. When the tidied outline is in, the sheet closes on it and the card reads "Tidied. Put mine back"; opened again, the sheet no longer offers Tidy it as its primary.
+
+## 0.2.0-alpha.999
+
+### Patch Changes
+
+- [#1446](https://github.com/rizom-ai/brains/pull/1446) [`7ad95c7`](https://github.com/rizom-ai/brains/commit/7ad95c7a2ae56253886bf5811a816c64f2a54d2f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An imported deck keeps a `<` in its titles and words as written. A slide titled `Plans <b>` or a line with `a < b` no longer shows `&lt;` in the editor's outline and screen picker; only `<!--`, which could start a stage direction, is still neutralized. This comes with paperstage 0.15.1.
+
+## 0.2.0-alpha.998
+
+### Patch Changes
+
+- [#1442](https://github.com/rizom-ai/brains/pull/1442) [`978715f`](https://github.com/rizom-ai/brains/commit/978715f307f4e31bd3c71c169fd6dc16059c97e2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage's start screen imports a deck. "Import a deck" (a row on a phone, a drop zone on a desktop) reads a PowerPoint file or a PDF on the visitor's own device, with the paperstage library's importer (0.15): one slide a screen, its title the heading, speaker notes as stage directions, pictures left behind. Nothing is uploaded. pdf.js is served by the brain and loaded only when a PDF is chosen. A sheet shows the reading, with Stop, and one plain sentence for a locked file, a scanned PDF, a file over 100 MB, an old .ppt, another format, a deck with no words, a damaged file or one too long for a paperstage. Over the outline, a card says what came in and what did not.
+
+- [#1444](https://github.com/rizom-ai/brains/pull/1444) [`1a59cf3`](https://github.com/rizom-ai/brains/commit/1a59cf3fab0438bf7eb511b8afea7e411cf4f031) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An imported deck can be tidied into layers. "Tidy it into layers", on the card over an imported outline, asks the brain to rearrange it: what stays on screen, what turns over, what waits behind as detail. It changes no words; an answer that drops or adds one is asked for again and then refused, and the visitor's own is kept behind Put mine back. It is counted with Write it for me, against one hour's limit per network and the brain's writing budget, and carries an eval run on gpt-6-luna.
+
+## 0.2.0-alpha.997
+
+### Patch Changes
+
+- [#1436](https://github.com/rizom-ai/brains/pull/1436) [`20c0126`](https://github.com/rizom-ai/brains/commit/20c012601fb2161db2d272ffff544c889f207ea0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Export inferred tool, route, protocol and daemon definitions from TypeScript packages without declaration errors. Use the registered CLI command name remotely, including `build --preview`. Report tool errors once, skip unregistered serving daemons on worker shutdown, and document how to upgrade older starters.
+
+## 0.2.0-alpha.996
+
+### Patch Changes
+
+- [#1432](https://github.com/rizom-ai/brains/pull/1432) [`b48cd5d`](https://github.com/rizom-ai/brains/commit/b48cd5db2d951e7baaea744c8e380f935642fcbf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage accessibility. The editor's start screen and Play hold the keys and a screen reader while open, and the start screen hands the focus to the words it opens on. A sheet takes the focus as it opens, gives it back to what opened it as it closes, and on a phone keeps Tab inside it. A picked picture's frame on the stage takes the arrow keys to move it among the nine places and + and − to size it. Write and Stage are a radio group, moved with the arrow keys. The bar's links are named apart from the footer's, My paperstages and a missing link's page have a top heading, Copy is legible on a dark theme, every control is at least 44px on a touch screen, the bar wraps at 400% zoom and sheets stand still when less motion is asked for. Paperstage 0.13.1: a talk keeps the focus on its bar as it steps, marks and says the screen showing, has 24px dots and 44px controls on a touch screen, and moves less when asked.
+
+## 0.2.0-alpha.995
+
+### Patch Changes
+
+- [#1430](https://github.com/rizom-ai/brains/pull/1430) [`78bd99d`](https://github.com/rizom-ai/brains/commit/78bd99d962124110e635ece5ecf349d6c1779097) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio has a Paperstage page under Publish that shows whether people use Paperstage. It gives counts only, in total and for the last 7 and 30 days. It counts talks made and edits, claims and gallery listings, drawn pieces and strips, "Write it for me" runs, sign-ins by link and by code, the paid waitlist, saves (PDF printed or drawn 16:9, video, Download), Play in the editor, and the ten most played talks. Talks made, claims, the gallery, drawings, written outlines and the waitlist are counted from the brain's records. Edits, sign-ins, saves and plays are counted from the update on. Talk pages and the editor report saves and plays to `POST /paperstage/events`. Each report is a kind from a fixed list, limited per network each hour. No cookie or identifier is read or stored.
+
+## 0.2.0-alpha.994
+
+### Patch Changes
+
+- [#1433](https://github.com/rizom-ai/brains/pull/1433) [`0f127e6`](https://github.com/rizom-ai/brains/commit/0f127e6f7c08bd5b0a4f3d038a4433f8f9161f81) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A site's `entityDisplay` navigation `label` now reaches the site build. The brain's own config parsing kept only `show`, `slot` and `priority` and dropped `label`, so the generated list kept its plural name in the menu and in the installed app's shortcuts (Paperstage's "Paperstages" instead of "Gallery"). It now parses navigation with the site's own schema.
+
+## 0.2.0-alpha.993
+
+### Patch Changes
+
+- [#1431](https://github.com/rizom-ai/brains/pull/1431) [`8743e07`](https://github.com/rizom-ai/brains/commit/8743e07d117a54ec3c028251510741c5cf1c4790) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Typecheck both source and tests with `bun run check` in new package starters. Explain where to configure a missing AI model before CLI boot, and stop quietly when a CLI command never started the job worker.
+
+- [#1429](https://github.com/rizom-ai/brains/pull/1429) [`ac5ace0`](https://github.com/rizom-ai/brains/commit/ac5ace0065a380cfc8dc279580dcb9eece86f334) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A published or unlisted paperstage can be put on any website. Embed, under the player's ⋯ next to Download, opens a sheet with the HTML to paste, a Copy button and a live 16:9 preview. The first choice is an iframe of `/embed/<slug or key>`, which plays the stage alone with its own controls and a small "Made with Paperstage" link back. Any site may frame it, it sets no cookies and it keeps at the edge. The second is the paperstage library's script from a CDN, with a `<div data-paperstage-src>` naming `/embed/<slug or key>.md`. That address serves the talk's markdown to any site, with each picture at its whole address. Paperstage 0.13.0.
+
 ## 0.2.0-alpha.992
 
 ### Patch Changes

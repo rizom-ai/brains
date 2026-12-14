@@ -224,6 +224,7 @@ describe("the runtime's HTTP host configuration", () => {
           productionDistDir: "./public",
           previewDistDir: "./public-preview",
           sharedImagesDir: "./public-images",
+          edgeCacheSeconds: 300,
         },
       },
     );
@@ -235,6 +236,7 @@ describe("the runtime's HTTP host configuration", () => {
       productionDistDir: "./public",
       previewDistDir: "./public-preview",
       sharedImagesDir: "./public-images",
+      edgeCacheSeconds: 300,
       port: 8080,
     });
   });

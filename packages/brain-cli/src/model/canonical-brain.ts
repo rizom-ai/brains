@@ -23,6 +23,7 @@ import {
   skillPackage,
 } from "@brains/agent-discovery";
 import analyticsPackage from "@brains/analytics";
+import cloudflareCachePackage from "@brains/cloudflare-cache";
 import {
   assessmentConfigSchema,
   derivedSwotPackage,
@@ -55,6 +56,7 @@ import {
   paperstageClaimPackage,
   paperstageDrawingsPackage,
   paperstagePastePackage,
+  paperstageUsePackage,
   paperstageWaitlistPackage,
 } from "@brains/paperstage-intake";
 import directorySyncPackage from "@brains/directory-sync";
@@ -427,6 +429,13 @@ export const canonicalBrain: BrainDefinition = defineBrain({
             { name: "@brains/paperstage-intake", version: packageJson.version },
             { pluginId: "paperstage-waitlist" },
           ),
+          // Paperstage's use, in counts, for the owner in Studio.
+          ...instantiatePluginPackageDefinition(
+            paperstageUsePackage,
+            {},
+            { name: "@brains/paperstage-intake", version: packageJson.version },
+            { pluginId: "paperstage-use" },
+          ),
         ];
       },
       undefined,
@@ -586,6 +595,12 @@ export const canonicalBrain: BrainDefinition = defineBrain({
       // itself.
       pluginId: "analytics",
     }),
+    packageCapability(
+      "cloudflare-cache",
+      "@brains/cloudflare-cache",
+      cloudflareCachePackage,
+      { pluginId: "cloudflare-cache" },
+    ),
 
     packageCapability("blog", "@brains/blog", blogPackage, {
       pluginId: "blog",

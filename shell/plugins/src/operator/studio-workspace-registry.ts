@@ -5,10 +5,11 @@ import {
   studioWorkspaceRegistrationSchema,
   type StudioAttentionItem,
   type StudioWorkspaceActor,
-  type StudioWorkspaceDescriptor,
+  type StudioWorkspaceAgentSurface,
   type StudioWorkspaceRegistration,
-} from "@brains/sdk/internal/service-runtime";
-import type { UserPermissionLevel } from "@brains/sdk/interfaces";
+} from "../contracts/studio-workspace-contracts";
+import type { UserPermissionLevel } from "@brains/templates";
+import type { StudioWorkspaceDescriptor } from "../types/studio-workspace";
 
 export interface StoredStudioWorkspace extends Omit<
   StudioWorkspaceDescriptor,
@@ -24,6 +25,8 @@ export interface StoredStudioWorkspace extends Omit<
   badgeProvider?: StudioWorkspaceRegistration["badgeProvider"];
   attentionProvider?: StudioWorkspaceRegistration["attentionProvider"];
   paletteActions?: StudioWorkspaceRegistration["paletteActions"];
+  /** What the brain's agent reads and runs here; none when it may not. */
+  agent?: StudioWorkspaceAgentSurface;
 }
 
 /** An action a caller may run from ⌘K, with the page that offers it. */
@@ -69,11 +72,58 @@ function assertFloor(
   }
 }
 
+/**
+ * The plugin that serves the brain's workspaces in the browser: Studio,
+ * when it mounts. Without one, workspaces still register, for the agent.
+ */
+export interface StudioWorkspaceHost {
+  pluginId: string;
+  /** Where the host serves a workspace. */
+  workspaceUrl(workspaceId: string): string;
+  /** Ids only the host registers, such as its own Home. */
+  reservedIds: readonly string[];
+}
+
+/**
+ * The brain's Studio workspaces, kept by the shell in every serving
+ * process: Studio draws them and the agent reads and runs them, each as its
+ * caller.
+ */
 export class StudioWorkspaceRegistry {
   private readonly workspaces = new Map<string, StoredStudioWorkspace>();
+  private host: StudioWorkspaceHost | undefined;
+
+  /** Mount the host that serves the workspaces; the returned call unmounts it. */
+  mountHost(host: StudioWorkspaceHost): () => void {
+    if (this.host) {
+      throw new SdkError("conflict", {
+        publicMessage: `A Studio workspace host is already mounted: ${this.host.pluginId}`,
+      });
+    }
+    this.host = host;
+    return (): void => {
+      if (this.host === host) this.host = undefined;
+    };
+  }
+
+  /** Where the mounted host serves a workspace; none without a host. */
+  workspaceUrlOf(id: string): string | undefined {
+    return this.host && this.workspaces.has(id)
+      ? this.host.workspaceUrl(id)
+      : undefined;
+  }
 
   register(input: StudioWorkspaceRegistration): StoredStudioWorkspace {
     const parsed = studioWorkspaceRegistrationSchema.parse(input);
+    if (
+      this.host &&
+      parsed.pluginId !== this.host.pluginId &&
+      this.host.reservedIds.includes(parsed.id)
+    ) {
+      throw new SdkError("invalid_input", {
+        publicMessage: `Studio workspace id is reserved by the host: ${parsed.id}`,
+      });
+    }
     if (this.workspaces.has(parsed.id)) {
       throw new SdkError("conflict", {
         publicMessage: `Studio workspace already registered: ${parsed.id}`,
@@ -108,6 +158,7 @@ export class StudioWorkspaceRegistry {
     const sourceActionHandler = parsed.actionHandler;
     const sourceBadgeProvider = parsed.badgeProvider;
     const sourceAttentionProvider = parsed.attentionProvider;
+    const sourceAgent = parsed.agent;
     const workspace: StoredStudioWorkspace = {
       id: parsed.id,
       pluginId: parsed.pluginId,
@@ -157,6 +208,17 @@ export class StudioWorkspaceRegistry {
             },
           }
         : {}),
+      ...(sourceAgent
+        ? {
+            agent: {
+              ...sourceAgent,
+              dataProvider: async (actor, query, signal): Promise<unknown> => {
+                assertFloor(parsed.id, actor, parsed.permission);
+                return sourceAgent.dataProvider(actor, query, signal);
+              },
+            },
+          }
+        : {}),
     };
     this.workspaces.set(workspace.id, workspace);
     return workspace;
@@ -179,6 +241,53 @@ export class StudioWorkspaceRegistry {
 
   get(id: string): StoredStudioWorkspace | undefined {
     return this.workspaces.get(id);
+  }
+
+  /**
+   * The workspaces the brain's agent may read for a caller: those with an
+   * agent surface that admit them, by priority.
+   */
+  async listForAgent(
+    actor: StudioWorkspaceActor,
+  ): Promise<
+    (StoredStudioWorkspace & { agent: StudioWorkspaceAgentSurface })[]
+  > {
+    const offered = Array.from(this.workspaces.values())
+      .filter(
+        (
+          workspace,
+        ): workspace is StoredStudioWorkspace & {
+          agent: StudioWorkspaceAgentSurface;
+        } => workspace.agent !== undefined,
+      )
+      .sort((a, b) => a.priority - b.priority || a.id.localeCompare(b.id));
+    const admitted = await Promise.all(
+      offered.map(async (workspace) =>
+        (await workspace.accessHandler(actor)) ? workspace : undefined,
+      ),
+    );
+    return admitted.filter(
+      (
+        workspace,
+      ): workspace is StoredStudioWorkspace & {
+        agent: StudioWorkspaceAgentSurface;
+      } => workspace !== undefined,
+    );
+  }
+
+  /**
+   * Withdraw one workspace, or every workspace, a plugin registered: whether
+   * any was withdrawn. The host's own workspaces stay.
+   */
+  withdraw(pluginId: string, workspaceId?: string): boolean {
+    if (pluginId === this.host?.pluginId) return false;
+    return this.unregister(pluginId, workspaceId) > 0;
+  }
+
+  /** Take an unloaded plugin's workspaces away, and its mount if it hosted. */
+  unregisterPlugin(pluginId: string): void {
+    this.unregister(pluginId);
+    if (this.host?.pluginId === pluginId) this.host = undefined;
   }
 
   unregister(pluginId: string, workspaceId?: string): number {

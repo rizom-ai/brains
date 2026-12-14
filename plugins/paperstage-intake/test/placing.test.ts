@@ -1,17 +1,19 @@
 import { describe, expect, it } from "bun:test";
 import { EDITOR_SCRIPT } from "../src/editor";
 import { OUTLINE_LOGIC } from "../src/inspector";
-import { PLACING_LOGIC } from "../src/placing";
+import { PLACING_LOGIC, placingHandles } from "../src/placing";
 
 interface Logic {
   nearestPlace(x: number, y: number): string;
   nearestSize(size: string, factor: number): string;
   newPicture(text: string, at: number, actor: string): string;
+  placeByKey(place: string, key: string): string;
+  sizeByKey(size: string, key: string): string;
 }
 
 // The logic as the page runs it: the same text, evaluated.
 const logic: Logic = new Function(
-  `${OUTLINE_LOGIC}\n${PLACING_LOGIC}; return { nearestPlace, nearestSize, newPicture };`,
+  `${OUTLINE_LOGIC}\n${PLACING_LOGIC}; return { nearestPlace, nearestSize, newPicture, placeByKey, sizeByKey };`,
 )();
 
 describe("placing a picture by hand", () => {
@@ -37,6 +39,35 @@ describe("placing a picture by hand", () => {
     expect(logic.nearestSize("full", 0.5)).toBe("xl");
     // No size said is the middle one.
     expect(logic.nearestSize("", 1.5)).toBe("l");
+  });
+});
+
+describe("placing a picture by keyboard", () => {
+  it("moves it one of the nine places with an arrow key, stopping at the edge", () => {
+    expect(logic.placeByKey("center", "ArrowLeft")).toBe("left");
+    expect(logic.placeByKey("center", "ArrowUp")).toBe("top");
+    expect(logic.placeByKey("left", "ArrowDown")).toBe("bottom-left");
+    expect(logic.placeByKey("top", "ArrowRight")).toBe("top-right");
+    expect(logic.placeByKey("top-right", "ArrowRight")).toBe("top-right");
+    expect(logic.placeByKey("bottom", "ArrowDown")).toBe("bottom");
+    // No place said is the middle.
+    expect(logic.placeByKey("", "ArrowUp")).toBe("top");
+  });
+
+  it("makes it a size bigger with + and smaller with −, within the six", () => {
+    expect(logic.sizeByKey("m", "+")).toBe("l");
+    expect(logic.sizeByKey("m", "=")).toBe("l");
+    expect(logic.sizeByKey("m", "-")).toBe("s");
+    expect(logic.sizeByKey("full", "+")).toBe("full");
+    expect(logic.sizeByKey("xs", "-")).toBe("xs");
+    expect(logic.sizeByKey("", "+")).toBe("l");
+  });
+
+  it("frames the picked picture as something to focus and move by key", () => {
+    expect(placingHandles()).toMatch(
+      /<div class="ps-handles" data-handles tabindex="0" role="group" aria-label="[^"]*arrow keys[^"]*"/,
+    );
+    expect(EDITOR_SCRIPT).toContain("placeByKey(");
   });
 });
 

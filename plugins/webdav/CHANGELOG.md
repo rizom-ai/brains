@@ -1,5 +1,197 @@
 # @brains/webdav
 
+## 0.2.0-alpha.1008
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1008
+  - @brains/contracts@0.2.0-alpha.1008
+  - @brains/document@0.2.0-alpha.1008
+  - @brains/entity-placement@0.2.0-alpha.1008
+  - @brains/image@0.2.0-alpha.1008
+  - @brains/utils@0.2.0-alpha.1008
+
+## 0.2.0-alpha.1007
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1007
+  - @brains/contracts@0.2.0-alpha.1007
+  - @brains/document@0.2.0-alpha.1007
+  - @brains/entity-placement@0.2.0-alpha.1007
+  - @brains/image@0.2.0-alpha.1007
+  - @brains/utils@0.2.0-alpha.1007
+
+## 0.2.0-alpha.1006
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1006
+  - @brains/contracts@0.2.0-alpha.1006
+  - @brains/document@0.2.0-alpha.1006
+  - @brains/entity-placement@0.2.0-alpha.1006
+  - @brains/image@0.2.0-alpha.1006
+  - @brains/utils@0.2.0-alpha.1006
+
+## 0.2.0-alpha.1005
+
+### Patch Changes
+
+- Updated dependencies [[`841b5b3`](https://github.com/rizom-ai/brains/commit/841b5b384dc7c0d8e66898d3ed51060bc9235292), [`4a30f40`](https://github.com/rizom-ai/brains/commit/4a30f40e7a3ace0af2d7b2a7bc0a1a9e6d948ca4)]:
+  - @brains/contracts@0.2.0-alpha.1005
+  - @brains/sdk@0.2.0-alpha.1005
+  - @brains/image@0.2.0-alpha.1005
+  - @brains/document@0.2.0-alpha.1005
+  - @brains/entity-placement@0.2.0-alpha.1005
+  - @brains/utils@0.2.0-alpha.1005
+
+## 0.2.0-alpha.1004
+
+### Patch Changes
+
+- Updated dependencies [[`c10e3b5`](https://github.com/rizom-ai/brains/commit/c10e3b57b4c195c067ad8988cf9534a93d9f6d83)]:
+  - @brains/contracts@0.2.0-alpha.1004
+  - @brains/sdk@0.2.0-alpha.1004
+  - @brains/document@0.2.0-alpha.1004
+  - @brains/entity-placement@0.2.0-alpha.1004
+  - @brains/image@0.2.0-alpha.1004
+  - @brains/utils@0.2.0-alpha.1004
+
+## 0.2.0-alpha.1003
+
+### Patch Changes
+
+- Updated dependencies [[`5efb898`](https://github.com/rizom-ai/brains/commit/5efb898864de78b70f194505b2c14475d4e3dbb2)]:
+  - @brains/utils@0.2.0-alpha.1003
+  - @brains/sdk@0.2.0-alpha.1003
+  - @brains/contracts@0.2.0-alpha.1003
+  - @brains/document@0.2.0-alpha.1003
+  - @brains/entity-placement@0.2.0-alpha.1003
+  - @brains/image@0.2.0-alpha.1003
+
+## 0.2.0-alpha.1002
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1002
+  - @brains/contracts@0.2.0-alpha.1002
+  - @brains/document@0.2.0-alpha.1002
+  - @brains/entity-placement@0.2.0-alpha.1002
+  - @brains/image@0.2.0-alpha.1002
+  - @brains/utils@0.2.0-alpha.1002
+
+## 0.2.0-alpha.1001
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1001
+  - @brains/contracts@0.2.0-alpha.1001
+  - @brains/document@0.2.0-alpha.1001
+  - @brains/entity-placement@0.2.0-alpha.1001
+  - @brains/image@0.2.0-alpha.1001
+  - @brains/utils@0.2.0-alpha.1001
+
+## 0.2.0-alpha.1000
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1000
+  - @brains/image@0.2.0-alpha.1000
+  - @brains/document@0.2.0-alpha.1000
+  - @brains/entity-placement@0.2.0-alpha.1000
+  - @brains/contracts@0.2.0-alpha.1000
+  - @brains/utils@0.2.0-alpha.1000
+
+## 0.2.0-alpha.999
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.999
+  - @brains/contracts@0.2.0-alpha.999
+  - @brains/document@0.2.0-alpha.999
+  - @brains/entity-placement@0.2.0-alpha.999
+  - @brains/image@0.2.0-alpha.999
+  - @brains/utils@0.2.0-alpha.999
+
+## 0.2.0-alpha.998
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.998
+  - @brains/contracts@0.2.0-alpha.998
+  - @brains/document@0.2.0-alpha.998
+  - @brains/entity-placement@0.2.0-alpha.998
+  - @brains/image@0.2.0-alpha.998
+  - @brains/utils@0.2.0-alpha.998
+
+## 0.2.0-alpha.997
+
+### Patch Changes
+
+- Updated dependencies [[`20c0126`](https://github.com/rizom-ai/brains/commit/20c012601fb2161db2d272ffff544c889f207ea0)]:
+  - @brains/sdk@0.2.0-alpha.997
+  - @brains/image@0.2.0-alpha.997
+  - @brains/document@0.2.0-alpha.997
+  - @brains/entity-placement@0.2.0-alpha.997
+  - @brains/contracts@0.2.0-alpha.997
+  - @brains/utils@0.2.0-alpha.997
+
+## 0.2.0-alpha.996
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.996
+  - @brains/contracts@0.2.0-alpha.996
+  - @brains/document@0.2.0-alpha.996
+  - @brains/entity-placement@0.2.0-alpha.996
+  - @brains/image@0.2.0-alpha.996
+  - @brains/utils@0.2.0-alpha.996
+
+## 0.2.0-alpha.995
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.995
+  - @brains/contracts@0.2.0-alpha.995
+  - @brains/document@0.2.0-alpha.995
+  - @brains/entity-placement@0.2.0-alpha.995
+  - @brains/image@0.2.0-alpha.995
+  - @brains/utils@0.2.0-alpha.995
+
+## 0.2.0-alpha.994
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.994
+  - @brains/contracts@0.2.0-alpha.994
+  - @brains/document@0.2.0-alpha.994
+  - @brains/entity-placement@0.2.0-alpha.994
+  - @brains/image@0.2.0-alpha.994
+  - @brains/utils@0.2.0-alpha.994
+
+## 0.2.0-alpha.993
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.993
+  - @brains/document@0.2.0-alpha.993
+  - @brains/entity-placement@0.2.0-alpha.993
+  - @brains/image@0.2.0-alpha.993
+  - @brains/contracts@0.2.0-alpha.993
+  - @brains/utils@0.2.0-alpha.993
+
 ## 0.2.0-alpha.992
 
 ### Patch Changes

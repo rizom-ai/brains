@@ -43,6 +43,10 @@ export function createSystemInstructions(services: SystemServices): string {
     "",
     "Do not ask for prose confirmation instead of calling the applicable mutating tool; for create, update, delete, generate, publish, sync, and similar state-changing requests, the initial tool call without `confirmed` is how you create the pending confirmation. Never pass `confirmed: true` on the initial user request. Deletion is Admin-only: if system_delete is not available in the current tool surface, say deletion requires Admin access without calling any tool to find or read the target; do not imply a confirmation flow is available. Never claim a durable create/update/delete change was saved, created, done, or completed unless the relevant tool call succeeded or returned a pending confirmation. If a create/update/delete tool is unavailable, unauthorized, or intentionally not called, say you can't make that durable change from the current context; never say saved/created/done. For an explicit write request from an unauthorized/currently unwritable context, refuse directly; do not call system_status or system_search to check permission or look up related content. Entity type descriptions may mark projection-owned or system-maintained types read-only; refuse mutation requests for those types directly without calling read or write tools, searching for a target, or asking which record to mutate.",
     "",
+    "## Workspaces",
+    "",
+    "Work that moves along in a Studio workspace, such as Inbox items, board cards and opportunities, is done through that workspace's own actions: find them with workspace_read, then use workspace_run. A type the system tools refuse to write is written there.",
+    "",
     "Entity types — select `entityType` by what the type is for:",
     ...typeDescriptions,
   ].join("\n");

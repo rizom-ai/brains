@@ -1,4 +1,4 @@
-import { createMockShell } from "@brains/plugins/test";
+import { createMockShell, recordStudioWorkspaces } from "@brains/plugins/test";
 import type { DirectorySyncContext } from "../src/lib/sync-context";
 import { syncContextOn } from "./sync-runtime";
 import { describe, expect, it, mock } from "bun:test";
@@ -41,7 +41,6 @@ async function createProviderContext(): Promise<{
   getRegistration: () => StudioWorkspaceRegistration | undefined;
   enqueue: ReturnType<typeof mock>;
 }> {
-  let registration: StudioWorkspaceRegistration | undefined;
   const enqueue = mock(async () => "sync-job-1");
   const shell = createMockShell();
   const context = await syncContextOn(
@@ -49,17 +48,10 @@ async function createProviderContext(): Promise<{
     createServicePluginContext(shell, "directory-sync"),
   );
   context.jobs.enqueue = enqueue;
-  context.messaging.subscribe<
-    StudioWorkspaceRegistration,
-    { workspaceUrl: string }
-  >("studio:register-workspace", async (message) => {
-    registration = message.payload;
-    return {
-      success: true,
-      data: { workspaceUrl: "/studio/workspaces/sync" },
-    };
+  const { registered } = recordStudioWorkspaces(shell, {
+    host: () => "/studio/workspaces/sync",
   });
-  return { context, getRegistration: () => registration, enqueue };
+  return { context, getRegistration: () => registered.at(-1), enqueue };
 }
 
 describe("directory-sync Studio workspace", () => {

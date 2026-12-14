@@ -1,4 +1,7 @@
-import { siteBuildStagingContract } from "@brains/contracts";
+import {
+  siteBuildStagingContract,
+  siteEdgePurgeContract,
+} from "@brains/contracts";
 import { EntityUrlGenerator } from "@brains/site-composition";
 import type { PreparedSiteBuild } from "@brains/site-engine";
 import type { Logger } from "@brains/utils/logger";
@@ -353,6 +356,20 @@ export async function runSiteBuild(
       warnings,
     });
     outputTarget = undefined;
+
+    if (parsedOptions.environment === "production") {
+      // Published already: an edge that keeps the old pages only delays them.
+      await options.pipelineContext.services
+        .command(siteEdgePurgeContract, {
+          ...(baseUrl ? { siteUrl: baseUrl } : {}),
+        })
+        .catch((error: unknown) => {
+          options.pipelineContext.logger.warn(
+            "Edge purge failed; cached pages expire on their own",
+            { error: getErrorMessage(error) },
+          );
+        });
+    }
 
     await reporter
       ?.report({

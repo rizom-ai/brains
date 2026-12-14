@@ -3,7 +3,7 @@ import type {
   EntityActionPolicyConfig,
   UserPermissionLevel,
 } from "@brains/templates";
-import type { DefaultQueryResponse } from "@brains/contracts";
+import type { CapacityReport, DefaultQueryResponse } from "@brains/contracts";
 import type { IMessageBus } from "@brains/messaging-service";
 import type { Daemon } from "./manager/daemon-types";
 import type {
@@ -47,6 +47,7 @@ import type { IInboxRegistry } from "./inbox-registry";
 import type { IInboxFollowUpRegistry } from "./inbox-follow-up-registry";
 import type { IOperationalHealthRegistry } from "./operational-health-registry";
 import type { AccountSettingsRegistry } from "./operator/account-settings-registry";
+import type { StudioWorkspaceRegistry } from "./operator/studio-workspace-registry";
 import type { AuthRegistry } from "./auth-registry";
 import type { AtprotoProjectionRegistry } from "@brains/atproto-contracts";
 import type {
@@ -237,6 +238,8 @@ export interface IShell {
   getInboxFollowUpRegistry(): IInboxFollowUpRegistry;
   getOperationalHealthRegistry(): IOperationalHealthRegistry;
   getAccountSettingsRegistry(): AccountSettingsRegistry;
+  /** The brain's Studio workspaces, Studio or not. */
+  getStudioWorkspaceRegistry(): StudioWorkspaceRegistry;
   getAuthRegistry(): AuthRegistry;
   getAtprotoProjectionRegistry(): AtprotoProjectionRegistry;
 
@@ -264,6 +267,8 @@ export interface IShell {
   // App metadata and runtime health
   getAppInfo(): Promise<RuntimeAppInfo>;
   getRuntimeReadiness(): Promise<RuntimeReadiness>;
+  /** Every limit the brain runs under, with current use: for operators. */
+  getCapacity(): Promise<CapacityReport>;
 
   // High-level operations
   generateContent(

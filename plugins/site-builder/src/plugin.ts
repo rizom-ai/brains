@@ -36,6 +36,7 @@ import { RouteRegistry, UISlotRegistry } from "@brains/site-engine";
 import type { Logger } from "@brains/utils/logger";
 import { SiteBuilder, type SiteBuilderServices } from "./lib/site-builder";
 import { RebuildManager } from "./lib/auto-rebuild";
+import { siteWorkspaceUrls } from "./lib/site-overview";
 import { setupRouteHandlers } from "./lib/route-handlers";
 import { layoutCopyPage, layoutCopyPages } from "./lib/layout-copy";
 import { registerConfigRoutes } from "./lib/route-helpers";
@@ -229,8 +230,7 @@ async function setUpSiteBuilder(
   );
   const workspace = new SiteWorkspaceProvider({
     messaging: runtime.messaging,
-    siteUrl: runtime.siteUrl,
-    previewUrl: runtime.previewUrl,
+    ...siteWorkspaceUrls(runtime),
     studio: runtime.studio,
     config,
     routeRegistry: routes,

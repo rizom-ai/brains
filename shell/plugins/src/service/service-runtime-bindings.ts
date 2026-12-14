@@ -49,6 +49,7 @@ export type PackageBinding = Pick<
 type RegistrationHooks = Pick<
   ServiceRuntimeBinding,
   | "groupings"
+  | "workspaceRegistry"
   | "claim"
   | "runProjectionRule"
   | "dataSource"
@@ -297,6 +298,7 @@ function operatorBindingOf(
 ): Pick<
   ServiceRuntimeBinding,
   | "studio"
+  | "workspaceRegistry"
   | "workspaceUrl"
   | "dashboardWidget"
   | "analyticsReport"
@@ -312,6 +314,7 @@ function operatorBindingOf(
 > {
   return {
     studio: firstPartyStudioOf(context),
+    workspaceRegistry: hooks.workspaceRegistry,
     workspaceUrl: hooks.workspaceUrl,
     dashboardWidget: hooks.dashboardWidget,
     analyticsReport: (report): void => {
@@ -454,6 +457,7 @@ function brainFactsOf(
   | "gitBroker"
   | "hasPlugin"
   | "readiness"
+  | "capacity"
 > {
   return {
     dataDir: context.dataDir,
@@ -473,6 +477,7 @@ function brainFactsOf(
     }),
     hasPlugin: (pluginId: string) => context.plugins.has(pluginId),
     readiness: () => context.readiness(),
+    capacity: () => context.capacity(),
   };
 }
 

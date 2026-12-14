@@ -239,7 +239,8 @@ const siteWorkspace = defineStudioWorkspace({
     const hasProduction = data.environments.some(
       (environment) => environment.environment === "production",
     );
-    const shown = data.site.previewUrl ?? data.site.liveUrl;
+    const previewUrl = hasPreview ? data.site.previewUrl : undefined;
+    const shown = previewUrl ?? data.site.liveUrl;
     const headline = siteHeadline(
       data.environments.map((environment) => ({
         environment: environment.environment,
@@ -257,13 +258,13 @@ const siteWorkspace = defineStudioWorkspace({
     const liveSince =
       live?.state === "published"
         ? `Last published ${new Date(live.publishedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}.`
-        : "Publishing puts the preview on your live site.";
+        : "Publishing makes eligible public entries live. Drafts stay in preview.";
     const links: Extract<OperatorViewBlock, { type: "links" }>["items"] = [
-      ...(data.site.previewUrl
+      ...(previewUrl
         ? [
             {
               label: "Open preview",
-              target: { external: data.site.previewUrl },
+              target: { external: previewUrl },
             },
           ]
         : []),
@@ -313,10 +314,10 @@ const siteWorkspace = defineStudioWorkspace({
                 {
                   type: "webpage",
                   id: "site-page",
-                  title: `${data.site.previewUrl ? "Preview" : "Live site"} of ${data.site.title}`,
+                  title: `${previewUrl ? "Preview" : "Live site"} of ${data.site.title}`,
                   url: shown,
                   caption: new URL(shown).hostname,
-                  tag: data.site.previewUrl ? "Preview" : "Live",
+                  tag: previewUrl ? "Preview" : "Live",
                 },
               ]
             : [],
@@ -480,7 +481,6 @@ const CHANGE_CANDIDATES_PER_TYPE = 20;
 
 export class SiteWorkspaceProvider {
   private readonly options: SiteWorkspaceProviderOptions;
-  private registered = false;
 
   constructor(options: SiteWorkspaceProviderOptions) {
     this.options = options;
@@ -607,14 +607,10 @@ export class SiteWorkspaceProvider {
           ],
         }),
     });
-    const workspaceUrl = await studio.register(registration);
-    this.registered = workspaceUrl !== undefined;
-    return workspaceUrl;
+    return studio.register(registration);
   }
 
   async unregisterStudioWorkspace(): Promise<void> {
-    if (!this.registered) return;
     await this.options.studio.unregister(`site-builder:${siteWorkspace.id}`);
-    this.registered = false;
   }
 }

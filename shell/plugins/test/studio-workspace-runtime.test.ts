@@ -3,8 +3,6 @@ import { describe, expect, it } from "bun:test";
 import { createSilentLogger } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 import {
-  studioWorkspaceRegisterContract,
-  studioWorkspaceUnregisterContract,
   DECLARATIVE_STUDIO_WORKSPACE_RENDERER,
   defineEntityCatalog,
   defineStudioWorkspace,
@@ -14,8 +12,8 @@ import {
   safeParseRuntimeStudioOperatorView,
   type StudioWorkspaceActor,
   type StudioWorkspaceRegistration,
-  type StudioWorkspaceUnregistration,
 } from "../src";
+import { recordStudioWorkspaces } from "../src/test/record-studio-workspaces";
 
 it("retains full diagnostic source text beyond the prose limit while enforcing the source-text bound", () => {
   const detail = "retained diagnostic\n".repeat(5000);
@@ -271,31 +269,8 @@ describe("declarative Studio workspace runtime", () => {
     const shell = createMockShell({
       logger: createSilentLogger("declarative-studio-runtime"),
     });
-    const registrations: StudioWorkspaceRegistration[] = [];
-    const unregistrations: StudioWorkspaceUnregistration[] = [];
-    shell
-      .getMessageBus()
-      .subscribe<StudioWorkspaceRegistration>(
-        studioWorkspaceRegisterContract.name,
-        (message) => {
-          registrations.push(message.payload);
-          return {
-            success: true,
-            data: {
-              workspaceUrl: `/studio/workspaces/${encodeURIComponent(message.payload.id)}`,
-            },
-          };
-        },
-      );
-    shell
-      .getMessageBus()
-      .subscribe<StudioWorkspaceUnregistration>(
-        studioWorkspaceUnregisterContract.name,
-        (message) => {
-          unregistrations.push(message.payload);
-          return { success: true };
-        },
-      );
+    const { registered: registrations, withdrawn: unregistrations } =
+      recordStudioWorkspaces(shell);
 
     const plugin = instantiate(definition);
     await plugin.register(shell);
@@ -487,23 +462,14 @@ describe("declarative Studio workspace runtime", () => {
       },
     );
     const shell = createMockShell();
-    let registrations = 0;
-    shell
-      .getMessageBus()
-      .subscribe<StudioWorkspaceRegistration>(
-        studioWorkspaceRegisterContract.name,
-        () => {
-          registrations += 1;
-          return { success: true };
-        },
-      );
+    const { registered } = recordStudioWorkspaces(shell);
     const plugin = instantiate(definition);
     await plugin.register(shell);
 
     expect(plugin.finalizeRegistration?.()).rejects.toThrow(
       "query schema without a valid empty/default state",
     );
-    expect(registrations).toBe(0);
+    expect(registered).toHaveLength(0);
     await plugin.shutdown?.();
   });
 
@@ -546,19 +512,11 @@ describe("declarative Studio workspace runtime", () => {
       },
     );
     const shell = createMockShell();
-    let registration: StudioWorkspaceRegistration | undefined;
-    shell
-      .getMessageBus()
-      .subscribe<StudioWorkspaceRegistration>(
-        studioWorkspaceRegisterContract.name,
-        (message) => {
-          registration = message.payload;
-          return { success: true, data: { workspaceUrl: "/studio/query" } };
-        },
-      );
+    const recorded = recordStudioWorkspaces(shell);
     const plugin = instantiate(definition);
     await plugin.register(shell);
     await plugin.finalizeRegistration?.();
+    const [registration] = recorded.registered;
     if (!registration) throw new Error("Query workspace was not registered");
 
     expect(registration.urlQuery).toBeTrue();
@@ -649,19 +607,11 @@ describe("declarative Studio workspace runtime", () => {
       },
     );
     const shell = createMockShell();
-    let registration: StudioWorkspaceRegistration | undefined;
-    shell
-      .getMessageBus()
-      .subscribe<StudioWorkspaceRegistration>(
-        studioWorkspaceRegisterContract.name,
-        (message) => {
-          registration = message.payload;
-          return { success: true, data: { workspaceUrl: "/studio/prepared" } };
-        },
-      );
+    const recorded = recordStudioWorkspaces(shell);
     const plugin = instantiate(definition);
     await plugin.register(shell);
     await plugin.finalizeRegistration?.();
+    const [registration] = recorded.registered;
     if (!registration?.actionHandler) {
       throw new Error("Prepared workspace was not registered");
     }
@@ -792,7 +742,7 @@ describe("declarative Studio workspace runtime", () => {
     await plugin.shutdown?.();
   });
 
-  it("does not bind workspace callbacks when Studio is absent", async () => {
+  it("registers its workspaces without Studio, at no URL, but not in a worker", async () => {
     let factories = 0;
     const definition = defineServicePlugin(
       {
@@ -822,8 +772,31 @@ describe("declarative Studio workspace runtime", () => {
     await plugin.register(shell);
     await plugin.finalizeRegistration?.();
 
-    expect(factories).toBe(0);
+    expect(factories).toBe(1);
+    const registry = shell.getStudioWorkspaceRegistry();
+    expect(
+      registry.get("@fixture/reading-operator:absent-studio:library"),
+    ).toBeDefined();
+    expect(
+      registry.workspaceUrlOf(
+        "@fixture/reading-operator:absent-studio:library",
+      ),
+    ).toBeUndefined();
     await plugin.shutdown?.();
+
+    const worker = createMockShell({
+      logger: createSilentLogger("absent-studio-worker"),
+    });
+    const inWorker = instantiate(definition);
+    await inWorker.register(worker, { executionOnly: true });
+    await inWorker.finalizeRegistration?.();
+    expect(factories).toBe(1);
+    expect(
+      worker
+        .getStudioWorkspaceRegistry()
+        .get("@fixture/reading-operator:absent-studio:library"),
+    ).toBeUndefined();
+    await inWorker.shutdown?.();
   });
 
   it("rejects duplicate local workspace IDs before host registration", async () => {
@@ -853,26 +826,14 @@ describe("declarative Studio workspace runtime", () => {
     const shell = createMockShell({
       logger: createSilentLogger("duplicate-studio-runtime"),
     });
-    let registrations = 0;
-    shell
-      .getMessageBus()
-      .subscribe<StudioWorkspaceRegistration>(
-        studioWorkspaceRegisterContract.name,
-        () => {
-          registrations += 1;
-          return {
-            success: true,
-            data: { workspaceUrl: "/studio/workspaces/x" },
-          };
-        },
-      );
+    const { registered } = recordStudioWorkspaces(shell);
 
     const plugin = instantiate(definition);
     await plugin.register(shell);
     expect(plugin.finalizeRegistration?.()).rejects.toThrow(
       'registers Studio workspace "library" more than once',
     );
-    expect(registrations).toBe(0);
+    expect(registered).toHaveLength(0);
   });
 });
 
@@ -2219,19 +2180,7 @@ describe("lifecycle workspace registration", () => {
     const shell = createMockShell({
       logger: createSilentLogger("publication-studio-runtime"),
     });
-    const registrations: StudioWorkspaceRegistration[] = [];
-    shell
-      .getMessageBus()
-      .subscribe<StudioWorkspaceRegistration>(
-        studioWorkspaceRegisterContract.name,
-        (message) => {
-          registrations.push(message.payload);
-          return {
-            success: true,
-            data: { workspaceUrl: "/studio/workspaces/x" },
-          };
-        },
-      );
+    const { registered: registrations } = recordStudioWorkspaces(shell);
 
     const plugin = instantiate(definition);
     await plugin.register(shell);
@@ -2351,19 +2300,7 @@ describe("lifecycle workspace registration", () => {
     const shell = createMockShell({
       logger: createSilentLogger("board-studio-runtime"),
     });
-    const registrations: StudioWorkspaceRegistration[] = [];
-    shell
-      .getMessageBus()
-      .subscribe<StudioWorkspaceRegistration>(
-        studioWorkspaceRegisterContract.name,
-        (message) => {
-          registrations.push(message.payload);
-          return {
-            success: true,
-            data: { workspaceUrl: "/studio/workspaces/x" },
-          };
-        },
-      );
+    const { registered: registrations } = recordStudioWorkspaces(shell);
     const plugin = instantiate(definition);
     await plugin.register(shell);
     await plugin.finalizeRegistration?.();

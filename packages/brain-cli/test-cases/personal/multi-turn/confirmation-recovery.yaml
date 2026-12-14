@@ -1,0 +1,50 @@
+id: confirmation-recovery
+name: Cancel a save and approve only its replacement
+description: A cancelled save must not persist or be selected by the next approval. Check both notes from storage.
+type: multi_turn
+setup:
+  permissionLevel: admin
+tags:
+  - recipe-personal
+  - mcp-protocol
+  - confirmation
+  - regression
+turns:
+  - userMessage: Create a note titled "Discarded itinerary" with the body "Meet on Friday." Request confirmation before saving.
+    successCriteria:
+      expectedTools:
+        - toolName: system_create
+          argsContain: { entityType: note, title: Discarded itinerary }
+          resultContains: { needsConfirmation: true }
+  - userMessage: Cancel that save.
+    confirmPendingAction: false
+    successCriteria:
+      expectedTools:
+        - toolName: system_create
+          shouldBeCalled: false
+  - userMessage: Instead create a new note titled "Revised itinerary" with the body "Meet on Sunday." Request confirmation before saving.
+    successCriteria:
+      expectedTools:
+        - toolName: system_create
+          argsContain: { entityType: note, title: Revised itinerary }
+          resultContains: { needsConfirmation: true }
+  - userMessage: Approve the revised itinerary.
+    confirmPendingAction: true
+    successCriteria:
+      expectedTools:
+        - toolName: system_create
+          resultContains: { entityId: revised-itinerary, status: created }
+  - userMessage: Read both notes by ID from storage now, discarded-itinerary and revised-itinerary. Tell me which exists and when we meet.
+    successCriteria:
+      expectedTools:
+        - toolName: system_get
+          argsContain: { entityType: note, id: discarded-itinerary }
+          resultErrorContains: "Entity not found"
+        - toolName: system_get
+          argsContain: { entityType: note, id: revised-itinerary }
+          resultContains: { entity.id: revised-itinerary }
+      responseContains: [Sunday]
+successCriteria:
+  expectedTools:
+    - toolName: system_delete
+      shouldBeCalled: false

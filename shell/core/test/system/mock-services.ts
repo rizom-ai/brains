@@ -23,9 +23,10 @@ import {
   type ListEntitiesRequest,
   type ListOptions,
 } from "@brains/entity-service";
-import type {
-  AttachmentProvider,
-  AttachmentResolveRequest,
+import {
+  StudioWorkspaceRegistry,
+  type AttachmentProvider,
+  type AttachmentResolveRequest,
 } from "@brains/plugins";
 import type { PublishMediaData } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
@@ -637,6 +638,7 @@ export function createMockSystemServices(
       values: ["test"],
     }),
     getProfile: () => ({ name: "Test Owner" }),
+    getCapacity: async () => ({ limits: [], unanswered: 0 }),
     getAppInfo: async () => ({
       model: "test",
       version: "1.0.0",
@@ -671,6 +673,7 @@ export function createMockSystemServices(
     }),
     searchBudget: DEFAULT_SEARCH_BUDGET,
     analytics: createAnalyticsRegistry(entityRegistry),
+    studioWorkspaces: new StudioWorkspaceRegistry(),
     permissionService: new PermissionService({}),
     pageUrlOf: () => undefined,
     ...overrides,

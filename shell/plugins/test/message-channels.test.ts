@@ -7,8 +7,6 @@ import {
   dashboardWidgetUnregisterContract,
   studioOverviewContributionRegisterContract,
   studioOverviewContributionUnregisterContract,
-  studioWorkspaceRegisterContract,
-  studioWorkspaceUnregisterContract,
 } from "../src";
 
 const repoRoot = join(import.meta.dir, "../../..");
@@ -45,12 +43,6 @@ describe("message channels", () => {
     );
     expect(dashboardWidgetUnregisterContract.name).toBe(
       "dashboard:unregister-widget",
-    );
-    expect(studioWorkspaceRegisterContract.name).toBe(
-      "studio:register-workspace",
-    );
-    expect(studioWorkspaceUnregisterContract.name).toBe(
-      "studio:unregister-workspace",
     );
   });
 

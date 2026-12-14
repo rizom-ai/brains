@@ -83,6 +83,7 @@ describe("Unified Inbox declarative Dashboard widget", () => {
     const normalized = await registration.dataProvider({
       caller: {
         actor: { id: "user:admin" },
+        ref: { kind: "user", userId: "admin" },
         permission: "admin",
         isAnchor: true,
       },

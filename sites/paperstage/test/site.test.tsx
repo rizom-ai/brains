@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup as render } from "react-dom/server";
-import site, { SHOWCASE_ID } from "../src";
+import site from "../src";
 import { barSlot } from "../src/site";
 import { introSection } from "../src/about";
 import type { SiteLayoutProps } from "@rizom/site";
@@ -35,7 +35,7 @@ function page(
 }
 
 describe("@rizom/site-paperstage", () => {
-  test("opens by playing the showcase paperstage, full screen", () => {
+  test("opens by playing the paperstage the brain marks as home, full screen", () => {
     expect(site.routes.map((route) => route.id)).toEqual([
       "home",
       "about",
@@ -45,15 +45,9 @@ describe("@rizom/site-paperstage", () => {
     expect(site.routes[0]).toMatchObject({
       path: "/",
       navigation: { show: false },
-      sections: [
-        {
-          id: "showcase",
-          template: "paperstage:paperstage-detail",
-          dataQuery: { entityType: "paperstage", query: { id: SHOWCASE_ID } },
-        },
-      ],
+      sections: [{ id: "showcase", template: "paperstage:paperstage-home" }],
     });
-    expect(SHOWCASE_ID).toBe("how-to-use-paperstage");
+    expect(site.routes[0]?.sections?.[0]).not.toHaveProperty("dataQuery");
   });
 
   test("lists the paperstages in the menu as the Gallery, and keeps everything else out of it", () => {
@@ -105,6 +99,15 @@ describe("@rizom/site-paperstage", () => {
     expect(site.themeOverride).not.toContain("ps-editor__bar");
   });
 
+  test("gives evidence its own control row on a phone, without hiding the page action", () => {
+    expect(site.themeOverride).toContain(
+      ".paperstage.is-live .ps-controls:has(.ps-extra button) { flex-wrap: wrap; }",
+    );
+    expect(site.themeOverride).toContain(
+      ".ps-extra { order: 3; flex: 1 0 100%; justify-content: flex-start; }",
+    );
+  });
+
   test("draws no bar where a talk plays full screen, or in the editor, which wears its own", () => {
     expect(barSlot("/")).toBeUndefined();
     expect(barSlot("/paperstages/a-talk")).toBeUndefined();
@@ -138,7 +141,7 @@ describe("the footer", () => {
       ">Built on Rizom</a>",
     );
     expect(site.layoutCopy).toMatchObject({
-      template: "paperstage:words",
+      template: "paperstage-site:words",
       content: { credit: "Made with a Rizom brain" },
     });
   });
@@ -294,7 +297,7 @@ describe("about", () => {
       "asked",
     ]);
     const intro = about?.sections?.[0];
-    expect(intro?.template).toBe("paperstage:intro");
+    expect(intro?.template).toBe("paperstage-site:intro");
     expect(JSON.stringify(intro?.content)).toContain(
       "https://github.com/yeehaa123/paperstage",
     );
@@ -334,7 +337,7 @@ describe("the missing page", () => {
     expect(missing?.sections).toEqual([
       {
         id: "missing",
-        template: "paperstage:not-found",
+        template: "paperstage-site:not-found",
         content: {
           heading: "Nothing here",
           text: "This address names no page. The gallery has every paperstage.",
@@ -362,6 +365,16 @@ describe("the missing page", () => {
 });
 
 describe("one look on the site's pages", () => {
+  test("on a touch screen the footer's links take a finger: 44px", async () => {
+    const { layoutCSS } = await import("../src/site");
+    const coarse =
+      /@media \(pointer: coarse\) \{([\s\S]*?)\n\}/.exec(layoutCSS)?.[1] ?? "";
+    expect(coarse).toContain(
+      ".paperstage-foot__links a, .paperstage-foot__base a, .paperstage-foot__mark",
+    );
+    expect(coarse).toContain("min-height: 2.75rem");
+  });
+
   test("About's links and the footer are not mono", async () => {
     const { aboutCSS } = await import("../src/about");
     const { layoutCSS } = await import("../src/site");
@@ -405,5 +418,13 @@ describe("one look on the site's pages", () => {
     expect(askCSS).toMatch(
       /\.ps-ask__composer:focus-within \{[^}]*border-color: var\(--color-accent\)/,
     );
+  });
+});
+
+describe("the site as the brain loads it", () => {
+  test("passes the site definition's own checks", async () => {
+    const { siteDefinitionSchema } = await import("@rizom/site/internal");
+    const parsed = siteDefinitionSchema.safeParse(site);
+    expect(parsed.error?.issues ?? []).toEqual([]);
   });
 });

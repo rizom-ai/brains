@@ -355,7 +355,11 @@ describe("declarative service definitions", () => {
     if (!("needsConfirmation" in confirmation)) {
       throw new Error("Tool did not request confirmation");
     }
-    const result = await capabilities.tools[0]?.handler(confirmation.args, {
+    const tool = capabilities.tools[0];
+    if (!tool) throw new Error("Missing compile-digest tool");
+    // Debug MCP validates the approved arguments against the advertised shape.
+    const approved = z.strictObject(tool.inputSchema).parse(confirmation.args);
+    const result = await tool.handler(approved, {
       interfaceType: "test",
       actor: { kind: "service", serviceId: "test" },
       userPermissionLevel: "admin",
@@ -686,7 +690,7 @@ describe("declarative service definitions", () => {
     ).toThrow("must be positive");
   });
 
-  it("does not bind operator declarations when their hosts are absent", async () => {
+  it("binds Studio workspaces without a Studio, but not dashboard widgets without a Dashboard", async () => {
     const widget = defineDashboardWidget({
       id: "library",
       title: "Library",
@@ -738,6 +742,7 @@ describe("declarative service definitions", () => {
         },
       }),
     ).resolves.toBeUndefined();
-    expect(studioFactories).toBe(0);
+    // Workspaces are the shell's: they register for the agent, Studio or not.
+    expect(studioFactories).toBe(1);
   });
 });

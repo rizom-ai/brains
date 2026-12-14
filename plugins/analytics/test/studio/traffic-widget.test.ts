@@ -25,7 +25,12 @@ interface WidgetPayload {
 }
 
 const owner: DashboardWidgetProviderContext = {
-  caller: { actor: { id: "user:owner" }, permission: "admin", isAnchor: true },
+  caller: {
+    actor: { id: "user:owner" },
+    ref: { kind: "user", userId: "owner" },
+    permission: "admin",
+    isAnchor: true,
+  },
   signal: new AbortController().signal,
 };
 

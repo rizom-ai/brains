@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { existsSync, mkdirSync, rmSync, writeFileSync, mkdtempSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
@@ -179,6 +179,21 @@ describe("operate with the builtin canonical definition", () => {
 
     expect(result.success).toBe(true);
     expect(build.environment()).toBe("preview");
+  });
+
+  it("leaves reporting a refused tool call to the CLI entrypoint", async () => {
+    bootWithBuildTool();
+    const stderr = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const result = await operateRawTool(testDir, "site-builder_build-site", {
+        environment: "unknown",
+      });
+      expect(result.success).toBeFalse();
+      expect(result.message).toContain("environment");
+      expect(stderr).not.toHaveBeenCalled();
+    } finally {
+      stderr.mockRestore();
+    }
   });
 
   it("replays generated confirmation args for bundled raw tools", async () => {

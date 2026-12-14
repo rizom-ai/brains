@@ -57,11 +57,8 @@ const OUTLINE = [
   '<!-- .actor: src="last" -->',
 ].join("\n");
 
+// The frontmatter is a stage direction too: hidden with the rest.
 const WORDS = [
-  "---",
-  "stage: paper",
-  "---",
-  "",
   "# Title",
   "",
   "What it is about.",

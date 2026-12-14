@@ -1,4 +1,4 @@
-import type { SdkErrorCode } from "@brains/contracts";
+import type { ActorRef, SdkErrorCode } from "@brains/contracts";
 import type { UserPermissionLevel } from "@brains/templates";
 import type { z } from "@brains/utils/zod";
 import type {
@@ -31,19 +31,41 @@ export interface OperatorActor {
   readonly displayName?: string | undefined;
 }
 
+/** The conversation the brain's agent was asked in, when it acts in one. */
+export interface OperatorConversation {
+  readonly conversationId: string;
+  /** The interface the conversation runs on, such as `matrix`. */
+  readonly interfaceType: string;
+  readonly channelId: string;
+  readonly channelName?: string | undefined;
+}
+
 export interface OperatorCaller {
   readonly actor: OperatorActor;
+  /**
+   * The caller as the brain knows them: a person's account, or for the
+   * brain's agent acting for a caller with none, such as a chat speaker or a
+   * local operator, that caller. What an action records as done by its caller
+   * names this.
+   */
+  readonly ref: ActorRef;
   readonly permission: UserPermissionLevel;
   readonly isAnchor: boolean;
+  /**
+   * Where the brain's agent was asked to act, so what it writes can say so;
+   * none for a person in Studio.
+   */
+  readonly conversation?: OperatorConversation | undefined;
 }
 
 /**
- * Why a workspace's data is read: for the page a person opened, or for the
+ * Why a workspace's data is read: for the page a person opened, for the
  * navigation, which counts the page's badge and lists what needs the person
- * without anyone having opened it. A loader that remembers a visit records
+ * without anyone having opened it, or for the brain's agent, reading it on
+ * someone's behalf in a conversation. A loader that remembers a visit records
  * one only for the page.
  */
-export type OperatorReading = "page" | "navigation";
+export type OperatorReading = "page" | "navigation" | "agent";
 
 export interface OperatorQueryReader {
   /** Read the host-validated query through the exact schema declared by the workspace. */

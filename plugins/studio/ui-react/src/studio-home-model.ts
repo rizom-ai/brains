@@ -1,4 +1,19 @@
+import type { AuthAccountRole } from "@brains/contracts";
 import { slugify, truncateSlug } from "@brains/utils/string-utils";
+
+export function noteAudiences(
+  role: AuthAccountRole,
+): readonly { value: string; label: string }[] {
+  return [
+    { value: "public", label: "Public · Everyone" },
+    ...(role === "public"
+      ? []
+      : [{ value: "shared", label: "Shared · Trusted and admins" }]),
+    ...(role === "admin"
+      ? [{ value: "restricted", label: "Restricted · Admins only" }]
+      : []),
+  ];
+}
 
 const WORDS = [
   "no",

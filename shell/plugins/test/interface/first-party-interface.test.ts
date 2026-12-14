@@ -1642,6 +1642,7 @@ describe("interfaceRuntime for a web chat", () => {
     shell.getInboxRegistry().finalize();
     expect(runtime.inbox.getSource("missing")).toBeUndefined();
     expect(await runtime.jobs.getStatus("job-missing")).toBeNull();
-    expect(runtime.studio.isAvailable()).toBe(false);
+    // Workspaces register in every serving process, Studio or not.
+    expect(runtime.studio.isAvailable()).toBe(true);
   });
 });

@@ -23,6 +23,7 @@ import {
   createPluginHarness,
   type MockShell,
   type PluginTestHarness,
+  recordStudioWorkspaces,
 } from "@brains/plugins/test";
 
 // Named off the mock shell rather than imported from @brains/job-queue:
@@ -105,10 +106,9 @@ describe("ContentPipelinePlugin", () => {
       let dashboardDataProvider:
         | ((context: DashboardWidgetProviderContext) => Promise<unknown>)
         | undefined;
-      harness.subscribe("studio:register-workspace", async () => ({
-        success: true,
-        data: { workspaceUrl: "/studio/workspaces/publishing" },
-      }));
+      recordStudioWorkspaces(harness.getMockShell(), {
+        host: () => "/studio/workspaces/publishing",
+      });
       harness.subscribe<{
         dataProvider: (
           context: DashboardWidgetProviderContext,
@@ -126,6 +126,7 @@ describe("ContentPipelinePlugin", () => {
       const data = await dashboardDataProvider?.({
         caller: {
           actor: { id: "user:admin" },
+          ref: { kind: "user", userId: "admin" },
           permission: "admin",
           isAnchor: true,
         },

@@ -22,9 +22,6 @@ import type {
   SiteSlotEntry,
 } from "@rizom/site";
 
-/** The paperstage the home page plays: the brain's own, edited in its content. */
-export const SHOWCASE_ID = "how-to-use-paperstage";
-
 const routes: RouteDefinitionInput[] = [
   {
     id: "home",
@@ -33,14 +30,9 @@ const routes: RouteDefinitionInput[] = [
     description: "Presentations in layers, written as markdown.",
     layout: "default",
     navigation: { show: false },
-    // The detail template is full screen, so the page is the paperstage alone.
-    sections: [
-      {
-        id: "showcase",
-        template: "paperstage:paperstage-detail",
-        dataQuery: { entityType: "paperstage", query: { id: SHOWCASE_ID } },
-      },
-    ],
+    // Full screen, so the page is the paperstage alone: the one the brain's
+    // content marks `home: true`.
+    sections: [{ id: "showcase", template: "paperstage:paperstage-home" }],
   },
   {
     // About paperstage: the box with the brain's Ask copy, then the published
@@ -54,8 +46,8 @@ const routes: RouteDefinitionInput[] = [
     layout: "default",
     navigation: { show: true, slot: "primary", label: "About", priority: 30 },
     sections: [
-      { id: "intro", template: "paperstage:intro", content: introContent },
-      { id: "ask", template: "paperstage:ask" },
+      { id: "intro", template: "paperstage-site:intro", content: introContent },
+      { id: "ask", template: "paperstage-site:ask" },
       { id: "asked", template: "faq:faq-section", dataQuery: {} },
     ],
   },
@@ -69,15 +61,15 @@ const routes: RouteDefinitionInput[] = [
     layout: "default",
     navigation: { show: true, slot: "primary", label: "Pricing", priority: 40 },
     sections: [
-      { id: "plans", template: "paperstage:plans", content: plansContent },
+      { id: "plans", template: "paperstage-site:plans", content: plansContent },
       {
         id: "open-source",
-        template: "paperstage:open-source",
+        template: "paperstage-site:open-source",
         content: openSourceContent,
       },
       {
         id: "waitlist",
-        template: "paperstage:waitlist",
+        template: "paperstage-site:waitlist",
         content: waitlistContent,
       },
     ],
@@ -94,7 +86,7 @@ const routes: RouteDefinitionInput[] = [
     sections: [
       {
         id: "missing",
-        template: "paperstage:not-found",
+        template: "paperstage-site:not-found",
         content: notFoundContent,
       },
     ],
@@ -102,7 +94,7 @@ const routes: RouteDefinitionInput[] = [
 ];
 
 /**
- * The footer's own words, kept in the brain (`paperstage:words`). Each has
+ * The footer's own words, kept in the brain (`paperstage-site:words`). Each has
  * its starting words as a default, so a brain that wrote fewer gets the rest.
  */
 const wordsSchema = z.object({
@@ -137,7 +129,7 @@ const wordsOf = (copy: unknown): Words => {
 
 /** The layout's starting words, written to the brain once. */
 const layoutCopy: SiteLayoutCopy = {
-  template: "paperstage:words",
+  template: "paperstage-site:words",
   content: WORDS,
 };
 
@@ -342,13 +334,23 @@ const FOOTER_CSS = `
   .paperstage-foot__h { margin-top: 0.2rem; }
   .paperstage-foot__news-line { display: block; }
 }
+@media (pointer: coarse) {
+  .paperstage-foot__links a, .paperstage-foot__base a, .paperstage-foot__mark { display: flex; align-items: center; min-height: 2.75rem; padding-block: 0; }
+}
 `;
 
 /** The frame around the pages that are not a paperstage, from the theme's tokens. */
 export const layoutCSS: string = `
 .paperstage-site { min-height: 100vh; display: flex; flex-direction: column; background: var(--color-bg); color: var(--color-text); }
 .paperstage-main { flex: 1; width: 100%; max-width: 72rem; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 3rem); box-sizing: border-box; }
-${FOOTER_CSS}${SIGNUP_CSS}`;
+${FOOTER_CSS}${SIGNUP_CSS}
+/* On a phone, evidence gets a row of its own rather than squeezing the
+   playing controls and the page's action into overlapping tap targets. */
+@media (max-width: 700px) {
+  .paperstage.is-live .ps-controls:has(.ps-extra button) { flex-wrap: wrap; }
+  .paperstage.is-live .ps-controls:has(.ps-extra button) .ps-extra { order: 3; flex: 1 0 100%; justify-content: flex-start; }
+  .paperstage.is-live .ps-controls .ps-extra button { max-width: 100%; }
+}`;
 
 export const paperstageSite: SiteDefinition = {
   layouts: { default: PaperstageLayout },
@@ -380,7 +382,7 @@ export const paperstageSite: SiteDefinition = {
     // Issues go out by email; the signup is in the footer.
     newsletter: { label: "Newsletter", navigation: { show: false } },
   },
-  sections: sectionGroup("paperstage", {
+  sections: sectionGroup("paperstage-site", {
     intro: introSection,
     ask: askSection,
     plans: plansSection,

@@ -12,7 +12,11 @@ import {
 } from "./definition";
 import { FormHttpError, readForm } from "./http-body";
 import type { FormIntake } from "./intake";
-import { isPrivatePeer } from "./network";
+import { isPrivatePeer } from "@brains/utils/network";
+import {
+  ANALYTICS_CONNECT_SRC,
+  ANALYTICS_SCRIPT_SRC,
+} from "@brains/utils/analytics-csp";
 import type { FormReceipts } from "./receipts";
 import { formPage } from "./page";
 import {
@@ -115,6 +119,12 @@ export type FormSectionRenderer = (
   options: FormRenderOptions,
 ) => string;
 
+/** Whose allowance a request draws on: the visitor the host resolved, or the
+ * socket peer when a caller passes only that. */
+const visitorOf = (
+  transport: WebRouteTransportContext | undefined,
+): string | undefined => transport?.visitorAddress ?? transport?.remoteAddress;
+
 const headers = {
   "Content-Type": "text/html; charset=utf-8",
   "Cache-Control": "no-store",
@@ -124,9 +134,8 @@ const headers = {
   "X-Content-Type-Options": "nosniff",
   // The page is the site's own page with the form in it, so the site's
   // styles, fonts and scripts load; the form still posts only here and the
-  // page cannot be framed.
-  "Content-Security-Policy":
-    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' https: data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  // page cannot be framed. The site's analytics count it too.
+  "Content-Security-Policy": `default-src 'self'; script-src 'self' 'unsafe-inline' ${ANALYTICS_SCRIPT_SRC}; connect-src 'self' ${ANALYTICS_CONNECT_SRC}; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' https: data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
 };
 
 /** Bounded HTTP boundary for one form; the owning plugin controls readiness and mounting. */
@@ -325,11 +334,11 @@ export class FormHttpHandlers {
           }),
           presentation,
         );
-      const gate = await this.admission.checkRequest(transport?.remoteAddress);
+      const gate = await this.admission.checkRequest(visitorOf(transport));
       if (gate.kind === "denied") throw this.denial(gate.reason);
       request.signal.throwIfAborted();
       if (url.pathname === this.tokenPath) {
-        const form = await this.admission.issue(transport?.remoteAddress);
+        const form = await this.admission.issue(visitorOf(transport));
         return Response.json(
           form.kind === "issued"
             ? { token: form.token, expiresAt: form.expiresAt }
@@ -353,7 +362,7 @@ export class FormHttpHandlers {
         );
       }
       if (request.method === "GET") {
-        const form = await this.admission.issue(transport?.remoteAddress);
+        const form = await this.admission.issue(visitorOf(transport));
         if (form.kind === "denied") throw this.denial(form.reason);
         return this.page(
           this.render(this.form, {
@@ -388,7 +397,7 @@ export class FormHttpHandlers {
           : "";
       if (!token && this.tokenAt === "save") {
         // Posted without the page's script: issued its token now.
-        const form = await this.admission.issue(transport?.remoteAddress);
+        const form = await this.admission.issue(visitorOf(transport));
         if (form.kind === "denied") throw this.denial(form.reason);
         token = form.token;
       }
@@ -396,7 +405,7 @@ export class FormHttpHandlers {
       const result = await this.intake.submit(
         token,
         answers,
-        transport?.remoteAddress,
+        visitorOf(transport),
         request.signal,
       );
       if (result.kind === "denied") {

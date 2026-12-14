@@ -45,6 +45,7 @@ const expectedCatalogIds = [
   "form",
   "translation",
   "analytics",
+  "cloudflare-cache",
   "blog",
   "series",
   "portfolio",

@@ -681,6 +681,7 @@ describe("toModelVisibleInputSchema", () => {
       id: z.string(),
       confirmed: z.literal(true).optional(),
       confirmationToken: z.string().optional(),
+      _rizomConfirmationToken: z.string().optional(),
       contentHash: z.string().optional(),
       // A confirmation's expiry is returned with its args, never chosen.
       expiresAt: z.string().optional(),

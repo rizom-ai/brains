@@ -2,6 +2,8 @@ import { describe, expect, it } from "bun:test";
 import {
   createServicePluginContext,
   createMockShell,
+  recordStudioWorkspaces,
+  type RecordedStudioWorkspaces,
   type ServicePluginContext,
 } from "@brains/plugins/test";
 import type {
@@ -51,8 +53,13 @@ function daysAgo(days: number): string {
   return new Date(NOW.getTime() - days * 86_400_000).toISOString();
 }
 
+/** What each brain's Studio recorded, by the board's context. */
+const studios = new WeakMap<ServicePluginContext, RecordedStudioWorkspaces>();
+
 async function brain(cards: Card[]): Promise<ServicePluginContext> {
-  const context = createServicePluginContext(createMockShell(), "action-board");
+  const shell = createMockShell();
+  const context = createServicePluginContext(shell, "action-board");
+  studios.set(context, recordStudioWorkspaces(shell));
   context.entities.register("action-item", actionItemSchema, adapter);
   for (const card of cards) {
     const metadata: ActionItemMetadata = {
@@ -84,22 +91,12 @@ async function brain(cards: Card[]): Promise<ServicePluginContext> {
 async function registered(
   context: ServicePluginContext,
 ): Promise<StudioWorkspaceRegistration> {
-  let registration: StudioWorkspaceRegistration | undefined;
-  context.messaging.subscribe<
-    StudioWorkspaceRegistration,
-    { workspaceUrl: string }
-  >("studio:register-workspace", async (message) => {
-    registration = message.payload;
-    return {
-      success: true,
-      data: { workspaceUrl: "/studio/workspaces/action-board%3Aboard" },
-    };
-  });
   await registerBoardWorkspace(boardContextFor(context), {
     now: () => NOW,
     visibility: "shared",
     members: async () => MEMBERS,
   });
+  const registration = studios.get(context)?.registered.at(-1);
   if (!registration) throw new Error("Board was not registered");
   return registration;
 }
@@ -510,6 +507,86 @@ describe("the Board workspace", () => {
     expect(stored?.metadata.assignedTo).toEqual([
       { name: "Sam Rivera", id: "user:u-sam" },
     ]);
+  });
+
+  it("records the conversation the brain's agent was asked in, and the due date", async () => {
+    const context = await brain([]);
+    const registration = await registered(context);
+    if (!registration.actionHandler) throw new Error("Board has no actions");
+
+    await registration.actionHandler(
+      {
+        actionId: "create",
+        input: { title: "Book the venue", dueDate: "2026-12-18" },
+      },
+      {
+        ...niels,
+        interfaceType: "agent",
+        conversation: {
+          conversationId: "matrix:!room",
+          interfaceType: "matrix",
+          channelId: "!room",
+          channelName: "Team",
+        },
+      },
+    );
+
+    const [stored] = await context.entityService.listEntities(
+      {
+        entityType: "action-item",
+        options: { filter: { visibilityScope: "shared" } },
+      },
+      actionItemSchema,
+    );
+    expect(stored?.metadata).toMatchObject({
+      origin: "conversation",
+      conversationId: "matrix:!room",
+      interfaceType: "matrix",
+      channelId: "!room",
+      channelName: "Team",
+      dueDate: "2026-12-18",
+    });
+  });
+
+  it("tells the brain's agent which member its caller is, so a card can be theirs", async () => {
+    const registration = await registered(await brain([]));
+    const agent = registration.agent;
+    if (!agent) throw new Error("The Board has no agent surface");
+
+    expect(
+      await agent.dataProvider(
+        {
+          ...niels,
+          interfaceType: "agent",
+          userId: "u-alex",
+          actor: { kind: "user", userId: "u-alex" },
+        },
+        {},
+      ),
+    ).toMatchObject({ you: "u-alex" });
+    expect(
+      await agent.dataProvider({ ...niels, interfaceType: "agent" }, {}),
+    ).not.toHaveProperty("you");
+  });
+
+  it("refuses a due date that is not a calendar date", async () => {
+    const registration = await registered(await brain([]));
+    if (!registration.actionHandler) throw new Error("Board has no actions");
+
+    const outcome = await registration
+      .actionHandler(
+        {
+          actionId: "create",
+          input: { title: "Book the venue", dueDate: "2026-02-30" },
+        },
+        niels,
+      )
+      .then(
+        () => "ran",
+        () => "refused",
+      );
+
+    expect(outcome).toBe("refused");
   });
 
   it("refuses to assign a card to someone who is not a member", async () => {

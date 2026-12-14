@@ -1,4 +1,4 @@
-import { createMockShell } from "@brains/plugins/test";
+import { createMockShell, recordStudioWorkspaces } from "@brains/plugins/test";
 import {
   BaseEntityAdapter,
   baseEntitySchema,
@@ -6,7 +6,6 @@ import {
   createServicePluginContext,
   type BaseEntity,
   type StudioWorkspaceActor,
-  type StudioWorkspaceRegistration,
 } from "@brains/plugins";
 import type { ServiceStudio } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
@@ -81,19 +80,9 @@ export async function createDeliveryViewFixtures(
     visibilityScope: "restricted",
     isAnchor: false,
   };
-  const registrations = new Map<string, StudioWorkspaceRegistration>();
-  shell
-    .getMessageBus()
-    .subscribe<StudioWorkspaceRegistration, { workspaceUrl: string }>(
-      "studio:register-workspace",
-      async (message) => {
-        registrations.set(message.payload.id, message.payload);
-        return {
-          success: true,
-          data: { workspaceUrl: `/studio/workspaces/${message.payload.id}` },
-        };
-      },
-    );
+  const { registered } = recordStudioWorkspaces(shell, {
+    host: (id) => `/studio/workspaces/${id}`,
+  });
   const siteContext = createServicePluginContext(shell, "site-builder");
   siteContext.entities.register(
     "site-info",
@@ -402,7 +391,7 @@ export async function createDeliveryViewFixtures(
     }),
   });
   const read = async (id: string): Promise<unknown> => {
-    const registration = registrations.get(id);
+    const registration = registered.find((candidate) => candidate.id === id);
     if (!registration)
       throw new Error(`Missing delivery fixture workspace: ${id}`);
     return registration.dataProvider(actor);

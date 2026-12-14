@@ -6,7 +6,7 @@
  *
  * A stage direction is a line that is a directive (`<!-- .actor … -->`,
  * `<!-- .screen … -->`, `<!-- .back -->`, which may run on over lines) or a
- * note (`> note:` and the quoted lines after it). Each run of them is hidden
+ * note (`> note:` and the quoted lines after it), and the frontmatter. Each run of them is hidden
  * with the blank lines after it, so the words read as they would without.
  * Plain browser JavaScript, run after OUTLINE_LOGIC (it uses `diff`), so the
  * tests run it as the page does.
@@ -23,7 +23,9 @@ function stageChunks(text) {
     at += line.length + 1;
   }
   const front = lines[0] === "---" ? lines.indexOf("---", 1) : -1;
-  const hidden = lines.map(() => false);
+  // The frontmatter, what the talk is called and how it is dressed, is set
+  // by the editor's own controls: hidden with the stage directions.
+  const hidden = lines.map((_, n) => n <= front);
   let fenced = false;
   for (let n = front + 1; n < lines.length; n += 1) {
     const line = lines[n];

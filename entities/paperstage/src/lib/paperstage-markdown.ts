@@ -51,12 +51,20 @@ export const paperstageMarkdown: EntityMarkdownCodec<
     };
     const stage = look("stage");
     const paper = look("paper");
+    const actionLabel = text(frontmatter["actionLabel"]);
+    const actionHref = text(frontmatter["actionHref"]);
     const metadata: PaperstageMetadataInput = {
       title: title || "Untitled",
       slug: text(frontmatter["slug"]) ?? slugify(title || "untitled"),
       ...(status.success && { status: status.data }),
       ...(stage !== undefined && { stage }),
       ...(paper !== undefined && { paper }),
+      ...(frontmatter["home"] === true && { home: true }),
+      ...(frontmatter["tutorial"] === true && { tutorial: true }),
+      ...(frontmatter["featured"] === true && { featured: true }),
+      // An action is its label and where it leads: one without the other is none.
+      ...(actionLabel !== undefined &&
+        actionHref !== undefined && { actionLabel, actionHref }),
     };
     for (const key of OPTIONAL_TEXT) {
       const value = text(frontmatter[key]);
@@ -71,6 +79,14 @@ export const paperstageMarkdown: EntityMarkdownCodec<
       status: metadata.status,
       ...(metadata.stage !== undefined && { stage: metadata.stage }),
       ...(metadata.paper !== undefined && { paper: metadata.paper }),
+      ...(metadata.home === true && { home: true }),
+      ...(metadata.tutorial === true && { tutorial: true }),
+      ...(metadata.featured === true && { featured: true }),
+      ...(metadata.actionLabel !== undefined &&
+        metadata.actionHref !== undefined && {
+          actionLabel: metadata.actionLabel,
+          actionHref: metadata.actionHref,
+        }),
     };
     for (const key of OPTIONAL_TEXT) {
       const value = metadata[key];

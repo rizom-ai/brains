@@ -5,13 +5,16 @@ import {
   createServicePluginContext,
   createTemplate,
   dashboardWidgetRegisterContract,
-  studioWorkspaceRegisterContract,
-  studioWorkspaceUnregisterContract,
   type DashboardWidgetRegistration,
   type Plugin,
   type StudioWorkspaceRegistration,
+  type StudioWorkspaceUnregistration,
 } from "@brains/plugins";
-import { createMockShell, type MockShell } from "@brains/plugins/test";
+import {
+  createMockShell,
+  recordStudioWorkspaces,
+  type MockShell,
+} from "@brains/plugins/test";
 import {
   siteBuilderRouteRegisterContract,
   siteBuilderRoutesContract,
@@ -38,6 +41,7 @@ interface Installed {
   shell: MockShell;
   plugin: Plugin;
   workspaces: StudioWorkspaceRegistration[];
+  withdrawn: StudioWorkspaceUnregistration[];
   widgets: Array<DashboardWidgetRegistration & { pluginId: string }>;
   capabilities: Awaited<ReturnType<Plugin["register"]>>;
 }
@@ -52,19 +56,11 @@ async function installed(
   options: { autoRebuild?: boolean } = {},
 ): Promise<Installed> {
   const shell = createMockShell({ domain: "brain.test" });
-  const workspaces: StudioWorkspaceRegistration[] = [];
+  const { registered: workspaces, withdrawn } = recordStudioWorkspaces(shell, {
+    host: (id) => `/studio/workspaces/${id}`,
+  });
   const widgets: Installed["widgets"] = [];
   const bus = shell.getMessageBus();
-  bus.subscribe<StudioWorkspaceRegistration, { workspaceUrl: string }>(
-    studioWorkspaceRegisterContract.name,
-    async (message) => {
-      workspaces.push(message.payload);
-      return {
-        success: true,
-        data: { workspaceUrl: `/studio/workspaces/${message.payload.id}` },
-      };
-    },
-  );
   bus.subscribe<DashboardWidgetRegistration & { pluginId: string }>(
     dashboardWidgetRegisterContract.name,
     async (message) => {
@@ -90,7 +86,7 @@ async function installed(
     sender: "shell",
   });
   await plugin.ready();
-  return { shell, plugin, workspaces, widgets, capabilities };
+  return { shell, plugin, workspaces, withdrawn, widgets, capabilities };
 }
 
 /**
@@ -372,16 +368,9 @@ describe("the site-builder package's registered surface", () => {
   });
 
   it("unregisters its Studio workspace when it shuts down", async () => {
-    const { shell, plugin } = await installed();
-    const unregistered: unknown[] = [];
-    shell
-      .getMessageBus()
-      .subscribe(studioWorkspaceUnregisterContract.name, async (message) => {
-        unregistered.push(message.payload);
-        return { success: true };
-      });
+    const { plugin, withdrawn } = await installed();
     await plugin.shutdown?.();
-    expect(unregistered).toEqual([
+    expect(withdrawn).toEqual([
       { pluginId: "site-builder", workspaceId: "site-builder:site" },
     ]);
   });

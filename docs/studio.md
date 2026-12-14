@@ -31,6 +31,8 @@ Studio's sidebar has five fixed sections: **Home**, **Library**, **Publish**, **
 
 Home is the page Studio opens on (Trusted and Admin). It starts with one sentence that says how much needs you, and a box where you write something down: **Save as note** saves it as a note, and **Ask** sends it to Chat.
 
+Choose who can read the note before saving. **Public** (the default) includes public callers. **Shared** is for trusted users and admins, and **Restricted** is for admins only. You can only select levels you can read. Shift+Enter saves with the same selection. [File sync and backups](./guides/self-hosting.md#back-up-and-recover-a-local-brain) are separate from saving in Studio.
+
 Below that are three bands:
 
 - **Needs you** lists only what waits, each item with the action that clears it, such as **Open inbox** or **Review invitations**.
@@ -42,7 +44,7 @@ The brain's health is one line at the bottom, linking to History.
 Other pages in Home:
 
 - **Inbox** (Admin): see [The Inbox](#the-inbox).
-- **Board** (Trusted, with the `action-board` add-on): the team's action items from conversations, by where they stand.
+- **Board** (Trusted, with the `action-board` add-on): the team's action items from conversations, by where they stand. A new card can carry a due date.
 - **Opportunities** (Admin, with the `opportunity` add-on): an agenda of the open opportunities. **Act now** lists missed deadlines, deadlines within 14 days and overdue decisions, each led by its next step; **Next steps** lists what you are pursuing, soonest deadline first, and **Done…** asks what comes next; **Decide** lists the leads to judge, newest first, with **Go for it**, **Pass…** (which asks why) and **Start triage**, a walk through them one at a time; **Waiting on others** lists submissions, earliest decision first, flagging those with no decision date. A side overview counts records per status, sums what is in play per currency, notes records without an amount or deadline and lists the latest reasons for passing. A lens narrows it all to investments, grants and calls, or partners and clients.
 - **Memory** (Trusted, from `conversation-memory`): the decisions and insights picked up from chat, newest first, with who decided or stated each, where it came from, whether it still holds, and what it replaced. Entries recorded since a member last looked are marked New.
 
@@ -75,7 +77,7 @@ A new entry of a publishable type starts as a draft. Studio asks only for what t
 
 **Site** (Trusted, with `site-builder`) leads with one sentence on how the preview stands against the live site, links to **Open preview** and **Open live site**, and two actions:
 
-- **Build preview** (Trusted) rebuilds the preview site, which includes drafts.
+- **Build preview** (Trusted) requests a rebuild of the preview site, which includes drafts. Check the latest build in **Builds** before inspecting the result. Locally, preview uses `http://preview.localhost:8080` and the live build uses `http://localhost:8080` (replace `8080` if configured differently).
 - **Publish site** (Admin) builds and publishes the production site, after a confirmation. Production includes only published entries.
 
 Build details, routes and automation follow under **Technical**.
@@ -138,7 +140,18 @@ Sources include:
 | Quiz results     | Quiz results whose taker left an email (with `quiz`).                                                                                                                                    | **Done**                                            |
 | Recurring checks | Alerts from the brain's scheduled checks. Each stays open until an Admin resolves it.                                                                                                    | Resolve                                             |
 
-Other plugins add their own, such as mail (`email-workflows`) and FAQs. From an item you can also open its source entry, capture it as a note, or **Discuss in chat**. A daily digest lists open items by title. Admin MCP clients read the Inbox through `chat`, or with `inbox_list` in debug mode.
+Other plugins add their own, such as mail (`email-workflows`) and FAQs. From an item you can also open its source entry, capture it as a note, or **Discuss in chat**. A daily digest lists open items by title. In chat, the brain reads and works the Inbox like any other workspace; see [Workspaces in chat](#workspaces-in-chat).
+
+## Workspaces in chat
+
+The brain's agent reads and works the same workspaces Studio shows, for whoever it is talking to and at the level the brain gives them, through two tools. That includes a chat speaker who has not linked an account and a local client over MCP stdio, as with every other tool; an action records them as its doer. They belong to the brain, not to Studio, so a brain without Studio, such as a core-only one, has them too:
+
+- `workspace_read` lists the workspaces the person may open. For one workspace, it returns that workspace's data, the filters it takes and the actions the person may run on it.
+- `workspace_run` runs one action on up to 50 items, such as marking a batch of Inbox items done or moving several cards on the Board.
+
+A batch asks once, listing each item, and so does an action that confirms in Studio. A single item of an action Studio runs in one click runs straight away, as it does there. An action that confirms is checked again just before it runs, and an item that changed in the meantime is skipped and reported. One item that fails does not stop the rest. Runs go through the workspace's own actions, so its permissions, steps and confirmations hold as they do in Studio.
+
+The agent never sees an item's original text in the Inbox, only what the list shows. It is never offered an action whose result is a credential, such as a passkey setup link or the Matrix recovery key. MCP clients reach both tools through `chat`, or directly in debug mode.
 
 ## Guest Ask
 

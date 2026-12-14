@@ -74,7 +74,7 @@ const homepageListSchema = z.object({
   decks: z.array(deckSchema),
   postsListUrl: z.string(),
   decksListUrl: z.string(),
-  cta: siteInfoCTASchema,
+  cta: siteInfoCTASchema.nullable(),
   sections: z.record(z.string(), homepageSectionSchema),
 });
 

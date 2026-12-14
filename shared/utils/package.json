@@ -1,7 +1,7 @@
 {
   "name": "@brains/utils",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.992",
+  "version": "0.2.0-alpha.1008",
   "dependencies": {
     "@effect/platform-bun": "4.0.1",
     "effect": "4.0.1",
@@ -37,12 +37,14 @@
     "./effect/test": "./src/effect-test.ts",
     "./env-aliases": "./src/env-aliases.ts",
     "./env-schema": "./src/env-schema.ts",
+    "./analytics-csp": "./src/analytics-csp.ts",
     "./error": "./src/error.ts",
     "./fetch-like": "./src/fetch-like.ts",
     "./freeze": "./src/freeze.ts",
     "./hash": "./src/hash.ts",
     "./http-response": "./src/http-response.ts",
     "./http-utils": "./src/http-utils.ts",
+    "./network": "./src/network.ts",
     "./id": "./src/id.ts",
     "./logger": "./src/logger.ts",
     "./markdown": "./src/markdown.ts",

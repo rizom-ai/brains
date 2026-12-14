@@ -45,6 +45,8 @@ bun run build
 
 `bun run check` typechecks source and tests without emitting files. `bun test` runs the tests. `bun pm pack` builds the starter automatically before creating the tarball. The starter uses the invoking CLI's Brain version and, for sites, its matching Site SDK. No API key is needed. See the [package quickstart](../../../docs/package-quickstart.md) to add content, durable jobs, and configuration.
 
+Existing projects are not rewritten. See [upgrading a generated starter](../../../docs/public-release/AUTHORING_0.2_MIGRATION.md#upgrading-a-generated-starter) for the test config, scripts and version changes.
+
 ### `brain init <directory>`
 
 Scaffold a new brain instance.
@@ -321,9 +323,9 @@ Invoke a tool by its exact name, with JSON input, in a local brain booted for th
 
 ```bash
 brain tool system_status
-brain tool system_search '{"query":"recent posts"}'
+brain tool system_search '{"query":"recent posts","scope":{"kind":"all"}}'
 brain tool system_delete '{"entityType":"note","id":"old-note"}' --yes
-brain tool system_search '{"query":"recent posts"}' --permission public
+brain tool system_search '{"query":"recent posts","scope":{"kind":"all"}}' --permission public
 ```
 
 | Flag                   | Description                                                                                |
@@ -367,15 +369,29 @@ Built-in commands refuse `--preview`.
 Use `--remote` to run brain-specific commands against a deployed brain over MCP HTTP instead of booting a local instance.
 
 ```bash
+# Basic mode (default): chat and confirm only
+brain --remote https://mybrain.example.com help
+brain --remote https://mybrain.example.com chat "What have I written about wetlands?"
+
+# Debug mode only; actual commands depend on plugins and permissions
+brain --remote https://mybrain.example.com search --help
 brain --remote https://mybrain.example.com status
+brain --remote https://mybrain.example.com build --preview
 brain --remote https://mybrain.example.com search "topics"
-brain --remote https://mybrain.example.com --token $TOKEN sync
+brain --remote https://mybrain.example.com search wetlands --scope '{"kind":"type","entityType":"note"}'
+brain --remote https://mybrain.example.com system_job_status --jobId "$JOB_ID"
 ```
 
 | Flag              | Description                                                                         |
 | ----------------- | ----------------------------------------------------------------------------------- |
 | `--remote <url>`  | Remote brain: a bare domain or URL; `/mcp` is appended when missing                 |
 | `--token <token>` | Auth token for remote MCP HTTP; falls back to the `BRAIN_REMOTE_TOKEN` env variable |
+
+Remote mode uses the CLI names advertised by the running brain, such as `build` for `site-builder_build-site`. If an older brain does not advertise them, use the tool suffix (`build-site --preview`).
+
+Use the exact MCP tool name in scripts. Remote lookup tries exact names, then declared CLI names, then unique suffixes. Ambiguous shortcuts fail with the matching tool names. For local and remote commands, use quoted JSON for object and array fields. `brain search wetlands` defaults to all types; raw `system_search` calls must include `scope`.
+
+A failed remote call exits nonzero and reports the error on stderr. A pending confirmation exits zero but **is not a completed action**. Check `needsConfirmation` before reading `data`. For a conversational approval pass the returned `args.approvalId` and `args.conversationId` to `confirm` with `--confirmed=true` or `--confirmed=false` according to the user's decision.
 
 Remote mode applies only to brain-specific commands. Built-in commands such as `brain init`, `brain start`, and `brain tool` run in the local process and refuse `--remote` rather than boot a second brain against the same data.
 

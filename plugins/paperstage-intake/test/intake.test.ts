@@ -71,7 +71,7 @@ describe("pasting a paperstage", () => {
     expect(moved.headers.get("Location")).toBe("/write?edit=abc");
   });
 
-  it("opens on a starter: describe the talk, or start from one of the samples", async () => {
+  it("offers writing one's own up front, alongside generation, import and examples", async () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
     const page = await http.handle(new Request(`${origin}/write`), {
@@ -85,8 +85,12 @@ describe("pasting a paperstage", () => {
     const starter =
       /<section class="ps-editor__starter"[^>]*data-starter[\s\S]*?<\/section>/.exec(
         html,
-      )?.[0];
-    expect(starter).toContain("What's your talk about?");
+      )?.[0] ?? "";
+    expect(starter).toContain("Make a talk, your way");
+    expect(starter).toContain("Write it myself →");
+    expect(starter.indexOf("data-starter-own")).toBeLessThan(
+      starter.indexOf("data-starter-ask"),
+    );
     expect(starter).toContain("data-starter-ask");
     expect(starter).toContain("Write it for me");
     expect(starter).toContain("data-starter-examples");
@@ -402,6 +406,10 @@ describe("a pasted paperstage's page", () => {
       '<meta name="twitter:card" content="summary_large_image">',
     );
     expect(html).toContain("data-copy-link");
+    // Copy is inked as the theme inks on its accent: white fails on a dark theme's light orange.
+    expect(html).toMatch(
+      /\.ps-paste-note button \{[^}]*color: var\(--color-on-accent, var\(--color-bg, #fff\)\)/,
+    );
     expect(html).not.toContain("ps-ridge");
   });
 
@@ -647,6 +655,116 @@ stage: riso
     expect(list[0].poster).not.toContain("<iframe");
   });
 
+  async function withSiteTalks(): Promise<Harness> {
+    const harness = await withExamples();
+    const entities = harness.getEntityService();
+    for (const [id, marker] of [
+      ["the-intro", "home"],
+      ["the-tutorial", "tutorial"],
+    ] as const) {
+      await entities.createEntity({
+        entity: {
+          id,
+          entityType: "paperstage",
+          visibility: "public",
+          content: `---\ntitle: ${id}\nslug: ${id}\nstatus: published\n${marker}: true\n---\n\n# ${id}\n`,
+          metadata: {
+            title: id,
+            slug: id,
+            status: "published",
+            [marker]: true,
+          },
+        },
+      });
+    }
+    return harness;
+  }
+
+  it("leaves the home page's talk and the tutorial out of the samples", async () => {
+    const harness = await withSiteTalks();
+    const list = await (
+      await open(harness, "/paperstage/examples.json")
+    ).json();
+    expect(list.map((example: { slug: string }) => example.slug)).toEqual([
+      "a-pitch",
+    ]);
+  });
+
+  it("allows an explicit copy of the home demo without listing it as a sample", async () => {
+    const harness = await withSiteTalks();
+    const response = await open(harness, "/paperstage/source/the-intro.md");
+    expect(response.status).toBe(200);
+    const outline = await response.text();
+    expect(outline).toContain("# the-intro");
+    expect(outline).not.toContain("home: true");
+    expect(outline).not.toContain("actionHref:");
+  });
+
+  it("leads with featured examples, keeping the other examples", async () => {
+    const harness = await withExamples();
+    await harness.getEntityService().createEntity({
+      entity: {
+        id: "a-lesson",
+        entityType: "paperstage",
+        visibility: "public",
+        content: "# A lesson\n\n## A question\n",
+        metadata: {
+          title: "A lesson",
+          slug: "a-lesson",
+          status: "published",
+          featured: true,
+          paper: "cream",
+        },
+      },
+    });
+    const list = await (
+      await open(harness, "/paperstage/examples.json")
+    ).json();
+    expect(list.map((item: { slug: string }) => item.slug)).toEqual([
+      "a-lesson",
+      "a-pitch",
+    ]);
+    const outline = await (
+      await open(harness, "/paperstage/source/a-lesson.md")
+    ).text();
+    expect(outline).toContain("paper: cream");
+    expect(outline).not.toContain("featured:");
+  });
+
+  it("never serves a restricted paperstage as an editable example", async () => {
+    const harness = await withExamples();
+    await harness.getEntityService().createEntity({
+      entity: {
+        id: "private-talk",
+        entityType: "paperstage",
+        visibility: "restricted",
+        content: "# Private",
+        metadata: {
+          title: "Private",
+          slug: "private-talk",
+          status: "published",
+          home: true,
+        },
+      },
+    });
+    expect(
+      (await open(harness, "/paperstage/source/private-talk.md")).status,
+    ).toBe(404);
+  });
+
+  it("leads to the tutorial from one address, or to the gallery without one", async () => {
+    const withTutorial = await open(
+      await withSiteTalks(),
+      "/paperstage/tutorial",
+    );
+    expect(withTutorial.status).toBe(302);
+    expect(withTutorial.headers.get("location")).toBe(
+      "/paperstages/the-tutorial",
+    );
+    const without = await open(await withExamples(), "/paperstage/tutorial");
+    expect(without.headers.get("location")).toBe("/paperstages");
+  });
+
   it("serves a published paperstage's outline to start from, and nothing else", async () => {
     const harness = await withExamples();
     const response = await open(harness, "/paperstage/source/a-pitch.md");
@@ -660,6 +778,23 @@ stage: riso
     expect((await open(harness, "/paperstage/source/nothing.md")).status).toBe(
       404,
     );
+  });
+
+  it("opens explicit examples as copies, and guards against late responses replacing work", () => {
+    expect(EDITOR_SCRIPT).toContain(
+      'new URLSearchParams(location.search).get("from")',
+    );
+    expect(EDITOR_SCRIPT).toContain(
+      "starter.hidden || request !== opening || text.value.trim()",
+    );
+    expect(EDITOR_SCRIPT).toContain('address.searchParams.delete("from")');
+    expect(EDITOR_SCRIPT).toContain("This example could not be opened.");
+    const html = renderEditor(
+      formDefinitionSchema.parse(PASTE_FORM.definition),
+      { token: "t" },
+    );
+    expect(html).toContain('data-example-copy role="status" hidden');
+    expect(html).toContain("The original stays unchanged.");
   });
 
   it("ships an editor script the browser can parse", () => {

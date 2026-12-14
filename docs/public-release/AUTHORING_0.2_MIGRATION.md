@@ -2,6 +2,24 @@
 
 The `0.2` contract replaces the earlier alpha authoring shapes; it carries no compatibility facades. Migrate a package's source before widening its `@rizom/brain` peer range. The [API ledger](./AUTHORING_API_0.2.md) states each contract and the rules every family shares.
 
+## Upgrading a generated starter
+
+Upgrading the CLI does not rewrite an existing project. Keep your source and tests. To compare with the current template, use the target CLI to generate a sibling package of the same family under a different name.
+
+1. In a working copy, set **both** `devDependencies["@rizom/brain"]` and `peerDependencies["@rizom/brain"]` to the exact target alpha before running `bun install`. `startTestBrain()` checks the package's peer at boot. If you update only the development dependency, `bun run check` can pass while `bun test` fails with `PackagePeerCompatibilityError`. For a site, also use the matching `@rizom/site` version from the new starter.
+2. For older starters, copy `tsconfig.test.json` from the new starter and merge these entries into `scripts` in `package.json` (keep `build` and `test`):
+
+   ```json
+   {
+     "check": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.test.json",
+     "prepack": "bun run build"
+   }
+   ```
+
+3. Run `bun run check` and `bun test`. Repeat for each plugin, site and brain definition with an exact alpha peer. Only publish a peer range that covers versions you have tested.
+4. For a local tarball, bump the package version before running `bun pm pack` again. Update the consuming manifest's `file:` path to the new filename: Bun can reuse the previous package if you overwrite the same tarball.
+5. In a test instance, install the matching Brain version and updated packages together. Run `bun install`, `bun run brain start --startup-check`, then exercise an existing tool or preview the site before upgrading your working instance.
+
 ## Package entry points
 
 | Removed alpha shape                        | `0.2` shape                                                          |

@@ -34,7 +34,7 @@ import {
   STUDIO_OVERVIEW_WORKSPACE_ID,
 } from "./overview-constants";
 import type { StudioContext } from "./studio-context";
-import type { StudioWorkspaceRegistry } from "./workspace-registry";
+import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 
 export {
   STUDIO_HISTORY_WORKSPACE_ID,
@@ -573,6 +573,7 @@ export class StudioOverviewRegistry {
           const rawData = await contribution.dataProvider({
             caller: {
               actor: { id: actor.userId },
+              ref: actor.actor,
               permission: actor.userPermissionLevel,
               isAnchor: actor.isAnchor,
             },

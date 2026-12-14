@@ -192,6 +192,8 @@ const dataSchema = z.object({
   cards: z.array(cardSchema),
   /** Who a card can be assigned to: the brain's members. */
   members: z.array(memberSchema),
+  /** The caller's own member id, when they are a member, for a card that is theirs. */
+  you: z.string().optional(),
   open: openCardSchema.optional(),
   track: trackSchema.optional(),
   /** Present when the brain defines a project grouping over action items. */
@@ -312,6 +314,8 @@ const createAction = defineWorkspaceAction({
     text: z.string().max(4_000).optional(),
     /** The member who should do it. */
     assigneeId: z.string().max(200).optional(),
+    /** When it is due, as a calendar date (YYYY-MM-DD). */
+    dueDate: z.iso.date().optional(),
   }),
   output: moveResultSchema,
 });
@@ -494,6 +498,7 @@ const boardWorkspace = defineStudioWorkspace({
           title: { label: "Title", control: "text" as const },
           text: { label: "Details", control: "textarea" as const },
           ...assigneeField(data.members),
+          dueDate: { label: "Due", control: "date" as const },
         },
       },
       result: createResult,
@@ -970,8 +975,12 @@ export async function registerBoardWorkspace(
                   actionItemSchema,
                 )
               : null;
+            const everyone = await members();
             return {
-              members: await members(),
+              members: everyone,
+              ...(everyone.some((member) => member.id === caller.actor.id)
+                ? { you: caller.actor.id }
+                : {}),
               cards: shown
                 .flatMap((cards) => cards.slice(0, COLUMN_LIMIT))
                 .map((entity) => toCard(entity, at)),
@@ -1039,7 +1048,7 @@ export async function registerBoardWorkspace(
                   title: input.title,
                   text: input.text,
                   assignee,
-                  actor: { kind: "user", userId: caller.actor.id },
+                  actor: caller.ref,
                   actorName: caller.actor.displayName,
                 },
               );
@@ -1063,9 +1072,14 @@ export async function registerBoardWorkspace(
                   title: input.title,
                   text: input.text ?? "",
                   assignee,
-                  actor: { kind: "user", userId: caller.actor.id },
+                  dueDate: input.dueDate,
+                  actor: caller.ref,
                   actorName: caller.actor.displayName,
-                  origin: { kind: "board" },
+                  // Asked for in a conversation, the card names it, as one
+                  // the brain found there does.
+                  origin: caller.conversation
+                    ? { kind: "conversation", ...caller.conversation }
+                    : { kind: "board" },
                 },
               );
               return {};

@@ -4,6 +4,27 @@ import { STAGE_NAME } from "paperstage";
 /** A stage's name, as the paperstage library reads it: any lowercase name. */
 export type PaperstageStage = string;
 
+/** The one thing a paperstage's page asks of a reader: a label and where it leads. */
+export const paperstageActionSchema: z.ZodObject<{
+  label: z.ZodString;
+  href: z.ZodString;
+}> = z.object({
+  label: z.string().min(1),
+  href: z.string().min(1),
+});
+
+export type PaperstageAction = z.output<typeof paperstageActionSchema>;
+
+/** The action a paperstage's frontmatter names, when it names both its parts. */
+export function paperstageAction(metadata: {
+  readonly actionLabel?: string | null | undefined;
+  readonly actionHref?: string | null | undefined;
+}): PaperstageAction | null {
+  return metadata.actionLabel && metadata.actionHref
+    ? { label: metadata.actionLabel, href: metadata.actionHref }
+    : null;
+}
+
 export const paperstageStatusSchema: z.ZodEnum<{
   draft: "draft";
   published: "published";
@@ -27,6 +48,11 @@ export const paperstageMetadataSchema: z.ZodObject<{
   expiresAt: z.ZodOptional<z.ZodString>;
   stage: z.ZodOptional<z.ZodString>;
   paper: z.ZodOptional<z.ZodString>;
+  home: z.ZodOptional<z.ZodLiteral<true>>;
+  tutorial: z.ZodOptional<z.ZodLiteral<true>>;
+  featured: z.ZodOptional<z.ZodLiteral<true>>;
+  actionLabel: z.ZodOptional<z.ZodString>;
+  actionHref: z.ZodOptional<z.ZodString>;
 }> = z.object({
   title: z.string().min(1),
   slug: z.string().min(1),
@@ -43,6 +69,18 @@ export const paperstageMetadataSchema: z.ZodObject<{
   stage: z.string().regex(STAGE_NAME).optional(),
   /** What it is played on, when not its stage's own paper: `cream`, `white`, `kraft`, `black`, `indigo`, or one the site's theme defines. */
   paper: z.string().regex(STAGE_NAME).optional(),
+  /** The paperstage the site's home page plays; the gallery's first when none says so. */
+  home: z.literal(true).optional(),
+  /** The paperstage that teaches Paperstage, which the editor links to as the tutorial. */
+  tutorial: z.literal(true).optional(),
+  /** Lead the gallery and the editor's examples with this paperstage. */
+  featured: z.literal(true).optional(),
+  /**
+   * The action its page keeps in the player's bar on every screen, such as
+   * making one: its label and where it leads, kept only together.
+   */
+  actionLabel: z.string().min(1).optional(),
+  actionHref: z.string().min(1).optional(),
 });
 
 export type PaperstageMetadata = z.output<typeof paperstageMetadataSchema>;

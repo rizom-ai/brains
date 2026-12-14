@@ -2850,6 +2850,26 @@
         "paper": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9-]*$"
+        },
+        "home": {
+          "type": "boolean",
+          "const": true
+        },
+        "tutorial": {
+          "type": "boolean",
+          "const": true
+        },
+        "featured": {
+          "type": "boolean",
+          "const": true
+        },
+        "actionLabel": {
+          "type": "string",
+          "minLength": 1
+        },
+        "actionHref": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "required": ["title", "slug"]

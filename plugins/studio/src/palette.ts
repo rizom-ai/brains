@@ -4,7 +4,7 @@ import type { StudioPalette, StudioPaletteItem } from "./palette-contract";
 import type { StudioContext } from "./studio-context";
 import type { StudioRequestAccess } from "./editor-contracts";
 import { studioEntityPath, studioWorkspacePath } from "./studio-paths";
-import type { StudioPaletteWorkspaceAction } from "./workspace-registry";
+import type { StudioPaletteWorkspaceAction } from "@brains/sdk/internal/service-runtime";
 
 /** The fewest letters worth a search; one matches almost everything. */
 const MIN_SEARCH = 2;

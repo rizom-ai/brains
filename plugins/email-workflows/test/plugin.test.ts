@@ -8,10 +8,10 @@ import {
 import { describe, expect, it } from "bun:test";
 import { inboundEmailContract, type InboundEmail } from "@brains/contracts";
 import {
-  studioWorkspaceRegisterContract,
-  type StudioWorkspaceRegistration,
-} from "@brains/plugins";
-import { createMockShell, createPluginHarness } from "@brains/plugins/test";
+  createMockShell,
+  createPluginHarness,
+  recordStudioWorkspaces,
+} from "@brains/plugins/test";
 import { createMockLogger } from "@brains/test-utils";
 
 import {
@@ -193,16 +193,8 @@ Prioritize collaboration connected to Project Aurora.`,
           ...(request.options ? { options: request.options } : {}),
         })
       ).length;
-    let workspace: StudioWorkspaceRegistration | undefined;
-    harness.subscribe<StudioWorkspaceRegistration, { workspaceUrl: string }>(
-      studioWorkspaceRegisterContract.name,
-      async (message) => {
-        workspace = message.payload;
-        return {
-          success: true,
-          data: { workspaceUrl: "/studio/workspaces/email-reply-drafts" },
-        };
-      },
+    const { registered: workspaces } = recordStudioWorkspaces(
+      harness.getMockShell(),
     );
     await harness.installPlugin(createMailItemPlugin());
     await harness.getEntityService().createEntity({
@@ -260,7 +252,7 @@ Prioritize collaboration connected to Project Aurora.`,
       },
     });
 
-    expect(workspace).toBeUndefined();
+    expect(workspaces).toEqual([]);
     expect(
       harness
         .getMockShell()

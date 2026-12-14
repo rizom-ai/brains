@@ -417,6 +417,7 @@ export {
   type AccountSettingsValue,
   type AnyServiceJobDefinition,
   type AnyServiceToolDefinition,
+  type ServiceToolDefinition,
   type StudioWorkspaceDefinition,
   type StudioWorkspaceView,
   type StudioWorkspaceViewBlock,
@@ -425,6 +426,7 @@ export {
   type DashboardOperatorViewBlock,
   type DashboardWidgetDefinition,
   type OperatorCaller,
+  type OperatorConversation,
   type OperatorCapabilityDefinition,
   type OperatorEntityCatalogDefinition,
   type OperatorQueryReader,
@@ -469,6 +471,11 @@ export {
   defineMessageInterfacePackage,
   defineRoute,
   protocol,
+  type AccountInterfaceDaemonDefinition,
+  type InterfaceDaemonDefinition,
+  type InterfaceRouteDefinition,
+  type ProtocolSecurityDefinition,
+  type ReturnToRouteDefinition,
 } from "./public/interface-definition";
 
 // ============================================================================
@@ -1213,8 +1220,9 @@ export {
   studioAttentionItemSchema,
   studioPaletteActionSchema,
   studioWorkspaceRegistrationSchema,
-  studioWorkspaceRegisterContract,
-  studioWorkspaceUnregisterContract,
+  type StudioWorkspaceAgentAction,
+  type StudioWorkspaceAgentConfirmation,
+  type StudioWorkspaceAgentSurface,
 } from "./contracts/studio-workspace-contracts";
 export {
   DECLARATIVE_DASHBOARD_WIDGET_RENDERER,
@@ -1227,6 +1235,13 @@ export {
   type IDashboardNamespace,
 } from "./base/dashboard-namespace";
 export { createBuiltInStudioWorkspaceRegistration } from "./operator/studio-workspace-runtime";
+export {
+  StudioWorkspaceRegistry,
+  type StoredStudioWorkspace,
+  type StudioPaletteWorkspaceAction,
+  type StudioWorkspaceAttention,
+  type StudioWorkspaceHost,
+} from "./operator/studio-workspace-registry";
 export { registerBuiltInDashboardWidget } from "./operator/dashboard-widget-runtime";
 export {
   safeParseRuntimeStudioOperatorView,
@@ -1384,5 +1399,7 @@ export { renderedLinkFields, viewLinkFields } from "@brains/templates";
 export {
   ConfirmationArgsStore,
   ToolVisibilitySchema,
+  createConfirmationGate,
+  type ConfirmationGate,
   type ToolExecuteRequest,
 } from "@brains/mcp-service";

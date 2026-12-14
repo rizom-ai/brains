@@ -111,6 +111,14 @@ export class DurableEntityExportDispatcher {
     );
   }
 
+  /** Only the serving role that reached ready owns a final export pass. */
+  async flushOnShutdown(): Promise<void> {
+    if (!this.started) return;
+    if (await this.entityService.hasPendingEntityExports()) {
+      await this.settleBeforeCleanup();
+    }
+  }
+
   /** Cleanup admission is synchronous with settlement and fails closed. */
   async settleBeforeCleanup(): Promise<void> {
     try {

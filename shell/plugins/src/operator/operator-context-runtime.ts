@@ -46,7 +46,7 @@ export interface OperatorCallScope {
   readonly caller: OperatorCaller | null;
   /** The caller's actor as the host knows it, when it knows more than the id. */
   readonly actor?: ActorRef | undefined;
-  readonly interfaceType: "studio" | "dashboard";
+  readonly interfaceType: "studio" | "dashboard" | "agent";
   /**
    * Set when the caller acts through a browser session of their own account,
    * as Studio's always does: a settings claim made there binds that session.
@@ -197,7 +197,7 @@ function operatorJobCaller(
 ): Caller {
   return caller
     ? {
-        actor: { kind: "user", userId: caller.actor.id },
+        actor: caller.ref,
         permissionLevel: caller.permission,
       }
     : anonymousCaller(pluginId);

@@ -10,7 +10,7 @@ import type { ChatContext, AgentResponse } from "@brains/ai-service";
 import { agentTurnCompletedChannel } from "@brains/ai-service";
 import { parseAgentResponse, type ToolResultData } from "@brains/contracts";
 import { isRecord } from "@brains/utils/is-record";
-import type { IMCPTransport } from "@brains/mcp-service";
+import { toolErrorSchema, type IMCPTransport } from "@brains/mcp-service";
 import type { UserPermissionLevel } from "@brains/templates";
 
 interface ProtocolConnection {
@@ -213,10 +213,10 @@ export class MCPProtocolAgentService implements IAgentService {
     const { client } = await this.getConnection(permissionLevel, isAnchor);
     const result = await client.callTool({ name, arguments: args });
     signal?.throwIfAborted();
+    const toolResults = this.takeTurnResults(String(args["conversationId"]));
     const response = protocolPayloadToAgentResponse(
       parseProtocolPayload(result),
     );
-    const toolResults = this.takeTurnResults(String(args["conversationId"]));
     return toolResults ? { ...response, toolResults } : response;
   }
 
@@ -305,10 +305,17 @@ function parseProtocolPayload(result: unknown): unknown {
   if (!isRecord(result)) {
     throw new Error("MCP tool returned a non-object result");
   }
+  const structured = result["structuredContent"];
   if (result["isError"] === true) {
+    // A Brain failure is a scored turn. An MCP failure (e.g. rejected
+    // arguments) is not an answer and must still fail the protocol call.
+    const failure = toolErrorSchema.safeParse(structured);
+    if (failure.success) return failure.data;
     throw new Error(readTextContent(result) ?? "MCP tool call failed");
   }
+  if (structured !== undefined) return structured;
 
+  // Earlier Brain servers sent the envelope only as JSON text.
   const text = readTextContent(result);
   if (!text) {
     throw new Error("MCP tool returned no text payload");

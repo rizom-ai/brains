@@ -12,7 +12,7 @@ import {
   studioPaletteSchema,
   type StudioPalette,
 } from "../src/palette-contract";
-import { StudioWorkspaceRegistry } from "../src/workspace-registry";
+import { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { studioContextOn } from "./studio-plugins";
 
 class PaletteAdapter extends BaseEntityAdapter<BaseEntity> {

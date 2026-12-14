@@ -1,5 +1,21 @@
 import { entityTypeLabel } from "@brains/utils/string-utils";
 import type { RecentSiteBuild } from "./site-build-status";
+import type { ServiceRuntime } from "@brains/sdk/internal/service-runtime";
+
+/** Operator links follow the running host, not the domain of a future deploy. */
+export function siteWorkspaceUrls(
+  runtime: Pick<
+    ServiceRuntime,
+    "preferLocalUrls" | "localSiteUrl" | "siteUrl" | "previewUrl"
+  >,
+): Pick<ServiceRuntime, "siteUrl" | "previewUrl"> {
+  if (!runtime.preferLocalUrls || !runtime.localSiteUrl) {
+    return { siteUrl: runtime.siteUrl, previewUrl: runtime.previewUrl };
+  }
+  const preview = new URL(runtime.localSiteUrl);
+  preview.hostname = "preview.localhost";
+  return { siteUrl: runtime.localSiteUrl, previewUrl: preview.origin };
+}
 
 /** An entry the site may show, as the changes since the live site list it. */
 export interface SiteEntryCandidate {
@@ -92,8 +108,10 @@ export function siteHeadline(
   if (changes > 0)
     return `The preview is ${changes} ${changes === 1 ? "change" : "changes"} ahead of your live site.`;
   if (previewAt !== undefined && liveAt !== undefined && previewAt > liveAt)
-    return "The preview has changes your live site does not have yet.";
-  return "Your live site matches the preview.";
+    return "The preview was built after the last publication.";
+  return hasPreview
+    ? "Your site is live. Drafts stay in preview."
+    : "Your site is live.";
 }
 
 /** A build as the history lists it: what it did, when, and how it went. */

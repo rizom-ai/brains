@@ -1,5 +1,6 @@
 import { expect, it } from "bun:test";
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { checkMcpConsumer } from "./helpers/mcp-consumer";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "@brains/utils/zod";
@@ -9,6 +10,8 @@ import {
   installPackedConsumer,
   registryEvidenceEnabled,
   runCommand,
+  startCommand,
+  stopProcess,
   type RegistryPackageVersions,
 } from "./helpers/packed-consumer";
 
@@ -165,20 +168,20 @@ it.skipIf(!runRegistryEvidence)(
         join(consumerDirectory, "node_modules", "@rizom", "brain", "dist"),
       );
       expect(brainDeclarations).not.toContain('from "@brains/');
-      const siteSource = await readFile(
+      const siteDeclarations = await readFile(
         join(
           consumerDirectory,
           "node_modules",
           "@rizom",
           "site",
-          "src",
-          "index.ts",
+          "dist",
+          "index.d.ts",
         ),
         "utf8",
       );
-      expect(siteSource).toContain("export function defineSite");
-      expect(siteSource).toContain("export function defineSection");
-      expect(siteSource).not.toContain("RizomFrameProps");
+      expect(siteDeclarations).toContain("defineSite");
+      expect(siteDeclarations).toContain("defineSection");
+      expect(siteDeclarations).not.toContain("RizomFrameProps");
 
       await runCommand(["bun", "run", "import-smoke.ts"], consumerDirectory);
       const startup = await runCommand(
@@ -195,6 +198,58 @@ it.skipIf(!runRegistryEvidence)(
       expect(combinedOutput(startup)).toContain(
         "Default brain-character created successfully",
       );
+
+      // Exercise the installed runtime's built-in MCP interface separately from
+      // the reader definition, which intentionally has no MCP transport.
+      for (const mode of ["basic", "debug"] as const) {
+        const portProbe = Bun.listen({
+          hostname: "127.0.0.1",
+          port: 0,
+          socket: { data() {} },
+        });
+        const { port } = portProbe;
+        portProbe.stop(true);
+        const token = crypto.randomUUID();
+        await writeFile(
+          join(consumerDirectory, "brain.yaml"),
+          [
+            "brain: brain",
+            "bundleContract: capability-bundles-v1",
+            "bundles: [core]",
+            `port: ${port}`,
+            "http: { enabled: true, hostname: 127.0.0.1 }",
+            `database: file:./mcp-${mode}.db`,
+            "embedding: { enabled: false }",
+            "model: local:qwen3:14b",
+            "modelRuntime: { url: 'http://127.0.0.1:1' }",
+            "plugins:",
+            `  mcp: { mode: ${mode}, transport: http }`,
+            "  directory-sync: { autoSync: false, initialSync: false }",
+          ].join("\n"),
+        );
+        const server = startCommand(
+          ["bun", "run", "brain", "start"],
+          consumerDirectory,
+          {
+            env: {
+              ...process.env,
+              OPENAI_API_KEY: "registry-check",
+              MCP_AUTH_TOKEN: token,
+            },
+          },
+        );
+        try {
+          await server.waitForOutput("Brain worker runtime ready", 60_000);
+          await checkMcpConsumer(
+            consumerDirectory,
+            `http://127.0.0.1:${port}`,
+            token,
+            mode,
+          );
+        } finally {
+          await stopProcess(server.process, 10_000);
+        }
+      }
     } finally {
       await rm(temporaryDirectory, { recursive: true, force: true });
     }

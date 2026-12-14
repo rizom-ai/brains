@@ -4,12 +4,12 @@ import {
   baseEntitySchema,
   createMockShell,
   createServicePluginContext,
+  recordStudioWorkspaces,
 } from "@brains/plugins/test";
 import {
   BaseEntityAdapter,
   type BaseEntity,
   type StudioWorkspaceActor,
-  type StudioWorkspaceRegistration,
 } from "@brains/plugins";
 import { z } from "@brains/utils/zod";
 import { ProviderRegistry } from "../src/provider-registry";
@@ -78,16 +78,8 @@ describe("content-pipeline Studio workspace registration", () => {
       publish: async () => ({ id: "remote" }),
     });
     const queue = QueueManager.createFresh();
-    let registration: StudioWorkspaceRegistration | undefined;
-    context.messaging.subscribe<
-      StudioWorkspaceRegistration,
-      { workspaceUrl: string }
-    >("studio:register-workspace", async (message) => {
-      registration = message.payload;
-      return {
-        success: true,
-        data: { workspaceUrl: "/studio/workspaces/publishing" },
-      };
+    const studio = recordStudioWorkspaces(shell, {
+      host: () => "/studio/workspaces/publishing",
     });
     await registerStudioWorkspace(
       (await pipelineRuntime(shell)).studio,
@@ -103,6 +95,7 @@ describe("content-pipeline Studio workspace registration", () => {
         }),
       },
     );
+    const registration = studio.registered.at(-1);
     if (!registration) throw Error("Workspace was not registered");
     const result = JSON.stringify(await registration.dataProvider(adminActor));
     expect(result).toContain('"id":"publishing-board"');
@@ -147,16 +140,8 @@ describe("content-pipeline Studio workspace registration", () => {
       publish: async () => ({ id: "remote" }),
     });
     const queue = QueueManager.createFresh();
-    let registration: StudioWorkspaceRegistration | undefined;
-    context.messaging.subscribe<
-      StudioWorkspaceRegistration,
-      { workspaceUrl: string }
-    >("studio:register-workspace", async (message) => {
-      registration = message.payload;
-      return {
-        success: true,
-        data: { workspaceUrl: "/studio/workspaces/publishing" },
-      };
+    const studio = recordStudioWorkspaces(shell, {
+      host: () => "/studio/workspaces/publishing",
     });
     await registerStudioWorkspace(
       (await pipelineRuntime(shell)).studio,
@@ -172,6 +157,7 @@ describe("content-pipeline Studio workspace registration", () => {
         }),
       },
     );
+    const registration = studio.registered.at(-1);
     if (!registration) throw Error("Workspace was not registered");
     const workspace = await registration.dataProvider(adminActor);
     expect(workspace).toMatchObject({
@@ -208,9 +194,10 @@ describe("content-pipeline Studio workspace registration", () => {
     });
   });
 
-  it("is a no-op when the Studio is absent", async () => {
+  it("registers the workspace for the agent, with no Studio link, when the Studio is absent", async () => {
     const shell = createMockShell();
     const context = createServicePluginContext(shell, "content-pipeline");
+    const { registered } = recordStudioWorkspaces(shell, { host: false });
 
     const queueManager = QueueManager.createFresh();
     const providerRegistry = ProviderRegistry.createFresh();
@@ -230,6 +217,9 @@ describe("content-pipeline Studio workspace registration", () => {
     );
 
     expect(href).toBeUndefined();
+    expect(registered.map(({ id }) => id)).toEqual([
+      "content-pipeline:publishing",
+    ]);
   });
 
   it("registers the declarative Publishing workspace backed by the canonical snapshot", async () => {
@@ -270,16 +260,8 @@ describe("content-pipeline Studio workspace registration", () => {
         },
       },
     });
-    let registration: StudioWorkspaceRegistration | undefined;
-    context.messaging.subscribe<
-      StudioWorkspaceRegistration,
-      { workspaceUrl: string }
-    >("studio:register-workspace", async (message) => {
-      registration = message.payload;
-      return {
-        success: true,
-        data: { workspaceUrl: "/studio/workspaces/publishing" },
-      };
+    const studio = recordStudioWorkspaces(shell, {
+      host: () => "/studio/workspaces/publishing",
     });
 
     const href = await registerStudioWorkspace(
@@ -296,6 +278,7 @@ describe("content-pipeline Studio workspace registration", () => {
         }),
       },
     );
+    const registration = studio.registered.at(-1);
 
     expect(href).toBe("/studio/workspaces/publishing");
     expect(registration).toMatchObject({
@@ -428,16 +411,8 @@ describe("content-pipeline Studio workspace registration", () => {
     });
     const queue = QueueManager.createFresh();
     const queueService = new PublicationQueueService(context, queue);
-    let registration: StudioWorkspaceRegistration | undefined;
-    context.messaging.subscribe<
-      StudioWorkspaceRegistration,
-      { workspaceUrl: string }
-    >("studio:register-workspace", async (message) => {
-      registration = message.payload;
-      return {
-        success: true,
-        data: { workspaceUrl: "/studio/workspaces/publishing" },
-      };
+    const studio = recordStudioWorkspaces(shell, {
+      host: () => "/studio/workspaces/publishing",
     });
     await registerStudioWorkspace(
       (await pipelineRuntime(shell)).studio,
@@ -453,6 +428,7 @@ describe("content-pipeline Studio workspace registration", () => {
         }),
       },
     );
+    const registration = studio.registered.at(-1);
     const act = registration?.actionHandler;
     expect(act).toBeFunction();
     const actor = adminActor;
@@ -618,16 +594,8 @@ describe("content-pipeline Studio workspace registration", () => {
     const queue = QueueManager.createFresh();
     await queue.add("social-post", "restricted-queued");
     await queue.add("social-post", "shared-queued");
-    let registration: StudioWorkspaceRegistration | undefined;
-    context.messaging.subscribe<
-      StudioWorkspaceRegistration,
-      { workspaceUrl: string }
-    >("studio:register-workspace", async (message) => {
-      registration = message.payload;
-      return {
-        success: true,
-        data: { workspaceUrl: "/studio/workspaces/publishing" },
-      };
+    const studio = recordStudioWorkspaces(shell, {
+      host: () => "/studio/workspaces/publishing",
     });
     await registerStudioWorkspace(
       (await pipelineRuntime(shell)).studio,
@@ -643,6 +611,7 @@ describe("content-pipeline Studio workspace registration", () => {
         }),
       },
     );
+    const registration = studio.registered.at(-1);
     if (!registration?.actionHandler) {
       throw new Error("Workspace was not registered");
     }
@@ -718,16 +687,8 @@ describe("content-pipeline Studio workspace registration", () => {
     });
     const queue = QueueManager.createFresh();
     const queueService = new PublicationQueueService(context, queue);
-    let registration: StudioWorkspaceRegistration | undefined;
-    context.messaging.subscribe<
-      StudioWorkspaceRegistration,
-      { workspaceUrl: string }
-    >("studio:register-workspace", async (message) => {
-      registration = message.payload;
-      return {
-        success: true,
-        data: { workspaceUrl: "/studio/workspaces/publishing" },
-      };
+    const studio = recordStudioWorkspaces(shell, {
+      host: () => "/studio/workspaces/publishing",
     });
     await registerStudioWorkspace(
       (await pipelineRuntime(shell)).studio,
@@ -743,6 +704,7 @@ describe("content-pipeline Studio workspace registration", () => {
         }),
       },
     );
+    const registration = studio.registered.at(-1);
     const actor = adminActor;
     const publishInput = {
       entityType: "social-post",
@@ -867,16 +829,8 @@ describe("publishing at a chosen time", () => {
       publish: async () => ({ id: "remote-post" }),
     });
     const queue = QueueManager.createFresh();
-    let registration: StudioWorkspaceRegistration | undefined;
-    context.messaging.subscribe<
-      StudioWorkspaceRegistration,
-      { workspaceUrl: string }
-    >("studio:register-workspace", async (message) => {
-      registration = message.payload;
-      return {
-        success: true,
-        data: { workspaceUrl: "/studio/workspaces/publishing" },
-      };
+    const studio = recordStudioWorkspaces(shell, {
+      host: () => "/studio/workspaces/publishing",
     });
     await registerStudioWorkspace(
       (await pipelineRuntime(shell)).studio,
@@ -892,6 +846,7 @@ describe("publishing at a chosen time", () => {
         }),
       },
     );
+    const registration = studio.registered.at(-1);
     const act = registration?.actionHandler;
     const target = { entityType: "social-post", entityId: "first" };
 

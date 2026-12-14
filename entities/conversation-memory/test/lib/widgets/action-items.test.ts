@@ -185,6 +185,7 @@ describe("the action items widget", () => {
     const data = await payload.dataProvider({
       caller: {
         actor: { id: "u-niels" },
+        ref: { kind: "user", userId: "u-niels" },
         permission: "trusted",
         isAnchor: false,
       },

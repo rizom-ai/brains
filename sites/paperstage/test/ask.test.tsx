@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import site from "../src";
 import {
+  askCSS,
   askDataSource,
   AskSection,
   type AskData,
@@ -35,8 +36,8 @@ describe("the Ask page", () => {
       path: "/about",
       navigation: { show: true, slot: "primary", label: "About" },
       sections: [
-        { id: "intro", template: "paperstage:intro" },
-        { id: "ask", template: "paperstage:ask" },
+        { id: "intro", template: "paperstage-site:intro" },
+        { id: "ask", template: "paperstage-site:ask" },
         { id: "asked", template: "faq:faq-section", dataQuery: {} },
       ],
     });
@@ -98,5 +99,13 @@ describe("the Ask page", () => {
     expect(html).toContain('data-ask-box=""');
     expect(html).not.toContain("data-ask-fill");
     expect(html).not.toContain("<h2");
+  });
+});
+
+describe("the Ask box on a touch screen", () => {
+  test("its send button and its questions take a finger: 44px", () => {
+    expect(askCSS).toContain(
+      "@media (pointer: coarse) { .ps-ask__send { width: 2.75rem; height: 2.75rem; } .ps-ask__questions button { min-height: 2.75rem; } }",
+    );
   });
 });

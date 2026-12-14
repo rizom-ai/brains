@@ -1,8 +1,5 @@
-import {
-  defineBusContract,
-  type ActorRef,
-  type BusContract,
-} from "@brains/contracts";
+import type { ActorRef } from "@brains/contracts";
+import type { OperatorConversation } from "../operator/operator-context-contract";
 import type { ContentVisibility } from "@brains/entity-service";
 import type { UserPermissionLevel } from "@brains/templates";
 import { z } from "@brains/utils/zod";
@@ -15,7 +12,8 @@ export const DECLARATIVE_STUDIO_WORKSPACE_RENDERER =
   "DeclarativeOperatorWorkspace";
 
 export interface StudioWorkspaceActor {
-  interfaceType: "studio";
+  /** Studio for a person in the browser; the agent for one in a conversation. */
+  interfaceType: "studio" | "agent";
   userId: string;
   /** The signed-in person's name, for providers that record who acted. */
   displayName?: string | undefined;
@@ -23,6 +21,8 @@ export interface StudioWorkspaceActor {
   userPermissionLevel: UserPermissionLevel;
   visibilityScope: ContentVisibility;
   isAnchor: boolean;
+  /** The conversation the brain's agent acts in; none in Studio. */
+  conversation?: OperatorConversation | undefined;
 }
 
 /**
@@ -150,6 +150,92 @@ export const studioPaletteActionSchema: StudioPaletteActionSchema =
 
 export type StudioPaletteAction = z.output<typeof studioPaletteActionSchema>;
 
+/** How running an action is confirmed: not at all, by a fixed message, or by a summary its source prepares. */
+export type StudioWorkspaceAgentConfirmation = "none" | "static" | "prepared";
+
+/**
+ * An action the brain's agent may run on a workspace, as the agent reads it:
+ * its input as JSON schema, how its run is confirmed, and whether it destroys
+ * something.
+ */
+export interface StudioWorkspaceAgentAction {
+  name: string;
+  label: string;
+  permission?: UserPermissionLevel | undefined;
+  confirmation: StudioWorkspaceAgentConfirmation;
+  confirmationMessage?: string | undefined;
+  destructive?: true | undefined;
+  inputSchema: Record<string, unknown>;
+}
+
+/** The workspace's typed data for the agent, loaded through its own loader. */
+export type StudioWorkspaceAgentDataProvider = (
+  actor: StudioWorkspaceActor,
+  query?: unknown,
+  signal?: AbortSignal,
+) => Promise<unknown>;
+
+type StudioWorkspaceAgentActionSchema = z.ZodObject<
+  {
+    name: z.ZodString;
+    label: z.ZodString;
+    permission: z.ZodOptional<
+      z.ZodEnum<{ public: "public"; trusted: "trusted"; admin: "admin" }>
+    >;
+    confirmation: z.ZodEnum<{
+      none: "none";
+      static: "static";
+      prepared: "prepared";
+    }>;
+    confirmationMessage: z.ZodOptional<z.ZodString>;
+    destructive: z.ZodOptional<z.ZodLiteral<true>>;
+    inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+  },
+  z.core.$strict
+>;
+
+const studioWorkspaceAgentActionSchema: StudioWorkspaceAgentActionSchema =
+  z.strictObject({
+    name: z.string().trim().min(1).max(120),
+    label: z.string().trim().min(1).max(200),
+    permission: z.enum(["public", "trusted", "admin"]).optional(),
+    confirmation: z.enum(["none", "static", "prepared"]),
+    confirmationMessage: z.string().trim().min(1).max(500).optional(),
+    destructive: z.literal(true).optional(),
+    inputSchema: z.record(z.string(), z.unknown()),
+  });
+
+type StudioWorkspaceAgentSurfaceSchema = z.ZodObject<
+  {
+    querySchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+    actions: z.ZodReadonly<z.ZodArray<StudioWorkspaceAgentActionSchema>>;
+    dataProvider: z.ZodCustom<
+      StudioWorkspaceAgentDataProvider,
+      StudioWorkspaceAgentDataProvider
+    >;
+  },
+  z.core.$strict
+>;
+
+/**
+ * What the brain's agent reads and runs on a workspace: its query and its
+ * actions as JSON schema, and its typed data. Runs go through the
+ * workspace's `actionHandler`, as Studio's do.
+ */
+export const studioWorkspaceAgentSurfaceSchema: StudioWorkspaceAgentSurfaceSchema =
+  z.strictObject({
+    querySchema: z.record(z.string(), z.unknown()).optional(),
+    actions: z.array(studioWorkspaceAgentActionSchema).max(50).readonly(),
+    dataProvider: z.custom<StudioWorkspaceAgentDataProvider>(
+      (value) => typeof value === "function",
+      { message: "Expected Studio workspace agent data provider function" },
+    ),
+  });
+
+export type StudioWorkspaceAgentSurface = z.input<
+  typeof studioWorkspaceAgentSurfaceSchema
+>;
+
 type StudioWorkspaceRegistrationSchema = z.ZodObject<{
   id: z.ZodString;
   pluginId: z.ZodString;
@@ -197,6 +283,7 @@ type StudioWorkspaceRegistrationSchema = z.ZodObject<{
   paletteActions: z.ZodOptional<
     z.ZodReadonly<z.ZodArray<StudioPaletteActionSchema>>
   >;
+  agent: z.ZodOptional<StudioWorkspaceAgentSurfaceSchema>;
 }>;
 
 /**
@@ -261,61 +348,23 @@ export const studioWorkspaceRegistrationSchema: StudioWorkspaceRegistrationSchem
       .max(20)
       .readonly()
       .optional(),
+    agent: studioWorkspaceAgentSurfaceSchema.optional(),
   });
 
 export type StudioWorkspaceRegistration = z.input<
   typeof studioWorkspaceRegistrationSchema
 >;
 
-type StudioWorkspaceRegistrationResultSchema = z.ZodObject<{
-  workspaceUrl: z.ZodString;
-}>;
-
-const studioWorkspaceRegistrationResultSchema: StudioWorkspaceRegistrationResultSchema =
-  z.object({ workspaceUrl: z.string() });
-
-export type StudioWorkspaceRegistrationResult = z.output<
-  typeof studioWorkspaceRegistrationResultSchema
->;
-
-type StudioWorkspaceUnregistrationSchema = z.ZodObject<{
-  pluginId: z.ZodString;
-  workspaceId: z.ZodOptional<z.ZodString>;
-}>;
-
-const studioWorkspaceUnregistrationSchema: StudioWorkspaceUnregistrationSchema =
-  z.object({
-    pluginId: z.string(),
-    workspaceId: z.string().optional(),
-  });
-
-export type StudioWorkspaceUnregistration = z.input<
-  typeof studioWorkspaceUnregistrationSchema
->;
-
 /**
- * Register a workspace with Studio, which owns it and answers with the
- * workspace's URL. Studio refuses the ids it reserves for its own workspaces.
+ * What registering a workspace answers: the URL Studio serves it at, when a
+ * Studio is mounted in this process.
  */
-export const studioWorkspaceRegisterContract: BusContract<
-  StudioWorkspaceRegistrationSchema,
-  StudioWorkspaceRegistrationResultSchema,
-  "request"
-> = defineBusContract({
-  channel: "studio:register-workspace",
-  request: studioWorkspaceRegistrationSchema,
-  response: studioWorkspaceRegistrationResultSchema,
-  delivery: "request",
-});
+export interface StudioWorkspaceRegistrationResult {
+  workspaceUrl?: string;
+}
 
-/** Withdraw one workspace, or every workspace, of a plugin from Studio. */
-export const studioWorkspaceUnregisterContract: BusContract<
-  StudioWorkspaceUnregistrationSchema,
-  z.ZodVoid,
-  "request"
-> = defineBusContract({
-  channel: "studio:unregister-workspace",
-  request: studioWorkspaceUnregistrationSchema,
-  response: z.void(),
-  delivery: "request",
-});
+/** One workspace, or every workspace, a plugin withdraws. */
+export interface StudioWorkspaceUnregistration {
+  pluginId: string;
+  workspaceId?: string | undefined;
+}

@@ -1,0 +1,100 @@
+import { describe, expect, it } from "bun:test";
+import {
+  StudioWorkspaceRegistry,
+  type StudioWorkspaceRegistration,
+} from "../src";
+
+// The brain keeps one workspace registry, Studio or not: plugins register
+// into it in every serving process, and Studio, when it mounts, serves them
+// at its URLs and keeps its own ids to itself.
+
+function workspace(
+  id: string,
+  pluginId = "fixture",
+): StudioWorkspaceRegistration {
+  return {
+    id,
+    pluginId,
+    label: id,
+    rendererName: "DeclarativeOperatorWorkspace",
+    priority: 10,
+    accessHandler: () => true,
+    dataProvider: async () => ({}),
+  };
+}
+
+const host = {
+  pluginId: "studio",
+  workspaceUrl: (id: string): string => `/studio/workspaces/${id}`,
+  reservedIds: ["studio:overview"],
+};
+
+describe("StudioWorkspaceRegistry", () => {
+  it("keeps a workspace without a host, served at no URL", () => {
+    const registry = new StudioWorkspaceRegistry();
+    registry.register(workspace("fixture:tasks"));
+
+    expect(registry.get("fixture:tasks")?.label).toBe("fixture:tasks");
+    expect(registry.workspaceUrlOf("fixture:tasks")).toBeUndefined();
+  });
+
+  it("serves workspaces at the mounted host's URLs until it unmounts", () => {
+    const registry = new StudioWorkspaceRegistry();
+    registry.register(workspace("fixture:tasks"));
+    const unmount = registry.mountHost(host);
+
+    expect(registry.workspaceUrlOf("fixture:tasks")).toBe(
+      "/studio/workspaces/fixture:tasks",
+    );
+    expect(registry.workspaceUrlOf("fixture:none")).toBeUndefined();
+
+    unmount();
+    expect(registry.workspaceUrlOf("fixture:tasks")).toBeUndefined();
+  });
+
+  it("refuses a second host", () => {
+    const registry = new StudioWorkspaceRegistry();
+    registry.mountHost(host);
+    expect(() => registry.mountHost(host)).toThrow(/already mounted/);
+  });
+
+  it("keeps the host's reserved ids to the host", () => {
+    const registry = new StudioWorkspaceRegistry();
+    registry.mountHost(host);
+
+    expect(() => registry.register(workspace("studio:overview"))).toThrow(
+      /reserved by the host: studio:overview/,
+    );
+    registry.register(workspace("studio:overview", "studio"));
+    expect(registry.get("studio:overview")?.pluginId).toBe("studio");
+  });
+
+  it("withdraws a plugin's workspaces, never the host's", () => {
+    const registry = new StudioWorkspaceRegistry();
+    registry.mountHost(host);
+    registry.register(workspace("studio:overview", "studio"));
+    registry.register(workspace("fixture:tasks"));
+    registry.register(workspace("fixture:notes"));
+
+    expect(registry.withdraw("fixture", "fixture:tasks")).toBe(true);
+    expect(registry.get("fixture:tasks")).toBeUndefined();
+    expect(registry.get("fixture:notes")).toBeDefined();
+    expect(registry.withdraw("fixture", "fixture:unknown")).toBe(false);
+
+    expect(registry.withdraw("studio")).toBe(false);
+    expect(registry.get("studio:overview")).toBeDefined();
+  });
+
+  it("takes an unloaded plugin's workspaces away, the host's with its mount", () => {
+    const registry = new StudioWorkspaceRegistry();
+    registry.mountHost(host);
+    registry.register(workspace("studio:overview", "studio"));
+    registry.register(workspace("fixture:tasks"));
+
+    registry.unregisterPlugin("studio");
+
+    expect(registry.get("studio:overview")).toBeUndefined();
+    expect(registry.workspaceUrlOf("fixture:tasks")).toBeUndefined();
+    expect(registry.get("fixture:tasks")).toBeDefined();
+  });
+});

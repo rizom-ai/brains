@@ -26,6 +26,10 @@ export const introContent: Intro = {
   ],
   links: [
     {
+      label: "How Paperstage works: the tutorial",
+      href: "/paperstage/tutorial",
+    },
+    {
       label: "The paperstage library on GitHub",
       href: "https://github.com/yeehaa123/paperstage",
     },

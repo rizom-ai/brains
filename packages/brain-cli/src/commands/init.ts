@@ -41,7 +41,7 @@ import { expandBrainRecipe, type BrainRecipeName } from "../lib/brain-recipes";
  * and pinned exactly to the SDK compiled with this CLI. React and React DOM
  * remain on the matching JSX and server-renderer range.
  */
-const RIZOM_BRAIN_VERSION = `^${pkg.version}`;
+const RIZOM_BRAIN_VERSION = pkg.version;
 const RIZOM_SITE_VERSION = sitePkg.version;
 const REACT_VERSION = "^19.2.7";
 
@@ -465,6 +465,7 @@ function writeDeployWorkflow(dir: string, regen = false): void {
 const SHARED_DEPLOY_SCRIPTS: readonly DeployScriptName[] = [
   "create-predeploy-backup.ts",
   "install-health-watchdog.ts",
+  "origin-firewall.ts",
   "provision-server.ts",
   "pull-local-models.ts",
   "reload-homeserver.ts",
@@ -667,14 +668,17 @@ bunx brain start
 ## What's here
 
 - \`brain.yaml\` — instance configuration (bundles, plugins, secrets, permissions)
-- \`package.json\` — pins \`@rizom/brain\`, React, and React DOM for module resolution
+- \`package.json\` — pins \`@rizom/brain\` and declares React and React DOM for module resolution
 - \`tsconfig.json\` — JSX runtime hint (React)
 - \`.env\` — secrets (gitignored, copy from \`.env.example\`)
 - \`brain-data/\` — content (created on first sync, gitignored by default)
 - \`data/auth/\` — local OAuth/passkey auth state (created on first run, gitignored)
 ${siteAuthoringLines}
 On first start, open the one-shot \`/setup\` URL in the logs and register a passkey.
-Preserve \`data/auth/\` across deploys, but keep it separate from \`brain-data/\`.
+Notes default to public. For admin-only notes, choose Restricted in Studio or set
+\`visibility: restricted\` in the YAML frontmatter before importing Markdown.
+Back up the stopped instance, including both \`data/\` and \`brain-data/\`.
+Keep auth state out of the content repository.
 
 This brain was scaffolded from the **${recipe}** recipe. Edit \`brain.yaml\`
 to customize bundles or wire up integrations like Discord and MCP.

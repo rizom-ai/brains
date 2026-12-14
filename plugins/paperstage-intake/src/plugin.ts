@@ -53,6 +53,7 @@ import {
   EDITOR_RESPONSE,
   NOTE_RESPONSE,
   FLAT_RESPONSE,
+  USE_RESPONSE,
   cutoutResponse,
   LIVE_RESPONSE,
   SCRIPT_RESPONSE,
@@ -88,6 +89,7 @@ import {
 } from "@brains/contracts";
 import { busPaidCalls } from "./paid-calls";
 import { OutlineWriting, outlineRuntime } from "./outline";
+import { OutlineTidying, tidyRuntime } from "./tidy";
 import { siteBuilderSlotsContract } from "@brains/site-composition";
 import {
   EMBED_MARKDOWN_HEADERS,
@@ -98,8 +100,10 @@ import {
   type EmbeddedPaperstage,
 } from "./embed";
 import { GALLERY_PATH } from "./paper";
+import { importScriptResponse } from "./import";
 import { barSlots } from "./bar-slots";
 import { PaidWaitlist } from "./waitlist";
+import { PaperstageUse } from "./use";
 
 /** What reading pasted paperstage and claims takes. */
 export interface IntakeReads {
@@ -156,6 +160,7 @@ function siteOrigin(
 export interface PageServices {
   drawing?: PieceDrawing;
   writing?: OutlineWriting;
+  tidying?: OutlineTidying;
   access?: DrawAccess;
   inked?: InkedPictures;
   redrawing?: PieceRedrawing;
@@ -168,8 +173,16 @@ export function pastePageRoute(
   runtime: PageRuntime,
   services: PageServices = {},
 ): WebRouteDefinition {
-  const { drawing, writing, access, inked, redrawing, editing, waitlist } =
-    services;
+  const {
+    drawing,
+    writing,
+    tidying,
+    access,
+    inked,
+    redrawing,
+    editing,
+    waitlist,
+  } = services;
   return {
     path: PASTE_PAGE_PATH,
     match: "prefix",
@@ -189,12 +202,16 @@ export function pastePageRoute(
       if (segment === "paperstage.js") return SCRIPT_RESPONSE(request);
       if (segment === "theme.js") return THEME_RESPONSE(request);
       if (segment === "live.js") return LIVE_RESPONSE(request);
+      const importing = importScriptResponse(segment, request);
+      if (importing) return importing;
       if (segment === "editor.js") return EDITOR_RESPONSE(request);
       if (segment === "note.js") return NOTE_RESPONSE(request);
       if (segment === "mine.js") return MINE_RESPONSE(request);
       if (segment === "flat.js") return FLAT_RESPONSE(request);
+      if (segment === "use.js") return USE_RESPONSE(request);
       if (segment === "card.jpg") return CARD_RESPONSE();
       if (segment === "examples.json") return examplesResponse(runtime);
+      if (segment === "tutorial") return tutorialResponse(runtime);
       if (segment === "sets.json") return setsResponse(runtime);
       if (redrawing && segment === "drawings") return redrawing.lookup(request);
       if (access && segment === "draw/access") return access.status(request);
@@ -219,6 +236,8 @@ export function pastePageRoute(
       if (inked && segment.startsWith("inked/")) return inked.serve(request);
       if (writing && segment.startsWith("write/"))
         return writing.progress(request);
+      if (tidying && segment.startsWith("tidy/"))
+        return tidying.progress(request);
       if (segment.startsWith("source/"))
         return sourceResponse(runtime, segment);
       if (segment.startsWith("opening/"))
@@ -253,10 +272,43 @@ export function pastePageRoute(
             paperstage.metadata.status !== "published",
           served: servedImages(await servedSets(runtime)),
           drawings: await drawingsOf(redrawing, paperstage.content),
+          signedIn: (await editing?.signedIn(request)) === true,
         }),
         { headers: PAGE_HEADERS },
       );
     },
+  };
+}
+
+/**
+ * The talk a page's path shows, for counting its plays: a pasted talk at
+ * `/paperstage/<key>` while it lasts, or a published talk by the slug its
+ * page ends in. Any other path under `/paperstage/` shows no talk.
+ */
+export function useTalkAt(
+  runtime: IntakeReads,
+): (path: string) => Promise<string | undefined> {
+  return async (path): Promise<string | undefined> => {
+    if (path.startsWith(`${PASTE_PAGE_PATH}/`)) {
+      const id = idOf(path.slice(PASTE_PAGE_PATH.length + 1));
+      const paperstage = id ? await readPasted(runtime, id) : null;
+      return paperstage && !expired(paperstage, Date.now())
+        ? paperstage.id
+        : undefined;
+    }
+    const slug = /\/([a-z0-9-]{1,120})\/?$/.exec(path)?.[1];
+    if (!slug) return undefined;
+    const [published] = await runtime.entityReads.listEntities({
+      entityType: "paperstage",
+      options: {
+        limit: 1,
+        filter: {
+          visibilityScope: "public",
+          metadata: { slug, status: "published" },
+        },
+      },
+    });
+    return published?.id;
   };
 }
 
@@ -387,6 +439,7 @@ export function editRuntime(
   runtime: IntakeWrites & {
     entityWrites: Pick<ServiceRuntime["entityWrites"], "createEntity">;
   } & Pick<ServiceRuntime, "classRuntimeState">,
+  use?: Pick<PaperstageUse, "count">,
 ): EditRuntime {
   return {
     read: (id) => readPasted(runtime, id),
@@ -395,7 +448,10 @@ export function editRuntime(
         entity: next,
         options: { expectedContentHash },
       });
-      return !result.skipped;
+      if (result.skipped) return false;
+      // An edit saved: counted, and a count that fails is no failed save.
+      await use?.count("edited").catch(() => undefined);
+      return true;
     },
     reviewAgain: async (id): Promise<void> => {
       const claim = await reviewedClaim(runtime, id);
@@ -641,7 +697,11 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
         () => barSlots("paperstage-paste"),
         { everyProcess: true },
       );
-      const access = new DrawAccess(accessRuntime(runtime));
+      const use = new PaperstageUse({
+        state: runtime.classRuntimeState,
+        talkAt: useTalkAt(runtime),
+      });
+      const access = new DrawAccess(accessRuntime(runtime, use));
       const drawing = new PieceDrawing(drawRuntime(runtime), Date.now, access);
       const redrawing = new PieceRedrawing(
         redrawRuntime(runtime),
@@ -649,14 +709,16 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
         access,
       );
       const writing = new OutlineWriting(outlineRuntime(runtime), Date.now);
+      const tidying = new OutlineTidying(tidyRuntime(runtime), Date.now);
       const inked = new InkedPictures(inkedRuntime(runtime));
-      const editing = new PaperstageEditing(editRuntime(runtime), access);
+      const editing = new PaperstageEditing(editRuntime(runtime, use), access);
       const waitlist = new PaidWaitlist(accessRuntime(runtime));
       return {
         routes: [
           pastePageRoute(runtime, {
             drawing,
             writing,
+            tidying,
             access,
             inked,
             redrawing,
@@ -671,14 +733,22 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
           ...access.signInRoutes(),
           ...editing.routes(),
           writing.startRoute(),
+          tidying.startRoute(),
           waitlist.joinRoute(),
+          use.eventsRoute(),
         ],
+        // A talk made: counted once, and a count that fails is no failed make.
+        stored: async (_form, id): Promise<void> => {
+          await use.made(id).catch(() => undefined);
+        },
         maintain: async (signal): Promise<void> => {
           await removeExpired(runtime, signal);
           // Additions to the newsletter that waited for one to be set up.
           await access.syncList();
           // And the paid waitlist's.
           await waitlist.syncList();
+          // Counting what happens begins once the page is served.
+          await use.start();
         },
       };
     },
@@ -687,8 +757,16 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
 
 /** What drawing by email takes, from a service's runtime: its state, the
  * brain's own mail, and its newsletter, when one is set up. */
-function accessRuntime(runtime: ServiceRuntime): AccessRuntime {
+function accessRuntime(
+  runtime: ServiceRuntime,
+  use?: Pick<PaperstageUse, "count">,
+): AccessRuntime {
   return {
+    signedIn: async (how): Promise<void> => {
+      await use
+        ?.count(how === "link" ? "signin-link" : "signin-code")
+        .catch(() => undefined);
+    },
     state: runtime.classRuntimeState,
     sendLink: async (
       email,
@@ -858,34 +936,48 @@ interface Example {
   paper: string | undefined;
 }
 
-async function examples(runtime: IntakeReads): Promise<Example[]> {
+async function examples(
+  runtime: IntakeReads,
+  includeSiteTalks = false,
+): Promise<Example[]> {
   const entities = await runtime.entityReads.listEntities({
     entityType: "paperstage",
     options: { limit: 200, filter: { visibilityScope: "public" } },
   });
-  return entities.flatMap((entity) => {
-    if (keyOf(entity.id)) return [];
-    const metadata = paperstageMetadataSchema.safeParse(entity.metadata);
-    if (!metadata.success || metadata.data.status !== "published") return [];
-    return [
-      {
-        slug: metadata.data.slug,
-        title: metadata.data.title,
-        body: entity.content,
-        stage: metadata.data.stage,
-        paper: metadata.data.paper,
-        outline: [
-          "---",
-          `title: ${JSON.stringify(metadata.data.title)}`,
-          ...(metadata.data.stage ? [`stage: ${metadata.data.stage}`] : []),
-          "---",
-          "",
-          entity.content.trim(),
-          "",
-        ].join("\n"),
-      },
-    ];
-  });
+  return [...entities]
+    .sort(
+      (a, b) =>
+        Number(b.metadata["featured"] === true) -
+        Number(a.metadata["featured"] === true),
+    )
+    .flatMap((entity) => {
+      if (keyOf(entity.id)) return [];
+      const metadata = paperstageMetadataSchema.safeParse(entity.metadata);
+      if (!metadata.success || metadata.data.status !== "published") return [];
+      // Keep the site's own talks off the sample shelf, but allow their
+      // published source to be copied by an explicit "Edit this" link.
+      if (!includeSiteTalks && (metadata.data.home || metadata.data.tutorial))
+        return [];
+      return [
+        {
+          slug: metadata.data.slug,
+          title: metadata.data.title,
+          body: entity.content,
+          stage: metadata.data.stage,
+          paper: metadata.data.paper,
+          outline: [
+            "---",
+            `title: ${JSON.stringify(metadata.data.title)}`,
+            ...(metadata.data.stage ? [`stage: ${metadata.data.stage}`] : []),
+            ...(metadata.data.paper ? [`paper: ${metadata.data.paper}`] : []),
+            "---",
+            "",
+            entity.content.trim(),
+            "",
+          ].join("\n"),
+        },
+      ];
+    });
 }
 
 const PUBLIC_HEADERS = {
@@ -907,6 +999,33 @@ async function examplesResponse(runtime: IntakeReads): Promise<Response> {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       ...PUBLIC_HEADERS,
+    },
+  });
+}
+
+/**
+ * `tutorial`: to the published paperstage marked `tutorial: true`, or to
+ * the gallery while there is none, so every link to it can name one address.
+ */
+async function tutorialResponse(runtime: IntakeReads): Promise<Response> {
+  const entities = await runtime.entityReads.listEntities({
+    entityType: "paperstage",
+    options: { limit: 200, filter: { visibilityScope: "public" } },
+  });
+  const tutorial = entities
+    .map((entity) => paperstageMetadataSchema.safeParse(entity.metadata))
+    .find(
+      (metadata) =>
+        metadata.success &&
+        metadata.data.tutorial === true &&
+        metadata.data.status === "published",
+    );
+  const slug = tutorial?.success ? tutorial.data.slug : undefined;
+  return new Response(null, {
+    status: 302,
+    headers: {
+      Location: slug ? `${GALLERY_PATH}/${slug}` : GALLERY_PATH,
+      "Cache-Control": "no-cache",
     },
   });
 }
@@ -957,7 +1076,7 @@ async function sourceResponse(
 ): Promise<Response> {
   const slug = /^source\/([a-z0-9-]+)\.md$/.exec(segment)?.[1];
   const found = slug
-    ? (await examples(runtime)).find((example) => example.slug === slug)
+    ? (await examples(runtime, true)).find((example) => example.slug === slug)
     : undefined;
   if (!found) return new Response("Not found", { status: 404 });
   return new Response(found.outline, {

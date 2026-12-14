@@ -1,1 +1,1 @@
-export { SHOWCASE_ID, paperstageSite, paperstageSite as default } from "./site";
+export { paperstageSite, paperstageSite as default } from "./site";

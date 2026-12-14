@@ -8,9 +8,12 @@ Canonical brain runtime and CLI.
 bun add -g @rizom/brain
 brain init my-brain --recipe personal
 cd my-brain
-# set OPENAI_API_KEY in .env
-brain start
+bun install
+# If you skipped the key prompt, copy .env.example to .env and set OPENAI_API_KEY
+bunx brain start
 ```
+
+Open the one-time `/setup` link to register a passkey. Connect an OAuth-capable assistant to `http://localhost:8080/mcp`. Before importing Markdown, [choose who can read it](https://github.com/rizom-ai/brains/blob/main/docs/guides/self-hosting.md#bring-a-folder): notes default to `public`.
 
 ## Write a package
 
@@ -26,6 +29,8 @@ bun pm pack # builds the JavaScript and declarations first
 ```
 
 Replace `service` with `entity`, `interface`, or `site` for a different starter. [Follow the walkthrough](https://github.com/rizom-ai/brains/blob/main/docs/package-quickstart.md) to add an entity and a durable job.
+
+Upgrading the CLI does not rewrite older starters. [Update the scripts, test configuration and peer versions](https://github.com/rizom-ai/brains/blob/main/docs/public-release/AUTHORING_0.2_MIGRATION.md#upgrading-a-generated-starter) before repacking.
 
 ## Canonical configuration
 

@@ -4,6 +4,7 @@ import { migrateEntities } from "@brains/entity-service/migrate";
 import {
   createMockShell,
   createServicePluginContext,
+  recordStudioWorkspaces,
 } from "@brains/plugins/test";
 import type {
   StudioWorkspaceActor,
@@ -125,23 +126,14 @@ async function brain(
     });
   }
 
-  let registration: StudioWorkspaceRegistration | undefined;
+  const { registered } = recordStudioWorkspaces(shell);
   const boardContext = createServicePluginContext(shell, "action-board");
-  boardContext.messaging.subscribe<
-    StudioWorkspaceRegistration,
-    { workspaceUrl: string }
-  >("studio:register-workspace", async (message) => {
-    registration = message.payload;
-    return {
-      success: true,
-      data: { workspaceUrl: "/studio/workspaces/action-board%3Aboard" },
-    };
-  });
   await registerBoardWorkspace(boardContextFor(boardContext), {
     now: () => NOW,
     visibility: "shared",
     projectGrouping: key,
   });
+  const registration = registered.at(-1);
   if (!registration) throw new Error("Board was not registered");
   return { service, registration };
 }
@@ -387,25 +379,14 @@ describe("projects on the installed Board, by the caller's visibility", () => {
       types: ["action-item"],
     });
     shell.getEntityRegistry = (): EntityRegistry => registry;
-    let registration: StudioWorkspaceRegistration | undefined;
-    shell
-      .getMessageBus()
-      .subscribe<StudioWorkspaceRegistration, { workspaceUrl: string }>(
-        "studio:register-workspace",
-        async ({ payload }) => {
-          registration = payload;
-          return {
-            success: true,
-            data: { workspaceUrl: "/studio/workspaces/action-board%3Aboard" },
-          };
-        },
-      );
+    const { registered } = recordStudioWorkspaces(shell);
     for (const plugin of createActionBoardPlugins({
       cardVisibility: "shared",
     })) {
       await plugin.register(shell);
       await plugin.ready?.();
     }
+    const registration = registered.at(-1);
     if (!registration) throw new Error("Board was not registered");
 
     const visitor: StudioWorkspaceActor = {
@@ -419,7 +400,7 @@ describe("projects on the installed Board, by the caller's visibility", () => {
     ): Promise<{ projects: string[]; titles: string[] }> => {
       const { view: shown } = z
         .object({ view: z.object({ blocks: z.array(blockSchema) }) })
-        .parse(await registration?.dataProvider(actor, query));
+        .parse(await registration.dataProvider(actor, query));
       const control = projectControlSchema.safeParse(
         shown.blocks.find((block) => block.type === "query"),
       );

@@ -440,7 +440,7 @@ export const paperstageDrawnPiecesPackage: ServicePackageDefinition<
                     ...(caller
                       ? {
                           eventContext: {
-                            actor: { kind: "user", userId: caller.actor.id },
+                            actor: caller.ref,
                             interfaceType: "studio",
                           },
                         }

@@ -136,7 +136,12 @@ describe("declared dashboard widgets", () => {
         permission: "admin" | "trusted",
       ): ReturnType<DashboardWidgetRegistration["dataProvider"]> =>
         widget.dataProvider({
-          caller: { actor: { id: "operator" }, permission, isAnchor: false },
+          caller: {
+            actor: { id: "operator" },
+            ref: { kind: "user", userId: "operator" },
+            permission,
+            isAnchor: false,
+          },
           signal: new AbortController().signal,
         });
       expect(await load("admin")).toMatchObject({

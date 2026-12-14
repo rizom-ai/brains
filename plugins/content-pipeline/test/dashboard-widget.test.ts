@@ -44,6 +44,7 @@ interface DashboardWidgetPayload {
 const dashboardProviderContext: DashboardWidgetProviderContext = {
   caller: {
     actor: { id: "user:admin" },
+    ref: { kind: "user", userId: "admin" },
     permission: "admin",
     isAnchor: true,
   },
