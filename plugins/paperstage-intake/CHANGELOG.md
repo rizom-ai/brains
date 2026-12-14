@@ -1,5 +1,20 @@
 # @brains/storyfold-intake
 
+## 0.2.0-alpha.1018
+
+### Patch Changes
+
+- [#1480](https://github.com/rizom-ai/brains/pull/1480) [`d87336d`](https://github.com/rizom-ai/brains/commit/d87336dd0760cdbaeab497b1dda9a409edd612e5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep connecting threads attached when Studio opens Play partway through an animated scene. Preserve the opening choreography when starting from the beginning.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1018
+  - @rizom/brain-ui@0.2.0-alpha.1018
+  - @brains/assets@0.2.0-alpha.1018
+  - @brains/contracts@0.2.0-alpha.1018
+  - @brains/forms@0.2.0-alpha.1018
+  - @brains/paperstage-format@0.2.0-alpha.1018
+  - @brains/site-composition@0.2.0-alpha.1018
+  - @brains/utils@0.2.0-alpha.1018
+
 ## 0.2.0-alpha.1017
 
 ### Patch Changes
