@@ -1030,7 +1030,10 @@ async function handleListTypes(
       access.permissionLevel,
       resolveStudioChatApiPath(context),
     ),
-    ...listBuiltInStudioWorkspaces(access.permissionLevel),
+    ...listBuiltInStudioWorkspaces(
+      access.permissionLevel,
+      context.hasPlugin("chat"),
+    ),
     ...(await workspaceRegistry.listDescriptors(
       toStudioWorkspaceActor(access),
     )),

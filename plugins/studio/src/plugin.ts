@@ -38,7 +38,10 @@ import { groupingDefinitionsEntity } from "./entity/grouping-definitions-entity"
 import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { studioContextOf, type StudioContext } from "./studio-context";
 
-import { STUDIO_ACCOUNT_WORKSPACE_ID } from "./account-workspace";
+import {
+  STUDIO_ACCOUNT_WORKSPACE_ID,
+  STUDIO_CONNECTIONS_ID,
+} from "./account-workspace";
 import {
   STUDIO_CHAT_ROUTE_PATH,
   STUDIO_CHAT_WORKSPACE_ID,
@@ -163,6 +166,7 @@ const studioService = defineServicePlugin({
       workspaceUrl: (id) => studioWorkspacePath(routePath, id),
       reservedIds: [
         STUDIO_ACCOUNT_WORKSPACE_ID,
+        STUDIO_CONNECTIONS_ID,
         STUDIO_CHAT_WORKSPACE_ID,
         STUDIO_OVERVIEW_WORKSPACE_ID,
         STUDIO_HISTORY_WORKSPACE_ID,

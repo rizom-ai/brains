@@ -55,6 +55,7 @@ import { WRITE_PATH } from "./outline";
 import {
   IMPORT_CSS,
   IMPORT_SCRIPT,
+  SHEET_LOGIC,
   importOffer,
   importSheet,
   tidySheet,
@@ -101,19 +102,7 @@ ${HIGHLIGHT_LOGIC}
   const wordsMirror = form.querySelector("[data-words-mirror]");
   let wordsOn = false;
   const typingIn = () => document.activeElement === text || (wordsOn && document.activeElement === wordsField);
-  // What stands behind something over the whole page, out of the keys' and
-  // a screen reader's reach while it is open; the function lets it back.
-  const inertAround = (over) => {
-    const made = [];
-    for (let node = over; node && node.parentElement && node !== document.body; node = node.parentElement)
-      for (const other of node.parentElement.children)
-        if (other !== node && !other.inert && !/^(SCRIPT|STYLE|LINK)$/.test(other.tagName)) {
-          other.inert = true;
-          made.push(other);
-        }
-    return () => made.forEach((other) => (other.inert = false));
-  };
-${HIGHLIGHT_SCRIPT}  const stage = form.querySelector("[data-paperstage-preview]");
+${SHEET_LOGIC}${HIGHLIGHT_SCRIPT}  const stage = form.querySelector("[data-paperstage-preview]");
   const ACTOR = /<!--\\s*\\.actor\\b[\\s\\S]*?-->/g;
   const PIECES = ${JSON.stringify(CUTOUT_SETS.flatMap((set) => set.pieces.map((piece) => piece.id)))};
   // The brain's own pieces, by image id, once its sets are read.
@@ -838,7 +827,9 @@ ${ADD_SCRIPT}
       letBack();
     };
     form.classList.add("is-starting");
-    letBack = inertAround(starter);
+    // The import sheet and its scrim open over the start screen: they stay
+    // within reach, and the start screen goes inert behind them instead.
+    letBack = inertAround(starter, [...document.querySelectorAll("[data-import-sheet], [data-import-scrim]")]);
     const from = new URLSearchParams(location.search).get("from");
     const source = from && /^[a-z0-9-]+$/.test(from) ? from : null;
     // An explicit example opens straight into the editor, not the prompt.

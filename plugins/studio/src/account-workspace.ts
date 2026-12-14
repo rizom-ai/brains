@@ -4,6 +4,19 @@ import { STUDIO_ACCOUNT_WORKSPACE_ID } from "@brains/contracts";
 
 export { STUDIO_ACCOUNT_WORKSPACE_ID };
 export const STUDIO_ACCOUNT_WORKSPACE_RENDERER = "StudioAccountWorkspace";
+export const STUDIO_CONNECTIONS_ID = "studio:connections";
+export const STUDIO_CONNECTIONS_RENDERER = "StudioConnections";
+
+const connections: StudioPrivateWorkspaceDescriptor = {
+  id: STUDIO_CONNECTIONS_ID,
+  pluginId: "studio",
+  label: "Connections",
+  rendererName: STUDIO_CONNECTIONS_RENDERER,
+  priority: 40,
+  permission: "admin",
+  entityTypes: [],
+  section: "brain",
+};
 
 interface StudioAccountWorkspaceDefinition {
   readonly id: typeof STUDIO_ACCOUNT_WORKSPACE_ID;
@@ -15,15 +28,16 @@ interface StudioAccountWorkspaceDefinition {
   readonly entityTypes: readonly [];
 }
 
-export interface StudioAccountWorkspaceDescriptor {
+interface StudioPrivateWorkspaceDescriptor extends Omit<
+  StudioAccountWorkspaceDefinition,
+  "id" | "rendererName"
+> {
   readonly section: "brain";
-  readonly id: typeof STUDIO_ACCOUNT_WORKSPACE_ID;
-  readonly pluginId: "studio";
-  readonly label: string;
-  readonly rendererName: typeof STUDIO_ACCOUNT_WORKSPACE_RENDERER;
-  readonly priority: number;
-  readonly permission: UserPermissionLevel;
-  readonly entityTypes: readonly [];
+  readonly id:
+    typeof STUDIO_ACCOUNT_WORKSPACE_ID | typeof STUDIO_CONNECTIONS_ID;
+  readonly rendererName:
+    | typeof STUDIO_ACCOUNT_WORKSPACE_RENDERER
+    | typeof STUDIO_CONNECTIONS_RENDERER;
 }
 
 /**
@@ -48,7 +62,8 @@ const permissionRank: Record<UserPermissionLevel, number> = {
 
 export function listBuiltInStudioWorkspaces(
   permissionLevel: UserPermissionLevel,
-): StudioAccountWorkspaceDescriptor[] {
+  hasChat = false,
+): StudioPrivateWorkspaceDescriptor[] {
   if (
     permissionRank[permissionLevel] <
     permissionRank[STUDIO_ACCOUNT_WORKSPACE.permission]
@@ -67,5 +82,6 @@ export function listBuiltInStudioWorkspaces(
       // Reached from the account menu, not from a section's list.
       section: "brain",
     },
+    ...(hasChat && permissionLevel === "admin" ? [connections] : []),
   ];
 }

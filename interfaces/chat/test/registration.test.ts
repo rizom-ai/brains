@@ -76,6 +76,8 @@ describe("the chat interface's registered surface", () => {
     ).toEqual([
       "POST /api/webhooks/chat/discord public=true",
       "POST /api/webhooks/chat/slack public=true",
+      "GET /api/connections/discord public=true",
+      "POST /api/connections/discord public=true",
     ]);
     expect(shell.listEndpoints()).toEqual([]);
     expect(shell.listInteractions()).toEqual([]);

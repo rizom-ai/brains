@@ -96,7 +96,8 @@ export function StudioAppStatus(props: {
   );
 }
 
-export function StudioAccountWorkspaceView(props: {
+export function StudioPrivateWorkspaceView(props: {
+  label: string;
   types: EntityTypeInfo[];
   workspaces: StudioWorkspaceInfo[];
   workspaceId: string;
@@ -117,7 +118,7 @@ export function StudioAccountWorkspaceView(props: {
       data-studio-shell=""
     >
       <StudioChrome
-        contextLabel="Your account"
+        contextLabel={props.label}
         navigation={{
           types: props.types,
           workspaces: props.workspaces,

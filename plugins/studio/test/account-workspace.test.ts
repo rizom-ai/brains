@@ -33,6 +33,18 @@ describe("Studio Account workspace declaration", () => {
     ]);
   });
 
+  it("offers shared connections only to admins when chat is installed", () => {
+    const destinations = (
+      role: "admin" | "trusted" | "public",
+      chat: boolean,
+    ): string[] =>
+      listBuiltInStudioWorkspaces(role, chat).map((workspace) => workspace.id);
+    expect(destinations("admin", true)).toContain("studio:connections");
+    expect(destinations("admin", false)).not.toContain("studio:connections");
+    expect(destinations("trusted", true)).not.toContain("studio:connections");
+    expect(destinations("public", true)).not.toContain("studio:connections");
+  });
+
   it("cannot be replaced by an external registration", async () => {
     const shell = createMockShell({ domain: "brain.test" });
     const plugin = studioPlugin();
