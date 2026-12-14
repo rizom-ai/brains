@@ -148,6 +148,40 @@ describe("ImageBuildService", () => {
     expect(resolved.srcset).toBeUndefined();
   });
 
+  test("resolves an image a page names as it is prepared, once however often asked, naming its largest", async () => {
+    const dataUrl = await createTestDataUrl(1200, 600);
+    let reads = 0;
+    const mockEntityService = createMockEntityService({
+      getEntityImpl: async () => {
+        reads++;
+        return {
+          id: "sky",
+          entityType: "image",
+          content: dataUrl,
+          visibility: "public",
+          metadata: { format: "png" },
+          created: new Date().toISOString(),
+          updated: new Date().toISOString(),
+          contentHash: "sky",
+        };
+      },
+    });
+    const service = new ImageBuildService(mockEntityService, logger, imagesDir);
+    const signal = new AbortController().signal;
+
+    const [first, second] = await Promise.all([
+      service.resolve("sky", signal),
+      service.resolve("sky", signal),
+    ]);
+
+    expect(reads).toBe(1);
+    expect(second).toEqual(first);
+    expect(first?.largest).toMatch(/^\/images\/[0-9a-f]{16}-1200w\.webp$/);
+    expect(service.get("sky")).toEqual(first);
+    expect(await service.resolve("sky", signal)).toEqual(first);
+    expect(reads).toBe(1);
+  });
+
   test("should return undefined for missing image entities", async () => {
     const mockEntityService = createMockEntityService({
       returns: { getEntity: null },
