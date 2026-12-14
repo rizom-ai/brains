@@ -1,5 +1,16 @@
 # @brains/analytics
 
+## 0.2.0-alpha.1020
+
+### Patch Changes
+
+- [#1485](https://github.com/rizom-ai/brains/pull/1485) [`4fbefe4`](https://github.com/rizom-ai/brains/commit/4fbefe4e5e91cbc47ec22c1ec5346e1095f2b4c0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Fix Studio Traffic failing to load when a site keeps some content types without publishing pages for them. The Most read report now considers only types with public routes.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1020
+  - @brains/contracts@0.2.0-alpha.1020
+  - @brains/site-composition@0.2.0-alpha.1020
+  - @brains/utils@0.2.0-alpha.1020
+
 ## 0.2.0-alpha.1019
 
 ### Patch Changes

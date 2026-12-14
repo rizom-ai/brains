@@ -1,5 +1,15 @@
 # @brains/storyfold-format
 
+## 0.2.0-alpha.1020
+
+### Patch Changes
+
+- [#1484](https://github.com/rizom-ai/brains/pull/1484) [`5468361`](https://github.com/rizom-ai/brains/commit/5468361439aa59cb7729902781de6691d483571c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Play talks with paperstage 0.17.1: readable captions on the playbill set's dark sky, and Ask, Save as video, Embed, shortcuts and status panels readable on every dark stage.
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1020
+  - @brains/utils@0.2.0-alpha.1020
+  - @brains/webfonts@0.2.0-alpha.1020
+
 ## 0.2.0-alpha.1019
 
 ### Patch Changes
