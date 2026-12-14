@@ -580,6 +580,13 @@ export const entityDisplaySchema: Strict<{
   paginate: z.ZodOptional<z.ZodBoolean>;
   pageSize: z.ZodOptional<z.ZodNumber>;
   citable: z.ZodOptional<z.ZodBoolean>;
+  pages: z.ZodOptional<z.ZodBoolean>;
+  index: z.ZodOptional<
+    Strict<{
+      title: z.ZodOptional<z.ZodString>;
+      description: z.ZodOptional<z.ZodString>;
+    }>
+  >;
   navigation: z.ZodOptional<typeof navigationInputSchema>;
 }> = z.strictObject({
   label: z.string().min(1),
@@ -602,6 +609,22 @@ export const entityDisplaySchema: Strict<{
    * This selects citations, not access permissions.
    */
   citable: z.boolean().optional(),
+  /**
+   * Whether the site publishes the type's pages (default: true). False
+   * keeps the type in the brain with no index, no entry pages and nothing in
+   * the sitemap, for a site that has no place for it.
+   */
+  pages: z.boolean().optional(),
+  /**
+   * The type's index page as the site names it: its title (default: the
+   * plural of `label`) and its description (default: "Browse all …").
+   */
+  index: z
+    .strictObject({
+      title: z.string().min(1).optional(),
+      description: z.string().min(1).optional(),
+    })
+    .optional(),
   /**
    * The type's index in the site's menu, as a route's navigation: `label`
    * names it there (default: the plural of `label`).
