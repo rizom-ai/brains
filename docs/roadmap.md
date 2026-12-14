@@ -1,14 +1,14 @@
 # brains roadmap
 
-Last updated: 2026-12-05
+Last updated: 2026-12-14
 
-This is the public-facing view of where `brains` is headed. It records product direction and release readiness; implementation detail belongs in the active plans under [`docs/plans`](./plans/README.md).
+The [product strategy](./product-strategy.md) explains who Rizom Brain is for and why we prioritize a working product with a supported extension path. This roadmap records what comes next and what blocks release. Implementation details belong in the [active plans](./plans/README.md).
 
 ## Current status
 
-`brains` is late in the `v0.2.0` alpha cycle. The latest published core release is `@rizom/brain@0.2.0-alpha.864`. The canonical one-brain runtime, capability-bundle contract, React renderer, multi-user identity boundary, independent site/theme release lanes, native Studio Chat, the Studio overhaul, the closed public authoring boundary, durable binary assets for images and PDFs, and the frozen stored format have shipped. Changesets remains in prerelease mode.
+`brains` is late in the `v0.2.0` alpha cycle. The canonical one-brain runtime, capability-bundle contract, React renderer, multi-user identity boundary, independent site/theme release lanes, native Studio Chat, the Studio overhaul, the closed public authoring boundary, durable binary assets for images and PDFs, and the frozen stored format have shipped. Changesets remains in prerelease mode.
 
-What remains of `v0.2.0` is release certification. `0.2.0-alpha.744` was nominated on 2026-11-18 and passed gates 1–4, but the stored-format freeze and later additions to the authoring contract landed after it, so it no longer carries the intended stable source. A stable release needs a new final alpha, the registry/packed/live/eval evidence rerun against that exact source, the candidate proven on approved canaries and `yeehaa.io`, and explicit authorization before stable publication.
+What remains of `v0.2.0` is release certification. The [previous candidate](./public-release/evidence/AUTHORING_0.2.md) passed gates 1–4, but later changes to the authoring and MCP contracts require fresh evidence. A stable release needs a new final alpha, the registry/packed/live/eval evidence rerun against that exact source, the candidate proven on approved canaries and `yeehaa.io`, and explicit authorization before stable publication.
 
 Public Ask ships: on any deployed site the owner switches guest chat on in Studio with a monthly budget, which also serves its preview, and the same switch turns it off. It is per deployment, so no site inherits another's switch, budget or spend, and it is off until an owner switches it on.
 
@@ -31,7 +31,7 @@ What exists today:
 
 - the intended stable source, including the public authoring boundary, durable binary asset storage for images and PDFs, and the frozen stored format, is merged and published as one exact final alpha;
 - all eight external authoring fixtures pass declaration, package-boundary, packed-runtime, and exact-registry checks against that alpha and its compatible Site SDK;
-- the credentialed live authoring harness and the personal/team eval suites complete with recorded, secret-safe evidence and zero accepted failures;
+- the credentialed live authoring harness, personal/team eval suites and [direct-agent versus basic MCP comparison](./development-workflow.md#canonical-eval-workflow) complete with recorded, secret-safe evidence and zero accepted failures;
 - the `public` / `shared` / `restricted` visibility contract and documented authoring exports receive final compatibility sign-off;
 - the nominated alpha converges cleanly and remains healthy on approved canaries and `yeehaa.io`; and
 - an explicit release decision authorizes prerelease exit, site-first stable publication, stable Brain publication, and freezing the `0.2.0` compatibility baseline.
@@ -61,7 +61,7 @@ The product is one brain composed from fixed capability bundles:
 
 `headless`, `personal`, `professional`, and `team` recipes expand to explicit `brain.yaml` configuration documented in [brain-model.md](./brain-model.md). The retired Rover/Relay/Ranger packages and runtime presets no longer participate in build, boot, evaluation, initialization, or deployment.
 
-The personal-publishing posture remains the public reference. Product improvements should be driven by durable user friction, weighted by frequency and severity, with disproportionate attention to setup and first-run experience.
+Professional publishing remains the public reference. Prioritize the most frequent and severe obstacles to setup and first use.
 
 Plans:
 
@@ -147,23 +147,6 @@ Research probes (parked):
 
 - [alternative-site-renderer-spike.md](./plans/alternative-site-renderer-spike.md) — whether a renderer other than React earns its place at the prepared-build boundary.
 
-## Product direction
-
-`brains` is intentionally shaped around:
-
-- self-hosted AI knowledge agents;
-- markdown as durable source of truth;
-- MCP as the default assistant integration layer;
-- one brain per instance, composed from capability bundles;
-- strong plugin boundaries instead of ad hoc application code; and
-- site publishing from the same content graph that powers the agent.
-
-It is not currently targeting:
-
-- multi-tenant SaaS hosting;
-- generic autonomous-agent orchestration; or
-- a fully stable plugin SDK before `1.0`.
-
 ## Reference postures
 
 - **headless** — `core`; no inbound listener.
@@ -175,7 +158,7 @@ External examples should use the professional-publishing posture when they need 
 
 ## Stability
 
-The framework remains pre-stable until `0.2.0` is explicitly nominated and published.
+The product remains in alpha until `0.2.0` is explicitly nominated and published. The [public authoring API](./public-release/AUTHORING_API_0.2.md) defines the intended `0.2.x` compatibility commitment, not the entire plugin runtime.
 
 See [STABILITY.md](../STABILITY.md), [CHANGELOG.md](../CHANGELOG.md), and the [public release evidence](./public-release/evidence/AUTHORING_0.2.md).
 
