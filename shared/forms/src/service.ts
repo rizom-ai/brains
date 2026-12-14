@@ -282,8 +282,10 @@ export class FormService<E extends BaseEntity = BaseEntity> {
     runtime.template("page", formPageTemplate);
     await runtime.messaging.command(siteBuilderRouteRegisterContract, {
       pluginId,
-      routes: definitions.flatMap(({ definition }) =>
-        formSitePages(definition, pluginId, formVersionsOf(definition, {})),
+      routes: definitions.flatMap(({ definition, form }) =>
+        formSitePages(definition, pluginId, formVersionsOf(definition, {}), {
+          thanks: form.saved === undefined,
+        }),
       ),
     });
     // The pages of the forms content defines, for the build that asks: in

@@ -65,6 +65,12 @@ async function open(harness: Harness, path: string): Promise<Response> {
 }
 
 describe("pasting a paperstage", () => {
+  it("titles the editor's page with what it does and the brand", () => {
+    expect(formDefinitionSchema.parse(PASTE_FORM.definition).pageTitle).toBe(
+      "Write a talk — Paperstage",
+    );
+  });
+
   it("is written at /write; the old address leads there, keeping what it asked", async () => {
     const { harness } = await brain();
     const moved = await open(harness, "/paperstage/new?edit=abc");
@@ -79,7 +85,7 @@ describe("pasting a paperstage", () => {
       remoteAddress: peer,
     });
     const html = await page.text();
-    expect(html).toContain("Write one");
+    expect(html).toContain("<title>Write a talk — Paperstage</title>");
     expect(html).toContain('maxlength="60000"');
     // The outline starts empty; the starter stands over it.
     expect(html).toMatch(/<textarea name="markdown"[^>]*><\/textarea>/);
@@ -596,7 +602,9 @@ describe("expiry and claiming", () => {
       email: "visitor@example.com",
     });
     expect(claimed.status).toBe(303);
-    expect(claimed.headers.get("location")).toBe("/paperstage/claim/thanks");
+    expect(claimed.headers.get("location")).toBe(
+      "/paperstage/claim/thanks?sent=1",
+    );
 
     const entities = harness.getEntityService();
     const paperstage = await entities.getEntity({

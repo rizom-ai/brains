@@ -31,8 +31,27 @@ const routes: RouteDefinitionInput[] = [
     layout: "default",
     navigation: { show: false },
     // Full screen, so the page is the paperstage alone: the one the brain's
-    // content marks `home: true`.
-    sections: [{ id: "showcase", template: "paperstage:paperstage-home" }],
+    // content marks `home: true`. Under its ⋯, the ways into the rest of the
+    // site and to the library.
+    sections: [
+      {
+        id: "showcase",
+        template: "paperstage:paperstage-home",
+        dataQuery: {
+          query: {
+            links: [
+              { label: "All paperstages", href: "/paperstages" },
+              { label: "About", href: "/about" },
+              { label: "Pricing", href: "/pricing" },
+              {
+                label: "GitHub",
+                href: "https://github.com/yeehaa123/paperstage",
+              },
+            ],
+          },
+        },
+      },
+    ],
   },
   {
     // About paperstage: the box with the brain's Ask copy, then the published
@@ -106,6 +125,8 @@ const wordsSchema = z.object({
   openSource: z.string().default("Open source"),
   /** The link to the paperstage library. */
   library: z.string().default("The library on GitHub"),
+  /** The link to the paperstage library on npm. */
+  npm: z.string().default("The library on npm"),
   /** The link to Rizom. */
   rizom: z.string().default("Rizom"),
   /** What the newsletter is called: the label of the signup's field. */
@@ -150,6 +171,7 @@ const GALLERY = "/paperstages";
 const PRICING = "/pricing";
 const ABOUT = "/about";
 const LIBRARY = "https://github.com/yeehaa123/paperstage";
+const NPM = "https://www.npmjs.com/package/paperstage";
 const RIZOM = "https://rizom.ai";
 
 /* The newsletter plugin's email field, which the footer's label names. */
@@ -221,6 +243,7 @@ function Footer({
         </LinkGroup>
         <LinkGroup id="foot-open-source" heading={words.openSource}>
           <a href={LIBRARY}>{words.library}</a>
+          <a href={NPM}>{words.npm}</a>
           <a href={RIZOM}>{words.rizom}</a>
         </LinkGroup>
         {signup.length > 0 && (
@@ -362,8 +385,13 @@ export const paperstageSite: SiteDefinition = {
       pluralName: "paperstages",
       layout: "default",
       paginate: false,
-      // In the menu, and the installed app's shortcut, as the rest of the site
-      // names it.
+      // Its index is the Gallery: in the menu, the installed app's shortcut
+      // and its title, as the rest of the site names it.
+      index: {
+        title: "Gallery — Paperstage",
+        description:
+          "Talks made with Paperstage: open one to play it full screen.",
+      },
       navigation: {
         show: true,
         label: "Gallery",
@@ -371,16 +399,20 @@ export const paperstageSite: SiteDefinition = {
         priority: 20,
       },
     },
-    // What a brain keeps beside its paperstages has its pages and no place in
-    // the menu.
-    note: { label: "Note", navigation: { show: false } },
-    link: { label: "Link", navigation: { show: false } },
-    topic: { label: "Topic", navigation: { show: false } },
-    agent: { label: "Agent", navigation: { show: false } },
-    skill: { label: "Skill", navigation: { show: false } },
-    summary: { label: "Summary", navigation: { show: false } },
-    // Issues go out by email; the signup is in the footer.
-    newsletter: { label: "Newsletter", navigation: { show: false } },
+    // What a brain keeps beside its paperstages is not published here: no
+    // pages, nothing in the sitemap or the menu. Issues go out by email; the
+    // signup is in the footer.
+    note: { label: "Note", pages: false, navigation: { show: false } },
+    link: { label: "Link", pages: false, navigation: { show: false } },
+    topic: { label: "Topic", pages: false, navigation: { show: false } },
+    agent: { label: "Agent", pages: false, navigation: { show: false } },
+    skill: { label: "Skill", pages: false, navigation: { show: false } },
+    summary: { label: "Summary", pages: false, navigation: { show: false } },
+    newsletter: {
+      label: "Newsletter",
+      pages: false,
+      navigation: { show: false },
+    },
   },
   sections: sectionGroup("paperstage-site", {
     intro: introSection,

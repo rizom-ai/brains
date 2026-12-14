@@ -149,6 +149,30 @@ describe("the paperstage package", () => {
     ]);
   });
 
+  it("leaves the home page's paperstage out of the gallery, which would show it twice", async () => {
+    const harness = await installed();
+    const shell = harness.getMockShell();
+    const at = (id: string, home: boolean): BaseEntity => {
+      const stored = storedPaperstage(
+        id,
+        { title: id, slug: id, status: "published" },
+        `# ${id}\n`,
+      );
+      return home
+        ? { ...stored, metadata: { ...stored.metadata, home: true } }
+        : stored;
+    };
+    shell.addEntities([at("intro", true), at("lesson", false)]);
+    const source = harness.getDataSources().get("paperstage:entities");
+    if (!source?.fetch) throw new Error("No paperstage data source");
+    const list = await source.fetch(
+      { entityType: "paperstage" },
+      z.object({ paperstage: z.array(z.object({ id: z.string() })) }),
+      { entityService: shell.getEntityService() },
+    );
+    expect(list.paperstage.map((item) => item.id)).toEqual(["lesson"]);
+  });
+
   it("lists paperstage by their frontmatter and parses one for its page", async () => {
     const harness = await installed();
     const shell = harness.getMockShell();
@@ -639,6 +663,34 @@ describe("the home page's paperstage", () => {
       id: "intro",
       action: { label: "Make one", href: "/write" },
     });
+  });
+
+  it("offers the ways out its site names under the player's ⋯", async () => {
+    const harness = await installed();
+    const shell = harness.getMockShell();
+    const intro = talk("intro", {});
+    shell.addEntities([
+      { ...intro, metadata: { ...intro.metadata, home: true } },
+    ]);
+    const source = harness.getDataSources().get("paperstage:home");
+    if (!source?.fetch) throw new Error("No home data source");
+    const links = [
+      { label: "All paperstages", href: "/paperstages" },
+      { label: "GitHub", href: "https://github.com/yeehaa123/paperstage" },
+    ];
+    const withLinks = z.object({
+      links: z.array(z.object({ label: z.string(), href: z.string() })),
+    });
+    const named = await source.fetch({ query: { links } }, withLinks, {
+      entityService: shell.getEntityService(),
+    });
+    expect(named.links).toEqual(links);
+    const unnamed = await source.fetch(
+      {},
+      z.object({ links: z.unknown().optional() }),
+      { entityService: shell.getEntityService() },
+    );
+    expect(unnamed.links).toBeUndefined();
   });
 
   it("passes over a draft marked as home", async () => {

@@ -53,6 +53,12 @@ const ROUTE_LISTING_PAGE_SIZE = 1000;
 export type DynamicRouteEntityDisplayMap = Record<string, EntityDisplayEntry>;
 
 /** A type's index in the menu: shown or not, its label, slot and place. */
+/** The index page's own title and description, as a site names them. */
+interface IndexNaming {
+  title?: string | undefined;
+  description?: string | undefined;
+}
+
 interface IndexNavigation {
   show: boolean;
   label: string;
@@ -191,6 +197,8 @@ export class DynamicRouteGenerator {
    */
   private async generateRoutesForEntityType(entityType: string): Promise<void> {
     const logger = this.services.logger;
+    // A site with no place for the type publishes none of its pages.
+    if (this.entityDisplay?.[entityType]?.pages === false) return;
 
     // Try to find matching templates from any plugin
     const found = this.findTemplatesForEntityType(entityType);
@@ -214,8 +222,15 @@ export class DynamicRouteGenerator {
 
     // Register index route if we have a list template
     if (listTemplateName) {
-      const { pluralName, label, layout, paginate, pageSize, navigation } =
-        this.getEntityDisplayConfig(entityType);
+      const {
+        pluralName,
+        label,
+        layout,
+        paginate,
+        pageSize,
+        navigation,
+        index,
+      } = this.getEntityDisplayConfig(entityType);
 
       if (paginate) {
         // Generate paginated routes
@@ -228,6 +243,7 @@ export class DynamicRouteGenerator {
           pageSize,
           navigation,
           logger,
+          index,
         );
       } else {
         // A single index route lists every entity: one page, however many.
@@ -235,9 +251,9 @@ export class DynamicRouteGenerator {
         const indexRoute: RouteDefinitionInput = {
           id: `${entityType}-index`,
           path: `/${pluralName}`,
-          title: label,
+          title: index.title ?? label,
           pageLabel: label,
-          description: `Browse all ${pluralName}`,
+          description: index.description ?? `Browse all ${pluralName}`,
           ...(layout && { layout }),
           navigation,
           sections: [
@@ -329,7 +345,10 @@ export class DynamicRouteGenerator {
         readString(entity.metadata, "pageTitle") ??
         entityTitle(entity) ??
         `${this.capitalize(entityType)}: ${urlSlug}`,
-      description: `View ${entityType} details`,
+      // An entry describes its own page; otherwise a line naming its type.
+      description:
+        readString(entity.metadata, "description") ??
+        `View ${entityType} details`,
       ...(layout && { layout }),
       sections: [
         {
@@ -367,7 +386,10 @@ export class DynamicRouteGenerator {
     pageSize: number,
     navigation: IndexNavigation,
     logger: Logger,
+    index: IndexNaming = {},
   ): Promise<void> {
+    const title = index.title ?? label;
+    const description = index.description ?? `Browse all ${pluralName}`;
     const totalItems = await this.countVisibleEntities(entityType);
     const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
 
@@ -389,9 +411,9 @@ export class DynamicRouteGenerator {
       const pageRoute: RouteDefinitionInput = {
         id: `${entityType}-index${isFirstPage ? "" : `-page-${page}`}`,
         path,
-        title: isFirstPage ? label : `${label} - Page ${page}`,
+        title: isFirstPage ? title : `${title} - Page ${page}`,
         pageLabel: label,
-        description: `Browse all ${pluralName}${isFirstPage ? "" : ` - Page ${page}`}`,
+        description: `${description}${isFirstPage ? "" : ` - Page ${page}`}`,
         ...(layout && { layout }),
         navigation: isFirstPage ? navigation : undefined,
         sections: [
@@ -502,6 +524,7 @@ export class DynamicRouteGenerator {
     paginate: boolean;
     pageSize: number;
     navigation: IndexNavigation;
+    index: IndexNaming;
   } {
     const config = this.entityDisplay?.[entityType];
     const DEFAULT_PAGE_SIZE = 10;
@@ -532,6 +555,7 @@ export class DynamicRouteGenerator {
           slot: config.navigation?.slot ?? DEFAULT_NAV_SLOT,
           priority: config.navigation?.priority ?? DEFAULT_NAV_PRIORITY,
         },
+        index: config.index ?? {},
       };
     }
 
@@ -549,6 +573,7 @@ export class DynamicRouteGenerator {
         slot: DEFAULT_NAV_SLOT,
         priority: DEFAULT_NAV_PRIORITY,
       },
+      index: {},
     };
   }
 
