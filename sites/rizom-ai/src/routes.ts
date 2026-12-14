@@ -5,8 +5,8 @@ import { commonSenseParts, supportParts } from "./foundation/reading-copy";
 type Sections = NonNullable<RouteDefinitionInput["sections"]>;
 
 // The Foundation's home: its chapters in order. The ids are content identity
-// (site-content/foundation/<chapter>.md) and follow the drawing's stages, the
-// board and the follow chapters keeping its last.
+// (site-content/foundation/<chapter>.md). The six illustrated chapters end
+// at Why; Board and Follow take the full width after the drawing.
 const FOUNDATION_CHAPTERS = [
   "hero",
   "writing",
@@ -27,18 +27,13 @@ const FOUNDATION_CHAPTERS = [
 // (docs/plans/site-copy-in-the-brain.md).
 export const aiRoutes: RouteDefinitionInput[] = [
   {
-    // The homepage is the Brain's story, told beside its drawing, which opens
-    // on the network at rest: why a brain, answers, capabilities, you, team
-    // and network, the collective, where this goes, ownership and the quick
-    // start. The
-    // route keeps the id `brain`, so its copy stays at site-content
-    // brain:<section> in the content repo; where this goes is the
-    // living-memory arc's template, its copy at brain:arc.
+    // The handover uses inline illustrations. Keep the route and section ids:
+    // even the living-memory chapter reads its authored copy from brain:arc.
     id: "brain",
     path: "/",
     title: "Rizom",
     description:
-      "Intelligence of your own, connected to everyone else's: an open-source Brain that keeps what you know in files you own and shares only what you decide.",
+      "Independent by nature. Connected by choice. Rizom Brain is an open-source AI agent for you or your team. Ask other Brains for help without handing over your files.",
     layout: "default",
     navigation: { show: false },
     sections: [

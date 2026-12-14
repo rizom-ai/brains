@@ -8,13 +8,11 @@
   --dh-muted: var(--color-text-muted, rgb(250 248 243 / 0.72));
   --dh-quiet: var(--color-text-light, rgb(250 248 243 / 0.46));
   --dh-rule: var(--color-border, rgb(250 248 243 / 0.14));
-  --dh-accent: var(--color-accent, #d4af37);
+  --dh-accent: var(--color-accent-text, var(--color-accent));
+  --dh-signal: var(--rizom-artwork, var(--dh-accent));
   --dh-node: var(--color-text, #faf8f3);
   --dh-root: color-mix(in srgb, var(--dh-accent) 38%, transparent);
   --dh-twig: color-mix(in srgb, var(--dh-text) 14%, transparent);
-  --dh-glow: color-mix(in srgb, var(--dh-accent) 28%, transparent);
-  --dh-wash-a: var(--color-wash-a, rgb(107 47 160 / 0.22));
-  --dh-wash-b: var(--color-wash-b, rgb(212 175 55 / 0.07));
   --dh-display: var(--font-display, Fraunces, Georgia, serif);
   --dh-body: var(--font-body, "IBM Plex Sans", system-ui, sans-serif);
   --dh-code: var(--font-label, "IBM Plex Mono", ui-monospace, monospace);
@@ -50,47 +48,29 @@
 .dh-hero {
   position: relative;
   overflow: hidden;
-  background:
-    radial-gradient(
-      ellipse 60% 48% at 52% 62%,
-      var(--dh-wash-a),
-      transparent 70%
-    ),
-    radial-gradient(
-      ellipse 30% 28% at 50% 62%,
-      var(--dh-wash-b),
-      transparent 70%
-    );
+  background: var(--dh-bg);
 }
 
 .dh-hero__body {
-  padding-block: 56px 72px;
-}
-
-@media (min-width: 1000px) {
-  .dh-hero__body {
-    padding-block: 96px 112px;
-  }
+  padding-block: clamp(32px, 5vw, 64px) 72px;
 }
 
 .dh-hero h1 {
   margin: 0;
-  max-width: 14ch;
+  max-width: 21ch;
+  text-wrap: balance;
   font-family: var(--dh-display);
   font-size: clamp(38px, 4.6vw, 60px);
-  font-weight: 380;
-  font-variation-settings: "SOFT" 50;
-  line-height: 1.06;
-  letter-spacing: -0.02em;
+  font-weight: var(--rizom-display-weight, 600);
+  line-height: 1.02;
+  letter-spacing: -0.023em;
   color: var(--dh-text);
 }
 
 .dh-lede {
   margin: 20px 0 0;
   max-width: 60ch;
-  font-family: var(--dh-display);
-  font-size: 21px;
-  font-weight: 340;
+  font-size: clamp(18px, 2vw, 21px);
   line-height: 1.6;
   color: var(--dh-muted);
 }
@@ -99,14 +79,15 @@
 
 .dh-brain {
   position: relative;
-  margin: 56px 0 0;
+  margin: 36px 0 0;
   display: grid;
-  gap: 40px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
 }
 
 @media (min-width: 1000px) {
   .dh-brain {
-    margin-top: 72px;
+    margin-top: 48px;
     grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.35fr) minmax(0, 0.9fr);
     column-gap: 56px;
     align-items: center;
@@ -145,9 +126,8 @@
 }
 
 .dh-brain svg path.lit {
-  stroke: var(--dh-accent);
-  stroke-width: 1.8;
-  filter: drop-shadow(0 0 5px var(--dh-glow));
+  stroke: var(--dh-signal);
+  stroke-width: 2;
 }
 
 .dh-brain h2 {
@@ -166,24 +146,22 @@
   gap: 22px;
 }
 
-.dh-ends li {
+.dh-ends button {
   display: flex;
+  width: 100%;
   align-items: center;
   gap: 14px;
   line-height: 1.35;
 }
 
-.dh-ends li.lit {
+.dh-ends button.lit {
   color: var(--dh-accent);
 }
 
 @media (min-width: 1000px) {
   .dh-from h2,
-  .dh-from li {
+  .dh-from button {
     text-align: right;
-  }
-
-  .dh-from li {
     justify-content: flex-end;
   }
 
@@ -201,21 +179,30 @@
 }
 
 .lit > .dh-dot {
-  background: var(--dh-accent);
-  box-shadow: 0 0 0 4px var(--dh-glow);
+  background: var(--dh-signal);
+  border-radius: 0;
+  outline: 1px solid var(--dh-accent);
+  outline-offset: 2px;
 }
 
-[data-story] {
+.dh-brain :where(button) {
   cursor: pointer;
-  border-radius: 4px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  min-height: 32px;
+  overflow-wrap: anywhere;
 }
 
-[data-story]:focus-visible {
+.dh-brain button:focus-visible {
   outline: 2px solid var(--dh-accent);
   outline-offset: 6px;
 }
 
-.dh-ends li:not(.lit):hover {
+.dh-ends button:not(.lit):hover {
   color: var(--dh-text);
 }
 
@@ -231,13 +218,9 @@
 
 .dh-core__dot {
   flex: none;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: radial-gradient(circle, #fff6d6 0%, var(--dh-accent) 60%);
-  box-shadow:
-    0 0 0 6px var(--dh-glow),
-    0 0 48px 14px var(--dh-glow);
+  width: 44px;
+  height: 44px;
+  background: url("/favicon.svg") center / contain no-repeat;
 }
 
 .dh-core__label {
@@ -254,7 +237,7 @@
   gap: 10px;
 }
 
-.dh-files li {
+.dh-files button {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -263,7 +246,7 @@
   color: var(--dh-muted);
 }
 
-.dh-files li.lit {
+.dh-files button.lit {
   color: var(--dh-text);
 }
 
@@ -273,7 +256,7 @@
   color: var(--dh-quiet);
 }
 
-.dh-files li.lit .dh-type {
+.dh-files button.lit .dh-type {
   color: var(--dh-accent);
 }
 
@@ -289,7 +272,7 @@
     flex-direction: column;
     gap: 10px;
     text-align: center;
-    transform: translate(-50%, -11px);
+    transform: translate(-50%, -22px);
   }
 
   .dh-core__label {
@@ -308,6 +291,9 @@
     position: absolute;
     left: var(--x);
     top: var(--y);
+  }
+
+  .dh-files button {
     flex-direction: column;
     align-items: flex-start;
     gap: 6px;
@@ -315,16 +301,18 @@
     white-space: nowrap;
   }
 
-  .dh-files li.above {
+  .dh-files button.above {
     flex-direction: column-reverse;
     transform: translate(-4.5px, calc(-100% + 4.5px));
   }
 }
 
 .dh-caption {
-  margin: 8px 0 0;
+  margin: 0;
   max-width: 70ch;
-  font-size: 15px;
+  border-inline-start: 4px solid var(--dh-signal);
+  padding-inline-start: 18px;
+  font-size: 17px;
   line-height: 1.6;
 }
 
@@ -353,18 +341,17 @@
   height: 2px;
   margin-right: 10px;
   vertical-align: middle;
-  background: var(--dh-accent);
-  box-shadow: 0 0 6px var(--dh-glow);
+  background: var(--dh-signal);
 }
 
-/* ---------- Doors: a brass root through a node on each ---------- */
+/* ---------- Doors: one route through three choices ---------- */
 
 .dh-doors__heading {
   margin: 0;
   font-family: var(--dh-display);
   font-size: 33px;
-  font-weight: 400;
-  letter-spacing: -0.012em;
+  font-weight: var(--rizom-display-weight, 600);
+  letter-spacing: -0.023em;
   color: var(--dh-text);
 }
 
@@ -432,7 +419,7 @@
   margin: 0;
   font-family: var(--dh-display);
   font-size: 26px;
-  font-weight: 420;
+  font-weight: var(--rizom-display-weight, 600);
   line-height: 1.15;
   color: var(--dh-text);
 }
@@ -446,8 +433,7 @@
   margin-bottom: 20px;
   border-radius: 50%;
   background: var(--dh-bg);
-  border: 1.6px solid var(--dh-accent);
-  box-shadow: 0 0 0 5px var(--dh-glow);
+  border: 2px solid var(--dh-signal);
 }
 
 /* Scoped under .dh-door so they win over the plain `.dh-door p` below. */
@@ -478,9 +464,8 @@
   margin: 0;
   padding: 12px 14px;
   overflow-x: auto;
-  border: 1px solid var(--dh-rule);
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--dh-bg) 70%, black);
+  border-inline-start: 3px solid var(--dh-accent);
+  background: var(--color-bg-card, var(--dh-bg));
   font-family: var(--dh-code);
   font-size: 13px;
   line-height: 1.7;

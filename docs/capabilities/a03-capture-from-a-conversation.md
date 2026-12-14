@@ -3,7 +3,7 @@ id: A3
 theme: Capture and retain what people know
 title: Capture from a conversation
 canDo: Sit with someone, talk through what they know, and have the brain turn that conversation into saved, searchable notes
-feature: Chat interfaces + `system_create` (text / URL / upload / prior response); "Save as note" in Studio
+feature: Chat + `system_create` (text, URL, upload, prior reply); Studio Home “Save as note” (Shift+Enter)
 packages:
   - "@brains/core"
   - "@brains/chat"

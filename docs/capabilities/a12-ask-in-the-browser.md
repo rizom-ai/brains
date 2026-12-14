@@ -3,7 +3,7 @@ id: A12
 theme: Find answers and ask questions
 title: Ask it in the browser
 canDo: Ask the brain questions from a web page and get answers that cite their sources
-feature: Studio Chat (`/chat`) with sessions, uploads, confirmations, progress
+feature: Studio Chat (`/chat`) with sessions, source links, uploads, confirmations and progress
 packages:
   - "@brains/studio"
   - "@brains/web-chat"

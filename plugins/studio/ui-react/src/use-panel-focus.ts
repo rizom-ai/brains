@@ -7,11 +7,12 @@ import { useEffect, type RefObject } from "react";
  * it, focus goes back to its opener.
  */
 export function usePanelFocus(
-  panel: RefObject<HTMLElement | null>,
+  panel: RefObject<HTMLElement | null> | null,
   initial: string,
   openers: string,
 ): void {
   useEffect(() => {
+    if (!panel) return;
     const node = panel.current;
     const opener =
       document.activeElement instanceof HTMLElement

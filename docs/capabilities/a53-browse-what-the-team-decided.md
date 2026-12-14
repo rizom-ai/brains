@@ -3,7 +3,7 @@ id: A53
 theme: Shared team memory
 title: Browse what the team decided
 canDo: List and search the decisions, insights and action items that still hold, and ask the brain about them
-feature: Studio Memory page
+feature: "Studio Home → Memory (`conversation-memory`): sources and replacement history"
 packages:
   - "@brains/studio"
   - "@brains/conversation-memory"

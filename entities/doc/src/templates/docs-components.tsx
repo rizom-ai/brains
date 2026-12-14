@@ -34,7 +34,7 @@ export const DocsListHero = ({
 }: DocsListHeroProps): JSX.Element => {
   const hero = configured ?? defaultHero;
   return (
-    <section className="border-b border-[var(--docs-text)] py-14 md:py-24 md:pb-[72px]">
+    <section className="docs-opening border-b border-[var(--docs-text)] py-14 md:py-24 md:pb-[72px]">
       {hero.label && (
         <p className={`${docsClasses.label} mb-8`}>{hero.label}</p>
       )}
@@ -55,24 +55,24 @@ export const DocsListHero = ({
         </p>
       )}
       <dl className="mt-10 flex flex-wrap gap-7 docs-font-label text-xs tracking-[0.06em] text-[var(--docs-text-light)] md:mt-14 md:gap-12">
-        <div>
-          <strong className="mb-0.5 block font-medium text-[var(--docs-text)]">
+        <div className="flex flex-col">
+          <dt className="order-2">Documents</dt>
+          <dd className="order-1 m-0 mb-0.5 font-medium text-[var(--docs-text)]">
             {docsCount}
-          </strong>
-          Documents
+          </dd>
         </div>
-        <div>
-          <strong className="mb-0.5 block font-medium text-[var(--docs-text)]">
+        <div className="flex flex-col">
+          <dt className="order-2">Sections</dt>
+          <dd className="order-1 m-0 mb-0.5 font-medium text-[var(--docs-text)]">
             {sectionsCount}
-          </strong>
-          Sections
+          </dd>
         </div>
         {updatedLabel && (
-          <div>
-            <strong className="mb-0.5 block font-medium text-[var(--docs-text)]">
+          <div className="flex flex-col">
+            <dt className="order-2">Updated</dt>
+            <dd className="order-1 m-0 mb-0.5 font-medium text-[var(--docs-text)]">
               {updatedLabel}
-            </strong>
-            Updated
+            </dd>
           </div>
         )}
       </dl>

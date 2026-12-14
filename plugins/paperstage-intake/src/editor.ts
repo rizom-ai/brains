@@ -26,6 +26,7 @@ import {
   OUTLINE_LOGIC,
   inspectorPanel,
 } from "./inspector";
+import { DRAFT_LOGIC } from "./draft";
 import { HIGHLIGHT_CSS, HIGHLIGHT_LOGIC, HIGHLIGHT_SCRIPT } from "./highlight";
 import {
   DIRECTIONS_CSS,
@@ -69,7 +70,13 @@ import {
   PLACING_SCRIPT,
   placingHandles,
 } from "./placing";
-import { PAPER_CSS, TUTORIAL_PATH, barCrumb, paperBar } from "./paper";
+import {
+  PAPER_CSS,
+  PRIVACY_LINK,
+  TUTORIAL_PATH,
+  barCrumb,
+  paperBar,
+} from "./paper";
 import { scriptSrc } from "./scripts";
 import {
   EDITOR_PAGE_PATH,
@@ -102,7 +109,57 @@ ${HIGHLIGHT_LOGIC}
   const wordsMirror = form.querySelector("[data-words-mirror]");
   let wordsOn = false;
   const typingIn = () => document.activeElement === text || (wordsOn && document.activeElement === wordsField);
-${SHEET_LOGIC}${HIGHLIGHT_SCRIPT}  const stage = form.querySelector("[data-paperstage-preview]");
+${SHEET_LOGIC}${DRAFT_LOGIC}
+  // What was made, opened or loaded to edit: the outline differs from it
+  // once there is work to keep. The draft is kept only once the editor has
+  // settled what it opens with.
+  let baseline = "";
+  let keepReady = false;
+  let leaving = false;
+  const keptDraftNow = () => keptDraftKey(form.dataset.edit ?? "");
+  // Once Make or Save is on its way, the draft is not kept again.
+  const keepDraft = () => {
+    if (!keepReady || leaving) return;
+    try {
+      if (unsaved(text.value, baseline))
+        localStorage.setItem(keptDraftNow(), JSON.stringify(draftToKeep(text.value, form.dataset.edit ?? "", Date.now())));
+      else localStorage.removeItem(keptDraftNow());
+    } catch {}
+  };
+  const forgetDraft = () => {
+    try {
+      localStorage.removeItem(keptDraftNow());
+    } catch {}
+  };
+  const keptDraft = () => {
+    try {
+      return keptDraftFor(JSON.parse(localStorage.getItem(keptDraftNow()) ?? "null"), form.dataset.edit ?? "", Date.now());
+    } catch {
+      return null;
+    }
+  };
+  window.addEventListener("pagehide", keepDraft);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") keepDraft();
+  });
+  window.addEventListener("beforeunload", (event) => {
+    if (leaving || !keepReady || !unsaved(text.value, baseline)) return;
+    event.preventDefault();
+    event.returnValue = "";
+  });
+  // A draft brought back says so, with a way to start over.
+  const draftBack = form.querySelector("[data-draft-back]");
+  const saidDraftBack = () => {
+    if (draftBack) draftBack.hidden = false;
+    const copy = form.querySelector("[data-example-copy]");
+    if (copy) copy.hidden = true;
+  };
+  draftBack?.querySelector("[data-draft-fresh]")?.addEventListener("click", () => {
+    forgetDraft();
+    leaving = true;
+    location.reload();
+  });
+${HIGHLIGHT_SCRIPT}  const stage = form.querySelector("[data-paperstage-preview]");
   const ACTOR = /<!--\\s*\\.actor\\b[\\s\\S]*?-->/g;
   const PIECES = ${JSON.stringify(CUTOUT_SETS.flatMap((set) => set.pieces.map((piece) => piece.id)))};
   // The brain's own pieces, by image id, once its sets are read.
@@ -205,6 +262,7 @@ ${REDRAW_LOGIC}
       form.classList.add("is-broken");
       console.warn("Paperstage: the preview could not be shown.", error);
     }
+    keepDraft();
   };
   const effects = form.querySelector("[data-effects]");
   const effectsToggle = form.querySelector("[data-effects-toggle]");
@@ -391,7 +449,12 @@ ${REDRAW_LOGIC}
       button.textContent = "Save";
     });
   };
-  const signIn = (key) => location.assign("${MINE_PATH}?edit=" + key);
+  // The draft stays kept in this browser while its owner signs in.
+  const signIn = (key) => {
+    keepDraft();
+    leaving = true;
+    location.assign("${MINE_PATH}?edit=" + key);
+  };
   const postJson = (path, body) =>
     fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((response) =>
       response
@@ -407,7 +470,15 @@ ${REDRAW_LOGIC}
           if (status === 401) return signIn(askedEdit);
           if (status !== 200) return sayEdit(EDIT_SAYS[answer.error] ?? EDIT_SAYS.failed);
           text.value = answer.markdown;
+          baseline = answer.markdown;
+          // Changes not yet saved, from before a reload, come back over it.
+          const kept = keptDraft();
+          if (kept !== null && kept !== answer.markdown) {
+            text.value = kept;
+            saidDraftBack();
+          }
           enterEdit({ key: askedEdit, version: answer.version, ...(secret ? { secret } : {}) });
+          keepReady = true;
           play();
         }),
       )
@@ -419,11 +490,30 @@ ${REDRAW_LOGIC}
     unavailable: "No paperstages can be made right now. Try again later.",
     failed: "That didn't go through. Try again.",
   };
+  // One Make at a time: its buttons wait until the answer, and come back
+  // when it fails or the page is shown again from the history.
+  const making = makeGuard();
+  let submitted = false;
+  const busyMaking = (on) => {
+    if (!on) making.done();
+    form.querySelectorAll('button[type="submit"]').forEach((button) => {
+      button.disabled = on;
+      button.toggleAttribute("aria-busy", on);
+    });
+  };
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted) return;
+    submitted = false;
+    leaving = false;
+    busyMaking(false);
+  });
   form.addEventListener("submit", (event) => {
     if (!editing) {
       const field = form.querySelector('input[name="token"]');
       if (field && !field.value) {
         event.preventDefault();
+        if (!making.start()) return;
+        busyMaking(true);
         sayEdit("");
         const submitter = event.submitter;
         fetch("${EDITOR_PAGE_PATH}/token", { method: "POST", cache: "no-store" })
@@ -434,13 +524,29 @@ ${REDRAW_LOGIC}
               .then((answer) => ({ ok: response.ok, answer })),
           )
           .then(({ ok, answer }) => {
-            if (!ok || typeof answer.token !== "string") return sayEdit(MAKE_SAYS[answer.error] ?? MAKE_SAYS.failed);
+            if (!ok || typeof answer.token !== "string") {
+              busyMaking(false);
+              return sayEdit(MAKE_SAYS[answer.error] ?? MAKE_SAYS.failed);
+            }
             field.value = answer.token;
             form.requestSubmit(submitter && submitter.form === form ? submitter : undefined);
           })
-          .catch(() => sayEdit(MAKE_SAYS.failed));
+          .catch(() => {
+            busyMaking(false);
+            sayEdit(MAKE_SAYS.failed);
+          });
         return;
       }
+      // The post itself goes once; the page it leads to is the answer.
+      if (submitted) {
+        event.preventDefault();
+        return;
+      }
+      submitted = true;
+      making.start();
+      busyMaking(true);
+      leaving = true;
+      forgetDraft();
       // Made here: the token is this browser's proof, to edit it later.
       const token = field?.value;
       if (token)
@@ -450,15 +556,25 @@ ${REDRAW_LOGIC}
       return;
     }
     event.preventDefault();
+    if (!making.start()) return;
+    busyMaking(true);
     sayEdit("");
     const { key, version, secret } = editing;
     postJson("${SAVE_PATH}", { key, version, markdown: text.value, ...(secret ? { secret } : {}) })
       .then(({ status, answer }) => {
-        if (status === 200) return location.assign("${PASTE_PAGE_PATH}/" + key + (answer.review ? "?review=1" : ""));
+        if (status === 200) {
+          leaving = true;
+          forgetDraft();
+          return location.assign("${PASTE_PAGE_PATH}/" + key + (answer.review ? "?review=1" : ""));
+        }
         if (status === 401) return signIn(key);
+        busyMaking(false);
         sayEdit(EDIT_SAYS[answer.error] ?? EDIT_SAYS.failed);
       })
-      .catch(() => sayEdit(EDIT_SAYS.failed));
+      .catch(() => {
+        busyMaking(false);
+        sayEdit(EDIT_SAYS.failed);
+      });
   });
   const DRAFT = "paperstage-draft";
   const remember = () => {
@@ -749,6 +865,16 @@ ${ADD_SCRIPT}
     if (writeGo) writeGo.disabled = busy;
     if (writeSay) writeSay.textContent = say;
   };
+  // A first draft asked for on the start screen that did not come goes back
+  // there, saying why, with the topic still in its field.
+  let writeFromStarter = false;
+  let backToStarter = () => false;
+  const writeFailed = (say) => {
+    writing(false, say);
+    const to = writeFailTo(writeFromStarter, text.value.trim() !== "");
+    writeFromStarter = false;
+    if (to === "starter") backToStarter(say);
+  };
   // The whole outline replaced as one edit the browser can undo.
   const replaceAll = (outline) => {
     let typed = false;
@@ -789,9 +915,12 @@ ${ADD_SCRIPT}
         () => ({ status: "offline" }),
       )
       .then((answer) => {
-        if (answer.status === "written" && typeof answer.outline === "string") return written(answer.outline);
-        if (answer.status === "failed" || answer.status === "written") return writing(false, WRITE_SAYS.failed);
-        if (Date.now() - since > WAIT_LIMIT_MS) return writing(false, WRITE_SAYS.stalled);
+        if (answer.status === "written" && typeof answer.outline === "string") {
+          writeFromStarter = false;
+          return written(answer.outline);
+        }
+        if (answer.status === "failed" || answer.status === "written") return writeFailed(WRITE_SAYS.failed);
+        if (Date.now() - since > WAIT_LIMIT_MS) return writeFailed(WRITE_SAYS.stalled);
         const begun = answer.status === "writing" ? (started ?? Date.now()) : started;
         if (answer.status !== "offline") writing(true, waitSay(answer, "Writing", begun ?? Date.now(), Date.now()));
         return waitWritten(id, since, begun);
@@ -807,15 +936,19 @@ ${ADD_SCRIPT}
     })
       .then((response) => response.json().then((answer) => ({ ok: response.ok, answer })))
       .then(({ ok, answer }) => {
-        if (!ok) return writing(false, WRITE_SAYS[answer.error] ?? WRITE_SAYS.failed);
+        if (!ok) return writeFailed(WRITE_SAYS[answer.error] ?? WRITE_SAYS.failed);
         return waitWritten(answer.id, Date.now());
       })
-      .catch(() => writing(false, WRITE_SAYS.failed));
+      .catch(() => writeFailed(WRITE_SAYS.failed));
   };
-  writeGo?.addEventListener("click", askWrite);
+  writeGo?.addEventListener("click", () => {
+    writeFromStarter = false;
+    askWrite();
+  });
   // The starter, over an empty outline: the talk described, a sample to
   // start from, or a blank page with a title to type over.
   const starter = form.querySelector("[data-starter]");
+  let closeStarter = () => {};
   if (starter) {
     const cards = starter.querySelector("[data-starter-examples]");
     const ask = starter.querySelector("[data-starter-ask]");
@@ -826,10 +959,24 @@ ${ADD_SCRIPT}
       form.classList.remove("is-starting");
       letBack();
     };
-    form.classList.add("is-starting");
+    closeStarter = close;
     // The import sheet and its scrim open over the start screen: they stay
     // within reach, and the start screen goes inert behind them instead.
-    letBack = inertAround(starter, [...document.querySelectorAll("[data-import-sheet], [data-import-scrim]")]);
+    const overStarter = [...document.querySelectorAll("[data-import-sheet], [data-import-scrim]")];
+    const openStarter = () => {
+      starter.hidden = false;
+      form.classList.add("is-starting");
+      letBack = inertAround(starter, overStarter);
+    };
+    openStarter();
+    backToStarter = (message) => {
+      if (!starter.hidden || text.value.trim() !== "") return false;
+      if (writer && !writer.hidden) writerToggle?.click();
+      openStarter();
+      if (say) say.textContent = message;
+      ask?.focus({ preventScroll: true });
+      return true;
+    };
     const from = new URLSearchParams(location.search).get("from");
     const source = from && /^[a-z0-9-]+$/.test(from) ? from : null;
     // An explicit example opens straight into the editor, not the prompt.
@@ -881,6 +1028,7 @@ ${ADD_SCRIPT}
           if (!outline.trim()) throw new Error("Empty example");
           close();
           text.value = outline;
+          baseline = outline;
           edited = false;
           placeCaret(0);
           text.scrollTop = 0;
@@ -907,6 +1055,7 @@ ${ADD_SCRIPT}
       close();
       const title = "Your talk's title";
       text.value = "# " + title + "\\n\\nWhat it is about, in a line.\\n\\n## The first screen\\n\\nWhat you say on it.\\n";
+      baseline = text.value;
       text.focus();
       text.setSelectionRange(2, 2 + title.length);
       text.scrollTop = 0;
@@ -926,6 +1075,7 @@ ${IMPORT_SCRIPT}
       close();
       if (writeAsk) writeAsk.value = prompt;
       if (writer?.hidden) writerToggle?.click();
+      writeFromStarter = true;
       askWrite();
       // The focus goes with the words, to the drawer that says how the writing goes.
       writeAsk?.focus({ preventScroll: true });
@@ -956,6 +1106,7 @@ ${IMPORT_SCRIPT}
   });
   text.addEventListener("input", () => {
     edited = true;
+    if (draftBack) draftBack.hidden = true;
     clearTimeout(timer);
     timer = setTimeout(play, 250);
   });
@@ -967,6 +1118,24 @@ ${PLAY_SCRIPT}
 ${PLACING_SCRIPT}
 ${DIRECTIONS_SCRIPT}
 ${REDRAW_SCRIPT}
+  // A new talk's draft from before a reload, or from before Back and
+  // Forward, comes back over the start screen. An edit's comes with its load.
+  if (!askedEdit) {
+    const kept = keptDraft();
+    const from = new URLSearchParams(location.search).get("from");
+    if (kept !== null && !from && text.value !== kept) {
+      text.value = kept;
+      saidDraftBack();
+    }
+    // An outline the browser put back itself, on Back and Forward, is not
+    // covered by the start screen either.
+    const settle = () => {
+      if (!from && text.value.trim() && starter && !starter.hidden) closeStarter();
+    };
+    settle();
+    window.addEventListener("pageshow", settle);
+    keepReady = true;
+  }
   form.classList.add("is-live");
   play();
 })();
@@ -1002,6 +1171,7 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor__access-ask input { flex: 1; min-width: 0; }
 .ps-editor__access-ask button:disabled { opacity: 0.5; cursor: progress; }
 .ps-editor__access-note { margin: 0; font-size: 0.75rem; color: var(--color-text-muted, #443c54); }
+.ps-editor__access-note a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .ps-editor__access-note label { white-space: nowrap; margin-left: 0.3rem; }
 .ps-editor__access .ps-editor__said { max-width: none; margin: 0; }
 .ps-editor__said { max-width: 14rem; font-size: 0.8rem; color: var(--color-text-muted, #443c54); }
@@ -1084,7 +1254,7 @@ ${MODES_CSS}${PLAY_CSS}${ADD_CSS}${PLACING_CSS}${PAPER_CSS}`;
  * beside importing a deck, asking for a first draft, and the published samples.
  */
 function starter(): string {
-  return `<section class="ps-editor__starter" data-starter role="dialog" aria-modal="true" aria-labelledby="ps-editor-starter-title">${paperBar({ primary: false })}<div class="ps-editor__starter-sheet"><div class="ps-editor__starter-head"><h2 class="ps-editor__starter-title" id="ps-editor-starter-title">Make a talk, your way</h2><button type="button" class="ps-btn ps-btn--secondary ps-editor__starter-own" data-starter-own>Write it myself →</button></div><p class="ps-editor__starter-intro">Start with your own words, bring a deck, or ask for a first draft.</p><label class="ps-label ps-editor__starter-prompt" for="ps-starter-prompt">Ask for a first draft</label><div class="ps-editor__starter-ask"><textarea class="ps-field" data-starter-ask id="ps-starter-prompt" rows="2" maxlength="600" placeholder="A lesson on why the sky is dark" aria-label="Your talk in a sentence or two"></textarea><button type="button" class="ps-btn ps-btn--primary ps-btn--big" data-starter-write>Write it for me</button></div>${importWayIn()}<p class="ps-editor__starter-said" data-starter-status aria-live="polite"></p><h3 class="ps-label ps-editor__starter-or">Or start from one of these</h3><div class="ps-editor__samples" data-starter-examples></div><div class="ps-editor__starter-foot"><a class="ps-btn ps-btn--quiet ps-editor__starter-tutorial" href="${TUTORIAL_PATH}">New here? The tutorial</a></div></div></section>`;
+  return `<section class="ps-editor__starter" data-starter role="dialog" aria-modal="true" aria-labelledby="ps-editor-starter-title">${paperBar({ primary: false })}<div class="ps-editor__starter-sheet"><div class="ps-editor__starter-head"><h2 class="ps-editor__starter-title" id="ps-editor-starter-title">Make a talk, your way</h2><button type="button" class="ps-btn ps-btn--secondary ps-editor__starter-own" data-starter-own>Write it myself →</button></div><p class="ps-editor__starter-intro">Start with your own words, bring a deck, or ask for a first draft. <a href="/paperstage/workshop#sky">Move cutouts in the scene workshop →</a></p><label class="ps-label ps-editor__starter-prompt" for="ps-starter-prompt">Ask for a first draft</label><div class="ps-editor__starter-ask"><textarea class="ps-field" data-starter-ask id="ps-starter-prompt" rows="2" maxlength="600" placeholder="A lesson on why the sky is dark" aria-label="Your talk in a sentence or two"></textarea><button type="button" class="ps-btn ps-btn--primary ps-btn--big" data-starter-write>Write it for me</button></div>${importWayIn()}<p class="ps-editor__starter-said" data-starter-status aria-live="polite"></p><h3 class="ps-label ps-editor__starter-or">Or start from one of these</h3><div class="ps-editor__samples" data-starter-examples></div><div class="ps-editor__starter-foot"><a class="ps-btn ps-btn--quiet ps-editor__starter-tutorial" href="${TUTORIAL_PATH}">New here? The tutorial</a></div></div></section>`;
 }
 
 /** The button that opens how it looks: a phone's last tool. */
@@ -1122,7 +1292,7 @@ function picturesToggle(): string {
 function pictures(): string {
   const kinds = `<select class="ps-field" data-draw-kind aria-label="What to draw"><option value="piece">A piece</option><optgroup label="A layer of scenery">${STRIP_DEPTHS.map((depth) => `<option value="strip ${depth}">Scenery, ${DEPTH_NAMES[depth]}</option>`).join("")}</optgroup></select>`;
   const draw = `<span class="ps-editor__draw" data-draw hidden><span class="ps-draw__title">Draw it <small>Free with your email</small></span>${kinds}<input class="ps-field" type="text" maxlength="300" placeholder="Describe what to draw" aria-label="Describe a piece to draw"><button type="button" class="ps-btn ps-btn--secondary">Draw it</button><span class="ps-editor__said" data-draw-status aria-live="polite"></span></span>`;
-  const access = `<div class="ps-editor__access" data-draw-access hidden><p class="ps-editor__access-title">Drawing is free with your email.</p><span class="ps-editor__access-ask"><input class="ps-field" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com" aria-label="Your email"><button type="button" class="ps-btn ps-btn--secondary" data-access-send>Send me a link</button></span><p class="ps-editor__access-note">${escapeHtml(CONSENT_NOTICE.text)} <label><input type="checkbox" data-access-quiet> No news, thanks</label></p><p class="ps-editor__said" data-access-status aria-live="polite"></p><p class="ps-editor__access-note" data-access-code-label hidden>Or enter the code from the email</p><span class="ps-editor__access-ask" data-access-code hidden><input class="ps-field" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="123456" aria-label="Or enter the code from the email"><button type="button" class="ps-btn ps-btn--secondary" data-access-code-send>Verify</button></span></div>`;
+  const access = `<div class="ps-editor__access" data-draw-access hidden><p class="ps-editor__access-title">Drawing is free with your email.</p><span class="ps-editor__access-ask"><input class="ps-field" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com" aria-label="Your email"><button type="button" class="ps-btn ps-btn--secondary" data-access-send>Send me a link</button></span><p class="ps-editor__access-note">${escapeHtml(CONSENT_NOTICE.text)} <label><input type="checkbox" data-access-quiet> No news, thanks</label> ${PRIVACY_LINK}</p><p class="ps-editor__said" data-access-status aria-live="polite"></p><p class="ps-editor__access-note" data-access-code-label hidden>Or enter the code from the email</p><span class="ps-editor__access-ask" data-access-code hidden><input class="ps-field" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="123456" aria-label="Or enter the code from the email"><button type="button" class="ps-btn ps-btn--secondary" data-access-code-send>Verify</button></span></div>`;
   return addSheet(draw, access);
 }
 
@@ -1209,8 +1379,8 @@ export function renderEditor(
   return `<div class="ps-editor" data-form="${escapeHtml(form.id)}"><style>${EDITOR_CSS}</style>
 <form class="ps-editor__frame" data-mode="write" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8"${edit ? ` data-edit="${edit}"` : ""}>
 ${editorBar(submitLabel)}
-${notice}<p class="ps-editor__notice" data-edit-notice role="alert" hidden></p><p class="ps-editor__copy" data-example-copy role="status" hidden>Your copy. Change a line, then choose Play. The original stays unchanged.</p>${text === "" && !edit ? starter() + importSheet() + tidySheet() : ""}${importOffer()}${writerDrawer()}${pictures()}${screenPanel()}${menuSheet(submitLabel)}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
-${whereStrip()}${stageHead()}<label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown<small class="ps-editor__how">: <code>##</code> starts a screen, <code>---</code> starts one without a heading, <code>###</code> puts detail behind it</small></span><div class="ps-editor__code"><pre class="ps-editor__mirror" data-mirror aria-hidden="true"></pre><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true">${escapeHtml(text)}</textarea>${wordsPane()}<div class="ps-editor__hit" data-hit hidden></div></div></label>${inspectorPanel()}
+${notice}<p class="ps-editor__notice" data-edit-notice role="alert" hidden></p><p class="ps-editor__copy" data-example-copy role="status" hidden>Your copy. Change a line, then choose Play. The original stays unchanged.</p><p class="ps-editor__copy" data-draft-back role="status" hidden>Your draft is back, as you left it. <button type="button" class="ps-btn ps-btn--quiet ps-btn--sm" data-draft-fresh>Start over</button></p>${text === "" && !edit ? starter() + importSheet() + tidySheet() : ""}${importOffer()}${writerDrawer()}${pictures()}${screenPanel()}${menuSheet(submitLabel)}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
+${whereStrip()}${stageHead()}<label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown<small class="ps-editor__how">: <code>##</code> starts a screen, <code>---</code> starts one without a heading, <code>###</code> puts detail behind it</small></span><div class="ps-editor__code"><pre class="ps-editor__mirror" data-mirror aria-hidden="true"></pre><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true" autocomplete="off">${escapeHtml(text)}</textarea>${wordsPane()}<div class="ps-editor__hit" data-hit hidden></div></div></label>${inspectorPanel()}
 <section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div>${placingHandles()}<p class="ps-editor__fallback">The stage plays here as you write.</p></section>${stageInfo(onStageStrip())}${modeSwitch()}
 <div class="ps-editor__trap" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off" value=""></label></div>
 </form>${playOverlay()}${scripts}</div>`;

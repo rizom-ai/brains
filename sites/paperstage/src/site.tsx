@@ -13,6 +13,7 @@ import {
   waitlistSection,
 } from "./pricing";
 import { notFoundCSS, notFoundContent, notFoundSection } from "./missing";
+import { privacyCSS, privacyContent, privacySection } from "./privacy";
 import favicon from "./favicon.svg" with { type: "text" };
 import type {
   RouteDefinitionInput,
@@ -31,8 +32,27 @@ const routes: RouteDefinitionInput[] = [
     layout: "default",
     navigation: { show: false },
     // Full screen, so the page is the paperstage alone: the one the brain's
-    // content marks `home: true`.
-    sections: [{ id: "showcase", template: "paperstage:paperstage-home" }],
+    // content marks `home: true`. Under its ⋯, the ways into the rest of the
+    // site and to the library.
+    sections: [
+      {
+        id: "showcase",
+        template: "paperstage:paperstage-home",
+        dataQuery: {
+          query: {
+            links: [
+              { label: "All paperstages", href: "/paperstages" },
+              { label: "About", href: "/about" },
+              { label: "Pricing", href: "/pricing" },
+              {
+                label: "GitHub",
+                href: "https://github.com/yeehaa123/paperstage",
+              },
+            ],
+          },
+        },
+      },
+    ],
   },
   {
     // About paperstage: the box with the brain's Ask copy, then the published
@@ -75,6 +95,24 @@ const routes: RouteDefinitionInput[] = [
     ],
   },
   {
+    // Who runs Paperstage, what it keeps and who else handles it; linked in
+    // the footer and in the small print under every email form.
+    id: "privacy",
+    path: "/privacy",
+    title: "Privacy — Paperstage",
+    description:
+      "What Paperstage keeps about you, why, who else handles it, and your rights.",
+    layout: "default",
+    navigation: { show: false },
+    sections: [
+      {
+        id: "privacy",
+        template: "paperstage-site:privacy",
+        content: privacyContent,
+      },
+    ],
+  },
+  {
     // A path the site has no page for: the site builder writes this page as
     // 404.html, which the brain's web server answers unknown paths with.
     id: "not-found",
@@ -106,6 +144,8 @@ const wordsSchema = z.object({
   openSource: z.string().default("Open source"),
   /** The link to the paperstage library. */
   library: z.string().default("The library on GitHub"),
+  /** The link to the paperstage library on npm. */
+  npm: z.string().default("The library on npm"),
   /** The link to Rizom. */
   rizom: z.string().default("Rizom"),
   /** What the newsletter is called: the label of the signup's field. */
@@ -114,6 +154,10 @@ const wordsSchema = z.object({
   signupLine: z
     .string()
     .default("Now and then, when something new is on stage."),
+  /** The small print under the signup: its link to the privacy page. */
+  signupPrivacy: z.string().default("How we handle your email"),
+  /** The privacy page, among the site's pages. */
+  privacy: z.string().default("Privacy"),
   /** The copyright, on the closing line. */
   copyright: z.string().default("© 2026 Paperstage"),
   /** The credit that links to rizom.ai, on the closing line. */
@@ -149,16 +193,19 @@ function signupEntries(
 const GALLERY = "/paperstages";
 const PRICING = "/pricing";
 const ABOUT = "/about";
+const PRIVACY = "/privacy";
 const LIBRARY = "https://github.com/yeehaa123/paperstage";
+const NPM = "https://www.npmjs.com/package/paperstage";
 const RIZOM = "https://rizom.ai";
 
 /* The newsletter plugin's email field, which the footer's label names. */
 const SIGNUP_FIELD = "newsletter-email";
 
 /** The site's own pages, the same on every brain: not the brain's whole menu. */
-const PAGES: readonly { href: string; label: string }[] = [
+const PAGES = (words: Words): readonly { href: string; label: string }[] => [
   { href: GALLERY, label: "Gallery" },
   { href: PRICING, label: "Pricing" },
+  { href: PRIVACY, label: words.privacy },
   { href: ABOUT, label: "About" },
 ];
 
@@ -209,7 +256,7 @@ function Footer({
           <p className="paperstage-foot__line">{words.tagline}</p>
         </div>
         <LinkGroup id="foot-pages" heading={words.pages}>
-          {PAGES.map((page) => (
+          {PAGES(words).map((page) => (
             <a
               key={page.href}
               href={page.href}
@@ -221,6 +268,7 @@ function Footer({
         </LinkGroup>
         <LinkGroup id="foot-open-source" heading={words.openSource}>
           <a href={LIBRARY}>{words.library}</a>
+          <a href={NPM}>{words.npm}</a>
           <a href={RIZOM}>{words.rizom}</a>
         </LinkGroup>
         {signup.length > 0 && (
@@ -234,6 +282,9 @@ function Footer({
             {signup.map((entry) => (
               <Fragment key={entry.pluginId}>{entry.render()}</Fragment>
             ))}
+            <p className="paperstage-foot__fine">
+              <a href={PRIVACY}>{words.signupPrivacy}</a>
+            </p>
           </div>
         )}
       </div>
@@ -321,6 +372,8 @@ const FOOTER_CSS = `
 .paperstage-foot__mark { font: 700 1.15rem/1 var(--ps-serif, var(--font-heading)); color: var(--color-text); text-decoration: none; }
 .paperstage-foot__line { margin: 0.5rem 0 0.8rem; color: var(--ps-soft, var(--color-text-muted)); }
 .paperstage-foot__news-line { display: none; }
+.paperstage-foot__fine { margin: 0.6rem 0 0; font-size: 0.82rem; color: var(--ps-faint, var(--color-text-light)); }
+.paperstage-foot__fine a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .paperstage-foot__h { display: block; margin: 1.2rem 0 0.7rem; font: 600 0.72rem/1 ${SANS}; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ps-soft, var(--color-text-muted)); }
 .paperstage-foot__links a { display: block; padding: 0.2rem 0; color: var(--color-text); text-decoration: none; }
 .paperstage-foot__links a:hover, .paperstage-foot__links a[aria-current="page"] { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: ${LINE_STRONG}; }
@@ -362,8 +415,13 @@ export const paperstageSite: SiteDefinition = {
       pluralName: "paperstages",
       layout: "default",
       paginate: false,
-      // In the menu, and the installed app's shortcut, as the rest of the site
-      // names it.
+      // Its index is the Gallery: in the menu, the installed app's shortcut
+      // and its title, as the rest of the site names it.
+      index: {
+        title: "Gallery — Paperstage",
+        description:
+          "Talks made with Paperstage: open one to play it full screen.",
+      },
       navigation: {
         show: true,
         label: "Gallery",
@@ -371,16 +429,20 @@ export const paperstageSite: SiteDefinition = {
         priority: 20,
       },
     },
-    // What a brain keeps beside its paperstages has its pages and no place in
-    // the menu.
-    note: { label: "Note", navigation: { show: false } },
-    link: { label: "Link", navigation: { show: false } },
-    topic: { label: "Topic", navigation: { show: false } },
-    agent: { label: "Agent", navigation: { show: false } },
-    skill: { label: "Skill", navigation: { show: false } },
-    summary: { label: "Summary", navigation: { show: false } },
-    // Issues go out by email; the signup is in the footer.
-    newsletter: { label: "Newsletter", navigation: { show: false } },
+    // What a brain keeps beside its paperstages is not published here: no
+    // pages, nothing in the sitemap or the menu. Issues go out by email; the
+    // signup is in the footer.
+    note: { label: "Note", pages: false, navigation: { show: false } },
+    link: { label: "Link", pages: false, navigation: { show: false } },
+    topic: { label: "Topic", pages: false, navigation: { show: false } },
+    agent: { label: "Agent", pages: false, navigation: { show: false } },
+    skill: { label: "Skill", pages: false, navigation: { show: false } },
+    summary: { label: "Summary", pages: false, navigation: { show: false } },
+    newsletter: {
+      label: "Newsletter",
+      pages: false,
+      navigation: { show: false },
+    },
   },
   sections: sectionGroup("paperstage-site", {
     intro: introSection,
@@ -389,6 +451,7 @@ export const paperstageSite: SiteDefinition = {
     "open-source": openSourceSection,
     waitlist: waitlistSection,
     "not-found": notFoundSection,
+    privacy: privacySection,
     // Drawn by the layout, not on a page.
     words: defineSection(wordsSchema, () => createElement(Fragment), {
       title: "Footer",
@@ -398,7 +461,8 @@ export const paperstageSite: SiteDefinition = {
   }),
   layoutCopy,
   dataSources: [askDataSource],
-  themeOverride: layoutCSS + aboutCSS + askCSS + pricingCSS + notFoundCSS,
+  themeOverride:
+    layoutCSS + aboutCSS + askCSS + pricingCSS + notFoundCSS + privacyCSS,
   // Two cut sheets in the riso inks, the navy where they overprint: the
   // layers a paperstage is made of.
   staticAssets: { "/favicon.svg": favicon },

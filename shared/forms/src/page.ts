@@ -63,12 +63,14 @@ export interface FormSitePage {
   translations?: Record<string, { title: string }>;
 }
 
-/** A form's two site pages, the form's and its thanks page, on the template
+/** A form's site pages, the form's and its thanks page, on the template
  * `<pluginId>:page`. */
 export function formSitePages(
   form: FormDefinition,
   pluginId: string,
   versions: FormVersions,
+  /** False for a form whose posts open a page of their own: no thanks page. */
+  options: { thanks?: boolean } = {},
 ): FormSitePage[] {
   const languages = Object.keys(versions);
   const page = (
@@ -97,8 +99,10 @@ export function formSitePages(
         }
       : {}),
   });
+  const formPage = page(form.id, form.path, (served) => served.pageTitle);
+  if (options.thanks === false) return [formPage];
   return [
-    page(form.id, form.path, (served) => served.pageTitle),
+    formPage,
     page(
       `${form.id}-thanks`,
       `${form.path}/thanks`,

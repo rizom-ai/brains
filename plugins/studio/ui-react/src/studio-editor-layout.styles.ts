@@ -158,6 +158,9 @@ export const editorLayoutStyles: Record<LayoutStyle, stylex.StyleXStyles> =
       flexWrap: "wrap",
       padding: "0 20px",
       minHeight: 58,
+      "@media (min-width: 641px) and (max-height: 520px)": {
+        minHeight: 36,
+      },
       "@media (min-width: 641px) and (max-width: 900px)": {
         gap: 10,
         padding: "7px 12px",

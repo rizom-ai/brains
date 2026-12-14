@@ -3,7 +3,7 @@ id: A8
 theme: Capture and retain what people know
 title: Edit content in a browser
 canDo: Add and change notes, pages, posts and profile details in Studio, the brain's web workspace, with forms, a preview and writing tools
-feature: "`studio` plugin (web bundle), five sections: Home, Library, Publish, Chat, Brain; works on a phone"
+feature: "`studio` (web bundle): Library document editor, Markdown toggle (Ctrl/⌘+/) and phone Details sheet"
 packages:
   - "@brains/studio"
 bundles: [web]

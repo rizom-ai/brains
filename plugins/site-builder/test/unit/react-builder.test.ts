@@ -8,6 +8,7 @@ import {
   type SiteLayoutInfo,
 } from "@brains/site-composition";
 import { createSilentLogger } from "@brains/test-utils";
+import { sha256Hex } from "@brains/utils/hash";
 import { z } from "@brains/utils/zod";
 import { promises as fs, mkdtempSync } from "fs";
 import { join } from "path";
@@ -158,6 +159,77 @@ describe("ReactBuilder", () => {
     const html = await fs.readFile(indexPath, "utf-8");
     expect(html).toContain("<!DOCTYPE html>");
     expect(html).toContain("Hello World");
+  });
+
+  it("versions the final stylesheet, page styles and global scripts by their served bytes", async () => {
+    const builder = createReactBuilder({
+      logger,
+      outputDir,
+      workingDir,
+      cssProcessor: new MockCSSProcessor(),
+    });
+    const build = async (source: string): Promise<string> => {
+      await builder.build(
+        {
+          routes: [
+            {
+              id: "home",
+              path: "/",
+              title: "Site",
+              description: "Home",
+              layout: "default",
+              sections: [],
+            },
+          ],
+          siteConfig: { title: "Site", description: "Home" },
+          getViewTemplate: () => undefined,
+          getContent: async () => null,
+          getSiteLayoutInfo: async () => ({
+            title: "Site",
+            description: "Home",
+            copyright: "Site",
+            navigation: { primary: [], secondary: [] },
+          }),
+          layouts: { default: () => h("a", { href: "/page.css" }, "Download") },
+          themeCSS:
+            '@import url("https://example.org/font.css");\nbody { color: blue; }',
+          headScripts: [
+            '<link rel="stylesheet" href="/page.css">',
+            '<link rel="preload" as="script" href="/boot.js">',
+            '<script defer src="/boot.js"></script>',
+            '<script src="/boot.js?v=own"></script>',
+            '<script src="https://example.org/boot.js"></script>',
+            '<script>const text = \'<link rel="stylesheet" href="/page.css">\';</script>',
+          ],
+          staticAssets: { "/boot.js": source, "page.css": "p{color:red}" },
+        },
+        () => {},
+      );
+      return fs.readFile(join(outputDir, "index.html"), "utf8");
+    };
+    const first = await build("one()");
+    const second = await build("two()");
+    const css = await fs.readFile(join(outputDir, "styles/main.css"), "utf8");
+    for (const html of [first, second]) {
+      expect(html).toContain(
+        `/styles/main.css?v=${sha256Hex(css).slice(0, 12)}`,
+      );
+      expect(html).toContain(
+        `/page.css?v=${sha256Hex("p{color:red}").slice(0, 12)}`,
+      );
+      expect(html).toContain('href="/page.css">Download');
+      expect(html).toContain('src="/boot.js?v=own"');
+      expect(html).toContain('src="https://example.org/boot.js"');
+      expect(html).toContain(
+        `const text = '<link rel="stylesheet" href="/page.css">'`,
+      );
+    }
+    const before = `/boot.js?v=${sha256Hex("one()").slice(0, 12)}`;
+    const after = `/boot.js?v=${sha256Hex("two()").slice(0, 12)}`;
+    expect(first).toContain(`src="${before}"`);
+    expect(second).not.toContain(before);
+    expect(second).toContain(`src="${after}"`);
+    expect(second).toContain(`href="${after}"`);
   });
 
   it("writes each page's language into <html lang>", async () => {
@@ -520,6 +592,69 @@ describe("ReactBuilder", () => {
 
     const html = await fs.readFile(join(outputDir, "index.html"), "utf-8");
     expect(html).not.toContain("hreflang");
+  });
+
+  it("names each page's address in full, home included, as its canonical and its og:url", async () => {
+    const builder = createReactBuilder({
+      logger,
+      outputDir,
+      workingDir,
+      cssProcessor: new MockCSSProcessor(),
+    });
+    const TestComponent = (props: Record<string, unknown>): ReactElement =>
+      h("div", {}, titlePropsSchema.parse(props).title);
+    const route = (id: string, path: string): RouteDefinition => ({
+      id,
+      path,
+      title: "Page",
+      description: "Page",
+      layout: "default",
+      sections: [{ id: "s", template: "test", content: { title: "x" } }],
+    });
+
+    await builder.build(
+      {
+        routes: [route("home", "/"), route("about", "/about")],
+        siteUrl: "https://site.example/",
+        getViewTemplate: (name: string): SiteViewTemplate | undefined =>
+          name === "test"
+            ? {
+                name: "test",
+                schema: titlePropsSchema,
+                pluginId: "test-plugin",
+                renderers: { web: TestComponent },
+              }
+            : undefined,
+        siteConfig: { title: "Test Site", description: "Test" },
+        getContent: async (_route, section) => section.content ?? null,
+        layouts: { default: TestLayout },
+        getSiteLayoutInfo: async () => ({
+          title: "Test Site",
+          description: "Test",
+          navigation: { primary: [], secondary: [] },
+          copyright: "©",
+        }),
+      },
+      () => {},
+    );
+
+    const home = await fs.readFile(join(outputDir, "index.html"), "utf-8");
+    expect(home).toContain(
+      '<link rel="canonical" href="https://site.example/">',
+    );
+    expect(home).toContain(
+      '<meta property="og:url" content="https://site.example/">',
+    );
+    const about = await fs.readFile(
+      join(outputDir, "about/index.html"),
+      "utf-8",
+    );
+    expect(about).toContain(
+      '<link rel="canonical" href="https://site.example/about">',
+    );
+    expect(about).toContain(
+      '<meta property="og:url" content="https://site.example/about">',
+    );
   });
 
   it("should fall back to site layout metadata when route metadata is omitted", async () => {

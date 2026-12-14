@@ -24,13 +24,16 @@ export const bodyStyles: Record<BodyStyle, stylex.StyleXStyles> = stylex.create(
       alignItems: "center",
       gap: { default: 4, "@container (max-width: 720px)": 8 },
       flexWrap: { default: "nowrap", "@container (max-width: 720px)": "wrap" },
-      padding: "12px 26px",
+      padding: "var(--studio-tools-inset, 12px 26px)",
       borderBottomWidth: 1,
       borderBottomStyle: "solid",
       borderBottomColor: "var(--console-rule-strong)",
       backgroundColor: "transparent",
       minHeight: 0,
-      "@media (max-width: 640px)": { minHeight: 44, padding: "7px 16px" },
+      "@media (max-width: 640px)": {
+        minHeight: 44,
+        padding: "var(--studio-tools-mobile-inset, 7px 16px)",
+      },
     },
     imageStatus: {
       minWidth: 0,
@@ -44,7 +47,10 @@ export const bodyStyles: Record<BodyStyle, stylex.StyleXStyles> = stylex.create(
     metadata: {
       marginLeft: "auto",
       fontFamily: "var(--console-mono)",
-      fontSize: { default: 11, "@media (max-width: 640px)": 9 },
+      fontSize: {
+        default: "var(--studio-word-count, 11px)",
+        "@media (max-width: 640px)": "var(--studio-word-count, 9px)",
+      },
       color: "var(--console-text-muted)",
       letterSpacing: 0,
     },
@@ -57,16 +63,18 @@ export const bodyStyles: Record<BodyStyle, stylex.StyleXStyles> = stylex.create(
       height: { default: 28, "@media (max-width: 640px)": 44 },
       padding: "0 6px",
       borderWidth: 0,
-      borderRadius: 7,
+      borderRadius: "var(--studio-panel-radius, 7px)",
       backgroundColor: {
         default: "transparent",
         ":hover": "var(--console-rule)",
-        ':is([aria-pressed="true"])': "var(--console-rule)",
+        ':is([aria-pressed="true"])':
+          "var(--studio-selected, var(--console-rule))",
       },
       color: {
         default: "var(--console-text-dim)",
         ":hover": "var(--console-text)",
-        ':is([aria-pressed="true"])': "var(--console-accent-text)",
+        ':is([aria-pressed="true"])':
+          "var(--studio-on-selected, var(--console-accent-text))",
       },
       cursor: "pointer",
       fontFamily: "var(--console-mono)",

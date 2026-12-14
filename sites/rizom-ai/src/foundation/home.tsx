@@ -19,7 +19,7 @@ import { FOUNDATION_STYLESHEET_PATH } from "./styles";
 
 const doorSchema = z.object({ label: z.string(), href: z.string() });
 
-const ACCENT = "italic font-[400] text-accent";
+const ACCENT = "text-accent";
 
 /* ============ the opening ============ */
 
@@ -106,9 +106,16 @@ function GatheringBody({
 }): JSX.Element {
   return (
     <>
-      <small>{gathering.kicker}</small>
-      <b>{gathering.title}</b>
-      <span>{gathering.text}</span>
+      <div className="piece__source">{gathering.kicker}</div>
+      <div className="piece__copy">
+        <h2>{gathering.title}</h2>
+        <p>{gathering.text}</p>
+      </div>
+      {gathering.href && (
+        <span aria-hidden="true" className="piece__arrow">
+          ↗
+        </span>
+      )}
     </>
   );
 }
@@ -131,7 +138,6 @@ function Calendar({
       <ol className="thread-list">
         {items.map((gathering) => (
           <li key={gathering.title} className="piece piece--event">
-            <span className="piece__mark" aria-hidden="true" />
             {gathering.href ? (
               <a href={gathering.href}>
                 <GatheringBody gathering={gathering} />

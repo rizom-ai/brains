@@ -1,3 +1,9 @@
+/** Themes supplying their whole type ramp can opt out of console font links
+ * (including preconnects). Partial @font-face sets keep the normal default. */
+export function usesConsoleWebFonts(themeCSS?: string): boolean {
+  return !/--font-source:\s*embedded\s*[;}]/.test(themeCSS ?? "");
+}
+
 /**
  * Webfont stylesheet for the console type ramp (Fraunces, IBM Plex Sans,
  * JetBrains Mono). Surfaces that permit third-party requests link this;
