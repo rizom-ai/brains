@@ -46,7 +46,7 @@ import {
   RenderService,
 } from "@brains/templates";
 import type { Logger } from "@brains/utils/logger";
-import type { DefaultQueryResponse } from "@brains/contracts";
+import type { CapacityReport, DefaultQueryResponse } from "@brains/contracts";
 import { defaultQueryResponseSchema } from "@brains/contracts";
 import { type IEntityService, type BaseEntity } from "@brains/entity-service";
 import type { RecurringCheckDefinition } from "@brains/recurring-checks";
@@ -499,6 +499,10 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
       interactions: [...interactions].sort(
         (a, b) => a.priority - b.priority || a.label.localeCompare(b.label),
       ),
+    }),
+    getCapacity: async (): Promise<CapacityReport> => ({
+      limits: [],
+      unanswered: 0,
     }),
     getRuntimeReadiness: async (): Promise<RuntimeReadiness> => ({
       status: "ready",

@@ -1,7 +1,7 @@
 {
   "name": "@brains/plugins",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1004",
+  "version": "0.2.0-alpha.1005",
   "description": "Core plugin system implementation for Brains",
   "dependencies": {
     "@brains/ai-service": "workspace:*",

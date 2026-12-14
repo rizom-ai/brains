@@ -1,5 +1,19 @@
 # @brains/studio
 
+## 0.2.0-alpha.1005
+
+### Patch Changes
+
+- [#1453](https://github.com/rizom-ai/brains/pull/1453) [`4a30f40`](https://github.com/rizom-ai/brains/commit/4a30f40e7a3ace0af2d7b2a7bc0a1a9e6d948ca4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio shows the capacity report under Brain → Capacity, for admins only: every limit with its setting, how much is in use, and where to change it, with a warning when a plugin did not report. Plugins can read the report through `capacity()` on their runtime.
+- Updated dependencies [[`841b5b3`](https://github.com/rizom-ai/brains/commit/841b5b384dc7c0d8e66898d3ed51060bc9235292), [`4a30f40`](https://github.com/rizom-ai/brains/commit/4a30f40e7a3ace0af2d7b2a7bc0a1a9e6d948ca4)]:
+  - @brains/contracts@0.2.0-alpha.1005
+  - @brains/sdk@0.2.0-alpha.1005
+  - @brains/operator-view-react@0.2.0-alpha.1005
+  - @brains/document@0.2.0-alpha.1005
+  - @brains/app-ui-react@0.2.0-alpha.1005
+  - @brains/console-theme@0.2.0-alpha.1005
+  - @brains/utils@0.2.0-alpha.1005
+
 ## 0.2.0-alpha.1004
 
 ### Patch Changes

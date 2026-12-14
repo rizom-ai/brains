@@ -10,6 +10,7 @@ import type {
 } from "@brains/entity-service";
 import type { PluginRegistrationContext } from "../interfaces";
 import type { RuntimeReadiness } from "../contracts/runtime-health";
+import type { CapacityReport } from "@brains/contracts";
 import type { EntityDisplayEntry } from "@brains/site-composition";
 import type { JobsNamespace } from "@brains/job-queue";
 import type { IRecurringChecksNamespace } from "@brains/recurring-checks";
@@ -172,6 +173,8 @@ export interface BasePluginContext {
 
   /** Runtime dependency readiness and bounded resource signals. */
   readonly readiness: () => Promise<RuntimeReadiness>;
+  /** Every limit the brain runs under, with current use: for operators. */
+  readonly capacity: () => Promise<CapacityReport>;
 
   // ============================================================================
   // Entity Service (Read-Only)
@@ -353,6 +356,7 @@ export function createBasePluginContext(
 
     appInfo: getAppInfo,
     readiness: () => shell.getRuntimeReadiness(),
+    capacity: () => shell.getCapacity(),
     operationalHealth: createOperationalHealthNamespace(shell, pluginId),
     judge: (input) => shell.judge(input),
 
