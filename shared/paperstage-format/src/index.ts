@@ -58,6 +58,7 @@ export {
   type PaperstageMetadata,
   type PaperstageStage,
 } from "./metadata";
+export { workshop as paperstageWorkshop } from "paperstage/workshop";
 export { PaperstageDetail } from "./paperstage-detail";
 export { PAPERSTAGE_SCRIPT_SRC, paperstageScript } from "./paperstage-script";
 export {

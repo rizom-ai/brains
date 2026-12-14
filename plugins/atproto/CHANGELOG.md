@@ -1,5 +1,41 @@
 # @brains/atproto
 
+## 0.2.0-alpha.1010
+
+### Patch Changes
+
+- Updated dependencies [[`0008a90`](https://github.com/rizom-ai/brains/commit/0008a902859c794a6803696b65cff2ddd72f3e7e)]:
+  - @brains/site-composition@0.2.0-alpha.1010
+  - @brains/sdk@0.2.0-alpha.1010
+  - @brains/atproto-client@0.2.0-alpha.1010
+  - @brains/atproto-contracts@0.2.0-alpha.1010
+  - @brains/contracts@0.2.0-alpha.1010
+  - @brains/utils@0.2.0-alpha.1010
+
+## 0.2.0-alpha.1009
+
+### Patch Changes
+
+- Updated dependencies [[`04ff979`](https://github.com/rizom-ai/brains/commit/04ff979c91c7d27c02f775d86623f58515f59264), [`f0350f4`](https://github.com/rizom-ai/brains/commit/f0350f4cd30eccdacbb04fb72e34359884c1206d)]:
+  - @brains/contracts@0.2.0-alpha.1009
+  - @brains/utils@0.2.0-alpha.1009
+  - @brains/sdk@0.2.0-alpha.1009
+  - @brains/atproto-contracts@0.2.0-alpha.1009
+  - @brains/site-composition@0.2.0-alpha.1009
+  - @brains/atproto-client@0.2.0-alpha.1009
+
+## 0.2.0-alpha.1008
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1008
+  - @brains/atproto-client@0.2.0-alpha.1008
+  - @brains/atproto-contracts@0.2.0-alpha.1008
+  - @brains/contracts@0.2.0-alpha.1008
+  - @brains/site-composition@0.2.0-alpha.1008
+  - @brains/utils@0.2.0-alpha.1008
+
 ## 0.2.0-alpha.1007
 
 ### Patch Changes

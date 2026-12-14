@@ -12,6 +12,8 @@ export interface SiteContentResolverOptions {
   pipelineContext: Pick<BuildPipelineContext, "services" | "entityDisplay">;
   imageBuildService?: SiteImageLookup | null | undefined;
   siteUrl?: string | undefined;
+  /** Ends preparing images the section names when the build is cancelled. */
+  signal?: AbortSignal | undefined;
 }
 
 export async function resolveSiteSectionContent(
@@ -78,5 +80,6 @@ export async function resolveSiteSectionContent(
     pipelineContext: options.pipelineContext,
     imageBuildService: options.imageBuildService,
     siteUrl: options.siteUrl,
+    signal: options.signal,
   });
 }

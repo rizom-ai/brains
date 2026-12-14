@@ -52,6 +52,11 @@ const detailSchema = z.object({
     .object({ frame: z.string(), source: z.string() })
     .nullable()
     .default(null),
+  // The ways out its site names under the player's ⋯; none: its list and home.
+  links: z
+    .array(z.object({ label: z.string(), href: z.string() }))
+    .nullable()
+    .default(null),
 });
 const listSchema = z.object({
   paperstage: z.array(ProjectionJsonObjectSchema),

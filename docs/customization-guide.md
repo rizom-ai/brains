@@ -209,6 +209,8 @@ Supported fields:
 - `paginate`
 - `pageSize`
 - `citable`: whether a visitor's answer may cite entries of this type as sources
+- `pages`: `false` publishes no pages for the type: no index, no entry pages, nothing in the sitemap, and no links to its entries
+- `index.title`, `index.description`: the index page's title and description (default: the plural of `label`, and "Browse all …")
 - `navigation.show`
 - `navigation.label`: the list's name in the menu and the installed app's shortcuts (default: the plural of `label`)
 - `navigation.slot`: `primary` or `secondary`

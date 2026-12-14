@@ -66,12 +66,12 @@ export const IMPORT_SAYS: Readonly<Record<string, string>> = {
 
 /** The start screen's way in: a row on a phone, a drop zone on a desktop. */
 export function importWayIn(): string {
-  return `<div class="ps-import" data-import-zone><button type="button" class="ps-import__open" data-import-open><span class="ps-import__glyph" aria-hidden="true">⇪</span><span class="ps-import__words"><b>Import a deck</b><small class="ps-import__phone">PowerPoint or PDF, read on this device</small><small class="ps-import__desk">Drop a .pptx or .pdf here, or choose a file. Read on this device; from Keynote or Google Slides, export as PowerPoint or PDF.</small></span><span class="ps-import__more" aria-hidden="true">›</span></button><input type="file" accept="${IMPORT_ACCEPT}" data-import-file hidden></div>`;
+  return `<div class="ps-import" data-import-zone><button type="button" class="ps-import__open" data-import-open><span class="ps-import__glyph" aria-hidden="true">⇪</span><span class="ps-import__words"><b>Import a deck</b><small class="ps-import__phone">PowerPoint or PDF, read on this device</small><small class="ps-import__desk">Drop a .pptx or .pdf here, or choose a file. Read on this device; from Keynote or Google Slides, export as PowerPoint or PDF.</small></span><span class="ps-import__more" aria-hidden="true">›</span></button></div>`;
 }
 
 /** The sheet the import runs in: choosing, reading, and why it could not. */
 export function importSheet(): string {
-  return `<section class="ps-import-sheet" data-import-sheet role="dialog" aria-modal="true" aria-labelledby="ps-import-title" hidden><div class="ps-import-sheet__grab" aria-hidden="true"></div><header class="ps-sheet__head"><p><span class="ps-sheet__eyebrow">Import</span><strong id="ps-import-title">Import a deck</strong></p><button type="button" class="ps-sheet__close" data-import-close aria-label="Close">×</button></header>
+  return `<section class="ps-import-sheet" data-import-sheet role="dialog" aria-modal="true" aria-labelledby="ps-import-title" tabindex="-1" hidden><input type="file" accept="${IMPORT_ACCEPT}" data-import-file hidden><div class="ps-import-sheet__grab" aria-hidden="true"></div><header class="ps-sheet__head"><p><span class="ps-sheet__eyebrow">Import</span><strong id="ps-import-title">Import a deck</strong></p><button type="button" class="ps-sheet__close" data-import-close aria-label="Close">×</button></header>
 <div data-import-pick><button type="button" class="ps-import-sheet__drop" data-import-choose><span aria-hidden="true">⇪</span><b>Choose a file</b><small>.pptx or .pdf</small></button><p class="ps-import-sheet__fine">From Keynote or Google Slides: export as PowerPoint or PDF first.</p><p class="ps-import-sheet__fine">Each slide becomes a screen; speaker notes become stage directions. Pictures aren't brought in yet.</p><p class="ps-import-sheet__fine">The file is read on this device. Nothing is uploaded.</p></div>
 <div data-import-reading hidden><b data-import-name></b><div class="ps-import-sheet__meter"><i data-import-meter></i></div><p class="ps-import-sheet__fine" data-import-progress aria-live="polite">Opening…</p><button type="button" class="ps-btn ps-btn--secondary ps-btn--big" data-import-stop>Stop</button></div>
 <div data-import-failed hidden><p class="ps-import-sheet__said" data-import-said role="alert"></p><button type="button" class="ps-import-sheet__drop ps-import-sheet__drop--small" data-import-again><b>Choose another file</b></button></div>
@@ -93,6 +93,65 @@ export const TIDY_SAYS: Readonly<Record<string, string>> = {
   failed: "That one did not come out. Your outline is as it was.",
   stalled: "That one is taking too long. Try again later.",
 };
+
+/**
+ * What stands over the whole page, as the editor's script runs it.
+ * `inertAround` puts everything around something out of the keys', taps' and
+ * a screen reader's reach, but for what it is told to keep; the function it
+ * returns lets it back. `sheetModal` opens a sheet and its scrim over
+ * something that goes inert behind them, and closing gives the focus back;
+ * `keepFocusIn` keeps Tab going round the sheet.
+ */
+export const SHEET_LOGIC: string = String.raw`
+  const inertAround = (over, keep = []) => {
+    const made = [];
+    for (let node = over; node && node.parentElement && node !== document.body; node = node.parentElement)
+      for (const other of node.parentElement.children)
+        if (other !== node && !other.inert && !keep.includes(other) && !/^(SCRIPT|STYLE|LINK)$/.test(other.tagName)) {
+          other.inert = true;
+          made.push(other);
+        }
+    return () => made.forEach((other) => (other.inert = false));
+  };
+  const sheetModal = (sheet, scrim, behind) => {
+    let opener = null;
+    const open = () => {
+      if (!sheet.hidden) return false;
+      opener = document.activeElement;
+      sheet.hidden = false;
+      if (scrim) scrim.hidden = false;
+      if (behind) behind.inert = true;
+      return true;
+    };
+    const close = () => {
+      if (sheet.hidden) return false;
+      sheet.hidden = true;
+      if (scrim) scrim.hidden = true;
+      if (behind) behind.inert = false;
+      const back = opener;
+      opener = null;
+      back?.focus?.({ preventScroll: true });
+      return true;
+    };
+    return { open, close };
+  };
+  // Tab and Shift+Tab go round what can be used in the sheet, never past it.
+  const keepFocusIn = (sheet, event) => {
+    if (event.key !== "Tab") return;
+    const usable = [...sheet.querySelectorAll("button, [href], input, select, textarea")].filter(
+      (el) => !el.disabled && !el.closest("[hidden]") && el.getClientRects().length > 0,
+    );
+    if (usable.length === 0) return;
+    const first = usable[0];
+    const last = usable[usable.length - 1];
+    const at = document.activeElement;
+    const outside = !sheet.contains(at) || at === sheet;
+    if (event.shiftKey ? outside || at === first : outside || at === last) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  };
+`;
 
 /**
  * What tidying changes on the card and the sheet, as the editor's script
@@ -199,22 +258,35 @@ export const IMPORT_SCRIPT: string = String.raw`
   const importOffer = form.querySelector("[data-import-offer]");
   const importPart = (name) => importSheet?.querySelector("[data-import-" + name + "]");
   let importStop = null;
+  // Open, the sheet is all that can be reached: the start screen behind it
+  // is inert, and closing gives the focus back to what opened it.
+  const importModal = importSheet ? sheetModal(importSheet, importScrim, starter) : null;
+  // Each state's own way on, where the focus goes when it shows.
+  const IMPORT_FOCUS = { pick: "choose", reading: "stop", failed: "again" };
   // One of the sheet's three states: choosing, reading, or why it could not.
   const importShow = (state) => {
     if (!importSheet) return;
-    importSheet.hidden = false;
-    if (importScrim) importScrim.hidden = false;
+    importModal?.open();
     for (const name of ["pick", "reading", "failed"]) {
       const part = importPart(name);
       if (part) part.hidden = name !== state;
     }
+    importPart(IMPORT_FOCUS[state])?.focus({ preventScroll: true });
   };
   const importHide = () => {
     importStop?.abort();
     importStop = null;
-    if (importSheet) importSheet.hidden = true;
-    if (importScrim) importScrim.hidden = true;
+    importModal?.close();
   };
+  // Escape closes the sheet wherever the focus is; Tab stays in it.
+  document.addEventListener("keydown", (event) => {
+    if (!importSheet || importSheet.hidden) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      importHide();
+    } else keepFocusIn(importSheet, event);
+  });
   const importFail = (reason) => {
     importStop = null;
     const said = importPart("said");

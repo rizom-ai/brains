@@ -294,6 +294,7 @@ type FormObjectSchema = z.ZodObject<
     id: z.ZodString;
     target: z.ZodString;
     path: z.ZodOptional<z.ZodString>;
+    privacy: z.ZodOptional<z.ZodString>;
     title: z.ZodString;
     pageTitle: z.ZodOptional<z.ZodString>;
     intro: z.ZodOptional<z.ZodString>;
@@ -367,6 +368,8 @@ export const formObjectSchema: FormObjectSchema = z.strictObject({
   target: slugSchema,
   /** Where the site serves it; its thanks page is beneath it. */
   path: pathSchema.optional(),
+  /** The site's privacy page, linked in the small print under the form. */
+  privacy: pathSchema.optional(),
   /** Visible copy may name the site's owner as `{owner}`. */
   title: shownLabelSchema,
   /** The page's title in the browser and the site; the form's title by default. */

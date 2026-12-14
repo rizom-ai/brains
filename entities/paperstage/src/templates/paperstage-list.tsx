@@ -25,8 +25,8 @@ const listPropsSchema = z.object({ paperstage: z.array(itemSchema) });
 
 // Each card shows the paperstage's poster: its opening, drawn light. On a
 // wide screen with a pointer, its own page plays over the poster while the
-// card is in view, at a screen's size drawn at this scale, and is let go
-// after. A phone never gets a page: a live stage at a screen's size, even two
+// card is in view or a screen from it, at a screen's size drawn at this
+// scale, and is let go after. A phone never gets a page: a live stage at a screen's size, even two
 // at once, closed the tab on an iPhone. The page carries no frame; the script
 // makes one only where it may play, so without a script none loads either.
 const SCREEN = { width: 1280, height: 800 };
@@ -51,7 +51,7 @@ const GALLERY_SCRIPT = `(() => {
   };
   const watch = new IntersectionObserver((entries) => {
     entries.forEach((entry) => show(entry.target, entry.isIntersecting));
-  }, { rootMargin: "0px" });
+  }, { rootMargin: "100% 0px" });
   document.querySelectorAll(".ps-gallery__preview[data-src]").forEach((preview) => watch.observe(preview));
 })();`;
 
@@ -84,6 +84,16 @@ a.ps-gallery__card:hover, a.ps-gallery__card:focus-visible { border-color: var(-
 `;
 
 type Item = z.output<typeof itemSchema>;
+
+/** Its occasion and date, the date once: left out when the occasion names it. */
+function occasion(item: Item): string {
+  const date = formatDate(item.metadata.publishedAt ?? item.created, {
+    style: "long",
+  });
+  const event = item.metadata.event;
+  if (!event) return date;
+  return event.includes(date) ? event : `${event} · ${date}`;
+}
 
 function Preview({ item }: { item: Item }): JSX.Element {
   return (
@@ -118,12 +128,7 @@ export function PaperstageList(props: unknown): JSX.Element {
       ) : (
         <div className="ps-gallery__grid">
           {items.map((item) => {
-            const meta = [
-              item.metadata.event,
-              formatDate(item.metadata.publishedAt ?? item.created),
-            ]
-              .filter(Boolean)
-              .join(" · ");
+            const meta = occasion(item);
             const body = (
               <>
                 <Preview item={item} />

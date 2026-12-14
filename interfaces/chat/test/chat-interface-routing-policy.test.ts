@@ -160,6 +160,22 @@ describe("ChatInterface routing policy", () => {
     expect(thread.post).toHaveBeenCalledWith("Agent response text.");
   });
 
+  it("does not passively capture links from disabled Discord DMs", async () => {
+    await suite.harness.installPlugin(
+      createPlugin({ allowDMs: false, captureUrls: true }),
+    );
+    const message = createMessage({
+      text: "See https://example.com/a",
+      isMention: false,
+    });
+    const handler = MockChatSdk.instances[0]?.handlers.messagePatterns.find(
+      (entry) => entry.pattern.test(message.text),
+    );
+    if (!handler) throw new Error("Missing URL handler");
+    await handler.handler(createThread({ isDM: true }), message);
+    expect(suite.agentService.chat).not.toHaveBeenCalled();
+  });
+
   it("does not capture blocked URL domains", async () => {
     const plugin = createPlugin({ blockedUrlDomains: ["example.com"] });
     await suite.harness.installPlugin(plugin);

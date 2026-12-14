@@ -21,6 +21,15 @@ export {
   type GuestTurnSettlement,
 } from "./guest-execution";
 
+export {
+  DISCORD_CONNECTION_PATH,
+  discordChangeSchema,
+  discordConnectionViewSchema,
+  type DiscordChange,
+  type DiscordConnectionView,
+  type DiscordOptions,
+} from "./discord-connection";
+
 export const CHAT_API_VERSION = 1 as const;
 export const DEFAULT_CHAT_API_PATH = "/api/chat" as const;
 /** Server-owned conversation scope; never derive it from browser role claims. */

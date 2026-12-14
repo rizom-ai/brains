@@ -13,6 +13,10 @@ import {
 import { FormHttpError, readForm } from "./http-body";
 import type { FormIntake } from "./intake";
 import { isPrivatePeer } from "@brains/utils/network";
+import {
+  ANALYTICS_CONNECT_SRC,
+  ANALYTICS_SCRIPT_SRC,
+} from "@brains/utils/analytics-csp";
 import type { FormReceipts } from "./receipts";
 import { formPage } from "./page";
 import {
@@ -130,9 +134,8 @@ const headers = {
   "X-Content-Type-Options": "nosniff",
   // The page is the site's own page with the form in it, so the site's
   // styles, fonts and scripts load; the form still posts only here and the
-  // page cannot be framed.
-  "Content-Security-Policy":
-    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' https: data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  // page cannot be framed. The site's analytics count it too.
+  "Content-Security-Policy": `default-src 'self'; script-src 'self' 'unsafe-inline' ${ANALYTICS_SCRIPT_SRC}; connect-src 'self' ${ANALYTICS_CONNECT_SRC}; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data:; img-src 'self' https: data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
 };
 
 /** Bounded HTTP boundary for one form; the owning plugin controls readiness and mounting. */
@@ -349,6 +352,16 @@ export class FormHttpHandlers {
       }
       if (url.pathname === this.thanksPath) {
         const receipt = url.searchParams.get("receipt");
+        // The thanks page says what a post did: reached without one, or for
+        // a form whose posts go to a page of their own, it is the form.
+        if (
+          this.saved !== undefined ||
+          (receipt === null && url.searchParams.get("sent") !== "1")
+        )
+          return new Response(null, {
+            status: 303,
+            headers: { ...headers, Location: this.form.path },
+          });
         const results =
           receipt && this.receipts
             ? ((await this.receipts.read(receipt)) ?? [])
@@ -425,7 +438,7 @@ export class FormHttpHandlers {
       const query = new URLSearchParams({
         ...(this.receipts && result.results.length > 0
           ? { receipt: await this.receipts.issue(result.results) }
-          : {}),
+          : { sent: "1" }),
         ...(presentation.theme ? { theme: presentation.theme } : {}),
       }).toString();
       return new Response(null, {
