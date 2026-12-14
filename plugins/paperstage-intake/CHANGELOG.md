@@ -1,5 +1,22 @@
 # @brains/storyfold-intake
 
+## 0.2.0-alpha.1012
+
+### Patch Changes
+
+- [#1470](https://github.com/rizom-ai/brains/pull/1470) [`4175c74`](https://github.com/rizom-ai/brains/commit/4175c7412d4cc281d015fa344d31689322e0dc97) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A paperstage's page shows its owner's controls (Kept until, Keep it, Edit) only to the browser that made it, or to the owner signed in with the email it is kept with; people it is sent to see the talk alone. Edit asked for by anyone else says only the owner can edit it and offers to sign in with the email it was kept with, instead of a bare Sign in.
+
+- [#1471](https://github.com/rizom-ai/brains/pull/1471) [`92c6207`](https://github.com/rizom-ai/brains/commit/92c620743955eef0bfe85544d17f20de829b5e11) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Tidy it into layers heads a detail with a whole line or phrase only, never a line cut off mid-phrase: the rule it is asked to follow says so, a heading such as "New customers in three" over "New customers in three regions" is found and asked about once more, and the tidy eval checks it with a case of its own. Once a deck is tidied, its card says only "Tidied." with Put mine back, and no longer offers Tidy it into layers.
+- Updated dependencies [[`c375c00`](https://github.com/rizom-ai/brains/commit/c375c006135f3d1e87b65e7f3334de9b4721d415), [`90ac773`](https://github.com/rizom-ai/brains/commit/90ac773dcc8410a0096cafa6d6e1d76b4fa301b8)]:
+  - @brains/sdk@0.2.0-alpha.1012
+  - @brains/contracts@0.2.0-alpha.1012
+  - @brains/paperstage-format@0.2.0-alpha.1012
+  - @brains/forms@0.2.0-alpha.1012
+  - @rizom/brain-ui@0.2.0-alpha.1012
+  - @brains/site-composition@0.2.0-alpha.1012
+  - @brains/assets@0.2.0-alpha.1012
+  - @brains/utils@0.2.0-alpha.1012
+
 ## 0.2.0-alpha.1011
 
 ### Patch Changes

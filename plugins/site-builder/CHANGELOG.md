@@ -1,5 +1,20 @@
 # @brains/site-builder-plugin
 
+## 0.2.0-alpha.1012
+
+### Patch Changes
+
+- [#1465](https://github.com/rizom-ai/brains/pull/1465) [`90ac773`](https://github.com/rizom-ai/brains/commit/90ac773dcc8410a0096cafa6d6e1d76b4fa301b8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Serve webfonts from the brain's own site. Every site build writes the fonts the default theme and Paperstage's stages set (Barlow, Fraunces, JetBrains Mono, IBM Plex Sans and Mono, and each stage's families) under `/fonts`, with their licenses, so a visitor's browser asks no font host. A Paperstage page loads its stage's typefaces from the site and preloads the ones its first screen sets.
+- Updated dependencies [[`c375c00`](https://github.com/rizom-ai/brains/commit/c375c006135f3d1e87b65e7f3334de9b4721d415), [`90ac773`](https://github.com/rizom-ai/brains/commit/90ac773dcc8410a0096cafa6d6e1d76b4fa301b8)]:
+  - @brains/sdk@0.2.0-alpha.1012
+  - @brains/contracts@0.2.0-alpha.1012
+  - @brains/webfonts@0.2.0-alpha.1012
+  - @rizom/brain-ui@0.2.0-alpha.1012
+  - @brains/site-composition@0.2.0-alpha.1012
+  - @brains/site-engine@0.2.0-alpha.1012
+  - @brains/image@0.2.0-alpha.1012
+  - @brains/utils@0.2.0-alpha.1012
+
 ## 0.2.0-alpha.1011
 
 ### Patch Changes

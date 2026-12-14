@@ -1,5 +1,28 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1012
+
+### Patch Changes
+
+- [#1469](https://github.com/rizom-ai/brains/pull/1469) [`c375c00`](https://github.com/rizom-ai/brains/commit/c375c006135f3d1e87b65e7f3334de9b4721d415) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let admins manage delegated Slack Socket Mode, Matrix bots, outgoing Resend mail, Buttondown or Resend newsletter delivery and publishing schedules in Studio. Pause and resume approved connections, including Discord, without removing their credentials. Existing deployments retain control unless explicitly delegated.
+- Updated dependencies [[`c375c00`](https://github.com/rizom-ai/brains/commit/c375c006135f3d1e87b65e7f3334de9b4721d415)]:
+  - @brains/contracts@0.2.0-alpha.1012
+  - @brains/atproto-contracts@0.2.0-alpha.1012
+  - @brains/content-formatters@0.2.0-alpha.1012
+  - @brains/site-composition@0.2.0-alpha.1012
+  - @brains/ai-service@0.2.0-alpha.1012
+  - @brains/content-service@0.2.0-alpha.1012
+  - @brains/conversation-service@0.2.0-alpha.1012
+  - @brains/entity-service@0.2.0-alpha.1012
+  - @brains/identity-service@0.2.0-alpha.1012
+  - @brains/job-queue@0.2.0-alpha.1012
+  - @brains/mcp-service@0.2.0-alpha.1012
+  - @brains/messaging-service@0.2.0-alpha.1012
+  - @brains/templates@0.2.0-alpha.1012
+  - @brains/recurring-checks@0.2.0-alpha.1012
+  - @brains/utils@0.2.0-alpha.1012
+  - @brains/runtime-state@0.2.0-alpha.1012
+
 ## 0.2.0-alpha.1011
 
 ### Patch Changes
