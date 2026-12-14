@@ -58,7 +58,12 @@ export {
   withTools,
   type FirstPartyJobHandler,
 } from "@brains/plugins";
-export { internalFullScope, OwnerConnection } from "@brains/plugins";
+export {
+  internalFullScope,
+  OwnerConnection,
+  ownerCapability,
+  type OwnerCapability,
+} from "@brains/plugins";
 // Durable binary assets: a service serves or stages bytes only for a record
 // it read at the caller's scope, never for a bare reference.
 export {

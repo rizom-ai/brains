@@ -148,7 +148,11 @@ export function channelPickupJobHandler(
     MemoryContext,
     "logger" | "entityService" | "conversations" | "ai"
   >,
-  options: { visibility: ContentVisibility; captureInsights: boolean },
+  options: {
+    visibility: ContentVisibility;
+    captureInsights: boolean;
+    enabled: () => Promise<boolean>;
+  },
 ): FirstPartyJobHandler {
   const deps = {
     conversations: context.conversations,
@@ -171,8 +175,10 @@ export function channelPickupJobHandler(
   return firstPartyJobHandler({
     type: CHANNEL_ACTION_ITEMS_JOB_TYPE,
     input: channelPickupJobDataSchema,
-    process: ({ input, jobId }): Promise<ChannelPickupResult> =>
-      pickUpChannel(deps, input.conversationId, jobId),
+    process: async ({ input, jobId }): Promise<ChannelPickupResult> =>
+      (await options.enabled())
+        ? pickUpChannel(deps, input.conversationId, jobId)
+        : { status: "paused" },
   });
 }
 
@@ -190,7 +196,11 @@ export function registerChannelActionItems(
     MemoryContext,
     "logger" | "entityService" | "conversations" | "ai"
   >,
-  options: { visibility: ContentVisibility; captureInsights: boolean },
+  options: {
+    visibility: ContentVisibility;
+    captureInsights: boolean;
+    enabled: () => Promise<boolean>;
+  },
 ): void {
   const bookmarks = channelBookmarks(runtime.classRuntimeState);
   const trigger: ChannelTriggerDeps = {
@@ -202,7 +212,8 @@ export function registerChannelActionItems(
     },
   };
   runtime.listen(conversationMessageAddedChannel, async ({ payload }) => {
-    await wakeUpChannel(trigger, payload);
+    if (runtime.spaces.length && (await options.enabled()))
+      await wakeUpChannel(trigger, payload);
   });
   const notices: ChannelNoticeDeps = {
     conversations: context.conversations,
@@ -246,7 +257,7 @@ export function registerChannelActionItems(
   });
   runtime.listen(SYSTEM_CHANNELS.startupContentSettled, async () => {
     await postAllPendingNotices(notices);
-    await catchUpChannels(trigger);
+    if (await options.enabled()) await catchUpChannels(trigger);
   });
   runtime.evalHandler("extractChannelActionItems", async (input: unknown) => {
     const parsed = evalChannelInputSchema.parse(input);
@@ -344,7 +355,7 @@ export function registerChannelActionItems(
     deliverAlerts: false,
     includeInInbox: false,
     run: async () => {
-      await catchUpChannels(trigger);
+      if (await options.enabled()) await catchUpChannels(trigger);
       return {};
     },
   });

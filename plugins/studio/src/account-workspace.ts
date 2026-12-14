@@ -2,6 +2,10 @@ import {
   connectionIds,
   type ConnectionId,
 } from "@brains/contracts/owner-connection";
+import {
+  capabilityIds,
+  type CapabilityId,
+} from "@brains/contracts/owner-capability";
 import type { StudioContext } from "./studio-context";
 import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 
@@ -11,6 +15,8 @@ export { STUDIO_ACCOUNT_WORKSPACE_ID };
 export const STUDIO_ACCOUNT_WORKSPACE_RENDERER = "StudioAccountWorkspace";
 export const STUDIO_CONNECTIONS_ID = "studio:connections";
 export const STUDIO_CONNECTIONS_RENDERER = "StudioConnections";
+export const STUDIO_CAPABILITIES_ID = "studio:capabilities";
+export const STUDIO_CAPABILITIES_RENDERER = "StudioCapabilities";
 
 const connections: StudioPrivateWorkspaceDescriptor = {
   id: STUDIO_CONNECTIONS_ID,
@@ -39,11 +45,15 @@ interface StudioPrivateWorkspaceDescriptor extends Omit<
 > {
   readonly section: "brain";
   readonly connections?: readonly (ConnectionId | "discord")[];
+  readonly capabilities?: readonly CapabilityId[];
   readonly id:
-    typeof STUDIO_ACCOUNT_WORKSPACE_ID | typeof STUDIO_CONNECTIONS_ID;
+    | typeof STUDIO_ACCOUNT_WORKSPACE_ID
+    | typeof STUDIO_CONNECTIONS_ID
+    | typeof STUDIO_CAPABILITIES_ID;
   readonly rendererName:
     | typeof STUDIO_ACCOUNT_WORKSPACE_RENDERER
-    | typeof STUDIO_CONNECTIONS_RENDERER;
+    | typeof STUDIO_CONNECTIONS_RENDERER
+    | typeof STUDIO_CAPABILITIES_RENDERER;
 }
 
 /**
@@ -75,9 +85,13 @@ export function studioConnections(
   ];
 }
 
+export function studioCapabilities(context: StudioContext): CapabilityId[] {
+  return capabilityIds.filter((id) => context.routeByRole(`capability-${id}`));
+}
 export function listBuiltInStudioWorkspaces(
   permissionLevel: UserPermissionLevel,
   available: readonly (ConnectionId | "discord")[] = [],
+  capabilities: readonly CapabilityId[] = [],
 ): StudioPrivateWorkspaceDescriptor[] {
   if (
     permissionRank[permissionLevel] <
@@ -99,6 +113,18 @@ export function listBuiltInStudioWorkspaces(
     },
     ...(available.length && permissionLevel === "admin"
       ? [{ ...connections, connections: available }]
+      : []),
+    ...(capabilities.length && permissionLevel === "admin"
+      ? [
+          {
+            ...connections,
+            id: STUDIO_CAPABILITIES_ID,
+            rendererName: STUDIO_CAPABILITIES_RENDERER,
+            label: "Capabilities",
+            priority: 41,
+            capabilities,
+          } satisfies StudioPrivateWorkspaceDescriptor,
+        ]
       : []),
   ];
 }

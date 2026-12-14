@@ -1382,6 +1382,10 @@ export type {
 
 // ============================================================================
 export { OwnerConnection, ownerRoutes } from "./internal/owner-connection";
+export {
+  ownerCapability,
+  type OwnerCapability,
+} from "./internal/owner-capability";
 
 // HTTP: the brain's origin and same-origin guards for browser routes
 // ============================================================================

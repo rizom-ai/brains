@@ -234,6 +234,9 @@ function writeBrainYaml(
   // invitation links instead.
   if (recipe !== "headless") {
     plugins["chat"] = { ownerDiscord: true, ownerSlack: true };
+    for (const id of ["topics", "faq", "conversation-memory"]) {
+      plugins[id] = { ...plugins[id], ownerAutomation: "enabled" };
+    }
     if (expansion.bundles?.includes("publishing")) {
       plugins["newsletter"] = { ...plugins["newsletter"], ownerDelivery: true };
       plugins["content-pipeline"] = {

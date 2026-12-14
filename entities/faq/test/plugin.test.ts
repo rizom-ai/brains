@@ -8,6 +8,7 @@ import { askedBeforeContract } from "@brains/contracts";
 import { createTestEntity } from "@brains/entity-service/test";
 import {
   createMockShell,
+  createMockAuthBackend,
   createPluginHarness,
   refuseEnqueues,
 } from "@brains/plugins/test";
@@ -88,6 +89,65 @@ describe("the faq package", () => {
   it("registers the faq entity type without tools", () => {
     expect(harness.getEntityService().getEntityTypes()).toContain("faq");
     expect(harness.getCapabilities().tools).toHaveLength(0);
+  });
+
+  it("only admits new public replies after the owner enables capture", async () => {
+    const brain = createPluginHarness({ encryptionKey: "z".repeat(32) });
+    brain
+      .getMockShell()
+      .getAuthRegistry()
+      .bindBackend(
+        createMockAuthBackend({
+          resolveSession: async () => ({
+            userId: "owner",
+            personId: "person",
+            displayName: "Admin",
+            status: "active",
+            permissionLevel: "admin",
+            role: "admin",
+            isAnchor: true,
+          }),
+        }),
+      );
+    const plugins = createFaqPlugins({ ownerAutomation: "paused" });
+    for (const plugin of plugins) await brain.installPlugin(plugin);
+    const post = plugins
+      .flatMap((p) => p.getWebRoutes?.() ?? [])
+      .find(
+        (r) =>
+          r.method === "POST" && r.path === "/api/capabilities/faq-capture",
+      );
+    if (!post) throw new Error("No delegated FAQ route");
+    const reply = async (messageId: string): Promise<void> => {
+      await brain.sendMessage(CONVERSATION_GUEST_MESSAGE_ADDED_CHANNEL, {
+        conversationId: "guest",
+        messageId,
+        role: "assistant",
+        position: 3,
+      });
+    };
+    await reply("paused");
+    const result = await post.handler(
+      new Request(`https://brain.test${post.path}`, {
+        method: "POST",
+        headers: {
+          origin: "https://brain.test",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ action: "enable", revision: 0 }),
+      }),
+      { remoteAddress: "127.0.0.1" },
+    );
+    expect(result.status).toBe(200);
+    await reply("enabled");
+    const jobs = await brain
+      .getMockShell()
+      .getJobQueueService()
+      .getActiveJobs();
+    expect(jobs.map((job) => JSON.parse(job.data))).toEqual([
+      expect.objectContaining({ messageId: "enabled" }),
+    ]);
+    await brain.reset();
   });
 
   it("queues a capture for a public reply with its position", async () => {

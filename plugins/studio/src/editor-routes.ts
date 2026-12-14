@@ -42,6 +42,7 @@ import { normalizeStudioBasePath } from "./studio-paths";
 import {
   listBuiltInStudioWorkspaces,
   studioConnections,
+  studioCapabilities,
 } from "./account-workspace";
 import {
   listBuiltInStudioChatWorkspaces,
@@ -1036,6 +1037,7 @@ async function handleListTypes(
     ...listBuiltInStudioWorkspaces(
       access.permissionLevel,
       studioConnections(context),
+      studioCapabilities(context),
     ),
     ...(await workspaceRegistry.listDescriptors(
       toStudioWorkspaceActor(access),

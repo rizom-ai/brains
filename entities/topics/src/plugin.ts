@@ -17,6 +17,9 @@ import {
   internalFullScope,
   serviceRuntime,
   withJobHandlers,
+  withWebRoutes,
+  ownerCapability,
+  type OwnerCapability,
   type ServiceRuntime,
   entitiesRestatedChannel,
 } from "@brains/sdk/internal/service-runtime";
@@ -113,6 +116,7 @@ function listenForSources(
   runtime: ServiceRuntime,
   context: TopicsContext,
   config: TopicsPluginConfig,
+  gate: OwnerCapability,
 ): void {
   for (const channel of [
     entityCreatedChannel,
@@ -126,7 +130,10 @@ function listenForSources(
     runtime.listen(
       channel,
       async ({ payload: change }) => {
-        if (!shouldProcessEntityType(context, config, change.entityType))
+        if (
+          !shouldProcessEntityType(context, config, change.entityType) ||
+          !(await gate.enabled())
+        )
           return;
         await runtime.retries.run(
           () =>
@@ -139,6 +146,7 @@ function listenForSources(
     );
   }
   runtime.listen(SYSTEM_CHANNELS.startupContentSettled, async () => {
+    if (!(await gate.enabled())) return;
     await runtime.retries.run(
       () => enqueueTopicExtraction(context),
       "queue a topic extraction",
@@ -155,16 +163,27 @@ function listenForSources(
  * Installed under the topics class's plugin id, so its templates, data
  * source, job, evals and runtime state keep their topics names.
  */
-export const topicsPackage: ServicePackageDefinition<
-  typeof topicsPluginConfigSchema
-> = withJobHandlers(
+const topicsService = withJobHandlers<
+  typeof topicsPluginConfigSchema,
+  OwnerCapability
+>(
   defineServicePlugin({
     id: "topics",
     config: topicsPluginConfigSchema,
     entities: [topic],
-    setup: async (setupContext): Promise<Record<never, never>> => {
+    setup: async (setupContext): Promise<OwnerCapability> => {
       const runtime = serviceRuntime(setupContext);
       const { config } = setupContext;
+      const gate = ownerCapability(runtime, {
+        id: "topic-extraction",
+        policy: config.ownerAutomation,
+        allowed: config.enableAutoExtraction,
+        scope: {
+          public: "Only public entries are considered.",
+          shared: "Public and shared entries are considered.",
+          restricted: "Sources can include restricted entries.",
+        }[config.extractionVisibility],
+      });
       const context = topicsContextOf(runtime);
       for (const [name, template] of Object.entries({
         extraction: topicExtractionTemplate,
@@ -189,7 +208,7 @@ export const topicsPackage: ServicePackageDefinition<
         );
       });
       if (config.enableAutoExtraction)
-        listenForSources(runtime, context, config);
+        listenForSources(runtime, context, config, gate);
 
       // What the brain's public work is about, for other plugins: for
       // example the site's subjects when a visitor's question is screened.
@@ -278,7 +297,7 @@ export const topicsPackage: ServicePackageDefinition<
             ),
           isEligibleSource: (entity: BaseEntity) =>
             isTopicSourceEligible(entity, config),
-          autoExtraction: config.enableAutoExtraction,
+          autoExtraction: gate.enabled,
           // Counted from extraction's votes, read as extraction reads them.
           countSources: async (sources) => {
             const [votes, aliases, promptVersion] = await Promise.all([
@@ -310,7 +329,7 @@ export const topicsPackage: ServicePackageDefinition<
         logger: runtime.logger,
         config,
       });
-      return {};
+      return gate;
     },
   }),
   (slotContext) =>
@@ -320,9 +339,16 @@ export const topicsPackage: ServicePackageDefinition<
             topicsContextOf(serviceRuntime(slotContext)),
             slotContext.config,
             serviceRuntime(slotContext).logger,
+            slotContext.state.enabled,
           ),
         ]
       : [],
+);
+export const topicsPackage: ServicePackageDefinition<
+  typeof topicsPluginConfigSchema
+> = withWebRoutes<typeof topicsPluginConfigSchema, OwnerCapability>(
+  topicsService,
+  ({ state }) => state.routes(),
 );
 
 export default topicsPackage;

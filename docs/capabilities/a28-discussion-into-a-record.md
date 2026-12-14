@@ -3,7 +3,7 @@ id: A28
 theme: Shared team memory
 title: Turn discussion into a record
 canDo: Have the brain pick up action items and decisions (and, if switched on, insights) from a team channel, with who said them, a notice with Undo, and later decisions marked as replacing earlier ones
-feature: "`conversation-memory` channel pickup (`action-item`, `decision`, `insight`)"
+feature: "`conversation-memory` channel pickup (`action-item`, `decision`, `insight`), optionally paused from Studio"
 packages:
   - "@brains/conversation-memory"
 bundles: [chat]
@@ -13,5 +13,5 @@ maturity:
     tag: Shipped
   - part: decisions, insights
     tag: Pilot
-checkedAt: 0.2.0-alpha.843
+checkedAt: 0.2.0-alpha.1010
 ---

@@ -33,7 +33,7 @@ export interface TopicDistributionOptions {
   ) => boolean;
   /** Whether extraction reads this source: its visibility and status. */
   isEligibleSource: (entity: BaseEntity) => boolean;
-  autoExtraction: boolean;
+  autoExtraction: () => Promise<boolean>;
   /** How many of these sources support each topic slug, from extraction's votes. */
   countSources: (
     sources: readonly CountedSource[],
@@ -122,7 +122,7 @@ export function createTopicDistributionReport(
         };
       }
 
-      const reason = options.autoExtraction
+      const reason = (await options.autoExtraction())
         ? "Topics have not been extracted yet; extraction runs in the background."
         : "Automatic topic extraction is off.";
       return {

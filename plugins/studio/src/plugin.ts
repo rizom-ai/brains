@@ -41,6 +41,7 @@ import { studioContextOf, type StudioContext } from "./studio-context";
 import {
   STUDIO_ACCOUNT_WORKSPACE_ID,
   STUDIO_CONNECTIONS_ID,
+  STUDIO_CAPABILITIES_ID,
 } from "./account-workspace";
 import {
   STUDIO_CHAT_ROUTE_PATH,
@@ -167,6 +168,7 @@ const studioService = defineServicePlugin({
       reservedIds: [
         STUDIO_ACCOUNT_WORKSPACE_ID,
         STUDIO_CONNECTIONS_ID,
+        STUDIO_CAPABILITIES_ID,
         STUDIO_CHAT_WORKSPACE_ID,
         STUDIO_OVERVIEW_WORKSPACE_ID,
         STUDIO_HISTORY_WORKSPACE_ID,

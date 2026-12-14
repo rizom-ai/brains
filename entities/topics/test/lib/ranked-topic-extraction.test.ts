@@ -159,7 +159,12 @@ function fixture(
     id = "job",
     signal = new AbortController().signal,
   ): Promise<TopicExtractionResult> =>
-    rankedTopicExtractionJob(context, config, createSilentLogger())
+    rankedTopicExtractionJob(
+      context,
+      config,
+      createSilentLogger(),
+      async () => true,
+    )
       .process({
         input: {},
         jobId: id,
@@ -799,6 +804,25 @@ describe("topic extraction lease", () => {
     expect(context.jobs.enqueue).not.toHaveBeenCalled();
   });
 
+  it("does not run an already queued extraction while paused", async () => {
+    const { context, leases } = setup();
+    const job = rankedTopicExtractionJob(
+      context,
+      topicsPluginConfigSchema.parse({}),
+      createSilentLogger(),
+      async () => false,
+    );
+    expect(
+      await job.process({
+        input: {},
+        jobId: "held",
+        progress: createMockProgressReporter(),
+        signal: new AbortController().signal,
+      }),
+    ).toEqual({ calls: 0, remaining: 0 });
+    expect(await leases.get("lease")).toBeNull();
+    expect(context.jobs.enqueue).not.toHaveBeenCalled();
+  });
   it("leaves a job woken during a run queued until that run ends", () => {
     // Claimed while the run holds the lease, it would defer the next run by
     // the held-lease delay instead of following the run as it ends.
@@ -806,6 +830,7 @@ describe("topic extraction lease", () => {
       setup().context,
       topicsPluginConfigSchema.parse({}),
       createSilentLogger(),
+      async () => true,
     );
     expect(handler.exclusive).toBe(true);
   });

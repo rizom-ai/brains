@@ -7,6 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { StudioApi } from "./api";
 import { StudioApiProvider } from "./studio-api-context";
 import StudioConnections from "./studio-connections";
+import StudioCapabilities from "./studio-capabilities";
 
 let dom: Window;
 let restore: RestoreGlobals;
@@ -35,6 +36,40 @@ afterEach(async () => {
   await dom.happyDOM.abort();
   dom.close();
   restore();
+});
+
+it("keeps operator-disabled and unmet capabilities read-only and skips absent capabilities", async () => {
+  const api = new StudioApi({
+    basePath: "/studio",
+    fetch: async (path): Promise<Response> =>
+      Response.json(
+        String(path).endsWith("faq-capture")
+          ? {
+              management: "operator",
+              revision: 0,
+              enabled: false,
+              scope: "Public only",
+            }
+          : {
+              management: "owner",
+              revision: 0,
+              enabled: false,
+              scope: "Shared spaces",
+              prerequisite: "No configured spaces",
+            },
+      ),
+  });
+  await act(async () =>
+    root.render(
+      <StudioApiProvider api={api}>
+        <StudioCapabilities ids={["faq-capture", "channel-pickup"]} />
+      </StudioApiProvider>,
+    ),
+  );
+  expect(document.body.textContent).toContain("Disabled by the operator");
+  expect(document.body.textContent).toContain("No configured spaces");
+  expect(document.body.textContent).not.toContain("Topic discovery");
+  expect(document.querySelector("button")).toBeNull();
 });
 
 const empty = {

@@ -40,6 +40,18 @@ export interface OwnerSetting<T> {
   ): Promise<OwnerSnapshot<T> | null>;
 }
 
+/** Distinguish the operator's initial non-secret policy from a setting whose key went missing. */
+export async function hasOwnerSetting(
+  state: Pick<IRuntimeStateNamespace, "scoped">,
+  id: string,
+): Promise<boolean> {
+  return (
+    (await state
+      .scoped({ namespace: "owner.settings", schema: envelope })
+      .get(id)) !== null
+  );
+}
+
 /** Private to first-party runtime slots; no ambient credentials or public SDK exports. */
 export type OpenOwnerSetting = <T>(
   id: string,
