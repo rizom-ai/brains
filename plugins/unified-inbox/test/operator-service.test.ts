@@ -11,7 +11,7 @@ import {
   InboxOperatorService,
   inboxActionOutcomeSchema,
   inboxDetailOutcomeSchema,
-  inboxListResultSchema,
+  inboxReadSchema,
   inboxWorkspaceQuerySchema,
 } from "../src";
 
@@ -66,35 +66,29 @@ function createService(input?: { rejectActor?: (actor: InboxActor) => void }): {
 }
 
 describe("InboxOperatorService", () => {
-  it("returns a bounded content-safe allowlist for headless consumers", async () => {
+  it("reads the Inbox for the agent with ids and actions, and no follow-ups", async () => {
     const fixture = createService();
-    const result = inboxListResultSchema.parse(
-      await fixture.service.list({
+    const result = inboxReadSchema.parse(
+      await fixture.service.read({
         sourceId: "mail-items",
         urgency: "high",
+        offset: 0,
         limit: 10,
       }),
     );
 
     expect(result.total).toBe(1);
-    expect(result.entries).toHaveLength(1);
-    expect(result.entries[0]).toMatchObject({
-      source: { sourceId: "mail-items", displayName: "Email Triage" },
-      item: {
-        title: "Time-sensitive work request",
-        summary: "A project contact asks for a decision this week.",
-        urgency: "high",
-        receivedAt,
-        contact: { label: "Sam Rivera · acme.io", personId: "prsn_sam" },
-      },
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]).toMatchObject({
+      sourceId: "mail-items",
+      title: "Time-sensitive work request",
+      summary: "A project contact asks for a decision this week.",
+      urgency: "high",
+      receivedAt,
+      contact: { label: "Sam Rivera · acme.io", personId: "prsn_sam" },
     });
-    expect(Object.keys(result.entries[0]?.item ?? {})).toEqual([
-      "title",
-      "summary",
-      "contact",
-      "receivedAt",
-      "urgency",
-    ]);
+    expect(Object.keys(result.items[0] ?? {})).not.toContain("followUps");
+    expect(result.items[0]?.itemId).toBeString();
     expect(result.errors).toEqual([]);
   });
 
@@ -254,17 +248,18 @@ describe("InboxOperatorService", () => {
       },
       { permissionLevel: "admin" },
     );
-    const headless = await service.list({
+    const headless = await service.read({
       sourceId: "mail-items",
       urgency: "high",
       facets: { category: "work", "needs-reply": "true" },
+      offset: 0,
       limit: 50,
     });
 
     expect(workspace.entries.map((entry) => entry.item.id)).toEqual([
       "mail-work",
     ]);
-    expect(headless.entries.map((entry) => entry.item.title)).toEqual([
+    expect(headless.items.map((item) => item.title)).toEqual([
       "Time-sensitive work request",
     ]);
     expect(workspace.total).toBe(1);
@@ -329,7 +324,7 @@ describe("InboxOperatorService", () => {
     );
 
     const snapshot = await service.workspace({}, { permissionLevel: "admin" });
-    const headless = await service.list({ limit: 10 });
+    const headless = await service.read({ offset: 0, limit: 10 });
 
     expect(snapshot.entries[0]?.followUps).toEqual([
       {
@@ -345,7 +340,8 @@ describe("InboxOperatorService", () => {
       },
     ]);
     expect(JSON.stringify(headless)).not.toContain("discuss-in-chat");
-    expect(JSON.stringify(headless)).not.toContain("mail-opaque");
+    expect(JSON.stringify(headless)).toContain('"itemId":"mail-opaque"');
+    expect(JSON.stringify(headless)).not.toContain("entityRef");
   });
 
   it("revalidates offered items and fixes private source-detail failures", async () => {

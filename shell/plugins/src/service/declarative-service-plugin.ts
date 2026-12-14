@@ -13,6 +13,7 @@ import {
   SDK_ERROR_MESSAGE_MAX_LENGTH,
   SdkError,
   jsonObjectSchema,
+  actorRefKey,
   toSdkError,
   type ActorRef,
   type JsonObject,
@@ -87,6 +88,13 @@ import type {
   OperatorCallScope,
   OperatorRunAs,
 } from "../operator/operator-context-runtime";
+import { createOperatorContext } from "../operator/operator-context-runtime";
+import type { OperatorCaller } from "../operator/operator-context-contract";
+import {
+  getReadLoader,
+  type AnyReadDefinition,
+  type BoundRead,
+} from "../operator/read-definition-contract";
 import type {
   AnyStudioWorkspaceDefinition,
   AnyDashboardWidgetDefinition,
@@ -705,8 +713,17 @@ class DeclarativeServicePlugin<
         this.withRuntime({ config: this.config, state }),
       ) ?? []
     ).map((tool) => this.toolAsWritten(tool));
+    const reads = (
+      this.definition.operations?.(
+        this.withRuntime({
+          config: this.config,
+          state,
+          accountSettings: this.definition.accountSettings,
+        }),
+      ) ?? []
+    ).map((binding) => this.readTool(binding));
     const names = new Set<string>();
-    for (const { name } of [...declared, ...asWritten]) {
+    for (const { name } of [...declared, ...asWritten, ...reads]) {
       if (names.has(name)) {
         throw new Error(
           `Service "${this.publicId}" defines tool "${name}" more than once`,
@@ -714,7 +731,7 @@ class DeclarativeServicePlugin<
       }
       names.add(name);
     }
-    this.tools = [...declared, ...asWritten];
+    this.tools = [...declared, ...asWritten, ...reads];
     return this.tools;
   }
 
@@ -1989,6 +2006,107 @@ class DeclarativeServicePlugin<
       },
     };
   }
+
+  /** A read the package declares, as the agent's tool, run as its caller. */
+  private readTool(
+    binding: BoundRead<
+      AnyReadDefinition,
+      z.output<TConfigSchema>,
+      TState,
+      TAccountSettings
+    >,
+  ): Tool {
+    const definition = binding.definition;
+    const load = getReadLoader(binding);
+    const name = `${this.publicId}_${definition.name}`;
+    return {
+      name,
+      description: definition.description,
+      inputSchema: definition.input.shape,
+      outputSchema: definition.output,
+      visibility: definition.permission,
+      sideEffects: "none",
+      handler: async (rawInput, toolContext): Promise<ToolResponse> => {
+        let stage: SdkErrorCode = "invalid_input";
+        try {
+          const signal = toolContext.signal ?? new AbortController().signal;
+          if (signal.aborted) throw new SdkError("cancelled");
+          const parsedInput = definition.input.safeParse(rawInput);
+          if (!parsedInput.success) {
+            throw new SdkError("invalid_input", {
+              cause: parsedInput.error,
+              publicMessage: formatZodIssues(parsedInput.error, {
+                maxLength: SDK_ERROR_MESSAGE_MAX_LENGTH,
+              }),
+            });
+          }
+          stage = "handler_failed";
+          const output = await this.toolContext.run(toolContext, () =>
+            this.calls.run(this.toolCall(toolContext), async () => {
+              const base = await createOperatorContext({
+                config: this.config,
+                state: this.requireState(),
+                ...(this.accountSettingsRegistration
+                  ? {
+                      accountSettingsRegistration:
+                        this.accountSettingsRegistration,
+                    }
+                  : {}),
+                provider: { caller: readCaller(toolContext), signal },
+                context: this.getContext(),
+                entities: this.entityAccess(),
+                accountSettings: this.accountSettingsWriter(),
+              });
+              return load({ ...base, input: parsedInput.data });
+            }),
+          );
+          stage = "invalid_response";
+          return { success: true, data: definition.output.parse(output) };
+        } catch (error) {
+          const failure = toSdkError(
+            error,
+            toolContext.signal?.aborted ? "cancelled" : stage,
+          ).toJSON();
+          this.logger.debug("Declared read failed", {
+            tool: name,
+            code: failure.code,
+            error: getErrorMessage(error),
+          });
+          return { success: false, error: failure.message, code: failure.code };
+        }
+      },
+    };
+  }
+}
+
+/**
+ * Who a read runs as: the tool's caller, a person by their account and a
+ * caller with none, such as a chat speaker, by the key the brain knows them by.
+ */
+function readCaller(toolContext: ToolContext): OperatorCaller {
+  const { actor, conversationId, channelId, channelName, interfaceType } =
+    toolContext;
+  return Object.freeze({
+    actor: Object.freeze({
+      id: actor.kind === "user" ? actor.userId : actorRefKey(actor),
+      ...(toolContext.displayName
+        ? { displayName: toolContext.displayName }
+        : {}),
+    }),
+    ref: actor,
+    permission: toolContext.userPermissionLevel ?? "public",
+    isAnchor: toolContext.isAnchor ?? false,
+    ...(conversationId && channelId
+      ? {
+          conversation: Object.freeze({
+            conversationId,
+            interfaceType,
+            channelId,
+            ...(channelName ? { channelName } : {}),
+          }),
+        }
+      : {}),
+  });
 }
 
 /** The corpus reads a map draws from, each bound on its own so no write rides along. */

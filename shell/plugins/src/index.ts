@@ -411,6 +411,8 @@ export {
   defineServicePlugin,
   defineTool,
   defineWorkspaceAction,
+  defineRead,
+  type ReadDefinition,
   type AccountSettingsDefinition,
   type AccountSettingsFieldDefinition,
   type AccountSettingsSecret,

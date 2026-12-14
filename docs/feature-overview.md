@@ -66,7 +66,7 @@ See [Content Management](./content-management.md) and the [Entity Types Referenc
 - outbound-capable A2A and agent-card construction;
 - saved and discovered agents and skills.
 
-A core-only brain is headless and private. It can call approved peers, but it serves no HTTP routes. Recurring-check failures stay open in its Inbox even without a notification channel, and its agent reads them through `workspace_read`.
+A core-only brain is headless and private. It can call approved peers, but it serves no HTTP routes. Recurring-check failures stay open in its Inbox even without a notification channel, and its agent reads them through `unified-inbox_list`.
 
 ## Media and automation
 

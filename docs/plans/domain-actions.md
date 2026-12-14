@@ -2,8 +2,8 @@
 
 ## Status
 
-**Proposed.** Nothing is built. It replaces `workspace_read` and `workspace_run` as the
-agent's way into a plugin's work.
+**In progress.** Phase 1, the Inbox read, is built on `inbox-read-tool`. It replaces
+`workspace_read` and `workspace_run` as the agent's way into a plugin's work.
 
 ## Problem
 
@@ -127,12 +127,13 @@ workspace stays reachable through `workspace_read` and `workspace_run`.
 
 ### Phase 1: the Inbox read
 
-- `defineRead` and the `operations` hook; the shell builds `<plugin id>_list`.
-- The Inbox declares its read; its Studio page `load` calls it and adds the selected
-  detail and follow-ups.
-- The Inbox leaves `workspace_read`'s list.
+- `defineRead` and the `operations` hook; the shell builds `<plugin id>_<name>` from each
+  read.
+- The Inbox declares its read, `unified-inbox_list`, over `InboxOperatorService.read`;
+  its Studio page reads through the same service and adds the selected detail and
+  follow-ups.
 - `list-inbox.yaml` expects `unified-inbox_list` and passes only when the reply names an item
-  seeded in the eval's brain; the headless app seeds one if it has none.
+  seeded in the eval's brain: the headless seed holds an agent sighting, Archive Atlas.
 
 Done when, on yeehaa.io, "What's in my Inbox?" answers from `unified-inbox_list` in ten of ten
 new conversations.
@@ -142,7 +143,8 @@ new conversations.
 - `defineAction`; the shell builds `<plugin id>_act` with the batch and prepared
   confirmation of the act flow.
 - The Inbox's source actions run through `unified-inbox_act`; its Studio buttons reference the
-  same action. The Inbox leaves `workspace_run`.
+  same action. The Inbox leaves `workspace_read` and `workspace_run`, and the Inbox
+  loader loses its `reading: "agent"` branches.
 - An eval closes two Inbox items in one confirmed run, and a read afterwards lists
   neither.
 

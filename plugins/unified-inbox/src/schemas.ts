@@ -1,6 +1,5 @@
 import type { InboxItem } from "@brains/sdk/entities";
 import {
-  inboxContactSchema,
   inboxFacetsSchema,
   inboxIdSchema,
   inboxItemDetailSchema,
@@ -53,27 +52,34 @@ export const inboxProjectionSchema: InboxProjectionSchema = z.strictObject({
   errors: z.array(inboxSourceErrorSchema).max(1_000),
 });
 
-type InboxListFilterSchema = z.ZodObject<
+type InboxReadInputSchema = z.ZodObject<
   {
     sourceId: z.ZodOptional<typeof inboxIdSchema>;
     urgency: z.ZodOptional<typeof inboxUrgencySchema>;
     facets: z.ZodOptional<typeof inboxFacetsSchema>;
+    offset: z.ZodDefault<z.ZodNumber>;
     limit: z.ZodDefault<z.ZodNumber>;
   },
   z.core.$strict
 >;
 
-export const inboxListFilterShape: InboxListFilterSchema["shape"] = {
-  sourceId: inboxIdSchema.optional(),
-  urgency: inboxUrgencySchema.optional(),
-  facets: inboxFacetsSchema.optional(),
-  limit: z.number().int().min(1).max(100).default(50),
-};
-
-export const inboxListFilterSchema: InboxListFilterSchema = z
-  .strictObject(inboxListFilterShape)
-  .superRefine((filter, context) => {
-    if (filter.facets !== undefined && filter.sourceId === undefined) {
+/** What the agent may narrow the Inbox read by. */
+export const inboxReadInputSchema: InboxReadInputSchema = z
+  .strictObject({
+    sourceId: inboxIdSchema
+      .optional()
+      .describe("Only this source's items, as sources lists them."),
+    urgency: inboxUrgencySchema.optional(),
+    facets: inboxFacetsSchema
+      .optional()
+      .describe(
+        "A source's own filters, as sources lists them; needs sourceId.",
+      ),
+    offset: z.number().int().min(0).max(10_000).default(0),
+    limit: z.number().int().min(1).max(100).default(20),
+  })
+  .superRefine((input, context) => {
+    if (input.facets !== undefined && input.sourceId === undefined) {
       context.addIssue({
         code: "custom",
         path: ["sourceId"],
@@ -82,48 +88,83 @@ export const inboxListFilterSchema: InboxListFilterSchema = z
     }
   });
 
-type InboxListItemSchema = z.ZodObject<
+const itemShape: typeof inboxItemSchema.shape = inboxItemSchema.shape;
+
+type InboxReadItemSchema = z.ZodObject<
   {
-    title: z.ZodString;
-    summary: z.ZodOptional<z.ZodString>;
-    contact: z.ZodOptional<typeof inboxContactSchema>;
-    receivedAt: z.ZodISODateTime;
-    urgency: typeof inboxUrgencySchema;
+    sourceId: typeof inboxIdSchema;
+    itemId: typeof inboxItemIdSchema;
+    title: typeof itemShape.title;
+    summary: typeof itemShape.summary;
+    contact: typeof itemShape.contact;
+    receivedAt: typeof itemShape.receivedAt;
+    urgency: typeof itemShape.urgency;
+    facets: typeof itemShape.facets;
+    actions: typeof itemShape.actions;
   },
   z.core.$strict
 >;
 
-export const inboxListItemSchema: InboxListItemSchema = z.strictObject({
-  title: z.string().trim().min(1).max(160),
-  summary: z.string().trim().min(1).max(1_000).optional(),
-  contact: inboxContactSchema.optional(),
-  receivedAt: z.iso.datetime(),
-  urgency: inboxUrgencySchema,
+/** An item as the agent reads it: who it came from, and how it is acted on. */
+export const inboxReadItemSchema: InboxReadItemSchema = z.strictObject({
+  sourceId: inboxIdSchema,
+  itemId: inboxItemIdSchema,
+  title: itemShape.title,
+  summary: itemShape.summary,
+  contact: itemShape.contact,
+  receivedAt: itemShape.receivedAt,
+  urgency: itemShape.urgency,
+  facets: itemShape.facets,
+  actions: itemShape.actions,
 });
 
-type InboxListEntrySchema = z.ZodObject<
-  { source: typeof inboxSourceMetadataSchema; item: InboxListItemSchema },
+type InboxReadSourceSchema = z.ZodObject<
+  {
+    sourceId: typeof inboxIdSchema;
+    displayName: typeof inboxSourceDescriptorSchema.shape.displayName;
+    facets: typeof inboxSourceDescriptorSchema.shape.facets;
+    open: z.ZodNumber;
+    high: z.ZodNumber;
+    available: z.ZodBoolean;
+  },
   z.core.$strict
 >;
 
-export const inboxListEntrySchema: InboxListEntrySchema = z.strictObject({
-  source: inboxSourceMetadataSchema,
-  item: inboxListItemSchema,
+export const inboxReadSourceSchema: InboxReadSourceSchema = z.strictObject({
+  sourceId: inboxIdSchema,
+  displayName: inboxSourceDescriptorSchema.shape.displayName,
+  facets: inboxSourceDescriptorSchema.shape.facets,
+  open: z.number().int().nonnegative(),
+  high: z.number().int().nonnegative(),
+  available: z.boolean(),
 });
 
-type InboxListResultSchema = z.ZodObject<
+type InboxReadSchema = z.ZodObject<
   {
-    entries: z.ZodArray<InboxListEntrySchema>;
+    summary: z.ZodObject<
+      { open: z.ZodNumber; high: z.ZodNumber },
+      z.core.$strict
+    >;
+    sources: z.ZodArray<InboxReadSourceSchema>;
+    items: z.ZodArray<InboxReadItemSchema>;
     errors: z.ZodArray<InboxSourceErrorSchema>;
     total: z.ZodNumber;
+    offset: z.ZodNumber;
   },
   z.core.$strict
 >;
 
-export const inboxListResultSchema: InboxListResultSchema = z.strictObject({
-  entries: z.array(inboxListEntrySchema).max(100),
+/** The Inbox as the agent reads it; never an item's original text. */
+export const inboxReadSchema: InboxReadSchema = z.strictObject({
+  summary: z.strictObject({
+    open: z.number().int().nonnegative(),
+    high: z.number().int().nonnegative(),
+  }),
+  sources: z.array(inboxReadSourceSchema).max(100),
+  items: z.array(inboxReadItemSchema).max(100),
   errors: z.array(inboxSourceErrorSchema).max(1_000),
   total: z.number().int().nonnegative(),
+  offset: z.number().int().nonnegative(),
 });
 
 /** Row identity for the workspace collection: one key the host can round-trip. */
@@ -241,10 +282,10 @@ export function normalizeInboxWorkspaceQuery(
   });
 }
 
-export function normalizeInboxListFilter(
-  filter: InboxListFilter,
+export function normalizeInboxReadInput(
+  filter: InboxReadInput,
   sources: readonly InboxSource[],
-): InboxListFilter {
+): InboxReadInput {
   const source = filter.sourceId
     ? sources.find((candidate) => candidate.sourceId === filter.sourceId)
     : undefined;
@@ -256,6 +297,7 @@ export function normalizeInboxListFilter(
     ...(filter.sourceId ? { sourceId: filter.sourceId } : {}),
     ...(filter.urgency ? { urgency: filter.urgency } : {}),
     ...(facets ? { facets } : {}),
+    offset: filter.offset,
     limit: filter.limit,
   };
 }
@@ -562,9 +604,9 @@ function isSafeSameOriginPath(value: string): boolean {
 export type InboxProjectionEntry = z.output<typeof inboxProjectionEntrySchema>;
 export type InboxSourceError = z.output<typeof inboxSourceErrorSchema>;
 export type InboxProjection = z.output<typeof inboxProjectionSchema>;
-export type InboxListFilter = z.output<typeof inboxListFilterSchema>;
-export type InboxListEntry = z.output<typeof inboxListEntrySchema>;
-export type InboxListResult = z.output<typeof inboxListResultSchema>;
+export type InboxReadInput = z.output<typeof inboxReadInputSchema>;
+export type InboxReadItem = z.output<typeof inboxReadItemSchema>;
+export type InboxRead = z.input<typeof inboxReadSchema>;
 export type InboxWorkspaceQuery = z.output<typeof inboxWorkspaceQuerySchema>;
 export type InboxWorkspaceEntry = z.output<typeof inboxWorkspaceEntrySchema>;
 export type InboxSourceAvailability = z.output<

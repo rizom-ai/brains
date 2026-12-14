@@ -49,6 +49,12 @@ export type {
   OperatorReading,
 } from "../operator/operator-context-contract";
 export { defineWorkspaceAction } from "../operator/workspace-action-definition-contract";
+export { defineRead } from "../operator/read-definition-contract";
+export type {
+  AnyReadDefinition,
+  BoundRead,
+  ReadDefinition,
+} from "../operator/read-definition-contract";
 export type {
   WorkspaceActionConfirmation,
   WorkspaceActionDefinition,
@@ -298,6 +304,7 @@ const serviceSlots: TwoStageSlots = {
     "routes",
     "dashboardWidgets",
     "studioWorkspaces",
+    "operations",
   ]),
 };
 

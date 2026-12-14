@@ -19,6 +19,7 @@ import {
   runInboxActionFor,
 } from "./operator-studio";
 import { InboxOperatorService } from "./operator-service";
+import { inboxRead } from "./inbox-read";
 
 const unifiedInboxConfigSchema: z.ZodObject<
   Record<never, never>,
@@ -99,6 +100,10 @@ const unifiedInboxPackage: ServicePackageDefinition<
           loadInboxWidget(operator, signal),
         ),
       ];
+    },
+    operations: (context) => {
+      const { operator } = context.state.services(serviceRuntime(context));
+      return [inboxRead.bind(context, ({ input }) => operator.read(input))];
     },
     studioWorkspaces: (context) => {
       const { operator } = context.state.services(serviceRuntime(context));
