@@ -1,11 +1,11 @@
 /**
  * Docs home script, served at /scripts/docs-home.js and loaded on every page;
- * it does nothing where the home's brain is not drawn. The page reads fully
- * without it; it adds:
+ * it measures the header and keeps overflowing code keyboard accessible.
+ * On the home page it also adds:
  *   1. The filaments from what you bring, through the brain, to where it
  *      shows up, drawn when the three columns sit side by side.
- *   2. Routes: pointing at, focusing or clicking a node lights its route in
- *      brass and shows its caption; clicking keeps it. The draft's route
+ *   2. Routes: pointing at, focusing or clicking a node lights its route
+ *      and shows its caption; clicking keeps it. The draft's route
  *      shows first.
  * With reduced motion the filaments appear at once.
  */
@@ -70,7 +70,55 @@
     ],
   };
 
+  // Markdown links use heading fragments, but the shared renderer strips IDs.
+  // Leave existing targets intact and number repeated headings in reading order.
+  function linkHeadings() {
+    document
+      .querySelectorAll(".docs-article__body :is(h2,h3,h4,h5,h6):not([id])")
+      .forEach(function (heading) {
+        var slug = heading.textContent
+          .trim()
+          .toLowerCase()
+          .replace(/[^\p{L}\p{N}\p{M}_\s-]/gu, "")
+          .replace(/\s+/g, "-");
+        if (!slug) return;
+        var id = slug;
+        var suffix = 0;
+        while (document.getElementById(id)) id = slug + "-" + ++suffix;
+        heading.id = id;
+      });
+  }
+
+  function measureHandbook() {
+    var bar = document.querySelector(".ds-bar");
+    var site = document.querySelector(".ds-site");
+    // Preserve any tabindex the author set. A font swap can change scrollWidth
+    // without changing the width that ResizeObserver sees.
+    var blocks = document.querySelectorAll(
+      ".docs-article__body pre:not([tabindex])",
+    );
+    function measure() {
+      if (site && bar)
+        site.style.setProperty("--ds-bar-height", bar.offsetHeight + "px");
+      blocks.forEach(function (block) {
+        if (block.scrollWidth > block.clientWidth) block.tabIndex = 0;
+        else block.removeAttribute("tabindex");
+      });
+    }
+    measure();
+    if (typeof ResizeObserver === "function") {
+      var observer = new ResizeObserver(measure);
+      if (bar) observer.observe(bar);
+      blocks.forEach(function (block) {
+        observer.observe(block);
+      });
+    }
+    if (document.fonts) document.fonts.ready.then(measure);
+  }
+
   function init() {
+    linkHeadings();
+    measureHandbook();
     var brain = document.getElementById("docs-home-brain");
     if (!brain) return;
 
@@ -212,12 +260,6 @@
         show(pinned);
       });
       item.addEventListener("click", pin);
-      item.addEventListener("keydown", function (event) {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          pin();
-        }
-      });
     });
 
     if (typeof ResizeObserver === "function") {

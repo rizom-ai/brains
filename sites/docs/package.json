@@ -25,6 +25,7 @@
     "react-dom": "^19.2.7"
   },
   "devDependencies": {
+    "@brains/brand-rizom": "workspace:*",
     "@brains/build-tools": "workspace:*",
     "@brains/eslint-config": "workspace:*",
     "@brains/site-composition": "workspace:*",

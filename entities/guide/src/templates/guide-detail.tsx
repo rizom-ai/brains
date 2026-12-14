@@ -303,8 +303,12 @@ const Stages = ({ stages }: { stages: GuideStage[] }): JSX.Element => (
       </div>
       <div className="guide-stages">
         <nav className="guide-rail" aria-label="Stages" data-guide-rail>
+          <i
+            className="guide-rail__fill"
+            data-guide-rail-fill
+            aria-hidden="true"
+          />
           <ol>
-            <i className="guide-rail__fill" data-guide-rail-fill />
             {stages.map((stage) => (
               <li data-guide-for={stage.id} key={stage.id}>
                 <a href={`#${stage.id}`}>

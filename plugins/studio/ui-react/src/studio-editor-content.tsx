@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { editorLayoutStyles as layout } from "./studio-editor-layout.styles";
+import { usePanelFocus } from "./use-panel-focus";
 import { editorContentStyles as content } from "./studio-editor-content.styles";
 import { type StudioEditorPresentation } from "./studio-type-navigation";
 
@@ -59,6 +60,12 @@ export function StudioEditorProperties({
   onCloseSheet?: (() => void) | undefined;
 }): ReactElement {
   const ref = useRef<HTMLDetailsElement>(null);
+  const inspector = useRef<HTMLElement>(null);
+  usePanelFocus(
+    sheet ? inspector : null,
+    "header button",
+    ".studio-details-toggle",
+  );
   useLayoutEffect(() => {
     // Open before child field effects try to focus a validation error.
     // Structured server validation must also reveal errors in collapsed fields.
@@ -85,6 +92,20 @@ export function StudioEditorProperties({
     );
   return (
     <aside
+      ref={inspector}
+      onKeyDown={(event) => {
+        if (
+          sheet &&
+          onCloseSheet &&
+          event.key === "Escape" &&
+          !event.defaultPrevented &&
+          !event.nativeEvent.isComposing
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          onCloseSheet();
+        }
+      }}
       data-studio-properties=""
       {...stylex.props(
         layout.colophon,

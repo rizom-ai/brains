@@ -97,6 +97,166 @@ describe("the shipped story script", () => {
     expect(reading()).toEqual({ stage: "0", current: "c0" });
   });
 
+  test("inline stories stage the page itself without a sticky figure", () => {
+    page({ viewport: 844, stages: 2, chapters: 3 });
+    tops = [0, 844, 1688];
+    const story = window.document.querySelector(".story");
+    story?.querySelector(".figure")?.remove();
+    story?.setAttribute("data-stages", "2");
+    run();
+    expect(story?.getAttribute("data-stage")).toBe("0");
+    scrollTo([-1500, -600, 180]);
+    expect(story?.getAttribute("data-stage")).toBe("1");
+    expect(reading().current).toBe("c2");
+    scrollTo([0, 844, 1688]);
+    expect(story?.getAttribute("data-stage")).toBe("0");
+  });
+
+  test("inline reading keeps keyboard focus clear of the navbar, not an invisible drawing", () => {
+    page({ viewport: 844, stages: 2, chapters: 2 });
+    tops = [0, 844];
+    const doc = window.document;
+    const chapter = doc.querySelector("#c0");
+    if (!chapter) throw new Error("Missing story");
+    doc.querySelector(".figure")?.remove();
+    doc.querySelector(".story")?.setAttribute("data-stages", "2");
+    chapter.innerHTML =
+      '<div class="bar"></div><input type="radio" id="pick"><label for="pick">Read</label>';
+    Object.assign(doc.querySelector(".bar") ?? {}, {
+      getBoundingClientRect: () => ({ height: 65, bottom: 65 }),
+    });
+    const input = doc.querySelector("input");
+    if (!input) throw new Error("Missing control");
+    const scrolls: string[] = [];
+    Object.assign(input, {
+      matches: (selector: string) => selector === ":focus-visible",
+    });
+    Object.assign(doc.querySelector("label") ?? {}, {
+      getBoundingClientRect: () => ({
+        top: 110 + (tops[0] ?? 0),
+        bottom: 154 + (tops[0] ?? 0),
+      }),
+      scrollIntoView: ({ block }: { block: string }) => scrolls.push(block),
+    });
+    run();
+    input.dispatchEvent(new window.Event("focusin", { bubbles: true }));
+    expect(scrolls).toEqual([]);
+    scrollTo([-80, 764]);
+    input.dispatchEvent(new window.Event("focusin", { bubbles: true }));
+    expect(scrolls).toEqual(["center"]);
+  });
+
+  test("reveals the start of a tall article link under a stacked drawing", () => {
+    page({ viewport: 568, stages: 2, chapters: 2, strip: 265 });
+    tops = [-200, 215];
+    const link = window.document.createElement("a");
+    window.document.querySelector("#c1")?.append(link);
+    const scrolls: string[] = [];
+    Object.assign(link, {
+      matches: (selector: string) => selector === ":focus-visible",
+      getBoundingClientRect: () => ({ top: 232, bottom: 560 }),
+      scrollIntoView: ({ block }: { block: string }) => scrolls.push(block),
+    });
+    run();
+    link.dispatchEvent(new window.Event("focusin", { bubbles: true }));
+    expect(scrolls).toEqual(["start"]);
+  });
+
+  test("selecting a reply replays the message without moving a visible exchange", () => {
+    page({ viewport: 844, stages: 1, chapters: 1 });
+    tops = [0];
+    const chapter = window.document.querySelector("#c0");
+    if (!chapter) throw new Error("Missing chapter");
+    chapter.innerHTML =
+      '<fieldset class="exchange"><input type="radio" name="m" checked><input type="radio" name="m"></fieldset>';
+    const exchange = chapter.querySelector("fieldset");
+    const reply = chapter.querySelectorAll("input")[1];
+    if (!exchange || !reply) throw new Error("Missing turn");
+    const scrolls: string[] = [];
+    Object.assign(exchange, {
+      getBoundingClientRect: () => ({ top: 80, bottom: 520, height: 440 }),
+      scrollIntoView: ({ block }: { block: string }) => scrolls.push(block),
+    });
+    run();
+    reply.click();
+    expect(exchange.classList.contains("replaying")).toBe(true);
+    expect(scrolls).toEqual([]);
+  });
+
+  test("Studio reveals the selected capture only when it is below the fold", () => {
+    page({ viewport: 640, stages: 1, chapters: 1 });
+    tops = [0];
+    const chapter = window.document.querySelector("#c0");
+    if (!chapter) throw new Error("Missing chapter");
+    chapter.innerHTML =
+      '<fieldset class="studio-review"><input type="radio" name="demo"><input type="radio" name="demo"></fieldset>';
+    const review = chapter.querySelector("fieldset");
+    if (!review) throw new Error("Missing Studio");
+    const scrolls: string[] = [];
+    Object.assign(review, {
+      getBoundingClientRect: () => ({ top: 80, bottom: 760 + (tops[0] ?? 0) }),
+      scrollIntoView: ({ block }: { block: string }) => scrolls.push(block),
+    });
+    run();
+    review.querySelectorAll("input")[0]?.click();
+    expect(scrolls).toEqual(["start"]);
+    scrollTo([-200]);
+    review.querySelectorAll("input")[1]?.click();
+    expect(scrolls).toEqual(["start"]);
+  });
+
+  test("reads at the visible strip edge in both directions, never at a reserved margin", () => {
+    page({ viewport: 844, stages: 2, chapters: 2, strip: 310 });
+    tops = [0, 312];
+    const figure = window.document.querySelector(".figure");
+    if (!figure) throw new Error("Missing figure");
+    figure.setAttribute("style", "--strip: 1; margin-bottom: 20px");
+    run();
+    expect(reading()).toEqual({ stage: "0", current: "c0" });
+    scrollTo([-1, 311]);
+    expect(reading()).toEqual({ stage: "1", current: "c1" });
+    scrollTo([0, 312]);
+    expect(reading()).toEqual({ stage: "0", current: "c0" });
+  });
+
+  test("keeps reading after the last illustrated chapter and restores the strip on reversal", () => {
+    page({ viewport: 800, stages: 2, chapters: 4, strip: 290 });
+    tops = [0, 300, 900, 1400];
+    const figure = window.document.querySelector(".figure");
+    Object.assign(figure ?? {}, {
+      getBoundingClientRect: () => ({ bottom: Math.min(290, tops[2] ?? 0) }),
+    });
+    run();
+    expect(reading()).toEqual({ stage: "0", current: "c0" });
+    scrollTo([-850, -550, 50, 550]);
+    expect(reading()).toEqual({ stage: "1", current: "c2" });
+    scrollTo([-1310, -1010, -410, 90]);
+    expect(reading()).toEqual({ stage: "1", current: "c3" });
+    scrollTo([0, 300, 900, 1400]);
+    expect(reading()).toEqual({ stage: "0", current: "c0" });
+  });
+
+  test("an initially open exchange does not steal scroll; opening behind the strip clears it", () => {
+    page({ viewport: 844, stages: 2, chapters: 2, strip: 340 });
+    tops = [0, 800];
+    const note = window.document.createElement("details");
+    note.className = "excerpt";
+    note.innerHTML = "<summary>Question</summary>";
+    note.open = true;
+    const scrolls: string[] = [];
+    Object.assign(note, {
+      getBoundingClientRect: () => ({ top: 312 }),
+      scrollIntoView: ({ block }: { block: string }) => scrolls.push(block),
+    });
+    window.document.querySelector("#c1")?.append(note);
+    run();
+    note.dispatchEvent(new window.Event("toggle"));
+    expect(scrolls).toEqual([]);
+    scrollTo([-500, 300]);
+    note.dispatchEvent(new window.Event("toggle"));
+    expect(scrolls).toEqual(["start"]);
+  });
+
   test("holds the last stage when a page has more chapters than stages", () => {
     page({ viewport: 1000, stages: 2, chapters: 4 });
     tops = [0, 800, 1600, 2400];

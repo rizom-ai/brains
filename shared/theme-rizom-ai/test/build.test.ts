@@ -42,7 +42,8 @@ describe("dist build", () => {
     const distSource = await Bun.file(distPath).text();
     // Own CSS inlined; base composed via the published dependency.
     expect(distSource).toContain('from "@rizom/theme-default"');
-    expect(distSource).toContain("myc-root");
+    expect(distSource).toContain("palette-rizom-vermilion");
+    expect(distSource).not.toContain('from "@brains/brand-rizom"');
   });
 });
 
@@ -55,7 +56,10 @@ describe("the default stage", () => {
     expect(themeCSSOnly).toContain(".paperstage:not([data-stage]) {");
     expect(themeCSSOnly).toContain("--ps-accent: #d4af37;");
     expect(themeCSSOnly).not.toContain('[data-stage="rizom"]');
-    // theme.css imports Fraunces once; the default stage adds no second import.
-    expect(themeCSSOnly.split("family=Fraunces").length - 1).toBe(1);
+    // Existing explicitly dressed stages remain independent documents. The
+    // site itself loads only its new font register, not the stage's old one.
+    expect(themeCSSOnly.match(/@font-face\s*\{/g)).toHaveLength(5);
+    expect(themeCSSOnly).toContain("SIL OPEN FONT LICENSE");
+    expect(themeCSSOnly).not.toContain("@import");
   });
 });

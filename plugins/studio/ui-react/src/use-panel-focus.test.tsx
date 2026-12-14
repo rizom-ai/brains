@@ -5,6 +5,7 @@ import { Window } from "happy-dom";
 import { act, useRef, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { usePanelFocus } from "./use-panel-focus";
+import { StudioEditorProperties } from "./studio-editor-content";
 
 let windowInstance: Window;
 let restoreGlobals: RestoreGlobals;
@@ -15,6 +16,7 @@ beforeEach(() => {
   restoreGlobals = installDomGlobals(windowInstance, {
     HTMLElement: windowInstance.HTMLElement,
     MutationObserver: windowInstance.MutationObserver,
+    KeyboardEvent: windowInstance.KeyboardEvent,
   });
   root = createRoot(document.body.appendChild(document.createElement("div")));
 });
@@ -63,6 +65,46 @@ test("an opened panel takes focus to its input, and gives it back when it closes
   // Closing from inside the panel: focus would otherwise fall to the page.
   document.querySelector<HTMLElement>("aside button")?.focus();
   await act(async () => root.render(<Page open={false} />));
+  expect(document.activeElement).toBe(opener);
+});
+
+test("Details takes focus only as a sheet, respects inner controls and restores the trigger", async () => {
+  let closes = 0;
+  const render = (sheet: boolean): ReactElement => (
+    <>
+      <button className="studio-details-toggle" type="button">
+        Details
+      </button>
+      <StudioEditorProperties
+        presentation="split"
+        reveal={false}
+        sheet={sheet}
+        onCloseSheet={() => {
+          closes++;
+        }}
+      >
+        <input onKeyDown={(event) => event.preventDefault()} />
+      </StudioEditorProperties>
+    </>
+  );
+  await act(async () => root.render(render(false)));
+  const opener = document.querySelector<HTMLButtonElement>(
+    ".studio-details-toggle",
+  );
+  opener?.focus();
+  await act(async () => root.render(render(true)));
+  expect(document.activeElement?.textContent).toBe("Done");
+  const escape = (): KeyboardEvent =>
+    new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      cancelable: true,
+    });
+  document.querySelector("input")?.dispatchEvent(escape());
+  expect(closes).toBe(0);
+  document.activeElement?.dispatchEvent(escape());
+  expect(closes).toBe(1);
+  await act(async () => root.render(render(false)));
   expect(document.activeElement).toBe(opener);
 });
 

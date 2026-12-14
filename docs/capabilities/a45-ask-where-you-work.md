@@ -3,7 +3,7 @@ id: A45
 theme: Find answers and ask questions
 title: Ask where you work
 canDo: "Ask about what is open in front of them: in Studio (side panel, ⌘K, a text selection, a Memory search), in Obsidian or in Neovim"
-feature: Studio Ask panel, ⌘K for Trusted members; Rizom Brain plugins for Obsidian and Neovim
+feature: Studio Ask panel and selection actions, ⌘K for Trusted members; Obsidian and Neovim plugins
 packages:
   - "@brains/studio"
   - "@brains/obsidian-plugin"

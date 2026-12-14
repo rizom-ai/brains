@@ -1,5 +1,6 @@
 import { createRizomSite, type SitePackage } from "./rizom";
 import { AiLayout, aiLayoutCopy } from "./layout";
+import navigationStyles from "./navigation.css" with { type: "text" };
 import { chromeSections } from "./chrome-words";
 import { livingMemorySections } from "./living-memory";
 import { brainSections } from "./brain";
@@ -28,6 +29,7 @@ export const rizomAiSite: SitePackage = createRizomSite({
   // The story pages draw their own organisms (see ./story). The theme's
   // room accents key off data-room, set by the layout.
   layout: AiLayout,
+  themeOverride: navigationStyles,
   routes: aiRoutes,
   organisms: [brainOrganism, foundationOrganism],
   // rizom.ai is the authority for the ATProto lexicons and serves them; the

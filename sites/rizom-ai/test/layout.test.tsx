@@ -31,19 +31,24 @@ function bar(html: string): string {
 }
 
 describe("the one bar", () => {
-  test("carries the docs, the Ask room, the writing, the events and the Foundation, one call to action and the theme toggle", () => {
+  test("leads with the Brain, keeps Docs as a utility and offers one menu on phones", () => {
     const html = bar(renderChrome("/"));
-    const nav = html.slice(html.indexOf('aria-label="Site"'));
+    expect(html).toContain('popover="auto"');
+    expect(html).toContain('popoverTarget="site-menu"');
+    expect(html.match(/id="themeToggle"/g)).toHaveLength(1);
+    const nav = html.slice(
+      html.indexOf('aria-label="Site"'),
+      html.indexOf("</nav>"),
+    );
     expect(
-      [...nav.matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)]
-        .map((m) => `${m[2]} ${m[1]}`)
-        .slice(0, 5),
+      [...nav.matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map(
+        (m) => `${m[2]} ${m[1]}`,
+      ),
     ).toEqual([
-      "Docs https://docs.rizom.ai",
-      "Ask /ask",
-      "Writing /writing",
-      "Events /events",
+      "The Brain /",
       "Foundation /foundation",
+      "Writing /writing",
+      "Docs https://docs.rizom.ai",
     ]);
     // The code is in the footer, not the bar.
     expect(html).not.toContain("github.com");
@@ -59,7 +64,21 @@ describe("the one bar", () => {
     const writing = bar(renderChrome("/writing/an-essay"));
     expect(writing).toMatch(/href="\/writing"[^>]*aria-current="page"/);
     expect(writing.match(/aria-current="page"/g)).toHaveLength(1);
-    expect(bar(renderChrome("/"))).not.toContain('aria-current="page"');
+    expect(bar(renderChrome("/"))).toMatch(
+      /href="\/"[^>]*aria-current="page">The Brain/,
+    );
+    expect(bar(renderChrome("/events"))).not.toContain('aria-current="page"');
+  });
+
+  test("generated essays and talks keep the Writing section and a way back", () => {
+    for (const path of ["/essays", "/essays/one", "/talks/keynote"]) {
+      const html = renderChrome(path);
+      expect(bar(html)).toMatch(/href="\/writing"[^>]*aria-current="location"/);
+      expect(html).toContain('data-room="foundation"');
+      expect(html).toContain('href="/styles/writing.css"');
+      expect(html).toContain('class="archive-return"><a href="/writing">');
+    }
+    expect(renderChrome("/talkshow")).not.toContain('class="archive-return"');
   });
 
   test("has no strip above it: rizom.ai is the Foundation's own site", () => {
@@ -74,14 +93,26 @@ describe("the one bar", () => {
 });
 
 describe("the story shell", () => {
-  test("tells the homepage as the Brain story beside its drawing, with the reading thread", () => {
+  test("the homepage stages its reading thread without a second, sticky drawing", () => {
     const html = renderChrome("/");
-    expect(html).toContain('class="story"');
+    expect(html).not.toContain("<figure");
     expect(html).toContain('class="chapters"');
-    expect(html).toContain('class="figure brain-org" data-stage="0"');
+    expect(html).toContain(
+      'class="story brain-org" data-stage="0" data-stages="8"',
+    );
     expect(html).toContain('class="rail"');
     expect(html).toContain('href="/styles/story.css"');
-    expect(html).not.toContain("living-org");
+    expect(html).not.toContain('class="platform"');
+    expect(html).not.toContain('src="/platform.js"');
+    expect(html).not.toContain('href="/styles/platform.css"');
+  });
+
+  test("the brand is a named link with decorative, self-contained SVG masters", () => {
+    const html = bar(renderChrome("/"));
+    expect(html).toContain('src="/brand/wordmark.svg"');
+    expect(html).toContain('src="/brand/wordmark-inverse.svg"');
+    expect(html.match(/alt=""/g)).toHaveLength(2);
+    expect(html).toContain('aria-label="rizom.ai"');
   });
 
   test("tells /ask as a story around the Ask room, with no figure of its own", () => {
@@ -101,6 +132,7 @@ describe("the story shell", () => {
     const html = renderChrome("/writing");
     expect(html).not.toContain('class="story"');
     expect(html).not.toContain('class="rail"');
+    expect(html).not.toContain('src="/platform.js"');
   });
 
   test("the footer has rizom.ai's two columns, the platform's and the Foundation's", () => {
