@@ -306,7 +306,7 @@ type InboxWorkspaceEntrySchema = z.ZodObject<
     item: typeof inboxWorkspaceItemSchema;
     detailAvailable: z.ZodBoolean;
     contactHref: z.ZodOptional<typeof inboxContactHrefSchema>;
-    followUps: z.ZodArray<typeof resolvedInboxFollowUpSchema>;
+    followUps: z.ZodOptional<z.ZodArray<typeof resolvedInboxFollowUpSchema>>;
     memory: z.ZodOptional<typeof inboxMemoryPlaceSchema>;
   },
   z.core.$strict
@@ -318,7 +318,8 @@ export const inboxWorkspaceEntrySchema: InboxWorkspaceEntrySchema =
     item: inboxWorkspaceItemSchema,
     detailAvailable: z.boolean(),
     contactHref: inboxContactHrefSchema.optional(),
-    followUps: z.array(resolvedInboxFollowUpSchema).max(100),
+    // Absent when the agent reads: each follow-up opens a Studio page.
+    followUps: z.array(resolvedInboxFollowUpSchema).max(100).optional(),
     memory: inboxMemoryPlaceSchema.optional(),
   });
 
