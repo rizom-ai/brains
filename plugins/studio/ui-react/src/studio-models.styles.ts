@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-const phone = "@media (max-width: 540px)";
+const phone = "@media (max-width: 640px)";
 type Name =
   | "task"
   | "title"
