@@ -585,6 +585,16 @@ export function createMockEntityService(
     restateEntity: async () => null,
     rewriteStoredForms: async () => ({ rewritten: 0, restated: [] }),
     isIndexReady: (): boolean => true,
+    getIndexReadinessStatus: async () => ({
+      ready: true,
+      degraded: false,
+      activeEmbeddingJobs: 0,
+      missingEmbeddings: 0,
+      staleEmbeddings: 0,
+      failedEmbeddings: 0,
+      embeddableEntities: 0,
+      embeddedEntities: 0,
+    }),
     awaitIndexReady: async () => ({
       ready: true,
       degraded: false,

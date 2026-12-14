@@ -287,10 +287,15 @@ export class AIService implements IAIService {
     return { ...this.config };
   }
 
+  private get imageAccessDisabled(): boolean {
+    return !!this.config.disableDefaultImageModel && !this.config.imageModel;
+  }
+
   /**
    * Check if image generation is available
    */
   public canGenerateImages(): boolean {
+    if (this.imageAccessDisabled) return false;
     return canGenerateImages(this.providers, this.config.imageModel);
   }
 
@@ -301,6 +306,8 @@ export class AIService implements IAIService {
     prompt: string,
     options?: ImageGenerationOptions,
   ): Promise<ImageGenerationResult> {
+    if (this.imageAccessDisabled)
+      throw new Error("Select an image model first");
     return generateImageResult(
       prompt,
       this.config.imageModel,
@@ -312,6 +319,7 @@ export class AIService implements IAIService {
 
   /** Whether the image model can redraw an image it is given. */
   public canEditImages(): boolean {
+    if (this.imageAccessDisabled) return false;
     return canEditImages(this.providers, this.config.imageModel);
   }
 
@@ -321,6 +329,8 @@ export class AIService implements IAIService {
     prompt: string,
     options?: ImageEditOptions,
   ): Promise<ImageGenerationResult> {
+    if (this.imageAccessDisabled)
+      throw new Error("Select an image model first");
     return editImageResult(
       image,
       prompt,

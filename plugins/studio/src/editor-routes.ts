@@ -1038,6 +1038,7 @@ async function handleListTypes(
       access.permissionLevel,
       studioConnections(context),
       studioCapabilities(context),
+      context.ownerSurfaces().some((surface) => surface.kind === "models"),
     ),
     ...(await workspaceRegistry.listDescriptors(
       toStudioWorkspaceActor(access),

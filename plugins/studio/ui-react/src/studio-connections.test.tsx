@@ -9,6 +9,7 @@ import { StudioApi } from "./api";
 import { StudioApiProvider } from "./studio-api-context";
 import StudioConnections from "./studio-connections";
 import StudioCapabilities from "./studio-capabilities";
+import StudioModels from "./studio-models";
 
 let dom: Window;
 let restore: RestoreGlobals;
@@ -23,6 +24,9 @@ beforeEach(() => {
     HTMLInputElement: dom.HTMLInputElement,
     HTMLFormElement: dom.HTMLFormElement,
     ResizeObserver: dom.ResizeObserver,
+    MutationObserver: dom.MutationObserver,
+    CustomEvent: dom.CustomEvent,
+    NodeFilter: dom.NodeFilter,
     getComputedStyle: dom.getComputedStyle.bind(dom),
     Event: dom.Event,
     SubmitEvent: dom.SubmitEvent,
@@ -77,6 +81,93 @@ it("groups plugin-defined capabilities and keeps prerequisites and operator limi
   expect(document.body.textContent).toContain("Disabled by the operator");
   expect(document.body.textContent).toContain("No configured spaces");
   expect(document.querySelector("button")).toBeNull();
+});
+
+it("reviews the exact rebuild target before saving and keeps a conflict from replaying", async () => {
+  const writes: RequestInit[] = [];
+  const target = "local:nomic-embed-text:v1.5";
+  const api = new StudioApi({
+    basePath: "/studio",
+    fetch: async (path, init): Promise<Response> => {
+      if (String(path) !== "/api/owner/models")
+        throw new Error("Unexpected route");
+      if (init?.method === "POST") {
+        writes.push(init);
+        return new Response("sensitive detail", { status: 409 });
+      }
+      return Response.json({
+        revision: 7,
+        writable: true,
+        pending: false,
+        choices: {},
+        providers: [
+          { id: "local", label: "Local runtime", access: "operator" },
+        ],
+        index: {
+          ready: true,
+          embeddedEntities: 17,
+          embeddableEntities: 17,
+          failedEmbeddings: 0,
+        },
+        roles: [
+          {
+            role: "model",
+            running: "local:demo",
+            fallback: "local:demo",
+            options: [],
+          },
+          {
+            role: "embeddingModel",
+            running: "local:embeddinggemma-2:270m",
+            fallback: "local:embeddinggemma-2:270m",
+            options: [
+              { id: target },
+              {
+                id: "openai:text-embedding-3-small",
+                unavailable: "Connect OpenAI first",
+              },
+            ],
+          },
+        ],
+      });
+    },
+  });
+  await act(async () =>
+    root.render(
+      <StudioApiProvider api={api}>
+        <StudioModels
+          openConnections={() => {
+            throw new Error("Unexpected navigation");
+          }}
+        />
+      </StudioApiProvider>,
+    ),
+  );
+  expect(document.body.textContent).toContain("17 of 17 items indexed");
+  const selector = document.querySelector("select");
+  if (!selector) throw new Error("Missing model picker");
+  expect(selector.options[2]?.disabled).toBe(true);
+  await act(async () => {
+    selector.value = target;
+    selector.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  await click("Review changes");
+  expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain(
+    "17 items",
+  );
+  await click("Cancel");
+  expect(writes).toHaveLength(0);
+  await click("Review changes");
+  await click("Save and rebuild on restart");
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toMatchObject({ mode: "same-origin", redirect: "error" });
+  expect(JSON.parse(String(writes[0]?.body))).toEqual({
+    revision: 7,
+    choices: { embeddingModel: target },
+    confirmRebuild: target,
+  });
+  expect(document.body.textContent).toContain("Settings changed");
+  expect(document.body.textContent).not.toContain("sensitive detail");
 });
 
 // Deliberately not a provider built into this Brain.

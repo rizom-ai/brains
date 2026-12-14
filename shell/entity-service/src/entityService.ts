@@ -1007,7 +1007,7 @@ export class EntityService implements IEntityService {
     return exit.value;
   }
 
-  private async getIndexReadinessStatus(): Promise<IndexReadinessStatus> {
+  public async getIndexReadinessStatus(): Promise<IndexReadinessStatus> {
     const [activeJobs, stats] = await Promise.all([
       this.jobQueueService.getActiveJobs([SHELL_CHANNELS.embedding]),
       this.entityMutations.getEmbeddingIndexStats(),

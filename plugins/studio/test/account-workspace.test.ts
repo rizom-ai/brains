@@ -53,6 +53,15 @@ describe("Studio Account workspace declaration", () => {
       );
     expect(destinations("admin", true)).toContain("studio:connections");
     expect(
+      listBuiltInStudioWorkspaces("admin", [], [], true).map((item) => item.id),
+    ).toContain("studio:models");
+    expect(
+      listBuiltInStudioWorkspaces("trusted", [], [], true).map(
+        (item) => item.id,
+      ),
+    ).not.toContain("studio:models");
+    expect(destinations("admin", true)).not.toContain("studio:models");
+    expect(
       listBuiltInStudioWorkspaces("admin", [connection]).at(-1)?.connections,
     ).toEqual([connection]);
     expect(destinations("admin", false)).not.toContain("studio:connections");

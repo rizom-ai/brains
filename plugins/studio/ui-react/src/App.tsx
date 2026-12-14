@@ -59,6 +59,8 @@ import {
   STUDIO_ACCOUNT_WORKSPACE_ID,
   STUDIO_CONNECTIONS_RENDERER,
   STUDIO_CAPABILITIES_RENDERER,
+  STUDIO_MODELS_RENDERER,
+  STUDIO_CONNECTIONS_ID,
 } from "../../src/account-workspace";
 import {
   STUDIO_CHAT_ROUTE_PATH,
@@ -115,6 +117,7 @@ const LazyAccountApp = lazy(() =>
 );
 
 const LazyConnections = lazy(() => import("./studio-connections"));
+const LazyModels = lazy(() => import("./studio-models"));
 const LazyCapabilities = lazy(() => import("./studio-capabilities"));
 const LazyStudioChatWorkspace = lazy(() =>
   loadStudioWorkspace(
@@ -592,7 +595,11 @@ export function App(): ReactElement {
     activeWorkspace?.rendererName === STUDIO_CONNECTIONS_RENDERER;
   const capabilities =
     activeWorkspace?.rendererName === STUDIO_CAPABILITIES_RENDERER;
-  if ((activeAccount || connections || capabilities) && activeWorkspace) {
+  const models = activeWorkspace?.rendererName === STUDIO_MODELS_RENDERER;
+  if (
+    (activeAccount || connections || capabilities || models) &&
+    activeWorkspace
+  ) {
     const accountPath = studioWorkspacePath(
       studioBasePath,
       STUDIO_ACCOUNT_WORKSPACE_ID,
@@ -611,11 +618,17 @@ export function App(): ReactElement {
           <Suspense
             fallback={
               <StudioStatus>
-                {connections ? "Opening connections…" : "Opening your account…"}
+                {activeAccount
+                  ? "Opening your account…"
+                  : `Opening ${activeWorkspace.label}…`}
               </StudioStatus>
             }
           >
-            {capabilities ? (
+            {models ? (
+              <LazyModels
+                openConnections={() => selectWorkspace(STUDIO_CONNECTIONS_ID)}
+              />
+            ) : capabilities ? (
               <LazyCapabilities types={activeWorkspace.capabilities ?? []} />
             ) : connections ? (
               <LazyConnections types={activeWorkspace.connections ?? []} />

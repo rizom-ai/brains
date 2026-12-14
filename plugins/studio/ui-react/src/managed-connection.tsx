@@ -143,7 +143,9 @@ export function ManagedConnection({
               ? `${title} resumed.`
               : instance?.state === "paused"
                 ? `${title} saved. Still paused.`
-                : `${title} saved. Check delivery separately.`;
+                : type.afterChange
+                  ? `${title} saved.`
+                  : `${title} saved. Check delivery separately.`;
       onSaved(next, [message, type.afterChange].filter(Boolean).join(" "));
     } catch {
       // A write may have committed. Never retry or render an untrusted provider response.
@@ -412,7 +414,7 @@ export function ManagedConnection({
           {error}
         </p>
       )}
-      {instance && !review && (
+      {instance && !review && !view.inUse && (
         <div className={css("", styles.actions)}>
           {!policyBlocked && (
             <Button

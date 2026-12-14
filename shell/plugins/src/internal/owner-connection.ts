@@ -21,6 +21,7 @@ import type {
   RegisteredWebRoute,
   WebRouteHandler,
 } from "../types/web-routes";
+import { modelsPath } from "@brains/contracts/owner-models";
 import { capabilityPath } from "@brains/contracts/owner-capability";
 import type { OpenOwnerSetting, OwnerSnapshot } from "./owner-setting";
 
@@ -93,7 +94,9 @@ export function ownerRoutes(
   const path =
     surface.kind === "connection"
       ? connectionPath(surface.id)
-      : capabilityPath(surface.id);
+      : surface.kind === "models"
+        ? modelsPath
+        : capabilityPath(surface.id);
   const routes = (["GET", "POST"] as const).map((method) => ({
     path,
     method,

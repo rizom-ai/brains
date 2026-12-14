@@ -165,16 +165,19 @@ export function DesktopNavigation(props: {
 
   const typeGroup = (group: NavigationTypeGroup): ReactElement => (
     <LeafGroup key={group.label} label={group.label}>
-      {group.types.map((info: EntityTypeInfo) => (
-        <LeafLink
-          key={info.entityType}
-          label={navigationTypeLabel(info)}
-          active={info.entityType === props.active}
-          href={studioCollectionPath(basePath, info.entityType)}
-          onSelect={() => props.onSelect(info.entityType)}
-          count={info.isSingleton ? undefined : info.count}
-        />
-      ))}
+      {[
+        ...(group.workspaces ?? []).map(workspaceLink),
+        ...group.types.map((info: EntityTypeInfo) => (
+          <LeafLink
+            key={info.entityType}
+            label={navigationTypeLabel(info)}
+            active={info.entityType === props.active}
+            href={studioCollectionPath(basePath, info.entityType)}
+            onSelect={() => props.onSelect(info.entityType)}
+            count={info.isSingleton ? undefined : info.count}
+          />
+        )),
+      ]}
     </LeafGroup>
   );
   const workspaceLink = (workspace: StudioWorkspaceInfo): ReactElement => {

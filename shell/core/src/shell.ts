@@ -104,6 +104,8 @@ import { getRuntimeAppInfo } from "./app-info";
 import { getRuntimeReadiness } from "./runtime-health";
 import type { ShellConfig, ShellConfigInput } from "./config";
 import { createShellConfig } from "./config";
+import { resolveOwnerModels } from "./owner-models";
+import { ownerModelRoutes } from "./owner-model-routes";
 import { SHELL_TEMPLATE_NAMES } from "./constants";
 import { registerCoreDataSources } from "./core-data-sources";
 import { generateShellContent } from "./shell-content";
@@ -170,10 +172,21 @@ export class Shell implements IShell {
     return new Shell(createShellConfig(config), dependencies, runtimeOptions);
   }
 
+  /** Resolve the pinned assignment before creating any clients or opening the index. */
+  public static async prepareModels(
+    input: ShellConfigInput,
+    activate: boolean,
+  ): Promise<(runtime?: ShellRuntimeOptions) => Shell> {
+    const deployment = createShellConfig(input);
+    const config = await resolveOwnerModels(deployment, activate);
+    return (runtime) => new Shell(config, undefined, runtime, deployment);
+  }
+
   private constructor(
     config: ShellConfig,
     dependencies?: ShellDependencies,
     runtimeOptions?: ShellRuntimeOptions,
+    deployment?: ShellConfig,
   ) {
     this.config = config;
     this.httpServed =
@@ -214,9 +227,16 @@ export class Shell implements IShell {
           registerCoreDataSources: (): void =>
             registerCoreDataSources(this.services, this.config),
           finalizeHttpRoutes: (): void => {
-            this.httpRouteRegistry.finalize(
-              collectHttpRouteContributors(this.services.pluginManager),
+            const contributors = collectHttpRouteContributors(
+              this.services.pluginManager,
             );
+            if (deployment?.ownerModels && this.httpServed)
+              contributors.push({
+                pluginId: "shell-models",
+                webRoutes: ownerModelRoutes(deployment, this.services),
+                apiRoutes: [],
+              });
+            this.httpRouteRegistry.finalize(contributors);
           },
           registerSystemCapabilities: (): void =>
             registerShellSystemCapabilities({

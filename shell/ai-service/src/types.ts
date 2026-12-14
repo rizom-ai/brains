@@ -13,6 +13,8 @@ export interface AIModelConfig {
   model?: string;
   /** Image model — determines provider automatically. e.g. "gpt-image-2", "gemini-3-pro-image-preview" */
   imageModel?: string;
+  /** Do not infer image access from a key intended for a different role. */
+  disableDefaultImageModel?: boolean;
   /** Each provider's API key; a model runs only on a provider with one. */
   providerKeys?: ProviderKeys;
   temperature?: number;

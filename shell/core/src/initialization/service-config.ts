@@ -29,6 +29,7 @@ export function createServiceLogger(
 export function createAIModelConfig(config: ShellConfig): AIModelConfig {
   return {
     providerKeys: config.ai.providerKeys,
+    ...(config.disableDefaultImageModel && { disableDefaultImageModel: true }),
     model: config.ai.model,
     temperature: config.ai.temperature,
     webSearch: config.ai.webSearch,

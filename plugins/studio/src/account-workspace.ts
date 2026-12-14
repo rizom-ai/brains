@@ -11,6 +11,8 @@ export { STUDIO_ACCOUNT_WORKSPACE_ID };
 export const STUDIO_ACCOUNT_WORKSPACE_RENDERER = "StudioAccountWorkspace";
 export const STUDIO_CONNECTIONS_ID = "studio:connections";
 export const STUDIO_CONNECTIONS_RENDERER = "StudioConnections";
+export const STUDIO_MODELS_ID = "studio:models";
+export const STUDIO_MODELS_RENDERER = "StudioModels";
 export const STUDIO_CAPABILITIES_ID = "studio:capabilities";
 export const STUDIO_CAPABILITIES_RENDERER = "StudioCapabilities";
 
@@ -45,10 +47,12 @@ interface StudioPrivateWorkspaceDescriptor extends Omit<
   readonly id:
     | typeof STUDIO_ACCOUNT_WORKSPACE_ID
     | typeof STUDIO_CONNECTIONS_ID
+    | typeof STUDIO_MODELS_ID
     | typeof STUDIO_CAPABILITIES_ID;
   readonly rendererName:
     | typeof STUDIO_ACCOUNT_WORKSPACE_RENDERER
     | typeof STUDIO_CONNECTIONS_RENDERER
+    | typeof STUDIO_MODELS_RENDERER
     | typeof STUDIO_CAPABILITIES_RENDERER;
 }
 
@@ -83,6 +87,7 @@ export function listBuiltInStudioWorkspaces(
   permissionLevel: UserPermissionLevel,
   available: readonly ConnectionType[] = [],
   capabilities: readonly CapabilityType[] = [],
+  models = false,
 ): StudioPrivateWorkspaceDescriptor[] {
   if (
     permissionRank[permissionLevel] <
@@ -102,6 +107,17 @@ export function listBuiltInStudioWorkspaces(
       // Reached from the account menu, not from a section's list.
       section: "brain",
     },
+    ...(models && permissionLevel === "admin"
+      ? [
+          {
+            ...connections,
+            id: STUDIO_MODELS_ID,
+            rendererName: STUDIO_MODELS_RENDERER,
+            label: "Models",
+            priority: 39,
+          } satisfies StudioPrivateWorkspaceDescriptor,
+        ]
+      : []),
     ...(available.length && permissionLevel === "admin"
       ? [{ ...connections, connections: available }]
       : []),

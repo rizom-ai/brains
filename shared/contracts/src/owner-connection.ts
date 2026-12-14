@@ -98,10 +98,15 @@ export interface CapabilityType extends Surface {
   resume: string;
   pause?: string | undefined;
 }
-export type OwnerSurface = ConnectionType | CapabilityType;
+export type OwnerSurface =
+  ConnectionType | CapabilityType | { kind: "models"; id: "models" };
 export const ownerSurfaceSchema: z.ZodType<OwnerSurface> = z.discriminatedUnion(
   "kind",
-  [connection, capability],
+  [
+    connection,
+    capability,
+    z.strictObject({ kind: z.literal("models"), id: z.literal("models") }),
+  ],
 );
 export function connectionPath(id: string): string {
   return `/api/connections/${identifier.parse(id)}`;
@@ -131,6 +136,7 @@ const view = z.strictObject({
   revision: z.number().int().nonnegative(),
   instances: z.array(instance),
   prerequisite: text.optional(),
+  inUse: z.boolean().optional(),
   verified: text.optional(),
 });
 export interface ConnectionView {
@@ -138,6 +144,7 @@ export interface ConnectionView {
   revision: number;
   instances: ConnectionInstance[];
   prerequisite?: string | undefined;
+  inUse?: boolean | undefined;
   verified?: string | undefined;
 }
 export const connectionViewSchema: z.ZodType<ConnectionView> = view;

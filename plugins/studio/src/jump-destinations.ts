@@ -48,6 +48,9 @@ export function studioJumpDestinations(options: {
       options.permissionLevel,
       studioConnections(options.context),
       studioCapabilities(options.context),
+      options.context
+        .ownerSurfaces()
+        .some((surface) => surface.kind === "models"),
     ),
   ]
     .sort((a, b) => a.priority - b.priority || a.id.localeCompare(b.id))
