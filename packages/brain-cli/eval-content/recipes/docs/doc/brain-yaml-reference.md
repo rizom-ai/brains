@@ -331,7 +331,7 @@ See [External Package Authoring](/docs/external-plugin-authoring). Keep secrets 
 
 ### Owner delegation
 
-Select the corresponding bundles first. Studio never rewrites these settings. Existing instances opt in explicitly. New non-headless scaffolds opt into Discord, Slack and Resend mail, and the professional recipe also delegates newsletter delivery and the scheduler. Set a stable `BRAIN_ENCRYPTION_KEY` before using these features. A delegated scheduler needs the key to start; leave it operator-managed if no key is available.
+Select the corresponding bundles first. Studio never rewrites these settings. Existing instances opt in explicitly. New non-headless scaffolds opt into Discord, Slack and outgoing mail through Resend or Lettermint, and the professional recipe also delegates newsletter delivery and the scheduler. Set a stable `BRAIN_ENCRYPTION_KEY` before using these features. A delegated scheduler needs the key to start; leave it operator-managed if no key is available.
 
 ```yaml
 plugins:
@@ -342,7 +342,10 @@ plugins:
       baseUrl: https://matrix.example.org
       userId: "@bot:example.org"
   email:
-    ownerResend: true # outgoing Resend mail, not SMTP or IMAP
+    ownerResend: true # choose one sender in Studio
+    ownerLettermint: true # project token over mandatory STARTTLS
+    # Optional: approve a specific SMTP relay; Studio cannot choose the host.
+    # ownerSmtp: { host: smtp.example.org, port: 587 }
   newsletter:
     ownerDelivery: true # Buttondown or Resend
   content-pipeline:

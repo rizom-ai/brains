@@ -250,6 +250,7 @@ function writeBrainYaml(
     };
     plugins["email"] = {
       ownerResend: true,
+      ownerLettermint: true,
       transport: "resend",
       apiKey: "${MAIL_API_KEY}",
       from: "${MAIL_FROM}",

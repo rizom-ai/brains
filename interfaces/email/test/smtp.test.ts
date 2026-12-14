@@ -31,6 +31,9 @@ function relay(
   const factory: SmtpTransportFactory = (options) => {
     opened.push(options);
     return {
+      verify: async (): Promise<void> => {
+        throw new Error("Unexpected verification during delivery");
+      },
       sendMail: async (message): Promise<{ messageId: string }> => {
         const answer = queue.shift() ?? "ok";
         if (answer !== "ok")
