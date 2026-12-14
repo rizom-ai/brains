@@ -343,6 +343,24 @@ plugins:
 
 Deployment credentials prevail over the matching delegated connection. See [shared connections](../../../docs/interface-setup.md#shared-connections-in-studio) and [publishing](../../../docs/publishing-integrations.md#newsletter) for prerequisites and pause behavior.
 
+### Background capabilities
+
+Delegate only the installed background work an admin may operate. A new web-enabled scaffold starts these with `ownerAutomation: enabled`, preserving normal operation. On existing installations omit the field to keep deployment control, or set `enabled` or `paused` as the **initial** state. For example:
+
+```yaml
+plugins:
+  topics:
+    ownerAutomation: enabled
+  faq:
+    ownerAutomation: paused
+  conversation-memory:
+    ownerAutomation: enabled
+```
+
+After restarting the deployment, use **Studio → Brain → Capabilities**. Changes apply to new work in both web and worker processes without restarting. In-progress work can finish. Queued jobs check the policy when they start. See [Studio](../../../docs/studio.md) for catch-up behavior. `topics.enableAutoExtraction: false` and `faq.enabled: false` still take priority. Shared space pickup requires configured `spaces`; this control never adds spaces, changes their recording policy or changes the visibility of memory.
+
+Set the same stable `BRAIN_ENCRYPTION_KEY` in both processes. Without a key, only the initial policy can run, and only if no prior owner choice exists. Undecryptable choices stop the affected automation. Back up the runtime database and key separately. Removing delegation restores operator behavior; re-delegating restores the saved owner choice, not a new initial value. A change of authority therefore calls for an explicit review. These admin controls do not install code, grant team access, alter deployment files or accept assistant commands.
+
 ### `chat.ownerDiscord`
 
 Set to `true` to let admins connect a shared Discord bot under **Studio → Brain → Connections**. New non-headless scaffolds set this flag. It defaults to `false` for existing installations. Select the `chat` interface and configure a stable `BRAIN_ENCRYPTION_KEY` before saving credentials. A configured `plugins.chat.adapters.discord` or the complete Discord environment trio takes precedence over Studio and makes its settings read-only. See [Discord setup](../../../docs/interface-setup.md#studio-managed-bot).

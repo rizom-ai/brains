@@ -6,6 +6,9 @@ import {
   SYSTEM_CHANNELS,
   serviceRuntime,
   withJobHandlers,
+  withWebRoutes,
+  ownerCapability,
+  type OwnerCapability,
 } from "@brains/sdk/internal/service-runtime";
 import { summaryConfigSchema } from "./schemas/summary-config";
 import { summary } from "./summary-entity";
@@ -44,15 +47,27 @@ import { z } from "@brains/utils/zod";
  * templates, data source, job, evals, widgets and runtime state keep their
  * conversation-memory names.
  */
-export const conversationMemoryPackage: ServicePackageDefinition<
-  typeof summaryConfigSchema
-> = withJobHandlers(
+const memoryService = withJobHandlers<
+  typeof summaryConfigSchema,
+  OwnerCapability
+>(
   defineServicePlugin({
     id: SUMMARY_PLUGIN_ID,
     config: summaryConfigSchema,
     entities: [summary, decision, insight, actionItem],
-    setup: (setupContext): Record<never, never> => {
+    setup: (setupContext): OwnerCapability => {
       const runtime = serviceRuntime(setupContext);
+      const { ownerAutomation, memoryVisibility, captureInsights } =
+        setupContext.config;
+      const gate = ownerCapability(runtime, {
+        id: "channel-pickup",
+        policy: ownerAutomation,
+        scope: `New items are ${memoryVisibility}. ${captureInsights ? "Includes insights." : "Insights are off."}`,
+        prerequisite:
+          ownerAutomation && !runtime.spaces.length
+            ? "Ask the operator to configure shared chat spaces first."
+            : undefined,
+      });
       const context = memoryContextOf(runtime);
       for (const [name, template] of Object.entries({
         "summary-list": summaryListTemplate,
@@ -77,6 +92,7 @@ export const conversationMemoryPackage: ServicePackageDefinition<
       });
 
       registerChannelActionItems(runtime, context, {
+        enabled: gate.enabled,
         visibility: setupContext.config.memoryVisibility,
         captureInsights: setupContext.config.captureInsights,
       });
@@ -124,18 +140,25 @@ export const conversationMemoryPackage: ServicePackageDefinition<
         memoryPage = false;
         memoryUrl = undefined;
       });
-      return {};
+      return gate;
     },
   }),
   (slotContext) => {
     const runtime = serviceRuntime(slotContext);
     return [
       channelPickupJobHandler(runtime, memoryContextOf(runtime), {
+        enabled: slotContext.state.enabled,
         visibility: slotContext.config.memoryVisibility,
         captureInsights: slotContext.config.captureInsights,
       }),
     ];
   },
+);
+export const conversationMemoryPackage: ServicePackageDefinition<
+  typeof summaryConfigSchema
+> = withWebRoutes<typeof summaryConfigSchema, OwnerCapability>(
+  memoryService,
+  ({ state }) => state.routes(),
 );
 
 export default conversationMemoryPackage;

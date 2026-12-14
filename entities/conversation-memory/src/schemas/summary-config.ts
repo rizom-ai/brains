@@ -1,5 +1,6 @@
 import type { ContentVisibility } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
+import { automationPolicySchema } from "@brains/contracts/owner-capability";
 
 type MemoryVisibilityInput = ContentVisibility | "private" | undefined;
 
@@ -26,9 +27,11 @@ export const summaryMemoryVisibilitySchema: z.ZodPipe<
   });
 
 export const summaryConfigSchema: z.ZodObject<{
+  ownerAutomation: z.ZodOptional<typeof automationPolicySchema>;
   memoryVisibility: typeof summaryMemoryVisibilitySchema;
   captureInsights: z.ZodDefault<z.ZodBoolean>;
 }> = z.object({
+  ownerAutomation: automationPolicySchema.optional(),
   memoryVisibility: summaryMemoryVisibilitySchema.describe(
     "Visibility applied to the memory the plugin writes: action items, decisions and insights found in channels",
   ),

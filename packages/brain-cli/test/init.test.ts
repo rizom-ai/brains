@@ -140,6 +140,7 @@ describe("brain init", () => {
       expect(yaml).toContain("domain: mybrain.rizom.ai");
       expect(yaml).toContain("ownerDiscord: true");
       expect(yaml).toContain("ownerSlack: true");
+      expect(yaml.match(/ownerAutomation: enabled/g)).toHaveLength(3);
       expect(yaml).toContain("ownerResend: true");
       expect(yaml).not.toContain("ownerDelivery:");
       expect(yaml).not.toContain("ownerSchedule:");
@@ -238,7 +239,7 @@ describe("brain init", () => {
 
       const yaml = readFileSync(join(testDir, "brain.yaml"), "utf-8");
       expect(yaml).not.toMatch(
-        /owner(Discord|Slack|Resend|Delivery|Schedule):/,
+        /owner(Discord|Slack|Resend|Delivery|Schedule|Automation):/,
       );
       expect(yaml).toContain("bundles:\n  - core\n");
     });

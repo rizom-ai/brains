@@ -229,7 +229,8 @@ export type ChannelPickupResult =
     }
   | { status: "up-to-date" }
   | { status: "claimed-elsewhere" }
-  | { status: "no-conversation" };
+  | { status: "no-conversation" }
+  | { status: "paused" };
 
 const DEFAULT_CLAIM_TIMEOUT_MS = 10 * 60 * 1000;
 const DEFAULT_CONTEXT_SIZE = 10;

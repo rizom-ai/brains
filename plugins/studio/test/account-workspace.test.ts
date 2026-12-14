@@ -50,6 +50,23 @@ describe("Studio Account workspace declaration", () => {
     expect(destinations("public", true)).not.toContain("studio:connections");
   });
 
+  it("offers only installed automation controls and only to admins", () => {
+    const list = (
+      role: "admin" | "trusted" | "public",
+    ): ReturnType<typeof listBuiltInStudioWorkspaces>[number] | undefined =>
+      listBuiltInStudioWorkspaces(role, [], ["faq-capture"]).find(
+        (item) => item.id === "studio:capabilities",
+      );
+    expect(list("admin")).toMatchObject({
+      permission: "admin",
+      capabilities: ["faq-capture"],
+    });
+    expect(list("trusted")).toBeUndefined();
+    expect(list("public")).toBeUndefined();
+    expect(
+      listBuiltInStudioWorkspaces("admin").map(({ id }) => id),
+    ).not.toContain("studio:capabilities");
+  });
   it("cannot be replaced by an external registration", async () => {
     const shell = createMockShell({ domain: "brain.test" });
     const plugin = studioPlugin();

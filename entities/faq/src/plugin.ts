@@ -1,4 +1,5 @@
 import { askedBeforeContract } from "@brains/contracts";
+import { automationPolicySchema } from "@brains/contracts/owner-capability";
 import {
   defineServicePlugin,
   z,
@@ -11,6 +12,9 @@ import {
   entityRenamedChannel,
   serviceRuntime,
   withJobHandlers,
+  withWebRoutes,
+  ownerCapability,
+  type OwnerCapability,
   type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
 import { faq } from "./faq-entity";
@@ -32,9 +36,11 @@ import { followSourceRename } from "./lib/source-rename";
 import { getTemplates } from "./templates/faq-section";
 
 export const faqConfigSchema: z.ZodObject<{
+  ownerAutomation: z.ZodOptional<typeof automationPolicySchema>;
   enabled: z.ZodDefault<z.ZodBoolean>;
   sameQuestionDistance: z.ZodDefault<z.ZodNumber>;
 }> = z.object({
+  ownerAutomation: automationPolicySchema.optional(),
   /** Capture Q&A from chats. Off: no subscription, no jobs, no AI calls. */
   enabled: z.boolean().default(true),
   /** Largest cosine distance at which two FAQs ask the same question. */
@@ -71,7 +77,10 @@ function captureDeps(
 }
 
 /** What a reply's subscriptions do, enabled, in the processes the class heard them. */
-function listenForReplies(runtime: ServiceRuntime): void {
+function listenForReplies(
+  runtime: ServiceRuntime,
+  gate: OwnerCapability,
+): void {
   // A refused enqueue is retried until the queue admits it (retries):
   // these events are not delivered again, so a dropped job is never made.
 
@@ -103,7 +112,8 @@ function listenForReplies(runtime: ServiceRuntime): void {
     async ({ payload: reply }) => {
       if (
         reply.role !== "assistant" ||
-        reply.metadata?.["userPermissionLevel"] !== "public"
+        reply.metadata?.["userPermissionLevel"] !== "public" ||
+        !(await gate.enabled())
       )
         return;
       // The reply is the newest message now, so the count is its position.
@@ -128,7 +138,7 @@ function listenForReplies(runtime: ServiceRuntime): void {
   runtime.listen(
     conversationGuestMessageAddedChannel,
     async ({ payload: reply }) => {
-      if (reply.role !== "assistant") return;
+      if (reply.role !== "assistant" || !(await gate.enabled())) return;
       const data: FaqCaptureJobData = {
         conversationId: reply.conversationId,
         messageId: reply.messageId,
@@ -152,15 +162,21 @@ function listenForReplies(runtime: ServiceRuntime): void {
  * the faq class's plugin id, so its jobs, template and data source keep
  * their faq: names.
  */
-export const faqPackage: ServicePackageDefinition<typeof faqConfigSchema> =
-  withJobHandlers(
+const faqService: ServicePackageDefinition<typeof faqConfigSchema> =
+  withJobHandlers<typeof faqConfigSchema, OwnerCapability>(
     defineServicePlugin({
       id: "faqs",
       config: faqConfigSchema,
       entities: [faq],
-      setup: (context): Record<never, never> => {
+      setup: (context): OwnerCapability => {
         const runtime = serviceRuntime(context);
         const { config } = context;
+        const gate = ownerCapability(runtime, {
+          id: "faq-capture",
+          policy: config.ownerAutomation,
+          allowed: config.enabled,
+          scope: "Review each public draft in the Inbox before publishing.",
+        });
         for (const [name, template] of Object.entries(getTemplates())) {
           runtime.template(name, template);
         }
@@ -186,7 +202,7 @@ export const faqPackage: ServicePackageDefinition<typeof faqConfigSchema> =
           },
           { mode: "execution" },
         );
-        if (!config.enabled) return {};
+        if (!config.enabled) return gate;
         // A visitor's question a published FAQ already answers is answered
         // from it before the model is asked; the web process answers.
         if (!runtime.executionOnly) {
@@ -195,15 +211,15 @@ export const faqPackage: ServicePackageDefinition<typeof faqConfigSchema> =
             answerAskedBefore(deps, request),
           );
         }
-        listenForReplies(runtime);
-        return {};
+        listenForReplies(runtime, gate);
+        return gate;
       },
     }),
     (context) => {
       const runtime = serviceRuntime(context);
       const deps = captureDeps(runtime, context.config);
       return [
-        faqCaptureJob(deps),
+        faqCaptureJob(deps, context.state.enabled),
         faqReconcileJob({
           entityService: {
             getEntity: runtime.entityReads.getEntity,
@@ -218,6 +234,11 @@ export const faqPackage: ServicePackageDefinition<typeof faqConfigSchema> =
         }),
       ];
     },
+  );
+export const faqPackage: ServicePackageDefinition<typeof faqConfigSchema> =
+  withWebRoutes<typeof faqConfigSchema, OwnerCapability>(
+    faqService,
+    ({ state }) => state.routes(),
   );
 
 export default faqPackage;

@@ -17,6 +17,10 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./owner-capability": {
+      "types": "./src/owner-capability.ts",
+      "default": "./src/owner-capability.ts"
+    },
     "./owner-connection": {
       "types": "./src/owner-connection.ts",
       "default": "./src/owner-connection.ts"

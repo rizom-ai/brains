@@ -5,6 +5,7 @@ import type {
 import {
   listBuiltInStudioWorkspaces,
   studioConnections,
+  studioCapabilities,
 } from "./account-workspace";
 import { STUDIO_CHAT_ROUTE_PATH } from "./chat-workspace";
 import {
@@ -46,6 +47,7 @@ export function studioJumpDestinations(options: {
     ...listBuiltInStudioWorkspaces(
       options.permissionLevel,
       studioConnections(options.context),
+      studioCapabilities(options.context),
     ),
   ]
     .sort((a, b) => a.priority - b.priority || a.id.localeCompare(b.id))

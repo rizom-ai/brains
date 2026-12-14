@@ -22,6 +22,9 @@ export const WEB_ROUTE_ROLES = [
   "connection-mail",
   "connection-newsletter",
   "connection-publishing",
+  "capability-topic-extraction",
+  "capability-faq-capture",
+  "capability-channel-pickup",
 ] as const;
 
 export type WebRouteRole = (typeof WEB_ROUTE_ROLES)[number];
