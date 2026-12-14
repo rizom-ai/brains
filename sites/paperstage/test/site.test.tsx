@@ -47,25 +47,40 @@ describe("@rizom/site-paperstage", () => {
       navigation: { show: false },
       sections: [{ id: "showcase", template: "paperstage:paperstage-home" }],
     });
-    expect(site.routes[0]?.sections?.[0]).not.toHaveProperty("dataQuery");
   });
 
-  test("lists the paperstages in the menu as the Gallery, and keeps everything else out of it", () => {
+  test("offers the gallery, About, Pricing and the library on GitHub under the home talk's ⋯", () => {
+    expect(site.routes[0]?.sections?.[0]?.dataQuery).toEqual({
+      query: {
+        links: [
+          { label: "All paperstages", href: "/paperstages" },
+          { label: "About", href: "/about" },
+          { label: "Pricing", href: "/pricing" },
+          { label: "GitHub", href: "https://github.com/yeehaa123/paperstage" },
+        ],
+      },
+    });
+  });
+
+  test("lists the paperstages in the menu as the Gallery, and publishes nothing else the brain keeps", () => {
     expect(site.entityDisplay["paperstage"]).toMatchObject({
       label: "Paperstage",
       pluralName: "paperstages",
       navigation: { show: true, label: "Gallery", slot: "primary" },
+      index: { title: "Gallery — Paperstage" },
     });
     for (const type of [
       "note",
       "link",
       "topic",
       "agent",
+      "summary",
       "skill",
       "newsletter",
     ])
       expect(site.entityDisplay[type]).toMatchObject({
         navigation: { show: false },
+        pages: false,
       });
   });
 
@@ -133,6 +148,22 @@ describe("the icon", () => {
 });
 
 describe("the footer", () => {
+  test("links the library on GitHub and on npm under Open source", () => {
+    const footer = /<footer[\s\S]*?<\/footer>/.exec(page("/about"))?.[0] ?? "";
+    const group = /aria-labelledby="foot-open-source"[\s\S]*?<\/nav>/.exec(
+      footer,
+    )?.[0];
+    expect(group).toContain(
+      '<a href="https://github.com/yeehaa123/paperstage">The library on GitHub</a>',
+    );
+    expect(group).toContain(
+      '<a href="https://www.npmjs.com/package/paperstage">The library on npm</a>',
+    );
+    expect(site.layoutCopy).toMatchObject({
+      content: { npm: "The library on npm" },
+    });
+  });
+
   test("credits the Rizom brain it is made with, a link to rizom.ai, in the brain's words", () => {
     expect(page("/about")).toMatch(
       /<a[^>]*href="https:\/\/rizom\.ai"[^>]*>Made with a Rizom brain<\/a>/,
@@ -218,6 +249,7 @@ describe("the footer", () => {
       "Pricing /pricing",
       "About /about",
       "The library on GitHub https://github.com/yeehaa123/paperstage",
+      "The library on npm https://www.npmjs.com/package/paperstage",
       "Rizom https://rizom.ai",
       "Made with a Rizom brain https://rizom.ai",
     ]);
