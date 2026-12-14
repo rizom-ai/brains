@@ -125,7 +125,8 @@ describe("pasting a paperstage", () => {
       )?.[0] ?? "";
     expect(starter).toContain("Make a talk, your way");
     expect(starter).toContain("Write it myself →");
-    expect(starter).toContain('href="/paperstage/workshop#sky"');
+    expect(starter).not.toContain('href="/paperstage/workshop#sky"');
+    expect(starter).toContain("Drag pictures on stage");
     expect(starter.indexOf("data-starter-own")).toBeLessThan(
       starter.indexOf("data-starter-ask"),
     );

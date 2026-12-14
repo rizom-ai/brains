@@ -323,6 +323,7 @@ ${REDRAW_LOGIC}
   if (watch && window.ResizeObserver) {
     new ResizeObserver(() => {
       watch.style.setProperty("--ps-preview-scale", String(watch.clientWidth / 640));
+      if (stage.querySelector('.ps-thread')) window.paperstage?.routeThreads();
     }).observe(watch);
   }
   // One change to the outline, made as typing is, so the browser's undo
@@ -1079,9 +1080,15 @@ ${ADD_SCRIPT}
           const copy = form.querySelector("[data-example-copy]");
           if (copy) copy.hidden = false;
           const address = new URL(location.href);
+          const position = Number(address.searchParams.get("step")) - 1;
+          const step = !card && player()?.steps?.[position];
           address.searchParams.delete("from");
+          address.searchParams.delete("step");
           history.replaceState(null, "", address.pathname + address.search + address.hash);
-          (wordsOn ? wordsField : text).focus({ preventScroll: true });
+          if (step) {
+            if (onPhone()) toStage();
+            goTo(step.s, position);
+          } else (wordsOn ? wordsField : text).focus({ preventScroll: true });
         })
         .catch(() => {
           if (!starter.hidden && request === opening && say)
@@ -1303,7 +1310,7 @@ ${MODES_CSS}${PLAY_CSS}${ADD_CSS}${PLACING_CSS}${PAPER_CSS}`;
  * beside importing a deck, asking for a first draft, and the published samples.
  */
 function starter(): string {
-  return `<section class="ps-editor__starter" data-starter role="dialog" aria-modal="true" aria-labelledby="ps-editor-starter-title">${paperBar({ primary: false })}<div class="ps-editor__starter-sheet"><div class="ps-editor__starter-head"><h2 class="ps-editor__starter-title" id="ps-editor-starter-title">Make a talk, your way</h2><button type="button" class="ps-btn ps-btn--secondary ps-editor__starter-own" data-starter-own>Write it myself →</button></div><p class="ps-editor__starter-intro">Start with your own words, bring a deck, or ask for a first draft. <a href="/paperstage/workshop#sky">Move cutouts in the scene workshop →</a></p><label class="ps-label ps-editor__starter-prompt" for="ps-starter-prompt">Ask for a first draft</label><div class="ps-editor__starter-ask"><textarea class="ps-field" data-starter-ask id="ps-starter-prompt" rows="2" maxlength="600" placeholder="A lesson on why the sky is dark" aria-label="Your talk in a sentence or two"></textarea><button type="button" class="ps-btn ps-btn--primary ps-btn--big" data-starter-write>Write it for me</button></div>${importWayIn()}<p class="ps-editor__starter-said" data-starter-status aria-live="polite"></p><h3 class="ps-label ps-editor__starter-or">Or start from one of these</h3><div class="ps-editor__samples" data-starter-examples></div><div class="ps-editor__starter-foot"><a class="ps-btn ps-btn--quiet ps-editor__starter-tutorial" href="${TUTORIAL_PATH}">New here? The tutorial</a></div></div></section>`;
+  return `<section class="ps-editor__starter" data-starter role="dialog" aria-modal="true" aria-labelledby="ps-editor-starter-title">${paperBar({ primary: false })}<div class="ps-editor__starter-sheet"><div class="ps-editor__starter-head"><h2 class="ps-editor__starter-title" id="ps-editor-starter-title">Make a talk, your way</h2><button type="button" class="ps-btn ps-btn--secondary ps-editor__starter-own" data-starter-own>Write it myself →</button></div><p class="ps-editor__starter-intro">Start with your own words, bring a deck, or ask for a first draft. Drag pictures on stage to move them.</p><label class="ps-label ps-editor__starter-prompt" for="ps-starter-prompt">Ask for a first draft</label><div class="ps-editor__starter-ask"><textarea class="ps-field" data-starter-ask id="ps-starter-prompt" rows="2" maxlength="600" placeholder="A lesson on why the sky is dark" aria-label="Your talk in a sentence or two"></textarea><button type="button" class="ps-btn ps-btn--primary ps-btn--big" data-starter-write>Write it for me</button></div>${importWayIn()}<p class="ps-editor__starter-said" data-starter-status aria-live="polite"></p><h3 class="ps-label ps-editor__starter-or">Or start from one of these</h3><div class="ps-editor__samples" data-starter-examples></div><div class="ps-editor__starter-foot"><a class="ps-btn ps-btn--quiet ps-editor__starter-tutorial" href="${TUTORIAL_PATH}">New here? The tutorial</a></div></div></section>`;
 }
 
 /** The button that opens how it looks: a phone's last tool. */
@@ -1428,7 +1435,7 @@ export function renderEditor(
   return `<div class="ps-editor" data-form="${escapeHtml(form.id)}"><style>${EDITOR_CSS}</style>
 <form class="ps-editor__frame" data-mode="write" method="post" action="${escapeHtml(form.path)}" accept-charset="UTF-8"${edit ? ` data-edit="${edit}"` : ""}>
 ${editorBar(submitLabel)}
-${notice}<p class="ps-editor__notice" data-edit-notice role="alert" hidden></p><p class="ps-editor__copy" data-example-copy role="status" hidden>Your copy. Change a line, then choose Play. The original stays unchanged.</p><p class="ps-editor__copy" data-draft-back role="status" hidden>Your draft is back, as you left it. <button type="button" class="ps-btn ps-btn--quiet ps-btn--sm" data-draft-fresh>Start over</button></p>${text === "" && !edit ? starter() + importSheet() + tidySheet() : ""}${importOffer()}${writerDrawer()}${pictures()}${screenPanel()}${menuSheet(submitLabel)}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
+${notice}<p class="ps-editor__notice" data-edit-notice role="alert" hidden></p><p class="ps-editor__copy" data-example-copy role="status" hidden>Drag a picture to move it from this step on. The original stays unchanged.</p><p class="ps-editor__copy" data-draft-back role="status" hidden>Your draft is back, as you left it. <button type="button" class="ps-btn ps-btn--quiet ps-btn--sm" data-draft-fresh>Start over</button></p>${text === "" && !edit ? starter() + importSheet() + tidySheet() : ""}${importOffer()}${writerDrawer()}${pictures()}${screenPanel()}${menuSheet(submitLabel)}<input type="hidden" name="token" value="${escapeHtml(options.token)}">
 ${whereStrip()}${stageHead()}<label class="ps-editor__write"><span class="ps-editor__label">Your outline, in markdown<small class="ps-editor__how">: <code>##</code> starts a screen, <code>---</code> starts one without a heading, <code>###</code> puts detail behind it</small><span class="ps-editor__count" data-length-count aria-live="polite" hidden></span></span><div class="ps-editor__code"><pre class="ps-editor__mirror" data-mirror aria-hidden="true"></pre><textarea name="markdown" required maxlength="${PASTE_MAX_LENGTH}" spellcheck="true" autocomplete="off">${escapeHtml(text)}</textarea>${wordsPane()}<div class="ps-editor__hit" data-hit hidden></div></div></label>${inspectorPanel()}
 <section class="ps-editor__watch" aria-label="How it plays"><div class="ps-editor__stage" data-paperstage-preview></div>${placingHandles()}<p class="ps-editor__fallback">The stage plays here as you write.</p></section>${stageInfo(onStageStrip())}${modeSwitch()}
 <div class="ps-editor__trap" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off" value=""></label></div>

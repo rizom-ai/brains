@@ -98,7 +98,7 @@ export function stageHead(): string {
  * it, its note, and every screen to go to.
  */
 export function stageInfo(onStage: string): string {
-  const step = `<div class="ps-step"><span class="ps-step__label" data-step-label>Step <b>1</b> of 1</span><button type="button" class="ps-step__go" data-step-go aria-label="Next step">${ICONS.play}</button><button type="button" class="ps-step__add" data-add-picture aria-controls="ps-editor-pictures" aria-expanded="false" aria-label="Add a picture">${ICONS.plus}</button></div>`;
+  const step = `<div class="ps-step"><button type="button" data-undo-move hidden>Undo move</button><span class="ps-step__label" data-step-label>Step <b>1</b> of 1</span><button type="button" class="ps-step__go" data-step-go aria-label="Next step">${ICONS.play}</button><button type="button" class="ps-step__add" data-add-picture aria-controls="ps-editor-pictures" aria-expanded="false" aria-label="Add a picture">${ICONS.plus}</button></div>`;
   const note = `<div class="ps-stage__part ps-stage__note" data-stage-note hidden><p class="ps-stage__label">Your note</p><p class="ps-stage__said" data-stage-note-text></p></div>`;
   const details = `<div class="ps-stage__part ps-stage__details" data-stage-details hidden><p class="ps-stage__label">Behind this screen</p><div class="ps-details" data-details></div></div>`;
   const film = `<div class="ps-stage__part"><p class="ps-stage__label">Screens</p><div class="ps-film" data-film></div></div>`;
@@ -273,9 +273,8 @@ export const MODES_CSS: string = `
   @keyframes ps-sheet-up { from { transform: translateY(40%); opacity: 0; } }
   .ps-editor__scrim { position: absolute; inset: 0; z-index: 30; background: rgb(5 4 15 / 0.55); }
   .ps-editor__frame.has-sheet .ps-editor__scrim { display: block; }
-  .ps-editor__frame.has-sheet.is-light .ps-editor__scrim { background: rgb(5 4 15 / 0.2); }
   /* Over a picture's sheet the stage stays live: another picture is picked, the stage elsewhere closes it. */
-  .ps-editor__frame.has-sheet.is-light .ps-editor__scrim { bottom: auto; height: var(--ps-stage-bottom, 0); pointer-events: none; }
+  .ps-editor__frame.has-sheet.is-light .ps-editor__scrim { bottom: auto; height: var(--ps-stage-bottom, 0); pointer-events: none; background: transparent; }
   .ps-editor__frame.is-watching .ps-editor__effects { max-height: calc(100% - var(--ps-stage-bottom, 6.5rem)); }
 }
 .ps-editor__frame.has-sheet.is-watching .ps-editor__scrim { background: none; }
@@ -513,6 +512,33 @@ a.ps-menu__row { color: inherit; text-decoration: none; }
   .ps-editor__scrim { position: absolute; inset: 0; z-index: 30; background: rgb(5 4 15 / 0.2); }
   .ps-editor__frame.has-sheet .ps-editor__scrim { display: block; }
 }
+/* A short landscape phone has room beside the miniature, not below it. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .ps-editor__frame [data-example-copy] { display: none; }
+  .ps-editor__frame .ps-editor__info { padding: 0.25rem 0 1rem; }
+  .ps-editor__frame .ps-step { gap: 0.4rem; padding: 0 0.6rem; flex-wrap: wrap; }
+  .ps-editor__frame [data-undo-move] { font-size: 0.8rem; }
+  .ps-editor__frame .ps-editor__watch { align-self: start; }
+}
+@media (max-width: 700px) and (max-height: 500px) and (orientation: landscape) {
+  .ps-editor__frame[data-mode="stage"] {
+    grid-template: "bar bar" auto "notice notice" auto "watch head" auto "watch info" minmax(0, 1fr) "modes modes" auto
+      / min(56%, calc((100dvh - 8rem) * 16 / 9)) minmax(0, 1fr); }
+  .ps-editor__frame[data-mode="stage"] .ps-editor__watch { width: 100%; }
+  .ps-editor__frame .ps-modes { padding: 0.25rem 0.6rem; }
+  .ps-editor__frame .ps-stagehead { padding: 0.25rem 0.6rem 0; }
+  .ps-editor__frame .ps-stagehead__kind { display: none; }
+  .ps-editor__frame .ps-editor__inspector, .ps-editor__frame.is-watching .ps-editor__effects { left: min(56%, calc((100dvh - 8rem) * 16 / 9)); max-height: 100%; }
+}
+@media (min-width: 701px) and (max-height: 500px) {
+  .ps-editor__frame .ps-stagehead { padding: 0.25rem 1rem; }
+  .ps-editor__frame .ps-editor__watch { margin: 0 1rem; min-width: 0; width: min(calc(100% - 2rem), calc((100dvh - 11rem) * 16 / 9)); }
+  .ps-editor__frame .ps-editor__stage { inset: 0 auto auto 0; width: 640px; height: 360px; transform: scale(var(--ps-preview-scale, 0.6)); transform-origin: 0 0; }
+}
+@media (max-width: 700px), (max-height: 500px) {
+  /* Thread paths are measured in screen pixels, already scaled by the miniature. */
+  .ps-editor__stage .paperstage .ps-thread svg { transform-origin: 0 0; transform: scale(calc(1 / var(--ps-preview-scale, 0.6))); }
+}
 .ps-editor__frame .ps-editor__writer { gap: 0.7rem; }
 /* Asked for less motion, a sheet is simply there: it neither rises nor grows. */
 @media (prefers-reduced-motion: reduce) {
@@ -621,9 +647,9 @@ ${MODES_LOGIC}
     const gap = 14;
     let x;
     let y;
-    if (panel === effects) {
-      // Beside the stage, over the outline, so the stage shows what a tap does.
-      x = box.x - gap - width;
+    if (panel === effects || panel === inspector) {
+      // Keep the whole drawing and its neighboring handles accessible.
+      x = (panel === inspector ? watch.getBoundingClientRect().left - frame.left : box.x) - gap - width;
       y = box.y;
     } else if (panel === menu || panel === writer) {
       x = box.x + box.w - width;
@@ -909,7 +935,11 @@ ${MODES_LOGIC}
     film.querySelectorAll("[data-film-screen]").forEach((button) => {
       const on = Number(button.dataset.filmScreen) === screen;
       button.setAttribute("aria-current", String(on));
-      if (on && mode() === "stage") button.scrollIntoView({ block: "nearest", inline: "center" });
+      // Center horizontally without scrolling the step controls out of view.
+      if (on && mode() === "stage") {
+        const box = button.getBoundingClientRect();
+        film.scrollLeft += box.left - film.getBoundingClientRect().left + (box.width - film.clientWidth) / 2;
+      }
     });
   };
   const fillNote = () => {
@@ -1001,6 +1031,7 @@ ${MODES_LOGIC}
     showStage(false);
   });
   stepGo?.addEventListener("click", () => {
+    closePicture();
     detailOpen = null;
     const steps = stepsOf(current());
     if (press >= steps.length - 1) {
@@ -1011,11 +1042,11 @@ ${MODES_LOGIC}
       showStage(true);
     }
   });
-  const goTo = (screen) => {
+  const goTo = (screen, position) => {
     closeSheets();
     closePicture();
     placeCaret(screenHome(text.value, screen));
-    press = 0;
+    press = Math.max(0, stepsOf(screen).indexOf(position));
     detailOpen = null;
     showStage(false);
     afterInspect.forEach((run) => run());
@@ -1139,6 +1170,7 @@ ${MODES_LOGIC}
   };
   const toStage = () => {
     if (mode() === "stage") return;
+    const sameScreen = writeCaret !== null && screenAt(text.value, writeCaret).screen === current();
     writeCaret = here();
     clearHit();
     if (typingIn()) document.activeElement.blur();
@@ -1146,7 +1178,7 @@ ${MODES_LOGIC}
     setMode("stage");
     // A caret on a picture's line would open its sheet: the stage opens on the screen.
     if (actorAt(text.value, here())) placeCaret(screenHome(text.value, current()));
-    press = 0;
+    if (!sameScreen) press = 0;
     detailOpen = null;
     inspect();
     showStage(false);
@@ -1158,6 +1190,7 @@ ${MODES_LOGIC}
     setMode("write");
     const back = writeCaret !== null && screenAt(text.value, writeCaret).screen === screen ? writeCaret : screenHome(text.value, screen);
     const target = at ?? back;
+    writeCaret = target;
     placeCaret(target);
     fillNames();
     requestAnimationFrame(() => {
@@ -1254,6 +1287,7 @@ ${MODES_LOGIC}
     const step = p?.steps?.[p.position];
     if (!step || !stageShown() || document.fullscreenElement) return;
     if (step.s !== current()) {
+      closePicture();
       placeCaret(screenHome(text.value, step.s));
       if (!onPhone()) reveal(screenHome(text.value, step.s));
     }

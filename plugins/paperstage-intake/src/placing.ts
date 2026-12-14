@@ -1,59 +1,8 @@
-import type { SIZES } from "@brains/paperstage-format";
+import { POSE_LOGIC } from "./pose";
 
-/**
- * Placing a picture by hand on the editor's stage: drag the picked picture
- * to move it, pull a corner or pinch to size it. A picture stands at one of
- * nine places and in one of six sizes, so where it is dropped snaps to the
- * nearest; each gesture rewrites its line once, as one edit to undo.
- */
-
-/** Each size's share of the stage's width, as the format draws it on a wide stage. */
-const SIZE_SHARES: Readonly<Record<(typeof SIZES)[number], number>> = {
-  xs: 0.08,
-  s: 0.14,
-  m: 0.24,
-  l: 0.36,
-  xl: 0.52,
-  full: 1,
-};
-
-/**
- * The placing logic: the place and size nearest to what a hand did, and a
- * new picture as a screen takes it. Plain browser JavaScript, run after
- * OUTLINE_LOGIC, so the tests run it as the page does.
- */
+/** Plain browser JavaScript, run after OUTLINE_LOGIC. */
 export const PLACING_LOGIC: string = String.raw`
-// The place nearest to a point on the stage, each side a share of it from 0 to 1.
-function nearestPlace(x, y) {
-  const third = (v) => (v < 1 / 3 ? 0 : v < 2 / 3 ? 1 : 2);
-  const rows = [["top-left", "top", "top-right"], ["left", "center", "right"], ["bottom-left", "bottom", "bottom-right"]];
-  return rows[third(y)][third(x)];
-}
-// The size nearest to a picture's own made bigger or smaller by a factor.
-function nearestSize(size, factor) {
-  const shares = ${JSON.stringify(SIZE_SHARES)};
-  const want = (shares[size] || shares.m) * factor;
-  let best = "m";
-  for (const name of Object.keys(shares))
-    if (Math.abs(Math.log(shares[name] / want)) < Math.abs(Math.log(shares[best] / want))) best = name;
-  return best;
-}
-// The place an arrow key moves a picture to, among the nine; an edge holds it.
-function placeByKey(place, key) {
-  const rows = [["top-left", "top", "top-right"], ["left", "center", "right"], ["bottom-left", "bottom", "bottom-right"]];
-  const row = Math.max(0, rows.findIndex((one) => one.includes(place || "center")));
-  const column = Math.max(0, rows[row].indexOf(place || "center"));
-  const by = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[key] || [0, 0];
-  const clamp = (v) => Math.max(0, Math.min(2, v));
-  return rows[clamp(row + by[0])][clamp(column + by[1])];
-}
-// The size + makes a picture (= too, on its key) or − makes it, among the six.
-function sizeByKey(size, key) {
-  const sizes = Object.keys(${JSON.stringify(SIZE_SHARES)});
-  const at = Math.max(0, sizes.indexOf(size || "m"));
-  const by = key === "+" || key === "=" ? 1 : key === "-" || key === "−" ? -1 : 0;
-  return sizes[Math.max(0, Math.min(sizes.length - 1, at + by))];
-}
+${POSE_LOGIC}
 // A picture put on the caret's screen leaves with it, unless the screen
 // sets the scene: whatever its set kept is let go.
 function newPicture(text, at, actor) {
@@ -89,199 +38,229 @@ export const PLACING_CSS = `
 .ps-handles__how { position: absolute; z-index: 5; left: 50%; top: 0.6rem; transform: translateX(-50%); margin: 0; pointer-events: none;
   padding: 0.3rem 0.7rem; border-radius: 999px; background: rgb(24 19 42 / 0.82); color: #fff; white-space: nowrap;
   font: 500 0.75rem/1.2 var(--font-sans, system-ui, sans-serif); }
-.ps-editor__stage .paperstage.is-live .ps-actor.is-picked > .ps-body > img { cursor: grab; touch-action: none; }
+.ps-editor__stage .paperstage.is-live .ps-actor > .ps-body > img { cursor: grab; touch-action: none; }
 .ps-editor__frame.is-placing .ps-editor__stage .paperstage.is-live .ps-actor.is-picked > .ps-body > img { cursor: grabbing; }
-.ps-editor__frame.is-placing .ps-handles__how { display: none; }
+.ps-step [data-undo-move] { background: none; border: 0; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 `;
 
-/**
- * The script that places by hand inside the editor's own, after the
- * inspector and the modes: it uses the picked picture, its line and the
- * undoable edit. While a hand moves a picture the stage shows it there; let
- * go, the line takes the nearest place or size.
- */
+/** Preview a gesture on the existing layer. Only release writes Markdown. */
 export const PLACING_SCRIPT: string = String.raw`
-  const handles = form.querySelector("[data-handles]");
-  const handlesHow = form.querySelector("[data-handles-how]");
-  let placedOnce = false;
-  const pickedActor = () => (picked ? stage.querySelector(".ps-actor.is-picked") : null);
-  const pickedImage = () => pickedActor()?.querySelector(":scope > .ps-body > img") ?? null;
+  const handles = form.querySelector('[data-handles]');
+  const handlesHow = form.querySelector('[data-handles-how]');
+  const undoMove = form.querySelector('[data-undo-move]');
+  const pickedActor = () => picked && stage.querySelector('.ps-actor.is-picked:is(.is-on,.is-later)');
+  let gesture = null, previousMove = null;
   const frameHandles = () => {
-    if (!handles || !watch) return;
-    const img = pickedImage();
-    const box = img?.getBoundingClientRect();
-    const shown = Boolean(box && box.width > 0 && stageShown());
-    handles.hidden = !shown;
-    if (handlesHow) handlesHow.hidden = !shown || placedOnce;
-    if (!shown) return;
+    const actor = pickedActor();
+    const box = actor?.getBoundingClientRect();
+    handles.hidden = !box?.width || !stageShown() || player()?.detail != null;
+    handlesHow.hidden = handles.hidden || Boolean(previousMove && !gesture);
+    if (handles.hidden) return;
     const frame = watch.getBoundingClientRect();
-    handles.style.left = box.left - frame.left + "px";
-    handles.style.top = box.top - frame.top + "px";
-    handles.style.width = box.width + "px";
-    handles.style.height = box.height + "px";
+    // Leave a draggable center even on the smallest touch targets.
+    const width = Math.max(46, box.width), height = Math.max(46, box.height);
+    handles.style.left = box.left - frame.left + (box.width - width) / 2 + 'px';
+    handles.style.top = box.top - frame.top + (box.height - height) / 2 + 'px';
+    handles.style.width = width + 'px';
+    handles.style.height = height + 'px';
+    if (!gesture) handlesHow.textContent = 'Drag to move · pull a corner to size';
   };
-  // A picture enters as it is picked: the frame follows it till it stands.
   const settleHandles = () => {
     frameHandles();
     requestAnimationFrame(frameHandles);
     setTimeout(frameHandles, 350);
     setTimeout(frameHandles, 900);
   };
+  // Remounting after every edit must not replay a set's opening animation
+  // or measure threads against a half-entered cutout. Step and Play still animate.
+  const settleStage = () => {
+    for (const a of stage.getAnimations({ subtree: true })) {
+      if (a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime)) a.finish();
+    }
+    player()?.routeThreads();
+  };
   afterInspect.push(settleHandles);
-  afterPlay.push(settleHandles);
-  window.addEventListener("resize", settleHandles);
-  // One hand at a time: what it moves, from where, and the fingers down.
-  let gesture = null;
-  const fingers = new Map();
-  // Fingers left down after a pinch, and when a hand last placed: neither is a tap or a swipe.
-  const spent = new Set();
-  let placedAt = 0;
-  const apart = () => {
-    const [a, b] = [...fingers.values()];
-    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
-  };
-  const beginPlacing = (kind, event) => {
-    const actor = pickedActor();
-    const img = pickedImage();
-    if (!actor || !img || !picked) return null;
-    const box = img.getBoundingClientRect();
-    const frame = stage.getBoundingClientRect();
-    return {
-      kind,
-      actor,
-      line: picked,
-      box,
-      frame,
-      // The stage on a phone is a scaled miniature: a hand's pixels are fewer of its own.
-      scale: frame.width / (stage.offsetWidth || frame.width),
-      x: event.clientX,
-      y: event.clientY,
-      dx: 0,
-      dy: 0,
-      factor: 1,
-      from: Math.hypot(event.clientX - (box.left + box.width / 2), event.clientY - (box.top + box.height / 2)) || 1,
-      span: apart() || 1,
-      moved: false,
-    };
-  };
-  const showPlacing = () => {
-    if (!gesture) return;
-    const style = gesture.actor.style;
-    style.translate = gesture.dx / gesture.scale + "px " + gesture.dy / gesture.scale + "px";
-    style.scale = String(gesture.factor);
-    frameHandles();
-  };
-  const unshowPlacing = (one) => {
-    one.actor.style.translate = "";
-    one.actor.style.scale = "";
-  };
-  const commitPlacing = (one) => {
-    unshowPlacing(one);
-    form.classList.remove("is-placing");
-    if (one.moved) placedAt = Date.now();
-    if (!one.moved || picked?.start !== one.line.start) return settleHandles();
-    const attrs = readActor(one.line.source);
-    const changes = {};
-    if (one.kind === "move") {
-      const x = (one.box.left + one.box.width / 2 + one.dx - one.frame.left) / one.frame.width;
-      const y = (one.box.top + one.box.height / 2 + one.dy - one.frame.top) / one.frame.height;
-      const place = nearestPlace(x, y);
-      if (place !== (attrs.place || "center")) changes.place = place;
-    } else {
-      const size = nearestSize(typeof attrs.size === "string" ? attrs.size : "m", one.factor);
-      if (size !== (attrs.size || "m")) changes.size = size;
-    }
-    placedOnce = true;
-    if (Object.keys(changes).length > 0) change(changes);
-    settleHandles();
-  };
-  // Down on the picked picture moves it; on a corner, or a second finger, sizes it.
-  form.addEventListener("pointerdown", (event) => {
-    if (!watch?.contains(event.target) || !stageShown()) return;
-    fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (picked && fingers.size === 2) {
-      if (gesture) unshowPlacing(gesture);
-      gesture = beginPlacing("size", event);
-      if (gesture) gesture.from = 0;
-      event.stopPropagation();
-      return;
-    }
-    const corner = event.target.closest && event.target.closest("[data-handle]");
-    const onPicked = event.target === pickedImage();
-    if (!corner && !onPicked) return;
-    gesture = beginPlacing(corner ? "size" : "move", event);
-    if (!gesture) return;
-    event.preventDefault();
-    if (corner) event.stopPropagation();
-  }, true);
-  window.addEventListener("pointermove", (event) => {
-    if (fingers.has(event.pointerId)) fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    if (!gesture) return;
-    if (gesture.kind === "move") {
-      gesture.dx = event.clientX - gesture.x;
-      gesture.dy = event.clientY - gesture.y;
-      if (Math.hypot(gesture.dx, gesture.dy) > 4) gesture.moved = true;
-    } else if (gesture.from === 0) {
-      // A pinch: how far apart the fingers are now, against how far they started.
-      gesture.factor = Math.max(0.15, apart() / gesture.span);
-      if (Math.abs(gesture.factor - 1) > 0.04) gesture.moved = true;
-    } else {
-      const box = gesture.box;
-      const now = Math.hypot(event.clientX - (box.left + box.width / 2), event.clientY - (box.top + box.height / 2));
-      gesture.factor = Math.max(0.15, now / gesture.from);
-      if (Math.abs(gesture.factor - 1) > 0.04) gesture.moved = true;
-    }
-    if (!gesture.moved) return;
-    form.classList.add("is-placing");
-    event.preventDefault();
-    showPlacing();
-  }, { passive: false });
-  const liftPlacing = (event) => {
-    fingers.delete(event.pointerId);
-    if (spent.delete(event.pointerId)) return event.stopPropagation();
-    if (!gesture) return;
-    const one = gesture;
-    // A pinch ends with its first finger up; the other then does nothing.
-    gesture = null;
-    for (const id of fingers.keys()) spent.add(id);
-    if (one.moved) event.stopPropagation();
-    commitPlacing(one);
-  };
-  window.addEventListener("pointerup", liftPlacing, true);
-  window.addEventListener("pointercancel", (event) => {
-    fingers.delete(event.pointerId);
-    if (!gesture) return;
-    unshowPlacing(gesture);
-    gesture = null;
-    form.classList.remove("is-placing");
-    settleHandles();
-  }, true);
-  // A drag ends in a click on the stage: it is not a tap.
-  form.addEventListener("click", (event) => {
-    if (watch?.contains(event.target) && Date.now() - placedAt < 400) event.stopPropagation();
-  }, true);
-  // Focused, the frame places by key: an arrow moves the picture a place, + and − size it.
-  handles?.addEventListener("keydown", (event) => {
-    if (!picked || event.metaKey || event.ctrlKey || event.altKey) return;
-    const attrs = readActor(picked.source);
-    const place = attrs.place || "center";
-    const size = typeof attrs.size === "string" ? attrs.size : "m";
-    const changes = {};
-    if (event.key.startsWith("Arrow")) {
-      const next = placeByKey(place, event.key);
-      if (next !== place) changes.place = next;
-    } else if (["+", "=", "-", "−"].includes(event.key)) {
-      const next = sizeByKey(size, event.key);
-      if (next !== size) changes.size = next;
-    } else return;
-    // The stage's own keys step the talk: not while the frame has them.
-    event.preventDefault();
-    event.stopPropagation();
-    placedOnce = true;
-    if (Object.keys(changes).length > 0) change(changes);
+  afterPlay.push(() => {
+    settleStage();
+    if (previousMove?.after !== text.value) previousMove = null;
+    undoMove.hidden = !previousMove;
     settleHandles();
   });
-  stage.addEventListener("dragstart", (event) => {
-    if (event.target === pickedImage()) event.preventDefault();
+  stage.addEventListener('load', frameHandles, true);
+  window.addEventListener('resize', settleHandles);
+
+  // Transparent margins (especially a full-stage foreground) must not
+  // steal a smaller picture behind them. Foreign images may taint canvas.
+  const probe = document.createElement('canvas');
+  probe.width = probe.height = 11;
+  const ink = probe.getContext('2d', { willReadFrequently: true });
+  const pictureAt = (x, y) => {
+    for (const img of document.elementsFromPoint(x, y)) {
+      if (!img.matches('.ps-actor:is(.is-on,.is-later) > .ps-body > img:not([hidden])') || !stage.contains(img) || !img.naturalWidth) continue;
+      const box = img.getBoundingClientRect();
+      try {
+        ink.clearRect(0, 0, 11, 11);
+        ink.drawImage(img, 5 + box.left - x, 5 + box.top - y, box.width, box.height);
+        const pixels = ink.getImageData(0, 0, 11, 11).data;
+        if (!pixels.some((v, i) => i % 4 === 3 && v > 48)) continue;
+      } catch { probe.width = 11; }
+      return img.closest('.ps-actor');
+    }
+    return null;
+  };
+  // Coordinates are relative to the level stage, or to the actual drawing
+  // supporting a nested cutout. Both boxes include the phone preview scale.
+  const placement = () => {
+    const p = player(), actor = pickedActor();
+    if (!actor || !p?.step || p.detail != null) return null;
+    settleStage();
+    const parent = actor.parentElement.closest('.ps-actor');
+    const space = (parent || p.stage).getBoundingClientRect();
+    const box = actor.getBoundingClientRect();
+    if (!space.width || !space.height || !box.width) return null;
+    const [px, py] = picturePivot(actor.dataset.pivot);
+    const pinX = box.left + box.width * px / 100, pinY = box.top + box.height * py / 100;
+    const [x, y] = actor.dataset.at ? actor.dataset.at.split(' ').map(parseFloat) :
+      [100 * (pinX - space.left) / space.width, 100 * (pinY - space.top) / space.height - (parent ? 0 : 100 * p.viewNow() / p.stage.clientHeight)];
+    const bottom = parseFloat(getComputedStyle(p.stage).getPropertyValue('--ps-words-bottom')) || 0;
+    const minY = actor.hasAttribute('data-fit') ? Math.min(y, 100 * (bottom + 32 - p.viewTarget) / p.stage.clientHeight) : 0;
+    const visible = 100 * box.width / space.width;
+    const width = actor.style.width.endsWith('%') ? parseFloat(actor.style.width) : visible;
+    return { actor, space, parent, pinX, pinY, px, py, x, y, minY, width, visible,
+      step: p.step, line: picked, text: text.value, original: actor.style.cssText, at: actor.dataset.at };
+  };
+  const moveFields = (g, dx, dy) => ({ at: percent(g.x + dx) + '% ' + percent(g.y + dy, Math.max(0, g.minY)) + '%' });
+  const sizeFields = (g, factor) => ({ width: percent((factor < 1 ? g.visible : g.width) * factor, 1) + '%' });
+  const commitMove = (g, fields) => {
+    if (text.value !== g.text || picked?.start !== g.line.start || player()?.step !== g.step) return;
+    const next = placePose(g.text, g.line, g.step, fields);
+    if (!next || next.text === g.text) return;
+    previousMove = { before: g.text, after: next.text, start: g.line.start, caret: here(), position: player().position };
+    stagePick = next.actorStart;
+    rewrite(next.text, next.caret);
+    reveal(next.caret);
+    handles.focus({ preventScroll: true });
+  };
+  undoMove.addEventListener('click', () => {
+    if (previousMove?.after !== text.value) return;
+    const last = previousMove;
+    previousMove = null;
+    if (player()?.position !== last.position) goTo(player().steps[last.position].s, last.position);
+    stagePick = last.start;
+    rewrite(last.before, last.caret);
+    handles.focus({ preventScroll: true });
+  });
+  const fingers = new Map();
+  const apart = () => {
+    const [a, b] = [...fingers.values()];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+  const restorePose = (g) => {
+    g.actor.style.cssText = g.original;
+    if (g.at) g.actor.dataset.at = g.at;
+    else delete g.actor.dataset.at;
+    player()?.routeThreads();
+  };
+  const finishMove = (save) => {
+    const g = gesture;
+    if (!g) return;
+    gesture = null;
+    for (const id of fingers.keys()) if (watch.hasPointerCapture(id)) watch.releasePointerCapture(id);
+    fingers.clear();
+    form.classList.remove('is-placing');
+    restorePose(g);
+    if (save && g.fields) commitMove(g, g.fields);
+    else if (save && !g.corner && !g.span && !g.moved) {
+      justPlacing = false;
+      inspect();
+    }
+    settleHandles();
+  };
+  form.addEventListener('pointerdown', (event) => {
+    if (!watch.contains(event.target) || !stageShown() || event.button !== 0 || playing || player()?.detail != null) return;
+    const corner = event.target.closest('[data-handle]');
+    if (!gesture) {
+      if (!corner && !event.target.closest('.ps-actor img')) return;
+      event.stopPropagation();
+      const node = corner ? pickedActor() : pictureAt(event.clientX, event.clientY);
+      const layer = player()?.layers.find((one) => one.node === node);
+      const found = layer && sourceFor(layer);
+      if (!found) return;
+      pickPicture(found, true);
+      const g = placement();
+      if (!g) return;
+      gesture = { ...g, x0: event.clientX, y0: event.clientY, corner };
+      handles.focus({ preventScroll: true });
+    } else if (fingers.size >= 2) return;
+    event.stopPropagation();
+    event.preventDefault();
+    watch.setPointerCapture(event.pointerId);
+    fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (fingers.size === 2) gesture.span = apart() || 1;
+  }, true);
+  watch.addEventListener('pointermove', (event) => {
+    const g = gesture;
+    if (!g || !fingers.has(event.pointerId)) return;
+    if (!g.actor.isConnected || player()?.step !== g.step) return finishMove(false);
+    fingers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const dx = event.clientX - g.x0, dy = event.clientY - g.y0;
+    const vx = g.x0 - g.pinX, vy = g.y0 - g.pinY;
+    const factor = g.span ? apart() / g.span : 1 + (dx * vx + dy * vy) / Math.max(1, vx * vx + vy * vy);
+    if (g.span ? Math.abs(1 - factor) < 0.02 : Math.hypot(dx, dy) < 3) {
+      if (g.fields) { g.fields = null; restorePose(g); frameHandles(); }
+      return;
+    }
+    g.moved = true;
+    form.classList.add('is-placing');
+    const style = g.actor.style;
+    if (g.corner || g.span) {
+      if (g.fields?.at) restorePose(g);
+      g.fields = sizeFields(g, factor);
+      style.width = g.fields.width;
+      handlesHow.textContent = 'Width ' + g.fields.width;
+    } else {
+      g.fields = moveFields(g, dx * 100 / g.space.width, dy * 100 / g.space.height);
+      const [x, y] = g.fields.at.split(' ');
+      style.inset = 'auto';
+      style.left = x;
+      style.top = g.parent ? y : 'calc(var(--ps-frame-top,0px) + var(--ps-stage-h,100%) * ' + parseFloat(y) / 100 + ')';
+      style.transform = 'translate(-' + g.px + '%, -' + g.py + '%)';
+      g.actor.dataset.at = handlesHow.textContent = g.fields.at;
+    }
+    if (g.actor.hasAttribute('data-fit')) player().markWords();
+    player().routeThreads();
+    frameHandles();
+  });
+  watch.addEventListener('pointerup', (event) => {
+    if (!fingers.has(event.pointerId)) return;
+    event.stopPropagation();
+    finishMove(true);
+  }, true);
+  for (const kind of ['pointercancel', 'lostpointercapture']) watch.addEventListener(kind, (event) => {
+    if (fingers.has(event.pointerId)) finishMove(false);
+  });
+  window.addEventListener('blur', () => finishMove(false));
+  window.addEventListener('resize', () => finishMove(false));
+  window.addEventListener('keydown', (event) => {
+    if (!gesture) return;
+    finishMove(false);
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, true);
+  handles.addEventListener('keydown', (event) => {
+    if (gesture || event.altKey) return;
+    if (event.metaKey || event.ctrlKey) {
+      if (event.key === 'z' && !event.shiftKey && previousMove) { event.preventDefault(); undoMove.click(); }
+      return;
+    }
+    const by = event.shiftKey ? 5 : 1;
+    const dir = { ArrowLeft: [-by, 0], ArrowRight: [by, 0], ArrowUp: [0, -by], ArrowDown: [0, by] }[event.key];
+    if (!dir && !['+', '=', '-', '−'].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const g = placement();
+    if (g) commitMove(g, dir ? moveFields(g, ...dir) : sizeFields(g, ['+', '='].includes(event.key) ? 1.1 : 0.9));
   });
 `;
