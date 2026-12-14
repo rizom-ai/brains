@@ -1,5 +1,8 @@
 import { PASTE_MAX_LENGTH } from "./state";
 
+/** How long the editor keeps an unsaved draft in the browser. */
+export const KEPT_DRAFT_DAYS = 30;
+
 /**
  * The editor's draft and its Make, as the editor's script runs them:
  *
@@ -15,7 +18,7 @@ import { PASTE_MAX_LENGTH } from "./state";
  */
 export const DRAFT_LOGIC: string = String.raw`
   const KEPT_DRAFT = "paperstage-writing";
-  const KEPT_DRAFT_DAYS = 30;
+  const KEPT_DRAFT_DAYS = ${KEPT_DRAFT_DAYS};
   const keptDraftKey = (edit) => (edit ? KEPT_DRAFT + ":" + edit : KEPT_DRAFT);
   const unsaved = (value, baseline) => value.trim() !== "" && value !== baseline;
   const draftToKeep = (markdown, edit, now) => ({ markdown, at: now, ...(edit ? { edit } : {}) });
