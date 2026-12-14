@@ -1,5 +1,6 @@
 export { MCPService } from "./mcp-service";
 export { CLI_NAME_META_KEY } from "./mcp-registration";
+export { inputCheckOf } from "./input-check";
 export type { IMCPService, IMCPTransport, ToolInfo } from "./types";
 export type {
   ToolVisibility,

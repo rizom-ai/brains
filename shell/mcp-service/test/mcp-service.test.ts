@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, spyOn } from "bun:test";
+import { describe, it, expect, beforeEach, mock, spyOn } from "bun:test";
 import {
   createMcpHandler,
   InMemoryTransport,
@@ -1193,6 +1193,58 @@ describe("MCPService", () => {
           ]);
           expect(answer.isError === true).toBe(response.success === false);
         }
+      } finally {
+        await client.close();
+        await server.close();
+      }
+    });
+
+    it("checks a call without transforming it, so the tool parses its input once", async () => {
+      const transform = mock((count: number) => count + 1);
+      const inputShape = { count: z.number().transform(transform) };
+      const tool: Tool = {
+        name: "count_up",
+        description: "Count up",
+        visibility: "public",
+        directMcpExposure: "basic",
+        inputSchema: inputShape,
+        handler: async (input) => ({
+          success: true,
+          data: z.object(inputShape).parse(input),
+        }),
+      };
+      mcpService.registerTool("test", tool);
+      // The bus hands the call to the tool as the plugin's executor does.
+      spyOn(mockMessageBus, "send").mockImplementation(async ({ payload }) => ({
+        success: true,
+        data: await tool.handler(isRecord(payload) ? payload["args"] : {}, {
+          interfaceType: "mcp",
+          actor: { kind: "agent", agentId: "transform-test" },
+        }),
+      }));
+      const client = new Client({ name: "transform-test", version: "1.0.0" });
+      const server = mcpService.createMcpServer("public");
+      const [local, remote] = InMemoryTransport.createLinkedPair();
+      await server.connect(remote);
+      await client.connect(local);
+      try {
+        const answer = await client.callTool({
+          name: "count_up",
+          arguments: { count: 1 },
+        });
+        expect(answer.structuredContent).toEqual({
+          success: true,
+          data: { count: 2 },
+        });
+        expect(transform).toHaveBeenCalledTimes(1);
+        const rejected = await client
+          .callTool({ name: "count_up", arguments: { count: "one" } })
+          .then(
+            (result) => result.isError === true,
+            () => true,
+          );
+        expect(rejected).toBe(true);
+        expect(transform).toHaveBeenCalledTimes(1);
       } finally {
         await client.close();
         await server.close();

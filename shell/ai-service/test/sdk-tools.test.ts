@@ -81,6 +81,45 @@ describe("convertToSDKTools", () => {
 
   // A local model sent system_create's source as a JSON string of the
   // object; the repair that should rebuild it failed, so the call failed.
+  it("validates a call without transforming it, so the tool parses its input once", async () => {
+    const transform = mock((count: number) => count + 1);
+    const inputShape = { count: z.number().transform(transform) };
+    const handler = mock(async (input: unknown) => ({
+      success: true as const,
+      data: z.object(inputShape).parse(input),
+    }));
+    const converted = convertToSDKTools(
+      [
+        {
+          name: "count_up",
+          description: "Count up",
+          visibility: "public",
+          inputSchema: inputShape,
+          handler,
+        },
+      ],
+      { conversationId: "schema-test", interfaceType: "agent" },
+      { emit: mock(() => {}) },
+    );
+    const sdkTool = converted["count_up"];
+    if (!sdkTool?.inputSchema || !sdkTool.execute)
+      throw new Error("Missing count_up");
+    const { validate } = asSchema(sdkTool.inputSchema);
+    if (!validate) throw new Error("Missing Zod validator");
+    const validated = await validate({ count: 1 });
+    expect(validated).toEqual({ success: true, value: { count: 1 } });
+    if (!validated.success) throw new Error("Expected a valid call");
+
+    const result = await sdkTool.execute(validated.value, {
+      toolCallId: "call-1",
+      messages: [],
+      context: {},
+    });
+
+    expect(result).toEqual({ success: true, data: { count: 2 } });
+    expect(transform).toHaveBeenCalledTimes(1);
+  });
+
   describe("an object argument sent as its JSON text", () => {
     async function validator(): Promise<
       NonNullable<ReturnType<typeof asSchema>["validate"]>

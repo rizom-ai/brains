@@ -20,7 +20,13 @@ import {
   McpServer,
   ResourceTemplate as MCPResourceTemplate,
 } from "@modelcontextprotocol/server";
-import type { ToolAnnotations } from "@modelcontextprotocol/server";
+import type {
+  StandardSchemaV1,
+  StandardSchemaWithJSON,
+  ToolAnnotations,
+} from "@modelcontextprotocol/server";
+import { isPlainRecord } from "@brains/utils/predicates";
+import { inputCheckOf } from "./input-check";
 import type {
   DirectMcpExposure,
   MCPProtocolMode,
@@ -210,6 +216,32 @@ function protocolOutputSchema(tool: Tool): typeof toolResponseSchema {
   });
 }
 
+/**
+ * The protocol checks a call against the tool's schema, but the tool parses
+ * its own input: the call is checked without transforms and passed on as
+ * sent. The listed schema is still the tool's own.
+ */
+function protocolInputSchema(
+  tool: Tool,
+): StandardSchemaWithJSON<Record<string, unknown>> {
+  const schema = z.strictObject(tool.inputSchema);
+  const check = inputCheckOf(schema)["~standard"];
+  return {
+    "~standard": {
+      ...schema["~standard"],
+      validate: async (
+        value,
+      ): Promise<StandardSchemaV1.Result<Record<string, unknown>>> => {
+        const result = await check.validate(value);
+        if (result.issues) return { issues: result.issues };
+        return isPlainRecord(value)
+          ? { value }
+          : { issues: [{ message: "Expected an object" }] };
+      },
+    },
+  };
+}
+
 export function registerToolOnServer(
   server: McpServer,
   pluginId: string,
@@ -223,7 +255,7 @@ export function registerToolOnServer(
     tool.name,
     {
       description: tool.description,
-      inputSchema: z.strictObject(tool.inputSchema),
+      inputSchema: protocolInputSchema(tool),
       outputSchema: protocolOutputSchema(tool),
       annotations: getToolAnnotations(tool) ?? {},
       ...(tool.cli && { _meta: { [CLI_NAME_META_KEY]: tool.cli.name } }),

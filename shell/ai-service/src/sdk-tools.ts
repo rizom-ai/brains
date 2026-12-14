@@ -11,7 +11,7 @@ import {
 } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { isPlainRecord } from "@brains/utils/predicates";
-import type { Tool, ToolContext } from "@brains/mcp-service";
+import { inputCheckOf, type Tool, type ToolContext } from "@brains/mcp-service";
 import type { UserPermissionLevel } from "@brains/templates";
 import { createToolExecuteWrapper, type ToolEventEmitter } from "./tool-events";
 import { definedFields } from "@brains/utils/strip-undefined";
@@ -124,7 +124,13 @@ function toSDKInputSchema(
   modelInput?: ModelInputView,
 ): { inputSchema: Schema<Record<string, unknown>>; strict: boolean } {
   const toolSchema = z.strictObject(shape);
-  const schema = modelInput ? z.strictObject(modelInput.shape) : toolSchema;
+  const modelSchema = modelInput && z.strictObject(modelInput.shape);
+  const schema = modelSchema ?? toolSchema;
+  // The tool parses its own input, so a call is checked here against its
+  // schema without its transforms, and passed on as written. The check is
+  // built when the tool is first called, not for every tool on every turn.
+  let toolCheck: z.ZodType | undefined;
+  const checkTool = (): z.ZodType => (toolCheck ??= inputCheckOf(toolSchema));
   // The SDK's automatic Zod conversion closes every object, including
   // records whose keys belong to plugins. Preserve Zod's actual JSON schema:
   // strict operation branches stay closed, while field maps stay open.
@@ -152,32 +158,49 @@ function toSDKInputSchema(
       {
         validate: async (value) => {
           const sent = strictSchema ? dropModelNulls(value, draft7) : value;
-          const asSent = await schema.safeParseAsync(sent);
-          // A call that fails as sent is read again with each object written
-          // as its JSON text decoded: a local model sends a nested object so,
-          // and the repair that should rebuild it can fail.
-          const parsed = asSent.success
-            ? asSent
-            : await schema.safeParseAsync(decodeJsonText(sent));
-          if (!parsed.success)
-            return {
-              success: false,
-              error: asSent.success ? parsed.error : asSent.error,
-            };
-          if (!modelInput) return { success: true, value: parsed.data };
-          // A call in the model's own input is checked there, then becomes
-          // the tool's input, which the tool's schema validates.
-          const toolInput = await toolSchema.safeParseAsync(
-            modelInput.toToolInput(parsed.data),
-          );
-          return toolInput.success
-            ? { success: true, value: toolInput.data }
-            : { success: false, error: toolInput.error };
+          if (!modelInput || !modelSchema) {
+            const read = await readAsSent(checkTool(), sent);
+            if (!read.success) return read;
+            return isPlainRecord(read.wire)
+              ? { success: true, value: read.wire }
+              : { success: false, error: new Error("Expected an object") };
+          }
+          // A call in the model's own input is read there, then becomes
+          // the tool's input, which the tool's schema checks.
+          const read = await readAsSent(modelSchema, sent);
+          if (!read.success) return read;
+          const toolInput = modelInput.toToolInput(read.data);
+          const checked = await checkTool().safeParseAsync(toolInput);
+          return checked.success
+            ? { success: true, value: toolInput }
+            : { success: false, error: checked.error };
         },
       },
     ),
     strict: strictSchema !== undefined,
   };
+}
+
+/**
+ * A call read by a schema. A call that fails as sent is read again with each
+ * object written as its JSON text decoded: a local model sends a nested object
+ * so, and the repair that should rebuild it can fail. The wire value is the
+ * call as read, before the schema's own transforms.
+ */
+async function readAsSent<T>(
+  check: z.ZodType<T>,
+  sent: unknown,
+): Promise<
+  | { success: true; wire: unknown; data: T }
+  | { success: false; error: z.ZodError }
+> {
+  const asSent = await check.safeParseAsync(sent);
+  if (asSent.success) return { success: true, wire: sent, data: asSent.data };
+  const wire = decodeJsonText(sent);
+  const decoded = await check.safeParseAsync(wire);
+  return decoded.success
+    ? { success: true, wire, data: decoded.data }
+    : { success: false, error: asSent.error };
 }
 
 /** The value with every string holding a JSON object or array decoded. */

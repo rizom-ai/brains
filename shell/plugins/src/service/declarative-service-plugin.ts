@@ -95,6 +95,7 @@ import {
   type AnyReadDefinition,
   type BoundRead,
 } from "../operator/read-definition-contract";
+import { meetsPermission } from "../operator/contract-assertions";
 import type {
   AnyStudioWorkspaceDefinition,
   AnyDashboardWidgetDefinition,
@@ -2027,10 +2028,27 @@ class DeclarativeServicePlugin<
       visibility: definition.permission,
       sideEffects: "none",
       handler: async (rawInput, toolContext): Promise<ToolResponse> => {
+        // A read ends with its request or with the plugin: either way it
+        // answers with no data, even when its loader ignored the signal.
+        const signal = AbortSignal.any(
+          [toolContext.signal, this.operatorAbortController.signal].filter(
+            (entry): entry is AbortSignal => entry !== undefined,
+          ),
+        );
+        const throwIfCancelled = (): void => {
+          if (signal.aborted) throw new SdkError("cancelled");
+        };
         let stage: SdkErrorCode = "invalid_input";
         try {
-          const signal = toolContext.signal ?? new AbortController().signal;
-          if (signal.aborted) throw new SdkError("cancelled");
+          throwIfCancelled();
+          // Being offered a tool is not leave to run it: the caller is
+          // checked when the read is called.
+          const granted = toolContext.userPermissionLevel ?? "public";
+          if (!meetsPermission(granted, definition.permission)) {
+            throw new SdkError("permission_denied", {
+              publicMessage: `${name} needs ${definition.permission} permission`,
+            });
+          }
           const parsedInput = definition.input.safeParse(rawInput);
           if (!parsedInput.success) {
             throw new SdkError("invalid_input", {
@@ -2057,15 +2075,19 @@ class DeclarativeServicePlugin<
                 entities: this.entityAccess(),
                 accountSettings: this.accountSettingsWriter(),
               });
+              throwIfCancelled();
               return load({ ...base, input: parsedInput.data });
             }),
           );
+          throwIfCancelled();
           stage = "invalid_response";
           return { success: true, data: definition.output.parse(output) };
         } catch (error) {
           const failure = toSdkError(
-            error,
-            toolContext.signal?.aborted ? "cancelled" : stage,
+            signal.aborted
+              ? new SdkError("cancelled", { cause: error })
+              : error,
+            stage,
           ).toJSON();
           this.logger.debug("Declared read failed", {
             tool: name,
