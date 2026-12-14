@@ -10,5 +10,5 @@ bundles: [site]
 docs: [docs/publishing-integrations]
 maturity: Shipped
 note: needs Cloudflare
-checkedAt: 0.2.0-alpha.843
+checkedAt: 0.2.0-alpha.1018
 ---

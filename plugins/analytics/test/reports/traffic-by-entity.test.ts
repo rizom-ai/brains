@@ -96,6 +96,7 @@ const report = createTrafficByEntityReport({
   entityDisplay: {
     post: { label: "Essay" },
     deck: { label: "Presentation" },
+    note: { label: "Note", pages: false },
   },
 });
 
@@ -232,9 +233,19 @@ describe("traffic-by-entity", () => {
     );
   });
 
-  it("refuses a type the site has no pages for", async () => {
-    const brain = await brainWith(traffic);
-
-    expect(run(brain, { entityType: "note" })).rejects.toThrow(/note/);
+  it("skips types without pages but rejects an explicit request for one", async () => {
+    const brain = await brainWith(traffic, [
+      ...defaultWork,
+      ["note", "private-page", { status: "published" }],
+    ]);
+    const { entities } = await run(brain, {});
+    expect(entities).toHaveLength(3);
+    expect(entities).not.toContainEqual(
+      expect.objectContaining({ entityType: "note" }),
+    );
+    expect(run(brain, { entityType: "note" })).rejects.toThrow(
+      /^The site has no pages for note\. Types with pages: post, deck$/,
+    );
+    expect(run(brain, { entityType: "unknown" })).rejects.toThrow(/unknown/);
   });
 });
