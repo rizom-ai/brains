@@ -55,7 +55,10 @@ import {
   parseStudioPath,
 } from "../../src/studio-paths";
 import type { StudioCollectionQuery } from "../../src/collection-query";
-import { STUDIO_ACCOUNT_WORKSPACE_ID } from "../../src/account-workspace";
+import {
+  STUDIO_ACCOUNT_WORKSPACE_ID,
+  STUDIO_CONNECTIONS_RENDERER,
+} from "../../src/account-workspace";
 import {
   STUDIO_CHAT_ROUTE_PATH,
   STUDIO_CHAT_WORKSPACE_ID,
@@ -65,7 +68,7 @@ import { STUDIO_OVERVIEW_WORKSPACE_ID } from "../../src/overview-constants";
 import { StudioHomeView } from "./studio-home";
 import { studioChatDraftKey } from "./studio-chat-draft-key";
 import {
-  StudioAccountWorkspaceView,
+  StudioPrivateWorkspaceView,
   StudioAppStatus,
   StudioAppView,
   type MobileEditorPane,
@@ -110,6 +113,7 @@ const LazyAccountApp = lazy(() =>
   }),
 );
 
+const LazyConnections = lazy(() => import("./studio-connections"));
 const LazyStudioChatWorkspace = lazy(() =>
   loadStudioWorkspace(
     async () => {
@@ -582,7 +586,9 @@ export function App(): ReactElement {
       onCommand={runPaletteCommand}
     />
   );
-  if (activeAccount && activeWorkspace) {
+  const connections =
+    activeWorkspace?.rendererName === STUDIO_CONNECTIONS_RENDERER;
+  if ((activeAccount || connections) && activeWorkspace) {
     const accountPath = studioWorkspacePath(
       studioBasePath,
       STUDIO_ACCOUNT_WORKSPACE_ID,
@@ -590,7 +596,8 @@ export function App(): ReactElement {
     return (
       <>
         {palette}
-        <StudioAccountWorkspaceView
+        <StudioPrivateWorkspaceView
+          label={connections ? "Connections" : "Your account"}
           types={types}
           workspaces={workspaces}
           workspaceId={activeWorkspace.id}
@@ -598,17 +605,25 @@ export function App(): ReactElement {
           selectWorkspace={selectWorkspace}
         >
           <Suspense
-            fallback={<StudioStatus>Opening your account…</StudioStatus>}
+            fallback={
+              <StudioStatus>
+                {connections ? "Opening connections…" : "Opening your account…"}
+              </StudioStatus>
+            }
           >
-            <LazyAccountApp
-              bootstrap={accountBootstrap(
-                accountPath,
-                studioBasePath,
-                routeSearch,
-              )}
-            />
+            {connections ? (
+              <LazyConnections />
+            ) : (
+              <LazyAccountApp
+                bootstrap={accountBootstrap(
+                  accountPath,
+                  studioBasePath,
+                  routeSearch,
+                )}
+              />
+            )}
           </Suspense>
-        </StudioAccountWorkspaceView>
+        </StudioPrivateWorkspaceView>
       </>
     );
   }

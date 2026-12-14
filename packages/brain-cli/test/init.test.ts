@@ -138,6 +138,7 @@ describe("brain init", () => {
       expect(yaml).toContain("brain: brain");
       expect(yaml).toContain("bundles:");
       expect(yaml).toContain("domain: mybrain.rizom.ai");
+      expect(yaml).toContain("ownerDiscord: true");
     });
 
     it("should declare each recipe's anchor flavor and semantic profile kind", () => {

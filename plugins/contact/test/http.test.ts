@@ -59,7 +59,7 @@ describe("contact HTTP boundary", () => {
       remoteAddress: peer,
     });
     expect(response.status).toBe(303);
-    expect(response.headers.get("location")).toBe("/contact/thanks");
+    expect(response.headers.get("location")).toBe("/contact/thanks?sent=1");
     expect(f.queued.size).toBe(1);
     expect(
       (await handlers.handle(post(form(token)), { remoteAddress: peer }))
@@ -67,7 +67,7 @@ describe("contact HTTP boundary", () => {
     ).toBe(303);
     expect(f.queued.size).toBe(1);
     const confirmation = await handlers.handle(
-      new Request(`${origin}/contact/thanks`),
+      new Request(`${origin}/contact/thanks?sent=1`),
       { remoteAddress: peer },
     );
     expect(await confirmation.text()).toContain("saved");
@@ -358,7 +358,7 @@ describe("contact page for visitors", () => {
   });
 
   it("confirms a saved note without promising the alert arrived", async () => {
-    const html = await page("Yeehaa", "/contact/thanks");
+    const html = await page("Yeehaa", "/contact/thanks?sent=1");
     expect(html).toContain("<h1>Note saved</h1>");
     expect(html).toContain("even if the alert to Yeehaa is delayed");
     expect(html).toContain("no need to send it again");
@@ -458,7 +458,7 @@ describe("contact HTTP on the preview host", () => {
       remoteAddress: peer,
     });
     expect(saved.status).toBe(303);
-    expect(saved.headers.get("location")).toBe("/contact/thanks");
+    expect(saved.headers.get("location")).toBe("/contact/thanks?sent=1");
   });
 
   it("refuses a post from the other host, and the preview host when none is given", async () => {

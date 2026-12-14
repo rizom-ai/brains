@@ -352,6 +352,16 @@ export class FormHttpHandlers {
       }
       if (url.pathname === this.thanksPath) {
         const receipt = url.searchParams.get("receipt");
+        // The thanks page says what a post did: reached without one, or for
+        // a form whose posts go to a page of their own, it is the form.
+        if (
+          this.saved !== undefined ||
+          (receipt === null && url.searchParams.get("sent") !== "1")
+        )
+          return new Response(null, {
+            status: 303,
+            headers: { ...headers, Location: this.form.path },
+          });
         const results =
           receipt && this.receipts
             ? ((await this.receipts.read(receipt)) ?? [])
@@ -428,7 +438,7 @@ export class FormHttpHandlers {
       const query = new URLSearchParams({
         ...(this.receipts && result.results.length > 0
           ? { receipt: await this.receipts.issue(result.results) }
-          : {}),
+          : { sent: "1" }),
         ...(presentation.theme ? { theme: presentation.theme } : {}),
       }).toString();
       return new Response(null, {

@@ -8,6 +8,10 @@ import { getErrorMessage } from "@brains/utils/error";
 /** Target widths for responsive variants (ascending) */
 const VARIANT_WIDTHS = [480, 960, 1920] as const;
 
+/** The narrowest and widest variant widths. */
+const [MIN_WIDTH] = VARIANT_WIDTHS;
+const MAX_WIDTH = 1920;
+
 /** WebP quality setting (0-100) */
 const WEBP_QUALITY = 80;
 
@@ -29,6 +33,8 @@ export interface ImageVariants {
   width: number;
   /** Height of the fallback image */
   height: number;
+  /** The largest variant: the source's own width up to 1920w, for a renderer that takes one picture. */
+  largest: string;
 }
 
 /**
@@ -83,10 +89,16 @@ export class ImageOptimizer {
 
       const variants: { width: number; url: string }[] = [];
 
-      for (const targetWidth of VARIANT_WIDTHS) {
-        // Don't upscale: skip widths larger than the source
-        if (targetWidth > sourceWidth) continue;
-
+      // Never upscaled; a source narrower than the widest also keeps its own
+      // width, so the largest variant loses nothing. A source at exactly a
+      // target width is that one variant.
+      const narrower = VARIANT_WIDTHS.filter((width) => width < sourceWidth);
+      // An image narrower than every width is kept as it is.
+      const widths =
+        sourceWidth < MIN_WIDTH
+          ? []
+          : [...narrower, Math.min(sourceWidth, MAX_WIDTH)];
+      for (const targetWidth of widths) {
         const fileName = `${hash}-${targetWidth}w.webp`;
         const filePath = join(this.imagesDir, fileName);
         const url = `/images/${fileName}`;
@@ -136,6 +148,7 @@ export class ImageOptimizer {
       return {
         src: fallback.url,
         srcset: variants.map((v) => `${v.url} ${v.width}w`).join(", "),
+        largest: lastVariant.url,
         sizes: DEFAULT_SIZES,
         width: fallback.width,
         height: fallbackHeight,

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createElement as h } from "react";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { defineSite } from "@rizom/site";
+import { RIZOM_BRAND_ASSETS } from "@brains/brand-rizom";
 import site from "../src";
 import { DocsHomeDoors, DocsHomeHero, docsHomeSections } from "../src/home";
 import { docsHomeContent } from "../src/home/content";
@@ -73,6 +74,48 @@ describe("@rizom/site-docs", () => {
     ]);
   });
 
+  test("ships the handbook and a matching icon without a runtime dependency on the private kit", () => {
+    expect(site.staticAssets?.["/favicon.svg"]).toBe(
+      RIZOM_BRAND_ASSETS.favicon,
+    );
+    expect(site.themeOverride).toContain(".docs-opening");
+    expect(site.themeOverride).toContain(":not(pre) > code, th, td");
+    expect(site.themeOverride).toContain(".ds-main .agent-list");
+    expect(site.themeOverride).toContain("--ds-bar-height");
+    expect(site.themeOverride).toContain(
+      "footer:has([data-theme-toggle]):not(:has(a))",
+    );
+    expect(site.staticAssets?.["/scripts/docs-home.js"]).toContain(
+      ".docs-article__body pre:not([tabindex])",
+    );
+  });
+
+  test("handbook fragments preserve authored targets and distinguish repeated headings", () => {
+    const script = site.staticAssets?.["/scripts/docs-home.js"];
+    if (!script) throw new Error("Missing docs script");
+    const headings = [
+      "Config/deploy.yml",
+      "Brain’s own",
+      "Brain’s own",
+      "Café",
+      "…",
+    ].map((textContent) => ({ textContent, id: "" }));
+    new Function("document", script)({
+      querySelector: () => null,
+      querySelectorAll: (selector: string) =>
+        selector.includes("h2") ? headings : [],
+      getElementById: (id: string) =>
+        id === "brains-own" || headings.find((h) => h.id === id),
+    });
+    expect(headings.map((h) => h.id)).toEqual([
+      "configdeployyml",
+      "brains-own-1",
+      "brains-own-2",
+      "café",
+      "",
+    ]);
+  });
+
   test("serves the home's script as a file and loads it on every page", () => {
     expect(site.staticAssets?.["/scripts/docs-home.js"]).toContain(
       'getElementById("docs-home-brain")',
@@ -107,6 +150,13 @@ describe("DocsHomeHero", () => {
     expect(html).toContain("on-slowness.md");
     expect(html).toContain("Your site and newsletter");
     expect(html).toContain('data-node="core"');
+  });
+
+  test("keeps the lists intact and uses native controls for all thirteen nodes", () => {
+    expect(html.match(/<li\b/g)).toHaveLength(13);
+    expect(html.match(/<button type="button"/g)).toHaveLength(13);
+    expect(html.match(/aria-pressed="true"/g)).toHaveLength(2);
+    expect(html).not.toContain('role="button"');
   });
 
   test("opens on the draft's route, with every route's caption at hand", () => {

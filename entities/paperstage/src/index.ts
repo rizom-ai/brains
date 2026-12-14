@@ -1,3 +1,4 @@
+import { z } from "@brains/sdk/entities";
 import {
   defineDataSource,
   defineEntityPackage,
@@ -13,6 +14,7 @@ import {
   embedAddresses,
   isOneInk,
   paperstageAction,
+  paperstageActionSchema,
   parsePaperstage,
   type PaperstageAction,
 } from "@brains/paperstage-format";
@@ -100,6 +102,13 @@ async function pageOf(
   };
 }
 
+/** The home section's query: the ways out its site names, if any. */
+const homeQuerySchema = z.object({
+  query: z
+    .object({ links: z.array(paperstageActionSchema).optional() })
+    .optional(),
+});
+
 /** How many paperstages the home page looks through for the one marked home. */
 const HOME_SEARCH = 500;
 
@@ -139,6 +148,7 @@ export const paperstagePackage: EntityPackageDefinition<
           publishedAt: entry.metadata.publishedAt ?? null,
           event: entry.metadata.event ?? null,
           featured: entry.metadata.featured ?? false,
+          home: entry.metadata.home ?? false,
           author: entry.metadata.author ?? null,
           stage: entry.metadata.stage ?? null,
           paper: entry.metadata.paper ?? null,
@@ -147,10 +157,13 @@ export const paperstagePackage: EntityPackageDefinition<
         },
       }),
       // Featured examples lead; their existing publication order stays intact.
+      // The home page's paperstage is the home page, not one more in the list.
       list: (items) => ({
-        paperstage: [...items].sort(
-          (a, b) => Number(b.metadata.featured) - Number(a.metadata.featured),
-        ),
+        paperstage: items
+          .filter((item) => !item.metadata.home)
+          .sort(
+            (a, b) => Number(b.metadata.featured) - Number(a.metadata.featured),
+          ),
       }),
       detail: async ({ item, entities }) => pageOf(item, entities),
     }),
@@ -160,7 +173,7 @@ export const paperstagePackage: EntityPackageDefinition<
       id: "home",
       name: "Paperstage home",
       description: "The published paperstage marked as the home page's",
-      fetch: async (_query, entities) => {
+      fetch: async (query, entities) => {
         const all = await entities.list(paperstage, { limit: HOME_SEARCH });
         const home = all.find(
           (item) =>
@@ -170,7 +183,10 @@ export const paperstagePackage: EntityPackageDefinition<
           throw new Error(
             "No published paperstage is marked home: true, so the home page has none to play",
           );
-        return pageOf(home, entities);
+        const page = await pageOf(home, entities);
+        // The ways out its site names, under the player's ⋯.
+        const links = homeQuerySchema.safeParse(query).data?.query?.links;
+        return links ? { ...page, links } : page;
       },
     }),
   ],

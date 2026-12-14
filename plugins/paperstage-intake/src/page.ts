@@ -26,7 +26,7 @@ import { DRAWN_PATH } from "./draw";
 import { EDITOR_SCRIPT } from "./editor";
 import type { PaperstageModel } from "@brains/paperstage-format";
 import type { PastedPaperstage } from "./paste";
-import { GALLERY_PATH, PAPER_CSS, paperBar } from "./paper";
+import { GALLERY_PATH, PAPER_CSS, PRIVACY_LINK, paperBar } from "./paper";
 import { scriptResponse, scriptSrc } from "./scripts";
 import { SIGN_IN_CODE_PATH } from "./access";
 import { EDITOR_PAGE_PATH, MADE_PATH, PASTE_PAGE_PATH } from "./state";
@@ -177,9 +177,12 @@ const escape = (text: string): string =>
 function drawnImages(model: PaperstageModel): Record<string, string> {
   const actors = model.screens.flatMap((screen) =>
     [screen, ...screen.details].flatMap((face) =>
-      face.faces.flatMap((side) =>
-        side.parts.flatMap((part) => (part.kind === "actor" ? [part.src] : [])),
-      ),
+      face.faces.flatMap((side) => [
+        ...side.parts.flatMap((part) =>
+          part.kind === "actor" ? [part.src] : [],
+        ),
+        ...(side.changes ?? []).flatMap(({ src }) => (src ? [src] : [])),
+      ]),
     ),
   );
   return Object.fromEntries(
@@ -202,6 +205,12 @@ function withPiecesOnly(
       parts: face.parts.filter(
         (part) => part.kind !== "actor" || Object.hasOwn(pieces, part.src),
       ),
+      // Alternate drawings are preloaded even before their beat is reached.
+      ...(face.changes && {
+        changes: face.changes.filter(
+          ({ src }) => src === undefined || Object.hasOwn(pieces, src),
+        ),
+      }),
     })),
   });
   return {
@@ -475,6 +484,8 @@ const MINE_CSS = `
 .ps-mine__code-label { display: block; margin: 1.5rem 0 0.5rem; color: var(--ps-soft); font-weight: 500; }
 .ps-mine__ask .ps-btn { height: auto; min-height: 2.9rem; }
 @media (min-width: 701px) { .ps-mine__ask { grid-template-columns: minmax(0, 1fr) auto; } }
+.ps-mine__fine { margin: 0.6rem 0 0; font-size: 0.85rem; color: var(--ps-soft, var(--color-text-muted)); }
+.ps-mine__fine a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .ps-mine__list { list-style: none; margin: 0 0 1.5rem; padding: 0; border-top: 1px solid var(--ps-line); }
 .ps-mine__list li { display: flex; align-items: center; gap: 0.5rem; min-height: 3.5rem; padding: 0.5rem 0;
   border-bottom: 1px solid var(--ps-line); }
@@ -527,7 +538,7 @@ export function minePage(options: {
             ? `<p class="ps-mine__said" role="status">${escape(CODE_SAYS[query.get("code") ?? ""] ?? "")}</p>`
             : ""
         }<label class="ps-mine__code-label" for="ps-mine-code">Or enter the code from the email</label><form class="ps-mine__ask" method="post" action="${SIGN_IN_CODE_PATH}"><input class="ps-field" id="ps-mine-code" type="text" name="code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="123456"><button class="ps-btn ps-btn--secondary" type="submit">Sign in</button></form>`
-      : `${notOwner ? `<h1>Only its owner can edit this paperstage</h1><p>If it's yours, sign in with the email you kept it with, and its editor opens.</p>` : "<h1>Sign in</h1>"}${notice}<form class="ps-mine__ask" method="post" action="${PASTE_PAGE_PATH}/signin"><input class="ps-field" type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com" aria-label="Your email">${edit ? `<input type="hidden" name="edit" value="${edit}">` : ""}<button class="ps-btn ps-btn--secondary" type="submit">Send me a link</button></form>`;
+      : `${notOwner ? `<h1>Only its owner can edit this paperstage</h1><p>If it's yours, sign in with the email you kept it with, and its editor opens.</p>` : "<h1>Sign in</h1>"}${notice}<form class="ps-mine__ask" method="post" action="${PASTE_PAGE_PATH}/signin"><input class="ps-field" type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com" aria-label="Your email">${edit ? `<input type="hidden" name="edit" value="${edit}">` : ""}<button class="ps-btn ps-btn--secondary" type="submit">Send me a link</button></form><p class="ps-mine__fine">${PRIVACY_LINK}</p>`;
   return document(
     "My paperstages",
     options.themeCSS,

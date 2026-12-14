@@ -362,6 +362,53 @@ describe("SiteBuilder - URL Enrichment", () => {
       expect(await enrich(true)).toBe(true);
     });
 
+    it("serves an image a section's data names by reference as its largest prepared file", async () => {
+      const asked: string[] = [];
+      const images: SiteImageLookup = {
+        get: () => undefined,
+        resolve: async (id) => {
+          asked.push(id);
+          return id === "sky"
+            ? {
+                src: "/images/abc-960w.webp",
+                largest: "/images/abc-1920w.webp",
+                width: 960,
+                height: 480,
+              }
+            : id === "icon"
+              ? { src: "/images/icon.svg", width: 0, height: 0 }
+              : undefined;
+        },
+      };
+      const result = await enrichWithUrls(
+        {
+          images: {
+            sky: "entity://image/sky",
+            icon: "entity://image/icon",
+            gone: "entity://image/gone",
+          },
+          note: "see entity://image/sky",
+        },
+        {
+          pipelineContext: {
+            services: createSiteBuilderServices(mockContext),
+            entityDisplay,
+          },
+          imageBuildService: images,
+        },
+      );
+      expect(result).toEqual({
+        images: {
+          sky: "/images/abc-1920w.webp",
+          icon: "/images/icon.svg",
+          gone: "entity://image/gone",
+        },
+        // Only a whole value names an image; text that mentions one is text.
+        note: "see entity://image/sky",
+      });
+      expect(asked.sort()).toEqual(["gone", "icon", "sky"]);
+    });
+
     it("should preserve other entity fields", async () => {
       const entity = {
         ...createTestEntity("post", {

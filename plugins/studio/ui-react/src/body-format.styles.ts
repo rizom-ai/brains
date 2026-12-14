@@ -34,7 +34,11 @@ export const formatStyles: Record<FormatStyle, stylex.StyleXStyles> =
     bar: {
       display: { default: "flex", [PHONE]: "none" },
       alignItems: "center",
-      // Tools keep their width; a narrow editor wraps them onto a second row.
+      // Leave room for the mode switch beside wrapped tools.
+      maxWidth: {
+        default: "var(--studio-format-measure, 100%)",
+        [PHONE]: "none",
+      },
       flexWrap: { default: "wrap", [PHONE]: "nowrap" },
       gap: 2,
       minWidth: 0,

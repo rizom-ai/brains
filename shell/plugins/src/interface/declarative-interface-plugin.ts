@@ -28,6 +28,7 @@ import { getServiceJobRuntimeType } from "../service/job-definition-runtime";
 import { emptyPluginState } from "../base/empty-state";
 import { runPluginCleanups } from "../internal/plugin-cleanup";
 import { packageRuntimeState } from "../internal/state-namespace";
+import { ownerSettingsFor } from "../internal/owner-setting";
 import { anonymousCaller } from "../service/job-authority";
 import type { WebRouteDefinition } from "../types/web-routes";
 import { createDeclaredRoute } from "../internal/declared-route";
@@ -353,6 +354,7 @@ class InterfaceDeclaration<
       messaging: context.messaging,
       answers: (messageType) => context.plugins.answers(messageType),
       runtimeState: context.runtimeState,
+      ownerSetting: ownerSettingsFor(context.runtimeState, context.sealing),
       onRelease: (release) => {
         this.releases.push(release);
       },

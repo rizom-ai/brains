@@ -1,764 +1,335 @@
-/*
- * Consolidated rizom.ai theme — rev-5 design system.
- *
- * Source of truth: docs/rizom-site-mockups.html (approved 2026-07-07)
- * and the Rizom Brand Book. Deep indigo ground, warm off-white light
- * mode as a first-class peer, brass accent with per-room ruby/moss
- * variants, Fraunces display over IBM Plex Sans/Mono.
- *
- * Mode handling:
- *   :root                → dark mode (indigo ground)
- *   [data-theme="light"] → warm off-white paper, ink text
- *
- * Room handling:
- *   [data-room="work"]        → ruby accent (the practice)
- *   [data-room="foundation"]  → moss accent (the research arm)
- *   anything else             → brass (the platform)
- * The site layout sets data-room on its page wrapper per route; the
- * palette entries flip per mode, so room blocks stay mode-agnostic.
+/* Rizom / Independent by nature.
+ * Palette and typography are owned by @brains/brand-rizom. This sheet adapts
+ * existing site utilities and components, not another set of brand values.
+ * The Foundation's story and the Work site's structure stay independent;
+ * room identity no longer means a different accent palette.
  */
-
-@import url("https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..900,0..100;1,9..144,300..900,0..100&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap");
-
-/* Brand-specific Tailwind utilities — exposed via @theme inline so
-   `text-accent`, `font-display`, `text-display-lg`, `py-section` etc.
-   generate when this theme is loaded. */
-/* Brand deltas only. The typography scale, the section-spacing token, and
-   the secondary/bright accent slots are registered once in @brains/theme-base
-   (prepended by composeTheme) with these same values, so re-stating them here
-   would be dead weight. What remains is what this theme actually changes. */
 @theme inline {
-  /* Brand fonts — theme-default maps these onto the base's
-     heading/sans/mono stacks; rev-5 resolves its own instead. */
   --font-display: var(--font-display);
-  --font-display--font-variation-settings: "SOFT" 70;
   --font-body: var(--font-body);
   --font-label: var(--font-label);
   --font-nav: var(--font-nav);
-
-  /* Heading leading — theme-base deliberately bundles none (its headings
-     inherit body leading); the rizom family wants them tight. */
-  --text-heading-lg--line-height: 1.2;
+  --text-heading-lg--line-height: 1.15;
   --text-heading-md--line-height: 1.2;
   --text-heading-sm--line-height: 1.3;
-
-  /* Rev-5 leading tweaks against the shared scale. */
-  --text-display-lg--line-height: 1.08;
-  --text-body-md--line-height: 1.75;
+  --text-display-lg--line-height: 0.98;
+  --text-display-lg--letter-spacing: -0.055em;
+  --text-body-md--line-height: 1.5;
 }
 
-/* Fraunces display default — the rev-5 register is medium weight with
-   a soft optical cut; survives per-use font-variation overrides. */
 @utility font-display {
   font-family: var(--font-display);
-  font-weight: 500;
-  font-variation-settings: "SOFT" 70;
+  font-weight: 600;
 }
 
 @layer theme {
   :root {
-    /* Layout */
-    --layout-max-width: 72rem;
-
-    /* ============================================
-       PALETTE — raw values (mode-flipped below)
-       ============================================ */
-    --palette-night: #14132b;
-    --palette-night-deep: #0e0d20;
-    --palette-cream: #faf8f3;
-    --palette-ink: #23213a;
-
-    --palette-brass: #d4af37;
-    --palette-brass-soft: #e8cc6a;
-    --palette-brass-deep: #b8962e;
-    --palette-ruby: #d0453a;
-    --palette-ruby-soft: #e07a6a;
-    /* The Work room's ruby as small words; light mode names a deeper one. */
-    --palette-ruby-text: var(--palette-ruby-soft);
-    --palette-moss: #9caf88;
-    --palette-moss-deep: #7d9268;
-
-    /* Ink that sits on an accent-colored surface (brass CTA) */
-    --palette-cta-ink: #0e0d20;
-
-    /* ============================================
-       SEMANTIC TOKENS — dark mode default
-       ============================================ */
-    --color-bg: var(--palette-night);
-    --color-bg-subtle: var(--palette-night-deep);
-    --color-bg-card: #1b1a35;
-    --color-bg-muted: rgb(from var(--palette-cream) r g b / 0.04);
-    --color-bg-dark: var(--palette-night-deep);
-
-    /* Page grain — rev-5 lays a fine monochrome noise over the ground. */
-    --bg-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='0.035'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
-
-    --color-text: var(--palette-cream);
-    --color-text-muted: rgb(from var(--palette-cream) r g b / 0.72);
-    --color-text-light: rgb(from var(--palette-cream) r g b / 0.5);
-    --color-text-inverse: var(--palette-night-deep);
-    --color-heading: var(--palette-cream);
-
-    /* Accent — brass by default; rooms override via [data-room]. */
-    --color-accent: var(--palette-brass);
-    --color-accent-dark: var(--palette-brass-deep);
-    --color-accent-bright: var(--palette-brass-soft);
-    --color-secondary: var(--palette-moss);
-    --color-secondary-dark: var(--palette-moss-deep);
-
-    /* Brand bridges — ui-library components (text-brand, bg-footer, …)
-       track the room accent through late-bound var() resolution. */
-    --color-brand: var(--color-accent);
-    --color-brand-dark: var(--color-accent-dark);
-    --color-brand-light: var(--color-accent-bright);
-
-    --color-on-accent: var(--palette-cta-ink);
-
-    --color-success: #4ade80;
-
-    /* Selection */
-    --color-selection-bg: rgb(from var(--palette-brass) r g b / 0.35);
-    --color-selection-text: var(--color-text);
-
-    /* Atmospheric washes — soft radials behind the hero and bands */
-    --color-wash-a: rgb(107 47 160 / 0.22);
-    --color-wash-b: rgb(from var(--palette-brass) r g b / 0.07);
-
-    /* Mycelium filaments */
-    --color-myc-root: rgb(from var(--palette-brass) r g b / 0.26);
-    --color-myc-twig: rgb(from var(--palette-cream) r g b / 0.1);
-
-    /* Rules / borders — hairlines from the mockup (.14 / .07) */
-    --color-border: rgb(from var(--palette-cream) r g b / 0.14);
-    --color-border-light: rgb(from var(--palette-cream) r g b / 0.07);
-    --color-rule: rgb(from var(--palette-cream) r g b / 0.14);
-    --color-rule-strong: rgb(from var(--palette-cream) r g b / 0.28);
-
-    /* Shared card surfaces (panel archetype) in indigo flavor */
-    --color-card-divider: rgb(from var(--palette-cream) r g b / 0.1);
-    --color-card-grid-dot: rgb(from var(--palette-cream) r g b / 0.035);
-    --color-card-panel-bg: linear-gradient(
-      135deg,
-      rgb(from var(--palette-brass) r g b / 0.05) 0%,
-      rgb(from var(--palette-cream) r g b / 0.02) 100%
-    );
-    --color-card-panel-border: rgb(from var(--palette-cream) r g b / 0.07);
-    --color-card-panel-current-bg: linear-gradient(
-      135deg,
-      rgb(from var(--color-accent) r g b / 0.12) 0%,
-      rgb(from var(--color-accent) r g b / 0.03) 100%
-    );
-    --color-card-panel-current-border: rgb(
-      from var(--color-accent) r g b / 0.25
-    );
-
-    /* CTA glow */
-    --color-glow-cta: rgb(from var(--color-accent) r g b / 0.3);
-    --color-glow-cta-strong: rgb(from var(--color-accent) r g b / 0.45);
-
-    /* ============================================
-       Button semantics — rev-5 CTA: brass plate, dark ink,
-       tight 3px radius, inner highlight + soft accent glow.
-       Secondary is the "quiet" underlined text link.
-       ============================================ */
-    --rizom-btn-radius: 3px;
-    --rizom-btn-md-padding: 14px 28px;
-    --rizom-btn-lg-padding-mobile: 14px 28px;
-    --rizom-btn-lg-padding-desktop: 16px 34px;
-
-    --rizom-btn-primary-font-weight: 500;
-    --rizom-btn-primary-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.25),
-      0 8px 22px -12px var(--color-accent);
-    --rizom-btn-primary-hover-bg: var(--color-accent-bright);
-    --rizom-btn-primary-hover-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.25),
-      0 10px 26px -12px var(--color-glow-cta-strong);
-    --rizom-btn-primary-hover-transform: translateY(-1px);
-
-    --rizom-btn-primary-strong-font-weight: 500;
-    --rizom-btn-primary-strong-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.25),
-      0 8px 22px -12px var(--color-accent);
-    --rizom-btn-primary-strong-hover-bg: var(--color-accent-bright);
-    --rizom-btn-primary-strong-hover-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.25),
-      0 12px 30px -12px var(--color-glow-cta-strong);
-    --rizom-btn-primary-strong-hover-transform: translateY(-1px);
-
-    --rizom-btn-secondary-font-weight: 400;
-    --rizom-btn-secondary-color: var(--color-text-light);
-    --rizom-btn-secondary-bg: transparent;
-    --rizom-btn-secondary-border-color: rgb(
-      from var(--palette-cream) r g b / 0.46
-    );
-    --rizom-btn-secondary-border-width: 0 0 1px 0;
-    --rizom-btn-secondary-hover-bg: transparent;
-    --rizom-btn-secondary-hover-border-color: var(--color-text);
-    --rizom-btn-secondary-hover-border-width: 0 0 1px 0;
-
-    /* Decorative divider + highlight underline — brass hairlines */
-    --color-divider: linear-gradient(
-      90deg,
-      transparent,
-      rgb(from var(--color-accent) r g b / 0.4),
-      transparent
-    );
-    --color-highlight-underline: linear-gradient(
-      90deg,
-      transparent,
-      rgb(from var(--color-accent) r g b / 0.4) 20%,
-      rgb(from var(--color-accent) r g b / 0.4) 80%,
-      transparent
-    );
-
-    --color-logo: var(--palette-cream);
-    --color-footer: var(--palette-night-deep);
-
-    /* Status badge colours live in @brains/theme-base, keyed by [data-theme];
-       this theme's one delta is below, scoped to dark so light mode keeps
-       the shared light palette. */
-
-    /* Typography — Fraunces display over IBM Plex Sans/Mono */
-    --font-display: "Fraunces", Georgia, serif;
-    --font-body: "IBM Plex Sans", system-ui, sans-serif;
-    --font-nav: "IBM Plex Sans", system-ui, sans-serif;
-    --font-label:
-      "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-    --font-mono:
-      "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-
-    --font-sans: var(--font-body);
-    --font-heading: var(--font-display);
-
-    /* Typography scale — fluid, same slots as the Rizom family.
-       Fixed sizes run ~9% above the mockup's: its frames render a
-       ~1440px viewport inside a ~1320px presentation column, so the
-       mock's px values are a scaled-down preview, not 1:1. */
-    --text-display-2xl: clamp(72px, 8vw, 120px);
-    --text-display-xl: clamp(52px, 8vw, 112px);
-    --text-display-lg: clamp(42px, 5.5vw, 74px);
-    --text-display-md: clamp(33px, 4vw, 54px);
-    --text-display-sm: clamp(26px, 3vw, 37px);
-
-    --text-heading-lg: 24px;
-    --text-heading-md: 22px;
-    --text-heading-sm: 18.5px;
-
-    --text-body-xl: 22px;
-    --text-body-lg: 20px;
-    --text-body-md: 17.5px;
-    --text-body-sm: 16px;
-    --text-body-xs: 15px;
-
-    --text-label-md: 14px;
-    --text-label-sm: 12px;
-    --text-label-xs: 11px;
-
-    --spacing-section: clamp(88px, 12vw, 120px);
-  }
-
-  /* Indigo-tinted neutral chip, so status badges sit on the night ground
-     rather than the base's slate grey. Dark-only; light keeps the shared
-     palette from @brains/theme-base. */
-  [data-theme="dark"] {
-    --color-status-neutral-bg: #34324f;
-  }
-
-  /* ============================================
-     LIGHT MODE — warm off-white paper, first-class
-     ============================================ */
-  [data-theme="light"] {
-    --palette-brass: #a8821c;
-    --palette-brass-soft: #8a6a12;
-    --palette-brass-deep: #8a6a12;
-    /* The brass as small words: same hue, deep enough for 4.5:1 on every
-       paper surface. Fills, rules, buttons and large type keep the brass. */
-    --palette-brass-text: #846616;
-    --palette-ruby: #b83a2e;
-    --palette-ruby-soft: #b8503f;
-    /* The Work room's ruby as small words: same hue, deep enough for 4.5:1
-       on every paper surface. Fills, buttons, borders and large type keep
-       the ruby. */
-    --palette-ruby-text: #ad4b3b;
-    /* Dark enough for small type on every paper surface. */
-    --palette-moss: #536f43;
-    --palette-moss-deep: #4c6440;
-    --palette-cta-ink: #faf8f3;
-    /* The pale ink reads on the deep brass and the rooms' ruby and moss,
-       not on the plain brass: a button there takes the night ink, and a
-       hovered one keeps its brass. */
-    --color-on-accent: var(--palette-night-deep);
-    --rizom-btn-primary-hover-bg: var(--color-accent);
-    --rizom-btn-primary-strong-hover-bg: var(--color-accent);
-    --color-brand-hover: var(--color-accent);
-    --color-accent-text: var(--palette-brass-text);
-
-    --color-bg: var(--palette-cream);
-    --color-bg-subtle: #f1ede2;
-    --color-bg-card: #f4f0e5;
-    --color-bg-muted: rgb(from var(--palette-ink) r g b / 0.04);
-    --color-bg-dark: var(--palette-night-deep);
-
-    --bg-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='linear' slope='0.02'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
-
-    --color-text: var(--palette-ink);
-    --color-text-muted: rgb(from var(--palette-ink) r g b / 0.76);
-    /* Strong enough for small type: 4.5:1 on every paper surface, the
-       deep well under maps and timelines included. */
-    --color-text-light: rgb(from var(--palette-ink) r g b / 0.68);
-    /* :root's terminal green is for the night ground; paper takes the
-       base's readable success ink. */
-    --color-success: var(--color-status-success-text);
-    --color-text-inverse: var(--palette-cream);
-    --color-heading: var(--palette-ink);
-
-    --color-selection-bg: rgb(from var(--palette-brass) r g b / 0.3);
-
-    --color-wash-a: rgb(140 130 200 / 0.16);
-    --color-wash-b: rgb(from var(--palette-brass) r g b / 0.08);
-
-    --color-myc-root: rgb(from var(--palette-brass) r g b / 0.4);
-    --color-myc-twig: rgb(from var(--palette-ink) r g b / 0.14);
-
-    --color-border: rgb(from var(--palette-ink) r g b / 0.18);
-    --color-border-light: rgb(from var(--palette-ink) r g b / 0.09);
-    --color-rule: rgb(from var(--palette-ink) r g b / 0.18);
-    --color-rule-strong: rgb(from var(--palette-ink) r g b / 0.34);
-
-    --color-card-divider: rgb(from var(--palette-ink) r g b / 0.15);
-    --color-card-grid-dot: rgb(from var(--palette-ink) r g b / 0.06);
+    --font-source: embedded;
+    --bg-noise: none;
+    --color-wash-a: color-mix(in srgb, var(--color-accent) 10%, transparent);
+    --color-wash-b: color-mix(in srgb, var(--rizom-highlight) 7%, transparent);
+    --color-myc-root: var(--color-border);
+    --color-myc-twig: var(--color-border);
+    --color-card-divider: var(--color-border);
+    --color-card-grid-dot: var(--color-border);
     --color-card-panel-bg: linear-gradient(
       var(--color-bg-card),
       var(--color-bg-card)
     );
-    --color-card-panel-border: rgb(from var(--palette-ink) r g b / 0.08);
-
-    --rizom-btn-secondary-border-color: rgb(
-      from var(--palette-ink) r g b / 0.52
+    --color-card-panel-border: var(--color-border);
+    --color-card-panel-current-bg: linear-gradient(
+      var(--color-bg-muted),
+      var(--color-bg-muted)
     );
+    --color-card-panel-current-border: var(--color-accent);
+    --color-divider: linear-gradient(var(--color-border), var(--color-border));
+    --color-highlight-underline: linear-gradient(
+      var(--color-accent),
+      var(--color-accent)
+    );
+    --color-glow-cta: transparent;
+    --color-glow-cta-strong: transparent;
 
-    --color-logo: var(--palette-brass);
-    --color-footer: var(--palette-cream);
-  }
-
-  /* ============================================
-     ROOM ACCENTS — the layout sets data-room per route.
-     Palette entries flip per mode above, so these blocks
-     stay mode-agnostic.
-     ============================================ */
-  [data-room="work"] {
-    --color-accent: var(--palette-ruby-soft);
-    --color-accent-dark: var(--palette-ruby);
-    --color-accent-bright: var(--palette-ruby-soft);
-    --color-on-accent: var(--palette-cta-ink);
-    --color-accent-text: var(--palette-ruby-text);
-  }
-
-  [data-room="foundation"] {
-    --color-accent: var(--palette-moss);
-    --color-accent-dark: var(--palette-moss-deep);
-    --color-accent-bright: var(--palette-moss);
-    --color-on-accent: var(--palette-cta-ink);
-    --color-accent-text: var(--color-accent);
+    --rizom-btn-radius: var(--rizom-radius-control);
+    --rizom-btn-font-family: var(--font-body);
+    --rizom-btn-font-style: normal;
+    --rizom-btn-gap: 24px;
+    --rizom-btn-md-padding: 12px 22px;
+    --rizom-btn-lg-padding-mobile: 14px 22px;
+    --rizom-btn-lg-padding-desktop: 16px 28px;
+    --rizom-btn-primary-font-weight: 600;
+    --rizom-btn-primary-shadow: none;
+    --rizom-btn-primary-hover-bg: var(--color-brand-hover);
+    --rizom-btn-primary-hover-shadow: none;
+    --rizom-btn-primary-hover-transform: none;
+    --rizom-btn-primary-strong-font-weight: 600;
+    --rizom-btn-primary-strong-shadow: none;
+    --rizom-btn-primary-strong-hover-bg: var(--color-brand-hover);
+    --rizom-btn-primary-strong-hover-shadow: none;
+    --rizom-btn-primary-strong-hover-transform: none;
+    --rizom-btn-secondary-font-weight: 600;
+    --rizom-btn-secondary-color: var(--color-text);
+    --rizom-btn-secondary-bg: transparent;
+    --rizom-btn-secondary-border-color: var(--color-rule-strong);
+    --rizom-btn-secondary-border-width: 1px;
+    --rizom-btn-secondary-hover-bg: var(--color-bg-muted);
+    --rizom-btn-secondary-hover-border-color: var(--color-text);
+    --rizom-btn-secondary-hover-border-width: 1px;
   }
 }
 
-/* ============================================
-   Component utilities
-   ============================================ */
 @layer theme-override {
   html {
-    background-color: var(--color-bg);
-    background-image: var(--bg-noise);
+    background: var(--color-bg);
+    scroll-behavior: smooth;
   }
-
   body {
     color: var(--color-text);
     font-family: var(--font-body);
-    font-size: 17px;
-    line-height: 1.6;
+    font-size: 18px;
+    line-height: var(--rizom-body-leading);
     -webkit-font-smoothing: antialiased;
   }
-
-  :focus-visible {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 3px;
+  ::selection {
+    background: var(--color-selection-bg);
+    color: var(--color-selection-text);
   }
-
+  :focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 4px;
+  }
   .text-logo {
     color: var(--color-logo);
   }
-
   .text-nav {
     color: var(--color-text-muted);
   }
   .text-nav:hover {
     color: var(--color-text);
   }
-
-  .bg-header {
-    background-color: transparent;
-  }
-
-  /* Fade from theme-bg to transparent behind the fixed chrome, keeping the
-     page's texture so the bar doesn't read as a flat band against it. */
-  .bg-nav-fade {
-    background:
-      var(--bg-noise),
-      linear-gradient(
-        180deg,
-        rgb(from var(--color-bg) r g b / 0.95) 0%,
-        rgb(from var(--color-bg) r g b / 0.75) 100%
-      );
-  }
-
+  .bg-header,
   .bg-footer {
-    background-color: var(--color-footer);
+    background: var(--color-bg);
   }
-
-  /* Theme toggle */
+  .bg-nav-fade {
+    background: var(--color-bg);
+  }
   .bg-theme-toggle {
-    background-color: var(--color-bg-card);
+    background: var(--color-bg-card);
   }
   .bg-theme-toggle-hover {
-    background-color: var(--color-accent);
+    background: var(--color-accent);
   }
   .text-theme-toggle-icon {
     color: var(--color-text);
   }
-  [data-theme="light"] .text-theme-toggle-icon {
-    color: var(--palette-ink);
-  }
 
-  /* Mycelium rail — dashed brass roots that seep down the page edge.
-     SVG paths carry .myc-root / .myc-twig; nodes carry .myc-node. */
-  .myc-root {
-    fill: none;
-    stroke: var(--color-myc-root);
-    stroke-width: 1.4;
-    stroke-linecap: round;
-    stroke-dasharray: 6 10;
-    animation: myc-seep 26s linear infinite;
+  .bar {
+    backdrop-filter: none;
   }
-  .myc-twig {
-    fill: none;
-    stroke: var(--color-myc-twig);
-    stroke-width: 1;
-    stroke-linecap: round;
+  .bar__inner {
+    height: 6.2rem;
+    max-width: 87.5rem;
+    gap: 2rem;
+    padding-inline: clamp(1.375rem, 4.5vw, 4rem);
   }
-  .myc-node {
-    fill: var(--color-bg);
-    stroke: var(--palette-brass);
-    stroke-width: 1.6;
-    animation: myc-nodeglow 4s ease-in-out infinite;
+  .bar__nav {
+    gap: clamp(1rem, 2vw, 1.7rem);
+    margin-left: auto;
   }
-  @keyframes myc-seep {
-    to {
-      stroke-dashoffset: -320;
-    }
+  .bar__link {
+    font-size: 15px;
+    text-decoration: none;
   }
-  @keyframes myc-nodeglow {
-    0%,
-    100% {
-      opacity: 0.65;
-    }
-    50% {
-      opacity: 1;
-    }
-  }
-
-  /* ============================================
-     Growth diagram — You → Team → Network drawn as one organism.
-     The wrapper carries `growth reveal`; boot.js adds `.visible`
-     when it scrolls into view, which draws filaments (--d delays
-     set inline per path) and blooms nodes left to right.
-     ============================================ */
-  .growth svg {
-    display: block;
-    width: 100%;
-    height: auto;
-    overflow: visible;
-  }
-  /* The organism scales down to a miniature on phones; strokes keep
-     their drawn weight so the filaments don't fade to sub-pixel. */
-  .growth path,
-  .growth line,
-  .growth circle {
-    vector-effect: non-scaling-stroke;
-  }
-  .growth path {
-    fill: none;
-    stroke-linecap: round;
-  }
-  .growth .fil {
-    stroke: var(--color-myc-root);
-    stroke-width: 1.4;
-  }
-  .growth .fil.fine {
-    stroke-width: 1;
-    opacity: 0.8;
-  }
-  .growth .fil.hair {
-    stroke-width: 0.8;
-    opacity: 0.55;
-  }
-  .growth .fil.w-team {
-    stroke: color-mix(in srgb, var(--palette-ruby-soft) 40%, transparent);
-  }
-  .growth .fil.w-net {
-    stroke: color-mix(in srgb, var(--palette-moss) 45%, transparent);
-  }
-  .growth .draw {
-    stroke-dasharray: 1;
-    stroke-dashoffset: 1;
-  }
-  .growth.visible .draw {
-    animation: growth-drawin 1.5s cubic-bezier(0.3, 0.6, 0.3, 1) forwards;
-    animation-delay: var(--d, 0s);
-  }
-  @keyframes growth-drawin {
-    to {
-      stroke-dashoffset: 0;
-    }
-  }
-  .growth circle {
-    transform-box: fill-box;
-    transform-origin: center;
-  }
-  .growth .gn {
-    stroke-width: 1.6;
-    transform: scale(0);
-  }
-  .growth.visible .gn {
-    animation: growth-bloom 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.4) forwards;
-    animation-delay: var(--d, 0s);
-  }
-  @keyframes growth-bloom {
-    to {
-      transform: scale(1);
-    }
-  }
-  .growth .gn.you {
-    fill: var(--palette-brass);
-    stroke: var(--palette-brass);
-    filter: drop-shadow(
-      0 0 6px color-mix(in srgb, var(--palette-brass) 55%, transparent)
-    );
-  }
-  .growth .gn.seed {
-    fill: color-mix(in srgb, var(--palette-brass) 70%, var(--color-bg));
-    stroke: var(--palette-brass);
-  }
-  .growth .gn.peer {
-    fill: var(--color-bg);
-    stroke: rgb(from var(--color-text) r g b / 0.46);
-  }
-  .growth .gn.faint {
-    fill: none;
-    stroke: rgb(from var(--color-text) r g b / 0.28);
-    stroke-dasharray: 2.5 3.5;
-  }
-  .growth text {
-    font-family: var(--font-mono);
-    font-size: 10.5px;
-    letter-spacing: 1.4px;
-    text-transform: uppercase;
-    fill: rgb(from var(--color-text) r g b / 0.46);
-    opacity: 0;
-    transition: opacity 0.8s ease;
-    transition-delay: var(--d, 0s);
-  }
-  .growth.visible text {
-    opacity: 1;
-  }
-  .growth text.gt-sub {
-    fill: rgb(from var(--color-text) r g b / 0.28);
-    letter-spacing: 0.8px;
-    text-transform: none;
-    font-size: 10px;
-  }
-  .growth text.gt-you {
-    fill: var(--palette-brass);
-  }
-  .growth text.gt-team {
-    fill: var(--palette-ruby-soft);
-  }
-  .growth text.gt-net {
-    fill: var(--palette-moss);
-  }
-  .growth .tick {
-    stroke: var(--color-border);
-    stroke-width: 1;
-  }
-  /* Below md the 980-unit viewBox renders at a third scale: SVG text
-     would shrink to ~4px. Enlarge the zone labels in viewBox units so
-     they read at ~10px, and drop the sub lines and ticks — the detail
-     returns with room at md+. */
-  @media (max-width: 767px) {
-    .growth text {
-      font-size: 30px;
-      letter-spacing: 3px;
-    }
-    .growth text.gt-sub,
-    .growth .tick {
-      display: none;
-    }
-  }
-
-  /* ============================================
-     Diagnostic panel — the /work TMS radar, palette-adapted from
-     the live site. Room accent (ruby on /work) drives the score
-     polygon and border through --color-accent.
-     ============================================ */
-  .diag {
-    position: relative;
-    border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
-    border-radius: 16px;
-    overflow: hidden;
-    background: color-mix(in srgb, var(--color-bg-subtle) 40%, transparent);
-  }
-  .diag-bar {
-    position: absolute;
-    inset: 0 0 auto 0;
-    height: 2px;
-    background: var(--color-accent);
-  }
-  .diag .radar .tri-outer {
-    fill: none;
-    stroke: var(--color-border);
-    stroke-width: 1.5;
-  }
-  .diag .radar .tri-score {
-    fill: color-mix(in srgb, var(--color-accent) 20%, transparent);
-    stroke: var(--color-accent);
-    stroke-width: 2.5;
-    stroke-linejoin: round;
-  }
-  .diag .radar .vertex {
-    fill: var(--color-text);
-    stroke: var(--color-bg);
-    stroke-width: 2;
-  }
-  .diag .radar text {
-    font-family: var(--font-mono);
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 1.6px;
-    text-transform: uppercase;
-    fill: rgb(from var(--color-text) r g b / 0.46);
-  }
-
-  /* Scroll reveal — IntersectionObserver toggles .visible. */
-  .reveal {
-    opacity: 0;
-    transform: translateY(18px);
-    transition:
-      opacity 0.7s ease,
-      transform 0.7s ease;
-  }
-  .reveal.visible {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  .reveal-delay-1 {
-    transition-delay: 0.08s;
-  }
-  .reveal-delay-2 {
-    transition-delay: 0.16s;
-  }
-  .reveal-delay-3 {
-    transition-delay: 0.24s;
-  }
-
-  /* Hero rise-in — h1, standfirst, CTA row fade up in sequence. */
-  @keyframes heroRise {
-    from {
-      opacity: 0;
-      transform: translateY(24px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-  .animate-hero-rise {
-    animation: heroRise 1s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .reveal,
-    .animate-hero-rise {
-      opacity: 1;
-      transform: none;
-      transition: none;
-      animation: none;
-    }
-    .myc-root,
-    .myc-node {
-      animation: none;
-    }
-    .growth .draw {
-      stroke-dashoffset: 0;
-      animation: none;
-    }
-    .growth .gn {
-      transform: scale(1);
-      animation: none;
-    }
-    .growth text {
-      opacity: 1;
-    }
-  }
-}
-
-/* Prose — entity pages (writing, docs) in the rev-5 register */
-@layer theme-override {
-  .prose {
+  .bar__link[aria-current="page"] {
     color: var(--color-text);
-    font-family: var(--font-body);
+    text-decoration: underline;
+    text-underline-offset: 6px;
+  }
+  .bar__cta {
+    background: var(--color-accent);
+    color: var(--color-on-accent);
+    min-height: var(--rizom-control-min-height);
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .bar__cta:hover {
+    background: var(--color-brand-hover);
+    filter: none;
+    transform: none;
+  }
+  #themeToggle {
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+  .wordmark {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    text-decoration: none;
+    flex-shrink: 0;
+  }
+  .wordmark__image {
+    display: block;
+    width: 145px;
+    height: auto;
+    color-scheme: light;
+  }
+  .wordmark__image--inverse {
+    display: none;
+  }
+  [data-theme="dark"] .wordmark__image--positive {
+    display: none;
+  }
+  [data-theme="dark"] .wordmark__image--inverse {
+    display: block;
+  }
+  .wordmark__suffix {
+    padding-left: 12px;
+    border-left: 1px solid var(--color-border);
+    font-family: var(--font-label);
+    font-size: 11px;
+    font-style: normal;
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+  .site-footer {
+    max-width: 87.5rem;
+    margin: 0 auto;
+    padding-inline: clamp(1.375rem, 4.5vw, 4rem);
+    background: var(--color-bg);
+  }
+  .site-footer .wordmark__image {
+    width: 128px;
   }
 
+  .prose {
+    font-family: var(--font-body);
+    color: var(--color-text);
+  }
   .prose h1,
   .prose h2,
   .prose h3,
   .prose h4,
   .prose h5,
   .prose h6 {
-    color: var(--color-text);
     font-family: var(--font-display);
-    font-weight: 500;
-    font-variation-settings: "SOFT" 70;
-    letter-spacing: -0.02em;
-    line-height: 1.12;
+    font-weight: 600;
+    letter-spacing: -0.04em;
+    line-height: 1.1;
+    color: var(--color-heading);
   }
-
   .prose p,
   .prose strong,
   .prose th {
     color: var(--color-text);
   }
-  .prose em {
-    color: var(--color-accent-bright);
-  }
-
+  .prose em,
   .prose a {
     color: var(--color-accent-text);
   }
   .prose a:hover {
-    color: var(--color-accent-bright);
+    color: var(--color-brand-hover);
   }
-
   .prose code {
-    color: var(--color-text);
-    background-color: var(--color-bg-muted);
     font-family: var(--font-mono);
+    color: var(--color-text);
+    background: var(--color-bg-muted);
   }
   .prose pre {
-    background-color: var(--color-bg-subtle);
     color: var(--color-text);
-    font-family: var(--font-mono);
+    background: var(--color-bg-card);
   }
+
+  @media (max-width: 1023px) {
+    .bar__inner {
+      gap: 1.2rem;
+    }
+    .wordmark__image {
+      width: 125px;
+    }
+    .bar__nav {
+      gap: 1rem;
+    }
+    .bar__link {
+      font-size: 14px;
+    }
+  }
+  @media (max-width: 767px) {
+    .bar__inner {
+      height: auto;
+      min-height: 5rem;
+      flex-wrap: wrap;
+      padding: 0.75rem clamp(0.75rem, 5vw, 1.375rem);
+      gap: 0.5rem;
+    }
+    .bar__nav {
+      display: flex;
+      order: 4;
+      width: 100%;
+      justify-content: space-between;
+      margin: 0;
+      gap: 0.5rem;
+      padding-top: 0.25rem;
+    }
+    .bar__link {
+      font-size: 13px;
+    }
+    .bar__cta {
+      font-size: 13px;
+      padding: 10px 12px;
+    }
+    .wordmark__image {
+      width: clamp(5.5rem, 28vw, 7rem);
+    }
+    .wordmark__suffix {
+      display: none;
+    }
+    #themeToggle {
+      font-size: 10px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+}
+
+/* The story's own stylesheet is unlayered. Keep its layout, geometry and
+   animation intact, while applying the brand's colour and type roles here.
+   Explicit specificity lets the new faces win without !important. */
+:root .o-flow {
+  stroke: var(--rizom-highlight);
+}
+:root .o-lantern {
+  fill: var(--rizom-highlight);
+}
+:root .chapter h1,
+:root .chapter h2,
+:root .chapter .lede,
+:root .parts dt,
+:root .dims dt,
+:root .chapter .doors-in a {
+  font-variation-settings: normal;
+}
+:root .chapter h1,
+:root .chapter h2 {
+  font-weight: var(--rizom-display-weight);
+  letter-spacing: var(--rizom-display-tracking);
+}
+:root .chapter .lede {
+  font-family: var(--font-body);
+  font-weight: 400;
+}
+:root .chapter h1 em,
+:root .chapter h2 em {
+  font-style: normal;
+}
+:root .chapter .doors-in a {
+  font-family: var(--font-body);
+  font-style: normal;
+  font-weight: 600;
 }

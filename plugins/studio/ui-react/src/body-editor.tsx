@@ -505,11 +505,19 @@ export function BodyEditor(props: {
           aria-pressed={mode === "markdown"}
           aria-label="Markdown"
           aria-keyshortcuts="Control+/ Meta+/"
-          title={`${MARKDOWN_TOGGLE_LABEL[mode]} (⌘/)`}
+          title={`${MARKDOWN_TOGGLE_LABEL[mode]} (Ctrl+/ or ⌘/)`}
           data-markdown-toggle=""
           onClick={() => onModeChange(next)}
         >
-          M↓
+          <span
+            style={{ display: "var(--studio-mode-icon, inline)" }}
+            aria-hidden="true"
+          >
+            M↓
+          </span>
+          <span style={{ display: "var(--studio-mode-name, none)" }}>
+            Markdown
+          </span>
         </button>
       </header>
       {editable && mode === "write" && (

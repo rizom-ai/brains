@@ -20,7 +20,7 @@ export type FormDraft = Record<string, string | string[]>;
  */
 const FORM_STYLES = `:where(.form){max-width:38rem;margin:clamp(1.5rem,6vw,4.5rem) auto;padding:0 clamp(1.25rem,6vw,1.5rem) 4rem;color:var(--color-text);line-height:1.6}:where(.form) *{box-sizing:border-box}
 :where(.form) h1{font-family:var(--font-heading);font-weight:400;font-size:clamp(2.2rem,8vw,3.6rem);line-height:1.06;letter-spacing:-.02em;font-variation-settings:"SOFT" 30,"opsz" 96;margin:0 0 1rem;color:var(--color-heading,var(--color-text));overflow-wrap:anywhere}
-:where(.form) p{max-width:60ch;color:var(--color-text-muted)}:where(.form) .form__intro{font-family:var(--font-heading);font-size:1.15rem;line-height:1.55;font-weight:300;margin:0 0 .5rem}
+:where(.form) p{max-width:60ch;color:var(--color-text-muted)}:where(.form) .form__fine{margin:-.75rem 0 0;font-size:.85rem}:where(.form) .form__fine a{color:inherit;text-decoration:underline;text-underline-offset:3px}:where(.form) .form__intro{font-family:var(--font-heading);font-size:1.15rem;line-height:1.55;font-weight:300;margin:0 0 .5rem}
 :where(.form) form{display:grid;gap:1.25rem;margin-block:1.75rem}:where(.form) .form__step{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.25rem 1rem;min-width:0;border:0;padding:0;margin:0}:where(.form) .form__step-intro{grid-column:1/-1;margin:0}:where(.form) legend{font-family:var(--font-heading);font-size:1.3rem;padding:0;margin-bottom:.75rem}
 :where(.form) .form__field{display:grid;gap:.4rem;align-content:start;font-size:.9rem;font-weight:500;color:var(--color-text)}:where(.form) .form__field--long{grid-column:1/-1}:where(.form) .form__optional{font-weight:400;color:var(--color-text-muted)}
 :where(.form) input,:where(.form) textarea{width:100%;min-width:0;font:400 1rem/1.5 var(--font-sans);color:var(--color-text);background:var(--color-bg-subtle,var(--color-bg));border:1px solid var(--color-border);border-radius:.5rem;padding:.75rem .85rem}:where(.form) [aria-invalid="true"]{border-color:var(--color-error)}
@@ -173,7 +173,7 @@ ${paragraphs(form.intro, presentation, copy, ' class="form__intro"', ' class="fo
 <input type="hidden" name="token" value="${escapeHtml(options.token)}">
 ${steps}
 <div class="form__trap" aria-hidden="true"><label>${escapeHtml(copy.trap)}<input name="website" tabindex="-1" autocomplete="off" value=""></label></div>
-<button type="submit">${fill(form.submitLabel, presentation, copy)}</button></form>${form.steps.length > 1 ? stepsScript(copy.steps) : ""}`,
+<button type="submit">${fill(form.submitLabel, presentation, copy)}</button></form>${form.privacy ? `<p class="form__fine"><a href="${escapeHtml(form.privacy)}">${escapeHtml(copy.privacy)}</a></p>` : ""}${form.steps.length > 1 ? stepsScript(copy.steps) : ""}`,
   );
 }
 

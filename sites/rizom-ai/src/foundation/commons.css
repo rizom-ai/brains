@@ -1,0 +1,131 @@
+/* The first row reserves space for the phone strip (zero beside the text).
+   Share chapter rows with the track so the drawing leaves *with* Why, even
+   if the copy, type size or viewport changes while reading. */
+@supports (grid-template-rows: subgrid) {
+  .story:has(.figure.commons-org) {
+    grid-template-rows: var(--strip-h) repeat(6, auto) [board] auto auto;
+    & .chapters {
+      grid-area: 2 / 1 / -1;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: subgrid;
+    }
+    & .figure-track {
+      display: block;
+      grid-area: 1 / 1 / board / 2;
+      z-index: 2;
+      pointer-events: none;
+    }
+    & .figure {
+      margin-left: auto;
+    }
+    & :is(#board, #follow) {
+      scroll-margin-top: var(--bar-height, 4.6rem);
+    }
+    & :is(#board, #follow) a {
+      scroll-margin-top: calc(var(--bar-height, 4.6rem) + 0.5rem);
+    }
+    /* Without the runtime only the opening network is relevant. */
+    @media (scripting: none) {
+      & .figure-track {
+        grid-row-end: 3;
+      }
+      & .chapter:not(:first-child) {
+        scroll-margin-top: var(--bar-height, 4.6rem);
+      }
+    }
+  }
+}
+
+.figure.commons-org {
+  /* Captions can extend past the square, but never past the drawing column. */
+  --caption-width: 92vw;
+  @media (width > 60rem), (width >= 38rem) and (height <= 30rem) {
+    --caption-width: 41vw;
+  }
+  & .o-box {
+    transition: none;
+  }
+  & .o-thread {
+    stroke-width: 2.5;
+    stroke-opacity: 0.6;
+  }
+  & .o-flow {
+    stroke-width: 6;
+    stroke-linecap: butt;
+    stroke-dasharray: 0.1 0.9;
+  }
+  &[data-stage="5"] .o-flow {
+    animation-play-state: paused;
+  }
+  & [id^="commons-org-l-se"] {
+    stroke: var(--signal);
+    stroke-opacity: 1;
+    stroke-width: 3;
+  }
+  & [id^="commons-org-l-rt"] {
+    stroke-opacity: 1;
+    stroke-width: 5;
+  }
+  & [id^="commons-org-art-L"] > g {
+    transition: scale 0.6s ease;
+  }
+  &[data-stage="1"] [id^="commons-org-art-L"] > g {
+    scale: 0.82;
+  }
+  &[data-stage="3"] [id^="commons-org-art-L"] > g {
+    scale: 0.74;
+  }
+  & .o-name {
+    font-size: clamp(0.82rem, 3.2cqi, 1.125rem);
+    text-wrap: balance;
+  }
+  & [data-for="2"] .o-name:only-child {
+    font: 530 7.4cqi/1.06 var(--font-display);
+    width: 50%;
+    background: none;
+  }
+  /* Clear the previous caption before the next one appears. */
+  & .o-names {
+    transition: opacity 0.12s;
+  }
+  &[data-stage="1"] [data-for="1"],
+  &[data-stage="2"] [data-for="2"],
+  &[data-stage="3"] [data-for="3"],
+  &[data-stage="4"] [data-for="4"],
+  &[data-stage="5"] [data-for="5"] {
+    transition: opacity 0.32s 0.55s;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    & [id^="commons-org-art-L"] > g {
+      transition: none;
+    }
+  }
+}
+@container (width < 23rem) {
+  .figure.commons-org .o-names:not([data-for="2"]) .o-name:only-child {
+    max-width: min(var(--caption-width), 175cqi);
+    line-height: 1.1;
+    font-size: min(0.85rem, 8.2cqi);
+    transform: translate(-50%, -38%);
+  }
+  .figure.commons-org [data-for="3"] .o-name {
+    font-size: min(0.8rem, 6.2cqi);
+    text-wrap: nowrap;
+  }
+}
+@media (width <= 60rem) and (height > 30rem) {
+  .story:has(.figure.commons-org) {
+    --strip-h: clamp(min(12.5rem, 37svh), 31svh, 20rem);
+  }
+}
+/* Below the side-by-side breakpoint, leave short screens room to read. */
+@media (width < 38rem) and (height <= 30rem) {
+  .story:has(.figure.commons-org) {
+    --strip-h: 0px;
+  }
+  .figure.commons-org {
+    display: none;
+    --strip: initial;
+  }
+}

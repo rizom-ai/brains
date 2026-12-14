@@ -154,6 +154,11 @@ describe("rizom.work's chrome and drawing", () => {
 
   test("the drawing has seven stages; the closing chapter keeps the last", () => {
     expect(workOrganism.stageCount).toBe(7);
+    const svg = render(workOrganism.svg());
+    expect(svg).toContain('data-glyph="person"');
+    expect(svg).toContain('data-glyph="team"');
+    expect(svg).toContain('data-glyph="network"');
+    expect(workOrganism.css()).not.toMatch(/commons-org|brain-org/);
   });
 
   test("the site serves its drawing's styles and no lexicons", () => {

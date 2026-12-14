@@ -882,6 +882,47 @@ describe("ServerManager (in-process)", () => {
     expect(await res.text()).toContain("owner/repo");
   });
 
+  it("answers HEAD on a GET route as GET does, without the body", async () => {
+    testDir = mkdtempSync(join(tmpdir(), "webserver-head-test-"));
+    const prodDir = join(testDir, "dist", "production");
+    const imagesDir = join(testDir, "dist", "images");
+    mkdirSync(prodDir, { recursive: true });
+    mkdirSync(imagesDir, { recursive: true });
+    const methods: string[] = [];
+
+    manager = new ServerManager({
+      logger: createSilentLogger("test"),
+      productionDistDir: prodDir,
+      sharedImagesDir: imagesDir,
+      productionPort: 0,
+      getRoutes: (): readonly RegisteredHttpRoute[] => [
+        handlerRoute(
+          "talks",
+          "/talks",
+          async (request): Promise<Response> => {
+            methods.push(request.method);
+            return new Response(null, {
+              status: 302,
+              headers: { Location: "/talks/first" },
+            });
+          },
+          { match: "prefix" },
+        ),
+      ],
+    });
+
+    await manager.start();
+    const url = manager.getStatus().productionUrl;
+    if (!url) throw new Error("No production URL");
+    const head = await fetch(`${url}/talks/tutorial`, {
+      method: "HEAD",
+      redirect: "manual",
+    });
+    expect(head.status).toBe(302);
+    expect(head.headers.get("location")).toBe("/talks/first");
+    expect(methods).toEqual(["GET"]);
+  });
+
   it("serves dynamic routes before generated static pages", async () => {
     testDir = mkdtempSync(join(tmpdir(), "webserver-dynamic-shadow-"));
     const prodDir = join(testDir, "dist", "production");

@@ -1,5 +1,15 @@
 # @brains/utils
 
+## 0.2.0-alpha.1010
+
+No changes in this release.
+
+## 0.2.0-alpha.1009
+
+### Patch Changes
+
+- [#1460](https://github.com/rizom-ai/brains/pull/1460) [`f0350f4`](https://github.com/rizom-ai/brains/commit/f0350f4cd30eccdacbb04fb72e34359884c1206d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep a visitor's console clean on Paperstage pages. Asking on stage tells a visitor who isn't signed in "no" without an error, a new talk's page only keeps it with an email when the browser is signed in, form and Paperstage pages let the site's Cloudflare analytics load so they're counted too, and every site build writes `/favicon.ico` from the site's icon.
+
 ## 0.2.0-alpha.1008
 
 No changes in this release.

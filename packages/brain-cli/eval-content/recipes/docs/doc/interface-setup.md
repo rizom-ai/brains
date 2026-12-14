@@ -264,13 +264,28 @@ Keep the auth data volume (`/app/data/auth` in a deploy): it holds the signing k
 
 ## Multi-platform chat
 
-The `chat` interface hosts Discord, Slack, and Matrix adapters in one Chat SDK runtime. Each adapter can run by itself, or any of them can run together.
+The `chat` interface hosts Discord, Slack, and Matrix through the Chat SDK. Each adapter can run by itself, or any of them can run together. A Discord connection managed in Studio has its own listener so changes do not restart Slack or Matrix.
 
 Shared features include mentions, DMs, channel allowlists, subscribed-thread follow-ups, URL capture, confirmations, suggested actions, progress updates, permission-gated uploads, and native generated-artifact delivery.
 
 ### Discord adapter
 
-Create a Discord application and bot in the [Discord Developer Portal](https://discord.com/developers/applications). Enable **Message Content Intent**, invite the bot with channel, message, thread, and history permissions, then configure all three application credentials:
+Create a Discord application and bot in the [Discord Developer Portal](https://discord.com/developers/applications). Enable **Message Content Intent** and invite the bot with channel, message, thread and history permissions. Choose one of the following ways to manage it.
+
+#### Studio-managed bot
+
+On a new web-enabled scaffold, the operator supplies a stable `BRAIN_ENCRYPTION_KEY` (at least 32 characters of high-entropy secret material). Keep this key outside the content repository and back it up separately from the runtime database. On an existing installation also enable `plugins.chat.ownerDiscord: true` and restart. This requires the `chat` interface, Studio and authentication. It does not install code.
+
+1. As an admin, open **Studio → Brain → Connections**. Use HTTPS or local loopback. Enter the bot token here, never in conversation.
+2. Add one to twenty text or announcement channel IDs. Use Discord's Developer Mode to copy IDs. DMs and background link capture start off. Mentions and threaded replies start on. `spaces` can still record messages independently of replies.
+3. **Test connection** reads the application and channels from Discord without saving or sending a message. **Connect Discord** repeats the check, stores the encrypted settings and starts the listener. Mention the bot in a selected channel to check actual delivery. A running listener is not a delivery receipt.
+4. Change options and save, leaving the token blank to keep it, or paste a replacement for the same application. **Disconnect** stops the listener and clears the saved connection. It does not revoke the token at Discord or erase existing knowledge. Disconnect before switching bots or transferring management to the deployment.
+
+An operator-configured Discord adapter takes precedence and is read-only in Studio. Removing delegation, setting deployment credentials or losing the key does **not** delete the encrypted connection. Restoring delegation with the original key and no operator adapter restores that connection. Use Disconnect first if it must not resume.
+
+#### Operator-managed bot
+
+Provide all three application credentials through the deployment. The canonical model reads the complete environment trio automatically. Explicit YAML settings override its defaults:
 
 ```bash
 DISCORD_BOT_TOKEN=...

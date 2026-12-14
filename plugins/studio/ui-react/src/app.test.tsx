@@ -145,7 +145,7 @@ describe("compiled editor surface contracts", () => {
       "68px minmax(0,1fr)",
       // The bar's brain cell matches the sidebar, open or folded.
       "232px minmax(0,1fr) minmax(260px,420px) auto",
-      "68px minmax(0,1fr) minmax(260px,420px) auto",
+      "68px minmax(0,1fr) minmax(240px,var(--studio-editor-search,420px)) auto",
     ])
       expect(compiledStyles).toContain(`grid-template-columns:${columns}`);
     expect(compiledStyles).toContain(
@@ -1993,14 +1993,16 @@ describe("BodyEditor", () => {
     expect(html).toMatch(
       /data-markdown-toggle=""[^>]*>M↓<|aria-pressed="false"[^>]*data-markdown-toggle/,
     );
-    expect(html).toContain('title="Show Markdown (⌘/)"');
+    expect(html).toContain('title="Show Markdown (Ctrl+/ or ⌘/)"');
+    expect(html).toContain(">Markdown</span>");
+    expect(html).toContain(">M↓</span>");
   });
 
   it("says when the plain Markdown is showing", () => {
     const html = renderBody("markdown");
     expect(html).toContain('data-editor="codemirror6"');
     expect(html).toContain('aria-pressed="true"');
-    expect(html).toContain('title="Show the writing (⌘/)"');
+    expect(html).toContain('title="Show the writing (Ctrl+/ or ⌘/)"');
   });
 
   it("reads a read-only entry as the rendered page", () => {

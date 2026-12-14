@@ -117,9 +117,9 @@ describe("one of the two sites", () => {
     );
   });
 
-  test("tells its story pages beside its drawing and leaves the others plain", () => {
-    expect(page("/")).toContain('class="figure brain-org" data-stage="0"');
-    expect(page("/contact")).not.toContain('class="story"');
+  test("stages an inline story and leaves the other pages plain", () => {
+    expect(page("/")).toContain('class="story brain-org" data-stage="0"');
+    expect(page("/contact")).not.toContain('class="story');
   });
 });
 
