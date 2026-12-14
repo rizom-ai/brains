@@ -71,6 +71,36 @@ describe("pasting a paperstage", () => {
     expect(moved.headers.get("Location")).toBe("/write?edit=abc");
   });
 
+  it("serves the scene workshop with versioned scripts and only its packaged drawings", async () => {
+    const { harness } = await brain();
+    const page = await open(harness, "/paperstage/workshop");
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    expect(html).toContain("Scene workshop");
+    for (const name of ["paperstage", "workshop"]) {
+      const path = new RegExp(`/paperstage/${name}\\.js\\?v=[a-f0-9]{12}`).exec(
+        html,
+      )?.[0];
+      if (!path) throw new Error(`Missing ${name} script`);
+      const script = await open(harness, path);
+      expect(script.headers.get("cache-control")).toContain("immutable");
+    }
+    const art = await open(harness, "/paperstage/art/sightlines.svg");
+    expect(art.headers.get("content-type")).toBe("image/svg+xml");
+    expect(await art.text()).toContain("<svg");
+    expect(
+      (await open(harness, "/paperstage/art/les-stars.webp")).headers.get(
+        "content-type",
+      ),
+    ).toBe("image/webp");
+    expect((await open(harness, "/paperstage/art/constructor")).status).toBe(
+      404,
+    );
+    expect((await open(harness, "/paperstage/art/private.webp")).status).toBe(
+      404,
+    );
+  });
+
   it("offers writing one's own up front, alongside generation, import and examples", async () => {
     const { harness, now } = await brain();
     const { http } = handlers(harness, now, "paste");
@@ -88,6 +118,7 @@ describe("pasting a paperstage", () => {
       )?.[0] ?? "";
     expect(starter).toContain("Make a talk, your way");
     expect(starter).toContain("Write it myself →");
+    expect(starter).toContain('href="/paperstage/workshop#sky"');
     expect(starter.indexOf("data-starter-own")).toBeLessThan(
       starter.indexOf("data-starter-ask"),
     );
@@ -437,6 +468,32 @@ describe("a pasted paperstage's page", () => {
     );
     expect(html).not.toContain("tracker.example");
     expect(html).not.toContain('<script>alert("x")</script>');
+  });
+
+  it("checks alternate artwork before preloading a shared scene", async () => {
+    const { harness, now } = await brain();
+    const { http } = handlers(harness, now, "paste");
+    const response = await submit(http, "/write", {
+      markdown: OUTLINE.replace(
+        'src="landscape-pines"',
+        'id="tree" src="landscape-pines"',
+      ).replace(
+        "Plain text.",
+        `<!-- .change: tree beat="1" src="https://tracker.example/alternate.png" -->
+<!-- .change: tree beat="2" src="landscape-moon" -->
+<!-- .change: tree beat="3" src="drawn-a1b2c3d4e5f6a1b2c3d4" -->
+
+Plain text.`,
+      ),
+    });
+    const path = response.headers.get("location");
+    if (!path) throw new Error("No page");
+    const html = await (
+      await open(harness, new URL(path, origin).pathname)
+    ).text();
+    expect(html).not.toContain("tracker.example");
+    expect(html).toContain("/paperstage/cutouts/night/landscape-moon.svg");
+    expect(html).toContain("/paperstage/drawn/drawn-a1b2c3d4e5f6a1b2c3d4.webp");
   });
 
   it("keeps a script named by its content for good, and revalidates one that is not", async () => {

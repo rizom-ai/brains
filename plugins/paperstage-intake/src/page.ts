@@ -165,9 +165,12 @@ const escape = (text: string): string =>
 function drawnImages(model: PaperstageModel): Record<string, string> {
   const actors = model.screens.flatMap((screen) =>
     [screen, ...screen.details].flatMap((face) =>
-      face.faces.flatMap((side) =>
-        side.parts.flatMap((part) => (part.kind === "actor" ? [part.src] : [])),
-      ),
+      face.faces.flatMap((side) => [
+        ...side.parts.flatMap((part) =>
+          part.kind === "actor" ? [part.src] : [],
+        ),
+        ...(side.changes ?? []).flatMap(({ src }) => (src ? [src] : [])),
+      ]),
     ),
   );
   return Object.fromEntries(
@@ -190,6 +193,12 @@ function withPiecesOnly(
       parts: face.parts.filter(
         (part) => part.kind !== "actor" || Object.hasOwn(pieces, part.src),
       ),
+      // Alternate drawings are preloaded even before their beat is reached.
+      ...(face.changes && {
+        changes: face.changes.filter(
+          ({ src }) => src === undefined || Object.hasOwn(pieces, src),
+        ),
+      }),
     })),
   });
   return {
