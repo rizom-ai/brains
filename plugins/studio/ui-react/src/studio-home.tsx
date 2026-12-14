@@ -247,9 +247,9 @@ function Composer(props: {
     if (event.metaKey || event.ctrlKey) {
       event.preventDefault();
       ask();
-    } else if (event.shiftKey && trimmed) {
+    } else if (event.shiftKey && trimmed && !save.isPending) {
       event.preventDefault();
-      if (!save.isPending && !event.repeat) save.mutate(trimmed);
+      if (!event.repeat) save.mutate(trimmed);
     }
   };
   const prompt = props.canAsk
