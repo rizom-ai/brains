@@ -237,6 +237,7 @@ ${REDRAW_LOGIC}
     return line ? line[1] : "";
   };
   let timer = 0;
+  let playing = false;
   // What runs once the stage has played the outline again.
   const afterPlay = [];
   // The outline as it plays, and the pictures it may show, each in the
@@ -251,6 +252,9 @@ ${REDRAW_LOGIC}
   };
   const play = () => {
     paint();
+    // A delayed edit or newly loaded artwork must not mount a second
+    // player over Play. Closing it always renders the latest outline.
+    if (playing) return keepDraft();
     const look = named();
     if (pick && [...pick.options].some((o) => o.value === look)) pick.value = look;
     const paper = namedPaper();

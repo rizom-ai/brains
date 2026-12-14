@@ -569,7 +569,6 @@ ${MODES_LOGIC}
   // A wide screen shows the stage beside the outline; a phone, in Stage.
   const stageShown = () => !onPhone() || mode() === "stage";
   // While Play has the window, its player is not the editor's to move.
-  let playing = false;
   const player = () => (playing ? null : window.paperstage);
   const talk = form.querySelector("[data-talk]");
   const talkEyebrow = form.querySelector("[data-talk-eyebrow]");
