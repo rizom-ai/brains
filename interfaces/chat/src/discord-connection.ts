@@ -1,10 +1,10 @@
 import {
-  DISCORD_CONNECTION_PATH,
-  discordChangeSchema,
-  discordConnectionViewSchema,
-  type DiscordChange,
-  type DiscordConnectionView,
-} from "@brains/contracts/chat";
+  connectionChangeSchema,
+  connectionViewSchema,
+  type ConnectionChange,
+  type ConnectionInstance,
+  type ConnectionView,
+} from "@brains/contracts/owner-connection";
 import {
   ownerRoutes,
   type InterfaceRuntime,
@@ -19,49 +19,73 @@ import {
   type ChatConfig,
   type DiscordChatAdapterConfig,
 } from "./config";
+import { discordType } from "./connection-types";
+import { getThreadIdParts } from "./discord-routing";
 
 export interface DiscordSession {
   app: ChatSdkApp;
   listener: { start(): void; stop(): Promise<void>; isRunning(): boolean };
 }
-
 interface ConnectionContext {
   runtime: Pick<InterfaceRuntime, "auth" | "ownerSetting" | "logger">;
   config: ChatConfig;
   operatorListening(): boolean;
   build(config: DiscordChatAdapterConfig): DiscordSession;
-  clearThreads(): void;
+  clearThreads(applicationId: string): void;
   fetch?: ChatFetch | undefined;
 }
-
+const snowflake = z.string().regex(/^\d{17,20}$/);
 const application = z.object({
-  id: z.string().regex(/^\d{17,20}$/),
+  id: snowflake,
   name: z.string().min(1),
   verify_key: z.string().regex(/^[0-9a-f]{64}$/i),
 });
 const channel = z.object({
-  id: z.string(),
+  id: snowflake,
   guild_id: z.string(),
   type: z.union([z.literal(0), z.literal(5)]),
 });
-
+const inputSchema = z.strictObject({
+  botToken: z.string().trim().min(1).max(512).regex(/^\S+$/).optional(),
+  allowedChannels: z.array(snowflake).min(1).max(20),
+  requireMention: z.boolean(),
+  allowDMs: z.boolean(),
+  useThreads: z.boolean(),
+  captureUrls: z.boolean(),
+});
+const entry = z.strictObject({
+  adapter: discordAdapterConfigSchema,
+  paused: z.boolean(),
+  name: z.string().min(1).max(100).optional(),
+});
+type Entry = z.output<typeof entry>;
+// Read both pre-collection formats without changing a saved pause or re-verifying credentials.
+const stored = z
+  .union([
+    z.array(entry).max(discordType.limit),
+    z.strictObject({ paused: discordAdapterConfigSchema }),
+    discordAdapterConfigSchema,
+  ])
+  .transform((value): Entry[] => {
+    if (Array.isArray(value)) return value;
+    if ("paused" in value) return [{ adapter: value.paused, paused: true }];
+    return [{ adapter: value, paused: false }];
+  });
 function reply(
-  body: DiscordConnectionView | { error: string },
+  body: ConnectionView | { error: string },
   status = 200,
 ): Response {
   return Response.json(
-    "error" in body ? body : discordConnectionViewSchema.parse(body),
+    "error" in body ? body : connectionViewSchema.parse(body),
     { status, headers: { "Cache-Control": "no-store" } },
   );
 }
-
-/** Read-only checks against Discord itself. Do not accept destinations or signing keys from the form. */
 async function verify(
   fetcher: ChatFetch,
   token: string,
   ids: string[],
 ): Promise<z.output<typeof application>> {
-  const signal = AbortSignal.timeout(12_000);
+  const signal = AbortSignal.timeout(12000);
   async function get(path: string): Promise<unknown> {
     const response = await fetcher(`https://discord.com/api/v10/${path}`, {
       headers: { Authorization: `Bot ${token}` },
@@ -72,56 +96,104 @@ async function verify(
     return response.json();
   }
   const app = application.parse(await get("oauth2/applications/@me"));
-  for (const id of new Set(ids)) {
-    const room = channel.parse(await get(`channels/${id}`));
-    if (room.id !== id) throw new Error("Channel mismatch");
-  }
+  for (const id of new Set(ids))
+    if (channel.parse(await get(`channels/${id}`)).id !== id)
+      throw new Error("Channel mismatch");
   return app;
 }
 
-/** Only the web process runs this lifecycle. A replacement has its own SDK app:
- * changing Discord must not log Matrix out or interrupt the Slack socket. */
+function describe(
+  { adapter, paused, name }: Entry,
+  running: boolean,
+): ConnectionInstance {
+  const {
+    applicationId,
+    allowedChannels,
+    allowDMs,
+    requireMention,
+    useThreads,
+    captureUrls,
+  } = adapter;
+  return {
+    id: applicationId,
+    name: name ?? `Discord ${applicationId.slice(-4)}`,
+    identity: `${allowedChannels.length || "All"} ${allowedChannels.length === 1 ? "channel" : "channels"} · ${allowDMs ? "DMs on" : "DMs off"}`,
+    state: paused ? "paused" : running ? "started" : "stopped",
+    values: {
+      allowedChannels,
+      allowDMs,
+      requireMention,
+      useThreads,
+      captureUrls,
+    },
+  };
+}
+
+/** One atomic inventory reserves each bot and channel even when paused. The
+ * application ID, verified by Discord, is the stable identity, never a label. */
 export class DiscordConnection {
   private readonly queue = new SerialQueue();
   private readonly setting;
   private readonly ctx: ConnectionContext;
-  private session: DiscordSession | undefined;
+  private readonly sessions = new Map<string, DiscordSession>();
+  private instances: Entry[] = [];
   private revision = 0;
   private running = false;
   private failed = false;
-  private current: DiscordChatAdapterConfig | undefined;
-  private paused: DiscordChatAdapterConfig | undefined;
-
   constructor(ctx: ConnectionContext) {
     this.ctx = ctx;
     this.setting =
       ctx.config.ownerDiscord && !ctx.config.adapters.discord
-        ? ctx.runtime.ownerSetting(
-            "chat.discord",
-            z.union([
-              discordAdapterConfigSchema,
-              z.strictObject({ paused: discordAdapterConfigSchema }),
-            ]),
-          )
+        ? ctx.runtime.ownerSetting("chat.discord", stored)
         : undefined;
   }
-
-  /** Daemon readiness, not proof of Discord authentication or delivery. */
   get ready(): boolean {
     return (
       this.running &&
       !this.failed &&
-      (!this.session || this.session.listener.isRunning())
+      this.instances.every(
+        ({ adapter, paused }) =>
+          paused ||
+          this.sessions.get(adapter.applicationId)?.listener.isRunning(),
+      )
     );
   }
-
-  get app(): ChatSdkApp | undefined {
-    return this.session?.app;
+  get active(): DiscordChatAdapterConfig | undefined {
+    return this.instances.find(({ adapter }) =>
+      this.sessions.has(adapter.applicationId),
+    )?.adapter;
   }
-  get adapter(): DiscordChatAdapterConfig | undefined {
-    return this.current;
+  adapter(id: string): DiscordChatAdapterConfig | undefined {
+    return this.sessions.has(id)
+      ? this.instances.find((item) => item.adapter.applicationId === id)
+          ?.adapter
+      : undefined;
   }
-
+  forChannel(threadId: string): DiscordChatAdapterConfig | undefined {
+    const { channelId } = getThreadIdParts(threadId);
+    return channelId
+      ? this.instances.find(
+          ({ adapter }) =>
+            this.sessions.has(adapter.applicationId) &&
+            adapter.allowedChannels.includes(channelId),
+        )?.adapter
+      : undefined;
+  }
+  app(id: string): ChatSdkApp | undefined {
+    return this.sessions.get(id)?.app;
+  }
+  // The unsigned application ID only chooses a candidate. Its SDK adapter must
+  // still authenticate the original signed request with that bot's public key.
+  async webhook(request: Request): Promise<ChatSdkApp | undefined> {
+    if (!this.sessions.size) return undefined;
+    const parsed = z.object({ application_id: snowflake }).safeParse(
+      await request
+        .clone()
+        .json()
+        .catch(() => null),
+    );
+    return parsed.success ? this.app(parsed.data.application_id) : undefined;
+  }
   start(): Promise<void> {
     return this.queue.run(async () => {
       if (this.running) return;
@@ -129,31 +201,39 @@ export class DiscordConnection {
       if (!this.setting) return;
       try {
         const saved = await this.setting.read();
+        this.instances = saved.value ?? [];
         this.revision = saved.revision;
-        if (saved.value && "paused" in saved.value)
-          this.paused = saved.value.paused;
-        else if (saved.value) {
-          const prepared = await this.prepare(saved.value);
-          this.activate(prepared, saved.value);
-        }
         this.failed = false;
       } catch {
         this.failed = true;
         this.ctx.runtime.logger.warn(
-          "Could not restore Discord. Check the Brain encryption key and connection state.",
+          "Could not restore Discord. Check the Brain encryption key.",
         );
+        return;
+      }
+      for (const { adapter, paused } of this.instances) {
+        if (paused) continue;
+        try {
+          this.activate(adapter.applicationId, await this.prepare(adapter));
+        } catch {
+          this.ctx.runtime.logger.warn(
+            "A Discord listener could not start. Check its settings in Connections.",
+          );
+        }
       }
     });
   }
-
   stop(): Promise<void> {
     return this.queue.run(async () => {
       this.running = false;
-      this.paused = undefined;
-      await this.retire();
+      this.instances = [];
+      const results = await Promise.allSettled(
+        [...this.sessions.keys()].map((id) => this.retire(id)),
+      );
+      if (results.some((result) => result.status === "rejected"))
+        throw new Error("Discord shutdown incomplete");
     });
   }
-
   private async prepare(
     value: DiscordChatAdapterConfig,
   ): Promise<DiscordSession> {
@@ -166,32 +246,23 @@ export class DiscordConnection {
       throw new Error("Discord initialization failed");
     }
   }
-
-  private activate(
-    session: DiscordSession,
-    value: DiscordChatAdapterConfig,
-  ): void {
-    this.current = value;
-    this.session = session;
+  private activate(id: string, session: DiscordSession): void {
+    this.sessions.set(id, session);
     session.listener.start();
   }
-
-  private async retire(): Promise<void> {
-    const session = this.session;
-    this.session = undefined;
-    this.current = undefined;
+  private async retire(id: string): Promise<void> {
+    const session = this.sessions.get(id);
+    this.sessions.delete(id);
     if (!session) return;
     try {
       await session.listener.stop();
     } finally {
-      this.ctx.clearThreads();
+      this.ctx.clearThreads(id);
       await session.app.shutdown();
     }
   }
-
-  private view(): DiscordConnectionView {
+  private view(): ConnectionView {
     const operator = this.ctx.config.adapters.discord;
-    const adapter = operator ?? this.current ?? this.paused;
     return {
       management:
         operator || !this.ctx.config.ownerDiscord
@@ -201,109 +272,128 @@ export class DiscordConnection {
             : this.failed || !this.running
               ? "unavailable"
               : "owner",
-      listening: operator
-        ? this.ctx.operatorListening()
-        : (this.session?.listener.isRunning() ?? false),
       revision: this.revision,
-      ...(this.paused ? { paused: true } : {}),
-      applicationId: adapter?.applicationId ?? null,
-      options: adapter
-        ? {
-            allowedChannels: adapter.allowedChannels,
-            allowDMs: adapter.allowDMs,
-            requireMention: adapter.requireMention,
-            useThreads: adapter.useThreads,
-            captureUrls: adapter.captureUrls,
-          }
-        : null,
+      instances: operator
+        ? [
+            describe(
+              { adapter: operator, paused: false },
+              this.ctx.operatorListening(),
+            ),
+          ]
+        : this.instances.map((item) =>
+            describe(
+              item,
+              this.sessions
+                .get(item.adapter.applicationId)
+                ?.listener.isRunning() ?? false,
+            ),
+          ),
     };
   }
-
   routes(): WebRouteDefinition[] {
     return ownerRoutes(
       this.ctx.runtime,
-      DISCORD_CONNECTION_PATH,
+      discordType,
       async (actor, request) => {
         if (request.method === "GET")
           return this.queue.run(() => reply(this.view()));
-        const input = discordChangeSchema.safeParse(
+        const input = connectionChangeSchema.safeParse(
           await request.json().catch(() => null),
         );
-        if (!input.success)
-          return reply(
-            {
-              error: "Enter a valid token and 1–20 Discord text channel IDs.",
-            },
-            400,
-          );
+        if (!input.success) return reply({ error: "Invalid request." }, 400);
         return this.queue.run(() => this.change(input.data, actor));
       },
     );
   }
-
-  private async change(input: DiscordChange, actor: string): Promise<Response> {
+  private async change(
+    change: ConnectionChange,
+    actor: string,
+  ): Promise<Response> {
     if (!this.setting || this.view().management !== "owner")
       return reply({ error: "This connection cannot be changed here." }, 403);
     const conflict = (): Response =>
-      reply({ error: "The connection changed. Reload before editing." }, 409);
-    if (input.revision !== this.revision) return conflict();
-    let value: DiscordChatAdapterConfig | null = null;
-    let name: string | undefined;
-    const previous = this.current ?? this.paused;
-    const pausing =
-      input.action === "pause" || (input.action === "save" && !!this.paused);
-    if (input.action === "pause" || input.action === "resume") {
-      if (!previous || (input.action === "resume") !== Boolean(this.paused))
-        return conflict();
-      value = previous;
-    } else if ("options" in input) {
-      const botToken = input.botToken ?? previous?.botToken;
+      reply({ error: "Reload before editing." }, 409);
+    const previous = this.instances.find(
+      (item) => item.adapter.applicationId === change.instanceId,
+    );
+    if (change.revision !== this.revision || (change.instanceId && !previous))
+      return conflict();
+    let next: Entry | undefined;
+    if ("input" in change) {
+      const parsed = inputSchema.safeParse(change.input);
+      if (!parsed.success)
+        return reply({ error: "Check the bot token and channel IDs." }, 400);
+      const { botToken = previous?.adapter.botToken, ...options } = parsed.data;
       if (!botToken) return reply({ error: "Enter a bot token." }, 400);
       let app;
       try {
         app = await verify(
           this.ctx.fetch ?? fetch,
           botToken,
-          input.options.allowedChannels,
+          options.allowedChannels,
         );
       } catch {
         return reply(
-          {
-            error:
-              "Could not verify the bot and channels. Check the token, invite and channel permissions.",
-          },
+          { error: "Check credentials and channel permissions." },
           422,
         );
       }
-      if (previous && app.id !== previous.applicationId)
+      if (
+        (previous && previous.adapter.applicationId !== app.id) ||
+        (!previous && this.instances.length >= discordType.limit) ||
+        this.instances.some(
+          (item) =>
+            item !== previous &&
+            (item.adapter.applicationId === app.id ||
+              item.adapter.allowedChannels.some((id) =>
+                options.allowedChannels.includes(id),
+              )),
+        )
+      )
         return reply(
-          {
-            error: "Disconnect the current bot before switching applications.",
-          },
-          409,
+          { error: "Use a distinct bot and channels for each connection." },
+          412,
         );
-      name = app.name;
-      if (input.action === "test")
-        return reply({ ...this.view(), verifiedApplication: name });
-      value = discordAdapterConfigSchema.parse({
-        ...input.options,
-        botToken,
-        applicationId: app.id,
-        publicKey: app.verify_key,
-      });
+      if (change.action === "test")
+        return reply({ ...this.view(), verified: app.name });
+      next = {
+        name: change.name ?? previous?.name ?? app.name,
+        paused: previous?.paused ?? false,
+        adapter: discordAdapterConfigSchema.parse({
+          ...options,
+          botToken,
+          applicationId: app.id,
+          publicKey: app.verify_key,
+        }),
+      };
+    } else {
+      if (!previous) return conflict();
+      if (change.action !== "disconnect")
+        next = { ...previous, paused: change.action === "pause" };
     }
-    const candidate = value && !pausing ? await this.prepare(value) : undefined;
+    const id = next?.adapter.applicationId ?? change.instanceId;
+    if (!id) return conflict();
+    const updated = this.instances.filter((item) => item !== previous);
+    if (next)
+      updated.splice(
+        previous ? this.instances.indexOf(previous) : updated.length,
+        0,
+        next,
+      );
+    const candidate =
+      next && !next.paused ? await this.prepare(next.adapter) : undefined;
     let committed = false;
     try {
       const saved = await this.setting.replace(
-        input.revision,
+        this.revision,
         actor,
-        pausing && value ? { paused: value } : value,
+        updated.length ? updated : null,
       );
       if (!saved) return conflict();
       this.revision = saved.revision;
+      this.instances = updated;
       try {
-        await this.retire();
+        await this.retire(id);
       } catch {
         this.failed = true;
         return reply(
@@ -314,10 +404,9 @@ export class DiscordConnection {
           503,
         );
       }
-      this.paused = pausing && value ? value : undefined;
-      if (candidate && value) this.activate(candidate, value);
+      if (candidate) this.activate(id, candidate);
       committed = true;
-      return reply({ ...this.view(), verifiedApplication: name });
+      return reply(this.view());
     } finally {
       if (!committed) await candidate?.app.shutdown();
     }

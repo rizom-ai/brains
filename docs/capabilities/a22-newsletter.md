@@ -10,5 +10,5 @@ bundles: [publishing]
 docs: [docs/publishing-integrations]
 maturity: Shipped
 note: needs a Buttondown or Resend account
-checkedAt: 0.2.0-alpha.1008
+checkedAt: 0.2.0-alpha.1014
 ---

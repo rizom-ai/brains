@@ -81,6 +81,7 @@ interface ChatTurnControllerDeps {
   host: ChatTurnHost;
   promptActions: PromptActionStore;
   threadRegistry: ThreadRegistry;
+  owner?: string;
   subscriptionRouter: SubscriptionRouter;
   chatInputBuilder: ChatInputBuilder;
   uploadCoordinator: ChatUploadCoordinator;
@@ -406,7 +407,7 @@ export class ChatTurnController {
   ): Promise<void> {
     const pluginContext = this.deps.host.context;
 
-    this.deps.threadRegistry.set(thread);
+    this.deps.threadRegistry.set(thread, this.deps.owner);
     const conversationId = getChatConversationId(platform, thread.id);
     const channelId = thread.id;
     const channelName = await this.deps.channelNames.nameOf(thread);
@@ -600,7 +601,7 @@ export class ChatTurnController {
     );
     if (urls.length === 0) return;
 
-    this.deps.threadRegistry.set(thread);
+    this.deps.threadRegistry.set(thread, this.deps.owner);
     const permissionContext = getPermissionContext(thread, message);
     for (const url of urls) {
       await this.deps.host

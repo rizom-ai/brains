@@ -172,7 +172,15 @@ const faqService: ServicePackageDefinition<typeof faqConfigSchema> =
         const runtime = serviceRuntime(context);
         const { config } = context;
         const gate = ownerCapability(runtime, {
-          id: "faq-capture",
+          surface: {
+            kind: "capability",
+            id: "faq-capture",
+            title: "FAQ drafts",
+            group: "Knowledge",
+            description: "Turn reusable answers from public chats into drafts.",
+            resume:
+              "Only new replies trigger capture. Published answers and duplicate checks stay available while paused.",
+          },
           policy: config.ownerAutomation,
           allowed: config.enabled,
           scope: "Review each public draft in the Inbox before publishing.",

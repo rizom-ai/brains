@@ -92,7 +92,12 @@ it("a registered publisher follows the current key, refuses a cross-provider cre
           origin: "https://brain.test",
           "content-type": "application/json",
         },
-        body: JSON.stringify({ action, revision, input }),
+        body: JSON.stringify({
+          action,
+          revision,
+          input,
+          instanceId: revision === 1 || revision === 2 ? "primary" : undefined,
+        }),
       }),
       { remoteAddress: "127.0.0.1" },
     );

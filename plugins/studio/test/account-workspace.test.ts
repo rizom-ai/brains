@@ -33,33 +33,51 @@ describe("Studio Account workspace declaration", () => {
     ]);
   });
 
-  it("offers shared connections only to admins when chat is installed", () => {
+  it("offers registered connection types only to admins without assuming chat", () => {
+    const connection = {
+      kind: "connection" as const,
+      id: "calendar",
+      title: "Calendar",
+      description: "Schedule events",
+      guidance: "Sign in",
+      group: "Work",
+      limit: 1,
+      fields: [{ kind: "secret" as const, key: "token", label: "Token" }],
+    };
     const destinations = (
       role: "admin" | "trusted" | "public",
       chat: boolean,
     ): string[] =>
-      listBuiltInStudioWorkspaces(role, chat ? ["discord"] : []).map(
+      listBuiltInStudioWorkspaces(role, chat ? [connection] : []).map(
         (workspace) => workspace.id,
       );
     expect(destinations("admin", true)).toContain("studio:connections");
     expect(
-      listBuiltInStudioWorkspaces("admin", ["mail"]).at(-1)?.connections,
-    ).toEqual(["mail"]);
+      listBuiltInStudioWorkspaces("admin", [connection]).at(-1)?.connections,
+    ).toEqual([connection]);
     expect(destinations("admin", false)).not.toContain("studio:connections");
     expect(destinations("trusted", true)).not.toContain("studio:connections");
     expect(destinations("public", true)).not.toContain("studio:connections");
   });
 
   it("offers only installed automation controls and only to admins", () => {
+    const capability = {
+      kind: "capability" as const,
+      id: "digest",
+      title: "Digest",
+      group: "Work",
+      description: "Send summaries",
+      resume: "Starts tomorrow",
+    };
     const list = (
       role: "admin" | "trusted" | "public",
     ): ReturnType<typeof listBuiltInStudioWorkspaces>[number] | undefined =>
-      listBuiltInStudioWorkspaces(role, [], ["faq-capture"]).find(
+      listBuiltInStudioWorkspaces(role, [], [capability]).find(
         (item) => item.id === "studio:capabilities",
       );
     expect(list("admin")).toMatchObject({
       permission: "admin",
-      capabilities: ["faq-capture"],
+      capabilities: [capability],
     });
     expect(list("trusted")).toBeUndefined();
     expect(list("public")).toBeUndefined();

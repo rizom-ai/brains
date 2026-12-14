@@ -88,6 +88,7 @@ export interface StudioContext {
   readonly capacity: ServiceRuntime["capacity"];
   readonly channelDescriptors: ServiceRuntime["channelDescriptors"];
   readonly routeByRole: ServiceRuntime["routeByRole"];
+  readonly ownerSurfaces: ServiceRuntime["ownerSurfaces"];
   readonly sharedUploads: ServiceRuntime["sharedUploads"];
   readonly auth: ServiceRuntime["auth"];
   readonly assignableMembers: ServiceRuntime["assignableMembers"];
@@ -150,6 +151,7 @@ export function studioContextOf(runtime: ServiceRuntime): StudioContext {
     capacity: () => runtime.capacity(),
     channelDescriptors: () => runtime.channelDescriptors(),
     routeByRole: (role) => runtime.routeByRole(role),
+    ownerSurfaces: () => runtime.ownerSurfaces(),
     sharedUploads: (options) => runtime.sharedUploads(options),
     auth: () => runtime.auth(),
     assignableMembers: () => runtime.assignableMembers(),

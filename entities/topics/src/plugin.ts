@@ -175,7 +175,15 @@ const topicsService = withJobHandlers<
       const runtime = serviceRuntime(setupContext);
       const { config } = setupContext;
       const gate = ownerCapability(runtime, {
-        id: "topic-extraction",
+        surface: {
+          kind: "capability",
+          id: "topic-extraction",
+          title: "Topic discovery",
+          group: "Knowledge",
+          description: "Find recurring themes across eligible entries.",
+          resume:
+            "The next eligible edit or restart can catch up on earlier content.",
+        },
         policy: config.ownerAutomation,
         allowed: config.enableAutoExtraction,
         scope: {

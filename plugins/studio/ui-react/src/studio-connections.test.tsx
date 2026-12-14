@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
 import { installDomGlobals, type RestoreGlobals } from "@brains/test-utils";
+import type { ConnectionType } from "@brains/contracts/owner-connection";
 import { afterEach, beforeEach, expect, it } from "bun:test";
 import { Window } from "happy-dom";
 import { act } from "react";
@@ -12,7 +13,6 @@ import StudioCapabilities from "./studio-capabilities";
 let dom: Window;
 let restore: RestoreGlobals;
 let root: Root;
-
 beforeEach(() => {
   dom = new Window({ url: "https://studio.test/studio" });
   Object.defineProperty(dom, "isSecureContext", {
@@ -30,7 +30,6 @@ beforeEach(() => {
   });
   root = createRoot(document.body.appendChild(document.createElement("div")));
 });
-
 afterEach(async () => {
   await act(async () => root.unmount());
   await dom.happyDOM.abort();
@@ -38,12 +37,12 @@ afterEach(async () => {
   restore();
 });
 
-it("keeps operator-disabled and unmet capabilities read-only and skips absent capabilities", async () => {
+it("groups plugin-defined capabilities and keeps prerequisites and operator limits read-only", async () => {
   const api = new StudioApi({
     basePath: "/studio",
     fetch: async (path): Promise<Response> =>
       Response.json(
-        String(path).endsWith("faq-capture")
+        String(path).endsWith("digest")
           ? {
               management: "operator",
               revision: 0,
@@ -59,34 +58,65 @@ it("keeps operator-disabled and unmet capabilities read-only and skips absent ca
             },
       ),
   });
+  const types = ["digest", "summary"].map((id) => ({
+    id,
+    kind: "capability" as const,
+    title: id,
+    group: "Reports",
+    description: "Prepare a report",
+    resume: "No catch-up",
+  }));
   await act(async () =>
     root.render(
       <StudioApiProvider api={api}>
-        <StudioCapabilities ids={["faq-capture", "channel-pickup"]} />
+        <StudioCapabilities types={types} />
       </StudioApiProvider>,
     ),
   );
+  expect(document.body.textContent).toContain("Reports");
   expect(document.body.textContent).toContain("Disabled by the operator");
   expect(document.body.textContent).toContain("No configured spaces");
-  expect(document.body.textContent).not.toContain("Topic discovery");
   expect(document.querySelector("button")).toBeNull();
 });
 
-const empty = {
+// Deliberately not a provider built into this Brain.
+const calendar: ConnectionType = {
+  id: "calendar",
+  kind: "connection",
+  title: "Calendar",
+  description: "Read events",
+  group: "Planning",
+  limit: 3,
+  guidance: "Use a private token",
+  fields: [
+    { kind: "secret", key: "apiKey", label: "Token" },
+    { kind: "list", key: "folders", label: "Calendars" },
+    { kind: "toggle", key: "readOnly", label: "Read only", checked: true },
+  ],
+};
+const empty = { management: "owner", revision: 0, instances: [] };
+const saved = {
   management: "owner",
-  revision: 0,
-  listening: false,
-  applicationId: null,
-  options: null,
+  revision: 1,
+  instances: [
+    {
+      id: "cal-1",
+      name: "Work",
+      identity: "Main office",
+      values: { folders: ["today"], readOnly: true },
+      state: "started",
+    },
+  ],
 };
 async function show(
   view: unknown,
   post?: (request: RequestInit) => Response,
+  type = calendar,
 ): Promise<void> {
   const api = new StudioApi({
     basePath: "/studio",
     fetch: async (url, init): Promise<Response> => {
-      if (String(url) !== "/api/connections/discord")
+      if (String(url) !== "/api/connections/calendar")
         throw new Error("Unexpected endpoint");
       if (init?.method === "POST" && post) return post(init);
       return Response.json(view);
@@ -95,137 +125,107 @@ async function show(
   await act(async () =>
     root.render(
       <StudioApiProvider api={api}>
-        <StudioConnections />
+        <StudioConnections types={[type]} />
       </StudioApiProvider>,
     ),
   );
 }
-
-it("shows only delegated controls and never posts Slack secrets to a generic Studio workspace", async () => {
-  const calls: string[] = [];
-  const posts: RequestInit[] = [];
-  const api = new StudioApi({
-    basePath: "/studio",
-    fetch: async (path, init): Promise<Response> => {
-      calls.push(String(path));
-      if (init?.method === "POST") posts.push(init);
-      return Response.json({
-        management: "owner",
-        state: "empty",
-        details: null,
-        revision: 0,
-        verified: "T1",
-      });
-    },
-  });
-  await act(async () =>
-    root.render(
-      <StudioApiProvider api={api}>
-        <StudioConnections ids={["slack"]} />
-      </StudioApiProvider>,
-    ),
+async function click(label: string): Promise<void> {
+  const button = [...document.querySelectorAll("button")].find(
+    (item) => (item.getAttribute("aria-label") ?? item.textContent) === label,
   );
-  const fields = document.querySelectorAll<HTMLInputElement>(
-    "input[type=password]",
-  );
-  expect(fields).toHaveLength(2);
-  for (const [index, field] of fields.entries()) {
-    field.value = index === 0 ? "xoxb-fixture" : "xapp-fixture";
-    expect(field.name).toBe("");
-  }
-  const channels = document.querySelector<HTMLInputElement>(
-    "input[name=channels]",
-  );
-  const button =
-    document.querySelector<HTMLButtonElement>("button[value=test]");
-  if (!channels || !button) throw new Error("Slack form not loaded");
-  channels.value = "C0123456789";
+  if (!button) throw new Error(`Missing ${label}`);
   await act(async () => button.click());
-  expect(calls).toEqual(["/api/connections/slack", "/api/connections/slack"]);
-  expect(posts[0]?.redirect).toBe("error");
-  expect(JSON.parse(String(posts[0]?.body))).toMatchObject({
-    action: "test",
-    input: {
-      botToken: "xoxb-fixture",
-      appToken: "xapp-fixture",
-      allowedChannels: [channels.value],
-      allowDMs: false,
-      requireMention: true,
-    },
-  });
-  expect(document.body.textContent).toContain("Checked T1");
-});
-
+}
+function field(selector: string): HTMLInputElement {
+  const input = document.querySelector<HTMLInputElement>(selector);
+  if (!input) throw new Error(`Missing ${selector}`);
+  return input;
+}
 for (const [management, message] of [
   ["operator", "operator manages"],
   ["missing-key", "encryption key"],
   ["unavailable", "unavailable"],
 ] as const) {
-  it(`does not ask for a token when management is ${management}`, async () => {
+  it(`does not ask for a credential when management is ${management}`, async () => {
     await show({ ...empty, management });
+    await click("+ Add connection");
     expect(document.body.textContent).toContain(message);
     expect(document.querySelector("form")).toBeNull();
   });
 }
-
-it("never offers a token field on an insecure origin", async () => {
+it("does not render credentials on insecure origins", async () => {
   Object.defineProperty(dom, "isSecureContext", { value: false });
   await show(empty);
+  await click("+ Add connection");
   expect(document.body.textContent).toContain("HTTPS");
   expect(document.querySelector("input")).toBeNull();
 });
-
-it("tests without saving and clears the write-only token after a successful save", async () => {
-  const requests: RequestInit[] = [];
-  const channel = "123456789012345678";
+it("shows only configured instances and tests before saving on the private route", async () => {
+  const posts: RequestInit[] = [];
   await show(empty, (request) => {
-    requests.push(request);
-    const verifiedApplication = "Test bot";
-    if (requests.length === 1)
-      return Response.json({ ...empty, verifiedApplication });
-    return Response.json({
-      ...empty,
-      revision: 1,
-      listening: true,
-      verifiedApplication,
-      applicationId: "123",
-      options: {
-        allowedChannels: [channel],
-        allowDMs: false,
-        requireMention: true,
-        useThreads: true,
-        captureUrls: false,
-      },
-    });
+    posts.push(request);
+    return Response.json(
+      posts.length === 1 ? { ...empty, verified: "Main office" } : saved,
+    );
   });
-  const token = document.querySelector<HTMLInputElement>("#discord-token");
-  const channels =
-    document.querySelector<HTMLInputElement>("#discord-channels");
-  if (!token || !channels) throw new Error("Missing Discord form");
-  expect(token.type).toBe("password");
+  expect(document.body.textContent).not.toContain("Calendar");
+  await click("+ Add connection");
+  await click("Add Calendar");
+  const token = field("input[type=password]");
   expect(token.name).toBe("");
   token.value = "synthetic-only";
-  channels.value = channel;
-  for (const action of ["test", "save"]) {
-    const button = document.querySelector<HTMLButtonElement>(
-      `button[value=${action}]`,
-    );
-    if (!button) throw new Error("Missing button");
-    await act(async () => button.click());
-    const request = requests.at(-1);
-    expect(request?.redirect).toBe("error");
-    expect(JSON.parse(String(request?.body))).toMatchObject({
-      action,
-      revision: 0,
-      botToken: "synthetic-only",
-      options: { allowedChannels: [channel], allowDMs: false },
-    });
-    if (action === "test")
-      expect(document.body.textContent).toContain("Nothing was sent or saved");
-  }
-  expect(
-    document.querySelector<HTMLInputElement>("#discord-token")?.value,
-  ).toBe("");
+  field("input[name=_name]").value = "Work";
+  field("input[name=folders]").value = "today, tomorrow";
+  await click("Test connection");
+  expect(posts).toHaveLength(1);
+  expect(posts[0]?.mode).toBe("same-origin");
+  expect(posts[0]?.redirect).toBe("error");
+  expect(JSON.parse(String(posts[0]?.body))).toEqual({
+    revision: 0,
+    action: "test",
+    name: "Work",
+    input: {
+      apiKey: "synthetic-only",
+      folders: ["today", "tomorrow"],
+      readOnly: true,
+    },
+  });
+  expect(document.body.textContent).toContain("Nothing was sent or saved");
+  expect(document.body.textContent).not.toContain("synthetic-only");
+  await click("Connect Calendar");
+  expect(posts).toHaveLength(2);
+  expect(token.value).toBe("");
   expect(document.body.textContent).toContain("Listener started");
-  expect(document.body.textContent).toContain("Disconnect");
+  expect(document.querySelector("form")).toBeNull();
+  await click("+ Add connection");
+  await click("Add Calendar");
+  expect(field("input[type=password]").value).toBe("");
+  expect(field("input[name=folders]").value).toBe("");
+});
+it("targets the selected instance, blocks ambiguous retries and never renders raw provider errors", async () => {
+  const posts: RequestInit[] = [];
+  await show(saved, (request) => {
+    posts.push(request);
+    return new Response("provider secret", { status: 409 });
+  });
+  await click("Manage Work");
+  await click("Test connection");
+  expect(JSON.parse(String(posts[0]?.body))).toEqual({
+    revision: 1,
+    instanceId: "cal-1",
+    action: "test",
+    name: "Work",
+    input: { folders: ["today"], readOnly: true },
+  });
+  expect(document.body.textContent).toContain("Reload");
+  expect(document.body.textContent).not.toContain("provider secret");
+  await click("Test connection");
+  expect(posts).toHaveLength(1);
+});
+it("keeps single-account providers in the catalog without offering a second setup", async () => {
+  await show(saved, undefined, { ...calendar, limit: 1 });
+  await click("+ Add connection");
+  expect(document.body.textContent).toContain("Already added");
+  expect(document.querySelector("[aria-label='Add Calendar']")).toBeNull();
 });

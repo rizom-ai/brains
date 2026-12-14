@@ -1,14 +1,11 @@
 import { z } from "@brains/utils/zod";
 
 /** Operational switches, never plugin names or a package installation surface. */
-export const capabilityIds: readonly [
-  "topic-extraction",
-  "faq-capture",
-  "channel-pickup",
-] = ["topic-extraction", "faq-capture", "channel-pickup"];
-export type CapabilityId = (typeof capabilityIds)[number];
-export function capabilityPath(id: CapabilityId): string {
-  return `/api/capabilities/${id}`;
+export function capabilityPath(id: string): string {
+  return `/api/capabilities/${z
+    .string()
+    .regex(/^[a-z][a-z0-9-]{0,62}$/)
+    .parse(id)}`;
 }
 export const automationPolicySchema: z.ZodEnum<{
   enabled: "enabled";

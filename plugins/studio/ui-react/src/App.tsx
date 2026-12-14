@@ -616,9 +616,9 @@ export function App(): ReactElement {
             }
           >
             {capabilities ? (
-              <LazyCapabilities ids={activeWorkspace.capabilities ?? []} />
+              <LazyCapabilities types={activeWorkspace.capabilities ?? []} />
             ) : connections ? (
-              <LazyConnections ids={activeWorkspace.connections ?? []} />
+              <LazyConnections types={activeWorkspace.connections ?? []} />
             ) : (
               <LazyAccountApp
                 bootstrap={accountBootstrap(

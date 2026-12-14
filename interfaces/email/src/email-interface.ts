@@ -120,7 +120,20 @@ function mailConnection(
   fetcher: FetchLike,
 ): OwnerConnection<z.output<typeof mail>, z.output<typeof mailInput>> {
   return new OwnerConnection(runtime, {
-    id: "mail",
+    surface: {
+      kind: "connection",
+      id: "mail",
+      title: "Outgoing email",
+      group: "Email",
+      description: "Send invitations and notifications with Resend.",
+      guidance:
+        "Use a Resend key with domain read and sending access. Testing checks your domain without sending mail. Pausing stops new invitations and notifications by email.",
+      limit: 1,
+      fields: [
+        { kind: "secret", key: "apiKey", label: "Resend API key" },
+        { kind: "email", key: "from", label: "Sender address" },
+      ],
+    },
     delegated: Boolean(
       config.ownerResend &&
       config.transport === "resend" &&
@@ -130,7 +143,7 @@ function mailConnection(
     ),
     schema: mail,
     input: mailInput,
-    describe: ({ from }) => ({ identity: from, sender: from }),
+    describe: ({ from }) => ({ identity: from, values: { from } }),
     prepare: async (
       { apiKey, from },
       previous,
