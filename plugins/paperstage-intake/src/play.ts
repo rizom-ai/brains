@@ -106,7 +106,12 @@ ${PLAY_LOGIC}
       live.render(playStage, drafted.text, drafted.options);
       inkFlat(playStage);
       const p = window.paperstage;
-      if (p?.steps) p.go(p.steps[position]?.s === playFrom ? position : playStart(p.steps, playFrom), { animate: false });
+      if (p?.steps) {
+        p.go(p.steps[position]?.s === playFrom ? position : playStart(p.steps, playFrom), { animate: false });
+        // A fresh mount starts the set's opening animation even on a later
+        // step. Measure threads at the resting pose, not midway through it.
+        if (p.position > 0) settleStage(p);
+      }
     } catch (error) {
       console.warn("Paperstage: the draft could not be played.", error);
       return closePlay();
