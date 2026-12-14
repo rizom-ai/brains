@@ -52,6 +52,13 @@ export class ThreadRegistry {
     return this.sentMessages.get(this.messageKey(channelId, messageId));
   }
 
+  clearDiscord(): void {
+    for (const key of this.threads.keys())
+      if (key.startsWith("discord:")) this.threads.delete(key);
+    for (const key of this.sentMessages.keys())
+      if (key.startsWith("discord:")) this.sentMessages.delete(key);
+  }
+
   clear(): void {
     this.threads.clear();
     this.sentMessages.clear();
