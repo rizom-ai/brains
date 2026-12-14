@@ -1,3 +1,4 @@
+import type { ConnectionId } from "@brains/contracts/owner-connection";
 import type { StudioMember } from "../../src/editor-contracts";
 import {
   studioPaletteSchema,
@@ -74,6 +75,7 @@ export interface StudioWorkspaceInfo extends Omit<
     | typeof STUDIO_ACCOUNT_WORKSPACE_RENDERER
     | typeof STUDIO_CHAT_WORKSPACE_RENDERER;
   chatApiPath?: string;
+  connections?: readonly (ConnectionId | "discord")[];
 }
 
 export interface StudioNavigation {

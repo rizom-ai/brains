@@ -15,6 +15,9 @@ type Name =
   | "pillCurrent"
   | "section"
   | "sectionTitle"
+  | "disclosure"
+  | "connectionBody"
+  | "connectionPage"
   | "subsection"
   | "subTitle"
   | "intro"
@@ -152,6 +155,24 @@ export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
     borderBottomColor: "var(--console-rule)",
     scrollMarginTop: 16,
   },
+  connectionPage: {
+    width: "100%",
+    maxWidth: 712,
+    marginInline: "auto",
+    minWidth: 0,
+    boxSizing: "border-box",
+    paddingBottom: 110,
+  },
+  disclosure: {
+    cursor: "pointer",
+    "::marker": { color: "var(--console-text-dim)", fontSize: 14 },
+    color: "var(--console-text)",
+    fontFamily: "var(--console-display)",
+    fontSize: 20,
+    fontWeight: 600,
+    paddingBlock: 16,
+  },
+  connectionBody: { paddingBottom: 24, overflowWrap: "anywhere" },
   sectionTitle: {
     margin: "0 0 16px",
     color: "var(--console-text)",

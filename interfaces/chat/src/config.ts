@@ -67,7 +67,7 @@ type SlackChatAdapterConfigSchema = z.ZodObject<{
   blockedUrlDomains: z.ZodDefault<z.ZodArray<z.ZodString>>;
 }>;
 
-const slackAdapterConfigSchema: SlackChatAdapterConfigSchema = z
+export const slackAdapterConfigSchema: SlackChatAdapterConfigSchema = z
   .object({
     botToken: z.string().min(1).describe("Slack bot token"),
     mode: z.enum(["webhook", "socket"]).default("webhook"),
@@ -115,27 +115,28 @@ type MatrixChatAdapterConfigSchema = z.ZodObject<{
   blockedUrlDomains: z.ZodDefault<z.ZodArray<z.ZodString>>;
 }>;
 
-const matrixAdapterConfigSchema: MatrixChatAdapterConfigSchema = z.object({
-  baseUrl: z.url().describe("The homeserver's client API base URL"),
-  userId: z
-    .string()
-    .regex(MATRIX_USER_ID_PATTERN, "A full Matrix user id, @name:server")
-    .describe("The bot's Matrix user id"),
-  password: z
-    .string()
-    .min(1)
-    .optional()
-    .describe(
-      "The bot's Matrix password; asked of the brain's own homeserver when unset",
-    ),
-  /** Room ids (`!room:server`) the bot answers in; empty answers in every room it is in. */
-  allowedChannels: z.array(z.string()).default([]),
-  requireMention: z.boolean().default(true),
-  allowDMs: z.boolean().default(true),
-  showTypingIndicator: z.boolean().default(true),
-  captureUrls: z.boolean().default(false),
-  blockedUrlDomains: z.array(z.string()).default(blockedUrlDomainsDefault),
-});
+export const matrixAdapterConfigSchema: MatrixChatAdapterConfigSchema =
+  z.object({
+    baseUrl: z.url().describe("The homeserver's client API base URL"),
+    userId: z
+      .string()
+      .regex(MATRIX_USER_ID_PATTERN, "A full Matrix user id, @name:server")
+      .describe("The bot's Matrix user id"),
+    password: z
+      .string()
+      .min(1)
+      .optional()
+      .describe(
+        "The bot's Matrix password; asked of the brain's own homeserver when unset",
+      ),
+    /** Room ids (`!room:server`) the bot answers in; empty answers in every room it is in. */
+    allowedChannels: z.array(z.string()).default([]),
+    requireMention: z.boolean().default(true),
+    allowDMs: z.boolean().default(true),
+    showTypingIndicator: z.boolean().default(true),
+    captureUrls: z.boolean().default(false),
+    blockedUrlDomains: z.array(z.string()).default(blockedUrlDomainsDefault),
+  });
 
 export type MatrixChatAdapterConfig = z.output<
   typeof matrixAdapterConfigSchema
@@ -143,6 +144,10 @@ export type MatrixChatAdapterConfig = z.output<
 
 type ChatConfigSchema = z.ZodObject<{
   ownerDiscord: z.ZodDefault<z.ZodBoolean>;
+  ownerSlack: z.ZodDefault<z.ZodBoolean>;
+  ownerMatrix: z.ZodOptional<
+    z.ZodObject<{ baseUrl: z.ZodURL; userId: z.ZodString }>
+  >;
   userName: z.ZodDefault<z.ZodString>;
   adapters: z.ZodDefault<
     z.ZodObject<{
@@ -157,6 +162,15 @@ type ChatConfigSchema = z.ZodObject<{
 
 export const chatConfigSchema: ChatConfigSchema = z
   .object({
+    ownerSlack: z.boolean().default(false),
+    ownerMatrix: z
+      .object({
+        baseUrl: z
+          .url({ protocol: /^https$/ })
+          .refine((url) => new URL(url).origin === url.replace(/\/$/, "")),
+        userId: z.string().regex(MATRIX_USER_ID_PATTERN),
+      })
+      .optional(),
     ownerDiscord: z
       .boolean()
       .default(false)
@@ -184,6 +198,8 @@ export const chatConfigSchema: ChatConfigSchema = z
     // brain with no chat credentials wants.
     if (
       !config.ownerDiscord &&
+      !config.ownerSlack &&
+      !config.ownerMatrix &&
       !config.adapters.discord &&
       !config.adapters.slack &&
       !config.adapters.matrix

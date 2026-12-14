@@ -1,3 +1,8 @@
+import {
+  connectionIds,
+  type ConnectionId,
+} from "@brains/contracts/owner-connection";
+import type { StudioContext } from "./studio-context";
 import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 
 import { STUDIO_ACCOUNT_WORKSPACE_ID } from "@brains/contracts";
@@ -33,6 +38,7 @@ interface StudioPrivateWorkspaceDescriptor extends Omit<
   "id" | "rendererName"
 > {
   readonly section: "brain";
+  readonly connections?: readonly (ConnectionId | "discord")[];
   readonly id:
     typeof STUDIO_ACCOUNT_WORKSPACE_ID | typeof STUDIO_CONNECTIONS_ID;
   readonly rendererName:
@@ -60,9 +66,18 @@ const permissionRank: Record<UserPermissionLevel, number> = {
   admin: 2,
 };
 
+export function studioConnections(
+  context: StudioContext,
+): (ConnectionId | "discord")[] {
+  return [
+    ...(context.hasPlugin("chat") ? ["discord" as const] : []),
+    ...connectionIds.filter((id) => context.routeByRole(`connection-${id}`)),
+  ];
+}
+
 export function listBuiltInStudioWorkspaces(
   permissionLevel: UserPermissionLevel,
-  hasChat = false,
+  available: readonly (ConnectionId | "discord")[] = [],
 ): StudioPrivateWorkspaceDescriptor[] {
   if (
     permissionRank[permissionLevel] <
@@ -82,6 +97,8 @@ export function listBuiltInStudioWorkspaces(
       // Reached from the account menu, not from a section's list.
       section: "brain",
     },
-    ...(hasChat && permissionLevel === "admin" ? [connections] : []),
+    ...(available.length && permissionLevel === "admin"
+      ? [{ ...connections, connections: available }]
+      : []),
   ];
 }

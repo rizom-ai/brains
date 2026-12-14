@@ -8,6 +8,8 @@ import {
   type DiscordOptions,
 } from "@brains/contracts/chat";
 import { useEffect, useRef, useState, type ReactElement } from "react";
+import type { ConnectionId } from "@brains/contracts/owner-connection";
+import { ManagedConnection } from "./managed-connection";
 import { useStudioApi } from "./studio-api-context";
 import {
   accountClass as css,
@@ -209,6 +211,21 @@ function DiscordForm({
             {connected && (
               <Button
                 type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() =>
+                  run({
+                    action: view.paused ? "resume" : "pause",
+                    revision: view.revision,
+                  })
+                }
+              >
+                {view.paused ? "Resume" : "Pause"}
+              </Button>
+            )}
+            {connected && (
+              <Button
+                type="button"
                 variant="link"
                 xstyle={styles.quietDanger}
                 disabled={busy}
@@ -246,7 +263,7 @@ function DiscordForm({
   );
 }
 
-export default function StudioConnections(): ReactElement {
+function DiscordSection({ single }: { single: boolean }): ReactElement {
   const api = useStudioApi();
   const [view, setView] = useState<DiscordConnectionView>();
   const [busy, setBusy] = useState(false);
@@ -303,9 +320,13 @@ export default function StudioConnections(): ReactElement {
       setMessage(
         input.action === "disconnect"
           ? "Discord disconnected."
-          : input.action === "test"
-            ? `Verified ${result.verifiedApplication} and channel access. Nothing was sent or saved.`
-            : `Saved ${result.verifiedApplication}. Mention the bot in Discord to check replies.`,
+          : input.action === "pause"
+            ? "Paused. The saved bot and channel settings are retained."
+            : input.action === "resume"
+              ? "Discord listener started. Check replies in Discord."
+              : input.action === "test"
+                ? `Verified ${result.verifiedApplication} and channel access. Nothing was sent or saved.`
+                : `Saved ${result.verifiedApplication}. Mention the bot in Discord to check replies.`,
       );
     } catch {
       // A failed request or malformed response doesn't tell us whether the token was saved. Never echo request details or retry the write.
@@ -318,59 +339,73 @@ export default function StudioConnections(): ReactElement {
     }
   }
   return (
-    <div className={css("", styles.page)}>
-      <div className={css("", styles.column, headStyles.inset)}>
-        <StudioPageHead
-          model={{
-            access: studioAccessRequirement("admin"),
-            title: "Connections",
-            totals: [],
-          }}
-          intro="Shared by this Brain. Manage your personal sign-ins in Account."
-        />
-        <section className={css("", styles.section)}>
-          <div className={css("", styles.row)}>
-            <div className={css("", styles.rowWhat)}>
-              <h2 className={css("", styles.subTitle)}>Discord</h2>
-              {view && (
-                <span className={css("", styles.rowDetail)}>
-                  {view.management === "operator"
-                    ? "Managed by the operator"
-                    : "Shared bot"}
-                  {view.applicationId && ` · ${view.applicationId}`}
-                </span>
-              )}
-            </div>
-            <span
-              className={css("", view?.listening ? styles.here : styles.role)}
-            >
-              {!view
-                ? error
-                  ? "Unavailable"
-                  : "Loading…"
-                : view.listening
-                  ? "Listener started"
-                  : view.options
-                    ? "Stopped"
-                    : "Not connected"}
-            </span>
-          </div>
-          {view && (
-            <DiscordForm
-              key={view.revision}
-              view={view}
-              busy={busy}
-              run={(input) => void run(input)}
-            />
-          )}
-          <p
-            role="status"
-            className={css("", styles.feedback, error && styles.feedbackError)}
-          >
-            {message}
+    <details open={single} className={css("", styles.rows)}>
+      <summary className={css("", styles.disclosure)}>
+        Discord{" "}
+        <span className={css("", view?.listening ? styles.here : styles.role)}>
+          {!view
+            ? error
+              ? "Unavailable"
+              : "Loading…"
+            : view.paused
+              ? "Paused"
+              : view.listening
+                ? "Listener started"
+                : view.options
+                  ? "Stopped"
+                  : "Not connected"}
+        </span>
+      </summary>
+      <div className={css("", styles.connectionBody)}>
+        {view && (
+          <p className={css("", styles.intro)}>
+            {view.management === "operator"
+              ? "Managed by the operator"
+              : "Shared bot"}
+            {view.applicationId && ` · ${view.applicationId}`}
           </p>
-        </section>
+        )}
+        {view && (
+          <DiscordForm
+            key={view.revision}
+            view={view}
+            busy={busy}
+            run={(input) => void run(input)}
+          />
+        )}
+        <p
+          role="status"
+          className={css("", styles.feedback, error && styles.feedbackError)}
+        >
+          {message}
+        </p>
       </div>
+    </details>
+  );
+}
+
+export default function StudioConnections({
+  ids = ["discord"],
+}: {
+  ids?: readonly (ConnectionId | "discord")[];
+}): ReactElement {
+  return (
+    <div className={css("", styles.connectionPage, headStyles.inset)}>
+      <StudioPageHead
+        model={{
+          access: studioAccessRequirement("admin"),
+          title: "Connections",
+          totals: [],
+        }}
+        intro="Shared by this Brain. Manage your personal sign-ins in Account."
+      />
+      {ids.map((id) =>
+        id === "discord" ? (
+          <DiscordSection key={id} single={ids.length === 1} />
+        ) : (
+          <ManagedConnection id={id} key={id} />
+        ),
+      )}
     </div>
   );
 }

@@ -6,9 +6,7 @@ import {
   type DiscordConnectionView,
 } from "@brains/contracts/chat";
 import {
-  isLoopbackIssuer,
-  issuerFromRequest,
-  requireSameOriginJson,
+  ownerRoutes,
   type InterfaceRuntime,
   type WebRouteDefinition,
 } from "@brains/sdk/internal/interface-runtime";
@@ -92,12 +90,19 @@ export class DiscordConnection {
   private running = false;
   private failed = false;
   private current: DiscordChatAdapterConfig | undefined;
+  private paused: DiscordChatAdapterConfig | undefined;
 
   constructor(ctx: ConnectionContext) {
     this.ctx = ctx;
     this.setting =
       ctx.config.ownerDiscord && !ctx.config.adapters.discord
-        ? ctx.runtime.ownerSetting("chat.discord", discordAdapterConfigSchema)
+        ? ctx.runtime.ownerSetting(
+            "chat.discord",
+            z.union([
+              discordAdapterConfigSchema,
+              z.strictObject({ paused: discordAdapterConfigSchema }),
+            ]),
+          )
         : undefined;
   }
 
@@ -125,7 +130,9 @@ export class DiscordConnection {
       try {
         const saved = await this.setting.read();
         this.revision = saved.revision;
-        if (saved.value) {
+        if (saved.value && "paused" in saved.value)
+          this.paused = saved.value.paused;
+        else if (saved.value) {
           const prepared = await this.prepare(saved.value);
           this.activate(prepared, saved.value);
         }
@@ -142,6 +149,7 @@ export class DiscordConnection {
   stop(): Promise<void> {
     return this.queue.run(async () => {
       this.running = false;
+      this.paused = undefined;
       await this.retire();
     });
   }
@@ -183,7 +191,7 @@ export class DiscordConnection {
 
   private view(): DiscordConnectionView {
     const operator = this.ctx.config.adapters.discord;
-    const adapter = operator ?? this.current;
+    const adapter = operator ?? this.current ?? this.paused;
     return {
       management:
         operator || !this.ctx.config.ownerDiscord
@@ -197,6 +205,7 @@ export class DiscordConnection {
         ? this.ctx.operatorListening()
         : (this.session?.listener.isRunning() ?? false),
       revision: this.revision,
+      ...(this.paused ? { paused: true } : {}),
       applicationId: adapter?.applicationId ?? null,
       options: adapter
         ? {
@@ -211,49 +220,25 @@ export class DiscordConnection {
   }
 
   routes(): WebRouteDefinition[] {
-    return (["GET", "POST"] as const).map((method) => ({
-      method,
-      path: DISCORD_CONNECTION_PATH,
-      public: true,
-      handler: async (request: Request): Promise<Response> => {
-        try {
-          const principal = await this.ctx.runtime
-            .auth()
-            ?.resolveSession(request);
-          if (principal?.permissionLevel !== "admin")
-            return reply({ error: "Admin session required." }, 403);
-          if (method === "GET")
-            return await this.queue.run(() => reply(this.view()));
-          const denied = requireSameOriginJson(request);
-          if (denied) return denied;
-          const origin = issuerFromRequest(request);
-          if (!origin.startsWith("https://") && !isLoopbackIssuer(origin))
-            return reply({ error: "Use HTTPS for connections." }, 403);
-          const input = discordChangeSchema.safeParse(
-            await request.json().catch(() => null),
-          );
-          if (!input.success)
-            return reply(
-              {
-                error: "Enter a valid token and 1–20 Discord text channel IDs.",
-              },
-              400,
-            );
-          return await this.queue.run(() =>
-            this.change(input.data, principal.userId),
-          );
-        } catch {
-          // Provider errors, invalid payloads and SDK exceptions may contain credentials.
+    return ownerRoutes(
+      this.ctx.runtime,
+      DISCORD_CONNECTION_PATH,
+      async (actor, request) => {
+        if (request.method === "GET")
+          return this.queue.run(() => reply(this.view()));
+        const input = discordChangeSchema.safeParse(
+          await request.json().catch(() => null),
+        );
+        if (!input.success)
           return reply(
             {
-              error:
-                "Discord settings could not be applied. Reload to check the current connection.",
+              error: "Enter a valid token and 1–20 Discord text channel IDs.",
             },
-            503,
+            400,
           );
-        }
+        return this.queue.run(() => this.change(input.data, actor));
       },
-    }));
+    );
   }
 
   private async change(input: DiscordChange, actor: string): Promise<Response> {
@@ -264,8 +249,15 @@ export class DiscordConnection {
     if (input.revision !== this.revision) return conflict();
     let value: DiscordChatAdapterConfig | null = null;
     let name: string | undefined;
-    if (input.action !== "disconnect") {
-      const botToken = input.botToken ?? this.current?.botToken;
+    const previous = this.current ?? this.paused;
+    const pausing =
+      input.action === "pause" || (input.action === "save" && !!this.paused);
+    if (input.action === "pause" || input.action === "resume") {
+      if (!previous || (input.action === "resume") !== Boolean(this.paused))
+        return conflict();
+      value = previous;
+    } else if ("options" in input) {
+      const botToken = input.botToken ?? previous?.botToken;
       if (!botToken) return reply({ error: "Enter a bot token." }, 400);
       let app;
       try {
@@ -283,7 +275,7 @@ export class DiscordConnection {
           422,
         );
       }
-      if (this.current && app.id !== this.current.applicationId)
+      if (previous && app.id !== previous.applicationId)
         return reply(
           {
             error: "Disconnect the current bot before switching applications.",
@@ -300,10 +292,14 @@ export class DiscordConnection {
         publicKey: app.verify_key,
       });
     }
-    const candidate = value ? await this.prepare(value) : undefined;
+    const candidate = value && !pausing ? await this.prepare(value) : undefined;
     let committed = false;
     try {
-      const saved = await this.setting.replace(input.revision, actor, value);
+      const saved = await this.setting.replace(
+        input.revision,
+        actor,
+        pausing && value ? { paused: value } : value,
+      );
       if (!saved) return conflict();
       this.revision = saved.revision;
       try {
@@ -318,6 +314,7 @@ export class DiscordConnection {
           503,
         );
       }
+      this.paused = pausing && value ? value : undefined;
       if (candidate && value) this.activate(candidate, value);
       committed = true;
       return reply({ ...this.view(), verifiedApplication: name });

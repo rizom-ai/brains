@@ -20,7 +20,7 @@ const options = {
 
 /** A browser session only. Never place a connection mutation on the agent tool surface. */
 export type DiscordChange =
-  | { action: "disconnect"; revision: number }
+  | { action: "disconnect" | "pause" | "resume"; revision: number }
   | {
       action: "test" | "save";
       revision: number;
@@ -29,7 +29,10 @@ export type DiscordChange =
     };
 const revision = z.number().int().nonnegative();
 export const discordChangeSchema: z.ZodType<DiscordChange> = z.union([
-  z.strictObject({ action: z.literal("disconnect"), revision }),
+  z.strictObject({
+    action: z.enum(["disconnect", "pause", "resume"]),
+    revision,
+  }),
   z.strictObject({
     action: z.enum(["test", "save"]),
     revision,
@@ -49,6 +52,7 @@ export interface DiscordConnectionView {
   management: "operator" | "owner" | "missing-key" | "unavailable";
   revision: number;
   listening: boolean;
+  paused?: boolean | undefined;
   applicationId: string | null;
   options: DiscordOptions | null;
   /** A successful Discord API check, not a delivery receipt. */
@@ -60,6 +64,7 @@ export const discordConnectionViewSchema: z.ZodType<DiscordConnectionView> =
     management: z.enum(["operator", "owner", "missing-key", "unavailable"]),
     revision,
     listening: z.boolean(),
+    paused: z.boolean().optional(),
     applicationId: z.string().nullable(),
     options: z.strictObject(options).nullable(),
     verifiedApplication: z.string().optional(),

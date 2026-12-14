@@ -50,14 +50,15 @@ async function call(
   body?: unknown,
   cookie = "session=admin",
   from = origin,
+  path = DISCORD_CONNECTION_PATH,
 ): Promise<Response> {
   const method = body ? "POST" : "GET";
   const route = plugin
     .getWebRoutes()
-    .find((r) => r.method === method && r.path === DISCORD_CONNECTION_PATH);
+    .find((r) => r.method === method && r.path === path);
   if (!route) throw new Error("missing connection route");
   return route.handler(
-    new Request(`${origin}${DISCORD_CONNECTION_PATH}`, {
+    new Request(`${origin}${path}`, {
       method,
       headers: { cookie, origin: from, "content-type": "application/json" },
       ...(body ? { body: JSON.stringify(body) } : {}),
@@ -206,16 +207,183 @@ describe("Studio Discord connection", () => {
       listening: true,
       revision: 3,
     });
+    expect((await call(plugin, { action: "pause", revision: 3 })).status).toBe(
+      200,
+    );
+    await registry.stopPlugin("chat");
+    await registry.startPlugin("chat");
+    expect(await (await call(plugin)).json()).toMatchObject({
+      paused: true,
+      listening: false,
+      revision: 4,
+    });
     expect(
-      (await call(plugin, { action: "disconnect", revision: 3 })).status,
+      await (await call(plugin, { action: "resume", revision: 4 })).json(),
+    ).toMatchObject({ listening: true, revision: 5 });
+    expect(
+      (await call(plugin, { action: "disconnect", revision: 5 })).status,
     ).toBe(200);
     await registry.stopPlugin("chat");
     await registry.startPlugin("chat");
     expect(await (await call(plugin)).json()).toMatchObject({
       listening: false,
-      revision: 4,
+      revision: 6,
       options: null,
     });
+    await registry.stopPlugin("chat");
+  });
+});
+
+describe("delegated Slack and Matrix", () => {
+  const suite = setupChatInterfaceTest({ encryptionKey: "z".repeat(32) });
+  it("validates both Slack tokens, gates rooms, keeps Matrix independent, and applies pauses to the delivery channel", async () => {
+    const urls: string[] = [];
+    const home = "https://matrix.example.org";
+    const userId = "@bot:example.org";
+    const plugin = createChatPlugin(
+      { ownerSlack: true, ownerMatrix: { baseUrl: home, userId } },
+      () => undefined,
+      {
+        fetch: async (url, init) => {
+          const path = String(url);
+          urls.push(path);
+          const token = new Headers(init?.headers).get("authorization");
+          if (token === "Bearer xapp-wrong") throw new Error(token);
+          if (token === "Bearer xoxb-limited")
+            return Response.json(
+              { ok: true, team_id: "T1", bot_id: "B1", user_id: "U1" },
+              { headers: { "x-oauth-scopes": "users:read" } },
+            );
+          if (path.startsWith(home))
+            return Response.json({
+              user_id: userId,
+              access_token: "private-session",
+              joined_rooms: ["!room:example.org"],
+            });
+          return Response.json({
+            ok: true,
+            team_id: "T1",
+            bot_id: "B1",
+            user_id: "U1",
+            bot: { app_id: "A1" },
+            channel: { id: "C0123456789", is_member: true, is_archived: false },
+          });
+        },
+      },
+    );
+    await suite.harness.installPlugin(plugin);
+    const shell = suite.harness.getMockShell();
+    shell.getAuthRegistry().bindBackend(auth);
+    const registry = shell.getDaemonRegistry();
+    await registry.startPlugin("chat");
+    const send = (id: string, body?: unknown): Promise<Response> =>
+      call(plugin, body, "session=admin", origin, `/api/connections/${id}`);
+    const { useThreads: _, ...chatOptions } = options;
+    const slack = {
+      ...chatOptions,
+      allowedChannels: ["C0123456789"],
+      botToken: "xoxb-test",
+      appToken: "xapp-test",
+    };
+    const matrix = {
+      ...chatOptions,
+      allowedChannels: ["!room:example.org"],
+      allowDMs: true,
+      password: "private-password",
+    };
+    shell.getChannelRegistry().finalize();
+    const delivery = shell.getChannelRegistry().getDeliveryProvider("matrix");
+    expect(await delivery?.isAvailable()).toBe(false);
+    expect(
+      (await send("slack", { action: "test", revision: 0, input: slack }))
+        .status,
+    ).toBe(200);
+    expect(MockChatSdk.instances).toHaveLength(0);
+    expect(
+      (
+        await send("slack", {
+          action: "save",
+          revision: 0,
+          input: { ...slack, allowedChannels: [] },
+        })
+      ).status,
+    ).toBe(400);
+    const saved = await send("slack", {
+      action: "save",
+      revision: 0,
+      input: slack,
+    });
+    expect(await saved.json()).toMatchObject({
+      state: "started",
+      revision: 1,
+      details: { channels: slack.allowedChannels },
+    });
+    const old = MockChatSdk.instances[0];
+    if (!old) throw new Error("Slack did not start");
+    const rejected = await send("slack", {
+      action: "save",
+      revision: 1,
+      input: { ...slack, appToken: "xapp-wrong" },
+    });
+    expect(rejected.status).toBe(422);
+    expect(await rejected.text()).not.toContain("xapp-wrong");
+    for (const override of [
+      { appToken: "xapp-1-A2-other" },
+      { botToken: "xoxb-limited" },
+    ]) {
+      expect(
+        (
+          await send("slack", {
+            action: "save",
+            revision: 1,
+            input: { ...slack, ...override },
+          })
+        ).status,
+      ).toBe(422);
+    }
+    expect(old.shutdown).not.toHaveBeenCalled();
+    expect(
+      (
+        await send("matrix", {
+          action: "save",
+          revision: 0,
+          input: { ...matrix, baseUrl: "https://other.test" },
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (await send("matrix", { action: "save", revision: 0, input: matrix }))
+        .status,
+    ).toBe(200);
+    expect(urls.at(-1)).toBe(`${home}/_matrix/client/v3/logout`);
+    expect(await delivery?.isAvailable()).toBe(true);
+    expect(await (await send("matrix")).text()).not.toContain(
+      "private-password",
+    );
+    expect(
+      await (await send("matrix", { action: "pause", revision: 1 })).json(),
+    ).toMatchObject({ state: "paused" });
+    expect(await delivery?.isAvailable()).toBe(false);
+    expect(old.shutdown).not.toHaveBeenCalled();
+    expect(
+      (await send("matrix", { action: "resume", revision: 1 })).status,
+    ).toBe(409);
+    await registry.stopPlugin("chat");
+    await registry.startPlugin("chat");
+    expect(await (await send("matrix")).json()).toMatchObject({
+      state: "paused",
+    });
+    expect(await (await send("slack")).json()).toMatchObject({
+      state: "started",
+    });
+    expect(
+      await (await send("matrix", { action: "resume", revision: 2 })).json(),
+    ).toMatchObject({ state: "started" });
+    expect(await delivery?.isAvailable()).toBe(true);
+    expect(
+      (await send("matrix", { action: "disconnect", revision: 3 })).status,
+    ).toBe(200);
+    expect(await delivery?.isAvailable()).toBe(false);
     await registry.stopPlugin("chat");
   });
 });

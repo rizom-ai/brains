@@ -100,6 +100,7 @@ export function createChatSubscriptionStateAdapter(
   runtimeState: ClassRuntimeState,
   platforms: readonly ChatPlatform[],
   memoryState: StateAdapter = createMemoryState(),
+  persistMatrixSession = true,
 ): StateAdapter {
   const subscriptions = new Map<ChatPlatform, ChatThreadSubscriptionStore>();
   for (const platform of platforms) {
@@ -108,12 +109,14 @@ export function createChatSubscriptionStateAdapter(
       createThreadSubscriptionStore(runtimeState, platform),
     );
   }
-  const durable = platforms.includes("matrix")
-    ? runtimeState.scoped({
-        namespace: matrixAdapterStateNamespace,
-        schema: durableValueSchema,
-      })
-    : undefined;
+  // Delegated Matrix sessions must not outlive a rotated or removed password.
+  const durable =
+    persistMatrixSession && platforms.includes("matrix")
+      ? runtimeState.scoped({
+          namespace: matrixAdapterStateNamespace,
+          schema: durableValueSchema,
+        })
+      : undefined;
   return new ChatSubscriptionStateAdapter(memoryState, subscriptions, durable);
 }
 

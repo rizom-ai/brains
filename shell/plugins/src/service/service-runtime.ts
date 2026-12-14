@@ -69,6 +69,7 @@ import type {
 } from "../channel-registry";
 import type { AuthBackend } from "../contracts/auth";
 import type { Sealer } from "../contracts/sealing";
+import type { OpenOwnerSetting } from "../internal/owner-setting";
 import type {
   AccountSettingsBackend,
   AccountSettingsRegistry,
@@ -441,6 +442,7 @@ export interface ServiceRuntime {
    * shell from the deployment's encryption key: none when it has no key.
    */
   sealer(purpose: string): Sealer | undefined;
+  readonly ownerSetting: OpenOwnerSetting;
   /**
    * What the brain's auth authority binds, for the one service that declared
    * `withAuthAuthority`; any other is refused. Bindings are released when

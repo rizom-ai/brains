@@ -17,6 +17,10 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./owner-connection": {
+      "types": "./src/owner-connection.ts",
+      "default": "./src/owner-connection.ts"
+    },
     "./chat": {
       "types": "./src/chat.ts",
       "default": "./src/chat.ts"

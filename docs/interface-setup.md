@@ -260,6 +260,14 @@ The `chat` interface hosts Discord, Slack, and Matrix through the Chat SDK. Each
 
 Shared features include mentions, DMs, channel allowlists, subscribed-thread follow-ups, URL capture, confirmations, suggested actions, progress updates, permission-gated uploads, and native generated-artifact delivery.
 
+### Shared connections in Studio
+
+On **Studio → Brain → Connections**, admins can manage the shared connections the operator has delegated. These are not tied to the admin who set them up. Use a secure browser session (HTTPS or loopback) and a stable `BRAIN_ENCRYPTION_KEY`. Store the key separately from backups of the runtime database. Markdown alone does not restore connections. Never paste credentials into chat or an agent tool.
+
+New web-enabled instances delegate Discord, Slack Socket Mode and outgoing Resend mail. Existing installations opt in under `plugins` in `brain.yaml` and restart once. [Delegation settings](../packages/brain-cli/docs/brain-yaml-reference.md#owner-delegation) do not install plugins, change permissions or override deployment credentials. A deployment override can mask a saved connection; disconnect before a permanent handover. Do not point two web listeners at one bot. Workers read active delivery settings when sending, never start listeners.
+
+**Test connection** checks access without saving or sending messages. **Save** checks again. Leave credentials blank on edits to keep them. A pause prevents new activity but retains settings; already admitted work can finish and queued deliveries may fail or retry. Save while paused to rotate credentials without resuming. **Disconnect** forgets credentials here, not at the provider. Existing conversations and content stay. Revoke credentials at the provider when retiring a bot. Delivery still depends on provider permissions, event subscriptions and availability.
+
 ### Discord adapter
 
 Create a Discord application and bot in the [Discord Developer Portal](https://discord.com/developers/applications). Enable **Message Content Intent** and invite the bot with channel, message, thread and history permissions. Choose one of the following ways to manage it.
@@ -306,7 +314,9 @@ Discord supports direct gateway operation and webhook delivery.
 
 Slack supports one workspace through either Socket Mode or a public webhook. `mode` defaults to `webhook`, which needs `signingSecret`; `socket` needs `appToken`.
 
-For Socket Mode, provide a bot token and app-level token:
+For Studio, set `plugins.chat.ownerSlack: true`. Enable Socket Mode in the Slack app, grant the app-level token `connections:write`, subscribe to `app_mention` and the relevant message events, and invite the bot to each channel. Under **Slack**, enter a bot token (`xoxb-`) and app token (`xapp-`) from the same app, then one to twenty channel IDs. Enable DMs separately. The check looks up the bot and its app, checks channel membership and requests a temporary Socket Mode URL without connecting. The event handler admits only the verified app and workspace. Confirm actual delivery by mentioning the bot. Public webhooks stay operator-managed.
+
+For operator-managed Socket Mode, provide a bot token and app-level token:
 
 ```bash
 SLACK_BOT_TOKEN=xoxb-...
@@ -332,9 +342,11 @@ For webhook mode, replace `appToken` with `signingSecret: ${SLACK_SIGNING_SECRET
 POST /api/webhooks/chat/slack
 ```
 
-Slack requires the configured app scopes for mentions, channel/DM history, users, file reads, file writes, and messages. Reinstall the app after changing its scopes.
+Grant `app_mentions:read`, `chat:write`, `users:read`, `channels:read` and `channels:history` for mentions and public channels. Add `groups:read` and `groups:history` for private channels, `im:read`, `im:history` and `im:write` for DMs, and `files:read` and `files:write` for attachments. Reinstall the app after changing its scopes. Testing does not establish that two opaque tokens belong to the same Slack app; verify the app in Slack and check an actual mention after setup.
 
 ### Matrix adapter
+
+For an external homeserver, the operator can approve one dedicated bot with `plugins.chat.ownerMatrix: { baseUrl: https://matrix.example.org, userId: "@bot:example.org" }`. This is the trusted HTTPS client API origin, not a URL an admin can change from the browser. Join the rooms first. In Studio, enter the bot password and up to twenty room IDs (`!room:example.org`). The check signs in, confirms identity and room membership and signs out. The running adapter keeps its delegated session in memory. Pausing also disables outbound Matrix delivery. A changed homeserver or account requires disconnecting the previous connection. Hosting, encrypted device provisioning and existing `adapters.matrix` remain operator-managed.
 
 The chat interface talks on Matrix as the brain's bot. On someone else's homeserver, set its client API URL and the bot's account:
 
@@ -402,6 +414,8 @@ Recommended production settings:
 Public users can chat, but their platform attachments are not downloaded or passed to the agent. Discord and Slack keep subscriptions and uploads in separate runtime namespaces.
 
 ## Email
+
+For Studio-managed outbound mail, set `plugins.email.ownerResend: true` and leave the deployment's outgoing credentials and sender unset. Use a Resend key with domain read and sending permissions, and a sender address on a domain already verified by Resend. Testing looks for the verified domain; it does not send mail or prove sending permission. Configure a first passkey locally before relying on this channel for email invitations. SMTP, IMAP and first-passkey delivery settings remain deployment-managed. A configured sender or key, even on its own, prevents Studio from taking over.
 
 The `email` interface, part of the `chat` bundle, sends the brain's email through [Resend](https://resend.com) or any SMTP relay, and can read a mailbox over IMAP.
 

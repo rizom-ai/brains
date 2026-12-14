@@ -61,6 +61,7 @@ export type GenerationConditionInput = z.input<
 >;
 
 type ContentPipelineConfigSchema = z.ZodObject<{
+  ownerSchedule: z.ZodOptional<z.ZodBoolean>;
   entitySchedules: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
   generationSchedules: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
   generationConditions: z.ZodOptional<
@@ -83,6 +84,7 @@ export const contentPipelineConfigSchema: ContentPipelineConfigSchema =
      *   "0 *\/6 * * *"    - Every 6 hours
      *   "* * * * *"      - Every minute
      */
+    ownerSchedule: z.boolean().optional(),
     entitySchedules: z.record(z.string(), z.string()).optional(),
 
     /**

@@ -11,9 +11,12 @@ import {
   interfaceRuntime,
   withChannels,
   withDaemon,
+  withWebRoutes,
+  OwnerConnection,
   type FirstPartySlotContext,
   type InterfaceRuntime,
   type ChannelDeliveryInput,
+  type ChannelDeliveryResult,
   type DaemonHealth,
   type ClassRuntimeStateStore,
 } from "@brains/sdk/internal/interface-runtime";
@@ -85,12 +88,14 @@ const smtpConfigSchema: SmtpConfigSchema = z.object({
 });
 
 export const emailConfigSchema: z.ZodObject<{
+  ownerResend: z.ZodOptional<z.ZodBoolean>;
   transport: z.ZodDefault<z.ZodEnum<{ resend: "resend"; smtp: "smtp" }>>;
   apiKey: typeof optionalConfigString;
   from: typeof optionalConfigString;
   smtp: z.ZodOptional<SmtpConfigSchema>;
   imap: z.ZodOptional<typeof emailImapConfigSchema>;
 }> = z.object({
+  ownerResend: z.boolean().optional(),
   transport: z.enum(["resend", "smtp"]).default("resend"),
   apiKey: optionalConfigString,
   /** The address mail is sent from; the brain's name goes before it. */
@@ -101,6 +106,60 @@ export const emailConfigSchema: z.ZodObject<{
 
 export type EmailConfig = z.output<typeof emailConfigSchema>;
 export type EmailConfigInput = z.input<typeof emailConfigSchema>;
+
+const mailKey = z
+  .string()
+  .trim()
+  .regex(/^re_[\w-]+$/)
+  .max(512);
+const mail = z.strictObject({ apiKey: mailKey, from: z.email() });
+const mailInput = mail.extend({ apiKey: mailKey.optional() });
+function mailConnection(
+  runtime: InterfaceRuntime,
+  config: EmailConfig,
+  fetcher: FetchLike,
+): OwnerConnection<z.output<typeof mail>, z.output<typeof mailInput>> {
+  return new OwnerConnection(runtime, {
+    id: "mail",
+    delegated: Boolean(
+      config.ownerResend &&
+      config.transport === "resend" &&
+      !config.smtp &&
+      !config.apiKey &&
+      !config.from,
+    ),
+    schema: mail,
+    input: mailInput,
+    describe: ({ from }) => ({ identity: from, sender: from }),
+    prepare: async (
+      { apiKey, from },
+      previous,
+    ): Promise<z.output<typeof mail>> => {
+      const key = apiKey ?? previous?.apiKey;
+      if (!key) throw new Error("Missing mail key");
+      const response = await fetcher("https://api.resend.com/domains", {
+        headers: { Authorization: `Bearer ${key}` },
+        signal: AbortSignal.timeout(12000),
+        redirect: "error",
+      });
+      if (!response.ok) throw new Error("Domain check failed");
+      const { data } = z
+        .object({
+          data: z.array(z.object({ name: z.string(), status: z.string() })),
+        })
+        .parse(await response.json());
+      if (
+        !data.some(
+          (domain) =>
+            domain.status === "verified" &&
+            domain.name.toLowerCase() === from.split("@")[1]?.toLowerCase(),
+        )
+      )
+        throw new Error("Verify sender domain first");
+      return { apiKey: key, from };
+    },
+  });
+}
 
 const resendEmailResponseSchema: z.ZodObject<
   { id: z.ZodOptional<z.ZodString> },
@@ -320,7 +379,16 @@ export function createEmailInterface(
    * Registered in the worker too, so contact alerts and other background
    * jobs can send email.
    */
-  return withChannels(withListener, (context) => {
+  const managed = withWebRoutes(withListener, (context: EmailSlotContext) =>
+    context.config.ownerResend
+      ? mailConnection(
+          interfaceRuntime(context),
+          context.config,
+          fetchImpl,
+        ).routes()
+      : [],
+  );
+  return withChannels(managed, (context) => {
     const { config } = context;
     const descriptor = {
       type: "email",
@@ -338,6 +406,40 @@ export function createEmailInterface(
       smtpTransportFactory,
       retryDelayMs,
     });
+    if (
+      !transport &&
+      config.ownerResend &&
+      config.transport === "resend" &&
+      !config.smtp &&
+      !config.apiKey &&
+      !config.from
+    ) {
+      const connection = mailConnection(runtime, config, fetchImpl);
+      return [
+        {
+          descriptor,
+          delivery: {
+            isAvailable: async () => Boolean(await connection.active()),
+            send: async (
+              input: ChannelDeliveryInput,
+            ): Promise<ChannelDeliveryResult> => {
+              const current = await connection.active();
+              if (!current)
+                return {
+                  status: "failed" as const,
+                  failureCode: "mail:disabled",
+                };
+              return deliver(
+                { kind: "resend", fetchImpl, ...current },
+                senderOf(runtime.identity.getProfile().name, current.from),
+                runtime.logger,
+                input,
+              );
+            },
+          },
+        },
+      ];
+    }
     if (!transport) {
       runtime.logger.warn(
         config.transport === "smtp"
@@ -608,6 +710,7 @@ async function sendWithResend(
   },
 ): Promise<EmailSendResult> {
   const response = await resend.fetchImpl("https://api.resend.com/emails", {
+    redirect: "error",
     method: "POST",
     headers: {
       Authorization: `Bearer ${resend.apiKey}`,

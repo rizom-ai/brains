@@ -39,7 +39,10 @@ import {
 import { SITE_TEXT_TYPE, sectionFields } from "./section-fields";
 import { renderEditorShellHtml } from "./editor-shell";
 import { normalizeStudioBasePath } from "./studio-paths";
-import { listBuiltInStudioWorkspaces } from "./account-workspace";
+import {
+  listBuiltInStudioWorkspaces,
+  studioConnections,
+} from "./account-workspace";
 import {
   listBuiltInStudioChatWorkspaces,
   STUDIO_CHAT_ROUTE_PATH,
@@ -1032,7 +1035,7 @@ async function handleListTypes(
     ),
     ...listBuiltInStudioWorkspaces(
       access.permissionLevel,
-      context.hasPlugin("chat"),
+      studioConnections(context),
     ),
     ...(await workspaceRegistry.listDescriptors(
       toStudioWorkspaceActor(access),
