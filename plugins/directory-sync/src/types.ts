@@ -21,6 +21,7 @@ export type {
   GitReconciliationDelta,
   GitReconciliationFallbackReason,
   GitSyncStatus,
+  HistoryPurgeResult,
   ImportResult,
   PullConflict,
   PullResult,
@@ -53,4 +54,5 @@ export type {
   IDirectorySync,
   IFileOperations,
   IGitSync,
+  HistoryPurgeRequest,
 } from "./types/interfaces";

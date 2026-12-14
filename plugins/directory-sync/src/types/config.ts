@@ -60,6 +60,7 @@ export const directorySyncConfigSchema: z.ZodObject<{
   deleteOnFileRemoval: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
   syncInterval: z.ZodDefault<z.ZodOptional<z.ZodNumber>>;
   commitDebounce: z.ZodDefault<z.ZodOptional<z.ZodNumber>>;
+  historyPurgeDelay: z.ZodDefault<z.ZodOptional<z.ZodNumber>>;
   maxImportFileBytes: z.ZodDefault<z.ZodOptional<z.ZodNumber>>;
   maxAssetImportBytes: z.ZodDefault<z.ZodOptional<z.ZodNumber>>;
   git: z.ZodOptional<typeof directorySyncGitConfigSchema>;
@@ -136,6 +137,14 @@ export const directorySyncConfigSchema: z.ZodObject<{
     .optional()
     .describe("Debounce delay in ms before git commit after entity changes")
     .default(5000),
+  historyPurgeDelay: z
+    .number()
+    .min(0)
+    .optional()
+    .describe(
+      "Hours a deleted file of a type that purges its deleted history stays in git history before a purge takes it, with every other deleted file (requires git)",
+    )
+    .default(24),
   maxImportFileBytes: z
     .number()
     .int()

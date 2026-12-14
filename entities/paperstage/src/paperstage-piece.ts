@@ -28,6 +28,8 @@ export const paperstagePiece: EntityDefinition<
     projectionSource: false,
     projectionSourceRole: "excluded",
     includeInBroadSearch: false,
+    // A picture drawn for a talk goes with it, history included.
+    deletedHistory: "purged",
   },
   // The bytes say their format and size; what was asked arrives beside them.
   markdown: {

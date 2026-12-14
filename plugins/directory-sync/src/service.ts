@@ -707,6 +707,7 @@ export class DirectorySyncService {
         runtime: this.runtime,
         reconciliation: this.requireGitReconciliation(),
         operationStatus: this.operationStatus,
+        historyPurgeDelayHours: this.config.historyPurgeDelay,
       });
     }
     this.gitBackgroundStarted = true;

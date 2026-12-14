@@ -906,6 +906,13 @@ export interface EntityTypeConfig {
    */
   contentRepo?: boolean;
   /**
+   * What happens to a deleted record's file in the content repo's history:
+   * kept (the default), or purged, for records whose deletion is a promise
+   * to the people they came from. A purged type's deleted files are taken
+   * out of every commit, locally and on the remote, in a daily batch.
+   */
+  deletedHistory?: "kept" | "purged";
+  /**
    * Frontmatter keys this type no longer owns. Stored entities may still
    * carry them: they are read past, never written back, and removed from
    * stored content by `rewriteRetiredFields`.

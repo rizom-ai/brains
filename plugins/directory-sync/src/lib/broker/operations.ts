@@ -4,6 +4,7 @@ import {
   gitReconciliationCheckpointSchema,
   gitReconciliationDeltaSchema,
   gitSyncStatusSchema,
+  historyPurgeResultSchema,
   pullResultSchema,
 } from "../../types/results";
 
@@ -53,6 +54,7 @@ export const GIT_OPERATIONS: readonly [
   "log-file",
   "show-file",
   "acknowledge-pull-conflicts",
+  "purge-deleted-history",
 ] = [
   "initialize",
   "get-status",
@@ -66,6 +68,7 @@ export const GIT_OPERATIONS: readonly [
   "log-file",
   "show-file",
   "acknowledge-pull-conflicts",
+  "purge-deleted-history",
 ];
 
 export type GitOperationName = (typeof GIT_OPERATIONS)[number];
@@ -78,6 +81,7 @@ export const MUTATING_OPERATIONS: ReadonlySet<GitOperationName> =
     "push",
     "commit-and-push",
     "pull",
+    "purge-deleted-history",
   ]);
 
 type Strict<Shape extends z.ZodRawShape> = z.ZodObject<Shape, z.core.$strict>;
@@ -112,6 +116,12 @@ export const gitOperationSchema: z.ZodDiscriminatedUnion<
     Strict<{
       name: z.ZodLiteral<"acknowledge-pull-conflicts">;
       ids: z.ZodArray<z.ZodString>;
+    }>,
+    Strict<{
+      name: z.ZodLiteral<"purge-deleted-history">;
+      directories: z.ZodArray<z.ZodString>;
+      deletedBefore: z.ZodNumber;
+      checkpoint: z.ZodOptional<typeof gitReconciliationCheckpointSchema>;
     }>,
   ],
   "name"
@@ -151,6 +161,18 @@ export const gitOperationSchema: z.ZodDiscriminatedUnion<
     .object({
       name: z.literal("acknowledge-pull-conflicts"),
       ids: z.array(z.string().regex(/^[a-f0-9]{64}$/)).max(10_000),
+    })
+    .strict(),
+  z
+    .object({
+      name: z.literal("purge-deleted-history"),
+      // A folder, never the whole checkout: what is purged is chosen by type.
+      directories: z
+        .array(z.string().regex(/^(?!.*\.\.)[^/.:][^:]*\/$/))
+        .min(1)
+        .max(1_000),
+      deletedBefore: z.number().int().nonnegative(),
+      checkpoint: gitReconciliationCheckpointSchema.optional(),
     })
     .strict(),
 ]);
@@ -200,6 +222,7 @@ interface GitOperationResultSchemas {
   "log-file": z.ZodArray<typeof gitLogEntrySchema>;
   "show-file": z.ZodString;
   "acknowledge-pull-conflicts": typeof nothing;
+  "purge-deleted-history": typeof historyPurgeResultSchema;
 }
 
 const resultSchemas: GitOperationResultSchemas = {
@@ -215,6 +238,7 @@ const resultSchemas: GitOperationResultSchemas = {
   pull: pullResultSchema,
   "get-reconciliation-delta": gitReconciliationDeltaSchema,
   "log-file": z.array(gitLogEntrySchema),
+  "purge-deleted-history": historyPurgeResultSchema,
 };
 
 /**

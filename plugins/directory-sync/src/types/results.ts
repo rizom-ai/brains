@@ -192,6 +192,37 @@ export type GitReconciliationDelta = z.output<
 >;
 
 /**
+ * What purging deleted files from history did.
+ *
+ * `checkpoint` is the caller's checkpoint carried onto the rewritten history,
+ * or null when none was given or its commits are no longer in it.
+ */
+export const historyPurgeResultSchema: z.ZodObject<
+  {
+    purged: z.ZodArray<z.ZodString>;
+    checkpoint: z.ZodNullable<typeof gitReconciliationCheckpointSchema>;
+    skipped: z.ZodOptional<
+      z.ZodEnum<{
+        "not-due": "not-due";
+        "remote-not-merged": "remote-not-merged";
+        "merge-in-progress": "merge-in-progress";
+      }>
+    >;
+  },
+  z.core.$strict
+> = z.strictObject({
+  /** The paths no commit holds any more. */
+  purged: z.array(z.string()),
+  checkpoint: gitReconciliationCheckpointSchema.nullable(),
+  /** Why nothing was rewritten although deleted files are still in history. */
+  skipped: z
+    .enum(["not-due", "remote-not-merged", "merge-in-progress"])
+    .optional(),
+});
+
+export type HistoryPurgeResult = z.output<typeof historyPurgeResultSchema>;
+
+/**
  * Export result
  */
 export const exportResultSchema: z.ZodObject<{

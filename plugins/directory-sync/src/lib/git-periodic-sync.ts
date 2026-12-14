@@ -20,7 +20,14 @@ export interface PeriodicGitSyncOptions {
   intervalMinutes: number;
   logger: Logger;
   runtime: DirectorySyncRuntime;
-  reconciliation: Pick<GitReconciliationService, "pullAndQueue">;
+  reconciliation: Pick<GitReconciliationService, "pullAndQueue"> &
+    Partial<Pick<GitReconciliationService, "purgeDeletedHistory">>;
+  /**
+   * How long a deleted file of a purged type stays in history before a
+   * purge takes it, and every other deleted one with it. Unset, none runs.
+   */
+  historyPurgeDelayHours?: number | undefined;
+  now?: (() => number) | undefined;
   operationStatus?: DirectorySyncOperationStatusService | undefined;
 }
 
@@ -34,8 +41,33 @@ export function setupPeriodicGitSync(options: PeriodicGitSyncOptions): void {
     runtime,
     reconciliation,
     operationStatus,
+    historyPurgeDelayHours,
+    now = Date.now,
   } = options;
   if (intervalMinutes <= 0) return;
+
+  // After the pull, so the branch holds everything the remote does: the
+  // rewrite is pushed only over a remote head it already contains.
+  const purge = async (signal: AbortSignal): Promise<void> => {
+    if (!reconciliation.purgeDeletedHistory) return;
+    if (historyPurgeDelayHours === undefined) return;
+    try {
+      const purged = await reconciliation.purgeDeletedHistory({
+        gitSync,
+        context: pluginContext,
+        deletedBefore: now() - historyPurgeDelayHours * 3_600_000,
+      });
+      if (purged.length > 0) {
+        logger.info("Purged deleted files from history", {
+          files: purged.length,
+        });
+      }
+    } catch (error) {
+      if (signal.aborted) return;
+      // Tried again next cycle; syncing goes on meanwhile.
+      logger.error("Purging deleted files from history failed", { error });
+    }
+  };
 
   const intervalMs = intervalMinutes * 60 * 1000;
   const cycle = async (signal: AbortSignal): Promise<void> => {
@@ -75,6 +107,7 @@ export function setupPeriodicGitSync(options: PeriodicGitSyncOptions): void {
             : "Remote changes required no imports",
         );
       }
+      await purge(signal);
     } catch (error) {
       if (signal.aborted) {
         if (runId) await operationStatus?.clearRun(runId);

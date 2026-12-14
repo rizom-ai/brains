@@ -159,6 +159,8 @@ export const paperstageClaimEntity: EntityDefinition<
       fullTextSearchable: false,
       projectionSource: false,
       projectionSourceRole: "excluded",
+      // An email: a deleted claim leaves history too.
+      deletedHistory: "purged",
     },
     validatePersist: ({ content, visibility }) => {
       if (visibility !== "restricted") {

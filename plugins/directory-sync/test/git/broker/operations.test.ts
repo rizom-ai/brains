@@ -46,6 +46,7 @@ describe("git operation contract", () => {
       getReconciliationDelta: "get-reconciliation-delta",
       log: "log-file",
       show: "show-file",
+      purgeDeletedHistory: "purge-deleted-history",
     };
 
     expect(needingOperations.sort()).toEqual(Object.keys(covered).sort());
@@ -95,6 +96,22 @@ describe("git operation contract", () => {
     ).toBe(true);
   });
 
+  it("purges folders only, never the checkout or Git's own directory", () => {
+    const purge = (directories: string[]): boolean =>
+      gitOperationSchema.safeParse({
+        name: "purge-deleted-history",
+        directories,
+        deletedBefore: 0,
+      }).success;
+    expect(purge(["paperstage/"])).toBe(true);
+    expect(purge([])).toBe(false);
+    expect(purge(["/"])).toBe(false);
+    expect(purge([".git/"])).toBe(false);
+    expect(purge(["paperstage"])).toBe(false);
+    expect(purge([":(glob)**/"])).toBe(false);
+    expect(purge(["paperstage/../"])).toBe(false);
+  });
+
   it("marks exactly the operations that can change the checkout", () => {
     const mutating = GIT_OPERATIONS.filter((name) =>
       isMutatingOperation({ name }),
@@ -107,6 +124,7 @@ describe("git operation contract", () => {
       "commit-and-push",
       "initialize",
       "pull",
+      "purge-deleted-history",
       "push",
     ]);
   });

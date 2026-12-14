@@ -83,6 +83,7 @@ export function createGitSyncFacade(getActive: () => IGitSync): IGitSync {
       getActive().acknowledgePullConflicts(ids),
     getReconciliationDelta: (checkpoint) =>
       getActive().getReconciliationDelta(checkpoint),
+    purgeDeletedHistory: (request) => getActive().purgeDeletedHistory(request),
     cleanup: () => getActive().cleanup(),
     log: (filePath, limit) => getActive().log(filePath, limit),
     show: (sha, filePath) => getActive().show(sha, filePath),

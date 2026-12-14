@@ -205,6 +205,7 @@ export function createMockGitSync(overrides: Partial<IGitSync> = {}): IGitSync {
       },
       reason: "missing-checkpoint" as const,
     })),
+    purgeDeletedHistory: mock(async () => ({ purged: [], checkpoint: null })),
     log: mock(async () => []),
     show: mock(async () => ""),
     cleanup: async () => {},

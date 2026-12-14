@@ -55,6 +55,9 @@ export const entityDefinitionConfigSchema: z.ZodObject<
     defaultSort: z.ZodOptional<z.ZodArray<SortFieldSchema>>;
     markdownImport: z.ZodOptional<z.ZodBoolean>;
     contentRepo: z.ZodOptional<z.ZodBoolean>;
+    deletedHistory: z.ZodOptional<
+      z.ZodEnum<{ kept: "kept"; purged: "purged" }>
+    >;
     retiredFields: FieldNamesSchema;
     translatedFields: FieldNamesSchema;
     actionPolicy: z.ZodOptional<typeof entityActionPolicyRuleSchema>;
@@ -100,6 +103,7 @@ export const entityDefinitionConfigSchema: z.ZodObject<
   defaultSort: z.array(sortFieldSchema).max(10).optional(),
   markdownImport: z.boolean().optional(),
   contentRepo: z.boolean().optional(),
+  deletedHistory: z.enum(["kept", "purged"]).optional(),
   retiredFields: fieldNamesSchema,
   translatedFields: fieldNamesSchema,
   actionPolicy: entityActionPolicyRuleSchema.optional(),

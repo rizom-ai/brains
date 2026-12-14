@@ -5,6 +5,7 @@ import { commitGitChanges, pushGitChanges } from "./git-commit";
 import { getFileHistory, showFileAtCommit } from "./git-history";
 import { initializeGitRepository } from "./git-init";
 import { pullGitChanges } from "./git-pull";
+import { purgeDeletedHistory } from "./git-purge";
 import { acknowledgePullConflicts } from "./pull-conflict-spool";
 import {
   getCurrentReconciliationCheckpoint,
@@ -243,6 +244,17 @@ export class CheckoutOperationExecutor {
           this.#netFor(runOptions),
           runOptions.signal,
         );
+
+      case "purge-deleted-history":
+        return purgeDeletedHistory(this.#options.dataDir, {
+          logger,
+          branch,
+          net: remoteUrl ? this.#netFor(runOptions) : undefined,
+          directories: operation.directories,
+          deletedBefore: operation.deletedBefore,
+          checkpoint: operation.checkpoint,
+          signal: runOptions.signal,
+        });
 
       case "acknowledge-pull-conflicts":
         await acknowledgePullConflicts(this.#options.dataDir, operation.ids);
