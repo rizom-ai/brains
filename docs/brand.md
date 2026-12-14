@@ -118,7 +118,7 @@ The pictograms in `shared/brand-rizom/src/glyphs.ts` use a 24-unit square, 2.25-
 
 Use the 180ms interaction token for small changes. A story transition may take longer so the reader can track the object. Do not hijack scrolling, fade unread text or delay a control until animation ends. Reduced motion should show the same end state immediately, including direction and ownership.
 
-On a phone, preserve reading space. Compress the editor strip when the actual note is inline. Keep chapter thresholds stable as the drawing changes height. The text must carry the argument with drawings hidden.
+On the homepage, animate the sources becoming a draft and the messages crossing between Brains. Give Studio the full reading space. On the Foundation page, keep the group in view until the governance argument is complete, then let the drawing leave. The words must still work alone.
 
 ## 09 / Applying the identity
 

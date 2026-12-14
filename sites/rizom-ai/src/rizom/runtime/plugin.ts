@@ -4,7 +4,7 @@ import storyStyles from "../../story.css" with { type: "text" };
 import writingStyles from "../../writing.css" with { type: "text" };
 import signupStyles from "../../signup.css" with { type: "text" };
 import { RIZOM_BRAND_ASSETS } from "@brains/brand-rizom";
-import type { Organism } from "../../story/organism";
+import type { StorySequence } from "../../story/organism";
 import { storyRuntimeScript } from "../../story/runtime";
 import { ASK_ROOM_STYLES } from "@brains/site-atlas";
 
@@ -29,7 +29,9 @@ export const rizomAtprotoLexiconStaticAssets: Record<string, string> =
 export const STORY_STYLESHEET_PATH = "/styles/story.css";
 
 /** The story pages' stylesheet: the page shape, the reading thread and the given drawings. */
-export function storyStylesheet(organisms: readonly Organism[] = []): string {
+export function storyStylesheet(
+  organisms: readonly StorySequence[] = [],
+): string {
   return (
     storyStyles +
     ASK_ROOM_STYLES +

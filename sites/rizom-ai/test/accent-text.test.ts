@@ -30,7 +30,7 @@ describe("rizom.ai's small brass words", () => {
       "/styles/story.css",
       [".chapter h1 em,\n.chapter h2 em,\n.chapter .pull em"],
     ],
-    ["/styles/writing.css", [".piece a:hover b"]],
+    ["/styles/writing.css", []],
     [
       FOUNDATION_STYLESHEET_PATH,
       [".reading__assumptions li::before", ".figures dt"],

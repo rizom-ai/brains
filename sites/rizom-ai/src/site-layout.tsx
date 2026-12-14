@@ -180,6 +180,11 @@ export function otherSiteColumns(current: RizomSite): SiteFooterColumn[] {
   );
 }
 
+/** The generated entity indexes and detail routes belong to Writing on rizom.ai. */
+export function isPublication(path: string): boolean {
+  return /^\/(essays|talks)(?:\/|$)/.test(path);
+}
+
 function isCurrent(path: string, href: string): boolean {
   return path === href || path.startsWith(`${href}/`);
 }
@@ -251,16 +256,28 @@ function Wordmark({
 function Bar({
   path,
   options,
+  barLinks,
+  section,
 }: {
   path: string;
   options: SiteLayoutOptions;
+  barLinks: SiteBarLink[];
+  section: string;
 }): JSX.Element {
   const cta =
     typeof options.cta === "function" ? options.cta(path) : options.cta;
-  const barLinks =
-    typeof options.barLinks === "function"
-      ? options.barLinks(path)
-      : options.barLinks;
+  const compactMenu = options.site === "ai";
+  // Keep a single theme control: boot.js binds it by ID.
+  const themeToggle = (
+    <button
+      id="themeToggle"
+      type="button"
+      aria-label="Toggle color theme"
+      className="cursor-pointer font-label text-label-xs uppercase tracking-[0.12em] text-theme-light transition-colors hover:text-theme"
+    >
+      ☀ Light
+    </button>
+  );
   return (
     <header className="bar sticky top-0 z-[100] border-b border-theme-light bg-nav-fade backdrop-blur-[12px]">
       <div className="bar__inner shell mx-auto flex h-[4.6rem] max-w-[80rem] items-center gap-4 px-4 sm:gap-8 sm:px-6 md:px-10 xl:px-20">
@@ -269,9 +286,9 @@ function Bar({
           className="text-[clamp(22px,5.5vw,26px)]"
           home
         />
-        {/* Below sm the footer carries every link; the row keeps the
-            wordmark, the toggle and the call to action. */}
         <nav
+          id={compactMenu ? "site-menu" : undefined}
+          popover={compactMenu ? "auto" : undefined}
           className="bar__nav hidden items-center gap-6 sm:flex"
           aria-label="Site"
         >
@@ -279,27 +296,27 @@ function Bar({
             <a
               key={link.href}
               href={link.href}
-              className={`bar__link font-body text-[16px] transition-colors hover:text-theme${isCurrent(path, link.href) ? " text-theme" : " text-theme-light"}`}
+              className={`bar__link font-body text-[16px] transition-colors hover:text-theme${isCurrent(section, link.href) ? " text-theme" : " text-theme-light"}`}
               data-room={link.room}
-              {...(isCurrent(path, link.href)
-                ? { "aria-current": "page" as const }
-                : {})}
+              aria-current={
+                isCurrent(section, link.href)
+                  ? section === path
+                    ? "page"
+                    : "location"
+                  : undefined
+              }
             >
               {link.label}
             </a>
           ))}
+          {compactMenu && themeToggle}
         </nav>
-        <div className="flex-1" />
-        {/* boot.js binds by id and syncs the label; window.toggleTheme
-            (injected by site-engine) flips data-theme + persists it. */}
-        <button
-          id="themeToggle"
-          type="button"
-          aria-label="Toggle color theme"
-          className="cursor-pointer font-label text-label-xs uppercase tracking-[0.12em] text-theme-light transition-colors hover:text-theme"
-        >
-          ☀ Light
-        </button>
+        {!compactMenu && (
+          <>
+            <div className="flex-1" />
+            {themeToggle}
+          </>
+        )}
         <a
           href={cta.href}
           className="button bar__cta self-center whitespace-nowrap rounded-[3px] bg-accent px-3.5 py-2 font-body text-[15px] font-medium text-on-accent transition-[filter,transform] hover:brightness-110 hover:-translate-y-px sm:px-[18px] sm:py-[9px] sm:text-[16px]"
@@ -313,6 +330,18 @@ function Bar({
             cta.label
           )}
         </a>
+        {compactMenu && (
+          <button type="button" className="bar__menu" popoverTarget="site-menu">
+            Menu
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                d="M1 5h14M1 11h14"
+                stroke="currentColor"
+                strokeWidth="1.75"
+              />
+            </svg>
+          </button>
+        )}
       </div>
     </header>
   );
@@ -395,6 +424,12 @@ function SiteChrome({
   const room =
     typeof options.room === "function" ? options.room(path) : options.room;
   const figure = options.figures[path];
+  const publication = options.site === "ai" && isPublication(path);
+  const links =
+    typeof options.barLinks === "function"
+      ? options.barLinks(path)
+      : options.barLinks;
+  const archive = publication && links.find((link) => link.href === "/writing");
   const signup = options.signup;
   const entries = signup ? (slots?.getSlot(SIGNUP_SLOT) ?? []) : [];
   return (
@@ -403,12 +438,31 @@ function SiteChrome({
         {options.site && options.strip !== false && (
           <Strip site={options.site} />
         )}
-        <Bar path={path} options={options} />
+        <Bar
+          path={path}
+          options={options}
+          barLinks={links}
+          section={archive ? archive.href : path}
+        />
         <main>
+          {publication && (
+            <link
+              rel="stylesheet"
+              href="/styles/writing.css"
+              precedence="page"
+            />
+          )}
           {figure !== undefined ? (
             <StoryPage figure={figure}>{children}</StoryPage>
           ) : (
             children
+          )}
+          {archive && (
+            <div className="archive-return">
+              <a href={archive.href}>
+                <span aria-hidden="true">←</span> {archive.label}
+              </a>
+            </div>
           )}
         </main>
         <SiteFooter siteInfo={siteInfo} options={options}>

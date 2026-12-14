@@ -151,12 +151,14 @@ const arcSchema = z.object({
       }),
     )
     .length(3),
+  goalsLabel: z.string().trim().default(""),
 });
 function ArcSection({
   cap,
   claim,
   introduction,
   rows,
+  goalsLabel,
 }: z.infer<typeof arcSchema>): JSX.Element {
   return (
     <section id="arc" className="chapter">
@@ -173,9 +175,11 @@ function ArcSection({
           </div>
         ))}
       </dl>
-      <p className="onward">
-        <a href="/foundation">The research behind it, at the Foundation</a>
-      </p>
+      {goalsLabel && (
+        <p className="onward">
+          <a href="/common-sense#goals">{goalsLabel}</a>
+        </p>
+      )}
     </section>
   );
 }

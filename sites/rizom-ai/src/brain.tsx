@@ -5,12 +5,12 @@ import type { SiteSectionGroup } from "@rizom/site";
 import { ctaSchema } from "./shared";
 import { emphasize } from "./story/emphasis";
 import { ChapterIcon } from "./story/glyph";
+import { Exchange, Sources } from "./story/interludes";
 
 /**
- * The /brain room, told as a story: intelligence of your own, why what you
- * know needs a home, the answers it gives, what it is equipped for, whose it is (yours, your team's,
- * the network's), the collective, what stays yours and how to start, each a
- * chapter beside the drawing the layout supplies (see ./story/brain-organism).
+ * The homepage follows one handover from a private question to a team
+ * decision. Chapters illustrate the sources and the exchange inline, so
+ * Studio and the worksheet can use the full reading area.
  * Each section is authored from one zod schema; copy is content-driven,
  * stored as markdown in site-content/brain/<section>.md, and the section ids
  * stay stable. The DOM anchors are the ones the content links to.
@@ -56,11 +56,14 @@ const studioSchema = chapterSchema.extend({
     .default([]),
 });
 const exchangeSchema = chapterSchema.extend({
+  sender: z.string().default(""),
+  recipient: z.string().default(""),
   // A question, one or two possible replies, then what stayed private.
   excerpts: z
     .array(
       excerptSchema.extend({
         illustration: z.enum(["none", "inbox", "staff"]).default("none"),
+        signal: z.string().max(3).default(""),
       }),
     )
     .max(4)
@@ -82,6 +85,7 @@ const layersSchema = z.object({
 const ownershipSchema = z.object({
   ...lead,
   items: z.array(z.object({ title: z.string(), text: z.string() })).length(3),
+  foundationLabel: z.string().trim().default(""),
 });
 const codeSchema = z.object({
   title: z.string(),
@@ -100,6 +104,7 @@ const worksheetSchema = z.object({
   title: z.string().min(1),
   prompts: z.array(z.string().min(1)).min(1),
   download: z.string().min(1),
+  formatLabel: z.string().default(""),
 });
 const quickstartSchema = z.object({
   ...lead,
@@ -118,11 +123,34 @@ const quickstartSchema = z.object({
     .max(2),
 });
 
-function Copy({ paragraphs }: { paragraphs: string[] }): JSX.Element {
+// Keep a quoted question in its original position and reading order. Only
+// Friday sets it apart from the surrounding paragraph.
+function spoken(part: string | JSX.Element): ReactNode {
+  if (typeof part !== "string") return part;
+  return part.split(/(“[^”]+”)/).map((phrase, i) =>
+    i % 2 ? (
+      <span className="spoken" key={i}>
+        {phrase}
+      </span>
+    ) : (
+      phrase
+    ),
+  );
+}
+
+function Copy({
+  paragraphs,
+  pullQuote = false,
+}: {
+  paragraphs: string[];
+  pullQuote?: boolean;
+}): JSX.Element {
   return (
     <>
       {paragraphs.map((text) => (
-        <p key={text}>{emphasize(text)}</p>
+        <p key={text}>
+          {pullQuote ? emphasize(text).map(spoken) : emphasize(text)}
+        </p>
       ))}
     </>
   );
@@ -176,16 +204,30 @@ function Hero({
   secondaryCta,
 }: z.infer<typeof heroSchema>): JSX.Element {
   const [lede, ...rest] = body;
+  const title = emphasize(headline);
+  // Only bookend a two-part title. No assumptions about its words or language.
+  const pair = title.length === 3 && title[0] && !title[2];
   return (
     <section id="brain-hero" className="chapter">
       <p className="eyebrow">{cap}</p>
-      <h1>{emphasize(headline)}</h1>
-      <p className="lede">{lede}</p>
-      <Copy paragraphs={rest} />
-      <p className="doors-in">
-        <a href={primaryCta.href}>{primaryCta.label}</a>
-        <a href={secondaryCta.href}>{secondaryCta.label}</a>
-      </p>
+      <h1>
+        {pair ? (
+          <>
+            <span>{title[0]}</span>
+            {title[1]}
+          </>
+        ) : (
+          title
+        )}
+      </h1>
+      <div className="opening-intro">
+        <p className="lede">{lede}</p>
+        <Copy paragraphs={rest} />
+        <p className="doors-in">
+          <a href={primaryCta.href}>{primaryCta.label}</a>
+          <a href={secondaryCta.href}>{secondaryCta.label}</a>
+        </p>
+      </div>
     </section>
   );
 }
@@ -205,7 +247,7 @@ function Chapter({
     <section id={id} className="chapter">
       <p className="eyebrow">{data.cap}</p>
       <h2>{emphasize(data.headline)}</h2>
-      <Copy paragraphs={data.body} />
+      <Copy paragraphs={data.body} pullQuote={id === "why"} />
       <Aside {...data.aside} />
       {children}
     </section>
@@ -223,72 +265,38 @@ function exchangeTurn(index: number, count: number): keyof typeof turnIcons {
   return count >= 3 && index === count - 1 ? "private" : "reply";
 }
 
-function Example({
-  id,
-  data,
-}: {
-  id: "answers" | "collective";
-  data: z.infer<typeof exampleSchema> | z.infer<typeof exchangeSchema>;
-}): JSX.Element {
+function Passage({
+  text,
+  links: [source],
+}: z.infer<typeof excerptSchema>): JSX.Element {
   return (
-    <Chapter id={id} data={data}>
-      {data.excerpts.map((excerpt, index) => {
-        const {
-          label,
-          text,
-          links: [source],
-        } = excerpt;
-        const turn =
-          id === "collective"
-            ? exchangeTurn(index, data.excerpts.length)
-            : undefined;
-        const illustration =
-          turn === "reply" &&
-          "illustration" in excerpt &&
-          excerpt.illustration !== "none"
-            ? excerpt.illustration
-            : undefined;
-        return (
-          <details
-            className="excerpt"
-            key={label}
-            name={id}
-            data-turn={turn}
-            data-illustration={illustration}
-            open={turn === "question" && data.excerpts.length >= 3}
-          >
-            <summary>
-              <ChapterIcon
-                name={
-                  turn === "reply" && illustration === "staff"
-                    ? "person"
-                    : turn
-                      ? turnIcons[turn]
-                      : "file"
-                }
-              />
-              {label}
-            </summary>
-            <p>
-              {emphasize(text)}
-              {source && (
-                <>
-                  {" "}
-                  <a href={source.href}>{source.label}</a>
-                </>
-              )}
-            </p>
-          </details>
-        );
-      })}
-    </Chapter>
+    <p>
+      {emphasize(text)}
+      {source && (
+        <>
+          {" "}
+          <a href={source.href}>{source.label}</a>
+        </>
+      )}
+    </p>
   );
 }
 const Why = (data: z.infer<typeof chapterSchema>): JSX.Element => (
   <Chapter id="why" data={data} />
 );
 const Answers = (data: z.infer<typeof exampleSchema>): JSX.Element => (
-  <Example id="answers" data={data} />
+  <Chapter id="answers" data={data}>
+    {data.excerpts.length === 2 && <Sources />}
+    {data.excerpts.map((excerpt) => (
+      <details className="excerpt" name="answers" key={excerpt.label}>
+        <summary>
+          <ChapterIcon name="file" />
+          {excerpt.label}
+        </summary>
+        <Passage {...excerpt} />
+      </details>
+    ))}
+  </Chapter>
 );
 function Capabilities(data: z.infer<typeof studioSchema>): JSX.Element {
   return (
@@ -327,9 +335,45 @@ function Capabilities(data: z.infer<typeof studioSchema>): JSX.Element {
     </Chapter>
   );
 }
-const Collective = (data: z.infer<typeof exchangeSchema>): JSX.Element => (
-  <Example id="collective" data={data} />
-);
+function Collective(data: z.infer<typeof exchangeSchema>): JSX.Element {
+  const turns = data.excerpts.map((excerpt, index) => {
+    const kind = exchangeTurn(index, data.excerpts.length);
+    return {
+      kind,
+      label: excerpt.label,
+      signal: excerpt.signal,
+      illustration:
+        kind === "reply" && excerpt.illustration !== "none"
+          ? excerpt.illustration
+          : undefined,
+      passage: <Passage {...excerpt} />,
+    };
+  });
+  return (
+    <Chapter id="collective" data={data}>
+      {turns.length >= 3 ? (
+        <Exchange
+          title={data.cap}
+          sender={data.sender}
+          recipient={data.recipient}
+          turns={turns}
+        />
+      ) : (
+        turns.map(({ kind, label, illustration, passage }) => (
+          <details className="excerpt" key={label} name="collective">
+            <summary>
+              <ChapterIcon
+                name={illustration === "staff" ? "person" : turnIcons[kind]}
+              />
+              {label}
+            </summary>
+            {passage}
+          </details>
+        ))
+      )}
+    </Chapter>
+  );
+}
 
 /* ============ you, team, network ============ */
 
@@ -366,6 +410,7 @@ function Ownership({
   headline,
   body,
   items,
+  foundationLabel,
 }: z.infer<typeof ownershipSchema>): JSX.Element {
   return (
     <section id="yours" className="chapter">
@@ -380,6 +425,11 @@ function Ownership({
           </div>
         ))}
       </dl>
+      {foundationLabel && (
+        <p className="onward">
+          <a href="/foundation#why">{foundationLabel}</a>
+        </p>
+      )}
     </section>
   );
 }
@@ -392,6 +442,7 @@ function Worksheet({
   title,
   prompts,
   download,
+  formatLabel,
 }: z.infer<typeof worksheetSchema>): JSX.Element {
   const markdown =
     [`# ${title}`, ...prompts.map((prompt) => `## ${prompt}`)].join("\n\n") +
@@ -402,6 +453,15 @@ function Worksheet({
         <ChapterIcon name="file" />
         {title}
       </h3>
+      {formatLabel && (
+        <div className="note-format">
+          <label>
+            <input type="checkbox" aria-controls="note-source" />
+            {formatLabel}
+          </label>
+          <pre id="note-source">{markdown}</pre>
+        </div>
+      )}
       <ol>
         {prompts.map((prompt) => (
           <li key={prompt}>{prompt}</li>

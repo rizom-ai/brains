@@ -132,11 +132,16 @@ describe("the homepage story", () => {
   });
 
   test("where this goes lists its three moves with their honest status", () => {
-    const html = renderSection("arc", {
+    const data = {
       cap: "Where this goes",
       claim: "Measure. Connect. *Coordinate.*",
       introduction: "Two teams. *One question.*",
       rows,
+    };
+    expect(renderSection("arc", data)).not.toContain('class="onward"');
+    const html = renderSection("arc", {
+      ...data,
+      goalsLabel: "Read the goals",
     });
     expect(html).toMatch(/^<section id="arc" class="chapter">/);
     expect(html).toContain("<p>Two teams. <em>One question.</em></p>");
@@ -144,7 +149,7 @@ describe("the homepage story", () => {
       '<dt>Title 01 <span class="status">In development</span></dt><dd>Explanation 01</dd>',
     );
     expect(html).toContain(
-      '<p class="onward"><a href="/foundation">The research behind it, at the Foundation</a></p>',
+      '<p class="onward"><a href="/common-sense#goals">Read the goals</a></p>',
     );
     expect(html).not.toContain("<details");
   });

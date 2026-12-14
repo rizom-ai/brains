@@ -400,6 +400,11 @@
 }
 
 /* ---- The drawing ------------------------------------------------------------ */
+/* Stories with an unillustrated ending can bound the sticky figure to a
+   shorter track. Otherwise the figure stays on the main story grid. */
+.figure-track {
+  display: contents;
+}
 .figure {
   grid-area: 1 / 1;
   position: sticky;
@@ -784,6 +789,9 @@ footer.site-footer {
    phones. The Ask room has its own layout and no figure. */
 .story:has(.figure) .chapters {
   background: none;
+}
+.story:has(.figure) .chapter a {
+  scroll-margin-top: calc(var(--bar-height, 4.6rem) + var(--strip-h) + 0.5rem);
 }
 .story:has(.figure) .chapter :is(h1, h2) {
   letter-spacing: -0.023em;

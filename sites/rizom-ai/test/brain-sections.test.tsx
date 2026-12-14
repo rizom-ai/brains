@@ -62,8 +62,9 @@ describe("the Brain page, told as a story", () => {
     expect(html).not.toContain("platform-hero");
     expect(html).toContain('<p class="eyebrow">The tools</p>');
     expect(html).toContain(
-      "<h1>Build the agent that <em>represents you.</em></h1>",
+      "<h1><span>Build the agent that </span><em>represents you.</em></h1>",
     );
+    expect(html).not.toContain("opening-space");
     expect(html).toContain('<p class="lede">Authored copy.</p>');
     expect(html).toContain("<p>A second paragraph.</p>");
     expect(html).toContain(
@@ -95,6 +96,17 @@ describe("the Brain page, told as a story", () => {
       expect(html).not.toContain("<img");
       expect(html).not.toContain("<pre");
     }
+  });
+
+  test("uses the authored question as the pull quote without repeating it", () => {
+    const html = render("why", {
+      ...lead,
+      body: ["A *note*. “Why now?” Then we asked."],
+      aside,
+    });
+    expect(html).toContain(
+      '<p>A <em>note</em>. <span class="spoken">“Why now?”</span> Then we asked.</p>',
+    );
   });
 
   test.each([
@@ -190,7 +202,10 @@ describe("the Brain page, told as a story", () => {
     const data = {
       ...lead,
       aside,
+      sender: "Our team",
+      recipient: "Another team",
       excerpts: ["Question", "Reply", "Private"].map((label) => ({
+        signal: "",
         label,
         text: "Example",
         illustration: "none",
@@ -202,23 +217,25 @@ describe("the Brain page, told as a story", () => {
     const stored = formatter.parse(formatter.format(data));
     expect(stored).toEqual(data);
     const html = render("connect", stored);
-    expect(html.match(/<details[^>]*open=""/g)).toHaveLength(1);
-    expect(html).toMatch(/open=""><summary>.*?Question<\/summary>/);
-    expect(html.match(/data-glyph="\w+"/g)).toEqual([
-      'data-glyph="link"',
-      'data-glyph="answer"',
-      'data-glyph="file"',
-    ]);
+    expect(html).not.toContain("<details");
+    expect(html).toMatch(/id="message-0"[^>]*checked=""/);
+    expect(html.match(/<p>Example<\/p>/g)).toHaveLength(3);
+    expect(html.match(/type="radio"/g)).toHaveLength(3);
+    expect(html).toContain("<span>Our team</span><span>Another team</span>");
+    expect(html).toContain('class="private"');
     expect(() => render("capture", data)).toThrow();
   });
 
-  test("two alternatives reverse the same route and only the final disclosure closes it", () => {
+  test("two alternatives reverse the same route and only the final turn closes it", () => {
     const formatter = templates["connect"]?.formatter;
     if (!formatter) throw new Error("Missing exchange formatter");
     const data = {
       ...lead,
       aside,
+      sender: "A & B",
+      recipient: "C",
       excerpts: ["Ask", "A", "B", "Kept"].map((label) => ({
+        signal: label === "A" ? "Oui" : "",
         label,
         text: "Words. *Action.*",
         illustration:
@@ -229,16 +246,20 @@ describe("the Brain page, told as a story", () => {
     const stored = formatter.parse(formatter.format(data));
     expect(stored).toEqual(data);
     const html = render("connect", stored);
-    expect(html.match(/data-turn="\w+"/g)).toEqual([
-      'data-turn="question"',
-      'data-turn="reply"',
-      'data-turn="reply"',
-      'data-turn="private"',
+    expect(html).toContain(">Oui</text>");
+    expect(html.match(/type="radio"/g)).toHaveLength(4);
+    expect(html.match(/class="packet packet-/g)).toHaveLength(3);
+    expect(html).toContain('data-service="staff"');
+    expect(html).toContain('aria-controls="message-3-body"');
+    expect(html.match(/class="(question|reply|private)"/g)).toEqual([
+      'class="question"',
+      'class="reply"',
+      'class="reply"',
+      'class="private"',
     ]);
-    expect(html.match(/open=""/g)).toHaveLength(1);
-    expect(html).toContain('data-turn="question" open=""');
-    expect(html).toContain('data-turn="reply" data-illustration="inbox"');
-    expect(html).toContain('data-turn="reply" data-illustration="staff"');
+    expect(html.match(/checked=""/g)).toHaveLength(1);
+    expect(html).toContain('class="reply" data-service="inbox"');
+    expect(html).toContain('class="reply" data-service="staff"');
     expect(() =>
       render("connect", {
         ...data,
@@ -318,11 +339,17 @@ describe("the Brain page, told as a story", () => {
     );
   });
 
-  test("stays yours lists its three parts", () => {
-    const html = render("your-data", {
+  test("stays yours can link to why the Foundation holds the code", () => {
+    const data = {
       ...lead,
       items: [1, 2, 3].map((n) => ({ title: `Part ${n}`, text: `Text ${n}` })),
+    };
+    expect(render("your-data", data)).not.toContain('class="onward"');
+    const html = render("your-data", {
+      ...data,
+      foundationLabel: "Why a foundation?",
     });
+    expect(html).toContain('<a href="/foundation#why">Why a foundation?</a>');
     expect(html).toMatch(/^<section id="yours" class="chapter">/);
     expect(html).toContain("<dt>Part 1</dt><dd>Text 1</dd>");
   });
@@ -382,6 +409,7 @@ describe("the Brain page, told as a story", () => {
           title: "A decision",
           prompts: ["Who & why?", "What changed?"],
           download: "Get a copy",
+          formatLabel: "See Markdown",
         },
       ],
       code: {
@@ -398,6 +426,10 @@ describe("the Brain page, told as a story", () => {
     const html = render("quickstart", stored);
     expect(html).toContain("<li>Who &amp; why?</li>");
     expect(html).toContain('download="A decision.md"');
+    expect(html).toContain('aria-controls="note-source"/>See Markdown');
+    expect(html).toContain(
+      '<pre id="note-source"># A decision\n\n## Who &amp; why?\n\n## What changed?\n\n</pre>',
+    );
     const encoded = html.match(
       /href="data:text\/markdown;charset=utf-8,([^"]+)"/,
     )?.[1];

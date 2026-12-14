@@ -3,7 +3,7 @@ id: A11
 theme: Find answers and ask questions
 title: Use it from an existing AI assistant
 canDo: Connect the knowledge base to any AI assistant that supports MCP (the open standard for this, e.g. Claude, ChatGPT, Cursor, Copilot), signing in with a passkey, and ask it questions from the tool they already use
-feature: MCP server over stdio and HTTP, OAuth; Account → AI tools in Studio
+feature: MCP over stdio and HTTP, OAuth; Studio → Account → AI tools for the HTTP address and setup
 packages:
   - "@brains/mcp"
   - "@brains/auth-service"
@@ -11,5 +11,5 @@ packages:
 bundles: [core, web]
 docs: [docs/interface-setup]
 maturity: Production
-checkedAt: 0.2.0-alpha.992
+checkedAt: 0.2.0-alpha.1004
 ---

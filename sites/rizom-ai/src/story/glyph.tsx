@@ -4,12 +4,27 @@ import { organism, type Organism, type OrganismSpec } from "./organism";
 import { RIZOM_GLYPHS, type RizomGlyph } from "@brains/brand-rizom";
 
 /** Two inks, no font or sprite: the same paths work in a list and in the drawing. */
-function Glyph({ name }: { name: RizomGlyph }): JSX.Element {
+export function Glyph({ name }: { name: RizomGlyph }): JSX.Element {
   const [ink, signal] = RIZOM_GLYPHS[name];
   return (
     <g data-glyph={name} fill="none" stroke="currentColor" strokeWidth={2.25}>
       <path d={ink} />
       <path className="glyph-signal" d={signal} />
+    </g>
+  );
+}
+
+export function Joint(): JSX.Element {
+  return (
+    <g className="brain-joint" fill="none" strokeWidth={7}>
+      <path
+        stroke="currentColor"
+        d="M-3-32h-20a10 10 0 0 0-10 10V10a10 10 0 0 0 10 10h20"
+      />
+      <path
+        className="glyph-signal"
+        d="M3-20h20a10 10 0 0 1 10 10v32a10 10 0 0 1-10 10H3"
+      />
     </g>
   );
 }

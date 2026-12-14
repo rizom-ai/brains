@@ -37,10 +37,15 @@ export interface OrganismSpec {
   artwork?: Readonly<Record<string, JSX.Element>>;
 }
 
-export interface Organism {
-  svg(): JSX.Element;
+/** A story can illustrate its chapters inline instead of sharing one drawing. */
+export interface StorySequence {
   css(): string;
   stageCount: number;
+  svg?(): JSX.Element;
+}
+
+export interface Organism extends StorySequence {
+  svg(): JSX.Element;
 }
 
 const SIZE = 600;

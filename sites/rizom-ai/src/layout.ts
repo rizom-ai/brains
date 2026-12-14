@@ -1,4 +1,9 @@
-import { createSiteLayout, ownColumns, type SiteLayout } from "./site-layout";
+import {
+  createSiteLayout,
+  isPublication,
+  ownColumns,
+  type SiteLayout,
+} from "./site-layout";
 import { brainOrganism } from "./story/brain-organism";
 import { chromeLayoutCopy, type ChromeWords } from "./chrome-words";
 import { foundationOrganism } from "./foundation/organism";
@@ -14,7 +19,8 @@ const FOUNDATION_PAGES = new Set([
   "/writing",
   "/events",
 ]);
-const isFoundationPage = (path: string): boolean => FOUNDATION_PAGES.has(path);
+const isFoundationPage = (path: string): boolean =>
+  FOUNDATION_PAGES.has(path) || isPublication(path);
 
 /**
  * rizom.ai's chrome words, its brain's from its first start: one bar for the
@@ -25,11 +31,10 @@ const isFoundationPage = (path: string): boolean => FOUNDATION_PAGES.has(path);
  */
 const AI_WORDS: ChromeWords = {
   bar: [
-    { label: "Docs", href: "https://docs.rizom.ai" },
-    { label: "Ask", href: "/ask" },
-    { label: "Writing", href: "/writing" },
-    { label: "Events", href: "/events" },
+    { label: "The Brain", href: "/" },
     { label: "Foundation", href: "/foundation" },
+    { label: "Writing", href: "/writing" },
+    { label: "Docs", href: "https://docs.rizom.ai" },
   ],
   cta: [
     { room: "brain", label: "Get started", short: "", href: "/#quickstart" },
