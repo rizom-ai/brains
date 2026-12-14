@@ -83,6 +83,7 @@ async function call(
   path: string,
   body?: unknown,
   requestOrigin = origin,
+  supervisor?: Parameters<typeof ownerModelRoutes>[3],
 ): Promise<Response> {
   const routes = ownerModelRoutes(
     config,
@@ -98,6 +99,7 @@ async function call(
         throw new Error("Private provider details");
       return Response.json({ data: [], models: [] });
     },
+    supervisor,
   );
   const method = body ? "POST" : "GET";
   const route = routes.find(
@@ -336,6 +338,59 @@ it("checks provider catalogs without inference, redacts failures and refuses sta
   delete config.ownerModels;
   expect(await resolveOwnerModels(config, true)).toBe(config);
 });
+it("only restarts a delegated, idle, supervised Brain for the reviewed pending revision", async () => {
+  let requests = 0;
+  let busy = false;
+  const supervisor = {
+    busy: async (): Promise<boolean> => busy,
+    restart: (): void => {
+      requests++;
+    },
+  };
+  const restart = (revision: number): Promise<Response> =>
+    call(modelsPath, { action: "restart", revision }, origin, supervisor);
+  expect((await restart(0)).status).toBe(403);
+  config.ownerModels = { ...config.ownerModels, allowRestart: true };
+  expect((await restart(0)).status).toBe(409);
+  const saved = await call(
+    modelsPath,
+    { revision: 0, choices: { model: "local:alt" } },
+    origin,
+    supervisor,
+  );
+  expect(await saved.json()).toMatchObject({
+    revision: 1,
+    pending: true,
+    canRestart: true,
+  });
+  expect(
+    (await call(modelsPath, { action: "restart", revision: 1 })).status,
+  ).toBe(403);
+  expect((await restart(0)).status).toBe(409);
+  busy = true;
+  expect((await restart(1)).status).toBe(423);
+  expect(requests).toBe(0);
+  busy = false;
+  expect((await restart(1)).status).toBe(202);
+  expect(requests).toBe(1);
+  expect((await resolveOwnerModels(config, false)).ai.model).toBe("local:chat");
+  expect((await resolveOwnerModels(config, true)).ai.model).toBe("local:alt");
+  expect((await restart(2)).status).toBe(409);
+});
+it("identifies bare deployment models and the implicit image model without returning the key", async () => {
+  config.ai.model = "gpt-5.4-mini";
+  config.ai.providerKeys.openai = key;
+  const view = modelViewSchema.parse(await (await call(modelsPath)).json());
+  expect(view.roles.find((r) => r.role === "model")?.running).toBe(model);
+  expect(view.roles.find((r) => r.role === "imageModel")?.running).toBe(
+    "openai:gpt-image-2",
+  );
+  expect(JSON.stringify(view)).not.toContain(key);
+  expect(modelPolicySchema.safeParse({ allowRestart: true }).success).toBe(
+    false,
+  );
+});
+
 it("stages advanced local models atomically and rejects competing changes", async () => {
   const choices = {
     model: "local:alt",

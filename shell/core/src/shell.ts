@@ -233,7 +233,20 @@ export class Shell implements IShell {
             if (deployment?.ownerModels && this.httpServed)
               contributors.push({
                 pluginId: "shell-models",
-                webRoutes: ownerModelRoutes(deployment, this.services),
+                webRoutes: ownerModelRoutes(
+                  deployment,
+                  this.services,
+                  fetch,
+                  runtimeOptions?.processRole === "web" &&
+                    runtimeOptions.requestModelRestart
+                    ? {
+                        restart: runtimeOptions.requestModelRestart,
+                        busy: async (): Promise<boolean> =>
+                          (await this.services.jobQueueService.getStats())
+                            .processing > 0,
+                      }
+                    : undefined,
+                ),
                 apiRoutes: [],
               });
             this.httpRouteRegistry.finalize(contributors);

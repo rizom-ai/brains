@@ -143,6 +143,7 @@ describe("brain init", () => {
       expect(yaml.match(/ownerAutomation: enabled/g)).toHaveLength(3);
       expect(yaml).toContain("ownerResend: true");
       expect(yaml).toContain("ownerModels:");
+      expect(yaml).toContain("allowRestart: true");
       expect(yaml).toContain("openai:text-embedding-3-large");
       expect(yaml).toContain("ownerLettermint: true");
       expect(yaml).not.toContain("ownerSmtp:");

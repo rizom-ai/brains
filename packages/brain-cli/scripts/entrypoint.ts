@@ -137,6 +137,12 @@ setBootFn(async (cwd, definition, flags): Promise<BootedBrain | void> => {
       // Tells the other app role, through the supervisor, what this one changed.
       peerChannel: processPeerChannel(process),
     }),
+    ...(flags.childRole === "web" &&
+      process.send && {
+        requestModelRestart: (): void => {
+          process.send?.({ type: "restart-models" });
+        },
+      }),
     ...(flags.childRole && {
       onRuntimeReady: (): void => {
         const sendSupervisorMessage = (

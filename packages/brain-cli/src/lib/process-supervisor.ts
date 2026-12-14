@@ -236,6 +236,12 @@ function runRuntimeSupervisor(
   return new Promise((resolve) => {
     let settled = false;
     let parentShutdownRequested = false;
+    let modelRestartTimer: SupervisorTimer | undefined;
+    const cancelModelRestart = (): void => {
+      if (modelRestartTimer !== undefined)
+        options.clock.clearTimeout(modelRestartTimer);
+      modelRestartTimer = undefined;
+    };
     let shutdownSignal: "SIGINT" | "SIGTERM" | undefined;
     /** The runtime's outcome once something terminal has decided it. */
     let finalResult: CommandResult | undefined;
@@ -447,6 +453,7 @@ function runRuntimeSupervisor(
 
     const requestParentShutdown = (signal: "SIGINT" | "SIGTERM"): void => {
       parentShutdownRequested = true;
+      cancelModelRestart();
       if (workerRestartTimer !== undefined) {
         options.clock.clearTimeout(workerRestartTimer);
         workerRestartTimer = undefined;
@@ -549,6 +556,27 @@ function runRuntimeSupervisor(
         return;
       }
 
+      // Keep the Git owner alive. No replacement may touch the index until
+      // both roles have finished draining, including in-flight writes.
+      if (modelRestartTimer !== undefined) {
+        if (code !== 0) {
+          failRuntime({
+            success: false,
+            exitCode: 1,
+            message: `Brain ${child.role} did not stop cleanly during model restart`,
+          });
+        } else if (web?.closed && (!worker || worker.closed)) {
+          cancelModelRestart();
+          web = undefined;
+          worker = undefined;
+          workerAttempts.length = 0;
+          consecutiveWorkerFailures = 0;
+          // If the broker is also being replaced its ready event starts web.
+          if (!options.gitBroker || (broker?.ready && !broker.closed))
+            spawnChild("web");
+        }
+        return;
+      }
       if (child.role === "web") {
         failRuntime(webExitResult(child, code));
         maybeFinish();
@@ -633,6 +661,43 @@ function runRuntimeSupervisor(
           // restart the roles that outlived the one it replaced — leaving them
           // running is the whole point of a proven-safe replacement.
           if (web === undefined) spawnChild("web");
+          return;
+        }
+        if (
+          role === "web" &&
+          child.ready &&
+          !parentShutdownRequested &&
+          modelRestartTimer === undefined &&
+          hasMessageType(message, "restart-models")
+        ) {
+          modelRestartTimer = options.clock.setTimeout(
+            () =>
+              failRuntime({
+                success: false,
+                exitCode: 1,
+                message: "Timed out waiting for a clean model restart",
+              }),
+            options.startupTimeoutMs + options.shutdownGraceMs,
+          );
+          if (workerRestartTimer !== undefined) {
+            options.clock.clearTimeout(workerRestartTimer);
+            workerRestartTimer = undefined;
+          }
+          // A starting worker may not yet have its signal handlers. Wait for
+          // readiness rather than interrupting initialization mid-write.
+          if (worker?.ready) {
+            clearChildTimers(worker);
+            signalChild(worker, "SIGTERM");
+          }
+          signalChild(web, "SIGTERM");
+          return;
+        }
+        if (modelRestartTimer !== undefined && role === "worker") {
+          if (!child.ready && hasMessageType(message, "worker-ready")) {
+            child.ready = true;
+            clearChildTimers(child);
+            signalChild(child, "SIGTERM");
+          }
           return;
         }
         if (role === "web" && hasMessageType(message, "runtime-ready")) {

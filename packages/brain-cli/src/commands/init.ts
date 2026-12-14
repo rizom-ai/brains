@@ -278,6 +278,7 @@ function writeBrainYaml(
       ...(imageModel ? { imageModel } : {}),
       ...(recipe !== "headless" && {
         ownerModels: {
+          allowRestart: true,
           model: [
             "openai:gpt-5.4-mini",
             "anthropic:claude-haiku-4-5-20251001",

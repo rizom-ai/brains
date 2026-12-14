@@ -151,6 +151,88 @@ function superviseWithBroker(harness: TestHarness): Promise<CommandResult> {
 }
 
 describe("bundled process supervisor", () => {
+  it("restarts both roles only on a ready web request, after both drain, retaining the broker", async () => {
+    const h = createHarness();
+    const result = superviseWithBroker(h);
+    const broker = h.children[0];
+    if (!broker) throw new Error("broker missing");
+    broker.emit("message", { type: "broker-ready" });
+    const web = h.children[1];
+    if (!web) throw new Error("no web");
+    const restart = { type: "restart-models" };
+    web.emit("message", restart);
+    web.emit("message", { type: "runtime-ready" });
+    const worker = h.children[2];
+    if (!worker) throw new Error("no worker");
+    worker.emit("message", { type: "worker-ready" });
+    worker.emit("message", restart);
+    expect(h.signals).toEqual([]);
+    web.emit("message", restart);
+    web.emit("message", restart);
+    expect(h.signals).toEqual(["2:SIGTERM", "1:SIGTERM"]);
+    web.emit("close", 0, null);
+    expect(h.children).toHaveLength(3);
+    worker.emit("close", 0, null);
+    expect(h.children).toHaveLength(4);
+    const next = h.children[3];
+    if (!next) throw new Error("web not restarted");
+    next.emit("message", { type: "runtime-ready" });
+    expect(h.children).toHaveLength(5);
+    h.processEvents.emit("SIGTERM");
+    h.children[4]?.emit("close", 0, null);
+    next.emit("close", 0, null);
+    broker.emit("close", 0, null);
+    expect(await result).toEqual({ success: true });
+  });
+  it("lets a starting worker reach its shutdown handler and never activates after a failed drain", async () => {
+    const h = createHarness();
+    const result = supervise(h);
+    const web = h.children[0];
+    if (!web) throw new Error("web missing");
+    web.emit("message", { type: "runtime-ready" });
+    const worker = h.children[1];
+    if (!worker) throw new Error("worker missing");
+    web.emit("message", { type: "restart-models" });
+    expect(h.signals).toEqual(["0:SIGTERM"]);
+    web.emit("close", 0, null);
+    worker.emit("message", { type: "worker-ready" });
+    expect(h.signals).toEqual(["0:SIGTERM", "1:SIGTERM"]);
+    worker.emit("close", 1, null);
+    expect(await result).toMatchObject({ success: false });
+    expect(h.children).toHaveLength(2);
+  });
+  it("bounds a stalled model restart and exits for external recovery", async () => {
+    const h = createHarness();
+    const result = supervise(h);
+    const web = h.children[0];
+    if (!web) throw new Error("web missing");
+    web.emit("message", { type: "runtime-ready" });
+    const worker = h.children[1];
+    if (!worker) throw new Error("worker missing");
+    worker.emit("message", { type: "worker-ready" });
+    web.emit("message", { type: "restart-models" });
+    h.fireTimer(150);
+    worker.emit("close", 0, null);
+    web.emit("close", 0, null);
+    expect(await result).toMatchObject({ success: false });
+    expect(h.children).toHaveLength(2);
+  });
+  it("honors external shutdown during model restart", async () => {
+    const h = createHarness();
+    const result = supervise(h);
+    const web = h.children[0];
+    if (!web) throw new Error("web missing");
+    web.emit("message", { type: "runtime-ready" });
+    const worker = h.children[1];
+    if (!worker) throw new Error("worker missing");
+    worker.emit("message", { type: "worker-ready" });
+    web.emit("message", { type: "restart-models" });
+    worker.emit("close", 0, null);
+    h.processEvents.emit("SIGTERM");
+    web.emit("close", 0, null);
+    expect(await result).toEqual({ success: true });
+    expect(h.children).toHaveLength(2);
+  });
   it("emits worker heartbeats every five seconds until stopped", () => {
     const sendHeartbeat = mock(() => {});
     const clearInterval = mock((_handle: number) => {});

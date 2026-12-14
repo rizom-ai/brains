@@ -20,6 +20,7 @@ import {
 } from "@brains/plugins";
 import type { FetchLike } from "@brains/utils/fetch-like";
 import { z } from "@brains/utils/zod";
+import { SerialQueue } from "@brains/utils/serial-queue";
 import type { ShellConfig } from "./config";
 import type { ShellServices } from "./types/shell-types";
 import {
@@ -41,6 +42,10 @@ const credential = z.strictObject({
     .max(1024)
     .regex(/^[!-~]+$/)
     .optional(),
+});
+const restartSchema = z.strictObject({
+  action: z.literal("restart"),
+  revision: z.number().int().nonnegative(),
 });
 const checkLocal = z.strictObject({ action: z.literal("check-local") });
 const endpoints: Record<KeyProviderId, string> = {
@@ -97,7 +102,7 @@ function declaration(provider: KeyProviderId): ConnectionType {
     limit: 1,
     description: `Use ${label} for approved models.`,
     guidance:
-      "Use a key with permission to list models. Testing reads the provider’s model list without sending content or running a model. Choose models separately in Brain → Models.",
+      "Use a key with permission to list models. We check the model list without sending Brain content. This does not test generation or billing. The key is shared by this Brain.",
     fields: [{ key: "apiKey", kind: "secret", label: `${label} API key` }],
     afterChange:
       "Review Brain → Models. A changed key takes effect after a full restart.",
@@ -116,6 +121,7 @@ export function ownerModelRoutes(
     "authRegistry" | "entityService" | "runtimeStateService"
   >,
   fetcher: FetchLike = fetch,
+  supervisor?: { restart(): void; busy(): Promise<boolean> },
 ): WebRouteDefinition[] {
   if (!config.ownerModels) return [];
   const runtime = {
@@ -126,10 +132,24 @@ export function ownerModelRoutes(
     const row = await store?.read();
     return { revision: row?.revision ?? 0, state: row?.value ?? emptyModels() };
   };
+  // Fence all provider and model mutations after accepting a reviewed restart.
+  const queue = new SerialQueue();
+  let restarting = false;
+  const guarded =
+    (
+      handle: Parameters<typeof ownerRoutes>[2],
+    ): Parameters<typeof ownerRoutes>[2] =>
+    (actor, request) =>
+      request.method === "GET"
+        ? handle(actor, request)
+        : queue.run(async () =>
+            restarting ? reply(409) : handle(actor, request),
+          );
+  const canRestart = !!(store && supervisor && config.ownerModels.allowRestart);
   const models = ownerRoutes(
     runtime,
     { kind: "models", id: "models" },
-    async (actor, request) => {
+    guarded(async (actor, request) => {
       let { revision, state } = await load();
       if (request.method === "POST") {
         const body: unknown = await request.json();
@@ -145,6 +165,28 @@ export function ownerModelRoutes(
           return ok ? new Response(null, { status: 204 }) : reply(422);
         }
         if (!store) return reply(403);
+        const restart = restartSchema.safeParse(body);
+        if (restart.success) {
+          if (!canRestart) return reply(403);
+          if (
+            restart.data.revision !== revision ||
+            !describeModels(config, state, revision, true).pending
+          )
+            return reply(409);
+          if (!candidate(config, state)) return reply(422);
+          if (
+            (await supervisor.busy()) ||
+            (config.embedding.enabled &&
+              !(await services.entityService.getIndexReadinessStatus()).ready)
+          )
+            return reply(423);
+          restarting = true;
+          supervisor.restart();
+          return new Response(null, {
+            status: 202,
+            headers: { "Cache-Control": "no-store" },
+          });
+        }
         const parsed = modelChangeSchema.safeParse(body);
         if (!parsed.success) return reply(400);
         const change = parsed.data;
@@ -156,7 +198,7 @@ export function ownerModelRoutes(
         if (
           findEmbeddingProfile(before)?.model !==
             findEmbeddingProfile(target)?.model &&
-          change.confirmRebuild !== target
+          change.confirmRebuild !== findEmbeddingProfile(target)?.model
         )
           return reply(412);
         const saved = await store.replace(revision, actor, next);
@@ -165,73 +207,80 @@ export function ownerModelRoutes(
         state = next;
       }
       const view = describeModels(config, state, revision, !!store);
+      view.canRestart = canRestart;
       if (config.embedding.enabled)
         view.index = await services.entityService.getIndexReadinessStatus();
       return Response.json(modelViewSchema.parse(view), {
         headers: { "Cache-Control": "no-store" },
       });
-    },
+    }),
   );
   const providers = approvedProviders(config).flatMap((provider) => {
     const surface = declaration(provider);
     const operator = !!config.ai.providerKeys[provider];
-    return ownerRoutes(runtime, surface, async (actor, request) => {
-      const { revision: initial, state } = await load();
-      let revision = initial;
-      const current = state.accounts[provider];
-      const inUse =
-        uses(state.choices, provider) || uses(state.running.choices, provider);
-      const view = (verified?: string): Response => {
-        const account = state.accounts[provider];
-        return Response.json({
-          revision,
-          management: operator ? "operator" : store ? "owner" : "missing-key",
-          verified,
-          instances:
-            account && !operator
-              ? [
-                  {
-                    id: "primary",
-                    identity: `${surface.title} API key`,
-                    state: account.paused ? "paused" : "saved",
-                    values: {},
-                  },
-                ]
-              : [],
-          inUse,
-          prerequisite: inUse
-            ? "In use. Switch models and restart before pausing or disconnecting this key."
-            : undefined,
-        } satisfies ConnectionView);
-      };
-      if (request.method === "GET") return view();
-      if (!store || operator) return reply(403);
-      const parsed = connectionChangeSchema.safeParse(await request.json());
-      if (!parsed.success) return reply(400);
-      const change = parsed.data;
-      if (
-        change.revision !== revision ||
-        change.instanceId !== (current ? "primary" : undefined)
-      )
-        return reply(409);
-      if ("input" in change) {
-        const input = credential.safeParse(change.input);
-        if (!input.success) return reply(400);
-        const key = input.data.apiKey ?? current?.key;
-        if (!key || !(await verify(provider, key, fetcher))) return reply(422);
-        if (change.action === "test")
-          return view(`${surface.title} model list`);
-        state.accounts[provider] = { key, paused: current?.paused ?? false };
-      } else {
-        if (!current || inUse) return reply(409);
-        if (change.action === "disconnect") delete state.accounts[provider];
-        else current.paused = change.action === "pause";
-      }
-      const saved = await store.replace(revision, actor, state);
-      if (!saved) return reply(409);
-      revision = saved.revision;
-      return view();
-    });
+    return ownerRoutes(
+      runtime,
+      surface,
+      guarded(async (actor, request) => {
+        const { revision: initial, state } = await load();
+        let revision = initial;
+        const current = state.accounts[provider];
+        const inUse =
+          uses(state.choices, provider) ||
+          uses(state.running.choices, provider);
+        const view = (verified?: string): Response => {
+          const account = state.accounts[provider];
+          return Response.json({
+            revision,
+            management: operator ? "operator" : store ? "owner" : "missing-key",
+            verified,
+            instances:
+              account && !operator
+                ? [
+                    {
+                      id: "primary",
+                      identity: `${surface.title} API key`,
+                      state: account.paused ? "paused" : "saved",
+                      values: {},
+                    },
+                  ]
+                : [],
+            inUse,
+            prerequisite: inUse
+              ? "In use. Switch models and restart before pausing or disconnecting this key."
+              : undefined,
+          } satisfies ConnectionView);
+        };
+        if (request.method === "GET") return view();
+        if (!store || operator) return reply(403);
+        const parsed = connectionChangeSchema.safeParse(await request.json());
+        if (!parsed.success) return reply(400);
+        const change = parsed.data;
+        if (
+          change.revision !== revision ||
+          change.instanceId !== (current ? "primary" : undefined)
+        )
+          return reply(409);
+        if ("input" in change) {
+          const input = credential.safeParse(change.input);
+          if (!input.success) return reply(400);
+          const key = input.data.apiKey ?? current?.key;
+          if (!key || !(await verify(provider, key, fetcher)))
+            return reply(422);
+          if (change.action === "test")
+            return view(`${surface.title} model list`);
+          state.accounts[provider] = { key, paused: current?.paused ?? false };
+        } else {
+          if (!current || inUse) return reply(409);
+          if (change.action === "disconnect") delete state.accounts[provider];
+          else current.paused = change.action === "pause";
+        }
+        const saved = await store.replace(revision, actor, state);
+        if (!saved) return reply(409);
+        revision = saved.revision;
+        return view();
+      }),
+    );
   });
   return [...models, ...providers];
 }

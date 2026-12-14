@@ -178,6 +178,7 @@ An optional per-role list of choices an Admin may select in **Studio → Brain �
 
 ```yaml
 ownerModels:
+  allowRestart: true
   model:
     [
       "openai:gpt-5.4-mini",
@@ -199,9 +200,11 @@ ownerModels:
 
 Keep working deployment defaults and their keys: the Brain must pass startup checks before it can open Studio. The deployment controls `modelRuntime.url` and must provision local models before offering them. The list does not install or download models. **Check local runtime** asks for its model list, not a generation.
 
-For a cloud provider without a deployment key, open **Connections → Add connection → AI providers**. Testing and saving request the provider's model list with the supplied key, without sending Brain content. This checks access to that endpoint, not model availability, quotas or inference. Deployment keys are read-only and take precedence. Selecting a cloud model can send content to that provider and incur charges. Saving a key alone does not select a model. Switch away and restart before pausing or disconnecting a key in use.
+For a cloud provider without a deployment key, choose **Change** beside the task in **Models**, then **Connect** beside the provider. You can also use **Connections → Add connection → AI providers**. Testing and saving request the provider's model list with the supplied key, without sending Brain content. This checks access to that endpoint, not model availability, quotas or inference. Deployment keys are read-only and take precedence. Selecting a cloud model can send content to that provider and incur charges. Saving a key alone does not select a model. Switch away and restart before pausing or disconnecting a key in use.
 
-Use the same stable `BRAIN_ENCRYPTION_KEY` for all processes. Settings are encrypted, separate from YAML, and staged until the operator stops the Brain and starts it again. A worker-only restart does not apply them. Changing the embedding model requires confirmation and rebuilds the full index; Studio shows progress. Back up the database and key separately. Restore the original policy and key if a saved choice becomes unreadable or is no longer allowed. To recover with deployment defaults, remove `ownerModels` and restart; this can also rebuild the index. It does not forget the encrypted settings, which return if you delegate again.
+`allowRestart: true` lets Admins apply pending model settings on a supervised `brain start`. New non-headless scaffolds opt in; omit this flag to reserve restarts for the operator. The supervisor stops both roles gracefully and starts web before worker, retaining the Git broker. This briefly interrupts service and can end active conversations. The request is refused while indexing or a job is processing; saved settings remain pending. Check startup logs if the Brain does not reconnect. This is not a deployment or schema migration: restart normally for code or YAML changes.
+
+Use the same stable `BRAIN_ENCRYPTION_KEY` for all processes. Settings are encrypted, separate from YAML, and staged until both roles restart. A worker-only restart does not apply them. Changing the embedding model requires confirmation and rebuilds the full index; Studio shows progress. Back up the database and key separately. Restore the original policy and key if a saved choice becomes unreadable or is no longer allowed. To recover with deployment defaults, remove `ownerModels` and restart; this can also rebuild the index. It does not forget the encrypted settings, which return if you delegate again.
 
 ### `embeddingModel`
 

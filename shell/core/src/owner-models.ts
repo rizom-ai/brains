@@ -2,6 +2,8 @@ import {
   checkModels,
   createProviderClients,
   findEmbeddingProfile,
+  resolveTextProvider,
+  selectImageProvider,
   isKeyProviderId,
   KEY_PROVIDER_IDS,
   providerKeysSchema,
@@ -143,6 +145,31 @@ export function runningValue(
 ): string {
   return state.running.choices[role] ?? config.ai[role] ?? "";
 }
+/** Match the provider's effective default, including bare deployment IDs and
+ * implicit image generation with a deployment-owned OpenAI key. */
+function fallbackValue(config: ShellConfig, role: ModelRole): string {
+  const value = config.ai[role];
+  if (role === "reasoningEffort") return value ?? "";
+  if (role === "embeddingModel")
+    return (
+      findEmbeddingProfile(config.ai.embeddingModel)?.model ??
+      config.ai.embeddingModel
+    );
+  if (
+    !value &&
+    !(
+      role === "imageModel" &&
+      config.ai.providerKeys.openai &&
+      !config.disableDefaultImageModel
+    )
+  )
+    return "";
+  const resolved =
+    role === "imageModel"
+      ? selectImageProvider(value)
+      : resolveTextProvider(value ?? "");
+  return `${resolved.provider}:${resolved.modelId}`;
+}
 export function describeModels(
   config: ShellConfig,
   state: ModelState,
@@ -173,8 +200,8 @@ export function describeModels(
     choices: state.choices,
     roles: modelRoles.map((role) => ({
       role,
-      running: runningValue(config, state, role),
-      fallback: config.ai[role] ?? "",
+      running: state.running.choices[role] ?? fallbackValue(config, role),
+      fallback: fallbackValue(config, role),
       options: options(config, role).map((value) => ({
         id: value,
         unavailable: unavailable(config, state.accounts, role, value),
