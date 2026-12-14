@@ -69,7 +69,13 @@ import {
   PLACING_SCRIPT,
   placingHandles,
 } from "./placing";
-import { PAPER_CSS, TUTORIAL_PATH, barCrumb, paperBar } from "./paper";
+import {
+  PAPER_CSS,
+  PRIVACY_LINK,
+  TUTORIAL_PATH,
+  barCrumb,
+  paperBar,
+} from "./paper";
 import { scriptSrc } from "./scripts";
 import {
   EDITOR_PAGE_PATH,
@@ -1002,6 +1008,7 @@ html:has(.ps-editor), body:has(.ps-editor) { overflow: hidden; }
 .ps-editor__access-ask input { flex: 1; min-width: 0; }
 .ps-editor__access-ask button:disabled { opacity: 0.5; cursor: progress; }
 .ps-editor__access-note { margin: 0; font-size: 0.75rem; color: var(--color-text-muted, #443c54); }
+.ps-editor__access-note a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .ps-editor__access-note label { white-space: nowrap; margin-left: 0.3rem; }
 .ps-editor__access .ps-editor__said { max-width: none; margin: 0; }
 .ps-editor__said { max-width: 14rem; font-size: 0.8rem; color: var(--color-text-muted, #443c54); }
@@ -1122,7 +1129,7 @@ function picturesToggle(): string {
 function pictures(): string {
   const kinds = `<select class="ps-field" data-draw-kind aria-label="What to draw"><option value="piece">A piece</option><optgroup label="A layer of scenery">${STRIP_DEPTHS.map((depth) => `<option value="strip ${depth}">Scenery, ${DEPTH_NAMES[depth]}</option>`).join("")}</optgroup></select>`;
   const draw = `<span class="ps-editor__draw" data-draw hidden><span class="ps-draw__title">Draw it <small>Free with your email</small></span>${kinds}<input class="ps-field" type="text" maxlength="300" placeholder="Describe what to draw" aria-label="Describe a piece to draw"><button type="button" class="ps-btn ps-btn--secondary">Draw it</button><span class="ps-editor__said" data-draw-status aria-live="polite"></span></span>`;
-  const access = `<div class="ps-editor__access" data-draw-access hidden><p class="ps-editor__access-title">Drawing is free with your email.</p><span class="ps-editor__access-ask"><input class="ps-field" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com" aria-label="Your email"><button type="button" class="ps-btn ps-btn--secondary" data-access-send>Send me a link</button></span><p class="ps-editor__access-note">${escapeHtml(CONSENT_NOTICE.text)} <label><input type="checkbox" data-access-quiet> No news, thanks</label></p><p class="ps-editor__said" data-access-status aria-live="polite"></p><p class="ps-editor__access-note" data-access-code-label hidden>Or enter the code from the email</p><span class="ps-editor__access-ask" data-access-code hidden><input class="ps-field" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="123456" aria-label="Or enter the code from the email"><button type="button" class="ps-btn ps-btn--secondary" data-access-code-send>Verify</button></span></div>`;
+  const access = `<div class="ps-editor__access" data-draw-access hidden><p class="ps-editor__access-title">Drawing is free with your email.</p><span class="ps-editor__access-ask"><input class="ps-field" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com" aria-label="Your email"><button type="button" class="ps-btn ps-btn--secondary" data-access-send>Send me a link</button></span><p class="ps-editor__access-note">${escapeHtml(CONSENT_NOTICE.text)} <label><input type="checkbox" data-access-quiet> No news, thanks</label> ${PRIVACY_LINK}</p><p class="ps-editor__said" data-access-status aria-live="polite"></p><p class="ps-editor__access-note" data-access-code-label hidden>Or enter the code from the email</p><span class="ps-editor__access-ask" data-access-code hidden><input class="ps-field" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="123456" aria-label="Or enter the code from the email"><button type="button" class="ps-btn ps-btn--secondary" data-access-code-send>Verify</button></span></div>`;
   return addSheet(draw, access);
 }
 

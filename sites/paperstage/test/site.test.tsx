@@ -40,6 +40,7 @@ describe("@rizom/site-paperstage", () => {
       "home",
       "about",
       "pricing",
+      "privacy",
       "not-found",
     ]);
     expect(site.routes[0]).toMatchObject({
@@ -247,6 +248,7 @@ describe("the footer", () => {
       "Paperstage /",
       "Gallery /paperstages",
       "Pricing /pricing",
+      "Privacy /privacy",
       "About /about",
       "The library on GitHub https://github.com/yeehaa123/paperstage",
       "The library on npm https://www.npmjs.com/package/paperstage",
