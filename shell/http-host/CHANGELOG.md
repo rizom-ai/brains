@@ -1,5 +1,70 @@
 # @brains/http-host
 
+## 0.2.0-alpha.1004
+
+### Patch Changes
+
+- [#1438](https://github.com/rizom-ai/brains/pull/1438) [`c10e3b5`](https://github.com/rizom-ai/brains/commit/c10e3b57b4c195c067ad8988cf9534a93d9f6d83) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let the brain own its edge caching. With `http.edgeCacheSeconds`, production site pages tell a CDN how long to keep them (`CDN-Cache-Control`) while browsers keep them a minute; a route's own response never carries it, so form and sign-in pages stay uncached without a path list. After each production build the site builder asks for the edge to be emptied, and the new `cloudflare-cache` plugin does that with a zone-scoped purge token.
+- Updated dependencies [[`c10e3b5`](https://github.com/rizom-ai/brains/commit/c10e3b57b4c195c067ad8988cf9534a93d9f6d83)]:
+  - @brains/contracts@0.2.0-alpha.1004
+  - @brains/plugins@0.2.0-alpha.1004
+  - @brains/utils@0.2.0-alpha.1004
+
+## 0.2.0-alpha.1003
+
+### Patch Changes
+
+- [#1435](https://github.com/rizom-ai/brains/pull/1435) [`5efb898`](https://github.com/rizom-ai/brains/commit/5efb898864de78b70f194505b2c14475d4e3dbb2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Tell visitors apart behind the brain's own proxy. Routes now get `visitorAddress` beside the socket peer: behind a private proxy it is the address Cloudflare saw, else the address the proxy forwarded. Form limits count per visitor instead of treating everyone behind the proxy as one network, and OAuth client registration no longer trusts address headers from anyone who sends them.
+- Updated dependencies [[`5efb898`](https://github.com/rizom-ai/brains/commit/5efb898864de78b70f194505b2c14475d4e3dbb2)]:
+  - @brains/utils@0.2.0-alpha.1003
+  - @brains/plugins@0.2.0-alpha.1003
+  - @brains/contracts@0.2.0-alpha.1003
+
+## 0.2.0-alpha.1002
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1002
+  - @brains/utils@0.2.0-alpha.1002
+  - @brains/plugins@0.2.0-alpha.1002
+
+## 0.2.0-alpha.1001
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1001
+  - @brains/utils@0.2.0-alpha.1001
+  - @brains/plugins@0.2.0-alpha.1001
+
+## 0.2.0-alpha.1000
+
+### Patch Changes
+
+- Updated dependencies [[`4f0f3b7`](https://github.com/rizom-ai/brains/commit/4f0f3b7060e61a703552b9d5a10052251e24b7e8)]:
+  - @brains/plugins@0.2.0-alpha.1000
+  - @brains/contracts@0.2.0-alpha.1000
+  - @brains/utils@0.2.0-alpha.1000
+
+## 0.2.0-alpha.999
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.999
+  - @brains/utils@0.2.0-alpha.999
+  - @brains/plugins@0.2.0-alpha.999
+
+## 0.2.0-alpha.998
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.998
+  - @brains/utils@0.2.0-alpha.998
+  - @brains/plugins@0.2.0-alpha.998
+
 ## 0.2.0-alpha.997
 
 ### Patch Changes

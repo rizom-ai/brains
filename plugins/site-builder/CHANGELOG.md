@@ -1,5 +1,97 @@
 # @brains/site-builder-plugin
 
+## 0.2.0-alpha.1004
+
+### Patch Changes
+
+- [#1438](https://github.com/rizom-ai/brains/pull/1438) [`c10e3b5`](https://github.com/rizom-ai/brains/commit/c10e3b57b4c195c067ad8988cf9534a93d9f6d83) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let the brain own its edge caching. With `http.edgeCacheSeconds`, production site pages tell a CDN how long to keep them (`CDN-Cache-Control`) while browsers keep them a minute; a route's own response never carries it, so form and sign-in pages stay uncached without a path list. After each production build the site builder asks for the edge to be emptied, and the new `cloudflare-cache` plugin does that with a zone-scoped purge token.
+- Updated dependencies [[`c10e3b5`](https://github.com/rizom-ai/brains/commit/c10e3b57b4c195c067ad8988cf9534a93d9f6d83)]:
+  - @brains/contracts@0.2.0-alpha.1004
+  - @brains/sdk@0.2.0-alpha.1004
+  - @rizom/brain-ui@0.2.0-alpha.1004
+  - @brains/site-composition@0.2.0-alpha.1004
+  - @brains/site-engine@0.2.0-alpha.1004
+  - @brains/image@0.2.0-alpha.1004
+  - @brains/utils@0.2.0-alpha.1004
+
+## 0.2.0-alpha.1003
+
+### Patch Changes
+
+- Updated dependencies [[`5efb898`](https://github.com/rizom-ai/brains/commit/5efb898864de78b70f194505b2c14475d4e3dbb2)]:
+  - @brains/utils@0.2.0-alpha.1003
+  - @brains/sdk@0.2.0-alpha.1003
+  - @rizom/brain-ui@0.2.0-alpha.1003
+  - @brains/contracts@0.2.0-alpha.1003
+  - @brains/image@0.2.0-alpha.1003
+  - @brains/site-composition@0.2.0-alpha.1003
+  - @brains/site-engine@0.2.0-alpha.1003
+
+## 0.2.0-alpha.1002
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1002
+  - @rizom/brain-ui@0.2.0-alpha.1002
+  - @brains/contracts@0.2.0-alpha.1002
+  - @brains/image@0.2.0-alpha.1002
+  - @brains/site-composition@0.2.0-alpha.1002
+  - @brains/site-engine@0.2.0-alpha.1002
+  - @brains/utils@0.2.0-alpha.1002
+
+## 0.2.0-alpha.1001
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1001
+  - @rizom/brain-ui@0.2.0-alpha.1001
+  - @brains/contracts@0.2.0-alpha.1001
+  - @brains/image@0.2.0-alpha.1001
+  - @brains/site-composition@0.2.0-alpha.1001
+  - @brains/site-engine@0.2.0-alpha.1001
+  - @brains/utils@0.2.0-alpha.1001
+
+## 0.2.0-alpha.1000
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1000
+  - @brains/image@0.2.0-alpha.1000
+  - @brains/site-engine@0.2.0-alpha.1000
+  - @rizom/brain-ui@0.2.0-alpha.1000
+  - @brains/contracts@0.2.0-alpha.1000
+  - @brains/site-composition@0.2.0-alpha.1000
+  - @brains/utils@0.2.0-alpha.1000
+
+## 0.2.0-alpha.999
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.999
+  - @rizom/brain-ui@0.2.0-alpha.999
+  - @brains/contracts@0.2.0-alpha.999
+  - @brains/image@0.2.0-alpha.999
+  - @brains/site-composition@0.2.0-alpha.999
+  - @brains/site-engine@0.2.0-alpha.999
+  - @brains/utils@0.2.0-alpha.999
+
+## 0.2.0-alpha.998
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.998
+  - @rizom/brain-ui@0.2.0-alpha.998
+  - @brains/contracts@0.2.0-alpha.998
+  - @brains/image@0.2.0-alpha.998
+  - @brains/site-composition@0.2.0-alpha.998
+  - @brains/site-engine@0.2.0-alpha.998
+  - @brains/utils@0.2.0-alpha.998
+
 ## 0.2.0-alpha.997
 
 ### Patch Changes

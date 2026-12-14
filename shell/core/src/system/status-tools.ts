@@ -59,6 +59,11 @@ export function createStatusTools(services: SystemServices): Tool[] {
       {
         visibility: "public",
         sideEffects: "none",
+        outputSchema: z.looseObject({
+          version: z.string(),
+          uptime: z.number(),
+          endpoints: z.array(z.object({ label: z.string(), url: z.string() })),
+        }),
         cli: {
           name: "status",
         },

@@ -423,3 +423,33 @@ describe("workspace_run", () => {
     expect(seen.requests).toEqual([]);
   });
 });
+
+describe("the success data each tool declares", () => {
+  it("fits what each tool answers", async () => {
+    const tools = createWorkspaceAgentTools(new StudioWorkspaceRegistry());
+    const schemaOf = (name: string): z.ZodType => {
+      const schema = tools.find((tool) => tool.name === name)?.outputSchema;
+      if (!schema) throw new Error(`No output schema for ${name}`);
+      return schema;
+    };
+    const { read, run } = setup(fresh());
+    const asked = await run({
+      workspace: "fixture:tasks",
+      action: "publish",
+      inputs: [{ id: "one" }, { id: "two" }],
+    });
+    if (!("needsConfirmation" in asked)) throw new Error("Expected a request");
+
+    expect(
+      schemaOf("workspace_read").safeParse(dataOf(await read({}))),
+    ).toMatchObject({ success: true });
+    expect(
+      schemaOf("workspace_read").safeParse(
+        dataOf(await read({ workspace: "fixture:tasks" })),
+      ),
+    ).toMatchObject({ success: true });
+    expect(
+      schemaOf("workspace_run").safeParse(dataOf(await run(asked.args))),
+    ).toMatchObject({ success: true });
+  });
+});

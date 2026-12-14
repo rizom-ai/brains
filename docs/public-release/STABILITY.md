@@ -43,9 +43,22 @@ The system-level tools registered by `shell/core/src/system/` form the canonical
 - `system_list` — list by type with filters
 - `system_search` — semantic search across entities
 - `system_status` — runtime status snapshot
+- `system_job_status` — pass `jobId` for one job's status, `batchId` for batch progress, or neither for active work; never both
 - `system_analytics` — aggregate metrics and reports
 
 Old plugin-specific tool names (`blog_generate`, `note_create`, `deck_generate`, etc.) are gone and not coming back. Use the system tools.
+
+### MCP tool calls
+
+The default `basic` interface exposes `chat` and `confirm`. `debug` also exposes permitted raw tools. The installed bundles, caller and configuration determine the inventory: discover names and schemas with `tools/list`, not by deriving names from CLI shortcuts. Agent-only fields and tools are not a client contract. Existing tool identifiers keep their spelling, including underscores and hyphens.
+
+For a `tools/call` result, check `isError` first. Protocol and argument errors can be text-only. Brain handler responses use the same envelope in `structuredContent` and JSON text, described by `outputSchema`:
+
+- `success: true` — read `data`. A returned job or batch ID means work was accepted, not that it finished.
+- `success: false` — `isError: true`; `error` is a message and `code` is optional. Do not parse message wording.
+- `needsConfirmation: true` — show `summary` and any `preview` to the user. No write has been approved. For `chat`, call `confirm` with the returned `args.approvalId`, `args.conversationId` and the user's `confirmed` boolean. For a direct debug tool, only after approval call that same tool with the returned `args` unchanged.
+
+Treat conversation IDs as opaque. A conversational success returns `data.text` and `data.conversationId`, optionally `data.readYourWrites`. Ask through `chat` for follow-up in basic mode. The agent's intermediate calls and model-facing input schemas are internal. Clients should tolerate new optional fields and use the discovered schema for each tool's data.
 
 ### MCP resource URI scheme
 

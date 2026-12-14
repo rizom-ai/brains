@@ -465,6 +465,7 @@ function writeDeployWorkflow(dir: string, regen = false): void {
 const SHARED_DEPLOY_SCRIPTS: readonly DeployScriptName[] = [
   "create-predeploy-backup.ts",
   "install-health-watchdog.ts",
+  "origin-firewall.ts",
   "provision-server.ts",
   "pull-local-models.ts",
   "reload-homeserver.ts",

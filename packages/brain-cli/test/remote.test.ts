@@ -3,6 +3,18 @@ import { parseArgs } from "../src/parse-args";
 import { resolveRemoteUrl, resolveToken } from "../src/lib/remote-config";
 
 describe("parseArgs remote flags", () => {
+  it("keeps the remote endpoint for command-specific help", () => {
+    const result = parseArgs([
+      "--remote",
+      "localhost:8080",
+      "search",
+      "--help",
+    ]);
+    expect(result.command).toBe("help");
+    expect(result.args).toEqual(["search"]);
+    expect(result.flags["remote"]).toBe("localhost:8080");
+  });
+
   it("should parse --remote flag", () => {
     const result = parseArgs(["list", "post", "--remote", "rover.rizom.ai"]);
     expect(result.command).toBe("list");

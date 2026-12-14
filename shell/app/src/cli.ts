@@ -344,6 +344,7 @@ async function runCliCommand(io: CliIo, config: AppConfig): Promise<void> {
     match.tool.inputSchema,
     cliArgs,
     resolved.flags,
+    match.tool.name,
   );
   await invokeCliTool(
     io,

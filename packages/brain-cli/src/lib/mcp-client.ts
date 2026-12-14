@@ -47,27 +47,11 @@ export class MCPClient {
     return result.tools;
   }
 
-  /**
-   * Call a tool by name and return the text content.
-   * Returns the raw text from the first text content block.
-   */
+  /** Keep the MCP failure flag and structured result alongside the text. */
   async callTool(
     name: string,
     input: Record<string, unknown>,
-  ): Promise<string> {
-    const result = await this.client.callTool({
-      name,
-      arguments: input,
-    });
-
-    const content = result.content;
-    if (Array.isArray(content)) {
-      const textBlock = content.find((c) => c.type === "text");
-      if (textBlock && "text" in textBlock) {
-        return textBlock.text;
-      }
-    }
-
-    return "";
+  ): ReturnType<Client["callTool"]> {
+    return this.client.callTool({ name, arguments: input });
   }
 }

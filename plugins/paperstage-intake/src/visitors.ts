@@ -1,4 +1,8 @@
-import { isPrivatePeer, peerNetwork } from "@brains/forms";
+import {
+  isPrivatePeer,
+  peerNetwork,
+  visitorAddress,
+} from "@brains/utils/network";
 import type {
   IRuntimeStateNamespace,
   IRuntimeStateStore,
@@ -145,7 +149,7 @@ export function visitorNetwork(
   )
     return answer(403, { error: "denied" });
   return (
-    peerNetwork(visitorAddress(request, peer)) ??
+    peerNetwork(visitorAddress(peer, request.headers)) ??
     answer(403, { error: "denied" })
   );
 }
@@ -163,17 +167,4 @@ export function visitorUrl(request: Request, peer: string | undefined): URL {
   )
     url.protocol = "https:";
   return url;
-}
-
-/**
- * Whose ask it is: behind the brain's own proxy, the address Cloudflare saw
- * the visitor connect from; else the socket's. A forged header only moves
- * an ask to another network's hour: the brain's day still holds.
- */
-function visitorAddress(
-  request: Request,
-  peer: string | undefined,
-): string | undefined {
-  const forwarded = request.headers.get("cf-connecting-ip")?.trim();
-  return isPrivatePeer(peer) && forwarded ? forwarded : peer;
 }

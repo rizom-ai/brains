@@ -348,6 +348,16 @@ export function createConvertLinksTool(services: SystemServices): Tool {
         })),
       };
     },
-    { visibility: "admin", sideEffects: "writes" },
+    {
+      visibility: "admin",
+      sideEffects: "writes",
+      outputSchema: z.looseObject({
+        entries: z.number(),
+        links: z.number(),
+        unplaced: z.number(),
+        changedMeanwhile: z.array(z.string()),
+        refused: z.array(z.object({ entry: z.string(), reason: z.string() })),
+      }),
+    },
   );
 }

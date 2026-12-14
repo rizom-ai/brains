@@ -20,6 +20,7 @@ import { clearAuthSessionCookie } from "./session-store";
 
 interface AuthRouteContext {
   issuer: string;
+  visitorAddress?: string;
 }
 
 interface AuthRequestRoute extends AuthRoute<AuthRouteContext> {
@@ -194,6 +195,7 @@ export class AuthRequestRouter {
           options.oauthEndpoints.handleClientRegistration(
             request,
             context.issuer,
+            context.visitorAddress,
           ),
       },
       {
@@ -232,10 +234,16 @@ export class AuthRequestRouter {
     ]);
   }
 
-  async handle(request: Request, issuer: string): Promise<Response> {
+  async handle(
+    request: Request,
+    issuer: string,
+    visitorAddress?: string,
+  ): Promise<Response> {
     return (
-      (await this.routes.dispatch(request, { issuer })) ??
-      new Response("Not Found", { status: 404 })
+      (await this.routes.dispatch(request, {
+        issuer,
+        ...(visitorAddress ? { visitorAddress } : {}),
+      })) ?? new Response("Not Found", { status: 404 })
     );
   }
 }

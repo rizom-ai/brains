@@ -4,7 +4,14 @@ import {
   PLUGIN_CHANNELS,
   type ActorRef,
 } from "@brains/contracts";
-import type { IMessageBus, MessageResponse } from "@brains/messaging-service";
+import type { IMessageBus } from "@brains/messaging-service";
+import {
+  toolResponseSchema,
+  toolSuccessSchema,
+  toolErrorSchema,
+  toolConfirmationSchema,
+  type ToolResponse,
+} from "./types";
 import { PermissionService, type UserPermissionLevel } from "@brains/templates";
 import { type Logger } from "@brains/utils/logger";
 import type { ProgressNotification } from "@brains/utils/progress";
@@ -188,11 +195,19 @@ export function getToolAnnotations(tool: Tool): ToolAnnotations | undefined {
   return undefined;
 }
 
-export function serializeMessageResponse(response: MessageResponse): string {
-  if ("success" in response && !response.success) {
-    throw new Error(response.error ?? "Operation failed");
-  }
-  return JSON.stringify("data" in response ? response.data : response, null, 2);
+/** A handler already parsed its data. Advertise the output side of its schema,
+ * but validate only the envelope here: transforms must not run a second time. */
+function protocolOutputSchema(tool: Tool): typeof toolResponseSchema {
+  if (!tool.outputSchema) return toolResponseSchema.meta({ type: "object" });
+  const declared = z.union([
+    toolSuccessSchema.extend({ data: tool.outputSchema }),
+    toolErrorSchema,
+    toolConfirmationSchema,
+  ]);
+  return toolResponseSchema.meta({
+    ...z.toJSONSchema(declared, { io: "output", unrepresentable: "any" }),
+    type: "object",
+  });
 }
 
 export function registerToolOnServer(
@@ -209,6 +224,7 @@ export function registerToolOnServer(
     {
       description: tool.description,
       inputSchema: z.strictObject(tool.inputSchema),
+      outputSchema: protocolOutputSchema(tool),
       annotations: getToolAnnotations(tool) ?? {},
       ...(tool.cli && { _meta: { [CLI_NAME_META_KEY]: tool.cli.name } }),
     },
@@ -290,12 +306,14 @@ export function registerToolOnServer(
           },
         );
 
+        const reply: ToolResponse = normalizedResponse.success
+          ? normalizedResponse.data
+          : normalizedResponse;
         return {
+          ...("success" in reply && !reply.success && { isError: true }),
+          structuredContent: reply,
           content: [
-            {
-              type: "text" as const,
-              text: serializeMessageResponse(normalizedResponse),
-            },
+            { type: "text" as const, text: JSON.stringify(reply, null, 2) },
           ],
         };
       } catch (error) {

@@ -26,6 +26,9 @@ import {
 /** Where a visitor asks for an outline, and where they wait for it. */
 export const WRITE_PATH: string = `${PASTE_PAGE_PATH}/write`;
 
+/** The ledger writing counts in, which tidying shares: one hour's limit for both. */
+export const WRITE_ASKS = "paperstage-write-asks";
+
 /** How many outlines one network may have written in an hour; the brain writes as many as its budget pays for. */
 export const WRITE_LIMITS: VisitorLimits = { perAskerPerHour: 6 };
 
@@ -106,7 +109,7 @@ export class OutlineWriting {
     this.now = now;
     this.ledger = new VisitorLedger(
       runtime.state,
-      "paperstage-write-asks",
+      WRITE_ASKS,
       WRITE_LIMITS,
       now,
       runtime.paid,

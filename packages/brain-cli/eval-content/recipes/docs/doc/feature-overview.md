@@ -199,6 +199,7 @@ See [Seminars](/docs/seminars) for `seminar`, [Interface Setup](/docs/interface-
 | `system_analytics`     | Return aggregate content or plugin reports                                |
 | `system_job_status`    | Check background-job progress and results                                 |
 | `system_status`        | Report brain and service status                                           |
+| `system_capacity`      | List every limit, its use and where it is set (admin)                     |
 | `system_convert-links` | Write links to entries in the one full form, report first (admin)         |
 | `inbox_list`           | Read the live operator-attention projection, for a caller with no account |
 | `workspace_read`       | List the workspaces the caller may open, or read one's data and actions   |

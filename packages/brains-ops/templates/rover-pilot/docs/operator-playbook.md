@@ -24,6 +24,15 @@ The fleet has one image topology:
 - generated `users/<handle>/.env` carries `BRAIN_VERSION=<brainVersion>`, and `IMAGE_TAG=<tag>` for an instance with site pins
 - build and deploy derive the same effective image tag from the resolved registry
 
+## Moving to a release
+
+```sh
+brains-ops bump . <cohort> --brain <exact-version> [--contains <brains-sha>]
+brains-ops bump . <handle> --site <exact-version>
+```
+
+`bump` works in its own worktree of `origin/main`, so it is safe while another session uses this checkout. It refuses a version that is not published or does not contain `--contains`, locks the runtime images with a fresh Bun cache, merges the PR once it is clean, and reports Build, Reconcile and Deploy with each instance's readiness. Brain versions are pinned per cohort, site versions per user.
+
 ## Reviewed runtime dependencies
 
 Use Bun 1.4.0 to prepare the full dependency graph before building a new image:

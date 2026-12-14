@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { isIP } from "node:net";
 import type { Clock } from "@brains/utils/effect";
 import {
   InvalidGrantError,
@@ -120,18 +119,10 @@ function bearerError(
   });
 }
 
-function clientRegistrationSource(request: Request): string {
-  // Hosted brains run behind a proxy that canonicalizes these headers. Direct
-  // requests without one share a conservative fallback bucket.
-  for (const header of ["cf-connecting-ip", "x-forwarded-for", "x-real-ip"]) {
-    const value = request.headers.get(header);
-    if (!value) continue;
-    for (const candidate of value.split(",")) {
-      const address = candidate.trim();
-      if (isIP(address) !== 0) return address.toLowerCase();
-    }
-  }
-  return UNKNOWN_CLIENT_REGISTRATION_SOURCE;
+/** The host-resolved visitor address picks the bucket; headers never do.
+ * Callers without one share a conservative fallback bucket. */
+function clientRegistrationSource(visitorAddress: string | undefined): string {
+  return visitorAddress?.toLowerCase() ?? UNKNOWN_CLIENT_REGISTRATION_SOURCE;
 }
 
 /**
@@ -436,8 +427,9 @@ export class OAuthEndpoints {
   async handleClientRegistration(
     request: Request,
     issuer: string,
+    visitorAddress?: string,
   ): Promise<Response> {
-    if (!this.consumeClientRegistrationAttempt(request)) {
+    if (!this.consumeClientRegistrationAttempt(visitorAddress)) {
       return jsonResponse(
         {
           error: "temporarily_unavailable",
@@ -469,7 +461,9 @@ export class OAuthEndpoints {
     }
   }
 
-  private consumeClientRegistrationAttempt(request: Request): boolean {
+  private consumeClientRegistrationAttempt(
+    visitorAddress: string | undefined,
+  ): boolean {
     const now = Math.floor(Date.now() / 1000);
     const windowStart = now - CLIENT_REGISTRATION_RATE_WINDOW_SECONDS;
     this.globalClientRegistrationAttempts =
@@ -494,7 +488,7 @@ export class OAuthEndpoints {
       }
     }
 
-    const source = clientRegistrationSource(request);
+    const source = clientRegistrationSource(visitorAddress);
     const attempts = this.clientRegistrationAttempts.get(source) ?? [];
     if (attempts.length >= CLIENT_REGISTRATION_RATE_LIMIT) {
       return false;

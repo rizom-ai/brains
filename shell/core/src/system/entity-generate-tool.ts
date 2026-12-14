@@ -10,7 +10,7 @@ import {
 import type { Tool, ToolResponse } from "@brains/mcp-service";
 import { slugify, truncateSlug } from "@brains/utils/string-utils";
 import type { z } from "@brains/utils/zod";
-import { generateInputSchema } from "./schemas";
+import { generateInputSchema, createOutputSchema } from "./schemas";
 import {
   admitCreate,
   confirmOrRun,
@@ -780,6 +780,10 @@ export function createEntityGenerateTool(services: SystemServices): Tool {
           }),
       });
     },
-    { visibility: "trusted", sideEffects: "writes" },
+    {
+      visibility: "trusted",
+      sideEffects: "writes",
+      outputSchema: createOutputSchema.loose(),
+    },
   );
 }

@@ -63,7 +63,8 @@ From the nominated source, record:
 - formatting, typecheck, lint, architecture, changeset, docs, and full test results;
 - focused and complete packed compatibility tiers using immutable packed artifacts;
 - the credentialed live harness for embedding completion, semantic ranking, agent chat, confirmation, inbound conversation, attachments, model-backed progress, and bounded shutdown;
-- personal and team eval suites with the checked model/judge and zero accepted failures; and
+- personal and team eval suites with the checked model/judge and zero accepted failures;
+- the [direct-agent and basic MCP comparison](../development-workflow.md#canonical-eval-workflow) with identical case IDs and zero failures on both paths, plus the registry matrix's basic/debug discovery, structured results and CLI failure checks; and
 - provider model IDs, durations, bounded retries, costs where applicable, and secret-safe diagnostics.
 
 Mocked providers prove mechanics but do not satisfy the live gate. Earlier successful CI does not approve a newer moving source SHA.
