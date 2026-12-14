@@ -34,7 +34,7 @@ import {
   internalFullScope,
   type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
-import { removeDrawingsOf } from "./drawings";
+import { removePicturesOf, sweepUnusedDrawings } from "./drawings";
 import {
   CLAIM_FORM,
   claimAsksGallery,
@@ -719,13 +719,13 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
       const inked = new InkedPictures(inkedRuntime(runtime));
       const editing = new PaperstageEditing(editRuntime(runtime, use), access);
       const waitlist = new PaidWaitlist(accessRuntime(runtime));
-      // A deleted talk takes the pictures drawn for it, whoever deleted it:
+      // A deleted talk takes its pictures, drawn pieces and cover, whoever deleted it:
       // its expiry, its owner, or the brain's owner.
       runtime.listen(
         entityDeletedChannel,
         async ({ payload }): Promise<void> => {
           if (payload.entityType !== "paperstage" || !payload.entity) return;
-          await removeDrawingsOf(runtime, payload.entity.content);
+          await removePicturesOf(runtime, payload.entity);
         },
         { mode: "observe" },
       );
@@ -759,6 +759,8 @@ export function createPaperstagePastePackage(): ServicePackageDefinition<
         },
         maintain: async (signal): Promise<void> => {
           await removeExpired(runtime, signal);
+          // Pictures drawn for no talk, or for one deleted before they went with it.
+          await sweepUnusedDrawings(runtime, signal);
           // Additions to the newsletter that waited for one to be set up.
           await access.syncList();
           // And the paid waitlist's.

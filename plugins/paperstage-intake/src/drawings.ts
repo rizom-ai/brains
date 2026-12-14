@@ -2,28 +2,55 @@ import {
   internalFullScope,
   type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
+import { DRAWN_PIECE_ID } from "@brains/paperstage-format";
+import { KEPT_DRAFT_DAYS } from "./draft";
 
-/** What removing a deleted talk's drawings takes. */
-export interface DrawingsRuntime {
-  entityReads: Pick<ServiceRuntime["entityReads"], "listEntities">;
+/** What removing a talk's pictures takes. */
+export interface PicturesRuntime {
+  entityReads: Pick<
+    ServiceRuntime["entityReads"],
+    "getEntityTypes" | "listEntities"
+  >;
   entityWrites: Pick<ServiceRuntime["entityWrites"], "deleteEntity">;
 }
+
+/** A deleted talk, as its deletion names it. */
+export interface DeletedTalk {
+  content: string;
+  metadata: Record<string, unknown>;
+}
+
+/**
+ * How long a drawn piece no talk shows is kept: twice as long as the editor
+ * keeps a draft. A draft is kept while it is touched within that time, so
+ * a picture drawn for a talk still being written is gone only once its
+ * draft has been worked on a month after drawing and then left for one.
+ */
+export const UNUSED_DRAWING_DAYS: number = 2 * KEPT_DRAFT_DAYS;
+
+const DAY_MS = 86_400_000;
 
 /** A piece drawn on request, wherever a text names it. */
 const DRAWN_REFERENCE = /\bdrawn-[a-z0-9]{12,32}\b/g;
 
-/** Where a drawn piece can still be shown from. */
-const SHOWN_IN = ["paperstage", "paperstage-set"] as const;
+const PIECE = "paperstage-piece";
+const IMAGE = "image";
 
 const SCOPE = internalFullScope(
-  "a deleted talk's drawings are removed unless something still shows them",
+  "a talk's pictures are removed only when nothing else shows them",
 );
 
-async function stillShown(
-  runtime: DrawingsRuntime,
+/**
+ * Whether any record but the picture itself names it: a talk's outline or
+ * cover, a set, a post. A substring match, so a near-miss keeps it.
+ */
+async function stillUsed(
+  runtime: PicturesRuntime,
+  pictureType: string,
   id: string,
 ): Promise<boolean> {
-  for (const entityType of SHOWN_IN) {
+  for (const entityType of runtime.entityReads.getEntityTypes()) {
+    if (entityType === pictureType) continue;
     const found = await runtime.entityReads.listEntities({
       entityType,
       options: {
@@ -36,24 +63,82 @@ async function stillShown(
   return false;
 }
 
+async function removeUnused(
+  runtime: PicturesRuntime,
+  entityType: string,
+  id: string,
+  expectedContentHash?: string,
+): Promise<boolean> {
+  if (await stillUsed(runtime, entityType, id)) return false;
+  return runtime.entityWrites.deleteEntity({
+    entityType,
+    id,
+    ...(expectedContentHash ? { options: { expectedContentHash } } : {}),
+  });
+}
+
 /**
- * Remove the pieces drawn for a deleted talk that nothing else shows. A
- * drawing is the visitor's as much as the outline is, so it goes with the
- * talk; one another talk or a set still shows stays. Answers what went.
+ * Remove a deleted talk's pictures that nothing else shows: the pieces
+ * drawn for it and its cover image. They are the visitor's as much as the
+ * outline is, so they go with it. Library pieces are never drawn ones, and
+ * stay. Answers what went.
  */
-export async function removeDrawingsOf(
-  runtime: DrawingsRuntime,
-  content: string,
+export async function removePicturesOf(
+  runtime: PicturesRuntime,
+  talk: DeletedTalk,
 ): Promise<string[]> {
-  const drawn = [...new Set(content.match(DRAWN_REFERENCE) ?? [])];
+  const drawn = [...new Set(talk.content.match(DRAWN_REFERENCE) ?? [])];
+  const cover = talk.metadata["coverImageId"];
+  const covers: string[] = typeof cover === "string" && cover ? [cover] : [];
+  const pictures: Array<[string, string]> = [
+    ...drawn.map((id): [string, string] => [PIECE, id]),
+    ...covers.map((id): [string, string] => [IMAGE, id]),
+  ];
   const removed: string[] = [];
-  for (const id of drawn) {
-    if (await stillShown(runtime, id)) continue;
-    const deleted = await runtime.entityWrites.deleteEntity({
-      entityType: "paperstage-piece",
-      id,
-    });
-    if (deleted) removed.push(id);
+  for (const [entityType, id] of pictures) {
+    if (await removeUnused(runtime, entityType, id)) removed.push(id);
   }
   return removed;
+}
+
+/**
+ * Remove drawn pieces nothing shows once they are older than
+ * `UNUSED_DRAWING_DAYS`: drawn for a talk never made, or for one deleted
+ * before its pictures went with it. Answers what went.
+ */
+export async function sweepUnusedDrawings(
+  runtime: PicturesRuntime,
+  signal: AbortSignal,
+  now: number = Date.now(),
+): Promise<string[]> {
+  const pieces = await allPieces(runtime);
+  const removed: string[] = [];
+  for (const piece of pieces) {
+    signal.throwIfAborted();
+    if (!DRAWN_PIECE_ID.test(piece.id)) continue;
+    if (now - Date.parse(piece.updated) < UNUSED_DRAWING_DAYS * DAY_MS)
+      continue;
+    if (await removeUnused(runtime, PIECE, piece.id, piece.contentHash)) {
+      removed.push(piece.id);
+    }
+  }
+  return removed;
+}
+
+const PAGE = 500;
+
+/** Every piece, a page at a time. */
+async function allPieces(
+  runtime: PicturesRuntime,
+  offset = 0,
+): Promise<
+  Awaited<ReturnType<PicturesRuntime["entityReads"]["listEntities"]>>
+> {
+  const page = await runtime.entityReads.listEntities({
+    entityType: PIECE,
+    options: { limit: PAGE, offset, filter: { visibilityScope: SCOPE } },
+  });
+  return page.length < PAGE
+    ? page
+    : [...page, ...(await allPieces(runtime, offset + PAGE))];
 }
