@@ -420,6 +420,15 @@ describe("My paperstages", () => {
     expect(html).toContain('action="/paperstage/signout"');
   });
 
+  it("tells a new talk's page whether the browser is signed in, so a visitor asks to keep nothing", async () => {
+    const s = await setup();
+    const made = await make(s);
+    const page = (cookie?: string): Promise<string> =>
+      open(s, `/paperstage/${made.key}?new=1`, cookie).then((r) => r.text());
+    expect(await page(SIGNED_IN)).toContain("data-signed-in");
+    expect(await page()).not.toContain("data-signed-in");
+  });
+
   it("claims for the signed-in email what this browser made: kept, listed, editable anywhere, no alert", async () => {
     const s = await setup();
     const made = await make(s);

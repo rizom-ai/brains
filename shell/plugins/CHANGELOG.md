@@ -1,5 +1,50 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1009
+
+### Patch Changes
+
+- [#1463](https://github.com/rizom-ai/brains/pull/1463) [`04ff979`](https://github.com/rizom-ai/brains/commit/04ff979c91c7d27c02f775d86623f58515f59264) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let admins connect and manage an encrypted shared Discord bot under Studio → Brain → Connections when the operator delegates it. New web-enabled scaffolds opt in. Existing deployment credentials remain authoritative. Changes to the Studio connection do not require a restart or interrupt Slack and Matrix.
+- Updated dependencies [[`04ff979`](https://github.com/rizom-ai/brains/commit/04ff979c91c7d27c02f775d86623f58515f59264), [`f0350f4`](https://github.com/rizom-ai/brains/commit/f0350f4cd30eccdacbb04fb72e34359884c1206d)]:
+  - @brains/contracts@0.2.0-alpha.1009
+  - @brains/utils@0.2.0-alpha.1009
+  - @brains/atproto-contracts@0.2.0-alpha.1009
+  - @brains/content-formatters@0.2.0-alpha.1009
+  - @brains/site-composition@0.2.0-alpha.1009
+  - @brains/ai-service@0.2.0-alpha.1009
+  - @brains/content-service@0.2.0-alpha.1009
+  - @brains/conversation-service@0.2.0-alpha.1009
+  - @brains/entity-service@0.2.0-alpha.1009
+  - @brains/identity-service@0.2.0-alpha.1009
+  - @brains/job-queue@0.2.0-alpha.1009
+  - @brains/mcp-service@0.2.0-alpha.1009
+  - @brains/messaging-service@0.2.0-alpha.1009
+  - @brains/templates@0.2.0-alpha.1009
+  - @brains/recurring-checks@0.2.0-alpha.1009
+  - @brains/runtime-state@0.2.0-alpha.1009
+
+## 0.2.0-alpha.1008
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1008
+  - @brains/content-formatters@0.2.0-alpha.1008
+  - @brains/contracts@0.2.0-alpha.1008
+  - @brains/site-composition@0.2.0-alpha.1008
+  - @brains/utils@0.2.0-alpha.1008
+  - @brains/ai-service@0.2.0-alpha.1008
+  - @brains/content-service@0.2.0-alpha.1008
+  - @brains/conversation-service@0.2.0-alpha.1008
+  - @brains/entity-service@0.2.0-alpha.1008
+  - @brains/identity-service@0.2.0-alpha.1008
+  - @brains/job-queue@0.2.0-alpha.1008
+  - @brains/mcp-service@0.2.0-alpha.1008
+  - @brains/messaging-service@0.2.0-alpha.1008
+  - @brains/recurring-checks@0.2.0-alpha.1008
+  - @brains/runtime-state@0.2.0-alpha.1008
+  - @brains/templates@0.2.0-alpha.1008
+
 ## 0.2.0-alpha.1007
 
 ### Patch Changes

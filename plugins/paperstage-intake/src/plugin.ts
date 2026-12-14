@@ -272,6 +272,7 @@ export function pastePageRoute(
             paperstage.metadata.status !== "published",
           served: servedImages(await servedSets(runtime)),
           drawings: await drawingsOf(redrawing, paperstage.content),
+          signedIn: (await editing?.signedIn(request)) === true,
         }),
         { headers: PAGE_HEADERS },
       );
