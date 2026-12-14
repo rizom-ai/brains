@@ -66,7 +66,11 @@ it("reads active mail credentials per delivery and never sends a verification em
       }),
       { remoteAddress: "127.0.0.1" },
     );
-  const mail = { from: "sender@example.org", apiKey: "re_fixture" };
+  const mail = {
+    provider: "resend",
+    from: "sender@example.org",
+    apiKey: "re_fixture",
+  };
   const message = {
     recipient: "recipient@example.org",
     subject: "Example",
