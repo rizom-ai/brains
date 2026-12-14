@@ -1,4 +1,8 @@
 import {
+  createStudioCapacityWorkspace,
+  STUDIO_CAPACITY_WORKSPACE_ID,
+} from "./capacity-workspace";
+import {
   CHAT_INTERACTION_ID,
   STUDIO_INTERACTION_ID,
   consoleJumpDestinationsContract,
@@ -162,6 +166,7 @@ const studioService = defineServicePlugin({
         STUDIO_CHAT_WORKSPACE_ID,
         STUDIO_OVERVIEW_WORKSPACE_ID,
         STUDIO_HISTORY_WORKSPACE_ID,
+        STUDIO_CAPACITY_WORKSPACE_ID,
       ],
     });
     // The feed outlives a restart: kept in runtime state, a day at a time.
@@ -260,6 +265,7 @@ const studioService = defineServicePlugin({
     };
     workspaceRegistry.register(createStudioHomeWorkspace(homeSources));
     workspaceRegistry.register(createStudioHistoryWorkspace(homeSources));
+    workspaceRegistry.register(createStudioCapacityWorkspace(context));
     registerStudioOverviewActivity(
       context,
       runtime.listen,

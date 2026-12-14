@@ -125,7 +125,7 @@ async function unregisterWorkspace(
 }
 
 describe("optional Studio workspaces", () => {
-  it("lists the built-in Home, Account and History workspaces when no provider registers", async () => {
+  it("lists the built-in Home, Account, Capacity and History workspaces when no provider registers", async () => {
     const shell = createMockShell({ domain: "yeehaa.io" });
     const cookie = await createSessionCookie(shell);
     const plugin = studioPlugin();
@@ -142,6 +142,7 @@ describe("optional Studio workspaces", () => {
     expect(payload.workspaces).toEqual([
       { id: "studio:overview" },
       { id: "studio:account" },
+      { id: "studio:capacity" },
       { id: "studio:history" },
     ]);
   });
@@ -433,6 +434,7 @@ describe("optional Studio workspaces", () => {
         { id: "studio:account" },
         { id: "inbox", urlQuery: true },
         { id: "publishing" },
+        { id: "studio:capacity" },
         { id: "studio:history" },
       ],
     });
@@ -634,6 +636,16 @@ describe("optional Studio workspaces", () => {
         section: "brain",
       },
       {
+        id: "studio:capacity",
+        pluginId: "studio",
+        label: "Capacity",
+        rendererName: "DeclarativeOperatorWorkspace",
+        priority: 900,
+        permission: "admin",
+        entityTypes: [],
+        section: "brain",
+      },
+      {
         id: "studio:history",
         pluginId: "studio",
         label: "History",
@@ -695,6 +707,7 @@ describe("optional Studio workspaces", () => {
       { entityTypes: [] },
       { entityTypes: [] },
       { entityTypes: ["post", "newsletter"] },
+      { entityTypes: [] },
       { entityTypes: [] },
     ]);
   });
@@ -789,6 +802,7 @@ describe("optional Studio workspaces", () => {
         { id: "studio:account" },
         { id: "inbox", badge: 7 },
         { id: "broken" },
+        { id: "studio:capacity" },
         { id: "studio:history" },
       ],
     });
@@ -841,6 +855,7 @@ describe("optional Studio workspaces", () => {
         { id: "publishing" },
         { id: "site" },
         { id: "sync" },
+        { id: "studio:capacity" },
         { id: "studio:history" },
       ],
     });
