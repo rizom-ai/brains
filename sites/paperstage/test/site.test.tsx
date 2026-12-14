@@ -99,6 +99,15 @@ describe("@rizom/site-paperstage", () => {
     expect(site.themeOverride).not.toContain("ps-editor__bar");
   });
 
+  test("gives evidence its own control row on a phone, without hiding the page action", () => {
+    expect(site.themeOverride).toContain(
+      ".paperstage.is-live .ps-controls:has(.ps-extra button) { flex-wrap: wrap; }",
+    );
+    expect(site.themeOverride).toContain(
+      ".ps-extra { order: 3; flex: 1 0 100%; justify-content: flex-start; }",
+    );
+  });
+
   test("draws no bar where a talk plays full screen, or in the editor, which wears its own", () => {
     expect(barSlot("/")).toBeUndefined();
     expect(barSlot("/paperstages/a-talk")).toBeUndefined();

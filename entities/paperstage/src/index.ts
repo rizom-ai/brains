@@ -138,6 +138,7 @@ export const paperstagePackage: EntityPackageDefinition<
           description: entry.metadata.description ?? null,
           publishedAt: entry.metadata.publishedAt ?? null,
           event: entry.metadata.event ?? null,
+          featured: entry.metadata.featured ?? false,
           author: entry.metadata.author ?? null,
           stage: entry.metadata.stage ?? null,
           paper: entry.metadata.paper ?? null,
@@ -145,7 +146,12 @@ export const paperstagePackage: EntityPackageDefinition<
           actionHref: entry.metadata.actionHref ?? null,
         },
       }),
-      list: (items) => ({ paperstage: [...items] }),
+      // Featured examples lead; their existing publication order stays intact.
+      list: (items) => ({
+        paperstage: [...items].sort(
+          (a, b) => Number(b.metadata.featured) - Number(a.metadata.featured),
+        ),
+      }),
       detail: async ({ item, entities }) => pageOf(item, entities),
     }),
     // The home page's paperstage: the published one its frontmatter marks

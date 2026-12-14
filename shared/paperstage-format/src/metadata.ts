@@ -50,6 +50,7 @@ export const paperstageMetadataSchema: z.ZodObject<{
   paper: z.ZodOptional<z.ZodString>;
   home: z.ZodOptional<z.ZodLiteral<true>>;
   tutorial: z.ZodOptional<z.ZodLiteral<true>>;
+  featured: z.ZodOptional<z.ZodLiteral<true>>;
   actionLabel: z.ZodOptional<z.ZodString>;
   actionHref: z.ZodOptional<z.ZodString>;
 }> = z.object({
@@ -72,6 +73,8 @@ export const paperstageMetadataSchema: z.ZodObject<{
   home: z.literal(true).optional(),
   /** The paperstage that teaches Paperstage, which the editor links to as the tutorial. */
   tutorial: z.literal(true).optional(),
+  /** Lead the gallery and the editor's examples with this paperstage. */
+  featured: z.literal(true).optional(),
   /**
    * The action its page keeps in the player's bar on every screen, such as
    * making one: its label and where it leads, kept only together.

@@ -343,7 +343,14 @@ const FOOTER_CSS = `
 export const layoutCSS: string = `
 .paperstage-site { min-height: 100vh; display: flex; flex-direction: column; background: var(--color-bg); color: var(--color-text); }
 .paperstage-main { flex: 1; width: 100%; max-width: 72rem; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 3rem); box-sizing: border-box; }
-${FOOTER_CSS}${SIGNUP_CSS}`;
+${FOOTER_CSS}${SIGNUP_CSS}
+/* On a phone, evidence gets a row of its own rather than squeezing the
+   playing controls and the page's action into overlapping tap targets. */
+@media (max-width: 700px) {
+  .paperstage.is-live .ps-controls:has(.ps-extra button) { flex-wrap: wrap; }
+  .paperstage.is-live .ps-controls:has(.ps-extra button) .ps-extra { order: 3; flex: 1 0 100%; justify-content: flex-start; }
+  .paperstage.is-live .ps-controls .ps-extra button { max-width: 100%; }
+}`;
 
 export const paperstageSite: SiteDefinition = {
   layouts: { default: PaperstageLayout },
