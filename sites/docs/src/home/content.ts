@@ -70,7 +70,7 @@ export const docsHomeContent: DocsHomeContent = {
         title: "Run a brain",
         who: "For yourself, or for the people moving in.",
         firstStep: {
-          text: "Start with Bun 1.4 or newer. Enter your OpenAI key when `brain init` asks for it.",
+          text: "With Bun 1.4 or newer, run these commands one at a time. When `brain init` asks, accept OpenAI, enter your API key and choose No for Git sync. You can connect a repository later.",
           commands: [
             "bun add -g @rizom/brain",
             "brain init my-brain --recipe personal",
@@ -79,7 +79,7 @@ export const docsHomeContent: DocsHomeContent = {
             "bunx brain start",
           ],
           steps: [],
-          note: "If you skip the prompt, set `OPENAI_API_KEY` in `.env` before starting. Open the one-time setup link in the terminal to register your passkey.",
+          note: "Leave the terminal running. Open the one-time setup link it prints to register your passkey.",
         },
       },
       {

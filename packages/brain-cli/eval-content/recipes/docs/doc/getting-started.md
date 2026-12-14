@@ -21,7 +21,7 @@ A brain is an AI agent that works with Markdown files you control. Here you’ll
 
 ## Quick start
 
-Run these commands one at a time in a terminal. When `brain init` asks for your OpenAI API key, enter it at the prompt. If you skip the prompt, copy `.env.example` to `.env` in `my-brain` and set `OPENAI_API_KEY` before the last command.
+Run these commands one at a time in a terminal. When `brain init` asks, accept OpenAI and enter your API key. Choose **No** for Git sync. You can connect a repository later.
 
 ```bash
 bun add -g @rizom/brain
@@ -42,6 +42,8 @@ Leave the terminal running. On first start, open the one-time `/setup` link it p
 **The personal recipe does not make imported notes private.** Without `visibility` in the frontmatter, imported notes are `public`. Before bringing in a folder, [choose who can read the notes](/guides/self-hosting#bring-a-folder).
 
 ## Model keys
+
+The interactive setup requires a key. To configure it later instead, run `brain init my-brain --recipe personal --no-interactive` in place of the second command. In `my-brain`, copy `.env.example` to `.env` and set `OPENAI_API_KEY` before starting the brain.
 
 `OPENAI_API_KEY` is the only key required for the default models. If you change providers, set the key for each provider you use (`ANTHROPIC_API_KEY` or `GOOGLE_GENERATIVE_AI_API_KEY`). `brain start` names any missing keys. You don’t need a key if both `model` and `embeddingModel` use `local:` in [brain.yaml](/docs/brain-yaml-reference).
 
