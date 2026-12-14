@@ -1,5 +1,11 @@
 # @rizom/site-docs
 
+## 0.2.0-alpha.265
+
+### Patch Changes
+
+- [#1481](https://github.com/rizom-ai/brains/pull/1481) [`29d05e7`](https://github.com/rizom-ai/brains/commit/29d05e765a60599315ebdf4d3f0e1ce218b622ad) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep examples and their explanations together on smaller screens. Make the guide index compact, open each guide with links to its steps and let reference articles use the full width when the sidebar is hidden.
+
 ## 0.2.0-alpha.264
 
 ### Patch Changes

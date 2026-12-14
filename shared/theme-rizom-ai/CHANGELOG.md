@@ -1,5 +1,13 @@
 # @brains/theme-rizom-ai
 
+## 0.2.0-alpha.245
+
+### Patch Changes
+
+- [#1465](https://github.com/rizom-ai/brains/pull/1465) [`90ac773`](https://github.com/rizom-ai/brains/commit/90ac773dcc8410a0096cafa6d6e1d76b4fa301b8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Declare the theme's fonts from the brain's own `/fonts` instead of importing them from Google Fonts. The rizom.ai theme leaves out the default theme's self-hosted faces, as it left out its Google imports.
+- Updated dependencies [[`90ac773`](https://github.com/rizom-ai/brains/commit/90ac773dcc8410a0096cafa6d6e1d76b4fa301b8)]:
+  - @rizom/theme-default@0.2.0-alpha.239
+
 ## 0.2.0-alpha.244
 
 ### Patch Changes
