@@ -273,6 +273,7 @@ export function pastePageRoute(
           served: servedImages(await servedSets(runtime)),
           drawings: await drawingsOf(redrawing, paperstage.content),
           signedIn: (await editing?.signedIn(request)) === true,
+          owner: (await editing?.owns(request, id)) === true,
         }),
         { headers: PAGE_HEADERS },
       );

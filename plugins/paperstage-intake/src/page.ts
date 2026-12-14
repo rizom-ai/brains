@@ -69,11 +69,27 @@ const KEEP_MADE_SCRIPT = `const keepMade = (only) => {
 };
 `;
 
+/**
+ * Whether this browser made a talk: `madeHere(tokens, key)`, true when one
+ * of the form tokens the editor kept at Make has the talk's key as its
+ * SHA-256.
+ */
+export const OWNER_LOGIC: string = `const madeHere = (tokens, key) => {
+  if (!Array.isArray(tokens) || !crypto || !crypto.subtle) return Promise.resolve(false);
+  const hex = (buffer) => [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return Promise.all(
+    tokens
+      .filter((token) => typeof token === "string")
+      .map((token) => crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)).then(hex)),
+  ).then((keys) => keys.includes(key), () => false);
+};
+`;
+
 /** The note's script: copies the paperstage's link, and folds a new
  * paperstage's note away once the visitor presents, so it never hides the
  * words underneath it. */
 export const NOTE_SCRIPT: string = `{
-${KEEP_MADE_SCRIPT}const fold = (event) => {
+${KEEP_MADE_SCRIPT}${OWNER_LOGIC}const fold = (event) => {
   const note = document.querySelector(".ps-paste-note details[data-new]");
   if (!note || !note.open || (event.target.closest && event.target.closest(".ps-paste-note"))) return;
   if (event.type === "keydown" && !["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(event.key)) return;
@@ -81,23 +97,19 @@ ${KEEP_MADE_SCRIPT}const fold = (event) => {
 };
 document.addEventListener("keydown", fold);
 document.addEventListener("click", fold);
-// Edit shows in the browser that made the paperstage: it kept the form's
-// token, whose SHA-256 is the key in the link.
-const own = document.querySelector("[data-edit-own]");
+// The owner's controls (Kept until, Keep it, Edit) show in the browser that
+// made the paperstage: it kept the form's token, whose SHA-256 is the key in
+// the link. A signed-in owner has them from the page itself.
+const own = document.querySelector("[data-owner-only][hidden]");
 const key = location.pathname.split("/").pop();
-if (own && window.crypto && crypto.subtle) {
+if (own && window.crypto) {
   let made = [];
   try {
     made = JSON.parse(localStorage.getItem("paperstage-made") || "[]");
   } catch {}
-  const hex = (buffer) => [...new Uint8Array(buffer)].map((b) => b.toString(16).padStart(2, "0")).join("");
-  Promise.all(
-    (Array.isArray(made) ? made : [])
-      .filter((token) => typeof token === "string")
-      .map((token) => crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)).then(hex)),
-  ).then((keys) => {
-    if (keys.includes(key)) own.hidden = false;
-  }, () => {});
+  madeHere(made, key).then((yes) => {
+    if (yes) own.hidden = false;
+  });
 }
 // Made while signed in: kept with that email at once, then shown as kept.
 // A browser not signed in asks nothing: the page says which it is.
@@ -227,17 +239,13 @@ const NOTE_CSS = `
   .ps-paste-note { top: auto; left: 0.6rem; right: 0.6rem; bottom: calc(3.6rem + env(safe-area-inset-bottom, 0px)); }
 }
 .ps-paste-note .ps-paste-edit { margin-left: auto; }
-.ps-paste-note .ps-paste-edit[hidden] { display: none; }
+.ps-paste-note[hidden] { display: none; }
 @media print { .ps-paste-note { display: none; } }
 `;
 
-/**
- * Edit: anyone may ask to edit a claimed paperstage (the editor asks for the
- * claim's email); an unclaimed one only in the browser that made it, which
- * the note's script shows it in.
- */
-function editLink(key: string, claimed: boolean): string {
-  return `<a class="ps-paste-edit" href="${EDITOR_PAGE_PATH}?edit=${key}"${claimed ? "" : " data-edit-own hidden"}>Edit</a>`;
+/** Edit, in the owner's note. */
+function editLink(key: string): string {
+  return `<a class="ps-paste-edit" href="${EDITOR_PAGE_PATH}?edit=${key}">Edit</a>`;
 }
 
 /** After a save took it out of the gallery. */
@@ -251,12 +259,16 @@ function note(
   isNew: boolean,
   reviewing: boolean,
   signedIn: boolean,
+  owner: boolean,
 ): string {
   const saved = reviewing ? REVIEW_AGAIN : "";
   // The note's script keeps a new talk with the email only where it says so.
-  const aside = `<aside class="ps-paste-note"${signedIn ? " data-signed-in" : ""}>`;
+  // The note is the owner's: hidden from anyone the talk is sent to, shown
+  // by the page to its signed-in owner and by the note's script to the
+  // browser that made it.
+  const aside = `<aside class="ps-paste-note" data-owner-only${owner ? "" : " hidden"}${signedIn ? " data-signed-in" : ""}>`;
   const expiresAt = paperstage.metadata.expiresAt;
-  if (!expiresAt) return `${aside}${saved}${editLink(key, true)}</aside>`;
+  if (!expiresAt) return `${aside}${saved}${editLink(key)}</aside>`;
   const until = new Date(expiresAt).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "long",
@@ -267,8 +279,8 @@ function note(
   const keep = `<a href="${PASTE_PAGE_PATH}/claim?link=${key}">Keep it</a>`;
   const body = `<p>Its link:</p><p class="ps-paste-link"><input readonly value="${escape(link)}" aria-label="The paperstage's link"><button type="button" data-copy-link>Copy</button></p><p>Kept until ${escape(until)}. ${keep} to keep it longer, or to ask to show it in the gallery.</p>`;
   return isNew
-    ? `${aside}${saved}<details open data-new><summary><strong>Your paperstage is ready.</strong></summary><p>Present it, or send the link.</p>${body}</details>${editLink(key, false)}</aside>`
-    : `${aside}${saved}<details><summary>Kept until ${escape(until)}</summary>${body}</details>${editLink(key, false)}</aside>`;
+    ? `${aside}${saved}<details open data-new><summary><strong>Your paperstage is ready.</strong></summary><p>Present it, or send the link.</p>${body}</details>${editLink(key)}</aside>`
+    : `${aside}${saved}<details><summary>Kept until ${escape(until)}</summary>${body}</details>${editLink(key)}</aside>`;
 }
 
 function document(
@@ -404,6 +416,8 @@ export function pastedPage(options: {
   drawings?: FamilyDrawings;
   /** Whether the browser is signed in: a new talk is then kept with its email. */
   signedIn?: boolean;
+  /** Whether the browser is signed in with the email the talk is kept with. */
+  owner?: boolean;
 }): string {
   const { paperstage, key, origin, themeCSS, isNew } = options;
   const markup = played({
@@ -419,7 +433,7 @@ export function pastedPage(options: {
   return document(
     paperstage.metadata.title,
     themeCSS,
-    `${note(paperstage, key, origin, isNew, options.reviewing === true, options.signedIn === true)}${markup}<script src="${scriptSrc("use.js", USE_BEACON_SCRIPT)}" defer></script>`,
+    `${note(paperstage, key, origin, isNew, options.reviewing === true, options.signedIn === true, options.owner === true)}${markup}<script src="${scriptSrc("use.js", USE_BEACON_SCRIPT)}" defer></script>`,
     {
       title: paperstage.metadata.title,
       url: `${origin}${PASTE_PAGE_PATH}/${key}`,
@@ -439,7 +453,8 @@ const MINE_SAYS: Readonly<Record<string, string>> = {
   "rate-limited": "Too many links asked for. Try again in an hour.",
   unavailable: "No link can be sent from here right now.",
   expired: "That link expired. Send a new one.",
-  "not-yours": "That paperstage isn't kept with this email.",
+  "not-yours":
+    "Only its owner can edit this paperstage, and it isn't kept with this email.",
 };
 
 /** What the code's form says after a try. */
@@ -483,8 +498,10 @@ export function minePage(options: {
     ? (query.get("edit") ?? "")
     : "";
   const sent = !mine && query.get("sent") === "1";
+  // Edit asked for by someone not signed in as its owner: who may edit, and how.
+  const notOwner = Boolean(edit) && !mine?.some((item) => item.key === edit);
   const said =
-    mine && edit && !mine.some((item) => item.key === edit)
+    mine && notOwner
       ? MINE_SAYS["not-yours"]
       : query.get("link") === "expired"
         ? MINE_SAYS["expired"]
@@ -510,7 +527,7 @@ export function minePage(options: {
             ? `<p class="ps-mine__said" role="status">${escape(CODE_SAYS[query.get("code") ?? ""] ?? "")}</p>`
             : ""
         }<label class="ps-mine__code-label" for="ps-mine-code">Or enter the code from the email</label><form class="ps-mine__ask" method="post" action="${SIGN_IN_CODE_PATH}"><input class="ps-field" id="ps-mine-code" type="text" name="code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="123456"><button class="ps-btn ps-btn--secondary" type="submit">Sign in</button></form>`
-      : `<h1>Sign in</h1>${notice}<form class="ps-mine__ask" method="post" action="${PASTE_PAGE_PATH}/signin"><input class="ps-field" type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com" aria-label="Your email">${edit ? `<input type="hidden" name="edit" value="${edit}">` : ""}<button class="ps-btn ps-btn--secondary" type="submit">Send me a link</button></form>`;
+      : `${notOwner ? `<h1>Only its owner can edit this paperstage</h1><p>If it's yours, sign in with the email you kept it with, and its editor opens.</p>` : "<h1>Sign in</h1>"}${notice}<form class="ps-mine__ask" method="post" action="${PASTE_PAGE_PATH}/signin"><input class="ps-field" type="email" name="email" required maxlength="254" autocomplete="email" placeholder="you@example.com" aria-label="Your email">${edit ? `<input type="hidden" name="edit" value="${edit}">` : ""}<button class="ps-btn ps-btn--secondary" type="submit">Send me a link</button></form>`;
   return document(
     "My paperstages",
     options.themeCSS,
