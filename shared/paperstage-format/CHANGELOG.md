@@ -1,5 +1,22 @@
 # @brains/storyfold-format
 
+## 0.2.0-alpha.1010
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1010
+  - @brains/utils@0.2.0-alpha.1010
+
+## 0.2.0-alpha.1009
+
+### Patch Changes
+
+- [#1462](https://github.com/rizom-ai/brains/pull/1462) [`5f8ff1c`](https://github.com/rizom-ai/brains/commit/5f8ff1c18d993ae32bb4478e8ff9e77a3202a208) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Bump the paperstage library to 0.16.0. Save as PDF now waits for every picture before it prints, so pictures are no longer missing from the PDF. A detail stands in front of the screen it opens from, and that screen's heading stays on the page. Lists keep their markers, and right-to-left text reads right to left. The player lists its keyboard shortcuts under ⋯ and on `?`. When presenting, a mouse wheel or trackpad swipe moves one step. The embed snippet sets only `allow="fullscreen"`.
+- Updated dependencies [[`04ff979`](https://github.com/rizom-ai/brains/commit/04ff979c91c7d27c02f775d86623f58515f59264), [`f0350f4`](https://github.com/rizom-ai/brains/commit/f0350f4cd30eccdacbb04fb72e34359884c1206d)]:
+  - @brains/contracts@0.2.0-alpha.1009
+  - @brains/utils@0.2.0-alpha.1009
+
 ## 0.2.0-alpha.1008
 
 ### Patch Changes

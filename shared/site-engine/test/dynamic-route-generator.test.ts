@@ -340,6 +340,72 @@ describe("DynamicRouteGenerator", () => {
       );
     });
 
+    test("titles and describes a type's index as its site says", async () => {
+      entityTypes.push("topic", "note");
+      entities.set("topic", [createMockEntity("mitleid", "topic")]);
+      templates.push(
+        { name: "topics:topic-list", pluginId: "topics" },
+        { name: "note:note-list", pluginId: "note" },
+      );
+      const sited = new DynamicRouteGenerator(services, routeRegistry, {
+        topic: {
+          label: "Topic",
+          paginate: false,
+          index: { title: "Themes — Site", description: "Every theme." },
+        },
+        note: { label: "Note", index: { title: "Notes — Site" } },
+      });
+
+      await sited.generateEntityRoutes();
+
+      expect(routeRegistry.get("/topics")?.title).toBe("Themes — Site");
+      expect(routeRegistry.get("/topics")?.description).toBe("Every theme.");
+      expect(routeRegistry.get("/topics")?.pageLabel).toBe("Topics");
+      expect(routeRegistry.get("/notes")?.title).toBe("Notes — Site");
+      expect(routeRegistry.get("/notes")?.description).toBe("Browse all notes");
+    });
+
+    test("publishes no pages for a type its site says has none", async () => {
+      entityTypes.push("topic", "note");
+      entities.set("topic", [createMockEntity("mitleid", "topic")]);
+      entities.set("note", [createMockEntity("n1", "note")]);
+      templates.push(
+        { name: "topics:topic-list", pluginId: "topics" },
+        { name: "topics:topic-detail", pluginId: "topics" },
+        { name: "note:note-list", pluginId: "note" },
+      );
+      const sited = new DynamicRouteGenerator(services, routeRegistry, {
+        topic: { label: "Topic", pages: false },
+      });
+
+      await sited.generateEntityRoutes();
+
+      expect(routeRegistry.get("/topics")).toBeUndefined();
+      expect(routeRegistry.get("/topics/mitleid")).toBeUndefined();
+      expect(routeRegistry.get("/notes")).toBeDefined();
+    });
+
+    test("describes a detail page by its entry's own description", async () => {
+      entityTypes.push("book");
+      entities.set("book", [
+        {
+          ...createMockEntity("b1", "book", "b1"),
+          metadata: { slug: "b1", description: "A book about pity." },
+        },
+        createMockEntity("b2", "book", "b2"),
+      ]);
+      templates.push({ name: "book:book-detail", pluginId: "book" });
+
+      await generator.generateEntityRoutes();
+
+      expect(routeRegistry.get("/books/b1")?.description).toBe(
+        "A book about pity.",
+      );
+      expect(routeRegistry.get("/books/b2")?.description).toBe(
+        "View book details",
+      );
+    });
+
     test("keeps the plugin's own detail template when the site names none", async () => {
       entityTypes.push("topic");
       entities.set("topic", [createMockEntity("mitleid", "topic")]);

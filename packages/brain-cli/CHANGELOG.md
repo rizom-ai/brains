@@ -1,5 +1,15 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1010
+
+No changes in this release.
+
+## 0.2.0-alpha.1009
+
+### Patch Changes
+
+- [#1463](https://github.com/rizom-ai/brains/pull/1463) [`04ff979`](https://github.com/rizom-ai/brains/commit/04ff979c91c7d27c02f775d86623f58515f59264) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let admins connect and manage an encrypted shared Discord bot under Studio → Brain → Connections when the operator delegates it. New web-enabled scaffolds opt in. Existing deployment credentials remain authoritative. Changes to the Studio connection do not require a restart or interrupt Slack and Matrix.
+
 ## 0.2.0-alpha.1008
 
 ### Patch Changes

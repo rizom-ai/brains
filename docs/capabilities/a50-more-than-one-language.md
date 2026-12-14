@@ -11,5 +11,5 @@ bundles: [site]
 docs: []
 maturity: Pilot
 note: pages fed by entities (lists and details) are built in the default language only, menu label included
-checkedAt: 0.2.0-alpha.1008
+checkedAt: 0.2.0-alpha.1010
 ---

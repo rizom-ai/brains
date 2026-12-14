@@ -194,4 +194,11 @@ describe("a translated form's pages on the site", () => {
     ]);
     expect(formSitePages(form, "quiz", {})[0]).not.toHaveProperty("languages");
   });
+
+  it("has no thanks page when its posts open a page of their own", () => {
+    const form = formDefinitionSchema.parse(input);
+    expect(
+      formSitePages(form, "quiz", {}, { thanks: false }).map(({ id }) => id),
+    ).toEqual(["brand-test"]);
+  });
 });

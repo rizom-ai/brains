@@ -182,7 +182,7 @@ export const PASTE_FORM: BuiltInForm = {
     target: "paperstage",
     path: EDITOR_PAGE_PATH,
     title: "Write one",
-    pageTitle: "Write one",
+    pageTitle: "Write a talk — Paperstage",
     intro: `Paste a markdown outline and get a link to present or send. Each \`##\` heading is a screen; a \`###\` under it is detail behind it. \`<!-- .screen: role="context" -->\` keeps a screen on stage, \`role="counter"\` turns it over at \`<!-- .back -->\`. The paperstage is kept for ${PASTE_LIFETIME_DAYS} days unless you claim it.`,
     submitLabel: "Make it",
     thanks: { title: "Your paperstage is ready" },

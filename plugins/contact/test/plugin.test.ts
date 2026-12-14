@@ -793,7 +793,7 @@ describe("forms defined in the brain's content", () => {
     );
     const sent = await send(f, "/work-with-us");
     expect(sent.status).toBe(303);
-    expect(sent.headers.get("location")).toBe("/work-with-us/thanks");
+    expect(sent.headers.get("location")).toBe("/work-with-us/thanks?sent=1");
     expect(routeFor(f, "/work-with-us/thanks", "GET")).toBeDefined();
     expect(routeFor(f, "/work-with-us/thanks", "POST")).toBeUndefined();
     const requests = await f.h.getEntityService().listEntities(
@@ -837,7 +837,7 @@ describe("forms defined in the brain's content", () => {
       expect(await page?.text()).toContain("<h1>Work with us</h1>");
       const sent = await send(f, path);
       expect(sent.status).toBe(303);
-      expect(sent.headers.get("location")).toBe(`${path}/thanks`);
+      expect(sent.headers.get("location")).toBe(`${path}/thanks?sent=1`);
     }
     await f.plugin.shutdown();
   });
