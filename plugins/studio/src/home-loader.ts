@@ -9,7 +9,7 @@ import { STUDIO_HISTORY_WORKSPACE_ID } from "./overview-constants";
 import { brainFacts, type StudioOverviewRegistry } from "./overview-workspace";
 import type { StudioContext } from "./studio-context";
 import { studioEntityPath, studioWorkspacePath } from "./studio-paths";
-import type { StudioWorkspaceRegistry } from "./workspace-registry";
+import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 
 /** How many drafts and published entries Home shows. */
 const ENTRY_LIMIT = 4;

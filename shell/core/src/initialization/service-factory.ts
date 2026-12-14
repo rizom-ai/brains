@@ -38,6 +38,7 @@ import {
   OperationalHealthRegistry,
   PluginManager,
   RuntimeUploadRegistry,
+  StudioWorkspaceRegistry,
 } from "@brains/plugins";
 import { RecurringCheckService } from "@brains/recurring-checks";
 import {
@@ -164,6 +165,8 @@ export function createShellServices(options: {
     dependencies?.operationalHealthRegistry ?? new OperationalHealthRegistry();
   const accountSettingsRegistry =
     dependencies?.accountSettingsRegistry ?? new AccountSettingsRegistry();
+  const studioWorkspaceRegistry =
+    dependencies?.studioWorkspaceRegistry ?? new StudioWorkspaceRegistry();
   const authRegistry = new AuthRegistry();
   const atprotoProjectionRegistry = new AtprotoProjectionRegistry();
   const attachmentRegistry =
@@ -400,6 +403,7 @@ export function createShellServices(options: {
     inboxFollowUpRegistry,
     operationalHealthRegistry,
     accountSettingsRegistry,
+    studioWorkspaceRegistry,
     authRegistry,
     atprotoProjectionRegistry,
     agentService,

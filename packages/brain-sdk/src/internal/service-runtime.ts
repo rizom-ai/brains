@@ -131,11 +131,16 @@ export {
   type StudioWorkspaceAgentSurface,
 } from "@brains/plugins";
 export {
+  StudioWorkspaceRegistry,
+  type StoredStudioWorkspace,
+  type StudioPaletteWorkspaceAction,
+  type StudioWorkspaceAttention,
+  type StudioWorkspaceHost,
+} from "@brains/plugins";
+export {
   assertStudioWorkspaceAdmin,
   studioAttentionItemSchema,
-  studioWorkspaceRegisterContract,
   studioWorkspaceRegistrationSchema,
-  studioWorkspaceUnregisterContract,
   studioOverviewContributionRegisterContract,
   studioOverviewContributionSchema,
   studioOverviewContributionUnregisterContract,

@@ -1,12 +1,15 @@
 import { describe, expect, it } from "bun:test";
 import {
   dashboardWidgetRegisterContract,
-  studioWorkspaceRegisterContract,
   type DashboardWidgetRegistration as WidgetRegistration,
   type ServicePluginContext,
   type StudioWorkspaceRegistration,
+  type StudioWorkspaceUnregistration,
 } from "@brains/plugins";
-import { createPluginHarness } from "@brains/plugins/test";
+import {
+  createPluginHarness,
+  recordStudioWorkspaces,
+} from "@brains/plugins/test";
 import { createUnifiedInboxPlugin } from "./unified-inbox-plugin";
 
 /** A widget as the bus carries it: with the plugin that registered it. */
@@ -28,7 +31,7 @@ async function installed(
     ReturnType<ReturnType<typeof createPluginHarness>["installPlugin"]>
   >["tools"];
   workspaces: StudioWorkspaceRegistration[];
-  unregistered: unknown[];
+  unregistered: StudioWorkspaceUnregistration[];
   widgets: DashboardWidgetRegistration[];
   checks: CheckDefinition[];
 }> {
@@ -37,31 +40,11 @@ async function installed(
     logContext: "unified-inbox-registration-test",
   });
   const shell = harness.getMockShell();
-  const workspaces: StudioWorkspaceRegistration[] = [];
-  const unregistered: unknown[] = [];
+  const { registered: workspaces, withdrawn: unregistered } =
+    recordStudioWorkspaces(shell, { host: options.hosts !== false });
   const widgets: DashboardWidgetRegistration[] = [];
   const checks: CheckDefinition[] = [];
   if (options.hosts !== false) {
-    shell
-      .getMessageBus()
-      .subscribe<StudioWorkspaceRegistration, { workspaceUrl: string }>(
-        studioWorkspaceRegisterContract.name,
-        async (message) => {
-          workspaces.push(message.payload);
-          return {
-            success: true,
-            data: {
-              workspaceUrl: `/studio/workspaces/${encodeURIComponent(message.payload.id)}`,
-            },
-          };
-        },
-      );
-    shell
-      .getMessageBus()
-      .subscribe("studio:unregister-workspace", async (message) => {
-        unregistered.push(message.payload);
-        return { success: true };
-      });
     shell
       .getMessageBus()
       .subscribe<DashboardWidgetRegistration>(
@@ -106,25 +89,6 @@ async function installed(
 }
 
 describe("the unified inbox package's registered surface", () => {
-  it("registers inbox_list for admins", async () => {
-    const { tools } = await installed();
-    expect(
-      tools.map((tool) => ({
-        name: tool.name,
-        visibility: tool.visibility,
-        sideEffects: tool.sideEffects,
-        input: Object.keys(tool.inputSchema).sort(),
-      })),
-    ).toEqual([
-      {
-        name: "inbox_list",
-        visibility: "admin",
-        sideEffects: "none",
-        input: ["facets", "limit", "sourceId", "urgency"],
-      },
-    ]);
-  });
-
   it("registers the Inbox workspace, its widget, its digest and its way in", async () => {
     const { harness, workspaces, widgets, checks } = await installed();
     expect(
@@ -229,11 +193,13 @@ describe("the unified inbox package's registered surface", () => {
     ]);
   });
 
-  it("registers no workspace, widget or way in without the hosts", async () => {
+  it("registers its workspace for the agent, but no widget or way in, without the hosts", async () => {
     const { harness, workspaces, widgets, checks } = await installed({
       hosts: false,
     });
-    expect(workspaces).toEqual([]);
+    expect(
+      workspaces.map(({ id, agent }) => ({ id, agent: agent !== undefined })),
+    ).toEqual([{ id: "unified-inbox:inbox", agent: true }]);
     expect(widgets).toEqual([]);
     expect(checks).toHaveLength(1);
     expect(
@@ -250,5 +216,24 @@ describe("the unified inbox package's registered surface", () => {
     expect(checks.map(({ id }) => id)).toEqual(["daily-digest"]);
     expect(workspaces).toEqual([]);
     expect(widgets).toEqual([]);
+  });
+
+  it("registers inbox_list for admins", async () => {
+    const { tools } = await installed();
+    expect(
+      tools.map((tool) => ({
+        name: tool.name,
+        visibility: tool.visibility,
+        sideEffects: tool.sideEffects,
+        input: Object.keys(tool.inputSchema).sort(),
+      })),
+    ).toEqual([
+      {
+        name: "inbox_list",
+        visibility: "admin",
+        sideEffects: "none",
+        input: ["facets", "limit", "sourceId", "urgency"],
+      },
+    ]);
   });
 });

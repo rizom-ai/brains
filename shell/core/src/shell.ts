@@ -43,6 +43,7 @@ import {
   type IInboxRegistry,
   type IOperationalHealthRegistry,
   type AccountSettingsRegistry,
+  type StudioWorkspaceRegistry,
   type AuthRegistry,
   type IRuntimeStateNamespace,
   type IRuntimeUploadsNamespace,
@@ -806,6 +807,10 @@ export class Shell implements IShell {
 
   public getAccountSettingsRegistry(): AccountSettingsRegistry {
     return this.services.accountSettingsRegistry;
+  }
+
+  public getStudioWorkspaceRegistry(): StudioWorkspaceRegistry {
+    return this.services.studioWorkspaceRegistry;
   }
 
   public getAuthRegistry(): AuthRegistry {

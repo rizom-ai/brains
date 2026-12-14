@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { createMockShell } from "@brains/plugins/test";
+import { createMockShell, recordStudioWorkspaces } from "@brains/plugins/test";
 import { createActionBoardPlugins } from "./board-plugins";
 
 describe("the action board", () => {
@@ -7,17 +7,7 @@ describe("the action board", () => {
     const shell = createMockShell();
     const plugins = createActionBoardPlugins();
     for (const plugin of plugins) await plugin.register(shell);
-    shell
-      .getMessageBus()
-      .subscribe<{ id: string }, { workspaceUrl: string }>(
-        "studio:register-workspace",
-        async () => ({
-          success: true,
-          data: {
-            workspaceUrl: "/studio/workspaces/action-board%3Aboard",
-          },
-        }),
-      );
+    recordStudioWorkspaces(shell);
     const followUps = shell.getInboxFollowUpRegistry();
     followUps.finalize();
     const contact = {

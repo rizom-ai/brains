@@ -78,6 +78,7 @@ import type {
   RegisterAccountSettingsInput,
 } from "../operator/account-settings-registry";
 import { createDeclarativeStudioWorkspaceRegistration } from "../operator/studio-workspace-runtime";
+import type { StudioWorkspaceRegistry } from "../operator/studio-workspace-registry";
 import {
   createDeclarativeDashboardWidgetRegistration,
   registerBuiltInDashboardWidget,
@@ -624,7 +625,9 @@ class DeclarativeServicePlugin<
             this.workspaceUrls.clear();
             break;
           }
-          this.workspaceUrls.set(binding.definition, result.workspaceUrl);
+          // Only a mounted Studio serves it at a URL.
+          if (result.workspaceUrl !== undefined)
+            this.workspaceUrls.set(binding.definition, result.workspaceUrl);
         } catch (error) {
           throw new Error(
             `Service "${this.publicId}" package "${this.packageName}" Studio workspace "${binding.definition.id}" host registration failed; correct the declaration or Studio configuration: ${getErrorMessage(error)}`,
@@ -1145,6 +1148,16 @@ class DeclarativeServicePlugin<
     } satisfies ServiceAccountSettingsRegistry);
   }
 
+  /** The brain's workspace registry, which Studio hosts; refused to any other package. */
+  private workspaceRegistryOf(): StudioWorkspaceRegistry {
+    if (this.id !== "studio") {
+      throw new Error(
+        `Service "${this.id}" cannot host the brain's workspaces: Studio does; register through studio`,
+      );
+    }
+    return this.getContext().studioWorkspaceRegistry;
+  }
+
   /** The brain's groupings, which Studio owns; refused to any other package. */
   private groupingsOf(): ServiceGroupings {
     if (this.id !== "studio") {
@@ -1300,6 +1313,7 @@ class DeclarativeServicePlugin<
           this.declarations.authAuthority ? this.authAuthorityOf() : undefined,
         accountSettings: () => this.classAccountSettingsOf(),
         groupings: () => this.groupingsOf(),
+        workspaceRegistry: () => this.workspaceRegistryOf(),
         claim: (type) => this.claimSystemType(type),
         runProjectionRule: async (
           ruleId,

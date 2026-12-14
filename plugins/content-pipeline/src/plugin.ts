@@ -133,31 +133,23 @@ function setUpContentPipeline(
     retryTracker,
   });
 
-  let studioRegistered = false;
   runtime.ready(async () => {
     await publicationQueueService.reconcile(
       providerRegistry.getRegisteredTypes(),
     );
-    const workspaceUrl = await registerStudioWorkspace(
-      runtime.studio,
-      context,
-      {
-        providerRegistry,
-        queueManager,
-        publicationQueueService,
-        retryTracker,
-        publishExecutor,
-      },
-    );
-    studioRegistered = workspaceUrl !== undefined;
+    await registerStudioWorkspace(runtime.studio, context, {
+      providerRegistry,
+      queueManager,
+      publicationQueueService,
+      retryTracker,
+      publishExecutor,
+    });
     await scheduler.start();
     logger.info("Content pipeline plugin started");
   });
   onCleanup(async () => {
-    if (studioRegistered) {
-      await runtime.studio.unregister("content-pipeline:publishing");
-      studioRegistered = false;
-    }
+    // Withdrawing a workspace that never registered changes nothing.
+    await runtime.studio.unregister("content-pipeline:publishing");
     await scheduler.stop();
   });
   return services;

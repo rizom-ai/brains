@@ -10,7 +10,7 @@ import {
 import { createMockShell } from "@brains/plugins/test";
 import { z } from "@brains/utils/zod";
 import { createEditorRoutes } from "../src/editor-routes";
-import { StudioWorkspaceRegistry } from "../src/workspace-registry";
+import { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { studioPlugin, studioContextOn } from "./studio-plugins";
 
 const schema = z.object({ title: z.string().optional() });

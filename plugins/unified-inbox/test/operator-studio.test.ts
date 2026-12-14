@@ -1,8 +1,7 @@
 import { toSdkError } from "@brains/contracts";
-import { createMockShell } from "@brains/plugins/test";
+import { createMockShell, recordStudioWorkspaces } from "@brains/plugins/test";
 import { describe, expect, it } from "bun:test";
 import {
-  studioWorkspaceRegisterContract,
   type StudioWorkspaceActor,
   type StudioWorkspaceRegistration,
   type InboxActor,
@@ -166,19 +165,9 @@ async function setup(options?: {
       visibility: "admin",
     });
   }
-  let workspace: StudioWorkspaceRegistration | undefined;
-  shell
-    .getMessageBus()
-    .subscribe<StudioWorkspaceRegistration, { workspaceUrl: string }>(
-      studioWorkspaceRegisterContract.name,
-      async (message) => {
-        workspace = message.payload;
-        return {
-          success: true,
-          data: { workspaceUrl: "/studio/workspaces/inbox" },
-        };
-      },
-    );
+  const { registered } = recordStudioWorkspaces(shell, {
+    host: () => "/studio/workspaces/inbox",
+  });
   let open = true;
   const actors: InboxActor[] = [];
   const detailActors: InboxActor[] = [];
@@ -267,6 +256,7 @@ async function setup(options?: {
       ({ id }) => id === "unified-inbox",
     )?.href,
   ).toBe("/studio/workspaces/inbox");
+  const [workspace] = registered;
   if (!workspace) throw new Error("Unified inbox workspace was not registered");
   return {
     workspace,

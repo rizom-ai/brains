@@ -1,8 +1,4 @@
-import {
-  defineBusContract,
-  type ActorRef,
-  type BusContract,
-} from "@brains/contracts";
+import type { ActorRef } from "@brains/contracts";
 import type { ContentVisibility } from "@brains/entity-service";
 import type { UserPermissionLevel } from "@brains/templates";
 import { z } from "@brains/utils/zod";
@@ -356,55 +352,16 @@ export type StudioWorkspaceRegistration = z.input<
   typeof studioWorkspaceRegistrationSchema
 >;
 
-type StudioWorkspaceRegistrationResultSchema = z.ZodObject<{
-  workspaceUrl: z.ZodString;
-}>;
-
-const studioWorkspaceRegistrationResultSchema: StudioWorkspaceRegistrationResultSchema =
-  z.object({ workspaceUrl: z.string() });
-
-export type StudioWorkspaceRegistrationResult = z.output<
-  typeof studioWorkspaceRegistrationResultSchema
->;
-
-type StudioWorkspaceUnregistrationSchema = z.ZodObject<{
-  pluginId: z.ZodString;
-  workspaceId: z.ZodOptional<z.ZodString>;
-}>;
-
-const studioWorkspaceUnregistrationSchema: StudioWorkspaceUnregistrationSchema =
-  z.object({
-    pluginId: z.string(),
-    workspaceId: z.string().optional(),
-  });
-
-export type StudioWorkspaceUnregistration = z.input<
-  typeof studioWorkspaceUnregistrationSchema
->;
-
 /**
- * Register a workspace with Studio, which owns it and answers with the
- * workspace's URL. Studio refuses the ids it reserves for its own workspaces.
+ * What registering a workspace answers: the URL Studio serves it at, when a
+ * Studio is mounted in this process.
  */
-export const studioWorkspaceRegisterContract: BusContract<
-  StudioWorkspaceRegistrationSchema,
-  StudioWorkspaceRegistrationResultSchema,
-  "request"
-> = defineBusContract({
-  channel: "studio:register-workspace",
-  request: studioWorkspaceRegistrationSchema,
-  response: studioWorkspaceRegistrationResultSchema,
-  delivery: "request",
-});
+export interface StudioWorkspaceRegistrationResult {
+  workspaceUrl?: string;
+}
 
-/** Withdraw one workspace, or every workspace, of a plugin from Studio. */
-export const studioWorkspaceUnregisterContract: BusContract<
-  StudioWorkspaceUnregistrationSchema,
-  z.ZodVoid,
-  "request"
-> = defineBusContract({
-  channel: "studio:unregister-workspace",
-  request: studioWorkspaceUnregistrationSchema,
-  response: z.void(),
-  delivery: "request",
-});
+/** One workspace, or every workspace, a plugin withdraws. */
+export interface StudioWorkspaceUnregistration {
+  pluginId: string;
+  workspaceId?: string | undefined;
+}

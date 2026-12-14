@@ -10,11 +10,11 @@ import {
   defineWorkspaceAction,
   instantiatePluginPackageDefinition,
   safeParseRuntimeStudioOperatorView,
-  studioWorkspaceRegisterContract,
   type Plugin,
   type StudioWorkspaceActor,
   type StudioWorkspaceRegistration,
 } from "../src";
+import { recordStudioWorkspaces } from "../src/test/record-studio-workspaces";
 
 type ServicePackage = Parameters<typeof instantiatePluginPackageDefinition>[0];
 
@@ -31,16 +31,9 @@ async function installWorkspace(
     logger: createSilentLogger("workspace-action-call"),
   }),
 ): Promise<InstalledWorkspace> {
-  const registrations: StudioWorkspaceRegistration[] = [];
-  shell
-    .getMessageBus()
-    .subscribe<StudioWorkspaceRegistration>(
-      studioWorkspaceRegisterContract.name,
-      (message) => {
-        registrations.push(message.payload);
-        return { success: true, data: { workspaceUrl: "/studio/reading" } };
-      },
-    );
+  const { registered: registrations } = recordStudioWorkspaces(shell, {
+    host: () => "/studio/reading",
+  });
   const [plugin] = instantiatePluginPackageDefinition(
     definition,
     {},

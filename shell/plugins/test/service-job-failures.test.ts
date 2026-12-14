@@ -12,11 +12,10 @@ import {
   defineTool,
   defineWorkspaceAction,
   instantiatePluginPackageDefinition,
-  studioWorkspaceRegisterContract,
   type StudioWorkspaceActor,
-  type StudioWorkspaceRegistration,
   type ToolContext,
 } from "../src";
+import { recordStudioWorkspaces } from "../src/test/record-studio-workspaces";
 
 const SECRET = "the private body of tide-1";
 
@@ -247,16 +246,9 @@ describe("an operator surface's job status", () => {
     serviceStatus: (id: string) => Promise<unknown>;
   }> {
     let captured: ServiceJobs | undefined;
-    const registrations: StudioWorkspaceRegistration[] = [];
-    shell
-      .getMessageBus()
-      .subscribe<StudioWorkspaceRegistration>(
-        studioWorkspaceRegisterContract.name,
-        (message) => {
-          registrations.push(message.payload);
-          return { success: true, data: { workspaceUrl: "/studio/s" } };
-        },
-      );
+    const { registered: registrations } = recordStudioWorkspaces(shell, {
+      host: () => "/studio/s",
+    });
     const definition = defineServicePlugin(
       { id: "planner", config: z.object({}) },
       {

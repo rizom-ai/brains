@@ -37,6 +37,7 @@ import type {
   OperationalHealthRegistry,
   PluginManager,
   RuntimeUploadRegistry,
+  StudioWorkspaceRegistry,
 } from "@brains/plugins";
 import type { RecurringCheckService } from "@brains/recurring-checks";
 import type { IRuntimeStateService } from "@brains/runtime-state";
@@ -109,6 +110,7 @@ export interface ShellServices {
   inboxFollowUpRegistry: InboxFollowUpRegistry;
   operationalHealthRegistry: OperationalHealthRegistry;
   accountSettingsRegistry: AccountSettingsRegistry;
+  studioWorkspaceRegistry: StudioWorkspaceRegistry;
   authRegistry: AuthRegistry;
   atprotoProjectionRegistry: AtprotoProjectionRegistry;
   agentService: IAgentService;
@@ -151,4 +153,5 @@ export interface ShellDependencies {
   inboxFollowUpRegistry?: InboxFollowUpRegistry;
   operationalHealthRegistry?: OperationalHealthRegistry;
   accountSettingsRegistry?: AccountSettingsRegistry;
+  studioWorkspaceRegistry?: StudioWorkspaceRegistry;
 }

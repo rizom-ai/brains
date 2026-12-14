@@ -12,6 +12,7 @@ import {
 import {
   createMockShell,
   createServicePluginContext,
+  recordStudioWorkspaces,
 } from "@brains/plugins/test";
 import { createSilentLogger, createTestDirectory } from "@brains/test-utils";
 import {
@@ -131,23 +132,12 @@ export async function brain(
     });
   }
 
-  let registration: StudioWorkspaceRegistration | undefined;
+  const { registered } = recordStudioWorkspaces(shell);
   const context = createServicePluginContext(shell, "opportunity-agenda");
-  context.messaging.subscribe<
-    StudioWorkspaceRegistration,
-    { workspaceUrl: string }
-  >("studio:register-workspace", async (message) => {
-    registration = message.payload;
-    return {
-      success: true,
-      data: {
-        workspaceUrl: "/studio/workspaces/opportunity-agenda%3Aopportunities",
-      },
-    };
-  });
   await registerOpportunityAgenda(agendaContextFor(context), {
     now: () => NOW,
   });
+  const registration = registered.at(-1);
   if (!registration) throw new Error("The agenda was not registered");
   return {
     service,

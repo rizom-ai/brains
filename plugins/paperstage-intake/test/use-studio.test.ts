@@ -2,10 +2,10 @@ import { afterEach, describe, expect, it } from "bun:test";
 import {
   createPluginHarness,
   type PluginTestHarness,
+  recordStudioWorkspaces,
 } from "@brains/plugins/test";
 import {
   instantiatePluginPackageDefinition,
-  studioWorkspaceRegisterContract,
   type Plugin,
   type StudioWorkspaceActor,
   type StudioWorkspaceRegistration,
@@ -61,16 +61,9 @@ async function studio(): Promise<{
   });
   harnesses.push(harness);
   const shell = harness.getMockShell();
-  const workspaces: StudioWorkspaceRegistration[] = [];
-  shell
-    .getMessageBus()
-    .subscribe<StudioWorkspaceRegistration>(
-      studioWorkspaceRegisterContract.name,
-      (message) => {
-        workspaces.push(message.payload);
-        return { success: true, data: { workspaceUrl: "/studio/use" } };
-      },
-    );
+  const { registered: workspaces } = recordStudioWorkspaces(shell, {
+    host: () => "/studio/use",
+  });
   const plugins = instantiatePluginPackageDefinition(
     paperstageUsePackage,
     {},

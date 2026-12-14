@@ -68,6 +68,7 @@ export function registerShellSystemCapabilities(
       getCapacity,
       searchBudget: searchBudgetFor(services.aiService.getConfig().model),
       analytics,
+      studioWorkspaces: services.studioWorkspaceRegistry,
       permissionService: services.permissionService,
       pageUrlOf,
     },

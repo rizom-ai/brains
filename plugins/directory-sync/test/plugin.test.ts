@@ -5,7 +5,11 @@ import {
   createDirectorySyncPlugin,
   type DirectorySyncPlugin,
 } from "./directory-sync-plugins";
-import { createPluginHarness, expectSuccess } from "@brains/plugins/test";
+import {
+  createPluginHarness,
+  expectSuccess,
+  recordStudioWorkspaces,
+} from "@brains/plugins/test";
 import type { PluginCapabilities } from "@brains/plugins/test";
 import type { StudioWorkspaceRegistration } from "@brains/plugins";
 import { baseEntitySchema } from "@brains/plugins/test";
@@ -25,23 +29,16 @@ describe("DirectorySyncPlugin", () => {
   let plugin: DirectorySyncPlugin;
   let capabilities: PluginCapabilities;
   let syncPath: string;
-  let workspaceRegistration: StudioWorkspaceRegistration | undefined;
+  let workspaces: StudioWorkspaceRegistration[];
 
   beforeEach(async () => {
     syncPath = mkdtempSync(join(tmpdir(), "test-directory-sync-"));
 
     harness = createPluginHarness<DirectorySyncPlugin>({ dataDir: syncPath });
-    workspaceRegistration = undefined;
-    harness.subscribe<StudioWorkspaceRegistration, { workspaceUrl: string }>(
-      "studio:register-workspace",
-      async (message) => {
-        workspaceRegistration = message.payload;
-        return {
-          success: true,
-          data: { workspaceUrl: "/studio/workspaces/sync" },
-        };
-      },
-    );
+    ({ registered: workspaces } = recordStudioWorkspaces(
+      harness.getMockShell(),
+      { host: () => "/studio/workspaces/sync" },
+    ));
 
     const entityRegistry = harness.getEntityRegistry();
     entityRegistry.registerEntityType(
@@ -100,7 +97,7 @@ describe("DirectorySyncPlugin", () => {
     });
 
     it("should register the optional Studio Sync workspace", () => {
-      expect(workspaceRegistration).toMatchObject({
+      expect(workspaces.at(-1)).toMatchObject({
         id: "directory-sync:sync",
         pluginId: "directory-sync",
         label: "Content sync",

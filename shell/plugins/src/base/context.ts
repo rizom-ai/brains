@@ -17,6 +17,7 @@ import type { IRecurringChecksNamespace } from "@brains/recurring-checks";
 import type { IRuntimeStateNamespace } from "@brains/runtime-state";
 import type { IAttachmentsNamespace } from "../service/attachment-registry";
 import type { AccountSettingsRegistry } from "../operator/account-settings-registry";
+import type { StudioWorkspaceRegistry } from "../operator/studio-workspace-registry";
 import type { IAuthNamespace } from "../contracts/auth";
 import type { ISealingNamespace } from "../contracts/sealing";
 import type { AtprotoProjectionRegistry } from "@brains/atproto-contracts";
@@ -213,6 +214,12 @@ export interface BasePluginContext {
   /** Studio workspace contribution */
   readonly studio: IStudioNamespace;
 
+  /**
+   * The brain's Studio workspaces, as Studio hosts and reads them. Other
+   * plugins register theirs through `studio`.
+   */
+  readonly studioWorkspaceRegistry: StudioWorkspaceRegistry;
+
   // ============================================================================
   // Job Queue (monitoring + scoped write)
   // ============================================================================
@@ -374,10 +381,11 @@ export function createBasePluginContext(
       (channel) => shell.getMessageBus().hasHandlers?.(channel) ?? false,
     ),
     studio: createStudioNamespace(
-      messaging,
+      shell.getStudioWorkspaceRegistry(),
       pluginId,
-      (channel) => shell.getMessageBus().hasHandlers?.(channel) ?? false,
+      executionOnly,
     ),
+    studioWorkspaceRegistry: shell.getStudioWorkspaceRegistry(),
 
     jobs: createJobsNamespace(shell, pluginId),
     jobAuthority: createJobAuthorityNamespace(shell, pluginId),

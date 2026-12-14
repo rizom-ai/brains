@@ -419,7 +419,6 @@ export interface DirectorySyncWorkspaceProviderOptions {
 /** Optional Studio provider. directory-sync owns data and actions; Studio owns rendering. */
 export class DirectorySyncWorkspaceProvider {
   private readonly options: DirectorySyncWorkspaceProviderOptions;
-  private registered = false;
 
   constructor(options: DirectorySyncWorkspaceProviderOptions) {
     this.options = options;
@@ -533,17 +532,13 @@ export class DirectorySyncWorkspaceProvider {
           ],
         }),
     });
-    const workspaceUrl = await studio.register(registration);
-    this.registered = workspaceUrl !== undefined;
-    return workspaceUrl;
+    return studio.register(registration);
   }
 
   async unregisterStudioWorkspace(): Promise<void> {
-    if (!this.registered) return;
     await this.options.context.runtime.studio.unregister(
       `${this.options.context.pluginId}:sync`,
     );
-    this.registered = false;
   }
 
   private toSafeGitStatus(

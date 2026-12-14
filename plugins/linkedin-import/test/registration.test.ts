@@ -3,6 +3,7 @@ import type { Plugin, PluginCapabilities } from "@brains/plugins";
 import {
   createMockShell,
   type MockShell,
+  recordStudioWorkspaces,
   registerAll,
 } from "@brains/plugins/test";
 import { createLinkedInImportPlugins } from "./linkedin-plugins";
@@ -29,21 +30,9 @@ async function installed(
   workspaces: Record<string, unknown>[];
 }> {
   const shell = createMockShell();
-  const workspaces: Record<string, unknown>[] = [];
-  shell
-    .getMessageBus()
-    .subscribe<Record<string, unknown>, { workspaceUrl: string }>(
-      "studio:register-workspace",
-      async ({ payload }) => {
-        workspaces.push({
-          id: payload["id"],
-          label: payload["label"],
-          permission: payload["permission"],
-          pluginId: payload["pluginId"],
-        });
-        return { success: true, data: { workspaceUrl: "/studio/linkedin" } };
-      },
-    );
+  const { registered } = recordStudioWorkspaces(shell, {
+    host: () => "/studio/linkedin",
+  });
   // Never reaches LinkedIn: nothing here starts a connection.
   const plugins = createLinkedInImportPlugins(config, {
     fetch: async () => {
@@ -52,6 +41,12 @@ async function installed(
   });
   const capabilities = await registerAll(shell, plugins, options);
   for (const plugin of plugins) await plugin.finalizeRegistration?.();
+  const workspaces = registered.map(({ id, label, permission, pluginId }) => ({
+    id,
+    label,
+    permission,
+    pluginId,
+  }));
   return { shell, plugins, capabilities, workspaces };
 }
 

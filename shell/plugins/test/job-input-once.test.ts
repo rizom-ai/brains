@@ -12,11 +12,10 @@ import {
   defineTool,
   defineWorkspaceAction,
   instantiatePluginPackageDefinition,
-  studioWorkspaceRegisterContract,
   type Plugin,
-  type StudioWorkspaceRegistration,
   type ToolContext,
 } from "../src";
+import { recordStudioWorkspaces } from "../src/test/record-studio-workspaces";
 
 // The caller writes the schema's input; the handler is handed its output.
 const postpone = defineJob({
@@ -88,16 +87,9 @@ describe("a job's input", () => {
         permissionLevel: "admin",
       })),
     });
-    const registrations: StudioWorkspaceRegistration[] = [];
-    shell
-      .getMessageBus()
-      .subscribe<StudioWorkspaceRegistration>(
-        studioWorkspaceRegisterContract.name,
-        (message) => {
-          registrations.push(message.payload);
-          return { success: true, data: { workspaceUrl: "/studio/planner" } };
-        },
-      );
+    const { registered: registrations } = recordStudioWorkspaces(shell, {
+      host: () => "/studio/planner",
+    });
     const service = install(
       defineServicePlugin(
         { id: "planner", config: z.object({}) },

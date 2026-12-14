@@ -4,7 +4,7 @@ import { describe, expect, it } from "bun:test";
 import type { StudioWorkspaceActor, WebRouteDefinition } from "@brains/plugins";
 
 import { createEditorRoutes } from "../src/editor-routes";
-import { StudioWorkspaceRegistry } from "../src/workspace-registry";
+import { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { studioContextOn } from "./studio-plugins";
 
 const principal: AuthPrincipal = {

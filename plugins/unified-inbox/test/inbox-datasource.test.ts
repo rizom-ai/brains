@@ -1,14 +1,15 @@
 import { describe, expect, it } from "bun:test";
 import {
   dashboardWidgetRegisterContract,
-  studioWorkspaceRegisterContract,
   InboxRegistry,
-  type StudioWorkspaceRegistration,
   type DashboardWidgetRegistration,
   type InboxItem,
   type ServicePluginContext,
 } from "@brains/plugins";
-import { createPluginHarness } from "@brains/plugins/test";
+import {
+  createPluginHarness,
+  recordStudioWorkspaces,
+} from "@brains/plugins/test";
 import { InboxDataSource, inboxProjectionSchema } from "../src";
 import { createUnifiedInboxPlugin } from "./unified-inbox-plugin";
 
@@ -174,18 +175,13 @@ describe("InboxDataSource", () => {
     let check:
       | Parameters<ServicePluginContext["recurringChecks"]["register"]>[0]
       | undefined;
-    shell
-      .getMessageBus()
-      .subscribe<StudioWorkspaceRegistration, { workspaceUrl: string }>(
-        studioWorkspaceRegisterContract.name,
-        async () => {
-          events.push("workspace");
-          return {
-            success: true,
-            data: { workspaceUrl: "/studio/workspaces/inbox" },
-          };
-        },
-      );
+    recordStudioWorkspaces(shell, { host: () => "/studio/workspaces/inbox" });
+    const workspaces = shell.getStudioWorkspaceRegistry();
+    const register = workspaces.register.bind(workspaces);
+    workspaces.register = (input): ReturnType<typeof register> => {
+      events.push("workspace");
+      return register(input);
+    };
     shell
       .getMessageBus()
       .subscribe<DashboardWidgetRegistration>(
@@ -284,15 +280,7 @@ describe("InboxDataSource", () => {
     });
     const shell = harness.getMockShell();
     let widget: DashboardWidgetRegistration | undefined;
-    shell
-      .getMessageBus()
-      .subscribe<StudioWorkspaceRegistration, { workspaceUrl: string }>(
-        studioWorkspaceRegisterContract.name,
-        async () => ({
-          success: true,
-          data: { workspaceUrl: "https://evil.test/inbox" },
-        }),
-      );
+    recordStudioWorkspaces(shell, { host: () => "https://evil.test/inbox" });
     shell
       .getMessageBus()
       .subscribe<DashboardWidgetRegistration>(

@@ -2,7 +2,8 @@
 
 ## Status
 
-**In progress.** Phase 1 is being built on the `workspace-agent-tools` branch.
+**In progress.** Phase 1 is on the `workspace-agent-tools` branch. Phase 2 is on
+`workspace-registry-shell`, stacked on it.
 
 ## Problem
 
@@ -158,17 +159,28 @@ anchor-only check would see a non-anchor after confirmation.
 Phase 1 is done when, on a test app, chat closes several Inbox items in one confirmed run
 through their source's own action, and the remaining Inbox reads back without them.
 
-### Phase 2: the registry in the shell
+### Phase 2: the registry in the shell (stacked branch)
 
-The Inbox is part of `core`, but Studio is part of `web`. A headless, core-only brain
-therefore has no workspace registry and no `workspace_read`, and `inbox_list` is its only
-Inbox reader. Removing `inbox_list` now would take that away.
+The Inbox is part of `core`, but Studio was part of `web`, so a core-only brain had no
+workspace registry and no `workspace_read`. Done on `workspace-registry-shell`:
 
-The registry moves into the shell, and Studio becomes one consumer of it beside the agent:
+- `StudioWorkspaceRegistry` lives in `shell/plugins`. The shell creates one per brain
+  (`getStudioWorkspaceRegistry()`), and an unloaded plugin's workspaces are withdrawn.
+- `context.studio` registers into it directly, in every serving process and never in a
+  job worker. The `studio:register-workspace` and `studio:unregister-workspace` bus
+  contracts are gone.
+- Studio mounts as the registry's host (`mountHost`). It supplies the workspace URLs and
+  keeps its own ids (Account, Chat, Home, History). A registration answers a URL only while
+  Studio is mounted. Studio reads the registry through `runtime.workspaceRegistry()`, which
+  any other package is refused.
+- `workspace_read` and `workspace_run` are shell system tools.
+- `packages/brain-cli/test/core-workspace-read.test.ts` boots a core-only brain and reads
+  its Inbox through `workspace_read`.
+- `inbox_list` stays. The tools serve a signed-in person only, and an MCP stdio client acts
+  for no account, so on a headless brain it is still the stdio operator's Inbox reader.
 
-- declared workspaces register in every serving process, Studio or not;
-- `workspace_read` and `workspace_run` move with the registry;
-- `inbox_list` is removed once every brain has `workspace_read`.
+Open: whether a caller with no account, such as the stdio operator, may read and run
+workspaces, and as whom. `inbox_list` goes once that is settled.
 
 ### Phase 3: retire per-plugin copies
 

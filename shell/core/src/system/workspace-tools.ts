@@ -1,21 +1,21 @@
 import { toSdkError } from "@brains/contracts";
+import { permissionToVisibilityScope } from "@brains/entity-service";
 import {
   createConfirmationGate,
-  permissionToVisibilityScope,
   type ConfirmationGate,
-  type StudioWorkspaceActor,
-  type StudioWorkspaceAgentAction,
-  type StudioWorkspaceAgentSurface,
   type Tool,
   type ToolContext,
   type ToolResponse,
-} from "@brains/sdk/internal/service-runtime";
-import type { UserPermissionLevel } from "@brains/sdk/interfaces";
-import { z } from "@brains/utils/zod";
+} from "@brains/mcp-service";
 import type {
   StoredStudioWorkspace,
+  StudioWorkspaceActor,
+  StudioWorkspaceAgentAction,
+  StudioWorkspaceAgentSurface,
   StudioWorkspaceRegistry,
-} from "./workspace-registry";
+} from "@brains/plugins";
+import type { UserPermissionLevel } from "@brains/templates";
+import { z } from "@brains/utils/zod";
 
 /** The most data one read hands the agent, as JSON text. */
 const MAX_READ_CHARACTERS = 100_000;
@@ -120,6 +120,23 @@ export function createWorkspaceAgentTools(
     inputSchema: readInputShape,
     visibility: "trusted",
     sideEffects: "none",
+    outputSchema: z.union([
+      z.object({
+        workspaces: z.array(
+          z.object({
+            id: z.string(),
+            label: z.string(),
+            section: z.string(),
+            actions: z.array(z.string()),
+          }),
+        ),
+      }),
+      z.looseObject({
+        workspace: z.object({ id: z.string(), label: z.string() }),
+        actions: z.array(z.looseObject({ name: z.string() })),
+        data: z.unknown(),
+      }),
+    ]),
     handler: async (rawInput, context): Promise<ToolResponse> => {
       const actor = agentActorOf(context);
       if (!actor) return refusedCaller();
@@ -185,6 +202,12 @@ export function createWorkspaceAgentTools(
     inputSchema: runInputShape,
     visibility: "trusted",
     sideEffects: "writes",
+    outputSchema: z.object({
+      done: z.number(),
+      skipped: z.number(),
+      failed: z.number(),
+      results: z.array(z.looseObject({ item: z.number(), status: z.string() })),
+    }),
     handler: async (rawInput, context): Promise<ToolResponse> => {
       const actor = agentActorOf(context);
       if (!actor) return refusedCaller();

@@ -2,6 +2,8 @@ import { describe, expect, it } from "bun:test";
 import {
   createServicePluginContext,
   createMockShell,
+  recordStudioWorkspaces,
+  type RecordedStudioWorkspaces,
   type ServicePluginContext,
 } from "@brains/plugins/test";
 import type {
@@ -51,8 +53,13 @@ function daysAgo(days: number): string {
   return new Date(NOW.getTime() - days * 86_400_000).toISOString();
 }
 
+/** What each brain's Studio recorded, by the board's context. */
+const studios = new WeakMap<ServicePluginContext, RecordedStudioWorkspaces>();
+
 async function brain(cards: Card[]): Promise<ServicePluginContext> {
-  const context = createServicePluginContext(createMockShell(), "action-board");
+  const shell = createMockShell();
+  const context = createServicePluginContext(shell, "action-board");
+  studios.set(context, recordStudioWorkspaces(shell));
   context.entities.register("action-item", actionItemSchema, adapter);
   for (const card of cards) {
     const metadata: ActionItemMetadata = {
@@ -84,22 +91,12 @@ async function brain(cards: Card[]): Promise<ServicePluginContext> {
 async function registered(
   context: ServicePluginContext,
 ): Promise<StudioWorkspaceRegistration> {
-  let registration: StudioWorkspaceRegistration | undefined;
-  context.messaging.subscribe<
-    StudioWorkspaceRegistration,
-    { workspaceUrl: string }
-  >("studio:register-workspace", async (message) => {
-    registration = message.payload;
-    return {
-      success: true,
-      data: { workspaceUrl: "/studio/workspaces/action-board%3Aboard" },
-    };
-  });
   await registerBoardWorkspace(boardContextFor(context), {
     now: () => NOW,
     visibility: "shared",
     members: async () => MEMBERS,
   });
+  const registration = studios.get(context)?.registered.at(-1);
   if (!registration) throw new Error("Board was not registered");
   return registration;
 }

@@ -126,6 +126,43 @@ describe("Plugin resource acquisition", () => {
     expect(seen).toEqual([{ entityId: "peer" }, { entityId: "local" }]);
   });
 
+  it("withdraws a plugin's Studio workspaces and mount when its scope closes", async () => {
+    const shell = createMockShell();
+    const scope = new PluginResourceScope();
+    const scoped = createPluginScopedShell(shell, scope);
+    const registry = scoped.getStudioWorkspaceRegistry();
+    registry.mountHost({
+      pluginId: "studio",
+      workspaceUrl: (id) => `/studio/workspaces/${id}`,
+      reservedIds: [],
+    });
+    registry.register({
+      id: "studio:overview",
+      pluginId: "studio",
+      label: "Home",
+      rendererName: "DeclarativeOperatorWorkspace",
+      priority: 0,
+      accessHandler: () => true,
+      dataProvider: async () => ({}),
+    });
+    shell.getStudioWorkspaceRegistry().register({
+      id: "fixture:tasks",
+      pluginId: "fixture",
+      label: "Tasks",
+      rendererName: "DeclarativeOperatorWorkspace",
+      priority: 10,
+      accessHandler: () => true,
+      dataProvider: async () => ({}),
+    });
+
+    await scope.close();
+
+    const shared = shell.getStudioWorkspaceRegistry();
+    expect(shared.get("studio:overview")).toBeUndefined();
+    expect(shared.get("fixture:tasks")).toBeDefined();
+    expect(shared.workspaceUrlOf("fixture:tasks")).toBeUndefined();
+  });
+
   it("owns a successful acquisition and releases it once", async () => {
     const scope = new PluginResourceScope();
     const resource = { id: "owned" };

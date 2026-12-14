@@ -1,10 +1,8 @@
-import { createMockShell } from "@brains/plugins/test";
+import { createMockShell, recordStudioWorkspaces } from "@brains/plugins/test";
 import {
   DECLARATIVE_DASHBOARD_WIDGET_RENDERER,
   instantiatePluginPackageDefinition,
-  studioWorkspaceRegisterContract,
   type StudioWorkspaceActor,
-  type StudioWorkspaceRegistration,
 } from "@brains/plugins";
 import {
   StudioOverviewRegistry,
@@ -13,7 +11,6 @@ import {
 } from "../../plugins/studio/src/overview-workspace";
 import { composeStudioHome } from "../../plugins/studio/src/home";
 import type { StudioHome } from "../../plugins/studio/src/home-contract";
-import { StudioWorkspaceRegistry } from "../../plugins/studio/src/workspace-registry";
 import { studioContextOn } from "../../plugins/studio/test/studio-plugins";
 import unifiedInboxPackage from "../../plugins/unified-inbox/src";
 
@@ -124,7 +121,8 @@ export async function createWorkViewFixtures(
     });
   }
   const context = await studioContextOn(shell);
-  const workspaces = new StudioWorkspaceRegistry();
+  // Home reads what each workspace says needs the person, as Studio does.
+  const workspaces = shell.getStudioWorkspaceRegistry();
   const history = createStudioHistoryWorkspace({ context, registry });
   const inboxSources = shell.getInboxRegistry();
   const closed = new Set<string>();
@@ -173,19 +171,9 @@ export async function createWorkViewFixtures(
   });
   inboxSources.finalize();
   shell.getInboxFollowUpRegistry().finalize();
-  let inbox: StudioWorkspaceRegistration | undefined;
-  shell
-    .getMessageBus()
-    .subscribe<StudioWorkspaceRegistration, { workspaceUrl: string }>(
-      studioWorkspaceRegisterContract.name,
-      async (message) => {
-        inbox = message.payload;
-        return {
-          success: true,
-          data: { workspaceUrl: "/studio/workspaces/unified-inbox%3Ainbox" },
-        };
-      },
-    );
+  const { registered } = recordStudioWorkspaces(shell, {
+    host: () => "/studio/workspaces/unified-inbox%3Ainbox",
+  });
   // The unified inbox as the canonical brain composes it.
   const [unifiedInbox] = instantiatePluginPackageDefinition(
     unifiedInboxPackage,
@@ -196,10 +184,8 @@ export async function createWorkViewFixtures(
   if (!unifiedInbox) throw new Error("The unified inbox installs no plugin");
   await unifiedInbox.register(shell);
   await unifiedInbox.finalizeRegistration?.();
-  const workspace = inbox;
+  const workspace = registered.find(({ id }) => id === "unified-inbox:inbox");
   if (!workspace) throw new Error("Inbox fixture did not register");
-  // Home reads what each workspace says needs the person, as Studio does.
-  workspaces.register(workspace);
   const home = createStudioHomeWorkspace({ context, registry, workspaces });
   const entries = state === "empty" ? [] : homeEntries(now);
   return {

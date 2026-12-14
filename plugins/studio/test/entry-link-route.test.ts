@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { entryLinkResolveContract } from "@brains/contracts";
 import { createMockShell } from "@brains/plugins/test";
 import { createEditorRoutes } from "../src/editor-routes";
-import { StudioWorkspaceRegistry } from "../src/workspace-registry";
+import { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { studioContextOn } from "./studio-plugins";
 
 // Following a link to another brain's entry from Studio's editor: the page

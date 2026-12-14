@@ -690,7 +690,7 @@ describe("declarative service definitions", () => {
     ).toThrow("must be positive");
   });
 
-  it("does not bind operator declarations when their hosts are absent", async () => {
+  it("binds Studio workspaces without a Studio, but not dashboard widgets without a Dashboard", async () => {
     const widget = defineDashboardWidget({
       id: "library",
       title: "Library",
@@ -742,6 +742,7 @@ describe("declarative service definitions", () => {
         },
       }),
     ).resolves.toBeUndefined();
-    expect(studioFactories).toBe(0);
+    // Workspaces are the shell's: they register for the agent, Studio or not.
+    expect(studioFactories).toBe(1);
   });
 });

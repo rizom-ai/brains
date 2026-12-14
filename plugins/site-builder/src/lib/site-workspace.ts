@@ -480,7 +480,6 @@ const CHANGE_CANDIDATES_PER_TYPE = 20;
 
 export class SiteWorkspaceProvider {
   private readonly options: SiteWorkspaceProviderOptions;
-  private registered = false;
 
   constructor(options: SiteWorkspaceProviderOptions) {
     this.options = options;
@@ -607,14 +606,10 @@ export class SiteWorkspaceProvider {
           ],
         }),
     });
-    const workspaceUrl = await studio.register(registration);
-    this.registered = workspaceUrl !== undefined;
-    return workspaceUrl;
+    return studio.register(registration);
   }
 
   async unregisterStudioWorkspace(): Promise<void> {
-    if (!this.registered) return;
     await this.options.studio.unregister(`site-builder:${siteWorkspace.id}`);
-    this.registered = false;
   }
 }

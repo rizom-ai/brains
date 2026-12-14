@@ -4,7 +4,7 @@ import type {
   LoadedContribution,
   OverviewActivity,
 } from "./overview-workspace";
-import type { StudioWorkspaceAttention } from "./workspace-registry";
+import type { StudioWorkspaceAttention } from "@brains/sdk/internal/service-runtime";
 
 /*
  * Home answers three questions in order: what needs me, what was I in the

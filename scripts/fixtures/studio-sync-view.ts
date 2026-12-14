@@ -1,8 +1,7 @@
-import { createMockShell } from "@brains/plugins/test";
+import { createMockShell, recordStudioWorkspaces } from "@brains/plugins/test";
 import {
   createServicePluginContext,
   type StudioWorkspaceActor,
-  type StudioWorkspaceRegistration,
 } from "@brains/plugins";
 import { directorySyncConfigSchema } from "../../plugins/directory-sync/src/types";
 import { DirectorySyncOperationStatusService } from "../../plugins/directory-sync/src/lib/directory-sync-operation-status";
@@ -18,10 +17,11 @@ import { fixtureStudio } from "./studio-delivery-views";
 export async function createSyncViewFixture(
   state?: StudioStudyState,
 ): Promise<() => Promise<unknown>> {
-  const classContext = createServicePluginContext(
-    createMockShell(),
-    "directory-sync",
-  );
+  const shell = createMockShell();
+  const { registered } = recordStudioWorkspaces(shell, {
+    host: () => "/studio/workspaces/directory-sync:sync",
+  });
+  const classContext = createServicePluginContext(shell, "directory-sync");
   // Studio as directory-sync reaches it on its service runtime.
   const context = Object.assign(classContext, {
     runtime: { studio: fixtureStudio(classContext) },
@@ -34,17 +34,6 @@ export async function createSyncViewFixture(
     visibilityScope: "restricted",
     isAnchor: false,
   };
-  let registration: StudioWorkspaceRegistration | undefined;
-  context.messaging.subscribe<
-    StudioWorkspaceRegistration,
-    { workspaceUrl: string }
-  >("studio:register-workspace", async (message) => {
-    registration = message.payload;
-    return {
-      success: true,
-      data: { workspaceUrl: "/studio/workspaces/directory-sync:sync" },
-    };
-  });
   class FixtureSyncProvider extends DirectorySyncWorkspaceProvider {
     override async getSnapshot(): Promise<DirectorySyncWorkspaceSnapshot> {
       const snapshot: DirectorySyncWorkspaceSnapshot = {
@@ -180,6 +169,7 @@ export async function createSyncViewFixture(
     ),
   }).registerStudioWorkspace();
   return async () => {
+    const [registration] = registered;
     if (!registration)
       throw new Error("Missing Content sync fixture workspace");
     return registration.dataProvider(actor);
