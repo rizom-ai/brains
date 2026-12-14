@@ -21,7 +21,6 @@ export {
   stageFamily,
   inkPixel,
   type PaperstageFamily,
-  STAGE_FONTS,
   CUTOUT_SETS,
   cutoutArt,
   cutoutImages,
@@ -152,3 +151,9 @@ export {
   type BrowserUseKind,
 } from "./use-beacon";
 export { EMBED_PATH, embedAddresses, embeddableMarkdown } from "./embed";
+export {
+  STAGE_FONTS,
+  STAGE_FONT_FAMILIES,
+  STAGE_FONT_SHEETS,
+  stageFontPreloads,
+} from "./stage-fonts";

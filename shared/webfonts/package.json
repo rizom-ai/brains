@@ -1,0 +1,28 @@
+{
+  "name": "@brains/webfonts",
+  "license": "AGPL-3.0-only",
+  "version": "0.2.0-alpha.1007",
+  "description": "The webfonts a brain serves from its own site, so a visitor's browser asks no font host",
+  "dependencies": {
+    "@brains/utils": "workspace:*"
+  },
+  "devDependencies": {
+    "@brains/eslint-config": "workspace:*",
+    "@brains/typescript-config": "workspace:*",
+    "@rizom/theme-default": "workspace:*",
+    "bun-types": "^1.4.0",
+    "eslint": "^10.5.0",
+    "typescript": "^7.0.2"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "private": true,
+  "scripts": {
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --max-warnings 0 --fix",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "type": "module"
+}

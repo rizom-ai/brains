@@ -1,6 +1,7 @@
 import type { JSX } from "react";
-import { CUTOUT_SETS, STAGE_FONTS, renderPaperstage } from "paperstage";
+import { CUTOUT_SETS, renderPaperstage } from "paperstage";
 import { z } from "@brains/utils/zod";
+import { STAGE_FONTS, stageFontPreloads } from "./stage-fonts";
 import { pieceArt, piecePalette } from "./piece-art";
 
 /** The stage a paperstage states, if it states one. */
@@ -127,6 +128,17 @@ export function PaperstageDetail(props: unknown): JSX.Element {
   return (
     <>
       {fonts && <link rel="stylesheet" href={fonts} />}
+      {stage &&
+        stageFontPreloads(stage).map((href) => (
+          <link
+            key={href}
+            rel="preload"
+            href={href}
+            as="font"
+            type="font/woff2"
+            crossOrigin=""
+          />
+        ))}
       <div
         style={{ display: "contents" }}
         dangerouslySetInnerHTML={{

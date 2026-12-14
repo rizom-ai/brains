@@ -18,11 +18,12 @@ const brandTokens: string = RIZOM_BRAND_CSS.replaceAll(
   ":root",
 );
 
-/** Strip the generic base's fonts; this theme owns its font requests.
+/** Strip the generic base's fonts, its Google Fonts imports or the faces it
+ * serves from the brain's own /fonts; this theme owns its font requests.
  * The console fixture harness uses the same expression to omit remote fonts.
  * scripts/build.ts also serializes it into the published module. */
 export const FONT_IMPORT_RE: RegExp =
-  /^@import url\("https:\/\/fonts\.googleapis\.com[^"]*"\);\r?\n?/gm;
+  /^(?:@import url\("https:\/\/fonts\.googleapis\.com[^"]*"\);|@font-face \{[^}]*url\("\/fonts\/[^}]*\})\r?\n?/gm;
 
 /**
  * Independently dressed Paperstage content keeps its existing default stage.

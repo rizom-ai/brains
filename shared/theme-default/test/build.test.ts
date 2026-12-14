@@ -55,7 +55,9 @@ describe("the rizom stage", () => {
       '.paperstage[data-stage="rizom"] {',
     );
     expect(src.paperstageStageCSS).not.toContain(":not([data-stage])");
-    expect(src.paperstageStageCSS).toContain("family=IBM+Plex+Sans");
+    expect(src.paperstageStageCSS).toContain(
+      'src: url("/fonts/ibm-plex-sans.woff2")',
+    );
     expect(src.paperstageStageCSS).toContain('--ps-font-heading: "Fraunces"');
     expect(src.default).toContain(src.paperstageStageCSS);
   });

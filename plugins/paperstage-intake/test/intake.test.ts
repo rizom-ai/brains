@@ -218,7 +218,9 @@ describe("pasting a paperstage", () => {
       /<optgroup label="Flat"><option value="flat">Flat<\/option><option value="site">/,
     );
     expect(EDITOR_SCRIPT).toContain("data-stage-pick");
-    expect(EDITOR_SCRIPT).toContain("fonts.googleapis.com");
+    // A stage's typefaces come from the site, never a font host.
+    expect(EDITOR_SCRIPT).toContain("/fonts/stage-riso.css");
+    expect(EDITOR_SCRIPT).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
   });
 
   it("offers papers to play on, and writes the choice into the outline", async () => {

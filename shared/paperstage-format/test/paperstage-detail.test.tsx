@@ -107,13 +107,19 @@ describe("the paperstage page in a brain", () => {
         stage: "riso",
       }),
     );
+    // From the site itself, its two families preloaded for the first screen.
     expect(riso).toContain(
-      '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque',
+      '<link rel="stylesheet" href="/fonts/stage-riso.css"/>',
     );
+    expect(riso).toContain(
+      '<link rel="preload" href="/fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin=""/>',
+    );
+    expect(riso).toContain('href="/fonts/space-grotesk.woff2"');
+    expect(riso).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
     const paper = renderToStaticMarkup(
       PaperstageDetail({ title: "T", model: parsePaperstage(BODY) }),
     );
-    expect(paper).not.toContain("fonts.googleapis.com");
+    expect(paper).not.toContain("/fonts/");
   });
 
   it("shows a notice instead of a broken page when its data does not fit", () => {

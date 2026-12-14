@@ -1,3 +1,4 @@
+import { readWebfontFiles } from "@brains/webfonts";
 import { faviconIco } from "./favicon-ico";
 import { installableSite } from "./installable-site";
 import type { SectionDefinition, SiteMetadata } from "@brains/site-composition";
@@ -146,9 +147,11 @@ export async function prepareSiteBuild(
       })
     : undefined;
   const staticAssets = { ...siteAssets, ...installable?.staticAssets };
-  // Files the build draws: /favicon.ico for every site, and an installable
+  // Files the build writes beside the pages: the brain's webfonts, so no
+  // page asks a font host, /favicon.ico for every site, and an installable
   // site's PNG icons.
   const generatedAssets = {
+    ...(await readWebfontFiles()),
     ...(await faviconIco(siteAssets, Object.keys(publicAssets))),
     ...installable?.generatedAssets,
   };
