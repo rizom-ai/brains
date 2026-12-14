@@ -1,3 +1,5 @@
+import { PASTE_MAX_LENGTH } from "./state";
+
 /**
  * The editor's draft and its Make, as the editor's script runs them:
  *
@@ -37,4 +39,23 @@ export const DRAFT_LOGIC: string = String.raw`
     };
   };
   const writeFailTo = (fromStarter, typed) => (fromStarter && !typed ? "starter" : "drawer");
+`;
+
+/**
+ * An outline's length, as the editor's script reads it: counted near the
+ * limit a paperstage holds, and past it said by how much, so Make is held
+ * back here rather than refused by the server. A long outline plays after
+ * a longer pause in typing.
+ */
+export const LENGTH_LOGIC: string = String.raw`
+  const LENGTH_MAX = ${PASTE_MAX_LENGTH};
+  const LENGTH_NEAR = Math.round(LENGTH_MAX * 0.9);
+  const counted = (n) => n.toLocaleString("en-US");
+  const lengthSay = (length) =>
+    length > LENGTH_MAX
+      ? { over: true, say: counted(length) + " of " + counted(LENGTH_MAX) + " characters: shorten it by " + counted(length - LENGTH_MAX) + " to make it" }
+      : length >= LENGTH_NEAR
+        ? { over: false, say: counted(length) + " of " + counted(LENGTH_MAX) + " characters" }
+        : { over: false, say: "" };
+  const playDelay = (length) => Math.min(1500, Math.max(250, Math.round(length / 50)));
 `;

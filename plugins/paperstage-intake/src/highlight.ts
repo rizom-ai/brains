@@ -109,18 +109,27 @@ function highlight(value) {
 `;
 
 /**
- * Binds the mirror to the outline: painted on every input and every time
- * the outline plays (which every programmatic edit does), scrolled with it.
+ * Binds the mirror to the outline: painted once a frame after input, and
+ * every time the outline plays (which every programmatic edit does),
+ * scrolled with it. Painting in the input event itself would lay a long
+ * outline out on every keystroke; while the stage directions are hidden the
+ * words' own mirror is the one shown, and this one waits.
  */
 export const HIGHLIGHT_SCRIPT: string = `
   const mirror = form.querySelector("[data-mirror]");
+  let paintFrame = 0;
   const paint = () => {
-    if (!mirror) return;
+    if (paintFrame) cancelAnimationFrame(paintFrame);
+    paintFrame = 0;
+    if (!mirror || wordsOn) return;
     mirror.innerHTML = highlight(text.value);
     mirror.scrollTop = text.scrollTop;
   };
+  const paintSoon = () => {
+    if (!paintFrame) paintFrame = requestAnimationFrame(paint);
+  };
   if (mirror) {
-    text.addEventListener("input", paint);
+    text.addEventListener("input", paintSoon);
     text.addEventListener("scroll", () => {
       mirror.scrollTop = text.scrollTop;
     });
