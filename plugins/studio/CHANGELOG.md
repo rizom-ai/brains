@@ -1,5 +1,19 @@
 # @brains/studio
 
+## 0.2.0-alpha.1013
+
+### Patch Changes
+
+- [#1472](https://github.com/rizom-ai/brains/pull/1472) [`a1107a0`](https://github.com/rizom-ai/brains/commit/a1107a0b7fbb1ff9f70f9c654732113c8a589f16) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let admins enable and pause delegated topic discovery, public FAQ capture and shared space memory in Studio. Both scheduling and job execution respect the saved setting without uninstalling capabilities or changing access to content.
+- Updated dependencies [[`a1107a0`](https://github.com/rizom-ai/brains/commit/a1107a0b7fbb1ff9f70f9c654732113c8a589f16)]:
+  - @brains/sdk@0.2.0-alpha.1013
+  - @brains/contracts@0.2.0-alpha.1013
+  - @brains/operator-view-react@0.2.0-alpha.1013
+  - @brains/document@0.2.0-alpha.1013
+  - @brains/app-ui-react@0.2.0-alpha.1013
+  - @brains/console-theme@0.2.0-alpha.1013
+  - @brains/utils@0.2.0-alpha.1013
+
 ## 0.2.0-alpha.1012
 
 ### Patch Changes

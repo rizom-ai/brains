@@ -1,5 +1,16 @@
 # @brains/auth-service
 
+## 0.2.0-alpha.1013
+
+### Patch Changes
+
+- Updated dependencies [[`a1107a0`](https://github.com/rizom-ai/brains/commit/a1107a0b7fbb1ff9f70f9c654732113c8a589f16)]:
+  - @brains/plugins@0.2.0-alpha.1013
+  - @brains/contracts@0.2.0-alpha.1013
+  - @brains/notifications@0.2.0-alpha.1013
+  - @brains/db@0.2.0-alpha.1013
+  - @brains/utils@0.2.0-alpha.1013
+
 ## 0.2.0-alpha.1012
 
 ### Patch Changes

@@ -1,5 +1,20 @@
 # @brains/storyfold-intake
 
+## 0.2.0-alpha.1013
+
+### Patch Changes
+
+- [#1473](https://github.com/rizom-ai/brains/pull/1473) [`4d8305e`](https://github.com/rizom-ai/brains/commit/4d8305e0e95c15f8637eeb4746ff80956e6fea43) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage's editor stays responsive with a long outline: its colored mirrors are painted once a frame instead of inside every input event, which laid the whole outline out twice per change (a 50,000-character paste froze the tab for seconds), and a long outline plays after a longer pause in typing. Near the 60,000-character limit a count shows beside the outline; past it the count says by how much, and Make says so in the editor instead of posting and being refused.
+- Updated dependencies [[`a1107a0`](https://github.com/rizom-ai/brains/commit/a1107a0b7fbb1ff9f70f9c654732113c8a589f16)]:
+  - @brains/sdk@0.2.0-alpha.1013
+  - @brains/contracts@0.2.0-alpha.1013
+  - @brains/forms@0.2.0-alpha.1013
+  - @rizom/brain-ui@0.2.0-alpha.1013
+  - @brains/paperstage-format@0.2.0-alpha.1013
+  - @brains/site-composition@0.2.0-alpha.1013
+  - @brains/assets@0.2.0-alpha.1013
+  - @brains/utils@0.2.0-alpha.1013
+
 ## 0.2.0-alpha.1012
 
 ### Patch Changes
