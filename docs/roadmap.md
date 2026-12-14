@@ -74,6 +74,7 @@ Plans:
 - [linkedin-publishing-connection.md](./plans/linkedin-publishing-connection.md) — the Anchor connects LinkedIn for publishing from Studio instead of a 60-day token in Bitwarden; the brain uses the stored token without a restart, warns before it expires, and renews in one click.
 - [paperstage.md](./plans/paperstage.md) — presentations in layers: a `paperstage` entity in markdown whose screens keep their place, turn over and hold detail behind them, shown in presenting or reading mode; anyone can paste markdown on a brain's site and get a link to a paperstage, and a brain owner's paperstages are written from their own notes.
 - [public-spend-budget.md](./plans/public-spend-budget.md) — one budget for every model call a brain makes for other people (public Ask, Paperstage drawing, writing and answers), set and watched in Studio instead of in `brain.yaml`.
+- [domain-actions.md](./plans/domain-actions.md) — the agent works through each plugin's own reads and actions, as typed tools named for the plugin, instead of reading Studio's pages through `workspace_read` and `workspace_run`; the Inbox moves first.
 
 ### 2. The collective posture
 

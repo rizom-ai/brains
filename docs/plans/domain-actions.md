@@ -1,0 +1,179 @@
+# Plan: The agent works through a plugin's own reads and actions
+
+## Status
+
+**Proposed.** Nothing is built. It replaces `workspace_read` and `workspace_run` as the
+agent's way into a plugin's work.
+
+## Problem
+
+The brain's agent reaches a plugin's work through Studio's pages. `workspace_read` and
+`workspace_run` take a workspace id, read the page's loader with `reading: "agent"` and
+run the page's actions. A workspace is a page: a navigation entry with a label and a
+section, a loader that feeds a view, and buttons. The agent inherits each of those:
+
+- **Page ids.** The agent is told about the Inbox and the Board, but `workspace_read`
+  takes `unified-inbox:inbox`, which it learns only from a listing call. On yeehaa.io,
+  asked for the Inbox, it sent `Inbox`. In four runs on `alpha.1015`, two answered, one
+  reported both of its calls as rejected, and one made no call and reported a failure.
+  The Board's instructions name its id (`action-board:board`); the Inbox's do not.
+- **Page data.** The agent reads the page's state: the query echo, pagination and each
+  entry's Studio follow-ups, which were over half of each Inbox entry until #1475. The
+  loader takes a `reading` flag to serve both audiences.
+- **Buttons.** To act on an Inbox item the agent calls `run-inbox-action` and echoes back
+  a capability object, `{ id, label, confirmation: "prepared" }`.
+- **Two routes for one act.** `directory-sync` has the `sync` tool and the `sync-now`
+  action; `site-builder` has `build` and `build-preview`/`build-production`;
+  `content-pipeline` has `publishing_manage` and seven actions.
+- **The eval passes on failure.** `list-inbox.yaml` checks only that `workspace_read` was
+  called, so a read refused as `Unknown workspace` passes.
+
+Underneath, an action is not tied to its page. A workspace action is declared with
+`defineWorkspaceAction` (typed input and output, permission, confirmation, `prepare`),
+bound with the plugin's own binding context, and only registered by being passed into
+`workspace.bind`. The Inbox's domain layer is its source registry: each source offers
+`list()` and `act(itemId, actionId, actor)`.
+
+Plain service tools (`defineTool`) are not the answer either: `execute` is handed its
+input and a signal, not the caller, so it cannot run as the operator or prepare a
+confirmation from current state.
+
+## Goal
+
+A plugin declares each read and action once, in its own terms. The shell registers them
+with the brain; the agent gets them as typed tools named for the plugin; Studio
+pages compose the same reads and actions for their views. Permission, lifecycle and
+confirmation hold the same way on both routes.
+
+## Design
+
+### Contracts
+
+- `defineAction` is `defineWorkspaceAction` lifted out of the workspace: name, input,
+  output, permission, confirmation (static or prepared), `destructive`, bound with the
+  plugin's binding context, run as the caller. The Studio-only fields (`label`,
+  `palette`, `catalog`, `launch`) move to the workspace's reference to the action.
+- `defineRead` is new: name, input schema, output schema, permission, and a `load` that
+  runs as the caller. Its output is the plugin's data, not a view's.
+- A plugin registers its bound reads and actions in a new `operations` hook, beside
+  `studioWorkspaces`. A workspace binds by reference: its page `load` may call a read and
+  add what only the page needs (selected detail, follow-ups); its buttons reference
+  actions.
+- An action that only Studio runs, such as one that launches the browser or returns a
+  credential, stays a workspace action and is never registered for the agent. That
+  replaces `agent: false`.
+- A workspace's `lifecycle` (states and the steps its actions take) and its permission
+  floor move with its actions to the plugin's registration, so a step the entry's state
+  does not allow is refused on both routes.
+
+### Agent tools
+
+Per plugin, the shell builds at most two tools from what it registered:
+
+- `<plugin id>_list`: its read, with the read's input schema.
+- `<plugin id>_act`: its actions, with an input discriminated on `action` and one to 50
+  items, so a batch gets one confirmation as `workspace_run` gives it today.
+
+Names follow the service-tool convention, as `site-builder_build-site` does. Each tool is
+offered only at its read's or action's permission. The Inbox's are `unified-inbox_list`
+and `unified-inbox_act`; their descriptions name the Inbox.
+
+### Read flow
+
+```
+unified-inbox_list(sourceId?, urgency?, facets?, offset?, limit?)
+├─ caller below the read's permission → tool not offered
+├─ input fails the read's schema → invalid_input with the issues
+├─ a source fails → listed in errors; the others still answer
+└─ ok → { summary, sources, items[ {sourceId, itemId, title, summary,
+          urgency, receivedAt, actions[ {id, label, confirms} ]} ], total }
+          no original mail text, no Studio follow-ups
+```
+
+### Act flow
+
+```
+unified-inbox_act(action, items[1..50])                         unconfirmed call
+├─ caller below the action's permission → tool not offered
+├─ an item fails the input schema, or its source does not offer the action
+│     → refuse the batch, naming the item and why; nothing runs
+├─ prepared action → prepare each item: summary + revision
+└─ needsConfirmation: "<action> · N items?", one preview line per item
+
+confirmed replay
+├─ gate token missing or mismatched → error, nothing runs
+└─ for each item, in order:
+   ├─ prepared → prepare again; revision differs → "changed since you
+   │     confirmed", skipped
+   ├─ execute through the source's own act(), as the caller
+   ├─ fails → item failed with its public message; continue
+   └─ answer: done/skipped/failed counts and per-item results
+```
+
+### What goes
+
+Once every plugin has moved:
+
+- `workspace_read` and `workspace_run`;
+- the `agent` surface on workspace registrations and `reading: "agent"`;
+- `agent: false` on actions;
+- the Board's workspace-id line in its plugin instructions, and the open-workspace list in
+  the unknown-workspace error (#1458).
+
+## Phases
+
+Each phase ships on its own, with its tests and eval. Until a plugin moves, its
+workspace stays reachable through `workspace_read` and `workspace_run`.
+
+### Phase 1: the Inbox read
+
+- `defineRead` and the `operations` hook; the shell builds `<plugin id>_list`.
+- The Inbox declares its read; its Studio page `load` calls it and adds the selected
+  detail and follow-ups.
+- The Inbox leaves `workspace_read`'s list.
+- `list-inbox.yaml` expects `unified-inbox_list` and passes only when the reply names an item
+  seeded in the eval's brain; the headless app seeds one if it has none.
+
+Done when, on yeehaa.io, "What's in my Inbox?" answers from `unified-inbox_list` in ten of ten
+new conversations.
+
+### Phase 2: acting on Inbox items
+
+- `defineAction`; the shell builds `<plugin id>_act` with the batch and prepared
+  confirmation of the act flow.
+- The Inbox's source actions run through `unified-inbox_act`; its Studio buttons reference the
+  same action. The Inbox leaves `workspace_run`.
+- An eval closes two Inbox items in one confirmed run, and a read afterwards lists
+  neither.
+
+### Phase 3: the Board
+
+`action-board_list` and `action-board_act` cover reading cards and members and the Board's eight
+actions. Its instructions lose the workspace id; the action-item evals expect the new
+tools. Runs on 42, rizom-board and rizom-team.
+
+### Phase 4: the opportunity agenda
+
+Its read and its actions; one that launches the browser stays in Studio.
+
+### Phases 5 to 7: one route per act
+
+One phase each for `directory-sync`, `site-builder` and `content-pipeline`. The existing
+tool and the workspace action become one declared action; the duplicate goes.
+
+### Phase 8 onward: the remaining workspaces
+
+One phase each, in this order: `public-spend`, `admin` (people, invitations, audit,
+peers), `matrix-server`, `linkedin-import`, `linkedin-publishing`, `paperstage`,
+`web-chat` guest monitor, conversation memory. Each declares which of its actions the
+agent gets; the rest stay workspace actions.
+
+### Last phase: retire the workspace tools
+
+Remove what "What goes" lists, once no workspace has an agent surface left.
+
+## Non-goals
+
+- Changing what Studio draws or how its pages are addressed.
+- Running launch or browser-session actions from chat.
+- A second store or cache: every read goes through the plugin's own service.
