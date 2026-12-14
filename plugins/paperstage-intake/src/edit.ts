@@ -252,6 +252,11 @@ export class PaperstageEditing {
     return person ? (await this.runtime.claimedBy(person)).includes(id) : false;
   }
 
+  /** Whether this browser is signed in. */
+  async signedIn(request: Request): Promise<boolean> {
+    return (await this.sessions.personOf(request)) !== undefined;
+  }
+
   /** The paperstages claimed with the signed-in email; undefined when no one is signed in. */
   async mine(
     request: Request,
