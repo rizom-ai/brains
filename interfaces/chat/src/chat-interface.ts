@@ -250,6 +250,7 @@ export function createChatInterface(
           const app = createChatSdkApp({
             userName: config.userName,
             discord: adapter,
+            ownerDiscordWarning: (message): void => logger.warn(message),
             slack: undefined,
             matrix: undefined,
             gatewayLoop: listener,
@@ -595,12 +596,17 @@ export function createChatInterface(
         },
         healthCheck: async (): Promise<DaemonHealth> => {
           const healthy =
+            state.discord.ready &&
             (!hasStaticApp || state.chatAppRunning) &&
             (!discordEnabled || state.gatewayLoop.isRunning()) &&
             (!slackSocketEnabled || state.slackSocketLoop.isRunning());
           return {
             status: healthy ? "healthy" : "error",
-            message: healthy ? "Chat SDK app running" : "Chat SDK app stopped",
+            message: !healthy
+              ? "Chat SDK app stopped"
+              : hasStaticApp || state.discord.app
+                ? "Chat SDK app running"
+                : "Chat ready for configuration",
             lastCheck: new Date(),
           };
         },

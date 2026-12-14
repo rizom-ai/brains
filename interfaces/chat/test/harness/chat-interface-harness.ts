@@ -455,6 +455,11 @@ void mock.module("chat", () => ({
 }));
 
 void mock.module("@chat-adapter/discord", () => ({
+  DiscordAdapter: class {
+    constructor(config: DiscordAdapterFactoryConfig) {
+      Object.assign(this, createDiscordAdapterMock(config));
+    }
+  },
   createDiscordAdapter: createDiscordAdapterMock,
 }));
 

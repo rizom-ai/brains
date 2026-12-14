@@ -101,6 +101,15 @@ export class DiscordConnection {
         : undefined;
   }
 
+  /** Daemon readiness, not proof of Discord authentication or delivery. */
+  get ready(): boolean {
+    return (
+      this.running &&
+      !this.failed &&
+      (!this.session || this.session.listener.isRunning())
+    );
+  }
+
   get app(): ChatSdkApp | undefined {
     return this.session?.app;
   }

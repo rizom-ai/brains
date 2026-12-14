@@ -61,6 +61,12 @@ function DiscordForm({
     },
   );
   const editable = view.management === "owner";
+  if (editable && !window.isSecureContext)
+    return (
+      <p className={css("", styles.intro)}>
+        Open Studio over HTTPS or on localhost to manage the bot securely.
+      </p>
+    );
   if (!editable && !connected)
     return (
       <p className={css("", styles.intro)}>
@@ -274,6 +280,8 @@ export default function StudioConnections(): ReactElement {
     try {
       const response = await api.fetch(DISCORD_CONNECTION_PATH, {
         method: "POST",
+        redirect: "error",
+        mode: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(input),
       });
