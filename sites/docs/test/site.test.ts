@@ -6,6 +6,7 @@ import { RIZOM_BRAND_ASSETS } from "@brains/brand-rizom";
 import site from "../src";
 import { DocsHomeDoors, DocsHomeHero, docsHomeSections } from "../src/home";
 import { docsHomeContent } from "../src/home/content";
+import { startingDirectory } from "../src/reader";
 
 const docsQuery = { entityType: "doc", query: { limit: 100 } };
 
@@ -62,16 +63,22 @@ describe("@rizom/site-docs", () => {
     ]);
   });
 
-  test("the docs index keeps the hero, the guides band and the sections", () => {
+  test("the directory leads into references before the optional guide band", () => {
     expect(route("docs")?.sections).toEqual([
-      { id: "docs-hero", template: "docs:doc-home-hero", dataQuery: docsQuery },
+      { id: "header", template: "docs:doc-home-header", dataQuery: docsQuery },
+      {
+        id: "directory",
+        template: "reader:directory",
+        content: startingDirectory,
+      },
+      { id: "docs", template: "docs:doc-home-sections", dataQuery: docsQuery },
       {
         id: "guides",
         template: "guides:guide-band",
         dataQuery: { entityType: "guide", query: { limit: 100 } },
       },
-      { id: "docs", template: "docs:doc-home-sections", dataQuery: docsQuery },
     ]);
+    expect(startingDirectory.startHref).toBe("/docs/getting-started");
   });
 
   test("ships the handbook and a matching icon without a runtime dependency on the private kit", () => {
@@ -79,7 +86,7 @@ describe("@rizom/site-docs", () => {
       RIZOM_BRAND_ASSETS.favicon,
     );
     expect(site.themeOverride).toContain(".docs-opening");
-    expect(site.themeOverride).toContain(":not(pre) > code, th, td");
+    expect(site.themeOverride).toContain(":not(pre) > code");
     expect(site.themeOverride).toContain(".ds-main .agent-list");
     expect(site.themeOverride).toContain("--ds-bar-height");
     expect(site.themeOverride).toContain(
@@ -209,6 +216,7 @@ describe("DocsHomeDoors", () => {
   test("gives each door its title and first step", () => {
     expect(html).toContain(">Run a brain</h3>");
     expect(html).toContain("brain init my-brain --recipe personal");
+    expect(html).toMatch(/cd my-brain.*bun install.*bunx brain start/s);
   });
 
   test("sets the code a step names in code", () => {

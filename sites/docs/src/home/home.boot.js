@@ -76,16 +76,69 @@
     document
       .querySelectorAll(".docs-article__body :is(h2,h3,h4,h5,h6):not([id])")
       .forEach(function (heading) {
-        var slug = heading.textContent
+        var words = heading.textContent
           .trim()
           .toLowerCase()
-          .replace(/[^\p{L}\p{N}\p{M}_\s-]/gu, "")
-          .replace(/\s+/g, "-");
+          .replace(/[^\p{L}\p{N}\p{M}_\s-]/gu, "");
+        var slug = words.replace(/\s+/g, "-");
         if (!slug) return;
         var id = slug;
         var suffix = 0;
         while (document.getElementById(id)) id = slug + "-" + ++suffix;
         heading.id = id;
+        // Repository links replace spaces individually: `add` / `remove`
+        // is #add--remove there but #add-remove in the handbook.
+        var fragment = words.replace(/\s/g, "-");
+        if (fragment !== slug && !document.getElementById(fragment)) {
+          var anchor = document.createElement("span");
+          anchor.id = fragment;
+          heading.prepend(anchor);
+        }
+      });
+  }
+
+  // Keep the native table and header associations. Where columns no longer
+  // fit, repeat each heading visually next to its value, not for speech.
+  // Matrices of short marks are useful side by side, even on a phone.
+  function labelTables() {
+    document
+      .querySelectorAll(".docs-article__body table, .guide-prose table")
+      .forEach(function (table) {
+        var wrap = document.createElement("div");
+        wrap.className = "ds-table";
+        table.before(wrap);
+        wrap.appendChild(table);
+        var headers = table.querySelectorAll("thead > tr:only-child > th");
+        var rows = Array.from(table.querySelectorAll("tbody > tr"));
+        if (
+          headers.length < 2 ||
+          table.querySelector("[rowspan], [colspan], table") ||
+          rows.some(function (row) {
+            return row.children.length !== headers.length;
+          })
+        )
+          return;
+        if (
+          headers.length > 2 &&
+          rows.every(function (row) {
+            return Array.from(row.children)
+              .slice(1)
+              .every(function (cell) {
+                return cell.textContent.trim().length <= 1;
+              });
+          })
+        )
+          return;
+        wrap.dataset.columns = headers.length;
+        rows.forEach(function (row) {
+          headers.forEach(function (header, i) {
+            var label = document.createElement("span");
+            label.className = "ds-cell-label";
+            label.setAttribute("aria-hidden", "true");
+            label.textContent = header.textContent;
+            row.children[i].prepend(label);
+          });
+        });
       });
   }
 
@@ -95,12 +148,21 @@
     // Preserve any tabindex the author set. A font swap can change scrollWidth
     // without changing the width that ResizeObserver sees.
     var blocks = document.querySelectorAll(
-      ".docs-article__body pre:not([tabindex]), .guide-prose pre:not([tabindex])",
+      ".docs-article__body pre:not([tabindex]), .guide-prose pre:not([tabindex]), .ds-table",
     );
     function measure() {
       if (site && bar)
         site.style.setProperty("--ds-bar-height", bar.offsetHeight + "px");
+      if (!blocks.length) return;
+      var rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
       blocks.forEach(function (block) {
+        var columns = Number(block.dataset.columns);
+        if (columns) {
+          block.firstElementChild.classList.toggle(
+            "ds-rows",
+            block.clientWidth < (columns === 2 ? 31 : 48) * rem,
+          );
+        }
         if (block.scrollWidth > block.clientWidth) block.tabIndex = 0;
         else block.removeAttribute("tabindex");
       });
@@ -153,8 +215,134 @@
     wide.addEventListener("change", pair);
   }
 
+  // Both filters work from the links on this page. No separate index,
+  // requests, or duplicate list to keep in sync with the authored content.
+  function filterList(field, rows, onChange) {
+    if (!field || !rows.length) return;
+    var input = field.querySelector("input");
+    var clear = field.querySelector("button");
+    var status = field.querySelector("[role=status]");
+    var entries = rows.map(function (row) {
+      return { row: row, text: row.textContent.toLowerCase() };
+    });
+    function update() {
+      var query = input.value.trim().toLowerCase();
+      var terms = query.split(/\s+/);
+      var found = 0;
+      entries.forEach(function (entry) {
+        entry.row.hidden = !terms.every(function (term) {
+          return entry.text.includes(term);
+        });
+        if (!entry.row.hidden) found++;
+      });
+      clear.hidden = !input.value;
+      status.textContent = !found
+        ? status.dataset.empty
+        : query
+          ? found + " / " + rows.length
+          : "";
+      if (onChange) onChange(!!query);
+    }
+    input.addEventListener("input", update);
+    input.addEventListener("keydown", function (event) {
+      if (event.key !== "Enter" || event.isComposing || !input.value.trim())
+        return;
+      var first = rows.find(function (row) {
+        return !row.hidden;
+      });
+      if (first) {
+        event.preventDefault();
+        (first.matches("a") ? first : first.querySelector("a")).click();
+      }
+    });
+    clear.addEventListener("click", function () {
+      input.value = "";
+      update();
+      input.focus();
+    });
+    field.hidden = false;
+    update();
+    return update;
+  }
+
+  function directory() {
+    var field = document.querySelector(".ds-directory .ds-filter");
+    if (!field) return;
+    var groups = document.querySelectorAll("#sections article, .guide-home");
+    var rows = document.querySelectorAll(
+      "#sections article > ol > li, .guide-home .guide-card",
+    );
+    var main = field.closest("main");
+    var update = filterList(field, Array.from(rows), function (active) {
+      main.classList.toggle("is-filtering", active);
+      groups.forEach(function (group) {
+        group.hidden = !group.querySelector(
+          "li:not([hidden]), .guide-card:not([hidden])",
+        );
+      });
+    });
+    // A browser may restore the field after initial layout on Back.
+    if (update) window.addEventListener("pageshow", update);
+  }
+
+  function contents() {
+    var menu = document.getElementById("ds-contents");
+    if (!menu || !menu.showPopover) return;
+    var targets = document.querySelectorAll(
+      ".docs-article__body :is(h2,h3)[id], .guide-stage[id]",
+    );
+    if (!targets.length) return;
+    var list = menu.querySelector("ol");
+    targets.forEach(function (target) {
+      var row = document.createElement("li");
+      var link = document.createElement("a");
+      link.href = "#" + target.id;
+      link.textContent = target.matches(".guide-stage")
+        ? target.querySelector("h3").textContent
+        : target.textContent;
+      if (target.tagName === "H3") row.className = "ds-subheading";
+      row.appendChild(link);
+      list.appendChild(row);
+    });
+    var update =
+      targets.length > 9 &&
+      filterList(menu.querySelector(".ds-filter"), Array.from(list.children));
+    menu.addEventListener("beforetoggle", function (event) {
+      if (event.newState !== "open") return;
+      if (update) {
+        menu.querySelector("input").value = "";
+        update();
+      }
+      var current = -1;
+      targets.forEach(function (target, i) {
+        if (target.getBoundingClientRect().top <= window.innerHeight * 0.35)
+          current = i;
+      });
+      list.querySelectorAll("a").forEach(function (link, i) {
+        if (i === current) link.setAttribute("aria-current", "location");
+        else link.removeAttribute("aria-current");
+      });
+    });
+    menu.addEventListener("toggle", function (event) {
+      if (event.newState !== "open") return;
+      var current = list.querySelector("[aria-current]");
+      if (current)
+        current.scrollIntoView({ block: "nearest", behavior: "instant" });
+      else menu.scrollTop = 0;
+    });
+    menu.addEventListener("click", function (event) {
+      if (event.target.closest("a") && menu.matches(":popover-open"))
+        menu.hidePopover();
+    });
+    menu.hidden = false;
+    document.querySelector(".ds-contents-toggle").hidden = false;
+  }
+
   function init() {
     linkHeadings();
+    directory();
+    contents();
+    labelTables();
     measureHandbook();
     placeStages();
     var brain = document.getElementById("docs-home-brain");
