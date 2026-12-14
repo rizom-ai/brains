@@ -93,6 +93,8 @@ describe("ChatInterface webhook routes", () => {
     ).toEqual([
       "POST /api/webhooks/chat/discord",
       "POST /api/webhooks/chat/slack",
+      "GET /api/connections/discord",
+      "POST /api/connections/discord",
     ]);
   });
 });

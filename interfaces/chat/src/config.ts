@@ -34,20 +34,21 @@ type DiscordChatAdapterConfigSchema = z.ZodObject<{
   captureUrlEmoji: z.ZodDefault<z.ZodString>;
 }>;
 
-const discordAdapterConfigSchema: DiscordChatAdapterConfigSchema = z.object({
-  botToken: z.string().min(1).describe("Discord bot token"),
-  publicKey: z.string().min(1).describe("Discord application public key"),
-  applicationId: z.string().min(1).describe("Discord application ID"),
-  mentionRoleIds: z.array(z.string()).default([]),
-  allowedChannels: z.array(z.string()).default([]),
-  requireMention: z.boolean().default(true),
-  allowDMs: z.boolean().default(true),
-  showTypingIndicator: z.boolean().default(true),
-  useThreads: z.boolean().default(true),
-  captureUrls: z.boolean().default(false),
-  blockedUrlDomains: z.array(z.string()).default(blockedUrlDomainsDefault),
-  captureUrlEmoji: z.string().default("🔖"),
-});
+export const discordAdapterConfigSchema: DiscordChatAdapterConfigSchema =
+  z.object({
+    botToken: z.string().min(1).describe("Discord bot token"),
+    publicKey: z.string().min(1).describe("Discord application public key"),
+    applicationId: z.string().min(1).describe("Discord application ID"),
+    mentionRoleIds: z.array(z.string()).default([]),
+    allowedChannels: z.array(z.string()).default([]),
+    requireMention: z.boolean().default(true),
+    allowDMs: z.boolean().default(true),
+    showTypingIndicator: z.boolean().default(true),
+    useThreads: z.boolean().default(true),
+    captureUrls: z.boolean().default(false),
+    blockedUrlDomains: z.array(z.string()).default(blockedUrlDomainsDefault),
+    captureUrlEmoji: z.string().default("🔖"),
+  });
 
 export type DiscordChatAdapterConfig = z.output<
   typeof discordAdapterConfigSchema
@@ -141,6 +142,7 @@ export type MatrixChatAdapterConfig = z.output<
 >;
 
 type ChatConfigSchema = z.ZodObject<{
+  ownerDiscord: z.ZodDefault<z.ZodBoolean>;
   userName: z.ZodDefault<z.ZodString>;
   adapters: z.ZodDefault<
     z.ZodObject<{
@@ -155,6 +157,12 @@ type ChatConfigSchema = z.ZodObject<{
 
 export const chatConfigSchema: ChatConfigSchema = z
   .object({
+    ownerDiscord: z
+      .boolean()
+      .default(false)
+      .describe(
+        "Delegate Discord to Studio admins when no deployment adapter is configured",
+      ),
     userName: z.string().default("brain"),
     adapters: z
       .object({
@@ -175,6 +183,7 @@ export const chatConfigSchema: ChatConfigSchema = z
     // 404. Marked missing, the resolver skips the interface, which is what a
     // brain with no chat credentials wants.
     if (
+      !config.ownerDiscord &&
       !config.adapters.discord &&
       !config.adapters.slack &&
       !config.adapters.matrix

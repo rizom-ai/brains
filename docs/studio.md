@@ -107,6 +107,7 @@ Brain holds the brain's own records and settings, grouped by what they are for:
 
 Pages in Brain:
 
+- **Connections** (Admin, with the chat interface): [connect Discord](./interface-setup.md#studio-managed-bot), check the bot and channels, or change mentions, direct messages, threads and link capture. This is a shared connection, not a personal linked identity. Deployment-managed settings are read-only.
 - **Content sync** (Admin): the state of directory sync and git, recorded issues, and **Sync now**.
 - **Administration** (Admin), with three tabs:
   - **People**: everyone with access, their role, connected channels and status, and the brain's relationships with peer brains.
