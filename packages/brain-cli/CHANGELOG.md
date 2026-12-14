@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1006
+
+### Patch Changes
+
+- [#1455](https://github.com/rizom-ai/brains/pull/1455) [`8bb4781`](https://github.com/rizom-ai/brains/commit/8bb4781a2fa446651c2febb7065a431cb7e2ac9b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Flush pending Markdown exports on graceful shutdown and let people choose note visibility on Studio Home. New instances pin the CLI version. Global installs can build the starter site without a local Tailwind install, Studio links to the local site and preview during development, and the professional homepage no longer needs a call to action. Background actions that report acceptance no longer claim the work is complete.
+
 ## 0.2.0-alpha.1005
 
 ### Patch Changes

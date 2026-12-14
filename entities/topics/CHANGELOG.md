@@ -1,5 +1,17 @@
 # @brains/topics
 
+## 0.2.0-alpha.1006
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.1006
+  - @brains/sdk@0.2.0-alpha.1006
+  - @brains/atproto-contracts@0.2.0-alpha.1006
+  - @brains/content-formatters@0.2.0-alpha.1006
+  - @brains/contracts@0.2.0-alpha.1006
+  - @brains/utils@0.2.0-alpha.1006
+
 ## 0.2.0-alpha.1005
 
 ### Patch Changes
