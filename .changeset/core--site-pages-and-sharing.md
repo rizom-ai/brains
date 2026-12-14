@@ -1,5 +1,4 @@
 ---
-"@rizom/site": patch
 "@brains/site-engine": patch
 "@brains/site-composition": patch
 "@brains/site-builder-plugin": patch
