@@ -130,7 +130,10 @@ async function registered({
     series,
     byEntity: createTrafficByEntityReport({
       ...deps,
-      entityDisplay: { post: { label: "Essay" } },
+      entityDisplay: {
+        post: { label: "Essay" },
+        note: { label: "Note", pages: false },
+      },
     }),
   });
   const [registration] = workspaces;
