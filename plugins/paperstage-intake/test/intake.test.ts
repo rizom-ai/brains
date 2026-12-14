@@ -19,6 +19,7 @@ import type { PaperstageClaim } from "../src/claim";
 import {
   DAY,
   brain,
+  formToken,
   handlers,
   origin,
   peer,
@@ -356,6 +357,39 @@ describe("pasting a paperstage", () => {
       expiresAt: new Date(start + 30 * DAY).toISOString(),
     });
     expect(stored?.content.startsWith("# How a brain works")).toBe(true);
+  });
+
+  it("makes one paperstage of a draft posted twice with its token", async () => {
+    const { harness, now } = await brain();
+    const { http } = handlers(harness, now, "paste");
+    const token = await formToken(http, "/write");
+    const post = (): Promise<Response> =>
+      http.handle(
+        new Request(`${origin}/write`, {
+          method: "POST",
+          body: new URLSearchParams({
+            token,
+            markdown: OUTLINE,
+            website: "",
+          }).toString(),
+          headers: {
+            origin,
+            "content-type": "application/x-www-form-urlencoded",
+          },
+        }),
+        { remoteAddress: peer },
+      );
+    const [first, second] = await Promise.all([post(), post()]);
+    expect(first.status).toBe(303);
+    expect(second.status).toBe(303);
+    expect(second.headers.get("location")).toBe(first.headers.get("location"));
+    const made = await harness.getEntityService().listEntities({
+      entityType: "paperstage",
+      options: { filter: { visibilityScope: "restricted" } },
+    });
+    expect(
+      made.filter((entity) => entity.id.startsWith("paperstage-paste-")),
+    ).toHaveLength(1);
   });
 
   it("refuses an empty paste and one past the limit, keeping the text", async () => {
