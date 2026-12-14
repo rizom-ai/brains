@@ -295,7 +295,7 @@ function Composer(props: {
           </Button>
         )}
         <span className={cx(styles.composerHint)}>
-          Shift + Enter saves{props.canAsk && " · Ctrl / ⌘ + Enter opens Chat"}
+          Shift+Enter saves{props.canAsk && " · Ctrl/⌘+Enter opens Chat"}
         </span>
       </div>
       {(saved ?? save.error) && (
