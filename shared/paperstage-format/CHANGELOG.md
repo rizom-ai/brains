@@ -1,5 +1,15 @@
 # @brains/storyfold-format
 
+## 0.2.0-alpha.1015
+
+### Patch Changes
+
+- [#1476](https://github.com/rizom-ai/brains/pull/1476) [`4639e46`](https://github.com/rizom-ai/brains/commit/4639e464df8eedfab4072ed7fdcd32e5725e2e5e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open editable copies at the current step. Drag and resize pictures precisely in Studio, preserving earlier poses and writing ordinary Markdown changes.
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1015
+  - @brains/utils@0.2.0-alpha.1015
+  - @brains/webfonts@0.2.0-alpha.1015
+
 ## 0.2.0-alpha.1014
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1015
+
+### Patch Changes
+
+- [#1475](https://github.com/rizom-ai/brains/pull/1475) [`18e42a5`](https://github.com/rizom-ai/brains/commit/18e42a5406e36cd1b270733a2457f54552b0a187) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When the brain's agent reads the Inbox with `workspace_read`, the entries leave out their follow-ups. Each follow-up opens a Studio page the agent cannot use, and together they were over half of each entry. Studio shows them as before.
+
 ## 0.2.0-alpha.1014
 
 No changes in this release.

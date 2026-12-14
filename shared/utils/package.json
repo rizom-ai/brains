@@ -1,7 +1,7 @@
 {
   "name": "@brains/utils",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1014",
+  "version": "0.2.0-alpha.1015",
   "dependencies": {
     "@effect/platform-bun": "4.0.1",
     "effect": "4.0.1",

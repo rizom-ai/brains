@@ -1,5 +1,17 @@
 # @brains/seminar
 
+## 0.2.0-alpha.1015
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1015
+  - @rizom/brain-ui@0.2.0-alpha.1015
+  - @brains/content-formatters@0.2.0-alpha.1015
+  - @brains/contracts@0.2.0-alpha.1015
+  - @brains/site-atlas@0.2.0-alpha.1015
+  - @brains/utils@0.2.0-alpha.1015
+
 ## 0.2.0-alpha.1014
 
 ### Patch Changes
