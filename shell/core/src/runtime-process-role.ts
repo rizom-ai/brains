@@ -10,6 +10,7 @@ export interface ShellRuntimeOptions {
   readonly processRole?: RuntimeProcessRole;
   /** The line to the runtime's other processes, when supervised. */
   readonly peerChannel?: PeerChannel;
+  readonly requestModelRestart?: () => void;
 }
 
 /**

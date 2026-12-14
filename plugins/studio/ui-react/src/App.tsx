@@ -626,6 +626,7 @@ export function App(): ReactElement {
           >
             {models ? (
               <LazyModels
+                types={activeWorkspace.connections ?? []}
                 openConnections={() => selectWorkspace(STUDIO_CONNECTIONS_ID)}
               />
             ) : capabilities ? (

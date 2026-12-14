@@ -144,20 +144,21 @@ it("reviews the exact rebuild target before saving and keeps a conflict from rep
     ),
   );
   expect(document.body.textContent).toContain("17 of 17 items indexed");
-  const selector = document.querySelector("select");
-  if (!selector) throw new Error("Missing model picker");
-  expect(selector.options[2]?.disabled).toBe(true);
-  await act(async () => {
-    selector.value = target;
-    selector.dispatchEvent(new Event("change", { bubbles: true }));
-  });
-  await click("Review changes");
-  expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain(
-    "17 items",
+  expect(document.body.textContent).toContain(
+    "Local · EmbeddingGemma 2 · 270M",
   );
+  expect(document.querySelector("select")).toBeNull();
+  async function review(): Promise<void> {
+    await click("Change Knowledge & search");
+    await click("Choose Local");
+  }
+  await review();
+  expect(document.body.textContent).toContain("17 items");
+  expect(document.body.textContent).toContain(target);
+  expect(document.body.textContent).not.toContain("Apply and rebuild now");
   await click("Cancel");
   expect(writes).toHaveLength(0);
-  await click("Review changes");
+  await review();
   await click("Save and rebuild on restart");
   expect(writes).toHaveLength(1);
   expect(writes[0]).toMatchObject({ mode: "same-origin", redirect: "error" });
@@ -168,6 +169,104 @@ it("reviews the exact rebuild target before saving and keeps a conflict from rep
   });
   expect(document.body.textContent).toContain("Settings changed");
   expect(document.body.textContent).not.toContain("sensitive detail");
+});
+
+it("connects inline and applies the reviewed revision without leaving Models", async () => {
+  const type: ConnectionType = {
+    id: "ai-openai",
+    kind: "connection",
+    title: "OpenAI",
+    group: "AI providers",
+    description: "Use OpenAI",
+    guidance: "Checks the catalog",
+    limit: 1,
+    fields: [{ key: "apiKey", kind: "secret", label: "OpenAI API key" }],
+  };
+  const writes: unknown[] = [];
+  const model = "openai:gpt-5.4-mini";
+  const api = new StudioApi({
+    basePath: "/studio",
+    fetch: async (path, init): Promise<Response> => {
+      if (init?.method === "POST") writes.push(JSON.parse(String(init.body)));
+      if (String(path) === "/api/connections/ai-openai")
+        return Response.json({
+          revision: writes.length,
+          management: "owner",
+          instances: writes.length
+            ? [
+                {
+                  id: "primary",
+                  identity: "OpenAI",
+                  values: {},
+                  state: "saved",
+                },
+              ]
+            : [],
+        });
+      if (writes.length === 3) return new Response(null, { status: 423 });
+      return Response.json({
+        revision: writes.length,
+        writable: true,
+        canRestart: true,
+        pending: writes.length === 2,
+        choices: writes.length === 2 ? { model } : {},
+        providers: [
+          {
+            id: "openai",
+            label: "OpenAI",
+            access: writes.length ? "owner" : "missing",
+          },
+        ],
+        roles: [
+          {
+            role: "model",
+            running: "local:qwen3:8b",
+            fallback: "local:qwen3:8b",
+            options: [
+              {
+                id: model,
+                ...(!writes.length && { unavailable: "Connect OpenAI first" }),
+              },
+            ],
+          },
+        ],
+      });
+    },
+  });
+  await act(async () =>
+    root.render(
+      <StudioApiProvider api={api}>
+        <StudioModels
+          types={[type]}
+          openConnections={() => {
+            throw new Error("Unexpected navigation");
+          }}
+        />
+      </StudioApiProvider>,
+    ),
+  );
+  await click("Change Conversation");
+  await click("Connect OpenAI");
+  const secret = field("input[type=password]");
+  expect(secret.name).toBe("");
+  secret.value = "synthetic";
+  await click("Verify and connect OpenAI");
+  expect(secret.value).toBe("");
+  expect(document.body.textContent).not.toContain("synthetic");
+  await click("Select GPT-5.4 Mini");
+  expect(document.body.textContent).toContain("Cloud usage may incur charges");
+  await click("Apply now");
+  expect(writes).toEqual([
+    { action: "save", revision: 0, input: { apiKey: "synthetic" } },
+    { revision: 1, choices: { model } },
+    { action: "restart", revision: 2 },
+  ]);
+  expect(document.body.textContent).toContain("Saved, not running yet");
+  expect(document.body.textContent).toContain("busy");
+  expect(document.body.textContent).toContain("Local · Qwen 3 · 8B");
+  expect(document.body.textContent).toContain(
+    "After restart: OpenAI · GPT-5.4 Mini",
+  );
 });
 
 // Deliberately not a provider built into this Brain.

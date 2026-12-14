@@ -16,7 +16,9 @@ export type ModelRole = (typeof modelRoles)[number];
 export type ModelChoices = Partial<
   Record<Exclude<ModelRole, "reasoningEffort">, string | undefined>
 > & { reasoningEffort?: ReasoningEffort | undefined };
-export type ModelPolicy = Partial<Record<ModelRole, string[] | undefined>>;
+export type ModelPolicy = Partial<Record<ModelRole, string[] | undefined>> & {
+  allowRestart?: boolean | undefined;
+};
 const model = z
   .string()
   .max(180)
@@ -29,6 +31,7 @@ const lists = (
   z.array(schema).min(1).max(50).optional();
 export const modelPolicySchema: z.ZodType<ModelPolicy> = z
   .strictObject({
+    allowRestart: z.boolean().optional(),
     model: lists(model),
     embeddingModel: lists(model),
     reasoningEffort: lists(reasoningEffortSchema),
@@ -36,7 +39,7 @@ export const modelPolicySchema: z.ZodType<ModelPolicy> = z
     visionModel: lists(local),
     imageModel: lists(image),
   })
-  .refine((policy) => Object.keys(policy).length > 0);
+  .refine((policy) => modelRoles.some((role) => policy[role]?.length));
 export const modelChoicesSchema: z.ZodType<ModelChoices> = z.strictObject({
   model: model.optional(),
   embeddingModel: model.optional(),
@@ -60,6 +63,7 @@ export interface ModelView {
   revision: number;
   writable: boolean;
   pending: boolean;
+  canRestart?: boolean | undefined;
   choices: ModelChoices;
   roles: {
     role: ModelRole;
@@ -86,6 +90,7 @@ export const modelViewSchema: z.ZodType<ModelView> = z.strictObject({
   revision: count,
   writable: z.boolean(),
   pending: z.boolean(),
+  canRestart: z.boolean().optional(),
   choices: modelChoicesSchema,
   roles: z.array(
     z.strictObject({

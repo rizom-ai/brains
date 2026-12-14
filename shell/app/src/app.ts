@@ -19,6 +19,7 @@ export interface AppRuntimeOptions {
   /** The line to the runtime's other processes, when supervised. */
   peerChannel?: PeerChannel;
   onRuntimeReady?: () => void;
+  requestModelRestart?: () => void;
   /**
    * Run the terminal chat interface, as `--cli` on the command line does. A
    * caller whose command line carries no `--cli`, such as a bundled
@@ -81,6 +82,9 @@ export class App {
     // options on a pre-existing singleton.
     const config = buildShellConfig(this.config, options);
     const runtime = {
+      ...(runtimeOptions.requestModelRestart && {
+        requestModelRestart: runtimeOptions.requestModelRestart,
+      }),
       ...(runtimeOptions.processRole && {
         processRole: runtimeOptions.processRole,
       }),
@@ -94,7 +98,11 @@ export class App {
     }
     const create = await Shell.prepareModels(
       config,
-      !runtimeOptions.processRole &&
+      // A supervised web start always precedes the worker. After a Studio
+      // restart the schema is already current, but a new assignment is due.
+      (!runtimeOptions.processRole ||
+        (runtimeOptions.processRole === "web" &&
+          !!runtimeOptions.requestModelRestart)) &&
         !options?.mode &&
         !this.wantsCLI(runtimeOptions),
     );
@@ -129,6 +137,8 @@ export class App {
         return Promise.reject(new Error("Conflicting app process role"));
       }
       if (
+        owner.runtime.requestModelRestart !==
+          runtimeOptions?.requestModelRestart ||
         owner.runtime.peerChannel !== runtimeOptions?.peerChannel ||
         this.wantsCLI(owner.runtime) !== this.wantsCLI(runtimeOptions) ||
         !!owner.runtime.migrationsCompleted !==

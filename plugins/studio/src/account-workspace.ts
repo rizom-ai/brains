@@ -114,6 +114,7 @@ export function listBuiltInStudioWorkspaces(
             id: STUDIO_MODELS_ID,
             rendererName: STUDIO_MODELS_RENDERER,
             label: "Models",
+            connections: available.filter((type) => type.id.startsWith("ai-")),
             priority: 39,
           } satisfies StudioPrivateWorkspaceDescriptor,
         ]

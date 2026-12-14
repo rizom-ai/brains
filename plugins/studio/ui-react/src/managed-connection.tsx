@@ -27,6 +27,7 @@ interface Props {
   instance: ConnectionInstance | undefined;
   view: ConnectionView;
   onBack(): void;
+  inlineSetup?: boolean;
   onSaved(view: ConnectionView, message: string): void;
 }
 const labels = { disconnect: "Disconnect", pause: "Pause", resume: "Resume" };
@@ -51,6 +52,7 @@ export function ManagedConnection({
   instance,
   view,
   onBack,
+  inlineSetup,
   onSaved,
 }: Props): ReactElement {
   const api = useStudioApi();
@@ -159,7 +161,12 @@ export function ManagedConnection({
   return (
     <section className={css("", styles.section)}>
       <Button variant="link" disabled={busy} onClick={onBack}>
-        ← {instance ? "Connections" : "Add connection"}
+        ←{" "}
+        {inlineSetup
+          ? "Providers"
+          : instance
+            ? "Connections"
+            : "Add connection"}
       </Button>
       {instance && (
         <p className={css("", styles.note)}>
@@ -170,7 +177,7 @@ export function ManagedConnection({
       {view.prerequisite && (
         <p className={css("", styles.note)}>{view.prerequisite}</p>
       )}
-      {!policyBlocked && (
+      {!policyBlocked && !(inlineSetup && instance) && (
         <form
           method="post"
           autoComplete="off"
@@ -182,7 +189,9 @@ export function ManagedConnection({
               event.nativeEvent instanceof SubmitEvent
                 ? event.nativeEvent.submitter
                 : null;
-            const save = review && submitter?.getAttribute("value") === "save";
+            const save =
+              inlineSetup === true ||
+              (review && submitter?.getAttribute("value") === "save");
             const data = new FormData(event.currentTarget);
             const input: Record<string, unknown> = {};
             const summary: string[] = [];
@@ -225,7 +234,11 @@ export function ManagedConnection({
           <div hidden={!!review}>
             <div className={css("", styles.stack)}>
               <h2 className={css("", styles.subsection, styles.subTitle)}>
-                {instance ? "Edit settings" : "Set up your account"}
+                {inlineSetup
+                  ? `Connect ${type.title}`
+                  : instance
+                    ? "Edit settings"
+                    : "Set up your account"}
               </h2>
               <span className={detail}>{type.guidance}</span>
               {type.limit > 1 && (
@@ -395,7 +408,9 @@ export function ManagedConnection({
                 value="test"
                 disabled={disabled}
               >
-                Test connection
+                {inlineSetup
+                  ? `Verify and connect ${type.title}`
+                  : "Test connection"}
               </Button>
             )}
           </div>
@@ -425,14 +440,16 @@ export function ManagedConnection({
               {resume ? "Resume" : "Pause"}
             </Button>
           )}
-          <Button
-            variant="link"
-            disabled={disabled}
-            xstyle={styles.quietDanger}
-            onClick={() => setConfirm("disconnect")}
-          >
-            Disconnect
-          </Button>
+          {!inlineSetup && (
+            <Button
+              variant="link"
+              disabled={disabled}
+              xstyle={styles.quietDanger}
+              onClick={() => setConfirm("disconnect")}
+            >
+              Disconnect
+            </Button>
+          )}
         </div>
       )}
       {confirm && instance && (
