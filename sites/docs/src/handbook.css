@@ -88,6 +88,238 @@
   border-radius: var(--rizom-radius-control);
   min-height: var(--rizom-control-min-height);
 }
+/* The reference grid gains a column at 768px, but its rail only appears
+   at 861px. Don't leave the article in the empty rail's 240px track. */
+@media (width < 861px) {
+  .ds-main .grid:has(> :is(.docs-rail, .docs-detail-rail)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ds-main .grid:has(> .docs-detail-rail),
+  .ds-main .docs-handbook > div:has(> .docs-opening) {
+    padding-top: 0;
+  }
+  .ds-main .docs-handbook--detail > div:has(.docs-detail-rail) {
+    padding-top: 24px;
+  }
+  .ds-main article:has(> .docs-article__body) > header {
+    margin-bottom: 24px;
+    padding-bottom: 24px;
+  }
+  .ds-main .docs-article__body h2 {
+    margin-top: 2.25rem;
+  }
+}
+
+/* The display face already tightens at larger optical sizes. */
+.ds-main .guide-page h1 {
+  letter-spacing: normal;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.ds-main .guide-index__head h1 {
+  font-size: clamp(3.75rem, 6.4vw, 5.5rem);
+}
+.ds-main .guide-index__head p:not(.guide-label) {
+  text-wrap: balance;
+}
+.ds-main .guide-opening__copy h1 {
+  font-size: clamp(3.75rem, 7.2vw, 6rem);
+}
+
+/* On small screens start reading immediately. The fragments repeat the
+   material map; the scroll track and delayed reveals cost two screens. */
+@media (width < 1000px), (max-height: 540px) {
+  /* Jump directly even when a stage is many screens away. */
+  html:has(.ds-main [data-guide-page]) {
+    scroll-behavior: auto;
+  }
+  .ds-main .guide-page[data-guide-page] .guide-opening,
+  .ds-main .guide-opening__stage {
+    position: static;
+    display: block;
+    place-items: normal;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+  .ds-main .guide-opening,
+  .ds-main .guide-index {
+    padding: 48px 0 56px;
+  }
+  .ds-main
+    .guide-page
+    .guide-opening
+    :is(.guide-fragments, .guide-seed, .guide-cue, .guide-settled),
+  .ds-main .guide-rail__fill,
+  .ds-main .guide-rail ol::before,
+  .ds-main .guide-rail li::before {
+    display: none;
+  }
+  .ds-main .guide-opening__copy,
+  .ds-main .guide-page.is-enhanced .guide-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .ds-main .guide-opening__copy {
+    max-width: none;
+    padding-inline: 24px;
+    text-align: left;
+  }
+  .ds-main .guide-opening__copy .guide-label {
+    letter-spacing: 0.1em;
+    text-wrap: balance;
+  }
+  .ds-main :is(.guide-opening__copy, .guide-index__head) h1 {
+    margin: 22px 0;
+    font-size: clamp(2rem, 10vw, 3.75rem);
+  }
+  .ds-main .guide-opening__for,
+  .ds-main .guide-index__head p:not(.guide-label) {
+    margin: 0;
+    font: 400 1.125rem/1.55 var(--ds-body);
+    text-wrap: pretty;
+  }
+  .ds-main .guide-index__head {
+    margin-bottom: 44px;
+  }
+  .ds-main .guide-stages {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ds-main .guide-rail {
+    display: block;
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+  .ds-main .guide-opening > .guide-rail {
+    margin: 40px 24px 0;
+  }
+  @media (min-width: 768px) {
+    .ds-main .guide-opening__copy {
+      padding-inline: 48px;
+    }
+    .ds-main .guide-opening > .guide-rail {
+      margin-inline: 48px;
+    }
+    .ds-main .guide-rail ol {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 32px;
+    }
+  }
+  .ds-main .guide-rail ol,
+  .ds-main .guide-rail li {
+    padding: 0;
+  }
+  .ds-main .guide-rail a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 60px;
+    height: 100%;
+    padding: 16px 3px 16px 0;
+    border-top: 1px solid var(--guide-line);
+    color: var(--ds-text);
+    font-size: 1.125rem;
+  }
+  .ds-main .guide-rail__num {
+    font-size: 0.875rem;
+    color: var(--ds-accent);
+  }
+  .ds-main .guide-rail a::after,
+  .ds-main .guide-card h3::after {
+    content: "";
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin-left: auto;
+    border: solid var(--ds-accent);
+    border-width: 0 2px 2px 0;
+    rotate: 45deg;
+  }
+  .ds-main .guide-band,
+  .ds-main .guide-home {
+    padding-block: 56px;
+  }
+  .ds-main .guide-band__head,
+  .ds-main .guide-home__head {
+    margin-bottom: 36px;
+  }
+  .ds-main .guide-page h2 {
+    line-height: 1.12;
+  }
+  .ds-main .guide-stage:not(:last-child) {
+    padding-bottom: 56px;
+  }
+  .ds-main .guide-stage__num {
+    font: 500 1rem/1.4 var(--font-label);
+    opacity: 1;
+    color: var(--ds-accent);
+    border-top: 1px solid var(--guide-line);
+    padding-top: 24px;
+  }
+  .ds-main .guide-stage h3 {
+    margin: 12px 0 20px;
+    text-wrap: pretty;
+  }
+  .ds-main :is(.guide-prose, .guide-points, .guide-source, .guide-chip) {
+    overflow-wrap: anywhere;
+  }
+  .ds-main .guide-points {
+    padding: 0;
+    background: none;
+    border: none;
+  }
+  .ds-main .guide-points li {
+    grid-template-columns: 12px minmax(0, 1fr);
+  }
+  .ds-main .guide-prose pre {
+    white-space: pre-wrap;
+  }
+  .ds-main .guide-chip {
+    min-height: 44px;
+  }
+  .ds-main .guide-page .guide-cards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  /* Lead with the title, then the recipe. The guide itself opens with
+     its number and full introduction. */
+  .ds-main .guide-page .guide-card {
+    gap: 6px;
+    padding: 20px 0;
+    border: 0;
+    border-top: 1px solid var(--guide-line);
+    border-radius: 0;
+    background: none;
+    transform: none;
+  }
+  .ds-main .guide-page .guide-card h3 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 3px 0 0;
+    font: 500 1.5rem/1.2 var(--font-display);
+    letter-spacing: normal;
+    text-wrap: pretty;
+  }
+  .ds-main .guide-card h3::after {
+    rotate: -45deg;
+  }
+  .ds-main .guide-card .guide-label,
+  .ds-main .guide-card__for {
+    display: none;
+  }
+  .ds-main .guide-card__recipe {
+    font-size: 0.8125rem;
+    margin: 0;
+    color: var(--guide-muted);
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+}
+
 /* The chapter index in miniature: a stack of open pages, one line marked. */
 @media (min-width: 62rem) {
   .docs-opening::before,

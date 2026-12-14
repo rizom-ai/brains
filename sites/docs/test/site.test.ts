@@ -116,6 +116,34 @@ describe("@rizom/site-docs", () => {
     ]);
   });
 
+  test("moves the same stage links to the opening and back on rotation", () => {
+    const script = site.staticAssets?.["/scripts/docs-home.js"];
+    if (!script) throw new Error("Missing docs script");
+    function move(this: object, node: { parentElement: object }): void {
+      node.parentElement = this;
+    }
+    const stages = { prepend: move };
+    const opening = { appendChild: move };
+    const rail: { parentElement: object } = { parentElement: stages };
+    const viewport = Object.assign(new EventTarget(), { matches: true });
+    const elements = new Map<string, unknown>([
+      ["[data-guide-rail]", rail],
+      ["[data-guide-opening]", opening],
+    ]);
+    new Function("document", "window", script)(
+      {
+        querySelector: (selector: string) => elements.get(selector),
+        querySelectorAll: () => [],
+        getElementById: () => null,
+      },
+      { matchMedia: () => viewport },
+    );
+    expect(rail.parentElement).toBe(opening);
+    viewport.matches = false;
+    viewport.dispatchEvent(new Event("change"));
+    expect(rail.parentElement).toBe(stages);
+  });
+
   test("serves the home's script as a file and loads it on every page", () => {
     expect(site.staticAssets?.["/scripts/docs-home.js"]).toContain(
       'getElementById("docs-home-brain")',
@@ -157,6 +185,16 @@ describe("DocsHomeHero", () => {
     expect(html.match(/<button type="button"/g)).toHaveLength(13);
     expect(html.match(/aria-pressed="true"/g)).toHaveLength(2);
     expect(html).not.toContain('role="button"');
+  });
+
+  test("exposes every story without requiring the file diagram", () => {
+    const ends = [...html.matchAll(/<ul class="dh-ends">(.*?)<\/ul>/gs)];
+    const stories = ends.flatMap(([list]) =>
+      [...list.matchAll(/data-story="([^"]+)"/g)].map((match) => match[1]),
+    );
+    expect(stories.sort()).toEqual(
+      Object.keys(docsHomeContent.hero.captions).sort(),
+    );
   });
 
   test("opens on the draft's route, with every route's caption at hand", () => {
