@@ -336,7 +336,7 @@
       "access-control-allow-headers": "Content-Type, Signature, Signature-Input, Content-Digest, Date",
       "access-control-allow-methods": "GET, POST, OPTIONS",
       "access-control-allow-origin": "*",
-      "content-length": "6735",
+      "content-length": "6811",
       "content-type": "application/json",
       "date": "<date>",
       "x-content-type-options": "nosniff"
@@ -576,7 +576,7 @@
     "status": 200,
     "headers": {
       "cache-control": "private, no-store",
-      "content-length": "28464",
+      "content-length": "28466",
       "content-type": "text/html; charset=utf-8",
       "date": "<date>"
     }
@@ -586,7 +586,7 @@
     "status": 200,
     "headers": {
       "cache-control": "private, no-store",
-      "content-length": "28474",
+      "content-length": "28476",
       "content-type": "text/html; charset=utf-8",
       "date": "<date>"
     }

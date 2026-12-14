@@ -101,6 +101,7 @@ export function backendBootstrapEnvSchema(backend: string): string {
 export const deployScriptNames = [
   "create-predeploy-backup.ts",
   "install-health-watchdog.ts",
+  "origin-firewall.ts",
   "provision-server.ts",
   "pull-local-models.ts",
   "reload-homeserver.ts",
@@ -136,6 +137,7 @@ export function copyDeployScripts(
 const deployScriptFingerprints: Record<DeployScriptName, string> = {
   "create-predeploy-backup.ts": "brains-predeploy-backup-v1",
   "install-health-watchdog.ts": "/usr/local/sbin/brains-health-watchdog",
+  "origin-firewall.ts": "export async function ensureOriginFirewall",
   "provision-server.ts": 'requireEnv("HCLOUD_TOKEN")',
   "pull-local-models.ts": "export async function pullLocalModels",
   "reload-homeserver.ts": "export async function reloadHomeserver",

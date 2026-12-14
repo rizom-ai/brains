@@ -1,5 +1,89 @@
 # @brains/storyfold
 
+## 0.2.0-alpha.1004
+
+### Patch Changes
+
+- Updated dependencies [[`c10e3b5`](https://github.com/rizom-ai/brains/commit/c10e3b57b4c195c067ad8988cf9534a93d9f6d83)]:
+  - @brains/contracts@0.2.0-alpha.1004
+  - @brains/sdk@0.2.0-alpha.1004
+  - @rizom/brain-ui@0.2.0-alpha.1004
+  - @brains/media-page-composer@0.2.0-alpha.1004
+  - @brains/paperstage-format@0.2.0-alpha.1004
+  - @brains/image@0.2.0-alpha.1004
+
+## 0.2.0-alpha.1003
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1003
+  - @rizom/brain-ui@0.2.0-alpha.1003
+  - @brains/contracts@0.2.0-alpha.1003
+  - @brains/image@0.2.0-alpha.1003
+  - @brains/media-page-composer@0.2.0-alpha.1003
+  - @brains/paperstage-format@0.2.0-alpha.1003
+
+## 0.2.0-alpha.1002
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1002
+  - @rizom/brain-ui@0.2.0-alpha.1002
+  - @brains/contracts@0.2.0-alpha.1002
+  - @brains/image@0.2.0-alpha.1002
+  - @brains/media-page-composer@0.2.0-alpha.1002
+  - @brains/paperstage-format@0.2.0-alpha.1002
+
+## 0.2.0-alpha.1001
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1001
+  - @rizom/brain-ui@0.2.0-alpha.1001
+  - @brains/contracts@0.2.0-alpha.1001
+  - @brains/image@0.2.0-alpha.1001
+  - @brains/media-page-composer@0.2.0-alpha.1001
+  - @brains/paperstage-format@0.2.0-alpha.1001
+
+## 0.2.0-alpha.1000
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1000
+  - @brains/image@0.2.0-alpha.1000
+  - @brains/media-page-composer@0.2.0-alpha.1000
+  - @rizom/brain-ui@0.2.0-alpha.1000
+  - @brains/contracts@0.2.0-alpha.1000
+  - @brains/paperstage-format@0.2.0-alpha.1000
+
+## 0.2.0-alpha.999
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.999
+  - @rizom/brain-ui@0.2.0-alpha.999
+  - @brains/contracts@0.2.0-alpha.999
+  - @brains/image@0.2.0-alpha.999
+  - @brains/media-page-composer@0.2.0-alpha.999
+  - @brains/paperstage-format@0.2.0-alpha.999
+
+## 0.2.0-alpha.998
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.998
+  - @rizom/brain-ui@0.2.0-alpha.998
+  - @brains/contracts@0.2.0-alpha.998
+  - @brains/image@0.2.0-alpha.998
+  - @brains/media-page-composer@0.2.0-alpha.998
+  - @brains/paperstage-format@0.2.0-alpha.998
+
 ## 0.2.0-alpha.997
 
 ### Patch Changes

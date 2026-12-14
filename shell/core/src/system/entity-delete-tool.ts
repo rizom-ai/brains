@@ -4,6 +4,7 @@ import {
 } from "@brains/entity-service";
 import type { Tool } from "@brains/mcp-service";
 import { deleteInputSchema } from "./schemas";
+import { z } from "@brains/utils/zod";
 import { entityActionRefusal } from "./entity-action-policy";
 import type { SystemServices } from "./types";
 import {
@@ -100,6 +101,10 @@ export function createEntityDeleteTool(services: SystemServices): Tool {
         args,
       };
     },
-    { visibility: "admin", sideEffects: "writes" },
+    {
+      visibility: "admin",
+      sideEffects: "writes",
+      outputSchema: z.object({ deleted: z.string() }),
+    },
   );
 }

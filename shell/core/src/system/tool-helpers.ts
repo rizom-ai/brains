@@ -54,13 +54,15 @@ export function createSystemTool<TSchema extends z.ZodObject<z.ZodRawShape>>(
   options: {
     visibility?: Tool["visibility"];
     sideEffects?: Tool["sideEffects"];
-  } = {},
+    outputSchema: NonNullable<Tool["outputSchema"]>;
+  },
 ): Tool {
   const { visibility = "admin", sideEffects } = options;
   return {
     name: `${PLUGIN_ID}_${name}`,
     description,
     inputSchema: inputSchema.shape,
+    outputSchema: options.outputSchema,
     handler: async (input, context): Promise<ToolResponse> => {
       const parseResult = inputSchema.safeParse(input);
       if (!parseResult.success) {

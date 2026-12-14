@@ -747,9 +747,21 @@ export const extractInputSchema: z.ZodObject<{
 export const jobStatusInputSchema: z.ZodObject<{
   batchId: z.ZodOptional<z.ZodString>;
   jobTypes: z.ZodOptional<z.ZodArray<z.ZodString>>;
+  jobId: z.ZodOptional<z.ZodString>;
 }> = z.object({
-  batchId: z.string().optional().describe("Specific batch ID to check"),
+  batchId: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe("Specific batch ID to check"),
   jobTypes: z.array(z.string()).optional().describe("Filter by job types"),
+  jobId: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe("Individual job ID, instead of batchId"),
 });
 
 // ── Output schemas ──

@@ -6,7 +6,7 @@ The `0.2` contract replaces the earlier alpha authoring shapes; it carries no co
 
 Upgrading the CLI does not rewrite an existing project. Keep your source and tests. To compare with the current template, use the target CLI to generate a sibling package of the same family under a different name.
 
-1. In the package, set `devDependencies["@rizom/brain"]` to the target version. For a site, also use the matching `@rizom/site` version from the new starter. Run `bun install`.
+1. In a working copy, set **both** `devDependencies["@rizom/brain"]` and `peerDependencies["@rizom/brain"]` to the exact target alpha before running `bun install`. `startTestBrain()` checks the package's peer at boot. If you update only the development dependency, `bun run check` can pass while `bun test` fails with `PackagePeerCompatibilityError`. For a site, also use the matching `@rizom/site` version from the new starter.
 2. For older starters, copy `tsconfig.test.json` from the new starter and merge these entries into `scripts` in `package.json` (keep `build` and `test`):
 
    ```json
@@ -16,7 +16,7 @@ Upgrading the CLI does not rewrite an existing project. Keep your source and tes
    }
    ```
 
-3. Run `bun run check` and `bun test`. Once they pass, update the package's `@rizom/brain` peer to the tested version. Repeat for each plugin, site and brain definition with an exact alpha peer. Updating only the instance dependency can leave the definition or a nested package incompatible.
+3. Run `bun run check` and `bun test`. Repeat for each plugin, site and brain definition with an exact alpha peer. Only publish a peer range that covers versions you have tested.
 4. For a local tarball, bump the package version before running `bun pm pack` again. Update the consuming manifest's `file:` path to the new filename: Bun can reuse the previous package if you overwrite the same tarball.
 5. In a test instance, install the matching Brain version and updated packages together. Run `bun install`, `bun run brain start --startup-check`, then exercise an existing tool or preview the site before upgrading your working instance.
 

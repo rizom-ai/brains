@@ -11,12 +11,17 @@ import {
   MCPProtocolAgentService,
   type TurnEventBus,
 } from "../src/mcp-protocol-agent-service";
+import { TestRunner } from "../src/test-runner";
 
-function toolResult(payload: unknown): {
+function toolResult(payload: Record<string, unknown>): {
   content: Array<{ type: "text"; text: string }>;
+  structuredContent: Record<string, unknown>;
+  isError?: boolean;
 } {
   return {
-    content: [{ type: "text", text: JSON.stringify(payload) }],
+    content: [{ type: "text", text: JSON.stringify(payload, null, 2) }],
+    structuredContent: payload,
+    ...(payload["success"] === false && { isError: true }),
   };
 }
 
@@ -53,6 +58,8 @@ function createTransport(options: { extraTool?: boolean } = {}): {
   const protocolModes: MCPProtocolMode[] = [];
   const permissions: UserPermissionLevel[] = [];
   const turns = createTurnBus();
+  const approvals = new Map<string, string>();
+  let nextApproval = 0;
   let isAnchor = false;
 
   const transport: IMCPTransport = {
@@ -81,10 +88,37 @@ function createTransport(options: { extraTool?: boolean } = {}): {
         },
       },
       ({ message, conversationId }) => {
+        if (message === "legacy") {
+          return {
+            content: toolResult({ success: false, error: DECLINED }).content,
+          };
+        }
+        if (message === "structured only") {
+          return {
+            content: [],
+            structuredContent: {
+              success: true,
+              data: { text: "Structured answer", conversationId },
+            },
+          };
+        }
+        if (message === "invalid") {
+          turns.announce(`mcp:caller-scope:${conversationId}`, [
+            { toolName: "system_get", data: { id: "discarded" } },
+          ]);
+          return {
+            isError: true,
+            content: [
+              { type: "text" as const, text: "Input validation error" },
+            ],
+          };
+        }
         if (message === "declined") {
           return toolResult({ success: false, error: DECLINED });
         }
         if (message === "write" || message === "write with reply") {
+          const approvalId = `approval-${++nextApproval}`;
+          approvals.set(conversationId, approvalId);
           return toolResult({
             needsConfirmation: true,
             toolName: "system_create",
@@ -95,10 +129,10 @@ function createTransport(options: { extraTool?: boolean } = {}): {
             completionSummary: "Saved the note.",
             preview: "MCP Basic Evidence Note",
             args: {
-              approvalId: "approval-1",
+              approvalId,
               toolCallId: "call-1",
               originalArgs: { entityType: "note" },
-              conversationId: "conversation-1",
+              conversationId,
             },
           });
         }
@@ -132,7 +166,15 @@ function createTransport(options: { extraTool?: boolean } = {}): {
           conversationId: z.string(),
         },
       },
-      ({ conversationId }) => {
+      ({ conversationId, approvalId, confirmed }) => {
+        if (approvalId !== approvals.get(conversationId))
+          return toolResult({ success: false, error: "Approval not found" });
+        approvals.delete(conversationId);
+        if (!confirmed)
+          return toolResult({
+            success: true,
+            data: { text: "Action cancelled", conversationId },
+          });
         turns.announce(`mcp:caller-scope:${conversationId}`, [
           { toolName: "system_create", data: { id: "mcp-basic-evidence" } },
         ]);
@@ -188,6 +230,90 @@ describe("MCPProtocolAgentService", () => {
 
       expect(response.text).toBe(DECLINED);
       expect(response.error).toBe(DECLINED);
+    } finally {
+      await service.close();
+    }
+  });
+
+  test("scores a declined turn once and continues with the next turn", async () => {
+    const { transport, bus } = createTransport();
+    const service = await MCPProtocolAgentService.connect(transport, bus);
+    try {
+      const result = await TestRunner.createFresh(service).runTest({
+        id: "mcp-recovery",
+        name: "Recover after a declined turn",
+        type: "multi_turn",
+        turns: [
+          { userMessage: "declined" },
+          {
+            userMessage: "read",
+            successCriteria: {
+              expectedTools: [{ toolName: "system_get", shouldBeCalled: true }],
+            },
+          },
+        ],
+        successCriteria: {},
+      });
+      expect(result.passed).toBe(false);
+      expect(result.failures).toEqual([
+        expect.objectContaining({
+          criterion: "providerDeclined",
+          actual: DECLINED,
+        }),
+      ]);
+      expect(result.turnResults[1]?.assistantResponse).toBe("member response");
+    } finally {
+      await service.close();
+    }
+  });
+
+  test("reads structured and legacy replies without treating protocol errors as agent turns", async () => {
+    const { transport, bus } = createTransport();
+    const service = await MCPProtocolAgentService.connect(transport, bus);
+    try {
+      expect((await service.chat("legacy", "c")).error).toBe(DECLINED);
+      expect(service.chat("invalid", "c")).rejects.toThrow(
+        "Input validation error",
+      );
+      const next = await service.chat("structured only", "c");
+      expect(next.text).toBe("Structured answer");
+      expect(next.toolResults).toBeUndefined();
+    } finally {
+      await service.close();
+    }
+  });
+
+  test("can request and approve a fresh action after a failed confirmation and cancellation over HTTP", async () => {
+    const { transport } = createTransport();
+    const service = await MCPProtocolAgentService.connectRemote({
+      url: "http://brain.test",
+      fetch: serveOverHttp(transport),
+    });
+    const context = { userPermissionLevel: "admin" as const };
+    try {
+      const failed = await service.confirmPendingAction(
+        "c",
+        true,
+        "expired",
+        context,
+      );
+      expect(failed.error).toBe("Approval not found");
+      expect(failed.pendingConfirmations).toBeUndefined();
+      for (const approved of [false, true]) {
+        const request = await service.chat("write", "c", context);
+        const approval = request.pendingConfirmations?.[0];
+        if (!approval) throw new Error("No approval requested");
+        const answer = await service.confirmPendingAction(
+          "c",
+          approved,
+          approval.id,
+          context,
+        );
+        expect(answer.text).toBe(
+          approved ? "Completed: saved note" : "Action cancelled",
+        );
+        expect(answer.error).toBeUndefined();
+      }
     } finally {
       await service.close();
     }
@@ -277,7 +403,7 @@ describe("MCPProtocolAgentService", () => {
       const confirmed = await service.confirmPendingAction(
         "conversation-1",
         true,
-        "approval-1",
+        "approval-2",
         { userPermissionLevel: "admin", isAnchor: true },
       );
       expect(confirmed.text).toBe("Completed: saved note");
@@ -308,6 +434,9 @@ describe("MCPProtocolAgentService", () => {
       });
       expect(read.text).toBe("member response");
       expect(read.toolResults).toBeUndefined();
+      await service.chat("write", "conversation-1", {
+        userPermissionLevel: "admin",
+      });
       const confirmed = await service.confirmPendingAction(
         "conversation-1",
         true,

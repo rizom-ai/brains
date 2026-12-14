@@ -18,6 +18,7 @@ The current deploy contract separates image publication from deployment:
 2. **Deploy** runs after `Publish Image` succeeds
 3. **Kamal** deploys the exact commit-SHA image that was just published
 4. **Cloudflare** terminates at the edge, while `kamal-proxy` serves the Cloudflare Origin CA cert at the origin
+5. **A Hetzner firewall**, set up by provisioning, keeps SSH open and lets only Cloudflare's address ranges reach ports 80 and 443, so nobody can skip the edge or forge the visitor address Cloudflare forwards. Each deploy refreshes the ranges. Reach the brain through its domain, not the server's IP address.
 
 This is the same publish-then-deploy shape that has already been proven on live instances.
 

@@ -1,6 +1,7 @@
 import type { Tool, ToolResult } from "@brains/mcp-service";
 import type { SearchResult } from "@brains/entity-service";
 import { createTool } from "@brains/mcp-service";
+import { z } from "@brains/utils/zod";
 import {
   permissionToVisibilityScope,
   resolveEntityOrError,
@@ -208,6 +209,26 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
       {
         visibility: "public",
         sideEffects: "none",
+        outputSchema: z.object({
+          results: z.array(
+            z.looseObject({
+              entity: z.looseObject({ id: z.string() }),
+              score: z.number().optional(),
+              excerpt: z.string().optional(),
+            }),
+          ),
+          notSearchable: z
+            .object({ entityType: z.string(), hint: z.string() })
+            .optional(),
+          belowThreshold: z
+            .object({
+              minScore: z.number(),
+              weakerMatches: z.number(),
+              bestScore: z.number(),
+              hint: z.string(),
+            })
+            .optional(),
+        }),
         cli: {
           name: "search",
         },
@@ -288,6 +309,12 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
       {
         visibility: "public",
         sideEffects: "none",
+        outputSchema: z.object({
+          entity: z.looseObject({ id: z.string(), content: z.string() }),
+          excerpted: z.boolean().optional(),
+          hint: z.string().optional(),
+          readTo: z.string().optional(),
+        }),
         cli: {
           name: "get",
         },
@@ -342,6 +369,10 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
       {
         visibility: "public",
         sideEffects: "none",
+        outputSchema: z.object({
+          entities: z.array(z.looseObject({ id: z.string() })),
+          count: z.number(),
+        }),
         cli: {
           name: "list",
         },

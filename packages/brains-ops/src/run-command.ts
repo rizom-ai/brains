@@ -24,6 +24,12 @@ import {
 } from "./load-registry";
 import { resolveImageBuilds } from "./images";
 import { lockRuntimeImage } from "./runtime-image-lock";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { runFleetBump, type FleetBumpDependencies } from "./fleet-bump";
+import { runStressCommand } from "./stress-command";
+import { runSubprocess } from "@brains/deploy-support/run-subprocess";
 import { exactVersionSchema } from "./schema";
 import {
   createObservedStatusResolver,
@@ -69,6 +75,7 @@ export interface CommandDependencies extends LoadPilotRegistryOptions {
   sleep?: ((delayMs: number) => Promise<void>) | undefined;
   bootstrapRunCommand?: OpsRunCommand | undefined;
   imageLockRunCommand?: OpsRunCommand | undefined;
+  fleetBump?: Partial<FleetBumpDependencies> | undefined;
   sshKeygen?: SshKeygen | undefined;
   directorySyncStressRunner?: typeof runDeployedDirectorySyncStress | undefined;
   directorySyncStressAccessRunner?:
@@ -177,26 +184,12 @@ const imagesLock: OpsCommand = defineCommand({
       return usageFailure(imagesLock);
     if (brainVersionInput !== undefined)
       exactVersionSchema.parse(brainVersionInput);
-    const { users } = await loadPilotRegistry(repo);
-    // Planning only: no registry probing, image publication, or fleet access.
-    const images = await resolveImageBuilds({
-      users,
+    const lines = await lockDeclaredImages(
+      repo,
+      dependencies.imageLockRunCommand,
       brainVersionInput,
       sitePackagesInput,
-      imageExists: async () => false,
-      verifyImage: async () => {
-        throw new Error("Lock generation must not inspect images");
-      },
-    });
-    const lines: string[] = [];
-    for (const image of images) {
-      const result = await lockRuntimeImage(
-        repo,
-        image,
-        dependencies.imageLockRunCommand,
-      );
-      lines.push(`${result}: ${image.tag}`);
-    }
+    );
     return {
       success: true,
       message: [
@@ -204,6 +197,98 @@ const imagesLock: OpsCommand = defineCommand({
         ...lines,
       ].join("\n"),
     };
+  },
+});
+
+/** Locks the images the fleet declares (or one explicit version). */
+async function lockDeclaredImages(
+  repo: string,
+  run: OpsRunCommand | undefined,
+  brainVersionInput?: string,
+  sitePackagesInput?: string,
+): Promise<string[]> {
+  const { users } = await loadPilotRegistry(repo);
+  // Planning only: no registry probing, image publication, or fleet access.
+  const images = await resolveImageBuilds({
+    users,
+    brainVersionInput,
+    sitePackagesInput,
+    imageExists: async () => false,
+    verifyImage: async () => {
+      throw new Error("Lock generation must not inspect images");
+    },
+  });
+  const lines: string[] = [];
+  for (const image of images) {
+    const result = await lockRuntimeImage(repo, image, run);
+    lines.push(`${result}: ${image.tag}`);
+  }
+  return lines;
+}
+
+const bump: OpsCommand = defineCommand({
+  name: "bump",
+  usage:
+    "<repo> <cohort|handle> (--brain <version> | --site <version>) [--contains <sha>] [--brains <dir>]",
+  description:
+    "Pin a cohort's brain or a user's site, lock images, merge the PR, and watch the deploy",
+  flags: {
+    brain: {
+      type: "string",
+      placeholder: "<version>",
+      description: "Brain release for a cohort",
+    },
+    site: {
+      type: "string",
+      placeholder: "<version>",
+      description: "Site release for a user",
+    },
+    contains: {
+      type: "string",
+      placeholder: "<sha>",
+      description: "Refuse unless the release contains this brains commit",
+    },
+    brains: {
+      type: "string",
+      placeholder: "<dir>",
+      description: "brains checkout for --contains (default: ../brains)",
+    },
+  },
+  run: async ({ args, flags }, dependencies): Promise<CommandResult> => {
+    const [repo, target] = args;
+    if (!repo || !target) return usageFailure(bump);
+    const brain = getStringFlag(flags, "brain");
+    const site = getStringFlag(flags, "site");
+    const contains = getStringFlag(flags, "contains");
+    const brains = getStringFlag(flags, "brains");
+    const deps: FleetBumpDependencies = {
+      exec: runStressCommand,
+      lockImages: (root, env) =>
+        lockDeclaredImages(root, (command, commandArgs, options) =>
+          (dependencies.imageLockRunCommand ?? runSubprocess)(
+            command,
+            commandArgs,
+            { ...options, env: { ...options?.env, ...env } },
+          ),
+        ),
+      fetchImpl: dependencies.fetchImpl ?? fetch,
+      sleep: dependencies.sleep ?? ((ms): Promise<void> => Bun.sleep(ms)),
+      now: (): Date => new Date(),
+      makeTempDir: (prefix) => mkdtemp(join(tmpdir(), prefix)),
+      log: (line) => console.info(line),
+      ...dependencies.fleetBump,
+    };
+    return runFleetBump(
+      {
+        repo,
+        target,
+        ...(brain ? { brain } : {}),
+        ...(site ? { site } : {}),
+        ...(contains ? { contains } : {}),
+        ...(brains ? { brains } : {}),
+      },
+      deps,
+    );
   },
 });
 
@@ -1011,6 +1096,7 @@ export const commands: readonly CommandDefinition<
   init,
   upgrade,
   imagesLock,
+  bump,
   crossoverStage,
   migrateProviderKeys,
   render,

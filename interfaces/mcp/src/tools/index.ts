@@ -25,8 +25,23 @@ const chatInputSchema = z.object({
     .min(1)
     .optional()
     .describe(
-      "Opaque conversation handle returned by a previous chat call. Omit it to start a new isolated conversation.",
+      "Use data.conversationId from a reply or args.conversationId from a confirmation request. Omit it to start a new conversation.",
     ),
+});
+
+const conversationReply = z.object({
+  text: z.string(),
+  conversationId: z.string(),
+  readYourWrites: z
+    .array(
+      z.object({
+        toolName: z.string(),
+        entityType: z.string().optional(),
+        entityId: z.string().optional(),
+        jobId: z.string().optional(),
+      }),
+    )
+    .optional(),
 });
 
 const confirmInputSchema = z.object({
@@ -99,6 +114,7 @@ export function createMCPTools(context: MCPToolHost): Tool[] {
       description:
         "Talk to the brain for any request, including searching or retrieving content, reasoning across content, and creating, updating, or deleting content.",
       inputSchema: chatInputSchema.shape,
+      outputSchema: conversationReply,
       visibility: "public",
       sideEffects: "writes",
       agentTool: false,
@@ -133,8 +149,9 @@ export function createMCPTools(context: MCPToolHost): Tool[] {
     {
       name: "confirm",
       description:
-        "Resolve a pending confirmation returned by chat. Use this only after chat returns needsConfirmation with an approvalId.",
+        "After chat returns needsConfirmation, show the user its summary and preview. Pass args.approvalId and args.conversationId with confirmed set to the user's decision.",
       inputSchema: confirmInputSchema.shape,
+      outputSchema: conversationReply,
       visibility: "public",
       sideEffects: "writes",
       agentTool: false,

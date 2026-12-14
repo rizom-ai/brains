@@ -1,12 +1,13 @@
 {
   "name": "@brains/paperstage-format",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.997",
+  "version": "0.2.0-alpha.1004",
   "description": "The paperstage format: outline parser, frontmatter, and the page and script that present it",
   "dependencies": {
     "@brains/contracts": "workspace:*",
     "@brains/utils": "workspace:*",
-    "paperstage": "^0.14.0",
+    "paperstage": "^0.15.1",
+    "pdfjs-dist": "^6.4.299",
     "pngjs": "^7.0.0",
     "react": "^19.2.7"
   },
@@ -21,7 +22,8 @@
     "typescript": "^7.0.2"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./import-scripts": "./src/import-scripts.ts"
   },
   "private": true,
   "scripts": {

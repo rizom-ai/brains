@@ -1,5 +1,51 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1004
+
+### Patch Changes
+
+- [#1438](https://github.com/rizom-ai/brains/pull/1438) [`c10e3b5`](https://github.com/rizom-ai/brains/commit/c10e3b57b4c195c067ad8988cf9534a93d9f6d83) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let the brain own its edge caching. With `http.edgeCacheSeconds`, production site pages tell a CDN how long to keep them (`CDN-Cache-Control`) while browsers keep them a minute; a route's own response never carries it, so form and sign-in pages stay uncached without a path list. After each production build the site builder asks for the edge to be emptied, and the new `cloudflare-cache` plugin does that with a zone-scoped purge token.
+
+## 0.2.0-alpha.1003
+
+### Patch Changes
+
+- [#1435](https://github.com/rizom-ai/brains/pull/1435) [`5efb898`](https://github.com/rizom-ai/brains/commit/5efb898864de78b70f194505b2c14475d4e3dbb2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Tell visitors apart behind the brain's own proxy. Routes now get `visitorAddress` beside the socket peer: behind a private proxy it is the address Cloudflare saw, else the address the proxy forwarded. Form limits count per visitor instead of treating everyone behind the proxy as one network, and OAuth client registration no longer trusts address headers from anyone who sends them.
+
+## 0.2.0-alpha.1002
+
+### Patch Changes
+
+- [#1445](https://github.com/rizom-ai/brains/pull/1445) [`c5770b3`](https://github.com/rizom-ai/brains/commit/c5770b3bff6e25b339849fbde2807ae72439ee56) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Provisioning now gives each brain's server a Hetzner firewall: SSH stays open, and ports 80 and 443 answer only Cloudflare's address ranges, refreshed on every deploy. A request can no longer skip the edge and name its own visitor address. The rover-pilot deploy workflow checks origin TLS through Cloudflare instead of at the server's address.
+
+## 0.2.0-alpha.1001
+
+### Patch Changes
+
+- [#1451](https://github.com/rizom-ai/brains/pull/1451) [`2076139`](https://github.com/rizom-ai/brains/commit/2076139d37deae4ad7a65c700c73d7b293abef61) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Score structured MCP chat and confirmation failures as failed turns instead of aborting the case. Keep protocol errors distinct. Exercise job lookup and cancellation followed by a replacement approval in the canonical eval suites.
+
+## 0.2.0-alpha.1000
+
+### Patch Changes
+
+- [#1449](https://github.com/rizom-ai/brains/pull/1449) [`4f0f3b7`](https://github.com/rizom-ai/brains/commit/4f0f3b7060e61a703552b9d5a10052251e24b7e8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Expose MCP output schemas and structured results alongside JSON text. Report failed calls to MCP and remote CLI clients, support declared tool approvals, and poll individual jobs by ID. Discover remote commands with `help`, resolve ambiguous names explicitly, and pass structured CLI fields as JSON. Basic MCP still exposes only `chat` and `confirm`.
+
+- [#1450](https://github.com/rizom-ai/brains/pull/1450) [`009c48a`](https://github.com/rizom-ai/brains/commit/009c48adf20cb459c305565d09da2cf61a7692f1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Tidy it into layers keeps every screen and every word. A tidied deck keeps each `##` screen, under its own heading and in its place: no slide is merged into the one before or split off. A detail's `###` heading is taken from the screen's own words (a bold label moved up, a table's header, the first words of what moves behind, or the screen's heading), never written anew. A tidying that merges, splits or reorders screens, or says a word the deck does not say on that screen, is asked for again and then refused. When the tidied outline is in, the sheet closes on it and the card reads "Tidied. Put mine back"; opened again, the sheet no longer offers Tidy it as its primary.
+
+## 0.2.0-alpha.999
+
+### Patch Changes
+
+- [#1446](https://github.com/rizom-ai/brains/pull/1446) [`7ad95c7`](https://github.com/rizom-ai/brains/commit/7ad95c7a2ae56253886bf5811a816c64f2a54d2f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An imported deck keeps a `<` in its titles and words as written. A slide titled `Plans <b>` or a line with `a < b` no longer shows `&lt;` in the editor's outline and screen picker; only `<!--`, which could start a stage direction, is still neutralized. This comes with paperstage 0.15.1.
+
+## 0.2.0-alpha.998
+
+### Patch Changes
+
+- [#1442](https://github.com/rizom-ai/brains/pull/1442) [`978715f`](https://github.com/rizom-ai/brains/commit/978715f307f4e31bd3c71c169fd6dc16059c97e2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage's start screen imports a deck. "Import a deck" (a row on a phone, a drop zone on a desktop) reads a PowerPoint file or a PDF on the visitor's own device, with the paperstage library's importer (0.15): one slide a screen, its title the heading, speaker notes as stage directions, pictures left behind. Nothing is uploaded. pdf.js is served by the brain and loaded only when a PDF is chosen. A sheet shows the reading, with Stop, and one plain sentence for a locked file, a scanned PDF, a file over 100 MB, an old .ppt, another format, a deck with no words, a damaged file or one too long for a paperstage. Over the outline, a card says what came in and what did not.
+
+- [#1444](https://github.com/rizom-ai/brains/pull/1444) [`1a59cf3`](https://github.com/rizom-ai/brains/commit/1a59cf3fab0438bf7eb511b8afea7e411cf4f031) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An imported deck can be tidied into layers. "Tidy it into layers", on the card over an imported outline, asks the brain to rearrange it: what stays on screen, what turns over, what waits behind as detail. It changes no words; an answer that drops or adds one is asked for again and then refused, and the visitor's own is kept behind Put mine back. It is counted with Write it for me, against one hour's limit per network and the brain's writing budget, and carries an eval run on gpt-6-luna.
+
 ## 0.2.0-alpha.997
 
 ### Patch Changes

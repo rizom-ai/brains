@@ -1,4 +1,5 @@
 import { analyticsEnvSchema } from "@brains/analytics/env-schema";
+import { cloudflareCacheEnvSchema } from "@brains/cloudflare-cache/env-schema";
 import { atprotoEnvSchema } from "@brains/atproto/env-schema";
 import { shellEnvVars } from "@brains/core/env-schema";
 import { directorySyncEnvSchema } from "@brains/directory-sync/env-schema";
@@ -23,6 +24,7 @@ export const canonicalEnvSchema: EnvVarDecl[] = [
   ...newsletterEnvSchema,
   ...emailEnvSchema,
   ...analyticsEnvSchema,
+  ...cloudflareCacheEnvSchema,
   ...stockPhotoEnvSchema,
   ...linkedInImportEnvSchema,
   ...linkedInPublishingEnvSchema,

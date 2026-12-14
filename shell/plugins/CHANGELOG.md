@@ -1,5 +1,161 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1004
+
+### Patch Changes
+
+- Updated dependencies [[`c10e3b5`](https://github.com/rizom-ai/brains/commit/c10e3b57b4c195c067ad8988cf9534a93d9f6d83)]:
+  - @brains/contracts@0.2.0-alpha.1004
+  - @brains/atproto-contracts@0.2.0-alpha.1004
+  - @brains/content-formatters@0.2.0-alpha.1004
+  - @brains/site-composition@0.2.0-alpha.1004
+  - @brains/ai-service@0.2.0-alpha.1004
+  - @brains/content-service@0.2.0-alpha.1004
+  - @brains/conversation-service@0.2.0-alpha.1004
+  - @brains/entity-service@0.2.0-alpha.1004
+  - @brains/identity-service@0.2.0-alpha.1004
+  - @brains/job-queue@0.2.0-alpha.1004
+  - @brains/mcp-service@0.2.0-alpha.1004
+  - @brains/messaging-service@0.2.0-alpha.1004
+  - @brains/templates@0.2.0-alpha.1004
+  - @brains/recurring-checks@0.2.0-alpha.1004
+  - @brains/utils@0.2.0-alpha.1004
+  - @brains/runtime-state@0.2.0-alpha.1004
+
+## 0.2.0-alpha.1003
+
+### Patch Changes
+
+- [#1435](https://github.com/rizom-ai/brains/pull/1435) [`5efb898`](https://github.com/rizom-ai/brains/commit/5efb898864de78b70f194505b2c14475d4e3dbb2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Tell visitors apart behind the brain's own proxy. Routes now get `visitorAddress` beside the socket peer: behind a private proxy it is the address Cloudflare saw, else the address the proxy forwarded. Form limits count per visitor instead of treating everyone behind the proxy as one network, and OAuth client registration no longer trusts address headers from anyone who sends them.
+- Updated dependencies [[`5efb898`](https://github.com/rizom-ai/brains/commit/5efb898864de78b70f194505b2c14475d4e3dbb2)]:
+  - @brains/utils@0.2.0-alpha.1003
+  - @brains/atproto-contracts@0.2.0-alpha.1003
+  - @brains/content-formatters@0.2.0-alpha.1003
+  - @brains/contracts@0.2.0-alpha.1003
+  - @brains/site-composition@0.2.0-alpha.1003
+  - @brains/ai-service@0.2.0-alpha.1003
+  - @brains/content-service@0.2.0-alpha.1003
+  - @brains/conversation-service@0.2.0-alpha.1003
+  - @brains/entity-service@0.2.0-alpha.1003
+  - @brains/identity-service@0.2.0-alpha.1003
+  - @brains/job-queue@0.2.0-alpha.1003
+  - @brains/mcp-service@0.2.0-alpha.1003
+  - @brains/messaging-service@0.2.0-alpha.1003
+  - @brains/recurring-checks@0.2.0-alpha.1003
+  - @brains/runtime-state@0.2.0-alpha.1003
+  - @brains/templates@0.2.0-alpha.1003
+
+## 0.2.0-alpha.1002
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1002
+  - @brains/content-formatters@0.2.0-alpha.1002
+  - @brains/contracts@0.2.0-alpha.1002
+  - @brains/site-composition@0.2.0-alpha.1002
+  - @brains/utils@0.2.0-alpha.1002
+  - @brains/ai-service@0.2.0-alpha.1002
+  - @brains/content-service@0.2.0-alpha.1002
+  - @brains/conversation-service@0.2.0-alpha.1002
+  - @brains/entity-service@0.2.0-alpha.1002
+  - @brains/identity-service@0.2.0-alpha.1002
+  - @brains/job-queue@0.2.0-alpha.1002
+  - @brains/mcp-service@0.2.0-alpha.1002
+  - @brains/messaging-service@0.2.0-alpha.1002
+  - @brains/recurring-checks@0.2.0-alpha.1002
+  - @brains/runtime-state@0.2.0-alpha.1002
+  - @brains/templates@0.2.0-alpha.1002
+
+## 0.2.0-alpha.1001
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1001
+  - @brains/content-formatters@0.2.0-alpha.1001
+  - @brains/contracts@0.2.0-alpha.1001
+  - @brains/site-composition@0.2.0-alpha.1001
+  - @brains/utils@0.2.0-alpha.1001
+  - @brains/ai-service@0.2.0-alpha.1001
+  - @brains/content-service@0.2.0-alpha.1001
+  - @brains/conversation-service@0.2.0-alpha.1001
+  - @brains/entity-service@0.2.0-alpha.1001
+  - @brains/identity-service@0.2.0-alpha.1001
+  - @brains/job-queue@0.2.0-alpha.1001
+  - @brains/mcp-service@0.2.0-alpha.1001
+  - @brains/messaging-service@0.2.0-alpha.1001
+  - @brains/recurring-checks@0.2.0-alpha.1001
+  - @brains/runtime-state@0.2.0-alpha.1001
+  - @brains/templates@0.2.0-alpha.1001
+
+## 0.2.0-alpha.1000
+
+### Patch Changes
+
+- [#1449](https://github.com/rizom-ai/brains/pull/1449) [`4f0f3b7`](https://github.com/rizom-ai/brains/commit/4f0f3b7060e61a703552b9d5a10052251e24b7e8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Expose MCP output schemas and structured results alongside JSON text. Report failed calls to MCP and remote CLI clients, support declared tool approvals, and poll individual jobs by ID. Discover remote commands with `help`, resolve ambiguous names explicitly, and pass structured CLI fields as JSON. Basic MCP still exposes only `chat` and `confirm`.
+- Updated dependencies [[`4f0f3b7`](https://github.com/rizom-ai/brains/commit/4f0f3b7060e61a703552b9d5a10052251e24b7e8)]:
+  - @brains/mcp-service@0.2.0-alpha.1000
+  - @brains/ai-service@0.2.0-alpha.1000
+  - @brains/job-queue@0.2.0-alpha.1000
+  - @brains/content-service@0.2.0-alpha.1000
+  - @brains/entity-service@0.2.0-alpha.1000
+  - @brains/recurring-checks@0.2.0-alpha.1000
+  - @brains/atproto-contracts@0.2.0-alpha.1000
+  - @brains/identity-service@0.2.0-alpha.1000
+  - @brains/content-formatters@0.2.0-alpha.1000
+  - @brains/contracts@0.2.0-alpha.1000
+  - @brains/site-composition@0.2.0-alpha.1000
+  - @brains/utils@0.2.0-alpha.1000
+  - @brains/conversation-service@0.2.0-alpha.1000
+  - @brains/messaging-service@0.2.0-alpha.1000
+  - @brains/runtime-state@0.2.0-alpha.1000
+  - @brains/templates@0.2.0-alpha.1000
+
+## 0.2.0-alpha.999
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.999
+  - @brains/content-formatters@0.2.0-alpha.999
+  - @brains/contracts@0.2.0-alpha.999
+  - @brains/site-composition@0.2.0-alpha.999
+  - @brains/utils@0.2.0-alpha.999
+  - @brains/ai-service@0.2.0-alpha.999
+  - @brains/content-service@0.2.0-alpha.999
+  - @brains/conversation-service@0.2.0-alpha.999
+  - @brains/entity-service@0.2.0-alpha.999
+  - @brains/identity-service@0.2.0-alpha.999
+  - @brains/job-queue@0.2.0-alpha.999
+  - @brains/mcp-service@0.2.0-alpha.999
+  - @brains/messaging-service@0.2.0-alpha.999
+  - @brains/recurring-checks@0.2.0-alpha.999
+  - @brains/runtime-state@0.2.0-alpha.999
+  - @brains/templates@0.2.0-alpha.999
+
+## 0.2.0-alpha.998
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.998
+  - @brains/content-formatters@0.2.0-alpha.998
+  - @brains/contracts@0.2.0-alpha.998
+  - @brains/site-composition@0.2.0-alpha.998
+  - @brains/utils@0.2.0-alpha.998
+  - @brains/ai-service@0.2.0-alpha.998
+  - @brains/content-service@0.2.0-alpha.998
+  - @brains/conversation-service@0.2.0-alpha.998
+  - @brains/entity-service@0.2.0-alpha.998
+  - @brains/identity-service@0.2.0-alpha.998
+  - @brains/job-queue@0.2.0-alpha.998
+  - @brains/mcp-service@0.2.0-alpha.998
+  - @brains/messaging-service@0.2.0-alpha.998
+  - @brains/recurring-checks@0.2.0-alpha.998
+  - @brains/runtime-state@0.2.0-alpha.998
+  - @brains/templates@0.2.0-alpha.998
+
 ## 0.2.0-alpha.997
 
 ### Patch Changes

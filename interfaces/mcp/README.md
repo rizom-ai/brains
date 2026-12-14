@@ -13,7 +13,7 @@ This package provides transport protocols (stdio and HTTP) for the Model Context
 - **Transport-specific logging**: stderr for STDIO, console for HTTP
 - **Session management**: For HTTP connections
 - **Transport-based permissions**: Automatic permission level based on transport type
-- **CQRS tool exposure**: Raw read tools stay composable; mutations route through agent-backed `chat`/`confirm`
+- **Tool exposure**: Basic mode routes reads and writes through `chat`/`confirm`; debug adds permission-filtered raw tools
 
 ## Installation
 
@@ -185,8 +185,8 @@ the conversational adapters:
 
 Every request — reads included — goes through `chat` so the brain's system
 prompt, context, permissions, and confirmation flow stay in the loop. Successful
-`chat`/`confirm` responses include the agent text and may include `toolResults`
-and `readYourWrites` handles with entity IDs and job IDs. In basic mode, ask
+`chat`/`confirm` responses include `data.text`, `data.conversationId` and optional
+`data.readYourWrites` handles with entity IDs and job IDs, not raw tool results. In basic mode, ask
 through `chat` to retrieve or poll those results. For non-public saves, ask for
 team/shared visibility or private/Admin-only
 visibility explicitly; the agent maps those requests to the canonical
@@ -194,6 +194,10 @@ visibility explicitly; the agent maps those requests to the canonical
 
 `debug` mode preserves raw tool exposure for local inspection. It requires
 `admin` permissions and is refused for unauthenticated HTTP transport.
+
+For both modes, check `isError` before reading `structuredContent`. A pending
+approval (`needsConfirmation: true`) is neither an error nor a completed write.
+See the [MCP result contract](../../docs/public-release/STABILITY.md#mcp-tool-calls).
 
 ```typescript
 const debugStdio = new MCPInterface({

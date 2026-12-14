@@ -12,7 +12,7 @@ import {
 } from "./definition";
 import { FormHttpError, readForm } from "./http-body";
 import type { FormIntake } from "./intake";
-import { isPrivatePeer } from "./network";
+import { isPrivatePeer } from "@brains/utils/network";
 import type { FormReceipts } from "./receipts";
 import { formPage } from "./page";
 import {
@@ -114,6 +114,12 @@ export type FormSectionRenderer = (
   form: FormDefinition,
   options: FormRenderOptions,
 ) => string;
+
+/** Whose allowance a request draws on: the visitor the host resolved, or the
+ * socket peer when a caller passes only that. */
+const visitorOf = (
+  transport: WebRouteTransportContext | undefined,
+): string | undefined => transport?.visitorAddress ?? transport?.remoteAddress;
 
 const headers = {
   "Content-Type": "text/html; charset=utf-8",
@@ -325,11 +331,11 @@ export class FormHttpHandlers {
           }),
           presentation,
         );
-      const gate = await this.admission.checkRequest(transport?.remoteAddress);
+      const gate = await this.admission.checkRequest(visitorOf(transport));
       if (gate.kind === "denied") throw this.denial(gate.reason);
       request.signal.throwIfAborted();
       if (url.pathname === this.tokenPath) {
-        const form = await this.admission.issue(transport?.remoteAddress);
+        const form = await this.admission.issue(visitorOf(transport));
         return Response.json(
           form.kind === "issued"
             ? { token: form.token, expiresAt: form.expiresAt }
@@ -353,7 +359,7 @@ export class FormHttpHandlers {
         );
       }
       if (request.method === "GET") {
-        const form = await this.admission.issue(transport?.remoteAddress);
+        const form = await this.admission.issue(visitorOf(transport));
         if (form.kind === "denied") throw this.denial(form.reason);
         return this.page(
           this.render(this.form, {
@@ -388,7 +394,7 @@ export class FormHttpHandlers {
           : "";
       if (!token && this.tokenAt === "save") {
         // Posted without the page's script: issued its token now.
-        const form = await this.admission.issue(transport?.remoteAddress);
+        const form = await this.admission.issue(visitorOf(transport));
         if (form.kind === "denied") throw this.denial(form.reason);
         token = form.token;
       }
@@ -396,7 +402,7 @@ export class FormHttpHandlers {
       const result = await this.intake.submit(
         token,
         answers,
-        transport?.remoteAddress,
+        visitorOf(transport),
         request.signal,
       );
       if (result.kind === "denied") {
