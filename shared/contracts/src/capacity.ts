@@ -31,6 +31,20 @@ export const capacityLimitSchema: CapacityLimitSchema = z.strictObject({
 
 export type CapacityLimit = z.output<typeof capacityLimitSchema>;
 
+type CapacityReportSchema = z.ZodObject<
+  { limits: z.ZodArray<CapacityLimitSchema>; unanswered: z.ZodNumber },
+  z.core.$strict
+>;
+
+/** Every limit the brain runs under, the shell's and each plugin's. */
+export const capacityReportSchema: CapacityReportSchema = z.strictObject({
+  limits: z.array(capacityLimitSchema),
+  /** Plugins whose answer failed or fell outside the contract */
+  unanswered: z.number().int().min(0),
+});
+
+export type CapacityReport = z.output<typeof capacityReportSchema>;
+
 type CapacityRequestSchema = z.ZodObject<Record<string, never>, z.core.$strict>;
 type CapacityResponseSchema = z.ZodArray<CapacityLimitSchema>;
 

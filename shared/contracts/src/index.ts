@@ -421,7 +421,9 @@ export { siteHeadScriptsContract } from "./site-head-scripts";
 export {
   capacityLimitSchema,
   capacityReportContract,
+  capacityReportSchema,
   type CapacityLimit,
+  type CapacityReport,
 } from "./capacity";
 export {
   siteEntryLinksContract,

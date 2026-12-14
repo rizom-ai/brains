@@ -85,6 +85,7 @@ export interface StudioContext {
   readonly themeCSS: string;
   readonly entityDisplay: ServiceRuntime["entityDisplay"];
   readonly readiness: ServiceRuntime["readiness"];
+  readonly capacity: ServiceRuntime["capacity"];
   readonly channelDescriptors: ServiceRuntime["channelDescriptors"];
   readonly routeByRole: ServiceRuntime["routeByRole"];
   readonly sharedUploads: ServiceRuntime["sharedUploads"];
@@ -146,6 +147,7 @@ export function studioContextOf(runtime: ServiceRuntime): StudioContext {
     themeCSS: runtime.themeCSS,
     entityDisplay: runtime.entityDisplay,
     readiness: () => runtime.readiness(),
+    capacity: () => runtime.capacity(),
     channelDescriptors: () => runtime.channelDescriptors(),
     routeByRole: (role) => runtime.routeByRole(role),
     sharedUploads: (options) => runtime.sharedUploads(options),

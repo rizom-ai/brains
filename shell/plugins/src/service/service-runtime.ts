@@ -75,7 +75,7 @@ import type {
 } from "../operator/account-settings-registry";
 import type { RuntimeInterfacePrincipalState } from "@brains/contracts";
 import type { ConfiguredPrincipalSeeds } from "@brains/templates";
-import type { AssignableMember } from "@brains/contracts";
+import type { AssignableMember, CapacityReport } from "@brains/contracts";
 import type { FirstPartyStudio } from "../operator/studio-workspace-runtime";
 import type {
   AccountSettingsValue,
@@ -525,6 +525,8 @@ export interface ServiceRuntime {
   channelDescriptor(channelType: string): ChannelDescriptor | undefined;
   /** The brain's readiness, as the class read `context.readiness()`. */
   readiness(): Promise<RuntimeReadiness>;
+  /** Every limit the brain runs under, with current use: for operators. */
+  capacity(): Promise<CapacityReport>;
   /**
    * Offer an Inbox follow-up kind under the plugin id, as the class
    * registered one through `context.inboxFollowUps.registerKind`.

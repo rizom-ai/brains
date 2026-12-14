@@ -1,4 +1,4 @@
-import { createCapacityReport } from "./capacity";
+import { createCapacityReport, type CapacityReport } from "./capacity";
 import { entityPageUrl } from "@brains/site-composition";
 import type { AtprotoProjectionRegistry } from "@brains/atproto-contracts";
 // Plugin framework types
@@ -224,15 +224,7 @@ export class Shell implements IShell {
               analytics: this.analyticsRegistry,
               query: (prompt, context) => this.query(prompt, context),
               getAppInfo: () => this.getAppInfo(),
-              getCapacity: createCapacityReport({
-                workerConcurrency: this.config.jobQueue.workerConcurrency,
-                configuredSlots: this.config.jobQueue.slots,
-                ...(this.config.http.edgeCacheSeconds
-                  ? { edgeCacheSeconds: this.config.http.edgeCacheSeconds }
-                  : {}),
-                jobQueue: this.services.jobQueueService,
-                messageBus: this.services.messageBus,
-              }),
+              getCapacity: () => this.getCapacity(),
               pageUrlOf: (entry) =>
                 entityPageUrl(
                   this.config.entityDisplay,
@@ -927,5 +919,17 @@ export class Shell implements IShell {
 
   public getRuntimeReadiness(): Promise<RuntimeReadiness> {
     return getRuntimeReadiness(this.services);
+  }
+
+  public getCapacity(): Promise<CapacityReport> {
+    return createCapacityReport({
+      workerConcurrency: this.config.jobQueue.workerConcurrency,
+      configuredSlots: this.config.jobQueue.slots,
+      ...(this.config.http.edgeCacheSeconds
+        ? { edgeCacheSeconds: this.config.http.edgeCacheSeconds }
+        : {}),
+      jobQueue: this.services.jobQueueService,
+      messageBus: this.services.messageBus,
+    })();
   }
 }

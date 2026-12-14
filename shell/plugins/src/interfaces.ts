@@ -3,7 +3,7 @@ import type {
   EntityActionPolicyConfig,
   UserPermissionLevel,
 } from "@brains/templates";
-import type { DefaultQueryResponse } from "@brains/contracts";
+import type { CapacityReport, DefaultQueryResponse } from "@brains/contracts";
 import type { IMessageBus } from "@brains/messaging-service";
 import type { Daemon } from "./manager/daemon-types";
 import type {
@@ -264,6 +264,8 @@ export interface IShell {
   // App metadata and runtime health
   getAppInfo(): Promise<RuntimeAppInfo>;
   getRuntimeReadiness(): Promise<RuntimeReadiness>;
+  /** Every limit the brain runs under, with current use: for operators. */
+  getCapacity(): Promise<CapacityReport>;
 
   // High-level operations
   generateContent(

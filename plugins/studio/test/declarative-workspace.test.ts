@@ -153,6 +153,7 @@ describe("public declarative Studio workspace", () => {
           rendererName: "DeclarativeOperatorWorkspace",
           entityTypes: [],
         },
+        { label: "Capacity", entityTypes: [] },
         { label: "History", entityTypes: [] },
       ],
     });

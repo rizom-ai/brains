@@ -454,6 +454,7 @@ function brainFactsOf(
   | "gitBroker"
   | "hasPlugin"
   | "readiness"
+  | "capacity"
 > {
   return {
     dataDir: context.dataDir,
@@ -473,6 +474,7 @@ function brainFactsOf(
     }),
     hasPlugin: (pluginId: string) => context.plugins.has(pluginId),
     readiness: () => context.readiness(),
+    capacity: () => context.capacity(),
   };
 }
 
