@@ -62,7 +62,7 @@ Its slug is its platform and title (`linkedin-plugin-system-launch`). The error 
 
 ## Publishing, site and AT Protocol
 
-- Each configured platform publishes its queued posts: LinkedIn takes text, an image from `coverImageId`, a native PDF/document post from `documents[]`, or a video; Bluesky takes up to 300 characters with link facets and a card for the first link, or the cover image. The post records `platformPostId` and `publishedAt`.
+- Each configured platform publishes its queued posts: LinkedIn takes text, an image from `coverImageId`, a native PDF/document post from `documents[]`, or a video; Bluesky takes up to 300 characters with link facets, and a video (MP4, MOV or WebM, through Bluesky's video service), else the cover image, else a card for the first link. The post records `platformPostId` and `publishedAt`.
 - A platform is one module implementing `SocialPlatform` (`src/platforms/`): its id, config schema, limits, template, post URL and publish provider. Adding it to the registry makes its id a valid `platform` and its section a valid `platforms` key.
 - `social-media:social-post-list` and `social-media:social-post-detail` render posts through `social-media:posts`: every post, unpublished then newest published first, or one by its slug.
 - Each post is published as an `ai.rizom.brain.socialPost` record.

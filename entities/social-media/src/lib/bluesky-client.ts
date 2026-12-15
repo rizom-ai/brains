@@ -1,4 +1,4 @@
-import { AtprotoPdsClient } from "@brains/atproto-client";
+import { AtprotoPdsClient, type AtprotoSession } from "@brains/atproto-client";
 import type {
   PublishImageData,
   PublishMediaData,
@@ -11,6 +11,11 @@ import type { FetchLike } from "@brains/utils/fetch-like";
 import type { Logger } from "@brains/utils/logger";
 import { createSafePublicFetch } from "@brains/utils/safe-public-fetch";
 import type { BlueskyConfig } from "../platforms/bluesky-config";
+import {
+  BLUESKY_VIDEO_SERVICE,
+  blueskyVideoRefusal,
+  uploadBlueskyVideo,
+} from "./bluesky-video-upload";
 
 /** Bluesky's limit on a post's text, counted in graphemes. */
 export const BLUESKY_MAX_LENGTH = 300;
@@ -96,12 +101,18 @@ export interface BlueskyClientDeps {
   pdsFetch?: FetchLike;
   /** How the client reads a linked page for its card: public addresses only. */
   webFetch?: FetchLike;
+  /** How the client reaches the video service. */
+  videoFetch?: FetchLike;
+  /** The video service; Bluesky's own by default. */
+  videoServiceUrl?: string;
+  now?: () => number;
+  sleep?: (ms: number) => Promise<void>;
 }
 
 /**
  * Publishes social posts to Bluesky as the configured account: the text
- * with its links marked, and a card for the first link or the post's
- * image. A fresh session for each publish, so a long-running brain never
+ * with its links marked, and the post's video, else its image, else a
+ * card for its first link. A fresh session for each publish, so a long-running brain never
  * posts with an expired one.
  */
 export class BlueskyClient implements PublishProvider {
@@ -135,7 +146,6 @@ export class BlueskyClient implements PublishProvider {
     documentData?: PublishMediaData[],
     videoData?: PublishVideoData,
   ): Promise<PublishResult> {
-    if (videoData) throw new Error("Bluesky posts can't carry a video yet");
     if (documentData?.length) {
       throw new Error("Bluesky posts can't carry documents");
     }
@@ -148,6 +158,8 @@ export class BlueskyClient implements PublishProvider {
     if (imageData && imageData.data.byteLength > MAX_IMAGE_BYTES) {
       throw new Error("Bluesky images are at most 1 MB");
     }
+    const videoRefusal = videoData && blueskyVideoRefusal(videoData);
+    if (videoRefusal) throw new Error(videoRefusal);
 
     const pds = new AtprotoPdsClient({
       pdsEndpoint: this.config.pdsEndpoint,
@@ -157,7 +169,9 @@ export class BlueskyClient implements PublishProvider {
     });
     const session = await pds.createSession();
     const facets = linkFacets(content);
-    const embed = await this.embed(pds, facets, metadata, imageData);
+    const embed = videoData
+      ? await this.videoEmbed(pds, session, metadata, videoData)
+      : await this.embed(pds, facets, metadata, imageData);
     const created = await pds.createRecord({
       repo: session.did,
       collection: POST_COLLECTION,
@@ -174,6 +188,41 @@ export class BlueskyClient implements PublishProvider {
     return {
       id: created.uri,
       url: `https://bsky.app/profile/${session.handle}/post/${rkey}`,
+    };
+  }
+
+  /**
+   * The post's video, processed by the video service: alt text from the
+   * post's title, and its frame size when known.
+   */
+  private async videoEmbed(
+    pds: AtprotoPdsClient,
+    session: AtprotoSession,
+    metadata: Record<string, unknown>,
+    video: PublishVideoData,
+  ): Promise<Record<string, unknown>> {
+    const blob = await uploadBlueskyVideo(
+      {
+        pds,
+        session,
+        fetch: this.deps.videoFetch ?? fetch,
+        videoServiceUrl: this.deps.videoServiceUrl ?? BLUESKY_VIDEO_SERVICE,
+        logger: this.logger,
+        now: this.deps.now ?? Date.now,
+        sleep:
+          this.deps.sleep ??
+          ((ms): Promise<void> => new Promise((done) => setTimeout(done, ms))),
+      },
+      video,
+    );
+    const alt =
+      typeof metadata["title"] === "string" ? metadata["title"] : video.title;
+    const { width, height } = video;
+    return {
+      $type: "app.bsky.embed.video",
+      video: blob,
+      ...(alt && { alt }),
+      ...(width && height && { aspectRatio: { width, height } }),
     };
   }
 

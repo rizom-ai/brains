@@ -1,5 +1,13 @@
 # @brains/eslint-config
 
+## 0.2.0-alpha.1042
+
+No changes in this release.
+
+## 0.2.0-alpha.1041
+
+No changes in this release.
+
 ## 0.2.0-alpha.1040
 
 No changes in this release.

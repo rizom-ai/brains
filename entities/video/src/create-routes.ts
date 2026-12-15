@@ -9,11 +9,10 @@ import {
 } from "@brains/sdk/internal/entity-runtime";
 import { getErrorMessage } from "@brains/utils/error";
 import { slugify } from "@brains/utils/string-utils";
-import { describeMp4 } from "./mp4";
+import { describeVideo, VIDEO_MEDIA_TYPES } from "./formats";
 import {
   VIDEO_MAX_BYTES,
   VIDEO_MAX_SECONDS,
-  VIDEO_MEDIA_TYPE,
   VIDEO_MIN_SECONDS,
   type VideoMetadata,
   type videoMetadataSchema,
@@ -28,10 +27,11 @@ interface Resolution {
 function videoAttachment(input: {
   entityId: string;
   filename: string;
+  mediaType: string;
 }): CreateResultAttachment {
   const url = `/api/chat/attachments/video?id=${encodeURIComponent(input.entityId)}`;
   return {
-    mediaType: VIDEO_MEDIA_TYPE,
+    mediaType: input.mediaType,
     url,
     downloadUrl: `${url}&download=1`,
     filename: input.filename,
@@ -60,7 +60,7 @@ export function videoRefusal(
   return undefined;
 }
 
-/** An uploaded MP4 kept as a video, its length and frame size read from it. */
+/** An uploaded video kept as one, its format, length and frame size read from it. */
 async function routeUpload(context: EntityCreateContext): Promise<Resolution> {
   const { input } = context;
   const uploadRef = input.from?.kind === "upload" ? input.from : undefined;
@@ -77,7 +77,7 @@ async function routeUpload(context: EntityCreateContext): Promise<Resolution> {
   // The bytes say what the file is, whatever it was called.
   let described;
   try {
-    described = describeMp4(upload.content);
+    described = describeVideo(upload.content);
   } catch (error) {
     return { refuse: getErrorMessage(error) };
   }
@@ -103,7 +103,6 @@ async function routeUpload(context: EntityCreateContext): Promise<Resolution> {
   const metadata: VideoMetadata = {
     title,
     filename,
-    mimeType: VIDEO_MEDIA_TYPE,
     sizeBytes: upload.content.byteLength,
     ...described,
     sourceUploadId: uploadRef.id,
@@ -113,16 +112,17 @@ async function routeUpload(context: EntityCreateContext): Promise<Resolution> {
     record: { id, metadata },
     bytes: upload.content,
     maxBytes: VIDEO_MAX_BYTES,
-    attachment: ({ entityId }) => videoAttachment({ entityId, filename }),
+    attachment: ({ entityId }) =>
+      videoAttachment({ entityId, filename, mediaType: described.mimeType }),
   });
 }
 
-/** A video comes in as an upload: an MP4 attached to a conversation. */
+/** A video comes in as an upload: an MP4, MOV or WebM attached to a conversation. */
 export const videoCreateRouting: EntityCreateRouting<
   typeof videoMetadataSchema
 > = {
   fromUpload: {
-    mediaTypes: [VIDEO_MEDIA_TYPE],
+    mediaTypes: [...VIDEO_MEDIA_TYPES],
     maxBytes: VIDEO_MAX_BYTES,
     resolve: routeUpload,
   },

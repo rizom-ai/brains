@@ -1,5 +1,5 @@
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
-import { recordFields } from "@brains/contracts";
+import { publishVideoMediaTypes, recordFields } from "@brains/contracts";
 import { assetRefSchema } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
 import type {
@@ -255,12 +255,25 @@ async function fetchPublishVideoData(
       `Cannot publish: the post's video ${videoId} has no recorded size`,
     );
   }
+  const recorded = publishVideoMediaTypes.find(
+    (type) => type === metadata["mimeType"],
+  );
+  const measure = (field: string): number | undefined => {
+    const value = metadata[field];
+    return typeof value === "number" && value > 0 ? value : undefined;
+  };
+  const durationSeconds = measure("durationSeconds");
+  const width = measure("width");
+  const height = measure("height");
   return {
     type: "video",
-    mimeType: "video/mp4",
+    // A record from before videos had formats is an MP4.
+    mimeType: recorded ?? "video/mp4",
     filename,
     sizeBytes,
     ...(title !== undefined && { title }),
+    ...(durationSeconds !== undefined && { durationSeconds }),
+    ...(width !== undefined && height !== undefined && { width, height }),
     open: () => context.entityService.openAsset(ref.data),
   };
 }

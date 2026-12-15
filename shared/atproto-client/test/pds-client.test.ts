@@ -471,4 +471,84 @@ describe("AtprotoPdsClient", () => {
       "AT Protocol request failed with 503",
     );
   });
+  it("knows the account's own PDS from the DID document its session returns", async () => {
+    const answer =
+      (didDoc?: unknown): FetchLike =>
+      () =>
+        Promise.resolve(
+          jsonResponse({
+            did: "did:plc:repo",
+            handle: "brain.example.com",
+            accessJwt: "access-token",
+            refreshJwt: "refresh-token",
+            ...(didDoc !== undefined && { didDoc }),
+          }),
+        );
+    const config = {
+      pdsEndpoint: "https://entryway.example.com",
+      identifier: "brain.example.com",
+      appPassword: "secret",
+    };
+
+    const hosted = await new AtprotoPdsClient({
+      ...config,
+      fetch: answer({
+        id: "did:plc:repo",
+        service: [
+          {
+            id: "#atproto_pds",
+            type: "AtprotoPersonalDataServer",
+            serviceEndpoint: "https://morel.us-east.host.example.net",
+          },
+        ],
+      }),
+    }).createSession();
+    expect(hosted.accountPdsEndpoint).toBe(
+      "https://morel.us-east.host.example.net",
+    );
+
+    const own = await new AtprotoPdsClient({
+      ...config,
+      fetch: answer(),
+    }).createSession();
+    expect(own.accountPdsEndpoint).toBe("https://entryway.example.com");
+  });
+
+  it("asks for a service token for another service, as the session's account", async () => {
+    const calls: Array<{ url: string; init: RequestInit | undefined }> = [];
+    const fetchMock: FetchLike = (input, init) => {
+      const url = String(input);
+      calls.push({ url, init });
+      return Promise.resolve(
+        url.endsWith("createSession")
+          ? jsonResponse({
+              did: "did:plc:repo",
+              handle: "brain.example.com",
+              accessJwt: "access-token",
+              refreshJwt: "refresh-token",
+            })
+          : jsonResponse({ token: "service-token" }),
+      );
+    };
+    const client = new AtprotoPdsClient({
+      pdsEndpoint: "https://pds.example.com",
+      identifier: "brain.example.com",
+      appPassword: "secret",
+      fetch: fetchMock,
+    });
+
+    const token = await client.getServiceAuth({
+      aud: "did:web:pds.example.com",
+      lxm: "com.atproto.repo.uploadBlob",
+      exp: 1_800_000_000,
+    });
+
+    expect(token).toBe("service-token");
+    expect(calls[1]?.url).toBe(
+      "https://pds.example.com/xrpc/com.atproto.server.getServiceAuth?aud=did%3Aweb%3Apds.example.com&lxm=com.atproto.repo.uploadBlob&exp=1800000000",
+    );
+    expect(calls[1]?.init?.headers).toEqual({
+      Authorization: "Bearer access-token",
+    });
+  });
 });

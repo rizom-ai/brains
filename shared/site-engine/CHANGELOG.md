@@ -1,5 +1,29 @@
 # @brains/site-engine
 
+## 0.2.0-alpha.1042
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.1042
+  - @brains/contracts@0.2.0-alpha.1042
+  - @brains/image@0.2.0-alpha.1042
+  - @brains/site-composition@0.2.0-alpha.1042
+  - @brains/utils@0.2.0-alpha.1042
+  - @brains/entity-service@0.2.0-alpha.1042
+
+## 0.2.0-alpha.1041
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.1041
+  - @brains/contracts@0.2.0-alpha.1041
+  - @brains/image@0.2.0-alpha.1041
+  - @brains/site-composition@0.2.0-alpha.1041
+  - @brains/utils@0.2.0-alpha.1041
+  - @brains/entity-service@0.2.0-alpha.1041
+
 ## 0.2.0-alpha.1040
 
 ### Patch Changes
