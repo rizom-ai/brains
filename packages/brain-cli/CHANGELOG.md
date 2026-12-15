@@ -1,5 +1,17 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1036
+
+### Patch Changes
+
+- [#1514](https://github.com/rizom-ai/brains/pull/1514) [`545c13b`](https://github.com/rizom-ai/brains/commit/545c13b055493d1e1f0561b95d071e0d4195a5ed) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A person's agent reads their Matrix account with `matrix-server_account` and approves or declines a new device or unlinks an account with `matrix-server_act`, the same actions as Studio's Matrix page. The recovery key and linking stay in Studio.
+
+## 0.2.0-alpha.1035
+
+### Patch Changes
+
+- [#1513](https://github.com/rizom-ai/brains/pull/1513) [`f0e6f9a`](https://github.com/rizom-ai/brains/commit/f0e6f9a00e2b21eab0a0a38970636616597b3aba) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The owner can ask the agent about the brain's budget for guest AI and change it: `public-spend_status` reads it, and `public-spend_act` sets it after asking, the same action as Studio's Spending form.
+
 ## 0.2.0-alpha.1034
 
 ### Patch Changes

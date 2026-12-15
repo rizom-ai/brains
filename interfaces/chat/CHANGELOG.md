@@ -1,5 +1,23 @@
 # @brains/chat
 
+## 0.2.0-alpha.1036
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1036
+  - @brains/contracts@0.2.0-alpha.1036
+  - @brains/utils@0.2.0-alpha.1036
+
+## 0.2.0-alpha.1035
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1035
+  - @brains/contracts@0.2.0-alpha.1035
+  - @brains/utils@0.2.0-alpha.1035
+
 ## 0.2.0-alpha.1034
 
 ### Patch Changes

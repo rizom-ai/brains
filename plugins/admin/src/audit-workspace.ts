@@ -1,8 +1,13 @@
-import type { ServiceRuntime } from "@brains/sdk/internal/service-runtime";
+import type {
+  AuthBackend,
+  ServiceRuntime,
+} from "@brains/sdk/internal/service-runtime";
 import type { AuthAuditEvent } from "@brains/contracts";
 import {
+  defineRead,
   defineStudioWorkspace,
   type OperatorViewBlock,
+  type ReadDefinition,
 } from "@brains/sdk/services";
 import { queryInteger } from "@brains/utils/query";
 import { capitalize } from "@brains/utils/string-utils";
@@ -13,6 +18,7 @@ import {
   formatWorkspaceDate,
   requireAuthBackend,
   type AdminWorkspaceSource,
+  type Strict,
 } from "./workspace-format";
 
 const actionLabels: Readonly<Record<string, string>> = {
@@ -50,7 +56,17 @@ function actionLabel(action: string): string {
   return words.length === 0 ? action : capitalize(words);
 }
 
-const auditWorkspaceQuerySchema = z.strictObject({
+type QueryInteger = z.ZodDefault<
+  z.ZodPipe<z.core.$ZodTransform<unknown, unknown>, z.ZodNumber>
+>;
+type AuditQuerySchema = Strict<{
+  actorUserId: z.ZodOptional<z.ZodString>;
+  action: z.ZodOptional<z.ZodString>;
+  selected: z.ZodOptional<z.ZodString>;
+  offset: QueryInteger;
+  limit: QueryInteger;
+}>;
+const auditWorkspaceQuerySchema: AuditQuerySchema = z.strictObject({
   actorUserId: z.string().trim().min(1).max(120).optional(),
   action: z.string().trim().min(1).max(200).optional(),
   selected: z.string().trim().min(1).max(120).optional(),
@@ -62,7 +78,16 @@ const auditWorkspaceQuerySchema = z.strictObject({
     .default(25),
 });
 
-const auditEventSchema = z.strictObject({
+type AuditEventSchema = Strict<{
+  id: z.ZodString;
+  actorUserId: z.ZodOptional<z.ZodString>;
+  action: z.ZodString;
+  targetType: z.ZodOptional<z.ZodString>;
+  targetId: z.ZodOptional<z.ZodString>;
+  targetUserId: z.ZodOptional<z.ZodString>;
+  createdAt: z.ZodNumber;
+}>;
+const auditEventSchema: AuditEventSchema = z.strictObject({
   id: z.string().min(1),
   actorUserId: z.string().min(1).optional(),
   action: z.string().min(1),
@@ -77,7 +102,18 @@ const auditUserSchema = z.strictObject({
   displayName: z.string().min(1),
 });
 
-const auditWorkspaceDataSchema = z.strictObject({
+type AuditDataSchema = Strict<{
+  query: AuditQuerySchema;
+  events: z.ZodArray<AuditEventSchema>;
+  selectedEvent: z.ZodOptional<AuditEventSchema>;
+  users: z.ZodArray<Strict<{ userId: z.ZodString; displayName: z.ZodString }>>;
+  actions: z.ZodArray<
+    Strict<{ value: z.ZodString; label: z.ZodString; count: z.ZodNumber }>
+  >;
+  total: z.ZodNumber;
+}>;
+export type AuditData = z.output<AuditDataSchema>;
+const auditWorkspaceDataSchema: AuditDataSchema = z.strictObject({
   query: auditWorkspaceQuerySchema,
   events: z.array(auditEventSchema),
   selectedEvent: auditEventSchema.optional(),
@@ -93,6 +129,84 @@ const auditWorkspaceDataSchema = z.strictObject({
 });
 
 type AuditEvent = z.output<typeof auditEventSchema>;
+
+type AuditReadSchema = Strict<{
+  actorUserId: z.ZodOptional<z.ZodString>;
+  action: z.ZodOptional<z.ZodString>;
+  selected: z.ZodOptional<z.ZodString>;
+  offset: z.ZodOptional<z.ZodNumber>;
+  limit: z.ZodOptional<z.ZodNumber>;
+}>;
+const auditReadSchema: AuditReadSchema = z.strictObject({
+  actorUserId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(120)
+    .optional()
+    .describe("Only what this userId did"),
+  action: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe("Only this audit action, such as auth.user.role_updated"),
+  selected: z.string().trim().min(1).max(120).optional(),
+  offset: z.number().int().min(0).max(100_000).optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+});
+
+/** Who changed access to this brain, and when, newest first. */
+export const auditRead: ReadDefinition<
+  "audit",
+  AuditReadSchema,
+  AuditDataSchema
+> = defineRead({
+  name: "audit",
+  description:
+    "Read the access audit log, newest first: who did what to whose access and when, such as invitations, role changes, passkeys and peer links, 25 at a time; filter by actorUserId or action, page with offset and limit. Includes the people and the actions recorded, with counts.",
+  permission: "admin",
+  input: auditReadSchema,
+  output: auditWorkspaceDataSchema,
+});
+
+/** The audit page, for the Audit tab and the agent's admin_audit. */
+export async function readAudit(
+  runtime: Pick<ServiceRuntime, "auth">,
+  rawQuery: z.input<AuditQuerySchema>,
+): Promise<AuditData> {
+  const authService: AuthBackend = requireAuthBackend(runtime);
+  const normalized = auditWorkspaceQuerySchema.parse(rawQuery);
+  const [audit, users] = await Promise.all([
+    authService.queryAuditEvents({
+      ...(normalized.actorUserId
+        ? { actorUserId: normalized.actorUserId }
+        : {}),
+      ...(normalized.action ? { action: normalized.action } : {}),
+      ...(normalized.selected ? { selectedId: normalized.selected } : {}),
+      offset: normalized.offset,
+      limit: normalized.limit,
+    }),
+    authService.listUsers(),
+  ]);
+  return {
+    query: normalized,
+    events: audit.events.map(eventRecord),
+    ...(audit.selectedEvent
+      ? { selectedEvent: eventRecord(audit.selectedEvent) }
+      : {}),
+    users: adminUserOptions(users),
+    actions: audit.actions
+      .map(({ action: value, count }) => ({
+        value,
+        label: actionLabel(value),
+        count,
+      }))
+      .sort((left, right) => left.label.localeCompare(right.label)),
+    total: audit.total,
+  };
+}
 type AuditViewBlock = OperatorViewBlock<never>;
 
 function eventRecord(event: AuthAuditEvent): AuditEvent {
@@ -135,6 +249,8 @@ function targetName(
 const studioAuditWorkspace = defineStudioWorkspace({
   id: "audit",
   label: "Audit",
+  // The agent reads it through admin_audit.
+  agent: false,
   priority: 90,
   permission: "admin",
   query: auditWorkspaceQuerySchema,
@@ -256,40 +372,8 @@ export function createAuditTabSource(
     definition: studioAuditWorkspace,
     bind: (bindingContext) =>
       studioAuditWorkspace.bind(bindingContext, {
-        load: async ({ query }) => {
-          const authService = requireAuthBackend(runtime);
-          const normalized = query.get(auditWorkspaceQuerySchema);
-          const [audit, users] = await Promise.all([
-            authService.queryAuditEvents({
-              ...(normalized.actorUserId
-                ? { actorUserId: normalized.actorUserId }
-                : {}),
-              ...(normalized.action ? { action: normalized.action } : {}),
-              ...(normalized.selected
-                ? { selectedId: normalized.selected }
-                : {}),
-              offset: normalized.offset,
-              limit: normalized.limit,
-            }),
-            authService.listUsers(),
-          ]);
-          return {
-            query: normalized,
-            events: audit.events.map(eventRecord),
-            ...(audit.selectedEvent
-              ? { selectedEvent: eventRecord(audit.selectedEvent) }
-              : {}),
-            users: adminUserOptions(users),
-            actions: audit.actions
-              .map(({ action: value, count }) => ({
-                value,
-                label: actionLabel(value),
-                count,
-              }))
-              .sort((left, right) => left.label.localeCompare(right.label)),
-            total: audit.total,
-          };
-        },
+        load: ({ query }) =>
+          readAudit(runtime, query.get(auditWorkspaceQuerySchema)),
         actions: [],
       }),
   });
