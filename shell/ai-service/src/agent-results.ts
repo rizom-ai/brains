@@ -855,6 +855,21 @@ const searchReadSchema = z.object({
   results: z.array(z.object({ entity: readEntitySchema })),
 });
 
+/**
+ * The tools a turn called, in call order, each by name and whether it
+ * answered; a refused or failed call keeps its public error code. Arguments
+ * and results stay out: they can hold private content.
+ */
+export function buildTurnToolCalls(
+  toolResults: ToolResultData[],
+): NonNullable<AssistantTurn["toolCalls"]> {
+  return toolResults.slice(0, 50).map((result) => ({
+    toolName: result.toolName,
+    ok: result.error === undefined,
+    ...definedFields({ code: result.error?.code }),
+  }));
+}
+
 /** Entities a turn's reads actually returned, once each, in read order. */
 export function buildRetrievedEntityRefs(
   toolResults: ToolResultData[],

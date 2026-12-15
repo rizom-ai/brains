@@ -4723,7 +4723,7 @@ describe("AgentService", () => {
       usage: { inputTokens: 50, outputTokens: 10, totalTokens: 60 },
     });
 
-    it("records when a completed turn started and what it read", async () => {
+    it("records when a completed turn started, what it read and which tools it called", async () => {
       mockAgentGenerateResult = readSeed();
       const savedMessages: unknown[] = [];
       mockConversationService.addMessage = mock(async (request) => {
@@ -4749,6 +4749,7 @@ describe("AgentService", () => {
             assistantTurn: {
               startedAt: expect.any(String),
               retrieved: [{ entityType: "note", entityId: "seed" }],
+              toolCalls: [{ toolName: "system_get", ok: true }],
             },
           }),
         }),

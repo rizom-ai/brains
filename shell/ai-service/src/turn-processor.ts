@@ -72,6 +72,7 @@ import {
   buildAgentContactCandidates,
   buildEntityMemoryRefs,
   buildRetrievedEntityRefs,
+  buildTurnToolCalls,
   buildToolErrorFallback,
   buildToolResultPromptFallback,
   withAnswerSources,
@@ -695,6 +696,7 @@ export class TurnProcessor {
           assistantTurn: {
             startedAt: turn.startedAt,
             retrieved: buildRetrievedEntityRefs(toolResults),
+            toolCalls: buildTurnToolCalls(toolResults),
           },
         };
 
