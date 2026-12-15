@@ -21,7 +21,7 @@ import {
 import { runMigrationsChild } from "../lib/migrate-child";
 import {
   resolveGitBrokerEntrypointPath,
-  resolveGitBrokerSpec,
+  supervisedGitBrokerSpec,
 } from "../lib/git-broker-spec";
 import { withGitBrokerSidecar } from "../lib/git-broker-sidecar";
 import type { GitBrokerChildDependencies } from "../lib/git-broker-child";
@@ -121,7 +121,7 @@ export async function start(
           return { success: false, message: migration.message };
         }
         if (migration.kind === "stopped") return { success: true };
-        const gitBroker = resolveGitBrokerSpec(cwd, config);
+        const gitBroker = await supervisedGitBrokerSpec(cwd, config);
         const gitBrokerEntrypoint =
           resolveGitBrokerEntrypointPath(entrypointPath);
         return await superviseRuntimeChildren(cwd, entrypointPath, {

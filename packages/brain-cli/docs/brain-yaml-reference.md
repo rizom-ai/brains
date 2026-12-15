@@ -463,6 +463,19 @@ Principal seeds are unioned. Effective policy follows plugin, definition, bundle
 - the chat interface keeps what people write there, not only what is addressed to the brain, as one conversation per channel, threads included;
 - [`conversation-memory`](#conversation-memory) picks up action items, decisions and, with `captureInsights`, insights from those messages.
 
+## Delegate GitHub content sync
+
+Instead of `plugins.directory-sync.git`, approve one to four exact GitHub.com repository names for Studio admins. A `git` block always takes precedence. Without either setting, Git stays off.
+
+```yaml
+plugins:
+  directory-sync:
+    ownerGit:
+      repositories: [example-team/brain-content]
+```
+
+Use supervised `brain start`, a stable `BRAIN_ENCRYPTION_KEY` and a dedicated content directory. Back up full state before connecting. Start with an empty, private, non-fork repository. Everyone with repository access can read restricted content and history. Supply a repository-scoped Contents read/write token only in **Brain → Settings → Connections → GitHub**. Restart after connecting and check **Content sync**. Existing checkouts and migrations stay operator-managed.
+
 ## Environment interpolation
 
 `${NAME}` references are resolved from the environment. Unset values are removed rather than converted to the string `"undefined"`.

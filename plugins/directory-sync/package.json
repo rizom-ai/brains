@@ -31,6 +31,7 @@
       "import": "./src/index.ts"
     },
     "./broker-paths": "./src/broker-paths.ts",
+    "./owner-git-policy": "./src/lib/owner-git-policy.ts",
     "./broker-runtime": "./src/broker-runtime.ts",
     "./env-schema": "./src/env-schema.ts"
   },

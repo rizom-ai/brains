@@ -43,6 +43,7 @@ export function resolveGitBrokerEntrypointPath(
  */
 const brokerRelevantConfigSchema = z.object({
   syncPath: z.string().optional(),
+  ownerGit: z.unknown().optional(),
   git: z
     .object({
       repo: z.string().optional(),
@@ -50,6 +51,24 @@ const brokerRelevantConfigSchema = z.object({
     })
     .optional(),
 });
+
+/** Only a full supervised start activates a Studio selection. In particular,
+ * don't leave a broker recovery journal before a repository exists. */
+export async function supervisedGitBrokerSpec(
+  cwd: string,
+  config: BrainYamlConfig,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<GitBrokerSpec | undefined> {
+  const plugin = brokerRelevantConfigSchema.parse(
+    config.plugins?.["directory-sync"] ?? {},
+  );
+  if (plugin.git || !plugin.ownerGit) return resolveGitBrokerSpec(cwd, config);
+  const spec = brokerPaths(cwd, plugin.syncPath);
+  const { hasActiveGit } = await import("./git-owner-setting");
+  return (await hasActiveGit(cwd, env, spec.checkoutPath, plugin.ownerGit))
+    ? spec
+    : undefined;
+}
 
 export function resolveGitBrokerSpec(
   cwd: string,
@@ -60,14 +79,15 @@ export function resolveGitBrokerSpec(
   );
   const git = pluginConfig.git;
   if (git?.repo === undefined && git?.gitUrl === undefined) return undefined;
+  return brokerPaths(cwd, pluginConfig.syncPath);
+}
 
+function brokerPaths(cwd: string, syncPath: string | undefined): GitBrokerSpec {
   const runtimeDir = gitBrokerRuntimeDir(cwd);
   const checkoutPath = resolveCheckoutPath({
     cwd,
     dataDir: BRAIN_DEFAULT_DATA_DIR,
-    ...(pluginConfig.syncPath === undefined
-      ? {}
-      : { syncPath: pluginConfig.syncPath }),
+    ...(syncPath === undefined ? {} : { syncPath }),
   });
 
   // A socket inside the checkout is a file Git can stage, and a clone or reset

@@ -364,7 +364,9 @@ export function ManagedConnection({
             <div role="status" className={css("", styles.rows)}>
               <h2 className={css("", styles.subTitle)}>Review {type.title}</h2>
               <p className={css("", styles.intro)}>
-                Checked {review.identity}. Nothing was sent or saved.
+                Checked {review.identity}. No content was sent or settings
+                saved.
+                {type.afterChange && ` ${type.afterChange}`}
               </p>
               {review.summary.map((line, index) => (
                 <span className={detail} key={index}>

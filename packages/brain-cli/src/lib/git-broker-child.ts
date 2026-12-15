@@ -57,6 +57,15 @@ export async function runGitBrokerChild(
   // Failing to start is terminal for the runtime — the supervisor boots no
   // Git-capable role without a ready owner, and there is no fallback owner to
   // use instead — so it exits without ever reporting ready.
+  const pluginConfig = interpolateEnv(
+    config.plugins?.["directory-sync"] ?? {},
+    processImpl.env,
+  );
+  const delegated =
+    typeof pluginConfig === "object" &&
+    pluginConfig !== null &&
+    "ownerGit" in pluginConfig &&
+    !("git" in pluginConfig);
   const started = await startHost({
     socketPath,
     // Named explicitly: a deep instance path puts the socket outside this
@@ -64,10 +73,15 @@ export async function runGitBrokerChild(
     runtimeDir: gitBrokerRuntimeDir(cwd),
     cwd,
     dataDir: BRAIN_DEFAULT_DATA_DIR,
-    pluginConfig: interpolateEnv(
-      config.plugins?.["directory-sync"] ?? {},
-      processImpl.env,
-    ),
+    pluginConfig,
+    ...(delegated
+      ? {
+          readOwnerGit: (await import("./git-owner-setting")).gitOwnerReader(
+            cwd,
+            processImpl.env,
+          ),
+        }
+      : {}),
     logger: ConsoleLogger.getInstance(),
   }).then(
     (broker) => ({ broker, error: undefined }),

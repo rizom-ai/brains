@@ -953,6 +953,7 @@
         "@brains/quiz": "workspace:*",
         "@brains/reference": "workspace:*",
         "@brains/refined-note": "workspace:*",
+        "@brains/runtime-state": "workspace:*",
         "@brains/sdk": "workspace:*",
         "@brains/seminar": "workspace:*",
         "@brains/series": "workspace:*",
