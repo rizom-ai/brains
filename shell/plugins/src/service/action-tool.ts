@@ -275,14 +275,16 @@ async function propose<
     needsConfirmation: true,
     toolName,
     summary: [
-      `${definition.name} · ${count}?`,
+      askOf(definition.name, count, prepared),
       definition.confirmation?.kind === "static"
         ? definition.confirmation.message
         : undefined,
     ]
       .filter(Boolean)
       .join(" "),
-    completionSummary: `${definition.name} · ${count}.`,
+    completionSummary: describedByItems(prepared)
+      ? `${count} acted on.`
+      : `${definition.name} · ${count}.`,
     preview: call.sent
       .map(
         (item, index) =>
@@ -296,6 +298,29 @@ async function propose<
       confirmationToken: token,
     },
   };
+}
+
+/** Whether every item says, in its own prepared words, what confirming it means. */
+function describedByItems(
+  prepared: readonly (z.output<typeof preparedSchema> | null)[],
+): prepared is readonly z.output<typeof preparedSchema>[] {
+  return prepared.every((entry) => entry !== null);
+}
+
+/**
+ * What the caller is asked: one prepared item in its own words, several by
+ * their lines below, and an action that prepares nothing by its name.
+ */
+function askOf(
+  action: string,
+  count: string,
+  prepared: readonly (z.output<typeof preparedSchema> | null)[],
+): string {
+  if (!describedByItems(prepared)) return `${action} · ${count}?`;
+  const [only] = prepared;
+  return prepared.length === 1 && only
+    ? lineOf(only.summary)
+    : `${count}, each as listed?`;
 }
 
 /** The confirmed batch, in order: an item that fails does not stop the rest. */
