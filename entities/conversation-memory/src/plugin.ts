@@ -32,6 +32,8 @@ import {
 import { memoryContextOf } from "./lib/memory-context";
 import {
   MEMORY_WORKSPACE_ID,
+  memoryList,
+  readMemory,
   registerMemoryWorkspace,
 } from "./lib/studio/memory-workspace";
 import { SUMMARY_PLUGIN_ID } from "./lib/constants";
@@ -51,107 +53,120 @@ const memoryService = withJobHandlers<
   typeof summaryConfigSchema,
   OwnerCapability
 >(
-  defineServicePlugin({
-    id: SUMMARY_PLUGIN_ID,
-    config: summaryConfigSchema,
-    entities: [summary, decision, insight, actionItem],
-    setup: (setupContext): OwnerCapability => {
-      const runtime = serviceRuntime(setupContext);
-      const { ownerAutomation, memoryVisibility, captureInsights } =
-        setupContext.config;
-      const gate = ownerCapability(runtime, {
-        surface: {
-          kind: "capability",
-          id: "channel-pickup",
-          title: "Shared space memory",
-          group: "Memory",
-          description:
-            "Pick up decisions and action items from shared conversations.",
-          resume:
-            "Chat recording and pending notices continue while paused. The next message or catch-up can include messages from the pause.",
-        },
-        policy: ownerAutomation,
-        scope: `New items are ${memoryVisibility}. ${captureInsights ? "Includes insights." : "Insights are off."}`,
-        prerequisite:
-          ownerAutomation && !runtime.spaces.length
-            ? "Ask the operator to configure shared chat spaces first."
-            : undefined,
-      });
-      const context = memoryContextOf(runtime);
-      for (const [name, template] of Object.entries({
-        "summary-list": summaryListTemplate,
-        "summary-detail": summaryDetailTemplate,
-        "channel-action-items": channelActionItemsTemplate,
-        "channel-decisions": channelDecisionsTemplate,
-      })) {
-        runtime.template(name, template);
-      }
-      runtime.dataSource(
-        summaryDataSource(runtime.logger.child("SummaryDataSource")),
-      );
-
-      // Moved once the startup import has every stored file's entity in place.
-      runtime.listen(SYSTEM_CHANNELS.startupContentSettled, async () => {
-        const moved = await flattenMemoryIds(context.entityService);
-        if (moved > 0) {
-          runtime.logger.info(
-            `Moved ${moved} action items and decisions to flat ids`,
-          );
-        }
-      });
-
-      registerChannelActionItems(runtime, context, {
-        enabled: gate.enabled,
-        visibility: setupContext.config.memoryVisibility,
-        captureInsights: setupContext.config.captureInsights,
-      });
-
-      registerActionItemsWidget(runtime, context);
-      registerDecisionsWidget(runtime, context);
-      registerInsightsWidget(runtime, context);
-      registerRecentConversationMemoryWidget(runtime, context);
-
-      registerConversationMemoryAgentContext(runtime, context);
-
-      registerMemoryEvalHandlers(runtime, context);
-
-      // Studio runs in the web process, which alone has a ready phase.
-      let memoryPage = false;
-      /** Set once Studio has Memory; an untold notice's item links to it. */
-      let memoryUrl: string | undefined;
-      if (!runtime.executionOnly) {
-        runtime.inboxFollowUpKind({
-          kind: OPEN_IN_MEMORY,
-          label: "Open in Memory",
-          priority: 12,
-          mode: "declared",
-          permissionLevel: "trusted",
-          contextSchema: z.object({
-            channel: z.string().min(1),
-            selected: z.string().min(1),
-          }),
-          applies: () => memoryUrl !== undefined,
-          resolve: ({ context: place }) =>
-            memoryUrl && place
-              ? {
-                  href: `${memoryUrl}?${new URLSearchParams(place).toString()}`,
-                }
+  defineServicePlugin(
+    {
+      id: SUMMARY_PLUGIN_ID,
+      config: summaryConfigSchema,
+      entities: [summary, decision, insight, actionItem],
+      setup: (setupContext): OwnerCapability => {
+        const runtime = serviceRuntime(setupContext);
+        const { ownerAutomation, memoryVisibility, captureInsights } =
+          setupContext.config;
+        const gate = ownerCapability(runtime, {
+          surface: {
+            kind: "capability",
+            id: "channel-pickup",
+            title: "Shared space memory",
+            group: "Memory",
+            description:
+              "Pick up decisions and action items from shared conversations.",
+            resume:
+              "Chat recording and pending notices continue while paused. The next message or catch-up can include messages from the pause.",
+          },
+          policy: ownerAutomation,
+          scope: `New items are ${memoryVisibility}. ${captureInsights ? "Includes insights." : "Insights are off."}`,
+          prerequisite:
+            ownerAutomation && !runtime.spaces.length
+              ? "Ask the operator to configure shared chat spaces first."
               : undefined,
         });
-      }
-      runtime.ready(async () => {
-        memoryUrl = await registerMemoryWorkspace(runtime, context);
-        memoryPage = memoryUrl !== undefined;
-      });
-      setupContext.lifecycle.onCleanup(async () => {
-        if (!memoryPage) return;
-        await runtime.studio.unregister(MEMORY_WORKSPACE_ID);
-        memoryPage = false;
-        memoryUrl = undefined;
-      });
-      return gate;
+        const context = memoryContextOf(runtime);
+        for (const [name, template] of Object.entries({
+          "summary-list": summaryListTemplate,
+          "summary-detail": summaryDetailTemplate,
+          "channel-action-items": channelActionItemsTemplate,
+          "channel-decisions": channelDecisionsTemplate,
+        })) {
+          runtime.template(name, template);
+        }
+        runtime.dataSource(
+          summaryDataSource(runtime.logger.child("SummaryDataSource")),
+        );
+
+        // Moved once the startup import has every stored file's entity in place.
+        runtime.listen(SYSTEM_CHANNELS.startupContentSettled, async () => {
+          const moved = await flattenMemoryIds(context.entityService);
+          if (moved > 0) {
+            runtime.logger.info(
+              `Moved ${moved} action items and decisions to flat ids`,
+            );
+          }
+        });
+
+        registerChannelActionItems(runtime, context, {
+          enabled: gate.enabled,
+          visibility: setupContext.config.memoryVisibility,
+          captureInsights: setupContext.config.captureInsights,
+        });
+
+        registerActionItemsWidget(runtime, context);
+        registerDecisionsWidget(runtime, context);
+        registerInsightsWidget(runtime, context);
+        registerRecentConversationMemoryWidget(runtime, context);
+
+        registerConversationMemoryAgentContext(runtime, context);
+
+        registerMemoryEvalHandlers(runtime, context);
+
+        // Studio runs in the web process, which alone has a ready phase.
+        let memoryPage = false;
+        /** Set once Studio has Memory; an untold notice's item links to it. */
+        let memoryUrl: string | undefined;
+        if (!runtime.executionOnly) {
+          runtime.inboxFollowUpKind({
+            kind: OPEN_IN_MEMORY,
+            label: "Open in Memory",
+            priority: 12,
+            mode: "declared",
+            permissionLevel: "trusted",
+            contextSchema: z.object({
+              channel: z.string().min(1),
+              selected: z.string().min(1),
+            }),
+            applies: () => memoryUrl !== undefined,
+            resolve: ({ context: place }) =>
+              memoryUrl && place
+                ? {
+                    href: `${memoryUrl}?${new URLSearchParams(place).toString()}`,
+                  }
+                : undefined,
+          });
+        }
+        runtime.ready(async () => {
+          memoryUrl = await registerMemoryWorkspace(runtime, context);
+          memoryPage = memoryUrl !== undefined;
+        });
+        setupContext.lifecycle.onCleanup(async () => {
+          if (!memoryPage) return;
+          await runtime.studio.unregister(MEMORY_WORKSPACE_ID);
+          memoryPage = false;
+          memoryUrl = undefined;
+        });
+        return gate;
+      },
     },
-  }),
+    {
+      // Memory, as Studio's page reads it.
+      operations: (context) => {
+        const memory = memoryContextOf(serviceRuntime(context));
+        return [
+          memoryList.bind(context, ({ caller, input }) =>
+            readMemory(memory, caller, input),
+          ),
+        ];
+      },
+    },
+  ),
   (slotContext) => {
     const runtime = serviceRuntime(slotContext);
     return [

@@ -8,7 +8,13 @@ import {
   type ActionItemStatus,
   type MemoryActorReference,
 } from "@brains/action-items";
-import { defineStudioWorkspace } from "@brains/sdk/services";
+import {
+  defineRead,
+  defineStudioWorkspace,
+  type OperatorCaller,
+  type ReadDefinition,
+} from "@brains/sdk/services";
+import { SdkError } from "@brains/contracts";
 import { permissionToVisibilityScope } from "@brains/sdk/internal/interface-runtime";
 import type {
   ContentVisibility,
@@ -56,7 +62,7 @@ const memoryQuerySchema: z.ZodObject<{
   selected: z.string().optional(),
 });
 
-type MemoryQuery = z.output<typeof memoryQuerySchema>;
+export type MemoryQuery = z.output<typeof memoryQuerySchema>;
 
 const entryShape = {
   id: z.string(),
@@ -467,6 +473,8 @@ const memoryWorkspace = defineStudioWorkspace({
   priority: 16,
   permission: "trusted",
   section: "home",
+  // The agent reads Memory through conversation-memory_list.
+  agent: false,
   entities: [decision, insight],
   query: memoryQuerySchema,
   data: dataSchema,
@@ -759,6 +767,59 @@ const memoryWorkspace = defineStudioWorkspace({
 });
 
 /** The Memory page's id among Studio's workspaces. */
+type MemoryListInput = z.ZodObject<{
+  q: z.ZodOptional<z.ZodString>;
+  kind: z.ZodOptional<z.ZodEnum<{ decision: "decision"; insight: "insight" }>>;
+  channel: z.ZodOptional<z.ZodString>;
+  standing: z.ZodOptional<z.ZodEnum<{ holds: "holds"; all: "all" }>>;
+  selected: z.ZodOptional<z.ZodString>;
+}>;
+
+/** Memory as Studio's page reads it, for the agent. */
+export const memoryList: ReadDefinition<
+  "list",
+  MemoryListInput,
+  // The page's data schema; its shape stays unnamed outside this file.
+  z.ZodType
+> = defineRead({
+  name: "list",
+  description:
+    "Read the decisions and insights the brain picked up from its channels, as Studio's Memory page shows them: what still holds, newest first, or what a search finds (what holds first, then what no longer does). Narrow by kind or channel id; standing \"all\" includes what was overturned. Name an entry's id in selected for what it overturned and what was picked up alongside it.",
+  permission: "trusted",
+  input: z.object({
+    q: z.string().optional().describe("Words to search for"),
+    kind: kindSchema.optional(),
+    channel: z.string().optional().describe("A channel id, from channels"),
+    standing: standingSchema.optional(),
+    selected: z.string().optional().describe("An entry's id, to read in full"),
+  }),
+  output: dataSchema,
+});
+
+/** Memory for a caller, without marking their visit: Studio alone does that. */
+export function readMemory(
+  context: {
+    readonly entityService: Pick<
+      MemoryEntityService,
+      "listEntities" | "search"
+    >;
+  },
+  caller: OperatorCaller | null,
+  query: MemoryQuery,
+): Promise<unknown> {
+  if (!caller) {
+    throw new SdkError("permission_denied", {
+      publicMessage: "Memory requires a signed-in member",
+    });
+  }
+  return loadMemory(
+    context,
+    permissionToVisibilityScope(caller.permission),
+    query,
+    undefined,
+  );
+}
+
 export const MEMORY_WORKSPACE_ID = "conversation-memory:memory";
 
 /**
