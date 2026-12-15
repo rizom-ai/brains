@@ -112,8 +112,7 @@ export const chatLayout: Record<
   compactBack: {
     display: {
       default: "none",
-      "@media (min-width: 641px) and (max-height: 500px) and (orientation: landscape)":
-        "inline-flex",
+      "@media (min-width: 641px) and (max-height: 520px)": "inline-flex",
     },
     minHeight: 44,
     minWidth: 44,
@@ -121,7 +120,7 @@ export const chatLayout: Record<
   jumpLabel: {
     display: {
       default: "inline",
-      "@media (max-height: 500px) and (orientation: landscape)": "none",
+      "@media (max-height: 520px)": "none",
     },
   },
   // Send sits at the end, under the hand that types; attaching, when
@@ -198,8 +197,8 @@ export const chatLayout: Record<
   composerHint: {
     display: {
       default: "block",
-      "@media (max-width: 640px), (max-height: 500px) and (orientation: landscape)":
-        "none",
+      "@media (max-width: 640px)": "none",
+      "@media (max-height: 520px)": "none",
     },
     marginTop: 8,
     fontSize: 11,
@@ -236,8 +235,8 @@ export const chatLayout: Record<
     display: "grid",
     gridTemplateColumns: {
       default: "minmax(260px, 320px) minmax(0,1fr)",
-      "@media (max-width: 640px), (max-height: 500px) and (orientation: landscape)":
-        "minmax(0,1fr)",
+      "@media (max-width: 640px)": "minmax(0,1fr)",
+      "@media (max-height: 520px)": "minmax(0,1fr)",
     },
     gap: 0,
     flex: 1,
@@ -260,15 +259,15 @@ export const chatLayout: Record<
   conversationsHidden: {
     display: {
       default: "grid",
-      "@media (max-width: 640px), (max-height: 500px) and (orientation: landscape)":
-        "none",
+      "@media (max-width: 640px)": "none",
+      "@media (max-height: 520px)": "none",
     },
   },
   threadHidden: {
     display: {
       default: "flex",
-      "@media (max-width: 640px), (max-height: 500px) and (orientation: landscape)":
-        "none",
+      "@media (max-width: 640px)": "none",
+      "@media (max-height: 520px)": "none",
     },
   },
   // A head the phone's top bar replaces.
@@ -423,12 +422,12 @@ export const chatLayout: Record<
     flexShrink: 0,
     minHeight: {
       default: 54,
-      "@media (max-height: 500px) and (orientation: landscape)": 46,
+      "@media (max-height: 520px)": 46,
     },
     padding: {
       default: "4px 24px",
       "@media (max-width: 640px)": "4px 10px",
-      "@media (max-height: 500px) and (orientation: landscape)": "0 10px",
+      "@media (max-height: 520px)": "0 10px",
     },
     borderBottomWidth: 1,
     borderBottomStyle: "solid",
@@ -650,8 +649,7 @@ export const chatLayout: Record<
     display: "grid",
     gridTemplateColumns: {
       default: "minmax(0,1fr)",
-      "@media (max-height: 500px) and (orientation: landscape)":
-        "minmax(0,1fr) auto",
+      "@media (max-height: 520px)": "minmax(0,1fr) auto",
     },
     gap: 4,
     minWidth: 0,
@@ -670,7 +668,7 @@ export const chatLayout: Record<
     borderRadius: 12,
     padding: {
       default: "8px 10px",
-      "@media (max-height: 500px) and (orientation: landscape)": "2px 6px",
+      "@media (max-height: 520px)": "2px 6px",
     },
     backgroundColor: "var(--console-card)",
   },
@@ -683,16 +681,15 @@ export const chatLayout: Record<
     // Tall upload lists and suggestions can scroll, never squeeze out the thread.
     maxHeight: {
       default: null,
-      "@media (max-height: 500px) and (orientation: landscape)":
-        "max(58px, calc(100% - 132px))",
+      "@media (max-height: 520px)": "max(58px, calc(100% - 132px))",
     },
     overflowY: {
       default: null,
-      "@media (max-height: 500px) and (orientation: landscape)": "auto",
+      "@media (max-height: 520px)": "auto",
     },
     padding: {
       default: "10px 24px 16px",
-      "@media (max-height: 500px) and (orientation: landscape)": "4px 12px",
+      "@media (max-height: 520px)": "4px 12px",
       "@media (max-width: 640px)":
         "8px 16px calc(10px + env(safe-area-inset-bottom))",
     },
