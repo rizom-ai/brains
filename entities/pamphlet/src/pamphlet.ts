@@ -12,7 +12,12 @@ import {
   pamphletPrintableTemplate,
 } from "./attachments/pamphlet-template";
 import { pamphletFromText } from "./create-from-text";
-import { pamphletFitTemplate, pamphletGeneration, type CheckFit } from "./fit";
+import {
+  pamphletFitTemplate,
+  pamphletGeneration,
+  pamphletLayoutTemplate,
+  type CheckFit,
+} from "./fit";
 import {
   pamphletFrontmatterSchema,
   pamphletMetadataSchema,
@@ -20,7 +25,7 @@ import {
 } from "./schemas";
 
 const PAMPHLET_INSTRUCTIONS =
-  'A pamphlet is an argument for the public on one to four A4 pages in the brain\'s own theme. Make one from the user\'s text, or from a post or note ("make a pamphlet of my post X": system_create with source.kind entity); its text is a copy, so the source is never changed. Pass a subtitle (the line under the title), author, date and pages (how many pages it fills) as fields when the user gives them. Its text\'s marks become the design: ## a section label, ### cards under it, {.dark} after a label a dark block, {.columns} plain columns, a paragraph in italics alone a statement, a quote ending in a "— Name" line a quote with its byline, # a new page under a page title. Making it fits its text to exactly its pages, editing the copy shorter or longer where it must; a pamphlet marked failed could not be fitted, and its error says by how many words. Print it with system_generate operation.kind attachment, attachmentType printable.';
+  "A pamphlet is an argument for the public on one to four A4 pages in the brain's own theme. Make one from the user's text, or from a post or note (\"make a pamphlet of my post X\": system_create with source.kind entity); its text is a copy, so the source is never changed. Pass a subtitle (the line under the title), author, date and pages (how many pages it fills) as fields when the user gives them. Its text's marks become the design: ## a section label, ### cards under it, {.dark} after a label a dark block, {.highlight} a highlighted field, {.artwork} a field in the brand's color, {.columns} plain columns, {.name} after a card title the theme's pictogram of that name, a paragraph in italics alone a statement, a quote ending in a \"— Name\" line a quote with its byline, # a new page under a page title. Text without marks of its own, such as a post, is laid out by the brain before it is fitted; text with them keeps the writer's layout. Making it fits its text to exactly its pages, editing the copy shorter or longer where it must; a pamphlet marked failed could not be fitted, and its error says by how many words. Print it with system_generate operation.kind attachment, attachmentType printable.";
 
 /**
  * A pamphlet: an argument printed on A4 pages in the brain's theme, laid out
@@ -67,6 +72,7 @@ export function createPamphlet(
       templates: {
         printable: pamphletPrintableTemplate,
         fit: pamphletFitTemplate,
+        layout: pamphletLayoutTemplate,
       },
       generation: pamphletGeneration(checkFit, () => printing.context),
       create: {

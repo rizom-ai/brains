@@ -96,11 +96,58 @@ export const pamphletFitTemplate: ReturnType<
   requiredPermission: "public",
   basePrompt: `You edit a pamphlet so its text fills its pages exactly. You are told how many words to cut or add.
 Keep its argument, its structure and headings, and the writer's voice and wording wherever you can.
-Keep its marks as they are: ## section labels and any {.dark} or {.columns} after them, ### card titles, a paragraph in italics alone, a quote and its closing "— Name" line, and # page titles.
+Keep its marks as they are: ## section labels and any {.dark}, {.highlight}, {.artwork} or {.columns} after them, any {.name} after a card title, ### card titles, a paragraph in italics alone, a quote and its closing "— Name" line, and # page titles.
 To cut, remove repetition, asides and the weakest passages before anything the argument rests on.
 To add, develop the argument the text already makes; do not introduce new claims or facts.
 Return the whole edited text as markdown, without a title heading.`,
 });
+
+/** The AI's layout of plain text, such as a post, as a pamphlet. */
+export const pamphletLayoutTemplate: ReturnType<
+  typeof createTemplate<z.output<typeof fittedTextSchema>>
+> = createTemplate<z.output<typeof fittedTextSchema>>({
+  name: "layout",
+  description: "Lay out plain text as a pamphlet by adding its marks",
+  schema: fittedTextSchema,
+  dataSourceId: "shell:ai-content",
+  requiredPermission: "public",
+  basePrompt: `You lay out a text as a pamphlet: an argument for the public on A4 pages. Its marks become the design.
+Keep every word of the text and its order. Only add marks, change headings into marks, and break it into sections and cards where its argument already divides.
+The marks:
+- "## Label" opens a section; labels are short.
+- "### Title" under a label makes cards: use them for two to five parallel points, steps or claims.
+- "{.dark}" after a label makes a dark block, for the mission or the commitments the argument ends on.
+- "{.highlight}" after a label sets one section the reader should not miss as a highlighted field, its label as a headline. Use it at most once.
+- "{.artwork}" after a label sets a short closing or calling section on a field of the brand's color. Use it at most once.
+- "{.columns}" after a label sets its cards as plain columns.
+- A paragraph in italics alone is a large statement; set at most one or two, and only from the text's own sentences.
+- A quote ending in a "— Name" line is a quote with its byline.
+- "# Title" starts a new page under a page title, only for a long text with a second part.
+Use some of the marks, not all: a pamphlet is clear, not busy.
+Return the whole text as markdown, without a title heading.`,
+});
+
+/** Text its writer already laid out: with modifiers, cards or page titles. */
+function isLaidOut(content: string): boolean {
+  return /\{\s*\.[\w-]+[^}]*\}\s*$|^###\s|^#\s/m.test(content);
+}
+
+/** The pictograms the brain's theme draws, by name. */
+function drawnPictograms(themeCSS: string): string[] {
+  const names = Array.from(
+    themeCSS.matchAll(/--brand-glyph-([\w-]+)\s*:/g),
+    (match) => match[1] ?? "",
+  ).filter((name) => name.length > 0);
+  return Array.from(new Set(names));
+}
+
+function layoutPrompt(content: string, pictograms: string[]): string {
+  const offer =
+    pictograms.length > 0
+      ? `A card title may end in one pictogram the brain draws, where it names what the card is about: ${pictograms.map((name) => `{.${name}}`).join(", ")}. Use only these.`
+      : "This brain draws no pictograms: mark no card with one.";
+  return `${offer}\n\nLay out this text:\n\n${content}`;
+}
 
 /** The smaller of the edits that would make the text fit. */
 function smallerEdit(
@@ -188,12 +235,21 @@ export function pamphletGeneration(
       context,
     ): Promise<EntityGenerationResult<typeof pamphletMetadataSchema>> => {
       const { input } = context;
-      const result = await fitText(
-        context,
-        { checkFit, printing },
-        input.content,
-        0,
-      );
+      const laidOut = isLaidOut(input.content)
+        ? input.content
+        : (
+            await context.ai.generate(
+              {
+                template: "layout",
+                prompt: layoutPrompt(
+                  input.content,
+                  drawnPictograms(printing()?.themeCSS ?? ""),
+                ),
+              },
+              fittedTextSchema,
+            )
+          ).content;
+      const result = await fitText(context, { checkFit, printing }, laidOut, 0);
       if (!result.fitted) return { success: false, error: result.reason };
       const slug = slugify(input.title);
       return {

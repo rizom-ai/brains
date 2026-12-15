@@ -44,11 +44,12 @@ The layout is fixed and the look is the brain's: every color and typeface is a r
 
 ## Fitting it to its pages
 
-Making a pamphlet queues `pamphlet:generation`, which fits the text to its pages:
+Making a pamphlet queues `pamphlet:generation`, which lays out and fits the text to its pages:
 
+1. Text without marks of its own, such as a post, is laid out by the AI first: it keeps every word and adds the marks, using only the pictograms the brain's theme draws. Text with modifiers, `###` cards or `#` page titles keeps the writer's layout.
 1. The pamphlet's printable page lays the text out in the browser once its fonts have loaded. It splits plain sections between paragraphs or words where a page ends, and moves cards, dark blocks and statements whole.
-2. It tries type scales from the largest down and keeps the first that fills exactly `pages` pages, or the page count nearest the text when none is stated, with the last page at least 90% full.
-3. When none does, the page refuses with the words to cut or to add. The generation has the AI make the smaller edit, keeping the marks, and lays the text out again, up to three times.
-4. A pamphlet that still does not fit keeps its text, marked `failed` with the reason.
+1. It tries type scales from the largest down and keeps the first that fills exactly `pages` pages, or the page count nearest the text when none is stated, with the last page at least 90% full.
+1. When none does, the page refuses with the words to cut or to add. The generation has the AI make the smaller edit, keeping the marks, and lays the text out again, up to three times.
+1. A pamphlet that still does not fit keeps its text, marked `failed` with the reason.
 
 Its `printable` attachment renders the pamphlet as a PDF `document`, through `system_generate` with `operation.kind: "attachment"`.

@@ -5,8 +5,19 @@ import { createMockProgressReporter } from "@brains/test-utils";
 import type { FitCheck } from "../src";
 import { pamphletPlugin } from "./pamphlet-plugin";
 
+/** Text its writer already marked as a pamphlet. */
 const text =
+  "Society in every state is a blessing.\n\n## Of networks\n\n### Of hubs\n\nThe last paragraph.";
+
+/** Text with no pamphlet marks of its own, such as a post. */
+const plain =
   "Society in every state is a blessing.\n\n## Of networks\n\nThe last paragraph.";
+
+/** The brain's theme, drawing two pictograms. */
+const THEME = `:root {
+  --brand-glyph-brain: url("data:image/svg+xml,%3Csvg%2F%3E");
+  --brand-glyph-network: url("data:image/svg+xml,%3Csvg%2F%3E");
+}`;
 
 function refused(cut: number | null, add: number | null): FitCheck {
   return {
@@ -25,6 +36,7 @@ describe("fitting a pamphlet to its pages", () => {
   let pagesAsked: (number | null | undefined)[];
   let printedAs: { brandLabel: string | null | undefined; themeCSS: string }[];
   let prompts: string[];
+  let templates: string[];
 
   beforeEach(async () => {
     harness = createPluginHarness({ domain: "example.com" });
@@ -33,6 +45,8 @@ describe("fitting a pamphlet to its pages", () => {
     pagesAsked = [];
     printedAs = [];
     prompts = [];
+    templates = [];
+    harness.getMockShell().getThemeCSS = (): string => THEME;
     await harness.installPlugin(
       pamphletPlugin({
         checkFit: async (pamphlet, page) => {
@@ -49,6 +63,9 @@ describe("fitting a pamphlet to its pages", () => {
     harness.getMockShell().generateContent = async (
       config: ContentGenerationConfig,
     ): Promise<unknown> => {
+      templates.push(config.templateName);
+      if (config.templateName.endsWith("layout"))
+        return { content: "Laid out" };
       prompts.push(config.prompt);
       return { content: `Edited ${prompts.length}` };
     };
@@ -60,12 +77,15 @@ describe("fitting a pamphlet to its pages", () => {
     handler = registered;
   });
 
-  async function fit(stated: { pages?: number } = {}): Promise<unknown> {
+  async function fit(
+    stated: { pages?: number } = {},
+    content = text,
+  ): Promise<unknown> {
     await harness.getEntityService().createEntity({
       entity: {
         id: "common-sense-again",
         entityType: "pamphlet",
-        content: text,
+        content,
         visibility: "public",
         metadata: {
           title: "Common Sense, Again",
@@ -80,7 +100,7 @@ describe("fitting a pamphlet to its pages", () => {
           actor: { kind: "service", serviceId: "pamphlet" },
           permissionCeiling: "public",
         },
-        input: { title: "Common Sense, Again", content: text, ...stated },
+        input: { title: "Common Sense, Again", content, ...stated },
         entityId: "common-sense-again",
         byPackage: true,
       }),
@@ -111,7 +131,40 @@ describe("fitting a pamphlet to its pages", () => {
   it("lays the text out as it prints, in the brain's theme and under its brand", async () => {
     await fit();
 
-    expect(printedAs).toEqual([{ brandLabel: "example.com", themeCSS: "" }]);
+    expect(printedAs).toEqual([{ brandLabel: "example.com", themeCSS: THEME }]);
+  });
+
+  it("keeps the marks of text its writer laid out", async () => {
+    await fit();
+
+    expect(templates).toEqual([]);
+  });
+
+  it("lays out text without marks of its own before fitting it", async () => {
+    await fit({}, plain);
+
+    expect(templates).toEqual(["pamphlet:layout"]);
+    expect(checked).toEqual(["Laid out"]);
+    expect(await stored()).toMatchObject({
+      content: "Laid out",
+      status: "ready",
+    });
+  });
+
+  it("offers the layout only the pictograms the brain's theme draws", async () => {
+    const layouts: string[] = [];
+    const generate = harness.getMockShell().generateContent;
+    harness.getMockShell().generateContent = async (
+      config: ContentGenerationConfig,
+    ): Promise<unknown> => {
+      if (config.templateName.endsWith("layout")) layouts.push(config.prompt);
+      return generate(config);
+    };
+
+    await fit({}, plain);
+
+    expect(layouts[0]).toContain("{.brain}, {.network}");
+    expect(layouts[0]).toContain(plain);
   });
 
   it("fits the text to the page count it is given, and keeps it", async () => {
