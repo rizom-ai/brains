@@ -256,6 +256,9 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
     saveEntityMutation.mutate(input, {
       onSuccess: async (result) => {
         await Promise.all([
+          // A workspace can list any entry. Returning to Publishing right
+          // after a save must not reuse its pre-edit draft list or audience.
+          queryClient.invalidateQueries({ queryKey: ["studio", "workspace"] }),
           queryClient.invalidateQueries({ queryKey: ["studio", "groupings"] }),
           queryClient.invalidateQueries({
             queryKey: studioKeys.entities(entityType),
@@ -394,6 +397,9 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
             // Every listing: deleting a container deletes its contents too.
             queryClient.invalidateQueries({
               queryKey: studioKeys.entityLists(),
+            }),
+            queryClient.invalidateQueries({
+              queryKey: ["studio", "workspace"],
             }),
             queryClient.invalidateQueries({
               queryKey: studioKeys.syncStatus(),

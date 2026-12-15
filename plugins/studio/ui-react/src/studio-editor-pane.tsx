@@ -646,6 +646,10 @@ export function StudioEditorPane(
                     lifecycle={lifecycleWorkspace.lifecycle}
                     entityId={mode.entity.id}
                     title={entityTitle(mode.entity)}
+                    needsPublicAccess={
+                      props.model.activeType?.publishRequires !== undefined &&
+                      mode.entity.frontmatter["visibility"] !== "public"
+                    }
                     missing={(
                       props.model.activeType?.publishRequires ?? []
                     ).filter((field) => {

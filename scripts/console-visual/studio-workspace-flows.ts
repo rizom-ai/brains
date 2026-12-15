@@ -340,12 +340,20 @@ export async function exerciseStudioPublishing(
     const unready = [...(drafts?.querySelectorAll("li") ?? [])].find((item) =>
       item.textContent.includes("Urban sensing"),
     );
-    const queue = [...(unready?.querySelectorAll("button") ?? [])].find(
-      (button) => button.textContent.includes("Queue"),
+    const canQueue = [...(unready?.querySelectorAll("button") ?? [])].some(
+      (button) =>
+        /queue|schedule/i.test(button.textContent) && !button.disabled,
     );
-    if (!unready?.textContent.includes("Needs excerpt") || !queue?.disabled)
+    if (!unready?.textContent.includes("Needs excerpt") || canQueue)
       throw new Error("A draft missing its excerpt must not be queueable");
   });
+  await clickText(page, "button", "Schedule or queue");
+  await waitForSelector(page, '[role="dialog"] input[type="datetime-local"]');
+  await waitForText(page, "Queue for next run");
+  await clickSelector(page, '[role="dialog"] [aria-label="Close"]');
+  await waitForPage("draft schedule closed", () =>
+    evaluatePage(page, () => !document.querySelector('[role="dialog"]')),
+  );
   await clickText(page, "button", "Queue options");
   await waitForSelector(page, '[role="dialog"]');
   await evaluatePage(page, () => {

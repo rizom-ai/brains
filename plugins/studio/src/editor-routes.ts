@@ -987,8 +987,8 @@ async function handleListTypes(
         access,
       );
       if (!capabilities) continue;
-      const containedIn =
-        context.entityService.getEntityTypeConfig(entityType).containedIn;
+      const { containedIn, publish } =
+        context.entityService.getEntityTypeConfig(entityType);
       const labels = entityTypeLabels(entityType, entityDisplay?.[entityType]);
       const starters = capabilities.canCreate
         ? await entityStarters(context, entityType)
@@ -1006,9 +1006,7 @@ async function handleListTypes(
         capabilities,
         collection: collections.has(entityType),
         ...definedFields({
-          publishRequires:
-            context.entityService.getEntityTypeConfig(entityType).publish
-              ?.requiredFields,
+          publishRequires: publish ? (publish.requiredFields ?? []) : undefined,
         }),
         // A container's ids are flat; its folders hold its contents.
         hierarchy: containers.has(entityType)

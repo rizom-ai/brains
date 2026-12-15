@@ -360,6 +360,48 @@ describe("publish requirements", () => {
 });
 
 describe("PublicationQueueService with a publish time", () => {
+  it("never exposes a draft to the next run before installing its time", async () => {
+    const { service, queueManager } = await createFixture();
+    const add = queueManager.add.bind(queueManager);
+    const at = "2999-01-01T09:00:00.000Z";
+    let inspected = false;
+    queueManager.add = async (...args): Promise<{ position: number }> => {
+      const added = await add(...args);
+      expect(await queueManager.getNext("social-post")).toBeNull();
+      expect((await service.listStored())[0]?.publishAt).toBe(at);
+      inspected = true;
+      return added;
+    };
+    await service.schedule("social-post", "first", at);
+    expect(inspected).toBe(true);
+    await service.remove("social-post", "first");
+    expect(await service.listStored()).toEqual([]);
+    expect(await queueManager.list("social-post")).toEqual([]);
+  });
+
+  it("does not admit a private draft or revive a staged date on a later queue request", async () => {
+    const { context, service, queueManager } = await createFixture();
+    const draft = await context.entityService.getEntity({
+      entityType: "social-post",
+      id: "first",
+    });
+    if (!draft) throw new Error("Missing draft");
+    await context.entityService.updateEntity({
+      entity: { ...draft, visibility: "restricted" },
+    });
+    expect(
+      service.schedule("social-post", "first", "2999-01-01T09:00:00.000Z"),
+    ).rejects.toThrow("draft changed");
+    expect(await queueManager.getNext("social-post")).toBeNull();
+    expect(await queueManager.list("social-post")).toEqual([]);
+    await context.entityService.updateEntity({
+      entity: { ...draft, visibility: "public" },
+    });
+    await service.enqueue("social-post", "first");
+    expect((await service.listStored())[0]).not.toHaveProperty("publishAt");
+    expect((await queueManager.getNext("social-post"))?.entityId).toBe("first");
+  });
+
   it("queues a draft for a chosen time, keeps the time across a restart, and can take it away", async () => {
     const { context, queueManager, service } = await createFixture();
 

@@ -28,6 +28,7 @@ import type {
   SaveEntityResult,
 } from "./mutations";
 import { createStudioQueryClient } from "./query-client";
+import { studioKeys } from "./queries";
 import type { FieldAssistState } from "./entity-fields";
 import {
   useEditorActions,
@@ -227,6 +228,17 @@ async function settle(): Promise<void> {
 }
 
 describe("useEditorActions", () => {
+  it("invalidates cached workspace lists on a save, even inside the freshness window", async () => {
+    const queryClient = createStudioQueryClient();
+    const key = studioKeys.workspace("content-pipeline:publishing", {});
+    queryClient.setQueryData(key, { drafts: [] });
+    const harness = await renderActions({ queryClient });
+    expect(queryClient.getQueryState(key)?.isInvalidated).toBe(false);
+    await act(async () => harness.actions().save());
+    await settle();
+    expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+  });
+
   it.each([
     { pendingChanges: true, invalid: false },
     { pendingChanges: false, invalid: true },

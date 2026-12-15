@@ -40,7 +40,11 @@ const lifecycle: EntryLifecycle = {
 
 const render = (
   state: string,
-  extra: { unsaved?: boolean; missing?: string[] } = {},
+  extra: {
+    unsaved?: boolean;
+    missing?: string[];
+    needsPublicAccess?: boolean;
+  } = {},
 ): string =>
   renderToStaticMarkup(
     createElement(LifecycleActions, {
@@ -51,6 +55,7 @@ const render = (
       state,
       unsaved: extra.unsaved ?? false,
       missing: extra.missing,
+      needsPublicAccess: extra.needsPublicAccess ?? false,
       onStep: async () => ({ success: true as const }),
     }),
   );
@@ -113,6 +118,17 @@ describe("an entry's lifecycle", () => {
     const html = render("draft", { missing: ["excerpt", "author"] });
     expect(html).toContain("Add excerpt and author before publishing.");
     expect(html.match(/<button[^>]*disabled/g)).toHaveLength(2);
+  });
+
+  it("blocks publication and retry without blocking a return to drafts", () => {
+    for (const state of ["draft", "failed"]) {
+      const html = render(state, { needsPublicAccess: true });
+      expect(html).toContain("Only public entries can be published.");
+      expect(html.match(/<button[^>]*disabled/g)).toHaveLength(2);
+    }
+    const queued = render("queued", { needsPublicAccess: true });
+    expect(queued).toMatch(/<button(?![^>]*disabled)[^>]*>Remove from queue/);
+    expect(queued).toMatch(/<button[^>]*disabled[^>]*>Publish now/);
   });
 
   it("waits for unsaved changes to be saved", () => {
