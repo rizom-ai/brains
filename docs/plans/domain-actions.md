@@ -292,6 +292,10 @@ peers), `matrix-server`, `linkedin-import`, `linkedin-publishing`, `paperstage`,
 `web-chat` guest monitor, conversation memory. Each declares which of its actions the
 agent gets; the rest stay workspace actions.
 
+As built, public-spend: the budget is the read `public-spend_status` and the action
+`set-budget` on `public-spend_act`, Admin only, asking first with the same summary as
+Studio's Spending form; the page no longer reaches the agent through `workspace_read`.
+
 ### Last phase: retire the workspace tools
 
 Remove what "What goes" lists, once no workspace has an agent surface left.

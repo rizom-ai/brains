@@ -7,6 +7,7 @@ import {
   spendSettledChannel,
   spendStatusContract,
   capacityReportContract,
+  type SpendStatus,
 } from "@brains/contracts";
 import {
   defineServicePlugin,
@@ -20,7 +21,9 @@ import {
 import { SpendLedger } from "./ledger";
 import {
   budgetSummary,
+  setBudget,
   setBudgetAction,
+  spendingStatus,
   spendingWidget,
   spendingWorkspace,
 } from "./studio";
@@ -31,6 +34,40 @@ const publicSpendConfigSchema: z.ZodObject<
   Record<never, never>,
   z.core.$strict
 > = z.strictObject({});
+
+interface BudgetInput {
+  monthlyUsd: number;
+  dailyUsd: number;
+}
+
+/** What Studio's Spending and the agent's tools run, one place for both. */
+function budgetHandlers(ledger: SpendLedger): {
+  status(): Promise<SpendStatus>;
+  set(input: BudgetInput): Promise<{ set: boolean }>;
+  prepare(input: BudgetInput): Promise<{ summary: string; revision: string }>;
+} {
+  return {
+    status: () => ledger.status(),
+    set: async (input): Promise<{ set: boolean }> => {
+      const set = await ledger.setBudget({
+        monthlyUsd: input.monthlyUsd,
+        ...(input.dailyUsd > 0 ? { dailyUsd: input.dailyUsd } : {}),
+      });
+      if (!set)
+        throw new SdkError("invalid_input", {
+          publicMessage: "The daily ceiling may not exceed the monthly budget",
+        });
+      return { set };
+    },
+    prepare: async (input): Promise<{ summary: string; revision: string }> => {
+      const status = await ledger.status();
+      return {
+        summary: budgetSummary(status, input),
+        revision: JSON.stringify(status.budget ?? null),
+      };
+    },
+  };
+}
 
 /**
  * The brain's one budget for model calls it makes for other people, set in
@@ -109,33 +146,31 @@ const publicSpendPackage: ServicePackageDefinition<
       const ledger = context.state.ledger(serviceRuntime(context));
       return [spendingWidget.bind(context, () => ledger.status())];
     },
+    operations: (context) => {
+      const budget = budgetHandlers(
+        context.state.ledger(serviceRuntime(context)),
+      );
+      return [
+        spendingStatus.bind(context, () => budget.status()),
+        setBudget.bind(
+          context,
+          ({ input }) => budget.set(input),
+          ({ input }) => budget.prepare(input),
+        ),
+      ];
+    },
     studioWorkspaces: (context) => {
-      const ledger = context.state.ledger(serviceRuntime(context));
+      const budget = budgetHandlers(
+        context.state.ledger(serviceRuntime(context)),
+      );
       return [
         spendingWorkspace.bind(context, {
-          load: () => ledger.status(),
+          load: () => budget.status(),
           actions: [
             setBudgetAction.bind(
               context,
-              async ({ input }) => {
-                const set = await ledger.setBudget({
-                  monthlyUsd: input.monthlyUsd,
-                  ...(input.dailyUsd > 0 ? { dailyUsd: input.dailyUsd } : {}),
-                });
-                if (!set)
-                  throw new SdkError("invalid_input", {
-                    publicMessage:
-                      "The daily ceiling may not exceed the monthly budget",
-                  });
-                return { set };
-              },
-              async ({ input }) => {
-                const status = await ledger.status();
-                return {
-                  summary: budgetSummary(status, input),
-                  revision: JSON.stringify(status.budget ?? null),
-                };
-              },
+              ({ input }) => budget.set(input),
+              ({ input }) => budget.prepare(input),
             ),
           ],
         }),
