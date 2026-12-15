@@ -2,7 +2,7 @@
 id: A21
 theme: Publishing and external presence
 title: Images, covers, PDFs, carousels
-canDo: Produce cover images, share images, printable PDFs, folded pamphlet PDFs fitted to a multiple of four pages, and PDF carousels on demand, with alt text written for them
+canDo: Produce cover images, share images, printable PDFs, pamphlet PDFs whose text fills exactly their A4 pages, and PDF carousels on demand, with alt text written for them
 feature: "`media` bundle + shared media renderer"
 packages:
   - "@brains/image-plugin"

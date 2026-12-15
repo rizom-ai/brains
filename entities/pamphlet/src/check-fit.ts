@@ -21,7 +21,7 @@ const pamphletView: ViewTemplate = {
 
 /**
  * Lay a pamphlet out in the browser exactly as it prints. Its page refuses
- * text that fills no folded booklet, saying what to cut or add; any other
+ * text that does not fill its pages, saying what to cut or add; any other
  * failure is the renderer's, and is thrown.
  */
 export async function checkPamphletFit(

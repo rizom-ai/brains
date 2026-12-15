@@ -1,13 +1,20 @@
 /**
- * The pamphlet's own layout, run in the page before it is printed. It flows
- * the essay's blocks into fixed text frames between the cover and the back,
- * splitting paragraphs and lists where a frame ends, keeping headings with
- * what follows and quotes whole. It tries type scales from the largest down
- * and keeps the first whose text pages, with cover and back, make a multiple
- * of four and leave the last page at least half full. When none does, it
- * refuses the render with the words to cut or add, so the text can be edited
- * to fit. The outcome is `globalThis.brainMediaReady`, which the renderer
- * awaits before printing.
+ * The pamphlet's own layout, run in the page before it is printed. It turns
+ * the text's marks into the house style's blocks: a `##` heading is a
+ * section's label, `###` headings under it are cards, `{.dark}` on a label
+ * makes the section a dark block and `{.columns}` sets its cards as plain
+ * columns, a paragraph in italics alone is a statement, a quote's last line
+ * starting with a dash is its byline, and a `#` heading starts a new page
+ * under a page title.
+ *
+ * It flows those blocks onto A4 pages after the first page's head, splitting
+ * plain sections between paragraphs or words where a page ends and moving
+ * cards, dark blocks and statements whole. It tries type scales from the
+ * largest down and keeps the first that fills exactly the pages the pamphlet
+ * asks for, or else the page count nearest its text, with the last page
+ * nearly full. When none does, it refuses the render with the words to cut
+ * or add, so the text can be edited to fit. The outcome is
+ * `globalThis.brainMediaReady`, which the renderer awaits before printing.
  */
 export const pamphletLayoutScript = `(function () {
   var root = document.querySelector("[data-pamphlet]");
@@ -15,25 +22,21 @@ export const pamphletLayoutScript = `(function () {
   var minScale = Number(root.getAttribute("data-min-scale"));
   var maxScale = Number(root.getAttribute("data-max-scale"));
   var step = Number(root.getAttribute("data-scale-step"));
+  var statedPages = Number(root.getAttribute("data-pages")) || null;
   var title = root.getAttribute("data-title") || "";
-  var minFill = 0.5;
-  var maxTextPages = 62;
+  var minFill = 0.9;
+  var aimFill = 0.95;
+  var maxPages = Number(root.getAttribute("data-max-pages"));
   var minSplitWords = 6;
-  var foldableCounts = Array.apply(null, Array(Math.floor((maxTextPages + 2) / 4)))
-    .map(function (_, i) { return i * 4 + 2; });
-  var source = root.querySelector(".pamphlet-source");
-  var back = root.querySelector(".pamphlet-back");
-  var blocks = Array.prototype.slice.call(source.children);
+  var sources = root.querySelector(".pamphlet-sources");
+  var head = sources.querySelector(".pamphlet-head");
+  var source = sources.querySelector(".pamphlet-source");
 
+  function slice(list) { return Array.prototype.slice.call(list); }
   function words(text) {
     return (text || "").split(/\\s+/).filter(function (w) { return w.length > 0; });
   }
   var totalWords = words(source.textContent).length;
-  var opening = blocks.findIndex(function (block) { return block.tagName === "P"; });
-
-  function isHeading(el) { return /^H[1-6]$/.test(el.tagName); }
-  function isList(el) { return el.tagName === "UL" || el.tagName === "OL"; }
-  function isProse(el) { return el.tagName === "P"; }
 
   function element(tag, className, text) {
     var el = document.createElement(tag);
@@ -42,20 +45,130 @@ export const pamphletLayoutScript = `(function () {
     return el;
   }
 
+  // --- The text's marks, as the house style's blocks -----------------------
+
+  var CARD_CODE = /^[A-Za-z]{0,2}\\d{1,2}$/;
+  var MODIFIERS = /\\s*\\{\\s*((?:\\.[\\w-]+\\s*)+)\\}\\s*$/;
+
+  function marked(text) {
+    var match = MODIFIERS.exec(text);
+    return {
+      text: (match ? text.slice(0, match.index) : text).trim(),
+      mods: match ? match[1].split(/\\s+/).filter(Boolean).map(function (m) { return m.slice(1); }) : []
+    };
+  }
+
+  function isStatement(el) {
+    var only = el.firstElementChild;
+    return el.tagName === "P" && el.children.length === 1 && only.tagName === "EM" &&
+      el.textContent.trim() === only.textContent.trim();
+  }
+
+  function section(label) {
+    var heading = label === null ? { text: null, mods: [] } : marked(label);
+    return { kind: "section", label: heading.text, mods: heading.mods, items: [], cards: [] };
+  }
+
+  var specs = slice(source.children).reduce(function (acc, el) {
+    if (el.tagName === "H1") {
+      acc.specs.push({ kind: "title", text: el.textContent.trim() });
+      acc.current = null;
+    } else if (el.tagName === "H2") {
+      acc.current = section(el.textContent);
+      acc.specs.push(acc.current);
+    } else if (isStatement(el)) {
+      acc.specs.push({ kind: "statement", el: el });
+      acc.current = null;
+    } else {
+      if (!acc.current) {
+        acc.current = section(null);
+        acc.specs.push(acc.current);
+      }
+      if (el.tagName === "H3") {
+        acc.current.cards.push({ title: el.textContent.trim(), items: [] });
+      } else if (acc.current.cards.length > 0) {
+        acc.current.cards[acc.current.cards.length - 1].items.push(el);
+      } else {
+        acc.current.items.push(el);
+      }
+    }
+    return acc;
+  }, { specs: [], current: null }).specs;
+
+  /** A copy of a block of the text, a quote dressed with its byline. */
+  function dressed(el) {
+    var copy = el.cloneNode(true);
+    if (copy.tagName === "BLOCKQUOTE") {
+      copy.classList.add("pamphlet-quote");
+      var last = copy.lastElementChild;
+      if (last && last !== copy.firstElementChild && /^[\\u2014\\u2013-]\\s/.test(last.textContent.trim())) {
+        last.classList.add("pamphlet-by");
+      }
+    }
+    return copy;
+  }
+
+  var firstSection = specs.filter(function (spec) { return spec.kind === "section"; })[0];
+
+  function sectionBlock(spec) {
+    var dark = spec.mods.indexOf("dark") >= 0;
+    var columns = spec.mods.indexOf("columns") >= 0;
+    var block = element("div", "pamphlet-block" + (dark ? " pamphlet-night" : ""));
+    if (spec.label) block.appendChild(element("div", "pamphlet-label", spec.label));
+    spec.items.forEach(function (item, i) {
+      var copy = dressed(item);
+      if (spec === firstSection && i === 0 && copy.tagName === "P") copy.classList.add("pamphlet-lede");
+      block.appendChild(copy);
+    });
+    if (spec.cards.length > 0) {
+      var grid = element("div", "pamphlet-cards" + (columns ? " pamphlet-columns" : ""));
+      grid.style.setProperty("--cards", String(spec.cards.length));
+      spec.cards.forEach(function (card, i) {
+        var box = element("div", "pamphlet-card");
+        // A card titled with a code, such as A1, is numbered by it.
+        var code = CARD_CODE.test(card.title);
+        if (code) box.appendChild(element("div", "pamphlet-num", card.title));
+        else if (!columns && !dark) box.appendChild(element("div", "pamphlet-num", (i < 9 ? "0" : "") + (i + 1)));
+        if (!code) box.appendChild(element("div", "pamphlet-card-title", card.title));
+        card.items.forEach(function (item) { box.appendChild(dressed(item)); });
+        grid.appendChild(box);
+      });
+      block.appendChild(grid);
+    } else if (!dark) {
+      block.setAttribute("data-splittable", "");
+    }
+    return block;
+  }
+
+  var blocks = specs.map(function (spec) {
+    if (spec.kind === "title") {
+      var pageTitle = element("h2", "pamphlet-ptitle", spec.text);
+      pageTitle.setAttribute("data-break", "");
+      return pageTitle;
+    }
+    if (spec.kind === "statement") {
+      var statement = spec.el.cloneNode(true);
+      statement.classList.add("pamphlet-statement");
+      return statement;
+    }
+    return sectionBlock(spec);
+  });
+
+  // --- Pages ------------------------------------------------------------------
+
+  function pages() { return slice(root.querySelectorAll(".pamphlet-page")); }
+
   function newPage() {
-    var folio = root.querySelectorAll(".pamphlet-page").length;
-    var page = element("section", "pamphlet-page pamphlet-text " + (folio % 2 === 0 ? "verso" : "recto"));
-    var rail = element("aside", "pamphlet-rail");
-    rail.appendChild(element("span", "pamphlet-running", title));
-    rail.appendChild(element("span", "pamphlet-folio", String(folio)));
-    var margins = element("div", "pamphlet-margins");
+    var page = element("section", "pamphlet-page");
     var frame = element("div", "pamphlet-frame");
     var flow = element("div", "pamphlet-flow");
     frame.appendChild(flow);
-    margins.appendChild(frame);
-    page.appendChild(rail);
-    page.appendChild(margins);
-    root.insertBefore(page, back);
+    page.appendChild(frame);
+    var foot = element("footer", "pamphlet-foot");
+    foot.appendChild(element("span", "pamphlet-foot-title", title));
+    foot.appendChild(element("span", "pamphlet-folio", ""));
+    page.appendChild(foot);
+    root.insertBefore(page, sources);
     return flow;
   }
 
@@ -65,12 +178,12 @@ export const pamphletLayoutScript = `(function () {
 
   function textNodes(node) {
     if (node.nodeType === 3) return [node];
-    return Array.prototype.slice.call(node.childNodes).reduce(function (all, child) {
+    return slice(node.childNodes).reduce(function (all, child) {
       return all.concat(textNodes(child));
     }, []);
   }
 
-  /** A copy of a block keeping only its words from 'from' up to 'to'. */
+  /** A copy of a paragraph keeping only its words from 'from' up to 'to'. */
   function sliceWords(block, from, to) {
     var copy = block.cloneNode(true);
     textNodes(copy).reduce(function (index, textNode) {
@@ -90,64 +203,75 @@ export const pamphletLayoutScript = `(function () {
   }
 
   /** The most words of a paragraph that fit on the page, by bisection. */
-  function mostWordsThatFit(flow, block, low, high) {
+  function mostWordsThatFit(flow, container, paragraph, low, high) {
     if (low >= high) return low;
     var mid = Math.ceil((low + high) / 2);
-    var head = sliceWords(block, 0, mid);
-    flow.appendChild(head);
+    var part = sliceWords(paragraph, 0, mid);
+    container.appendChild(part);
     var ok = fits(flow);
-    flow.removeChild(head);
-    return ok ? mostWordsThatFit(flow, block, mid, high) : mostWordsThatFit(flow, block, low, mid - 1);
+    container.removeChild(part);
+    return ok ? mostWordsThatFit(flow, container, paragraph, mid, high) : mostWordsThatFit(flow, container, paragraph, low, mid - 1);
   }
 
-  function splitProse(flow, block) {
-    var count = words(block.textContent).length;
-    // Leave enough words to carry over rather than move the whole paragraph.
-    var n = Math.min(mostWordsThatFit(flow, block, 0, count), count - minSplitWords);
-    if (n < minSplitWords) return null;
-    var head = sliceWords(block, 0, n);
-    head.classList.add("pamphlet-split");
-    var tail = sliceWords(block, n, count);
-    tail.classList.add("pamphlet-cont");
-    return { head: head, tail: tail };
-  }
-
-  function splitList(flow, block) {
-    var items = Array.prototype.slice.call(block.children);
-    var head = block.cloneNode(false);
-    flow.appendChild(head);
-    var placed = items.reduce(function (count, item, i) {
-      if (count < i) return count;
-      head.appendChild(item.cloneNode(true));
-      if (fits(flow)) return count + 1;
-      head.removeChild(head.lastChild);
-      return count;
-    }, 0);
-    flow.removeChild(head);
-    if (placed === 0 || placed === items.length) return null;
+  /**
+   * Puts as much of a plain section on the page as fits, splitting a
+   * paragraph at a word, and returns the rest to carry over without its
+   * label; or nothing, when no text of it fits.
+   */
+  function splitSection(flow, block) {
+    var part = block.cloneNode(false);
+    flow.appendChild(part);
+    var children = slice(block.children);
+    var stop = children.reduce(function (found, child, i) {
+      if (found) return found;
+      var copy = child.cloneNode(true);
+      part.appendChild(copy);
+      if (fits(flow)) return null;
+      part.removeChild(copy);
+      if (child.tagName !== "P") return { carried: null, rest: children.slice(i) };
+      var count = words(child.textContent).length;
+      var n = Math.min(mostWordsThatFit(flow, part, child, 0, count), count - minSplitWords);
+      if (n < minSplitWords) return { carried: null, rest: children.slice(i) };
+      part.appendChild(sliceWords(child, 0, n));
+      return { carried: sliceWords(child, n, count), rest: children.slice(i + 1) };
+    }, null);
+    var text = slice(part.children).filter(function (c) { return !c.classList.contains("pamphlet-label"); });
+    if (!stop || text.length === 0) {
+      flow.removeChild(part);
+      return null;
+    }
     var tail = block.cloneNode(false);
-    items.slice(placed).forEach(function (item) { tail.appendChild(item.cloneNode(true)); });
-    if (block.tagName === "OL") tail.setAttribute("start", String(Number(block.getAttribute("start") || 1) + placed));
-    return { head: head, tail: tail };
+    tail.classList.add("pamphlet-cont");
+    if (stop.carried) tail.appendChild(stop.carried);
+    stop.rest.forEach(function (child) { tail.appendChild(child.cloneNode(true)); });
+    return { tail: tail };
+  }
+
+  /** The start of a block, to keep a page title with what it introduces. */
+  function opening(block) {
+    var start = block.cloneNode(false);
+    slice(block.children).slice(0, 2).forEach(function (child) {
+      start.appendChild(child.tagName === "P" ? sliceWords(child, 0, 20) : child.cloneNode(true));
+    });
+    return start;
+  }
+
+  function holdsText(flow) {
+    return slice(flow.children).some(function (child) { return !child.classList.contains("pamphlet-head"); });
   }
 
   /** Place one block, returning the flow the next block goes into. */
   function place(flow, block, follower, state) {
+    if (block.hasAttribute("data-break") && holdsText(flow)) return place(newPage(), block, follower, state);
     flow.appendChild(block);
-    var probe = null;
-    if (isHeading(block) && follower) {
-      probe = sliceWords(follower, 0, 20);
-      flow.appendChild(probe);
-    }
+    var probe = block.hasAttribute("data-break") && follower ? opening(follower) : null;
+    if (probe) flow.appendChild(probe);
     var ok = fits(flow);
     if (probe) flow.removeChild(probe);
     if (ok) return flow;
     flow.removeChild(block);
-    var split = isProse(block) ? splitProse(flow, block) : isList(block) ? splitList(flow, block) : null;
-    if (split) {
-      flow.appendChild(split.head);
-      return place(newPage(), split.tail, follower, state);
-    }
+    var split = block.hasAttribute("data-splittable") ? splitSection(flow, block) : null;
+    if (split) return place(newPage(), split.tail, follower, state);
     if (flow.children.length === 0) {
       flow.appendChild(block);
       state.oversized = true;
@@ -156,76 +280,30 @@ export const pamphletLayoutScript = `(function () {
     return place(newPage(), block, follower, state);
   }
 
-  function clear() {
-    Array.prototype.slice.call(root.querySelectorAll(".pamphlet-text")).forEach(function (page) {
-      root.removeChild(page);
-    });
-  }
-
   function layout(scale) {
-    clear();
+    pages().forEach(function (page) { root.removeChild(page); });
     root.style.setProperty("--pamphlet-scale", String(scale));
     var state = { oversized: false };
+    var first = newPage();
+    first.appendChild(head.cloneNode(true));
     var last = blocks.reduce(function (flow, block, i) {
-      var copy = block.cloneNode(true);
-      if (i === opening) copy.classList.add("pamphlet-opening");
-      return place(flow, copy, blocks[i + 1] || null, state);
-    }, newPage());
-    var pages = root.querySelectorAll(".pamphlet-text").length;
+      return place(flow, block.cloneNode(true), blocks[i + 1] || null, state);
+    }, first);
+    var laidOut = pages();
+    laidOut.forEach(function (page, i) {
+      page.querySelector(".pamphlet-folio").textContent = (i + 1) + " / " + laidOut.length;
+    });
     return {
       scale: scale,
-      textPages: pages,
+      pages: laidOut.length,
       fill: last.offsetHeight / last.parentNode.clientHeight,
       oversized: state.oversized
     };
   }
 
-  function foldable(textPages) { return (textPages + 2) % 4 === 0; }
+  // --- Fitting ----------------------------------------------------------------
 
-  function fitsBooklet(result) {
-    return !result.oversized && result.textPages <= maxTextPages &&
-      foldable(result.textPages) && result.fill >= minFill;
-  }
-
-  function wordsToCut(result) {
-    var used = result.textPages - 1 + result.fill;
-    var target = foldableCounts
-      .filter(function (n) { return n < used; }).pop();
-    if (!target) return null;
-    var perPage = totalWords / used;
-    return { words: Math.max(1, Math.round(totalWords - perPage * (target - 0.1))), pages: target };
-  }
-
-  function wordsToAdd(result) {
-    var used = result.textPages - 1 + result.fill;
-    var target = foldableCounts
-      .filter(function (n) { return n > used; })[0];
-    if (!target) return null;
-    var perPage = totalWords / used;
-    return { words: Math.max(1, Math.round(perPage * (target - 1 + minFill + 0.1) - totalWords)), pages: target };
-  }
-
-  /** Why the text does not fit, and the edits that would make it. */
-  function refusal(atSmallest, atLargest) {
-    if (atSmallest.oversized) {
-      return {
-        reason: "A block in this pamphlet is taller than a page; shorten it or split it.",
-        details: { words: totalWords, cut: null, add: null, oversized: true }
-      };
-    }
-    var cut = wordsToCut(atSmallest);
-    var add = wordsToAdd(atLargest);
-    var options = [
-      cut ? "cut about " + cut.words + " words to fit " + cut.pages + " text pages" : null,
-      add ? "add about " + add.words + " words to fill " + add.pages + " text pages" : null
-    ].filter(Boolean);
-    return {
-      reason: "This text doesn't fit a folded pamphlet: at its smallest type it takes " +
-        atSmallest.textPages + " text pages, and with the cover and back a pamphlet needs a multiple of four pages. " +
-        "Edit it to " + options.join(", or ") + ".",
-      details: { words: totalWords, cut: cut, add: add, oversized: false }
-    };
-  }
+  function used(result) { return result.pages - 1 + result.fill; }
 
   function scales() {
     var count = Math.round((maxScale - minScale) / step) + 1;
@@ -234,24 +312,82 @@ export const pamphletLayoutScript = `(function () {
     });
   }
 
+  function targetPages() {
+    if (statedPages) return Math.max(1, Math.round(statedPages));
+    return Math.max(1, Math.min(maxPages, Math.round(used(layout(1)))));
+  }
+
+  function plural(n) { return n + (n === 1 ? " page" : " pages"); }
+
+  function wordsToCut(result, target) {
+    var aim = target - 1 + aimFill;
+    var u = used(result);
+    if (u <= aim) return null;
+    return { words: Math.max(1, Math.round(totalWords - (totalWords / u) * aim)), pages: target };
+  }
+
+  function wordsToAdd(result, target) {
+    var aim = target - 1 + aimFill;
+    var u = used(result);
+    if (u >= aim) return null;
+    return { words: Math.max(1, Math.round((totalWords / u) * aim - totalWords)), pages: target };
+  }
+
+  /** Why the text does not fit, and the edits that would make it. */
+  function refusal(atSmallest, atLargest, target) {
+    if (atSmallest.oversized) {
+      return {
+        reason: "A block in this pamphlet is taller than a page; shorten it or split it.",
+        details: { words: totalWords, cut: null, add: null, oversized: true }
+      };
+    }
+    var cut = wordsToCut(atSmallest, target);
+    var add = wordsToAdd(atLargest, target);
+    // Between two type sizes, neither fills the pages: a small cut does.
+    if (!cut && !add) cut = wordsToCut(atLargest, target) || { words: Math.max(1, Math.round(totalWords * 0.03)), pages: target };
+    var options = [
+      cut ? "cut about " + cut.words + " words" : null,
+      add ? "add about " + add.words + " words" : null
+    ].filter(Boolean);
+    return {
+      reason: "This text doesn't fill exactly " + plural(target) + ": at its smallest type it takes " +
+        plural(atSmallest.pages) + ", at its largest " + plural(atLargest.pages) + ". " +
+        "Edit it to " + options.join(", or ") + " to fill " + plural(target) + ".",
+      details: { words: totalWords, cut: cut, add: add, oversized: false }
+    };
+  }
+
   function run() {
+    var target = targetPages();
     // The last layout tried stays on the page: the first that fits.
     var fitting = scales().reduce(function (found, scale) {
       if (found) return found;
       var result = layout(scale);
-      return fitsBooklet(result) ? result : null;
+      return !result.oversized && result.pages === target && result.fill >= minFill ? result : null;
     }, null);
-    if (fitting) {
-      return { ok: true, pages: fitting.textPages + 2, scale: fitting.scale };
-    }
+    if (fitting) return { ok: true, pages: fitting.pages, scale: fitting.scale };
     var atLargest = layout(maxScale);
     var atSmallest = layout(minScale);
-    var refused = refusal(atSmallest, atLargest);
+    var refused = refusal(atSmallest, atLargest, target);
     return { ok: false, reason: refused.reason, details: refused.details };
   }
 
-  var fontsReady = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
-  globalThis.brainMediaReady = fontsReady.then(run).catch(function (error) {
+  /**
+   * Measures only once the fonts it prints in have loaded. The text waits
+   * hidden, so no font is asked for until a first layout sets it; fallback
+   * fonts are wider, and a fit measured in them prints short.
+   */
+  function fontsLoaded() {
+    var loaded = document.readyState === "complete" ? Promise.resolve() : new Promise(function (resolve) {
+      window.addEventListener("load", resolve);
+    });
+    return loaded.then(function () {
+      layout(maxScale);
+      return document.fonts && document.fonts.ready ? document.fonts.ready : null;
+    });
+  }
+
+  globalThis.brainMediaReady = fontsLoaded().then(run).catch(function (error) {
     return { ok: false, reason: "The pamphlet could not be laid out: " + (error && error.message ? error.message : String(error)) };
   });
 })();`;

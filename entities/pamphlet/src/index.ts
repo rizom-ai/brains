@@ -11,7 +11,7 @@ export interface PamphletPackageDeps {
   readonly checkFit?: CheckFit | undefined;
 }
 
-/** Pamphlets: one entity, printed as a folded booklet fitted to its pages. */
+/** Pamphlets: one entity, printed on A4 pages its text fills exactly. */
 export function createPamphletPackage(
   deps: PamphletPackageDeps = {},
 ): EntityPackageDefinition<

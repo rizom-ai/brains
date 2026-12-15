@@ -71,6 +71,7 @@ title: Common Sense, Again
 subtitle: Addressed to the Inhabitants of the Network
 author: A. Writer
 date: "2026-12-15"
+pages: 2
 ---
 Society in every state is a blessing.`;
 
@@ -83,6 +84,7 @@ Society in every state is a blessing.`;
       subtitle: "Addressed to the Inhabitants of the Network",
       author: "A. Writer",
       date: "2026-12-15",
+      pages: 2,
     });
   });
 
@@ -112,7 +114,7 @@ Society in every state is a blessing.`;
     ]);
   });
 
-  it("takes a subtitle, author and date the caller states", async () => {
+  it("takes a subtitle, author, date and page count the caller states", async () => {
     await intercept({
       entityType: "pamphlet",
       content: text,
@@ -120,6 +122,7 @@ Society in every state is a blessing.`;
         subtitle: "Addressed to the Inhabitants of the Network",
         author: "A. Writer",
         date: "2026-12-15",
+        pages: 2,
       },
     });
 
@@ -127,6 +130,7 @@ Society in every state is a blessing.`;
       subtitle: "Addressed to the Inhabitants of the Network",
       author: "A. Writer",
       date: "2026-12-15",
+      pages: 2,
     });
     expect(enqueued).toMatchObject([
       {
@@ -135,6 +139,7 @@ Society in every state is a blessing.`;
             subtitle: "Addressed to the Inhabitants of the Network",
             author: "A. Writer",
             date: "2026-12-15",
+            pages: 2,
           },
         },
       },

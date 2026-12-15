@@ -9,11 +9,19 @@ import {
 
 /**
  * happy-dom has no layout, so the page is measured by a model of one: a
- * text frame holds 40 lines, a line holds 10 words at type scale 1 and fewer
- * as the type grows, a heading takes two lines and a quote one extra.
+ * page's frame holds 60 lines and the first page's head takes 8 of them. A
+ * line holds 10 words at type scale 1 and fewer as the type grows; a label
+ * or a card's number takes one line, a title two, a dark block two more than what it holds,
+ * and a row of cards the height of its tallest card.
  */
 const LINE_PX = 10;
-const FRAME_LINES = 40;
+const FRAME_LINES = 60;
+const HEAD_LINES = 8;
+
+interface WordChange {
+  words: number;
+  pages: number;
+}
 
 interface Report {
   ok: boolean;
@@ -22,8 +30,9 @@ interface Report {
   reason?: string;
   details?: {
     words: number;
-    cut: { words: number; pages: number } | null;
-    add: { words: number; pages: number } | null;
+    cut: WordChange | null;
+    add: WordChange | null;
+    oversized: boolean;
   };
 }
 
@@ -43,11 +52,22 @@ function installLayoutModel(window: Window): void {
     return Number.parseFloat(value) || 1;
   };
   const lines = (element: Element): number => {
-    if (/^H[1-6]$/.test(element.tagName)) return Math.ceil(2 * scale());
-    const extra = element.tagName === "BLOCKQUOTE" ? 1 : 0;
-    return (
-      Math.ceil((words(element.textContent).length * scale()) / 10) + extra
-    );
+    const classes = element.classList;
+    if (classes.contains("pamphlet-head")) return HEAD_LINES;
+    if (classes.contains("pamphlet-label")) return 1;
+    if (classes.contains("pamphlet-num")) return 1;
+    if (classes.contains("pamphlet-card-title")) return 2;
+    if (/^H[1-6]$/.test(element.tagName)) return 2;
+    if (element.tagName === "P" || element.tagName === "LI") {
+      return Math.max(
+        1,
+        Math.ceil((words(element.textContent).length * scale()) / 10),
+      );
+    }
+    const children = Array.from(element.children).map(lines);
+    if (classes.contains("pamphlet-cards")) return Math.max(0, ...children);
+    const inner = children.reduce((sum, n) => sum + n, 0);
+    return inner + (classes.contains("pamphlet-night") ? 2 : 0);
   };
   const prototype = window.HTMLElement.prototype;
   Object.defineProperty(prototype, "offsetHeight", {
@@ -74,28 +94,39 @@ function paragraph(index: number, count: number): string {
   return Array.from({ length: count }, (_, i) => `w${index}_${i}`).join(" ");
 }
 
-function essay(paragraphs: number, wordsEach: number): string {
-  return Array.from(
-    { length: paragraphs },
-    (_, i) => `${paragraph(i, wordsEach)}\n`,
-  ).join("\n");
+/** Sections of labelled prose: each a label and its paragraphs. */
+function sections(
+  count: number,
+  paragraphs: number,
+  wordsEach: number,
+): string {
+  return Array.from({ length: count }, (_, s) =>
+    [
+      `## Part ${s}`,
+      ...Array.from({ length: paragraphs }, (_, p) =>
+        paragraph(s * 100 + p, wordsEach),
+      ),
+    ].join("\n\n"),
+  ).join("\n\n");
 }
 
 /** The pamphlet in a browser, laid out by its own script. */
 async function layOut(
   body: string,
+  pages: number | null = null,
 ): Promise<{ window: PamphletWindow; report: Report }> {
   const window: PamphletWindow = new Window({ url: "http://localhost/" });
   installLayoutModel(window);
   window.document.write(
     render(
       <PamphletPrintable
-        title="Common Sense, Again"
+        title="Common Sense"
         body={body}
-        subtitle="Addressed to the inhabitants of the network"
-        author="A. Writer"
+        subtitle="The case for collective intelligence"
+        author="Rizom Foundation"
         date="2026-12-15"
-        brandLabel="example.com"
+        brandLabel="rizom"
+        pages={pages}
       />,
     ),
   );
@@ -106,156 +137,262 @@ async function layOut(
   return { window, report: await ready };
 }
 
-function textPages(window: Window): Element[] {
-  return Array.from(window.document.querySelectorAll(".pamphlet-text"));
+function laidOutPages(window: Window): Element[] {
+  return Array.from(window.document.querySelectorAll(".pamphlet-page"));
 }
 
-function flowWords(window: Window): string[] {
-  return textPages(window).flatMap((page) =>
-    Array.from(page.querySelectorAll(".pamphlet-flow > *")).flatMap((block) =>
-      words(block.textContent),
+function flows(window: Window): HTMLElement[] {
+  return Array.from(window.document.querySelectorAll(".pamphlet-flow")).filter(
+    (flow): flow is HTMLElement => flow instanceof window.HTMLElement,
+  );
+}
+
+/** The essay's words as the pages print them, labels and titles aside. */
+function bodyWords(window: Window): string[] {
+  return flows(window).flatMap((flow) =>
+    Array.from(flow.querySelectorAll("p")).flatMap((p) =>
+      words(p.textContent).filter((word) => /^w\d+_\d+$/.test(word)),
     ),
   );
 }
 
 describe("pamphlet layout", () => {
-  it("fills a folded booklet at the largest type that fits", async () => {
-    // 10 paragraphs of 8 lines at the largest type: two full text pages.
-    const { window, report } = await layOut(essay(10, 65));
+  it("fills exactly the pages it is given, the last nearly full", async () => {
+    const { window, report } = await layOut(sections(4, 3, 90), 2);
 
-    expect(report).toMatchObject({
-      ok: true,
-      pages: 4,
-      scale: PAMPHLET_MAX_SCALE,
-    });
-    expect(window.document.querySelectorAll(".pamphlet-page")).toHaveLength(4);
-    expect(textPages(window)).toHaveLength(2);
-  });
-
-  it("shrinks the type until the text fills a multiple of four pages", async () => {
-    // Too long for six text pages at the largest type, too short for ten.
-    const { window, report } = await layOut(essay(34, 65));
-
-    expect(report.ok).toBe(true);
-    expect((report.pages ?? 0) % 4).toBe(0);
-    expect(report.scale).toBeLessThan(PAMPHLET_MAX_SCALE);
+    expect(report).toMatchObject({ ok: true, pages: 2 });
+    expect(report.scale).toBeLessThanOrEqual(PAMPHLET_MAX_SCALE);
     expect(report.scale).toBeGreaterThanOrEqual(PAMPHLET_MIN_SCALE);
-    expect(textPages(window)).toHaveLength((report.pages ?? 0) - 2);
-  });
-
-  it("keeps every word once, in order, splitting paragraphs across pages", async () => {
-    const body = essay(34, 65);
-    const { window } = await layOut(body);
-
-    expect(flowWords(window)).toEqual(words(body));
-    expect(
-      window.document.querySelectorAll(".pamphlet-split").length,
-    ).toBeGreaterThan(0);
-    expect(
-      window.document.querySelectorAll(".pamphlet-cont").length,
-    ).toBeGreaterThan(0);
-  });
-
-  it("fits every text frame and leaves the last page at least half full", async () => {
-    const { window } = await layOut(essay(34, 65));
-    const flows = Array.from(
-      window.document.querySelectorAll(".pamphlet-flow"),
-    ).filter((flow) => flow instanceof window.HTMLElement);
-    const frameHeight = FRAME_LINES * LINE_PX;
-
-    flows.forEach((flow) => {
-      expect(flow.offsetHeight).toBeLessThanOrEqual(frameHeight);
+    expect(laidOutPages(window)).toHaveLength(2);
+    const frame = FRAME_LINES * LINE_PX;
+    flows(window).forEach((flow) => {
+      expect(flow.offsetHeight).toBeLessThanOrEqual(frame);
     });
-    expect(flows.at(-1)?.offsetHeight ?? 0).toBeGreaterThanOrEqual(
-      frameHeight / 2,
+    expect(flows(window).at(-1)?.offsetHeight ?? 0).toBeGreaterThanOrEqual(
+      frame * 0.9,
     );
   });
 
-  it("carries a short paragraph end over by splitting earlier, not leaving a gap", async () => {
-    // Four paragraphs leave eight lines; 71 of the next 75 words would fit,
-    // leaving four alone on the next page.
-    const body = [essay(4, 65), paragraph(50, 75), essay(3, 65)].join("\n\n");
-    const { window, report } = await layOut(body);
+  it("sets the type as large as still fills the pages", async () => {
+    const short = await layOut(sections(4, 3, 80), 2);
+    const long = await layOut(sections(4, 3, 90), 2);
 
-    expect(report.ok).toBe(true);
-    const [first, second] = textPages(window);
-    expect(
-      first?.querySelector(".pamphlet-flow")?.lastElementChild.className,
-    ).toContain("pamphlet-split");
-    const carried = second?.querySelector(".pamphlet-flow")?.firstElementChild;
-    expect(carried?.className).toContain("pamphlet-cont");
-    expect(words(carried?.textContent ?? null).length).toBeGreaterThanOrEqual(
-      6,
-    );
+    expect(short.report.ok).toBe(true);
+    expect(long.report.ok).toBe(true);
+    expect(short.report.scale ?? 0).toBeGreaterThan(long.report.scale ?? 0);
   });
 
-  it("never ends a page on a heading", async () => {
-    const body = Array.from(
-      { length: 12 },
-      (_, i) => `## Section ${i}\n\n${essay(3, 60)}`,
-    ).join("\n");
-    const { window, report } = await layOut(body);
+  it("aims for the page count nearest the text when none is given", async () => {
+    const { report } = await layOut(sections(2, 3, 85));
 
-    expect(report.ok).toBe(true);
-    const headings = Array.from(
-      window.document.querySelectorAll(".pamphlet-flow > h2"),
-    );
-    expect(headings).toHaveLength(12);
-    // Each heading is followed, on its own page, by the text it introduces.
-    expect(
-      headings.map((heading) => heading.nextElementSibling.tagName),
-    ).toEqual(Array.from({ length: 12 }, () => "P"));
+    expect(report).toMatchObject({ ok: true, pages: 1 });
   });
 
-  it("moves a quote to the next page whole rather than splitting it", async () => {
-    // Four paragraphs leave eight lines on the first page; the quote needs ten.
-    const quote = `> ${paragraph(99, 80)}`;
-    const body = [essay(4, 65), quote, essay(3, 65)].join("\n\n");
-    const { window, report } = await layOut(body);
+  it("keeps every word once, in order, splitting a section across pages", async () => {
+    const body = sections(4, 3, 90);
+    const { window } = await layOut(body, 2);
 
-    expect(report.ok).toBe(true);
-    const quotes = Array.from(
-      window.document.querySelectorAll(".pamphlet-flow > blockquote"),
+    expect(bodyWords(window)).toEqual(
+      words(body).filter((word) => /^w\d+_\d+$/.test(word)),
     );
-    expect(quotes).toHaveLength(1);
-    expect(words(quotes[0]?.textContent ?? "")).toEqual(
-      words(paragraph(99, 80)),
-    );
-    const [placed] = quotes;
-    if (!placed) throw new Error("The quote went missing");
-    expect(textPages(window)[1]?.contains(placed)).toBe(true);
-  });
-
-  it("runs the title and the folio down the outer rail of each text page", async () => {
-    const { window } = await layOut(essay(34, 65));
-
-    textPages(window).forEach((page, index) => {
-      const folio = index + 2;
-      expect(page.querySelector(".pamphlet-running")?.textContent).toBe(
-        "Common Sense, Again",
-      );
-      expect(page.querySelector(".pamphlet-folio")?.textContent).toBe(
-        String(folio),
-      );
-      expect(page.classList.contains(folio % 2 === 0 ? "verso" : "recto")).toBe(
-        true,
-      );
+    const carried = window.document.querySelectorAll(".pamphlet-cont");
+    expect(carried.length).toBeGreaterThan(0);
+    // A section carried over goes on without its label.
+    carried.forEach((section) => {
+      expect(section.querySelector(".pamphlet-label")).toBeNull();
     });
   });
 
-  it("refuses text no booklet fits, naming the words to cut or add", async () => {
-    // Between two and six text pages at every type size.
-    const { report } = await layOut(essay(22, 65));
+  it("prints the masthead, title and subtitle at the head of the first page", async () => {
+    const { window } = await layOut(sections(2, 3, 85));
+    const [first] = flows(window);
+    const head = first?.firstElementChild;
+
+    expect(head?.className).toContain("pamphlet-head");
+    expect(head?.querySelector(".pamphlet-wordmark")?.textContent).toBe(
+      "rizom",
+    );
+    expect(head?.querySelector(".pamphlet-doclabel")?.textContent).toBe(
+      "Rizom Foundation · December 2026",
+    );
+    expect(head?.querySelector("h1")?.textContent).toBe("Common Sense");
+    expect(head?.querySelector(".pamphlet-sub")?.textContent).toBe(
+      "The case for collective intelligence",
+    );
+  });
+
+  it("numbers every page in its footer, out of the pages printed", async () => {
+    const { window } = await layOut(sections(4, 3, 90), 2);
+
+    expect(
+      laidOutPages(window).map((page) => [
+        page.querySelector(".pamphlet-foot-title")?.textContent,
+        page.querySelector(".pamphlet-folio")?.textContent,
+      ]),
+    ).toEqual([
+      ["Common Sense", "1 / 2"],
+      ["Common Sense", "2 / 2"],
+    ]);
+  });
+
+  it("turns the essay's marks into the house style's blocks", async () => {
+    const body = [
+      "## Vision",
+      paragraph(1, 100),
+      "## The change runs through two steps",
+      "### Memory they own",
+      paragraph(2, 40),
+      "### Connection without a center",
+      paragraph(3, 40),
+      `*${paragraph(4, 20)} **collective intelligence**.*`,
+      "## Mission {.dark}",
+      paragraph(5, 60),
+      "## How it spreads {.columns}",
+      "### Hubs",
+      paragraph(6, 30),
+      "### Partners",
+      paragraph(7, 30),
+      `> ${paragraph(8, 40)}\n>\n> — Jan Hein Hoogstad, founder`,
+    ].join("\n\n");
+    const { window, report } = await layOut(body, 1);
+
+    expect(report.ok).toBe(true);
+    const doc = window.document;
+    expect(
+      Array.from(doc.querySelectorAll(".pamphlet-label")).map(
+        (label) => label.textContent,
+      ),
+    ).toEqual([
+      "Vision",
+      "The change runs through two steps",
+      "Mission",
+      "How it spreads",
+    ]);
+    expect(doc.querySelector(".pamphlet-lede")?.textContent).toBe(
+      paragraph(1, 100),
+    );
+    const cards = Array.from(doc.querySelectorAll(".pamphlet-card"));
+    expect(
+      cards.map((card) => [
+        card.querySelector(".pamphlet-num")?.textContent ?? null,
+        card.querySelector(".pamphlet-card-title")?.textContent,
+      ]),
+    ).toEqual([
+      ["01", "Memory they own"],
+      ["02", "Connection without a center"],
+      [null, "Hubs"],
+      [null, "Partners"],
+    ]);
+    expect(doc.querySelector(".pamphlet-statement strong")?.textContent).toBe(
+      "collective intelligence",
+    );
+    expect(
+      doc.querySelector(".pamphlet-night .pamphlet-label")?.textContent,
+    ).toBe("Mission");
+    expect(doc.querySelector(".pamphlet-columns")).not.toBeNull();
+    expect(doc.querySelector(".pamphlet-quote .pamphlet-by")?.textContent).toBe(
+      "— Jan Hein Hoogstad, founder",
+    );
+  });
+
+  it("numbers a card by the code it is titled with, and not in a dark block", async () => {
+    const body = [
+      "## Five assumptions",
+      "### A1",
+      paragraph(1, 30),
+      "### A2",
+      paragraph(2, 30),
+      "## Goals {.dark}",
+      "### Memory they own",
+      paragraph(3, 60),
+      "### Hubs",
+      paragraph(4, 60),
+      sections(1, 3, 80),
+    ].join("\n\n");
+    const { window, report } = await layOut(body, 1);
+
+    expect(report.ok).toBe(true);
+    expect(
+      Array.from(window.document.querySelectorAll(".pamphlet-card")).map(
+        (card) => [
+          card.querySelector(".pamphlet-num")?.textContent ?? null,
+          card.querySelector(".pamphlet-card-title")?.textContent ?? null,
+        ],
+      ),
+    ).toEqual([
+      ["A1", null],
+      ["A2", null],
+      [null, "Memory they own"],
+      [null, "Hubs"],
+    ]);
+  });
+
+  it("starts a new page at a page title", async () => {
+    const body = [
+      sections(1, 2, 60),
+      "# How it spreads",
+      sections(1, 5, 100).replace("Part 0", "Hubs"),
+    ].join("\n\n");
+    const { window, report } = await layOut(body, 2);
+
+    expect(report.ok).toBe(true);
+    const second = laidOutPages(window)[1];
+    expect(
+      second?.querySelector(".pamphlet-flow")?.firstElementChild.textContent,
+    ).toBe("How it spreads");
+  });
+
+  it("moves a block of cards to the next page whole", async () => {
+    const cards = [
+      "## Five assumptions",
+      ...Array.from({ length: 3 }, (_, i) =>
+        [`### A${i + 1}`, paragraph(60 + i, 150)].join("\n\n"),
+      ),
+    ].join("\n\n");
+    const body = [sections(1, 4, 100), cards, sections(1, 4, 75)].join("\n\n");
+    const { window, report } = await layOut(body, 2);
+
+    expect(report.ok).toBe(true);
+    const block = window.document.querySelector(".pamphlet-cards");
+    if (!block) throw new Error("The cards went missing");
+    expect(laidOutPages(window)[1]?.contains(block)).toBe(true);
+    expect(window.document.querySelectorAll(".pamphlet-card")).toHaveLength(3);
+  });
+
+  it("refuses text too long for its pages, naming the words to cut", async () => {
+    const { report } = await layOut(sections(4, 3, 90), 1);
 
     expect(report.ok).toBe(false);
     expect(report.reason).toMatch(/cut about \d+ words/i);
-    expect(report.reason).toMatch(/add about \d+ words/i);
     expect(report.details).toMatchObject({
-      words: 22 * 65,
-      cut: { pages: 2 },
-      add: { pages: 6 },
+      words: 4 * 3 * 90 + 4 * 2,
+      cut: { pages: 1 },
+      add: null,
+      oversized: false,
     });
     expect(report.details?.cut?.words).toBeGreaterThan(0);
+  });
+
+  it("refuses text too short for its pages, naming the words to add", async () => {
+    const { report } = await layOut(sections(2, 3, 60), 2);
+
+    expect(report.ok).toBe(false);
+    expect(report.reason).toMatch(/add about \d+ words/i);
+    expect(report.details).toMatchObject({ cut: null, add: { pages: 2 } });
     expect(report.details?.add?.words).toBeGreaterThan(0);
+  });
+
+  it("refuses a block taller than a page", async () => {
+    const body = [
+      "## Too much",
+      "### One",
+      paragraph(1, 700),
+      "### Two",
+      paragraph(2, 10),
+    ].join("\n\n");
+    const { report } = await layOut(body, 2);
+
+    expect(report.ok).toBe(false);
+    expect(report.details).toMatchObject({ oversized: true });
   });
 });

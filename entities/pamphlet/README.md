@@ -1,6 +1,6 @@
 # @brains/pamphlet
 
-Pamphlets for Brain applications: sustained arguments for the public, printed as folded A5 booklets fitted to their pages.
+Pamphlets for Brain applications: arguments for the public, printed on one to four A4 pages in the house style, their text filling exactly their pages.
 
 ## Usage
 
@@ -19,15 +19,29 @@ bundles:
   - publishing
 ```
 
-## How a pamphlet is made
+## Making a pamphlet
 
-A pamphlet is made from the user's text or from a post or note (`system_create` with `source.kind: "entity"`). Its text is a copy, so the source never changes. The title page is in its frontmatter (`title`, `subtitle`, `author`, `date`) and the text is its body.
+A pamphlet is made from the user's text or from a post or note (`system_create` with `source.kind: "entity"`). Its text is a copy, so the source never changes. Its head is in its frontmatter (`title`, `subtitle`, `author`, `date`), with `pages` for how many pages it fills, and its text is its body.
+
+The text's marks become the design:
+
+| Mark                              | Printed as                                                 |
+| --------------------------------- | ---------------------------------------------------------- |
+| `## Label`                        | A section label; the first section opens large             |
+| `### Title` under a label         | Numbered cards; a code title such as `A1` numbers its card |
+| `## Label {.dark}`                | A dark block, its cards in columns                         |
+| `## Label {.columns}`             | Its cards as plain labelled columns                        |
+| A paragraph in italics alone      | A statement, its bold words in the accent color            |
+| A quote ending in a `— Name` line | A quote with its byline                                    |
+| `# Title`                         | A new page under a page title                              |
+
+## Fitting it to its pages
 
 Making a pamphlet queues `pamphlet:generation`, which fits the text to its pages:
 
-1. The pamphlet's printable page lays the text out in the browser. It splits paragraphs and lists at page ends, keeps headings with their text and quotes whole, and tries type scales from the largest down.
-2. It keeps the first scale where cover, text pages and back make a multiple of four pages and the last page is at least half full.
-3. When none does, the page refuses with the words to cut or to add. The generation has the AI make the smaller edit and lays the text out again, up to three times.
+1. The pamphlet's printable page lays the text out in the browser once its fonts have loaded. It splits plain sections between paragraphs or words where a page ends, and moves cards, dark blocks and statements whole.
+2. It tries type scales from the largest down and keeps the first that fills exactly `pages` pages, or the page count nearest the text when none is stated, with the last page at least 90% full.
+3. When none does, the page refuses with the words to cut or to add. The generation has the AI make the smaller edit, keeping the marks, and lays the text out again, up to three times.
 4. A pamphlet that still does not fit keeps its text, marked `failed` with the reason.
 
 Its `printable` attachment renders the pamphlet as a PDF `document`, through `system_generate` with `operation.kind: "attachment"`.

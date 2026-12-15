@@ -9,7 +9,7 @@ import {
   type PamphletPrintableInput,
 } from "./pamphlet-template";
 
-/** A pamphlet as its folded PDF, laid out by its own page before printing. */
+/** A pamphlet as its A4 PDF, laid out by its own page before printing. */
 export const createPamphletPrintableProvider: PrintableProviderFactory =
   createPrintableProvider<PamphletEntity, PamphletPrintableInput>({
     sourceEntityType: "pamphlet",
@@ -23,6 +23,7 @@ export const createPamphletPrintableProvider: PrintableProviderFactory =
       subtitle: pamphlet.metadata.subtitle ?? null,
       author: pamphlet.metadata.author ?? null,
       date: pamphlet.metadata.date ?? null,
+      pages: pamphlet.metadata.pages ?? null,
       brandLabel: helpers.brandLabel ?? null,
     }),
     pageTitle: (content) => content.title,

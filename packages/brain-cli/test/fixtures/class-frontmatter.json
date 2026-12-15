@@ -3113,6 +3113,11 @@
           "type": "string",
           "minLength": 1
         },
+        "pages": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
         "status": {
           "type": "string",
           "enum": ["generating", "ready", "failed"]

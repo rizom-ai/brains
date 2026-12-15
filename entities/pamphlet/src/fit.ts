@@ -22,7 +22,7 @@ const wordChangeSchema: WordChangeSchema = z.object({
   pages: z.number().int().positive(),
 });
 
-/** What the pamphlet's page says when its text fills no folded booklet. */
+/** What the pamphlet's page says when its text does not fill its pages. */
 export const fitRefusalDetailsSchema: z.ZodObject<{
   cut: z.ZodNullable<WordChangeSchema>;
   add: z.ZodNullable<WordChangeSchema>;
@@ -33,7 +33,7 @@ export const fitRefusalDetailsSchema: z.ZodObject<{
 
 type WordChange = z.output<WordChangeSchema>;
 
-/** Whether a pamphlet's text fills a folded booklet, and what would make it. */
+/** Whether a pamphlet's text fills its pages, and what would make it. */
 export type FitCheck =
   | { readonly fits: true }
   | {
@@ -52,12 +52,14 @@ export const pamphletFitJobSchema: z.ZodObject<{
   subtitle: z.ZodOptional<z.ZodString>;
   author: z.ZodOptional<z.ZodString>;
   date: z.ZodOptional<z.ZodString>;
+  pages: z.ZodOptional<z.ZodNumber>;
 }> = z.object({
   title: z.string().min(1),
   content: z.string().min(1),
   subtitle: z.string().optional(),
   author: z.string().optional(),
   date: z.string().optional(),
+  pages: z.number().int().positive().optional(),
 });
 
 type PamphletFitInput = z.output<typeof pamphletFitJobSchema>;
@@ -73,12 +75,13 @@ export const pamphletFitTemplate: ReturnType<
   typeof createTemplate<z.output<typeof fittedTextSchema>>
 > = createTemplate<z.output<typeof fittedTextSchema>>({
   name: "fit",
-  description: "Edit a pamphlet's text to the length its folded pages need",
+  description: "Edit a pamphlet's text to the length its pages need",
   schema: fittedTextSchema,
   dataSourceId: "shell:ai-content",
   requiredPermission: "public",
-  basePrompt: `You edit a pamphlet so its text fills a folded booklet exactly. You are told how many words to cut or add.
+  basePrompt: `You edit a pamphlet so its text fills its pages exactly. You are told how many words to cut or add.
 Keep its argument, its structure and headings, and the writer's voice and wording wherever you can.
+Keep its marks as they are: ## section labels and any {.dark} or {.columns} after them, ### card titles, a paragraph in italics alone, a quote and its closing "— Name" line, and # page titles.
 To cut, remove repetition, asides and the weakest passages before anything the argument rests on.
 To add, develop the argument the text already makes; do not introduce new claims or facts.
 Return the whole edited text as markdown, without a title heading.`,
@@ -103,7 +106,7 @@ function wordCount(text: string): number {
 }
 
 /**
- * Fit the text: lay it out, and while it fills no folded booklet have the
+ * Fit the text: lay it out, and while it does not fill its pages have the
  * AI make the smaller edit the layout names, up to MAX_FIT_EDITS times.
  */
 async function fitText(
@@ -121,6 +124,7 @@ async function fitText(
     subtitle: input.subtitle ?? null,
     author: input.author ?? null,
     date: input.date ?? null,
+    pages: input.pages ?? null,
   });
   if (check.fits) return { fitted: true, content };
   const edit = smallerEdit(check);
@@ -145,7 +149,7 @@ async function fitText(
 }
 
 /**
- * The pamphlet's `pamphlet:generation`: its text fitted to a folded booklet,
+ * The pamphlet's `pamphlet:generation`: its text fitted to its pages,
  * edited by the AI to the length the layout asks for. Text that cannot be
  * fitted is kept as written, the pamphlet marked failed with the reason.
  */
@@ -174,6 +178,7 @@ export function pamphletGeneration(
           ...(input.subtitle && { subtitle: input.subtitle }),
           ...(input.author && { author: input.author }),
           ...(input.date && { date: input.date }),
+          ...(input.pages && { pages: input.pages }),
           status: "ready",
         },
       };

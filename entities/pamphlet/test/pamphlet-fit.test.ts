@@ -22,17 +22,20 @@ describe("fitting a pamphlet to its pages", () => {
   let handler: JobHandler;
   let checks: FitCheck[];
   let checked: string[];
+  let pagesAsked: (number | null | undefined)[];
   let prompts: string[];
 
   beforeEach(async () => {
     harness = createPluginHarness();
     checks = [];
     checked = [];
+    pagesAsked = [];
     prompts = [];
     await harness.installPlugin(
       pamphletPlugin({
         checkFit: async (pamphlet) => {
           checked.push(pamphlet.body);
+          pagesAsked.push(pamphlet.pages);
           return checks.shift() ?? { fits: true };
         },
       }),
@@ -51,7 +54,7 @@ describe("fitting a pamphlet to its pages", () => {
     handler = registered;
   });
 
-  async function fit(): Promise<unknown> {
+  async function fit(stated: { pages?: number } = {}): Promise<unknown> {
     await harness.getEntityService().createEntity({
       entity: {
         id: "common-sense-again",
@@ -71,7 +74,7 @@ describe("fitting a pamphlet to its pages", () => {
           actor: { kind: "service", serviceId: "pamphlet" },
           permissionCeiling: "public",
         },
-        input: { title: "Common Sense, Again", content: text },
+        input: { title: "Common Sense, Again", content: text, ...stated },
         entityId: "common-sense-again",
         byPackage: true,
       }),
@@ -95,7 +98,15 @@ describe("fitting a pamphlet to its pages", () => {
     await fit();
 
     expect(prompts).toEqual([]);
+    expect(pagesAsked).toEqual([null]);
     expect(await stored()).toMatchObject({ content: text, status: "ready" });
+  });
+
+  it("fits the text to the page count it is given, and keeps it", async () => {
+    await fit({ pages: 2 });
+
+    expect(pagesAsked).toEqual([2]);
+    expect(await stored()).toMatchObject({ pages: 2, status: "ready" });
   });
 
   it("cuts the words the layout asks for, then checks the edit fits", async () => {
