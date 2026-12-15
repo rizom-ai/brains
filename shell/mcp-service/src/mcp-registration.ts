@@ -87,10 +87,40 @@ export function canExposeTool(
   permissionLevel: UserPermissionLevel,
   tool: Tool,
 ): boolean {
-  return PermissionService.hasPermission(
-    permissionLevel,
-    tool.visibility ?? DEFAULT_TOOL_VISIBILITY,
-  );
+  return toolForPermission(permissionLevel, tool) !== undefined;
+}
+
+/**
+ * The tool as a caller at this permission is offered it: undefined below its
+ * visibility or when it offers them no input, otherwise with the input
+ * narrowed to what they may send.
+ */
+export function toolForPermission(
+  permissionLevel: UserPermissionLevel,
+  tool: Tool,
+): Tool | undefined {
+  if (
+    !PermissionService.hasPermission(
+      permissionLevel,
+      tool.visibility ?? DEFAULT_TOOL_VISIBILITY,
+    )
+  ) {
+    return undefined;
+  }
+  if (!tool.inputSchemaFor) return tool;
+  const inputSchema = tool.inputSchemaFor(permissionLevel);
+  return inputSchema ? { ...tool, inputSchema } : undefined;
+}
+
+function narrowedFor(
+  tools: RegisteredTool[],
+  userLevel: UserPermissionLevel,
+  offered: (tool: Tool) => boolean,
+): RegisteredTool[] {
+  return tools.flatMap((entry) => {
+    const tool = toolForPermission(userLevel, entry.tool);
+    return tool && offered(tool) ? [{ ...entry, tool }] : [];
+  });
 }
 
 function getDirectMcpExposure(tool: Tool): DirectMcpExposure {
@@ -156,14 +186,24 @@ export function filterToolsForPermission(
   tools: RegisteredTool[],
   userLevel: UserPermissionLevel,
 ): RegisteredTool[] {
-  return tools.filter(({ tool }) => canExposeTool(userLevel, tool));
+  return narrowedFor(tools, userLevel, () => true);
 }
 
 export function filterAgentToolsForPermission(
   tools: RegisteredTool[],
   userLevel: UserPermissionLevel,
 ): RegisteredTool[] {
-  return tools.filter(({ tool }) => canExposeToolToAgent(userLevel, tool));
+  return narrowedFor(tools, userLevel, (tool) => tool.agentTool !== false);
+}
+
+export function filterProtocolToolsForPermission(
+  tools: RegisteredTool[],
+  userLevel: UserPermissionLevel,
+  mode: MCPProtocolMode,
+): RegisteredTool[] {
+  return narrowedFor(tools, userLevel, (tool) =>
+    canExposeToolOnProtocol(userLevel, tool, mode),
+  );
 }
 
 export function getToolAnnotations(tool: Tool): ToolAnnotations | undefined {
@@ -245,12 +285,15 @@ function protocolInputSchema(
 export function registerToolOnServer(
   server: McpServer,
   pluginId: string,
-  tool: Tool,
+  registered: Tool,
   messageBus: IMessageBus,
   logger: Logger,
   permissionLevel: UserPermissionLevel,
   configuredIsAnchor = false,
 ): void {
+  const offered = toolForPermission(permissionLevel, registered);
+  if (!offered) return;
+  const tool = offered;
   server.registerTool(
     tool.name,
     {

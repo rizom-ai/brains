@@ -63,60 +63,23 @@ it("keeps selected source content when filtering leaves no matching rows", async
   expect(result).not.toContain('"id":"inbox-empty"');
 });
 
-describe("the Inbox read by the brain's agent", () => {
-  const agent: StudioWorkspaceActor = { ...admin, interfaceType: "agent" };
-
-  it("lists each item with its id and the actions its source offers", async () => {
-    const { workspace } = await setup();
-
-    const data = JSON.stringify(await workspace.agent?.dataProvider(agent, {}));
-
-    expect(data).toContain('"id":"mail-1"');
-    expect(data).toContain('"label":"Archive"');
-  });
-
-  it("keeps the original message out, even with an item selected", async () => {
-    const { workspace } = await setup();
-
-    const data = JSON.stringify(
-      await workspace.agent?.dataProvider(agent, {
-        selected: "mail-items:mail-1",
-      }),
-    );
-
-    expect(data).not.toContain("Original request");
-  });
-
-  it("leaves out the follow-ups, which only Studio's pages can open", async () => {
-    const { workspace } = await setup();
-
-    const query = { selected: "mail-items:mail-1" };
-    const page = JSON.stringify(await workspace.dataProvider(admin, query));
-    const data = JSON.stringify(
-      await workspace.agent?.dataProvider(agent, query),
-    );
-
-    expect(page).toContain("Track as action item");
-    expect(data).toContain('"id":"mail-1"');
-    expect(data).not.toContain("followUps");
-  });
-
+describe("an Inbox action run from Studio", () => {
   it("does not run an action its source confirms without that confirmation", async () => {
     const { workspace, actors } = await setup();
 
-    // The archive action confirms; an input that leaves that out does not
-    // skip the source's confirmation.
+    // Archive confirms at its source; a run that brings no confirmation is
+    // refused there, whatever the button claimed.
     const outcome = await workspace
       .actionHandler?.(
         {
-          actionId: "run-inbox-action",
+          actionId: "run",
           input: {
             sourceId: "mail-items",
             itemId: "mail-1",
-            capability: { id: "archive", label: "Archive" },
+            actionId: "archive",
           },
         },
-        agent,
+        admin,
       )
       .then(
         () => "ran",
@@ -125,14 +88,6 @@ describe("the Inbox read by the brain's agent", () => {
 
     expect(outcome).toBe("refused");
     expect(actors).toEqual([]);
-  });
-
-  it("offers the agent the run of a source's action", async () => {
-    const { workspace } = await setup();
-
-    expect(workspace.agent?.actions.map((action) => action.name)).toEqual([
-      "run-inbox-action",
-    ]);
   });
 });
 
@@ -493,15 +448,11 @@ describe("unified inbox Studio registration", () => {
     const input = {
       sourceId: "mail-items",
       itemId: "mail-1",
-      capability: {
-        id: "archive",
-        label: "Archive",
-        confirmation: "prepared",
-      },
+      actionId: "archive",
     };
     const prepared = preparedConfirmationSchema.parse(
       await fixture.workspace.actionHandler(
-        { actionId: "run-inbox-action", input, mode: "prepare" },
+        { actionId: "run", input, mode: "prepare" },
         admin,
       ),
     );
@@ -512,7 +463,7 @@ describe("unified inbox Studio registration", () => {
     expect(
       fixture.workspace.actionHandler(
         {
-          actionId: "run-inbox-action",
+          actionId: "run",
           input,
           confirmationToken: prepared.token,
         },
@@ -523,10 +474,7 @@ describe("unified inbox Studio registration", () => {
     // A withdrawn action cannot be prepared again, and Studio says why.
     expect(
       await fixture.workspace
-        .actionHandler(
-          { actionId: "run-inbox-action", input, mode: "prepare" },
-          admin,
-        )
+        .actionHandler({ actionId: "run", input, mode: "prepare" }, admin)
         .then(
           () => "prepared",
           (error: unknown) => toSdkError(error).toJSON(),
@@ -542,28 +490,24 @@ describe("unified inbox Studio registration", () => {
     const input = {
       sourceId: "mail-items",
       itemId: "mail-1",
-      capability: {
-        id: "archive",
-        label: "Archive",
-        confirmation: "prepared",
-      },
+      actionId: "archive",
     };
     const prepared = preparedConfirmationSchema.parse(
       await fixture.workspace.actionHandler(
-        { actionId: "run-inbox-action", input, mode: "prepare" },
+        { actionId: "run", input, mode: "prepare" },
         admin,
       ),
     );
     expect(
       fixture.workspace.actionHandler(
         {
-          actionId: "run-inbox-action",
+          actionId: "run",
           input,
           confirmationToken: prepared.token,
         },
         admin,
       ),
-    ).rejects.toThrow('action "run-inbox-action" failed');
+    ).rejects.toThrow('action "run" failed');
     expect(fixture.actors).toEqual([{ permissionLevel: "admin" }]);
     expect(
       fixture.workspace.actionHandler({ type: "private" }, admin),

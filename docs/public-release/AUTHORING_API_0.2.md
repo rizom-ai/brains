@@ -358,6 +358,8 @@ Definitions and schema vocabulary:
 - `defineEntityCatalog`
 - `defineJob`
 - `defineRead`
+- `defineAction`
+- `workspaceActionOf`
 - `defineRoute`
 - `defineServicePlugin`
 - `defineSharedState`
@@ -404,6 +406,7 @@ Types:
 - `OperatorViewBlock`
 - `OperatorViewStatus`
 - `ReadDefinition`
+- `ActionDefinition`
 - `ServiceContentGeneration`
 - `ServiceContentGenerationContext`
 - `ServiceContentGenerationItem`
@@ -471,6 +474,14 @@ A durable job reports a failure by its code. `jobs.status(job, id)` gives a fail
 A read is what the brain's agent asks a package about its work. `defineRead({ name, description, permission, input, output })` (`ReadDefinition`) is declared at module scope, its `input` a Zod object, and bound with `bind(context, load)` in the `operations` slot. The agent is offered it as the tool `<package id>_<name>`, a list read conventionally named `list`, with the read's `description` and its input schema, and only at or above its `permission`; a caller below it who calls the tool anyway is refused `permission_denied` and `load` does not run. Two reads, or a read and a tool, with the same name are refused when the package registers.
 
 `load` acts as its caller, as an operator callback does, and reads only: it is handed `config`, `state`, `caller`, the caller's redacted `settings` and a sealed read of them, `accountSettings`, `entities` at the caller's visibility, `jobs`, `permissions`, `signal` and the parsed `input`. The runtime parses the call's input once, including its transforms, whether the agent called it directly or over MCP, and the answer once against `output`. Its `signal` ends with the caller's request or with the package's shutdown, and either way the read answers `cancelled` with no data, even when `load` ignored the signal. Its failures reach the caller in their public form, as a tool's do: input the schema refuses is `invalid_input`, an answer outside `output` is `invalid_response`, and any other error is `handler_failed` unless it is an `SdkError`.
+
+### Actions
+
+An action is what the brain's agent does to a package's work, one item at a time. `defineAction({ name, description, permission, confirmation, destructive, input, output })` (`ActionDefinition`) is declared at module scope, its `input` a Zod object holding one item's input, and bound with `bind(context, execute, prepare)` in the `operations` slot beside the package's reads; a `prepared` confirmation requires `prepare`. A package's actions together are the agent's one tool `<package id>_act`, whose input names an `action` and one to 50 `items`. Each caller is offered only the actions at or below their permission, and the tool not at all when there are none; a caller who names an action above their permission anyway is refused `permission_denied` and nothing runs.
+
+A call runs in two steps. First every item is parsed and, where the action has `prepare`, prepared from current state: an item that fails either refuses the whole batch, naming the item, and nothing runs. The caller is then asked once for the batch, each item described by its prepared `summary`. The confirmed call is bound to the caller, the action, the items in order and each prepared `revision`; it is honored once, within five minutes, and forgotten when the package shuts down. A replay by another caller, with items changed, added, dropped or reordered, or after its permission is gone runs nothing. Each item is then prepared again and runs only if its revision is unchanged, otherwise it is skipped as changed; an item that fails does not stop the rest, and the answer counts the items done, skipped and failed with each one's result.
+
+`execute` acts as its caller, as a workspace action's does, with the parsed `input` and `confirmed`, which says a confirmation the runtime checked covers the run. A Studio page offers the same action with `workspaceActionOf(action, { label, catalog, palette })`, which keeps its name, input, output, permission and confirmation; a `conditional` prepared confirmation lets the page run it without one, with `confirmed` false. An action only Studio runs, such as one that launches the browser or returns a credential, stays a `defineWorkspaceAction`.
 
 ### Templates
 

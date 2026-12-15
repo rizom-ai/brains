@@ -13,7 +13,10 @@ loaders/actions bind once inside the typed service factories after setup:
 - principal-owned reading-provider settings, including one write-only secret;
 - an independently declared schema-validated Dashboard widget;
 - a read the agent calls as the tool `reading-operator_list`, declared once
-  with its input, output and permission and bound in `operations`; and
+  with its input, output and permission and bound in `operations`;
+- an action the agent runs on a batch through `reading-operator_act`, with one
+  prepared confirmation, which the workspace offers as its refresh button
+  through `workspaceActionOf`; and
 - an independently declared schema-validated Studio workspace with typed query
   state, an entity catalog, a durable-job action, prepared confirmation, and a
   form action that writes the package's own `queued-reading` type as the

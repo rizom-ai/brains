@@ -9,6 +9,7 @@ import {
   canExposeToolOnProtocol,
   createMcpServerInstance,
   filterAgentToolsForPermission,
+  filterProtocolToolsForPermission,
   filterToolsForPermission,
   registerPromptOnServer,
   registerResourceOnServer,
@@ -273,9 +274,7 @@ export class MCPService implements IMCPService {
     userLevel: UserPermissionLevel,
     mode: MCPProtocolMode,
   ): RegisteredTool[] {
-    return this.listTools().filter(({ tool }) =>
-      canExposeToolOnProtocol(userLevel, tool, mode),
-    );
+    return filterProtocolToolsForPermission(this.listTools(), userLevel, mode);
   }
 
   /**

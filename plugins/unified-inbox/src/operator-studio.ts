@@ -1,13 +1,14 @@
 import { defineEntity } from "@brains/sdk/entities";
 import {
   SdkError,
+  defineAction,
   defineStudioWorkspace,
-  defineWorkspaceAction,
+  workspaceActionOf,
   z,
+  type ActionDefinition,
   type OperatorCaller,
   type OperatorCapabilityDefinition,
   type OperatorQueryReader,
-  type OperatorReading,
   type OperatorViewBlock,
   type StudioWorkspaceDefinition,
   type WorkspaceActionDefinition,
@@ -24,41 +25,63 @@ import {
   type InboxWorkspaceSnapshot,
 } from "./schemas";
 
-const inboxCapabilitySchema: z.ZodObject<{
-  id: z.ZodString;
-  label: z.ZodString;
-  confirmation: z.ZodOptional<z.ZodLiteral<"prepared">>;
-}> = z.object({
-  id: z.string().trim().min(1).max(120),
-  label: z.string().trim().min(1).max(200),
-  confirmation: z.literal("prepared").optional(),
-});
 const inboxActionInputSchema: z.ZodObject<{
   sourceId: z.ZodString;
   itemId: z.ZodString;
-  capability: typeof inboxCapabilitySchema;
+  actionId: z.ZodString;
 }> = z.object({
-  sourceId: z.string().trim().min(1).max(120),
-  itemId: z.string().trim().min(1).max(500),
-  capability: inboxCapabilitySchema,
+  sourceId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(120)
+    .describe("The item's sourceId, as unified-inbox_list lists it."),
+  itemId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(500)
+    .describe("The item's itemId, as unified-inbox_list lists it."),
+  actionId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(120)
+    .describe("The id of one of the item's actions, as listed."),
 });
 
 const runInboxActionOutputSchema: z.ZodObject<{
   kind: z.ZodLiteral<"completed">;
 }> = z.object({ kind: z.literal("completed") });
 
-export const runInboxAction: WorkspaceActionDefinition<
-  "run-inbox-action",
+/**
+ * Run one of an Inbox item's actions, offered by its own source: the agent's
+ * `unified-inbox_act`, and each item's buttons in Studio.
+ */
+export const inboxItemAction: ActionDefinition<
+  "run",
   typeof inboxActionInputSchema,
   typeof runInboxActionOutputSchema
-> = defineWorkspaceAction({
-  name: "run-inbox-action",
-  label: "Act on an Inbox item",
-  catalog: true,
+> = defineAction({
+  name: "run",
+  description:
+    "Run one of an Inbox item's own actions (archive, dismiss and the like), as unified-inbox_list lists them for the item.",
   permission: "admin",
+  // Studio asks only where the source's action confirms; the agent asks
+  // for every batch.
   confirmation: { kind: "prepared", conditional: true },
   input: inboxActionInputSchema,
   output: runInboxActionOutputSchema,
+});
+
+/** The same action, as the Inbox page offers it on each item. */
+export const runInboxAction: WorkspaceActionDefinition<
+  "run",
+  typeof inboxActionInputSchema,
+  typeof runInboxActionOutputSchema
+> = workspaceActionOf(inboxItemAction, {
+  label: "Act on an Inbox item",
+  catalog: true,
 });
 
 /** How much source text the reading pane shows before saying it stopped. */
@@ -125,11 +148,7 @@ type InboxCardBlock = Extract<InboxPanelBlock, { type: "card" }>;
 function entryActions(entry: InboxEntry): {
   action: typeof runInboxAction;
   capability: OperatorCapabilityDefinition;
-  input: {
-    sourceId: string;
-    itemId: string;
-    capability: OperatorCapabilityDefinition;
-  };
+  input: InboxActionInput;
 }[] {
   return entry.item.actions.map((action) => {
     const capability: OperatorCapabilityDefinition = {
@@ -143,7 +162,7 @@ function entryActions(entry: InboxEntry): {
       input: {
         sourceId: entry.source.sourceId,
         itemId: entry.item.id,
-        capability,
+        actionId: action.id,
       },
     };
   });
@@ -272,6 +291,8 @@ export const inboxWorkspace: StudioWorkspaceDefinition<
   priority: 20,
   permission: "admin",
   section: "home",
+  // The agent reads and acts through unified-inbox_list and _act.
+  agent: false,
   query: declarativeInboxQuerySchema,
   data: declarativeInboxDataSchema,
   actions: [runInboxAction],
@@ -562,24 +583,19 @@ export async function loadInboxWorkspace(
     query,
     caller,
     signal,
-    reading,
   }: {
     readonly query: OperatorQueryReader;
     readonly caller: OperatorCaller | null;
     readonly signal: AbortSignal;
-    readonly reading?: OperatorReading | undefined;
   },
 ): Promise<InboxWorkspaceData> {
   if (!caller) throw new Error("Unified inbox requires authentication");
   const normalized = query.get(declarativeInboxQuerySchema);
   const actor = { permissionLevel: caller.permission };
   const snapshot = await operator.workspace(normalized, actor);
-  // The agent reads what the list shows, never an item's original text,
-  // which came from outside the brain.
-  const selection =
-    normalized.selected && reading !== "agent"
-      ? splitInboxRowId(normalized.selected)
-      : undefined;
+  const selection = normalized.selected
+    ? splitInboxRowId(normalized.selected)
+    : undefined;
   // A source that cannot be read is answered from the snapshot, so the
   // pane opens at once instead of waiting on a fetch that will fail.
   const selectedEntry = selection
@@ -608,26 +624,8 @@ export async function loadInboxWorkspace(
         );
   return {
     query: normalized,
-    snapshot: reading === "agent" ? withoutFollowUps(snapshot) : snapshot,
+    snapshot,
     ...(detail ? { detail } : {}),
-  };
-}
-
-/**
- * The snapshot as the agent reads it. Each follow-up opens a Studio page,
- * which the agent cannot, and together they were over half of each entry.
- */
-function withoutFollowUps(
-  snapshot: InboxWorkspaceSnapshot,
-): InboxWorkspaceSnapshot {
-  const strip = ({ followUps: _followUps, ...entry }: InboxEntry): InboxEntry =>
-    entry;
-  return {
-    ...snapshot,
-    entries: snapshot.entries.map(strip),
-    ...(snapshot.selectedEntry
-      ? { selectedEntry: strip(snapshot.selectedEntry) }
-      : {}),
   };
 }
 
@@ -640,9 +638,11 @@ export async function runInboxActionFor(
   {
     input,
     caller,
+    confirmed,
   }: {
     readonly input: InboxActionInput;
     readonly caller: OperatorCaller | null;
+    readonly confirmed: boolean;
   },
 ): Promise<{ readonly kind: "completed" }> {
   if (!caller) {
@@ -652,11 +652,10 @@ export async function runInboxActionFor(
     {
       sourceId: input.sourceId,
       itemId: input.itemId,
-      actionId: input.capability.id,
-      // Confirmed only by the prepared confirmation the runtime checked,
-      // which it asks for when the input says the action confirms: an input
-      // that leaves that out does not skip the source's own confirmation.
-      confirmed: input.capability.confirmation === "prepared",
+      actionId: input.actionId,
+      // Confirmed only by a confirmation the runtime checked: a run that
+      // brings none does not skip the source's own.
+      confirmed,
     },
     { permissionLevel: caller.permission },
   );
@@ -676,6 +675,6 @@ export async function prepareInboxAction(
   return operator.prepareAction({
     sourceId: input.sourceId,
     itemId: input.itemId,
-    actionId: input.capability.id,
+    actionId: input.actionId,
   });
 }
