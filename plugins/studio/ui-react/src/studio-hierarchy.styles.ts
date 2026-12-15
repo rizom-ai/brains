@@ -109,7 +109,8 @@ export const hierarchyStyles: Record<
     borderBottomStyle: "solid",
     borderBottomColor: "var(--console-rule-strong)",
     marginBottom: 20,
-    "@media (max-height: 640px)": { padding: "8px 0", marginBottom: 0 },
+    "@media (max-width: 380px)": { padding: "8px 0", marginBottom: 0 },
+    "@media (max-height: 520px)": { padding: "8px 0", marginBottom: 0 },
   },
   segment: {
     display: "grid",
