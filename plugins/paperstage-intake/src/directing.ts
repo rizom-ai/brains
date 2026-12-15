@@ -70,7 +70,10 @@ ${SCENE_EDITS}
     else optionsBox.querySelector('[data-action]').focus();
   };
   addPicture.addEventListener('click',()=>addMenu());
-  cues.addEventListener('close',()=>addPicture.setAttribute('aria-expanded','false'));
+  cues.addEventListener('close',()=>{
+    addPicture.setAttribute('aria-expanded','false');
+    resumePreview();
+  });
   cues.querySelector('[data-dismiss]').onclick = () => cues.close();
   cues.onclick = (event) => {
     if (event.target !== cues) return;
@@ -175,6 +178,7 @@ ${SCENE_EDITS}
     const finish=(save)=>{
       if(inlineField!==input)return;
       inlineField=null;
+      resumePreview();
       const value=input.value.trim().replace(/[\r\n]+/g,' ');
       input.remove();
       if(!save || !value || original!==text.value || value===original.slice(span.start,span.end))return;
@@ -202,6 +206,7 @@ ${SCENE_EDITS}
     if(!tying)return;
     tying.target?.classList.remove('is-receiving');
     tying=null;wire.hidden=true;
+    resumePreview();
   };
   pin.onpointerdown=(e)=>{
     if(e.button!==0 || tying || gesture || !pickedActor())return;

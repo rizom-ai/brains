@@ -178,6 +178,7 @@ export const PLACING_SCRIPT: string = String.raw`
     const g = gesture;
     if (!g) return;
     gesture = null;
+    resumePreview();
     for (const id of fingers.keys()) if (watch.hasPointerCapture(id)) watch.releasePointerCapture(id);
     fingers.clear();
     form.classList.remove('is-placing');
