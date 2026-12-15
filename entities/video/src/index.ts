@@ -25,6 +25,13 @@ export const videoPackage: EntityPackageDefinition<
 export default videoPackage;
 export { describeMp4, isMp4, type Mp4Description } from "./mp4";
 export {
+  describeVideo,
+  isVideo,
+  VIDEO_MEDIA_TYPES,
+  type VideoDescription,
+  type VideoMediaType,
+} from "./formats";
+export {
   VIDEO_MAX_BYTES,
   VIDEO_MAX_SECONDS,
   VIDEO_MEDIA_TYPE,

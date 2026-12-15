@@ -209,19 +209,8 @@ describe("publishing to Bluesky", () => {
     expect(network.calls).toEqual([]);
   });
 
-  it("refuses video and documents, which it can't carry yet", async () => {
+  it("refuses documents, which it can't carry", async () => {
     const network = fakeNetwork();
-    expect(
-      client(network).publish("A video", {}, undefined, undefined, {
-        type: "video",
-        mimeType: "video/mp4",
-        filename: "v.mp4",
-        sizeBytes: 1,
-        open: async (): Promise<AsyncIterable<Uint8Array>> => ({
-          async *[Symbol.asyncIterator](): AsyncGenerator<Uint8Array> {},
-        }),
-      }),
-    ).rejects.toThrow("Bluesky posts can't carry a video yet");
     expect(
       client(network).publish("A deck", {}, undefined, [
         {

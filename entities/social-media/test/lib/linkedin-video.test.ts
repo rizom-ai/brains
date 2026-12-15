@@ -291,3 +291,20 @@ describe("publishing a video to LinkedIn", () => {
     });
   });
 });
+
+describe("a video LinkedIn can't take", () => {
+  it("is refused before anything is sent, naming the format LinkedIn takes", async () => {
+    const linkedIn = fakeLinkedIn({ size: 10, statuses: ["AVAILABLE"] });
+    const { client } = clientWith(linkedIn.fetch);
+    const webm: PublishVideoData = {
+      ...video(10).data,
+      mimeType: "video/webm",
+      filename: "clip.webm",
+    };
+
+    expect(await rejection(publish(client, webm))).toBe(
+      "LinkedIn takes MP4 videos only; this one is video/webm",
+    );
+    expect(linkedIn.calls).toEqual([]);
+  });
+});

@@ -7,6 +7,21 @@ export interface AtprotoSession {
   handle: string;
   accessJwt: string;
   refreshJwt: string;
+  /**
+   * The PDS that hosts the account, from the DID document the session
+   * returned; the configured endpoint when it returned none. An entryway
+   * such as bsky.social answers for accounts hosted elsewhere.
+   */
+  accountPdsEndpoint: string;
+}
+
+export interface GetServiceAuthInput {
+  /** The DID of the service the token is for. */
+  aud: string;
+  /** The one method the token allows. */
+  lxm: string;
+  /** When the token expires, in seconds since the epoch. */
+  exp?: number;
 }
 
 export interface AtprotoPdsClientConfig {
@@ -117,7 +132,21 @@ const atprotoSessionSchema = z.looseObject({
   handle: z.string(),
   accessJwt: z.string(),
   refreshJwt: z.string(),
+  didDoc: z
+    .looseObject({
+      service: z
+        .array(
+          z.looseObject({
+            id: z.string(),
+            serviceEndpoint: z.unknown(),
+          }),
+        )
+        .optional(),
+    })
+    .optional(),
 });
+
+const serviceAuthSchema = z.looseObject({ token: z.string() });
 
 const recordResultSchema = z.looseObject({
   uri: z.string(),
@@ -228,9 +257,38 @@ export class AtprotoPdsClient {
       },
     );
 
-    const session = await parseJsonResponse(response, atprotoSessionSchema);
+    const { didDoc, ...answered } = await parseJsonResponse(
+      response,
+      atprotoSessionSchema,
+    );
+    const hosting = didDoc?.service?.find(
+      (service) =>
+        service.id === "#atproto_pds" &&
+        typeof service.serviceEndpoint === "string",
+    )?.serviceEndpoint;
+    const session: AtprotoSession = {
+      ...answered,
+      accountPdsEndpoint:
+        typeof hosting === "string" ? trimEndpoint(hosting) : this.pdsEndpoint,
+    };
     this.session = session;
     return session;
+  }
+
+  /**
+   * A token, signed by the account's PDS, that lets another service call
+   * one method as the account: the video service uploading a blob, say.
+   */
+  async getServiceAuth(input: GetServiceAuthInput): Promise<string> {
+    const session = await this.getSession();
+    const params = new URLSearchParams({ aud: input.aud, lxm: input.lxm });
+    if (input.exp !== undefined) params.set("exp", String(input.exp));
+    const response = await this.fetchFn(
+      `${this.pdsEndpoint}/xrpc/com.atproto.server.getServiceAuth?${params}`,
+      { headers: { Authorization: `Bearer ${session.accessJwt}` } },
+    );
+    const { token } = await parseJsonResponse(response, serviceAuthSchema);
+    return token;
   }
 
   async createRecord(input: CreateRecordInput): Promise<CreateRecordResult> {

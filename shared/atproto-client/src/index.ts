@@ -3,6 +3,7 @@ export {
   AtprotoRequestError,
   type AtprotoPdsClientConfig,
   type AtprotoSession,
+  type GetServiceAuthInput,
   type CreateRecordInput,
   type CreateRecordResult,
   type PutRecordInput,
