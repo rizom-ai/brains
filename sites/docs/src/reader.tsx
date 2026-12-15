@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
 import type { JSX } from "react";
+import { askSection } from "./ask";
 import {
   defineSection,
   sectionGroup,
@@ -16,8 +17,12 @@ const filter: FilterFields = z.object({
   empty: z.string(),
 });
 
-const contents: z.ZodObject<{ title: z.ZodString; filter: FilterFields }> =
-  z.object({ title: z.string(), filter });
+const askLabel = "Ask about this page";
+const contents: z.ZodObject<{
+  title: z.ZodString;
+  filter: FilterFields;
+  ask: z.ZodDefault<z.ZodString>;
+}> = z.object({ title: z.string(), filter, ask: z.string().default(askLabel) });
 const directory: z.ZodObject<{
   title: z.ZodString;
   filter: FilterFields;
@@ -32,6 +37,7 @@ const directory: z.ZodObject<{
 
 export const startingContents: z.output<typeof contents> = {
   title: "Contents",
+  ask: askLabel,
   filter: {
     label: "Find a heading",
     clear: "Clear",
@@ -66,9 +72,13 @@ function Filter({ label, clear, empty }: z.output<typeof filter>): JSX.Element {
   );
 }
 
-export function Contents({ copy }: { copy: unknown }): JSX.Element {
+export function readerCopy(copy: unknown): z.output<typeof contents> {
   const parsed = contents.safeParse(copy);
-  const words = parsed.success ? parsed.data : startingContents;
+  return parsed.success ? parsed.data : startingContents;
+}
+
+export function Contents({ copy }: { copy: unknown }): JSX.Element {
+  const words = readerCopy(copy);
   return (
     <>
       <button
@@ -77,7 +87,18 @@ export function Contents({ copy }: { copy: unknown }): JSX.Element {
         popoverTarget="ds-contents"
         hidden
       >
-        {words.title}
+        <span>{words.title}</span>
+        <svg
+          viewBox="0 0 20 20"
+          width="20"
+          height="20"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          aria-hidden="true"
+        >
+          <path d="M2 5h2m3 0h11M2 10h2m3 0h11M2 15h2m3 0h11" />
+        </svg>
       </button>
       <nav id="ds-contents" popover="auto" aria-label={words.title} hidden>
         <Filter {...words.filter} />
@@ -102,6 +123,7 @@ function Directory(words: z.output<typeof directory>): JSX.Element {
 }
 
 export const readerSections: SiteSectionGroup = sectionGroup("reader", {
+  ask: askSection,
   directory: defineSection(directory, Directory, {
     title: "Documentation index",
     description: "The title, starting link and filter for the handbook.",

@@ -11,7 +11,9 @@ import {
   docsHomeSections,
 } from "./home";
 import { guidesContent, runContent } from "./home/content";
+import { ASK_PATH, startingAsk } from "./ask";
 import { DocsSiteLayout } from "./layout";
+import askCss from "./ask.css" with { type: "text" };
 import { readerSections, startingContents, startingDirectory } from "./reader";
 import layoutCss from "./layout.css" with { type: "text" };
 import handbookCss from "./handbook.css" with { type: "text" };
@@ -83,6 +85,19 @@ const docsRoutes: RouteDefinitionInput[] = [
     },
     sections: docsSections,
   },
+  {
+    id: "ask-docs",
+    path: ASK_PATH,
+    title: "Ask the Docs",
+    description:
+      "Ask a question about Rizom and find the relevant steps in the handbook.",
+    layout: "default",
+    navigation: { show: true, label: "Ask", slot: "primary", priority: 30 },
+    sections: [
+      { id: "desk", template: "reader:ask", content: startingAsk },
+      { id: "answers", template: "faq:faq-section", dataQuery: {} },
+    ],
+  },
 ];
 
 // defineSite validates the site and makes the starting copy in `content` the
@@ -101,7 +116,7 @@ export const docsSite: SiteDefinition = defineSite({
       doors: docsHomeContent.doors,
     },
   },
-  themeOverride: layoutCss + docsHomeCss + handbookCss,
+  themeOverride: layoutCss + docsHomeCss + handbookCss + askCss,
   headScripts: [`<script src="${DOCS_HOME_SCRIPT_SRC}" defer></script>`],
   staticAssets: {
     [DOCS_HOME_SCRIPT_SRC]: docsHomeScript,
@@ -110,6 +125,7 @@ export const docsSite: SiteDefinition = defineSite({
   entityDisplay: {
     doc: {
       label: "Doc",
+      citable: true,
       pluralName: "docs",
       layout: "default",
       paginate: false,
@@ -117,6 +133,7 @@ export const docsSite: SiteDefinition = defineSite({
     },
     guide: {
       label: "Guide",
+      citable: true,
       pluralName: "guides",
       layout: "default",
       paginate: false,

@@ -317,7 +317,72 @@
     document.querySelector(".ds-contents-toggle").hidden = false;
   }
 
+  // A Brain without a canonical domain cites local entries by id but has
+  // no absolute URLs. Handbook ids are their slugs. Keep authored links,
+  // fragments and peer sources intact, including on restored conversations.
+  function linkHandbookSources(desk) {
+    var box = desk.querySelector("[data-ask-box]");
+    if (!box) return;
+    var observer = new window.MutationObserver(function () {
+      box
+        .querySelectorAll("[data-ask-source]:not([data-ask-brain])")
+        .forEach(function (row) {
+          var match = /^(doc|guide):([a-z0-9-]+)$/.exec(row.dataset.askSource);
+          if (!match || row.querySelector("a")) return;
+          var title = row.querySelector("span:last-child");
+          if (!title || !title.textContent) return;
+          var link = document.createElement("a");
+          link.href = "/" + match[1] + "s/" + match[2];
+          link.textContent = title.textContent;
+          title.replaceChildren(link);
+        });
+    });
+    observer.observe(box, { childList: true, subtree: true });
+  }
+
+  // Carry only the public article path in the link. Keep its actual title
+  // in this tab, never a question, selection or the page's search string.
+  function askAboutPage() {
+    var desk = document.querySelector(".da-desk");
+    var key = "handbook-reading";
+    if (!desk) {
+      if (!document.querySelector(".ds-ask-page")) return;
+      document.addEventListener("click", function (event) {
+        if (!event.target.closest('a[href^="/ask-docs?page="]')) return;
+        try {
+          window.sessionStorage.setItem(
+            key,
+            JSON.stringify({
+              path: window.location.pathname,
+              title: document.title,
+            }),
+          );
+        } catch (_) {
+          /* Storage is optional. */
+        }
+      });
+      return;
+    }
+    linkHandbookSources(desk);
+    var page = new URLSearchParams(window.location.search).get("page");
+    if (!page || !/^\/(docs|guides)\/[a-z0-9-]{1,96}$/.test(page)) return;
+    var title = page.split("/")[2].replace(/-/g, " ");
+    try {
+      var from = JSON.parse(window.sessionStorage.getItem(key));
+      if (from && from.path === page && from.title) title = from.title;
+    } catch (_) {
+      /* A shared link works without a remembered title. */
+    }
+    var back = desk.querySelector(".da-back");
+    back.href = page;
+    back.append(title);
+    back.hidden = false;
+    var field = desk.querySelector("textarea");
+    if (!field.value) field.value = desk.dataset.about + " “" + title + "”. ";
+  }
+
   function init() {
+    askAboutPage();
     linkHeadings();
     directory();
     contents();
