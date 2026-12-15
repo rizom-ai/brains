@@ -1,5 +1,12 @@
 # @brains/test-utils
 
+## 0.2.0-alpha.1032
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1032
+
 ## 0.2.0-alpha.1031
 
 ### Patch Changes
