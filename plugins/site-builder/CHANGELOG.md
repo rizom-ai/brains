@@ -1,5 +1,19 @@
 # @brains/site-builder-plugin
 
+## 0.2.0-alpha.1025
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1025
+  - @rizom/brain-ui@0.2.0-alpha.1025
+  - @brains/contracts@0.2.0-alpha.1025
+  - @brains/image@0.2.0-alpha.1025
+  - @brains/site-composition@0.2.0-alpha.1025
+  - @brains/site-engine@0.2.0-alpha.1025
+  - @brains/utils@0.2.0-alpha.1025
+  - @brains/webfonts@0.2.0-alpha.1025
+
 ## 0.2.0-alpha.1024
 
 ### Patch Changes

@@ -1,5 +1,17 @@
 # @brains/contact
 
+## 0.2.0-alpha.1025
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1025
+  - @brains/console-theme@0.2.0-alpha.1025
+  - @brains/contracts@0.2.0-alpha.1025
+  - @brains/forms@0.2.0-alpha.1025
+  - @brains/site-composition@0.2.0-alpha.1025
+  - @brains/utils@0.2.0-alpha.1025
+
 ## 0.2.0-alpha.1024
 
 ### Patch Changes

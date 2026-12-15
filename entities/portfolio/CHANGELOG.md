@@ -1,5 +1,18 @@
 # @brains/portfolio
 
+## 0.2.0-alpha.1025
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1025
+  - @rizom/brain-ui@0.2.0-alpha.1025
+  - @brains/atproto-contracts@0.2.0-alpha.1025
+  - @brains/content-formatters@0.2.0-alpha.1025
+  - @brains/contracts@0.2.0-alpha.1025
+  - @brains/media-page-composer@0.2.0-alpha.1025
+  - @brains/utils@0.2.0-alpha.1025
+
 ## 0.2.0-alpha.1024
 
 ### Patch Changes

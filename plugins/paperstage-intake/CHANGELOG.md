@@ -1,5 +1,20 @@
 # @brains/storyfold-intake
 
+## 0.2.0-alpha.1025
+
+### Patch Changes
+
+- [#1493](https://github.com/rizom-ai/brains/pull/1493) [`58731b6`](https://github.com/rizom-ai/brains/commit/58731b6d5488d3170853ce6d19a7ee18a878e311) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Make the first edit in Paperstage easier with illustrated starting points, direct text editing, a layer view, gesture and keyboard connections, step previews, an expandable stage and clearer sharing and draft status. Edits remain plain Markdown.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1025
+  - @rizom/brain-ui@0.2.0-alpha.1025
+  - @brains/assets@0.2.0-alpha.1025
+  - @brains/contracts@0.2.0-alpha.1025
+  - @brains/forms@0.2.0-alpha.1025
+  - @brains/paperstage-format@0.2.0-alpha.1025
+  - @brains/site-composition@0.2.0-alpha.1025
+  - @brains/utils@0.2.0-alpha.1025
+
 ## 0.2.0-alpha.1024
 
 ### Patch Changes

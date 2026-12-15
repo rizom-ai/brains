@@ -1,5 +1,18 @@
 # @brains/guide
 
+## 0.2.0-alpha.1025
+
+### Patch Changes
+
+- [#1492](https://github.com/rizom-ai/brains/pull/1492) [`9a4cf97`](https://github.com/rizom-ai/brains/commit/9a4cf975e02b17552ba50e7b097e7cbcefdd748d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Distinguish joining a Brain from administering it. Walk through a first note, explain its audience and help operators choose a recipe before installation.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1025
+  - @rizom/brain-ui@0.2.0-alpha.1025
+  - @brains/atproto-contracts@0.2.0-alpha.1025
+  - @brains/content-formatters@0.2.0-alpha.1025
+  - @brains/docs-chrome@0.2.0-alpha.1025
+  - @brains/utils@0.2.0-alpha.1025
+
 ## 0.2.0-alpha.1024
 
 ### Patch Changes

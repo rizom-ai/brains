@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1025
+
+### Patch Changes
+
+- [#1492](https://github.com/rizom-ai/brains/pull/1492) [`9a4cf97`](https://github.com/rizom-ai/brains/commit/9a4cf975e02b17552ba50e7b097e7cbcefdd748d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Distinguish joining a Brain from administering it. Walk through a first note, explain its audience and help operators choose a recipe before installation.
+
 ## 0.2.0-alpha.1024
 
 ### Patch Changes
