@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1035
+
+### Patch Changes
+
+- [#1513](https://github.com/rizom-ai/brains/pull/1513) [`f0e6f9a`](https://github.com/rizom-ai/brains/commit/f0e6f9a00e2b21eab0a0a38970636616597b3aba) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The owner can ask the agent about the brain's budget for guest AI and change it: `public-spend_status` reads it, and `public-spend_act` sets it after asking, the same action as Studio's Spending form.
+
 ## 0.2.0-alpha.1034
 
 ### Patch Changes
