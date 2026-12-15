@@ -815,12 +815,18 @@ export async function exerciseStudioPalette({
   await clickSelector(page, ".studio-chrome-command");
   await waitForSelector(page, "[data-studio-palette]");
   await waitForSelector(page, '[data-palette-item="ask-entry"]');
-  // The server's groups arrive after the sheet opens. "Home" alone also
-  // matches the navigation behind it, so wait for the item in the palette.
+  const field = "Search or run a command";
+  const home = '[data-palette-item="pages:workspace:studio:overview"]';
+  await fillLabel(page, field, "Home");
+  await waitForSelector(page, `${home}[aria-selected="true"]`);
+  await fillLabel(page, field, "Field notes");
   await waitForSelector(
     page,
-    '[data-studio-palette] [data-palette-item="pages:workspace:studio:overview"]',
+    '[data-palette-item="entries:post:field-notes"][aria-selected="true"]',
   );
+  // Restore the idle state and wait for its server-provided destinations.
+  await fillLabel(page, field, "");
+  await waitForSelector(page, home);
 }
 
 /** The writing, or its Markdown, by the quiet toggle at the body's head. */

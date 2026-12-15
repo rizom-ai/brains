@@ -8,9 +8,8 @@ import { StudioAreaMark } from "./studio-desktop-navigation";
 import { tabBarStyles as s } from "./studio-tab-bar.styles";
 
 /**
- * The phone's tab bar: a tab per section, opening its first page. Tapping the
- * tab of the section you are in opens its other pages in a sheet above the
- * bar. Links stay links, so a page opens in a new tab like any other.
+ * Browse a section without leaving the current page. Links still support
+ * opening the first destination in a new tab.
  */
 export function StudioTabBar(props: {
   tabs: readonly PhoneTab[];
@@ -38,9 +37,7 @@ export function StudioTabBar(props: {
             href={tab.main.href}
             {...stylex.props(s.tab, tab.active && s.active)}
             aria-current={tab.active ? "page" : undefined}
-            aria-haspopup={
-              tab.active && tab.options.length > 1 ? "dialog" : undefined
-            }
+            aria-haspopup={tab.opensSheet ? "dialog" : undefined}
             aria-label={
               tab.attention > 0
                 ? `${tab.label}, ${tab.attention} need you`
@@ -50,8 +47,7 @@ export function StudioTabBar(props: {
             onClick={(event) => {
               if (!isPlainLinkClick(event)) return;
               event.preventDefault();
-              // In the section already: its other pages, when it has any.
-              if (tab.active && tab.options.length > 1) {
+              if (tab.opensSheet) {
                 returnFocus.current = event.currentTarget;
                 setSheet(tab);
                 return;

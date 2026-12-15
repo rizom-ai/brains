@@ -8,6 +8,7 @@ import { createMockShell } from "@brains/plugins/test";
 import { z } from "@brains/utils/zod";
 import { createEditorRoutes } from "../src/editor-routes";
 import { paletteGroups } from "../src/palette";
+import { studioJumpDestinations } from "../src/jump-destinations";
 import {
   studioPaletteSchema,
   type StudioPalette,
@@ -105,6 +106,85 @@ describe("the palette's groups", () => {
         { id: "entries", label: "Entries", items: [entry] },
       ],
     });
+  });
+
+  test("finds installed providers and automations only in their own admin workspace", async () => {
+    const context = await studioContextOn(createMockShell());
+    const connection = {
+      kind: "connection" as const,
+      id: "mail",
+      title: "Email",
+      limit: 1,
+      fields: [],
+      group: "Mail",
+      guidance: "Not searchable",
+      description: "Mail",
+    };
+    spyOn(context, "ownerSurfaces").mockReturnValue([
+      { kind: "models", id: "models" },
+      {
+        ...connection,
+        workspace: "models",
+        id: "ai-example",
+        title: "Example AI",
+      },
+      {
+        ...connection,
+        variants: [{ id: "relay", title: "Example Relay", fields: [] }],
+      },
+      {
+        kind: "capability",
+        id: "digest",
+        title: "Daily digest",
+        group: "News",
+        description: "News",
+        resume: "Resume",
+      },
+    ]);
+    const find = (
+      query: string,
+      permissionLevel: "admin" | "trusted" | "public" = "admin",
+    ): StudioPalette["groups"] =>
+      paletteGroups({
+        query,
+        entries: [],
+        destinations: studioJumpDestinations({
+          context,
+          routePath: "/studio",
+          permissionLevel,
+          workspaceRegistry: new StudioWorkspaceRegistry(),
+          hasChat: false,
+          entityDisplay: undefined,
+        }),
+      }).groups;
+    for (const [query, title] of [
+      ["Example AI", "Models"],
+      ["Example Relay", "Connections"],
+      ["Daily digest", "Capabilities"],
+      ["Embeddings", "Models"],
+    ] as const) {
+      expect(find(query)).toMatchObject([{ items: [{ title, sub: query }] }]);
+      expect(find(query, "trusted")).toEqual([]);
+      expect(find(query, "public")).toEqual([]);
+    }
+    expect(find("Not searchable")).toEqual([]);
+  });
+
+  test("an exact page stays in reach beyond the first eight partial matches", () => {
+    const pages = Array.from({ length: 9 }, (_, index) => ({
+      id: `archive-${index}`,
+      title: `Archive ${index}`,
+      href: `/archive/${index}`,
+    }));
+    const result = paletteGroups({
+      query: "archive",
+      destinations: [
+        ...pages,
+        { id: "archive", title: "Archive", href: "/archive" },
+      ],
+      entries: [],
+    });
+    expect(result.groups[0]?.items[0]?.title).toBe("Archive");
   });
 
   test("leaves out a group with nothing in it", () => {

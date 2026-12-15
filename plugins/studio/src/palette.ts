@@ -22,11 +22,22 @@ function matches(destination: ConsoleJumpDestination, query: string): boolean {
   ].some((text) => text.toLowerCase().includes(needle));
 }
 
-function pageItem(destination: ConsoleJumpDestination): StudioPaletteItem {
+function pageItem(
+  destination: ConsoleJumpDestination,
+  needle: string,
+): StudioPaletteItem {
+  // When a provider matched, show why its workspace is here.
+  const keyword =
+    needle && !destination.title.toLowerCase().includes(needle)
+      ? destination.keywords?.find((word) =>
+          word.toLowerCase().includes(needle),
+        )
+      : undefined;
+  const sub = keyword?.slice(0, 200) ?? destination.sub;
   return {
     id: destination.id,
     title: destination.title,
-    ...(destination.sub ? { sub: destination.sub } : {}),
+    ...(sub ? { sub } : {}),
     href: destination.href,
   };
 }
@@ -75,8 +86,13 @@ export function paletteGroups(input: {
     .filter((destination) =>
       query ? matches(destination, query) : destination.primary === true,
     )
-    .slice(0, MAX_PAGES)
-    .map(pageItem);
+    .map((destination) => pageItem(destination, needle))
+    .sort(
+      (a, b) =>
+        Number(b.title.toLowerCase() === needle) -
+        Number(a.title.toLowerCase() === needle),
+    )
+    .slice(0, MAX_PAGES);
   return {
     groups: [
       ...(actions.length > 0
