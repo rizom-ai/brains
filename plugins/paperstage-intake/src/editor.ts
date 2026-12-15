@@ -134,9 +134,19 @@ ${SHEET_LOGIC}${DRAFT_LOGIC}${LENGTH_LOGIC}
   const draftState = (message) => {
     for (const node of form.querySelectorAll('[data-draft-state]')) if(node.textContent!==message)node.textContent=message;
   };
+  // Page-local milestones only. A restored draft or untouched example is not
+  // a change. No outline, talk key or visitor identifier leaves the page.
+  let changedHere = false;
+  const milestone = (kind) => document.dispatchEvent(new CustomEvent('paperstage:use', {detail:{kind}}));
+  const noteChange = () => {
+    if (changedHere || form.dataset.edit || editing || !edited || !unsaved(text.value, baseline)) return;
+    changedHere = true;
+    milestone('first-change');
+  };
   // Once Make or Save is on its way, the draft is not kept again.
   const keepDraft = () => {
     if (!keepReady || leaving) return;
+    noteChange();
     try {
       if (unsaved(text.value, baseline))
         localStorage.setItem(keptDraftNow(), JSON.stringify(draftToKeep(text.value, form.dataset.edit ?? "", Date.now())));
@@ -596,6 +606,8 @@ ${REDRAW_LOGIC}
         return;
       }
       submitted = true;
+      noteChange();
+      if (changedHere && unsaved(text.value, baseline)) milestone('create-request');
       making.start();
       busyMaking(true);
       leaving = true;

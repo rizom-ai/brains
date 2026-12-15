@@ -1,5 +1,71 @@
 # @brains/job-queue
 
+## 0.2.0-alpha.1035
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1035
+  - @brains/db@0.2.0-alpha.1035
+  - @brains/operation-context@0.2.0-alpha.1035
+  - @brains/utils@0.2.0-alpha.1035
+  - @brains/mcp-service@0.2.0-alpha.1035
+
+## 0.2.0-alpha.1034
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1034
+  - @brains/db@0.2.0-alpha.1034
+  - @brains/operation-context@0.2.0-alpha.1034
+  - @brains/utils@0.2.0-alpha.1034
+  - @brains/mcp-service@0.2.0-alpha.1034
+
+## 0.2.0-alpha.1033
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1033
+  - @brains/db@0.2.0-alpha.1033
+  - @brains/operation-context@0.2.0-alpha.1033
+  - @brains/utils@0.2.0-alpha.1033
+  - @brains/mcp-service@0.2.0-alpha.1033
+
+## 0.2.0-alpha.1032
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1032
+  - @brains/db@0.2.0-alpha.1032
+  - @brains/operation-context@0.2.0-alpha.1032
+  - @brains/utils@0.2.0-alpha.1032
+  - @brains/mcp-service@0.2.0-alpha.1032
+
+## 0.2.0-alpha.1031
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1031
+  - @brains/db@0.2.0-alpha.1031
+  - @brains/operation-context@0.2.0-alpha.1031
+  - @brains/utils@0.2.0-alpha.1031
+  - @brains/mcp-service@0.2.0-alpha.1031
+
+## 0.2.0-alpha.1030
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1030
+  - @brains/db@0.2.0-alpha.1030
+  - @brains/operation-context@0.2.0-alpha.1030
+  - @brains/utils@0.2.0-alpha.1030
+  - @brains/mcp-service@0.2.0-alpha.1030
+
 ## 0.2.0-alpha.1029
 
 ### Patch Changes

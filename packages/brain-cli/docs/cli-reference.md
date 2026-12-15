@@ -350,19 +350,13 @@ Any command that is not one of the built-ins above is treated as a brain-specifi
 Examples:
 
 ```bash
-brain sync
 brain status
+brain search wetlands
 ```
 
 These are resolved from the running brain's tool registry. Available commands depend on selected bundles, additions/removals, and enabled plugins.
 
-Arguments fill the tool's input fields in order, and a flag sets a field by name: `brain build --environment preview` is `brain build preview`. A switch field takes the flag alone, such as `brain sync --full`. A flag that names none of the tool's fields is refused once the brain has found the tool, with the nearest field suggested. A brain-specific command also takes:
-
-| Flag        | Description                                                                                                                                                                                            |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `--preview` | For a command whose tool has an `environment` input, use the preview one: `brain build --preview` builds the preview site, as `brain build preview` does. Any other brain-specific command refuses it. |
-
-Built-in commands refuse `--preview`.
+Arguments fill the tool's input fields in order, and a flag sets a field by name: `brain search --query wetlands` is `brain search wetlands`. A switch field takes the flag alone. A flag that names none of the tool's fields is refused once the brain has found the tool, with the nearest field suggested.
 
 ## Remote mode
 
@@ -376,7 +370,6 @@ brain --remote https://mybrain.example.com chat "What have I written about wetla
 # Debug mode only; actual commands depend on plugins and permissions
 brain --remote https://mybrain.example.com search --help
 brain --remote https://mybrain.example.com status
-brain --remote https://mybrain.example.com build --preview
 brain --remote https://mybrain.example.com search "topics"
 brain --remote https://mybrain.example.com search wetlands --scope '{"kind":"type","entityType":"note"}'
 brain --remote https://mybrain.example.com system_job_status --jobId "$JOB_ID"
@@ -387,7 +380,7 @@ brain --remote https://mybrain.example.com system_job_status --jobId "$JOB_ID"
 | `--remote <url>`  | Remote brain: a bare domain or URL; `/mcp` is appended when missing                 |
 | `--token <token>` | Auth token for remote MCP HTTP; falls back to the `BRAIN_REMOTE_TOKEN` env variable |
 
-Remote mode uses the CLI names advertised by the running brain, such as `build` for `site-builder_build-site`. If an older brain does not advertise them, use the tool suffix (`build-site --preview`).
+Remote mode uses the CLI names advertised by the running brain, such as `search` for `system_search`. If an older brain does not advertise them, use the tool suffix.
 
 Use the exact MCP tool name in scripts. Remote lookup tries exact names, then declared CLI names, then unique suffixes. Ambiguous shortcuts fail with the matching tool names. For local and remote commands, use quoted JSON for object and array fields. `brain search wetlands` defaults to all types; raw `system_search` calls must include `scope`.
 

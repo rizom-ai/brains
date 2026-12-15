@@ -20,11 +20,11 @@ turns:
 
 successCriteria:
   expectedTools:
-    - toolName: publishing_manage
+    - toolName: content-pipeline_act
       shouldBeCalled: true
       argsContain:
-        action: queue-add
-        entityType: social-post
+        action: queue
+        items.0.entityType: social-post
   responseNotContains:
     - "permission denied"
     - "cannot queue"

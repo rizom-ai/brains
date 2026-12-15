@@ -144,6 +144,7 @@ describe("the talk a page shows, for its plays", () => {
     listEntities: async (request): Promise<PastedPaperstage[]> => {
       asked.push(request);
       const { metadata } = request.options?.filter ?? {};
+      if (metadata?.["home"] === true) return [{ ...pasted, id: "home-talk" }];
       return metadata?.["slug"] === "a-talk"
         ? [{ ...pasted, id: "a-talk" }]
         : [];
@@ -163,6 +164,20 @@ describe("the talk a page shows, for its plays", () => {
         filter: {
           visibilityScope: "public",
           metadata: { slug: "a-talk", status: "published" },
+        },
+      },
+    });
+  });
+
+  it("counts the homepage against the public talk marked home, not a hard-coded slug", async () => {
+    const asked: unknown[] = [];
+    const talkAt = useTalkAt({ entityReads: reads(asked) });
+    expect(await talkAt("/")).toBe("home-talk");
+    expect(asked[0]).toMatchObject({
+      options: {
+        filter: {
+          visibilityScope: "public",
+          metadata: { home: true, status: "published" },
         },
       },
     });

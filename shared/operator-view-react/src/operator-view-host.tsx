@@ -83,6 +83,11 @@ export interface OperatorViewComponents {
   /** Readout spacing is independent of the host's control implementation. */
   readonly density: "compact" | "comfortable";
   readonly Button: ComponentType<OperatorControlButtonProps>;
+  /** A host may keep an individual non-secret text field across form mounts. */
+  readonly textDraft?: (
+    action: RuntimeOperatorActionControl,
+    field: string,
+  ) => { value: string; change: (text: string) => void } | undefined;
   readonly Input: ComponentType<
     InputHTMLAttributes<HTMLInputElement> & OperatorControlPresentationProps
   >;

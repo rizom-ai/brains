@@ -105,9 +105,6 @@ export function mapArgsToInput(
   return result;
 }
 
-/** The input field the CLI's `--preview` flag selects the preview of. */
-const PREVIEW_FIELD = "environment";
-
 function unknownFlag(
   command: string,
   flag: string,
@@ -156,9 +153,6 @@ function flagProblem(
  * `mapArgsToInput` sets each field from the flag of the same name.
  *
  * - `--<field> <value>` sets a field; a switch takes `--<field>` alone.
- * - `--preview` names no field (unless the tool has one by that name): it
- *   asks for the preview of the tool's `environment`, as `brain build
- *   preview` does, and is refused by a tool without one.
  * - Any other flag is refused, suggesting the nearest field.
  */
 export function resolveCliToolFlags(
@@ -167,28 +161,11 @@ export function resolveCliToolFlags(
   flags: Record<string, unknown>,
 ): { flags: Record<string, unknown> } | { error: string } {
   const byName = new Map(fields.map((field) => [field.name, field]));
-  const previewAsEnvironment =
-    flags["preview"] === true && !byName.has("preview");
-  if (previewAsEnvironment && !byName.has(PREVIEW_FIELD)) {
-    return unknownFlag(
-      command,
-      "preview",
-      ": it has no environment to preview.",
-    );
-  }
-
-  const entries = Object.entries(flags).filter(
-    ([name]) => !(previewAsEnvironment && name === "preview"),
-  );
+  const entries = Object.entries(flags);
   const problem = entries
     .map(([name, value]) => flagProblem(command, byName, name, value))
     .find((found) => found !== undefined);
   if (problem) return problem;
 
-  const resolved = Object.fromEntries(entries);
-  return {
-    flags: previewAsEnvironment
-      ? { ...resolved, [PREVIEW_FIELD]: "preview" }
-      : resolved,
-  };
+  return { flags };
 }

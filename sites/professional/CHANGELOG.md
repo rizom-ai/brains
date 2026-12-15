@@ -1,5 +1,119 @@
 # @brains/site-professional
 
+## 0.2.0-alpha.1035
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.1035
+  - @brains/decks@0.2.0-alpha.1035
+  - @brains/faq@0.2.0-alpha.1035
+  - @brains/sdk@0.2.0-alpha.1035
+  - @rizom/brain-ui@0.2.0-alpha.1035
+  - @brains/knowledge-map@0.2.0-alpha.1035
+  - @brains/profile@0.2.0-alpha.1035
+  - @brains/site-info@0.2.0-alpha.1035
+  - @brains/content-formatters@0.2.0-alpha.1035
+  - @brains/contracts@0.2.0-alpha.1035
+  - @brains/site-atlas@0.2.0-alpha.1035
+  - @brains/site-composition@0.2.0-alpha.1035
+  - @brains/utils@0.2.0-alpha.1035
+
+## 0.2.0-alpha.1034
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.1034
+  - @brains/blog@0.2.0-alpha.1034
+  - @brains/decks@0.2.0-alpha.1034
+  - @brains/faq@0.2.0-alpha.1034
+  - @brains/sdk@0.2.0-alpha.1034
+  - @brains/knowledge-map@0.2.0-alpha.1034
+  - @brains/profile@0.2.0-alpha.1034
+  - @brains/site-info@0.2.0-alpha.1034
+  - @brains/content-formatters@0.2.0-alpha.1034
+  - @brains/contracts@0.2.0-alpha.1034
+  - @brains/site-atlas@0.2.0-alpha.1034
+  - @brains/site-composition@0.2.0-alpha.1034
+  - @brains/utils@0.2.0-alpha.1034
+
+## 0.2.0-alpha.1033
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.1033
+  - @brains/decks@0.2.0-alpha.1033
+  - @brains/faq@0.2.0-alpha.1033
+  - @brains/sdk@0.2.0-alpha.1033
+  - @brains/knowledge-map@0.2.0-alpha.1033
+  - @brains/profile@0.2.0-alpha.1033
+  - @brains/site-info@0.2.0-alpha.1033
+  - @brains/site-atlas@0.2.0-alpha.1033
+  - @rizom/brain-ui@0.2.0-alpha.1033
+  - @brains/content-formatters@0.2.0-alpha.1033
+  - @brains/contracts@0.2.0-alpha.1033
+  - @brains/site-composition@0.2.0-alpha.1033
+  - @brains/utils@0.2.0-alpha.1033
+
+## 0.2.0-alpha.1032
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.1032
+  - @brains/decks@0.2.0-alpha.1032
+  - @brains/faq@0.2.0-alpha.1032
+  - @brains/sdk@0.2.0-alpha.1032
+  - @rizom/brain-ui@0.2.0-alpha.1032
+  - @brains/knowledge-map@0.2.0-alpha.1032
+  - @brains/profile@0.2.0-alpha.1032
+  - @brains/site-info@0.2.0-alpha.1032
+  - @brains/content-formatters@0.2.0-alpha.1032
+  - @brains/contracts@0.2.0-alpha.1032
+  - @brains/site-atlas@0.2.0-alpha.1032
+  - @brains/site-composition@0.2.0-alpha.1032
+  - @brains/utils@0.2.0-alpha.1032
+
+## 0.2.0-alpha.1031
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.1031
+  - @brains/decks@0.2.0-alpha.1031
+  - @brains/faq@0.2.0-alpha.1031
+  - @brains/sdk@0.2.0-alpha.1031
+  - @brains/profile@0.2.0-alpha.1031
+  - @brains/knowledge-map@0.2.0-alpha.1031
+  - @brains/site-info@0.2.0-alpha.1031
+  - @brains/site-atlas@0.2.0-alpha.1031
+  - @rizom/brain-ui@0.2.0-alpha.1031
+  - @brains/content-formatters@0.2.0-alpha.1031
+  - @brains/contracts@0.2.0-alpha.1031
+  - @brains/site-composition@0.2.0-alpha.1031
+  - @brains/utils@0.2.0-alpha.1031
+
+## 0.2.0-alpha.1030
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.1030
+  - @brains/decks@0.2.0-alpha.1030
+  - @brains/faq@0.2.0-alpha.1030
+  - @brains/sdk@0.2.0-alpha.1030
+  - @rizom/brain-ui@0.2.0-alpha.1030
+  - @brains/knowledge-map@0.2.0-alpha.1030
+  - @brains/profile@0.2.0-alpha.1030
+  - @brains/site-info@0.2.0-alpha.1030
+  - @brains/content-formatters@0.2.0-alpha.1030
+  - @brains/contracts@0.2.0-alpha.1030
+  - @brains/site-atlas@0.2.0-alpha.1030
+  - @brains/site-composition@0.2.0-alpha.1030
+  - @brains/utils@0.2.0-alpha.1030
+
 ## 0.2.0-alpha.1029
 
 ### Patch Changes

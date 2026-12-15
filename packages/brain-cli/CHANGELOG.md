@@ -1,5 +1,41 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1035
+
+### Patch Changes
+
+- [#1513](https://github.com/rizom-ai/brains/pull/1513) [`f0e6f9a`](https://github.com/rizom-ai/brains/commit/f0e6f9a00e2b21eab0a0a38970636616597b3aba) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The owner can ask the agent about the brain's budget for guest AI and change it: `public-spend_status` reads it, and `public-spend_act` sets it after asking, the same action as Studio's Spending form.
+
+## 0.2.0-alpha.1034
+
+### Patch Changes
+
+- [#1511](https://github.com/rizom-ai/brains/pull/1511) [`c0f1b46`](https://github.com/rizom-ai/brains/commit/c0f1b46e7012e83312fe6f2ebbe71a213ebcde1a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The agent works Publishing through `content-pipeline_list` and `content-pipeline_act`, the same declared actions as Studio's Publishing: queue, remove, retry, reorder, schedule, unschedule and publish, which asks first. `publishing_manage` is gone. Trusted callers who may publish a type can now queue and publish it from chat, as they could in Studio.
+
+- [#1509](https://github.com/rizom-ai/brains/pull/1509) [`839a331`](https://github.com/rizom-ai/brains/commit/839a331a83a128824b040c241bdbd0d20dd2179f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The agent builds the site with `site-builder_act`, actions `build-preview` and `build-production`, the same actions as Studio's Build preview and Build production; production asks first. `site-builder_build-site`, the `brain build` command and the CLI's `--preview` flag are gone.
+
+## 0.2.0-alpha.1033
+
+### Patch Changes
+
+- [#1507](https://github.com/rizom-ai/brains/pull/1507) [`4d82f36`](https://github.com/rizom-ai/brains/commit/4d82f36989563179516bc2052273b3e19e9f2d61) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Directory sync's agent tools are `directory-sync_act` (sync), `directory-sync_status` and `directory-sync_history`, which replace `directory_sync`. Studio's Sync now runs the same action. The `brain sync` command is gone: sync from Studio or ask the agent.
+
+## 0.2.0-alpha.1032
+
+No changes in this release.
+
+## 0.2.0-alpha.1031
+
+### Patch Changes
+
+- [#1504](https://github.com/rizom-ai/brains/pull/1504) [`662d4bc`](https://github.com/rizom-ai/brains/commit/662d4bcd157cd7903d0dd6b01e1ef85ab7836131) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The agent reads the opportunity agenda with `opportunity-agenda_list` and moves records with `opportunity-agenda_act`: go for it, draft, submit, back, won, lost, pass, done and decide-by, several records on one confirmation.
+
+## 0.2.0-alpha.1030
+
+### Patch Changes
+
+- [#1502](https://github.com/rizom-ai/brains/pull/1502) [`f539096`](https://github.com/rizom-ai/brains/commit/f5390960e41e8c5d8f7114f0dbab2c0b1fd9e844) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The agent reads the Board with `action-board_list` and adds, moves and notes cards with `action-board_act`, one confirmation for a batch. A declared action can name the lifecycle it is a step of; a step a card's state does not allow is refused before anything runs.
+
 ## 0.2.0-alpha.1029
 
 ### Patch Changes

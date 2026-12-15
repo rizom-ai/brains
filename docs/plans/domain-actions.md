@@ -121,6 +121,8 @@ unified-inbox_act(action, items[1..50])                         unconfirmed call
 │  or its lifecycle disallows the step
 │     → refuse the batch, naming the item and why; nothing runs
 ├─ prepared action → prepare each item: summary + revision
+├─ one item of an action that neither confirms nor destroys → runs at once,
+│     unconfirmed, as its Studio button does
 └─ needsConfirmation: "<action> · N items?", one preview line per item
 
 confirmed replay
@@ -232,16 +234,56 @@ for several by their listed lines.
 
 `action-board_list` and `action-board_act` cover reading cards and members and the Board's eight
 actions. Its instructions lose the workspace id; the action-item evals expect the new
-tools. Runs on 42, rizom-board and rizom-team.
+tools. Runs on rizom-board and rizom-team; 42, the third, was offboarded.
+
+As built:
+
+- An action names the lifecycle it is a step of, `defineAction({ lifecycle })`. The act
+  tool refuses a batch with a step an entry's state does not allow, naming the item, and
+  skips an item whose entry moved on since the batch was confirmed. Studio and the act
+  tool share one check.
+- One item of an action that neither confirms nor destroys runs at once, so "add a card"
+  stays one step in chat. A batch, a destructive action, or one that confirms asks
+  first.
+- The Board's page and its tools run the same handlers. Its workspace is `agent: false`.
 
 ### Phase 4: the opportunity agenda
 
 Its read and its actions; one that launches the browser stays in Studio.
 
+As built: `opportunity-agenda_list` reads the agenda's sections (act now, next,
+decide with each suggested call, waiting, passed) and the pass themes;
+`opportunity-agenda_act` takes the nine moves at admin. None launches the browser. The
+lifecycle moves name the opportunity lifecycle; `done` and `decide-by` keep the
+record's status and check it in their handlers. The page and the tools run the same
+handlers, and the workspace is `agent: false`. No eval brain holds opportunities, so
+the tools are checked by the package's tests and live on yeehaa.io.
+
 ### Phases 5 to 7: one route per act
 
 One phase each for `directory-sync`, `site-builder` and `content-pipeline`. The existing
-tool and the workspace action become one declared action; the duplicate goes.
+tool and the workspace action become one declared action; the duplicate goes. A tool's
+command line name goes with it: nothing but this repo's own checks ran `brain sync` or
+`brain build`, so the act tools carry no CLI.
+
+As built, directory-sync: `directory_sync` and `brain sync` are gone. Sync is the
+declared action `sync` on `directory-sync_act`, which Studio's Sync now also runs;
+status and history are the reads `directory-sync_status` and `directory-sync_history`,
+history only with git configured. The tool's routing guidance moved to the plugin's
+instructions and the declarations' descriptions.
+
+As built, site-builder: `site-builder_build-site` and `brain build` are gone, with the
+CLI's `--preview` flag, which only `brain build` used. `build-preview` (Trusted, offered
+only with a preview) and `build-production` (Admin, asks first) are declared actions on
+`site-builder_act`, the same two Studio buttons run.
+
+As built, content-pipeline: `publishing_manage` is gone. Publishing's seven actions are
+declared once and run by Studio and by `content-pipeline_act` alike; `queue`, `remove`,
+`retry` and `publish` are steps of the entry lifecycle, which the shell checks first, and
+`publish` asks with a prepared confirmation held to the entry's content hash. The
+`queue-list` action became the read `content-pipeline_list`, the whole pipeline the
+Studio page shows. Entries are named by id, as Studio names them: the old tool's slug and
+title lookup did not survive, since the lifecycle check reads the entry by id.
 
 ### Phase 8 onward: the remaining workspaces
 
@@ -249,6 +291,15 @@ One phase each, in this order: `public-spend`, `admin` (people, invitations, aud
 peers), `matrix-server`, `linkedin-import`, `linkedin-publishing`, `paperstage`,
 `web-chat` guest monitor, conversation memory. Each declares which of its actions the
 agent gets; the rest stay workspace actions.
+
+As built, public-spend: the budget is the read `public-spend_status` and the action
+`set-budget` on `public-spend_act`, Admin only, asking first with the same summary as
+Studio's Spending form; the page no longer reaches the agent through `workspace_read`.
+
+As built, matrix-server: the person's own account is the read `matrix-server_account`;
+`approve-device`, `decline-device` and `unlink-account` are on `matrix-server_act`, as
+the workspace offered them before. Showing the recovery key and linking an account stay
+Studio-only.
 
 ### Last phase: retire the workspace tools
 

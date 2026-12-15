@@ -40,6 +40,8 @@ const buildProduction = defineWorkspaceAction({
 const site = defineStudioWorkspace({
   id: "site",
   label: "Site",
+  keywords: ["  Website preview  "],
+  description: "Not a search term",
   permission: "trusted",
   data: z.object({}),
   actions: [buildPreview, buildProduction, invite],
@@ -81,6 +83,7 @@ async function registered(): Promise<StudioWorkspaceRegistration> {
 describe("palette actions", () => {
   it("registers the actions a workspace offers to ⌘K, and only those", async () => {
     const workspace = await registered();
+    expect(workspace.keywords).toEqual(["Website preview"]);
     expect(workspace.paletteActions).toEqual([
       { name: "build-preview", label: "Build preview", permission: "trusted" },
       {
@@ -90,6 +93,16 @@ describe("palette actions", () => {
         opens: true,
       },
     ]);
+  });
+
+  it("rejects empty and oversized workspace search terms at definition time", () => {
+    for (const keywords of [
+      ["  "],
+      ["x".repeat(81)],
+      Array<string>(13).fill("term"),
+    ]) {
+      expect(() => defineStudioWorkspace({ ...site, keywords })).toThrow();
+    }
   });
 
   it("refuses to offer an action that sends the browser away", () => {

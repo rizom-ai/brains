@@ -1,5 +1,86 @@
 # @brains/studio
 
+## 0.2.0-alpha.1035
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1035
+  - @brains/app-ui-react@0.2.0-alpha.1035
+  - @brains/console-theme@0.2.0-alpha.1035
+  - @brains/contracts@0.2.0-alpha.1035
+  - @brains/document@0.2.0-alpha.1035
+  - @brains/operator-view-react@0.2.0-alpha.1035
+  - @brains/utils@0.2.0-alpha.1035
+
+## 0.2.0-alpha.1034
+
+### Patch Changes
+
+- [#1512](https://github.com/rizom-ai/brains/pull/1512) [`6f089a5`](https://github.com/rizom-ai/brains/commit/6f089a5b1d833ab86913bdb33e2db8138f839797) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep unfinished Home and Board notes in the current tab, including the Home audience. Ask opens an editable question in Chat without replacing earlier drafts. Short screens keep conversation history readable, editor errors reveal the correct field, and Back closes the phone picker first.
+- Updated dependencies [[`6f089a5`](https://github.com/rizom-ai/brains/commit/6f089a5b1d833ab86913bdb33e2db8138f839797)]:
+  - @brains/operator-view-react@0.2.0-alpha.1034
+  - @brains/app-ui-react@0.2.0-alpha.1034
+  - @brains/sdk@0.2.0-alpha.1034
+  - @brains/console-theme@0.2.0-alpha.1034
+  - @brains/contracts@0.2.0-alpha.1034
+  - @brains/document@0.2.0-alpha.1034
+  - @brains/utils@0.2.0-alpha.1034
+
+## 0.2.0-alpha.1033
+
+### Patch Changes
+
+- [#1508](https://github.com/rizom-ai/brains/pull/1508) [`5507ad0`](https://github.com/rizom-ai/brains/commit/5507ad0ffbcfd06c26f6e6e428c3be6fc00882e3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Put shared settings first in the Brain menu on desktop and phone. Find pages by what you want to manage, including people, access, passkeys, automation, guest AI budget and site settings.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1033
+  - @brains/operator-view-react@0.2.0-alpha.1033
+  - @brains/app-ui-react@0.2.0-alpha.1033
+  - @brains/console-theme@0.2.0-alpha.1033
+  - @brains/contracts@0.2.0-alpha.1033
+  - @brains/document@0.2.0-alpha.1033
+  - @brains/utils@0.2.0-alpha.1033
+
+## 0.2.0-alpha.1032
+
+### Patch Changes
+
+- [#1505](https://github.com/rizom-ai/brains/pull/1505) [`aa1bdd0`](https://github.com/rizom-ai/brains/commit/aa1bdd078ecdbff83ac28939ebd62b9f50eaf558) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Schedule a draft directly in Publishing without first making it eligible for the next queue run. Explain visibility restrictions before publication, separate scheduled and queued positions, and distinguish publication in the Brain from updating a live website.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1032
+  - @brains/app-ui-react@0.2.0-alpha.1032
+  - @brains/console-theme@0.2.0-alpha.1032
+  - @brains/contracts@0.2.0-alpha.1032
+  - @brains/document@0.2.0-alpha.1032
+  - @brains/operator-view-react@0.2.0-alpha.1032
+  - @brains/utils@0.2.0-alpha.1032
+
+## 0.2.0-alpha.1031
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1031
+  - @brains/document@0.2.0-alpha.1031
+  - @brains/operator-view-react@0.2.0-alpha.1031
+  - @brains/app-ui-react@0.2.0-alpha.1031
+  - @brains/console-theme@0.2.0-alpha.1031
+  - @brains/contracts@0.2.0-alpha.1031
+  - @brains/utils@0.2.0-alpha.1031
+
+## 0.2.0-alpha.1030
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1030
+  - @brains/app-ui-react@0.2.0-alpha.1030
+  - @brains/console-theme@0.2.0-alpha.1030
+  - @brains/contracts@0.2.0-alpha.1030
+  - @brains/document@0.2.0-alpha.1030
+  - @brains/operator-view-react@0.2.0-alpha.1030
+  - @brains/utils@0.2.0-alpha.1030
+
 ## 0.2.0-alpha.1029
 
 ### Patch Changes

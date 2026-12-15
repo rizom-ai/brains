@@ -1,5 +1,31 @@
 # @brains/app-ui-react
 
+## 0.2.0-alpha.1035
+
+No changes in this release.
+
+## 0.2.0-alpha.1034
+
+### Patch Changes
+
+- [#1512](https://github.com/rizom-ai/brains/pull/1512) [`6f089a5`](https://github.com/rizom-ai/brains/commit/6f089a5b1d833ab86913bdb33e2db8138f839797) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep unfinished Home and Board notes in the current tab, including the Home audience. Ask opens an editable question in Chat without replacing earlier drafts. Short screens keep conversation history readable, editor errors reveal the correct field, and Back closes the phone picker first.
+
+## 0.2.0-alpha.1033
+
+No changes in this release.
+
+## 0.2.0-alpha.1032
+
+No changes in this release.
+
+## 0.2.0-alpha.1031
+
+No changes in this release.
+
+## 0.2.0-alpha.1030
+
+No changes in this release.
+
 ## 0.2.0-alpha.1029
 
 No changes in this release.

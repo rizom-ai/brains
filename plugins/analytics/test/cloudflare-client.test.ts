@@ -140,6 +140,40 @@ describe("CloudflareClient", () => {
       expect(error?.message).toContain("Invalid query");
     });
 
+    it("treats a missing Cloudflare account as unavailable, not a day with zero traffic", async () => {
+      installStaticMockFetch(
+        Response.json({ data: { viewer: { accounts: [] } }, errors: null }),
+      );
+      const result = await client
+        .getDailyTraffic("2026-10-05")
+        .catch(caughtError);
+      expect(result).toBeInstanceOf(Error);
+      expect(String(result)).toContain("no traffic account");
+    });
+
+    it("aggregates unlisted keys before storing paths and referrer pairs", async () => {
+      const paths = ["a", "b"].map((char) => "/paperstage/" + char.repeat(64));
+      installCapturingMockFetch(
+        groups({
+          paths: paths.map((requestPath) => ({
+            dimensions: { requestPath },
+            count: 3,
+          })),
+          pathReferrers: paths.map((requestPath) => ({
+            sum: { visits: 1 },
+            dimensions: { requestPath, refererHost: "example.com" },
+          })),
+        }),
+      );
+      const day = await client.getDailyTraffic("2026-10-05");
+      expect(day.paths).toEqual([
+        { path: "/paperstage/[private]", pageviews: 6 },
+      ]);
+      expect(day.pathReferrers).toEqual([
+        { path: "/paperstage/[private]", host: "example.com", visits: 2 },
+      ]);
+    });
+
     it("reads one day's totals and breakdowns in one request", async () => {
       const body = installCapturingMockFetch(groups());
 

@@ -1,5 +1,83 @@
 # @brains/book
 
+## 0.2.0-alpha.1035
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1035
+  - @rizom/brain-ui@0.2.0-alpha.1035
+  - @brains/atproto-contracts@0.2.0-alpha.1035
+  - @brains/contracts@0.2.0-alpha.1035
+  - @brains/media-page-composer@0.2.0-alpha.1035
+  - @brains/site-atlas@0.2.0-alpha.1035
+  - @brains/utils@0.2.0-alpha.1035
+
+## 0.2.0-alpha.1034
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.1034
+  - @brains/sdk@0.2.0-alpha.1034
+  - @brains/atproto-contracts@0.2.0-alpha.1034
+  - @brains/contracts@0.2.0-alpha.1034
+  - @brains/media-page-composer@0.2.0-alpha.1034
+  - @brains/site-atlas@0.2.0-alpha.1034
+  - @brains/utils@0.2.0-alpha.1034
+
+## 0.2.0-alpha.1033
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1033
+  - @brains/media-page-composer@0.2.0-alpha.1033
+  - @brains/site-atlas@0.2.0-alpha.1033
+  - @rizom/brain-ui@0.2.0-alpha.1033
+  - @brains/atproto-contracts@0.2.0-alpha.1033
+  - @brains/contracts@0.2.0-alpha.1033
+  - @brains/utils@0.2.0-alpha.1033
+
+## 0.2.0-alpha.1032
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1032
+  - @rizom/brain-ui@0.2.0-alpha.1032
+  - @brains/atproto-contracts@0.2.0-alpha.1032
+  - @brains/contracts@0.2.0-alpha.1032
+  - @brains/media-page-composer@0.2.0-alpha.1032
+  - @brains/site-atlas@0.2.0-alpha.1032
+  - @brains/utils@0.2.0-alpha.1032
+
+## 0.2.0-alpha.1031
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1031
+  - @brains/atproto-contracts@0.2.0-alpha.1031
+  - @brains/media-page-composer@0.2.0-alpha.1031
+  - @brains/site-atlas@0.2.0-alpha.1031
+  - @rizom/brain-ui@0.2.0-alpha.1031
+  - @brains/contracts@0.2.0-alpha.1031
+  - @brains/utils@0.2.0-alpha.1031
+
+## 0.2.0-alpha.1030
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1030
+  - @rizom/brain-ui@0.2.0-alpha.1030
+  - @brains/atproto-contracts@0.2.0-alpha.1030
+  - @brains/contracts@0.2.0-alpha.1030
+  - @brains/media-page-composer@0.2.0-alpha.1030
+  - @brains/site-atlas@0.2.0-alpha.1030
+  - @brains/utils@0.2.0-alpha.1030
+
 ## 0.2.0-alpha.1029
 
 ### Patch Changes

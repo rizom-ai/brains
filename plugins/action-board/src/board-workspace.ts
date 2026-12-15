@@ -1,7 +1,11 @@
 import {
   defineEntityCatalog,
   defineStudioWorkspace,
-  defineWorkspaceAction,
+  defineAction,
+  defineRead,
+  workspaceActionOf,
+  type ActionDefinition,
+  type ReadDefinition,
   entityLifecycleSchema,
   lifecycleStepsFrom,
   type EntityLifecycle,
@@ -113,7 +117,23 @@ function statusLabel(status: ActionItemStatus): string {
   );
 }
 
-const cardSchema = z.object({
+const cardSchema: z.ZodObject<{
+  id: z.ZodString;
+  title: z.ZodString;
+  status: typeof actionItemStatusSchema;
+  assignees: z.ZodArray<z.ZodString>;
+  dueDate: z.ZodOptional<z.ZodString>;
+  overdue: z.ZodBoolean;
+  age: z.ZodString;
+  place: z.ZodString;
+  source: z.ZodOptional<
+    z.ZodObject<{
+      label: z.ZodString;
+      entityType: z.ZodString;
+      id: z.ZodString;
+    }>
+  >;
+}> = z.object({
   id: z.string(),
   title: z.string(),
   status: actionItemStatusSchema,
@@ -134,7 +154,24 @@ const cardSchema = z.object({
     .optional(),
 });
 
-const openCardSchema = z.object({
+const openCardSchema: z.ZodObject<{
+  id: z.ZodString;
+  title: z.ZodString;
+  text: z.ZodOptional<z.ZodString>;
+  status: typeof actionItemStatusSchema;
+  assignees: z.ZodArray<z.ZodString>;
+  requesters: z.ZodArray<z.ZodString>;
+  dueDate: z.ZodOptional<z.ZodString>;
+  channel: z.ZodString;
+  notes: z.ZodOptional<z.ZodString>;
+  source: z.ZodOptional<
+    z.ZodObject<{
+      label: z.ZodString;
+      entityType: z.ZodString;
+      id: z.ZodString;
+    }>
+  >;
+}> = z.object({
   id: z.string(),
   title: z.string(),
   /** The card's own words, when they say more than its title. */
@@ -226,7 +263,8 @@ const boardSources = defineEntityCatalog({
  * What went wrong with a board action, in a sentence for the person who ran
  * it. An action that worked says nothing: the board itself shows the change.
  */
-const moveResultSchema = z.object({ status: z.string().optional() });
+const moveResultSchema: z.ZodObject<{ status: z.ZodOptional<z.ZodString> }> =
+  z.object({ status: z.string().optional() });
 
 const moveResult = {
   title: "Move",
@@ -237,36 +275,196 @@ const moveResult = {
  * A step on a card: the entry it moves and, from the board, the column the
  * card was seen in. Studio names only the entry.
  */
-const stepInput = z.object({
+const stepInput: z.ZodObject<{
+  entityType: z.ZodString;
+  entityId: z.ZodString;
+  from: z.ZodOptional<typeof actionItemStatusSchema>;
+}> = z.object({
   entityType: z.string(),
   entityId: z.string(),
   from: actionItemStatusSchema.optional(),
 });
 
-const startAction = defineWorkspaceAction({
-  name: "start",
-  label: "Start",
+type BoardStep<TName extends string> = ActionDefinition<
+  TName,
+  typeof stepInput,
+  typeof moveResultSchema
+>;
+
+/** A card's step, as the agent takes it: the action item it moves. */
+function stepAction<const TName extends string>(
+  name: TName,
+  description: string,
+): BoardStep<TName> {
+  return defineAction({
+    name,
+    description: `${description} Takes the card as { entityType: "action-item", entityId }.`,
+    permission: "trusted",
+    lifecycle: ACTION_ITEM_LIFECYCLE_INPUT,
+    input: stepInput,
+    output: moveResultSchema,
+  });
+}
+
+export const boardStart: BoardStep<"start"> = stepAction(
+  "start",
+  "Start a card, or resume a blocked one: it moves to Doing.",
+);
+export const boardBlock: BoardStep<"block"> = stepAction(
+  "block",
+  "Mark a card to do or under way as blocked.",
+);
+export const boardFinish: BoardStep<"finish"> = stepAction(
+  "finish",
+  "Mark a card done.",
+);
+export const boardReopen: BoardStep<"reopen"> = stepAction(
+  "reopen",
+  "Move a card under way or done back to To do.",
+);
+export const boardDrop: BoardStep<"drop"> = defineAction({
+  name: "drop",
+  description:
+    'Drop a card off the board; the Library keeps it. Takes the card as { entityType: "action-item", entityId }.',
+  permission: "trusted",
+  destructive: true,
+  confirmation: {
+    kind: "static",
+    message:
+      "Drop this action item? It leaves the board; the Library keeps it.",
+  },
+  lifecycle: ACTION_ITEM_LIFECYCLE_INPUT,
   input: stepInput,
   output: moveResultSchema,
 });
-const blockAction = defineWorkspaceAction({
-  name: "block",
-  label: "Block",
-  input: stepInput,
+
+const noteInput: z.ZodObject<{ id: z.ZodString; text: z.ZodString }> = z.object(
+  {
+    id: z.string().describe("The card's id."),
+    text: z.string().trim().min(1).max(2_000),
+  },
+);
+export const boardNote: ActionDefinition<
+  "note",
+  typeof noteInput,
+  typeof moveResultSchema
+> = defineAction({
+  name: "note",
+  description: "Add a note to a card, under the caller's name.",
+  permission: "trusted",
+  input: noteInput,
   output: moveResultSchema,
 });
-const finishAction = defineWorkspaceAction({
-  name: "finish",
-  label: "Mark done",
-  input: stepInput,
+
+const trackInput: z.ZodObject<{
+  sourceId: z.ZodString;
+  entityType: z.ZodString;
+  entityId: z.ZodString;
+  title: z.ZodString;
+  text: z.ZodString;
+  assigneeId: z.ZodOptional<z.ZodString>;
+}> = z.object({
+  sourceId: z.string().min(1),
+  entityType: z.string().min(1),
+  entityId: z.string().min(1),
+  title: z.string().trim().min(1).max(500),
+  text: z.string().max(4_000),
+  /** The member who should do it. */
+  assigneeId: z.string().max(200).optional(),
+});
+export const boardTrack: ActionDefinition<
+  "track",
+  typeof trackInput,
+  typeof moveResultSchema
+> = defineAction({
+  name: "track",
+  description:
+    "Track an Inbox item as a card that links back to it: the item's sourceId, and the entity it names as entityType and entityId.",
+  permission: "trusted",
+  input: trackInput,
   output: moveResultSchema,
 });
-const reopenAction = defineWorkspaceAction({
-  name: "reopen",
-  label: "Reopen",
-  input: stepInput,
+
+const createInput: z.ZodObject<{
+  title: z.ZodString;
+  text: z.ZodOptional<z.ZodString>;
+  assigneeId: z.ZodOptional<z.ZodString>;
+  dueDate: z.ZodOptional<z.ZodISODate>;
+}> = z.object({
+  title: z.string().trim().min(1).max(500),
+  text: z.string().max(4_000).optional(),
+  /** The member who should do it. */
+  assigneeId: z
+    .string()
+    .max(200)
+    .optional()
+    .describe("A member's id, as action-board_list lists them."),
+  /** When it is due, as a calendar date (YYYY-MM-DD). */
+  dueDate: z.iso.date().optional(),
+});
+export const boardCreate: ActionDefinition<
+  "create",
+  typeof createInput,
+  typeof moveResultSchema
+> = defineAction({
+  name: "create",
+  description:
+    "Add a card to To do: a title, and text, dueDate (YYYY-MM-DD) and assigneeId when asked. The caller's own member id is action-board_list's `you`; with no `you`, the caller is not a member, so add their card unassigned and say so rather than ask.",
+  permission: "trusted",
+  input: createInput,
   output: moveResultSchema,
 });
+
+const readInput: z.ZodObject<{
+  status: z.ZodOptional<
+    z.ZodEnum<{
+      open: "open";
+      doing: "doing";
+      blocked: "blocked";
+      done: "done";
+    }>
+  >;
+  card: z.ZodOptional<z.ZodString>;
+}> = z.object({
+  status: z
+    .enum(["open", "doing", "blocked", "done"])
+    .optional()
+    .describe("Only the cards in this column."),
+  card: z
+    .string()
+    .optional()
+    .describe("A card's id, to read its text and notes as well."),
+});
+const readOutput: z.ZodObject<{
+  cards: z.ZodArray<typeof cardSchema>;
+  members: z.ZodArray<typeof memberSchema>;
+  you: z.ZodOptional<z.ZodString>;
+  open: z.ZodOptional<typeof openCardSchema>;
+}> = z.object({
+  cards: z.array(cardSchema),
+  /** Who a card can be assigned to: the brain's members. */
+  members: z.array(memberSchema),
+  /** The caller's own member id, when they are a member. */
+  you: z.string().optional(),
+  open: openCardSchema.optional(),
+});
+export const boardRead: ReadDefinition<
+  "list",
+  typeof readInput,
+  typeof readOutput
+> = defineRead({
+  name: "list",
+  description:
+    "Read the Board: the team's action items (cards) in To do, Doing, Blocked and Done, each with its id, status, assignees and due date; the members a card can be assigned to; and `you`, the caller's own member id. Name a card to read its text and notes. Add and move cards with action-board_act.",
+  permission: "trusted",
+  input: readInput,
+  output: readOutput,
+});
+
+const startAction = workspaceActionOf(boardStart, { label: "Start" });
+const blockAction = workspaceActionOf(boardBlock, { label: "Block" });
+const finishAction = workspaceActionOf(boardFinish, { label: "Mark done" });
+const reopenAction = workspaceActionOf(boardReopen, { label: "Reopen" });
 
 const STEP_ACTIONS = [
   startAction,
@@ -276,49 +474,18 @@ const STEP_ACTIONS = [
 ] as const;
 type StepAction = (typeof STEP_ACTIONS)[number];
 
-const noteAction = defineWorkspaceAction({
-  name: "note",
-  label: "Add a note",
-  input: z.object({
-    id: z.string(),
-    text: z.string().trim().min(1).max(2_000),
-  }),
-  output: moveResultSchema,
-});
+const noteAction = workspaceActionOf(boardNote, { label: "Add a note" });
 
 const noteResult = {
   title: "Note",
   fields: { status: { label: "Outcome" } },
 } as const;
 
-const trackAction = defineWorkspaceAction({
-  name: "track",
+const trackAction = workspaceActionOf(boardTrack, {
   label: "Track as action item",
-  input: z.object({
-    sourceId: z.string().min(1),
-    entityType: z.string().min(1),
-    entityId: z.string().min(1),
-    title: z.string().trim().min(1).max(500),
-    text: z.string().max(4_000),
-    /** The member who should do it. */
-    assigneeId: z.string().max(200).optional(),
-  }),
-  output: moveResultSchema,
 });
 
-const createAction = defineWorkspaceAction({
-  name: "create",
-  label: "New card",
-  input: z.object({
-    title: z.string().trim().min(1).max(500),
-    text: z.string().max(4_000).optional(),
-    /** The member who should do it. */
-    assigneeId: z.string().max(200).optional(),
-    /** When it is due, as a calendar date (YYYY-MM-DD). */
-    dueDate: z.iso.date().optional(),
-  }),
-  output: moveResultSchema,
-});
+const createAction = workspaceActionOf(boardCreate, { label: "New card" });
 
 const createResult = {
   title: "New card",
@@ -330,18 +497,7 @@ const trackResult = {
   fields: { status: { label: "Outcome" } },
 } as const;
 
-const dropAction = defineWorkspaceAction({
-  name: "drop",
-  destructive: true,
-  label: "Drop",
-  confirmation: {
-    kind: "static",
-    message:
-      "Drop this action item? It leaves the board; the Library keeps it.",
-  },
-  input: stepInput,
-  output: moveResultSchema,
-});
+const dropAction = workspaceActionOf(boardDrop, { label: "Drop" });
 
 type BoardAction =
   | StepAction
@@ -483,6 +639,8 @@ const boardWorkspace = defineStudioWorkspace({
   data: dataSchema,
   actions: [...STEP_ACTIONS, dropAction, noteAction, trackAction, createAction],
   lifecycle: ACTION_ITEM_LIFECYCLE_INPUT,
+  // The agent reads and works the Board through action-board_list and _act.
+  agent: false,
   view: ({ data }) => ({
     title: "Board",
     description: "Action items from the team's conversations.",
@@ -816,11 +974,41 @@ export interface BoardWorkspaceDeps {
 
 const NOT_A_MEMBER = "That person is not a member of this brain.";
 
-/** Registers the Board workspace; a no-op where Studio does not run. */
-export async function registerBoardWorkspace(
+type MoveOutcome = z.output<typeof moveResultSchema>;
+
+/** What the Board does, for its page and the agent alike, as the caller. */
+export interface BoardHandlers {
+  now(): Date;
+  members(): Promise<BoardMember[]>;
+  /** Takes a declared step; the shell has checked the card's state allows it. */
+  step(
+    caller: OperatorCaller | null,
+    action: string,
+    input: { entityId: string; from?: ActionItemStatus | undefined },
+  ): Promise<MoveOutcome>;
+  note(
+    caller: OperatorCaller | null,
+    input: z.output<typeof noteInput>,
+  ): Promise<MoveOutcome>;
+  track(
+    caller: OperatorCaller | null,
+    input: z.output<typeof trackInput>,
+  ): Promise<MoveOutcome>;
+  create(
+    caller: OperatorCaller | null,
+    input: z.output<typeof createInput>,
+  ): Promise<MoveOutcome>;
+  /** The cards by column, newest first, Done only its latest. */
+  read(
+    caller: OperatorCaller | null,
+    input: z.output<typeof readInput>,
+  ): Promise<z.input<typeof readOutput>>;
+}
+
+export function createBoardHandlers(
   context: BoardContext,
   deps: BoardWorkspaceDeps,
-): Promise<string | undefined> {
+): BoardHandlers {
   const now = (): Date => deps.now?.() ?? new Date();
   const members = async (): Promise<BoardMember[]> => [
     ...((await deps.members?.()) ?? []),
@@ -834,40 +1022,10 @@ export async function registerBoardWorkspace(
     return member ? { name: member.name, id: `user:${member.id}` } : false;
   };
 
-  /** Takes a declared step; the shell has checked the card's state allows it. */
-  const step = async (
-    caller: OperatorCaller | null,
-    actionName: string,
-    input: { entityId: string; from?: ActionItemStatus | undefined },
-  ): Promise<{ status?: string }> => {
-    if (!caller) throw new Error("Moving a card requires a signed-in member");
-    const to = actionItemStatusSchema.safeParse(
-      ACTION_ITEM_LIFECYCLE.steps.find(
-        (declared) => declared.action === actionName,
-      )?.to,
-    );
-    if (!to.success) throw new Error(`The board has no step "${actionName}"`);
-    // From Studio the card's column is whatever it is now.
-    const from =
-      input.from ??
-      (
-        await context.entityService.getEntity(
-          {
-            entityType: ACTION_ITEM_ENTITY_TYPE,
-            id: input.entityId,
-            visibilityScope: permissionToVisibilityScope(caller.permission),
-          },
-          actionItemSchema,
-        )
-      )?.metadata.status;
-    if (!from) return { status: "This card is no longer on the board." };
-    return move(caller, { id: input.entityId, from, to: to.data });
-  };
-
   const move = async (
     caller: OperatorCaller,
     request: { id: string; from: ActionItemStatus; to: ActionItemStatus },
-  ): Promise<{ status?: string }> => {
+  ): Promise<MoveOutcome> => {
     const result = await moveActionItem(
       {
         entityService: context.entityService,
@@ -888,6 +1046,158 @@ export async function registerBoardWorkspace(
         };
     }
   };
+
+  return {
+    now,
+    members,
+    async step(caller, actionName, input): Promise<MoveOutcome> {
+      if (!caller) throw new Error("Moving a card requires a signed-in member");
+      const to = actionItemStatusSchema.safeParse(
+        ACTION_ITEM_LIFECYCLE.steps.find(
+          (declared) => declared.action === actionName,
+        )?.to,
+      );
+      if (!to.success) throw new Error(`The board has no step "${actionName}"`);
+      // From Studio and the agent the card's column is whatever it is now.
+      const from =
+        input.from ??
+        (
+          await context.entityService.getEntity(
+            {
+              entityType: ACTION_ITEM_ENTITY_TYPE,
+              id: input.entityId,
+              visibilityScope: permissionToVisibilityScope(caller.permission),
+            },
+            actionItemSchema,
+          )
+        )?.metadata.status;
+      if (!from) return { status: "This card is no longer on the board." };
+      return move(caller, { id: input.entityId, from, to: to.data });
+    },
+    async track(caller, input): Promise<MoveOutcome> {
+      if (!caller) throw new Error("Tracking requires a signed-in member");
+      const assignee = await assigneeFor(input.assigneeId);
+      if (assignee === false) return { status: NOT_A_MEMBER };
+      const result = await trackInboxItem(
+        {
+          entityService: context.entityService,
+          visibility: deps.visibility,
+          now,
+        },
+        {
+          sourceRef: {
+            sourceId: input.sourceId,
+            entityType: input.entityType,
+            entityId: input.entityId,
+          },
+          title: input.title,
+          text: input.text,
+          assignee,
+          actor: caller.ref,
+          actorName: caller.actor.displayName,
+        },
+      );
+      return result.status === "tracked"
+        ? {}
+        : { status: "This Inbox item is already on the board." };
+    },
+    async create(caller, input): Promise<MoveOutcome> {
+      if (!caller) throw new Error("Adding a card requires a signed-in member");
+      const assignee = await assigneeFor(input.assigneeId);
+      if (assignee === false) return { status: NOT_A_MEMBER };
+      await createActionItem(
+        {
+          entityService: context.entityService,
+          visibility: deps.visibility,
+          now,
+        },
+        {
+          title: input.title,
+          text: input.text ?? "",
+          assignee,
+          dueDate: input.dueDate,
+          actor: caller.ref,
+          actorName: caller.actor.displayName,
+          // Asked for in a conversation, the card names it, as one the
+          // brain found there does.
+          origin: caller.conversation
+            ? { kind: "conversation", ...caller.conversation }
+            : { kind: "board" },
+        },
+      );
+      return {};
+    },
+    async note(caller, input): Promise<MoveOutcome> {
+      if (!caller) throw new Error("Adding a note requires a signed-in member");
+      const result = await addActionItemNote(
+        {
+          entityService: context.entityService,
+          visibilityScope: permissionToVisibilityScope(caller.permission),
+          now,
+        },
+        { id: input.id, text: input.text, actorName: caller.actor.displayName },
+      );
+      return result.status === "noted"
+        ? {}
+        : {
+            status:
+              result.status === "not-found"
+                ? "This card is no longer on the board."
+                : "This card changed while you wrote; add the note again.",
+          };
+    },
+    async read(caller, input): Promise<z.input<typeof readOutput>> {
+      if (!caller) throw new Error("The board requires a signed-in member");
+      const visibilityScope = permissionToVisibilityScope(caller.permission);
+      const at = now();
+      const listed = await Promise.all(
+        COLUMNS.filter(
+          ({ status }) => input.status === undefined || status === input.status,
+        ).map(async ({ status }) => {
+          const entities = await context.entityService.listEntities(
+            {
+              entityType: ACTION_ITEM_ENTITY_TYPE,
+              options: {
+                filter: { metadata: { status }, visibilityScope },
+                sortFields: [{ field: "updated", direction: "desc" }],
+                limit: COLUMN_LIMIT,
+              },
+            },
+            actionItemSchema,
+          );
+          return status === "done" ? entities.slice(0, DONE_LIMIT) : entities;
+        }),
+      );
+      const opened = input.card
+        ? await context.entityService.getEntity(
+            {
+              entityType: ACTION_ITEM_ENTITY_TYPE,
+              id: input.card,
+              visibilityScope,
+            },
+            actionItemSchema,
+          )
+        : null;
+      const everyone = await members();
+      return {
+        cards: listed.flat().map((entity) => toCard(entity, at)),
+        members: everyone,
+        ...(everyone.some((member) => member.id === caller.actor.id)
+          ? { you: caller.actor.id }
+          : {}),
+        ...(opened ? { open: toOpenCard(opened) } : {}),
+      };
+    },
+  };
+}
+
+/** Registers the Board workspace; a no-op where Studio does not run. */
+export async function registerBoardWorkspace(
+  context: BoardContext,
+  deps: BoardWorkspaceDeps,
+  handlers: BoardHandlers = createBoardHandlers(context, deps),
+): Promise<string | undefined> {
+  const { now, members } = handlers;
 
   if (!context.studio.isAvailable()) return undefined;
   return context.studio.register(
@@ -1012,104 +1322,23 @@ export async function registerBoardWorkspace(
             };
           },
           actions: [
-            startAction.bind(bindingContext, ({ caller, input }) =>
-              step(caller, startAction.name, input),
-            ),
-            blockAction.bind(bindingContext, ({ caller, input }) =>
-              step(caller, blockAction.name, input),
-            ),
-            finishAction.bind(bindingContext, ({ caller, input }) =>
-              step(caller, finishAction.name, input),
-            ),
-            reopenAction.bind(bindingContext, ({ caller, input }) =>
-              step(caller, reopenAction.name, input),
+            ...STEP_ACTIONS.map((action) =>
+              action.bind(bindingContext, ({ caller, input }) =>
+                handlers.step(caller, action.name, input),
+              ),
             ),
             dropAction.bind(bindingContext, ({ caller, input }) =>
-              step(caller, dropAction.name, input),
+              handlers.step(caller, dropAction.name, input),
             ),
-            trackAction.bind(bindingContext, async ({ caller, input }) => {
-              if (!caller) {
-                throw new Error("Tracking requires a signed-in member");
-              }
-              const assignee = await assigneeFor(input.assigneeId);
-              if (assignee === false) return { status: NOT_A_MEMBER };
-              const result = await trackInboxItem(
-                {
-                  entityService: context.entityService,
-                  visibility: deps.visibility,
-                  now,
-                },
-                {
-                  sourceRef: {
-                    sourceId: input.sourceId,
-                    entityType: input.entityType,
-                    entityId: input.entityId,
-                  },
-                  title: input.title,
-                  text: input.text,
-                  assignee,
-                  actor: caller.ref,
-                  actorName: caller.actor.displayName,
-                },
-              );
-              return result.status === "tracked"
-                ? {}
-                : { status: "This Inbox item is already on the board." };
-            }),
-            createAction.bind(bindingContext, async ({ caller, input }) => {
-              if (!caller) {
-                throw new Error("Adding a card requires a signed-in member");
-              }
-              const assignee = await assigneeFor(input.assigneeId);
-              if (assignee === false) return { status: NOT_A_MEMBER };
-              await createActionItem(
-                {
-                  entityService: context.entityService,
-                  visibility: deps.visibility,
-                  now,
-                },
-                {
-                  title: input.title,
-                  text: input.text ?? "",
-                  assignee,
-                  dueDate: input.dueDate,
-                  actor: caller.ref,
-                  actorName: caller.actor.displayName,
-                  // Asked for in a conversation, the card names it, as one
-                  // the brain found there does.
-                  origin: caller.conversation
-                    ? { kind: "conversation", ...caller.conversation }
-                    : { kind: "board" },
-                },
-              );
-              return {};
-            }),
-            noteAction.bind(bindingContext, async ({ caller, input }) => {
-              if (!caller)
-                throw new Error("Adding a note requires a signed-in member");
-              const result = await addActionItemNote(
-                {
-                  entityService: context.entityService,
-                  visibilityScope: permissionToVisibilityScope(
-                    caller.permission,
-                  ),
-                  now,
-                },
-                {
-                  id: input.id,
-                  text: input.text,
-                  actorName: caller.actor.displayName,
-                },
-              );
-              return result.status === "noted"
-                ? {}
-                : {
-                    status:
-                      result.status === "not-found"
-                        ? "This card is no longer on the board."
-                        : "This card changed while you wrote; add the note again.",
-                  };
-            }),
+            trackAction.bind(bindingContext, ({ caller, input }) =>
+              handlers.track(caller, input),
+            ),
+            createAction.bind(bindingContext, ({ caller, input }) =>
+              handlers.create(caller, input),
+            ),
+            noteAction.bind(bindingContext, ({ caller, input }) =>
+              handlers.note(caller, input),
+            ),
           ],
         }),
     }),

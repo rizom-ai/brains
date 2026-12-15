@@ -527,6 +527,7 @@ describe("the board's drafts and publications", () => {
         title: "Newer draft",
         updated: "2026-11-20T00:00:00.000Z",
         missing: ["excerpt"],
+        destination: "site",
       },
       {
         entityId: "older-draft",
@@ -534,6 +535,7 @@ describe("the board's drafts and publications", () => {
         title: "Older draft",
         updated: "2026-11-01T00:00:00.000Z",
         missing: ["excerpt"],
+        destination: "site",
       },
     ]);
     expect(snapshot.published).toEqual([

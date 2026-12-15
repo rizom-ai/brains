@@ -4,7 +4,7 @@ One budget for the model calls a brain makes for other people: guests in public 
 
 ## Budget
 
-The owner sets it in Studio under **Brain → Spending**: a monthly budget (UTC calendar month) and, optionally, a daily ceiling (UTC day). With no budget set, every paid call is refused, and the dashboard says so.
+The owner sets it in Studio under **Brain → Spending**: a monthly budget (UTC calendar month) and, optionally, a daily ceiling (UTC day). With no budget set, every paid call is refused, and the dashboard says so. The owner can also ask the agent: it reads the budget with `public-spend_status` and sets it with `public-spend_act`, action `set-budget`, which asks first, the same action as Studio's form.
 
 ## For a feature that spends
 

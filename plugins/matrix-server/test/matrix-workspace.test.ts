@@ -68,6 +68,12 @@ async function fixture(
     actionId: string,
     input?: Record<string, unknown>,
   ): Promise<unknown>;
+  tools: { name: string; actions: string[] }[];
+  tool(
+    userId: string,
+    name: string,
+    input: Record<string, unknown>,
+  ): Promise<unknown>;
 }> {
   const settle =
     (into: string[]) =>
@@ -161,7 +167,24 @@ async function fixture(
     { name: packageJson.name, version: packageJson.version },
     { pluginId: "matrix-server" },
   );
-  for (const plugin of plugins) await harness.installPlugin(plugin);
+  const tools: { name: string; actions: string[] }[] = [];
+  for (const plugin of plugins) {
+    for (const tool of (await harness.installPlugin(plugin)).tools) {
+      const action = tool.inputSchema["action"];
+      tools.push({
+        name: tool.name,
+        actions: action
+          ? [
+              "approve-device",
+              "decline-device",
+              "unlink-account",
+              "show-recovery-key",
+              "link-account",
+            ].filter((name) => z.safeParse(action, name).success)
+          : [],
+      });
+    }
+  }
   for (const plugin of plugins) await plugin.finalizeRegistration?.();
   const workspace = workspaces.find(
     (candidate) => candidate.label === "Matrix",
@@ -169,6 +192,13 @@ async function fixture(
   if (!workspace) throw new Error("No Matrix workspace");
   return {
     workspace,
+    tools,
+    tool: (userId, name, input): Promise<unknown> =>
+      harness.executeTool(name, input, {
+        interfaceType: "mcp",
+        actor: { kind: "user", userId },
+        userPermissionLevel: "trusted",
+      }),
     sent,
     unlinked,
     attached,
@@ -223,12 +253,61 @@ describe("the Matrix workspace", () => {
   });
 
   it("never offers the brain's agent the recovery key or a session-bound link", async () => {
-    const { workspace } = await fixture({});
+    const { workspace, tools } = await fixture({});
 
-    const offered = workspace.agent?.actions.map((action) => action.name);
+    expect(workspace.agent).toBeUndefined();
+    expect(tools).toEqual([
+      { name: "matrix-server_account", actions: [] },
+      {
+        name: "matrix-server_act",
+        actions: ["approve-device", "decline-device", "unlink-account"],
+      },
+    ]);
+  });
 
-    expect(offered).not.toContain("show-recovery-key");
-    expect(offered).not.toContain("link-account");
+  it("lets the agent read a person's own account and settle their device, asking first", async () => {
+    const approvals: Approvals = {
+      pending: new Map([
+        [
+          "ada",
+          {
+            id: "apr_1",
+            deviceId: "NEWDEV",
+            emoji: [{ symbol: "🐶", name: "Dog" }],
+            receivedAt: Date.now(),
+          },
+        ],
+      ]),
+      confirmed: [],
+      declined: [],
+    };
+    const state = await fixture({ ada: HELD }, approvals);
+
+    expect(await state.tool("ada", "matrix-server_account", {})).toMatchObject({
+      success: true,
+      data: {
+        keys: "held",
+        matrixUserId: "@ada:brain.example.com",
+        pending: { id: "apr_1", deviceId: "NEWDEV" },
+      },
+    });
+    expect(
+      JSON.stringify(await state.tool("ada", "matrix-server_account", {})),
+    ).not.toContain("EsTc");
+    expect(
+      await state.tool("ada", "matrix-server_act", {
+        action: "approve-device",
+        items: [{ id: "apr_1" }],
+      }),
+    ).toMatchObject({ needsConfirmation: true });
+    expect(approvals.confirmed).toEqual([]);
+    expect(
+      await state.tool("ada", "matrix-server_act", {
+        action: "decline-device",
+        items: [{ id: "apr_1" }],
+      }),
+    ).toMatchObject({ success: true, data: { done: 1 } });
+    expect(approvals.declined).toEqual(["ada:apr_1"]);
   });
 
   it("shows a person their Matrix account and hands them their own recovery key", async () => {

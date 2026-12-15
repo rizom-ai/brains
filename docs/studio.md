@@ -25,13 +25,15 @@ On a personal brain the owner is also the **Anchor**, the person the brain speak
 
 Studio's sidebar has five fixed sections: **Home**, **Library**, **Publish**, **Chat** and **Brain**. A section appears only when an installed plugin puts something in it, and a section's count is the number of things in it that wait for you. Select Library, Publish or Brain to show or hide its list without leaving the current page.
 
-On a phone, the sections appear along the bottom. Tap a section with a chevron to see its pages, then tap the one you want. A checkmark shows the current page. Sections with just one page open directly. While you edit an entry, the back button at the top replaces the bottom tabs.
+On a phone, the sections appear along the bottom. Tap a section with a chevron to see its pages, then tap the one you want. A checkmark shows the current page. Browser Back closes the picker before going back a page. Sections with just one page open directly. While you edit an entry, the back button at the top replaces the bottom tabs.
 
-**Account** is not a section; open it from your name in the header. ⌘K (Ctrl+K) opens search. Type a page, collection or entry title and press Enter to open the highlighted match. Admins can also search for a provider or automation by name: for example, **OpenAI** leads to Models and **Discord** to Connections when available. Use the arrow keys to choose another result or select **Ask your brain** to take the text to Chat as a draft.
+**Account** is not a section; open it from your name in the header. ⌘K (Ctrl+K) opens search. Type a page, collection or entry title and press Enter to open the highlighted match. Search **Settings** to browse the settings available to you, or try **Passkeys** for Account, **People** for Administration, **Budget** for Spending and **Automation** for Capabilities. Admins can also search for a provider or automation by name: for example, **OpenAI** leads to Models and **Discord** to Connections when available. Use the arrow keys to choose another result or select **Ask your brain** to take the text to Chat as a draft.
 
 ### Home
 
-Home is the page Studio opens on (Trusted and Admin). It starts with one sentence that says how much needs you, and a box where you write something down: **Save as note** saves it as a note, and **Ask** sends it to Chat.
+Home is the page Studio opens on (Trusted and Admin). It starts with one sentence that says how much needs you, and a box where you write something down: **Save as note** saves it as a note, and **Ask** opens it in Chat for review. Nothing is sent until you choose Send.
+
+While you move around Studio, this tab keeps your Home text with its selected audience and each unfinished Board note with its card. Reloading or closing the tab clears these drafts.
 
 Choose who can read the note before saving. **Public** (the default) includes public callers. **Shared** is for trusted users and admins, and **Restricted** is for admins only. You can only select levels you can read. Shift+Enter saves with the same selection. [File sync and backups](./guides/self-hosting.md#back-up-and-recover-a-local-brain) are separate from saving in Studio.
 
@@ -74,7 +76,14 @@ In a collection whose entries can be combined (notes into a refined note), pick 
 
 Publish holds the pages that get content out. Which ones appear depends on the bundles and add-ons installed.
 
-**Publishing** (Trusted, with `content-pipeline`) is a board with four columns: **Drafts**, **Queued**, **Published** and **Failed**. A card moves on by its button or by dragging it to the next column: a draft is queued, a queued entry goes back to drafts, and a failure is retried. **Publish now** publishes an entry at once, after a confirmation. Each card shows its type and destination; a draft shows what it still needs, and a publication shows when it went out.
+**Publishing** (Trusted, with `content-pipeline`) groups entries into **Drafts**, **Queued**, **Scheduled**, **Published** and **Failed**. Open a card by its title. Only public entries can be published. Changing visibility to Public makes an entry readable by everyone; don’t change it just to clear a warning.
+
+On a ready draft, choose **Schedule or queue**:
+
+- For a specific time, enter the date and time in your local time zone and choose **Schedule**. Check **Scheduled** or the calendar. **Schedule options** lets you change the time or return the entry to drafts.
+- **Queue for next run** (or dragging to **Queued**) allows automatic publication, potentially immediately. Don’t queue first if you need a specific time. Queue positions exclude scheduled entries.
+
+In the editor, **Publish now** asks for confirmation. **This Brain** means the entry is marked published here; check **Site** separately to see what’s live. Other destinations use their registered provider. For failures, review the reason and fix the entry before retrying.
 
 A new entry of a publishable type starts as a draft. Studio asks only for what the entry needs to exist (for a post, its title and body); fields needed to publish are left empty until you fill them. A type can name the fields it needs before it publishes. Posts need an excerpt and an author, and the pipeline refuses to queue or publish a post without them, saying what to add ("Add excerpt and author before publishing."). For types the board handles, the status field in the editor is read-only: the board moves it.
 
@@ -91,6 +100,7 @@ Build details, routes and automation follow under **Technical**.
 
 **Chat** (Trusted) is the brain's own chat in Studio, at `/chat`. It needs `web-chat` (the `chat` bundle).
 
+- Ask from Home or search opens the question in the composer. If you already had an unsent message, choose **Switch draft** to go back to it. Its attachments stay with it.
 - A new conversation offers up to four ways to start, drawn from what the brain has: its inbox, its publishing, its posts and notes. Choosing one fills the composer; nothing is sent until you send it.
 - An answer that names an entry it drew on links that name to the entry in Studio, and its sources are chips that open each entry. A source from another brain opens on that brain.
 - Actions the brain proposes, such as saving or changing an entry, wait for your approval in the conversation.
@@ -100,11 +110,11 @@ Build details, routes and automation follow under **Technical**.
 
 ### Brain
 
-Brain holds the brain's own records and settings, grouped by what they are for:
+Brain starts with **Settings** on desktop and phone. It lists the shared controls and activity pages available to you, such as Administration, Connections, Capabilities, Content sync, Spending and History. Personal settings stay in Account.
 
-- **Structure**: **Groupings**, one document that defines groups (such as Clients or Projects) every content type can carry. Admin-only to edit.
+- **Intelligence**: Models, prompts, skills, playbooks and SWOT assessments.
 - **Identity**: **Anchor Profile** (who the brain speaks for), **Brain Character** (its role and purpose) and **Style Guide** (its voice and visual rules).
-- **Intelligence**: prompts, skills, playbooks and SWOT assessments.
+- **Structure**: **Groupings**, one document that defines groups (such as Clients or Projects) every content type can carry. Admin-only to edit.
 - **Network**: the agents (peer brains) this brain knows; see [Agent Discovery](./agent-discovery.md).
 - **Site**: the site's own records, such as site info and settings.
 

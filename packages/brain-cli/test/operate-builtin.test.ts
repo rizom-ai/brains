@@ -92,50 +92,6 @@ describe("operate with the builtin canonical definition", () => {
     return { environment: () => requestedEnvironment };
   }
 
-  it("builds the preview for `brain build --preview`, as for `brain build preview`", async () => {
-    const build = bootWithBuildTool();
-
-    const result = await runCommand(parseArgs(["build", "--preview"]), testDir);
-
-    expect(result.success).toBe(true);
-    expect(build.environment()).toBe("preview");
-  });
-
-  it("rejects --preview for a brain command without an environment", async () => {
-    setCanonicalDefinition(definition);
-    let called = false;
-    const statusTool = createTool(
-      "system",
-      "status",
-      "Status",
-      z.object({}),
-      async () => {
-        called = true;
-        return { success: true, data: {} };
-      },
-      { cli: { name: "status" } },
-    );
-    setBootFn(async (): Promise<BootedBrain> => ({
-      getShell: () => ({
-        getMCPService: () => ({
-          getCliTools: () => [{ pluginId: "system", tool: statusTool }],
-          listTools: () => [{ pluginId: "system", tool: statusTool }],
-        }),
-      }),
-    }));
-
-    const result = await runCommand(
-      parseArgs(["status", "--preview"]),
-      testDir,
-    );
-
-    expect(result.success).toBe(false);
-    expect(result.message).toContain(
-      "Unknown flag --preview for `brain status`",
-    );
-    expect(called).toBe(false);
-  });
-
   it("sets an input field from the flag that names it", async () => {
     const build = bootWithBuildTool();
 

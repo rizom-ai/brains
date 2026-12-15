@@ -23,7 +23,6 @@ import {
   serviceRuntime,
   withJobHandlers,
   withStaticSiteOutput,
-  withTools,
   type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
 import {
@@ -43,9 +42,14 @@ import { registerConfigRoutes } from "./lib/route-helpers";
 import { siteBuildJob } from "./handlers/siteBuildJobHandler";
 import { navigationDataSource } from "./datasources/navigation-datasource";
 import { resolveSiteMetadata } from "./lib/site-metadata";
-import { createSiteBuilderTools } from "./tools/index";
 import { SiteBuildStatusService } from "./lib/site-build-status";
-import { SiteWorkspaceProvider } from "./lib/site-workspace";
+import {
+  SiteWorkspaceProvider,
+  buildPreview,
+  buildProduction,
+  requestPreviewBuild,
+  requestProductionBuild,
+} from "./lib/site-workspace";
 import { registerSiteHealthWidget } from "./lib/dashboard-widget";
 import {
   siteBuilderConfigSchema,
@@ -448,6 +452,25 @@ export function createSiteBuilderPackage(
     },
     {
       instructions: ({ state }) => state.instructions(),
+      // The agent's builds, the Studio buttons' actions: a preview only
+      // where the brain has one.
+      operations: (context) => {
+        const { config, state } = context;
+        const requestBuild = (environment: "preview" | "production"): void =>
+          state.rebuilds.requestBuild(environment);
+        return [
+          ...(config.previewOutputDir
+            ? [
+                buildPreview.bind(context, ({ permissions }) =>
+                  requestPreviewBuild(requestBuild, permissions),
+                ),
+              ]
+            : []),
+          buildProduction.bind(context, () =>
+            requestProductionBuild(requestBuild),
+          ),
+        ];
+      },
       resources: ({ state }) => ({
         "Site Metadata": {
           uri: "brain://site",
@@ -485,48 +508,42 @@ export function createSiteBuilderPackage(
     },
   );
   return withStaticSiteOutput(
-    withTools<typeof siteBuilderConfigSchema, SiteBuilderState>(
-      withJobHandlers<typeof siteBuilderConfigSchema, SiteBuilderState>(
-        service,
-        (context) => {
-          const runtime = serviceRuntime(context);
-          const { config, state } = context;
-          return [
-            siteBuildJob(
-              runtime.logger.child("SiteBuildJobHandler"),
-              runtime.messaging,
-              {
-                siteBuilder: state.builder,
-                layouts: config.layouts ?? {},
-                defaultSiteConfig: config.siteInfo,
-                sharedImagesDir: config.sharedImagesDir,
-                siteUrl: runtime.siteUrl,
-                previewUrl: runtime.previewUrl,
-                localSiteUrl: runtime.localSiteUrl,
-                preferLocalUrls: runtime.preferLocalUrls,
-                themeCSS: config.themeCSS,
-                getSlots: () => state.getSlots(),
-                getHeadScripts: () => state.getHeadScripts(),
-                getEntryLinks: () => state.getEntryLinks(),
-                getPages: () => state.getPages(),
-                ...(config.staticAssets && {
-                  staticAssets: config.staticAssets,
-                }),
-                ...(config.installable && {
-                  installable: config.installable,
-                }),
-                ...(config.languages && { languages: config.languages }),
-                ...(config.layoutCopy && { layoutCopy: config.layoutCopy }),
-                statusService: state.status,
-              },
-            ),
-          ];
-        },
-      ),
-      ({ state }) =>
-        createSiteBuilderTools("site-builder", (environment) =>
-          state.rebuilds.requestBuild(environment),
-        ),
+    withJobHandlers<typeof siteBuilderConfigSchema, SiteBuilderState>(
+      service,
+      (context) => {
+        const runtime = serviceRuntime(context);
+        const { config, state } = context;
+        return [
+          siteBuildJob(
+            runtime.logger.child("SiteBuildJobHandler"),
+            runtime.messaging,
+            {
+              siteBuilder: state.builder,
+              layouts: config.layouts ?? {},
+              defaultSiteConfig: config.siteInfo,
+              sharedImagesDir: config.sharedImagesDir,
+              siteUrl: runtime.siteUrl,
+              previewUrl: runtime.previewUrl,
+              localSiteUrl: runtime.localSiteUrl,
+              preferLocalUrls: runtime.preferLocalUrls,
+              themeCSS: config.themeCSS,
+              getSlots: () => state.getSlots(),
+              getHeadScripts: () => state.getHeadScripts(),
+              getEntryLinks: () => state.getEntryLinks(),
+              getPages: () => state.getPages(),
+              ...(config.staticAssets && {
+                staticAssets: config.staticAssets,
+              }),
+              ...(config.installable && {
+                installable: config.installable,
+              }),
+              ...(config.languages && { languages: config.languages }),
+              ...(config.layoutCopy && { layoutCopy: config.layoutCopy }),
+              statusService: state.status,
+            },
+          ),
+        ];
+      },
     ),
     ({ config }) => ({
       productionOutputDir: config.productionOutputDir,

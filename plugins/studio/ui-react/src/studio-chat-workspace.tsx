@@ -67,6 +67,7 @@ export interface StudioChatWorkspaceProps {
   handoff: StudioChatHandoff | null;
   /** A question carried in from another page, to put in the composer. */
   question?: string | null;
+  onQuestionHandled?: () => void;
   navigate: (href: string, options?: { preserveWork?: boolean }) => void;
   selectEntityType: (entityType: string) => void;
   selectWorkspace: (workspaceId: string) => void;
@@ -160,7 +161,11 @@ export function StudioChatWorkspace(
   useChatQuestion({
     question: props.question,
     sessionId: props.sessionId,
-    setDraft,
+    setDraft: (question) => {
+      draftStore.offerQuestion(draftKey, question);
+      chatSessions.setConversationsOpen(false);
+      props.onQuestionHandled?.();
+    },
   });
   // Text or uploads in the composer, which restoring a failed request would replace.
   const composerHasContent = Boolean(draft) || uploads.length > 0;
@@ -478,7 +483,18 @@ export function StudioChatWorkspace(
                 </div>
                 <Composer
                   above={
-                    starters.length > 0 ? (
+                    draftStore.hasOtherDrafts(draftKey) ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        disabled={
+                          sending || uploading || uploadAttempts.length > 0
+                        }
+                        onClick={() => draftStore.switchDraft(draftKey)}
+                      >
+                        {composerHasContent ? "Switch draft" : "Resume draft"}
+                      </Button>
+                    ) : starters.length > 0 && !composerHasContent ? (
                       <div
                         data-studio-chat-starters=""
                         className={chatClass(

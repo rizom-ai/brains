@@ -86,10 +86,10 @@ Supply `OPENAI_API_KEY` through the normal secret-manager environment. This revi
 Request a rebuild **on the running app**:
 
 ```sh
-brain build-site --environment preview --remote http://localhost:8080/mcp
+brain tool site-builder_act '{"action":"build-preview","items":[{}]}' --remote http://localhost:8080/mcp
 ```
 
-Supply the local operator token through `BRAIN_REMOTE_TOKEN`, not a literal command-line value. The remote transport exposes `build-site`; `build` is the local CLI alias.
+Supply the local operator token through `BRAIN_REMOTE_TOKEN`, not a literal command-line value.
 
 Review at **`http://preview.localhost:8080/`**, served from the app-managed `dist/site-preview` output. This is a local test brain, not deployed preview or production. Its local production output is not promoted. The test content remote keeps external agents withheld.
 

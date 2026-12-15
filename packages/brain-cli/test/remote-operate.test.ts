@@ -169,27 +169,12 @@ describe("operateRemote", () => {
       "https://rover.rizom.ai/mcp",
       "build",
       [],
-      { preview: true },
+      { environment: "preview" },
       undefined,
       client.factory,
     );
     expect(result.success).toBe(true);
     expect(client.callTool).toHaveBeenCalledWith("site-builder_build-site", {
-      environment: "preview",
-    });
-  });
-
-  it("asks a tool with an environment for its preview on --preview", async () => {
-    const result = await operateRemote(
-      "https://rover.rizom.ai/mcp",
-      "build-site",
-      [],
-      { preview: true },
-      undefined,
-      remote.factory,
-    );
-    expect(result.success).toBe(true);
-    expect(remote.callTool).toHaveBeenCalledWith("site-builder_build-site", {
       environment: "preview",
     });
   });
@@ -221,23 +206,6 @@ describe("operateRemote", () => {
     expect(result.success).toBe(false);
     expect(result.message).toContain("Did you mean --environment?");
     expect(remote.callTool).not.toHaveBeenCalled();
-  });
-
-  it("rejects --preview for a tool without an environment", async () => {
-    const result = await operateRemote(
-      "https://rover.rizom.ai/mcp",
-      "status",
-      [],
-      { preview: true },
-      undefined,
-      remote.factory,
-    );
-    expect(result.success).toBe(false);
-    expect(result.message).toContain(
-      "Unknown flag --preview for `brain status`",
-    );
-    expect(remote.callTool).not.toHaveBeenCalled();
-    expect(remote.close).toHaveBeenCalledTimes(1);
   });
 
   it.each([

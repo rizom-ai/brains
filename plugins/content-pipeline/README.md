@@ -52,12 +52,15 @@ does not rewrite Markdown or create Git noise.
 
 ## Tools
 
-- `publishing_manage` - Manage publishing actions:
-  - `queue-list` - list queued entities
-  - `queue-add` - add an entity to the publish queue
-  - `queue-remove` - remove an entity from the publish queue
-  - `queue-reorder` - change an entity's queue position
-  - `publish` - publish directly with confirmation and a content-hash precondition
+The agent works Publishing as Studio's buttons do, through the same declared
+actions:
+
+- `content-pipeline_list` reads the pipeline: drafts, the queue in order, generation
+  under way, failures and what was published, for the types the caller may publish.
+- `content-pipeline_act` runs `queue`, `remove`, `retry`, `reorder`, `schedule`,
+  `unschedule` and `publish` on entries named by `{ entityType, entityId }`. The shell
+  holds `queue`, `remove`, `retry` and `publish` to the entry's status; `publish` asks
+  first, and an entry edited since the approval is skipped.
 
 Generated publish assets are reconciled automatically during publishing and are not exposed as an agent/MCP tool.
 

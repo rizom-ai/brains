@@ -667,12 +667,15 @@ describe("area and leaf navigation", () => {
       document.querySelector('.studio-leaf-link[aria-current="page"]')
         ?.textContent,
     ).toBe("Style Guide");
-    expect(leafText()?.indexOf("Identity")).toBeLessThan(
-      leafText()?.indexOf("Intelligence") ?? 0,
+    const headings = [...document.querySelectorAll(".studio-leaf-label")].map(
+      (element) => element.textContent,
     );
-    expect(leafText()?.indexOf("Intelligence")).toBeLessThan(
-      leafText()?.indexOf("Network") ?? 0,
-    );
+    expect(headings).toEqual([
+      "Settings",
+      "Intelligence",
+      "Identity",
+      "Network",
+    ]);
   });
 
   it("makes every listed destination a link the browser can open elsewhere", async () => {
@@ -1041,7 +1044,7 @@ it("preserves the Brain's sidebar group headings in its phone picker", async () 
     [...document.querySelectorAll(".studio-tab-sheet h3")].map(
       (heading) => heading.textContent,
     ),
-  ).toEqual(["Identity", "Intelligence", "Network", "Pages"]);
+  ).toEqual(["Settings", "Intelligence", "Identity", "Network"]);
   expect(
     document
       .querySelector('[data-studio-tab-option="workspace:studio:models"]')

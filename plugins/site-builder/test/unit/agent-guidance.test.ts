@@ -1,10 +1,9 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { createPluginHarness } from "@brains/plugins/test";
-import { createSiteBuilderTools } from "../../src/tools";
 import { createSiteBuilderPlugin } from "../site-builder-plugin";
 
-// The build guidance travels with the build tool: its description reaches the
-// model only when the caller may build, and once per step.
+// The build guidance travels with the build actions: their descriptions reach
+// the model only when the caller may build, and once per step.
 describe("site-builder agent guidance", () => {
   const harness = createPluginHarness({ dataDir: "/tmp/test-site-guidance" });
 
@@ -12,14 +11,20 @@ describe("site-builder agent guidance", () => {
     await harness.reset();
   });
 
-  it("describes when to build on the build tool", () => {
-    const [buildSite] = createSiteBuilderTools("site-builder", () => {});
-
-    expect(buildSite?.description).toContain(
-      "build, rebuild, publish, or build the website/site again",
+  it("describes when to build on the build actions", async () => {
+    const plugin = createSiteBuilderPlugin({
+      previewOutputDir: "/tmp/preview",
+    });
+    const capabilities = await plugin.register(harness.getMockShell());
+    const act = capabilities.tools.find(
+      (tool) => tool.name === "site-builder_act",
     );
-    expect(buildSite?.description).toContain(
-      "Never say a build was started, queued, or requested unless this turn called this tool.",
+
+    expect(act?.description).toContain(
+      "build, rebuild or publish the site; every repeated request",
+    );
+    expect(act?.description).toContain(
+      "Never say a build was started unless this turn ran it.",
     );
   });
 

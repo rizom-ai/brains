@@ -1,11 +1,10 @@
 import type { DirectorySyncContext, DirectorySyncCore } from "./sync-context";
 import {
   defineStudioWorkspace,
-  defineWorkspaceAction,
+  workspaceActionOf,
   type OperatorRegionBlock,
   type OperatorViewBlock,
 } from "@brains/sdk/services";
-import type { ToolContext } from "@brains/sdk/internal/service-runtime";
 import { getErrorMessage } from "@brains/utils/error";
 import { z } from "@brains/utils/zod";
 import { basename } from "path";
@@ -22,10 +21,10 @@ import {
   type ActiveDirectorySyncRun,
   type DirectorySyncOperationStatusService,
 } from "./directory-sync-operation-status";
-import { requestDirectorySync } from "./request-directory-sync";
+import { runSync, syncAction } from "./sync-operations";
 
 export interface DirectorySyncWorkspaceAction {
-  type: "sync-now";
+  type: "sync";
 }
 
 const directorySyncWorkspaceSnapshotSchema: z.ZodObject<{
@@ -106,20 +105,10 @@ export type DirectorySyncWorkspaceSnapshot = z.output<
   typeof directorySyncWorkspaceSnapshotSchema
 >;
 
-const syncNowAction = defineWorkspaceAction({
-  name: "sync-now",
+// Offered in ⌘K, from any page.
+const syncNowAction = workspaceActionOf(syncAction, {
   label: "Sync now",
-  permission: "admin",
-  // Offered in ⌘K, from any page.
   palette: true,
-  input: z.object({}),
-  output: z.object({
-    accepted: z.boolean(),
-    status: z.string().min(1),
-    runId: z.string().min(1).optional(),
-    jobId: z.string().min(1).optional(),
-    batchId: z.string().min(1).optional(),
-  }),
 });
 
 const workingTreeStatusLabels: ReadonlyMap<string, string> = new Map([
@@ -499,36 +488,20 @@ export class DirectorySyncWorkspaceProvider {
         directorySyncWorkspace.bind(context, {
           load: () => this.getSnapshot(),
           actions: [
-            syncNowAction.bind(context, async ({ caller }) => {
-              if (!caller) {
-                throw new Error(
-                  "Directory sync requires an authenticated caller",
-                );
-              }
-              const toolContext: ToolContext = {
-                interfaceType: "studio",
-                actor: caller.ref,
-                userPermissionLevel: caller.permission,
-              };
-              const result = await requestDirectorySync({
-                context: this.options.context,
-                directorySync: this.options.getDirectorySync(),
-                source: `studio:${caller.actor.id}`,
-                interfaceType: "studio",
-                toolContext,
-                gitSync: this.options.getGitSync(),
-                operationStatus: this.options.operationStatus,
-              });
-              return {
-                accepted: result.status === "queued",
-                status: result.status,
-                ...(result.runId ? { runId: result.runId } : {}),
-                ...(result.gitPulled ? { jobId: result.jobId } : {}),
-                ...(!result.gitPulled && result.status === "queued"
-                  ? { batchId: result.batchId }
-                  : {}),
-              };
-            }),
+            syncNowAction.bind(context, ({ caller, input }) =>
+              runSync(
+                {
+                  context: this.options.context,
+                  directorySync: this.options.getDirectorySync(),
+                  pluginId: this.options.context.pluginId,
+                  gitSync: this.options.getGitSync(),
+                  operationStatus: this.options.operationStatus,
+                },
+                caller,
+                input,
+                "studio",
+              ),
+            ),
           ],
         }),
     });

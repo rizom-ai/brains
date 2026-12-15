@@ -6,6 +6,7 @@ import {
   recordStudioWorkspaces,
   registerAll,
 } from "@brains/plugins/test";
+import { z } from "@brains/utils/zod";
 import { createActionBoardPlugins } from "./board-plugins";
 
 interface Installed {
@@ -25,9 +26,10 @@ async function installed(
 
 /**
  * What the action board registers, pinned as the action-board plugin class
- * registered it, less its chat tools: chat adds and moves cards through the
- * Board's workspace, which its instructions name. The Inbox shows blocked cards and offers to track an item as one, and Studio
- * shows the Board once the brain is ready.
+ * registered it. Chat reads the Board with action-board_list and adds and
+ * moves cards with action-board_act, which its instructions name. The Inbox
+ * shows blocked cards and offers to track an item as one, and Studio shows
+ * the Board once the brain is ready.
  */
 describe("the action board's registered surface", () => {
   it("is the action-board service, with no resources, routes, jobs, templates, data sources or types", async () => {
@@ -44,8 +46,9 @@ describe("the action board's registered surface", () => {
     const [instructions] = capabilities.map(
       ({ instructions: text }) => text ?? "",
     );
-    expect(instructions).toContain("action-board:board");
-    expect(instructions).toContain("workspace_run");
+    expect(instructions).toContain("action-board_list");
+    expect(instructions).toContain("action-board_act");
+    expect(instructions).not.toContain("workspace_");
     for (const plugin of plugins) {
       expect(plugin.getWebRoutes?.() ?? []).toEqual([]);
       expect(plugin.getApiRoutes?.() ?? []).toEqual([]);
@@ -56,10 +59,32 @@ describe("the action board's registered surface", () => {
     expect(shell.getEntityRegistry().getAllEntityTypes()).toEqual([]);
   });
 
-  it("registers no tools: chat works the Board through its workspace", async () => {
+  it("gives chat the Board to read and act on, for trusted callers", async () => {
     for (const executionOnly of [false, true]) {
       const { capabilities } = await installed({ executionOnly });
-      expect(capabilities.flatMap(({ tools }) => tools)).toEqual([]);
+      const tools = capabilities.flatMap(({ tools: offered }) => offered);
+      expect(
+        tools.map(({ name, visibility }) => ({ name, visibility })),
+      ).toEqual([
+        { name: "action-board_list", visibility: "trusted" },
+        { name: "action-board_act", visibility: "trusted" },
+      ]);
+      const action = tools.find(({ name }) => name === "action-board_act")
+        ?.inputSchema["action"];
+      if (!action) throw new Error("action-board_act names no actions");
+      expect(
+        [
+          "start",
+          "block",
+          "finish",
+          "reopen",
+          "drop",
+          "note",
+          "track",
+          "create",
+          "archive",
+        ].map((name) => z.safeParse(action, name).success),
+      ).toEqual([...Array<boolean>(8).fill(true), false]);
     }
   });
 

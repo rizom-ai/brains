@@ -1,9 +1,14 @@
 import { spendStatusSchema, type SpendStatus } from "@brains/contracts";
 import {
   defineDashboardWidget,
+  defineAction,
+  defineRead,
   defineStudioWorkspace,
-  defineWorkspaceAction,
+  workspaceActionOf,
+  type ActionDefinition,
   type DashboardWidgetDefinition,
+  type ReadDefinition,
+  type WorkspaceActionDefinition,
 } from "@brains/sdk/services";
 import { z } from "@brains/utils/zod";
 import { MAX_MONTHLY_USD } from "./ledger";
@@ -28,24 +33,56 @@ const REFUSING: Record<NonNullable<SpendStatus["refusing"]>, string> = {
     "Today's ceiling is used: paid calls are refused until midnight UTC or until you raise it.",
 };
 
+type BudgetInputSchema = z.ZodObject<{
+  monthlyUsd: z.ZodNumber;
+  dailyUsd: z.ZodNumber;
+}>;
+
 /** Set the monthly budget and the daily ceiling; a ceiling of 0 means none. */
-export const setBudgetAction: ReturnType<
-  typeof defineWorkspaceAction<
-    "set-budget",
-    z.ZodObject<{ monthlyUsd: z.ZodNumber; dailyUsd: z.ZodNumber }>,
-    z.ZodObject<{ set: z.ZodBoolean }>
-  >
-> = defineWorkspaceAction({
+export const setBudget: ActionDefinition<
+  "set-budget",
+  BudgetInputSchema,
+  z.ZodObject<{ set: z.ZodBoolean }>
+> = defineAction({
   name: "set-budget",
-  label: "Set budget",
+  description:
+    "Set the brain's budget for model calls it makes for other people, such as drawing and public Ask: a monthly budget in USD and a daily ceiling, 0 for none. The owner is asked to confirm. Takes one item.",
   permission: "admin",
   confirmation: { kind: "prepared" },
   input: z.object({
-    monthlyUsd: z.number().min(0.01).max(MAX_MONTHLY_USD),
-    dailyUsd: z.number().min(0).max(MAX_MONTHLY_USD),
+    monthlyUsd: z
+      .number()
+      .min(0.01)
+      .max(MAX_MONTHLY_USD)
+      .describe("Monthly budget in USD"),
+    dailyUsd: z
+      .number()
+      .min(0)
+      .max(MAX_MONTHLY_USD)
+      .describe("Daily ceiling in USD; 0 for none"),
   }),
   output: z.object({ set: z.boolean() }),
 });
+
+/** The budget, what it has spent this month and today, and why it refuses. */
+export const spendingStatus: ReadDefinition<
+  "status",
+  z.ZodObject<Record<never, never>>,
+  typeof spendStatusSchema
+> = defineRead({
+  name: "status",
+  description:
+    "Read the brain's budget for model calls made for other people: the monthly budget and daily ceiling, what was spent this month and today per feature, and whether paid calls are refused and why. Change it with public-spend_act.",
+  permission: "admin",
+  input: z.object({}),
+  output: spendStatusSchema,
+});
+
+export const setBudgetAction: WorkspaceActionDefinition<
+  "set-budget",
+  BudgetInputSchema,
+  z.ZodObject<{ set: z.ZodBoolean }>
+> = workspaceActionOf(setBudget, { label: "Set budget" });
 
 function budgetForm(status: SpendStatus): {
   input: { monthlyUsd: number; dailyUsd: number };
@@ -87,11 +124,14 @@ export const spendingWorkspace: ReturnType<
 > = defineStudioWorkspace({
   id: "spending",
   label: "Spending",
+  keywords: ["Guest AI budget settings", "Spending limits"],
   priority: 60,
   permission: "admin",
   section: "brain",
   data: spendStatusSchema,
   actions: [setBudgetAction],
+  // The agent reads and sets the budget through public-spend_status and _act.
+  agent: false,
   view: ({ data }) => {
     const budget = data.budget;
     const features = data.month.features.map((feature) => ({

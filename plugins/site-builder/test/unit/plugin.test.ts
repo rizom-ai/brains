@@ -535,9 +535,9 @@ describe("SiteBuilderTestPlugin", () => {
     const toolNames = capabilities.tools.map((t) => t.name);
     const [tool] = capabilities.tools;
 
-    expect(toolNames).toEqual(["site-builder_build-site"]);
-    expect(tool?.visibility).toBe("admin");
-    expect(tool?.sideEffects).toBe("external");
+    expect(toolNames).toEqual(["site-builder_act"]);
+    expect(tool?.visibility).toBe("trusted");
+    expect(tool?.sideEffects).toBe("writes");
   });
 
   it("should set environment on routes", async () => {

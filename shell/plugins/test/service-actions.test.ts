@@ -332,7 +332,9 @@ describe("a package's actions", () => {
   it("refuses a confirmation after five minutes", async () => {
     const { capabilities, tides } = await install();
     const tool = actTool(capabilities);
+    // The five minutes start at issuance, after asynchronous preparation.
     const asked = Date.now();
+    setSystemTime(new Date(asked));
     const replay = replayOf(
       await tool.handler({ action: "close", items: [{ id: "t1" }] }, trusted),
     );
@@ -389,5 +391,159 @@ describe("a package's actions", () => {
 
     expect(response).toMatchObject({ success: false });
     expect(tides.ran).toEqual([]);
+  });
+});
+
+describe("an action that is a lifecycle step", () => {
+  const lifecycle = {
+    entityType: "card",
+    initial: "open",
+    states: [
+      { id: "open", label: "To do" },
+      { id: "doing", label: "Doing" },
+      { id: "done", label: "Done" },
+    ],
+    steps: [
+      { action: "start", label: "Start", from: ["open"], to: "doing" },
+      {
+        action: "finish",
+        label: "Finish",
+        from: ["open", "doing"],
+        to: "done",
+      },
+    ],
+  };
+  const start = defineAction({
+    name: "start",
+    description: "Start a card.",
+    permission: "trusted",
+    lifecycle,
+    input: z.object({ entityType: z.string(), entityId: z.string() }),
+    output: z.object({ started: z.string() }),
+  });
+
+  async function installCards(statuses: Record<string, string>): Promise<{
+    readonly tool: PluginCapabilities["tools"][number];
+    readonly started: string[];
+    readonly setStatus: (id: string, status: string) => Promise<void>;
+  }> {
+    const started: string[] = [];
+    const definition = defineServicePlugin(
+      { id: "cards", config: z.object({}) },
+      {
+        operations: (context) => [
+          start.bind(context, ({ input, confirmed }) => {
+            started.push(`${input.entityId}${confirmed ? " confirmed" : ""}`);
+            return { started: input.entityId };
+          }),
+        ],
+      },
+    );
+    const [plugin] = instantiatePluginPackageDefinition(
+      definition,
+      {},
+      { name: "@fixture/cards", version: "0.1.0" },
+    );
+    if (!plugin) throw new Error("No service plugin");
+    const harness = createPluginHarness({ logger: createSilentLogger() });
+    const entities = harness.getEntityService();
+    const setStatus = async (id: string, status: string): Promise<void> => {
+      const entity = {
+        id,
+        entityType: "card",
+        content: "",
+        metadata: { status },
+        visibility: "public" as const,
+      };
+      const current = await entities.getEntity({ entityType: "card", id });
+      if (current) {
+        await entities.updateEntity({ entity: { ...current, ...entity } });
+      } else {
+        await entities.createEntity({ entity });
+      }
+    };
+    for (const [id, status] of Object.entries(statuses)) {
+      await setStatus(id, status);
+    }
+    const capabilities = await harness.installPlugin(plugin);
+    const tool = capabilities.tools.find((entry) => entry.name === "cards_act");
+    if (!tool) throw new Error("No cards_act");
+    return { tool, started, setStatus };
+  }
+
+  const card = (id: string): { entityType: string; entityId: string } => ({
+    entityType: "card",
+    entityId: id,
+  });
+
+  it("runs one item that asks nothing at once, unconfirmed", async () => {
+    const { tool, started } = await installCards({ c1: "open" });
+
+    const response = await tool.handler(
+      { action: "start", items: [card("c1")] },
+      trusted,
+    );
+
+    expect(response).toMatchObject({ success: true, data: { done: 1 } });
+    expect(started).toEqual(["c1"]);
+  });
+
+  it("refuses the batch when one entry's state does not allow the step, and runs nothing", async () => {
+    const { tool, started } = await installCards({ c1: "open", c2: "done" });
+
+    const response = await tool.handler(
+      { action: "start", items: [card("c1"), card("c2")] },
+      trusted,
+    );
+
+    expect(response).toMatchObject({ success: false, code: "conflict" });
+    expect(JSON.stringify(response)).toContain(
+      "Item 2: Start isn't possible while it's done",
+    );
+    expect(started).toEqual([]);
+  });
+
+  it("skips an entry whose state moved on since the batch was confirmed", async () => {
+    const { tool, started, setStatus } = await installCards({
+      c1: "open",
+      c2: "open",
+    });
+    const asked = await tool.handler(
+      { action: "start", items: [card("c1"), card("c2")] },
+      trusted,
+    );
+
+    await setStatus("c1", "done");
+    const response = await tool.handler(replayOf(asked), trusted);
+
+    expect(response).toMatchObject({
+      success: true,
+      data: {
+        done: 1,
+        skipped: 1,
+        results: [
+          {
+            item: 1,
+            status: "skipped",
+            message: "Start isn't possible while it's done",
+          },
+          { item: 2, status: "done" },
+        ],
+      },
+    });
+    expect(started).toEqual(["c2 confirmed"]);
+  });
+
+  it("is refused at definition when the lifecycle has no step it takes", () => {
+    expect(() =>
+      defineAction({
+        name: "archive",
+        description: "Archive a card.",
+        permission: "trusted",
+        lifecycle,
+        input: z.object({ entityType: z.string(), entityId: z.string() }),
+        output: z.object({}),
+      }),
+    ).toThrow("no step it takes");
   });
 });

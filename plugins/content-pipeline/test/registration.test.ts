@@ -102,37 +102,19 @@ describe("the content-pipeline package's registered surface", () => {
     }
   });
 
-  it("registers publishing_manage under its bare name, and no resources or instructions", async () => {
+  it("registers the Publishing read and act tools, and no resources or instructions", async () => {
     const { capabilities } = await installed();
     expect(
       capabilities.flatMap(({ tools }) =>
         tools.map((tool) => ({
           name: tool.name,
           visibility: tool.visibility,
-          sideEffects: tool.sideEffects,
           cli: tool.cli,
-          input: Object.keys(tool.inputSchema),
         })),
       ),
     ).toEqual([
-      {
-        name: "publishing_manage",
-        visibility: "admin",
-        sideEffects: "external",
-        cli: undefined,
-        input: [
-          "action",
-          "entityType",
-          "entityId",
-          "position",
-          "id",
-          "slug",
-          "confirmed",
-          "confirmationToken",
-          "contentHash",
-          "expiresAt",
-        ],
-      },
+      { name: "content-pipeline_list", visibility: "trusted", cli: undefined },
+      { name: "content-pipeline_act", visibility: "trusted", cli: undefined },
     ]);
     expect(capabilities.flatMap(({ resources }) => resources)).toEqual([]);
     expect(capabilities.map(({ instructions }) => instructions)).toEqual([

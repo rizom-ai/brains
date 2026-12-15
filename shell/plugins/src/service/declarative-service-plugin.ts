@@ -90,6 +90,7 @@ import type {
 } from "../operator/operator-context-runtime";
 import {
   accessWithin,
+  callerVisibilityScope,
   createOperatorContext,
 } from "../operator/operator-context-runtime";
 import { createPreparedConfirmationStore } from "../operator/prepared-confirmation-store";
@@ -741,6 +742,12 @@ class DeclarativeServicePlugin<
       shutdownSignal: this.operatorAbortController.signal,
       contextFor: (toolContext, signal) =>
         this.actionContext(toolContext, signal),
+      entryOf: (toolContext, entityType, id) =>
+        this.getContext().entityService.getEntity({
+          entityType,
+          id,
+          visibilityScope: callerVisibilityScope(readCaller(toolContext)),
+        }),
       runAs: (toolContext, work) =>
         this.toolContext.run(toolContext, () =>
           this.calls.run(this.toolCall(toolContext), work),

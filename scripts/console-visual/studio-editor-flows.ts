@@ -549,6 +549,16 @@ export async function exerciseStudioInvalid({
       throw new Error(
         "Server validation must focus the rejected field without changing its draft",
       );
+    const rect = input.getBoundingClientRect();
+    if (
+      document.elementFromPoint(
+        rect.x + rect.width / 2,
+        rect.y + rect.height / 2,
+      ) !== input
+    )
+      throw new Error(
+        "The rejected title must be tappable without closing Details",
+      );
     if (
       !document
         .getElementById(input.getAttribute("aria-describedby") ?? "")

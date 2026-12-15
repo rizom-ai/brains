@@ -13,8 +13,8 @@ type PublishRequestSchema = z.ZodObject<{
 }>;
 
 /**
- * Publish one entry now, as a person: what the publish action of
- * `publishing_manage` does once it is confirmed, asked by a way in that has
+ * Publish one entry now, as a person: what the declared `publish`
+ * action of `content-pipeline_act` does once it is confirmed, asked by a way in that has
  * its own confirmation (a command the person chose). The pipeline decides
  * whether they may and whether the entry is ready.
  */

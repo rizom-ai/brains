@@ -1,5 +1,89 @@
 # @brains/ai-evaluation
 
+## 0.2.0-alpha.1035
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1035
+  - @brains/contracts@0.2.0-alpha.1035
+  - @brains/utils@0.2.0-alpha.1035
+  - @brains/ai-service@0.2.0-alpha.1035
+  - @brains/app@0.2.0-alpha.1035
+  - @brains/mcp-service@0.2.0-alpha.1035
+  - @brains/plugins@0.2.0-alpha.1035
+  - @brains/templates@0.2.0-alpha.1035
+
+## 0.2.0-alpha.1034
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1034
+  - @brains/contracts@0.2.0-alpha.1034
+  - @brains/utils@0.2.0-alpha.1034
+  - @brains/ai-service@0.2.0-alpha.1034
+  - @brains/app@0.2.0-alpha.1034
+  - @brains/mcp-service@0.2.0-alpha.1034
+  - @brains/plugins@0.2.0-alpha.1034
+  - @brains/templates@0.2.0-alpha.1034
+
+## 0.2.0-alpha.1033
+
+### Patch Changes
+
+- Updated dependencies [[`5507ad0`](https://github.com/rizom-ai/brains/commit/5507ad0ffbcfd06c26f6e6e428c3be6fc00882e3)]:
+  - @brains/plugins@0.2.0-alpha.1033
+  - @brains/app@0.2.0-alpha.1033
+  - @brains/content-formatters@0.2.0-alpha.1033
+  - @brains/contracts@0.2.0-alpha.1033
+  - @brains/utils@0.2.0-alpha.1033
+  - @brains/ai-service@0.2.0-alpha.1033
+  - @brains/mcp-service@0.2.0-alpha.1033
+  - @brains/templates@0.2.0-alpha.1033
+
+## 0.2.0-alpha.1032
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1032
+  - @brains/contracts@0.2.0-alpha.1032
+  - @brains/utils@0.2.0-alpha.1032
+  - @brains/ai-service@0.2.0-alpha.1032
+  - @brains/app@0.2.0-alpha.1032
+  - @brains/mcp-service@0.2.0-alpha.1032
+  - @brains/plugins@0.2.0-alpha.1032
+  - @brains/templates@0.2.0-alpha.1032
+
+## 0.2.0-alpha.1031
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/ai-service@0.2.0-alpha.1031
+  - @brains/app@0.2.0-alpha.1031
+  - @brains/plugins@0.2.0-alpha.1031
+  - @brains/content-formatters@0.2.0-alpha.1031
+  - @brains/contracts@0.2.0-alpha.1031
+  - @brains/utils@0.2.0-alpha.1031
+  - @brains/mcp-service@0.2.0-alpha.1031
+  - @brains/templates@0.2.0-alpha.1031
+
+## 0.2.0-alpha.1030
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1030
+  - @brains/contracts@0.2.0-alpha.1030
+  - @brains/utils@0.2.0-alpha.1030
+  - @brains/ai-service@0.2.0-alpha.1030
+  - @brains/app@0.2.0-alpha.1030
+  - @brains/mcp-service@0.2.0-alpha.1030
+  - @brains/plugins@0.2.0-alpha.1030
+  - @brains/templates@0.2.0-alpha.1030
+
 ## 0.2.0-alpha.1029
 
 ### Patch Changes

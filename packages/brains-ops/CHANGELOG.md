@@ -1,5 +1,31 @@
 # @brains/ops
 
+## 0.2.0-alpha.1035
+
+No changes in this release.
+
+## 0.2.0-alpha.1034
+
+No changes in this release.
+
+## 0.2.0-alpha.1033
+
+No changes in this release.
+
+## 0.2.0-alpha.1032
+
+### Patch Changes
+
+- [#1506](https://github.com/rizom-ai/brains/pull/1506) [`3f5c9c8`](https://github.com/rizom-ai/brains/commit/3f5c9c8c86a58c13d08b3662b6fe5ba3493ffdd4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Pilot deploys no longer create a nested `www` alias for a shared-zone subdomain when its name differs from the brain's handle. The shared wildcard certificate does not cover that extra label. The zone apex and dedicated zones keep their `www` aliases.
+
+## 0.2.0-alpha.1031
+
+No changes in this release.
+
+## 0.2.0-alpha.1030
+
+No changes in this release.
+
 ## 0.2.0-alpha.1029
 
 No changes in this release.

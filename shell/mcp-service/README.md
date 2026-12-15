@@ -144,13 +144,13 @@ One registry feeds three independently enumerable surfaces. Permission and expos
 - `chat` and `confirm` are protocol adapters (`agentTool: false`), never recursive model tools.
 - A tool may be agent-only, protocol-only, or both. `newsletter_signup` registers with neither, for the public signup form.
 - Conditional tools change their exposure at registration time. `auth-service_get_passkey_setup_url` is agent-visible only until a passkey is registered; it then stays on Admin debug MCP. `newsletter_subscribers` registers only with a Buttondown provider, and `stock-photo_search`/`stock-photo_select` only with a stock-photo key.
-- `directory_sync` takes its git variant, with `history`, only when git is configured. Variants are assembled after capability registration completes.
+- `directory-sync_history` is offered only when git is configured. Tools are assembled after capability registration completes.
 
 Rules for tool authors:
 
 - Consolidated tools use a strict action discriminator with action-specific schemas, not a loose `{ action, args }` record. Action-level authorization and confirmation stay inside the union.
 - Tools are adapters: business logic stays in the owning service.
-- Confirmation fields (`confirmed`, `confirmationToken`, `contentHash`) are stripped from the model-visible schema; only an approved pending confirmation supplies them. Returned confirmation args are frozen. `publishing_manage` binds its token to the tool name, target entity, content hash, and a 15-minute expiry, so an edited entity or an expired token fails and needs a fresh confirmation.
+- Confirmation fields (`confirmed`, `confirmationToken`, `contentHash`) are stripped from the model-visible schema; only an approved pending confirmation supplies them. Returned confirmation args are frozen. An act tool's prepared confirmation is held to each item's revision, such as an entry's content hash: an item edited since the approval is skipped and needs a fresh confirmation.
 - The agent service declines pending approvals when the caller sends any message other than an approval, so a superseded approval cannot be replayed later.
 - A tool rename does not carry pending confirmations across it; they fail and request fresh approval.
 - CLI commands and supported direct-MCP capabilities are never removed silently.

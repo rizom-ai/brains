@@ -63,19 +63,6 @@ describe("resolveCliToolFlags", () => {
     );
   });
 
-  it("asks a tool with an environment for its preview", () => {
-    expect(resolveCliToolFlags("build", build, { preview: true })).toEqual({
-      flags: { environment: "preview" },
-    });
-  });
-
-  it("rejects --preview for a tool without an environment", () => {
-    expect(resolveCliToolFlags("status", [], { preview: true })).toEqual({
-      error:
-        "Unknown flag --preview for `brain status`: it has no environment to preview. Run `brain status --help` for the flags it accepts.",
-    });
-  });
-
   it("leaves --preview to a tool with a field of that name", () => {
     expect(
       resolveCliToolFlags("publish", [{ name: "preview", boolean: true }], {

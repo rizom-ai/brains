@@ -2,12 +2,18 @@ import { entityTypeLabel } from "@brains/utils/string-utils";
 import {
   defineStudioWorkspace,
   defineEntityCatalog,
-  defineWorkspaceAction,
+  defineAction,
+  defineRead,
+  workspaceActionOf,
+  type ActionDefinition,
+  type EntityLifecycleInput,
   type OperatorCaller,
+  type ReadDefinition,
   type OperatorViewBlock,
 } from "@brains/sdk/services";
 import { permissionToVisibilityScope } from "@brains/sdk/internal/interface-runtime";
 import type {
+  ContentVisibility,
   ToolContext,
   ServiceStudio,
 } from "@brains/sdk/internal/service-runtime";
@@ -22,9 +28,9 @@ import {
   getPublicationPipelineSnapshot,
   type PublicationPipelineSnapshot,
   hasPublicationStatus,
+  publicationAccessMessage,
   publicationPipelineSnapshotSchema,
 } from "../pipeline-snapshot";
-import { publishOutputSchema } from "../tools/publish";
 import type { PipelineContext } from "./pipeline-context";
 
 type PublishingTargetSchema = z.ZodObject<{
@@ -37,25 +43,6 @@ const publishingTargetSchema: PublishingTargetSchema = z.object({
   entityId: z.string().trim().min(1).max(500),
 });
 
-type StudioPublishConfirmationSchema = z.ZodObject<{
-  confirmed: z.ZodLiteral<true>;
-  confirmationToken: z.ZodString;
-  contentHash: z.ZodString;
-  expiresAt: z.ZodString;
-}>;
-
-const studioPublishConfirmationSchema: StudioPublishConfirmationSchema =
-  z.object({
-    confirmed: z.literal(true),
-    confirmationToken: z.string().min(1),
-    contentHash: z.string().min(1),
-    expiresAt: z.string().datetime(),
-  });
-
-export type StudioPublishConfirmation = z.output<
-  typeof studioPublishConfirmationSchema
->;
-
 type StudioPublishingTarget = z.output<typeof publishingTargetSchema>;
 
 const reorderInputSchema: ReturnType<
@@ -63,103 +50,201 @@ const reorderInputSchema: ReturnType<
 > = publishingTargetSchema.extend({
   position: z.number().int().positive(),
 });
-const successSchema = z.object({ success: z.literal(true) });
+type SuccessSchema = z.ZodObject<{ success: z.ZodLiteral<true> }>;
+const successSchema: SuccessSchema = z.object({ success: z.literal(true) });
 
-const queueAction = defineWorkspaceAction({
+type PublishResultSchema = z.ZodUnion<
+  [
+    z.ZodObject<{
+      success: z.ZodLiteral<true>;
+      message: z.ZodString;
+      data: z.ZodObject<{
+        entityType: z.ZodString;
+        entityId: z.ZodString;
+        platformId: z.ZodString;
+        url: z.ZodOptional<z.ZodString>;
+      }>;
+    }>,
+    z.ZodObject<{ success: z.ZodLiteral<false>; error: z.ZodString }>,
+  ]
+>;
+const publishResultSchema: PublishResultSchema = z.union([
+  z.object({
+    success: z.literal(true),
+    message: z.string(),
+    data: z.object({
+      entityType: z.string(),
+      entityId: z.string(),
+      platformId: z.string(),
+      url: z.string().optional(),
+    }),
+  }),
+  z.object({ success: z.literal(false), error: z.string() }),
+]);
+export type PublishResult = z.output<typeof publishResultSchema>;
+
+/**
+ * A publishable entry's way out. Studio draws it on the entry, and the shell
+ * refuses a step its status does not allow before the action runs, for
+ * Studio and the agent alike.
+ */
+const PUBLICATION_LIFECYCLE: EntityLifecycleInput = {
+  initial: "draft",
+  states: [
+    { id: "draft", label: "Draft" },
+    { id: "queued", label: "Queued", tone: "warn" },
+    { id: "published", label: "Published", tone: "good" },
+    { id: "failed", label: "Failed", tone: "error", aside: true },
+  ],
+  steps: [
+    { action: "queue", label: "Add to queue", from: ["draft"], to: "queued" },
+    {
+      action: "remove",
+      label: "Remove from queue",
+      from: ["queued"],
+      to: "draft",
+    },
+    { action: "retry", label: "Retry", from: ["failed"], to: "queued" },
+    {
+      action: "publish",
+      label: "Publish now",
+      from: ["draft", "queued", "failed"],
+      to: "published",
+      primary: true,
+    },
+  ],
+};
+
+const ENTRY =
+  "Takes the entry as { entityType, entityId }, such as a post or social-post by its id.";
+
+type TargetStep<TName extends string> = ActionDefinition<
+  TName,
+  PublishingTargetSchema,
+  SuccessSchema
+>;
+
+export const publishingQueue: TargetStep<"queue"> = defineAction({
   name: "queue",
-  label: "Add to queue",
+  description: `Add a public draft to its type's publish queue, to publish in its turn. ${ENTRY}`,
   permission: "trusted",
+  lifecycle: PUBLICATION_LIFECYCLE,
   input: publishingTargetSchema,
   output: successSchema,
 });
-const removeAction = defineWorkspaceAction({
+export const publishingRemove: TargetStep<"remove"> = defineAction({
   name: "remove",
-  label: "Remove from queue",
+  description: `Take a queued entry out of the queue; it goes back to draft. ${ENTRY}`,
   permission: "trusted",
+  lifecycle: PUBLICATION_LIFECYCLE,
   input: publishingTargetSchema,
   output: successSchema,
 });
-const retryAction = defineWorkspaceAction({
+export const publishingRetry: TargetStep<"retry"> = defineAction({
   name: "retry",
-  label: "Retry publication",
+  description: `Queue an entry whose publication failed again. ${ENTRY}`,
   permission: "trusted",
+  lifecycle: PUBLICATION_LIFECYCLE,
   input: publishingTargetSchema,
   output: successSchema,
 });
-const reorderAction = defineWorkspaceAction({
+export const publishingReorder: ActionDefinition<
+  "reorder",
+  typeof reorderInputSchema,
+  SuccessSchema
+> = defineAction({
   name: "reorder",
-  label: "Reorder",
+  description: `Move a queued entry to a 1-based position in its type's queue. ${ENTRY}`,
   permission: "trusted",
   input: reorderInputSchema,
   output: successSchema,
 });
 const scheduleInputSchema: ReturnType<
   typeof publishingTargetSchema.extend<{ at: z.ZodString }>
-> = publishingTargetSchema.extend({ at: z.string().datetime() });
-const scheduleAction = defineWorkspaceAction({
+> = publishingTargetSchema.extend({
+  at: z
+    .string()
+    .datetime()
+    .describe("When to publish, an ISO date-time to come"),
+});
+export const publishingSchedule: ActionDefinition<
+  "schedule",
+  typeof scheduleInputSchema,
+  SuccessSchema
+> = defineAction({
   name: "schedule",
-  label: "Schedule",
+  description: `Publish a public draft or queued entry at a set time; a draft is queued first. ${ENTRY}`,
   permission: "trusted",
   input: scheduleInputSchema,
   output: successSchema,
 });
-const unscheduleAction = defineWorkspaceAction({
+export const publishingUnschedule: TargetStep<"unschedule"> = defineAction({
   name: "unschedule",
-  label: "Publish in turn",
+  description: `Drop a queued entry's set time; it publishes in its turn again. ${ENTRY}`,
   permission: "trusted",
   input: publishingTargetSchema,
   output: successSchema,
 });
-const publishAction = defineWorkspaceAction({
+export const publishingPublish: ActionDefinition<
+  "publish",
+  PublishingTargetSchema,
+  PublishResultSchema
+> = defineAction({
   name: "publish",
-  label: "Publish now",
+  description: `Publish one public entry now to its platform (e.g. LinkedIn, Buttondown), or mark it published in this Brain. The user is asked to confirm before it publishes: when the user asks to publish, run it rather than asking for confirmation in plain text. Follow-ups like 'publish it now' target the entity just read, generated, or updated in the conversation, including a post just changed to draft. Missing publish assets such as generated OG images are reconciled during publishing; there is no separate reconciliation tool to call. ${ENTRY}`,
   permission: "trusted",
   confirmation: { kind: "prepared" },
+  lifecycle: PUBLICATION_LIFECYCLE,
   input: publishingTargetSchema,
-  output: publishOutputSchema,
+  output: publishResultSchema,
+});
+
+type ListInputSchema = z.ZodObject<{ entityType: z.ZodOptional<z.ZodString> }>;
+const listInputSchema: ListInputSchema = z.object({
+  entityType: z
+    .string()
+    .optional()
+    .describe("Only this publishable type, such as post or social-post"),
+});
+export const publishingList: ReadDefinition<
+  "list",
+  ListInputSchema,
+  typeof publicationPipelineSnapshotSchema
+> = defineRead({
+  name: "list",
+  description:
+    "Read the publishing pipeline for the types the caller may publish: drafts, the publish queue in order with any set times, generation under way, failures, and what was published. Act on entries with content-pipeline_act.",
+  permission: "trusted",
+  input: listInputSchema,
+  output: publicationPipelineSnapshotSchema,
+});
+
+const queueAction = workspaceActionOf(publishingQueue, {
+  label: "Add to queue",
+});
+const removeAction = workspaceActionOf(publishingRemove, {
+  label: "Remove from queue",
+});
+const retryAction = workspaceActionOf(publishingRetry, {
+  label: "Retry publication",
+});
+const reorderAction = workspaceActionOf(publishingReorder, {
+  label: "Reorder",
+});
+const scheduleAction = workspaceActionOf(publishingSchedule, {
+  label: "Schedule",
+});
+const unscheduleAction = workspaceActionOf(publishingUnschedule, {
+  label: "Publish in turn",
+});
+const publishAction = workspaceActionOf(publishingPublish, {
+  label: "Publish now",
 });
 
 const publishableEntities = defineEntityCatalog({
   id: "publishable-entities",
   label: "Publishable entities",
 });
-
-type TargetAction<TType extends string> = ReturnType<
-  typeof publishingTargetSchema.extend<{ type: z.ZodLiteral<TType> }>
->;
-
-type StudioPublishingActionSchema = z.ZodDiscriminatedUnion<
-  [
-    TargetAction<"queue">,
-    TargetAction<"remove">,
-    TargetAction<"retry">,
-    ReturnType<
-      typeof reorderInputSchema.extend<{ type: z.ZodLiteral<"reorder"> }>
-    >,
-    ReturnType<
-      typeof publishingTargetSchema.extend<{
-        type: z.ZodLiteral<"publish">;
-        confirmation: z.ZodOptional<StudioPublishConfirmationSchema>;
-      }>
-    >,
-  ]
->;
-
-export const studioPublishingActionSchema: StudioPublishingActionSchema =
-  z.discriminatedUnion("type", [
-    publishingTargetSchema.extend({ type: z.literal("queue") }),
-    publishingTargetSchema.extend({ type: z.literal("remove") }),
-    publishingTargetSchema.extend({ type: z.literal("retry") }),
-    reorderInputSchema.extend({ type: z.literal("reorder") }),
-    publishingTargetSchema.extend({
-      type: z.literal("publish"),
-      confirmation: studioPublishConfirmationSchema.optional(),
-    }),
-  ]);
-
-export type StudioPublishingAction = z.output<
-  typeof studioPublishingActionSchema
->;
 
 export interface RegisterStudioWorkspaceDeps {
   providerRegistry: ProviderRegistry;
@@ -171,7 +256,7 @@ export interface RegisterStudioWorkspaceDeps {
 
 function toToolContext(caller: OperatorCaller): ToolContext {
   return {
-    interfaceType: "studio",
+    interfaceType: caller.conversation?.interfaceType ?? "studio",
     actor: caller.ref,
     userPermissionLevel: caller.permission,
   };
@@ -206,7 +291,10 @@ async function requirePublicationEntity(
   deps: RegisterStudioWorkspaceDeps,
   input: StudioPublishingTarget,
   caller: OperatorCaller,
-): Promise<{ metadata: Record<string, unknown> }> {
+): Promise<{
+  metadata: Record<string, unknown>;
+  visibility: ContentVisibility;
+}> {
   // A refusal reaches the operator by its code and public message.
   if (!deps.providerRegistry.has(input.entityType)) {
     throw new SdkError("not_found", {
@@ -226,6 +314,13 @@ async function requirePublicationEntity(
   return entity;
 }
 
+function requirePublic(visibility: ContentVisibility): void {
+  if (visibility !== "public")
+    throw new SdkError("conflict", {
+      publicMessage: publicationAccessMessage(visibility),
+    });
+}
+
 /**
  * Publish an entry at a chosen time, queuing a draft first; without a time
  * it goes back to publishing in its turn.
@@ -243,8 +338,9 @@ async function scheduleEntry(
     "publish",
     toolContext,
   );
+  requirePublic(entity.visibility);
   const status = entity.metadata["status"];
-  if (status !== "draft" && status !== "queued")
+  if (status !== "queued" && !(input.at && status === "draft"))
     throw new SdkError("conflict", {
       publicMessage: "Only drafts and queued entries can be scheduled",
     });
@@ -278,7 +374,8 @@ async function mutateQueue(
     toolContext,
   );
   // The shell has already held queue, remove and retry to the lifecycle.
-  if (action === "queue") {
+  if (action === "queue" || action === "retry") {
+    requirePublic(entity.visibility);
     await deps.publicationQueueService.enqueue(
       input.entityType,
       input.entityId,
@@ -288,14 +385,6 @@ async function mutateQueue(
   }
   if (action === "remove") {
     await deps.publicationQueueService.remove(input.entityType, input.entityId);
-    return { success: true };
-  }
-  if (action === "retry") {
-    await deps.publicationQueueService.enqueue(
-      input.entityType,
-      input.entityId,
-      { ...toolContext, authorization: "user" },
-    );
     return { success: true };
   }
   if (entity.metadata["status"] !== "queued" || input.position === undefined) {
@@ -321,12 +410,13 @@ async function preparePublish(
   input: StudioPublishingTarget,
   caller: OperatorCaller,
 ): Promise<{ summary: string; revision: string }> {
-  await requirePublicationEntity(context, deps, input, caller);
+  const entity = await requirePublicationEntity(context, deps, input, caller);
   context.permissions.assertEntityActionAllowed(
     input.entityType,
     "publish",
     toToolContext(caller),
   );
+  requirePublic(entity.visibility);
   const candidate = await deps.publishExecutor.resolveCandidate({
     entityType: input.entityType,
     id: input.entityId,
@@ -338,8 +428,12 @@ async function preparePublish(
     typeof candidate.entity.metadata["title"] === "string"
       ? candidate.entity.metadata["title"]
       : candidate.entity.id;
+  const destination = deps.providerRegistry.get(input.entityType).name;
   return {
-    summary: `Publish "${label}" to its registered public provider?`,
+    summary:
+      destination === "internal"
+        ? `Mark "${label}" as published in this Brain? If you have a website, check Site to see when the change goes live.`
+        : `Publish "${label}" publicly via ${destinationLabel(destination)} now?`,
     revision: candidate.entity.contentHash,
   };
 }
@@ -349,7 +443,7 @@ async function publishNow(
   deps: RegisterStudioWorkspaceDeps,
   input: StudioPublishingTarget,
   caller: OperatorCaller,
-): Promise<z.output<typeof publishOutputSchema>> {
+): Promise<PublishResult> {
   await preparePublish(context, deps, input, caller);
   const result = await deps.publishExecutor.publish({
     entityType: input.entityType,
@@ -376,6 +470,10 @@ interface PublishingTargetLink {
   readonly id: string;
 }
 
+function destinationLabel(destination: string): string {
+  return destination === "internal" ? "This Brain" : destination;
+}
+
 function targetLink(
   entityType: string,
   entityId: string,
@@ -390,34 +488,9 @@ const publishingWorkspace = defineStudioWorkspace({
   permission: "trusted",
   section: "publish",
   entityCatalog: publishableEntities,
-  // A post's way out: Studio draws it on the entry, and the shell refuses
-  // a step its status does not allow before the action runs.
-  lifecycle: {
-    initial: "draft",
-    states: [
-      { id: "draft", label: "Draft" },
-      { id: "queued", label: "Queued", tone: "warn" },
-      { id: "published", label: "Published", tone: "good" },
-      { id: "failed", label: "Failed", tone: "error", aside: true },
-    ],
-    steps: [
-      { action: "queue", label: "Add to queue", from: ["draft"], to: "queued" },
-      {
-        action: "remove",
-        label: "Remove from queue",
-        from: ["queued"],
-        to: "draft",
-      },
-      { action: "retry", label: "Retry", from: ["failed"], to: "queued" },
-      {
-        action: "publish",
-        label: "Publish now",
-        from: ["draft", "queued", "failed"],
-        to: "published",
-        primary: true,
-      },
-    ],
-  },
+  lifecycle: PUBLICATION_LIFECYCLE,
+  // The agent reads and works Publishing through content-pipeline_list and _act.
+  agent: false,
   data: publicationPipelineSnapshotSchema,
   actions: [
     queueAction,
@@ -457,7 +530,7 @@ const publishingWorkspace = defineStudioWorkspace({
       input: { entityType: string; entityId: string };
       form: {
         submitLabel: string;
-        fields: { at: { label: string; control: "datetime" } };
+        fields: { at: { label: string; control: "datetime"; hint: string } };
       };
     } => ({
       action: scheduleAction,
@@ -465,7 +538,13 @@ const publishingWorkspace = defineStudioWorkspace({
       input: target(item),
       form: {
         submitLabel: "Schedule",
-        fields: { at: { label: "Publish at", control: "datetime" as const } },
+        fields: {
+          at: {
+            label: "Publish at (local time)",
+            control: "datetime",
+            hint: "Choose a time to schedule. The next queue run could be immediate.",
+          },
+        },
       },
     });
     const inTurn = data.queue.filter((item) => !item.scheduledFor);
@@ -485,42 +564,59 @@ const publishingWorkspace = defineStudioWorkspace({
           id: "drafts",
           label: "Drafts",
           empty: "No drafts.",
-          items: data.drafts.map((draft) => ({
-            id: `draft-${draft.entityType}-${draft.entityId}`,
-            title: draft.title,
-            ...(draft.missing.length > 0
-              ? { description: `Needs ${joinedWords(draft.missing)}` }
-              : {}),
-            metadata: [typeLabel(draft.entityType)],
-            link: targetLink(draft.entityType, draft.entityId),
-            actions: [
-              {
-                action: queueAction,
-                label: "Queue",
-                input: target(draft),
-                dropTarget: "queued",
-                disabled: draft.missing.length > 0,
-              },
-            ],
-          })),
+          items: data.drafts.map((draft) => {
+            const reason = [
+              draft.blocked,
+              draft.missing.length
+                ? `Needs ${joinedWords(draft.missing)}`
+                : undefined,
+            ]
+              .filter(Boolean)
+              .join(" ");
+            return {
+              id: `draft-${draft.entityType}-${draft.entityId}`,
+              title: draft.title,
+              ...(reason
+                ? { description: reason }
+                : { actionsLabel: "Schedule or queue" }),
+              metadata: [
+                typeLabel(draft.entityType),
+                destinationLabel(draft.destination),
+              ],
+              link: targetLink(draft.entityType, draft.entityId),
+              actions: reason
+                ? []
+                : [
+                    scheduleItem(draft, "Schedule…"),
+                    {
+                      action: queueAction,
+                      label: "Queue for next run",
+                      input: target(draft),
+                      dropTarget: "queued",
+                    },
+                  ],
+            };
+          }),
         },
         {
           id: "queued",
           label: "Queued",
           empty: "Nothing is queued.",
           items: inTurn.map((item) => {
-            const destinationCount = inTurn.filter(
+            const destination = inTurn.filter(
               (candidate) => candidate.entityType === item.entityType,
-            ).length;
+            );
+            const position = destination.indexOf(item) + 1;
             return {
               id: `queue-${item.entityType}-${item.position}`,
               title: item.title,
               metadata: [
                 typeLabel(item.entityType),
-                item.destination,
-                `Position ${item.position}`,
+                destinationLabel(item.destination),
+                `Position ${position}`,
               ],
               link: targetLink(item.entityType, item.entityId),
+              ...(item.blocked && { description: item.blocked }),
               actionsLabel: "Queue options",
               actions: [
                 {
@@ -528,17 +624,17 @@ const publishingWorkspace = defineStudioWorkspace({
                   label: "Move up",
                   input: {
                     ...target(item),
-                    position: Math.max(1, item.position - 1),
+                    position: Math.max(1, position - 1),
                   },
-                  disabled: item.position <= 1,
+                  disabled: position <= 1,
                 },
                 {
                   action: reorderAction,
                   label: "Move down",
-                  input: { ...target(item), position: item.position + 1 },
-                  disabled: item.position >= destinationCount,
+                  input: { ...target(item), position: position + 1 },
+                  disabled: position >= destination.length,
                 },
-                scheduleItem(item, "Schedule…"),
+                ...(!item.blocked ? [scheduleItem(item, "Schedule…")] : []),
                 {
                   action: removeAction,
                   label: "Back to drafts",
@@ -559,18 +655,23 @@ const publishingWorkspace = defineStudioWorkspace({
             // The instant last, so the reader sees it in their own time.
             metadata: [
               typeLabel(item.entityType),
-              item.destination,
-              `Publishes ${item.scheduledFor ?? ""}`,
+              destinationLabel(item.destination),
+              item.scheduledFor ?? "",
             ],
             link: targetLink(item.entityType, item.entityId),
+            ...(item.blocked && { description: item.blocked }),
             actionsLabel: "Schedule options",
             actions: [
-              scheduleItem(item, "Change time"),
-              {
-                action: unscheduleAction,
-                label: "Publish in turn",
-                input: target(item),
-              },
+              ...(item.blocked
+                ? []
+                : [
+                    scheduleItem(item, "Change time"),
+                    {
+                      action: unscheduleAction,
+                      label: "Queue for next run",
+                      input: target(item),
+                    },
+                  ]),
               {
                 action: removeAction,
                 label: "Back to drafts",
@@ -588,7 +689,7 @@ const publishingWorkspace = defineStudioWorkspace({
             title: entry.title,
             metadata: [
               typeLabel(entry.entityType),
-              entry.destination,
+              destinationLabel(entry.destination),
               ...(entry.publishedAt ? [shortDate(entry.publishedAt)] : []),
             ],
             link: targetLink(entry.entityType, entry.entityId),
@@ -602,20 +703,22 @@ const publishingWorkspace = defineStudioWorkspace({
           items: data.failures.map((failure) => ({
             id: `failure-${failure.entityType}-${failure.entityId}`,
             title: failure.title,
-            description: failure.error,
+            description: failure.blocked ?? failure.error,
             metadata: [
               typeLabel(failure.entityType),
               `Retries: ${failure.retryCount}`,
             ],
             tone: "error",
             link: targetLink(failure.entityType, failure.entityId),
-            actions: [
-              {
-                action: retryAction,
-                input: target(failure),
-                dropTarget: "queued",
-              },
-            ],
+            actions: failure.blocked
+              ? []
+              : [
+                  {
+                    action: retryAction,
+                    input: target(failure),
+                    dropTarget: "queued",
+                  },
+                ],
           })),
         },
       ],
@@ -661,11 +764,98 @@ const publishingWorkspace = defineStudioWorkspace({
   },
 });
 
+function signedIn(caller: OperatorCaller | null): OperatorCaller {
+  if (!caller)
+    throw new SdkError("permission_denied", {
+      publicMessage: "Publishing requires authentication",
+    });
+  return caller;
+}
+
+type TargetInput = z.output<PublishingTargetSchema>;
+
+/** What Studio's buttons and the agent's act tool run, one place for both. */
+export interface PublishingHandlers {
+  list(
+    caller: OperatorCaller | null,
+    input: z.output<ListInputSchema>,
+  ): Promise<PublicationPipelineSnapshot>;
+  queue(caller: OperatorCaller | null, input: TargetInput): Promise<Success>;
+  remove(caller: OperatorCaller | null, input: TargetInput): Promise<Success>;
+  retry(caller: OperatorCaller | null, input: TargetInput): Promise<Success>;
+  reorder(
+    caller: OperatorCaller | null,
+    input: z.output<typeof reorderInputSchema>,
+  ): Promise<Success>;
+  schedule(
+    caller: OperatorCaller | null,
+    input: z.output<typeof scheduleInputSchema>,
+  ): Promise<Success>;
+  unschedule(
+    caller: OperatorCaller | null,
+    input: TargetInput,
+  ): Promise<Success>;
+  publish(
+    caller: OperatorCaller | null,
+    input: TargetInput,
+  ): Promise<PublishResult>;
+  preparePublish(
+    caller: OperatorCaller | null,
+    input: TargetInput,
+  ): Promise<{ summary: string; revision: string }>;
+}
+type Success = z.output<SuccessSchema>;
+
+export function createPublishingHandlers(
+  context: PipelineContext,
+  deps: RegisterStudioWorkspaceDeps,
+): PublishingHandlers {
+  return {
+    list: (caller, input): Promise<PublicationPipelineSnapshot> => {
+      const signed = signedIn(caller);
+      const types = getWorkspaceEntityTypes(
+        context,
+        deps.providerRegistry,
+        signed,
+      );
+      return getPublicationPipelineSnapshot(
+        context,
+        deps.providerRegistry,
+        deps.queueManager,
+        deps.retryTracker,
+        {
+          visibilityScope: permissionToVisibilityScope(signed.permission),
+          entityTypes: input.entityType
+            ? types.filter((type) => type === input.entityType)
+            : types,
+        },
+      );
+    },
+    queue: (caller, input) =>
+      mutateQueue(context, deps, "queue", input, signedIn(caller)),
+    remove: (caller, input) =>
+      mutateQueue(context, deps, "remove", input, signedIn(caller)),
+    retry: (caller, input) =>
+      mutateQueue(context, deps, "retry", input, signedIn(caller)),
+    reorder: (caller, input) =>
+      mutateQueue(context, deps, "reorder", input, signedIn(caller)),
+    schedule: (caller, input) =>
+      scheduleEntry(context, deps, input, signedIn(caller)),
+    unschedule: (caller, input) =>
+      scheduleEntry(context, deps, input, signedIn(caller)),
+    publish: (caller, input) =>
+      publishNow(context, deps, input, signedIn(caller)),
+    preparePublish: (caller, input) =>
+      preparePublish(context, deps, input, signedIn(caller)),
+  };
+}
+
 /** Register Publishing when Studio is present; absence is intentionally a no-op. */
 export async function registerStudioWorkspace(
   studio: ServiceStudio,
   context: PipelineContext,
   deps: RegisterStudioWorkspaceDeps,
+  handlers: PublishingHandlers = createPublishingHandlers(context, deps),
 ): Promise<string | undefined> {
   if (!studio.isAvailable()) return undefined;
   const registration = studio.source({
@@ -680,60 +870,30 @@ export async function registerStudioWorkspace(
           caller
             ? getWorkspaceEntityTypes(context, deps.providerRegistry, caller)
             : [],
-        load: ({ caller }) => {
-          if (!caller) throw new Error("Publishing requires authentication");
-          return getPublicationPipelineSnapshot(
-            context,
-            deps.providerRegistry,
-            deps.queueManager,
-            deps.retryTracker,
-            {
-              visibilityScope: permissionToVisibilityScope(caller.permission),
-              entityTypes: getWorkspaceEntityTypes(
-                context,
-                deps.providerRegistry,
-                caller,
-              ),
-            },
-          );
-        },
+        load: ({ caller }) => handlers.list(caller, {}),
         actions: [
-          queueAction.bind(bindingContext, ({ input, caller }) => {
-            if (!caller) throw new Error("Publishing requires authentication");
-            return mutateQueue(context, deps, "queue", input, caller);
-          }),
-          removeAction.bind(bindingContext, ({ input, caller }) => {
-            if (!caller) throw new Error("Publishing requires authentication");
-            return mutateQueue(context, deps, "remove", input, caller);
-          }),
-          retryAction.bind(bindingContext, ({ input, caller }) => {
-            if (!caller) throw new Error("Publishing requires authentication");
-            return mutateQueue(context, deps, "retry", input, caller);
-          }),
-          reorderAction.bind(bindingContext, ({ input, caller }) => {
-            if (!caller) throw new Error("Publishing requires authentication");
-            return mutateQueue(context, deps, "reorder", input, caller);
-          }),
-          scheduleAction.bind(bindingContext, ({ input, caller }) => {
-            if (!caller) throw new Error("Publishing requires authentication");
-            return scheduleEntry(context, deps, input, caller);
-          }),
-          unscheduleAction.bind(bindingContext, ({ input, caller }) => {
-            if (!caller) throw new Error("Publishing requires authentication");
-            return scheduleEntry(context, deps, input, caller);
-          }),
+          queueAction.bind(bindingContext, ({ input, caller }) =>
+            handlers.queue(caller, input),
+          ),
+          removeAction.bind(bindingContext, ({ input, caller }) =>
+            handlers.remove(caller, input),
+          ),
+          retryAction.bind(bindingContext, ({ input, caller }) =>
+            handlers.retry(caller, input),
+          ),
+          reorderAction.bind(bindingContext, ({ input, caller }) =>
+            handlers.reorder(caller, input),
+          ),
+          scheduleAction.bind(bindingContext, ({ input, caller }) =>
+            handlers.schedule(caller, input),
+          ),
+          unscheduleAction.bind(bindingContext, ({ input, caller }) =>
+            handlers.unschedule(caller, input),
+          ),
           publishAction.bind(
             bindingContext,
-            ({ input, caller }) => {
-              if (!caller)
-                throw new Error("Publishing requires authentication");
-              return publishNow(context, deps, input, caller);
-            },
-            ({ input, caller }) => {
-              if (!caller)
-                throw new Error("Publishing requires authentication");
-              return preparePublish(context, deps, input, caller);
-            },
+            ({ input, caller }) => handlers.publish(caller, input),
+            ({ input, caller }) => handlers.preparePublish(caller, input),
           ),
         ],
       }),
@@ -751,6 +911,7 @@ async function toAbsoluteQueuePosition(
 ): Promise<number> {
   const viewEntries = [];
   for (const entry of await queueManager.list(entityType)) {
+    if (entry.publishAt) continue; // Scheduled has its own column, not a queue slot.
     const entity = await context.entityService.getEntity({
       entityType,
       id: entry.entityId,
@@ -764,7 +925,6 @@ async function toAbsoluteQueuePosition(
   return viewEntries[clamped - 1]?.position ?? viewPosition;
 }
 
-/** "social-post" reads as "Social post". */
 /** "excerpt and author" */
 function joinedWords(words: readonly string[]): string {
   return words.length <= 1
@@ -850,7 +1010,11 @@ function calendarList(
       id: `calendar-${item.entityType}-${item.entityId}`,
       title: item.title,
       // The instant last, so the reader sees it in their own time.
-      metadata: [typeLabel(item.entityType), item.destination, at],
+      metadata: [
+        typeLabel(item.entityType),
+        destinationLabel(item.destination),
+        at,
+      ],
       badges: [
         { label: state, tone: state === "Published" ? "good" : "neutral" },
       ],

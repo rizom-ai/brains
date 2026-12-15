@@ -166,7 +166,7 @@ When `directory-sync` is active, files in `brain-data/` are imported into the en
 Typical workflow:
 
 1. edit markdown under `brain-data/`
-2. keep the brain running so file watching can import changes, or run `brain sync` (the `directory_sync` tool)
+2. keep the brain running so file watching can import changes, or ask the agent to sync (`directory-sync_act`), or use **Sync now** in Studio
 3. commit content changes if `brain-data/` is backed by git
 
 If `directory-sync.git` is configured, the content directory can sync with a remote content repository:

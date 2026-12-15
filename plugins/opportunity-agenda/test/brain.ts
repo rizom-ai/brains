@@ -8,11 +8,13 @@ import { baseEntitySchema } from "@brains/entity-service";
 import {
   type StudioWorkspaceActor,
   type StudioWorkspaceRegistration,
+  type Tool,
 } from "@brains/plugins";
 import {
   createMockShell,
   createServicePluginContext,
   recordStudioWorkspaces,
+  registerAll,
 } from "@brains/plugins/test";
 import { createSilentLogger, createTestDirectory } from "@brains/test-utils";
 import {
@@ -21,7 +23,10 @@ import {
   type OpportunityMetadataInput,
 } from "@brains/opportunity-pipeline";
 import { registerOpportunityAgenda } from "../src/agenda-workspace";
-import { agendaContextFor } from "./agenda-plugins";
+import {
+  agendaContextFor,
+  createOpportunityAgendaPlugins,
+} from "./agenda-plugins";
 
 export const NOW: Date = new Date("2026-12-11T12:00:00.000Z");
 
@@ -62,6 +67,8 @@ export interface Mail {
 export interface Brain {
   service: EntityService;
   registration: StudioWorkspaceRegistration;
+  /** The agenda's agent tools, as the installed plugin registers them. */
+  tools(): Promise<{ list: Tool; act: Tool }>;
   close(): Promise<void>;
 }
 
@@ -142,6 +149,22 @@ export async function brain(
   return {
     service,
     registration,
+    tools: async (): Promise<{ list: Tool; act: Tool }> => {
+      const capabilities = await registerAll(
+        shell,
+        createOpportunityAgendaPlugins(),
+      );
+      const offered = capabilities.flatMap((entry) => entry.tools);
+      const named = (name: string): Tool => {
+        const tool = offered.find((entry) => entry.name === name);
+        if (!tool) throw new Error(`No ${name}`);
+        return tool;
+      };
+      return {
+        list: named("opportunity-agenda_list"),
+        act: named("opportunity-agenda_act"),
+      };
+    },
     close: async (): Promise<void> => {
       service.close();
       await directory.cleanup();

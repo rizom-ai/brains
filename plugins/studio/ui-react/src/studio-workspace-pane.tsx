@@ -6,7 +6,13 @@ import {
   OperatorQuerySwitch,
   type OperatorOpenDetail,
 } from "@brains/operator-view-react";
-import { useEffect, useState, type ReactElement } from "react";
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactElement,
+} from "react";
+import { useNoteDrafts } from "./studio-note-drafts";
 import { workspaceClassName } from "./studio-workspace.styles";
 import { StudioStatus } from "./studio-status";
 import { STUDIO_OPERATOR_COMPONENTS } from "./app-controls";
@@ -30,6 +36,25 @@ export function StudioWorkspacePane(
     onWorkspaceQueryChange,
   } = props;
   const { declarativeHead } = props.model;
+  const notes = useNoteDrafts();
+  const cards = useSyncExternalStore(
+    notes.subscribe,
+    notes.readCards,
+    notes.readCards,
+  );
+  const cardId = (
+    action: Parameters<typeof performDeclarativeAction>[0],
+  ): string | undefined => {
+    const input = action.input;
+    return activeWorkspaceId === "action-board:board" &&
+      action.actionId === "note" &&
+      input &&
+      typeof input === "object" &&
+      "id" in input &&
+      typeof input["id"] === "string"
+      ? input["id"]
+      : undefined;
+  };
   // An open item (an inbox message, a board card) is a screen of its own on a
   // phone: the top bar leads back to the list it opened from.
   const [detail, setDetail] = useState<OperatorOpenDetail | null>(null);
@@ -107,12 +132,38 @@ export function StudioWorkspacePane(
       <OperatorViewRenderer
         key={activeWorkspaceId}
         data={declarativeWorkspaceData}
-        components={STUDIO_OPERATOR_COMPONENTS}
+        components={{
+          ...STUDIO_OPERATOR_COMPONENTS,
+          textDraft: (action, field) => {
+            const id = cardId(action);
+            return id && field === "text"
+              ? {
+                  value: cards.get(id) ?? "",
+                  change: (text) => notes.updateCard(id, text),
+                }
+              : undefined;
+          },
+        }}
         renderHead={false}
         onDetailChange={setDetail}
         onOpenEntity={openWorkspaceEntity}
         onLaunch={openWorkspaceLaunch}
-        onAction={performDeclarativeAction}
+        onAction={async (action) => {
+          const id = cardId(action);
+          const submitted = id && cards.get(id);
+          const result = await performDeclarativeAction(action);
+          // Board returns an empty outcome on success; a status explains why
+          // the card could not be updated and the author needs to try again.
+          if (
+            id &&
+            submitted &&
+            result &&
+            typeof result === "object" &&
+            !("status" in result)
+          )
+            notes.savedCard(id, submitted);
+          return result;
+        }}
         query={workspaceQuery}
         {...(activeWorkspaceId
           ? {

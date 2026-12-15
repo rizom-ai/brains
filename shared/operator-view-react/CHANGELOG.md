@@ -1,5 +1,54 @@
 # @brains/operator-view-react
 
+## 0.2.0-alpha.1035
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1035
+  - @brains/app-ui-react@0.2.0-alpha.1035
+
+## 0.2.0-alpha.1034
+
+### Patch Changes
+
+- [#1512](https://github.com/rizom-ai/brains/pull/1512) [`6f089a5`](https://github.com/rizom-ai/brains/commit/6f089a5b1d833ab86913bdb33e2db8138f839797) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep unfinished Home and Board notes in the current tab, including the Home audience. Ask opens an editable question in Chat without replacing earlier drafts. Short screens keep conversation history readable, editor errors reveal the correct field, and Back closes the phone picker first.
+- Updated dependencies [[`6f089a5`](https://github.com/rizom-ai/brains/commit/6f089a5b1d833ab86913bdb33e2db8138f839797)]:
+  - @brains/app-ui-react@0.2.0-alpha.1034
+  - @brains/sdk@0.2.0-alpha.1034
+
+## 0.2.0-alpha.1033
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1033
+  - @brains/app-ui-react@0.2.0-alpha.1033
+
+## 0.2.0-alpha.1032
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1032
+  - @brains/app-ui-react@0.2.0-alpha.1032
+
+## 0.2.0-alpha.1031
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1031
+  - @brains/app-ui-react@0.2.0-alpha.1031
+
+## 0.2.0-alpha.1030
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1030
+  - @brains/app-ui-react@0.2.0-alpha.1030
+
 ## 0.2.0-alpha.1029
 
 ### Patch Changes

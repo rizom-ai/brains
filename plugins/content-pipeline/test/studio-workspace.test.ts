@@ -160,6 +160,8 @@ describe("content-pipeline Studio workspace registration", () => {
     const registration = studio.registered.at(-1);
     if (!registration) throw Error("Workspace was not registered");
     const workspace = await registration.dataProvider(adminActor);
+    expect(JSON.stringify(workspace)).not.toContain('"actionId":"queue"');
+    expect(JSON.stringify(workspace)).not.toContain('"actionId":"schedule"');
     expect(workspace).toMatchObject({
       view: {
         blocks: [
@@ -172,13 +174,6 @@ describe("content-pipeline Studio workspace registration", () => {
                   {
                     title: "Unready",
                     description: "Needs excerpt",
-                    actions: [
-                      {
-                        actionId: "queue",
-                        dropTarget: "queued",
-                        disabled: true,
-                      },
-                    ],
                   },
                 ],
               },
@@ -387,6 +382,7 @@ describe("content-pipeline Studio workspace registration", () => {
       new FixtureAdapter(),
     );
     const fixtureEntities: Array<readonly [string, "draft" | "failed"]> = [
+      ["timed", "draft"],
       ["first", "draft"],
       ["second", "draft"],
       ["failed", "failed"],
@@ -435,6 +431,17 @@ describe("content-pipeline Studio workspace registration", () => {
 
     await act?.(
       {
+        actionId: "schedule",
+        input: {
+          entityType: "social-post",
+          entityId: "timed",
+          at: "2999-01-01T09:00:00.000Z",
+        },
+      },
+      actor,
+    );
+    await act?.(
+      {
         actionId: "queue",
         input: { entityType: "social-post", entityId: "first" },
       },
@@ -460,7 +467,17 @@ describe("content-pipeline Studio workspace registration", () => {
     );
     expect(
       (await queue.list("social-post")).map((item) => item.entityId),
-    ).toEqual(["second", "first"]);
+    ).toEqual(["timed", "second", "first"]);
+    const mixed = JSON.stringify(await registration?.dataProvider(actor));
+    expect(mixed).toContain("Position 1");
+    expect(mixed).not.toContain("Position 3");
+    await act?.(
+      {
+        actionId: "remove",
+        input: { entityType: "social-post", entityId: "timed" },
+      },
+      actor,
+    );
 
     await act?.(
       {
@@ -626,6 +643,34 @@ describe("content-pipeline Studio workspace registration", () => {
     const trustedSerialized = JSON.stringify(trustedWorkspace);
     expect(trustedSerialized).toContain("shared-queued");
     expect(trustedSerialized).not.toContain("restricted-queued");
+    expect(trustedSerialized).toContain(
+      "Shared. Only public entries can be published.",
+    );
+    expect(trustedSerialized).not.toContain("Schedule or queue");
+    for (const actionId of ["queue", "schedule"]) {
+      const failure = await registration
+        .actionHandler(
+          {
+            actionId,
+            input: {
+              entityType: "social-post",
+              entityId: "shared-draft",
+              ...(actionId === "schedule"
+                ? { at: "2999-01-01T09:00:00.000Z" }
+                : {}),
+            },
+          },
+          adminActor,
+        )
+        .then(
+          () => null,
+          (error: unknown) => toSdkError(error).toJSON(),
+        );
+      expect(failure).toMatchObject({
+        code: "conflict",
+        message: expect.stringContaining("Review visibility"),
+      });
+    }
     expect(
       await registration.actionHandler(
         {
@@ -717,6 +762,7 @@ describe("content-pipeline Studio workspace registration", () => {
       ),
     );
     expect(first.summary).toContain("Draft post");
+    expect(first.summary).toContain("publicly via linkedin");
 
     const entity = await context.entityService.getEntity({
       entityType: "social-post",
@@ -850,6 +896,12 @@ describe("publishing at a chosen time", () => {
     const act = registration?.actionHandler;
     const target = { entityType: "social-post", entityId: "first" };
 
+    const drafts = JSON.stringify(await registration?.dataProvider(adminActor));
+    expect(drafts).toContain('"actionsLabel":"Schedule or queue"');
+    expect(drafts).toContain('"actionId":"schedule"');
+    expect(drafts).toContain('"label":"Queue for next run"');
+    expect(await queue.list("social-post")).toEqual([]);
+
     // A time already gone is refused, in words the operator reads.
     const refused = await Promise.resolve(
       act?.(
@@ -880,7 +932,8 @@ describe("publishing at a chosen time", () => {
     );
     const board = JSON.stringify(await registration?.dataProvider(adminActor));
     expect(board).toContain('"id":"scheduled","label":"Scheduled"');
-    expect(board).toContain("Publishes 2999-01-01T09:00:00.000Z");
+    expect(board).toContain('"2999-01-01T09:00:00.000Z"');
+    expect(board).not.toContain("Publishes 2999");
     expect(board).toContain('"control":"datetime"');
 
     // The calendar reads what is scheduled and what went out, in time order.

@@ -193,25 +193,24 @@ describe("public authoring Phase 4 packed site contract", () => {
         "debug",
       );
       const settledBuilds = buildSettlementCount(runtime);
-      let request: string;
       try {
-        request = combinedOutput(
-          await runCommand(
-            [
-              "bun",
-              "run",
-              "brain",
-              "build",
-              "--environment",
-              "preview",
-              "--remote",
-              "http://127.0.0.1:8085",
-              "--token",
-              remoteToken,
-            ],
-            consumerDirectory,
-            { env: runtimeEnv, timeoutMs: 90_000 },
-          ),
+        await runCommand(
+          [
+            "bun",
+            "run",
+            "brain",
+            "site-builder_act",
+            "--action",
+            "build-preview",
+            "--items",
+            "[{}]",
+            "--remote",
+            "http://127.0.0.1:8085",
+            "--token",
+            remoteToken,
+          ],
+          consumerDirectory,
+          { env: runtimeEnv, timeoutMs: 90_000 },
         );
       } catch (error) {
         throw new Error(
@@ -219,7 +218,6 @@ describe("public authoring Phase 4 packed site contract", () => {
           { cause: error },
         );
       }
-      expect(request).toContain("Site build requested for preview");
       await waitForAdditionalBuildSettlement(runtime, settledBuilds);
 
       const outputDirectory = join(consumerDirectory, "dist", "site-preview");

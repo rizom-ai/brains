@@ -16,6 +16,7 @@ import {
 import type { AnyEntityDefinition } from "../entity/entity-definition-contract";
 import type { AnyAccountSettingsDefinition } from "../operator/account-settings-definition-contract";
 import { meetsPermission } from "../operator/contract-assertions";
+import { lifecycleStepRefusal } from "../operator/entity-lifecycle";
 import type { PreparedConfirmationStore } from "../operator/prepared-confirmation-store";
 import type { WorkspaceActionContext } from "../operator/workspace-action-definition-contract";
 
@@ -63,6 +64,12 @@ export interface ActToolHost<
     toolContext: ToolContext,
     signal: AbortSignal,
   ): Promise<ActionRunContext<C, S, A, O>>;
+  /** An entry as the caller sees it, for the lifecycle step an action takes. */
+  entryOf(
+    toolContext: ToolContext,
+    entityType: string,
+    id: string,
+  ): Promise<{ readonly metadata: Record<string, unknown> } | null>;
   /** Runs `work` as the call it serves, as every tool of the plugin does. */
   runAs<T>(toolContext: ToolContext, work: () => Promise<T>): Promise<T>;
   readonly logger: { debug(message: string, data?: unknown): void };
@@ -120,7 +127,7 @@ export function createActTool<
       );
       try {
         if (signal.aborted) throw new SdkError("cancelled");
-        const call = parseCall(rawInput, byName, toolContext);
+        const call = parseCall(rawInput, byName, toolContext, host);
         return await host.runAs(toolContext, async () => {
           const context = await host.contextFor(toolContext, signal);
           return call.confirmationToken === undefined
@@ -165,6 +172,8 @@ interface ActCall<
   readonly sent: z.output<typeof jsonItemsSchema>;
   readonly callerId: string;
   readonly confirmationToken: string | undefined;
+  /** Refuses an item whose entry's lifecycle state does not allow the step. */
+  readonly checkStep: (input: ActionItem) => Promise<void>;
 }
 
 /**
@@ -180,6 +189,7 @@ function parseCall<
   rawInput: unknown,
   byName: ReadonlyMap<string, Bound<C, S, A, O>>,
   toolContext: ToolContext,
+  host: Pick<ActToolHost<C, S, A, O>, "entryOf">,
 ): ActCall<C, S, A, O> {
   const envelope = z
     .object({
@@ -233,6 +243,21 @@ function parseCall<
     sent: sent.data,
     callerId: actorRefKey(toolContext.actor),
     confirmationToken: envelope.data.confirmationToken,
+    checkStep: async (input): Promise<void> => {
+      const { lifecycle } = definition;
+      if (!lifecycle) return;
+      const refusal = await lifecycleStepRefusal(
+        lifecycle,
+        definition.name,
+        input,
+        (entityType, id) => host.entryOf(toolContext, entityType, id),
+      );
+      if (refusal) {
+        throw new SdkError(refusal.code, {
+          publicMessage: refusal.publicMessage,
+        });
+      }
+    },
   };
 }
 
@@ -255,7 +280,7 @@ async function propose<
   const prepared: (z.output<typeof preparedSchema> | null)[] = [];
   for (const [index, item] of call.items.entries()) {
     try {
-      prepared.push(await prepareItem(call.binding, context, item));
+      prepared.push(await prepareItem(call, context, item));
     } catch (error) {
       throw new SdkError(toSdkError(error, "handler_failed").code, {
         publicMessage: `Item ${index + 1}: ${publicMessage(error)}. Nothing ran.`,
@@ -264,6 +289,21 @@ async function propose<
     }
   }
   context.signal.throwIfAborted();
+  // One item of an action that asks nothing runs at once, as its button
+  // does in Studio; a batch, or one that confirms, asks first.
+  if (
+    call.items.length === 1 &&
+    definition.confirmation === undefined &&
+    definition.destructive !== true
+  ) {
+    return runAll(
+      call,
+      context,
+      context.signal,
+      prepared.map((entry) => entry?.revision ?? null),
+      false,
+    );
+  }
   const { token } = host.confirmations.issue({
     callerId: call.callerId,
     actionId: definition.name,
@@ -349,6 +389,22 @@ async function runConfirmed<
       publicMessage: "The confirmation is no longer current; confirm again",
     });
   }
+  return runAll(call, context, signal, revisions.data, true);
+}
+
+/** Each item in order, held to its revision: one that fails does not stop the rest. */
+async function runAll<
+  C,
+  S extends object,
+  A extends AnyAccountSettingsDefinition | undefined,
+  O extends AnyEntityDefinition,
+>(
+  call: ActCall<C, S, A, O>,
+  context: ActionRunContext<C, S, A, O>,
+  signal: AbortSignal,
+  revisions: readonly (string | null)[],
+  confirmed: boolean,
+): Promise<ToolResponse> {
   const results: ItemResult[] = [];
   for (const [index, item] of call.items.entries()) {
     const number = index + 1;
@@ -357,7 +413,7 @@ async function runConfirmed<
       continue;
     }
     results.push(
-      await runItem(call.binding, context, number, item, revisions.data[index]),
+      await runItem(call, context, number, item, revisions[index], confirmed),
     );
   }
   const count = (status: ItemResult["status"]): number =>
@@ -384,15 +440,17 @@ async function runItem<
   A extends AnyAccountSettingsDefinition | undefined,
   O extends AnyEntityDefinition,
 >(
-  binding: Bound<C, S, A, O>,
+  call: ActCall<C, S, A, O>,
   context: ActionRunContext<C, S, A, O>,
   item: number,
   input: ActionItem,
   revision: string | null | undefined,
+  confirmed: boolean,
 ): Promise<ItemResult> {
+  const { binding } = call;
   let current: z.output<typeof preparedSchema> | null;
   try {
-    current = await prepareItem(binding, context, input);
+    current = await prepareItem(call, context, input);
   } catch (error) {
     return { item, status: "skipped", message: publicMessage(error) };
   }
@@ -407,7 +465,7 @@ async function runItem<
     const raw = await getActionExecutor(binding).execute({
       ...context,
       input,
-      confirmed: true,
+      confirmed,
     });
     context.signal.throwIfAborted();
     return {
@@ -426,11 +484,13 @@ async function prepareItem<
   A extends AnyAccountSettingsDefinition | undefined,
   O extends AnyEntityDefinition,
 >(
-  binding: Bound<C, S, A, O>,
+  call: ActCall<C, S, A, O>,
   context: ActionRunContext<C, S, A, O>,
   input: ActionItem,
 ): Promise<z.output<typeof preparedSchema> | null> {
-  const prepare = getActionExecutor(binding).prepare;
+  await call.checkStep(input);
+  context.signal.throwIfAborted();
+  const prepare = getActionExecutor(call.binding).prepare;
   if (!prepare) return null;
   const prepared = preparedSchema.parse(await prepare({ ...context, input }));
   context.signal.throwIfAborted();

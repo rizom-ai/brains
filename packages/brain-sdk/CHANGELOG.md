@@ -1,5 +1,77 @@
 # @brains/sdk
 
+## 0.2.0-alpha.1035
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1035
+  - @brains/utils@0.2.0-alpha.1035
+  - @brains/entity-service@0.2.0-alpha.1035
+  - @brains/plugins@0.2.0-alpha.1035
+  - @brains/scheduler@0.2.0-alpha.1035
+  - @brains/templates@0.2.0-alpha.1035
+
+## 0.2.0-alpha.1034
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1034
+  - @brains/utils@0.2.0-alpha.1034
+  - @brains/entity-service@0.2.0-alpha.1034
+  - @brains/plugins@0.2.0-alpha.1034
+  - @brains/scheduler@0.2.0-alpha.1034
+  - @brains/templates@0.2.0-alpha.1034
+
+## 0.2.0-alpha.1033
+
+### Patch Changes
+
+- Updated dependencies [[`5507ad0`](https://github.com/rizom-ai/brains/commit/5507ad0ffbcfd06c26f6e6e428c3be6fc00882e3)]:
+  - @brains/plugins@0.2.0-alpha.1033
+  - @brains/contracts@0.2.0-alpha.1033
+  - @brains/utils@0.2.0-alpha.1033
+  - @brains/entity-service@0.2.0-alpha.1033
+  - @brains/scheduler@0.2.0-alpha.1033
+  - @brains/templates@0.2.0-alpha.1033
+
+## 0.2.0-alpha.1032
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1032
+  - @brains/utils@0.2.0-alpha.1032
+  - @brains/entity-service@0.2.0-alpha.1032
+  - @brains/plugins@0.2.0-alpha.1032
+  - @brains/scheduler@0.2.0-alpha.1032
+  - @brains/templates@0.2.0-alpha.1032
+
+## 0.2.0-alpha.1031
+
+### Patch Changes
+
+- Updated dependencies [[`33902d7`](https://github.com/rizom-ai/brains/commit/33902d7a5d79dbd4dfca7d92087719bd343195cd)]:
+  - @brains/entity-service@0.2.0-alpha.1031
+  - @brains/plugins@0.2.0-alpha.1031
+  - @brains/contracts@0.2.0-alpha.1031
+  - @brains/utils@0.2.0-alpha.1031
+  - @brains/scheduler@0.2.0-alpha.1031
+  - @brains/templates@0.2.0-alpha.1031
+
+## 0.2.0-alpha.1030
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1030
+  - @brains/utils@0.2.0-alpha.1030
+  - @brains/entity-service@0.2.0-alpha.1030
+  - @brains/plugins@0.2.0-alpha.1030
+  - @brains/scheduler@0.2.0-alpha.1030
+  - @brains/templates@0.2.0-alpha.1030
+
 ## 0.2.0-alpha.1029
 
 ### Patch Changes

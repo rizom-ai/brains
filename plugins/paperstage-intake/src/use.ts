@@ -11,6 +11,7 @@ import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime"
 import { sha256Hex } from "@brains/utils/hash";
 import { z } from "@brains/utils/zod";
 import { OUTLINES_NAMESPACE } from "./outline";
+import { keyOf } from "./state";
 import { HourlyCount, answer, visitorNetwork } from "./visitors";
 import { countWaitlist, waitlistJoins } from "./waitlist";
 
@@ -53,10 +54,12 @@ const playsSchema = z.object({
 type Plays = z.output<typeof playsSchema>;
 const atSchema = z.object({ at: z.number() });
 
-const eventSchema = z.object({
-  kind: z.enum(BROWSER_USE_KINDS),
-  path: z.string().max(512).optional(),
-});
+const eventSchema = z
+  .strictObject({
+    kind: z.enum(BROWSER_USE_KINDS),
+    path: z.string().max(512).optional(),
+  })
+  .refine(({ kind, path }) => (kind === "played") === (path !== undefined));
 
 /** The stores, shared by the process that counts and the one that reads. */
 function stores(state: Pick<IRuntimeStateNamespace, "scoped">): {
@@ -212,8 +215,6 @@ export class PaperstageUse {
     const parsed = eventSchema.safeParse(jsonOf(text));
     if (!parsed.success) return answer(400, { error: "invalid" });
     const { kind, path } = parsed.data;
-    if (kind === "played" && path === undefined)
-      return answer(400, { error: "invalid" });
     if ((await this.networks.count(network)) !== "allowed")
       return answer(429, { error: "rate-limited" });
     if (kind !== "played") {
@@ -221,7 +222,10 @@ export class PaperstageUse {
       return NOTHING();
     }
     const talk = await this.deps.talkAt(path ?? "");
-    if (talk) {
+    if (talk && keyOf(talk)) {
+      // Cached older players can still send the path of a shared link.
+      await this.count("shared-open");
+    } else if (talk) {
       await addPlay(this.stores.plays, talk);
       await this.count("played");
     }
@@ -265,27 +269,35 @@ const measureSchema: z.ZodObject<{
   label: z.ZodString;
   caption: z.ZodString;
   total: z.ZodNumber;
+  today: z.ZodNumber;
   week: z.ZodNumber;
   month: z.ZodNumber;
-  from: z.ZodEnum<{ start: "start"; now: "now" }>;
+  from: z.ZodEnum<{ start: "start"; now: "now"; milestones: "milestones" }>;
 }> = z.object({
   id: z.string(),
   label: z.string(),
   caption: z.string(),
   total: z.number().int(),
+  today: z.number().int(),
   week: z.number().int(),
   month: z.number().int(),
-  /** Counted from the brain's records ("start"), or since counting began ("now"). */
-  from: z.enum(["start", "now"]),
+  /** Record history, the original counters, or the newer page milestones. */
+  from: z.enum(["start", "now", "milestones"]),
 });
 
 export const useDataSchema: z.ZodObject<{
+  period: z.ZodOptional<
+    z.ZodEnum<{ today: "today"; week: "week"; month: "month"; total: "total" }>
+  >;
+  milestonesSince: z.ZodOptional<z.ZodString>;
   since: z.ZodNullable<z.ZodString>;
   measures: z.ZodArray<typeof measureSchema>;
   played: z.ZodArray<
     z.ZodObject<{ id: z.ZodString; title: z.ZodString; plays: z.ZodNumber }>
   >;
 }> = z.object({
+  period: z.enum(["today", "week", "month", "total"]).optional(),
+  milestonesSince: z.string().optional(),
   since: z.string().nullable(),
   measures: z.array(measureSchema),
   played: z.array(
@@ -386,15 +398,58 @@ const MEASURES: readonly (Pick<Measure, "id" | "label" | "caption"> & {
   },
   {
     id: "played",
-    label: "Talks played",
-    caption: "A talk's page opened",
+    label: "Talks opened",
+    caption: "A talk's page opened, even if no step changed",
     from: "now",
   },
 ];
 
+const MILESTONES = [
+  {
+    id: "shared-open",
+    label: "Shared links opened",
+    caption: "Excludes the creation receipt; can include author revisits",
+  },
+  {
+    id: "step-changed",
+    label: "Changed step",
+    caption: "Moved to another step on a talk page",
+  },
+  {
+    id: "edit-link",
+    label: "Edit clicked",
+    caption: "Chose an editable copy from a talk",
+  },
+  {
+    id: "editor-open",
+    label: "Editor opened",
+    caption: "New talks and copies, not updates to a saved link",
+  },
+  {
+    id: "first-change",
+    label: "First change",
+    caption: "Changed the draft, not just opened it",
+  },
+  {
+    id: "create-request",
+    label: "Link requested",
+    caption: "Submitted a changed draft to create a link",
+  },
+  {
+    id: "link-copied",
+    label: "Link copied",
+    caption: "Copy succeeded, not proof of a recipient",
+  },
+] as const satisfies readonly {
+  id: BrowserUseKind;
+  label: string;
+  caption: string;
+}[];
+
 /** A total and the last 7 and 30 UTC days, today among them. */
 interface Tally {
   total: number;
+  today: number;
   week: number;
   month: number;
 }
@@ -406,13 +461,15 @@ function windows(now: number): { week: string; month: string } {
 /** The tally of things that happened at these times. */
 function tallyTimes(times: readonly (string | number)[], now: number): Tally {
   const { week, month } = windows(now);
+  const today = dayOf(now);
   const days = times.map((at) =>
     dayOf(typeof at === "number" ? at : Date.parse(at)),
   );
   return {
+    today: days.filter((day) => day === today).length,
     total: days.length,
-    week: days.filter((day) => day >= week).length,
-    month: days.filter((day) => day >= month).length,
+    week: days.filter((day) => day >= week && day <= today).length,
+    month: days.filter((day) => day >= month && day <= today).length,
   };
 }
 
@@ -423,11 +480,17 @@ function tallyDays(
   now: number,
 ): Tally {
   const { week, month } = windows(now);
+  const today = dayOf(now);
   const sum = (from: string): number =>
     days
-      .filter(({ key }) => key >= from)
+      .filter(({ key }) => key >= from && key <= today)
       .reduce((total, { value }) => total + (value.counts[kind] ?? 0), 0);
-  return { total: sum(""), week: sum(week), month: sum(month) };
+  return {
+    total: sum(""),
+    today: sum(today),
+    week: sum(week),
+    month: sum(month),
+  };
 }
 
 /** The first claim of each talk claimed with an address. */
@@ -521,9 +584,17 @@ export async function loadUse(
     // The waitlist's own count, and when each joined for the windows.
     waitlist: { ...tallyTimes(joins, now), total: waiting.waiting },
   };
+  const milestonesSince = days
+    .filter(({ value }) => MILESTONES.some(({ id }) => value.counts[id]))
+    .map(({ key }) => key)
+    .sort()[0];
   return {
+    ...(milestonesSince ? { milestonesSince } : {}),
     since: since ? new Date(since.at).toISOString() : null,
-    measures: MEASURES.map((measure) => ({
+    measures: [
+      ...MEASURES,
+      ...MILESTONES.map((row) => ({ ...row, from: "milestones" as const })),
+    ].map((measure) => ({
       ...measure,
       ...(fromRecords[measure.id] ?? tallyDays(days, measure.id, now)),
     })),

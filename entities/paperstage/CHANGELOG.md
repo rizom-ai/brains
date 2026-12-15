@@ -1,5 +1,77 @@
 # @brains/storyfold
 
+## 0.2.0-alpha.1035
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1035
+  - @rizom/brain-ui@0.2.0-alpha.1035
+  - @brains/contracts@0.2.0-alpha.1035
+  - @brains/image@0.2.0-alpha.1035
+  - @brains/media-page-composer@0.2.0-alpha.1035
+  - @brains/paperstage-format@0.2.0-alpha.1035
+
+## 0.2.0-alpha.1034
+
+### Patch Changes
+
+- Updated dependencies [[`123eb53`](https://github.com/rizom-ai/brains/commit/123eb53f294e7e5d67f8dac66f7536ed0717a991)]:
+  - @brains/paperstage-format@0.2.0-alpha.1034
+  - @rizom/brain-ui@0.2.0-alpha.1034
+  - @brains/sdk@0.2.0-alpha.1034
+  - @brains/contracts@0.2.0-alpha.1034
+  - @brains/image@0.2.0-alpha.1034
+  - @brains/media-page-composer@0.2.0-alpha.1034
+
+## 0.2.0-alpha.1033
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1033
+  - @brains/image@0.2.0-alpha.1033
+  - @brains/media-page-composer@0.2.0-alpha.1033
+  - @rizom/brain-ui@0.2.0-alpha.1033
+  - @brains/contracts@0.2.0-alpha.1033
+  - @brains/paperstage-format@0.2.0-alpha.1033
+
+## 0.2.0-alpha.1032
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1032
+  - @rizom/brain-ui@0.2.0-alpha.1032
+  - @brains/contracts@0.2.0-alpha.1032
+  - @brains/image@0.2.0-alpha.1032
+  - @brains/media-page-composer@0.2.0-alpha.1032
+  - @brains/paperstage-format@0.2.0-alpha.1032
+
+## 0.2.0-alpha.1031
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1031
+  - @brains/image@0.2.0-alpha.1031
+  - @brains/media-page-composer@0.2.0-alpha.1031
+  - @rizom/brain-ui@0.2.0-alpha.1031
+  - @brains/contracts@0.2.0-alpha.1031
+  - @brains/paperstage-format@0.2.0-alpha.1031
+
+## 0.2.0-alpha.1030
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1030
+  - @rizom/brain-ui@0.2.0-alpha.1030
+  - @brains/contracts@0.2.0-alpha.1030
+  - @brains/image@0.2.0-alpha.1030
+  - @brains/media-page-composer@0.2.0-alpha.1030
+  - @brains/paperstage-format@0.2.0-alpha.1030
+
 ## 0.2.0-alpha.1029
 
 ### Patch Changes

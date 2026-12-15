@@ -6,6 +6,8 @@ export const chatLayout: Record<
   | "toolbarButton"
   | "details"
   | "composerBar"
+  | "compactBack"
+  | "jumpLabel"
   | "userTurn"
   | "source"
   | "sourceType"
@@ -107,6 +109,20 @@ export const chatLayout: Record<
     fontSize: 12,
   },
   details: { display: "grid", gap: 16, minWidth: 0 },
+  compactBack: {
+    display: {
+      default: "none",
+      "@media (min-width: 641px) and (max-height: 520px)": "inline-flex",
+    },
+    minHeight: 44,
+    minWidth: 44,
+  },
+  jumpLabel: {
+    display: {
+      default: "inline",
+      "@media (max-height: 520px)": "none",
+    },
+  },
   // Send sits at the end, under the hand that types; attaching, when
   // offered, at the start.
   composerBar: {
@@ -151,6 +167,7 @@ export const chatLayout: Record<
     cursor: "pointer",
   },
   uploadStrip: {
+    gridColumn: "1 / -1",
     display: "flex",
     overflowX: "auto",
     maxHeight: 100,
@@ -178,7 +195,11 @@ export const chatLayout: Record<
     fontSize: { default: 13, "@media (max-width: 640px)": 16 },
   },
   composerHint: {
-    display: { default: "block", "@media (max-width: 640px)": "none" },
+    display: {
+      default: "block",
+      "@media (max-width: 640px)": "none",
+      "@media (max-height: 520px)": "none",
+    },
     marginTop: 8,
     fontSize: 11,
     lineHeight: 1.4,
@@ -215,6 +236,7 @@ export const chatLayout: Record<
     gridTemplateColumns: {
       default: "minmax(260px, 320px) minmax(0,1fr)",
       "@media (max-width: 640px)": "minmax(0,1fr)",
+      "@media (max-height: 520px)": "minmax(0,1fr)",
     },
     gap: 0,
     flex: 1,
@@ -235,10 +257,18 @@ export const chatLayout: Record<
     backgroundColor: "color-mix(in srgb, var(--console-card) 45%, transparent)",
   },
   conversationsHidden: {
-    display: { default: "grid", "@media (max-width: 640px)": "none" },
+    display: {
+      default: "grid",
+      "@media (max-width: 640px)": "none",
+      "@media (max-height: 520px)": "none",
+    },
   },
   threadHidden: {
-    display: { default: "flex", "@media (max-width: 640px)": "none" },
+    display: {
+      default: "flex",
+      "@media (max-width: 640px)": "none",
+      "@media (max-height: 520px)": "none",
+    },
   },
   // A head the phone's top bar replaces.
   phoneGoneFlex: {
@@ -390,8 +420,15 @@ export const chatLayout: Record<
     gap: 8,
     minWidth: 0,
     flexShrink: 0,
-    minHeight: 54,
-    padding: { default: "4px 24px", "@media (max-width: 640px)": "4px 10px" },
+    minHeight: {
+      default: 54,
+      "@media (max-height: 520px)": 46,
+    },
+    padding: {
+      default: "4px 24px",
+      "@media (max-width: 640px)": "4px 10px",
+      "@media (max-height: 520px)": "0 10px",
+    },
     borderBottomWidth: 1,
     borderBottomStyle: "solid",
     borderBottomColor: "var(--console-rule)",
@@ -610,6 +647,10 @@ export const chatLayout: Record<
   error: { color: "var(--console-err)" },
   form: {
     display: "grid",
+    gridTemplateColumns: {
+      default: "minmax(0,1fr)",
+      "@media (max-height: 520px)": "minmax(0,1fr) auto",
+    },
     gap: 4,
     minWidth: 0,
     borderWidth: 1,
@@ -625,7 +666,10 @@ export const chatLayout: Record<
       ":focus-within": "0 0 0 1px var(--console-accent)",
     },
     borderRadius: 12,
-    padding: "8px 10px",
+    padding: {
+      default: "8px 10px",
+      "@media (max-height: 520px)": "2px 6px",
+    },
     backgroundColor: "var(--console-card)",
   },
   composer: {
@@ -634,8 +678,18 @@ export const chatLayout: Record<
     width: "100%",
     maxWidth: 740,
     alignSelf: "center",
+    // Tall upload lists and suggestions can scroll, never squeeze out the thread.
+    maxHeight: {
+      default: null,
+      "@media (max-height: 520px)": "max(58px, calc(100% - 132px))",
+    },
+    overflowY: {
+      default: null,
+      "@media (max-height: 520px)": "auto",
+    },
     padding: {
       default: "10px 24px 16px",
+      "@media (max-height: 520px)": "4px 12px",
       "@media (max-width: 640px)":
         "8px 16px calc(10px + env(safe-area-inset-bottom))",
     },

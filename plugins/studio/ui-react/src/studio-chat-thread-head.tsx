@@ -129,6 +129,15 @@ export function StudioChatThreadHead(props: {
           chatLayout.phoneGoneFlex,
         )}
       >
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label="Back to Conversations"
+          xstyle={chatLayout.compactBack}
+          onClick={() => setConversationsOpen(true)}
+        >
+          ←
+        </Button>
         <h1
           className={chatClass("studio-chat-session-heading", chatLayout.title)}
           title={currentSession?.title}

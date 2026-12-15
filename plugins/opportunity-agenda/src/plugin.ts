@@ -17,7 +17,19 @@ import { OPPORTUNITY_ENTITY_TYPE } from "@brains/opportunity-pipeline";
 import { agendaContextOf, type AgendaContext } from "./agenda-context";
 import {
   OPPORTUNITY_AGENDA_WORKSPACE_ID,
+  agendaBack,
+  agendaDecideBy,
+  agendaDone,
+  agendaDraft,
+  agendaLose,
+  agendaPass,
+  agendaPursue,
+  agendaRead,
+  agendaSubmit,
+  agendaWin,
+  createAgendaHandlers,
   registerOpportunityAgenda,
+  type AgendaHandlers,
 } from "./agenda-workspace";
 import {
   ASSIGN_PASS_THEME_JOB,
@@ -34,7 +46,13 @@ import {
 /** What the agenda holds once set up. */
 export interface OpportunityAgendaState {
   readonly agenda: AgendaContext;
+  /** What the agenda does, for its page and the agent alike. */
+  readonly handlers: AgendaHandlers;
 }
+
+/** Where the agent reads and moves opportunities: the agenda's own tools. */
+const AGENDA_INSTRUCTIONS =
+  "Opportunities are read with opportunity-agenda_list, for their ids, statuses and suggested calls, and moved with opportunity-agenda_act (pursue, draft, submit, back, win, lose, pass with a reason, done with the next step, decide-by with a date), not system_update.";
 
 const opportunityAgendaConfigSchema: z.ZodObject<Record<never, never>> =
   z.object({});
@@ -159,36 +177,69 @@ export const opportunityAgendaPackage: ServicePackageDefinition<
   defineServicePlugin<
     typeof opportunityAgendaConfigSchema,
     OpportunityAgendaState
-  >({
-    id: "opportunity-agenda",
-    config: opportunityAgendaConfigSchema,
-    setup: (context): OpportunityAgendaState => {
-      const runtime = serviceRuntime(context);
-      const agenda = agendaContextOf(runtime);
-      const suggestions = listenerDeps(runtime);
-      for (const channel of [entityCreatedChannel, entityUpdatedChannel]) {
-        // Execution listeners run once, in the process that made the change.
-        runtime.listen(
-          channel,
-          async ({ payload }) => handleOpportunityChange(suggestions, payload),
-          { mode: "execution" },
+  >(
+    {
+      id: "opportunity-agenda",
+      config: opportunityAgendaConfigSchema,
+      setup: (context): OpportunityAgendaState => {
+        const runtime = serviceRuntime(context);
+        const agenda = agendaContextOf(runtime);
+        const suggestions = listenerDeps(runtime);
+        for (const channel of [entityCreatedChannel, entityUpdatedChannel]) {
+          // Execution listeners run once, in the process that made the change.
+          runtime.listen(
+            channel,
+            async ({ payload }) =>
+              handleOpportunityChange(suggestions, payload),
+            { mode: "execution" },
+          );
+        }
+        runtime.listen(SYSTEM_CHANNELS.startupContentSettled, async () =>
+          queueSuggestionBackfill(suggestions),
         );
-      }
-      runtime.listen(SYSTEM_CHANNELS.startupContentSettled, async () =>
-        queueSuggestionBackfill(suggestions),
-      );
-      let agendaUrl: string | undefined;
-      // Studio runs in the web process, which alone has a ready phase.
-      runtime.ready(async () => {
-        agendaUrl = await registerOpportunityAgenda(agenda, {});
-      });
-      context.lifecycle.onCleanup(async () => {
-        if (agendaUrl === undefined) return;
-        agendaUrl = undefined;
-        await agenda.studio.unregister(OPPORTUNITY_AGENDA_WORKSPACE_ID);
-      });
-      return { agenda };
+        let agendaUrl: string | undefined;
+        // Studio runs in the web process, which alone has a ready phase.
+        runtime.ready(async () => {
+          agendaUrl = await registerOpportunityAgenda(agenda, {});
+        });
+        context.lifecycle.onCleanup(async () => {
+          if (agendaUrl === undefined) return;
+          agendaUrl = undefined;
+          await agenda.studio.unregister(OPPORTUNITY_AGENDA_WORKSPACE_ID);
+        });
+        return { agenda, handlers: createAgendaHandlers(agenda, {}) };
+      },
     },
-  }),
+    {
+      instructions: () => AGENDA_INSTRUCTIONS,
+      // The agent's agenda: its sections to read, and the records' moves.
+      operations: (context) => {
+        const { handlers } = context.state;
+        return [
+          agendaRead.bind(context, ({ caller, input }) =>
+            handlers.read(caller, input),
+          ),
+          ...[agendaPursue, agendaDraft, agendaBack, agendaWin, agendaLose].map(
+            (action) =>
+              action.bind(context, ({ caller, input }) =>
+                handlers.move(caller, action.name, input),
+              ),
+          ),
+          agendaSubmit.bind(context, ({ caller, input }) =>
+            handlers.move(caller, agendaSubmit.name, input),
+          ),
+          agendaPass.bind(context, ({ caller, input }) =>
+            handlers.move(caller, agendaPass.name, input),
+          ),
+          agendaDone.bind(context, ({ caller, input }) =>
+            handlers.done(caller, input),
+          ),
+          agendaDecideBy.bind(context, ({ caller, input }) =>
+            handlers.decideBy(caller, input),
+          ),
+        ];
+      },
+    },
+  ),
   (slotContext) => suggestionJobs(jobDeps(serviceRuntime(slotContext))),
 );

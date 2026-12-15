@@ -9,7 +9,6 @@ import {
 import { closestName } from "@brains/utils/string-utils";
 
 import {
-  brainCommandFlags,
   commandFlagScope,
   commands,
   globalFlags,
@@ -20,7 +19,7 @@ import type { CommandResult } from "./lib/command-result";
 export type ParsedArgs = ParsedCliArgs;
 
 /** Every flag the parser knows; `commandFlagScope` says which a command takes. */
-const parsedFlags = { ...globalFlags, ...brainCommandFlags };
+const parsedFlags = globalFlags;
 
 /**
  * Parse CLI arguments into command, positional args, and flags.

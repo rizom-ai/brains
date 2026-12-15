@@ -214,3 +214,63 @@ export function assertEntityLifecycle(
   }
   machineOf(lifecycle);
 }
+
+/** The entry a lifecycle step takes. */
+const lifecycleTargetSchema = z.object({
+  entityType: z.string(),
+  entityId: z.string(),
+});
+
+/** Why a step may not run on its entry: a public code and message, and a detail for the logs. */
+export interface LifecycleStepRefusal {
+  readonly code: "invalid_input" | "not_found" | "conflict";
+  readonly publicMessage: string;
+  readonly detail: string;
+}
+
+/**
+ * Whether the entry a step's input names may take it now: undefined when it
+ * may, or when the action is no step of the lifecycle or names no entry.
+ * The entry is read as the caller sees it.
+ */
+export async function lifecycleStepRefusal(
+  lifecycle: EntityLifecycle,
+  action: string,
+  input: unknown,
+  entryOf: (
+    entityType: string,
+    id: string,
+  ) => Promise<{ readonly metadata: Record<string, unknown> } | null>,
+): Promise<LifecycleStepRefusal | undefined> {
+  const step = lifecycle.steps.find((candidate) => candidate.action === action);
+  const target = lifecycleTargetSchema.safeParse(input);
+  if (!step || !target.success) return undefined;
+  if (
+    lifecycle.entityType !== undefined &&
+    target.data.entityType !== lifecycle.entityType
+  ) {
+    return {
+      code: "invalid_input",
+      publicMessage: "This step is not for this kind of entry",
+      detail: `lifecycle step "${action}" was requested for a ${target.data.entityType}`,
+    };
+  }
+  const entry = await entryOf(target.data.entityType, target.data.entityId);
+  if (!entry) {
+    return {
+      code: "not_found",
+      publicMessage: "This entry no longer exists",
+      detail: `action "${action}" found no entry`,
+    };
+  }
+  const state = lifecycleStateOf(lifecycle, entry.metadata);
+  if (lifecycleStepAllowed(lifecycle, state, action)) return undefined;
+  const stateLabel =
+    lifecycle.states.find((candidate) => candidate.id === state)?.label ??
+    state;
+  return {
+    code: "conflict",
+    publicMessage: `${step.label} isn't possible while it's ${stateLabel.toLowerCase()}`,
+    detail: `lifecycle step "${action}" was requested from state "${state}"`,
+  };
+}

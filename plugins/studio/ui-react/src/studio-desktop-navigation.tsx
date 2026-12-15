@@ -268,12 +268,7 @@ export function DesktopNavigation(props: {
       case "publish":
         return workspaceGroup(undefined, model.publishWorkspaces);
       case "brain":
-        return (
-          <>
-            {model.brainTypeGroups.map(typeGroup)}
-            {workspaceGroup("Pages", model.brainWorkspaces)}
-          </>
-        );
+        return <>{model.brainTypeGroups.map(typeGroup)}</>;
       case "chat":
         return workspaceGroup(undefined, model.chatWorkspaces);
     }

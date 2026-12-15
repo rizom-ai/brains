@@ -22,6 +22,7 @@ function page(options: { has: string[]; path?: string; agent?: string }): {
   sent: Sent[];
   click(selector: string): void;
   seen: unknown[];
+  emit(kind: string): void;
 } {
   const listeners: Record<string, Listener[]> = {};
   const seen: unknown[] = [];
@@ -72,6 +73,9 @@ function page(options: { has: string[]; path?: string; agent?: string }): {
   return {
     sent,
     seen,
+    emit: (kind): void => {
+      document.dispatchEvent({ type: "paperstage:use", detail: { kind } });
+    },
     click: (selector): void => {
       const target = {
         closest: (asked: string): object | null =>
@@ -107,6 +111,42 @@ describe("the use beacon", () => {
       keepalive: true,
       credentials: "omit",
     });
+  });
+
+  it("records page-local milestones once without a draft, full referrer or identifier", () => {
+    const { sent, emit } = page({
+      has: [".ps-editor__frame:not([data-edit])", "[data-paperstage-preview]"],
+      path: "/write",
+    });
+    for (const kind of [
+      "first-change",
+      "first-change",
+      "create-request",
+      "create-request",
+      "private text",
+    ])
+      emit(kind);
+    expect(bodies(sent)).toEqual([
+      { kind: "editor-open" },
+      { kind: "first-change" },
+      { kind: "create-request" },
+    ]);
+    expect(
+      sent.every(
+        ({ init }) =>
+          init.referrerPolicy === "origin" && init.credentials === "omit",
+      ),
+    ).toBe(true);
+  });
+
+  it("omits unlisted keys and excludes the creation receipt from link opens", () => {
+    const has = [".paperstage", "[data-owner-only]"];
+    const shared = page({ has, path: "/paperstage/private-key" });
+    expect(bodies(shared.sent)).toEqual([{ kind: "shared-open" }]);
+    const receipt = page({ has: [...has, "details[data-new]"] });
+    receipt.emit("link-copied");
+    receipt.emit("link-copied");
+    expect(bodies(receipt.sent)).toEqual([{ kind: "link-copied" }]);
   });
 
   it("counts no play in the editor, whose stage is a draft", () => {

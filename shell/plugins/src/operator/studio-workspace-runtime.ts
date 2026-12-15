@@ -33,8 +33,7 @@ import {
 } from "./operator-context-runtime";
 import {
   entityLifecycleSchema,
-  lifecycleStateOf,
-  lifecycleStepAllowed,
+  lifecycleStepRefusal,
 } from "./entity-lifecycle";
 import type {
   OperatorBaseContext,
@@ -91,11 +90,6 @@ const preparedConfirmationSchema = z.object({
 });
 const jsonValueSchema: ReturnType<typeof z.json> = z.json();
 const launchOutputSchema = z.object({ url: z.string() });
-/** The entry a lifecycle step takes. */
-const lifecycleTargetSchema = z.object({
-  entityType: z.string(),
-  entityId: z.string(),
-});
 
 /**
  * Whether a run must redeem a prepared confirmation: always for a prepared
@@ -308,57 +302,23 @@ export function createDeclarativeStudioWorkspaceRegistration<
     request: ParsedActionRequest,
     actor: StudioWorkspaceActor,
   ): Promise<void> {
-    const actionName = request.binding.definition.name;
-    const step = lifecycle?.steps.find(
-      (candidate) => candidate.action === actionName,
+    if (!lifecycle) return;
+    const refusal = await lifecycleStepRefusal(
+      lifecycle,
+      request.binding.definition.name,
+      request.input,
+      (entityType, id) =>
+        input.context.entityService.getEntity({
+          entityType,
+          id,
+          visibilityScope: callerVisibilityScope(operatorCaller(actor)),
+        }),
     );
-    if (!lifecycle || !step) return;
-    const target = lifecycleTargetSchema.safeParse(request.input);
-    if (!target.success) return;
-    if (
-      lifecycle.entityType !== undefined &&
-      target.data.entityType !== lifecycle.entityType
-    ) {
-      throw runtimeError(
-        identity,
-        `lifecycle step "${actionName}" was requested for a ${target.data.entityType}`,
-        undefined,
-        {
-          code: "invalid_input",
-          publicMessage: "This step is not for this kind of entry",
-        },
-      );
-    }
-    const entry = await input.context.entityService.getEntity({
-      entityType: target.data.entityType,
-      id: target.data.entityId,
-      visibilityScope: callerVisibilityScope(operatorCaller(actor)),
+    if (!refusal) return;
+    throw runtimeError(identity, refusal.detail, undefined, {
+      code: refusal.code,
+      publicMessage: refusal.publicMessage,
     });
-    if (!entry) {
-      throw runtimeError(
-        identity,
-        `action "${actionName}" found no entry`,
-        undefined,
-        {
-          code: "not_found",
-          publicMessage: "This entry no longer exists",
-        },
-      );
-    }
-    const state = lifecycleStateOf(lifecycle, entry.metadata);
-    if (lifecycleStepAllowed(lifecycle, state, actionName)) return;
-    const stateLabel =
-      lifecycle.states.find((candidate) => candidate.id === state)?.label ??
-      state;
-    throw runtimeError(
-      identity,
-      `lifecycle step "${actionName}" was requested from state "${state}"`,
-      undefined,
-      {
-        code: "conflict",
-        publicMessage: `${step.label} isn't possible while it's ${stateLabel.toLowerCase()}`,
-      },
-    );
   }
 
   async function contextFor(
@@ -741,6 +701,7 @@ export function createDeclarativeStudioWorkspaceRegistration<
   return {
     id: input.runtimeWorkspaceId,
     label: definition.label,
+    ...(definition.keywords && { keywords: definition.keywords }),
     rendererName: DECLARATIVE_STUDIO_WORKSPACE_RENDERER,
     priority: definition.priority ?? 50,
     permission: definition.permission,
