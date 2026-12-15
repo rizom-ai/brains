@@ -110,15 +110,7 @@ export class PublicationQueueService {
   ): Promise<{ position: number }> {
     return this.runExclusive(async () => {
       const entity = await this.requireEntity(entityType, entityId);
-      const missing = missingPublishFields(
-        this.context.entityService.getEntityTypeConfig(entityType).publish
-          ?.requiredFields,
-        entity,
-      );
-      if (missing.length > 0)
-        throw new SdkError("invalid_input", {
-          publicMessage: publishRequirementMessage(missing),
-        });
+      this.requirePublishFields(entity);
       await this.persistStatus(entity, "queued");
       const result = await this.queueManager.add(
         entityType,
@@ -126,7 +118,9 @@ export class PublicationQueueService {
         authContext,
       );
       const existing = await this.store.get(recordKey(entityType, entityId));
-      if (!existing) {
+      // A draft can have a staged time from an interrupted schedule, but
+      // no membership. A new queue request must not inherit that time.
+      if (!existing || entity.metadata["status"] !== "queued") {
         const queueEntry = (await this.queueManager.list(entityType)).find(
           (entry) => entry.entityId === entityId,
         );
@@ -155,19 +149,60 @@ export class PublicationQueueService {
     publishAt: string | undefined,
     authContext: PublishAuthContext = SYSTEM_PUBLISH_AUTH_CONTEXT,
   ): Promise<void> {
-    const stored = await this.store.get(recordKey(entityType, entityId));
-    if (!stored) await this.enqueue(entityType, entityId, authContext);
     await this.runExclusive(async () => {
-      this.queueManager.setPublishAt(entityType, entityId, publishAt);
-      const record = await this.store.get(recordKey(entityType, entityId));
-      if (!record) return;
+      const key = recordKey(entityType, entityId);
+      const entity = await this.requireEntity(entityType, entityId);
+      this.requirePublishFields(entity);
+      const queue = await this.queueManager.list(entityType);
+      const record = await this.store.get(key);
+      const queued = queue.some((item) => item.entityId === entityId);
+      if (!queued && entity.metadata["status"] === "draft" && publishAt) {
+        // Record the time BEFORE the queued status. Recovery drops orphan
+        // records, but a queued entity without a time can publish immediately.
+        await this.store.set(key, {
+          entityType,
+          entityId,
+          publishAt,
+          rank: (queue.length + 1) * RANK_STEP,
+          queuedAt: new Date().toISOString(),
+          contentHashAtEnqueue: entity.contentHash,
+          authContext: { ...authContext },
+          revision: (record?.revision ?? 0) + 1,
+        });
+        await this.persistStatus(entity, "queued", { schedulingDraft: true });
+        await this.queueManager.add(
+          entityType,
+          entityId,
+          authContext,
+          publishAt,
+        );
+        return;
+      }
+      if (!record || entity.metadata["status"] !== "queued" || !queued) {
+        throw new SdkError("conflict", {
+          publicMessage: "The queue changed. Refresh Publishing and try again.",
+        });
+      }
       const { publishAt: _old, ...rest } = record;
-      await this.store.set(recordKey(entityType, entityId), {
+      await this.store.set(key, {
         ...rest,
         ...(publishAt ? { publishAt } : {}),
         revision: record.revision + 1,
       });
+      this.queueManager.setPublishAt(entityType, entityId, publishAt);
     });
+  }
+
+  private requirePublishFields(entity: BaseEntity): void {
+    const missing = missingPublishFields(
+      this.context.entityService.getEntityTypeConfig(entity.entityType).publish
+        ?.requiredFields,
+      entity,
+    );
+    if (missing.length > 0)
+      throw new SdkError("invalid_input", {
+        publicMessage: publishRequirementMessage(missing),
+      });
   }
 
   async remove(entityType: string, entityId: string): Promise<void> {
@@ -213,7 +248,7 @@ export class PublicationQueueService {
         id: entityId,
         visibilityScope: internalFullScope("publish failure bookkeeping"),
       });
-      if (entity) await this.persistStatus(entity, "failed", error);
+      if (entity) await this.persistStatus(entity, "failed", { error });
       await this.queueManager.remove(entityType, entityId);
       await this.store.delete(recordKey(entityType, entityId));
       await this.persistCurrentOrder(entityType);
@@ -346,11 +381,14 @@ export class PublicationQueueService {
   private async persistStatus(
     entity: BaseEntity,
     status: "draft" | "queued" | "failed",
-    error?: string,
+    {
+      error,
+      schedulingDraft,
+    }: { error?: string; schedulingDraft?: boolean } = {},
   ): Promise<void> {
     // The status is set on the current version: an edit made since the
     // entity was read keeps its text.
-    await writeOnCurrent({
+    const outcome = await writeOnCurrent({
       from: entity,
       read: () =>
         this.context.entityService.getEntity({
@@ -359,6 +397,14 @@ export class PublicationQueueService {
           visibilityScope: internalFullScope("publication queue bookkeeping"),
         }),
       change: (current) => {
+        if (schedulingDraft) {
+          if (
+            current.metadata["status"] !== "draft" ||
+            current.visibility !== "public"
+          )
+            return undefined;
+          this.requirePublishFields(current);
+        }
         const metadata: Record<string, unknown> = {
           ...current.metadata,
           status,
@@ -376,6 +422,10 @@ export class PublicationQueueService {
           options: { expectedContentHash },
         }),
     });
+    if (schedulingDraft && outcome !== "written")
+      throw new SdkError("conflict", {
+        publicMessage: "The draft changed. Review it before scheduling.",
+      });
   }
 
   private async requireEntity(

@@ -58,6 +58,7 @@ export function LifecycleActions(props: {
   unsaved: boolean;
   /** Fields its type needs to move on that the saved entry leaves empty. */
   missing?: readonly string[] | undefined;
+  needsPublicAccess?: boolean;
   onStep: (request: LifecycleStepRequest) => Promise<LifecycleStepResult>;
 }): ReactElement {
   const [busy, setBusy] = useState<string | null>(null);
@@ -77,6 +78,9 @@ export function LifecycleActions(props: {
   const missing = state === lifecycle.initial ? (props.missing ?? []) : [];
   const unready = missing.length > 0;
   const disabled = props.unsaved || unready || busy !== null;
+  // An entry made private while queued can still go back to drafts.
+  const blocked = (step: EntryStep): boolean =>
+    !!props.needsPublicAccess && step.to !== lifecycle.initial;
 
   const take = useCallback(
     async (
@@ -112,7 +116,7 @@ export function LifecycleActions(props: {
   const primary = steps.find((step) => step.primary);
   useEffect(() => {
     const takePrimary = (): void => {
-      if (!disabled && primary) void take(primary);
+      if (!disabled && primary && !blocked(primary)) void take(primary);
     };
     window.addEventListener(TAKE_PRIMARY_STEP_EVENT, takePrimary);
     return (): void =>
@@ -152,6 +156,12 @@ export function LifecycleActions(props: {
           Save changes before moving it on.
         </p>
       )}
+      {steps.some(blocked) && !props.unsaved && (
+        <p {...stylex.props(s.copy, toneText("warn"))}>
+          Only public entries can be published. Review Visibility before sharing
+          this entry with everyone.
+        </p>
+      )}
       {unready && (
         <p {...stylex.props(s.copy, toneText("warn"))}>
           {publishRequirementText(missing)}
@@ -165,7 +175,7 @@ export function LifecycleActions(props: {
               type="button"
               variant={step.primary ? "primary" : "ghost"}
               xstyle={[s.button, step.primary && s.primary]}
-              disabled={disabled}
+              disabled={disabled || blocked(step)}
               onClick={() => void take(step)}
             >
               {busy === step.action ? "Working…" : step.label}

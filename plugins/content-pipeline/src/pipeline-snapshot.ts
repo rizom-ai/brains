@@ -23,6 +23,7 @@ type PublicationQueueItemSchema = z.ZodObject<{
   queuedAt: z.ZodString;
   destination: z.ZodString;
   scheduledFor: z.ZodOptional<z.ZodString>;
+  blocked: z.ZodOptional<z.ZodString>;
 }>;
 
 export const publicationQueueItemSchema: PublicationQueueItemSchema = z.object({
@@ -33,6 +34,7 @@ export const publicationQueueItemSchema: PublicationQueueItemSchema = z.object({
   queuedAt: z.string(),
   destination: z.string(),
   scheduledFor: z.string().optional(),
+  blocked: z.string().optional(),
 });
 
 export type PublicationQueueItem = z.output<typeof publicationQueueItemSchema>;
@@ -59,6 +61,7 @@ type PublicationFailureItemSchema = z.ZodObject<{
   title: z.ZodString;
   error: z.ZodString;
   retryCount: z.ZodNumber;
+  blocked: z.ZodOptional<z.ZodString>;
 }>;
 
 export const publicationFailureItemSchema: PublicationFailureItemSchema =
@@ -68,6 +71,7 @@ export const publicationFailureItemSchema: PublicationFailureItemSchema =
     title: z.string(),
     error: z.string(),
     retryCount: z.number().int().nonnegative(),
+    blocked: z.string().optional(),
   });
 
 export type PublicationFailureItem = z.output<
@@ -80,6 +84,8 @@ type PublicationDraftItemSchema = z.ZodObject<{
   title: z.ZodString;
   updated: z.ZodString;
   missing: z.ZodArray<z.ZodString>;
+  blocked: z.ZodOptional<z.ZodString>;
+  destination: z.ZodString;
 }>;
 
 /** A draft as the board shows it: what it still needs before it can go out. */
@@ -89,6 +95,8 @@ export const publicationDraftItemSchema: PublicationDraftItemSchema = z.object({
   title: z.string(),
   updated: z.string(),
   missing: z.array(z.string()),
+  blocked: z.string().optional(),
+  destination: z.string(),
 });
 
 type PublishedItemSchema = z.ZodObject<{
@@ -164,6 +172,7 @@ interface PublicationEntityItem {
   updated: string;
   publishedAt?: string;
   missing: string[];
+  blocked?: string;
   error?: string;
 }
 
@@ -176,6 +185,13 @@ const generatingJobDataSchema = z.object({
 interface PublicationPipelineSnapshotOptions {
   visibilityScope?: ContentVisibility;
   entityTypes?: string[];
+}
+
+export function publicationAccessMessage(
+  visibility: ContentVisibility,
+): string {
+  const audience = visibility === "restricted" ? "Restricted" : "Shared";
+  return `${audience}. Only public entries can be published. Review visibility in Details.`;
 }
 
 /** Build the content-pipeline-owned read model for operator surfaces. */
@@ -225,6 +241,9 @@ export async function getPublicationPipelineSnapshot(
         status: parsedStatus.data,
         updated: entity.updated,
         missing: missingPublishFields(requiredFields, entity),
+        ...(entity.visibility !== "public" && {
+          blocked: publicationAccessMessage(entity.visibility),
+        }),
         ...(typeof publishedAt === "string" ? { publishedAt } : {}),
         ...(typeof error === "string" ? { error } : {}),
       });
@@ -249,6 +268,7 @@ export async function getPublicationPipelineSnapshot(
         position: viewPosition,
         queuedAt: entry.queuedAt,
         destination,
+        ...(entity.blocked && { blocked: entity.blocked }),
         // The time a person chose, kept with its place in the queue.
         ...(entry.publishAt ? { scheduledFor: entry.publishAt } : {}),
       });
@@ -277,6 +297,7 @@ export async function getPublicationPipelineSnapshot(
         title: entity.title,
         error: entity.error ?? retry?.lastError ?? "Publication failed",
         retryCount: retry?.retryCount ?? 0,
+        ...(entity.blocked && { blocked: entity.blocked }),
       };
     })
     .sort(
@@ -293,12 +314,14 @@ export async function getPublicationPipelineSnapshot(
     .filter((entity) => entity.status === "draft")
     .sort((left, right) => right.updated.localeCompare(left.updated))
     .slice(0, DRAFT_LIMIT)
-    .map(({ entityId, entityType, title, updated, missing }) => ({
+    .map(({ entityId, entityType, title, updated, missing, blocked }) => ({
       entityId,
       entityType,
       title,
       updated,
       missing,
+      destination: providerRegistry.get(entityType).name,
+      ...(blocked && { blocked }),
     }));
   const published = entries
     .filter((entity) => entity.status === "published")

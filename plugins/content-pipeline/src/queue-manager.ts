@@ -43,6 +43,7 @@ export class QueueManager {
     entityType: string,
     entityId: string,
     authContext: PublishAuthContext = SYSTEM_PUBLISH_AUTH_CONTEXT,
+    publishAt?: string,
   ): Promise<{ position: number }> {
     const queue = this.getOrCreateQueue(entityType);
 
@@ -59,6 +60,7 @@ export class QueueManager {
       position,
       queuedAt: new Date().toISOString(),
       authContext: { ...authContext },
+      ...(publishAt && { publishAt }),
     };
 
     queue.push(entry);

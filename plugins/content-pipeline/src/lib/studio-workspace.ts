@@ -8,6 +8,7 @@ import {
 } from "@brains/sdk/services";
 import { permissionToVisibilityScope } from "@brains/sdk/internal/interface-runtime";
 import type {
+  ContentVisibility,
   ToolContext,
   ServiceStudio,
 } from "@brains/sdk/internal/service-runtime";
@@ -22,6 +23,7 @@ import {
   getPublicationPipelineSnapshot,
   type PublicationPipelineSnapshot,
   hasPublicationStatus,
+  publicationAccessMessage,
   publicationPipelineSnapshotSchema,
 } from "../pipeline-snapshot";
 import { publishOutputSchema } from "../tools/publish";
@@ -206,7 +208,10 @@ async function requirePublicationEntity(
   deps: RegisterStudioWorkspaceDeps,
   input: StudioPublishingTarget,
   caller: OperatorCaller,
-): Promise<{ metadata: Record<string, unknown> }> {
+): Promise<{
+  metadata: Record<string, unknown>;
+  visibility: ContentVisibility;
+}> {
   // A refusal reaches the operator by its code and public message.
   if (!deps.providerRegistry.has(input.entityType)) {
     throw new SdkError("not_found", {
@@ -226,6 +231,13 @@ async function requirePublicationEntity(
   return entity;
 }
 
+function requirePublic(visibility: ContentVisibility): void {
+  if (visibility !== "public")
+    throw new SdkError("conflict", {
+      publicMessage: publicationAccessMessage(visibility),
+    });
+}
+
 /**
  * Publish an entry at a chosen time, queuing a draft first; without a time
  * it goes back to publishing in its turn.
@@ -243,8 +255,9 @@ async function scheduleEntry(
     "publish",
     toolContext,
   );
+  requirePublic(entity.visibility);
   const status = entity.metadata["status"];
-  if (status !== "draft" && status !== "queued")
+  if (status !== "queued" && !(input.at && status === "draft"))
     throw new SdkError("conflict", {
       publicMessage: "Only drafts and queued entries can be scheduled",
     });
@@ -278,7 +291,8 @@ async function mutateQueue(
     toolContext,
   );
   // The shell has already held queue, remove and retry to the lifecycle.
-  if (action === "queue") {
+  if (action === "queue" || action === "retry") {
+    requirePublic(entity.visibility);
     await deps.publicationQueueService.enqueue(
       input.entityType,
       input.entityId,
@@ -288,14 +302,6 @@ async function mutateQueue(
   }
   if (action === "remove") {
     await deps.publicationQueueService.remove(input.entityType, input.entityId);
-    return { success: true };
-  }
-  if (action === "retry") {
-    await deps.publicationQueueService.enqueue(
-      input.entityType,
-      input.entityId,
-      { ...toolContext, authorization: "user" },
-    );
     return { success: true };
   }
   if (entity.metadata["status"] !== "queued" || input.position === undefined) {
@@ -321,12 +327,13 @@ async function preparePublish(
   input: StudioPublishingTarget,
   caller: OperatorCaller,
 ): Promise<{ summary: string; revision: string }> {
-  await requirePublicationEntity(context, deps, input, caller);
+  const entity = await requirePublicationEntity(context, deps, input, caller);
   context.permissions.assertEntityActionAllowed(
     input.entityType,
     "publish",
     toToolContext(caller),
   );
+  requirePublic(entity.visibility);
   const candidate = await deps.publishExecutor.resolveCandidate({
     entityType: input.entityType,
     id: input.entityId,
@@ -338,8 +345,12 @@ async function preparePublish(
     typeof candidate.entity.metadata["title"] === "string"
       ? candidate.entity.metadata["title"]
       : candidate.entity.id;
+  const destination = deps.providerRegistry.get(input.entityType).name;
   return {
-    summary: `Publish "${label}" to its registered public provider?`,
+    summary:
+      destination === "internal"
+        ? `Mark "${label}" as published in this Brain? If you have a website, check Site to see when the change goes live.`
+        : `Publish "${label}" publicly via ${destinationLabel(destination)} now?`,
     revision: candidate.entity.contentHash,
   };
 }
@@ -374,6 +385,10 @@ interface PublishingTargetLink {
   readonly catalog: typeof publishableEntities;
   readonly entityType: string;
   readonly id: string;
+}
+
+function destinationLabel(destination: string): string {
+  return destination === "internal" ? "This Brain" : destination;
 }
 
 function targetLink(
@@ -457,7 +472,7 @@ const publishingWorkspace = defineStudioWorkspace({
       input: { entityType: string; entityId: string };
       form: {
         submitLabel: string;
-        fields: { at: { label: string; control: "datetime" } };
+        fields: { at: { label: string; control: "datetime"; hint: string } };
       };
     } => ({
       action: scheduleAction,
@@ -465,7 +480,13 @@ const publishingWorkspace = defineStudioWorkspace({
       input: target(item),
       form: {
         submitLabel: "Schedule",
-        fields: { at: { label: "Publish at", control: "datetime" as const } },
+        fields: {
+          at: {
+            label: "Publish at (local time)",
+            control: "datetime",
+            hint: "Choose a time to schedule. The next queue run could be immediate.",
+          },
+        },
       },
     });
     const inTurn = data.queue.filter((item) => !item.scheduledFor);
@@ -485,42 +506,59 @@ const publishingWorkspace = defineStudioWorkspace({
           id: "drafts",
           label: "Drafts",
           empty: "No drafts.",
-          items: data.drafts.map((draft) => ({
-            id: `draft-${draft.entityType}-${draft.entityId}`,
-            title: draft.title,
-            ...(draft.missing.length > 0
-              ? { description: `Needs ${joinedWords(draft.missing)}` }
-              : {}),
-            metadata: [typeLabel(draft.entityType)],
-            link: targetLink(draft.entityType, draft.entityId),
-            actions: [
-              {
-                action: queueAction,
-                label: "Queue",
-                input: target(draft),
-                dropTarget: "queued",
-                disabled: draft.missing.length > 0,
-              },
-            ],
-          })),
+          items: data.drafts.map((draft) => {
+            const reason = [
+              draft.blocked,
+              draft.missing.length
+                ? `Needs ${joinedWords(draft.missing)}`
+                : undefined,
+            ]
+              .filter(Boolean)
+              .join(" ");
+            return {
+              id: `draft-${draft.entityType}-${draft.entityId}`,
+              title: draft.title,
+              ...(reason
+                ? { description: reason }
+                : { actionsLabel: "Schedule or queue" }),
+              metadata: [
+                typeLabel(draft.entityType),
+                destinationLabel(draft.destination),
+              ],
+              link: targetLink(draft.entityType, draft.entityId),
+              actions: reason
+                ? []
+                : [
+                    scheduleItem(draft, "Schedule…"),
+                    {
+                      action: queueAction,
+                      label: "Queue for next run",
+                      input: target(draft),
+                      dropTarget: "queued",
+                    },
+                  ],
+            };
+          }),
         },
         {
           id: "queued",
           label: "Queued",
           empty: "Nothing is queued.",
           items: inTurn.map((item) => {
-            const destinationCount = inTurn.filter(
+            const destination = inTurn.filter(
               (candidate) => candidate.entityType === item.entityType,
-            ).length;
+            );
+            const position = destination.indexOf(item) + 1;
             return {
               id: `queue-${item.entityType}-${item.position}`,
               title: item.title,
               metadata: [
                 typeLabel(item.entityType),
-                item.destination,
-                `Position ${item.position}`,
+                destinationLabel(item.destination),
+                `Position ${position}`,
               ],
               link: targetLink(item.entityType, item.entityId),
+              ...(item.blocked && { description: item.blocked }),
               actionsLabel: "Queue options",
               actions: [
                 {
@@ -528,17 +566,17 @@ const publishingWorkspace = defineStudioWorkspace({
                   label: "Move up",
                   input: {
                     ...target(item),
-                    position: Math.max(1, item.position - 1),
+                    position: Math.max(1, position - 1),
                   },
-                  disabled: item.position <= 1,
+                  disabled: position <= 1,
                 },
                 {
                   action: reorderAction,
                   label: "Move down",
-                  input: { ...target(item), position: item.position + 1 },
-                  disabled: item.position >= destinationCount,
+                  input: { ...target(item), position: position + 1 },
+                  disabled: position >= destination.length,
                 },
-                scheduleItem(item, "Schedule…"),
+                ...(!item.blocked ? [scheduleItem(item, "Schedule…")] : []),
                 {
                   action: removeAction,
                   label: "Back to drafts",
@@ -559,18 +597,23 @@ const publishingWorkspace = defineStudioWorkspace({
             // The instant last, so the reader sees it in their own time.
             metadata: [
               typeLabel(item.entityType),
-              item.destination,
-              `Publishes ${item.scheduledFor ?? ""}`,
+              destinationLabel(item.destination),
+              item.scheduledFor ?? "",
             ],
             link: targetLink(item.entityType, item.entityId),
+            ...(item.blocked && { description: item.blocked }),
             actionsLabel: "Schedule options",
             actions: [
-              scheduleItem(item, "Change time"),
-              {
-                action: unscheduleAction,
-                label: "Publish in turn",
-                input: target(item),
-              },
+              ...(item.blocked
+                ? []
+                : [
+                    scheduleItem(item, "Change time"),
+                    {
+                      action: unscheduleAction,
+                      label: "Queue for next run",
+                      input: target(item),
+                    },
+                  ]),
               {
                 action: removeAction,
                 label: "Back to drafts",
@@ -588,7 +631,7 @@ const publishingWorkspace = defineStudioWorkspace({
             title: entry.title,
             metadata: [
               typeLabel(entry.entityType),
-              entry.destination,
+              destinationLabel(entry.destination),
               ...(entry.publishedAt ? [shortDate(entry.publishedAt)] : []),
             ],
             link: targetLink(entry.entityType, entry.entityId),
@@ -602,20 +645,22 @@ const publishingWorkspace = defineStudioWorkspace({
           items: data.failures.map((failure) => ({
             id: `failure-${failure.entityType}-${failure.entityId}`,
             title: failure.title,
-            description: failure.error,
+            description: failure.blocked ?? failure.error,
             metadata: [
               typeLabel(failure.entityType),
               `Retries: ${failure.retryCount}`,
             ],
             tone: "error",
             link: targetLink(failure.entityType, failure.entityId),
-            actions: [
-              {
-                action: retryAction,
-                input: target(failure),
-                dropTarget: "queued",
-              },
-            ],
+            actions: failure.blocked
+              ? []
+              : [
+                  {
+                    action: retryAction,
+                    input: target(failure),
+                    dropTarget: "queued",
+                  },
+                ],
           })),
         },
       ],
@@ -751,6 +796,7 @@ async function toAbsoluteQueuePosition(
 ): Promise<number> {
   const viewEntries = [];
   for (const entry of await queueManager.list(entityType)) {
+    if (entry.publishAt) continue; // Scheduled has its own column, not a queue slot.
     const entity = await context.entityService.getEntity({
       entityType,
       id: entry.entityId,
@@ -764,7 +810,6 @@ async function toAbsoluteQueuePosition(
   return viewEntries[clamped - 1]?.position ?? viewPosition;
 }
 
-/** "social-post" reads as "Social post". */
 /** "excerpt and author" */
 function joinedWords(words: readonly string[]): string {
   return words.length <= 1
@@ -850,7 +895,11 @@ function calendarList(
       id: `calendar-${item.entityType}-${item.entityId}`,
       title: item.title,
       // The instant last, so the reader sees it in their own time.
-      metadata: [typeLabel(item.entityType), item.destination, at],
+      metadata: [
+        typeLabel(item.entityType),
+        destinationLabel(item.destination),
+        at,
+      ],
       badges: [
         { label: state, tone: state === "Published" ? "good" : "neutral" },
       ],

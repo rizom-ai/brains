@@ -74,7 +74,14 @@ In a collection whose entries can be combined (notes into a refined note), pick 
 
 Publish holds the pages that get content out. Which ones appear depends on the bundles and add-ons installed.
 
-**Publishing** (Trusted, with `content-pipeline`) is a board with four columns: **Drafts**, **Queued**, **Published** and **Failed**. A card moves on by its button or by dragging it to the next column: a draft is queued, a queued entry goes back to drafts, and a failure is retried. **Publish now** publishes an entry at once, after a confirmation. Each card shows its type and destination; a draft shows what it still needs, and a publication shows when it went out.
+**Publishing** (Trusted, with `content-pipeline`) groups entries into **Drafts**, **Queued**, **Scheduled**, **Published** and **Failed**. Open a card by its title. Only public entries can be published. Changing visibility to Public makes an entry readable by everyone; don’t change it just to clear a warning.
+
+On a ready draft, choose **Schedule or queue**:
+
+- For a specific time, enter the date and time in your local time zone and choose **Schedule**. Check **Scheduled** or the calendar. **Schedule options** lets you change the time or return the entry to drafts.
+- **Queue for next run** (or dragging to **Queued**) allows automatic publication, potentially immediately. Don’t queue first if you need a specific time. Queue positions exclude scheduled entries.
+
+In the editor, **Publish now** asks for confirmation. **This Brain** means the entry is marked published here; check **Site** separately to see what’s live. Other destinations use their registered provider. For failures, review the reason and fix the entry before retrying.
 
 A new entry of a publishable type starts as a draft. Studio asks only for what the entry needs to exist (for a post, its title and body); fields needed to publish are left empty until you fill them. A type can name the fields it needs before it publishes. Posts need an excerpt and an author, and the pipeline refuses to queue or publish a post without them, saying what to add ("Add excerpt and author before publishing."). For types the board handles, the status field in the editor is read-only: the board moves it.
 
