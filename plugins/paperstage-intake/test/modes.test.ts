@@ -106,9 +106,10 @@ describe("a screen's place in the outline", () => {
 describe("Write and Stage on a phone", () => {
   it("switches between the two modes at the bottom", () => {
     const html = editor();
-    const nav = /<div class="ps-modes"[^>]*>([\s\S]*?)<\/div><\/div>/.exec(
+    const nav = /<div class="ps-modes__track"[^>]*>([\s\S]*?)<\/div>/.exec(
       html,
     )?.[1];
+    expect(html).toContain('data-draft-state role="status"');
     expect(nav).toContain('data-mode-to="write"');
     expect(nav).toContain('data-mode-to="stage"');
     expect(nav).toContain(">Write<");
@@ -140,6 +141,9 @@ describe("Write and Stage on a phone", () => {
   it("heads the stage with the screen's name, which opens what it does", () => {
     const html = editor();
     expect(html).toMatch(/<button[^>]*data-stage-screen[^>]*>/);
+    expect(html).toContain('data-expand aria-pressed="false"');
+    expect(html).toContain('data-pan aria-pressed="false"');
+    expect(html).toContain('data-fit-stage title="Fit stage"');
   });
 
   it("steps through the screen's presses, with the + beside them", () => {
@@ -147,7 +151,21 @@ describe("Write and Stage on a phone", () => {
     const step = /<div class="ps-step"[^>]*>([\s\S]*?)<\/div>/.exec(html)?.[1];
     expect(step).toContain("data-step-label");
     expect(step).toContain("data-step-go");
-    expect(step).toContain("data-add-picture");
+    expect(step).toContain('aria-controls="ps-cues" aria-haspopup="dialog"');
+    const dialog = /<dialog[^>]+id="ps-cues"[\s\S]*?<\/dialog>/.exec(html)?.[0];
+    expect(dialog).toContain('aria-labelledby="ps-cues-title"');
+    for (const id of [
+      "idea",
+      "reveal",
+      "picture",
+      "connect",
+      "counter",
+      "detail",
+    ]) {
+      expect(dialog).toContain(`data-action="${id}"`);
+    }
+    expect(dialog).toContain("<label>From<select");
+    expect(dialog).toContain("<label>To<select");
     // The + stands beside the steps, never on the stage's corner.
     const watch = /<section class="ps-editor__watch"[\s\S]*?<\/section>/.exec(
       html,
@@ -164,6 +182,8 @@ describe("Write and Stage on a phone", () => {
     );
     expect(info).toContain("data-onstage");
     expect(info).toContain("data-stage-note");
+    expect(info).toContain("data-lifetime><summary>Layers");
+    expect(info).toContain("<summary>Screens</summary>");
     expect(info).toContain("data-film");
   });
 
@@ -180,8 +200,10 @@ describe("Write and Stage on a phone", () => {
       expect(menu).toContain(`data-paper-swatch="${paper}"`);
     expect(menu).toContain("Write it");
     expect(menu).toContain("Presenter view");
+    expect(menu).toContain("Anyone with the link can view your talk.");
+    expect(menu).toContain("It expires in 30 days unless you keep it.");
     expect(menu).toContain("Save as PDF");
-    expect(menu).toMatch(/<button[^>]*type="submit"[^>]*>Make it</);
+    expect(menu).toMatch(/<button[^>]*type="submit"[^>]*>Create share link</);
   });
 
   it("groups the stages by how their pictures are drawn, a row of pills per family", () => {

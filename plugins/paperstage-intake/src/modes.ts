@@ -10,7 +10,8 @@ import {
 } from "@brains/paperstage-format";
 import { escapeHtml } from "@brains/utils/string-utils";
 import { directionsToggle } from "./directions";
-import { MINE_PATH } from "./state";
+import { MINE_PATH, PASTE_LIFETIME_DAYS } from "./state";
+import { layerStrip, lensTools } from "./stage-tools";
 import { GALLERY_PATH, TUTORIAL_PATH } from "./paper";
 
 /**
@@ -90,7 +91,7 @@ export function whereStrip(): string {
 
 /** Stage's header: the screen's name and what it does, which opens the Screen sheet. */
 export function stageHead(): string {
-  return `<div class="ps-stagehead"><button type="button" class="ps-stagehead__screen" data-stage-screen aria-controls="ps-editor-effects" aria-expanded="false"><span class="ps-num" data-stage-num></span><span class="ps-stagehead__name" data-stage-name></span><span class="ps-stagehead__kind" data-stage-kind></span>${ICONS.down}</button></div>`;
+  return `<div class="ps-stagehead"><button type="button" class="ps-stagehead__screen" data-stage-screen aria-controls="ps-editor-effects" aria-expanded="false"><span class="ps-num" data-stage-num></span><span class="ps-stagehead__name" data-stage-name></span><span class="ps-stagehead__kind" data-stage-kind></span>${ICONS.down}</button>${lensTools()}</div>`;
 }
 
 /**
@@ -98,22 +99,22 @@ export function stageHead(): string {
  * it, its note, and every screen to go to.
  */
 export function stageInfo(onStage: string): string {
-  const step = `<div class="ps-step"><button type="button" data-undo-move hidden>Undo move</button><span class="ps-step__label" data-step-label>Step <b>1</b> of 1</span><button type="button" class="ps-step__go" data-step-go aria-label="Next step">${ICONS.play}</button><button type="button" class="ps-step__add" data-add-picture aria-controls="ps-editor-pictures" aria-expanded="false" aria-label="Add a picture">${ICONS.plus}</button></div>`;
+  const step = `<div class="ps-step"><button type="button" data-undo-move hidden>Undo move</button><span class="ps-step__label" data-step-label>Step <b>1</b> of 1</span><button type="button" class="ps-step__go" data-step-go aria-label="Next step">${ICONS.play}</button><button type="button" class="ps-step__add" data-add-picture aria-controls="ps-cues" aria-haspopup="dialog" aria-expanded="false" aria-label="Add to your talk">${ICONS.plus}</button></div>`;
   const note = `<div class="ps-stage__part ps-stage__note" data-stage-note hidden><p class="ps-stage__label">Your note</p><p class="ps-stage__said" data-stage-note-text></p></div>`;
   const details = `<div class="ps-stage__part ps-stage__details" data-stage-details hidden><p class="ps-stage__label">Behind this screen</p><div class="ps-details" data-details></div></div>`;
-  const film = `<div class="ps-stage__part"><p class="ps-stage__label">Screens</p><div class="ps-film" data-film></div></div>`;
-  return `<section class="ps-editor__info" data-stage-info aria-label="This screen">${step}${onStage}${note}${details}${film}</section>`;
+  const film = `<details class="ps-stage__part ps-stage__screens" open><summary>Screens</summary><div class="ps-film" data-film></div></details>`;
+  return `<section class="ps-editor__info" data-stage-info aria-label="This screen">${step}${layerStrip()}${onStage}${note}${details}${film}</section>`;
 }
 
 /** The switch at the bottom of a phone. */
 export function modeSwitch(): string {
-  return `<div class="ps-modes"><div class="ps-modes__track" role="radiogroup" aria-label="Write or stage"><button type="button" role="radio" data-mode-to="write" aria-checked="true" tabindex="0">${ICONS.write}<span>Write</span></button><button type="button" role="radio" data-mode-to="stage" aria-checked="false" tabindex="-1">${ICONS.stage}<span>Stage</span></button></div></div>`;
+  return `<div class="ps-modes"><div class="ps-modes__track" role="radiogroup" aria-label="Write or stage"><button type="button" role="radio" data-mode-to="write" aria-checked="true" tabindex="0">${ICONS.write}<span>Write</span></button><button type="button" role="radio" data-mode-to="stage" aria-checked="false" tabindex="-1">${ICONS.stage}<span>Stage</span></button></div><span class="ps-draft-state" data-draft-state role="status"></span></div>`;
 }
 
 /**
  * What ⋯ opens: on a phone Gallery and My paperstages first, as the bar has
  * them on a wide screen; then how the talk looks, Write it, presenting and
- * PDF; and on a phone Make it last, the one primary, where the bar has it.
+ * PDF; and on a phone the share action last, as in the bar.
  */
 export function menuSheet(submitLabel: string): string {
   // A row per family, its stages as pills. Each keeps its poster, hidden,
@@ -147,7 +148,7 @@ export function menuSheet(submitLabel: string): string {
 <p class="ps-sheet__label">Stage</p><div class="ps-menu__stages">${tiles}</div>${redrawCard()}
 <p class="ps-sheet__label">Paper color <em data-paper-name>The stage's own</em></p><div class="ps-menu__papers">${swatches}</div>
 <div class="ps-menu__rows">${row("data-menu-write", ICONS.sparkle, "Write it", "Rewrite the outline with AI")}${row("data-menu-present", ICONS.presenter, "Presenter view", "Your notes and what comes next")}${row("data-menu-pdf", ICONS.pdf, "Save as PDF", "One page per screen")}${row("data-menu-video", ICONS.video, "Save as video", "The talk played and recorded")}<a class="ps-menu__row" href="${TUTORIAL_PATH}"><span class="ps-menu__icon">${ICONS.help}</span><span><b>How Paperstage works</b><small>The tutorial, played</small></span></a></div>
-<button class="ps-btn ps-btn--primary ps-btn--big ps-menu__make" type="submit">${escapeHtml(submitLabel)}</button>
+<p class="ps-share-info"><span data-draft-state></span> <span data-sharing>${submitLabel === "Save" ? "Save updates the same link." : `Anyone with the link can view your talk. It expires in ${PASTE_LIFETIME_DAYS} days unless you keep it.`}</span></p><button class="ps-btn ps-btn--primary ps-btn--big ps-menu__make" type="submit">${escapeHtml(submitLabel)}</button>
 </section><div class="ps-editor__scrim" data-scrim></div>`;
 }
 
@@ -229,7 +230,7 @@ export const MODES_CSS: string = `
   .ps-editor__frame[data-mode="write"] :is(.ps-stagehead, .ps-editor__info, .ps-editor__inspector),
   .ps-editor__frame[data-mode="stage"] :is(.ps-where, .ps-editor__write) { display: none; }
 
-  /* The bar: the mark, the talk's name, Play and ⋯; Gallery, Mine and Make it wait in ⋯. */
+  /* The compact bar keeps Gallery and Mine in the menu. */
   .ps-editor__frame > .ps-bar :is(.ps-editor__tools, .ps-bar__nav, .ps-bar__primary), .ps-editor__looks, .ps-editor__looks.is-open { display: none; }
   .ps-editor__frame > .ps-bar { gap: 0.25rem; padding-right: 0.4rem; }
 
@@ -468,7 +469,7 @@ a.ps-menu__row { color: inherit; text-decoration: none; }
     grid-template: "bar bar" auto "notice notice" auto "where head" auto "write watch" auto "write info" minmax(0, 1fr)
       / minmax(18rem, min(36rem, 38%)) minmax(0, 1fr); }
   .ps-editor__frame > .ps-bar .ps-editor__tools, .ps-editor__looks, .ps-editor__looks.is-open, .ps-editor__look-toggle { display: none; }
-  /* The bar has Gallery, Mine and Make it here; ⋯ keeps the talk's own settings. */
+  /* The bar has Gallery, Mine and sharing here; ⋯ keeps the talk's own settings. */
   .ps-editor__menu :is(.ps-menu__site, .ps-menu__make) { display: none; }
 
   /* The outline: the screen being written above it. */
@@ -684,7 +685,7 @@ ${MODES_LOGIC}
     }
     if (drawers.length) for (const [button, panel] of drawers) button.setAttribute("aria-expanded", String(isOpen(panel)));
     if (stageScreen) stageScreen.setAttribute("aria-expanded", String(effects ? isOpen(effects) : false));
-    if (addPicture) addPicture.setAttribute("aria-expanded", String(drawer ? isOpen(drawer) : false));
+    if (addPicture) addPicture.setAttribute("aria-expanded", String(form.querySelector('#ps-cues')?.open ?? false));
   };
   const closePicture = () => {
     if (!picked) return;
@@ -732,7 +733,6 @@ ${MODES_LOGIC}
   for (const [button] of drawers) button.addEventListener("click", syncSheets);
   menuToggle?.addEventListener("click", () => openSheet(menu));
   stageScreen?.addEventListener("click", () => openSheet(effects));
-  addPicture?.addEventListener("click", () => openSheet(drawer));
   scrim?.addEventListener("click", () => {
     closeSheets();
     closePicture();
@@ -1003,13 +1003,16 @@ ${MODES_LOGIC}
     if (stepLabel) stepLabel.innerHTML = "Step <b>" + (press + 1) + "</b> of " + steps.length;
     if (stepGo) {
       const last = press >= steps.length - 1;
-      stepGo.disabled = steps.length < 2;
-      stepGo.innerHTML = last && steps.length > 1 ? replayIcon : playIcon;
-      stepGo.setAttribute("aria-label", last ? "From the first step" : "Next step");
+      const arrival = steps.length === 1 && p.position > 0 && p.detail == null;
+      stepGo.disabled = steps.length < 2 && !arrival;
+      stepGo.innerHTML = last && !stepGo.disabled ? replayIcon : playIcon;
+      stepGo.title = arrival ? "Replay the transition" : last ? "From the first step" : "Next step";
+      stepGo.setAttribute("aria-label", stepGo.title);
     }
     fillNote();
     fillDetails();
     fillFilm();
+    updateTools();
   };
   // Beside the outline the stage follows the caret: its step is the one the
   // stage was taken to.
@@ -1033,6 +1036,7 @@ ${MODES_LOGIC}
     closePicture();
     detailOpen = null;
     const steps = stepsOf(current());
+    if (steps.length === 1) return previewArrival();
     if (press >= steps.length - 1) {
       press = 0;
       showStage(false);
@@ -1223,7 +1227,7 @@ ${MODES_LOGIC}
   // lands on the outline and brings the keyboard up.
   let tapped = null;
   const onStage = (event) =>
-    stageShown() && !document.fullscreenElement && !(event.target.closest && event.target.closest(".ps-actor img, button, a, summary"));
+    stageShown() && !document.fullscreenElement && !(event.target.closest && event.target.closest(".ps-actor img, button, a, summary, textarea"));
   watch?.addEventListener("pointerdown", (event) => {
     if (!onStage(event)) return;
     event.stopPropagation();
@@ -1250,7 +1254,11 @@ ${MODES_LOGIC}
     const words = tapped;
     tapped = null;
     if (picked) return closePicture();
-    if (words !== "") toWrite(wordsAt(text.value, current(), words), true);
+    if (words !== "") {
+      const block = event.target.closest('h1,h2,h3,h4,p,li,figcaption');
+      if (block && onPhone()) editLine(block);
+      else if (event.detail < 2) toWrite(wordsAt(text.value, current(), words), true);
+    }
   }, true);
 
   // While the keyboard is up, only the outline shows, the caret's line in it.
