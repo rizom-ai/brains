@@ -159,3 +159,48 @@ describe("adopting a budget over the bus", () => {
     });
   });
 });
+
+describe("the agent's spending tools", () => {
+  const admin = {
+    interfaceType: "mcp",
+    actor: { kind: "user", userId: "owner" },
+    userPermissionLevel: "admin",
+  } as const;
+
+  it("offers the owner the budget as a read and an action", async () => {
+    const harness = createPluginHarness();
+    const capabilities = await harness.installPlugin(publicSpendPlugin());
+    expect(
+      capabilities.tools.map(({ name, visibility }) => ({ name, visibility })),
+    ).toEqual([
+      { name: "public-spend_status", visibility: "admin" },
+      { name: "public-spend_act", visibility: "admin" },
+    ]);
+    expect(
+      await harness.executeTool("public-spend_status", {}, admin),
+    ).toMatchObject({ success: true, data: { refusing: "no-budget" } });
+  });
+
+  it("asks before it sets the budget, naming what it will do", async () => {
+    const harness = createPluginHarness();
+    await harness.installPlugin(publicSpendPlugin());
+    expect(
+      await harness.executeTool(
+        "public-spend_act",
+        {
+          action: "set-budget",
+          items: [{ monthlyUsd: 5, dailyUsd: 1 }],
+        },
+        admin,
+      ),
+    ).toMatchObject({
+      needsConfirmation: true,
+      summary: expect.stringContaining(
+        "to $5.00 a month with a daily ceiling of $1.00?",
+      ),
+    });
+    expect(
+      await harness.executeTool("public-spend_status", {}, admin),
+    ).toMatchObject({ data: { refusing: "no-budget" } });
+  });
+});
