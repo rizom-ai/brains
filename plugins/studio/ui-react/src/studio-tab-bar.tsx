@@ -150,7 +150,7 @@ export function StudioTabBar(props: {
             returnFocus.current?.focus();
           }}
         >
-          <DialogHeader>
+          <DialogHeader {...stylex.props(s.sheetHeader)}>
             <DialogTitle>{sheet?.label}</DialogTitle>
           </DialogHeader>
           <div {...stylex.props(s.sheetScroll)}>
