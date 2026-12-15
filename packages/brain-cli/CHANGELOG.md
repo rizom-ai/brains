@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1039
+
+### Patch Changes
+
+- [#1517](https://github.com/rizom-ai/brains/pull/1517) [`8944ae4`](https://github.com/rizom-ai/brains/commit/8944ae4cff0d98f83fd2b798e520224d1dbbc292) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Anchor's agent reads whether the brain can publish to LinkedIn with `linkedin-publishing_status`, and disconnects it with `linkedin-publishing_act` after asking, the same action as Studio's LinkedIn page.
+
 ## 0.2.0-alpha.1038
 
 ### Patch Changes
