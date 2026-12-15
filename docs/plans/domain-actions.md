@@ -251,6 +251,14 @@ As built:
 
 Its read and its actions; one that launches the browser stays in Studio.
 
+As built: `opportunity-agenda_list` reads the agenda's sections (act now, next,
+decide with each suggested call, waiting, passed) and the pass themes;
+`opportunity-agenda_act` takes the nine moves at admin. None launches the browser. The
+lifecycle moves name the opportunity lifecycle; `done` and `decide-by` keep the
+record's status and check it in their handlers. The page and the tools run the same
+handlers, and the workspace is `agent: false`. No eval brain holds opportunities, so
+the tools are checked by the package's tests and live on yeehaa.io.
+
 ### Phases 5 to 7: one route per act
 
 One phase each for `directory-sync`, `site-builder` and `content-pipeline`. The existing
