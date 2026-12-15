@@ -27,7 +27,7 @@ Studio's sidebar has five fixed sections: **Home**, **Library**, **Publish**, **
 
 On a phone, the sections appear along the bottom. Tap a section with a chevron to see its pages, then tap the one you want. A checkmark shows the current page. Sections with just one page open directly. While you edit an entry, the back button at the top replaces the bottom tabs.
 
-**Account** is not a section; open it from your name in the header. ⌘K (Ctrl+K) opens a palette that jumps to any page or collection you may open.
+**Account** is not a section; open it from your name in the header. ⌘K (Ctrl+K) opens search. Type a page, collection or entry title and press Enter to open the highlighted match. Admins can also search for a provider or automation by name: for example, **OpenAI** leads to Models and **Discord** to Connections when available. Use the arrow keys to choose another result or select **Ask your brain** to take the text to Chat as a draft.
 
 ### Home
 
@@ -37,7 +37,7 @@ Choose who can read the note before saving. **Public** (the default) includes pu
 
 Below that are three bands:
 
-- **Needs you** lists only what waits, each item with the action that clears it, such as **Open inbox** or **Review invitations**.
+- **Needs you** lists what waits, each item with its next action, such as **Open inbox** or **Review invitations**. A Spending warning tells you if guest AI has no budget or has reached a daily or monthly limit. It does not apply to your own chats.
 - **Continue** brings back recent drafts and Chat conversations.
 - **Recently published** lists what went out.
 

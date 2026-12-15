@@ -11,6 +11,7 @@ import {
 import { createPluginHarness } from "@brains/plugins/test";
 import publicSpendPackage, { SpendLedger } from "../src";
 import { publicSpendPlugin } from "./public-spend-plugin";
+import { spendingWidget } from "../src/studio";
 
 const feature = { id: "paperstage-draw", label: "Drawing" };
 
@@ -39,6 +40,28 @@ describe("public spend", () => {
         .getMessageBus()
         .getHandlerCount(capacityReportContract.name),
     ).toBe(0);
+  });
+
+  it("explains why spending needs attention instead of flagging a dollar amount", async () => {
+    const ledger = new SpendLedger(
+      createPluginHarness().getMockShell().getRuntimeState(),
+    );
+    const data = await ledger.status();
+    for (const [refusing, value] of [
+      ["no-budget", "No budget set"],
+      ["month-used", "Monthly budget reached"],
+      ["day-used", "Daily ceiling reached"],
+    ] as const) {
+      expect(spendingWidget.digest?.({ data: { ...data, refusing } })).toEqual({
+        items: [{ label: "Guest AI paused", value, tone: "warn" }],
+        attention: 1,
+      });
+    }
+    await ledger.setBudget({ monthlyUsd: 1 });
+    expect(spendingWidget.digest?.({ data: await ledger.status() })).toEqual({
+      items: [{ label: "This month", value: "$0.00" }],
+      attention: 0,
+    });
   });
 
   it("refuses over the bus while no budget is set", async () => {

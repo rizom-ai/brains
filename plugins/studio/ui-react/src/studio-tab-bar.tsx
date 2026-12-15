@@ -56,7 +56,6 @@ export function StudioTabBar(props: {
         data-studio-tab-bar=""
       >
         {props.tabs.map((tab) => {
-          const hasPicker = tab.options.length > 1;
           const content = (
             <>
               <span {...stylex.props(s.icon, tab.active && s.iconActive)}>
@@ -67,7 +66,7 @@ export function StudioTabBar(props: {
               </span>
               <span {...stylex.props(s.label)}>
                 {tab.label}
-                {hasPicker && (
+                {tab.opensSheet && (
                   <svg
                     {...stylex.props(s.disclosure)}
                     viewBox="0 0 12 12"
@@ -89,7 +88,7 @@ export function StudioTabBar(props: {
                 : tab.label,
             "data-studio-tab": tab.area,
           };
-          return hasPicker ? (
+          return tab.opensSheet ? (
             <button
               key={tab.area}
               {...common}

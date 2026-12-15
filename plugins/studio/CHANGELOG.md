@@ -1,5 +1,19 @@
 # @brains/studio
 
+## 0.2.0-alpha.1026
+
+### Patch Changes
+
+- [#1496](https://github.com/rizom-ai/brains/pull/1496) [`83f2980`](https://github.com/rizom-ai/brains/commit/83f2980325e209eb7316e4e6600f3610c892f237) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio search prioritizes matching pages and entries over starting a chat. Admins can find providers and automations by name. On phones, browse Library, Publish and Brain without opening an unrelated page. Home now explains why guest AI spending is paused.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1026
+  - @brains/app-ui-react@0.2.0-alpha.1026
+  - @brains/console-theme@0.2.0-alpha.1026
+  - @brains/contracts@0.2.0-alpha.1026
+  - @brains/document@0.2.0-alpha.1026
+  - @brains/operator-view-react@0.2.0-alpha.1026
+  - @brains/utils@0.2.0-alpha.1026
+
 ## 0.2.0-alpha.1025
 
 ### Patch Changes

@@ -5,8 +5,10 @@ import { Dialog, DialogContent, DialogTitle } from "@brains/app-ui-react";
 import { VisuallyHidden } from "radix-ui";
 import {
   useEffect,
+  useEffectEvent,
   useId,
   useMemo,
+  useRef,
   useState,
   type KeyboardEvent,
   type ReactElement,
@@ -42,10 +44,20 @@ export function StudioPalette(props: {
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [remote, setRemote] = useState<StudioPaletteResult | null>(null);
-  const [active, setActive] = useState(0);
+  const [remote, setRemote] = useState<StudioPaletteResult | "failed" | null>(
+    null,
+  );
+  const [activeId, setActiveId] = useState<string | null>(null);
   const [running, setRunning] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  const openWhenReady = useRef(false);
+  const resetSearch = (value: string): void => {
+    openWhenReady.current = false;
+    setQuery(value);
+    setActiveId(null);
+    setRemote(null);
+    setFailure(null);
+  };
 
   // ⌘K anywhere, and the chrome's chip, open it.
   useEffect(() => {
@@ -58,6 +70,7 @@ export function StudioPalette(props: {
       )
         return;
       event.preventDefault();
+      resetSearch("");
       setOpen((current) => !current);
     };
     const chip = (): void => setOpen(true);
@@ -79,7 +92,7 @@ export function StudioPalette(props: {
           if (current) setRemote(result);
         })
         .catch(() => {
-          if (current) setRemote(null);
+          if (current) setRemote("failed");
         });
     }, SEARCH_DELAY_MS);
     return (): void => {
@@ -97,19 +110,30 @@ export function StudioPalette(props: {
         types: props.types,
         hasChat: props.hasChat,
         openEntry: props.openEntry,
-        remote,
+        remote: remote === "failed" ? null : remote,
         recent,
       }),
     [query, props.types, props.hasChat, props.openEntry, remote, recent],
   );
   const items = sections.flatMap((section) => section.items);
-  const activeIndex = Math.min(active, items.length - 1);
-
+  const searching = remote === null && !!query.trim();
+  // Don't preselect an action that runs immediately, or send an unsuccessful
+  // lookup to Chat. Both remain available by click or arrow key.
+  const canDefault =
+    !searching && remote !== "failed" && items[0]?.command.kind !== "run";
+  const activeIndex = activeId
+    ? items.findIndex((item) => item.id === activeId)
+    : canDefault
+      ? 0
+      : -1;
+  const active = items[activeIndex];
+  const select = (id: string | null): void => {
+    openWhenReady.current = false;
+    setActiveId(id);
+  };
   const close = (): void => {
     setOpen(false);
-    setQuery("");
-    setActive(0);
-    setFailure(null);
+    resetSearch("");
   };
   const choose = (command: PaletteCommand): void => {
     if (command.kind !== "run") {
@@ -126,21 +150,42 @@ export function StudioPalette(props: {
       .catch((error: unknown) => setFailure(errorMessage(error)))
       .finally(() => setRunning(null));
   };
+  // A fast Enter may open a result, never run a command or replace a chat
+  // draft before the person has seen what matched.
+  const openResult = useEffectEvent(() => {
+    if (!openWhenReady.current) return;
+    openWhenReady.current = false;
+    const section = sections[0]?.id;
+    if (
+      active?.command.kind === "open" &&
+      (section === "pages" || section === "entries")
+    )
+      choose(active.command);
+  });
+  useEffect(() => {
+    if (open && remote !== null) openResult();
+  }, [open, remote]);
+  useEffect(() => {
+    if (open && active)
+      document
+        .getElementById(`${listId}-${activeIndex}`)
+        ?.scrollIntoView({ block: "nearest" });
+  }, [open, activeIndex, active?.id, listId]);
   const keydown = (event: KeyboardEvent<HTMLInputElement>): void => {
+    if (event.nativeEvent.isComposing) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      setActive(
-        stepActive(
-          activeIndex,
-          event.key === "ArrowDown" ? 1 : -1,
-          items.length,
-        ),
+      const down = event.key === "ArrowDown";
+      const index = stepActive(
+        activeIndex < 0 && !down ? 0 : activeIndex,
+        down ? 1 : -1,
+        items.length,
       );
+      select(items[index]?.id ?? null);
     } else if (event.key === "Enter") {
-      const item = items[activeIndex];
-      if (!item) return;
       event.preventDefault();
-      choose(item.command);
+      if (active) choose(active.command);
+      else if (searching) openWhenReady.current = true;
     }
   };
 
@@ -173,10 +218,7 @@ export function StudioPalette(props: {
             placeholder="Search or do…"
             value={query}
             autoFocus
-            onChange={(event) => {
-              setQuery(event.currentTarget.value);
-              setActive(0);
-            }}
+            onChange={(event) => resetSearch(event.currentTarget.value)}
             onKeyDown={keydown}
           />
         </div>
@@ -185,8 +227,23 @@ export function StudioPalette(props: {
             {running ? "Running…" : failure}
           </p>
         )}
-        <div {...stylex.props(s.list)} id={listId} role="listbox">
-          {items.length === 0 ? (
+        {searching && (
+          <p role="status" {...stylex.props(s.empty)}>
+            Searching…
+          </p>
+        )}
+        {remote === "failed" && (
+          <p role="status" {...stylex.props(s.empty)}>
+            Couldn’t search pages and entries. Try again.
+          </p>
+        )}
+        <div
+          {...stylex.props(s.list)}
+          id={listId}
+          role="listbox"
+          aria-busy={searching}
+        >
+          {items.length === 0 && remote !== null && remote !== "failed" ? (
             <p {...stylex.props(s.empty)}>Nothing matches “{query.trim()}”.</p>
           ) : (
             sections.map((section) => (
@@ -216,7 +273,7 @@ export function StudioPalette(props: {
                         s.item,
                         index === activeIndex && s.active,
                       )}
-                      onMouseMove={() => setActive(index)}
+                      onMouseMove={() => select(item.id)}
                       onClick={() => choose(item.command)}
                     >
                       <span {...stylex.props(s.title)}>{item.title}</span>

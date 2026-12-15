@@ -18,12 +18,13 @@ export interface PhoneTabGroup {
   options: readonly PhoneTabOption[];
 }
 
-/** A section's tab: what it holds, where a lone destination goes, and its attention. */
+/** A section's tab: where it opens, what it holds, and whether it needs you. */
 export interface PhoneTab {
   area: StudioArea;
   label: string;
-  /** The direct destination when this is a single-page section. */
+  /** Direct destination when the tab doesn't open a list. */
   main: PhoneTabOption;
+  opensSheet: boolean;
   options: readonly PhoneTabOption[];
   /** The page open now is in this section. */
   active: boolean;
@@ -32,9 +33,8 @@ export interface PhoneTab {
 }
 
 /**
- * One tab per section that holds anything. Multi-page sections open a picker;
- * single-page sections open directly. The current section stays marked while
- * browsing, and attention is kept separate from entry tallies.
+ * The chevron always means a choice, regardless of the current section.
+ * A section with just one destination opens that page directly.
  */
 export function phoneTabs(
   groups: readonly PhoneTabGroup[],
@@ -43,13 +43,15 @@ export function phoneTabs(
   return groups.flatMap((group) => {
     const [main] = group.options;
     if (!main) return [];
+    const active = group.options.some((option) => option.value === activeValue);
     return [
       {
         area: group.area,
         label: group.label,
         main,
         options: group.options,
-        active: group.options.some((option) => option.value === activeValue),
+        active,
+        opensSheet: group.options.length > 1,
         attention: group.options.reduce(
           (sum, option) => sum + (option.attention ?? 0),
           0,

@@ -4,6 +4,7 @@ import type {
 } from "@brains/contracts";
 import {
   listBuiltInStudioWorkspaces,
+  STUDIO_MODELS_ID,
   studioConnections,
   studioCapabilities,
 } from "./account-workspace";
@@ -40,7 +41,12 @@ export function studioJumpDestinations(options: {
   const workspaceHref = (id: string): string =>
     `${base}/workspaces/${encodeURIComponent(id)}`;
 
-  const workspaces = [
+  const pages: {
+    id: string;
+    label: string;
+    priority: number;
+    keywords?: string[];
+  }[] = [
     ...options.workspaceRegistry
       .listOffered()
       .filter((workspace) => RANK[workspace.permission] <= rank),
@@ -51,8 +57,21 @@ export function studioJumpDestinations(options: {
       options.context
         .ownerSurfaces()
         .some((surface) => surface.kind === "models"),
-    ),
-  ]
+    ).map((workspace) => ({
+      ...workspace,
+      // Only the installed, permission-filtered catalog. Never index saved
+      // accounts, credentials, form fields or operator instructions.
+      keywords: [
+        ...(workspace.id === STUDIO_MODELS_ID ? ["AI", "Embeddings"] : []),
+        ...(workspace.connections ?? []).flatMap((connection) => [
+          connection.title,
+          ...(connection.variants ?? []).map((variant) => variant.title),
+        ]),
+        ...(workspace.capabilities ?? []).map((capability) => capability.title),
+      ],
+    })),
+  ];
+  const workspaces = pages
     .sort((a, b) => a.priority - b.priority || a.id.localeCompare(b.id))
     .map((workspace) => ({
       id: `studio/${workspace.id}`,
@@ -60,6 +79,7 @@ export function studioJumpDestinations(options: {
       sub: "Studio",
       href: workspaceHref(workspace.id),
       primary: true,
+      ...(workspace.keywords?.length ? { keywords: workspace.keywords } : {}),
     }));
 
   const chat =
