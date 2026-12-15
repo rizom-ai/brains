@@ -6,6 +6,7 @@ import {
   recordStudioWorkspaces,
   registerAll,
 } from "@brains/plugins/test";
+import { z } from "@brains/utils/zod";
 import { createOpportunityAgendaPlugins } from "./agenda-plugins";
 
 interface Installed {
@@ -24,14 +25,40 @@ async function installed(
 }
 
 describe("the opportunity agenda's registered surface", () => {
-  it("is one service with no tools, types, routes or templates, and its two background jobs", async () => {
+  it("is one service with its agent tools, no types, routes or templates, and its two background jobs", async () => {
     const { shell, plugins, capabilities } = await installed();
     expect(
       plugins.map(({ id, type, packageName }) => [id, type, packageName]),
     ).toEqual([
       ["opportunity-agenda", "service", "@brains/opportunity-agenda"],
     ]);
-    expect(capabilities.flatMap(({ tools }) => tools)).toEqual([]);
+    const tools = capabilities.flatMap(({ tools: offered }) => offered);
+    expect(tools.map(({ name, visibility }) => ({ name, visibility }))).toEqual(
+      [
+        { name: "opportunity-agenda_list", visibility: "admin" },
+        { name: "opportunity-agenda_act", visibility: "admin" },
+      ],
+    );
+    const action = tools.find(({ name }) => name === "opportunity-agenda_act")
+      ?.inputSchema["action"];
+    if (!action) throw new Error("opportunity-agenda_act names no actions");
+    expect(
+      [
+        "pursue",
+        "draft",
+        "back",
+        "win",
+        "lose",
+        "submit",
+        "pass",
+        "done",
+        "decide-by",
+      ].every((name) => z.safeParse(action, name).success),
+    ).toBe(true);
+    const [instructions] = capabilities.map(
+      ({ instructions: text }) => text ?? "",
+    );
+    expect(instructions).toContain("opportunity-agenda_act");
     expect(capabilities.flatMap(({ resources }) => resources)).toEqual([]);
     for (const plugin of plugins) {
       expect(plugin.getWebRoutes?.() ?? []).toEqual([]);

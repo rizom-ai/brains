@@ -1,7 +1,11 @@
 import {
   defineEntityCatalog,
   defineStudioWorkspace,
-  defineWorkspaceAction,
+  defineAction,
+  defineRead,
+  workspaceActionOf,
+  type ActionDefinition,
+  type ReadDefinition,
   entityLifecycleSchema,
   lifecycleStepsFrom,
   type EntityLifecycle,
@@ -48,7 +52,12 @@ const PICKABLE_THEMES = 12;
 /** Catalog links accept entity ids up to this length. */
 const LINKABLE_ID_LENGTH = 120;
 
-const openStatusSchema = z.enum(["watch", "in", "drafting", "submitted"]);
+const openStatusSchema: z.ZodEnum<{
+  watch: "watch";
+  in: "in";
+  drafting: "drafting";
+  submitted: "submitted";
+}> = z.enum(["watch", "in", "drafting", "submitted"]);
 type OpenStatus = z.output<typeof openStatusSchema>;
 
 /**
@@ -117,7 +126,11 @@ function statusLabel(status: OpportunityStatus): string {
 }
 
 /** A lens narrows the agenda to a group of kinds; employment and other are under All only. */
-const lensSchema = z.enum(["investments", "grants", "partners"]);
+const lensSchema: z.ZodEnum<{
+  investments: "investments";
+  grants: "grants";
+  partners: "partners";
+}> = z.enum(["investments", "grants", "partners"]);
 type Lens = z.output<typeof lensSchema>;
 
 const LENSES: readonly {
@@ -141,16 +154,41 @@ const LENSES: readonly {
 /** Which section shows all its rows, or the passed records. */
 const showSchema = z.enum(["next", "decide", "waiting", "passed"]);
 
-const toneSchema = z.enum(["warn", "error"]);
+const toneSchema: z.ZodEnum<{ warn: "warn"; error: "error" }> = z.enum([
+  "warn",
+  "error",
+]);
 
-const linkSchema = z.object({
+const linkSchema: z.ZodObject<{
+  label: z.ZodString;
+  entityType: z.ZodString;
+  id: z.ZodString;
+}> = z.object({
   label: z.string(),
   entityType: z.string(),
   id: z.string(),
 });
 type EntryLink = z.output<typeof linkSchema>;
 
-const rowSchema = z.object({
+const rowSchema: z.ZodObject<{
+  id: z.ZodString;
+  title: z.ZodString;
+  status: typeof openStatusSchema;
+  kind: typeof opportunityKindSchema;
+  organization: z.ZodOptional<z.ZodString>;
+  amount: z.ZodOptional<z.ZodString>;
+  nextStep: z.ZodOptional<z.ZodString>;
+  when: z.ZodOptional<
+    z.ZodObject<{
+      label: z.ZodString;
+      tone: z.ZodOptional<typeof toneSchema>;
+    }>
+  >;
+  from: z.ZodOptional<typeof linkSchema>;
+  suggestion: z.ZodOptional<
+    z.ZodObject<{ call: typeof suggestedCallSchema; reason: z.ZodString }>
+  >;
+}> = z.object({
   id: z.string(),
   title: z.string(),
   status: openStatusSchema,
@@ -169,7 +207,10 @@ const rowSchema = z.object({
 });
 type AgendaRow = z.output<typeof rowSchema>;
 
-const sectionSchema = z.object({
+const sectionSchema: z.ZodObject<{
+  total: z.ZodNumber;
+  rows: z.ZodArray<typeof rowSchema>;
+}> = z.object({
   total: z.number(),
   rows: z.array(rowSchema),
 });
@@ -216,6 +257,18 @@ const triageSchema = z.discriminatedUnion("state", [
 ]);
 type Triage = z.output<typeof triageSchema>;
 
+const passedSchema: z.ZodObject<{
+  id: z.ZodString;
+  title: z.ZodString;
+  metadata: z.ZodArray<z.ZodString>;
+  reason: z.ZodString;
+}> = z.object({
+  id: z.string(),
+  title: z.string(),
+  metadata: z.array(z.string()),
+  reason: z.string(),
+});
+
 const dataSchema = z.object({
   /** Today, the date sent a Submitted move offers. */
   today: z.string(),
@@ -229,14 +282,7 @@ const dataSchema = z.object({
     walkStart: z.string().optional(),
   }),
   waiting: sectionSchema.extend({ undated: z.number() }),
-  passed: z.array(
-    z.object({
-      id: z.string(),
-      title: z.string(),
-      metadata: z.array(z.string()),
-      reason: z.string(),
-    }),
-  ),
+  passed: z.array(passedSchema),
   triage: triageSchema.optional(),
   overview: z.object({
     counts: z.array(
@@ -266,6 +312,54 @@ const agendaQuerySchema = z.object({
   triage: z.string().optional(),
 });
 
+const readInput: z.ZodObject<{
+  lens: z.ZodOptional<typeof lensSchema>;
+  show: z.ZodOptional<
+    z.ZodEnum<{ next: "next"; decide: "decide"; waiting: "waiting" }>
+  >;
+}> = z.object({
+  lens: lensSchema
+    .optional()
+    .describe("Only investments, grants and calls, or partners and clients."),
+  show: z
+    .enum(["next", "decide", "waiting"])
+    .optional()
+    .describe("The section to list in full; the others show their first rows."),
+});
+const readOutput: z.ZodObject<{
+  today: z.ZodString;
+  actNow: z.ZodObject<{
+    rows: z.ZodArray<typeof rowSchema>;
+    late: z.ZodBoolean;
+  }>;
+  next: typeof sectionSchema;
+  decide: typeof sectionSchema;
+  waiting: typeof sectionSchema;
+  passed: z.ZodArray<typeof passedSchema>;
+  themes: z.ZodArray<z.ZodString>;
+}> = z.object({
+  today: z.string(),
+  actNow: z.object({ rows: z.array(rowSchema), late: z.boolean() }),
+  next: sectionSchema,
+  decide: sectionSchema,
+  waiting: sectionSchema,
+  passed: z.array(passedSchema),
+  /** The themes passed for before, most used first. */
+  themes: z.array(z.string()),
+});
+export const agendaRead: ReadDefinition<
+  "list",
+  typeof readInput,
+  typeof readOutput
+> = defineRead({
+  name: "list",
+  description:
+    "Read the opportunity agenda: what to act on now (late or due), the next steps on records In or Drafting, the watch records to decide (each with the brain's suggested call), what waits on others after submitting, what was passed, and the themes passed for before. Each record has its id and status. Move records with opportunity-agenda_act.",
+  permission: "admin",
+  input: readInput,
+  output: readOutput,
+});
+
 const agendaEntries = defineEntityCatalog({
   id: "opportunity-entries",
   label: "Opportunities and their sources",
@@ -275,56 +369,89 @@ const agendaEntries = defineEntityCatalog({
  * A move that worked says nothing: the agenda shows the change. One refused
  * throws, its sentence the failure Studio shows where the move was made.
  */
-const moveResultSchema = z.object({});
+const moveResultSchema: z.ZodObject<Record<never, never>> = z.object({});
 
 /** A move on a record: the entry it moves and the status it was seen in. */
-const stepInput = z.object({
+const stepInput: z.ZodObject<{
+  entityType: z.ZodString;
+  entityId: z.ZodString;
+  from: z.ZodOptional<typeof opportunityStatusSchema>;
+}> = z.object({
   entityType: z.string(),
   entityId: z.string(),
   from: opportunityStatusSchema.optional(),
 });
 
-const pursueAction = defineWorkspaceAction({
-  name: "pursue",
-  label: "Go for it",
-  input: stepInput,
-  output: moveResultSchema,
-});
-const draftAction = defineWorkspaceAction({
-  name: "draft",
-  label: "Start drafting",
-  input: stepInput,
-  output: moveResultSchema,
-});
-const backAction = defineWorkspaceAction({
-  name: "back",
-  label: "Back",
-  input: stepInput,
-  output: moveResultSchema,
-});
-const winAction = defineWorkspaceAction({
-  name: "win",
-  label: "Won",
-  input: stepInput,
-  output: moveResultSchema,
-});
-const loseAction = defineWorkspaceAction({
-  name: "lose",
-  label: "Lost",
-  input: stepInput,
-  output: moveResultSchema,
-});
+type StepShape = typeof stepInput.shape;
+
+type AgendaStep<
+  TName extends string,
+  TShape extends StepShape = StepShape,
+> = ActionDefinition<TName, z.ZodObject<TShape>, typeof moveResultSchema>;
+
+const TAKES_RECORD =
+  'Takes the record as { entityType: "opportunity", entityId }.';
+
+/** A lifecycle move, as the agent takes it. */
+function stepAction<const TName extends string>(
+  name: TName,
+  description: string,
+): AgendaStep<TName> {
+  return defineAction({
+    name,
+    description: `${description} ${TAKES_RECORD}`,
+    permission: "admin",
+    lifecycle: OPPORTUNITY_LIFECYCLE_INPUT,
+    input: stepInput,
+    output: moveResultSchema,
+  });
+}
+
+export const agendaPursue: AgendaStep<"pursue"> = stepAction(
+  "pursue",
+  "Go for a watch record: it moves to In.",
+);
+export const agendaDraft: AgendaStep<"draft"> = stepAction(
+  "draft",
+  "Start drafting a record that is In.",
+);
+export const agendaBack: AgendaStep<"back"> = stepAction(
+  "back",
+  "Move a record In back to Watch, or one Drafting back to In.",
+);
+export const agendaWin: AgendaStep<"win"> = stepAction(
+  "win",
+  "Mark a submitted record won.",
+);
+export const agendaLose: AgendaStep<"lose"> = stepAction(
+  "lose",
+  "Mark a submitted record lost.",
+);
+
 // The value each asks for is optional here, because Studio also offers the
 // move on the record's page without a form: the record rules decide.
-const submitAction = defineWorkspaceAction({
+export const agendaSubmit: AgendaStep<
+  "submit",
+  StepShape & { submittedAt: z.ZodOptional<z.ZodString> }
+> = defineAction({
   name: "submit",
-  label: "Submitted…",
+  description: `Mark a drafting record submitted, with submittedAt, the date it was sent (YYYY-MM-DD; today when not given). ${TAKES_RECORD}`,
+  permission: "admin",
+  lifecycle: OPPORTUNITY_LIFECYCLE_INPUT,
   input: stepInput.extend({ submittedAt: z.string().max(40).optional() }),
   output: moveResultSchema,
 });
-const passAction = defineWorkspaceAction({
+export const agendaPass: AgendaStep<
+  "pass",
+  StepShape & {
+    reason: z.ZodOptional<z.ZodString>;
+    theme: z.ZodOptional<z.ZodString>;
+  }
+> = defineAction({
   name: "pass",
-  label: "Pass…",
+  description: `Pass on a record not yet submitted. It needs a reason, or a theme passed for before (opportunity-agenda_list's themes), or both. ${TAKES_RECORD}`,
+  permission: "admin",
+  lifecycle: OPPORTUNITY_LIFECYCLE_INPUT,
   input: stepInput.extend({
     reason: z.string().max(2_000).optional(),
     /** A theme passed for before, picked as the reason or beside it. */
@@ -333,18 +460,42 @@ const passAction = defineWorkspaceAction({
   output: moveResultSchema,
 });
 /** The next step done: the record keeps its status and takes the next one. */
-const doneAction = defineWorkspaceAction({
+export const agendaDone: AgendaStep<
+  "done",
+  StepShape & { nextStep: z.ZodOptional<z.ZodString> }
+> = defineAction({
   name: "done",
-  label: "Done…",
+  description: `Record that the next step on a record In or Drafting is done, with nextStep, the one after it. ${TAKES_RECORD}`,
+  permission: "admin",
   input: stepInput.extend({ nextStep: z.string().max(500).optional() }),
   output: moveResultSchema,
 });
 /** When a submitted record expects its answer. */
-const decideByAction = defineWorkspaceAction({
+export const agendaDecideBy: AgendaStep<
+  "decide-by",
+  StepShape & { decisionBy: z.ZodOptional<z.ZodString> }
+> = defineAction({
   name: "decide-by",
-  label: "Set date…",
+  description: `Set when a submitted record expects its answer, decisionBy as YYYY-MM-DD. ${TAKES_RECORD}`,
+  permission: "admin",
   input: stepInput.extend({ decisionBy: z.string().max(40).optional() }),
   output: moveResultSchema,
+});
+
+const pursueAction = workspaceActionOf(agendaPursue, { label: "Go for it" });
+const draftAction = workspaceActionOf(agendaDraft, {
+  label: "Start drafting",
+});
+const backAction = workspaceActionOf(agendaBack, { label: "Back" });
+const winAction = workspaceActionOf(agendaWin, { label: "Won" });
+const loseAction = workspaceActionOf(agendaLose, { label: "Lost" });
+const submitAction = workspaceActionOf(agendaSubmit, {
+  label: "Submitted…",
+});
+const passAction = workspaceActionOf(agendaPass, { label: "Pass…" });
+const doneAction = workspaceActionOf(agendaDone, { label: "Done…" });
+const decideByAction = workspaceActionOf(agendaDecideBy, {
+  label: "Set date…",
 });
 
 const PLAIN_ACTIONS = [
@@ -1063,6 +1214,8 @@ const opportunityAgenda = defineStudioWorkspace({
     decideByAction,
   ],
   lifecycle: OPPORTUNITY_LIFECYCLE_INPUT,
+  // The agent reads and moves records through opportunity-agenda_list and _act.
+  agent: false,
   view: ({ data }) => {
     const facts = headFacts(data);
     return {
@@ -1250,10 +1403,91 @@ function rowSuggestion(record: Record_): {
 }
 
 /** Registers the opportunity agenda; a no-op where Studio does not run. */
+type MoveOutcome = z.output<typeof moveResultSchema>;
+type MoveInput = z.output<typeof agendaPass.input> &
+  Partial<z.output<typeof agendaSubmit.input>>;
+
+/** What the agenda does, for its page and the agent alike, as the caller. */
+export interface AgendaHandlers {
+  read(
+    caller: OperatorCaller | null,
+    input: z.output<typeof readInput>,
+  ): Promise<z.input<typeof readOutput>>;
+  /** Takes a declared move; the shell has checked the record's status allows it. */
+  move(
+    caller: OperatorCaller | null,
+    action: string,
+    input: MoveInput,
+  ): Promise<MoveOutcome>;
+  done(
+    caller: OperatorCaller | null,
+    input: z.output<typeof agendaDone.input>,
+  ): Promise<MoveOutcome>;
+  decideBy(
+    caller: OperatorCaller | null,
+    input: z.output<typeof agendaDecideBy.input>,
+  ): Promise<MoveOutcome>;
+}
+
+/** The agenda's reads and writes over the brain's records. */
+export function createAgendaHandlers(
+  context: AgendaContext,
+  deps: OpportunityAgendaDeps,
+): AgendaHandlers {
+  const { read, move, done, decideBy } = agendaOf(context, deps);
+  return { read, move, done, decideBy };
+}
+
+/** Registers the agenda in Studio; a no-op where Studio does not run. */
 export async function registerOpportunityAgenda(
   context: AgendaContext,
   deps: OpportunityAgendaDeps,
 ): Promise<string | undefined> {
+  const { load, move, done, decideBy } = agendaOf(context, deps);
+  const service = context.entityService;
+  if (!context.studio.isAvailable()) return undefined;
+  return context.studio.register(
+    context.studio.source({
+      definition: opportunityAgenda,
+      bind: (bindingContext) =>
+        opportunityAgenda.bind(bindingContext, {
+          // A record links to its mail, notes and documents, whatever their type.
+          listEntityTypes: () => service.getEntityTypes(),
+          load: ({ caller, query }) =>
+            load(caller, query.get(agendaQuerySchema)),
+          actions: [
+            ...PLAIN_ACTIONS.map((action) =>
+              action.bind(bindingContext, ({ caller, input }) =>
+                move(caller, action.name, input),
+              ),
+            ),
+            submitAction.bind(bindingContext, ({ caller, input }) =>
+              move(caller, submitAction.name, input),
+            ),
+            passAction.bind(bindingContext, ({ caller, input }) =>
+              move(caller, passAction.name, input),
+            ),
+            doneAction.bind(bindingContext, ({ caller, input }) =>
+              done(caller, input),
+            ),
+            decideByAction.bind(bindingContext, ({ caller, input }) =>
+              decideBy(caller, input),
+            ),
+          ],
+        }),
+    }),
+  );
+}
+
+function agendaOf(
+  context: AgendaContext,
+  deps: OpportunityAgendaDeps,
+): AgendaHandlers & {
+  load(
+    caller: OperatorCaller | null,
+    asked: z.output<typeof agendaQuerySchema>,
+  ): Promise<AgendaData>;
+} {
   const now = (): Date => deps.now?.() ?? new Date();
   const service = context.entityService;
   type Scope = ReturnType<typeof permissionToVisibilityScope>;
@@ -1753,38 +1987,24 @@ export async function registerOpportunityAgenda(
       ),
     );
 
-  if (!context.studio.isAvailable()) return undefined;
-  return context.studio.register(
-    context.studio.source({
-      definition: opportunityAgenda,
-      bind: (bindingContext) =>
-        opportunityAgenda.bind(bindingContext, {
-          // A record links to its mail, notes and documents, whatever their type.
-          listEntityTypes: () => service.getEntityTypes(),
-          load: ({ caller, query }) =>
-            load(caller, query.get(agendaQuerySchema)),
-          actions: [
-            ...PLAIN_ACTIONS.map((action) =>
-              action.bind(bindingContext, ({ caller, input }) =>
-                move(caller, action.name, input),
-              ),
-            ),
-            submitAction.bind(bindingContext, ({ caller, input }) =>
-              move(caller, submitAction.name, input),
-            ),
-            passAction.bind(bindingContext, ({ caller, input }) =>
-              move(caller, passAction.name, input),
-            ),
-            doneAction.bind(bindingContext, ({ caller, input }) =>
-              done(caller, input),
-            ),
-            decideByAction.bind(bindingContext, ({ caller, input }) =>
-              decideBy(caller, input),
-            ),
-          ],
-        }),
-    }),
-  );
+  /** The agenda as the agent reads it: its sections, without the triage walk. */
+  const read = async (
+    caller: OperatorCaller | null,
+    input: z.output<typeof readInput>,
+  ): Promise<z.input<typeof readOutput>> => {
+    const data = await load(caller, input);
+    return {
+      today: data.today,
+      actNow: data.actNow,
+      next: data.next,
+      decide: { total: data.decide.total, rows: data.decide.rows },
+      waiting: { total: data.waiting.total, rows: data.waiting.rows },
+      passed: data.passed,
+      themes: data.themes,
+    };
+  };
+
+  return { load, read, move, done, decideBy };
 }
 
 /** What the record rules refused, in a sentence for the person who moved it. */

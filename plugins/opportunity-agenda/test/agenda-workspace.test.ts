@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import type { StudioWorkspaceRegistration } from "@brains/plugins";
+import type { StudioWorkspaceRegistration, ToolContext } from "@brains/plugins";
 import { opportunityMetadataSchema } from "@brains/opportunity-pipeline";
 import { z } from "@brains/utils/zod";
 import { suggestionBasis } from "../src/suggestion-basis";
@@ -1467,5 +1467,120 @@ describe("the opportunity agenda", () => {
       ),
     );
     expect(add).toContain('"target":"ask-in-chat"');
+  });
+});
+
+describe("the agent's agenda tools", () => {
+  const adaInChat: ToolContext = {
+    interfaceType: "matrix",
+    actor: { kind: "user", userId: "u-ada" },
+    displayName: "Ada Lind",
+    userPermissionLevel: "admin",
+  };
+  const record = (id: string): { entityType: string; entityId: string } => ({
+    entityType: "opportunity",
+    entityId: id,
+  });
+  const statusOf = async (agenda: Brain, id: string): Promise<unknown> =>
+    (
+      await agenda.service.getEntity({
+        entityType: "opportunity",
+        id,
+        visibilityScope: "restricted",
+      })
+    )?.metadata["status"];
+
+  it("reads the agenda's sections with each record's id and status", async () => {
+    const agenda = await opened(
+      [
+        { id: "fund-a", metadata: { title: "Fund A", status: "watch" } },
+        {
+          id: "call-b",
+          metadata: { title: "Call B", status: "in", nextStep: "Ask Mich" },
+        },
+      ],
+      [],
+    );
+    const { list } = await agenda.tools();
+
+    const read = await list.handler({}, adaInChat);
+
+    expect(read).toMatchObject({
+      success: true,
+      data: {
+        decide: { total: 1, rows: [{ id: "fund-a", status: "watch" }] },
+        next: { total: 1, rows: [{ id: "call-b", status: "in" }] },
+      },
+    });
+  });
+
+  it("goes for one record at once, and passes several on one confirmation", async () => {
+    const agenda = await opened(
+      [
+        { id: "fund-a", metadata: { title: "Fund A", status: "watch" } },
+        { id: "fund-b", metadata: { title: "Fund B", status: "watch" } },
+        { id: "fund-c", metadata: { title: "Fund C", status: "watch" } },
+      ],
+      [],
+    );
+    const { act } = await agenda.tools();
+
+    expect(
+      await act.handler(
+        { action: "pursue", items: [record("fund-a")] },
+        adaInChat,
+      ),
+    ).toMatchObject({ success: true, data: { done: 1 } });
+    const asked = await act.handler(
+      {
+        action: "pass",
+        items: [
+          { ...record("fund-b"), reason: "Not our field" },
+          { ...record("fund-c"), reason: "Not our field" },
+        ],
+      },
+      adaInChat,
+    );
+    if (!("needsConfirmation" in asked)) throw new Error("Not asked");
+    expect(await act.handler(asked.args, adaInChat)).toMatchObject({
+      success: true,
+      data: { done: 2 },
+    });
+
+    expect(await statusOf(agenda, "fund-a")).toBe("in");
+    expect(await statusOf(agenda, "fund-b")).toBe("passed");
+    expect(await statusOf(agenda, "fund-c")).toBe("passed");
+  });
+
+  it("refuses a move a record's status does not allow, and says what the rules refused", async () => {
+    const agenda = await opened(
+      [{ id: "fund-a", metadata: { title: "Fund A", status: "watch" } }],
+      [],
+    );
+    const { act } = await agenda.tools();
+
+    const lose = await act.handler(
+      { action: "lose", items: [record("fund-a")] },
+      adaInChat,
+    );
+    const pass = await act.handler(
+      { action: "pass", items: [record("fund-a")] },
+      adaInChat,
+    );
+
+    expect(lose).toMatchObject({ success: false, code: "conflict" });
+    expect(JSON.stringify(lose)).toContain(
+      "Item 1: Lost isn't possible while it's watch",
+    );
+    expect(pass).toMatchObject({
+      success: true,
+      data: {
+        failed: 1,
+        results: [
+          { status: "failed", message: expect.stringContaining("say why") },
+        ],
+      },
+    });
+    expect(await statusOf(agenda, "fund-a")).toBe("watch");
   });
 });
