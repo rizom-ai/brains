@@ -1,7 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import {
+  createMockAuthBackend,
   createServicePluginContext,
   createMockShell,
+  registerAll,
+  type MockShell,
   recordStudioWorkspaces,
   type RecordedStudioWorkspaces,
   type ServicePluginContext,
@@ -13,7 +16,8 @@ import type {
 import { z } from "@brains/utils/zod";
 import { actionItemAdapter } from "@brains/action-items";
 import { registerBoardWorkspace } from "../src/board-workspace";
-import { boardContextFor } from "./board-plugins";
+import type { Tool, ToolContext } from "@brains/plugins";
+import { boardContextFor, createActionBoardPlugins } from "./board-plugins";
 import {
   actionItemSchema,
   type ActionItemMetadata,
@@ -55,11 +59,14 @@ function daysAgo(days: number): string {
 
 /** What each brain's Studio recorded, by the board's context. */
 const studios = new WeakMap<ServicePluginContext, RecordedStudioWorkspaces>();
+/** Each brain's shell, by the board's context. */
+const shells = new WeakMap<ServicePluginContext, MockShell>();
 
 async function brain(cards: Card[]): Promise<ServicePluginContext> {
   const shell = createMockShell();
   const context = createServicePluginContext(shell, "action-board");
   studios.set(context, recordStudioWorkspaces(shell));
+  shells.set(context, shell);
   context.entities.register("action-item", actionItemSchema, adapter);
   for (const card of cards) {
     const metadata: ActionItemMetadata = {
@@ -509,66 +516,6 @@ describe("the Board workspace", () => {
     ]);
   });
 
-  it("records the conversation the brain's agent was asked in, and the due date", async () => {
-    const context = await brain([]);
-    const registration = await registered(context);
-    if (!registration.actionHandler) throw new Error("Board has no actions");
-
-    await registration.actionHandler(
-      {
-        actionId: "create",
-        input: { title: "Book the venue", dueDate: "2026-12-18" },
-      },
-      {
-        ...niels,
-        interfaceType: "agent",
-        conversation: {
-          conversationId: "matrix:!room",
-          interfaceType: "matrix",
-          channelId: "!room",
-          channelName: "Team",
-        },
-      },
-    );
-
-    const [stored] = await context.entityService.listEntities(
-      {
-        entityType: "action-item",
-        options: { filter: { visibilityScope: "shared" } },
-      },
-      actionItemSchema,
-    );
-    expect(stored?.metadata).toMatchObject({
-      origin: "conversation",
-      conversationId: "matrix:!room",
-      interfaceType: "matrix",
-      channelId: "!room",
-      channelName: "Team",
-      dueDate: "2026-12-18",
-    });
-  });
-
-  it("tells the brain's agent which member its caller is, so a card can be theirs", async () => {
-    const registration = await registered(await brain([]));
-    const agent = registration.agent;
-    if (!agent) throw new Error("The Board has no agent surface");
-
-    expect(
-      await agent.dataProvider(
-        {
-          ...niels,
-          interfaceType: "agent",
-          userId: "u-alex",
-          actor: { kind: "user", userId: "u-alex" },
-        },
-        {},
-      ),
-    ).toMatchObject({ you: "u-alex" });
-    expect(
-      await agent.dataProvider({ ...niels, interfaceType: "agent" }, {}),
-    ).not.toHaveProperty("you");
-  });
-
   it("refuses a due date that is not a calendar date", async () => {
     const registration = await registered(await brain([]));
     if (!registration.actionHandler) throw new Error("Board has no actions");
@@ -759,5 +706,194 @@ describe("the Board workspace", () => {
       registration.lifecycle?.steps.find((step) => step.action === "drop")
         ?.asks,
     ).toBe("Drop this action item? It leaves the board; the Library keeps it.");
+  });
+});
+
+/** The Board's tools in this brain, its members known to its auth. */
+async function boardTools(
+  context: ServicePluginContext,
+): Promise<{ list: Tool; act: Tool }> {
+  const shell = shells.get(context);
+  if (!shell) throw new Error("No brain");
+  shell.getAuthRegistry().bindBackend(
+    createMockAuthBackend({
+      listUsers: async () =>
+        MEMBERS.map((member) => ({
+          userId: member.id,
+          personId: member.id,
+          displayName: member.name,
+          role: "trusted" as const,
+          status: "active" as const,
+          permissionLevel: "trusted" as const,
+          isAnchor: false,
+        })),
+    }),
+  );
+  const capabilities = await registerAll(
+    shell,
+    createActionBoardPlugins({ cardVisibility: "shared" }),
+  );
+  const tools = capabilities.flatMap((entry) => entry.tools);
+  const named = (name: string): Tool => {
+    const tool = tools.find((entry) => entry.name === name);
+    if (!tool) throw new Error(`No ${name}`);
+    return tool;
+  };
+  return { list: named("action-board_list"), act: named("action-board_act") };
+}
+
+const alexInMatrix: ToolContext = {
+  interfaceType: "matrix",
+  actor: { kind: "user", userId: "u-alex" },
+  displayName: "Alex Morgan",
+  userPermissionLevel: "trusted",
+  conversationId: "matrix:!room",
+  channelId: "!room",
+  channelName: "Team",
+};
+
+async function statusOf(
+  context: ServicePluginContext,
+  id: string,
+): Promise<string | undefined> {
+  return (
+    await context.entityService.getEntity(
+      { entityType: "action-item", id, visibilityScope: "shared" },
+      actionItemSchema,
+    )
+  )?.metadata.status;
+}
+
+describe("the agent's Board tools", () => {
+  it("reads the cards, the members, and which member the caller is", async () => {
+    const context = await brain([
+      { id: "c1", text: "Book the venue", status: "open" },
+      { id: "c2", text: "Send the invites", status: "doing" },
+    ]);
+    const { list } = await boardTools(context);
+
+    const read = await list.handler({}, alexInMatrix);
+
+    expect(read).toMatchObject({
+      success: true,
+      data: {
+        you: "u-alex",
+        members: MEMBERS,
+        cards: [
+          { id: "c1", status: "open" },
+          { id: "c2", status: "doing" },
+        ],
+      },
+    });
+    expect(
+      await list.handler(
+        {},
+        { ...alexInMatrix, actor: { kind: "user", userId: "u-guest" } },
+      ),
+    ).not.toMatchObject({ data: { you: expect.anything() } });
+  });
+
+  it("adds one card at once, naming the conversation it was asked in", async () => {
+    const context = await brain([]);
+    const { act } = await boardTools(context);
+
+    const response = await act.handler(
+      {
+        action: "create",
+        items: [
+          {
+            title: "Book the venue",
+            dueDate: "2026-12-18",
+            assigneeId: "u-sam",
+          },
+        ],
+      },
+      alexInMatrix,
+    );
+
+    expect(response).toMatchObject({ success: true, data: { done: 1 } });
+    const [stored] = await context.entityService.listEntities(
+      {
+        entityType: "action-item",
+        options: { filter: { visibilityScope: "shared" } },
+      },
+      actionItemSchema,
+    );
+    expect(stored?.metadata).toMatchObject({
+      origin: "conversation",
+      conversationId: "matrix:!room",
+      interfaceType: "matrix",
+      channelId: "!room",
+      channelName: "Team",
+      dueDate: "2026-12-18",
+      assignedTo: [{ name: "Sam Rivera", id: "user:u-sam" }],
+    });
+  });
+
+  it("moves several cards on one confirmation", async () => {
+    const context = await brain([
+      { id: "c1", text: "Book the venue", status: "open" },
+      { id: "c2", text: "Send the invites", status: "doing" },
+    ]);
+    const { act } = await boardTools(context);
+    const cards = [
+      { entityType: "action-item", entityId: "c1" },
+      { entityType: "action-item", entityId: "c2" },
+    ];
+
+    const asked = await act.handler(
+      { action: "finish", items: cards },
+      alexInMatrix,
+    );
+    expect(asked).toMatchObject({ needsConfirmation: true });
+    if (!("needsConfirmation" in asked)) throw new Error("Not asked");
+    const done = await act.handler(asked.args, alexInMatrix);
+
+    expect(done).toMatchObject({ success: true, data: { done: 2 } });
+    expect(await statusOf(context, "c1")).toBe("done");
+    expect(await statusOf(context, "c2")).toBe("done");
+  });
+
+  it("refuses a batch with a step one card's state does not allow, and moves none", async () => {
+    const context = await brain([
+      { id: "c1", text: "Book the venue", status: "open" },
+      { id: "c2", text: "Send the invites", status: "done" },
+    ]);
+    const { act } = await boardTools(context);
+
+    const response = await act.handler(
+      {
+        action: "block",
+        items: [
+          { entityType: "action-item", entityId: "c1" },
+          { entityType: "action-item", entityId: "c2" },
+        ],
+      },
+      alexInMatrix,
+    );
+
+    expect(response).toMatchObject({ success: false, code: "conflict" });
+    expect(JSON.stringify(response)).toContain(
+      "Item 2: Block isn't possible while it's done",
+    );
+    expect(await statusOf(context, "c1")).toBe("open");
+  });
+
+  it("asks before dropping even one card", async () => {
+    const context = await brain([
+      { id: "c1", text: "Book the venue", status: "open" },
+    ]);
+    const { act } = await boardTools(context);
+
+    const response = await act.handler(
+      {
+        action: "drop",
+        items: [{ entityType: "action-item", entityId: "c1" }],
+      },
+      alexInMatrix,
+    );
+
+    expect(response).toMatchObject({ needsConfirmation: true });
+    expect(await statusOf(context, "c1")).toBe("open");
   });
 });

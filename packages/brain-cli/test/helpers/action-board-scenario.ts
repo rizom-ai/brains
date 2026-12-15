@@ -1,10 +1,17 @@
-import type { Plugin, StudioWorkspaceActor } from "@brains/plugins";
+import type {
+  Plugin,
+  StudioWorkspaceActor,
+  Tool,
+  ToolContext,
+} from "@brains/plugins";
+import { z } from "@brains/utils/zod";
 import { recordStudioWorkspaces } from "@brains/plugins/test";
 import type { DeclaredEntityStore } from "./declared-entity-store";
 
 /**
  * The action board driven through what it registers, on a store holding
- * main's action items: its Board in Studio and from chat, its Inbox source
+ * main's action items: its Board in Studio and through action-board_act
+ * from chat, its Inbox source
  * and its track follow-up. What each answered and what each wrote, with the
  * clock held still, so a class and a definition answer alike.
  */
@@ -36,16 +43,34 @@ const anchor: StudioWorkspaceActor = {
 };
 
 /** The brain's agent, working the Board for Niels in a Discord channel. */
-const inChat: StudioWorkspaceActor = {
-  ...niels,
-  interfaceType: "agent",
-  conversation: {
-    conversationId: "discord:1",
-    interfaceType: "discord",
-    channelId: "1",
-    channelName: "executive-room",
-  },
+const inChat: ToolContext = {
+  interfaceType: "discord",
+  actor: { kind: "user", userId: "u-niels" },
+  displayName: "Niels Ward",
+  userPermissionLevel: "trusted",
+  conversationId: "discord:1",
+  channelId: "1",
+  channelName: "executive-room",
 };
+
+const oneItemRun = z.object({
+  success: z.literal(true),
+  data: z.object({
+    results: z.tuple([
+      z.object({ status: z.literal("done"), output: z.unknown() }),
+    ]),
+  }),
+});
+
+/** One action on one card through action-board_act, as chat runs it: what the card's action answered. */
+async function fromChat(
+  act: Tool,
+  action: string,
+  input: Record<string, unknown>,
+): Promise<unknown> {
+  const response = await act.handler({ action, items: [input] }, inChat);
+  return oneItemRun.parse(response).data.results[0].output;
+}
 
 /** The cards the store holds before the scenario runs. */
 const SEEDED = new Set([
@@ -86,7 +111,12 @@ export async function runActionBoardScenario(
 ): Promise<ActionBoardScenario> {
   const { shell } = opened;
   const { registered } = recordStudioWorkspaces(shell);
-  for (const plugin of plugins) await plugin.register(shell);
+  const tools: Tool[] = [];
+  for (const plugin of plugins) {
+    tools.push(...(await plugin.register(shell)).tools);
+  }
+  const chat = tools.find(({ name }) => name === "action-board_act");
+  if (!chat) throw new Error("No action-board_act");
   shell.getInboxRegistry().finalize();
   shell.getInboxFollowUpRegistry().finalize();
   for (const plugin of plugins) await plugin.ready?.();
@@ -101,43 +131,25 @@ export async function runActionBoardScenario(
 
   answers["boardBefore"] = await board.dataProvider(niels, {});
   answers["inboxBefore"] = await inbox.list();
-  answers["createFromChat"] = await act(
-    {
-      actionId: "create",
-      input: {
-        title: "Print the posters",
-        text: "A3, two hundred.",
-        dueDate: "2026-04-17",
-      },
-    },
-    inChat,
-  );
-  answers["createStranger"] = await act(
-    { actionId: "create", input: { title: "Call Grace", assigneeId: "grace" } },
-    inChat,
-  );
+  answers["createFromChat"] = await fromChat(chat, "create", {
+    title: "Print the posters",
+    text: "A3, two hundred.",
+    dueDate: "2026-04-17",
+  });
+  answers["createStranger"] = await fromChat(chat, "create", {
+    title: "Call Grace",
+    assigneeId: "grace",
+  });
   answers["updateFromChat"] = [
-    await act(
-      {
-        actionId: "start",
-        input: {
-          entityType: "action-item",
-          entityId: "book-the-venue",
-          from: "open",
-        },
-      },
-      inChat,
-    ),
-    await act(
-      {
-        actionId: "note",
-        input: {
-          id: "book-the-venue",
-          text: "Called them, waiting for a quote.",
-        },
-      },
-      inChat,
-    ),
+    await fromChat(chat, "start", {
+      entityType: "action-item",
+      entityId: "book-the-venue",
+      from: "open",
+    }),
+    await fromChat(chat, "note", {
+      id: "book-the-venue",
+      text: "Called them, waiting for a quote.",
+    }),
   ];
   answers["createOnBoard"] = await act(
     {

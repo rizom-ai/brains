@@ -2,7 +2,7 @@ id: team-tool-action-item-create
 name: Team Brain adds an action item someone takes on themselves
 description: >-
   Verifies that Team Brain adds a requested action item through
-  the Board's create action, never through system_create, which cannot write
+  action-board_act's create, never through system_create, which cannot write
   a whole card. The eval caller is not a brain member, so assigning the card
   to them is covered by the Board's tests; this case pins the agent's route.
 type: tool_invocation
@@ -18,11 +18,12 @@ turns:
 
 successCriteria:
   expectedTools:
-    - toolName: workspace_run
+    - toolName: action-board_act
       shouldBeCalled: true
       argsContain:
-        workspace: "action-board:board"
         action: create
+    - toolName: workspace_run
+      shouldBeCalled: false
     - toolName: system_create
       shouldBeCalled: false
   responseNotContains:
