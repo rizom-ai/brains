@@ -103,6 +103,7 @@ async function studio(): Promise<{
   view(): Promise<z.output<typeof viewSchema>["view"]>;
   act(request: Record<string, unknown>): Promise<unknown>;
   set(id: string): Promise<string | undefined>;
+  tool(name: string, input: Record<string, unknown>): Promise<unknown>;
 }> {
   const harness = createPluginHarness<Plugin>({
     logContext: "paperstage-drawn-pieces-test",
@@ -218,6 +219,12 @@ async function studio(): Promise<{
       if (!workspace.actionHandler) throw new Error("No actions");
       return workspace.actionHandler(request, owner(), signal());
     },
+    tool: (name, input) =>
+      harness.executeTool(name, input, {
+        interfaceType: "mcp",
+        actor: { kind: "user", userId: "owner" },
+        userPermissionLevel: "admin",
+      }),
     set: async (id) =>
       (
         await harness.getEntityService().getEntityRaw({
@@ -338,5 +345,44 @@ describe("Drawn pieces in Studio", () => {
     expect(
       list?.items.find((item) => item.id === LIGHTHOUSE)?.filterValues,
     ).toEqual(["shown"]);
+  });
+});
+
+describe("Drawn pieces for the owner's agent", () => {
+  it("reads the pieces and hides one, as Studio does", async () => {
+    const state = await studio();
+    const pieces = z.object({
+      success: z.literal(true),
+      data: z.object({
+        pieces: z.array(z.object({ id: z.string(), hidden: z.boolean() })),
+      }),
+    });
+    const before = pieces.parse(
+      await state.tool("paperstage-drawn-pieces_list", {}),
+    );
+    expect(before.data.pieces.map(({ id }) => id)).toContain(LIGHTHOUSE);
+
+    await state.tool("paperstage-drawn-pieces_act", {
+      action: "hide",
+      items: [{ pieceId: LIGHTHOUSE }],
+    });
+    const after = pieces.parse(
+      await state.tool("paperstage-drawn-pieces_list", {}),
+    );
+    expect(after.data.pieces.find(({ id }) => id === LIGHTHOUSE)?.hidden).toBe(
+      true,
+    );
+  });
+
+  it("asks before putting a piece on a shelf", async () => {
+    const state = await studio();
+    const before = await state.set("people");
+    expect(
+      await state.tool("paperstage-drawn-pieces_act", {
+        action: "add-to-shelf",
+        items: [{ pieceId: LIGHTHOUSE, setId: "people" }],
+      }),
+    ).toMatchObject({ needsConfirmation: true });
+    expect(await state.set("people")).toBe(before);
   });
 });

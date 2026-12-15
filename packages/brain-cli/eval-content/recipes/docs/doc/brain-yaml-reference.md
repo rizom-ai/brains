@@ -512,7 +512,7 @@ Every integration is optional and stays off until its credentials are set. Some 
 | `MATRIX_BASE_URL`, `MATRIX_USER_ID`, `MATRIX_PASSWORD`                                                                                 | The Matrix chat adapter                                                                                                                                    | Read directly; without a password the bot asks the brain's own homeserver                                 |
 | `MATRIX_HOMESERVER_URL`, `MATRIX_SERVER_NAME`, `MATRIX_DATA_DIR`, `MATRIX_PUBLIC_URL`                                                  | The brain's own homeserver (`matrix` bundle)                                                                                                               | Read directly; the generated deploy sets them                                                             |
 | `ATPROTO_APP_PASSWORD`                                                                                                                 | AT Protocol publishing and discovery (`federation`)                                                                                                        | Read directly                                                                                             |
-| `LINKEDIN_ACCESS_TOKEN`, `LINKEDIN_ORGANIZATION_ID`                                                                                    | Publishing social posts to LinkedIn, as a person or an organization                                                                                        | `plugins.social-media.linkedin.accessToken` and `.organizationId`                                         |
+| `LINKEDIN_ACCESS_TOKEN`, `LINKEDIN_ORGANIZATION_ID`                                                                                    | Publishing social posts to LinkedIn, as a person or an organization                                                                                        | `plugins.social-media.platforms.linkedin` (`accessToken`, `organizationId`)                               |
 | `LINKEDIN_IMPORT_CLIENT_ID`, `LINKEDIN_IMPORT_CLIENT_SECRET`, or `LINKEDIN_IMPORT_BROKER_SECRET`                                       | The `linkedin-import` add-on, with its own LinkedIn app or through the broker                                                                              | `plugins.linkedin-import.oauth` or `plugins.linkedin-import.broker`                                       |
 | `LINKEDIN_PUBLISHING_CLIENT_ID` and `LINKEDIN_PUBLISHING_CLIENT_SECRET`                                                                | The `linkedin-publishing` add-on: the LinkedIn app the brain publishes posts with                                                                          | `plugins.linkedin-publishing.oauth`                                                                       |
 | `BRAIN_ENCRYPTION_KEY`                                                                                                                 | Encrypts the secrets the brain stores: shared connections, per-account plugin settings, required when a plugin declares them, and the Matrix keys it holds | Read directly                                                                                             |
@@ -528,8 +528,9 @@ For example, LinkedIn publishing:
 ```yaml
 plugins:
   social-media:
-    linkedin:
-      accessToken: ${LINKEDIN_ACCESS_TOKEN}
+    platforms:
+      linkedin:
+        accessToken: ${LINKEDIN_ACCESS_TOKEN}
 ```
 
 A deployed container receives only the variables listed under `env.secret` in `config/deploy.yml`. The generated list covers the provider keys, `GIT_SYNC_TOKEN`, the Discord variables, `ATPROTO_APP_PASSWORD`, and `MAIL_*`; add any other integration's variables there and push them with `brain secrets:push` (see the [Deployment Guide](/docs/deployment-guide#configdeployyml)).

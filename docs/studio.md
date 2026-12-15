@@ -31,15 +31,15 @@ On a phone, the sections appear along the bottom. Tap a section with a chevron t
 
 ### Home
 
-Home is the page Studio opens on (Trusted and Admin). It starts with one sentence that says how much needs you, and a box where you write something down: **Save as note** saves it as a note, and **Ask** opens it in Chat for review. Nothing is sent until you choose Send.
+Home is the page Studio opens on (Trusted and Admin). It shows what needs you and gives you a place to write. The save button names the audience, for example **Save shared note**. **Ask** opens the text in Chat for review. Nothing is sent to Chat until you choose Send.
 
 While you move around Studio, this tab keeps your Home text with its selected audience and each unfinished Board note with its card. Reloading or closing the tab clears these drafts.
 
-Choose who can read the note before saving. **Public** (the default) includes public callers. **Shared** is for trusted users and admins, and **Restricted** is for admins only. You can only select levels you can read. Shift+Enter saves with the same selection. [File sync and backups](./guides/self-hosting.md#back-up-and-recover-a-local-brain) are separate from saving in Studio.
+Choose who can read the note before saving. **Public** (the default) includes public callers. **Shared** is for trusted users and admins, and **Restricted** is for admins only. You can only select levels you can read. Enter and Shift+Enter both start a new line. Use the save button to create the note. [File sync and backups](./guides/self-hosting.md#back-up-and-recover-a-local-brain) are separate from saving in Studio.
 
 Below that are three bands:
 
-- **Needs you** lists what waits, each item with its next action, such as **Open inbox** or **Review invitations**. A Spending warning tells you if guest AI has no budget or has reached a daily or monthly limit. It does not apply to your own chats.
+- **Needs you** lists what waits, each item with its next action, such as **Open inbox** or **Review invitations**. A Spending warning tells you if guest AI has reached a daily or monthly limit. A guest budget is optional. You don’t need one to write notes or use your own chat.
 - **Continue** brings back recent drafts and Chat conversations.
 - **Recently published** lists what went out.
 
@@ -83,7 +83,7 @@ On a ready draft, choose **Schedule or queue**:
 - For a specific time, enter the date and time in your local time zone and choose **Schedule**. Check **Scheduled** or the calendar. **Schedule options** lets you change the time or return the entry to drafts.
 - **Queue for next run** (or dragging to **Queued**) allows automatic publication, potentially immediately. Don’t queue first if you need a specific time. Queue positions exclude scheduled entries.
 
-In the editor, **Publish now** asks for confirmation. **This Brain** means the entry is marked published here; check **Site** separately to see what’s live. Other destinations use their registered provider. For failures, review the reason and fix the entry before retrying.
+In the editor, **Publish now** asks for confirmation. **This Brain** marks the entry published here. That doesn’t publish the website. If the Brain has a site, choose **Open Site** on the published post to check what’s live. **Publish site** is a separate action. Other destinations use their registered provider. For failures, review the reason and fix the entry before retrying.
 
 A new entry of a publishable type starts as a draft. Studio asks only for what the entry needs to exist (for a post, its title and body); fields needed to publish are left empty until you fill them. A type can name the fields it needs before it publishes. Posts need an excerpt and an author, and the pipeline refuses to queue or publish a post without them, saying what to add ("Add excerpt and author before publishing."). For types the board handles, the status field in the editor is read-only: the board moves it.
 

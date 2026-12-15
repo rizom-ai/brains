@@ -1,9 +1,10 @@
 {
   "name": "@brains/social-media",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1034",
+  "version": "0.2.0-alpha.1040",
   "description": "Multi-provider social media posting with queue-based publishing",
   "dependencies": {
+    "@brains/atproto-client": "workspace:*",
     "@brains/atproto-contracts": "workspace:*",
     "@brains/contracts": "workspace:*",
     "@brains/sdk": "workspace:*",

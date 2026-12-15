@@ -353,10 +353,12 @@ describe("the conversation-memory package", () => {
     });
   });
 
-  it("registers no tools, plus templates and datasource", async () => {
+  it("registers Memory's read, plus templates and datasource", async () => {
     const capabilities = await installConversationMemory(harness);
 
-    expect(capabilities.tools).toHaveLength(0);
+    expect(capabilities.tools.map(({ name }) => name)).toEqual([
+      "conversation-memory_list",
+    ]);
     expect(
       Array.from(harness.getTemplates().keys()).some((name) =>
         name.includes("summary-list"),

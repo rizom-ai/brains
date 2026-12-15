@@ -25,6 +25,14 @@ export function StudioEditorSaveBar(
   const { editor, syncStatus, hasUnsavedChanges, dispatchEditor } = props;
   const { mode, draft, body, save: saveState } = editor;
   const { entitySchema, presentation, canEdit } = props.model;
+  const site =
+    props.model.selectedEntityType === "post" &&
+    props.model.publicationState === "published" &&
+    props.model.canPublish
+      ? props.workspaces.find(
+          (workspace) => workspace.id === "site-builder:site",
+        )
+      : undefined;
   const saveBlockReason =
     canEdit || presentation === "split"
       ? editorSaveBlockReason(editor, props.model, hasUnsavedChanges)
@@ -57,6 +65,21 @@ export function StudioEditorSaveBar(
                       : "create",
                 )}
           </span>
+          {site && !hasUnsavedChanges && (
+            <>
+              <span>
+                Published in this Brain. The website updates separately.
+              </span>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => props.selectWorkspace(site.id)}
+              >
+                Open Site
+              </Button>
+            </>
+          )}
           {saveBlockReason && (
             <span id={STUDIO_SAVE_REASON_ID}>{saveBlockReason}</span>
           )}

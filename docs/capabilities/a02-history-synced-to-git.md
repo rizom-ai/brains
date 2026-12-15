@@ -9,5 +9,5 @@ packages:
 bundles: [core]
 docs: [docs/directory-sync-git]
 maturity: Production
-checkedAt: 0.2.0-alpha.1034
+checkedAt: 0.2.0-alpha.1040
 ---

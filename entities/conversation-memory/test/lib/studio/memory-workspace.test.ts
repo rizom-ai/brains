@@ -240,6 +240,33 @@ describe("the Memory page", () => {
       });
     });
 
+    it("is the agent's read too, holding what the page holds for a trusted member", async () => {
+      const read = (input: Record<string, unknown>): Promise<unknown> =>
+        harness.executeTool("conversation-memory_list", input, {
+          interfaceType: "mcp",
+          actor: { kind: "user", userId: "usr_mira" },
+          userPermissionLevel: "trusted",
+        });
+      const listed = z
+        .object({
+          success: z.literal(true),
+          data: z.object({ entries: z.array(z.object({ id: z.string() })) }),
+        })
+        .parse(await read({}));
+      expect(listed.data.entries.map(({ id }) => id)).toEqual(await ids());
+      expect(listed.data.entries.map(({ id }) => id)).not.toContain(
+        "board-only",
+      );
+      const decisions = z
+        .object({
+          data: z.object({ entries: z.array(z.object({ kind: z.string() })) }),
+        })
+        .parse(await read({ kind: "decision" }));
+      expect(
+        decisions.data.entries.every(({ kind }) => kind === "decision"),
+      ).toBe(true);
+    });
+
     it("is Memory, for trusted members", () => {
       expect(registration).toMatchObject({
         id: "conversation-memory:memory",

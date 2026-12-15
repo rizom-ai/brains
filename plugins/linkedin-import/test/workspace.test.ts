@@ -13,6 +13,7 @@ import {
   internalFullScope,
   type AccountSettingsBackend,
   type AccountSettingsStorageIdentity,
+  type PluginCapabilities,
   type AuthBackend,
   type StoredAccountSettings,
   type StudioWorkspaceActor,
@@ -182,6 +183,11 @@ interface Fixture {
   profile(): Promise<string | undefined>;
   setProfile(content: string): void;
   setSession(next: Session): void;
+  tool(
+    name: string,
+    input: Record<string, unknown>,
+    isAnchor?: boolean,
+  ): Promise<unknown>;
 }
 
 async function fixture(
@@ -275,7 +281,9 @@ async function fixture(
   const plugins = createLinkedInImportPlugins(connection, {
     fetch: linkedIn(calls, options.linkedInStatus),
   });
-  for (const plugin of plugins) await harness.installPlugin(plugin);
+  const tools: PluginCapabilities["tools"] = [];
+  for (const plugin of plugins)
+    tools.push(...(await harness.installPlugin(plugin)).tools);
   for (const plugin of plugins) await plugin.finalizeRegistration?.();
   if (options.token) {
     const registry = shell.getAccountSettingsRegistry();
@@ -319,6 +327,16 @@ async function fixture(
     setProfile,
     setSession: (next): void => {
       current = next;
+    },
+    tool: async (name, input, isAnchor = true): Promise<unknown> => {
+      const tool = tools.find((candidate) => candidate.name === name);
+      if (!tool) throw new Error(`No tool ${name}`);
+      return tool.handler(input, {
+        interfaceType: "mcp",
+        actor: { kind: "user", userId: "owner" },
+        userPermissionLevel: "admin",
+        isAnchor,
+      });
     },
   };
 }
@@ -730,5 +748,45 @@ describe("LinkedIn workspace", () => {
     it("refuses both a direct app and a broker", () => {
       expect(fixture({ mode: "both" })).rejects.toThrow("either");
     });
+  });
+});
+
+describe("the agent's LinkedIn import tools", () => {
+  it("read what an import would fill, asks before it imports, and serve the Anchor alone", async () => {
+    const state = await fixture({
+      token: { accessToken: "member-token", expiresAt: future },
+    });
+
+    expect(await state.tool("linkedin-import_status", {})).toMatchObject({
+      success: true,
+      data: { status: "ready" },
+    });
+    expect(
+      await state.tool("linkedin-import_act", {
+        action: "import-profile",
+        items: [{}],
+      }),
+    ).toMatchObject({
+      needsConfirmation: true,
+      summary: expect.stringContaining("from LinkedIn?"),
+    });
+    expect(await state.profile()).toBe(ownerProfile);
+    expect(await state.tool("linkedin-import_status", {}, false)).toMatchObject(
+      { success: false },
+    );
+  });
+
+  it("disconnect through the act tool after asking", async () => {
+    const state = await fixture({
+      token: { accessToken: "member-token", expiresAt: future },
+    });
+
+    expect(
+      await state.tool("linkedin-import_act", {
+        action: "disconnect",
+        items: [{}],
+      }),
+    ).toMatchObject({ needsConfirmation: true });
+    expect(state.backend.records.size).toBe(1);
   });
 });

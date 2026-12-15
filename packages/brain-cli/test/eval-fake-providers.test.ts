@@ -60,6 +60,7 @@ const notFetchedByAnEvalBrain: Readonly<Record<string, string>> = {
   "hn.algolia.com":
     "Hacker News search, read only by the opt-in hacker-news source, which no eval brain adds",
   "news.ycombinator.com": "a Hacker News thread's address, never fetched",
+  "bsky.app": "a published Bluesky post's address, never fetched",
   "brains.invalid": "a placeholder origin for internal requests",
   "studio.invalid": "a placeholder origin for internal requests",
   "studio-entity-image.invalid": "a placeholder origin for internal requests",

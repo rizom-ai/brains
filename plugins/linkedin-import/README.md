@@ -1,6 +1,6 @@
 # @brains/linkedin-import
 
-Fills the owner's `anchor-profile` from their LinkedIn profile, from a Studio workspace only the Anchor sees.
+Fills the owner's `anchor-profile` from their LinkedIn profile, from a Studio workspace only the Anchor sees. The Anchor can also ask their agent: `linkedin-import_status` reads the connection and what an import would fill, and `linkedin-import_act` imports (asking first) or disconnects, the same actions as the workspace. Connecting, and the developers' data-shape inspection, stay in Studio.
 
 ## How it works
 

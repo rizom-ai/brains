@@ -289,12 +289,47 @@ title lookup did not survive, since the lifecycle check reads the entry by id.
 
 One phase each, in this order: `public-spend`, `admin` (people, invitations, audit,
 peers), `matrix-server`, `linkedin-import`, `linkedin-publishing`, `paperstage`,
-`web-chat` guest monitor, conversation memory. Each declares which of its actions the
+`web-chat` guest monitor, conversation memory, Paperstage's drawn pieces. Each declares which of its actions the
 agent gets; the rest stay workspace actions.
+
+As built, conversation memory: the Memory page has no actions, so it became the read
+`conversation-memory_list`, with the page's filters, search and opened entry. The agent's
+read does not count as a visit, so it leaves what is New in Studio as it was.
+
+As built, drawn pieces: the list is the read `paperstage-drawn-pieces_list`, and
+`add-to-shelf` (asks first), `hide` and `show` are on `paperstage-drawn-pieces_act`. A
+shelf edit records the agent's conversation as where it came from.
 
 As built, public-spend: the budget is the read `public-spend_status` and the action
 `set-budget` on `public-spend_act`, Admin only, asking first with the same summary as
 Studio's Spending form; the page no longer reaches the agent through `workspace_read`.
+
+As built, matrix-server: the person's own account is the read `matrix-server_account`;
+`approve-device`, `decline-device` and `unlink-account` are on `matrix-server_act`, as
+the workspace offered them before. Showing the recovery key and linking an account stay
+Studio-only.
+
+As built, admin: Administration no longer reaches the agent through `workspace_read`.
+The reads `admin_people`, `admin_invitations`, `admin_peers` and `admin_audit` return what
+each tab shows, and `admin_act` runs the tabs' actions that hand back no setup link:
+`update-person-role`, `update-person-status`, `delete-person`, `revoke-person-passkey`,
+`revoke-person-sessions`, `attach-person-identity`, `detach-person-identity`,
+`unlink-external-peer`, `link-external-peer`, `cancel-invitation` and
+`confirm-manual-delivery`, through the same handlers as Studio. The actions whose output
+is a setup link, `start-person-passkey-registration`, `create-invitation`,
+`resend-invitation` and `invite-external-peer-person`, stay Studio-only.
+
+As built, linkedin-import: the Anchor's connection and import preview are the read
+`linkedin-import_status`; `import-profile` (asks first) and `disconnect` are on
+`linkedin-import_act`. `inspect-shapes`, a diagnostic for the brain's developers, became
+Studio-only.
+
+As built, linkedin-publishing: the Anchor's publishing connection is the read
+`linkedin-publishing_status`, and `disconnect` (asks first) is on `linkedin-publishing_act`.
+
+As built, paperstage: its two pages have no actions, so each became a read: the use
+counts are `paperstage-use_counts`, for a period, and the paid waitlist's counts are
+`paperstage-waitlist_counts`. Counts only, as in Studio.
 
 ### Last phase: retire the workspace tools
 

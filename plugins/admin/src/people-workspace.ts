@@ -6,10 +6,16 @@ import type {
   RuntimeStudioOperatorRegionBlock,
 } from "@brains/sdk/internal/service-runtime";
 import {
+  defineAction,
+  defineRead,
   defineStudioWorkspace,
   defineWorkspaceAction,
+  workspaceActionOf,
+  type ActionDefinition,
+  type OperatorCaller,
   type OperatorRegionBlock,
   type OperatorViewBlock,
+  type ReadDefinition,
 } from "@brains/sdk/services";
 import { capitalize } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
@@ -25,6 +31,9 @@ import {
   mutationContext,
   requireAuthBackend,
   type AdminWorkspaceSource,
+  type PreparedConfirmation,
+  type StatusResultSchema,
+  type Strict,
 } from "./workspace-format";
 
 function requiredPeopleBlock(
@@ -92,18 +101,31 @@ export function composePeopleTabSections(
   };
 }
 
-const peopleQuerySchema = z.strictObject({
+type RoleEnum = z.ZodEnum<{
+  admin: "admin";
+  trusted: "trusted";
+  public: "public";
+}>;
+type StatusEnum = z.ZodEnum<{ active: "active"; suspended: "suspended" }>;
+type SelectedSchema = Strict<{ selected: z.ZodOptional<z.ZodString> }>;
+type UserInputSchema = Strict<{ userId: z.ZodString }>;
+
+const peopleQuerySchema: SelectedSchema = z.strictObject({
   selected: z.string().trim().min(1).max(200).optional(),
 });
-const userInputSchema = z.strictObject({ userId: z.string().min(1) });
-const roleInputSchema = z.strictObject({
-  userId: z.string().min(1),
-  role: z.enum(["admin", "trusted", "public"]),
+const userInputSchema: UserInputSchema = z.strictObject({
+  userId: z.string().min(1).describe("The person's userId"),
 });
-const statusInputSchema = z.strictObject({
-  userId: z.string().min(1),
-  status: z.enum(["active", "suspended"]),
-});
+const roleInputSchema: Strict<{ userId: z.ZodString; role: RoleEnum }> =
+  z.strictObject({
+    userId: z.string().min(1),
+    role: z.enum(["admin", "trusted", "public"]),
+  });
+const statusInputSchema: Strict<{ userId: z.ZodString; status: StatusEnum }> =
+  z.strictObject({
+    userId: z.string().min(1),
+    status: z.enum(["active", "suspended"]),
+  });
 /** Channels that recognize a person; passkeys are listed under Sign-in. */
 export function isLinkedIdentity(identity: {
   type: string;
@@ -124,60 +146,155 @@ export function passkeyKindLabel(passkey: {
   return passkey.credentialBackedUp ? "Synced passkey" : "Device passkey";
 }
 
-const passkeyInputSchema = z.strictObject({
+const passkeyInputSchema: Strict<{
+  userId: z.ZodString;
+  credentialId: z.ZodString;
+}> = z.strictObject({
   userId: z.string().min(1),
   credentialId: z.string().min(1),
 });
-const identityInputSchema = z.strictObject({
+const identityInputSchema: Strict<{
+  userId: z.ZodString;
+  type: z.ZodString;
+  subject: z.ZodString;
+  issuer: z.ZodOptional<z.ZodString>;
+  label: z.ZodOptional<z.ZodString>;
+}> = z.strictObject({
   userId: z.string().min(1),
   type: z.string().trim().min(1).max(64),
   subject: z.string().trim().min(1).max(2_000),
   issuer: z.string().trim().min(1).max(2_000).optional(),
   label: z.string().trim().min(1).max(200).optional(),
 });
-const identityIdInputSchema = z.strictObject({
+const identityIdInputSchema: Strict<{
+  userId: z.ZodString;
+  identityId: z.ZodString;
+}> = z.strictObject({
   userId: z.string().min(1),
   identityId: z.string().min(1),
 });
-const unlinkPeerInputSchema = z.strictObject({
+const unlinkPeerInputSchema: Strict<{
+  userId: z.ZodString;
+  peerId: z.ZodString;
+}> = z.strictObject({
   userId: z.string().min(1),
   peerId: z.string().trim().min(1).max(2_000),
 });
 
-const updateRole = defineWorkspaceAction({
+type PersonAction<
+  TName extends string,
+  TInput extends z.ZodObject,
+> = ActionDefinition<TName, TInput, StatusResultSchema>;
+
+const PERSON = "The person is named by userId, as admin_people lists them.";
+
+export const updatePersonRole: PersonAction<
+  "update-person-role",
+  typeof roleInputSchema
+> = defineAction({
   name: "update-person-role",
-  label: "Change role",
+  description: `Change a person's role to admin, trusted or public. ${PERSON} The admin is asked to confirm.`,
   permission: "admin",
   confirmation: { kind: "prepared" },
   input: roleInputSchema,
   output: statusResultSchema,
 });
-const updateStatus = defineWorkspaceAction({
+export const updatePersonStatus: PersonAction<
+  "update-person-status",
+  typeof statusInputSchema
+> = defineAction({
   name: "update-person-status",
-  label: "Suspend person",
+  description: `Suspend a person (status suspended), or reactivate a suspended one (status active). ${PERSON} The admin is asked to confirm.`,
   permission: "admin",
-  catalog: true,
   confirmation: { kind: "prepared" },
   input: statusInputSchema,
   output: statusResultSchema,
 });
-const deletePerson = defineWorkspaceAction({
-  name: "delete-person",
+export const deletePerson: PersonAction<"delete-person", UserInputSchema> =
+  defineAction({
+    name: "delete-person",
+    description: `Permanently delete a suspended person; their audit history is kept. ${PERSON}`,
+    destructive: true,
+    permission: "admin",
+    confirmation: { kind: "prepared" },
+    input: userInputSchema,
+    output: statusResultSchema,
+  });
+export const revokePersonPasskey: PersonAction<
+  "revoke-person-passkey",
+  typeof passkeyInputSchema
+> = defineAction({
+  name: "revoke-person-passkey",
+  description: `Revoke one of a person's passkeys at once: credentialId is the passkey's id in admin_people. ${PERSON}`,
   destructive: true,
-  label: "Delete person",
+  permission: "admin",
+  confirmation: { kind: "prepared" },
+  input: passkeyInputSchema,
+  output: statusResultSchema,
+});
+export const revokePersonSessions: PersonAction<
+  "revoke-person-sessions",
+  UserInputSchema
+> = defineAction({
+  name: "revoke-person-sessions",
+  description: `Sign a person out everywhere: revoke all their sessions and refresh tokens. ${PERSON}`,
+  destructive: true,
   permission: "admin",
   confirmation: { kind: "prepared" },
   input: userInputSchema,
   output: statusResultSchema,
 });
-const revokePasskey = defineWorkspaceAction({
-  name: "revoke-person-passkey",
+export const attachPersonIdentity: PersonAction<
+  "attach-person-identity",
+  typeof identityInputSchema
+> = defineAction({
+  name: "attach-person-identity",
+  description: `Attach a verified channel identity, such as a chat account, to a person: type is one of the channel types admin_people lists, subject the account on that channel. ${PERSON}`,
+  permission: "admin",
+  confirmation: {
+    kind: "static",
+    message: "Attach this verified channel identity to the selected person?",
+  },
+  input: identityInputSchema,
+  output: statusResultSchema,
+});
+export const detachPersonIdentity: PersonAction<
+  "detach-person-identity",
+  typeof identityIdInputSchema
+> = defineAction({
+  name: "detach-person-identity",
+  description: `Detach a channel identity from a person: identityId is the identity's id in admin_people. ${PERSON}`,
   destructive: true,
-  label: "Revoke passkey",
   permission: "admin",
   confirmation: { kind: "prepared" },
-  input: passkeyInputSchema,
+  input: identityIdInputSchema,
   output: statusResultSchema,
+});
+export const unlinkExternalPeer: PersonAction<
+  "unlink-external-peer",
+  typeof unlinkPeerInputSchema
+> = defineAction({
+  name: "unlink-external-peer",
+  description: `Unlink an external brain peer from a local person; local access does not change. ${PERSON}`,
+  destructive: true,
+  permission: "admin",
+  confirmation: { kind: "prepared" },
+  input: unlinkPeerInputSchema,
+  output: statusResultSchema,
+});
+
+const updateRole = workspaceActionOf(updatePersonRole, {
+  label: "Change role",
+});
+const updateStatus = workspaceActionOf(updatePersonStatus, {
+  label: "Suspend person",
+  catalog: true,
+});
+const deletePersonAction = workspaceActionOf(deletePerson, {
+  label: "Delete person",
+});
+const revokePasskey = workspaceActionOf(revokePersonPasskey, {
+  label: "Revoke passkey",
 });
 const startPasskeyRegistration = defineWorkspaceAction({
   name: "start-person-passkey-registration",
@@ -192,46 +309,72 @@ const startPasskeyRegistration = defineWorkspaceAction({
   input: userInputSchema,
   output: setupResultSchema,
 });
-const revokeSessions = defineWorkspaceAction({
-  name: "revoke-person-sessions",
-  destructive: true,
+const revokeSessions = workspaceActionOf(revokePersonSessions, {
   label: "Revoke all sessions",
-  permission: "admin",
-  confirmation: { kind: "prepared" },
-  input: userInputSchema,
-  output: statusResultSchema,
 });
-const attachIdentity = defineWorkspaceAction({
-  name: "attach-person-identity",
+const attachIdentity = workspaceActionOf(attachPersonIdentity, {
   label: "Attach channel",
-  permission: "admin",
-  confirmation: {
-    kind: "static",
-    message: "Attach this verified channel identity to the selected person?",
-  },
-  input: identityInputSchema,
-  output: statusResultSchema,
 });
-const detachIdentity = defineWorkspaceAction({
-  name: "detach-person-identity",
-  destructive: true,
+const detachIdentity = workspaceActionOf(detachPersonIdentity, {
   label: "Detach channel",
-  permission: "admin",
-  confirmation: { kind: "prepared" },
-  input: identityIdInputSchema,
-  output: statusResultSchema,
 });
-const unlinkExternalPeer = defineWorkspaceAction({
-  name: "unlink-external-peer",
-  destructive: true,
+const unlinkPeer = workspaceActionOf(unlinkExternalPeer, {
   label: "Unlink peer",
-  permission: "admin",
-  confirmation: { kind: "prepared" },
-  input: unlinkPeerInputSchema,
-  output: statusResultSchema,
 });
 
-const personSchema = z.strictObject({
+type PersonSchema = Strict<{
+  userId: z.ZodString;
+  displayName: z.ZodString;
+  role: RoleEnum;
+  status: StatusEnum;
+  isAnchor: z.ZodBoolean;
+  isSelf: z.ZodBoolean;
+  profileEntityId: z.ZodOptional<z.ZodString>;
+  passkeys: z.ZodArray<
+    Strict<{ id: z.ZodString; kind: z.ZodString; createdAt: z.ZodNumber }>
+  >;
+  identities: z.ZodArray<
+    Strict<{
+      id: z.ZodString;
+      type: z.ZodString;
+      displayName: z.ZodString;
+      label: z.ZodString;
+      verified: z.ZodBoolean;
+    }>
+  >;
+  peers: z.ZodArray<
+    Strict<{
+      peerId: z.ZodString;
+      verificationStatus: z.ZodEnum<{
+        unverified: "unverified";
+        verified: "verified";
+      }>;
+    }>
+  >;
+}>;
+type PeopleDataSchema = Strict<{
+  query: SelectedSchema;
+  anchor: Strict<{
+    kind: z.ZodEnum<{ person: "person"; collective: "collective" }>;
+    configuredKind: z.ZodEnum<{
+      person: "person";
+      team: "team";
+      organization: "organization";
+    }>;
+    displayName: z.ZodString;
+    administeredBy: z.ZodNumber;
+  }>;
+  people: z.ZodArray<PersonSchema>;
+  activeCount: z.ZodNumber;
+  activeAdminCount: z.ZodNumber;
+  suspendedCount: z.ZodNumber;
+  channelTypes: z.ZodArray<
+    Strict<{ type: z.ZodString; displayName: z.ZodString }>
+  >;
+}>;
+export type PeopleData = z.output<PeopleDataSchema>;
+
+const personSchema: PersonSchema = z.strictObject({
   userId: z.string(),
   displayName: z.string(),
   role: z.enum(["admin", "trusted", "public"]),
@@ -262,7 +405,7 @@ const personSchema = z.strictObject({
     }),
   ),
 });
-const peopleDataSchema = z.strictObject({
+const peopleDataSchema: PeopleDataSchema = z.strictObject({
   query: peopleQuerySchema,
   anchor: z.strictObject({
     kind: z.enum(["person", "collective"]),
@@ -279,16 +422,30 @@ const peopleDataSchema = z.strictObject({
   ),
 });
 
+/** The people with access to this brain, as the People tab lists them. */
+export const peopleRead: ReadDefinition<
+  "people",
+  SelectedSchema,
+  PeopleDataSchema
+> = defineRead({
+  name: "people",
+  description:
+    "Read the people with access to this brain: each one's userId, role, status, passkeys, linked channel identities and external brain peers, plus the brain's anchor, how many are active, and the channel types an identity can be attached on. Pass selected, a userId, to mark one. Change them with admin_act.",
+  permission: "admin",
+  input: peopleQuerySchema,
+  output: peopleDataSchema,
+});
+
 type PeopleAction =
   | typeof updateRole
   | typeof updateStatus
-  | typeof deletePerson
+  | typeof deletePersonAction
   | typeof revokePasskey
   | typeof startPasskeyRegistration
   | typeof revokeSessions
   | typeof attachIdentity
   | typeof detachIdentity
-  | typeof unlinkExternalPeer;
+  | typeof unlinkPeer;
 type PeopleBlock = OperatorViewBlock<PeopleAction>;
 type PeopleRegion = OperatorRegionBlock<PeopleAction>;
 type PeoplePanel = Exclude<PeopleRegion, { type: "card" }>;
@@ -367,6 +524,8 @@ function defaultAnchor(
 const peopleWorkspace = defineStudioWorkspace({
   id: "people",
   label: "People",
+  // The agent reads and acts through admin_people and admin_act.
+  agent: false,
   priority: 10,
   permission: "admin",
   query: peopleQuerySchema,
@@ -374,13 +533,13 @@ const peopleWorkspace = defineStudioWorkspace({
   actions: [
     updateRole,
     updateStatus,
-    deletePerson,
+    deletePersonAction,
     revokePasskey,
     startPasskeyRegistration,
     revokeSessions,
     attachIdentity,
     detachIdentity,
-    unlinkExternalPeer,
+    unlinkPeer,
   ],
   badge: ({ data }) => data.suspendedCount,
   view: ({ data }) => {
@@ -493,7 +652,7 @@ const peopleWorkspace = defineStudioWorkspace({
               ...(selected.status === "suspended"
                 ? [
                     {
-                      action: deletePerson,
+                      action: deletePersonAction,
                       input: { userId: selected.userId },
                     },
                   ]
@@ -617,7 +776,7 @@ const peopleWorkspace = defineStudioWorkspace({
           metadata: [capitalize(peer.verificationStatus)],
           actions: [
             {
-              action: unlinkExternalPeer,
+              action: unlinkPeer,
               input: { userId: selected.userId, peerId: peer.peerId },
             },
           ],
@@ -758,80 +917,249 @@ async function loadBrainAnchor(
   }
 }
 
+type StatusResult = z.output<StatusResultSchema>;
+
+/** What the People tab and the agent's admin tools run, one place for both. */
+export interface PeopleHandlers {
+  read(
+    caller: OperatorCaller | null,
+    input: z.output<SelectedSchema>,
+  ): Promise<PeopleData>;
+  updateRole(
+    caller: OperatorCaller | null,
+    input: z.output<typeof roleInputSchema>,
+  ): Promise<StatusResult>;
+  prepareUpdateRole(
+    input: z.output<typeof roleInputSchema>,
+  ): Promise<PreparedConfirmation>;
+  updateStatus(
+    caller: OperatorCaller | null,
+    input: z.output<typeof statusInputSchema>,
+  ): Promise<StatusResult>;
+  prepareUpdateStatus(
+    input: z.output<typeof statusInputSchema>,
+  ): Promise<PreparedConfirmation>;
+  remove(
+    caller: OperatorCaller | null,
+    input: z.output<UserInputSchema>,
+  ): Promise<StatusResult>;
+  prepareRemove(
+    input: z.output<UserInputSchema>,
+  ): Promise<PreparedConfirmation>;
+  revokePasskey(
+    caller: OperatorCaller | null,
+    input: z.output<typeof passkeyInputSchema>,
+  ): Promise<StatusResult>;
+  prepareRevokePasskey(
+    input: z.output<typeof passkeyInputSchema>,
+  ): PreparedConfirmation;
+  revokeSessions(
+    caller: OperatorCaller | null,
+    input: z.output<UserInputSchema>,
+  ): Promise<StatusResult>;
+  prepareRevokeSessions(
+    input: z.output<UserInputSchema>,
+  ): Promise<PreparedConfirmation>;
+  attachIdentity(
+    caller: OperatorCaller | null,
+    input: z.output<typeof identityInputSchema>,
+  ): Promise<StatusResult>;
+  detachIdentity(
+    caller: OperatorCaller | null,
+    input: z.output<typeof identityIdInputSchema>,
+  ): Promise<StatusResult>;
+  prepareDetachIdentity(
+    input: z.output<typeof identityIdInputSchema>,
+  ): PreparedConfirmation;
+  unlinkPeer(
+    caller: OperatorCaller | null,
+    input: z.output<typeof unlinkPeerInputSchema>,
+  ): Promise<StatusResult>;
+  prepareUnlinkPeer(
+    input: z.output<typeof unlinkPeerInputSchema>,
+  ): PreparedConfirmation;
+}
+
+export function createPeopleHandlers(
+  runtime: Pick<ServiceRuntime, "auth">,
+): PeopleHandlers {
+  const auth = (): AuthBackend => requireAuthBackend(runtime);
+  const nameOf = async (userId: string): Promise<string> =>
+    personName(await auth().listAdminUsers(), userId);
+  return {
+    read: async (caller, normalized): Promise<PeopleData> => {
+      const authService = auth();
+      const [configuredAnchor, users, channels] = await Promise.all([
+        loadBrainAnchor(authService),
+        authService.listAdminUsers(),
+        authService.listInvitationChannels(),
+      ]);
+      const people = users.filter((user) => user.status !== "invited");
+      const fallbackAnchor =
+        people.find((user) => user.isAnchor) ??
+        people.find(
+          (user) => user.role === "admin" && user.status === "active",
+        );
+      const anchor =
+        configuredAnchor ??
+        defaultAnchor(
+          fallbackAnchor?.displayName ?? "Brain owner",
+          people.filter(
+            (user) => user.role === "admin" && user.status === "active",
+          ).length,
+        );
+      const active = people.filter((user) => user.status === "active");
+      const channelNames = new Map(
+        channels.map((channel) => [channel.type, channel.displayName]),
+      );
+      return {
+        query: normalized,
+        anchor: {
+          kind: anchor.kind,
+          configuredKind: anchor.configuredKind,
+          displayName: anchor.displayName,
+          administeredBy: anchor.administeredBy,
+        },
+        people: people.flatMap((user) => {
+          if (user.status === "invited") return [];
+          return [
+            {
+              userId: user.userId,
+              displayName: user.displayName,
+              role: user.role,
+              status: user.status,
+              isAnchor: user.isAnchor,
+              isSelf: caller?.actor.id === user.userId,
+              ...(user.profileEntityId
+                ? { profileEntityId: user.profileEntityId }
+                : {}),
+              passkeys: user.passkeys.map((passkey) => ({
+                id: passkey.id,
+                kind: passkeyKindLabel(passkey),
+                createdAt: passkey.createdAt,
+              })),
+              identities: user.identities
+                .filter(isLinkedIdentity)
+                .map((identity) => ({
+                  id: identity.id,
+                  type: identity.type,
+                  displayName:
+                    channelNames.get(identity.type) ??
+                    capitalize(identity.type),
+                  label: identity.label ?? "Connected identity",
+                  verified: identity.verifiedAt !== undefined,
+                })),
+              peers: user.externalPeers.map((peer) => ({
+                peerId: peer.peerId,
+                verificationStatus: peer.verificationStatus,
+              })),
+            },
+          ];
+        }),
+        activeCount: active.length,
+        activeAdminCount: active.filter((user) => user.role === "admin").length,
+        suspendedCount: people.length - active.length,
+        channelTypes: channels.map((channel) => ({
+          type: channel.type,
+          displayName: channel.displayName,
+        })),
+      };
+    },
+    updateRole: async (caller, input): Promise<StatusResult> => {
+      await auth().updateUserRole(
+        input.userId,
+        input.role,
+        mutationContext(caller),
+      );
+      return { status: `Role changed to ${capitalize(input.role)}.` };
+    },
+    prepareUpdateRole: async (input): Promise<PreparedConfirmation> => ({
+      summary: `Change ${await nameOf(input.userId)}’s role to ${capitalize(input.role)}?`,
+      revision: `${input.userId}:${input.role}`,
+    }),
+    updateStatus: async (caller, input): Promise<StatusResult> => {
+      await auth().updateUserStatus(
+        input.userId,
+        input.status,
+        mutationContext(caller),
+      );
+      return { status: `Person ${input.status}.` };
+    },
+    prepareUpdateStatus: async (input): Promise<PreparedConfirmation> => ({
+      summary: `${input.status === "active" ? "Reactivate" : "Suspend"} ${await nameOf(input.userId)}?`,
+      revision: `${input.userId}:${input.status}`,
+    }),
+    remove: async (caller, input): Promise<StatusResult> => {
+      await auth().deleteSuspendedUser(input.userId, mutationContext(caller));
+      return { status: "Suspended person permanently deleted." };
+    },
+    prepareRemove: async (input): Promise<PreparedConfirmation> => ({
+      summary: `Permanently delete ${await nameOf(input.userId)}? Audit history is retained.`,
+      revision: input.userId,
+    }),
+    revokePasskey: async (caller, input): Promise<StatusResult> => {
+      await auth().revokePasskey(input.credentialId, mutationContext(caller));
+      return { status: "Passkey revoked." };
+    },
+    prepareRevokePasskey: (input): PreparedConfirmation => ({
+      summary: "Revoke this passkey immediately?",
+      revision: `${input.userId}:${input.credentialId}`,
+    }),
+    revokeSessions: async (caller, input): Promise<StatusResult> => {
+      const revoked = await auth().revokeUserSessionsAndRefreshTokens(
+        input.userId,
+        mutationContext(caller),
+      );
+      return {
+        status: `Revoked ${revoked.sessions} sessions and ${revoked.refreshTokens} refresh tokens.`,
+      };
+    },
+    prepareRevokeSessions: async (input): Promise<PreparedConfirmation> => ({
+      summary: `Sign ${await nameOf(input.userId)} out everywhere?`,
+      revision: input.userId,
+    }),
+    attachIdentity: async (caller, input): Promise<StatusResult> => {
+      await auth().attachIdentity(
+        {
+          userId: input.userId,
+          type: input.type,
+          subject: input.subject,
+          ...(input.issuer ? { issuer: input.issuer } : {}),
+          ...(input.label ? { label: input.label } : {}),
+          verifiedAt: Date.now(),
+          source: { kind: "admin" },
+        },
+        mutationContext(caller),
+      );
+      return { status: "Verified channel attached." };
+    },
+    detachIdentity: async (caller, input): Promise<StatusResult> => {
+      await auth().detachIdentity(input.identityId, mutationContext(caller));
+      return { status: "Channel detached." };
+    },
+    prepareDetachIdentity: (input): PreparedConfirmation => ({
+      summary: "Detach this channel identity?",
+      revision: `${input.userId}:${input.identityId}`,
+    }),
+    unlinkPeer: async (caller, input): Promise<StatusResult> => {
+      await auth().unlinkExternalPeer(input, mutationContext(caller));
+      return { status: "External peer unlinked from the local person." };
+    },
+    prepareUnlinkPeer: (input): PreparedConfirmation => ({
+      summary: `Unlink ${input.peerId}? Local access will not change.`,
+      revision: `${input.peerId}:${input.userId}`,
+    }),
+  };
+}
+
 export function createPeopleTabSource(
   runtime: ServiceRuntime,
+  handlers: PeopleHandlers = createPeopleHandlers(runtime),
 ): AdminWorkspaceSource {
   const authService = requireAuthBackend(runtime);
   const registration = runtime.studio.source({
     definition: peopleWorkspace,
     bind: (bindingContext) => {
-      const role = updateRole.bind(
-        bindingContext,
-        async ({ input, caller }) => {
-          await authService.updateUserRole(
-            input.userId,
-            input.role,
-            mutationContext(caller),
-          );
-          return { status: `Role changed to ${capitalize(input.role)}.` };
-        },
-        async ({ input }) => {
-          const users = await authService.listAdminUsers();
-          return {
-            summary: `Change ${personName(users, input.userId)}’s role to ${capitalize(input.role)}?`,
-            revision: `${input.userId}:${input.role}`,
-          };
-        },
-      );
-      const status = updateStatus.bind(
-        bindingContext,
-        async ({ input, caller }) => {
-          await authService.updateUserStatus(
-            input.userId,
-            input.status,
-            mutationContext(caller),
-          );
-          return { status: `Person ${input.status}.` };
-        },
-        async ({ input }) => {
-          const users = await authService.listAdminUsers();
-          return {
-            summary: `${input.status === "active" ? "Reactivate" : "Suspend"} ${personName(users, input.userId)}?`,
-            revision: `${input.userId}:${input.status}`,
-          };
-        },
-      );
-      const remove = deletePerson.bind(
-        bindingContext,
-        async ({ input, caller }) => {
-          await authService.deleteSuspendedUser(
-            input.userId,
-            mutationContext(caller),
-          );
-          return { status: "Suspended person permanently deleted." };
-        },
-        async ({ input }) => {
-          const users = await authService.listAdminUsers();
-          return {
-            summary: `Permanently delete ${personName(users, input.userId)}? Audit history is retained.`,
-            revision: input.userId,
-          };
-        },
-      );
-      const passkey = revokePasskey.bind(
-        bindingContext,
-        async ({ input, caller }) => {
-          await authService.revokePasskey(
-            input.credentialId,
-            mutationContext(caller),
-          );
-          return { status: "Passkey revoked." };
-        },
-        ({ input }) => ({
-          summary: "Revoke this passkey immediately?",
-          revision: `${input.userId}:${input.credentialId}`,
-        }),
-      );
       const setup = startPasskeyRegistration.bind(
         bindingContext,
         async ({ input, caller }) => {
@@ -847,159 +1175,50 @@ export function createPeopleTabSource(
           };
         },
       );
-      const sessions = revokeSessions.bind(
-        bindingContext,
-        async ({ input, caller }) => {
-          const revoked = await authService.revokeUserSessionsAndRefreshTokens(
-            input.userId,
-            mutationContext(caller),
-          );
-          return {
-            status: `Revoked ${revoked.sessions} sessions and ${revoked.refreshTokens} refresh tokens.`,
-          };
-        },
-        async ({ input }) => {
-          const users = await authService.listAdminUsers();
-          return {
-            summary: `Sign ${personName(users, input.userId)} out everywhere?`,
-            revision: input.userId,
-          };
-        },
-      );
-      const attach = attachIdentity.bind(
-        bindingContext,
-        async ({ input, caller }) => {
-          await authService.attachIdentity(
-            {
-              userId: input.userId,
-              type: input.type,
-              subject: input.subject,
-              ...(input.issuer ? { issuer: input.issuer } : {}),
-              ...(input.label ? { label: input.label } : {}),
-              verifiedAt: Date.now(),
-              source: { kind: "admin" },
-            },
-            mutationContext(caller),
-          );
-          return { status: "Verified channel attached." };
-        },
-      );
-      const detach = detachIdentity.bind(
-        bindingContext,
-        async ({ input, caller }) => {
-          await authService.detachIdentity(
-            input.identityId,
-            mutationContext(caller),
-          );
-          return { status: "Channel detached." };
-        },
-        ({ input }) => ({
-          summary: "Detach this channel identity?",
-          revision: `${input.userId}:${input.identityId}`,
-        }),
-      );
-      const unlink = unlinkExternalPeer.bind(
-        bindingContext,
-        async ({ input, caller }) => {
-          await authService.unlinkExternalPeer(input, mutationContext(caller));
-          return { status: "External peer unlinked from the local person." };
-        },
-        ({ input }) => ({
-          summary: `Unlink ${input.peerId}? Local access will not change.`,
-          revision: `${input.peerId}:${input.userId}`,
-        }),
-      );
       return peopleWorkspace.bind(bindingContext, {
         actions: [
-          role,
-          status,
-          remove,
-          passkey,
+          updateRole.bind(
+            bindingContext,
+            ({ input, caller }) => handlers.updateRole(caller, input),
+            ({ input }) => handlers.prepareUpdateRole(input),
+          ),
+          updateStatus.bind(
+            bindingContext,
+            ({ input, caller }) => handlers.updateStatus(caller, input),
+            ({ input }) => handlers.prepareUpdateStatus(input),
+          ),
+          deletePersonAction.bind(
+            bindingContext,
+            ({ input, caller }) => handlers.remove(caller, input),
+            ({ input }) => handlers.prepareRemove(input),
+          ),
+          revokePasskey.bind(
+            bindingContext,
+            ({ input, caller }) => handlers.revokePasskey(caller, input),
+            ({ input }) => handlers.prepareRevokePasskey(input),
+          ),
           setup,
-          sessions,
-          attach,
-          detach,
-          unlink,
+          revokeSessions.bind(
+            bindingContext,
+            ({ input, caller }) => handlers.revokeSessions(caller, input),
+            ({ input }) => handlers.prepareRevokeSessions(input),
+          ),
+          attachIdentity.bind(bindingContext, ({ input, caller }) =>
+            handlers.attachIdentity(caller, input),
+          ),
+          detachIdentity.bind(
+            bindingContext,
+            ({ input, caller }) => handlers.detachIdentity(caller, input),
+            ({ input }) => handlers.prepareDetachIdentity(input),
+          ),
+          unlinkPeer.bind(
+            bindingContext,
+            ({ input, caller }) => handlers.unlinkPeer(caller, input),
+            ({ input }) => handlers.prepareUnlinkPeer(input),
+          ),
         ],
-        load: async ({ query, caller }) => {
-          const normalized = query.get(peopleQuerySchema);
-          const [configuredAnchor, users, channels] = await Promise.all([
-            loadBrainAnchor(authService),
-            authService.listAdminUsers(),
-            authService.listInvitationChannels(),
-          ]);
-          const people = users.filter((user) => user.status !== "invited");
-          const fallbackAnchor =
-            people.find((user) => user.isAnchor) ??
-            people.find(
-              (user) => user.role === "admin" && user.status === "active",
-            );
-          const anchor =
-            configuredAnchor ??
-            defaultAnchor(
-              fallbackAnchor?.displayName ?? "Brain owner",
-              people.filter(
-                (user) => user.role === "admin" && user.status === "active",
-              ).length,
-            );
-          const active = people.filter((user) => user.status === "active");
-          const channelNames = new Map(
-            channels.map((channel) => [channel.type, channel.displayName]),
-          );
-          return {
-            query: normalized,
-            anchor: {
-              kind: anchor.kind,
-              configuredKind: anchor.configuredKind,
-              displayName: anchor.displayName,
-              administeredBy: anchor.administeredBy,
-            },
-            people: people.flatMap((user) => {
-              if (user.status === "invited") return [];
-              return [
-                {
-                  userId: user.userId,
-                  displayName: user.displayName,
-                  role: user.role,
-                  status: user.status,
-                  isAnchor: user.isAnchor,
-                  isSelf: caller?.actor.id === user.userId,
-                  ...(user.profileEntityId
-                    ? { profileEntityId: user.profileEntityId }
-                    : {}),
-                  passkeys: user.passkeys.map((passkey) => ({
-                    id: passkey.id,
-                    kind: passkeyKindLabel(passkey),
-                    createdAt: passkey.createdAt,
-                  })),
-                  identities: user.identities
-                    .filter(isLinkedIdentity)
-                    .map((identity) => ({
-                      id: identity.id,
-                      type: identity.type,
-                      displayName:
-                        channelNames.get(identity.type) ??
-                        capitalize(identity.type),
-                      label: identity.label ?? "Connected identity",
-                      verified: identity.verifiedAt !== undefined,
-                    })),
-                  peers: user.externalPeers.map((peer) => ({
-                    peerId: peer.peerId,
-                    verificationStatus: peer.verificationStatus,
-                  })),
-                },
-              ];
-            }),
-            activeCount: active.length,
-            activeAdminCount: active.filter((user) => user.role === "admin")
-              .length,
-            suspendedCount: people.length - active.length,
-            channelTypes: channels.map((channel) => ({
-              type: channel.type,
-              displayName: channel.displayName,
-            })),
-          };
-        },
+        load: ({ query, caller }) =>
+          handlers.read(caller, query.get(peopleQuerySchema)),
       });
     },
   });

@@ -1,5 +1,83 @@
 # @brains/entity-service
 
+## 0.2.0-alpha.1040
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1040
+  - @brains/content-formatters@0.2.0-alpha.1040
+  - @brains/contracts@0.2.0-alpha.1040
+  - @brains/db@0.2.0-alpha.1040
+  - @brains/utils@0.2.0-alpha.1040
+  - @brains/job-queue@0.2.0-alpha.1040
+  - @brains/messaging-service@0.2.0-alpha.1040
+
+## 0.2.0-alpha.1039
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1039
+  - @brains/content-formatters@0.2.0-alpha.1039
+  - @brains/contracts@0.2.0-alpha.1039
+  - @brains/db@0.2.0-alpha.1039
+  - @brains/utils@0.2.0-alpha.1039
+  - @brains/job-queue@0.2.0-alpha.1039
+  - @brains/messaging-service@0.2.0-alpha.1039
+
+## 0.2.0-alpha.1038
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1038
+  - @brains/content-formatters@0.2.0-alpha.1038
+  - @brains/contracts@0.2.0-alpha.1038
+  - @brains/db@0.2.0-alpha.1038
+  - @brains/utils@0.2.0-alpha.1038
+  - @brains/job-queue@0.2.0-alpha.1038
+  - @brains/messaging-service@0.2.0-alpha.1038
+
+## 0.2.0-alpha.1037
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1037
+  - @brains/content-formatters@0.2.0-alpha.1037
+  - @brains/contracts@0.2.0-alpha.1037
+  - @brains/db@0.2.0-alpha.1037
+  - @brains/utils@0.2.0-alpha.1037
+  - @brains/job-queue@0.2.0-alpha.1037
+  - @brains/messaging-service@0.2.0-alpha.1037
+
+## 0.2.0-alpha.1036
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1036
+  - @brains/content-formatters@0.2.0-alpha.1036
+  - @brains/contracts@0.2.0-alpha.1036
+  - @brains/db@0.2.0-alpha.1036
+  - @brains/utils@0.2.0-alpha.1036
+  - @brains/job-queue@0.2.0-alpha.1036
+  - @brains/messaging-service@0.2.0-alpha.1036
+
+## 0.2.0-alpha.1035
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1035
+  - @brains/content-formatters@0.2.0-alpha.1035
+  - @brains/contracts@0.2.0-alpha.1035
+  - @brains/db@0.2.0-alpha.1035
+  - @brains/utils@0.2.0-alpha.1035
+  - @brains/job-queue@0.2.0-alpha.1035
+  - @brains/messaging-service@0.2.0-alpha.1035
+
 ## 0.2.0-alpha.1034
 
 ### Patch Changes

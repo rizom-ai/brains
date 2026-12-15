@@ -2,7 +2,7 @@
 id: A23
 theme: Publishing and external presence
 title: Social drafts
-canDo: Generate LinkedIn posts from existing material, and publish them with an image, a PDF carousel or a short video
+canDo: Generate LinkedIn and Bluesky posts from existing material, and publish them to LinkedIn with an image, a PDF carousel or a short video, or to Bluesky with a link card or an image
 feature: "`@brains/social-media`"
 packages:
   - "@brains/social-media"
@@ -10,6 +10,6 @@ packages:
 bundles: [publishing]
 docs: [docs/publishing-integrations]
 maturity: Shipped
-note: LinkedIn only; publishing needs a connected account
-checkedAt: 0.2.0-alpha.964
+note: LinkedIn and Bluesky; publishing needs the platform's section under social-media.platforms
+checkedAt: 0.2.0-alpha.1034
 ---

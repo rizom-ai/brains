@@ -1,7 +1,12 @@
 import {
+  defineAction,
+  defineRead,
   defineStudioWorkspace,
   defineWorkspaceAction,
+  workspaceActionOf,
+  type ActionDefinition,
   type OperatorCaller,
+  type ReadDefinition,
 } from "@brains/sdk/services";
 import type { ServiceStudio } from "@brains/sdk/internal/service-runtime";
 import { SdkError } from "@brains/contracts";
@@ -49,18 +54,34 @@ const CONNECTION_NOTICES = {
 
 const CELL_LENGTH = 200;
 
-const importProfile = defineWorkspaceAction({
+type NoInput = z.ZodObject<Record<never, never>>;
+type ImportOutput = z.ZodObject<{
+  filled: z.ZodArray<z.ZodString>;
+  kept: z.ZodArray<z.ZodString>;
+}>;
+
+export const linkedInImportProfile: ActionDefinition<
+  "import-profile",
+  NoInput,
+  ImportOutput
+> = defineAction({
   name: "import-profile",
-  label: "Import from LinkedIn",
+  description:
+    "Fill the Anchor's profile from their connected LinkedIn profile: empty fields are filled, fields they wrote stay. The Anchor is asked to confirm, with what will be filled. Takes one item, {}.",
   permission: "admin",
   confirmation: { kind: "prepared" },
   input: z.object({}),
   output: z.object({ filled: z.array(z.string()), kept: z.array(z.string()) }),
 });
 
-const disconnect = defineWorkspaceAction({
+export const linkedInDisconnect: ActionDefinition<
+  "disconnect",
+  NoInput,
+  z.ZodObject<{ disconnected: z.ZodBoolean }>
+> = defineAction({
   name: "disconnect",
-  label: "Disconnect LinkedIn",
+  description:
+    "Forget the Anchor's LinkedIn token; imported profile values stay. Takes one item, {}.",
   permission: "admin",
   confirmation: {
     kind: "static",
@@ -71,19 +92,48 @@ const disconnect = defineWorkspaceAction({
   output: z.object({ disconnected: z.boolean() }),
 });
 
+const importProfile = workspaceActionOf(linkedInImportProfile, {
+  label: "Import from LinkedIn",
+});
+const disconnect = workspaceActionOf(linkedInDisconnect, {
+  label: "Disconnect LinkedIn",
+});
+
 const inspectShapes = defineWorkspaceAction({
   name: "inspect-shapes",
   label: "Inspect LinkedIn data shapes",
+  // A diagnostic for the brain's developers, in Studio only.
+  agent: false,
   permission: "admin",
   input: z.object({}),
   output: z.object({ shapes: z.string() }),
 });
 
-const querySchema = z.object({
+type ConnectionOutcome = z.ZodOptional<
+  z.ZodEnum<{ connected: "connected"; declined: "declined"; failed: "failed" }>
+>;
+const querySchema: z.ZodObject<{ connection: ConnectionOutcome }> = z.object({
   connection: z.enum(["connected", "declined", "failed"]).optional(),
 });
 
-const fieldSchema = z.object({
+type FieldSchema = z.ZodObject<{
+  field: z.ZodEnum<{
+    name: "name";
+    headline: "headline";
+    industry: "industry";
+    location: "location";
+    website: "website";
+    story: "story";
+  }>;
+  current: z.ZodNullable<z.ZodString>;
+  imported: z.ZodString;
+  outcome: z.ZodEnum<{
+    fill: "fill";
+    preserve: "preserve";
+    unchanged: "unchanged";
+  }>;
+}>;
+const fieldSchema: FieldSchema = z.object({
   field: z.enum([
     "name",
     "headline",
@@ -99,26 +149,64 @@ const fieldSchema = z.object({
 
 const connectionSchema = querySchema.shape.connection;
 
-const workspaceDataSchema = z.discriminatedUnion("status", [
-  z.object({
-    status: z.literal("disconnected"),
-    expired: z.boolean(),
-    startUrl: z.string(),
-    connection: connectionSchema,
-  }),
-  z.object({
-    status: z.literal("unavailable"),
-    message: z.string(),
-    startUrl: z.string(),
-    connection: connectionSchema,
-  }),
-  z.object({
-    status: z.literal("ready"),
-    fields: z.array(fieldSchema),
-    connection: connectionSchema,
-  }),
-]);
+type WorkspaceDataSchema = z.ZodDiscriminatedUnion<
+  [
+    z.ZodObject<{
+      status: z.ZodLiteral<"disconnected">;
+      expired: z.ZodBoolean;
+      startUrl: z.ZodString;
+      connection: ConnectionOutcome;
+    }>,
+    z.ZodObject<{
+      status: z.ZodLiteral<"unavailable">;
+      message: z.ZodString;
+      startUrl: z.ZodString;
+      connection: ConnectionOutcome;
+    }>,
+    z.ZodObject<{
+      status: z.ZodLiteral<"ready">;
+      fields: z.ZodArray<FieldSchema>;
+      connection: ConnectionOutcome;
+    }>,
+  ]
+>;
+const workspaceDataSchema: WorkspaceDataSchema = z.discriminatedUnion(
+  "status",
+  [
+    z.object({
+      status: z.literal("disconnected"),
+      expired: z.boolean(),
+      startUrl: z.string(),
+      connection: connectionSchema,
+    }),
+    z.object({
+      status: z.literal("unavailable"),
+      message: z.string(),
+      startUrl: z.string(),
+      connection: connectionSchema,
+    }),
+    z.object({
+      status: z.literal("ready"),
+      fields: z.array(fieldSchema),
+      connection: connectionSchema,
+    }),
+  ],
+);
 type WorkspaceData = z.output<typeof workspaceDataSchema>;
+
+/** Whether LinkedIn is connected, and what an import would fill and keep. */
+export const linkedInStatus: ReadDefinition<
+  "status",
+  NoInput,
+  WorkspaceDataSchema
+> = defineRead({
+  name: "status",
+  description:
+    "Read the Anchor's LinkedIn import: whether LinkedIn is connected, and if it is, each profile field with the current value, LinkedIn's value and whether an import fills or keeps it. Disconnected, it gives the URL the Anchor opens to connect. Import or disconnect with linkedin-import_act.",
+  permission: "admin",
+  input: z.object({}),
+  output: workspaceDataSchema,
+});
 
 function cell(value: string | null): string {
   if (value === null) return "—";
@@ -161,6 +249,8 @@ const linkedInWorkspace = defineStudioWorkspace({
   permission: "admin",
   section: "library",
   query: querySchema,
+  // The agent reads and acts on the import through linkedin-import_status and _act.
+  agent: false,
   data: workspaceDataSchema,
   actions: [importProfile, disconnect, inspectShapes],
   view: ({ data }) => {
@@ -283,18 +373,11 @@ export interface LinkedInWorkspaceDeps {
   startUrl: string;
 }
 
-/**
- * Registers the Anchor's LinkedIn workspace when Studio is available and
- * returns its URL, where the OAuth callback sends the owner back.
- */
-export async function registerLinkedInWorkspace(
-  studio: ServiceStudio,
+/** The Anchor's live LinkedIn connection; refuses without one. */
+function connectedOf(
   deps: LinkedInWorkspaceDeps,
-): Promise<string | undefined> {
-  if (!studio.isAvailable()) return undefined;
-  const connected = async (
-    caller: OperatorCaller | null,
-  ): Promise<StoredConnection> => {
+): (caller: OperatorCaller | null) => Promise<StoredConnection> {
+  return async (caller) => {
     const connection = await deps.connections.get(anchorId(caller));
     if (!connection || isExpired(connection)) {
       throw new SdkError("conflict", {
@@ -303,66 +386,108 @@ export async function registerLinkedInWorkspace(
     }
     return connection;
   };
+}
+
+/** What Studio's LinkedIn page and the agent's tools run, one place for both. */
+export interface LinkedInHandlers {
+  status(
+    caller: OperatorCaller | null,
+    outcome?: WorkspaceData["connection"],
+  ): Promise<WorkspaceData>;
+  importProfile(
+    caller: OperatorCaller | null,
+  ): Promise<{ filled: string[]; kept: string[] }>;
+  prepareImport(
+    caller: OperatorCaller | null,
+  ): Promise<{ summary: string; revision: string }>;
+  disconnect(caller: OperatorCaller | null): Promise<{ disconnected: boolean }>;
+}
+
+export function linkedInHandlers(
+  deps: LinkedInWorkspaceDeps,
+): LinkedInHandlers {
+  const connected = connectedOf(deps);
+  return {
+    status: async (caller, outcome): Promise<WorkspaceData> => {
+      const userId = anchorId(caller);
+      const connection = await deps.connections.get(userId);
+      if (!connection || isExpired(connection)) {
+        return {
+          status: "disconnected",
+          expired: connection !== null,
+          startUrl: deps.startUrl,
+          connection: outcome,
+        };
+      }
+      try {
+        const preview = await deps.profileImport.preview(
+          connection.accessToken,
+        );
+        return { status: "ready", fields: preview.fields, connection: outcome };
+      } catch (error) {
+        return {
+          status: "unavailable",
+          message: unavailableMessage(error),
+          startUrl: deps.startUrl,
+          connection: outcome,
+        };
+      }
+    },
+    importProfile: async (
+      caller,
+    ): Promise<{ filled: string[]; kept: string[] }> =>
+      deps.profileImport.apply((await connected(caller)).accessToken),
+    prepareImport: async (
+      caller,
+    ): Promise<{ summary: string; revision: string }> => {
+      const preview = await deps.profileImport.preview(
+        (await connected(caller)).accessToken,
+      );
+      const labelled = (outcome: ProfileImportOutcome): string[] =>
+        preview.fields
+          .filter((field) => field.outcome === outcome)
+          .map((field) => FIELD_LABELS[field.field].toLowerCase());
+      const filled = labelled("fill");
+      const kept = labelled("preserve");
+      if (filled.length === 0) {
+        throw new SdkError("conflict", {
+          publicMessage: "Your profile already has everything LinkedIn holds.",
+        });
+      }
+      return {
+        summary: `Fill your ${list(filled)} from LinkedIn?${kept.length > 0 ? ` Your ${list(kept)} stay as you wrote them.` : ""}`,
+        revision: preview.revision,
+      };
+    },
+    disconnect: async (caller): Promise<{ disconnected: boolean }> => {
+      await deps.connections.forget(anchorId(caller));
+      return { disconnected: true };
+    },
+  };
+}
+
+/**
+ * Registers the Anchor's LinkedIn workspace when Studio is available and
+ * returns its URL, where the OAuth callback sends the owner back.
+ */
+export async function registerLinkedInWorkspace(
+  studio: ServiceStudio,
+  deps: LinkedInWorkspaceDeps,
+  handlers: LinkedInHandlers = linkedInHandlers(deps),
+): Promise<string | undefined> {
+  if (!studio.isAvailable()) return undefined;
+  const connected = connectedOf(deps);
   const registration = studio.source({
     definition: linkedInWorkspace,
     bind: (binding) =>
       linkedInWorkspace.bind(binding, {
-        load: async ({ caller, query }): Promise<WorkspaceData> => {
-          const userId = anchorId(caller);
-          const { connection: outcome } = query.get(querySchema);
-          const connection = await deps.connections.get(userId);
-          if (!connection || isExpired(connection)) {
-            return {
-              status: "disconnected",
-              expired: connection !== null,
-              startUrl: deps.startUrl,
-              connection: outcome,
-            };
-          }
-          try {
-            const preview = await deps.profileImport.preview(
-              connection.accessToken,
-            );
-            return {
-              status: "ready",
-              fields: preview.fields,
-              connection: outcome,
-            };
-          } catch (error) {
-            return {
-              status: "unavailable",
-              message: unavailableMessage(error),
-              startUrl: deps.startUrl,
-              connection: outcome,
-            };
-          }
-        },
+        load: ({ caller, query }): Promise<WorkspaceData> =>
+          handlers.status(caller, query.get(querySchema).connection),
         actions: [
           importProfile.bind(
             binding,
-            async ({ caller }) =>
-              deps.profileImport.apply((await connected(caller)).accessToken),
-            async ({ caller }) => {
-              const preview = await deps.profileImport.preview(
-                (await connected(caller)).accessToken,
-              );
-              const labelled = (outcome: ProfileImportOutcome): string[] =>
-                preview.fields
-                  .filter((field) => field.outcome === outcome)
-                  .map((field) => FIELD_LABELS[field.field].toLowerCase());
-              const filled = labelled("fill");
-              const kept = labelled("preserve");
-              if (filled.length === 0) {
-                throw new SdkError("conflict", {
-                  publicMessage:
-                    "Your profile already has everything LinkedIn holds.",
-                });
-              }
-              return {
-                summary: `Fill your ${list(filled)} from LinkedIn?${kept.length > 0 ? ` Your ${list(kept)} stay as you wrote them.` : ""}`,
-                revision: preview.revision,
-              };
-            },
+            ({ caller }) => handlers.importProfile(caller),
+            ({ caller }) => handlers.prepareImport(caller),
           ),
           inspectShapes.bind(binding, async ({ caller }) => {
             const shapes = await inspectRichDomains(
@@ -370,10 +495,7 @@ export async function registerLinkedInWorkspace(
             );
             return { shapes: JSON.stringify(shapes, null, 2) };
           }),
-          disconnect.bind(binding, async ({ caller }) => {
-            await deps.connections.forget(anchorId(caller));
-            return { disconnected: true };
-          }),
+          disconnect.bind(binding, ({ caller }) => handlers.disconnect(caller)),
         ],
       }),
   });

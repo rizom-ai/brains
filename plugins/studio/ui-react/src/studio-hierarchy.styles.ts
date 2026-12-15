@@ -17,8 +17,7 @@ export const hierarchyStyles: Record<
   | "error"
   | "context"
   | "destinationFrame"
-  | "creationBody"
-  | "creationBodySplit",
+  | "creationBody",
   stylex.StyleXStyles
 > = stylex.create({
   trail: {
@@ -90,25 +89,28 @@ export const hierarchyStyles: Record<
     gridRow: "2",
     display: "grid",
     gridTemplateColumns: "subgrid",
-    gridTemplateRows: "auto minmax(180px, 1fr)",
+    // File destination, then writing. The save bar has its own row outside.
+    gridTemplateRows: "auto minmax(240px, 1fr)",
     minWidth: 0,
     minHeight: 0,
     overflowY: "auto",
   },
-  creationBodySplit: {
-    gridRow: { default: "2", "@media (max-width: 640px)": "2 / 4" },
-    gridTemplateRows: {
-      default: "auto minmax(180px, 1fr)",
-      "@media (max-width: 640px)": "auto 44px minmax(180px, 1fr)",
+  destinationFrame: {
+    gridColumn: "1 / -1",
+    gridRow: "1",
+    "@media (min-width: 641px) and (max-height: 520px)": {
+      paddingTop: 0,
+      paddingInline: 16,
     },
   },
-  destinationFrame: { gridColumn: "1 / -1", gridRow: "1" },
   destination: {
     padding: "22px 0",
     borderBottomWidth: 1,
     borderBottomStyle: "solid",
     borderBottomColor: "var(--console-rule-strong)",
     marginBottom: 20,
+    "@media (max-width: 380px)": { padding: "8px 0", marginBottom: 0 },
+    "@media (max-height: 520px)": { padding: "8px 0", marginBottom: 0 },
   },
   segment: {
     display: "grid",
@@ -116,6 +118,12 @@ export const hierarchyStyles: Record<
     fontFamily: "var(--console-ui)",
     fontSize: 13,
     maxWidth: 480,
+    // In landscape leave room for the first line below the file name.
+    "@media (min-width: 641px) and (max-height: 520px)": {
+      maxWidth: "none",
+      gridTemplateColumns: "auto minmax(0, 1fr) minmax(0, 1.4fr)",
+      alignItems: "center",
+    },
   },
   input: {
     boxSizing: "border-box",

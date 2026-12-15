@@ -43,7 +43,9 @@ describe("publish:register ordering", () => {
 
   it("should deliver publish:register to a late subscriber after plugins-registered", async () => {
     await harness.installPlugin(
-      socialMediaPlugin({ linkedin: { accessToken: "test-token" } }),
+      socialMediaPlugin({
+        platforms: { linkedin: { accessToken: "test-token" } },
+      }),
     );
 
     // Subscribe AFTER plugin registered (late subscriber)
@@ -62,7 +64,7 @@ describe("publish:register ordering", () => {
 
     expect(received.length).toBe(1);
     expect(received[0]?.entityType).toBe("social-post");
-    expect(received[0]?.provider).toHaveProperty("name", "linkedin");
+    expect(received[0]?.provider).toHaveProperty("name", "social-media");
   });
 
   it("should deliver publish:register to an early subscriber after plugins-registered", async () => {
@@ -74,7 +76,9 @@ describe("publish:register ordering", () => {
     });
 
     await harness.installPlugin(
-      socialMediaPlugin({ linkedin: { accessToken: "test-token" } }),
+      socialMediaPlugin({
+        platforms: { linkedin: { accessToken: "test-token" } },
+      }),
     );
 
     expect(received.length).toBe(0);
@@ -101,7 +105,9 @@ describe("publish:register ordering", () => {
       data: { status: "not-connected" },
     }));
 
-    await harness.installPlugin(socialMediaPlugin({ linkedin: {} }));
+    await harness.installPlugin(
+      socialMediaPlugin({ platforms: { linkedin: {} } }),
+    );
     await harness.sendMessage(
       SYSTEM_CHANNELS.pluginsRegistered,
       { timestamp: new Date().toISOString(), pluginCount: 1 },
@@ -110,10 +116,12 @@ describe("publish:register ordering", () => {
     );
 
     const provider = publishProviderSchema.parse(received[0]?.provider);
-    const refused = await provider.publish("Hello", {}).then(
-      () => "published",
-      (error: unknown) => caughtError(error).message,
-    );
+    const refused = await provider
+      .publish("Hello", { platform: "linkedin" })
+      .then(
+        () => "published",
+        (error: unknown) => caughtError(error).message,
+      );
     expect(refused).toBe(
       "LinkedIn is not connected: connect it in Studio, under Publish → LinkedIn",
     );

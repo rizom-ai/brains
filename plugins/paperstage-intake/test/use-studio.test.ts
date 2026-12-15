@@ -54,6 +54,7 @@ const viewSchema = z.object({
 async function studio(): Promise<{
   workspace: StudioWorkspaceRegistration;
   use: PaperstageUse;
+  counts(period?: string): Promise<unknown>;
   view(): Promise<z.output<typeof viewSchema>["view"]>;
 }> {
   const harness = createPluginHarness<Plugin>({
@@ -78,6 +79,12 @@ async function studio(): Promise<{
   if (!workspace) throw new Error("No Paperstage use workspace");
   return {
     workspace,
+    counts: (period) =>
+      harness.executeTool("paperstage-use_counts", period ? { period } : {}, {
+        interfaceType: "mcp",
+        actor: { kind: "user", userId: "owner" },
+        userPermissionLevel: "admin",
+      }),
     // The web process counts into the same state.
     use: new PaperstageUse({
       state: shell.getRuntimeState(),
@@ -193,5 +200,19 @@ describe("the page, drawn from its counts", () => {
     // Before anything was counted, the page says counting starts with the next visit.
     const notice = view([]).blocks.find((block) => block.type === "notice");
     expect(notice).toMatchObject({ type: "notice" });
+  });
+});
+
+describe("Paperstage's use for the owner's agent", () => {
+  it("reads the counts for the period asked, today by default", async () => {
+    const { counts } = await studio();
+    expect(await counts()).toMatchObject({
+      success: true,
+      data: { period: "today" },
+    });
+    expect(await counts("week")).toMatchObject({
+      success: true,
+      data: { period: "week" },
+    });
   });
 });

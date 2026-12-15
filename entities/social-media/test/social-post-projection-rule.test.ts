@@ -9,6 +9,7 @@ import type {
 } from "@brains/plugins";
 import { createSilentLogger } from "@brains/test-utils";
 import { createSocialPostProjectionRule } from "../src/lib/social-post-projection";
+import { linkedinPlatform } from "../src/platforms/linkedin";
 
 function entity(input: {
   id: string;
@@ -142,7 +143,10 @@ const declaredSocialPost = entity({
 
 describe("social post projection rule", () => {
   it("selects queued posts and records existing source-derived outputs", async () => {
-    const rule = createSocialPostProjectionRule("social-media:linkedin");
+    const rule = createSocialPostProjectionRule(
+      linkedinPlatform,
+      "social-media:linkedin",
+    );
 
     const selected = await rule.selectInput(
       { waveId: "wave-1", inputs: [] },
@@ -165,7 +169,10 @@ describe("social post projection rule", () => {
   });
 
   it("derives one stable social post for each missing queued source", async () => {
-    const rule = createSocialPostProjectionRule("social-media:linkedin");
+    const rule = createSocialPostProjectionRule(
+      linkedinPlatform,
+      "social-media:linkedin",
+    );
     const selected = await rule.selectInput(
       { waveId: "wave-1", inputs: [] },
       inputContext([queuedPost, draftPost]),
@@ -200,7 +207,7 @@ describe("social post projection rule", () => {
     expect(execution.generate).toHaveBeenCalledWith(
       expect.objectContaining({
         prompt:
-          "Write a linkedin post to share this post:\n\nSource: post/queued-source\n\nTitle: Queued source\n\nQueued source body",
+          "Write a LinkedIn post to share this post:\n\nSource: post/queued-source\n\nTitle: Queued source\n\nQueued source body",
         templateName: "social-media:linkedin",
         representedIdentity: "anchor",
       }),
@@ -220,7 +227,10 @@ describe("social post projection rule", () => {
   });
 
   it("does not call the model when every queued source already has an output", async () => {
-    const rule = createSocialPostProjectionRule("social-media:linkedin");
+    const rule = createSocialPostProjectionRule(
+      linkedinPlatform,
+      "social-media:linkedin",
+    );
     const selected = await rule.selectInput(
       { waveId: "wave-1", inputs: [] },
       inputContext([queuedPost, existingSocialPost]),

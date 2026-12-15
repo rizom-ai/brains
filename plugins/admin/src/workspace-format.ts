@@ -1,4 +1,6 @@
-import type { AuthAdminUserSummary } from "@brains/contracts";
+import { SdkError, type AuthAdminUserSummary } from "@brains/contracts";
+import type { z } from "@brains/utils/zod";
+import type { statusResultSchema } from "./setup-forms";
 import type { OperatorCaller } from "@brains/sdk/services";
 import type {
   AuthBackend,
@@ -49,7 +51,9 @@ export function mutationContext(caller: OperatorCaller | null): {
   actorUserId: string;
 } {
   if (!caller) {
-    throw new Error("Administration action requires a signed-in actor");
+    throw new SdkError("permission_denied", {
+      publicMessage: "Administration action requires a signed-in actor",
+    });
   }
   return { actorUserId: caller.actor.id };
 }
@@ -81,4 +85,19 @@ export function peerOriginLabel(peerId: string | undefined): string {
   const encoded = peerId.slice(webPrefix.length);
   if (encoded.length === 0) return peerId;
   return encoded.split(":").map(decodeURIComponent).join("/");
+}
+
+/** A strict object schema of the given shape, as the admin schemas declare. */
+export type Strict<TShape extends z.core.$ZodLooseShape> = z.ZodObject<
+  TShape,
+  z.core.$strict
+>;
+
+/** The `{ status }` most administration actions answer with. */
+export type StatusResultSchema = typeof statusResultSchema;
+
+/** What a prepared confirmation asks, and the state it is held to. */
+export interface PreparedConfirmation {
+  summary: string;
+  revision: string;
 }
