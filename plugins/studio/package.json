@@ -5,6 +5,7 @@
   "description": "Studio plugin for config and browser authoring routes",
   "dependencies": {
     "@brains/app-ui-react": "workspace:*",
+    "@brains/brand-rizom": "workspace:*",
     "@brains/console-theme": "workspace:*",
     "@brains/contracts": "workspace:*",
     "@brains/document": "workspace:*",

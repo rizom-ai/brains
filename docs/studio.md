@@ -187,6 +187,12 @@ Switching guest chat on or off rebuilds the site, so the Ask box appears or goes
 
 ## The public dashboard
 
+Studio and Dashboard use the same Rizom type, controls and light and dark palettes on every brain. Changing a public website theme does not restyle either one.
+
+On a brain with a Dashboard, admins can open **Brain → Appearance** to preview its public heading. Choose an accent, write an introduction of up to 280 characters, and optionally choose a logo or avatar and cover from public Library images. A blank introduction uses the profile description. The name still comes from the profile. Covers crop to fit, so keep important details near the centre.
+
+**Save appearance** publishes the changes to this brain’s Dashboard only. **Discard changes** restores the saved settings. Leaving with edits asks for confirmation. The preview shows your draft; **View published Dashboard** shows what visitors see. Making an image non-public removes it from the public card without changing its visibility elsewhere.
+
 The dashboard is the brain's public card, at `/` on a brain without a site and at `/dashboard` on one with the `site` bundle. It shows only public data. A signed-in person who opens it goes to Studio instead; **?view=public** shows the public card from Studio's identity menu.
 
 Its tabs are **Overview** (identity, contact points, holdings, skills), **Ask** (when `plugins.dashboard.ask` is on and Ask is served), **Knowledge**, **Network** and **System**. The **Knowledge** tab is a map of the brain's public topics: each source is a point, related sources form territories, and the largest territories are listed by source count. The map comes from the `topics` capability and shows only public entries. **Network** is a map of the agent directory.

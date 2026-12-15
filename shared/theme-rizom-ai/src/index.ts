@@ -3,11 +3,10 @@
 
 import defaultThemeCSS, { paperstageStageCSS } from "@rizom/theme-default";
 import {
-  RIZOM_BRAND_ASSETS,
+  RIZOM_STUDIO_CSS,
   RIZOM_BRAND_CSS,
   RIZOM_BRAND_FONTS_CSS,
 } from "@brains/brand-rizom";
-import studioCSS from "./studio.css" with { type: "text" };
 import ownCSS from "./theme.css" with { type: "text" };
 
 /** The configured theme is the explicit brand opt-in. Activate the kit on
@@ -37,14 +36,7 @@ const defaultStageCSS: string = paperstageStageCSS
     ".paperstage:not([data-stage])",
   );
 
-// Studio may run without a site builder or a public /brand route.
-const markURL = (svg: string): string =>
-  `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
-const studioMarks = `
-[data-console-host="studio"] { --rizom-studio-mark: ${markURL(RIZOM_BRAND_ASSETS.mark)}; }
-[data-theme="dark"] [data-console-host="studio"] { --rizom-studio-mark: ${markURL(RIZOM_BRAND_ASSETS.markInverse)}; }`;
-
-const themeCSSOnly: string = `${RIZOM_BRAND_FONTS_CSS}\n${brandTokens}\n${ownCSS}\n${studioMarks}\n${studioCSS}\n${defaultStageCSS}`;
+const themeCSSOnly: string = `${RIZOM_BRAND_FONTS_CSS}\n${brandTokens}\n${ownCSS}\n${RIZOM_STUDIO_CSS}\n${defaultStageCSS}`;
 
 const themeCSS: string = `${defaultThemeCSS.replace(FONT_IMPORT_RE, "")}\n\n${themeCSSOnly}`;
 

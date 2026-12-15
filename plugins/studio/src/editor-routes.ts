@@ -312,7 +312,6 @@ export function createEditorRoutes(
           ? context.siteUrl
           : undefined,
         brandName: profileName || "Brain",
-        themeCSS: context.themeCSS,
         principal: {
           id: resolution.access.principal.userId,
           displayName: resolution.access.principal.displayName,
@@ -1037,6 +1036,7 @@ async function handleListTypes(
       studioConnections(context),
       studioCapabilities(context),
       context.ownerSurfaces().some((surface) => surface.kind === "models"),
+      Boolean(context.routeByRole("dashboard")),
     ),
     ...(await workspaceRegistry.listDescriptors(
       toStudioWorkspaceActor(access),

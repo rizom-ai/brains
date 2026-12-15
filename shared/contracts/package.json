@@ -17,6 +17,10 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./dashboard-appearance": {
+      "types": "./src/dashboard-appearance.ts",
+      "default": "./src/dashboard-appearance.ts"
+    },
     "./owner-capability": {
       "types": "./src/owner-capability.ts",
       "default": "./src/owner-capability.ts"

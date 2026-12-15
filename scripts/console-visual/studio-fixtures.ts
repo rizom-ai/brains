@@ -528,6 +528,16 @@ export function studioWorkspaces(badges: {
       badge: badges.administration,
     },
     {
+      id: "studio:appearance",
+      label: "Appearance",
+      section: "brain",
+      pluginId: "studio",
+      rendererName: "StudioAppearance",
+      priority: 38,
+      permission: "admin",
+      entityTypes: [],
+    },
+    {
       id: "studio:account",
       section: "brain",
       pluginId: "studio",

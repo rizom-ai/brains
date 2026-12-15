@@ -1,4 +1,5 @@
 import type { SocialLinkPlatform } from "@brains/contracts";
+import type { DashboardAppearance } from "@brains/contracts/dashboard-appearance";
 import type {
   AppInfo,
   EntityCount,
@@ -61,6 +62,14 @@ export interface DashboardReadiness {
   checkedAt: string;
 }
 
+export interface DashboardArtwork extends Pick<
+  DashboardAppearance,
+  "accent" | "introduction"
+> {
+  logo?: string;
+  cover?: string;
+}
+
 export interface DashboardRenderInput {
   title: string;
   baseUrl: string | undefined;
@@ -75,7 +84,7 @@ export interface DashboardRenderInput {
   character: CharacterInput;
   profile: ProfileInput;
   appInfo: AppInfo;
-  themeCSS?: string;
+  artwork?: DashboardArtwork;
   authAccess?: DashboardAuthAccess;
   /** Unset when the brain's readiness could not be read. */
   readiness?: DashboardReadiness;

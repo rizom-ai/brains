@@ -57,6 +57,9 @@ describe("the Dashboard package's registered surface", () => {
     ).toEqual([
       "GET /dashboard exact dashboard public",
       "GET /api/console/jump exact - public",
+      "GET /api/console/appearance exact - public",
+      "POST /api/console/appearance exact - public",
+      "GET /api/console/appearance/image exact - public",
       "GET /dashboard/assets/dashboard.<hash>.css exact - public",
       "GET /dashboard/assets/dashboard.<hash>.js exact - public",
       "GET /dashboard/assets/theme.<hash>.css exact - public",
@@ -72,7 +75,7 @@ describe("the Dashboard package's registered surface", () => {
       .map(({ path }) => path);
     expect(paths[0]).toBe("/home");
     expect(
-      paths.slice(2).every((path) => path.startsWith("/home/assets/")),
+      paths.slice(5).every((path) => path.startsWith("/home/assets/")),
     ).toBe(true);
     expect(shell.listEndpoints().map(({ label, url }) => [label, url])).toEqual(
       [["Dashboard", "/home"]],

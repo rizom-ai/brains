@@ -97,7 +97,7 @@ describe("DashboardPlugin", () => {
   describe("Web routes", () => {
     it("should expose the dashboard page and console jump routes", async () => {
       const routes = plugin.getWebRoutes();
-      expect(routes).toHaveLength(5);
+      expect(routes).toHaveLength(8);
       const pageRoute = routes.find((route) => route.path === "/dashboard");
       expect(pageRoute).toMatchObject({
         path: "/dashboard",
@@ -139,9 +139,8 @@ describe("DashboardPlugin", () => {
       expect(await scriptResponse?.text()).toContain("/api/console/jump");
     });
 
-    it("should declare configured theme assets before the route snapshot", async () => {
-      const themeCSS = ":root { --dashboard-accent: lime; }";
-      const themedPlugin = dashboardPlugin({ themeCSS });
+    it("declares the product theme independently of the site", async () => {
+      const themedPlugin = dashboardPlugin();
       const themed = createPluginHarness({ dataDir: "/tmp/test-datadir" });
       await themed.installPlugin(themedPlugin);
 
@@ -168,7 +167,7 @@ describe("DashboardPlugin", () => {
       expect(themeResponse?.headers.get("Content-Type")).toBe(
         "text/css; charset=utf-8",
       );
-      expect(await themeResponse?.text()).toBe(themeCSS);
+      expect(await themeResponse?.text()).toContain("Bricolage Grotesque");
       await themed.reset();
     });
 

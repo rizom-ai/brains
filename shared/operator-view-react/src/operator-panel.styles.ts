@@ -8,6 +8,7 @@ export const panelStyles: Record<
   | "neutralWash"
   | "goodWash"
   | "heading"
+  | "tintedTitle"
   | "title"
   | "source"
   | "grid",
@@ -58,6 +59,7 @@ export const panelStyles: Record<
     gap: 10,
     marginBottom: { default: 12, "@media (max-width: 640px)": 10 },
   },
+  tintedTitle: { color: "var(--console-text-dim)" },
   title: {
     flexShrink: 0,
     whiteSpace: "nowrap",

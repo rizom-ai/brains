@@ -82,7 +82,6 @@ export interface StudioContext {
   readonly messaging: Pick<ServiceClassMessaging, "request" | "gather">;
   readonly identity: Pick<ServiceIdentity, "getProfile" | "getAppInfo">;
   readonly inbox: ServiceRuntime["inbox"];
-  readonly themeCSS: string;
   readonly entityDisplay: ServiceRuntime["entityDisplay"];
   readonly readiness: ServiceRuntime["readiness"];
   readonly capacity: ServiceRuntime["capacity"];
@@ -145,7 +144,6 @@ export function studioContextOf(runtime: ServiceRuntime): StudioContext {
     messaging: runtime.messaging,
     identity: runtime.identity,
     inbox: runtime.inbox,
-    themeCSS: runtime.themeCSS,
     entityDisplay: runtime.entityDisplay,
     readiness: () => runtime.readiness(),
     capacity: () => runtime.capacity(),

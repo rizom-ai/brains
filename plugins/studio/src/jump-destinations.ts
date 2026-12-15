@@ -4,6 +4,7 @@ import type {
 } from "@brains/contracts";
 import {
   listBuiltInStudioWorkspaces,
+  STUDIO_APPEARANCE_ID,
   STUDIO_MODELS_ID,
   STUDIO_ACCOUNT_WORKSPACE_ID,
   STUDIO_CAPABILITIES_ID,
@@ -22,6 +23,13 @@ import type { StudioContext } from "./studio-context";
 
 const BUILT_IN_KEYWORDS = {
   [STUDIO_ACCOUNT_WORKSPACE_ID]: ["Personal settings", "Passkeys"],
+  [STUDIO_APPEARANCE_ID]: [
+    "Dashboard",
+    "Logo",
+    "Cover",
+    "Accent",
+    "Introduction",
+  ],
   [STUDIO_MODELS_ID]: ["AI", "AI settings", "Embeddings"],
   [STUDIO_CONNECTIONS_ID]: ["Integration settings", "Integrations"],
   [STUDIO_CAPABILITIES_ID]: ["Automation settings"],
@@ -67,6 +75,7 @@ export function studioJumpDestinations(options: {
       options.context
         .ownerSurfaces()
         .some((surface) => surface.kind === "models"),
+      Boolean(options.context.routeByRole("dashboard")),
     ).map((workspace) => ({
       ...workspace,
       // Only the installed, permission-filtered catalog. Never index saved

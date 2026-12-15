@@ -41,6 +41,8 @@ import {
 import {
   ESCAPE_KEY,
   clickSelector,
+  clickText,
+  fillLabel,
   pointerDownSelector,
   pressKey,
   waitForSelector,
@@ -139,6 +141,27 @@ async function exerciseSurface(
     surface === "studio-history"
   )
     await verifyRecordTypography(page);
+  if (surface === "studio-appearance") {
+    await waitForSelector(page, "#appearance-intro");
+    await clickSelector(page, 'input[name="accent"][value="pine"]');
+    await fillLabel(
+      page,
+      "Introduction",
+      "Field notes from the public garden.",
+    );
+    await waitForSelector(
+      page,
+      '#appearance-preview [data-profile-accent="pine"]',
+    );
+    await waitForText(page, "Field notes from the public garden.");
+    await clickSelector(page, 'button[aria-label="Choose Logo or avatar"]');
+    await waitForText(page, "Sensor wall");
+    await clickText(page, "button", "Sensor wall");
+    await waitForSelector(page, '#appearance-preview img[src^="blob:"]');
+    await clickText(page, "button", "Save appearance");
+    await waitForText(page, "Saved to the public Dashboard.");
+    await evaluatePage(page, () => window.scrollTo(0, 0));
+  }
   if (surface === "studio-account") await exerciseStudioAccount(visualCase);
   if (surface === "studio-administration-invitations-form")
     await clickSelector(page, ".declarative-action-disclosure");

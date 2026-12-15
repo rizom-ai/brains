@@ -17,6 +17,8 @@ import { z } from "@brains/utils/zod";
 import { DashboardWidgetRegistry } from "./widget-registry";
 import type { RegisteredWidget } from "./widget-registry";
 import { DashboardAssetRegistry } from "./dashboard-assets";
+import { dashboardAppearanceSchema } from "@brains/contracts/dashboard-appearance";
+import { DashboardAppearanceService } from "./appearance";
 import { DashboardDataSource } from "./dashboard-datasource";
 import { resolveWidgetsForRender } from "./render/resolve-widgets";
 import {
@@ -34,12 +36,10 @@ export const dashboardConfigSchema: z.ZodObject<{
   version: z.ZodDefault<z.ZodString>;
   routePath: z.ZodDefault<z.ZodString>;
   ask: z.ZodDefault<z.ZodBoolean>;
-  themeCSS: z.ZodOptional<z.ZodString>;
 }> = z.object({
   version: z.string().default("1.0.0"),
   routePath: z.string().default("/dashboard"),
   ask: z.boolean().default(false),
-  themeCSS: z.string().optional(),
 });
 
 export type DashboardConfig = z.output<typeof dashboardConfigSchema>;
@@ -77,6 +77,7 @@ export interface DashboardState {
   readonly datasource: DashboardDataSource;
   readonly assetRegistry: DashboardAssetRegistry;
   readonly assetUrls: DashboardAssetUrls;
+  readonly appearance: DashboardAppearanceService;
 }
 
 /** A test's view of the package's state once set up. */
@@ -100,9 +101,15 @@ export function createDashboardPackage(
       const { config } = context;
       const { logger } = runtime;
       const assetRegistry = new DashboardAssetRegistry(config.routePath);
-      const assetUrls = assetRegistry.createRenderUrls({
-        themeCSS: config.themeCSS,
-      });
+      const assetUrls = assetRegistry.createRenderUrls();
+      const appearance = new DashboardAppearanceService(
+        runtime,
+        context.runtimeState({
+          namespace: "appearance",
+          schema: dashboardAppearanceSchema,
+        }),
+        config.routePath,
+      );
       const widgetRegistry = new DashboardWidgetRegistry(logger);
       const datasource = new DashboardDataSource(widgetRegistry, logger);
       runtime.endpoint({
@@ -161,6 +168,7 @@ export function createDashboardPackage(
         datasource,
         assetRegistry,
         assetUrls,
+        appearance,
       };
       deps.onSetup?.(state);
       return state;
@@ -181,6 +189,7 @@ function dashboardRoutes(
     datasource,
     assetRegistry,
     assetUrls,
+    appearance,
   }: DashboardState,
 ): WebRouteDefinition[] {
   return [
@@ -212,8 +221,9 @@ function dashboardRoutes(
         const visibleWidgets = widgetRegistry.list({
           permissionLevel: "public",
         });
-        const [dashboardData, appInfo, publicEntityCounts, readiness] =
+        const [artwork, dashboardData, appInfo, publicEntityCounts, readiness] =
           await Promise.all([
+            appearance.artwork(),
             datasource.getDashboardData({
               permissionLevel: "public",
               widgets: visibleWidgets,
@@ -292,9 +302,7 @@ function dashboardRoutes(
           profile,
           appInfo: visibleAppInfo,
           ...(readiness ? { readiness } : {}),
-          ...(config.themeCSS !== undefined && {
-            themeCSS: config.themeCSS,
-          }),
+          ...(artwork && { artwork }),
           authAccess: {
             loginUrl: `/login?return_to=${encodedReturnTo}`,
             logoutUrl: `/logout?return_to=${encodedReturnTo}`,
@@ -379,6 +387,7 @@ function dashboardRoutes(
         });
       },
     },
+    ...appearance.routes(),
     ...assetRegistry.getRoutes(),
   ];
 }
