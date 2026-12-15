@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1028
+
+### Patch Changes
+
+- [#1495](https://github.com/rizom-ai/brains/pull/1495) [`39930d0`](https://github.com/rizom-ai/brains/commit/39930d0555572a99774ca141f12c38eeb7017ff0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On phones, Studio now shows a section's pages on the first tap instead of opening the first page. Single destinations still open directly. Tabs have equal touch targets, and the picker groups destinations and marks the current page. On desktop, you can fold a sidebar list without leaving the page.
+
 ## 0.2.0-alpha.1027
 
 ### Patch Changes
