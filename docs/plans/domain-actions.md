@@ -316,6 +316,9 @@ As built, linkedin-import: the Anchor's connection and import preview are the re
 `linkedin-import_act`. `inspect-shapes`, a diagnostic for the brain's developers, became
 Studio-only.
 
+As built, linkedin-publishing: the Anchor's publishing connection is the read
+`linkedin-publishing_status`, and `disconnect` (asks first) is on `linkedin-publishing_act`.
+
 ### Last phase: retire the workspace tools
 
 Remove what "What goes" lists, once no workspace has an agent surface left.
