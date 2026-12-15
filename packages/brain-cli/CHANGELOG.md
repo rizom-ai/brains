@@ -1,5 +1,39 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1040
+
+### Patch Changes
+
+- [#1519](https://github.com/rizom-ai/brains/pull/1519) [`8a7f39d`](https://github.com/rizom-ai/brains/commit/8a7f39d0919ab082ad1e31cbb7a939871bdbacb6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The agent reads Memory, the decisions and insights the brain picked up from its channels, with `conversation-memory_list`: the same filters, search and opened entry as Studio's page, for trusted members and up.
+
+- [#1518](https://github.com/rizom-ai/brains/pull/1518) [`032f712`](https://github.com/rizom-ai/brains/commit/032f71294ffe25783ed1836a98c3b9bbf8d98962) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The owner's agent reads Paperstage's use counts with `paperstage-use_counts` and the paid waitlist's counts with `paperstage-waitlist_counts`, the same counts as Studio's pages and never an address.
+
+## 0.2.0-alpha.1039
+
+### Patch Changes
+
+- [#1517](https://github.com/rizom-ai/brains/pull/1517) [`8944ae4`](https://github.com/rizom-ai/brains/commit/8944ae4cff0d98f83fd2b798e520224d1dbbc292) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Anchor's agent reads whether the brain can publish to LinkedIn with `linkedin-publishing_status`, and disconnects it with `linkedin-publishing_act` after asking, the same action as Studio's LinkedIn page.
+
+## 0.2.0-alpha.1038
+
+### Patch Changes
+
+- [#1516](https://github.com/rizom-ai/brains/pull/1516) [`5007e0e`](https://github.com/rizom-ai/brains/commit/5007e0ef8add822920ee461fc43d3f79f68caf32) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Anchor can ask their agent about the LinkedIn import: `linkedin-import_status` reads the connection and what an import would fill, and `linkedin-import_act` imports, asking first, or disconnects, the same actions as Studio's LinkedIn page.
+
+- [#1521](https://github.com/rizom-ai/brains/pull/1521) [`ad1c551`](https://github.com/rizom-ai/brains/commit/ad1c5515f903a8d44f396cc26cb145366f40caed) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Social posts publish to more than LinkedIn: each platform is a module behind one contract (its config, limits, template, post URL and publisher), and Bluesky is the second. Configure platforms under `social-media.platforms`, a section each; the old `social-media.linkedin` section is no longer read, so move it to `social-media.platforms.linkedin`. A Bluesky post is up to 300 characters, sent as the configured account with an app password (`identifier`, `appPassword: ${ATPROTO_APP_PASSWORD}`), with clickable links and a card for the first one. A post for a platform without a section fails its publish and says where to add it.
+
+## 0.2.0-alpha.1037
+
+### Patch Changes
+
+- [#1515](https://github.com/rizom-ai/brains/pull/1515) [`879faf0`](https://github.com/rizom-ai/brains/commit/879faf05ec6c83122adce386bc87da96f5a4b80a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The agent reads Administration with `admin_people`, `admin_invitations`, `admin_peers` and `admin_audit`, and changes access with `admin_act`: roles, suspension, deletion, passkeys, sessions, channel identities, peer links and invitations, each asking first as Studio does. Actions that hand back a setup link stay in Studio.
+
+## 0.2.0-alpha.1036
+
+### Patch Changes
+
+- [#1514](https://github.com/rizom-ai/brains/pull/1514) [`545c13b`](https://github.com/rizom-ai/brains/commit/545c13b055493d1e1f0561b95d071e0d4195a5ed) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A person's agent reads their Matrix account with `matrix-server_account` and approves or declines a new device or unlinks an account with `matrix-server_act`, the same actions as Studio's Matrix page. The recovery key and linking stay in Studio.
+
 ## 0.2.0-alpha.1035
 
 ### Patch Changes

@@ -494,7 +494,7 @@ export function StudioEditorPane(
                     type="button"
                     variant="ghost"
                     className="studio-inspector-toggle"
-                    xstyle={layout.inspectorToggle}
+                    xstyle={layout.desktopOnly}
                     aria-pressed={!inspectorHidden}
                     aria-keyshortcuts="Control+Backslash Meta+Backslash"
                     title="Details (Ctrl+\\ or ⌘\\)"
@@ -541,10 +541,7 @@ export function StudioEditorPane(
             </StudioStatus>
           </div>
         )}
-        <StudioCreationLayout
-          active={namedCreate}
-          split={presentation === "split"}
-        >
+        <StudioCreationLayout active={namedCreate}>
           {mode.kind === "create" && namedCreate && (
             <div
               className={editorClass(

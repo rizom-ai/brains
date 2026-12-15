@@ -1,3 +1,4 @@
+import { socialPlatform } from "../platforms";
 import type { JSX } from "react";
 import { formatDate } from "@rizom/brain-ui";
 import { Card } from "@rizom/brain-ui";
@@ -18,6 +19,7 @@ export const SocialPostDetailTemplate = ({
   post,
 }: SocialPostDetailProps): JSX.Element => {
   const title = `Social Post - ${post.frontmatter.platform}`;
+  const platform = socialPlatform(post.frontmatter.platform);
   const description = post.body.slice(0, 160);
 
   const breadcrumbItems: BreadcrumbItem[] = [
@@ -91,12 +93,12 @@ export const SocialPostDetailTemplate = ({
               {post.frontmatter.platformPostId && (
                 <div>
                   <a
-                    href={`https://www.linkedin.com/feed/update/${post.frontmatter.platformPostId}`}
+                    href={platform.postUrl(post.frontmatter.platformPostId)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-accent-text hover:underline"
                   >
-                    View on LinkedIn →
+                    View on {platform.label} →
                   </a>
                 </div>
               )}

@@ -1,7 +1,11 @@
 import {
+  defineAction,
+  defineRead,
   defineStudioWorkspace,
-  defineWorkspaceAction,
+  workspaceActionOf,
+  type ActionDefinition,
   type OperatorCaller,
+  type ReadDefinition,
 } from "@brains/sdk/services";
 import type { ServiceStudio } from "@brains/sdk/internal/service-runtime";
 import { SdkError } from "@brains/contracts";
@@ -20,9 +24,16 @@ const CONNECTION_NOTICES = {
   },
 } as const;
 
-const disconnect = defineWorkspaceAction({
+type NoInput = z.ZodObject<Record<never, never>>;
+
+export const linkedInPublishingDisconnect: ActionDefinition<
+  "disconnect",
+  NoInput,
+  z.ZodObject<{ disconnected: z.ZodBoolean }>
+> = defineAction({
   name: "disconnect",
-  label: "Disconnect LinkedIn",
+  description:
+    "Forget the Anchor's LinkedIn publishing token; posts to LinkedIn fail until they connect again in Studio. Takes one item, {}.",
   permission: "admin",
   confirmation: {
     kind: "static",
@@ -33,26 +44,65 @@ const disconnect = defineWorkspaceAction({
   output: z.object({ disconnected: z.boolean() }),
 });
 
-const querySchema = z.object({
+const disconnect = workspaceActionOf(linkedInPublishingDisconnect, {
+  label: "Disconnect LinkedIn",
+});
+
+type ConnectionOutcome = z.ZodOptional<
+  z.ZodEnum<{ connected: "connected"; declined: "declined"; failed: "failed" }>
+>;
+const querySchema: z.ZodObject<{ connection: ConnectionOutcome }> = z.object({
   connection: z.enum(["connected", "declined", "failed"]).optional(),
 });
 
 const connectionSchema = querySchema.shape.connection;
 
-const workspaceDataSchema = z.discriminatedUnion("status", [
-  z.object({
-    status: z.literal("disconnected"),
-    expired: z.boolean(),
-    startUrl: z.string(),
-    connection: connectionSchema,
-  }),
-  z.object({
-    status: z.literal("connected"),
-    expiresAt: z.string().optional(),
-    connection: connectionSchema,
-  }),
-]);
+type WorkspaceDataSchema = z.ZodDiscriminatedUnion<
+  [
+    z.ZodObject<{
+      status: z.ZodLiteral<"disconnected">;
+      expired: z.ZodBoolean;
+      startUrl: z.ZodString;
+      connection: ConnectionOutcome;
+    }>,
+    z.ZodObject<{
+      status: z.ZodLiteral<"connected">;
+      expiresAt: z.ZodOptional<z.ZodString>;
+      connection: ConnectionOutcome;
+    }>,
+  ]
+>;
+const workspaceDataSchema: WorkspaceDataSchema = z.discriminatedUnion(
+  "status",
+  [
+    z.object({
+      status: z.literal("disconnected"),
+      expired: z.boolean(),
+      startUrl: z.string(),
+      connection: connectionSchema,
+    }),
+    z.object({
+      status: z.literal("connected"),
+      expiresAt: z.string().optional(),
+      connection: connectionSchema,
+    }),
+  ],
+);
 type WorkspaceData = z.output<typeof workspaceDataSchema>;
+
+/** Whether the brain can publish to LinkedIn as the Anchor, and until when. */
+export const linkedInPublishingStatus: ReadDefinition<
+  "status",
+  NoInput,
+  WorkspaceDataSchema
+> = defineRead({
+  name: "status",
+  description:
+    "Read whether the brain can publish posts to LinkedIn as the Anchor: connected and until when, or disconnected (or expired) with the URL the Anchor opens to connect. Disconnect with linkedin-publishing_act.",
+  permission: "admin",
+  input: z.object({}),
+  output: workspaceDataSchema,
+});
 
 function connectionNotice(data: WorkspaceData): {
   type: "notice";
@@ -70,6 +120,8 @@ const publishingWorkspace = defineStudioWorkspace({
   priority: 70,
   permission: "admin",
   section: "publish",
+  // The agent reads and disconnects through linkedin-publishing_status and _act.
+  agent: false,
   query: querySchema,
   data: workspaceDataSchema,
   actions: [disconnect],
@@ -143,6 +195,42 @@ export interface PublishingWorkspaceDeps {
   now(): number;
 }
 
+/** What Studio's LinkedIn page and the agent's tools run, one place for both. */
+export interface PublishingHandlers {
+  status(
+    caller: OperatorCaller | null,
+    outcome?: WorkspaceData["connection"],
+  ): Promise<WorkspaceData>;
+  disconnect(caller: OperatorCaller | null): Promise<{ disconnected: boolean }>;
+}
+
+export function publishingHandlers(
+  deps: PublishingWorkspaceDeps,
+): PublishingHandlers {
+  return {
+    status: async (caller, outcome): Promise<WorkspaceData> => {
+      const connection = await deps.connections.get(anchorId(caller));
+      if (!connection || isExpired(connection, deps.now())) {
+        return {
+          status: "disconnected",
+          expired: connection !== null,
+          startUrl: deps.startUrl,
+          connection: outcome,
+        };
+      }
+      return {
+        status: "connected",
+        expiresAt: connection.expiresAt,
+        connection: outcome,
+      };
+    },
+    disconnect: async (caller): Promise<{ disconnected: boolean }> => {
+      await deps.forget(anchorId(caller));
+      return { disconnected: true };
+    },
+  };
+}
+
 /**
  * Registers the Anchor's LinkedIn publishing workspace when Studio is
  * available and returns its URL, where the OAuth callback sends them back.
@@ -150,34 +238,17 @@ export interface PublishingWorkspaceDeps {
 export async function registerPublishingWorkspace(
   studio: ServiceStudio,
   deps: PublishingWorkspaceDeps,
+  handlers: PublishingHandlers = publishingHandlers(deps),
 ): Promise<string | undefined> {
   if (!studio.isAvailable()) return undefined;
   const registration = studio.source({
     definition: publishingWorkspace,
     bind: (binding) =>
       publishingWorkspace.bind(binding, {
-        load: async ({ caller, query }): Promise<WorkspaceData> => {
-          const { connection: outcome } = query.get(querySchema);
-          const connection = await deps.connections.get(anchorId(caller));
-          if (!connection || isExpired(connection, deps.now())) {
-            return {
-              status: "disconnected",
-              expired: connection !== null,
-              startUrl: deps.startUrl,
-              connection: outcome,
-            };
-          }
-          return {
-            status: "connected",
-            expiresAt: connection.expiresAt,
-            connection: outcome,
-          };
-        },
+        load: ({ caller, query }): Promise<WorkspaceData> =>
+          handlers.status(caller, query.get(querySchema).connection),
         actions: [
-          disconnect.bind(binding, async ({ caller }) => {
-            await deps.forget(anchorId(caller));
-            return { disconnected: true };
-          }),
+          disconnect.bind(binding, ({ caller }) => handlers.disconnect(caller)),
         ],
       }),
   });

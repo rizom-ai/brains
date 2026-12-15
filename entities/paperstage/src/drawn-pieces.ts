@@ -13,11 +13,17 @@ import {
 } from "@brains/paperstage-format";
 import type { EntityOf, EntityReader } from "@brains/sdk/entities";
 import {
+  defineAction,
+  defineRead,
   defineServicePlugin,
   defineStudioWorkspace,
-  defineWorkspaceAction,
+  workspaceActionOf,
   z,
+  type ActionDefinition,
+  type OperatorCaller,
+  type ReadDefinition,
   type ServicePackageDefinition,
+  type WorkspaceActionDefinition,
 } from "@brains/sdk/services";
 import {
   serviceRuntime,
@@ -80,55 +86,87 @@ const drawnPiecesDataSchema: DrawnPiecesDataSchema = z.object({
 });
 
 type DrawnPiecesData = z.output<typeof drawnPiecesDataSchema>;
+type PieceInputSchema = z.ZodObject<{ pieceId: z.ZodString }>;
+
+/** The drawn pieces and the shelves, as the owner's page reads them. */
+export const drawnPiecesList: ReadDefinition<
+  "list",
+  z.ZodObject<Record<never, never>>,
+  DrawnPiecesDataSchema
+> = defineRead({
+  name: "list",
+  description:
+    "Read the pieces visitors had Paperstage draw, newest first (up to 200): each piece's prompt, stage, kind, when it was drawn, whether it is hidden, which shelves hold it and which talks use it; and the shelves, with whether each is published.",
+  permission: "admin",
+  input: z.object({}),
+  output: drawnPiecesDataSchema,
+});
 type DrawnPiece = z.output<typeof pieceSchema>;
 
-const pieceInput = z.object({ pieceId: z.string().regex(DRAWN_PIECE_ID) });
+const pieceInput: PieceInputSchema = z.object({
+  pieceId: z.string().regex(DRAWN_PIECE_ID),
+});
+
+type PieceInput = z.ZodObject<{ pieceId: z.ZodString }>;
+type ShelfInput = z.ZodObject<{ pieceId: z.ZodString; setId: z.ZodString }>;
+type Added = z.ZodObject<{ added: z.ZodBoolean }>;
+type Hidden = z.ZodObject<{ hidden: z.ZodBoolean }>;
+type Shown = z.ZodObject<{ shown: z.ZodBoolean }>;
 
 /** Put a drawn piece on a shelf: a line added to the set's body. */
-export const addToShelfAction: ReturnType<
-  typeof defineWorkspaceAction<
-    "add-to-shelf",
-    z.ZodObject<{ pieceId: z.ZodString; setId: z.ZodString }>,
-    z.ZodObject<{ added: z.ZodBoolean }>
-  >
-> = defineWorkspaceAction({
+export const drawnPieceAddToShelf: ActionDefinition<
+  "add-to-shelf",
+  ShelfInput,
+  Added
+> = defineAction({
   name: "add-to-shelf",
-  label: "Add to shelf",
+  description:
+    "Put a drawn piece on a shelf (a paperstage-set), so visitors can pick it there when the shelf is published. Asks first. Item: {pieceId, setId}, ids from paperstage-drawn-pieces_list.",
   permission: "admin",
   confirmation: { kind: "prepared" },
   input: pieceInput.extend({ setId: z.string().min(1) }),
   output: z.object({ added: z.boolean() }),
 });
 
+export const addToShelfAction: WorkspaceActionDefinition<
+  "add-to-shelf",
+  ShelfInput,
+  Added
+> = workspaceActionOf(drawnPieceAddToShelf, { label: "Add to shelf" });
+
 /** Keep a drawn piece out of the list. */
-export const hidePieceAction: ReturnType<
-  typeof defineWorkspaceAction<
-    "hide",
-    z.ZodObject<{ pieceId: z.ZodString }>,
-    z.ZodObject<{ hidden: z.ZodBoolean }>
-  >
-> = defineWorkspaceAction({
-  name: "hide",
-  label: "Hide",
-  permission: "admin",
-  input: pieceInput,
-  output: z.object({ hidden: z.boolean() }),
-});
+export const drawnPieceHide: ActionDefinition<"hide", PieceInput, Hidden> =
+  defineAction({
+    name: "hide",
+    description:
+      "Hide a drawn piece from the owner's list of drawn pieces. It changes no shelf. Item: {pieceId}.",
+    permission: "admin",
+    input: pieceInput,
+    output: z.object({ hidden: z.boolean() }),
+  });
+
+export const hidePieceAction: WorkspaceActionDefinition<
+  "hide",
+  PieceInput,
+  Hidden
+> = workspaceActionOf(drawnPieceHide, { label: "Hide" });
 
 /** Bring a hidden piece back into the list. */
-export const showPieceAction: ReturnType<
-  typeof defineWorkspaceAction<
-    "show",
-    z.ZodObject<{ pieceId: z.ZodString }>,
-    z.ZodObject<{ shown: z.ZodBoolean }>
-  >
-> = defineWorkspaceAction({
-  name: "show",
-  label: "Show",
-  permission: "admin",
-  input: pieceInput,
-  output: z.object({ shown: z.boolean() }),
-});
+export const drawnPieceShow: ActionDefinition<"show", PieceInput, Shown> =
+  defineAction({
+    name: "show",
+    description:
+      "Bring a hidden drawn piece back into the owner's list. Item: {pieceId}.",
+    permission: "admin",
+    input: pieceInput,
+    output: z.object({ shown: z.boolean() }),
+  });
+
+export const showPieceAction: WorkspaceActionDefinition<
+  "show",
+  PieceInput,
+  Shown
+> = workspaceActionOf(drawnPieceShow, { label: "Show" });
 
 const day = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
@@ -238,6 +276,8 @@ export const drawnPiecesWorkspace: ReturnType<
   priority: 40,
   permission: "admin",
   section: "library",
+  // The agent reads and acts through paperstage-drawn-pieces_list and _act.
+  agent: false,
   data: drawnPiecesDataSchema,
   actions: [addToShelfAction, hidePieceAction, showPieceAction],
   view: ({ data }) => {
@@ -391,6 +431,89 @@ const drawnPiecesConfigSchema: z.ZodObject<
   z.core.$strict
 > = z.strictObject({});
 
+/** What a shelf change needs to ask of the caller's permissions. */
+interface ShelfPermissions {
+  allows(definition: typeof paperstageSet, operation: "update"): boolean;
+}
+
+interface ActArgs<TInput> {
+  readonly input: TInput;
+  readonly entities: EntityReader;
+  readonly permissions: ShelfPermissions;
+  readonly caller: OperatorCaller | null;
+}
+
+/** What Studio's page and the agent's tools run, one place for both. */
+function drawnPieceHandlers(
+  runtime: ServiceRuntime,
+  hidden: HiddenStore,
+): {
+  addToShelf(
+    args: ActArgs<{ pieceId: string; setId: string }>,
+  ): Promise<{ added: boolean }>;
+  prepareAddToShelf(
+    args: ActArgs<{ pieceId: string; setId: string }>,
+  ): Promise<{ summary: string; revision: string }>;
+  hide(args: { input: { pieceId: string } }): Promise<{ hidden: boolean }>;
+  show(args: { input: { pieceId: string } }): Promise<{ shown: boolean }>;
+} {
+  return {
+    addToShelf: async ({
+      input,
+      entities,
+      permissions,
+      caller,
+    }): Promise<{ added: boolean }> => {
+      if (!permissions.allows(paperstageSet, "update"))
+        throw new SdkError("permission_denied", {
+          publicMessage: "You may not change shelves",
+        });
+      const set = await storedSet(entities, input.setId);
+      const { line } = await pieceLine(entities, input.pieceId);
+      const content = withPieceLine(set.entity.content, line);
+      if (content === set.entity.content) return { added: false };
+      await runtime.entityWrites.updateEntity({
+        entity: { ...set.entity, content },
+        options: {
+          expectedContentHash: set.entity.contentHash,
+          ...(caller
+            ? {
+                eventContext: {
+                  actor: caller.ref,
+                  // The agent's conversation, or Studio for a person there.
+                  interfaceType: caller.conversation?.interfaceType ?? "studio",
+                },
+              }
+            : {}),
+        },
+      });
+      return { added: true };
+    },
+    prepareAddToShelf: async ({
+      input,
+      entities,
+    }): Promise<{ summary: string; revision: string }> => {
+      const set = await storedSet(entities, input.setId);
+      const { prompt } = await pieceLine(entities, input.pieceId);
+      const what = prompt ? `"${prompt}"` : "this piece";
+      return {
+        summary: set.published
+          ? `Add ${what} to ${set.title}? The shelf is published, so visitors can pick it.`
+          : `Add ${what} to ${set.title}?`,
+        revision: set.entity.contentHash,
+      };
+    },
+    hide: async ({ input }): Promise<{ hidden: boolean }> => {
+      await hidden.set(input.pieceId, { hiddenAt: new Date().toISOString() });
+      return { hidden: true };
+    },
+    show: async ({ input }): Promise<{ shown: boolean }> => {
+      await hidden.delete(input.pieceId);
+      return { shown: true };
+    },
+  };
+}
+
 /**
  * The owner's review of drawn pieces in Studio, installed with the
  * paperstage packages: a drawn piece never joins a shelf by itself.
@@ -415,62 +538,38 @@ export const paperstageDrawnPiecesPackage: ServicePackageDefinition<
     },
   },
   {
+    operations: (context) => {
+      const runtime = serviceRuntime(context);
+      const hidden = context.state.hidden(runtime);
+      const run = drawnPieceHandlers(runtime, hidden);
+      return [
+        drawnPiecesList.bind(context, ({ entities }) =>
+          loadDrawnPieces(entities, hidden),
+        ),
+        drawnPieceAddToShelf.bind(
+          context,
+          run.addToShelf,
+          run.prepareAddToShelf,
+        ),
+        drawnPieceHide.bind(context, run.hide),
+        drawnPieceShow.bind(context, run.show),
+      ];
+    },
     studioWorkspaces: (context) => {
       const runtime = serviceRuntime(context);
       const hidden = context.state.hidden(runtime);
+      const run = drawnPieceHandlers(runtime, hidden);
       return [
         drawnPiecesWorkspace.bind(context, {
           load: ({ entities }) => loadDrawnPieces(entities, hidden),
           actions: [
             addToShelfAction.bind(
               context,
-              async ({ input, entities, permissions, caller }) => {
-                if (!permissions.allows(paperstageSet, "update"))
-                  throw new SdkError("permission_denied", {
-                    publicMessage: "You may not change shelves",
-                  });
-                const set = await storedSet(entities, input.setId);
-                const { line } = await pieceLine(entities, input.pieceId);
-                const content = withPieceLine(set.entity.content, line);
-                if (content === set.entity.content) return { added: false };
-                await runtime.entityWrites.updateEntity({
-                  entity: { ...set.entity, content },
-                  options: {
-                    expectedContentHash: set.entity.contentHash,
-                    ...(caller
-                      ? {
-                          eventContext: {
-                            actor: caller.ref,
-                            interfaceType: "studio",
-                          },
-                        }
-                      : {}),
-                  },
-                });
-                return { added: true };
-              },
-              async ({ input, entities }) => {
-                const set = await storedSet(entities, input.setId);
-                const { prompt } = await pieceLine(entities, input.pieceId);
-                const what = prompt ? `"${prompt}"` : "this piece";
-                return {
-                  summary: set.published
-                    ? `Add ${what} to ${set.title}? The shelf is published, so visitors can pick it.`
-                    : `Add ${what} to ${set.title}?`,
-                  revision: set.entity.contentHash,
-                };
-              },
+              run.addToShelf,
+              run.prepareAddToShelf,
             ),
-            hidePieceAction.bind(context, async ({ input }) => {
-              await hidden.set(input.pieceId, {
-                hiddenAt: new Date().toISOString(),
-              });
-              return { hidden: true };
-            }),
-            showPieceAction.bind(context, async ({ input }) => {
-              await hidden.delete(input.pieceId);
-              return { shown: true };
-            }),
+            hidePieceAction.bind(context, run.hide),
+            showPieceAction.bind(context, run.show),
           ],
         }),
       ];

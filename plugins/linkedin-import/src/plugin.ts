@@ -25,7 +25,14 @@ const PATHS: OAuthPaths = {
   callback: "/linkedin/oauth/callback",
   brokerReturn: "/linkedin/oauth/broker/return",
 };
-import { registerLinkedInWorkspace } from "./workspace";
+import {
+  linkedInDisconnect,
+  linkedInHandlers,
+  linkedInImportProfile,
+  linkedInStatus,
+  registerLinkedInWorkspace,
+  type LinkedInHandlers,
+} from "./workspace";
 import packageJson from "../package.json";
 
 const DEFAULT_WORKSPACE_URL = "/studio";
@@ -82,6 +89,8 @@ export interface LinkedInImportDeps {
 /** What the LinkedIn import holds once set up: the routes it serves, if any. */
 export interface LinkedInImportState {
   readonly routes: readonly WebRouteDefinition[];
+  /** What Studio's LinkedIn page and the agent's tools run; none without the app. */
+  readonly linkedIn?: LinkedInHandlers | undefined;
 }
 
 /** The consent mode a config names, checked as the class checked it. */
@@ -131,51 +140,78 @@ function consentMode(
 export function createLinkedInImportPackage(
   deps: LinkedInImportDeps = {},
 ): ServicePackageDefinition<typeof linkedInImportConfigSchema> {
-  const service = defineServicePlugin({
-    id: "linkedin-import",
-    config: linkedInImportConfigSchema,
-    setup: (context): LinkedInImportState => {
-      const { config } = context;
-      const mode = consentMode(config, deps);
-      const ownUrl = config.oauth?.redirectUri ?? config.broker?.returnUri;
-      if (!mode || !ownUrl) return { routes: [] };
-      const runtime = serviceRuntime(context);
-      const connections = new LinkedInConnections(
-        runtime.accountSettings,
-        { pluginId: runtime.pluginId, packageName: packageJson.name },
-        {
-          definitionId: "linkedin",
-          title: "LinkedIn",
-          description:
-            "The LinkedIn connection the LinkedIn import reads your profile with. Connect from the LinkedIn workspace, or paste a member token with the r_dma_portability_3rd_party scope.",
-        },
-      );
-      let workspaceUrl = DEFAULT_WORKSPACE_URL;
-      runtime.registered(async () => {
-        const url = await registerLinkedInWorkspace(runtime.studio, {
+  const service = defineServicePlugin(
+    {
+      id: "linkedin-import",
+      config: linkedInImportConfigSchema,
+      setup: (context): LinkedInImportState => {
+        const { config } = context;
+        const mode = consentMode(config, deps);
+        const ownUrl = config.oauth?.redirectUri ?? config.broker?.returnUri;
+        if (!mode || !ownUrl) return { routes: [] };
+        const runtime = serviceRuntime(context);
+        const connections = new LinkedInConnections(
+          runtime.accountSettings,
+          { pluginId: runtime.pluginId, packageName: packageJson.name },
+          {
+            definitionId: "linkedin",
+            title: "LinkedIn",
+            description:
+              "The LinkedIn connection the LinkedIn import reads your profile with. Connect from the LinkedIn workspace, or paste a member token with the r_dma_portability_3rd_party scope.",
+          },
+        );
+        const workspaceDeps = {
           profileImport: new ProfileImport(runtime.messaging, deps.fetch),
-          clientFor: (accessToken) =>
+          clientFor: (accessToken: string): LinkedInClient =>
             new LinkedInClient(accessToken, deps.fetch),
           connections,
           startUrl: new URL(PATHS.start, ownUrl).toString(),
+        };
+        const linkedIn = linkedInHandlers(workspaceDeps);
+        let workspaceUrl = DEFAULT_WORKSPACE_URL;
+        runtime.registered(async () => {
+          const url = await registerLinkedInWorkspace(
+            runtime.studio,
+            workspaceDeps,
+            linkedIn,
+          );
+          if (url) workspaceUrl = url;
         });
-        if (url) workspaceUrl = url;
-      });
-      return {
-        routes: createOAuthRoutes({
-          paths: PATHS,
-          mode,
-          states: createOAuthStates(),
-          connections,
-          resolveSession: async (request) =>
-            runtime.auth()?.resolveSession(request),
-          workspaceUrl: () => workspaceUrl,
-          now: deps.now ?? Date.now,
-          logger: runtime.logger,
-        }),
-      };
+        return {
+          linkedIn,
+          routes: createOAuthRoutes({
+            paths: PATHS,
+            mode,
+            states: createOAuthStates(),
+            connections,
+            resolveSession: async (request) =>
+              runtime.auth()?.resolveSession(request),
+            workspaceUrl: () => workspaceUrl,
+            now: deps.now ?? Date.now,
+            logger: runtime.logger,
+          }),
+        };
+      },
     },
-  });
+    {
+      // The Anchor's import, as Studio's LinkedIn page shows and runs it.
+      operations: (context) => {
+        const { linkedIn } = context.state;
+        if (!linkedIn) return [];
+        return [
+          linkedInStatus.bind(context, ({ caller }) => linkedIn.status(caller)),
+          linkedInImportProfile.bind(
+            context,
+            ({ caller }) => linkedIn.importProfile(caller),
+            ({ caller }) => linkedIn.prepareImport(caller),
+          ),
+          linkedInDisconnect.bind(context, ({ caller }) =>
+            linkedIn.disconnect(caller),
+          ),
+        ];
+      },
+    },
+  );
   return withWebRoutes<typeof linkedInImportConfigSchema, LinkedInImportState>(
     service,
     ({ state }) => state.routes,

@@ -5,17 +5,22 @@ import {
 import { loggedProvider } from "@brains/sdk/internal/entity-runtime";
 import { socialMediaConfigSchema } from "./config";
 import { socialPostDataSource } from "./datasources/social-post-datasource";
-import { createLinkedInProvider } from "./lib/linkedin-client";
-import { linkedInConnectionToken } from "./lib/linkedin-token";
 import { createSocialPostProjectionRule } from "./lib/social-post-projection";
+import {
+  configuredPlatforms,
+  defaultPlatform,
+  platformPublisher,
+  socialPlatform,
+} from "./platforms";
 import { socialPost } from "./social-post";
 
 /**
  * The social media posts: one entity, a social post, rendered through the
- * social post data source. With a `linkedin` section, posts publish to
- * LinkedIn through the publish pipeline, with the Anchor's publishing
- * connection (or a configured `accessToken`), read at each publish; with
- * `autoGenerateOnBlogPublish`, each queued blog post gets a LinkedIn draft.
+ * social post data source. Each section under `platforms` (linkedin,
+ * bluesky) lets posts for that platform publish through the publish
+ * pipeline, one provider passing each post to its platform's; with
+ * `autoGenerateOnBlogPublish`, each queued blog post gets a draft for the
+ * first configured platform.
  */
 export const socialMediaPackage: EntityPackageDefinition<
   readonly [typeof socialPost],
@@ -27,28 +32,24 @@ export const socialMediaPackage: EntityPackageDefinition<
   entities: [socialPost],
   dataSources: [socialPostDataSource(socialPost)],
   configure: ({ config }) => {
-    const linkedin = config.linkedin;
+    const { platforms } = config;
+    const configured = configuredPlatforms(platforms);
+    const drafted = configured[0] ?? socialPlatform(defaultPlatform);
     return {
       entities: [
         {
           entity: socialPost,
-          ...(linkedin && {
+          ...(configured.length > 0 && {
             publish: {
-              provider: loggedProvider("linkedin", (logger, { messaging }) =>
-                createLinkedInProvider(
-                  linkedin,
-                  logger.child("LinkedInClient"),
-                  linkedin.accessToken
-                    ? {}
-                    : { token: linkedInConnectionToken(messaging) },
-                ),
+              provider: loggedProvider("social-media", (logger, runtime) =>
+                platformPublisher(platforms, logger, runtime),
               ),
               resultIdField: "platformPostId",
             },
           }),
           ...(config.autoGenerateOnBlogPublish && {
             projectionRules: ({ template }) => [
-              createSocialPostProjectionRule(template("linkedin")),
+              createSocialPostProjectionRule(drafted, template(drafted.id)),
             ],
           }),
         },
@@ -65,11 +66,26 @@ export { socialPost } from "./social-post";
 export {
   socialMediaConfigSchema,
   linkedinConfigSchema,
+  blueskyConfigSchema,
   type SocialMediaConfig,
   type SocialMediaConfigInput,
   type LinkedinConfig,
   type LinkedinConfigInput,
+  type BlueskyConfig,
+  type BlueskyConfigInput,
 } from "./config";
+
+// Platform exports
+export {
+  socialPlatforms,
+  allSocialPlatforms,
+  platformsConfigSchema,
+  defaultPlatform,
+  type PlatformId,
+  type PlatformsConfig,
+  type SocialPlatform,
+  type SocialPlatformLimits,
+} from "./platforms";
 
 // Schema exports
 export {
@@ -120,6 +136,11 @@ export {
   createLinkedInProvider,
   type LinkedInClientDeps,
 } from "./lib/linkedin-client";
+export {
+  BlueskyClient,
+  createBlueskyProvider,
+  type BlueskyClientDeps,
+} from "./lib/bluesky-client";
 
 // Template exports
 export {
@@ -127,6 +148,11 @@ export {
   linkedinPostSchema,
   type LinkedInPost,
 } from "./templates/linkedin-template";
+export {
+  blueskyTemplate,
+  blueskyPostSchema,
+  type BlueskyPost,
+} from "./templates/bluesky-template";
 export {
   SocialPostListTemplate,
   type SocialPostListProps,

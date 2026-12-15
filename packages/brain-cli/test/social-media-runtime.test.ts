@@ -337,7 +337,7 @@ describe("the declared social post generation on the entity store", () => {
     expect(opened.prompts).toEqual([
       expect.objectContaining({
         prompt:
-          "Write a linkedin post to share this post:\n\nSource: post/my-essay\n\nTitle: My Essay\n\nThe essay body.",
+          "Write a LinkedIn post to share this post:\n\nSource: post/my-essay\n\nTitle: My Essay\n\nThe essay body.",
         templateName: "social-media:linkedin",
         representedIdentity: "anchor",
       }),

@@ -24,7 +24,7 @@ Write a note. Here’s an example you can try:
 > We chose the supplier with Saturday support because Saturday is our busiest day. Reconsider if the cheaper supplier starts answering calls on Saturdays.
 
 1. **Choose who can read it.** The default is **Public**. Choose **Shared** for everyone with trusted access, including trusted Brains. Admins can also choose **Restricted** for admins only. [Check who has access](../../../docs/content-management.md#visibility) before using real material.
-2. Choose **Save as note**. Open the saved note and check the text and audience.
+2. Check the audience on the save button, then select it (for example, **Save shared note**). Open the saved note and check the text and audience.
 3. In **Chat**, ask “What would make us reconsider our supplier?” Check the answer against the note. Look for both conditions: a cheaper offer and someone answering calls on Saturdays. If the answer misses one, ask it to quote the note.
 
 **That’s enough to start.** Next, [bring in a draft](../../../docs/guides/writer.md#bring-your-drafts-in), [collect research](../../../docs/guides/researcher.md) or [work with your team](../../../docs/guides/team.md#join-your-team). The instructions below are for people running their own Brain.
