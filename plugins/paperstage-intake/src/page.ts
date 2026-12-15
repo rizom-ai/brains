@@ -126,9 +126,13 @@ document.addEventListener("click", (event) => {
   const button = event.target.closest && event.target.closest("[data-copy-link]");
   if (!button) return;
   const field = button.parentElement.querySelector("input");
-  const done = () => { button.textContent = "Copied"; setTimeout(() => { button.textContent = "Copy"; }, 1600); };
+  const done = () => {
+    document.dispatchEvent(new CustomEvent('paperstage:use', { detail: { kind: 'link-copied' } }));
+    button.textContent = "Copied";
+    setTimeout(() => { button.textContent = "Copy"; }, 1600);
+  };
   if (navigator.clipboard) navigator.clipboard.writeText(field.value).then(done, () => { field.select(); });
-  else { field.select(); document.execCommand("copy"); done(); }
+  else { field.select(); if (document.execCommand("copy")) done(); }
 });
 }
 `;

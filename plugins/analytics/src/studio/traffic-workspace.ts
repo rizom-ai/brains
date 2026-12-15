@@ -21,10 +21,10 @@ export interface TrafficWorkspaceReports extends TrafficReports {
   today: () => string;
 }
 
-const RANGES = ["7", "30", "90"] as const;
+const RANGES = ["today", "7", "30", "90"] as const;
 
 /**
- * "All" in Studio's select is an empty value; the rest are day counts. Not
+ * "All" is an empty value, "today" is live; numbers mean completed days. Not
  * strict: Studio keeps its own keys in the query too, such as a list's offset.
  */
 const querySchema = z.object({ days: z.string().optional() });
@@ -59,6 +59,7 @@ const overviewSchema = z.object({
   countries: z.array(z.object({ country: z.string(), visits: z.number() })),
   missingDays: z.array(z.string()),
   estimated: z.boolean(),
+  today: z.enum(["partial", "unavailable"]).optional(),
 });
 
 const seriesSchema = z.object({
@@ -122,6 +123,35 @@ const trafficWorkspace = defineStudioWorkspace({
   actions: [],
   view: ({ data }) => {
     const { overview, series, pieces } = data;
+    const today = data.days === "today";
+    const headQuery = {
+      key: "days",
+      label: "Period",
+      value: data.days === "all" ? undefined : data.days,
+      allLabel: "All",
+      options: RANGES.map((days) => ({
+        value: days,
+        label: days === "today" ? "Today" : `${days} days`,
+      })),
+    };
+    const description = today
+      ? `${shortDate(overview.range.startDate)} · UTC`
+      : `${shortDate(overview.range.startDate)} – ${shortDate(overview.range.endDate)}`;
+    if (today && overview.today !== "partial") {
+      return {
+        title: "Traffic",
+        description,
+        headQuery,
+        blocks: [
+          {
+            type: "notice" as const,
+            id: "traffic-unavailable",
+            title: "Today’s traffic is unavailable.",
+            text: "Cloudflare hasn’t returned a live count. Try again later or choose a period of completed days.",
+          },
+        ],
+      };
+    }
     const publishedOn = new Map(
       pieces.entities.flatMap((piece) =>
         piece.publishedAt
@@ -165,29 +195,28 @@ const trafficWorkspace = defineStudioWorkspace({
     ];
     return {
       title: "Traffic",
-      description: `${shortDate(overview.range.startDate)} – ${shortDate(overview.range.endDate)}`,
-      headQuery: {
-        key: "days",
-        label: "Period",
-        value: data.days === "all" ? undefined : data.days,
-        allLabel: "All",
-        options: RANGES.map((days) => ({ value: days, label: `${days} days` })),
-      },
+      description,
+      headQuery,
       blocks: [
         {
           type: "notice",
           id: "traffic-headline",
-          title: trafficHeadline({
-            period: data.days,
-            visits: overview.visits,
-            change: overview.change.visits,
-            startDate: overview.range.startDate,
-          }),
+          title:
+            data.days === "today"
+              ? `${overview.visits.toLocaleString("en-GB")} ${overview.visits === 1 ? "visit" : "visits"} and ${overview.pageviews.toLocaleString("en-GB")} ${overview.pageviews === 1 ? "pageview" : "pageviews"} so far today.`
+              : trafficHeadline({
+                  period: data.days,
+                  visits: overview.visits,
+                  change: overview.change.visits,
+                  startDate: overview.range.startDate,
+                }),
           text: [
-            "Counted without cookies or personal data.",
+            today
+              ? "Since midnight UTC. Cloudflare counts may lag. Refresh for an update."
+              : "Counted without cookies or personal data.",
             ...(overview.ownerPageviews > 0
               ? [
-                  `Your own ${overview.ownerPageviews.toLocaleString("en-GB")} ${overview.ownerPageviews === 1 ? "view" : "views"} of Studio and sign-in are left out.`,
+                  `${overview.ownerPageviews.toLocaleString("en-GB")} ${overview.ownerPageviews === 1 ? "view" : "views"} of Studio and sign-in included in totals but excluded from the page rankings.`,
                 ]
               : []),
           ].join(" "),
@@ -202,23 +231,27 @@ const trafficWorkspace = defineStudioWorkspace({
               },
             ]
           : []),
-        {
-          type: "series",
-          id: "traffic-daily",
-          label: "Pageviews per day",
-          unit: "pageviews",
-          points: series.points.map((point) => {
-            const published = publishedOn.get(point.period);
-            return {
-              id: point.period,
-              label: point.estimated
-                ? `${shortDate(point.period)} (estimated)`
-                : shortDate(point.period),
-              value: point.pageviews,
-              ...(published ? { marker: `Published: ${published}` } : {}),
-            };
-          }),
-        },
+        ...(today
+          ? []
+          : [
+              {
+                type: "series" as const,
+                id: "traffic-daily",
+                label: "Pageviews per day",
+                unit: "pageviews",
+                points: series.points.map((point) => {
+                  const published = publishedOn.get(point.period);
+                  return {
+                    id: point.period,
+                    label: point.estimated
+                      ? `${shortDate(point.period)} (estimated)`
+                      : shortDate(point.period),
+                    value: point.pageviews,
+                    ...(published ? { marker: `Published: ${published}` } : {}),
+                  };
+                }),
+              },
+            ]),
         {
           type: "columns",
           id: "traffic-detail",
@@ -328,6 +361,10 @@ async function rangeFor(
   context: AnalyticsReportContext,
   today: () => string,
 ): Promise<{ days: number } | { startDate: string; endDate: string }> {
+  if (period === "today") {
+    const date = today();
+    return { startDate: date, endDate: date };
+  }
   if (period !== "all") return { days: Number(period) };
   const endDate = addDays(today(), -1);
   const first = (await readStoredDays(context))
@@ -370,10 +407,12 @@ export async function registerTrafficWorkspace(
               reports.overview.params.parse({ ...range, limit: 10 }),
               reportContext,
             ),
-            reports.series.handler(
-              reports.series.params.parse({ ...range, interval: "day" }),
-              reportContext,
-            ),
+            days === "today"
+              ? { points: [] }
+              : reports.series.handler(
+                  reports.series.params.parse({ ...range, interval: "day" }),
+                  reportContext,
+                ),
             reports.byEntity.handler(
               reports.byEntity.params.parse({ ...range, limit: 100 }),
               reportContext,

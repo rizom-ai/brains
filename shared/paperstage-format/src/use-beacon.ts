@@ -13,7 +13,7 @@ export const USE_BEACON_SRC = "/scripts/paperstage-use.js";
 /**
  * What the browser may count: a PDF printed on a computer or drawn 16:9 on
  * a phone, a video, a download, the editor's Play opened, and a talk's page
- * played.
+ * opened. Milestones count once per document, not once per person.
  */
 export const BROWSER_USE_KINDS = [
   "pdf-print",
@@ -22,6 +22,13 @@ export const BROWSER_USE_KINDS = [
   "download",
   "play-open",
   "played",
+  "step-changed",
+  "edit-link",
+  "editor-open",
+  "first-change",
+  "create-request",
+  "link-copied",
+  "shared-open",
 ] as const;
 export type BrowserUseKind = (typeof BROWSER_USE_KINDS)[number];
 
@@ -40,6 +47,7 @@ export const USE_BEACON_SCRIPT: string = `(() => {
         method: "POST",
         keepalive: true,
         credentials: "omit",
+        referrerPolicy: "origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       }).catch(() => {});
@@ -47,9 +55,14 @@ export const USE_BEACON_SCRIPT: string = `(() => {
       // A count that cannot be sent is not the visitor's problem: the page goes on.
     }
   };
+  const allowed = new Set(${JSON.stringify(BROWSER_USE_KINDS)});
+  const once = new Set(['step-changed','edit-link','editor-open','first-change','create-request','link-copied']);
+  const seen = new Set();
   document.addEventListener("paperstage:use", (event) => {
     const kind = event.detail && event.detail.kind;
-    if (typeof kind !== "string") return;
+    if (!allowed.has(kind) || seen.has(kind)) return;
+    if (kind === 'played' && document.querySelector('[data-owner-only]')) return;
+    if (once.has(kind)) seen.add(kind);
     send(kind === "played" ? { kind, path: location.pathname } : { kind });
   });
   const emit = (kind) => document.dispatchEvent(new CustomEvent("paperstage:use", { detail: { kind } }));
@@ -71,7 +84,31 @@ export const USE_BEACON_SCRIPT: string = `(() => {
     if (press) emit(press[1]());
   }, true);
   const opened = () => {
-    if (document.querySelector(".paperstage") && !document.querySelector("[data-paperstage-preview]")) emit("played");
+    if (document.querySelector('.ps-editor__frame:not([data-edit])')) emit('editor-open');
+    if (!document.querySelector('.paperstage') || document.querySelector('[data-paperstage-preview]')) return;
+    // Never send an unlisted key or count the automatic creation receipt
+    // as a reader. Link opens include revisits by the author.
+    if (document.querySelector('[data-owner-only]')) {
+      if (!document.querySelector('details[data-new]')) emit('shared-open');
+      return;
+    }
+    emit('played');
+    // Opening a talk isn't the same as moving through it. Watch the player's
+    // controls until the first real step change, regardless of input method.
+    const player = globalThis.paperstage;
+    if (player?.controls && typeof MutationObserver === 'function') {
+      const initial = player.position;
+      const observer = new MutationObserver(() => {
+        if (player.position === initial) return;
+        observer.disconnect();
+        emit('step-changed');
+      });
+      observer.observe(player.controls, {childList:true});
+    }
+    document.addEventListener('click', (event) => {
+      const link = event.target.closest?.('a[href]');
+      if (link && link.origin === location.origin && link.pathname === '/write' && new URL(link.href).searchParams.has('from')) emit('edit-link');
+    }, true);
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", opened);
   else opened();

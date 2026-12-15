@@ -7,7 +7,7 @@ import { serviceRuntime } from "@brains/sdk/internal/service-runtime";
 import { getErrorMessage } from "@brains/utils/error";
 import { analyticsConfigSchema } from "./config";
 import { trafficSnapshotEntity } from "./entity/traffic-snapshot-entity";
-import type { TrafficDay } from "./entity/schema";
+import { liveTrafficReader } from "./lib/traffic-days";
 import { generateCloudflareBeaconScript } from "./lib/beacon-script";
 import {
   CloudflareClient,
@@ -60,8 +60,10 @@ export function createAnalyticsPackage(
       const trafficDeps = {
         today: utcToday,
         ...(client && {
-          liveDay: (date: string): Promise<TrafficDay> =>
-            client.getDailyTraffic(date),
+          // A slow live request must not strand the owner on a loading screen.
+          liveDay: liveTrafficReader((date) =>
+            client.getDailyTraffic(date, AbortSignal.timeout(8_000)),
+          ),
         }),
       };
       const reports: TrafficWorkspaceReports = {
