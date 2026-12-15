@@ -1,5 +1,20 @@
 # @brains/storyfold-intake
 
+## 0.2.0-alpha.1034
+
+### Patch Changes
+
+- [#1510](https://github.com/rizom-ai/brains/pull/1510) [`123eb53`](https://github.com/rizom-ai/brains/commit/123eb53f294e7e5d67f8dac66f7536ed0717a991) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Show today's partial Cloudflare counts in Traffic and anonymous reading, editing and link activity in Paperstage's owner workspace. Count the homepage correctly and keep private link keys out of the activity report.
+- Updated dependencies [[`123eb53`](https://github.com/rizom-ai/brains/commit/123eb53f294e7e5d67f8dac66f7536ed0717a991)]:
+  - @brains/paperstage-format@0.2.0-alpha.1034
+  - @rizom/brain-ui@0.2.0-alpha.1034
+  - @brains/sdk@0.2.0-alpha.1034
+  - @brains/assets@0.2.0-alpha.1034
+  - @brains/contracts@0.2.0-alpha.1034
+  - @brains/forms@0.2.0-alpha.1034
+  - @brains/site-composition@0.2.0-alpha.1034
+  - @brains/utils@0.2.0-alpha.1034
+
 ## 0.2.0-alpha.1033
 
 ### Patch Changes
