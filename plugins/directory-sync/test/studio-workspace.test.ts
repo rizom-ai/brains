@@ -156,10 +156,10 @@ describe("directory-sync Studio workspace", () => {
       view: {
         title: "Content sync",
         kicker: "Durability operations",
-        primaryAction: { actionId: "sync-now", label: "Sync now", input: {} },
+        primaryAction: { actionId: "sync", label: "Sync now", input: {} },
       },
     });
-    expect(JSON.stringify(rendered)).not.toContain('"id":"sync-now"');
+    expect(JSON.stringify(rendered)).not.toContain('"id":"sync"');
     expect(JSON.stringify(rendered)).toContain('"type":"columns"');
     expect(JSON.stringify(rendered)).not.toContain('"type":"flow"');
     expect(JSON.stringify(rendered)).toContain('"label":"Connection"');
@@ -216,7 +216,7 @@ describe("directory-sync Studio workspace", () => {
     const runId = await operationStatus.startRun("manual", "pulling");
     if (!runId) throw new Error("Run did not start");
     expect(await registration.dataProvider(adminActor)).toMatchObject({
-      view: { primaryAction: { actionId: "sync-now", disabled: true } },
+      view: { primaryAction: { actionId: "sync", disabled: true } },
     });
     await operationStatus.clearRun(runId);
     expect(await registration.dataProvider(adminActor)).not.toHaveProperty(
@@ -334,14 +334,11 @@ describe("directory-sync Studio workspace", () => {
     }
 
     expect(
-      registration.actionHandler(
-        { actionId: "sync-now", input: {} },
-        publicActor,
-      ),
+      registration.actionHandler({ actionId: "sync", input: {} }, publicActor),
     ).rejects.toThrow("admission policy");
 
     const result = await registration.actionHandler(
-      { actionId: "sync-now", input: {} },
+      { actionId: "sync", input: {} },
       adminActor,
     );
     expect(result).toMatchObject({

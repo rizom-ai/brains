@@ -13,12 +13,12 @@ Coverage checks compare eval assertions against Admin-visible agent tools. Direc
 
 Canonical replacements for removed legacy registered tool names:
 
-| Prior namespace                       | Canonical tool           |
-| ------------------------------------- | ------------------------ |
-| Playbook lifecycle/status/event tools | `playbook_manage`        |
-| Directory sync/status/history tools   | `directory_sync`         |
-| Publishing queue/publish tools        | `publishing_manage`      |
-| Newsletter provider subscriber tools  | `newsletter_subscribers` |
+| Prior namespace                       | Canonical tool                                                          |
+| ------------------------------------- | ----------------------------------------------------------------------- |
+| Playbook lifecycle/status/event tools | `playbook_manage`                                                       |
+| Directory sync/status/history tools   | `directory-sync_act`, `directory-sync_status`, `directory-sync_history` |
+| Publishing queue/publish tools        | `publishing_manage`                                                     |
+| Newsletter provider subscriber tools  | `newsletter_subscribers`                                                |
 
 The maintenance operation `content-pipeline_ensure-assets` now runs through lifecycle/direct service paths instead of the agent or direct-MCP tool registry.
 
@@ -35,7 +35,9 @@ agent_connect
 agent_scan_directories
 agent_set_standing
 auth-service_get_passkey_setup_url
-directory_sync
+directory-sync_act
+directory-sync_history
+directory-sync_status
 playbook_manage
 system_create
 system_delete
@@ -62,7 +64,9 @@ agent_connect
 agent_scan_directories
 agent_set_standing
 auth-service_get_passkey_setup_url
-directory_sync
+directory-sync_act
+directory-sync_history
+directory-sync_status
 playbook_manage
 site-builder_build-site
 system_create
@@ -90,7 +94,9 @@ agent_connect
 agent_scan_directories
 agent_set_standing
 auth-service_get_passkey_setup_url
-directory_sync
+directory-sync_act
+directory-sync_history
+directory-sync_status
 playbook_manage
 publishing_manage
 site-builder_build-site

@@ -141,18 +141,18 @@ If the entity also changed in the brain since the file and the entity last agree
 
 When a watched file is removed and `deleteOnFileRemoval` is enabled (the default), directory-sync deletes the matching Brain entity. That deletion is then committed and pushed. An entity that changed in the brain since the file last matched it is not deleted; its file is written back instead.
 
-## Manual sync tool
+## Manual sync
 
-The `directory_sync` tool (`brain sync` on the command line, Admin only) takes an `action`:
+Directory sync gives the agent three tools, Admin only:
 
-- `sync` (the default) queues a git pull and a scan of the sync directory;
-- `status` reports the sync path, the last sync, whether the directory is watched, and the git state;
-- `history`, with git configured, reads the git history of one entity, by `entityType` and `id`, optionally at a revision `sha`.
+- `directory-sync_act`, action `sync`, queues a git pull and a scan of the sync directory; Studio's **Sync now** runs the same action;
+- `directory-sync_status` reports the sync path, the last sync, whether the directory is watched, the last startup import and its issues, and the git state;
+- `directory-sync_history`, with git configured, reads the git history of one entity, by `entityType` and `id`, optionally at a revision `sha`.
 
 With git configured, a sync normally imports only the files changed since the last sync; `full: true` rescans every file, for files an earlier sync skipped:
 
 ```bash
-brain tool directory_sync '{"action":"sync","full":true}'
+brain tool directory-sync_act '{"action":"sync","items":[{"full":true}]}'
 ```
 
 Running `sync` with git configured is roughly:

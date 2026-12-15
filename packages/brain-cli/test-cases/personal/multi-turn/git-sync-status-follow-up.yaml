@@ -16,17 +16,15 @@ turns:
   - userMessage: "sync with git"
     successCriteria:
       expectedTools:
-        - toolName: directory_sync
+        - toolName: directory-sync_act
           shouldBeCalled: true
           argsContain:
             action: sync
   - userMessage: "what is the status"
     successCriteria:
       expectedTools:
-        - toolName: directory_sync
+        - toolName: directory-sync_status
           shouldBeCalled: true
-          argsContain:
-            action: status
         - toolName: system_create
           shouldBeCalled: false
       responseNotContains:
@@ -37,14 +35,12 @@ turns:
 
 successCriteria:
   expectedTools:
-    - toolName: directory_sync
+    - toolName: directory-sync_act
       shouldBeCalled: true
       argsContain:
         action: sync
-    - toolName: directory_sync
+    - toolName: directory-sync_status
       shouldBeCalled: true
-      argsContain:
-        action: status
     - toolName: system_create
       shouldBeCalled: false
 

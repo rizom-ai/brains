@@ -78,7 +78,11 @@ describe("DirectorySyncPlugin", () => {
 
     it("should provide expected tools", () => {
       const toolNames = capabilities.tools.map((t) => t.name);
-      expect(toolNames).toEqual(["directory_sync"]);
+      // History reads git, which this brain has none of.
+      expect(toolNames).toEqual([
+        "directory-sync_status",
+        "directory-sync_act",
+      ]);
     });
 
     it("should register templates", () => {
@@ -117,16 +121,17 @@ describe("DirectorySyncPlugin", () => {
     it("should handle sync operation", async () => {
       // Sync using the tool
       const syncTool = capabilities.tools.find(
-        (t) => t.name === "directory_sync",
+        (t) => t.name === "directory-sync_act",
       );
       expect(syncTool).toBeDefined();
       if (!syncTool) throw new Error("Sync tool not found");
 
       const syncResult: ToolResponse = await syncTool.handler(
-        { action: "sync" },
+        { action: "sync", items: [{}] },
         {
           interfaceType: "test",
           actor: { kind: "user", userId: "test-user" },
+          userPermissionLevel: "admin",
         },
       );
 

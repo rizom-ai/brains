@@ -6,11 +6,22 @@ import {
   serviceRuntime,
   withJobHandlers,
   withStartupImport,
-  withTools,
 } from "@brains/sdk/internal/service-runtime";
 import { directorySyncConfigSchema } from "./types";
 import { directorySyncContextOf } from "./lib/sync-context";
 import { DirectorySyncService } from "./service";
+import {
+  historyRead,
+  readHistory,
+  readStatus,
+  runSync,
+  statusRead,
+  syncAction,
+} from "./lib/sync-operations";
+
+/** Where the agent syncs and asks how sync stands: the package's own tools. */
+const SYNC_INSTRUCTIONS =
+  "Content sync runs through directory-sync_act's sync, only when the user asks to sync, refresh, pull, import or back up the content; directory-sync_status answers every sync status follow-up; directory-sync_history reads an entry's git history. A file attached in chat is not in the content directory: save it with system_create with source kind upload, and do not sync for it.";
 
 /** What the package holds once set up: directory sync as it runs. */
 export interface DirectorySyncState {
@@ -25,43 +36,67 @@ export interface DirectorySyncDeps {
 /**
  * Directory sync: the brain's records mirrored to Markdown files and, with
  * Git configured, to the checkout the git broker owns; the startup import,
- * durable export, the file watcher, the sync tool, its Studio workspace and
+ * durable export, the file watcher, its sync tools, its Studio workspace and
  * its answers about the sync directory. Registered as its class did: the
  * common work first, its jobs, then Git and each role's work.
  */
 export function createDirectorySyncPackage(
   deps: DirectorySyncDeps = {},
 ): ServicePackageDefinition<typeof directorySyncConfigSchema> {
-  const service = defineServicePlugin({
-    id: "directory-sync",
-    config: directorySyncConfigSchema,
-    setup: async (context): Promise<DirectorySyncState> => {
-      const runtime = serviceRuntime(context);
-      const sync = new DirectorySyncService(
-        context.config,
-        directorySyncContextOf(runtime),
-      );
-      await sync.registerCommon();
-      // After its job handlers: a replay Git runs here queues them.
-      runtime.registering(() => sync.registerRoles());
-      // Once every type is registered: a brain that cannot keep a losing
-      // edit must not sync files at all.
-      runtime.registered(() => sync.assertConflictsCanBeKept());
-      runtime.ready(() => sync.ready());
-      context.lifecycle.onCleanup(() => sync.shutdown());
-      const state = { sync };
-      deps.onSetup?.(state);
-      return state;
+  const service = defineServicePlugin<
+    typeof directorySyncConfigSchema,
+    DirectorySyncState
+  >(
+    {
+      id: "directory-sync",
+      config: directorySyncConfigSchema,
+      setup: async (context): Promise<DirectorySyncState> => {
+        const runtime = serviceRuntime(context);
+        const sync = new DirectorySyncService(
+          context.config,
+          directorySyncContextOf(runtime),
+        );
+        await sync.registerCommon();
+        // After its job handlers: a replay Git runs here queues them.
+        runtime.registering(() => sync.registerRoles());
+        // Once every type is registered: a brain that cannot keep a losing
+        // edit must not sync files at all.
+        runtime.registered(() => sync.assertConflictsCanBeKept());
+        runtime.ready(() => sync.ready());
+        context.lifecycle.onCleanup(() => sync.shutdown());
+        const state = { sync };
+        deps.onSetup?.(state);
+        return state;
+      },
     },
-  });
-  return withTools<typeof directorySyncConfigSchema, DirectorySyncState>(
-    withJobHandlers<typeof directorySyncConfigSchema, DirectorySyncState>(
-      // With initial sync it brings the brain's content in at startup: the
-      // shell writes no default until that import succeeds, and none when
-      // the service cannot start.
-      withStartupImport(service, ({ config }) => config.initialSync),
-      ({ state }) => state.sync.jobHandlers(),
-    ),
-    ({ state }) => state.sync.tools(),
+    {
+      instructions: () => SYNC_INSTRUCTIONS,
+      // The agent's sync: its status and history to read, and the sync to run.
+      operations: (context) => {
+        const sync = context.state.sync;
+        const operationsDeps = sync.operationsDeps();
+        return [
+          statusRead.bind(context, () => readStatus(operationsDeps)),
+          // History reads git; a brain without it has none to read.
+          ...(sync.hasGitSync()
+            ? [
+                historyRead.bind(context, ({ input }) =>
+                  readHistory(operationsDeps, input),
+                ),
+              ]
+            : []),
+          syncAction.bind(context, ({ caller, input }) =>
+            runSync(operationsDeps, caller, input, "agent"),
+          ),
+        ];
+      },
+    },
+  );
+  return withJobHandlers<typeof directorySyncConfigSchema, DirectorySyncState>(
+    // With initial sync it brings the brain's content in at startup: the
+    // shell writes no default until that import succeeds, and none when
+    // the service cannot start.
+    withStartupImport(service, ({ config }) => config.initialSync),
+    ({ state }) => state.sync.jobHandlers(),
   );
 }

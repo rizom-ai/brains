@@ -234,7 +234,7 @@ for several by their listed lines.
 
 `action-board_list` and `action-board_act` cover reading cards and members and the Board's eight
 actions. Its instructions lose the workspace id; the action-item evals expect the new
-tools. Runs on 42, rizom-board and rizom-team.
+tools. Runs on rizom-board and rizom-team; 42, the third, was offboarded.
 
 As built:
 
@@ -262,7 +262,15 @@ the tools are checked by the package's tests and live on yeehaa.io.
 ### Phases 5 to 7: one route per act
 
 One phase each for `directory-sync`, `site-builder` and `content-pipeline`. The existing
-tool and the workspace action become one declared action; the duplicate goes.
+tool and the workspace action become one declared action; the duplicate goes. A tool's
+command line name goes with it: nothing but this repo's own checks ran `brain sync` or
+`brain build`, so the act tools carry no CLI.
+
+As built, directory-sync: `directory_sync` and `brain sync` are gone. Sync is the
+declared action `sync` on `directory-sync_act`, which Studio's Sync now also runs;
+status and history are the reads `directory-sync_status` and `directory-sync_history`,
+history only with git configured. The tool's routing guidance moved to the plugin's
+instructions and the declarations' descriptions.
 
 ### Phase 8 onward: the remaining workspaces
 

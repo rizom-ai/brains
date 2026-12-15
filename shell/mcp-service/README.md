@@ -144,7 +144,7 @@ One registry feeds three independently enumerable surfaces. Permission and expos
 - `chat` and `confirm` are protocol adapters (`agentTool: false`), never recursive model tools.
 - A tool may be agent-only, protocol-only, or both. `newsletter_signup` registers with neither, for the public signup form.
 - Conditional tools change their exposure at registration time. `auth-service_get_passkey_setup_url` is agent-visible only until a passkey is registered; it then stays on Admin debug MCP. `newsletter_subscribers` registers only with a Buttondown provider, and `stock-photo_search`/`stock-photo_select` only with a stock-photo key.
-- `directory_sync` takes its git variant, with `history`, only when git is configured. Variants are assembled after capability registration completes.
+- `directory-sync_history` is offered only when git is configured. Tools are assembled after capability registration completes.
 
 Rules for tool authors:
 
