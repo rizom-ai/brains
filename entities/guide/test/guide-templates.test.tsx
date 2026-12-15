@@ -59,7 +59,11 @@ describe("GuideDetailTemplate", () => {
     expect(html).toContain("→ note");
   });
 
-  test("names the recipe, what it brings and the welcome email's doors", () => {
+  test("separates setup from signing in without assuming an email or existing account", () => {
+    expect(html).toContain("If you run the Brain");
+    expect(html).toContain("Use the invitation link");
+    expect(html).not.toContain("Welcome email");
+    expect(html).not.toContain("Your brain is ready");
     expect(html).toContain("data-guide-start");
     expect(html).toMatch(/The <em[^>]*>professional<\/em> recipe/);
     expect(html).toContain("A publishing queue with drafts and schedules");
@@ -194,7 +198,7 @@ describe("GuideListTemplate", () => {
     expect(html).toMatch(/<p class="guide-label">Moving in<\/p>/);
     expect(html).toMatch(/<h1 class="guide-display">/);
     expect(html).toContain(
-      "One guide for each kind of user, and one for running your own brain.",
+      "Bring in your work, connect your tools or run a Brain yourself.",
     );
   });
 

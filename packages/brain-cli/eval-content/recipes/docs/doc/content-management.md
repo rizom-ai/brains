@@ -1,9 +1,9 @@
 ---
 title: "Content Management"
 section: "Use a brain"
-order: 20
+order: 2
 slug: "content-management"
-description: "Create, edit, sync and publish markdown content"
+description: "Import files, choose who can read them and publish content"
 ---
 
 # Content Management Guide
@@ -204,7 +204,7 @@ Some entity types own generation or capture workflows:
 
 Create and generate requests use the standard confirmation flow before anything is persisted or queued. After confirmation, a generation call may return `{ status: "generating", jobId }` instead of an immediate entity. Check job status through runtime tools or wait for progress in MCP/chat clients.
 
-## Visibility
+## <a name="visibility"></a>Visibility
 
 Every entity has one of three visibilities. As the owner, choose by who should read it:
 

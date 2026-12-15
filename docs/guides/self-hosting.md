@@ -21,19 +21,26 @@ material:
     how: Put them in brain-data/image/
 ---
 
-## Install and start
-
-You need Bun 1.4 or later and an AI API key.
-
-Install the brain and create one from a recipe: `bun add -g @rizom/brain`, then `brain init my-brain --recipe personal`. `brain init` asks for your OpenAI key and writes it to `.env` as `OPENAI_API_KEY`; if you skip the question, copy `.env.example` to `.env` and set it there. In the new folder run `bun install`, then `bunx brain start`. The log prints a one-time setup link; open it and register a passkey to sign in. To have setup links and invitations sent by email, also set `MAIL_TO`, `MAIL_FROM` and `MAIL_API_KEY`, a Resend API key.
-
-Exact steps: [Getting started](../../packages/brain-cli/docs/getting-started.md), [CLI reference](../../packages/brain-cli/docs/cli-reference.md).
-
 ## Choose a recipe
 
-The recipe decides what the brain does. **personal** is a brain without a public website; **professional** adds a site and publishing; **team** adds shared memory, roles and a board; **headless** runs without the web interface. Everything the recipe sets is written into `brain.yaml`, where you can add or remove pieces later. When you add one, the files already in `brain-data/` for its type are imported the next time the brain starts.
+A recipe chooses the features you start with. Pick one before you install:
+
+- **personal** for notes and chat without a public website.
+- **professional** to publish writing or a portfolio on your own site.
+- **team** for a shared workspace with documents and a board.
+- **headless** to run without the web interface or Studio.
+
+The choices are written to `brain.yaml`, where you can add or remove features later. When you add one, the files already in `brain-data/` for its type are imported the next time the Brain starts.
 
 Exact steps: [brain.yaml reference](../../packages/brain-cli/docs/brain-yaml-reference.md).
+
+## Install and start
+
+Follow [the local setup instructions](../../packages/brain-cli/docs/getting-started.md#prerequisites). You’ll need Bun 1.4 or later and an OpenAI API key for the default setup. Use your chosen recipe in the `brain init` command. For example, for a team, run `brain init my-brain --recipe team` instead of the personal version.
+
+For a Brain with Studio, register your passkey using the one-time setup link in the terminal. If you’re setting up a shared workspace, [invite your team](./team.md#invite-your-people) once they can reach the Brain at its own address.
+
+Exact steps: [Getting started](../../packages/brain-cli/docs/getting-started.md#prerequisites), [CLI reference](../../packages/brain-cli/docs/cli-reference.md).
 
 ## Bring a folder
 

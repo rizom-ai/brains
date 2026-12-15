@@ -1,27 +1,54 @@
 ---
 title: "Getting Started"
-section: "Run a brain"
-order: 100
+section: "Use a brain"
+order: 0
 slug: "getting-started"
-description: "Install the CLI, create a brain and start it locally"
+description: "Join a Brain or install your own, save a note and ask about it"
 ---
 
 # Getting Started
 
 ## What is a Brain?
 
-A brain is an AI agent that works with Markdown files you control. Here you’ll run one on your computer, sign in to Studio and save your first note.
+A Brain is an AI agent that works with files you control. Imagine someone asks why your team chose a supplier. Instead of searching old messages, you can ask your Brain to find the decision and show you the note behind it.
 
-**Already invited to a brain?** Open your invitation link and register a passkey. You don’t need to install anything. See [how to use Studio](/docs/studio).
+- **Just looking?** [Try the handover note](https://rizom.ai/#quickstart) in any text editor. You don’t need an account or a server.
+- **Invited by someone?** [Join their Brain](#join-a-brain). There’s nothing to install.
+- **Already signed in?** [Save your first note](#save-your-first-note) and ask a question about it.
+- **Want your own?** [Run one on your computer](#prerequisites), or [ask Rizom Work about paid setup and hosting for a team](https://rizom.work/contact).
 
-## Prerequisites
+## <a name="join-a-brain"></a>Join a Brain
+
+Open the invitation link your team sent you. Register a passkey using your device’s usual unlock method. Then open **Studio**, the place where you write notes, browse files and ask questions.
+
+Each Brain has its own address. Bookmark yours. If your team already has a Brain but you haven’t received a link, ask the person who runs it for an invitation. This handbook doesn’t sign you in.
+
+## <a name="save-your-first-note"></a>Save your first note
+
+Open **Studio → Home**. If you see only **Account**, ask your administrator about [Trusted access](/docs/studio#signing-in-and-roles).
+
+Write a note. Here’s an example you can try:
+
+> We chose the supplier with Saturday support because Saturday is our busiest day. Reconsider if the cheaper supplier starts answering calls on Saturdays.
+
+1. **Choose who can read it.** The default is **Public**. Choose **Shared** for everyone with trusted access, including trusted Brains. Admins can also choose **Restricted** for admins only. [Check who has access](/docs/content-management#visibility) before using real material.
+2. Choose **Save as note**. Open the saved note and check the text and audience.
+3. In **Chat**, ask “What would make us reconsider our supplier?” Check the answer against the note. Look for both conditions: a cheaper offer and someone answering calls on Saturdays. If the answer misses one, ask it to quote the note.
+
+**That’s enough to start.** Next, [bring in a draft](/guides/writer#bring-your-drafts-in), [collect research](/guides/researcher) or [work with your team](/guides/team#join-your-team). The instructions below are for people running their own Brain.
+
+## <a name="prerequisites"></a>Prerequisites
+
+To run your own Brain, you’ll need a computer with a terminal. You don’t need a server to try it locally.
 
 - [Bun](https://bun.sh/) 1.4.0 or newer. Check with `bun --version`.
 - An OpenAI API key for the default setup. For other providers or local models, see [Model keys](#model-keys).
 
 ## Quick start
 
-Run these commands one at a time in a terminal. When `brain init` asks, accept OpenAI and enter your API key. Choose **No** for Git sync. You can connect a repository later.
+Choose your starting features before running the commands. Keep `personal` for notes and chat. For a website and publishing, replace `personal` with `professional` in the second command. For a shared workspace with a board, use `team`.
+
+Run the commands one at a time. When `brain init` asks, accept OpenAI and enter your API key. Choose **No** for Git sync. You can connect a repository later.
 
 ```bash
 bun add -g @rizom/brain
@@ -33,15 +60,11 @@ bunx brain start
 
 Leave the terminal running. On first start, open the one-time `/setup` link it prints and register your passkey.
 
-## Save your first note
-
-1. Open Studio at `/studio` on your running brain.
-2. On Home, write a short note. For example: “The team meets on Fridays at ten.”
-3. Select **Restricted · Admins only** before saving. Open the saved note to check the text and who can read it.
+Open Studio at `/studio` on your running Brain and [save your first note](#save-your-first-note).
 
 **The personal recipe does not make imported notes private.** Without `visibility` in the frontmatter, imported notes are `public`. Before bringing in a folder, [choose who can read the notes](/guides/self-hosting#bring-a-folder).
 
-## Model keys
+## <a name="model-keys"></a>Model keys
 
 The interactive setup requires a key. To configure it later instead, run `brain init my-brain --recipe personal --no-interactive` in place of the second command. In `my-brain`, copy `.env.example` to `.env` and set `OPENAI_API_KEY` before starting the brain.
 

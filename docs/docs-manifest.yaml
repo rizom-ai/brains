@@ -1,10 +1,17 @@
 docs:
   # Use a brain: what a brain does and how its content works.
+  - id: getting-started
+    title: Getting Started
+    section: Use a brain
+    order: 0
+    description: Join a Brain or install your own, save a note and ask about it
+    source: packages/brain-cli/docs/getting-started.md
+
   - id: index
     title: Suggested reading order
     section: Use a brain
-    order: 0
-    description: Six starting points, from your first local brain to deployment
+    order: 8
+    description: Where to read next for everyday use, setup or development
     source: docs/README.md
 
   - id: feature-overview
@@ -31,21 +38,21 @@ docs:
   - id: content-management
     title: Content Management
     section: Use a brain
-    order: 20
-    description: Create, edit, sync and publish markdown content
+    order: 2
+    description: Import files, choose who can read them and publish content
     source: docs/content-management.md
 
   - id: studio
     title: Studio
     section: Use a brain
-    order: 22
-    description: The signed-in workspace for content, publishing, chat, the Inbox and settings, plus guest Ask and the public dashboard
+    order: 1
+    description: Sign in with a passkey, write notes, ask questions in Chat and invite people
     source: docs/studio.md
 
   - id: drive-and-obsidian
     title: The Drive and Obsidian
     section: Use a brain
-    order: 24
+    order: 3
     description: Mount the brain as a network drive and keep an Obsidian vault in step with it
     source: docs/drive-and-obsidian.md
 
@@ -64,13 +71,6 @@ docs:
     source: docs/seminars.md
 
   # Run a brain: install, configure, deploy and connect it.
-  - id: getting-started
-    title: Getting Started
-    section: Run a brain
-    order: 100
-    description: Install the CLI, create a brain and start it locally
-    source: packages/brain-cli/docs/getting-started.md
-
   - id: brain-yaml-reference
     title: brain.yaml Reference
     section: Run a brain

@@ -205,6 +205,12 @@
 }
 
 @media (width < 310px) {
+  .ds-bar__inner {
+    padding-inline: 6px;
+  }
+  .ds-nav {
+    gap: 8px;
+  }
   .ds-bar__inner,
   .ds-bar__end {
     column-gap: 4px;

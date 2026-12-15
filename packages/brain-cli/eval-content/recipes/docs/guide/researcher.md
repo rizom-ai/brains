@@ -40,6 +40,8 @@ Years of notes, papers and saved links you want to connect and question. Most of
 
 ## Bring your notes in
 
+Start with a note you’re free to share. Notes are public by default. Before you bring in unpublished research or interview notes, [check who can read them](/docs/content-management#visibility).
+
 Export your notes as Markdown. Obsidian notes already are; most notes apps have a Markdown export.
 
 Upload the files in the brain's own chat, in Studio or on Discord, Slack or Matrix, and ask the brain to keep them as notes. It lists every file with the title it will get, from its first top-level `#` heading or else its file name, and asks you once to confirm before it saves them. Claude and ChatGPT pass the brain text, not files, so from there you paste a note's text instead.

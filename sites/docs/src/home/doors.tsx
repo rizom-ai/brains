@@ -2,6 +2,8 @@
 import type { JSX, ReactNode } from "react";
 import { defineSection, z, type SiteSectionDefinition } from "@rizom/site";
 
+const path = z.string().regex(/^\/[a-z][a-z0-9/-]*(?:#[a-z0-9-]+)?$/);
+
 const docsHomeDoorsSchema: z.ZodObject<{
   heading: z.ZodString;
   lede: z.ZodString;
@@ -10,6 +12,10 @@ const docsHomeDoorsSchema: z.ZodObject<{
     z.ZodObject<{
       title: z.ZodString;
       who: z.ZodString;
+      href: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+      links: z.ZodDefault<
+        z.ZodArray<z.ZodObject<{ label: z.ZodString; href: z.ZodString }>>
+      >;
       firstStep: z.ZodObject<{
         text: z.ZodDefault<z.ZodNullable<z.ZodString>>;
         commands: z.ZodDefault<z.ZodArray<z.ZodString>>;
@@ -22,12 +28,13 @@ const docsHomeDoorsSchema: z.ZodObject<{
   heading: z.string(),
   lede: z.string(),
   firstStepLabel: z.string(),
-  /** Listed in the order of the docs sections, so each door sits above its
-   *  section's guides and reference. */
+  /** A doorway links to one destination, a task group to individual steps. */
   doors: z.array(
     z.object({
       title: z.string(),
       who: z.string(),
+      href: path.nullable().default(null),
+      links: z.array(z.object({ label: z.string(), href: path })).default([]),
       firstStep: z.object({
         /** A sentence saying what to do first. */
         text: z.string().nullable().default(null),
@@ -79,28 +86,50 @@ const FirstStepBody = ({ step }: { step: FirstStep }): JSX.Element => (
   </>
 );
 
-/**
- * The doors' introductions: a brass root through a node on each door, its
- * name, who it is for and its first step. The guides and reference docs of
- * each door follow in the docs sections below, column for column.
- */
+/** Put the reader's choice before the interactive example. The two task
+ * indexes use the same type, with a list of destinations for each group. */
 export const DocsHomeDoors = (content: DocsHomeDoorsContent): JSX.Element => (
   <section className="dh dh-doors" aria-labelledby="docs-home-doors">
     <div className="dh-wrap">
-      <h2 className="dh-doors__heading" id="docs-home-doors">
-        {content.heading}
-      </h2>
-      <p className="dh-doors__lede">{content.lede}</p>
-      <div className="dh-doors__grid">
-        {content.doors.map((door) => (
-          <div className="dh dh-door" key={door.title}>
-            <h3>{door.title}</h3>
-            <p className="dh-door__who">{door.who}</p>
-            <p className="dh-door__label">{content.firstStepLabel}</p>
-            <FirstStepBody step={door.firstStep} />
-          </div>
-        ))}
-      </div>
+      <header className="dh-intro">
+        <p className="dh-kicker">{content.firstStepLabel}</p>
+        <h1 id="docs-home-doors">{content.heading}</h1>
+        <p className="dh-lede">{content.lede}</p>
+      </header>
+      {content.doors.map((door, index) => {
+        const heading = (
+          <>
+            <span className="dh-number" aria-hidden="true">
+              {String(index + 1).padStart(2, "0")}
+            </span>
+            <h2>{door.title}</h2>
+            <p>{door.who}</p>
+          </>
+        );
+        return door.href ? (
+          <a className="dh-path" href={door.href} key={door.title}>
+            {heading}
+            <span className="dh-arrow" aria-hidden="true">
+              →
+            </span>
+          </a>
+        ) : (
+          <section className="dh-group" key={door.title}>
+            <header>{heading}</header>
+            <div className="dh-door">
+              <FirstStepBody step={door.firstStep} />
+              {door.links.map(({ label, href }) => (
+                <a key={href} href={href}>
+                  {label}
+                  <span className="dh-arrow" aria-hidden="true">
+                    →
+                  </span>
+                </a>
+              ))}
+            </div>
+          </section>
+        );
+      })}
     </div>
   </section>
 );
@@ -109,8 +138,7 @@ export const docsHomeDoorsSection: SiteSectionDefinition = defineSection(
   docsHomeDoorsSchema,
   DocsHomeDoors,
   {
-    title: "Docs home: the doors",
-    description:
-      "The doors into the docs: who each is for and its first step, above each section's guides and reference",
+    title: "Handbook paths",
+    description: "Reader choices or groups of tasks and their destinations",
   },
 );

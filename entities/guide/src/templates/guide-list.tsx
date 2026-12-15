@@ -15,8 +15,7 @@ export const guidesIntro = {
   label: "Moving in",
   lead: "Bring what you already ",
   accent: "have.",
-  sentence:
-    "One guide for each kind of user, and one for running your own brain.",
+  sentence: "Bring in your work, connect your tools or run a Brain yourself.",
 };
 
 export const GuideListTemplate = ({
