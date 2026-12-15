@@ -120,7 +120,8 @@ The marks:
 - "{.highlight}" after a label sets one section the reader should not miss as a highlighted field, its label as a headline. Use it at most once.
 - "{.artwork}" after a label sets a short closing or calling section on a field of the brand's color. Use it at most once.
 - "{.columns}" after a label sets its cards as plain columns.
-- A paragraph in italics alone is a large statement; set at most one or two, and only from the text's own sentences.
+- A paragraph in italics alone is a large statement. Set one or two of the text's own short, standalone paragraphs this way, where they stand; never copy a sentence out of a paragraph into one, as every word appears once.
+- A card's code title, such as A1, is written bare, without a stop.
 - A quote ending in a "— Name" line is a quote with its byline.
 - "# Title" starts a new page under a page title, only for a long text with a second part.
 Use some of the marks, not all: a pamphlet is clear, not busy.

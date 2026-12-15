@@ -308,12 +308,12 @@ describe("pamphlet layout", () => {
     );
   });
 
-  it("numbers a card by the code it is titled with, and not in a dark block", async () => {
+  it("numbers a card by the code it is titled with, stops and all, and not in a dark block", async () => {
     const body = [
       "## Five assumptions",
       "### A1",
       paragraph(1, 30),
-      "### A2",
+      "### A2.",
       paragraph(2, 30),
       "## Goals {.dark}",
       "### Memory they own",

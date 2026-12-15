@@ -84,7 +84,7 @@ export const pamphletLayoutScript = `(function () {
 
   // --- The text's marks, as the house style's blocks -----------------------
 
-  var CARD_CODE = /^[A-Za-z]{0,2}\\d{1,2}$/;
+  var CARD_CODE = /^([A-Za-z]{0,2}\\d{1,2})[.:]?$/;
   var MODIFIERS = /\\s*\\{\\s*((?:\\.[\\w-]+\\s*)+)\\}\\s*$/;
 
   function marked(text) {
@@ -169,9 +169,10 @@ export const pamphletLayoutScript = `(function () {
         // with a code, such as A1, is numbered by it.
         // Pictograms are drawn for the page, not for a dark block.
         var glyph = dark ? null : heading.mods.map(function (m) { return themeImage("glyph-" + m); }).filter(Boolean)[0];
-        var code = CARD_CODE.test(heading.text);
+        var codeMatch = CARD_CODE.exec(heading.text);
+        var code = codeMatch !== null;
         if (glyph) box.appendChild(image(glyph, "pamphlet-glyph", ""));
-        else if (code) box.appendChild(element("div", "pamphlet-num", heading.text));
+        else if (code) box.appendChild(element("div", "pamphlet-num", codeMatch[1]));
         else if (!columns && !dark) box.appendChild(element("div", "pamphlet-num", (i < 9 ? "0" : "") + (i + 1)));
         if (!code) box.appendChild(element("div", "pamphlet-card-title", heading.text));
         card.items.forEach(function (item) { box.appendChild(dressed(item)); });
