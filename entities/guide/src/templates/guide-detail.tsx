@@ -199,7 +199,7 @@ const MaterialMap = ({
 
 const doors = [
   { name: "Chat", what: "talk to it, upload files" },
-  { name: "Studio", what: "browse and edit everything" },
+  { name: "Studio", what: "browse and edit your files" },
   { name: "AI tools", what: "use it from Claude or ChatGPT" },
 ];
 
@@ -215,14 +215,13 @@ const Start = ({
   <section className="guide-band" data-guide-start>
     <div className="guide-wrap guide-start">
       <div className="guide-start__copy guide-reveal">
-        <p className="guide-label">Start from</p>
+        <p className="guide-label">If you run the Brain</p>
         <h2 className="guide-display">
           The <em className="guide-accent">{recipe}</em> recipe
         </h2>
         <p>
-          It brings what this guide uses. Whoever runs your brain sets it up
-          from this recipe; after that, everything here happens in chat, Studio
-          or your AI tools.
+          A recipe sets the features you start with. Choose this one during
+          setup if you want the tools in this guide.
         </p>
         <ul>
           {brings.map((line) => (
@@ -230,19 +229,18 @@ const Start = ({
           ))}
         </ul>
         <a className="guide-aside" href={`/guides/${SELF_HOSTING_SLUG}`}>
-          Running the brain yourself? Start with <b>{selfHostingTitle}</b>, then
-          come back here.
+          For installation and setup, see <b>{selfHostingTitle}</b>.
         </a>
       </div>
       <div className="guide-invite guide-reveal">
         <p className="guide-invite__meta">
-          <span>Welcome email</span>
-          <span>From your brain</span>
+          <span>If you’re joining a Brain</span>
         </p>
-        <h3>Your brain is ready</h3>
+        <h3>Sign in with a passkey</h3>
         <p className="guide-invite__intro">
-          It is set up and waiting for you. Set up a passkey to sign in, then
-          pick where you want to work.
+          Use the invitation link from the person who runs the Brain. If you
+          already have a passkey, sign in at your Brain’s address. The tools
+          you’ll see depend on your role and how the Brain is set up.
         </p>
         <div className="guide-invite__doors">
           {doors.map((door) => (

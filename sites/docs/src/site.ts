@@ -10,6 +10,7 @@ import {
   docsHomeScript,
   docsHomeSections,
 } from "./home";
+import { guidesContent, runContent } from "./home/content";
 import { DocsSiteLayout } from "./layout";
 import { readerSections, startingContents, startingDirectory } from "./reader";
 import layoutCss from "./layout.css" with { type: "text" };
@@ -18,15 +19,10 @@ import favicon from "./favicon.svg" with { type: "text" };
 
 const docsQuery = { entityType: "doc", query: { limit: 100 } };
 
-// The home: the docs header, then the site's own opening (what a brain is)
-// and door introductions, then each docs section's guides and reference
-// under its door. The opening and the doors start from the copy in
-// `content` below; once edited in Studio, saved site content takes over.
+// Choose a path without having to learn the diagram or browse the catalog.
 const homeSections = [
-  { id: "header", template: "docs:doc-home-header", dataQuery: docsQuery },
-  { id: "hero", template: "docs-home:hero" },
   { id: "doors", template: "docs-home:doors" },
-  { id: "sections", template: "guides:guide-sections", dataQuery: {} },
+  { id: "hero", template: "docs-home:hero" },
 ];
 
 // References first. The optional guide band remains searchable on this page.
@@ -52,16 +48,38 @@ const docsRoutes: RouteDefinitionInput[] = [
     sections: homeSections,
   },
   {
+    id: "guides",
+    path: "/guides",
+    title: "Guides",
+    description: "Use a Brain for writing, research, teamwork and publishing.",
+    layout: "default",
+    navigation: { show: true, label: "Guides", slot: "primary", priority: 10 },
+    sections: [
+      { id: "tasks", template: "docs-home:doors", content: guidesContent },
+    ],
+  },
+  {
+    id: "run",
+    path: "/run",
+    title: "Setup and development",
+    description: "Install, maintain and extend a Brain for yourself or a team.",
+    layout: "default",
+    navigation: { show: false },
+    sections: [
+      { id: "tasks", template: "docs-home:doors", content: runContent },
+    ],
+  },
+  {
     id: "docs",
     path: "/docs",
-    title: "Documentation",
-    description: "Brains documentation",
+    title: "Reference",
+    description: "Find a document or guide by title or description.",
     layout: "default",
     navigation: {
       show: true,
-      label: "Docs",
+      label: "Reference",
       slot: "primary",
-      priority: 10,
+      priority: 20,
     },
     sections: docsSections,
   },
@@ -102,7 +120,7 @@ export const docsSite: SiteDefinition = defineSite({
       pluralName: "guides",
       layout: "default",
       paginate: false,
-      navigation: { show: true, slot: "primary", priority: 20 },
+      navigation: { show: false },
     },
   },
 });

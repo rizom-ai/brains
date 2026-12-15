@@ -62,7 +62,7 @@ permissions:
 
 Use `admin` access for identities that can administer the brain. Configure `anchors` separately for caller identities that represent the brain's owner/subject in chat. Use `public` for surfaces that should be able to ask ordinary questions but not perform privileged actions.
 
-## MCP
+## <a name="mcp"></a>MCP
 
 MCP is the main assistant/tooling interface. Its default surface routes clients through the brain agent; an Admin-only debug mode exposes raw tools for operator inspection.
 

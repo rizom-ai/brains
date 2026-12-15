@@ -139,7 +139,7 @@ const destinations: Array<Node<"site" | "chat" | "ai" | "brains">> = [
 export const DocsHomeHero = (content: DocsHomeHeroContent): JSX.Element => (
   <section className="dh dh-hero" aria-labelledby="docs-home-title">
     <div className="dh-wrap dh-hero__body">
-      <h1 id="docs-home-title">{content.title}</h1>
+      <h2 id="docs-home-title">{content.title}</h2>
       <p className="dh-lede">{content.lede}</p>
 
       <figure
@@ -150,7 +150,7 @@ export const DocsHomeHero = (content: DocsHomeHeroContent): JSX.Element => (
         <svg aria-hidden="true" />
 
         <div className="dh-from">
-          <h2>{content.bringHeading}</h2>
+          <h3>{content.bringHeading}</h3>
           <ul className="dh-ends">
             {sources.map((item) => (
               <li key={item.key}>
@@ -193,7 +193,7 @@ export const DocsHomeHero = (content: DocsHomeHeroContent): JSX.Element => (
         </div>
 
         <div className="dh-to">
-          <h2>{content.showsUpHeading}</h2>
+          <h3>{content.showsUpHeading}</h3>
           <ul className="dh-ends">
             {destinations.map((item) => (
               <li key={item.key}>

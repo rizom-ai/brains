@@ -4,7 +4,7 @@ slug: team
 order: 40
 section: Use a brain
 persona: The team
-for: What your team knows is spread across people, channels and shared drives. It leaves when someone does.
+for: Join a team Brain and leave a decision your colleagues can find. If you’re the administrator, start by inviting your team.
 summary: What a team knows, in one place
 recipe: team
 material:
@@ -26,19 +26,31 @@ material:
     how: Paste the URL in chat; it keeps a summary
 ---
 
+## Join your team
+
+**Invited to a Brain?** Open your invitation and register a passkey. If you haven’t received a link, ask your team administrator. You don’t need to install anything or invite anyone else.
+
+In **Studio → Home**, write a decision and the reason behind it. For example: “We chose Saturday support because it’s our busiest day.” Choose **Shared** before you select **Save as note**. This includes everyone with trusted access, not just people in a particular project. **Public** is the default.
+
+Ask a colleague with access to open **Chat** and ask why Saturday support mattered. Check the answer together. You can skip the next two setup steps and [bring in shared documents](#bring-your-shared-documents).
+
+Exact steps: [Your first note](../../packages/brain-cli/docs/getting-started.md#save-your-first-note), [Who can read it](../content-management.md#visibility).
+
 ## Invite your people
 
-In Studio, open **Brain → Administration → Invitations** and choose **Add a person**. Give each person a role: **trusted** members can add and edit notes, links, docs and action items; **admins** also publish and delete. Each invitation carries a single-use link to set up a passkey. Once setup email is configured, the brain emails it; otherwise choose manual delivery, copy the link the invitation shows, send it yourself and mark it delivered.
+**For administrators.** Make sure teammates can reach the Brain at its own address. In Studio, open **Brain → Administration → Invitations** and choose **Add a person**. Give each person a role: **trusted** members can add and edit notes, links, docs and action items; **admins** also publish and delete. Each invitation carries a single-use link to set up a passkey. Once setup email is configured, the brain emails it; otherwise choose manual delivery, copy the link the invitation shows, send it yourself and mark it delivered.
 
 Exact steps: [Studio](../studio.md#brain), [Getting started](../../packages/brain-cli/docs/getting-started.md).
 
 ## Connect your channel
 
-Whoever runs the brain can connect it to your Discord, Slack or Matrix. People then talk to the brain where they already talk to each other, and the brain answers from what the team has shared.
+**For the person running the Brain.** You can connect it to Discord, Slack or Matrix. People then talk to the brain where they already talk to each other, and the brain answers from what the team has shared.
 
 Exact steps: [Interface setup](../interface-setup.md).
 
 ## Bring your shared documents
+
+Start with a document you can make public. A note saved without an explicit audience is public. For internal material, check [who can read it](../content-management.md#visibility) before you confirm the import.
 
 Export documents from your shared drive as Markdown or PDF. Upload the files in the brain's chat, in Studio or in your channel, and ask the brain to keep them as notes. It lists every file with the title it will get, a Markdown file's first top-level `#` heading or else the file name, and asks you once to confirm before it saves them. Each PDF's text is extracted into its note.
 
@@ -56,7 +68,7 @@ Exact steps: [Studio](../studio.md#home), [Entity types](../entity-types-referen
 
 ## Ask the team brain
 
-Anyone on the team can ask what was decided, where a document is, or how something works. The brain answers from what the team has shared, so the answer does not depend on who is online.
+Open **Chat** and ask a specific question, such as “Why did we choose a supplier with Saturday support? Show me the source.” Compare the answer with the original note. If the reasoning is missing, ask the person who made the decision and update the note so the next colleague can find it.
 
 Exact steps: [Feature overview](../feature-overview.md).
 

@@ -5,7 +5,11 @@ import { defineSite } from "@rizom/site";
 import { RIZOM_BRAND_ASSETS } from "@brains/brand-rizom";
 import site from "../src";
 import { DocsHomeDoors, DocsHomeHero, docsHomeSections } from "../src/home";
-import { docsHomeContent } from "../src/home/content";
+import {
+  docsHomeContent,
+  guidesContent,
+  runContent,
+} from "../src/home/content";
 import { startingDirectory } from "../src/reader";
 
 const docsQuery = { entityType: "doc", query: { limit: 100 } };
@@ -17,7 +21,12 @@ function route(id: string): (typeof site.routes)[number] | undefined {
 describe("@rizom/site-docs", () => {
   test("exports a docs site definition", () => {
     expect(site.layouts["default"]).toBeDefined();
-    expect(site.routes.map((item) => item.id)).toEqual(["docs-home", "docs"]);
+    expect(site.routes.map((item) => item.id)).toEqual([
+      "docs-home",
+      "guides",
+      "run",
+      "docs",
+    ]);
     expect(site.entityDisplay["doc"]?.pluralName).toBe("docs");
   });
 
@@ -36,30 +45,25 @@ describe("@rizom/site-docs", () => {
     ).toBe(true);
   });
 
-  test("displays each guide at /guides/<slug>, listed in the navigation", () => {
+  test("keeps guide detail routes and lists only the task index in navigation", () => {
+    expect(route("guides")?.navigation?.show).toBe(true);
     expect(site.entityDisplay["guide"]).toEqual({
       label: "Guide",
       pluralName: "guides",
       layout: "default",
       paginate: false,
-      navigation: { show: true, slot: "primary", priority: 20 },
+      navigation: { show: false },
     });
   });
 
-  test("the home opens on the header, the brain, then the doors and their guides and docs", () => {
+  test("opens on the paths before the optional interactive example", () => {
     expect(route("docs-home")?.sections).toEqual([
-      { id: "header", template: "docs:doc-home-header", dataQuery: docsQuery },
-      {
-        id: "hero",
-        template: "docs-home:hero",
-        content: docsHomeContent.hero,
-      },
       {
         id: "doors",
         template: "docs-home:doors",
         content: docsHomeContent.doors,
       },
-      { id: "sections", template: "guides:guide-sections", dataQuery: {} },
+      { id: "hero", template: "docs-home:hero", content: docsHomeContent.hero },
     ]);
   });
 
@@ -162,20 +166,30 @@ describe("@rizom/site-docs", () => {
 });
 
 describe("the home's copy", () => {
-  test("opens three doors, in the order of the docs sections", () => {
-    expect(docsHomeContent.doors.doors.map((door) => door.title)).toEqual([
-      "Use a brain",
-      "Run a brain",
-      "Extend a brain",
+  test("separates orientation, everyday tasks and technical setup", () => {
+    expect(docsHomeContent.doors.doors.map((door) => door.href)).toEqual([
+      "/docs/getting-started",
+      "/guides",
+      "/run",
     ]);
+    for (const [id, content] of [
+      ["guides", guidesContent],
+      ["run", runContent],
+    ] as const) {
+      expect(route(id)?.sections).toEqual([
+        { id: "tasks", template: "docs-home:doors", content },
+      ]);
+      expect(content.doors.every((group) => group.links.length > 0)).toBe(true);
+    }
   });
 });
 
 describe("DocsHomeHero", () => {
   const html = render(h(DocsHomeHero, docsHomeContent.hero));
 
-  test("says what a brain is", () => {
-    expect(html).toContain("A brain is one place for what you know.");
+  test("introduces the example below the page heading", () => {
+    expect(html).toContain('id="docs-home-title">What happens to a file?</h2>');
+    expect(html).not.toContain("<h1");
   });
 
   test("names every source, file and destination as a node with its route", () => {
@@ -213,13 +227,25 @@ describe("DocsHomeHero", () => {
 describe("DocsHomeDoors", () => {
   const html = render(h(DocsHomeDoors, docsHomeContent.doors));
 
-  test("gives each door its title and first step", () => {
-    expect(html).toContain(">Run a brain</h3>");
-    expect(html).toContain("brain init my-brain --recipe personal");
-    expect(html).toMatch(/cd my-brain.*bun install.*bunx brain start/s);
+  test("offers native links without putting installation on the homepage", () => {
+    expect(html.match(/<a class="dh-path"/g)).toHaveLength(3);
+    expect(html).not.toContain("brain init");
+    expect(html).toContain('href="/docs/getting-started"');
+    expect(render(h(DocsHomeDoors, guidesContent))).toContain(
+      'href="/docs/getting-started#save-your-first-note"',
+    );
+    expect(render(h(DocsHomeDoors, runContent))).toContain("<code>team</code>");
   });
 
-  test("sets the code a step names in code", () => {
-    expect(html).toContain("<code>brain.yaml</code>");
+  test("only accepts paths within the handbook", () => {
+    for (const href of ["//elsewhere.example", "javascript:void(0)"]) {
+      const data = structuredClone(docsHomeContent.doors);
+      const door = data.doors[0];
+      if (!door) throw new Error("Missing doorway");
+      door.href = href;
+      expect(
+        docsHomeSections.sections["doors"]?.schema.safeParse(data).success,
+      ).toBe(false);
+    }
   });
 });

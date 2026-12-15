@@ -111,13 +111,10 @@ describe("the docs site's navigation", () => {
   test("puts the guides beside the docs", () => {
     expect(
       site.routes.find((r) => r.path === "/docs")?.navigation,
-    ).toMatchObject({ show: true, label: "Docs" });
-    // The generated /guides route pluralizes `label` into "Guides".
-    expect(site.entityDisplay["guide"]?.label).toBe("Guide");
-    expect(site.entityDisplay["guide"]?.navigation).toEqual({
-      show: true,
-      slot: "primary",
-      priority: 20,
-    });
+    ).toMatchObject({ show: true, label: "Reference", priority: 20 });
+    expect(
+      site.routes.find((r) => r.path === "/guides")?.navigation,
+    ).toMatchObject({ show: true, label: "Guides", priority: 10 });
+    expect(site.entityDisplay["guide"]?.navigation?.show).toBe(false);
   });
 });

@@ -40,7 +40,7 @@ export const startingContents: z.output<typeof contents> = {
 };
 
 export const startingDirectory: z.output<typeof directory> = {
-  title: "Documentation",
+  title: "Reference",
   filter: {
     label: "Find a doc or guide",
     clear: "Clear",

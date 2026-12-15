@@ -40,6 +40,8 @@ You have years of essays and a folder of drafts. Some of it is published on plat
 
 ## Bring your drafts in
 
+Try a draft you’re happy to make public first. Notes are public by default, even if you never publish a post. For a private draft, [check who can read the note](/docs/content-management#visibility) before you save it.
+
 In Google Docs, choose **File → Download → Markdown** for each draft you want to keep.
 
 Upload the files in the brain's own chat, in Studio or on Discord, Slack or Matrix, and ask the brain to keep them as notes. It lists every file with the title it will get and asks you once to confirm before it saves them. From Claude or ChatGPT, connected under **AI tools** in your Studio account, paste a draft's text into the conversation instead: they pass the brain text, not files.

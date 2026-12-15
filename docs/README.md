@@ -1,17 +1,12 @@
 # brains documentation
 
-Start here if you want to install `brains`, create a local brain, connect it to tools, or deploy it.
+Start with [Getting Started](../packages/brain-cli/docs/getting-started.md) to join a Brain or try one on your computer. Once you can sign in, pick a path below.
 
 Current release status: `0.2.0` alpha; stable nomination is pending the final authoring, live/eval, and deployment evidence listed in the [roadmap](./roadmap.md).
 
-If you are new, read these in order:
-
-1. [Getting Started](../packages/brain-cli/docs/getting-started.md)
-2. [Feature Overview](./feature-overview.md)
-3. [Content Management](./content-management.md)
-4. [Interface Setup](./interface-setup.md)
-5. [Customization Guide](./customization-guide.md)
-6. [Deployment Guide](../packages/brain-cli/docs/deployment-guide.md)
+- **Using a Brain:** [Save a note and ask about it](../packages/brain-cli/docs/getting-started.md#save-your-first-note), [find your way around Studio](./studio.md), then [bring in files](./content-management.md#chat-uploads).
+- **Running a Brain:** [Choose a recipe](./guides/self-hosting.md#choose-a-recipe), [install locally](../packages/brain-cli/docs/getting-started.md#prerequisites), then [deploy to a server](../packages/brain-cli/docs/deployment-guide.md) if others need to reach it.
+- **Developing a Brain:** [Choose what to customize](./customization-guide.md), then [build a site](./external-site-authoring.md) or [write a plugin](./external-plugin-authoring.md).
 
 ## Setup and operation
 
@@ -27,6 +22,9 @@ If you are new, read these in order:
 - [Moving in as a researcher](./guides/researcher.md) — notes, papers, and saved links
 - [Moving in as a consultant](./guides/consultant.md) — client work, decks, and a profile
 - [Moving in as a team](./guides/team.md) — what a team knows, in one place
+- [Writing in Obsidian](./guides/obsidian.md) — connect a vault
+- [Writing in Neovim](./guides/neovim.md) — edit and sync files
+- [Building a test](./guides/forms.md) — questions, scoring and results on your site
 - [Running your own brain](./guides/self-hosting.md) — your own server, content, and domain
 
 ## Content

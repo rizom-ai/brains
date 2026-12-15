@@ -194,27 +194,6 @@
     narrow.addEventListener("change", place);
   }
 
-  // The columns line up across two sections on desktop. When stacked,
-  // keep each first step with its links rather than listing the titles twice.
-  function pairDoors(wide) {
-    var grid = document.querySelector(".dh-doors__grid");
-    if (!grid) return;
-    var headings = document.querySelectorAll(".guide-sections__name");
-    var doors = Array.from(grid.children);
-    if (doors.length !== headings.length) return;
-    function pair() {
-      doors.forEach(function (door, i) {
-        var title = door.querySelector("h3");
-        title.hidden =
-          !wide.matches && title.textContent === headings[i].textContent;
-        if (!wide.matches) headings[i].after(door);
-        else if (door.parentElement !== grid) grid.appendChild(door);
-      });
-    }
-    pair();
-    wide.addEventListener("change", pair);
-  }
-
   // Both filters work from the links on this page. No separate index,
   // requests, or duplicate list to keep in sync with the authored content.
   function filterList(field, rows, onChange) {
@@ -355,7 +334,6 @@
       brain.querySelectorAll("[data-story]"),
     );
     var wide = window.matchMedia("(min-width: 1000px)");
-    pairDoors(wide);
     var still = window.matchMedia("(prefers-reduced-motion: reduce)");
     var captions = {};
     try {

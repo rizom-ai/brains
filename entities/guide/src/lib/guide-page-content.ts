@@ -22,7 +22,7 @@ const recipeHighlights: Record<GuideRecipe, readonly string[]> = {
   team: [
     "A shared site for the team",
     "Docs the team writes and keeps current",
-    "Decisions and action items from team conversations, shared with everyone",
+    "Decisions and action items shared with trusted members and admins by default",
     "A board over the team's action items",
     "Trusted members add and edit notes, links and docs",
   ],
