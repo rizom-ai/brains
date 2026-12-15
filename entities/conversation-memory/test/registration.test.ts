@@ -88,7 +88,7 @@ const RETIRED = [
  * the package through what it registers.
  */
 describe("the conversation-memory package's registered surface", () => {
-  it("is the conversation-memory service beside its types, with no tools, resources or routes, and the decision's instructions", async () => {
+  it("is the conversation-memory service beside its types, with Memory's read and no resources or routes, and the decision's instructions", async () => {
     const { plugins, capabilities } = await installed();
     expect(
       plugins.map(({ id, type, packageName, dependencies }) => [
@@ -107,7 +107,9 @@ describe("the conversation-memory package's registered surface", () => {
       ["action-item", "entity", "@brains/conversation-memory", []],
       ["conversation-memory", "service", "@brains/conversation-memory", []],
     ]);
-    expect(capabilities.flatMap(({ tools }) => tools)).toEqual([]);
+    expect(
+      capabilities.flatMap(({ tools }) => tools).map(({ name }) => name),
+    ).toEqual(["conversation-memory_list"]);
     expect(capabilities.flatMap(({ resources }) => resources)).toEqual([]);
     // A decision and an insight are recorded by hand, so they tell the agent how.
     expect(
