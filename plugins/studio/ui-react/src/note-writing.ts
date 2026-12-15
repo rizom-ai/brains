@@ -1,0 +1,84 @@
+import { isRecord } from "@brains/utils/is-record";
+import {
+  FRONTMATTER_BLOCK,
+  readMarkdownFrontmatter,
+} from "@brains/utils/markdown-frontmatter";
+import {
+  EditorSelection,
+  EditorState,
+  type Extension,
+} from "@codemirror/state";
+import { Decoration, EditorView } from "@codemirror/view";
+
+/** Only fold a complete mapping. Markdown rules, malformed YAML and an
+ * unfinished header must remain visible, not silently lose a paragraph. */
+export function noteHeader(source: string): string {
+  const block = FRONTMATTER_BLOCK.exec(source)?.[0];
+  if (!block?.endsWith("\n")) return "";
+  try {
+    const { data } = readMarkdownFrontmatter(block);
+    return isRecord(data) && Object.keys(data).length ? block : "";
+  } catch {
+    // Invalid input is still editable Markdown, not a metadata block.
+    return "";
+  }
+}
+
+/** A raw note's H1 is edited in the document itself. Don't put another
+ * copy above the toolbar. A distinct title or a later heading stays. */
+export function opensWithTitle(body: string, title: string): boolean {
+  const heading = /^(?:[ \t]*\r?\n)*#[ \t]+([^\r\n]+)/.exec(body)?.[1];
+  return !!heading && heading.trim() === title.trim();
+}
+
+/** CodeMirror counts a line break as one character. Ask edits the original file. */
+export function noteSelection(
+  source: string,
+  range: { from: number; to: number },
+): { from: number; to: number } {
+  let { from, to } = range;
+  for (const match of source.matchAll(/\r\n/g)) {
+    if (match.index >= to) break;
+    if (match.index < from) from++;
+    to++;
+  }
+  return { from, to };
+}
+
+/** Keep one Markdown document, history and coordinate system for both
+ * views. The folded header is outside the writing selection, even for
+ * Select All, and Backspace at the start cannot eat its closing fence. */
+export function foldNoteHeader(header: string): Extension {
+  const length = header.length;
+  if (!length) return [];
+  const folded = Decoration.set([
+    Decoration.replace({
+      block: true,
+      inclusiveStart: true,
+      inclusiveEnd: false,
+    }).range(0, length),
+  ]);
+  const present = (state: EditorState): boolean =>
+    state.doc.sliceString(0, length) === header;
+  return [
+    EditorView.decorations.compute(["doc"], (state) =>
+      present(state) ? folded : Decoration.none,
+    ),
+    EditorState.transactionFilter.of((tr) => {
+      if (!present(tr.startState)) return tr;
+      if (tr.changes.touchesRange(0, length - 1)) return [];
+      const range = tr.newSelection.main;
+      if (range.from >= length) return tr;
+      return [
+        tr,
+        {
+          sequential: true,
+          selection: EditorSelection.single(
+            Math.max(range.anchor, length),
+            Math.max(range.head, length),
+          ),
+        },
+      ];
+    }),
+  ];
+}

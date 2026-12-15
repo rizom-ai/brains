@@ -159,7 +159,8 @@ export function StudioEditorFields(
           )}
           {entitySchema.format === "raw" && (
             <StudioStatus>
-              This type is raw markdown — the whole document is the body.
+              Change who can read this note here. Switch to Markdown to see the
+              full file.
             </StudioStatus>
           )}
         </fieldset>

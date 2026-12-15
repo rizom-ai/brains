@@ -754,6 +754,7 @@ function renderCapabilityView(
     hasBody?: boolean;
     entityType?: string;
     entity?: Partial<EntityDetail>;
+    format?: TypeSchema["format"];
     folders?: StudioAppViewProps["folders"];
     singleton?: boolean;
     fields?: FieldDescriptor[];
@@ -775,7 +776,7 @@ function renderCapabilityView(
   };
   const schema: TypeSchema = {
     entityType,
-    format: "frontmatter",
+    format: page.format ?? "frontmatter",
     isSingleton: page.singleton ?? false,
     hasBody: page.hasBody ?? true,
     fields: page.fields ?? [stringField],
@@ -1667,6 +1668,46 @@ describe("capability-aware Studio controls", () => {
     expect(edit).not.toContain(">Delete<");
     expect(edit).not.toContain("data-studio-ask-toggle");
     expect(edit).not.toContain("Add to queue");
+  });
+
+  it("keeps a raw note's audience visible and counts the writing, not YAML", () => {
+    const window = new Window();
+    try {
+      const doc = window.document;
+      const note = {
+        entityType: "note",
+        format: "raw" as const,
+        fields: [],
+        frontmatter: { visibility: "restricted" },
+        entity: {
+          displayTitle: "Harbor",
+          body: "---\nvisibility: restricted\n---\n# Harbor\n\nMeet at noon.",
+        },
+      };
+      doc.body.innerHTML = renderCapabilityView(
+        allowedCapabilities,
+        "edit",
+        note,
+      );
+      expect(
+        doc.querySelector("[data-studio-page-head]")?.textContent,
+      ).toContain("Restricted · Admins only");
+      expect(doc.querySelector("[data-body-mode]")?.textContent).toContain(
+        "4 words",
+      );
+      doc.body.innerHTML = renderCapabilityView(
+        { ...allowedCapabilities, canUpdate: false },
+        "edit",
+        note,
+      );
+      const preview = doc.querySelector("[data-studio-preview]");
+      expect(preview?.textContent).toBe("Meet at noon.");
+      expect(doc.querySelector("[data-studio-page-head] h1")?.textContent).toBe(
+        "Harbor",
+      );
+    } finally {
+      void window.happyDOM.close();
+    }
   });
 
   it("edits a document's title as its heading, not as a Properties field", () => {
