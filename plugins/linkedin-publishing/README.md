@@ -1,6 +1,6 @@
 # @brains/linkedin-publishing
 
-The Anchor's LinkedIn connection for publishing. The brain's LinkedIn publisher (`social-media`) asks for the token at publish time, so a new connection applies to the next post without a restart.
+The Anchor's LinkedIn connection for publishing. The brain's LinkedIn publisher (`social-media`) asks for the token at publish time, so a new connection applies to the next post without a restart. The Anchor's agent reads the connection with `linkedin-publishing_status` and disconnects it with `linkedin-publishing_act`, asking first; connecting stays in Studio.
 
 ## How it works
 

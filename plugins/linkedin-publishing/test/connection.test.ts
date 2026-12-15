@@ -14,6 +14,7 @@ import {
   type StoredAccountSettings,
   type StudioWorkspaceActor,
   type StudioWorkspaceRegistration,
+  type PluginCapabilities,
 } from "@brains/plugins";
 import {
   linkedInPublishingTokenContract,
@@ -117,6 +118,7 @@ interface Fixture {
   view(): Promise<string>;
   act(request: Record<string, unknown>): Promise<unknown>;
   handOverAnchor(): void;
+  tool(name: string, input: Record<string, unknown>): Promise<unknown>;
 }
 
 async function fixture(config: Record<string, unknown>): Promise<Fixture> {
@@ -146,7 +148,9 @@ async function fixture(config: Record<string, unknown>): Promise<Fixture> {
     { name: packageJson.name, version: packageJson.version },
     { pluginId: "linkedin-publishing" },
   );
-  for (const plugin of plugins) await harness.installPlugin(plugin);
+  const tools: PluginCapabilities["tools"] = [];
+  for (const plugin of plugins)
+    tools.push(...(await harness.installPlugin(plugin)).tools);
   for (const plugin of plugins) await plugin.finalizeRegistration?.();
   const workspace = workspaces.find(
     (registered) => registered.id === "linkedin-publishing:linkedin",
@@ -181,6 +185,16 @@ async function fixture(config: Record<string, unknown>): Promise<Fixture> {
     },
     handOverAnchor: (): void => {
       ownerIsAnchor = false;
+    },
+    tool: async (name, input): Promise<unknown> => {
+      const tool = tools.find((candidate) => candidate.name === name);
+      if (!tool) throw new Error(`No tool ${name}`);
+      return tool.handler(input, {
+        interfaceType: "mcp",
+        actor: { kind: "user", userId: "owner" },
+        userPermissionLevel: "admin",
+        isAnchor: true,
+      });
     },
   };
 }
@@ -275,5 +289,29 @@ describe("the LinkedIn publishing connection", () => {
     await state.act({ actionId: "disconnect", input: {} });
 
     expect(await state.token()).toEqual({ status: "not-connected" });
+  });
+});
+
+describe("the agent's LinkedIn publishing tools", () => {
+  it("read the Anchor's connection and disconnect only after asking", async () => {
+    const state = await fixture({ oauth });
+
+    expect(await state.tool("linkedin-publishing_status", {})).toMatchObject({
+      success: true,
+      data: { status: "disconnected" },
+    });
+
+    await connect(state);
+    expect(await state.tool("linkedin-publishing_status", {})).toMatchObject({
+      success: true,
+      data: { status: "connected" },
+    });
+    expect(
+      await state.tool("linkedin-publishing_act", {
+        action: "disconnect",
+        items: [{}],
+      }),
+    ).toMatchObject({ needsConfirmation: true });
+    expect(await state.token()).toMatchObject({ status: "connected" });
   });
 });
