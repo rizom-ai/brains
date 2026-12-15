@@ -355,6 +355,31 @@ describe("pamphlet layout", () => {
     ).toBe("How it spreads");
   });
 
+  it("keeps a label with what follows it, never alone at a page's foot", async () => {
+    // At the largest type the first page has one line left: room for the
+    // label alone, not the statement under it.
+    const body = [
+      "## Opening",
+      ...[1, 2, 3, 4].map((p) => paragraph(p, 100)),
+      paragraph(5, 10),
+      "## How it spreads",
+      `*${paragraph(80, 20)}*`,
+      sections(1, 5, 90),
+    ].join("\n\n");
+    const { window, report } = await layOut(body, 2);
+
+    expect(report.ok).toBe(true);
+    const strandedLabels = flows(window)
+      .map((flow) => flow.lastElementChild)
+      .filter(
+        (block) =>
+          block.children.length === 1 &&
+          block.firstElementChild.classList.contains("pamphlet-label"),
+      )
+      .map((block) => block.textContent);
+    expect(strandedLabels).toEqual([]);
+  });
+
   it("moves a block of cards to the next page whole", async () => {
     const cards = [
       "## Five assumptions",

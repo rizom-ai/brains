@@ -182,6 +182,8 @@ export const pamphletLayoutScript = `(function () {
     } else if (!dark && !field) {
       block.setAttribute("data-splittable", "");
     }
+    // A label with nothing under it introduces what follows: keep them together.
+    if (spec.items.length === 0 && spec.cards.length === 0) block.setAttribute("data-keep-next", "");
     return block;
   }
 
@@ -292,7 +294,7 @@ export const pamphletLayoutScript = `(function () {
     return { tail: tail };
   }
 
-  /** The start of a block, to keep a page title with what it introduces. */
+  /** The start of a block, to keep a page title or a lone label with what it introduces. */
   function opening(block) {
     var start = block.cloneNode(false);
     slice(block.children).slice(0, 2).forEach(function (child) {
@@ -309,7 +311,8 @@ export const pamphletLayoutScript = `(function () {
   function place(flow, block, follower, state) {
     if (block.hasAttribute("data-break") && holdsText(flow)) return place(newPage(), block, follower, state);
     flow.appendChild(block);
-    var probe = block.hasAttribute("data-break") && follower ? opening(follower) : null;
+    var introduces = block.hasAttribute("data-break") || block.hasAttribute("data-keep-next");
+    var probe = introduces && follower ? opening(follower) : null;
     if (probe) flow.appendChild(probe);
     var ok = fits(flow);
     if (probe) flow.removeChild(probe);
