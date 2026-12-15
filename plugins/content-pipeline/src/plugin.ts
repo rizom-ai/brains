@@ -194,8 +194,8 @@ function setUpContentPipeline(
 /**
  * The publishing pipeline: one queue per publishable type, the providers
  * entity packages register, scheduled publishing and generation, publish
- * assets prepared before a record publishes, the publishing_manage tool,
- * the Studio Publishing workspace and the Dashboard pipeline widget.
+ * assets prepared before a record publishes, the Studio Publishing workspace
+ * with the agent's tools for it, and the Dashboard pipeline widget.
  */
 export function createContentPipelinePackage(
   deps: ContentPipelineDeps = {},
