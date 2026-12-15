@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1038
+
+### Patch Changes
+
+- [#1516](https://github.com/rizom-ai/brains/pull/1516) [`5007e0e`](https://github.com/rizom-ai/brains/commit/5007e0ef8add822920ee461fc43d3f79f68caf32) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Anchor can ask their agent about the LinkedIn import: `linkedin-import_status` reads the connection and what an import would fill, and `linkedin-import_act` imports, asking first, or disconnects, the same actions as Studio's LinkedIn page.
+
+- [#1521](https://github.com/rizom-ai/brains/pull/1521) [`ad1c551`](https://github.com/rizom-ai/brains/commit/ad1c5515f903a8d44f396cc26cb145366f40caed) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Social posts publish to more than LinkedIn: each platform is a module behind one contract (its config, limits, template, post URL and publisher), and Bluesky is the second. Configure platforms under `social-media.platforms`, a section each; the old `social-media.linkedin` section is no longer read, so move it to `social-media.platforms.linkedin`. A Bluesky post is up to 300 characters, sent as the configured account with an app password (`identifier`, `appPassword: ${ATPROTO_APP_PASSWORD}`), with clickable links and a card for the first one. A post for a platform without a section fails its publish and says where to add it.
+
 ## 0.2.0-alpha.1037
 
 ### Patch Changes

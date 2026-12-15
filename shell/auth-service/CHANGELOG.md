@@ -1,5 +1,16 @@
 # @brains/auth-service
 
+## 0.2.0-alpha.1038
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1038
+  - @brains/contracts@0.2.0-alpha.1038
+  - @brains/db@0.2.0-alpha.1038
+  - @brains/utils@0.2.0-alpha.1038
+  - @brains/plugins@0.2.0-alpha.1038
+
 ## 0.2.0-alpha.1037
 
 ### Patch Changes
