@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1044
+
+### Patch Changes
+
+- [#1523](https://github.com/rizom-ai/brains/pull/1523) [`9ffaed7`](https://github.com/rizom-ai/brains/commit/9ffaed71bdeed11ed8561714aa939d8a6f7b9c25) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Allow admins to connect an approved empty private GitHub repository in Studio, with explicit consent to sync restricted files, encrypted credentials and destination checks before transfers. Deployment-managed Git retains precedence.
+
 ## 0.2.0-alpha.1043
 
 No changes in this release.

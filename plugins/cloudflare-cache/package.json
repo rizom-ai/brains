@@ -1,7 +1,7 @@
 {
   "name": "@brains/cloudflare-cache",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1043",
+  "version": "0.2.0-alpha.1044",
   "description": "Empties a site's Cloudflare cache after each production build",
   "dependencies": {
     "@brains/contracts": "workspace:*",
