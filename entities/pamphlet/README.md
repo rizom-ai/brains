@@ -31,13 +31,16 @@ The text's marks become the design:
 | `### Title` under a label         | Numbered cards; a code title such as `A1` numbers its card |
 | `## Label {.dark}`                | A dark block, its cards in columns                         |
 | `## Label {.columns}`             | Its cards as plain labelled columns                        |
+| `## Label {.highlight}`           | A field in the highlight color, its label as a headline    |
+| `## Label {.artwork}`             | A field in the artwork color, its label as a headline      |
+| `### Title {.brain}`              | A card with the theme's pictogram of that name             |
 | A paragraph in italics alone      | A statement, its bold words in the accent color            |
 | A quote ending in a `— Name` line | A quote with its byline                                    |
 | `# Title`                         | A new page under a page title                              |
 
 ## Its look
 
-The layout is fixed and the look is the brain's: every color and typeface is a role the theme defines (`--color-bg`, `--color-text`, `--color-heading`, `--color-accent-text`, `--color-bg-dark`, `--color-text-on-dark`, `--font-display`, `--font-body`, `--font-label` and the like; see `docs/theming-guide.md`), and the theme's stylesheet brings the fonts. The page asks for no fonts of its own. A Rizom brain prints in the Rizom brand, any other brain in its own. The fitting lays the text out in the same theme, under the same brand label, so what fits is what prints.
+The layout is fixed and the look is the brain's: every color and typeface is a role the theme defines (`--color-bg`, `--color-text`, `--color-heading`, `--color-accent-text`, `--color-bg-dark`, `--color-text-on-dark`, `--font-display`, `--font-body`, `--font-label` and the like; see `docs/theming-guide.md`), and the theme's stylesheet brings the fonts. The page asks for no fonts of its own. Fields use `--color-highlight` and `--color-artwork` with the ink on them (`--color-on-highlight`, `--color-on-artwork`); `theme-base` derives them from the accent, and a theme with its own highlight or graphic color names them. A theme that draws its brand also states it as image roles: `--brand-wordmark` signs the masthead in place of the typed brand, `--brand-mark` stands beside the title, and `--brand-glyph-<name>` is the pictogram a card marked `{.<name>}` shows. Without them the brand is typed, and cards are numbered. Labelled sections open on a rule and are numbered `01 /`, `02 /`; cards stand apart by a rule, not a box. A Rizom brain prints in the Rizom brand, any other brain in its own. The fitting lays the text out in the same theme, under the same brand label, so what fits is what prints.
 
 ## Fitting it to its pages
 

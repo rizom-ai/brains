@@ -2,8 +2,10 @@
  * The pamphlet's own layout, run in the page before it is printed. It turns
  * the text's marks into the house style's blocks: a `##` heading is a
  * section's label, `###` headings under it are cards, `{.dark}` on a label
- * makes the section a dark block and `{.columns}` sets its cards as plain
- * columns, a paragraph in italics alone is a statement, a quote's last line
+ * makes the section a dark block, `{.highlight}` and `{.artwork}` a field
+ * of the theme's highlight or artwork color, `{.columns}` sets its cards
+ * as plain columns, `{.name}` on a card shows the theme's pictogram of
+ * that name outside a dark block, a paragraph in italics alone is a statement, a quote's last line
  * starting with a dash is its byline, and a `#` heading starts a new page
  * under a page title.
  *
@@ -44,6 +46,41 @@ export const pamphletLayoutScript = `(function () {
     if (text !== undefined) el.textContent = text;
     return el;
   }
+
+  // --- The theme's drawings ----------------------------------------------------
+
+  /** An image the theme draws, such as its wordmark: --brand-<name>, as url(). */
+  function themeImage(name) {
+    var value = getComputedStyle(document.documentElement).getPropertyValue("--brand-" + name).trim();
+    var match = /^url\\(\\s*(['"]?)(.+?)\\1\\s*\\)$/.exec(value);
+    return match ? match[2] : null;
+  }
+
+  function image(src, className, alt) {
+    var img = element("img", className);
+    img.setAttribute("src", src);
+    img.setAttribute("alt", alt);
+    return img;
+  }
+
+  // The masthead signed with the theme's wordmark, and its mark set large
+  // beside the title, when the theme draws them; the brand typed otherwise.
+  (function sign() {
+    var wordmark = themeImage("wordmark");
+    var label = head.querySelector(".pamphlet-wordmark");
+    if (wordmark && label) {
+      var name = label.textContent;
+      label.textContent = "";
+      label.appendChild(image(wordmark, "pamphlet-wordmark-img", name));
+    }
+    var mark = themeImage("mark");
+    if (mark) {
+      var joint = element("div", "pamphlet-joint");
+      joint.appendChild(image(mark, "", ""));
+      head.classList.add("pamphlet-head-art");
+      head.appendChild(joint);
+    }
+  })();
 
   // --- The text's marks, as the house style's blocks -----------------------
 
@@ -113,7 +150,9 @@ export const pamphletLayoutScript = `(function () {
   function sectionBlock(spec) {
     var dark = spec.mods.indexOf("dark") >= 0;
     var columns = spec.mods.indexOf("columns") >= 0;
-    var block = element("div", "pamphlet-block" + (dark ? " pamphlet-night" : ""));
+    var field = spec.mods.indexOf("highlight") >= 0 ? " pamphlet-highlight-field"
+      : spec.mods.indexOf("artwork") >= 0 ? " pamphlet-artwork-field" : "";
+    var block = element("div", "pamphlet-block" + (dark ? " pamphlet-night" : "") + field);
     if (spec.label) block.appendChild(element("div", "pamphlet-label", spec.label));
     spec.items.forEach(function (item, i) {
       var copy = dressed(item);
@@ -125,16 +164,21 @@ export const pamphletLayoutScript = `(function () {
       grid.style.setProperty("--cards", String(spec.cards.length));
       spec.cards.forEach(function (card, i) {
         var box = element("div", "pamphlet-card");
-        // A card titled with a code, such as A1, is numbered by it.
-        var code = CARD_CODE.test(card.title);
-        if (code) box.appendChild(element("div", "pamphlet-num", card.title));
+        var heading = marked(card.title);
+        // A card marked with a pictogram the theme draws shows it; one titled
+        // with a code, such as A1, is numbered by it.
+        // Pictograms are drawn for the page, not for a dark block.
+        var glyph = dark ? null : heading.mods.map(function (m) { return themeImage("glyph-" + m); }).filter(Boolean)[0];
+        var code = CARD_CODE.test(heading.text);
+        if (glyph) box.appendChild(image(glyph, "pamphlet-glyph", ""));
+        else if (code) box.appendChild(element("div", "pamphlet-num", heading.text));
         else if (!columns && !dark) box.appendChild(element("div", "pamphlet-num", (i < 9 ? "0" : "") + (i + 1)));
-        if (!code) box.appendChild(element("div", "pamphlet-card-title", card.title));
+        if (!code) box.appendChild(element("div", "pamphlet-card-title", heading.text));
         card.items.forEach(function (item) { box.appendChild(dressed(item)); });
         grid.appendChild(box);
       });
       block.appendChild(grid);
-    } else if (!dark) {
+    } else if (!dark && !field) {
       block.setAttribute("data-splittable", "");
     }
     return block;
@@ -343,6 +387,9 @@ export const pamphletLayoutScript = `(function () {
     }
     var cut = wordsToCut(atSmallest, target);
     var add = wordsToAdd(atLargest, target);
+    // Larger type spills onto an extra page before the last page fills,
+    // as when a page title forces a break: only more words fill it.
+    if (!cut && !add && atSmallest.pages === target) add = wordsToAdd(atSmallest, target);
     // Between two type sizes, neither fills the pages: a small cut does.
     if (!cut && !add) cut = wordsToCut(atLargest, target) || { words: Math.max(1, Math.round(totalWords * 0.03)), pages: target };
     var options = [

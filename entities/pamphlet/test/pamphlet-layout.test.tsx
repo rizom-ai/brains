@@ -110,25 +110,38 @@ function sections(
   ).join("\n\n");
 }
 
+/** A theme's image roles, as a theme stylesheet states them. */
+function svg(name: string): string {
+  return `url("data:image/svg+xml,%3Csvg%20id%3D%22${name}%22%2F%3E")`;
+}
+
+const BRAND_THEME = `:root {
+  --brand-wordmark: ${svg("wordmark")};
+  --brand-mark: ${svg("mark")};
+  --brand-glyph-brain: ${svg("brain")};
+}`;
+
 /** The pamphlet in a browser, laid out by its own script. */
 async function layOut(
   body: string,
   pages: number | null = null,
+  themeCSS = "",
 ): Promise<{ window: PamphletWindow; report: Report }> {
   const window: PamphletWindow = new Window({ url: "http://localhost/" });
   installLayoutModel(window);
   window.document.write(
-    render(
-      <PamphletPrintable
-        title="Common Sense"
-        body={body}
-        subtitle="The case for collective intelligence"
-        author="Rizom Foundation"
-        date="2026-12-15"
-        brandLabel="rizom"
-        pages={pages}
-      />,
-    ),
+    `<style>${themeCSS}</style>` +
+      render(
+        <PamphletPrintable
+          title="Common Sense"
+          body={body}
+          subtitle="The case for collective intelligence"
+          author="Rizom Foundation"
+          date="2026-12-15"
+          brandLabel="rizom"
+          pages={pages}
+        />,
+      ),
   );
   const script = window.document.querySelector("script");
   window.eval(script?.textContent ?? "");
@@ -380,6 +393,77 @@ describe("pamphlet layout", () => {
     expect(report.reason).toMatch(/add about \d+ words/i);
     expect(report.details).toMatchObject({ cut: null, add: { pages: 2 } });
     expect(report.details?.add?.words).toBeGreaterThan(0);
+  });
+
+  // Larger type spills the full first page past the page title onto a page
+  // of its own, so only more words on the short last page fill both.
+  it("names the words to add when a page title leaves the last page short", async () => {
+    const body = [
+      sections(1, 5, 100),
+      "# How it spreads",
+      "## Hubs",
+      paragraph(90, 100),
+    ].join("\n\n");
+    const { report } = await layOut(body, 2);
+
+    expect(report.ok).toBe(false);
+    expect(report.reason).toMatch(/add about \d+ words/i);
+    expect(report.details).toMatchObject({ cut: null, add: { pages: 2 } });
+  });
+
+  it("signs the masthead with the theme's wordmark and sets its mark beside the title", async () => {
+    const { window } = await layOut(sections(2, 3, 85), null, BRAND_THEME);
+    const head = flows(window)[0]?.querySelector(".pamphlet-head");
+
+    const wordmark = head?.querySelector("img.pamphlet-wordmark-img");
+    expect(wordmark?.getAttribute("alt")).toBe("rizom");
+    expect(wordmark?.getAttribute("src")).toContain("wordmark");
+    expect(
+      head?.querySelector(".pamphlet-joint img")?.getAttribute("src"),
+    ).toContain("%22mark%22");
+  });
+
+  it("types the brand, with no mark, when the theme draws none", async () => {
+    const { window } = await layOut(sections(2, 3, 85));
+    const head = flows(window)[0]?.querySelector(".pamphlet-head");
+
+    expect(head?.querySelector("img")).toBeNull();
+    expect(head?.querySelector(".pamphlet-joint")).toBeNull();
+  });
+
+  it("sets highlighted and artwork fields whole, and marks a card with the theme's pictogram", async () => {
+    const body = [
+      sections(1, 3, 80),
+      "## Who gets to know what? {.highlight}",
+      paragraph(70, 40),
+      "## Connected by choice {.artwork}",
+      paragraph(71, 40),
+      "## Two steps",
+      "### Memory they own {.brain}",
+      paragraph(72, 30),
+    ].join("\n\n");
+    const { window, report } = await layOut(body, 1, BRAND_THEME);
+
+    expect(report.ok).toBe(true);
+    const doc = window.document;
+    const highlight = doc.querySelector(".pamphlet-highlight-field");
+    const artwork = doc.querySelector(".pamphlet-artwork-field");
+    expect(highlight?.querySelector(".pamphlet-label")?.textContent).toBe(
+      "Who gets to know what?",
+    );
+    expect(artwork?.querySelector(".pamphlet-label")?.textContent).toBe(
+      "Connected by choice",
+    );
+    expect(highlight?.hasAttribute("data-splittable")).toBe(false);
+    expect(artwork?.hasAttribute("data-splittable")).toBe(false);
+    const card = doc.querySelector(".pamphlet-card");
+    expect(
+      card?.querySelector("img.pamphlet-glyph")?.getAttribute("src"),
+    ).toContain("brain");
+    expect(card?.querySelector(".pamphlet-num")).toBeNull();
+    expect(card?.querySelector(".pamphlet-card-title")?.textContent).toBe(
+      "Memory they own",
+    );
   });
 
   it("refuses a block taller than a page", async () => {

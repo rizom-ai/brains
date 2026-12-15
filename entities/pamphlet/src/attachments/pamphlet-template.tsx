@@ -86,6 +86,10 @@ html, body { margin: 0; padding: 0; }
   --pamphlet-dark: var(--color-bg-dark, #20231f);
   --pamphlet-on-dark: var(--color-text-on-dark, #f5f3eb);
   --pamphlet-accent-on-dark: var(--color-accent-bright, #ff896d);
+  --pamphlet-highlight: var(--color-highlight, color-mix(in srgb, var(--pamphlet-accent) 24%, var(--pamphlet-bg)));
+  --pamphlet-on-highlight: var(--color-on-highlight, var(--pamphlet-text));
+  --pamphlet-artwork: var(--color-artwork, var(--color-accent, #b52f16));
+  --pamphlet-on-artwork: var(--color-on-artwork, var(--color-on-accent, #ffffff));
   --pamphlet-display: var(--font-display, var(--font-heading, Georgia, serif));
   --pamphlet-body: var(--font-body, var(--font-sans, system-ui, sans-serif));
   --pamphlet-label: var(--font-label, var(--font-mono, ui-monospace, monospace));
@@ -94,6 +98,7 @@ html, body { margin: 0; padding: 0; }
   font-family: var(--pamphlet-body);
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
+  counter-reset: pamphlet-section;
 }
 .pamphlet * { box-sizing: border-box; }
 .pamphlet p, .pamphlet li { text-wrap: pretty; }
@@ -115,6 +120,11 @@ html, body { margin: 0; padding: 0; }
 .pamphlet-flow > :first-child { margin-top: 0; }
 
 .pamphlet-head { margin-bottom: 1.1em; }
+.pamphlet-head-art { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1.6em; }
+.pamphlet-head-art > :not(.pamphlet-joint) { grid-column: 1; }
+.pamphlet-joint { grid-column: 2; grid-row: 1 / span 3; align-self: end; }
+.pamphlet-joint img { display: block; width: 5.6em; height: 5.6em; margin: 0; }
+.pamphlet-wordmark-img { display: block; height: 1.15em; width: auto; margin: 0; }
 .pamphlet-masthead { display: flex; justify-content: space-between; align-items: baseline; }
 .pamphlet-wordmark {
   font: 600 1.5em/1 var(--pamphlet-display);
@@ -141,6 +151,15 @@ html, body { margin: 0; padding: 0; }
 }
 
 .pamphlet-block { margin: 0 0 0.95em; }
+/* A labelled section opens on a rule, numbered as the brand numbers them. */
+.pamphlet-block:not(.pamphlet-night):not(.pamphlet-highlight-field):not(.pamphlet-artwork-field) > .pamphlet-label:first-child {
+  padding-top: 0.7em;
+  border-top: 1px solid var(--pamphlet-rule);
+}
+.pamphlet-block:not(.pamphlet-highlight-field):not(.pamphlet-artwork-field) > .pamphlet-label:first-child { counter-increment: pamphlet-section; }
+.pamphlet-block:not(.pamphlet-highlight-field):not(.pamphlet-artwork-field) > .pamphlet-label:first-child::before {
+  content: counter(pamphlet-section, decimal-leading-zero) " / ";
+}
 .pamphlet-label { margin-bottom: 0.7em; font-size: 0.7em; line-height: 1.4; color: var(--pamphlet-accent); }
 .pamphlet-flow p { margin: 0; font-size: 0.9em; line-height: 1.5; }
 .pamphlet-flow p + p { margin-top: 0.65em; }
@@ -158,12 +177,9 @@ html, body { margin: 0; padding: 0; }
   gap: 0.9em;
 }
 .pamphlet-block > p + .pamphlet-cards { margin-top: 0.8em; }
-.pamphlet-card {
-  padding: 0.75em 0.95em 0.85em;
-  background: var(--pamphlet-card);
-  border: 1px solid var(--pamphlet-border);
-  border-radius: 3px;
-}
+/* Cards stand apart by space and a rule, not a box. */
+.pamphlet-card { padding: 0.6em 0 0; border-top: 2px solid var(--pamphlet-heading); }
+.pamphlet-glyph { display: block; width: 1.6em; height: 1.6em; margin: 0 0 0.55em; }
 .pamphlet-num { margin-bottom: 0.8em; font-size: 0.7em; line-height: 1; color: var(--pamphlet-accent); }
 .pamphlet-card-title {
   margin-bottom: 0.35em;
@@ -174,7 +190,7 @@ html, body { margin: 0; padding: 0; }
 .pamphlet-card p, .pamphlet-card li { font-size: 0.84em; line-height: 1.45; }
 .pamphlet-card p + p { margin-top: 0.5em; }
 .pamphlet-columns { gap: 1.6em; }
-.pamphlet-columns .pamphlet-card { padding: 0; background: none; border: 0; border-radius: 0; }
+.pamphlet-columns .pamphlet-card { padding: 0; border: 0; }
 .pamphlet-columns .pamphlet-card-title {
   margin-bottom: 0.7em;
   font: 400 0.7em/1.4 var(--pamphlet-label);
@@ -204,16 +220,31 @@ html, body { margin: 0; padding: 0; }
 .pamphlet-night strong, .pamphlet-night .pamphlet-card-title { color: var(--pamphlet-on-dark); }
 .pamphlet-night .pamphlet-card {
   padding: 0 0 0 0.85em;
-  background: none;
   border: 0;
   border-left: 1px solid color-mix(in srgb, var(--pamphlet-on-dark) 22%, transparent);
-  border-radius: 0;
 }
 .pamphlet-night .pamphlet-card-title { font-size: 1em; }
 .pamphlet-night .pamphlet-card p {
   font-size: 0.84em;
   color: color-mix(in srgb, var(--pamphlet-on-dark) 78%, var(--pamphlet-dark));
 }
+
+/* What deserves a second look, and a field of the brand's graphic color. */
+.pamphlet-highlight-field, .pamphlet-artwork-field { padding: 1.25em 1.7em 1.35em; border-radius: 3px; }
+.pamphlet-highlight-field { background: var(--pamphlet-highlight); color: var(--pamphlet-on-highlight); }
+.pamphlet-artwork-field { background: var(--pamphlet-artwork); color: var(--pamphlet-on-artwork); }
+.pamphlet-highlight-field > .pamphlet-label, .pamphlet-artwork-field > .pamphlet-label {
+  margin-bottom: 0.4em;
+  font: 600 1.9em/1.02 var(--pamphlet-display);
+  letter-spacing: -0.023em;
+  text-transform: none;
+  color: inherit;
+}
+.pamphlet-highlight-field p, .pamphlet-artwork-field p, .pamphlet-highlight-field strong, .pamphlet-artwork-field strong { color: inherit; }
+.pamphlet-highlight-field p, .pamphlet-artwork-field p { font-size: 0.98em; }
+.pamphlet-highlight-field .pamphlet-quote, .pamphlet-artwork-field .pamphlet-quote { border-left-color: currentColor; }
+.pamphlet-flow .pamphlet-highlight-field .pamphlet-quote p.pamphlet-by,
+.pamphlet-flow .pamphlet-artwork-field .pamphlet-quote p.pamphlet-by { color: inherit; }
 
 .pamphlet-quote { margin: 0.95em 0 0; padding-left: 1.1em; border-left: 2px solid var(--pamphlet-accent); }
 .pamphlet-block > .pamphlet-quote:first-child, .pamphlet-label + .pamphlet-quote { margin-top: 0; }
