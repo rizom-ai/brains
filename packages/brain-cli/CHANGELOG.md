@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1031
+
+### Patch Changes
+
+- [#1504](https://github.com/rizom-ai/brains/pull/1504) [`662d4bc`](https://github.com/rizom-ai/brains/commit/662d4bcd157cd7903d0dd6b01e1ef85ab7836131) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The agent reads the opportunity agenda with `opportunity-agenda_list` and moves records with `opportunity-agenda_act`: go for it, draft, submit, back, won, lost, pass, done and decide-by, several records on one confirmation.
+
 ## 0.2.0-alpha.1030
 
 ### Patch Changes

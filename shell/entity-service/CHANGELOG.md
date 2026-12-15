@@ -1,5 +1,19 @@
 # @brains/entity-service
 
+## 0.2.0-alpha.1031
+
+### Patch Changes
+
+- [#1503](https://github.com/rizom-ai/brains/pull/1503) [`33902d7`](https://github.com/rizom-ai/brains/commit/33902d7a5d79dbd4dfca7d92087719bd343195cd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep comments, quoted values and inline lists in a note's YAML when importing it or editing its prose without changing its metadata. A changed audience still takes precedence over the file header.
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1031
+  - @brains/content-formatters@0.2.0-alpha.1031
+  - @brains/contracts@0.2.0-alpha.1031
+  - @brains/db@0.2.0-alpha.1031
+  - @brains/utils@0.2.0-alpha.1031
+  - @brains/job-queue@0.2.0-alpha.1031
+  - @brains/messaging-service@0.2.0-alpha.1031
+
 ## 0.2.0-alpha.1030
 
 ### Patch Changes
