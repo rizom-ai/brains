@@ -116,6 +116,13 @@ if (own && window.crypto) {
 if (new URLSearchParams(location.search).get("new") === "1" && document.querySelector("[data-signed-in]"))
   keepMade(key).then((kept) => { if (kept > 0) location.reload(); });
 document.addEventListener("click", (event) => {
+  const present = event.target.closest?.('[data-present]');
+  if (present) {
+    const details = present.closest('details');
+    details.open = false;
+    details.querySelector('summary').focus();
+    return;
+  }
   const button = event.target.closest && event.target.closest("[data-copy-link]");
   if (!button) return;
   const field = button.parentElement.querySelector("input");
@@ -248,6 +255,12 @@ const NOTE_CSS = `
   .ps-paste-note { top: auto; left: 0.6rem; right: 0.6rem; bottom: calc(3.6rem + env(safe-area-inset-bottom, 0px)); }
 }
 .ps-paste-note .ps-paste-edit { margin-left: auto; }
+.ps-paste-note:has([data-new][open]) { padding:1.15rem 1.25rem;border-left:0;border-top:4px solid var(--color-brand,#b8410c);border-radius:.4rem;box-shadow:0 1rem 3rem #18132a40;max-height:calc(100dvh - 6rem);overflow:auto; }
+.ps-paste-note [data-new][open] summary {font:700 1.35rem/1.2 var(--font-heading,Georgia,serif);margin-bottom:.65rem;}
+.ps-paste-note .ps-paste-link {margin:.7rem 0;}
+.ps-paste-note .ps-paste-link input {font:inherit;background:transparent;color:inherit;border:1px solid currentColor;padding:.55rem;border-radius:.3rem;}
+.ps-paste-note button {border-radius:.35rem;min-height:2.6rem;}
+.ps-paste-note [data-present] {background:transparent;color:inherit;text-decoration:underline;text-underline-offset:3px;padding-left:0;}
 .ps-paste-note[hidden] { display: none; }
 @media print { .ps-paste-note { display: none; } }
 `;
@@ -277,19 +290,24 @@ function note(
   // browser that made it.
   const aside = `<aside class="ps-paste-note" data-owner-only${owner ? "" : " hidden"}${signedIn ? " data-signed-in" : ""}>`;
   const expiresAt = paperstage.metadata.expiresAt;
-  if (!expiresAt) return `${aside}${saved}${editLink(key)}</aside>`;
-  const until = new Date(expiresAt).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  if (!expiresAt && !isNew) return `${aside}${saved}${editLink(key)}</aside>`;
+  const until =
+    expiresAt &&
+    new Date(expiresAt).toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    });
   const link = `${origin}${PASTE_PAGE_PATH}/${key}`;
   const keep = `<a href="${PASTE_PAGE_PATH}/claim?link=${key}">Keep it</a>`;
-  const body = `<p>Its link:</p><p class="ps-paste-link"><input readonly value="${escape(link)}" aria-label="The paperstage's link"><button type="button" data-copy-link>Copy</button></p><p>Kept until ${escape(until)}. ${keep} to keep it longer, or to ask to show it in the gallery.</p>`;
+  const expiry = until
+    ? `Kept until ${escape(until)}. ${keep} to keep it longer, or to ask to show it in the gallery.`
+    : "Your talk is saved. This link does not expire.";
+  const body = `<p>Anyone with this link can view your talk.</p><p class="ps-paste-link"><input readonly value="${escape(link)}" aria-label="The paperstage's link"><button type="button" data-copy-link>Copy</button></p><p>${expiry}</p>`;
   return isNew
-    ? `${aside}${saved}<details open data-new><summary><strong>Your paperstage is ready.</strong></summary><p>Present it, or send the link.</p>${body}</details>${editLink(key)}</aside>`
-    : `${aside}${saved}<details><summary>Kept until ${escape(until)}</summary>${body}</details>${editLink(key)}</aside>`;
+    ? `${aside}${saved}<details open data-new><summary><strong>Your paperstage is ready.</strong></summary>${body}<button type="button" data-present>View my talk →</button></details>${editLink(key)}</aside>`
+    : `${aside}${saved}<details><summary>Kept until ${escape(until ?? "")}</summary>${body}</details>${editLink(key)}</aside>`;
 }
 
 function document(

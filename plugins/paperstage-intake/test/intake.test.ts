@@ -694,6 +694,13 @@ describe("expiry and claiming", () => {
     // Once kept, the page shows no expiry.
     const html = await (await open(harness, `/paperstage/${key}`)).text();
     expect(html).not.toContain("Kept until");
+    // The signed-in auto-keep reload should still offer the owner a copyable link.
+    const ready = await (
+      await open(harness, `/paperstage/${key}?new=1`)
+    ).text();
+    expect(ready).toContain("This link does not expire.");
+    expect(ready).toContain('type="button" data-copy-link>Copy');
+    expect(ready).toContain('type="button" data-present>View my talk');
   });
 });
 

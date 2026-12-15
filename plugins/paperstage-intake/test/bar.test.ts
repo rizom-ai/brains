@@ -114,7 +114,7 @@ describe("The one bar", () => {
 });
 
 describe("The editor's bar", () => {
-  it("is the same bar: its talk, Gallery, Mine, Play, ⋯, then Make it", () => {
+  it("is the same bar: its talk, Gallery, Mine, Play, ⋯, then Create share link", () => {
     expect(barOrder(editor())).toEqual([
       "mark",
       "crumb",
@@ -122,7 +122,7 @@ describe("The editor's bar", () => {
       "Mine",
       "Play",
       "More",
-      "primary:Make it",
+      "primary:Create share link",
     ]);
     expect(editor()).toContain(PAPER_CSS);
   });
@@ -132,13 +132,13 @@ describe("The editor's bar", () => {
     expect(barOrder(html).at(-1)).toBe("primary:Save");
   });
 
-  it("plays Play as a secondary and Make it as the primary", () => {
+  it("plays Play as a secondary and Create share link as the primary", () => {
     const html = editor();
     expect(html).toMatch(
       /<button[^>]*class="ps-btn ps-btn--secondary[^"]*"[^>]*data-play-open/,
     );
     expect(html).toMatch(
-      /<button class="ps-btn ps-btn--primary ps-bar__primary"[^>]*type="submit">Make it</,
+      /<button class="ps-btn ps-btn--primary ps-bar__primary"[^>]*type="submit">Create share link</,
     );
   });
 });
@@ -162,10 +162,10 @@ describe("⋯ on a phone", () => {
     expect(html.match(/href="\/paperstage\/mine"/g)).toHaveLength(1);
   });
 
-  it("ends with Make it, the one primary", () => {
+  it("ends with Create share link, the one primary", () => {
     const html = menu(editor());
     expect(html).toMatch(
-      /<button class="ps-btn ps-btn--primary ps-btn--big ps-menu__make" type="submit">Make it<\/button>\s*<\/section>/,
+      /<button class="ps-btn ps-btn--primary ps-btn--big ps-menu__make" type="submit">Create share link<\/button>\s*<\/section>/,
     );
     expect(html.match(/class="[^"]*ps-btn--primary/g)).toHaveLength(1);
   });
@@ -274,7 +274,7 @@ describe("The paper's lines", () => {
 
 describe("Names", () => {
   it("writes one, makes it and saves it, nowhere the old names", () => {
-    expect(PASTE_FORM.definition.submitLabel).toBe("Make it");
+    expect(PASTE_FORM.definition.submitLabel).toBe("Create share link");
     expect(PASTE_FORM.definition.title).toBe("Write one");
     const all = editor() + mine() + missingPage("", false);
     for (const old of [

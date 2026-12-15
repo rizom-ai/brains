@@ -77,7 +77,7 @@ export const ONSTAGE_SCRIPT: string = String.raw`
         const when = document.createElement("em");
         when.className = "ps-onstage__when";
         const beat = Number(readActor(text.value.slice(item.start, item.end)).beat) || 0;
-        when.textContent = item.from !== null ? "Kept from " + String(item.from).padStart(2, "0") : beat > 0 ? "On press " + beat : "From the start";
+        when.textContent = item.from !== null ? keptFrom(item.from) : beat > 0 ? "Appears on step " + (beat + 1) : "From the start";
         pick.append(when);
         if (item.from !== null) {
           const note = document.createElement("small");

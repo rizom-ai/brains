@@ -20,7 +20,7 @@ export function placingHandles(): string {
         `<button type="button" class="ps-handles__corner" data-handle="${corner}" aria-label="Pull to size" tabindex="-1"></button>`,
     )
     .join("");
-  return `<div class="ps-handles" data-handles tabindex="0" role="group" aria-label="The picture's place: arrow keys move it, + and − size it" hidden>${corners}</div><p class="ps-handles__how" data-handles-how hidden>Drag to move · pull a corner to size</p>`;
+  return `<div class="ps-handles" data-handles tabindex="0" role="group" aria-label="The picture's place: arrow keys move it, + and − size it" hidden>${corners}<button type="button" data-tie aria-label="Connect this picture" title="Drag to another picture, or click to connect">○─○</button></div><img alt="" class="ps-ghost" data-ghost hidden><span class="ps-wire" data-wire hidden></span><p class="ps-handles__how" data-handles-how hidden>Drag to move · pull a corner to size</p>`;
 }
 
 export const PLACING_CSS = `
@@ -47,6 +47,15 @@ export const PLACING_CSS = `
 export const PLACING_SCRIPT: string = String.raw`
   const handles = form.querySelector('[data-handles]');
   const handlesHow = form.querySelector('[data-handles-how]');
+  const imprint = watch.querySelector('[data-ghost]');
+  const leaveImprint = (actor) => {
+    const image=actor.querySelector(':scope > .ps-body > img:not([hidden])');
+    if(!image || !imprint.hidden)return;
+    const r=image.getBoundingClientRect(), b=watch.getBoundingClientRect();
+    imprint.src=image.currentSrc || image.src;
+    Object.assign(imprint.style,{width:r.width+'px',height:r.height+'px',left:r.left-b.left+'px',top:r.top-b.top+'px'});
+    imprint.hidden=false;
+  };
   const undoMove = form.querySelector('[data-undo-move]');
   const pickedActor = () => picked && stage.querySelector('.ps-actor.is-picked:is(.is-on,.is-later)');
   let gesture = null, previousMove = null;
@@ -63,6 +72,7 @@ export const PLACING_SCRIPT: string = String.raw`
     handles.style.top = box.top - frame.top + (box.height - height) / 2 + 'px';
     handles.style.width = width + 'px';
     handles.style.height = height + 'px';
+    handles.querySelector('[data-tie]').classList.toggle('on-left',box.right>frame.right-48);
     if (!gesture) handlesHow.textContent = 'Drag to move · pull a corner to size';
   };
   const settleHandles = () => {
@@ -137,8 +147,10 @@ export const PLACING_SCRIPT: string = String.raw`
     const next = placePose(g.text, g.line, g.step, fields);
     if (!next || next.text === g.text) return;
     previousMove = { before: g.text, after: next.text, start: g.line.start, caret: here(), position: player().position };
+    const later = screenAt(g.text,g.line.start).screen !== g.step.s || g.step.beat > (Number(readActor(g.line.source).beat)||0);
     stagePick = next.actorStart;
     rewrite(next.text, next.caret);
+    guideMoved(later);
     reveal(next.caret);
     handles.focus({ preventScroll: true });
   };
@@ -169,6 +181,7 @@ export const PLACING_SCRIPT: string = String.raw`
     for (const id of fingers.keys()) if (watch.hasPointerCapture(id)) watch.releasePointerCapture(id);
     fingers.clear();
     form.classList.remove('is-placing');
+    imprint.hidden=true;
     restorePose(g);
     if (save && g.fields) commitMove(g, g.fields);
     else if (save && !g.corner && !g.span && !g.moved) {
@@ -179,6 +192,7 @@ export const PLACING_SCRIPT: string = String.raw`
   };
   form.addEventListener('pointerdown', (event) => {
     if (!watch.contains(event.target) || !stageShown() || event.button !== 0 || playing || player()?.detail != null) return;
+    if(!gesture && event.target.closest('[data-tie],textarea'))return;
     const corner = event.target.closest('[data-handle]');
     if (!gesture) {
       if (!corner && !event.target.closest('.ps-actor img')) return;
@@ -208,9 +222,10 @@ export const PLACING_SCRIPT: string = String.raw`
     const vx = g.x0 - g.pinX, vy = g.y0 - g.pinY;
     const factor = g.span ? apart() / g.span : 1 + (dx * vx + dy * vy) / Math.max(1, vx * vx + vy * vy);
     if (g.span ? Math.abs(1 - factor) < 0.02 : Math.hypot(dx, dy) < 3) {
-      if (g.fields) { g.fields = null; restorePose(g); frameHandles(); }
+      if (g.fields) { g.fields = null; imprint.hidden=true; restorePose(g); frameHandles(); }
       return;
     }
+    leaveImprint(g.actor);
     g.moved = true;
     form.classList.add('is-placing');
     const style = g.actor.style;

@@ -340,6 +340,10 @@ ${SHELF_LOGIC}
           served[one.id] = one.url;
           if (one.shelf && SHELF_NAMES[one.shelf]) shelved.push({ ...one, stages: set.stages });
         }
+      for (const image of form.querySelectorAll('[data-start-art]')) {
+        const id = image.dataset.startArt;
+        if (Object.hasOwn(served, id)) image.src = served[id];
+      }
       suggestedFor = "";
       if (drawer && !drawer.hidden) fillSuggest();
       play();
