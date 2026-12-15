@@ -54,6 +54,7 @@ async function studio(
   joined: { email: string; newsletter: boolean }[],
 ): Promise<{
   workspace: StudioWorkspaceRegistration;
+  counts(): Promise<unknown>;
   view(): Promise<z.output<typeof viewSchema>["view"]>;
 }> {
   const harness = createPluginHarness<Plugin>({
@@ -95,6 +96,16 @@ async function studio(
   if (!workspace) throw new Error("No Paid waitlist workspace");
   return {
     workspace,
+    counts: () =>
+      harness.executeTool(
+        "paperstage-waitlist_counts",
+        {},
+        {
+          interfaceType: "mcp",
+          actor: { kind: "user", userId: "owner" },
+          userPermissionLevel: "admin",
+        },
+      ),
     view: async () =>
       viewSchema.parse(
         await workspace.dataProvider(owner(), {}, new AbortController().signal),
@@ -134,5 +145,20 @@ describe("the paid waitlist in Studio", () => {
     expect(
       shown.blocks.find((block) => block.type === "stats")?.items?.[0],
     ).toMatchObject({ label: "Waiting", value: "0" });
+  });
+});
+
+describe("the paid waitlist for the owner's agent", () => {
+  it("counts the same as Studio, without an address", async () => {
+    const { counts } = await studio([
+      { email: "one@example.com", newsletter: true },
+      { email: "two@example.com", newsletter: false },
+    ]);
+    const read = await counts();
+    expect(read).toMatchObject({
+      success: true,
+      data: { waiting: 2, onNewsletter: 1, pending: 1 },
+    });
+    expect(JSON.stringify(read)).not.toContain("@example.com");
   });
 });
