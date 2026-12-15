@@ -44,6 +44,7 @@ import conversationMemoryPackage from "@brains/conversation-memory";
 import faqPackage from "@brains/faq";
 import dashboardPackage from "@brains/dashboard";
 import decksPackage from "@brains/decks";
+import pamphletPackage from "@brains/pamphlet";
 import paperstagePackage, {
   paperstageDrawnPiecesPackage,
   paperstagePiecePackage,
@@ -348,6 +349,9 @@ export const canonicalBrain: BrainDefinition = defineBrain({
     ],
     packageCapability("decks", "@brains/decks", decksPackage, {
       pluginId: "decks",
+    }),
+    packageCapability("pamphlet", "@brains/pamphlet", pamphletPackage, {
+      pluginId: "pamphlet",
     }),
     // The paperstage type, the sets of pieces visitors can use, the pieces
     // the brain draws for them, and the owner's review of those in Studio.

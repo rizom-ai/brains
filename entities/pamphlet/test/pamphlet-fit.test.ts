@@ -1,0 +1,140 @@
+import { beforeEach, describe, expect, it } from "bun:test";
+import { createPluginHarness } from "@brains/plugins/test";
+import type { ContentGenerationConfig, JobHandler } from "@brains/plugins";
+import { createMockProgressReporter } from "@brains/test-utils";
+import type { FitCheck } from "../src";
+import { pamphletPlugin } from "./pamphlet-plugin";
+
+const text =
+  "Society in every state is a blessing.\n\n## Of networks\n\nThe last paragraph.";
+
+function refused(cut: number | null, add: number | null): FitCheck {
+  return {
+    fits: false,
+    reason: `Doesn't fit: cut about ${cut} words, or add about ${add} words.`,
+    cut: cut === null ? null : { words: cut, pages: 2 },
+    add: add === null ? null : { words: add, pages: 6 },
+  };
+}
+
+describe("fitting a pamphlet to its pages", () => {
+  let harness: ReturnType<typeof createPluginHarness>;
+  let handler: JobHandler;
+  let checks: FitCheck[];
+  let checked: string[];
+  let prompts: string[];
+
+  beforeEach(async () => {
+    harness = createPluginHarness();
+    checks = [];
+    checked = [];
+    prompts = [];
+    await harness.installPlugin(
+      pamphletPlugin({
+        checkFit: async (pamphlet) => {
+          checked.push(pamphlet.body);
+          return checks.shift() ?? { fits: true };
+        },
+      }),
+    );
+    harness.getMockShell().generateContent = async (
+      config: ContentGenerationConfig,
+    ): Promise<unknown> => {
+      prompts.push(config.prompt);
+      return { content: `Edited ${prompts.length}` };
+    };
+    const registered = harness
+      .getMockShell()
+      .getJobQueueService()
+      .getHandler("pamphlet:generation");
+    if (!registered) throw new Error("No pamphlet generation");
+    handler = registered;
+  });
+
+  async function fit(): Promise<unknown> {
+    await harness.getEntityService().createEntity({
+      entity: {
+        id: "common-sense-again",
+        entityType: "pamphlet",
+        content: text,
+        visibility: "public",
+        metadata: {
+          title: "Common Sense, Again",
+          slug: "common-sense-again",
+          status: "generating",
+        },
+      },
+    });
+    return handler.process(
+      handler.validateAndParse({
+        authority: {
+          actor: { kind: "service", serviceId: "pamphlet" },
+          permissionCeiling: "public",
+        },
+        input: { title: "Common Sense, Again", content: text },
+        entityId: "common-sense-again",
+        byPackage: true,
+      }),
+      "job-1",
+      createMockProgressReporter(),
+      new AbortController().signal,
+    );
+  }
+
+  async function stored(): Promise<Record<string, unknown>> {
+    const pamphlet = await harness.getEntityService().getEntity({
+      entityType: "pamphlet",
+      id: "common-sense-again",
+      visibilityScope: "restricted",
+    });
+    if (!pamphlet) throw new Error("No pamphlet");
+    return { content: pamphlet.content, ...pamphlet.metadata };
+  }
+
+  it("keeps text that already fits as written", async () => {
+    await fit();
+
+    expect(prompts).toEqual([]);
+    expect(await stored()).toMatchObject({ content: text, status: "ready" });
+  });
+
+  it("cuts the words the layout asks for, then checks the edit fits", async () => {
+    checks = [refused(300, 500)];
+
+    await fit();
+
+    expect(prompts).toHaveLength(1);
+    expect(prompts[0]).toContain("about 300 words shorter");
+    expect(checked).toEqual([text, "Edited 1"]);
+    expect(await stored()).toMatchObject({
+      content: "Edited 1",
+      status: "ready",
+    });
+  });
+
+  it("adds words instead when that is the smaller edit", async () => {
+    checks = [refused(400, 120)];
+
+    await fit();
+
+    expect(prompts[0]).toContain("about 120 words longer");
+  });
+
+  it("gives up after three edits, keeping the text with the reason", async () => {
+    checks = [
+      refused(300, 500),
+      refused(200, 600),
+      refused(100, 700),
+      refused(90, 710),
+    ];
+
+    await fit().catch(() => undefined);
+
+    expect(prompts).toHaveLength(3);
+    expect(await stored()).toMatchObject({
+      content: text,
+      status: "failed",
+      error: expect.stringContaining("cut about 90 words"),
+    });
+  });
+});

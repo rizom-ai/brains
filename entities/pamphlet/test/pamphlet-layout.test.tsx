@@ -2,10 +2,10 @@ import { describe, expect, it } from "bun:test";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { Window, type Element, type HTMLElement } from "happy-dom";
 import {
-  BlogPamphlet,
+  PamphletPrintable,
   PAMPHLET_MAX_SCALE,
   PAMPHLET_MIN_SCALE,
-} from "../../src/attachments/pamphlet-template";
+} from "../src/attachments/pamphlet-template";
 
 /**
  * happy-dom has no layout, so the page is measured by a model of one: a
@@ -20,6 +20,11 @@ interface Report {
   pages?: number;
   scale?: number;
   reason?: string;
+  details?: {
+    words: number;
+    cut: { words: number; pages: number } | null;
+    add: { words: number; pages: number } | null;
+  };
 }
 
 type PamphletWindow = Window & { brainMediaReady?: Promise<Report> };
@@ -84,14 +89,12 @@ async function layOut(
   installLayoutModel(window);
   window.document.write(
     render(
-      <BlogPamphlet
+      <PamphletPrintable
         title="Common Sense, Again"
         body={body}
-        excerpt="Addressed to the inhabitants of the network"
+        subtitle="Addressed to the inhabitants of the network"
         author="A. Writer"
-        publishedAt="2026-12-15T00:00:00.000Z"
-        canonicalUrl="https://example.com/posts/common-sense-again"
-        coverImageUrl={null}
+        date="2026-12-15"
         brandLabel="example.com"
       />,
     ),
@@ -247,5 +250,12 @@ describe("pamphlet layout", () => {
     expect(report.ok).toBe(false);
     expect(report.reason).toMatch(/cut about \d+ words/i);
     expect(report.reason).toMatch(/add about \d+ words/i);
+    expect(report.details).toMatchObject({
+      words: 22 * 65,
+      cut: { pages: 2 },
+      add: { pages: 6 },
+    });
+    expect(report.details?.cut?.words).toBeGreaterThan(0);
+    expect(report.details?.add?.words).toBeGreaterThan(0);
   });
 });

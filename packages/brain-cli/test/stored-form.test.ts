@@ -51,6 +51,7 @@ const PENDING = new Set([
   "doc",
   "faq",
   "form",
+  "pamphlet",
   "paperstage",
   "paperstage-claim",
   "paperstage-set",

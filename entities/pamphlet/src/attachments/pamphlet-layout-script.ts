@@ -205,9 +205,13 @@ export const pamphletLayoutScript = `(function () {
     return { words: Math.max(1, Math.round(perPage * (target - 1 + minFill + 0.1) - totalWords)), pages: target };
   }
 
+  /** Why the text does not fit, and the edits that would make it. */
   function refusal(atSmallest, atLargest) {
     if (atSmallest.oversized) {
-      return "A block in this post is taller than a pamphlet page; shorten it or split it, then render the pamphlet again.";
+      return {
+        reason: "A block in this pamphlet is taller than a page; shorten it or split it.",
+        details: { words: totalWords, cut: null, add: null, oversized: true }
+      };
     }
     var cut = wordsToCut(atSmallest);
     var add = wordsToAdd(atLargest);
@@ -215,9 +219,12 @@ export const pamphletLayoutScript = `(function () {
       cut ? "cut about " + cut.words + " words to fit " + cut.pages + " text pages" : null,
       add ? "add about " + add.words + " words to fill " + add.pages + " text pages" : null
     ].filter(Boolean);
-    return "This post doesn't fit a folded pamphlet: at its smallest type it takes " +
-      atSmallest.textPages + " text pages, and with the cover and back a pamphlet needs a multiple of four pages. " +
-      "Edit the post to " + options.join(", or ") + ", then render the pamphlet again.";
+    return {
+      reason: "This text doesn't fit a folded pamphlet: at its smallest type it takes " +
+        atSmallest.textPages + " text pages, and with the cover and back a pamphlet needs a multiple of four pages. " +
+        "Edit it to " + options.join(", or ") + ".",
+      details: { words: totalWords, cut: cut, add: add, oversized: false }
+    };
   }
 
   function scales() {
@@ -239,7 +246,8 @@ export const pamphletLayoutScript = `(function () {
     }
     var atLargest = layout(maxScale);
     var atSmallest = layout(minScale);
-    return { ok: false, reason: refusal(atSmallest, atLargest) };
+    var refused = refusal(atSmallest, atLargest);
+    return { ok: false, reason: refused.reason, details: refused.details };
   }
 
   var fontsReady = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();

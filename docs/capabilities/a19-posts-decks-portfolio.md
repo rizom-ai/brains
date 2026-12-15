@@ -2,11 +2,12 @@
 id: A19
 theme: Publishing and external presence
 title: Draft posts, decks, portfolio
-canDo: Turn rough notes into a written post, a slide deck, or a case study
-feature: "`publishing` bundle — `blog`, `decks`, `portfolio`, `series`"
+canDo: Turn rough notes into a written post, a slide deck, a case study, or a pamphlet fitted to its folded pages
+feature: "`publishing` bundle — `blog`, `decks`, `pamphlet`, `portfolio`, `series`"
 packages:
   - "@brains/blog"
   - "@brains/decks"
+  - "@brains/pamphlet"
   - "@brains/portfolio"
   - "@brains/series"
 bundles: [publishing]

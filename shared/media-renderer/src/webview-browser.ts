@@ -9,6 +9,12 @@ import type {
 import { MediaRenderError } from "./media-render-error";
 
 const NETWORK_IDLE_MS = 500;
+/**
+ * How long a shut-down browser is given to exit. WebView kills it without
+ * telling when it is gone, and a view created meanwhile attaches to the
+ * dying process ("Chrome process closed the pipe").
+ */
+const BROWSER_EXIT_SETTLE_MS = 250;
 const NETWORK_POLL_MS = 10;
 const CSS_PIXELS_PER_INCH = 96;
 const PDF_FORMAT_DIMENSIONS: Readonly<
@@ -100,7 +106,9 @@ function scheduleBrowserShutdown(): void {
   scheduledBrowserShutdown = setTimeout(() => {
     scheduledBrowserShutdown = undefined;
     Bun.WebView.closeAll();
-    const shutdown = new Promise<void>((resolve) => setTimeout(resolve, 0));
+    const shutdown = new Promise<void>((resolve) =>
+      setTimeout(resolve, BROWSER_EXIT_SETTLE_MS),
+    );
     browserShutdown = shutdown;
     void shutdown.then(() => {
       if (browserShutdown === shutdown) browserShutdown = undefined;

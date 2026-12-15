@@ -95,6 +95,7 @@ describe("canonical professional posture", () => {
       "series",
       "portfolio",
       "decks",
+      "pamphlet",
       "content-pipeline",
       "social-media",
       "video",

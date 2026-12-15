@@ -1,0 +1,182 @@
+import type {
+  EntityGenerationContext,
+  EntityGenerationDeclaration,
+  EntityGenerationResult,
+} from "@brains/sdk/entities";
+import { createTemplate } from "@brains/sdk/internal/presentation";
+import { slugify } from "@brains/utils/string-utils";
+import { z } from "@brains/utils/zod";
+import type { PamphletPrintableInput } from "./attachments/pamphlet-template";
+import type { pamphletMetadataSchema } from "./schemas";
+
+/** Edits the fitting may make before it gives up and keeps the text. */
+export const MAX_FIT_EDITS = 3;
+
+type WordChangeSchema = z.ZodObject<{
+  words: z.ZodNumber;
+  pages: z.ZodNumber;
+}>;
+
+const wordChangeSchema: WordChangeSchema = z.object({
+  words: z.number().int().positive(),
+  pages: z.number().int().positive(),
+});
+
+/** What the pamphlet's page says when its text fills no folded booklet. */
+export const fitRefusalDetailsSchema: z.ZodObject<{
+  cut: z.ZodNullable<WordChangeSchema>;
+  add: z.ZodNullable<WordChangeSchema>;
+}> = z.object({
+  cut: wordChangeSchema.nullable(),
+  add: wordChangeSchema.nullable(),
+});
+
+type WordChange = z.output<WordChangeSchema>;
+
+/** Whether a pamphlet's text fills a folded booklet, and what would make it. */
+export type FitCheck =
+  | { readonly fits: true }
+  | {
+      readonly fits: false;
+      readonly reason: string;
+      readonly cut: WordChange | null;
+      readonly add: WordChange | null;
+    };
+
+/** Lay a pamphlet out as it prints and report whether it fits. */
+export type CheckFit = (pamphlet: PamphletPrintableInput) => Promise<FitCheck>;
+
+export const pamphletFitJobSchema: z.ZodObject<{
+  title: z.ZodString;
+  content: z.ZodString;
+  subtitle: z.ZodOptional<z.ZodString>;
+  author: z.ZodOptional<z.ZodString>;
+  date: z.ZodOptional<z.ZodString>;
+}> = z.object({
+  title: z.string().min(1),
+  content: z.string().min(1),
+  subtitle: z.string().optional(),
+  author: z.string().optional(),
+  date: z.string().optional(),
+});
+
+type PamphletFitInput = z.output<typeof pamphletFitJobSchema>;
+
+type FittedTextSchema = z.ZodObject<{ content: z.ZodString }>;
+
+const fittedTextSchema: FittedTextSchema = z.object({
+  content: z.string().min(1).describe("The whole pamphlet text, as markdown"),
+});
+
+/** The AI's edit of a pamphlet's text to a length its pages need. */
+export const pamphletFitTemplate: ReturnType<
+  typeof createTemplate<z.output<typeof fittedTextSchema>>
+> = createTemplate<z.output<typeof fittedTextSchema>>({
+  name: "fit",
+  description: "Edit a pamphlet's text to the length its folded pages need",
+  schema: fittedTextSchema,
+  dataSourceId: "shell:ai-content",
+  requiredPermission: "public",
+  basePrompt: `You edit a pamphlet so its text fills a folded booklet exactly. You are told how many words to cut or add.
+Keep its argument, its structure and headings, and the writer's voice and wording wherever you can.
+To cut, remove repetition, asides and the weakest passages before anything the argument rests on.
+To add, develop the argument the text already makes; do not introduce new claims or facts.
+Return the whole edited text as markdown, without a title heading.`,
+});
+
+/** The smaller of the edits that would make the text fit. */
+function smallerEdit(
+  check: Extract<FitCheck, { fits: false }>,
+): { change: "shorter" | "longer"; words: number } | null {
+  const options = [
+    check.cut ? { change: "shorter" as const, words: check.cut.words } : null,
+    check.add ? { change: "longer" as const, words: check.add.words } : null,
+  ].filter((option) => option !== null);
+  return options.reduce<(typeof options)[number] | null>(
+    (best, option) => (!best || option.words < best.words ? option : best),
+    null,
+  );
+}
+
+function wordCount(text: string): number {
+  return text.split(/\s+/).filter((word) => word.length > 0).length;
+}
+
+/**
+ * Fit the text: lay it out, and while it fills no folded booklet have the
+ * AI make the smaller edit the layout names, up to MAX_FIT_EDITS times.
+ */
+async function fitText(
+  context: EntityGenerationContext<PamphletFitInput>,
+  checkFit: CheckFit,
+  content: string,
+  edits: number,
+): Promise<
+  { fitted: true; content: string } | { fitted: false; reason: string }
+> {
+  const { input } = context;
+  const check = await checkFit({
+    title: input.title,
+    body: content,
+    subtitle: input.subtitle ?? null,
+    author: input.author ?? null,
+    date: input.date ?? null,
+  });
+  if (check.fits) return { fitted: true, content };
+  const edit = smallerEdit(check);
+  if (!edit || edits >= MAX_FIT_EDITS) {
+    return { fitted: false, reason: check.reason };
+  }
+  await context.progress.report({
+    progress: Math.round(((edits + 1) / (MAX_FIT_EDITS + 1)) * 100),
+    message: `Making the text about ${edit.words} words ${edit.change} to fit`,
+  });
+  const words = wordCount(content);
+  const target =
+    edit.change === "shorter" ? words - edit.words : words + edit.words;
+  const edited = await context.ai.generate(
+    {
+      template: "fit",
+      prompt: `Make this pamphlet about ${edit.words} words ${edit.change}: it has ${words} words now, so aim for about ${target}.\n\n${content}`,
+    },
+    fittedTextSchema,
+  );
+  return fitText(context, checkFit, edited.content, edits + 1);
+}
+
+/**
+ * The pamphlet's `pamphlet:generation`: its text fitted to a folded booklet,
+ * edited by the AI to the length the layout asks for. Text that cannot be
+ * fitted is kept as written, the pamphlet marked failed with the reason.
+ */
+export function pamphletGeneration(
+  checkFit: CheckFit,
+): EntityGenerationDeclaration<
+  typeof pamphletFitJobSchema,
+  typeof pamphletMetadataSchema
+> {
+  return {
+    input: pamphletFitJobSchema,
+    generate: async (
+      context,
+    ): Promise<EntityGenerationResult<typeof pamphletMetadataSchema>> => {
+      const { input } = context;
+      const result = await fitText(context, checkFit, input.content, 0);
+      if (!result.fitted) return { success: false, error: result.reason };
+      const slug = slugify(input.title);
+      return {
+        success: true,
+        id: slug,
+        content: result.content,
+        metadata: {
+          title: input.title,
+          slug,
+          ...(input.subtitle && { subtitle: input.subtitle }),
+          ...(input.author && { author: input.author }),
+          ...(input.date && { date: input.date }),
+          status: "ready",
+        },
+      };
+    },
+  };
+}

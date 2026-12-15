@@ -3093,6 +3093,36 @@
         }
       },
       "required": ["title", "kind", "status", "applicant"]
+    },
+    "pamphlet": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "subtitle": {
+          "type": "string",
+          "minLength": 1
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1
+        },
+        "date": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "type": "string",
+          "enum": ["generating", "ready", "failed"]
+        },
+        "error": {
+          "studioWidget": "hidden",
+          "type": "string"
+        }
+      },
+      "required": ["title"]
     }
   },
   "obsidian": {

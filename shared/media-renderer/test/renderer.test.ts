@@ -191,6 +191,7 @@ describe("media renderer", () => {
     page.readiness = Promise.resolve({
       ok: false,
       reason: "Cut about 300 words",
+      details: { cut: 300 },
     });
 
     const rendering = renderPdf("http://localhost/_media/pamphlet/example", {
@@ -204,6 +205,7 @@ describe("media renderer", () => {
     expect(refusal).toMatchObject({
       code: "page-refused",
       message: "Cut about 300 words",
+      details: { cut: 300 },
     });
     expect(page.printed).toBe(false);
     expect(page.closed).toBe(true);

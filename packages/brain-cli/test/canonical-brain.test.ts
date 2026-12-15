@@ -22,6 +22,7 @@ const expectedCatalogIds = [
   "opportunity",
   "topics",
   "decks",
+  "pamphlet",
   "paperstage",
   "paperstage-answer",
   "paperstage-intake",

@@ -66,6 +66,7 @@ Core fields such as `id`, `entityType`, `visibility`, `created`, `updated`, and 
 | `series`                                        | `series` (`@brains/series`)                      | `publishing`  | Series pages derived from their members.                                           |
 | `project`                                       | `portfolio` (`@brains/portfolio`)                | `publishing`  | Portfolio and case-study projects.                                                 |
 | `deck`                                          | `decks` (`@brains/decks`)                        | `publishing`  | Presentation decks.                                                                |
+| `pamphlet`                                      | `pamphlet` (`@brains/pamphlet`)                  | `publishing`  | Arguments printed as folded A5 booklets, fitted to their pages.                    |
 | `social-post`                                   | `social-media` (`@brains/social-media`)          | `publishing`  | Social publishing drafts and history.                                              |
 | `newsletter`                                    | `newsletter` (`@brains/newsletter`)              | `publishing`  | Newsletter drafts, schedules, and send records.                                    |
 | `reference`                                     | `references` (`@brains/reference`)               | `federation`  | Pointers to entities other brains publish.                                         |
@@ -553,6 +554,20 @@ Key metadata:
 - `dedupKey`
 
 Documents are durable file artifacts. An uploaded document is found by the text read from its file: a background job reads a PDF's pages or an EPUB's sections, up to 200, and search, Chat and embeddings use that text; Studio's details panel says how far it was read. Once read, the brain writes a one-line description from the text, which Studio shows on the document's card and lets a person rewrite. A rendered document is a view of another entry and is not read. A common flow is rendering a deck carousel into a durable PDF document, attaching it to a social post, and publishing it as a native LinkedIn document/carousel post.
+
+### `pamphlet`
+
+A pamphlet is a sustained argument for the public, printed as a folded A5 booklet in the tradition of _Common Sense_. It is made from the user's text or from a post or note (`system_create` with `source.kind: "entity"`). Its text is a copy, so fitting it never changes the source.
+
+Key metadata:
+
+- `title`
+- `subtitle`: the long title-page line, such as whom it addresses
+- `author`, `date`
+- `status`: `generating` while it is fitted, `ready`, or `failed`
+- `error`: why it could not be fitted
+
+Making a pamphlet fits it to its pages. Its page lays the text out in the browser, splitting paragraphs and lists at page ends, keeping headings with their text and quotes whole, and picks the largest type that fills a multiple of four pages with the cover and back. When no type size does, the layout names the words to cut or add, and the pamphlet's generation has the AI make the smaller edit and lays it out again, up to three times. A pamphlet that still does not fit keeps its text and is marked `failed` with the reason. Its printable attachment renders it as a PDF `document`.
 
 ## Content and marketing entities
 

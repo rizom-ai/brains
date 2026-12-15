@@ -141,13 +141,19 @@ const PAGE_READINESS_EXPRESSION = "globalThis.brainMediaReady ?? null";
 const pageRefusalSchema = z.object({
   ok: z.literal(false),
   reason: z.string().min(1),
+  /** What the page says about why, for a caller that acts on it. */
+  details: z.unknown().optional(),
 });
 
 async function awaitPageReadiness(page: MediaPage): Promise<void> {
   const readiness = await page.evaluate(PAGE_READINESS_EXPRESSION);
   const refusal = pageRefusalSchema.safeParse(readiness);
   if (refusal.success) {
-    throw new MediaRenderError(refusal.data.reason, "page-refused");
+    throw new MediaRenderError(
+      refusal.data.reason,
+      "page-refused",
+      refusal.data.details,
+    );
   }
 }
 

@@ -4,31 +4,62 @@ import {
   createTemplate,
   type Template,
 } from "@brains/sdk/internal/presentation";
-import { attachmentDate } from "./attachment-date";
+import { z } from "@brains/utils/zod";
 import { pamphletLayoutScript } from "./pamphlet-layout-script";
-import {
-  blogPrintableTemplateSchema,
-  type BlogPrintableTemplateData,
-} from "./printable-template";
 
-export const BLOG_PAMPHLET_ATTACHMENT_TYPE = "pamphlet";
-export const BLOG_PAMPHLET_TEMPLATE_NAME = "blog:pamphlet";
+/** A pamphlet's PDF is its printable, as a post's or a project's is. */
+export const PAMPHLET_PRINTABLE_ATTACHMENT_TYPE = "printable";
+export const PAMPHLET_PRINTABLE_TEMPLATE_NAME = "pamphlet:printable";
+
+export const pamphletPrintableSchema: z.ZodObject<{
+  title: z.ZodString;
+  body: z.ZodString;
+  subtitle: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+  author: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+  date: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+  brandLabel: z.ZodDefault<z.ZodNullable<z.ZodString>>;
+}> = z.object({
+  title: z.string().min(1),
+  body: z.string(),
+  subtitle: z.string().nullable().default(null),
+  author: z.string().nullable().default(null),
+  date: z.string().nullable().default(null),
+  brandLabel: z.string().nullable().default(null),
+});
+
+export type PamphletPrintableData = z.output<typeof pamphletPrintableSchema>;
+
+/** What the provider builds; absent fields print as nothing. */
+export type PamphletPrintableInput = z.input<typeof pamphletPrintableSchema>;
 
 /** Type scales the layout may set the text in, largest first. */
 export const PAMPHLET_MAX_SCALE = 1.12;
 export const PAMPHLET_MIN_SCALE = 0.88;
 export const PAMPHLET_SCALE_STEP = 0.02;
 
-/** A pamphlet prints what a printable prints, laid out as a folded booklet. */
-export const blogPamphletTemplate: Template =
-  createTemplate<BlogPrintableTemplateData>({
-    name: "pamphlet",
+/** A pamphlet as a folded A5 booklet: cover, text pages and back. */
+export const pamphletPrintableTemplate: Template =
+  createTemplate<PamphletPrintableData>({
+    name: "printable",
     description:
-      "A post as a folded A5 pamphlet PDF: cover, text pages and back, a multiple of four pages",
-    schema: blogPrintableTemplateSchema,
+      "A pamphlet as a folded A5 PDF: cover, text pages and back, a multiple of four pages",
+    schema: pamphletPrintableSchema,
     requiredPermission: "public",
-    layout: { formats: { pdf: BlogPamphlet } },
+    layout: { formats: { pdf: PamphletPrintable } },
   });
+
+/** A stated date as the title page prints it, or as stated when unreadable. */
+function printedDate(value: string | null): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
 
 const PAMPHLET_CSS = `
 @import url("https://fonts.googleapis.com/css2?family=Libre+Caslon+Display&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&display=swap");
@@ -109,13 +140,6 @@ html, body { margin: 0; padding: 0; background: #d9d0bf; }
   text-transform: uppercase;
 }
 .pamphlet-date { margin: 2mm 0 0; font-size: 8pt; font-style: italic; color: var(--brass); }
-.pamphlet-cover-image {
-  width: 100%;
-  max-height: 52mm;
-  object-fit: cover;
-  filter: grayscale(1) contrast(1.05);
-  opacity: 0.85;
-}
 
 /* Text pages: the type frame beside a dark rail on the outer edge. */
 .pamphlet-text { display: grid; grid-template-rows: 100%; }
@@ -226,12 +250,11 @@ html, body { margin: 0; padding: 0; background: #d9d0bf; }
 }
 .pamphlet-colophon { margin: 0; font-size: 7.5pt; line-height: 1.7; color: #d9ccb2; }
 .pamphlet-colophon-title { font-style: italic; color: var(--paper); }
-.pamphlet-colophon a { color: var(--brass); text-decoration: none; overflow-wrap: anywhere; }
 `;
 
-/** The pamphlet's page: cover, the essay as its source, back and layout. */
-export function BlogPamphlet(data: BlogPrintableTemplateData): JSX.Element {
-  const published = attachmentDate(data.publishedAt, "long");
+/** The pamphlet's page: cover, its text as the source, back and layout. */
+export function PamphletPrintable(data: PamphletPrintableData): JSX.Element {
+  const published = printedDate(data.date);
 
   return (
     <main
@@ -250,17 +273,10 @@ export function BlogPamphlet(data: BlogPrintableTemplateData): JSX.Element {
           <div>
             <h1 className="pamphlet-title">{data.title}</h1>
             <hr className="pamphlet-rule" />
-            {data.excerpt && (
-              <p className="pamphlet-subtitle">{data.excerpt}</p>
+            {data.subtitle && (
+              <p className="pamphlet-subtitle">{data.subtitle}</p>
             )}
           </div>
-          {data.coverImageUrl && (
-            <img
-              className="pamphlet-cover-image"
-              src={data.coverImageUrl}
-              alt=""
-            />
-          )}
           <div>
             {data.author && <p className="pamphlet-byline">By {data.author}</p>}
             {published && <p className="pamphlet-date">{published}</p>}
@@ -274,12 +290,6 @@ export function BlogPamphlet(data: BlogPrintableTemplateData): JSX.Element {
           {data.author && <> · {data.author}</>}
           {published && <> · {published}</>}
           <br />
-          {data.canonicalUrl && (
-            <>
-              <a href={data.canonicalUrl}>{data.canonicalUrl}</a>
-              <br />
-            </>
-          )}
           {data.brandLabel && <>{data.brandLabel} · </>}Set in Libre Caslon
         </p>
       </section>

@@ -41,7 +41,7 @@ describe("the blog's registered surface", () => {
     expect(capabilities.tools).toEqual([]);
     expect(capabilities.resources).toEqual([]);
     expect(capabilities.instructions).toBe(
-      'Saving an essay the user supplies as a post, or turning a note into a post ("turn my note X into a post": source.kind entity), is system_create: the text is kept, a leading # heading becomes the title, and the brain adds the excerpt and author. If the user says the essay was already published, pass fields { status: "published", publishedAt: "YYYY-MM-DD", canonicalUrl } with what they state. A post prints as a printable PDF or as a folded pamphlet (attachment type pamphlet). A pamphlet render refused because the text does not fit names the words to cut or add: edit the post body by about that many words, keeping its argument and voice, and render the pamphlet again.',
+      'Saving an essay the user supplies as a post, or turning a note into a post ("turn my note X into a post": source.kind entity), is system_create: the text is kept, a leading # heading becomes the title, and the brain adds the excerpt and author. If the user says the essay was already published, pass fields { status: "published", publishedAt: "YYYY-MM-DD", canonicalUrl } with what they state.',
     );
     expect(capabilities.projectionRules).toBeUndefined();
     const registry = harness.getEntityRegistry();
@@ -73,7 +73,6 @@ describe("the blog's registered surface", () => {
       ["blog:generation", "shell:ai-content"],
       ["blog:homepage", "blog:homepage"],
       ["blog:og-image", null],
-      ["blog:pamphlet", null],
       ["blog:post-detail", "blog:entities"],
       ["blog:post-list", "blog:entities"],
       ["blog:printable", null],
