@@ -123,6 +123,57 @@ describe("the declared notes on the entity store", () => {
     },
   );
 
+  test.each(["public", "shared", "restricted"] as const)(
+    "keeps authored YAML through import and prose edits at %s visibility",
+    async (visibility) => {
+      const opened = await store();
+      const policy =
+        visibility === "public" ? "" : `visibility: ${visibility}\n`;
+      const header = `---\n${policy}# Keep my comments\nobservatory: 'north'\ntags: [harbor, water]\n---\n`;
+      const original = `${header}# Tide table\n\nBefore\n`;
+      const saved = await imported(opened, "tide", original);
+      expect(saved?.content).toBe(original);
+      const note = await opened.service.getEntity({
+        entityType: "note",
+        id: "tide",
+        visibilityScope: "restricted",
+      });
+      if (!note) throw new Error("Missing note");
+      expect(note.visibility).toBe(visibility);
+      const content = original.replace("Before", "After");
+      await opened.service.updateEntity({ entity: { ...note, content } });
+      expect((await opened.stored("note", "tide"))?.content).toBe(content);
+    },
+  );
+
+  test("a saved audience change wins over the authored header", async () => {
+    const opened = await store();
+    await imported(
+      opened,
+      "tide",
+      "---\n# Personal\nvisibility: shared\ntags: [a, b]\n---\nBody\n",
+    );
+    const note = await opened.service.getEntity({
+      entityType: "note",
+      id: "tide",
+      visibilityScope: "restricted",
+    });
+    if (!note) throw new Error("Missing note");
+    await opened.service.updateEntity({
+      entity: { ...note, visibility: "restricted" },
+    });
+    const changed = await opened.stored("note", "tide");
+    expect(changed?.content).toContain("visibility: restricted");
+    expect(changed?.content).not.toContain("visibility: shared");
+    expect(
+      await opened.service.getEntity({
+        entityType: "note",
+        id: "tide",
+        visibilityScope: "shared",
+      }),
+    ).toBeNull();
+  });
+
   test.each([
     [
       "# Simple Note\n\nJust content, no frontmatter.",

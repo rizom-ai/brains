@@ -1,11 +1,17 @@
 import { getErrorMessage } from "@brains/utils/error";
 import {
+  FRONTMATTER_BLOCK,
   generateMarkdown,
   readMarkdownFrontmatter,
 } from "@brains/utils/markdown-frontmatter";
 import { isPlainRecord } from "@brains/utils/predicates";
 import { z } from "@brains/utils/zod";
-import type { BaseEntity, EntityRegistry, SourceReadOption } from "./types";
+import {
+  NOTE_ENTITY_TYPE,
+  type BaseEntity,
+  type EntityRegistry,
+  type SourceReadOption,
+} from "./types";
 import {
   contentOfYamlFile,
   storedFileExtension,
@@ -82,6 +88,7 @@ function headerText(markdown: string): string | undefined {
 function inDocumentOrder(
   written: string,
   replaced: string,
+  entityType: string,
   places: readonly (readonly string[])[] = [],
 ): string {
   // A header the write leaves as the document it replaces states it is
@@ -92,6 +99,22 @@ function inDocumentOrder(
   const source = headerOf(replaced);
   const target = readMarkdownFrontmatter(written);
   if (!isPlainRecord(source) || !isPlainRecord(target.data)) return written;
+  // An unstructured note owns the whole file. Reassembling its visibility
+  // and unclaimed fields can redraw the YAML even for a prose-only edit.
+  // Reuse only a complete header the parser consumes in full, and only if
+  // every value (including access policy) matches what we would write.
+  if (
+    entityType === NOTE_ENTITY_TYPE &&
+    writtenHeader !== undefined &&
+    sameValue(source, target.data)
+  ) {
+    const original = FRONTMATTER_BLOCK.exec(replaced)?.[0];
+    if (original && readMarkdownFrontmatter(original).content === "") {
+      return (
+        (original.endsWith("\n") ? original : `${original}\n`) + target.content
+      );
+    }
+  }
   // The record fields a file states stay where it states them, as an
   // entity plugin class's adapter wrote over existing frontmatter; the
   // serializer leaves them out of what it writes. Visibility is written
@@ -286,6 +309,7 @@ export class EntitySerializer {
     const ordered = inDocumentOrder(
       written,
       replaced,
+      entity.entityType,
       adapter.headerKeyPlaces ?? [],
     );
     const framed = framedDocument(
