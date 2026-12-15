@@ -59,7 +59,15 @@ async function installed(
     "service",
     "@brains/admin",
   ]);
-  expect(capabilities.tools).toEqual([]);
+  expect(
+    capabilities.tools.map(({ name, visibility }) => [name, visibility]),
+  ).toEqual([
+    ["admin_people", "admin"],
+    ["admin_invitations", "admin"],
+    ["admin_peers", "admin"],
+    ["admin_audit", "admin"],
+    ["admin_act", "admin"],
+  ]);
   expect(capabilities.resources).toEqual([]);
   expect(plugin.getWebRoutes?.() ?? []).toEqual([]);
   return { shell, workspaces, widgets };
@@ -144,7 +152,7 @@ describe("the admin package's registered surface", () => {
     ]);
   });
 
-  it("registers its workspace for the agent without Studio, and no widget without a Dashboard", async () => {
+  it("registers its workspace without Studio, and no widget without a Dashboard", async () => {
     const { shell, workspaces, widgets } = await installed({
       studio: false,
       dashboard: false,

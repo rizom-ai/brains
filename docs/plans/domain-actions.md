@@ -301,6 +301,16 @@ As built, matrix-server: the person's own account is the read `matrix-server_acc
 the workspace offered them before. Showing the recovery key and linking an account stay
 Studio-only.
 
+As built, admin: Administration no longer reaches the agent through `workspace_read`.
+The reads `admin_people`, `admin_invitations`, `admin_peers` and `admin_audit` return what
+each tab shows, and `admin_act` runs the tabs' actions that hand back no setup link:
+`update-person-role`, `update-person-status`, `delete-person`, `revoke-person-passkey`,
+`revoke-person-sessions`, `attach-person-identity`, `detach-person-identity`,
+`unlink-external-peer`, `link-external-peer`, `cancel-invitation` and
+`confirm-manual-delivery`, through the same handlers as Studio. The actions whose output
+is a setup link, `start-person-passkey-registration`, `create-invitation`,
+`resend-invitation` and `invite-external-peer-person`, stay Studio-only.
+
 ### Last phase: retire the workspace tools
 
 Remove what "What goes" lists, once no workspace has an agent surface left.
