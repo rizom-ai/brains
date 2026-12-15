@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1030
+
+### Patch Changes
+
+- [#1502](https://github.com/rizom-ai/brains/pull/1502) [`f539096`](https://github.com/rizom-ai/brains/commit/f5390960e41e8c5d8f7114f0dbab2c0b1fd9e844) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The agent reads the Board with `action-board_list` and adds, moves and notes cards with `action-board_act`, one confirmation for a batch. A declared action can name the lifecycle it is a step of; a step a card's state does not allow is refused before anything runs.
+
 ## 0.2.0-alpha.1029
 
 ### Patch Changes
