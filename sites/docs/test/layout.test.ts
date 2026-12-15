@@ -18,6 +18,7 @@ const siteInfo: SiteLayoutInfo = {
     primary: [
       { label: "Docs", href: "/docs", priority: 10 },
       { label: "Guides", href: "/guides", priority: 20 },
+      { label: "Ask", href: "/ask-docs", priority: 30 },
       // Generated for every entity type the brain lists; not the docs'.
       { label: "Topics", href: "/topics", priority: 40 },
       { label: "Posts", href: "/posts", priority: 40 },
@@ -52,6 +53,25 @@ describe("DocsSiteLayout", () => {
     expect(html).toContain('href="/guides"');
     expect(html).toContain(">Guides</a>");
     expect(html).toContain(">Docs</a>");
+  });
+
+  test("offers a contextual question on an article, never forwarding a search or private route", () => {
+    for (const path of ["/docs/getting-started", "/guides/team"]) {
+      expect(page(path).split(`href="/ask-docs?page=${path}"`)).toHaveLength(3);
+      expect(page(path)).toContain("Ask about this page");
+    }
+    for (const path of [
+      "/",
+      "/docs",
+      "/guides",
+      "/run",
+      "/topics/demo",
+      "/docs/doc?q=test",
+    ]) {
+      expect(page(path)).toContain('href="/ask-docs"');
+      expect(page(path)).not.toContain("?page=");
+    }
+    expect(page("/ask-docs")).toContain('href="/ask-docs" aria-current="page"');
   });
 
   test("leaves out the indexes the brain generates for its other types", () => {

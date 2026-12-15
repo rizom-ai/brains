@@ -98,7 +98,7 @@ describe("@rizom/site-docs package boundary", () => {
           ],
           consumerDir,
         );
-        expect(output.trim()).toBe("docs-home,guides,run,docs");
+        expect(output.trim()).toBe("docs-home,guides,run,docs,ask-docs");
 
         // The tarball carries the manifest the fast check inspects.
         const installed = JSON.parse(

@@ -163,7 +163,7 @@
 }
 
 /* One reading bar. The mark keeps its accessible name and the external
-   links move to the footer, leaving the two handbook paths in reach. */
+   links move to the footer, leaving the handbook paths in reach. */
 @media (width < 760px) {
   .ds-site {
     --ds-bar-height: 3.75rem;
@@ -194,7 +194,10 @@
     color: var(--ds-muted);
   }
 }
-@media (width < 500px) {
+.ds-contents-toggle svg {
+  display: none;
+}
+@media (width < 550px) {
   .ds-brand span {
     position: absolute;
     width: 1px;
@@ -204,7 +207,31 @@
   }
 }
 
-@media (width < 310px) {
+@media (width < 370px) {
+  .ds-contents-toggle span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .ds-contents-toggle svg {
+    display: block;
+  }
+  .ds-contents-toggle {
+    justify-content: center;
+    width: 44px;
+  }
+}
+@media (width < 390px) {
+  .ds-bar a.ds-cta {
+    display: none;
+  }
+}
+@media (width < 340px) {
+  .ds-nav {
+    font-size: 14px;
+  }
   .ds-bar__inner {
     padding-inline: 6px;
   }
