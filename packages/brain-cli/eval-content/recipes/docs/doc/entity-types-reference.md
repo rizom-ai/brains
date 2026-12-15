@@ -66,7 +66,7 @@ Core fields such as `id`, `entityType`, `visibility`, `created`, `updated`, and 
 | `series`                                        | `series` (`@brains/series`)                      | `publishing`  | Series pages derived from their members.                                           |
 | `project`                                       | `portfolio` (`@brains/portfolio`)                | `publishing`  | Portfolio and case-study projects.                                                 |
 | `deck`                                          | `decks` (`@brains/decks`)                        | `publishing`  | Presentation decks.                                                                |
-| `pamphlet`                                      | `pamphlet` (`@brains/pamphlet`)                  | `publishing`  | Arguments printed on A4 pages in the house style, fitted to them.                  |
+| `pamphlet`                                      | `pamphlet` (`@brains/pamphlet`)                  | `publishing`  | Arguments printed on A4 pages in the brain's theme, fitted to them.                |
 | `social-post`                                   | `social-media` (`@brains/social-media`)          | `publishing`  | Social publishing drafts and history.                                              |
 | `newsletter`                                    | `newsletter` (`@brains/newsletter`)              | `publishing`  | Newsletter drafts, schedules, and send records.                                    |
 | `reference`                                     | `references` (`@brains/reference`)               | `federation`  | Pointers to entities other brains publish.                                         |
@@ -557,7 +557,7 @@ Documents are durable file artifacts. An uploaded document is found by the text 
 
 ### `pamphlet`
 
-A pamphlet is an argument for the public, printed on one to four A4 pages in the house style. It is made from the user's text or from a post or note (`system_create` with `source.kind: "entity"`). Its text is a copy, so fitting it never changes the source.
+A pamphlet is an argument for the public, printed on one to four A4 pages in the brain's own theme: its colors and typefaces are the theme's roles. It is made from the user's text or from a post or note (`system_create` with `source.kind: "entity"`). Its text is a copy, so fitting it never changes the source.
 
 Key metadata:
 

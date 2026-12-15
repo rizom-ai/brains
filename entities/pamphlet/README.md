@@ -1,6 +1,6 @@
 # @brains/pamphlet
 
-Pamphlets for Brain applications: arguments for the public, printed on one to four A4 pages in the house style, their text filling exactly their pages.
+Pamphlets for Brain applications: arguments for the public, printed on one to four A4 pages in the brain's own theme, their text filling exactly their pages.
 
 ## Usage
 
@@ -34,6 +34,10 @@ The text's marks become the design:
 | A paragraph in italics alone      | A statement, its bold words in the accent color            |
 | A quote ending in a `— Name` line | A quote with its byline                                    |
 | `# Title`                         | A new page under a page title                              |
+
+## Its look
+
+The layout is fixed and the look is the brain's: every color and typeface is a role the theme defines (`--color-bg`, `--color-text`, `--color-heading`, `--color-accent-text`, `--color-bg-dark`, `--color-text-on-dark`, `--font-display`, `--font-body`, `--font-label` and the like; see `docs/theming-guide.md`), and the theme's stylesheet brings the fonts. The page asks for no fonts of its own. A Rizom brain prints in the Rizom brand, any other brain in its own. The fitting lays the text out in the same theme, under the same brand label, so what fits is what prints.
 
 ## Fitting it to its pages
 

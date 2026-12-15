@@ -23,19 +23,25 @@ describe("fitting a pamphlet to its pages", () => {
   let checks: FitCheck[];
   let checked: string[];
   let pagesAsked: (number | null | undefined)[];
+  let printedAs: { brandLabel: string | null | undefined; themeCSS: string }[];
   let prompts: string[];
 
   beforeEach(async () => {
-    harness = createPluginHarness();
+    harness = createPluginHarness({ domain: "example.com" });
     checks = [];
     checked = [];
     pagesAsked = [];
+    printedAs = [];
     prompts = [];
     await harness.installPlugin(
       pamphletPlugin({
-        checkFit: async (pamphlet) => {
+        checkFit: async (pamphlet, page) => {
           checked.push(pamphlet.body);
           pagesAsked.push(pamphlet.pages);
+          printedAs.push({
+            brandLabel: pamphlet.brandLabel,
+            themeCSS: page.themeCSS,
+          });
           return checks.shift() ?? { fits: true };
         },
       }),
@@ -100,6 +106,12 @@ describe("fitting a pamphlet to its pages", () => {
     expect(prompts).toEqual([]);
     expect(pagesAsked).toEqual([null]);
     expect(await stored()).toMatchObject({ content: text, status: "ready" });
+  });
+
+  it("lays the text out as it prints, in the brain's theme and under its brand", async () => {
+    await fit();
+
+    expect(printedAs).toEqual([{ brandLabel: "example.com", themeCSS: "" }]);
   });
 
   it("fits the text to the page count it is given, and keeps it", async () => {

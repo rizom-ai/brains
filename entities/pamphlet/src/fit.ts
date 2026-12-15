@@ -3,6 +3,10 @@ import type {
   EntityGenerationDeclaration,
   EntityGenerationResult,
 } from "@brains/sdk/entities";
+import {
+  createMediaContentHelpers,
+  type MediaAttachmentContext,
+} from "@brains/media-page-composer";
 import { createTemplate } from "@brains/sdk/internal/presentation";
 import { slugify } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
@@ -43,8 +47,19 @@ export type FitCheck =
       readonly add: WordChange | null;
     };
 
+/** The page a pamphlet prints on: the brain's theme stylesheet. */
+export interface PamphletPage {
+  readonly themeCSS: string;
+}
+
 /** Lay a pamphlet out as it prints and report whether it fits. */
-export type CheckFit = (pamphlet: PamphletPrintableInput) => Promise<FitCheck>;
+export type CheckFit = (
+  pamphlet: PamphletPrintableInput,
+  page: PamphletPage,
+) => Promise<FitCheck>;
+
+/** The context the pamphlet's printable renders in, once it registered. */
+export type PrintingContext = () => MediaAttachmentContext | undefined;
 
 export const pamphletFitJobSchema: z.ZodObject<{
   title: z.ZodString;
@@ -111,21 +126,28 @@ function wordCount(text: string): number {
  */
 async function fitText(
   context: EntityGenerationContext<PamphletFitInput>,
-  checkFit: CheckFit,
+  fit: { checkFit: CheckFit; printing: PrintingContext },
   content: string,
   edits: number,
 ): Promise<
   { fitted: true; content: string } | { fitted: false; reason: string }
 > {
   const { input } = context;
-  const check = await checkFit({
-    title: input.title,
-    body: content,
-    subtitle: input.subtitle ?? null,
-    author: input.author ?? null,
-    date: input.date ?? null,
-    pages: input.pages ?? null,
-  });
+  const media = fit.printing();
+  const check = await fit.checkFit(
+    {
+      title: input.title,
+      body: content,
+      subtitle: input.subtitle ?? null,
+      author: input.author ?? null,
+      date: input.date ?? null,
+      pages: input.pages ?? null,
+      brandLabel: media
+        ? (createMediaContentHelpers(media).brandLabel ?? null)
+        : null,
+    },
+    { themeCSS: media?.themeCSS ?? "" },
+  );
   if (check.fits) return { fitted: true, content };
   const edit = smallerEdit(check);
   if (!edit || edits >= MAX_FIT_EDITS) {
@@ -145,7 +167,7 @@ async function fitText(
     },
     fittedTextSchema,
   );
-  return fitText(context, checkFit, edited.content, edits + 1);
+  return fitText(context, fit, edited.content, edits + 1);
 }
 
 /**
@@ -155,6 +177,7 @@ async function fitText(
  */
 export function pamphletGeneration(
   checkFit: CheckFit,
+  printing: PrintingContext,
 ): EntityGenerationDeclaration<
   typeof pamphletFitJobSchema,
   typeof pamphletMetadataSchema
@@ -165,7 +188,12 @@ export function pamphletGeneration(
       context,
     ): Promise<EntityGenerationResult<typeof pamphletMetadataSchema>> => {
       const { input } = context;
-      const result = await fitText(context, checkFit, input.content, 0);
+      const result = await fitText(
+        context,
+        { checkFit, printing },
+        input.content,
+        0,
+      );
       if (!result.fitted) return { success: false, error: result.reason };
       const slug = slugify(input.title);
       return {

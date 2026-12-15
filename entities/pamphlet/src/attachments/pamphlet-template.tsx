@@ -40,12 +40,12 @@ export const PAMPHLET_MAX_SCALE = 1.12;
 export const PAMPHLET_MIN_SCALE = 0.86;
 export const PAMPHLET_SCALE_STEP = 0.02;
 
-/** A pamphlet as A4 pages in the house style, filled exactly. */
+/** A pamphlet as A4 pages in the brain's theme, filled exactly. */
 export const pamphletPrintableTemplate: Template =
   createTemplate<PamphletPrintableData>({
     name: "printable",
     description:
-      "A pamphlet as an A4 PDF in the house style, its text filling exactly its pages",
+      "A pamphlet as an A4 PDF in the brain's theme, its text filling exactly its pages",
     schema: pamphletPrintableSchema,
     requiredPermission: "public",
     layout: { formats: { pdf: PamphletPrintable } },
@@ -65,22 +65,33 @@ function docLabel(author: string | null, date: string | null): string {
   return [author, month].filter(Boolean).join(" · ");
 }
 
+/**
+ * The house style's layout in the brain's own theme: every color and face
+ * is a role the theme defines (docs/theming-guide.md), with plain fallbacks,
+ * and the theme's stylesheet brings the fonts. A Rizom brain prints in the
+ * Rizom brand, any other brain in its own.
+ */
 const PAMPHLET_CSS = `
-@import url("https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,600&family=Barlow:ital,wght@0,400;0,500;1,400&family=JetBrains+Mono:wght@400&display=swap");
 @page { size: A4; margin: 0; }
-html, body { margin: 0; padding: 0; background: #f6ecdf; }
+html, body { margin: 0; padding: 0; }
 .pamphlet {
-  --ink: #22203f;
-  --body: #4a4660;
-  --muted: #8a8496;
-  --rust: #b8410c;
-  --gold: #d6a346;
-  --card: rgba(255, 255, 255, 0.55);
-  --card-line: #e7dccd;
-  --rule: rgba(34, 32, 63, 0.18);
+  --pamphlet-bg: var(--color-bg, #faf8f3);
+  --pamphlet-card: var(--color-bg-card, #ffffff);
+  --pamphlet-text: var(--color-text, #2b2b2e);
+  --pamphlet-heading: var(--color-heading, var(--pamphlet-text));
+  --pamphlet-muted: var(--color-text-muted, #6b6b70);
+  --pamphlet-accent: var(--color-accent-text, var(--color-accent, #b52f16));
+  --pamphlet-rule: var(--color-rule, rgba(0, 0, 0, 0.16));
+  --pamphlet-border: var(--color-border, var(--pamphlet-rule));
+  --pamphlet-dark: var(--color-bg-dark, #20231f);
+  --pamphlet-on-dark: var(--color-text-on-dark, #f5f3eb);
+  --pamphlet-accent-on-dark: var(--color-accent-bright, #ff896d);
+  --pamphlet-display: var(--font-display, var(--font-heading, Georgia, serif));
+  --pamphlet-body: var(--font-body, var(--font-sans, system-ui, sans-serif));
+  --pamphlet-label: var(--font-label, var(--font-mono, ui-monospace, monospace));
   --pamphlet-scale: 1;
-  color: var(--body);
-  font-family: "Barlow", system-ui, sans-serif;
+  color: var(--pamphlet-text);
+  font-family: var(--pamphlet-body);
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
@@ -96,9 +107,7 @@ html, body { margin: 0; padding: 0; background: #f6ecdf; }
   flex-direction: column;
   overflow: hidden;
   break-after: page;
-  background:
-    radial-gradient(ellipse 70% 45% at 92% 0%, rgba(240, 196, 170, 0.45), transparent 70%),
-    linear-gradient(180deg, #f9f1e7 0%, #f5eadb 60%, #f3e5d2 100%);
+  background: var(--pamphlet-bg);
 }
 .pamphlet-page:last-of-type { break-after: auto; }
 .pamphlet-frame { flex: 1 1 auto; min-height: 0; overflow: hidden; }
@@ -108,41 +117,39 @@ html, body { margin: 0; padding: 0; background: #f6ecdf; }
 .pamphlet-head { margin-bottom: 1.1em; }
 .pamphlet-masthead { display: flex; justify-content: space-between; align-items: baseline; }
 .pamphlet-wordmark {
-  font: 600 1.6em/1 "Fraunces", Georgia, serif;
-  font-variation-settings: "opsz" 144;
+  font: 600 1.5em/1 var(--pamphlet-display);
   letter-spacing: -0.02em;
-  color: var(--ink);
+  color: var(--pamphlet-heading);
 }
 .pamphlet-doclabel, .pamphlet-label, .pamphlet-num, .pamphlet-by, .pamphlet-foot {
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--pamphlet-label);
   font-weight: 400;
-  letter-spacing: 0.42em;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
 }
-.pamphlet-doclabel { font-size: 0.66em; color: var(--rust); }
+.pamphlet-doclabel { font-size: 0.7em; color: var(--pamphlet-accent); }
 .pamphlet-title {
   margin: 0.3em 0 0;
-  font: 600 3.2em/1 "Fraunces", Georgia, serif;
-  font-variation-settings: "opsz" 144;
-  letter-spacing: -0.02em;
-  color: var(--ink);
+  font: 600 3.2em/1 var(--pamphlet-display);
+  letter-spacing: -0.023em;
+  color: var(--pamphlet-heading);
 }
 .pamphlet-head .pamphlet-sub {
-  margin: 0.1em 0 0;
-  font: italic 400 1.3em/1.2 "Fraunces", Georgia, serif;
-  color: var(--rust);
+  margin: 0.15em 0 0;
+  font: 500 1.3em/1.2 var(--pamphlet-display);
+  color: var(--pamphlet-accent);
 }
 
 .pamphlet-block { margin: 0 0 0.95em; }
-.pamphlet-label { margin-bottom: 0.7em; font-size: 0.66em; line-height: 1.4; color: var(--rust); }
-.pamphlet-flow p { margin: 0; font-size: 0.88em; line-height: 1.45; }
+.pamphlet-label { margin-bottom: 0.7em; font-size: 0.7em; line-height: 1.4; color: var(--pamphlet-accent); }
+.pamphlet-flow p { margin: 0; font-size: 0.9em; line-height: 1.5; }
 .pamphlet-flow p + p { margin-top: 0.65em; }
-.pamphlet-flow p.pamphlet-lede { font-size: 1.02em; color: var(--ink); }
+.pamphlet-flow p.pamphlet-lede { font-size: 1.04em; color: var(--pamphlet-heading); }
 .pamphlet-flow ul, .pamphlet-flow ol { margin: 0.4em 0 0; padding-left: 1.3em; }
-.pamphlet-flow li { font-size: 0.88em; line-height: 1.45; }
-.pamphlet-flow li::marker { color: var(--rust); }
-.pamphlet-flow strong { font-weight: 500; color: var(--ink); }
-.pamphlet-flow a { color: inherit; text-decoration: none; }
+.pamphlet-flow li { font-size: 0.9em; line-height: 1.5; }
+.pamphlet-flow li::marker { color: var(--pamphlet-accent); }
+.pamphlet-flow strong { font-weight: 600; color: var(--pamphlet-heading); }
+.pamphlet-flow a { color: inherit; text-decoration: underline; }
 .pamphlet-flow img { display: block; max-width: 100%; margin: 0.6em 0; }
 
 .pamphlet-cards {
@@ -153,76 +160,80 @@ html, body { margin: 0; padding: 0; background: #f6ecdf; }
 .pamphlet-block > p + .pamphlet-cards { margin-top: 0.8em; }
 .pamphlet-card {
   padding: 0.75em 0.95em 0.85em;
-  background: var(--card);
-  border: 1px solid var(--card-line);
-  border-radius: 1.6mm;
+  background: var(--pamphlet-card);
+  border: 1px solid var(--pamphlet-border);
+  border-radius: 3px;
 }
-.pamphlet-num { margin-bottom: 0.8em; font-size: 0.66em; line-height: 1; color: var(--gold); }
+.pamphlet-num { margin-bottom: 0.8em; font-size: 0.7em; line-height: 1; color: var(--pamphlet-accent); }
 .pamphlet-card-title {
   margin-bottom: 0.35em;
-  font: 600 1.24em/1.2 "Fraunces", Georgia, serif;
-  color: var(--ink);
+  font: 600 1.2em/1.2 var(--pamphlet-display);
+  letter-spacing: -0.01em;
+  color: var(--pamphlet-heading);
 }
-.pamphlet-card p, .pamphlet-card li { font-size: 0.83em; line-height: 1.4; }
+.pamphlet-card p, .pamphlet-card li { font-size: 0.84em; line-height: 1.45; }
 .pamphlet-card p + p { margin-top: 0.5em; }
 .pamphlet-columns { gap: 1.6em; }
 .pamphlet-columns .pamphlet-card { padding: 0; background: none; border: 0; border-radius: 0; }
 .pamphlet-columns .pamphlet-card-title {
   margin-bottom: 0.7em;
-  font: 400 0.66em/1.4 "JetBrains Mono", monospace;
-  letter-spacing: 0.42em;
+  font: 400 0.7em/1.4 var(--pamphlet-label);
+  letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--rust);
+  color: var(--pamphlet-accent);
 }
-.pamphlet-columns .pamphlet-card p { font-size: 0.86em; line-height: 1.45; color: var(--ink); }
+.pamphlet-columns .pamphlet-card p { font-size: 0.88em; line-height: 1.5; }
 
 .pamphlet-flow p.pamphlet-statement {
   margin: 0.3em 0 1em;
-  font: italic 400 1.24em/1.35 "Fraunces", Georgia, serif;
-  color: var(--ink);
+  font: 500 1.24em/1.3 var(--pamphlet-display);
+  letter-spacing: -0.01em;
+  color: var(--pamphlet-heading);
 }
 .pamphlet-statement em { font-style: inherit; }
-.pamphlet-statement strong { font-weight: inherit; color: var(--rust); }
+.pamphlet-statement strong { font-weight: inherit; color: var(--pamphlet-accent); }
 
 .pamphlet-night {
   padding: 1.25em 1.7em 1.35em;
-  background: linear-gradient(135deg, #171a2e 0%, #1d2543 100%);
-  border-radius: 1.6mm;
-  color: #e4e1ec;
+  background: var(--pamphlet-dark);
+  border-radius: 3px;
+  color: var(--pamphlet-on-dark);
 }
-.pamphlet-night .pamphlet-label, .pamphlet-night .pamphlet-num { color: var(--gold); }
+.pamphlet-night .pamphlet-label, .pamphlet-night .pamphlet-num { color: var(--pamphlet-accent-on-dark); }
 .pamphlet-night p { font-size: 0.96em; line-height: 1.5; }
-.pamphlet-night strong { color: #fbf8ff; }
+.pamphlet-night strong, .pamphlet-night .pamphlet-card-title { color: var(--pamphlet-on-dark); }
 .pamphlet-night .pamphlet-card {
   padding: 0 0 0 0.85em;
   background: none;
   border: 0;
-  border-left: 1px solid rgba(255, 255, 255, 0.16);
+  border-left: 1px solid color-mix(in srgb, var(--pamphlet-on-dark) 22%, transparent);
   border-radius: 0;
 }
-.pamphlet-night .pamphlet-card-title { font-size: 0.98em; color: #fbf8ff; }
-.pamphlet-night .pamphlet-card p { font-size: 0.82em; color: #bdb8c9; }
+.pamphlet-night .pamphlet-card-title { font-size: 1em; }
+.pamphlet-night .pamphlet-card p {
+  font-size: 0.84em;
+  color: color-mix(in srgb, var(--pamphlet-on-dark) 78%, var(--pamphlet-dark));
+}
 
-.pamphlet-quote { margin: 0.95em 0 0; padding-left: 1.1em; border-left: 2px solid var(--rust); }
+.pamphlet-quote { margin: 0.95em 0 0; padding-left: 1.1em; border-left: 2px solid var(--pamphlet-accent); }
 .pamphlet-block > .pamphlet-quote:first-child, .pamphlet-label + .pamphlet-quote { margin-top: 0; }
 .pamphlet-quote p {
-  font: italic 400 1.04em/1.42 "Fraunces", Georgia, serif;
-  color: var(--ink);
+  font: 500 1.04em/1.42 var(--pamphlet-display);
+  color: var(--pamphlet-heading);
 }
 .pamphlet-flow .pamphlet-quote p.pamphlet-by {
   margin-top: 0.7em;
-  font: 400 0.66em/1.4 "JetBrains Mono", monospace;
-  letter-spacing: 0.32em;
+  font: 400 0.7em/1.4 var(--pamphlet-label);
+  letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--rust);
+  color: var(--pamphlet-accent);
 }
 
 .pamphlet-ptitle {
   margin: 0 0 0.5em;
-  font: 600 2em/1 "Fraunces", Georgia, serif;
-  font-variation-settings: "opsz" 144;
-  letter-spacing: -0.02em;
-  color: var(--ink);
+  font: 600 2em/1 var(--pamphlet-display);
+  letter-spacing: -0.023em;
+  color: var(--pamphlet-heading);
 }
 
 .pamphlet-foot {
@@ -230,11 +241,10 @@ html, body { margin: 0; padding: 0; background: #f6ecdf; }
   justify-content: space-between;
   margin-top: 3mm;
   padding-top: 3.2mm;
-  border-top: 1px solid var(--rule);
-  font-size: 6.6pt;
+  border-top: 1px solid var(--pamphlet-rule);
+  font-size: 6.8pt;
   line-height: 1.4;
-  letter-spacing: 0.32em;
-  color: var(--muted);
+  color: var(--pamphlet-muted);
 }
 `;
 

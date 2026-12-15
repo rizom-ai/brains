@@ -7,7 +7,11 @@ import {
   pamphletPrintableSchema,
   type PamphletPrintableInput,
 } from "./attachments/pamphlet-template";
-import { fitRefusalDetailsSchema, type FitCheck } from "./fit";
+import {
+  fitRefusalDetailsSchema,
+  type FitCheck,
+  type PamphletPage,
+} from "./fit";
 
 /** The pamphlet's printable page, as the renderer serves it. */
 const pamphletView: ViewTemplate = {
@@ -26,6 +30,7 @@ const pamphletView: ViewTemplate = {
  */
 export async function checkPamphletFit(
   pamphlet: PamphletPrintableInput,
+  page: PamphletPage,
 ): Promise<FitCheck> {
   try {
     await renderPrintablePdf({
@@ -33,7 +38,8 @@ export async function checkPamphletFit(
       template: pamphletView,
       content: pamphlet,
       title: pamphlet.title,
-      themeCSS: "",
+      themeMode: "light",
+      themeCSS: page.themeCSS,
       tmpPrefix: "brain-pamphlet-fit-",
     });
     return { fits: true };
