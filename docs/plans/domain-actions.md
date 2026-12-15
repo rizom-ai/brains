@@ -289,12 +289,16 @@ title lookup did not survive, since the lifecycle check reads the entry by id.
 
 One phase each, in this order: `public-spend`, `admin` (people, invitations, audit,
 peers), `matrix-server`, `linkedin-import`, `linkedin-publishing`, `paperstage`,
-`web-chat` guest monitor, conversation memory. Each declares which of its actions the
+`web-chat` guest monitor, conversation memory, Paperstage's drawn pieces. Each declares which of its actions the
 agent gets; the rest stay workspace actions.
 
 As built, conversation memory: the Memory page has no actions, so it became the read
 `conversation-memory_list`, with the page's filters, search and opened entry. The agent's
 read does not count as a visit, so it leaves what is New in Studio as it was.
+
+As built, drawn pieces: the list is the read `paperstage-drawn-pieces_list`, and
+`add-to-shelf` (asks first), `hide` and `show` are on `paperstage-drawn-pieces_act`. A
+shelf edit records the agent's conversation as where it came from.
 
 As built, public-spend: the budget is the read `public-spend_status` and the action
 `set-budget` on `public-spend_act`, Admin only, asking first with the same summary as
