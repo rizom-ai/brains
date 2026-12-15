@@ -15,8 +15,10 @@ it builds.
 
 ## What it registers
 
-- **Tool:** `site-builder_build-site` (admin, CLI `build`) requests a
-  debounced build of the preview or production site.
+- **Actions:** `build-preview` (Trusted, offered when the brain has a
+  preview) and `build-production` (Admin, asks first), on the agent's
+  `site-builder_act` tool and as Studio's **Build preview** and **Build
+  production**. Each requests a debounced build.
 - **Job:** `site-builder:site-build`, one build at a time with a 30-minute
   deadline. It renders every route with the brain's layouts and templates,
   records the outcome in its build status, and writes the output the HTTP

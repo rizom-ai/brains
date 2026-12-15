@@ -93,7 +93,7 @@ export class RebuildManager {
 
   /**
    * Request a site rebuild through the shared debounce.
-   * Both auto-rebuild (entity events) and the build-site tool use this.
+   * Auto-rebuild (entity events) and the build actions use this.
    */
   requestBuild(environment?: "preview" | "production"): void {
     if (this.disposed) return;

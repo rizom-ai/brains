@@ -288,64 +288,6 @@ describe("handleCLI", () => {
     expect(io.logged).toEqual(["listed"]);
   });
 
-  it("turns --preview into the preview environment of a --cli-command", async () => {
-    const handler = mock(
-      async (_input: unknown, _context: unknown): Promise<ToolResponse> => ({
-        success: true,
-        message: "built",
-      }),
-    );
-    const app = App.create(
-      testConfig,
-      createMockShell([
-        {
-          name: "site-builder_build-site",
-          handler,
-          cli: { name: "build" },
-          inputSchema: { environment: z.enum(["preview", "production"]) },
-        },
-      ]),
-    );
-    spyOn(app, "initialize").mockResolvedValue(undefined);
-    const io = fakeIo(
-      ["--cli-command", "build", "--cli-flags", '{"preview":true}'],
-      { create: mock(() => app) },
-    );
-
-    const code = await exitCodeOf(handleCLI(testConfig, undefined, io));
-
-    expect(code).toBe(0);
-    expect(handler.mock.calls[0]?.[0]).toEqual({ environment: "preview" });
-  });
-
-  it("rejects --preview for a --cli-command without an environment", async () => {
-    const handler = mock(
-      async (_input: unknown, _context: unknown): Promise<ToolResponse> => ({
-        success: true,
-        message: "listed",
-      }),
-    );
-    const app = App.create(
-      testConfig,
-      createMockShell([
-        { name: "probe", handler, cli: { name: "probe" }, inputSchema: {} },
-      ]),
-    );
-    spyOn(app, "initialize").mockResolvedValue(undefined);
-    const io = fakeIo(
-      ["--cli-command", "probe", "--cli-flags", '{"preview":true}'],
-      { create: mock(() => app) },
-    );
-
-    const code = await exitCodeOf(handleCLI(testConfig, undefined, io));
-
-    expect(code).toBe(1);
-    expect(io.errored.join("\n")).toContain(
-      "Unknown flag --preview for `brain probe`",
-    );
-    expect(handler).not.toHaveBeenCalled();
-  });
-
   /** Run `--cli-command build` against a build tool with an environment. */
   async function runBuild(cliFlags: Record<string, unknown>): Promise<{
     code: number | null;

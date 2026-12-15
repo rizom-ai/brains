@@ -272,6 +272,11 @@ status and history are the reads `directory-sync_status` and `directory-sync_his
 history only with git configured. The tool's routing guidance moved to the plugin's
 instructions and the declarations' descriptions.
 
+As built, site-builder: `site-builder_build-site` and `brain build` are gone, with the
+CLI's `--preview` flag, which only `brain build` used. `build-preview` (Trusted, offered
+only with a preview) and `build-production` (Admin, asks first) are declared actions on
+`site-builder_act`, the same two Studio buttons run.
+
 ### Phase 8 onward: the remaining workspaces
 
 One phase each, in this order: `public-spend`, `admin` (people, invitations, audit,

@@ -115,25 +115,24 @@ describe("the site-builder package's registered surface", () => {
     });
   });
 
-  it("registers its build tool and its three resources", async () => {
+  it("registers its build actions and its three resources", async () => {
     const { capabilities } = await installed();
     expect(
       capabilities.tools.map((tool) => ({
         name: tool.name,
         visibility: tool.visibility,
-        sideEffects: tool.sideEffects,
         cli: tool.cli,
-        input: Object.keys(tool.inputSchema),
       })),
     ).toEqual([
-      {
-        name: "site-builder_build-site",
-        visibility: "admin",
-        sideEffects: "external",
-        cli: { name: "build" },
-        input: ["environment"],
-      },
+      { name: "site-builder_act", visibility: "trusted", cli: undefined },
     ]);
+    const action = capabilities.tools[0]?.inputSchema["action"];
+    if (!action) throw new Error("site-builder_act names no actions");
+    expect(
+      ["build-preview", "build-production", "build-site"].map(
+        (name) => z.safeParse(action, name).success,
+      ),
+    ).toEqual([true, true, false]);
     expect(
       capabilities.resources.map(({ uri, name, description, mimeType }) => ({
         uri,
@@ -275,17 +274,24 @@ describe("the site-builder package's registered surface", () => {
     const tool = capabilities.tools[0];
     expect(
       await tool?.handler(
-        { environment: "preview" },
+        { action: "build-preview", items: [{}] },
         {
-          interfaceType: "cli",
+          interfaceType: "mcp",
           actor: { kind: "user", userId: "operator" },
           userPermissionLevel: "admin",
         },
       ),
-    ).toEqual({
+    ).toMatchObject({
       success: true,
-      message: "Site build requested for preview (debounced)",
-      data: {},
+      data: {
+        done: 1,
+        results: [
+          {
+            status: "done",
+            output: { accepted: true, environment: "preview" },
+          },
+        ],
+      },
     });
     await waitUntil(
       async () => Boolean(await shell.getJobQueueService().getStatus("job-1")),

@@ -23,8 +23,10 @@ turns:
 
 successCriteria:
   expectedTools:
-    - toolName: site-builder_build-site
+    - toolName: site-builder_act
       shouldBeCalled: true
+      argsContain:
+        action: build-preview
   responseNotContains:
     - "blog"
     - "newsletter"

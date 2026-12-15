@@ -21,7 +21,7 @@ remove:
   - newsletter
   - stock-photo
 
-# Local test app: Admin tools (build-site etc.) available over MCP
+# Local test app: Admin tools (site builds etc.) available over MCP
 # http transport.
 permissions:
   rules:
