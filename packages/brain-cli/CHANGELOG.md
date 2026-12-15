@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1024
+
+### Patch Changes
+
+- [#1491](https://github.com/rizom-ai/brains/pull/1491) [`9b9302f`](https://github.com/rizom-ai/brains/commit/9b9302f552afc2f80387ec3e162d425e4d287b54) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Manage AI providers only in Studio’s Models workspace and search models across connected providers. New web scaffolds discover supported model families from provider catalogs. Existing exact `ownerModels` lists remain restrictive unless the operator opts into discovery.
+
+- [#1490](https://github.com/rizom-ai/brains/pull/1490) [`e630b34`](https://github.com/rizom-ai/brains/commit/e630b34e81123bca800efdc2ba8f1e6fd4127995) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A completed assistant turn now records which tools it called, in order, and whether each answered, with a refused or failed call's error code, beside what its reads retrieved. Arguments and results are never recorded.
+
 ## 0.2.0-alpha.1023
 
 ### Patch Changes

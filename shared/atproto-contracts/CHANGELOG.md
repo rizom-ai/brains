@@ -1,5 +1,14 @@
 # @brains/atproto-contracts
 
+## 0.2.0-alpha.1024
+
+### Patch Changes
+
+- Updated dependencies [[`9b9302f`](https://github.com/rizom-ai/brains/commit/9b9302f552afc2f80387ec3e162d425e4d287b54)]:
+  - @brains/contracts@0.2.0-alpha.1024
+  - @brains/entity-service@0.2.0-alpha.1024
+  - @brains/utils@0.2.0-alpha.1024
+
 ## 0.2.0-alpha.1023
 
 ### Patch Changes

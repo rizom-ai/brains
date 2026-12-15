@@ -1,5 +1,24 @@
 # @brains/core
 
+## 0.2.0-alpha.1024
+
+### Patch Changes
+
+- [#1491](https://github.com/rizom-ai/brains/pull/1491) [`9b9302f`](https://github.com/rizom-ai/brains/commit/9b9302f552afc2f80387ec3e162d425e4d287b54) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Manage AI providers only in Studio’s Models workspace and search models across connected providers. New web scaffolds discover supported model families from provider catalogs. Existing exact `ownerModels` lists remain restrictive unless the operator opts into discovery.
+- Updated dependencies [[`9b9302f`](https://github.com/rizom-ai/brains/commit/9b9302f552afc2f80387ec3e162d425e4d287b54)]:
+  - @brains/contracts@0.2.0-alpha.1024
+  - @brains/atproto-contracts@0.2.0-alpha.1024
+  - @brains/operation-context@0.2.0-alpha.1024
+  - @brains/site-composition@0.2.0-alpha.1024
+  - @brains/http-host@0.2.0-alpha.1024
+  - @brains/plugins@0.2.0-alpha.1024
+  - @brains/templates@0.2.0-alpha.1024
+  - @brains/image@0.2.0-alpha.1024
+  - @brains/recurring-checks@0.2.0-alpha.1024
+  - @brains/utils@0.2.0-alpha.1024
+  - @brains/runtime-state@0.2.0-alpha.1024
+  - @brains/scheduler@0.2.0-alpha.1024
+
 ## 0.2.0-alpha.1023
 
 ### Patch Changes
