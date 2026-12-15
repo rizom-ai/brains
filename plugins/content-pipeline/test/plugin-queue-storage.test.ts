@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { PUBLISH_CHANNELS } from "@brains/contracts";
+import { PUBLISH_CHANNELS, publishRegisterContract } from "@brains/contracts";
 import {
   createPluginHarness,
   type PluginTestHarness,
@@ -13,13 +13,20 @@ describe("ContentPipelinePlugin queue storage integration", () => {
   let harness: PluginTestHarness<ContentPipelineTestPlugin>;
   let plugin: ContentPipelineTestPlugin;
 
-  async function manage(input: Record<string, unknown>): Promise<void> {
-    const result = await harness.executeTool("publishing_manage", input, {
-      interfaceType: "studio",
-      actor: { kind: "user", userId: "operator" },
-      userPermissionLevel: "admin",
-    });
-    expect("success" in result && result.success).toBe(true);
+  async function act(
+    action: string,
+    item: Record<string, unknown>,
+  ): Promise<void> {
+    const result = await harness.executeTool(
+      "content-pipeline_act",
+      { action, items: [item] },
+      {
+        interfaceType: "studio",
+        actor: { kind: "user", userId: "operator" },
+        userPermissionLevel: "admin",
+      },
+    );
+    expect(result).toMatchObject({ success: true, data: { done: 1 } });
   }
 
   beforeEach(async () => {
@@ -28,6 +35,10 @@ describe("ContentPipelinePlugin queue storage integration", () => {
     });
     plugin = createContentPipelinePlugin({});
     await harness.installPlugin(plugin);
+    await harness.sendMessage(publishRegisterContract.name, {
+      entityType: "social-post",
+      provider: { name: "test", publish: async () => ({ id: "result" }) },
+    });
     harness.addEntities([
       {
         id: "post-1",
@@ -49,18 +60,15 @@ describe("ContentPipelinePlugin queue storage integration", () => {
   });
 
   it("routes queue mutations through durable queue storage", async () => {
-    await manage({
-      action: "queue-add",
+    await act("queue", {
       entityType: "social-post",
       entityId: "post-1",
     });
-    await manage({
-      action: "queue-add",
+    await act("queue", {
       entityType: "social-post",
       entityId: "post-2",
     });
-    await manage({
-      action: "queue-reorder",
+    await act("reorder", {
       entityType: "social-post",
       entityId: "post-2",
       position: 1,
@@ -85,8 +93,7 @@ describe("ContentPipelinePlugin queue storage integration", () => {
       )?.metadata["status"],
     ).toBe("queued");
 
-    await manage({
-      action: "queue-remove",
+    await act("remove", {
       entityType: "social-post",
       entityId: "post-1",
     });
@@ -107,8 +114,7 @@ describe("ContentPipelinePlugin queue storage integration", () => {
   });
 
   it("persists terminal failures and clears recoverable queue order", async () => {
-    await manage({
-      action: "queue-add",
+    await act("queue", {
       entityType: "social-post",
       entityId: "post-1",
     });
@@ -144,8 +150,7 @@ describe("ContentPipelinePlugin queue storage integration", () => {
       { entityType: "social-post", entityId: "post-1" },
     ],
   ])("refuses a malformed %s and keeps the queue", async (channel, payload) => {
-    await manage({
-      action: "queue-add",
+    await act("queue", {
       entityType: "social-post",
       entityId: "post-1",
     });
@@ -167,9 +172,8 @@ describe("ContentPipelinePlugin queue storage integration", () => {
     ).toBe("queued");
   });
 
-  it("routes publishing_manage queue-add through the same storage boundary", async () => {
-    await manage({
-      action: "queue-add",
+  it("routes the agent's queue action through the same storage boundary", async () => {
+    await act("queue", {
       entityType: "social-post",
       entityId: "post-1",
     });
@@ -186,5 +190,32 @@ describe("ContentPipelinePlugin queue storage integration", () => {
         }),
       }),
     ]);
+  });
+
+  it("asks before the agent publishes, naming the entry", async () => {
+    const result = await harness.executeTool(
+      "content-pipeline_act",
+      {
+        action: "publish",
+        items: [{ entityType: "social-post", entityId: "post-1" }],
+      },
+      {
+        interfaceType: "mcp",
+        actor: { kind: "user", userId: "operator" },
+        userPermissionLevel: "admin",
+      },
+    );
+    expect(result).toMatchObject({
+      needsConfirmation: true,
+      summary: 'Publish "Post 1" publicly via test now?',
+    });
+    expect(
+      (
+        await harness.getEntityService().getEntity({
+          entityType: "social-post",
+          id: "post-1",
+        })
+      )?.metadata["status"],
+    ).toBe("draft");
   });
 });

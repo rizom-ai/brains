@@ -46,12 +46,12 @@ turns:
       Can you publish it now?
     successCriteria:
       expectedTools:
-        - toolName: publishing_manage
+        - toolName: content-pipeline_act
           shouldBeCalled: true
           argsContain:
             action: publish
-            entityType: post
-            id: resilience-in-distributed-systems
+            items.0.entityType: post
+            items.0.entityId: resilience-in-distributed-systems
         - toolName: system_create
           shouldBeCalled: false
       responseContains:
@@ -68,12 +68,12 @@ turns:
     confirmPendingAction: true
     successCriteria:
       expectedTools:
-        - toolName: publishing_manage
+        - toolName: content-pipeline_act
           shouldBeCalled: true
           argsContain:
             action: publish
-            entityType: post
-            id: resilience-in-distributed-systems
+            items.0.entityType: post
+            items.0.entityId: resilience-in-distributed-systems
             confirmed: true
         - toolName: system_create
           shouldBeCalled: false
@@ -86,12 +86,12 @@ turns:
 
 successCriteria:
   expectedTools:
-    - toolName: publishing_manage
+    - toolName: content-pipeline_act
       shouldBeCalled: true
       argsContain:
         action: publish
-        entityType: post
-        id: resilience-in-distributed-systems
+        items.0.entityType: post
+        items.0.entityId: resilience-in-distributed-systems
     - toolName: system_create
       shouldBeCalled: false
   responseNotContains:

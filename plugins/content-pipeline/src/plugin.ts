@@ -4,13 +4,11 @@ import {
 } from "@brains/sdk/services";
 import {
   serviceRuntime,
-  withTools,
   withWebRoutes,
   type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
 import { ownerSchedule } from "./owner-schedule";
 import { QueueManager } from "./queue-manager";
-import { createPublishingManageTool } from "./tools";
 import { ProviderRegistry } from "./provider-registry";
 import { RetryTracker } from "./retry-tracker";
 import { PublicationQueueService } from "./publication-queue-service";
@@ -25,7 +23,19 @@ import {
 import { subscribeToMessages } from "./lib/message-handlers";
 import { createScheduler } from "./lib/create-scheduler";
 import { registerDashboardWidget } from "./lib/dashboard-widget";
-import { registerStudioWorkspace } from "./lib/studio-workspace";
+import {
+  createPublishingHandlers,
+  publishingList,
+  publishingPublish,
+  publishingQueue,
+  publishingRemove,
+  publishingReorder,
+  publishingRetry,
+  publishingSchedule,
+  publishingUnschedule,
+  registerStudioWorkspace,
+  type PublishingHandlers,
+} from "./lib/studio-workspace";
 import type { PipelineContext } from "./lib/pipeline-context";
 
 /** The services the package builds when it sets up, as one unit. */
@@ -40,6 +50,8 @@ export interface ContentPipelineServices {
   readonly publishAssetPreflight: PublishAssetPreflight;
   readonly scheduler: ContentScheduler;
   readonly scheduling?: ReturnType<typeof ownerSchedule>;
+  /** What Studio's Publishing and the agent's act tool run. */
+  readonly publishing: PublishingHandlers;
 }
 
 export interface ContentPipelineDeps {
@@ -113,8 +125,17 @@ function setUpContentPipeline(
   const scheduling = config.ownerSchedule
     ? ownerSchedule(runtime, scheduler)
     : undefined;
+  const publishingDeps = {
+    providerRegistry,
+    queueManager,
+    publicationQueueService,
+    retryTracker,
+    publishExecutor,
+  };
+  const publishing = createPublishingHandlers(context, publishingDeps);
   const services: ContentPipelineServices = {
     ...(scheduling ? { scheduling } : {}),
+    publishing,
     context,
     queueManager,
     publicationQueueService,
@@ -144,13 +165,12 @@ function setUpContentPipeline(
     await publicationQueueService.reconcile(
       providerRegistry.getRegisteredTypes(),
     );
-    await registerStudioWorkspace(runtime.studio, context, {
-      providerRegistry,
-      queueManager,
-      publicationQueueService,
-      retryTracker,
-      publishExecutor,
-    });
+    await registerStudioWorkspace(
+      runtime.studio,
+      context,
+      publishingDeps,
+      publishing,
+    );
     if (scheduling)
       await scheduling
         .start()
@@ -180,31 +200,57 @@ function setUpContentPipeline(
 export function createContentPipelinePackage(
   deps: ContentPipelineDeps = {},
 ): ServicePackageDefinition<typeof contentPipelineConfigSchema> {
-  const service = defineServicePlugin({
-    id: "content-pipeline",
-    config: contentPipelineConfigSchema,
-    setup: (context): ContentPipelineServices => {
-      const services = setUpContentPipeline(
-        serviceRuntime(context),
-        context.config,
-        context.lifecycle.onCleanup,
-      );
-      deps.onSetup?.(services);
-      return services;
+  const service = defineServicePlugin(
+    {
+      id: "content-pipeline",
+      config: contentPipelineConfigSchema,
+      setup: (context): ContentPipelineServices => {
+        const services = setUpContentPipeline(
+          serviceRuntime(context),
+          context.config,
+          context.lifecycle.onCleanup,
+        );
+        deps.onSetup?.(services);
+        return services;
+      },
     },
-  });
-  return withTools<typeof contentPipelineConfigSchema, ContentPipelineServices>(
-    withWebRoutes<typeof contentPipelineConfigSchema, ContentPipelineServices>(
-      service,
-      ({ state }) => state.scheduling?.routes() ?? [],
-    ),
-    ({ state }) => [
-      createPublishingManageTool(state.context, {
-        queueManager: state.queueManager,
-        publicationQueueService: state.publicationQueueService,
-        providerRegistry: state.providerRegistry,
-        publishExecutor: state.publishExecutor,
-      }),
-    ],
+    {
+      // The agent reads and works Publishing as Studio's buttons do.
+      operations: (context) => {
+        const { publishing } = context.state;
+        return [
+          publishingList.bind(context, ({ caller, input }) =>
+            publishing.list(caller, input),
+          ),
+          publishingQueue.bind(context, ({ caller, input }) =>
+            publishing.queue(caller, input),
+          ),
+          publishingRemove.bind(context, ({ caller, input }) =>
+            publishing.remove(caller, input),
+          ),
+          publishingRetry.bind(context, ({ caller, input }) =>
+            publishing.retry(caller, input),
+          ),
+          publishingReorder.bind(context, ({ caller, input }) =>
+            publishing.reorder(caller, input),
+          ),
+          publishingSchedule.bind(context, ({ caller, input }) =>
+            publishing.schedule(caller, input),
+          ),
+          publishingUnschedule.bind(context, ({ caller, input }) =>
+            publishing.unschedule(caller, input),
+          ),
+          publishingPublish.bind(
+            context,
+            ({ caller, input }) => publishing.publish(caller, input),
+            ({ caller, input }) => publishing.preparePublish(caller, input),
+          ),
+        ];
+      },
+    },
   );
+  return withWebRoutes<
+    typeof contentPipelineConfigSchema,
+    ContentPipelineServices
+  >(service, ({ state }) => state.scheduling?.routes() ?? []);
 }

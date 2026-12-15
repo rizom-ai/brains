@@ -150,7 +150,7 @@ Rules for tool authors:
 
 - Consolidated tools use a strict action discriminator with action-specific schemas, not a loose `{ action, args }` record. Action-level authorization and confirmation stay inside the union.
 - Tools are adapters: business logic stays in the owning service.
-- Confirmation fields (`confirmed`, `confirmationToken`, `contentHash`) are stripped from the model-visible schema; only an approved pending confirmation supplies them. Returned confirmation args are frozen. `publishing_manage` binds its token to the tool name, target entity, content hash, and a 15-minute expiry, so an edited entity or an expired token fails and needs a fresh confirmation.
+- Confirmation fields (`confirmed`, `confirmationToken`, `contentHash`) are stripped from the model-visible schema; only an approved pending confirmation supplies them. Returned confirmation args are frozen. An act tool's prepared confirmation is held to each item's revision, such as an entry's content hash: an item edited since the approval is skipped and needs a fresh confirmation.
 - The agent service declines pending approvals when the caller sends any message other than an approval, so a superseded approval cannot be replayed later.
 - A tool rename does not carry pending confirmations across it; they fail and request fresh approval.
 - CLI commands and supported direct-MCP capabilities are never removed silently.

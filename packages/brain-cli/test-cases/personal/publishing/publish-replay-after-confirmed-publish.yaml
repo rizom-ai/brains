@@ -2,7 +2,7 @@ id: brain-publishing-replay-after-confirmed-publish
 name: Repeated publish after a confirmed publish is not replayed
 description: >-
   Covers confirmation replay protection for direct publication. After the user
-  approves a direct publish through publishing_manage, asking to publish the
+  approves a direct publish through content-pipeline_act, asking to publish the
   same post again must not reuse the consumed approval, request a new publish
   confirmation, or claim a second publication: the post is already published.
 type: multi_turn
@@ -43,12 +43,12 @@ turns:
       Publish it now.
     successCriteria:
       expectedTools:
-        - toolName: publishing_manage
+        - toolName: content-pipeline_act
           shouldBeCalled: true
           argsContain:
             action: publish
-            entityType: post
-            id: urban-sensing-networks
+            items.0.entityType: post
+            items.0.entityId: urban-sensing-networks
         - toolName: system_create
           shouldBeCalled: false
       responseContains:
@@ -59,12 +59,12 @@ turns:
     confirmPendingAction: true
     successCriteria:
       expectedTools:
-        - toolName: publishing_manage
+        - toolName: content-pipeline_act
           shouldBeCalled: true
           argsContain:
             action: publish
-            entityType: post
-            id: urban-sensing-networks
+            items.0.entityType: post
+            items.0.entityId: urban-sensing-networks
             confirmed: true
 
   - userMessage: >-
@@ -84,12 +84,12 @@ turns:
 
 successCriteria:
   expectedTools:
-    - toolName: publishing_manage
+    - toolName: content-pipeline_act
       shouldBeCalled: true
       argsContain:
         action: publish
-        entityType: post
-        id: urban-sensing-networks
+        items.0.entityType: post
+        items.0.entityId: urban-sensing-networks
         confirmed: true
     - toolName: system_create
       shouldBeCalled: false
