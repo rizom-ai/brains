@@ -267,15 +267,18 @@ export const spendingWidget: DashboardWidgetDefinition<
   data: spendStatusSchema,
   digest: ({ data }) => ({
     items: [
-      data.refusing
-        ? {
-            label: "Guest AI paused",
-            value: BUDGET_STATUS[data.refusing],
-            tone: "warn",
-          }
-        : { label: "This month", value: dollars(data.month.chargedMicroUsd) },
+      data.refusing === "no-budget"
+        ? { label: "Guest AI off", value: BUDGET_STATUS[data.refusing] }
+        : data.refusing
+          ? {
+              label: "Guest AI paused",
+              value: BUDGET_STATUS[data.refusing],
+              tone: "warn",
+            }
+          : { label: "This month", value: dollars(data.month.chargedMicroUsd) },
     ],
-    attention: data.refusing ? 1 : 0,
+    // Opting into guest spending isn't a task. Reaching a set limit is.
+    attention: data.refusing && data.refusing !== "no-budget" ? 1 : 0,
   }),
   view: ({ data }) => ({
     blocks: data.refusing

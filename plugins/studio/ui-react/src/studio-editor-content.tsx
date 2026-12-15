@@ -111,7 +111,8 @@ export function StudioEditorProperties({
         layout.colophon,
         presentation === "form" && layout.fullWidthProperties,
         presentation === "form" && content.properties,
-        hidden && layout.colophonHidden,
+        presentation === "split" && !sheet && layout.desktopOnly,
+        hidden && (sheet ? layout.phoneOnly : layout.colophonHidden),
         sheet && layout.detailsSheet,
       )}
       aria-label={sheet ? "Details" : undefined}

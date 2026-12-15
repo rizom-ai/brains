@@ -8,7 +8,8 @@ type LayoutStyle =
   | "fields"
   | "manuscript"
   | "pipeline"
-  | "inspectorToggle"
+  | "desktopOnly"
+  | "phoneOnly"
   | "colophonHidden"
   | "detailsSheet"
   | "detailsToggle"
@@ -67,18 +68,6 @@ export const editorLayoutStyles: Record<LayoutStyle, stylex.StyleXStyles> =
       borderLeftWidth: 1,
       borderLeftStyle: "solid",
       borderLeftColor: "var(--console-rule-strong)",
-      // On a phone the panes decide whether Properties show.
-      display: {
-        default: null,
-        ":is([data-studio-editor][data-mobile-pane=write] > *)": {
-          default: null,
-          "@media (max-width: 640px)": "none",
-        },
-        ":is([data-studio-editor][data-mobile-pane=preview] > *)": {
-          default: null,
-          "@media (max-width: 640px)": "none",
-        },
-      },
       backgroundColor: "var(--console-card-soft)",
       padding: "26px 26px 60px",
       "@media (min-width: 641px) and (max-width: 900px)": {
@@ -140,12 +129,13 @@ export const editorLayoutStyles: Record<LayoutStyle, stylex.StyleXStyles> =
         display: "flex",
       },
     },
-    // An inspector put away beside a document; phones switch panes instead.
-    colophonHidden: {
-      display: { default: "none", "@media (max-width: 640px)": null },
+    // Desktop preference and phone sheet state are independent, even inside
+    // a new entry's destination grid.
+    colophonHidden: { display: "none" },
+    phoneOnly: {
+      display: { default: "none", "@media (max-width: 640px)": "block" },
     },
-    // Phones switch panes instead of putting the inspector away.
-    inspectorToggle: {
+    desktopOnly: {
       display: { default: null, "@media (max-width: 640px)": "none" },
     },
     pipeline: {

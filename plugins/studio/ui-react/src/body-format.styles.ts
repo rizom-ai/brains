@@ -40,6 +40,7 @@ export const formatStyles: Record<FormatStyle, stylex.StyleXStyles> =
         [PHONE]: "none",
       },
       flexWrap: { default: "wrap", [PHONE]: "nowrap" },
+      overflowX: { default: null, [PHONE]: "auto" },
       gap: 2,
       minWidth: 0,
       position: { default: "static", [PHONE]: "fixed" },
@@ -106,6 +107,7 @@ export const formatStyles: Record<FormatStyle, stylex.StyleXStyles> =
     wideOnly: { display: { default: "contents", [PHONE]: "none" } },
     phoneOnly: {
       display: { default: "none", [PHONE]: "flex" },
+      flexShrink: 0,
       alignItems: "center",
       marginLeft: "auto",
       gap: 2,

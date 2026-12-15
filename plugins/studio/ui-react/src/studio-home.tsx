@@ -233,9 +233,8 @@ function Composer(props: {
   );
   const save = useMutation({
     mutationFn: async (submitted: typeof draft) => {
-      const note = noteFromText(submitted.text.trim());
+      const note = noteFromText(submitted.text);
       if (!note) throw new Error("Write a few words to save a note.");
-      // A note is plain Markdown: its first heading is its title.
       const result = await api.createEntity({
         entityType: "note",
         idPath: [note.slug],
@@ -262,9 +261,6 @@ function Composer(props: {
     if (event.metaKey || event.ctrlKey) {
       event.preventDefault();
       ask();
-    } else if (event.shiftKey && trimmed && !save.isPending) {
-      event.preventDefault();
-      if (!event.repeat) save.mutate(draft);
     }
   };
   const prompt = props.canAsk
@@ -306,10 +302,9 @@ function Composer(props: {
           variant={trimmed ? "default" : "secondary"}
           size="sm"
           disabled={!trimmed || save.isPending}
-          aria-keyshortcuts="Shift+Enter"
           onClick={() => save.mutate(draft)}
         >
-          {save.isPending ? "Saving…" : "Save as note"}
+          {save.isPending ? "Saving…" : `Save ${visibility} note`}
         </Button>
         {props.canAsk && (
           <Button
@@ -324,9 +319,11 @@ function Composer(props: {
             Ask
           </Button>
         )}
-        <span className={cx(styles.composerHint)}>
-          Shift+Enter saves{props.canAsk && " · Ctrl/⌘+Enter opens Chat"}
-        </span>
+        {props.canAsk && (
+          <span className={cx(styles.composerHint)}>
+            Ctrl/⌘+Enter opens Chat
+          </span>
+        )}
       </div>
       {(saved ?? save.error) && (
         <p role="status" className={cx(styles.composerNote)}>
@@ -405,10 +402,14 @@ export function StudioHomeView(props: StudioHomeProps): ReactElement {
       <header className="studio-page-head">
         <p className={cx(styles.date)}>{homeDate(data.now)}</p>
         <h1 className={cx(styles.sentence)}>
-          {homeSentence({
-            needs: data.needsYou.length,
-            drafts: data.drafts.length,
-          })}
+          {data.needsYou.length === 0 &&
+          data.drafts.length === 0 &&
+          conversations.length === 0
+            ? "What would you like to remember?"
+            : homeSentence({
+                needs: data.needsYou.length,
+                drafts: data.drafts.length,
+              })}
         </h1>
       </header>
       <Composer
