@@ -1,10 +1,9 @@
 import {
   CONSOLE_CLIMATE_SCRIPT,
-  CONSOLE_FONTS_URL,
-  usesConsoleWebFonts,
   CONSOLE_THEME_CSS,
-  resolveConsoleThemeCSS,
 } from "@brains/console-theme";
+import { RIZOM_CONSOLE_CSS } from "@brains/brand-rizom/console";
+import { RIZOM_STUDIO_CSS } from "@brains/brand-rizom";
 import { operatorApplicationDocumentClasses } from "@brains/operator-view-react";
 import { escapeHtml } from "@brains/utils/string-utils";
 
@@ -28,7 +27,7 @@ export interface EditorShellOptions {
   dashboardHref: string;
   /** Active brain identity shown in Studio's wordmark. */
   brandName: string;
-  /** Runtime-resolved brain theme; the shared default is used when absent. */
+  /** The site's stylesheet is not applied to Studio. */
   themeCSS?: string | undefined;
   principal?: EditorShellPrincipal | undefined;
   /** This brain's MCP address, for the Account view's AI tools tab. */
@@ -57,16 +56,10 @@ export function renderEditorShellHtml(options: EditorShellOptions): string {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Content Studio</title>
-    ${
-      usesConsoleWebFonts(options.themeCSS)
-        ? `<link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="${CONSOLE_FONTS_URL}" rel="stylesheet" />`
-        : ""
-    }
     <script>${CONSOLE_CLIMATE_SCRIPT}</script>
     <style data-console-theme>
-${resolveConsoleThemeCSS(options.themeCSS)}
+${RIZOM_CONSOLE_CSS}
+${RIZOM_STUDIO_CSS}
     </style>
     <style data-studio-shell-styles>
 ${CONSOLE_THEME_CSS}

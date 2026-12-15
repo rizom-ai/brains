@@ -9,6 +9,15 @@ import {
 } from "../src/account-workspace";
 
 describe("Studio Account workspace declaration", () => {
+  it("offers Appearance only to administrators of a Brain serving Dashboard", () => {
+    const offered = (role: "admin" | "trusted", dashboard: boolean): boolean =>
+      listBuiltInStudioWorkspaces(role, [], [], false, dashboard).some(
+        (workspace) => workspace.id === "studio:appearance",
+      );
+    expect(offered("admin", true)).toBe(true);
+    expect(offered("trusted", true)).toBe(false);
+    expect(offered("admin", false)).toBe(false);
+  });
   it("uses the explicit active-session Public floor and host renderer", () => {
     expect(STUDIO_ACCOUNT_WORKSPACE).toEqual({
       id: "studio:account",

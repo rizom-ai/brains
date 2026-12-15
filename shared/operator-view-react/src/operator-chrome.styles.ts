@@ -14,6 +14,9 @@ export const chromeStyles: Record<
   | "icon"
   | "desktopOnly"
   | "focus"
+  | "cover"
+  | "avatar"
+  | "identity"
   | "masthead"
   | "title"
   | "description"
@@ -149,13 +152,37 @@ export const chromeStyles: Record<
       outlineOffset: 2,
     },
   },
-  masthead: {
+  cover: {
+    flexBasis: "100%",
+    minWidth: 0,
+    width: "100%",
+    height: "clamp(88px, 16vh, 184px)",
+    objectFit: "cover",
+    borderRadius: 6,
+  },
+  avatar: {
+    width: { default: 64, "@media (max-width: 640px)": 48 },
+    aspectRatio: "1",
+    objectFit: "cover",
+    flexShrink: 0,
+    borderRadius: "50%",
+    boxShadow:
+      "0 0 0 2px var(--console-frame), 0 0 0 3px var(--console-accent)",
+  },
+  identity: {
     display: "flex",
     minWidth: 0,
-    alignItems: "flex-end",
-    gap: 24,
+    alignItems: "center",
+    gap: 16,
+  },
+  masthead: {
+    display: "flex",
+    flexWrap: "wrap",
+    minWidth: 0,
+    alignItems: "center",
+    gap: "16px 24px",
     padding: "26px 26px 0",
-    "@media (max-width: 900px)": { flexWrap: "wrap", gap: "12px 24px" },
+    "@media (max-width: 900px)": { gap: "12px 24px" },
     "@media (max-width: 640px)": {
       alignItems: "center",
       gap: "8px 12px",
@@ -182,14 +209,15 @@ export const chromeStyles: Record<
     minWidth: 0,
     overflowWrap: "anywhere",
     color: "var(--console-text-muted)",
-    fontSize: 13.5,
-    paddingBottom: { default: 5, "@media (max-width: 640px)": 0 },
+    fontSize: 16,
+    lineHeight: 1.4,
+    whiteSpace: "pre-line",
     maxWidth: "44ch",
     "@media (max-width: 640px)": {
       order: 3,
       width: "100%",
       maxWidth: "50ch",
-      fontSize: 12.5,
+      fontSize: 15,
     },
   },
   tabs: {

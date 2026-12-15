@@ -22,10 +22,8 @@ const SURFACES = [
 ];
 
 /**
- * Studio takes its colors from the brain's site theme, so a theme that reads
- * well on its own site can still fail Studio's small text. Every shipped
- * theme, in both climates, keeps Studio free of critical and serious axe
- * violations at desktop width, where the rail shows its section numbers.
+ * Studio must retain its product typography and accessible contrasts no
+ * matter which public website theme is supplied to its host.
  */
 describe.skipIf(!CHROMIUM_PATH || !STUDIO_BUILT)(
   "Studio in every site theme",
@@ -70,6 +68,11 @@ describe.skipIf(!CHROMIUM_PATH || !STUDIO_BUILT)(
               `${server.origin}${surface}?climate=${climate}&theme=${theme}`,
             );
             await waitForQuietDom(page);
+            expect(
+              await page.evaluate<string>(
+                "getComputedStyle(document.body).fontFamily",
+              ),
+            ).toContain("Source Sans 3");
             const { violations } = await runAxeAudit(page);
             return [
               ...earlier,
@@ -96,8 +99,7 @@ describe.skipIf(!CHROMIUM_PATH || !STUDIO_BUILT)(
       90_000,
     );
 
-    // The climate toggle must change something: a theme whose dark mode
-    // keeps its light ground still owes Studio's instrument climate one.
+    // A site's own dark mode must not interfere with console climates.
     test.each(Object.keys(FIXTURE_THEMES))(
       "%s theme: the two climates differ",
       async (theme) => {

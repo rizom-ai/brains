@@ -89,42 +89,6 @@ exports[`renderDashboardPageHtml renders the anonymous card without restricted-a
               "type": "element",
             },
             {
-              "attributes": [
-                [
-                  "href",
-                  "https://fonts.googleapis.com",
-                ],
-                [
-                  "rel",
-                  "preconnect",
-                ],
-              ],
-              "children": [],
-              "name": "link",
-              "namespace": "http://www.w3.org/1999/xhtml",
-              "type": "element",
-            },
-            {
-              "attributes": [
-                [
-                  "crossorigin",
-                  "anonymous",
-                ],
-                [
-                  "href",
-                  "https://fonts.gstatic.com",
-                ],
-                [
-                  "rel",
-                  "preconnect",
-                ],
-              ],
-              "children": [],
-              "name": "link",
-              "namespace": "http://www.w3.org/1999/xhtml",
-              "type": "element",
-            },
-            {
               "attributes": [],
               "children": [
                 {
@@ -197,22 +161,6 @@ exports[`renderDashboardPageHtml renders the anonymous card without restricted-a
                 },
               ],
               "name": "script",
-              "namespace": "http://www.w3.org/1999/xhtml",
-              "type": "element",
-            },
-            {
-              "attributes": [
-                [
-                  "href",
-                  "https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..900,30..100;1,9..144,300..900,30..100&family=IBM+Plex+Mono:ital,wght@0,400;0,500;1,400&family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500;600&display=swap",
-                ],
-                [
-                  "rel",
-                  "stylesheet",
-                ],
-              ],
-              "children": [],
-              "name": "link",
               "namespace": "http://www.w3.org/1999/xhtml",
               "type": "element",
             },
@@ -755,6 +703,7 @@ html {
 .x1af02g3:not(#\\#):not(#\\#){gap:14px}
 .x1qg7m3j:not(#\\#):not(#\\#){gap:15px}
 .xiv87he:not(#\\#):not(#\\#){gap:16px 20px}
+.x1hondtr:not(#\\#):not(#\\#){gap:16px 24px}
 .xou54vl:not(#\\#):not(#\\#){gap:16px}
 .x1lblyuz:not(#\\#):not(#\\#){gap:18px 28px}
 .xaobbuh:not(#\\#):not(#\\#){gap:18px}
@@ -920,6 +869,7 @@ html {
 .xa3vuyk:not(#\\#):not(#\\#):not(#\\#){animation-timing-function:ease-out}
 .x1esw782:not(#\\#):not(#\\#):not(#\\#){animation-timing-function:linear}
 .xjyslct:not(#\\#):not(#\\#):not(#\\#){appearance:none}
+.x1plog1:not(#\\#):not(#\\#):not(#\\#){aspect-ratio:1}
 .x1ywaxbf:not(#\\#):not(#\\#):not(#\\#){aspect-ratio:1280 / 800}
 .x1dltgaz:not(#\\#):not(#\\#):not(#\\#){aspect-ratio:4 / 3}
 .xpivpjv:not(#\\#):not(#\\#):not(#\\#){backdrop-filter:blur(4px)}
@@ -965,6 +915,7 @@ html {
 .xopnk0n:not(#\\#):not(#\\#):not(#\\#){background-size:48px 48px}
 .x6khlng:not(#\\#):not(#\\#):not(#\\#){background-size:5px 5px,5px 5px}
 .x1mwwwfo:not(#\\#):not(#\\#):not(#\\#){border-collapse:collapse}
+.xk3zd1:not(#\\#):not(#\\#):not(#\\#){box-shadow:0 0 0 2px var(--console-frame),0 0 0 3px var(--console-accent)}
 .xzvbwyp:not(#\\#):not(#\\#):not(#\\#){box-shadow:0 0 0 3px var(--console-bg-deep),0 0 0 4.5px color-mix(in srgb,currentColor 50%,transparent),0 0 16px 4px color-mix(in srgb,currentColor 55%,transparent)}
 .xh2qvui:not(#\\#):not(#\\#):not(#\\#){box-shadow:0 0 0 5px color-mix(in srgb,currentColor 9%,transparent)}
 .xohzo4b:not(#\\#):not(#\\#):not(#\\#){box-shadow:0 0 10px 1px color-mix(in srgb,currentColor 45%,transparent)}
@@ -1192,6 +1143,7 @@ html {
 .xyqm7xq:not(#\\#):not(#\\#):not(#\\#){margin-inline-start:16px}
 .xvc5jky:not(#\\#):not(#\\#):not(#\\#){margin-inline-start:auto}
 .x19kjcj4:not(#\\#):not(#\\#):not(#\\#){object-fit:contain}
+.xl1xv1r:not(#\\#):not(#\\#):not(#\\#){object-fit:cover}
 .xao0n3f:not(#\\#):not(#\\#):not(#\\#){opacity:.13}
 .x19pb5yz:not(#\\#):not(#\\#):not(#\\#){opacity:.24}
 .xvpkmg4:not(#\\#):not(#\\#):not(#\\#){opacity:.25}
@@ -1445,10 +1397,8 @@ html {
 @media (max-width: 720px){.x1g3ag0e.x1g3ag0e:not(#\\#):not(#\\#):not(#\\#){flex-direction:column}}
 @media (max-width: 900px){.xxsmavh.xxsmavh:not(#\\#):not(#\\#):not(#\\#){flex-wrap:nowrap}}
 @media (max-width: 640px){.xzbubq.xzbubq:not(#\\#):not(#\\#):not(#\\#){flex-wrap:wrap}}
-@media (max-width: 900px){.xvabu7y.xvabu7y:not(#\\#):not(#\\#):not(#\\#){flex-wrap:wrap}}
 @media (max-width: 720px){.x1vq3b3y.x1vq3b3y:not(#\\#):not(#\\#):not(#\\#){font-size:10px}}
 @media (max-width: 640px){.x1sj03fv.x1sj03fv:not(#\\#):not(#\\#):not(#\\#){font-size:11px}}
-@media (max-width: 640px){.xqjcjlm.xqjcjlm:not(#\\#):not(#\\#):not(#\\#){font-size:12.5px}}
 @media (max-width: 720px){.xo9lxqq.xo9lxqq:not(#\\#):not(#\\#):not(#\\#){font-size:12px}}
 @media (max-width: 640px){.x1yzm3l3.x1yzm3l3:not(#\\#):not(#\\#):not(#\\#){font-size:13px}}
 @media (max-width: 640px){.x1sgj8az.x1sgj8az:not(#\\#):not(#\\#):not(#\\#){font-size:15px}}
@@ -1594,6 +1544,7 @@ html {
 .xdk7pt:not(#\\#):not(#\\#):not(#\\#):not(#\\#){height:8px}
 .xegnrdp:not(#\\#):not(#\\#):not(#\\#):not(#\\#){height:9px}
 .xt7dq6l:not(#\\#):not(#\\#):not(#\\#):not(#\\#){height:auto}
+.x13msaqm:not(#\\#):not(#\\#):not(#\\#):not(#\\#){height:clamp(88px,16vh,184px)}
 .xu96u03:not(#\\#):not(#\\#):not(#\\#):not(#\\#){left:0}
 .x1nrll8i:not(#\\#):not(#\\#):not(#\\#):not(#\\#){left:50%}
 .xxwu3sf:not(#\\#):not(#\\#):not(#\\#):not(#\\#){left:6px}
@@ -1726,6 +1677,7 @@ html {
 .x10h3iyq:not(#\\#):not(#\\#):not(#\\#):not(#\\#){width:42px}
 .x1ftt334:not(#\\#):not(#\\#):not(#\\#):not(#\\#){width:5px}
 .xeepkih:not(#\\#):not(#\\#):not(#\\#):not(#\\#){width:62px}
+.x1fu8urw:not(#\\#):not(#\\#):not(#\\#):not(#\\#){width:64px}
 .x1v4s8kt:not(#\\#):not(#\\#):not(#\\#):not(#\\#){width:6px}
 .xgbm1jk:not(#\\#):not(#\\#):not(#\\#):not(#\\#){width:78px}
 .xci0xqf:not(#\\#):not(#\\#):not(#\\#):not(#\\#){width:7px}
@@ -1817,6 +1769,7 @@ html {
 @media (max-width: 720px){.xxb82z2.xxb82z2:not(#\\#):not(#\\#):not(#\\#):not(#\\#){width:200%}}
 @media (max-width: 640px){.xjjy2jw.xjjy2jw:not(#\\#):not(#\\#):not(#\\#):not(#\\#){width:26px}}
 @media (max-width: 640px){.xzy26m8.xzy26m8:not(#\\#):not(#\\#):not(#\\#):not(#\\#){width:44px}}
+@media (max-width: 640px){.xr88lhf.xr88lhf:not(#\\#):not(#\\#):not(#\\#):not(#\\#){width:48px}}
 @media (max-width: 420px){.xbfdvwu.xbfdvwu:not(#\\#):not(#\\#):not(#\\#):not(#\\#){width:54px}}
 @media (max-width: 420px){.xuwcrnf.xuwcrnf:not(#\\#):not(#\\#):not(#\\#):not(#\\#){width:68px}}
 @media (max-width: 640px){.x9nnsnq.x9nnsnq:not(#\\#):not(#\\#):not(#\\#):not(#\\#){width:auto}}
@@ -2133,7 +2086,7 @@ html {
                       "attributes": [
                         [
                           "class",
-                          "masthead x78zum5 xeuugli xuk3077 x1665zp3 xjpj6cu xvabu7y x13osz58 xp7j7s0 x1dbyxhg x1u696hd",
+                          "masthead x78zum5 x1a02dak xeuugli x6s0dn4 x1hondtr xjpj6cu x13osz58 xp7j7s0 x1dbyxhg x1u696hd",
                         ],
                       ],
                       "children": [
@@ -2141,33 +2094,46 @@ html {
                           "attributes": [
                             [
                               "class",
-                              "x1ghz6dp xeuugli xj0a0fe xssy22x x3n8r9z xmvyi9x x155jak9 x1i2bv8g xo5v014 x13bdqmg xjat59b xqvuw85",
+                              "x78zum5 xeuugli x6s0dn4 xou54vl",
                             ],
                           ],
                           "children": [
                             {
-                              "type": "text",
-                              "value": "Test ",
-                            },
-                            {
                               "attributes": [
                                 [
                                   "class",
-                                  "x1q7454x x1k4tb9n x184j2wm x62unnn",
+                                  "x1ghz6dp xeuugli xj0a0fe xssy22x x3n8r9z xmvyi9x x155jak9 x1i2bv8g xo5v014 x13bdqmg xjat59b xqvuw85",
                                 ],
                               ],
                               "children": [
                                 {
                                   "type": "text",
-                                  "value": "Owner",
+                                  "value": "Test ",
+                                },
+                                {
+                                  "attributes": [
+                                    [
+                                      "class",
+                                      "x1q7454x x1k4tb9n x184j2wm x62unnn",
+                                    ],
+                                  ],
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "value": "Owner",
+                                    },
+                                  ],
+                                  "name": "em",
+                                  "namespace": "http://www.w3.org/1999/xhtml",
+                                  "type": "element",
                                 },
                               ],
-                              "name": "em",
+                              "name": "h1",
                               "namespace": "http://www.w3.org/1999/xhtml",
                               "type": "element",
                             },
                           ],
-                          "name": "h1",
+                          "name": "div",
                           "namespace": "http://www.w3.org/1999/xhtml",
                           "type": "element",
                         },
@@ -4744,7 +4710,7 @@ html {
                                                   "attributes": [
                                                     [
                                                       "class",
-                                                      "x2lah0s xuxw1ft xa9opjo x1j6dyjg xk50ysn xa7ig63 xtvhhri x1ar3pfp",
+                                                      "x2lah0s xuxw1ft xa9opjo x1j6dyjg xk50ysn xa7ig63 xtvhhri xgi1xjn",
                                                     ],
                                                   ],
                                                   "children": [

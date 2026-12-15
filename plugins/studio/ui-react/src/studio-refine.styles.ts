@@ -61,8 +61,9 @@ export const refineStyles: Record<
         "inline-grid",
     },
     placeItems: "center",
-    width: 18,
-    height: 18,
+    // Keep the entire check glyph, including its line box, on the solid fill.
+    width: 22,
+    height: 22,
     borderWidth: 1.5,
     borderStyle: "solid",
     borderColor: {
@@ -70,7 +71,7 @@ export const refineStyles: Record<
       ":is([data-studio-pick]:hover *)": "var(--console-accent)",
     },
     borderRadius: 5,
-    color: "var(--console-frame)",
+    color: "var(--console-on-accent)",
     fontFamily: "var(--console-ui)",
     fontSize: 12,
     fontWeight: 700,

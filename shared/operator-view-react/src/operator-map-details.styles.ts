@@ -108,8 +108,8 @@ export const mapDetailsStyles: Record<
     textAlign: "left",
   },
   rank: {
-    // Dim, not muted: it also sits on the pressed row's tint.
-    color: "var(--console-text-dim)",
+    // A rank can sit over both the map gradient and the pressed row tint.
+    color: "var(--console-text)",
     fontFamily: "var(--console-mono)",
     fontSize: 11,
   },

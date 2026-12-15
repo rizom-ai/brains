@@ -1352,6 +1352,7 @@
       "name": "@brains/dashboard",
       "version": "0.2.0-alpha.1034",
       "dependencies": {
+        "@brains/brand-rizom": "workspace:*",
         "@brains/console-theme": "workspace:*",
         "@brains/contracts": "workspace:*",
         "@brains/operator-view-react": "workspace:*",
@@ -1870,6 +1871,7 @@
       "version": "0.2.0-alpha.1034",
       "dependencies": {
         "@brains/app-ui-react": "workspace:*",
+        "@brains/brand-rizom": "workspace:*",
         "@brains/console-theme": "workspace:*",
         "@brains/contracts": "workspace:*",
         "@brains/document": "workspace:*",
@@ -2052,10 +2054,12 @@
     "shared/brand-rizom": {
       "name": "@brains/brand-rizom",
       "version": "0.2.0-alpha.1034",
+      "dependencies": {
+        "@brains/theme-base": "workspace:*",
+      },
       "devDependencies": {
         "@brains/console-theme": "workspace:*",
         "@brains/eslint-config": "workspace:*",
-        "@brains/theme-base": "workspace:*",
         "@brains/typescript-config": "workspace:*",
         "bun-types": "^1.4.0",
         "eslint": "^10.5.0",
