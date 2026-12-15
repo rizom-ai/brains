@@ -1,5 +1,27 @@
 # @brains/app
 
+## 0.2.0-alpha.1043
+
+### Patch Changes
+
+- [#1525](https://github.com/rizom-ai/brains/pull/1525) [`a48b5fb`](https://github.com/rizom-ai/brains/commit/a48b5fb00680c1c259ef1bb4f8233b6fde8f4604) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Give Studio and Dashboard a shared Rizom design independent of website themes. Admins can preview and save a Dashboard introduction, accent, logo and cover in Brain → Appearance using public Library images.
+- Updated dependencies [[`a48b5fb`](https://github.com/rizom-ai/brains/commit/a48b5fb00680c1c259ef1bb4f8233b6fde8f4604)]:
+  - @brains/contracts@0.2.0-alpha.1043
+  - @brains/chat-repl@0.2.0-alpha.1043
+  - @brains/sdk@0.2.0-alpha.1043
+  - @brains/site-composition@0.2.0-alpha.1043
+  - @brains/conversation-service@0.2.0-alpha.1043
+  - @brains/core@0.2.0-alpha.1043
+  - @brains/entity-service@0.2.0-alpha.1043
+  - @brains/job-queue@0.2.0-alpha.1043
+  - @brains/mcp-service@0.2.0-alpha.1043
+  - @brains/messaging-service@0.2.0-alpha.1043
+  - @brains/plugins@0.2.0-alpha.1043
+  - @brains/templates@0.2.0-alpha.1043
+  - @brains/theme-base@0.2.0-alpha.1043
+  - @brains/utils@0.2.0-alpha.1043
+  - @brains/runtime-state@0.2.0-alpha.1043
+
 ## 0.2.0-alpha.1042
 
 ### Patch Changes

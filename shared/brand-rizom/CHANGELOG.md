@@ -1,5 +1,13 @@
 # @brains/brand-rizom
 
+## 0.2.0-alpha.1043
+
+### Patch Changes
+
+- [#1525](https://github.com/rizom-ai/brains/pull/1525) [`a48b5fb`](https://github.com/rizom-ai/brains/commit/a48b5fb00680c1c259ef1bb4f8233b6fde8f4604) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Give Studio and Dashboard a shared Rizom design independent of website themes. Admins can preview and save a Dashboard introduction, accent, logo and cover in Brain → Appearance using public Library images.
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1043
+
 ## 0.2.0-alpha.1042
 
 No changes in this release.

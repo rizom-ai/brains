@@ -105,7 +105,7 @@ export default function StudioConnections({
             ? selection.type.description
             : catalog
               ? "Choose a service to share with this Brain. Only services available on this installation are listed."
-              : "Add a shared account to bring this Brain into your team’s conversations or send email on its behalf."
+              : "Manage shared accounts and choose which services this Brain can use on your team’s behalf."
         }
       />
       {selection ? (

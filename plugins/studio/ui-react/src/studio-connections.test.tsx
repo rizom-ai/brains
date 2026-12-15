@@ -445,7 +445,9 @@ it("shows only configured instances and tests before saving on the private route
       readOnly: true,
     },
   });
-  expect(document.body.textContent).toContain("Nothing was sent or saved");
+  expect(document.body.textContent).toContain(
+    "No content was sent or settings saved",
+  );
   expect(document.body.textContent).not.toContain("synthetic-only");
   await click("Connect Calendar");
   expect(posts).toHaveLength(2);

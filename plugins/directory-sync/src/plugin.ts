@@ -6,10 +6,12 @@ import {
   serviceRuntime,
   withJobHandlers,
   withStartupImport,
+  withWebRoutes,
 } from "@brains/sdk/internal/service-runtime";
 import { directorySyncConfigSchema } from "./types";
 import { directorySyncContextOf } from "./lib/sync-context";
 import { DirectorySyncService } from "./service";
+import { ownerGit } from "./lib/owner-git";
 import {
   historyRead,
   readHistory,
@@ -26,6 +28,7 @@ const SYNC_INSTRUCTIONS =
 /** What the package holds once set up: directory sync as it runs. */
 export interface DirectorySyncState {
   readonly sync: DirectorySyncService;
+  readonly routes: Awaited<ReturnType<typeof ownerGit>>["routes"];
 }
 
 /** A test's view of the package's state once set up. */
@@ -52,9 +55,11 @@ export function createDirectorySyncPackage(
       config: directorySyncConfigSchema,
       setup: async (context): Promise<DirectorySyncState> => {
         const runtime = serviceRuntime(context);
+        const { config, routes } = await ownerGit(runtime, context.config);
         const sync = new DirectorySyncService(
-          context.config,
+          config,
           directorySyncContextOf(runtime),
+          config.git !== undefined && !context.config.git,
         );
         await sync.registerCommon();
         // After its job handlers: a replay Git runs here queues them.
@@ -64,7 +69,7 @@ export function createDirectorySyncPackage(
         runtime.registered(() => sync.assertConflictsCanBeKept());
         runtime.ready(() => sync.ready());
         context.lifecycle.onCleanup(() => sync.shutdown());
-        const state = { sync };
+        const state = { sync, routes };
         deps.onSetup?.(state);
         return state;
       },
@@ -96,7 +101,13 @@ export function createDirectorySyncPackage(
     // With initial sync it brings the brain's content in at startup: the
     // shell writes no default until that import succeeds, and none when
     // the service cannot start.
-    withStartupImport(service, ({ config }) => config.initialSync),
+    withStartupImport(
+      withWebRoutes<typeof directorySyncConfigSchema, DirectorySyncState>(
+        service,
+        ({ state }) => state.routes,
+      ),
+      ({ config }) => config.initialSync,
+    ),
     ({ state }) => state.sync.jobHandlers(),
   );
 }

@@ -111,7 +111,14 @@ export class DirectorySyncService {
   private entityExportDispatcher: DurableEntityExportDispatcher | undefined;
   private readonly pendingDeletes = new PendingDeleteRegistry();
 
-  constructor(config: DirectorySyncConfig, context: DirectorySyncContext) {
+  private readonly delegatedGit: boolean;
+
+  constructor(
+    config: DirectorySyncConfig,
+    context: DirectorySyncContext,
+    delegatedGit = false,
+  ) {
+    this.delegatedGit = delegatedGit;
     this.config = config;
     this.context = context;
     this.logger = context.logger;
@@ -452,7 +459,10 @@ export class DirectorySyncService {
         getDirectorySync: () => this.requireDirectorySync(),
         config: this.config,
         logger: this.logger,
-        gitSync: this.gitSync ? this.gitSyncFacade : undefined,
+        // A revoked owner credential must not lock its owner out of Studio.
+        // Scan locally first; the periodic and manual runs do the transfers.
+        gitSync:
+          this.gitSync && !this.delegatedGit ? this.gitSyncFacade : undefined,
         reconciliation: this.gitSync
           ? this.requireGitReconciliation()
           : undefined,

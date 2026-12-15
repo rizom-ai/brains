@@ -15,6 +15,8 @@ export interface GitNetwork {
    * credential goes: not the remote URL, not argv, not `.git/config`.
    */
   credentialEnv?: Record<string, string> | undefined;
+  /** Recheck the saved permission and destination immediately before each transfer. */
+  authorize?: (() => Promise<Record<string, string>>) | undefined;
 }
 
 /**
@@ -43,6 +45,10 @@ export async function runGitCommandWithStallTimeout(
   signal?.throwIfAborted();
 
   const { baseDir, timeoutMs } = net;
+  const credentialEnv = net.authorize
+    ? await net.authorize()
+    : net.credentialEnv;
+  signal?.throwIfAborted();
   let timerFiber: Fiber.Fiber<void, never> | null = null;
   let onStall = (): void => {};
   let onAbort = (): void => {};
@@ -61,9 +67,7 @@ export async function runGitCommandWithStallTimeout(
     // would see ESRCH, call the checkout unowned, and start a replacement
     // beside a push still writing to it. Staying in the broker group is what
     // makes "every Git descendant is gone" provable.
-    ...(net.credentialEnv
-      ? { env: { ...process.env, ...net.credentialEnv } }
-      : {}),
+    ...(credentialEnv ? { env: { ...process.env, ...credentialEnv } } : {}),
   });
   const cancelStallTimer = (): void => {
     if (!timerFiber) return;

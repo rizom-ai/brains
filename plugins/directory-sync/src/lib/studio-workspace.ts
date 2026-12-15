@@ -155,6 +155,7 @@ function activeProgress(
 const directorySyncWorkspace = defineStudioWorkspace({
   id: "sync",
   label: "Content sync",
+  keywords: ["Git sync", "Repository status"],
   permission: "admin",
   section: "brain",
   data: directorySyncWorkspaceSnapshotSchema,

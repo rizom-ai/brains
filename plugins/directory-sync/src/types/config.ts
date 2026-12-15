@@ -1,6 +1,7 @@
 import { z } from "@brains/utils/zod";
 import { IMAGE_ASSET_MAX_BYTES } from "@brains/image";
 import { DEFAULT_MAX_IMPORT_FILE_BYTES } from "../lib/oversized-file-error";
+import { ownerGitPolicy } from "../lib/owner-git-policy";
 
 /**
  * Git configuration for directory sync
@@ -64,6 +65,7 @@ export const directorySyncConfigSchema: z.ZodObject<{
   maxImportFileBytes: z.ZodDefault<z.ZodOptional<z.ZodNumber>>;
   maxAssetImportBytes: z.ZodDefault<z.ZodOptional<z.ZodNumber>>;
   git: z.ZodOptional<typeof directorySyncGitConfigSchema>;
+  ownerGit: z.ZodOptional<typeof ownerGitPolicy>;
 }> = z.object({
   syncPath: z
     .string()
@@ -161,6 +163,7 @@ export const directorySyncConfigSchema: z.ZodObject<{
     .default(IMAGE_ASSET_MAX_BYTES),
 
   git: directorySyncGitConfigSchema.optional(),
+  ownerGit: ownerGitPolicy.optional(),
 });
 
 export type DirectorySyncConfig = z.output<typeof directorySyncConfigSchema>;

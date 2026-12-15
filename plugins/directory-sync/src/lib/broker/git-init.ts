@@ -5,11 +5,13 @@ import { ATOMIC_WRITE_EXCLUDE_PATTERN } from "../atomic-write";
 import type { Logger } from "@brains/utils/logger";
 import { checkoutGitBranch } from "../git-branch";
 import { prepareGitRepository } from "./git-repository";
+import type { OwnerGitTarget } from "../owner-git-policy";
 
 export interface GitInitializeOptions {
   logger: Logger;
   dataDir: string;
   remoteUrl: string;
+  ownerTarget?: OwnerGitTarget | undefined;
   /** Supplied to each Git child; never written to the checkout. */
   credentialEnv: Record<string, string>;
   branch: string;
@@ -40,6 +42,7 @@ export async function initializeGitRepository(
   logger.debug("Initializing git repository", { gitUrl: remoteUrl });
 
   const git = await prepareGitRepository({
+    ownerTarget: options.ownerTarget,
     logger,
     dataDir,
     remoteUrl,
@@ -54,7 +57,18 @@ export async function initializeGitRepository(
   await configureIdentity(git, authorName, authorEmail);
   await git.addConfig("pull.rebase", "false");
 
-  await checkoutGitBranch(git, dataDir, branch);
+  if (options.ownerTarget) {
+    // Every later broker generation must be able to reconcile a HEAD,
+    // including a restart before the first push or with no local content.
+    if (!(await git.raw(["for-each-ref", "--count=1", "refs/heads"])).trim()) {
+      await git.raw([
+        "commit",
+        "--allow-empty",
+        "-m",
+        "Start private content history",
+      ]);
+    }
+  } else await checkoutGitBranch(git, dataDir, branch);
 
   return git;
 }

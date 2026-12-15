@@ -40,6 +40,12 @@ export async function pullGitChanges(
   const headBefore = await git.revparse(["HEAD"]);
   const remoteHeadBefore = await tryResolveRemoteHead(git, branch);
 
+  // A Studio connection starts with a new branch, never a fetch or a merge
+  // of unknown history. Even if somebody initializes it just after our
+  // empty-repository check, a normal push cannot replace their history.
+  if (net.authorize && !remoteHeadBefore)
+    return bootstrapRemoteBranch(git, logger, branch, net, signal);
+
   try {
     // The network fetch runs on a throwaway, stall-guarded instance so an
     // unresponsive remote can't hang the caller and wedge the git lock.
