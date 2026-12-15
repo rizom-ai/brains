@@ -17,6 +17,8 @@ export interface StoredStudioWorkspace extends Omit<
 > {
   /** The section the registration named; descriptors default it to Brain. */
   section?: StudioWorkspaceDescriptor["section"];
+  /** Static, user-facing discovery text. Never sourced from workspace data. */
+  keywords?: readonly string[];
   permission: UserPermissionLevel;
   entityTypes: NonNullable<StudioWorkspaceRegistration["entityTypes"]>;
   accessHandler: StudioWorkspaceRegistration["accessHandler"];
@@ -163,6 +165,7 @@ export class StudioWorkspaceRegistry {
       id: parsed.id,
       pluginId: parsed.pluginId,
       label: parsed.label,
+      ...(parsed.keywords && { keywords: parsed.keywords }),
       rendererName: parsed.rendererName,
       priority: parsed.priority,
       permission: parsed.permission,
@@ -227,14 +230,15 @@ export class StudioWorkspaceRegistry {
   /** Every registered workspace, for offering by floor; access is checked on open. */
   listOffered(): Pick<
     StoredStudioWorkspace,
-    "id" | "label" | "permission" | "priority"
+    "id" | "label" | "permission" | "priority" | "keywords"
   >[] {
     return Array.from(this.workspaces.values()).map(
-      ({ id, label, permission, priority }) => ({
+      ({ id, label, permission, priority, keywords }) => ({
         id,
         label,
         permission,
         priority,
+        ...(keywords && { keywords }),
       }),
     );
   }

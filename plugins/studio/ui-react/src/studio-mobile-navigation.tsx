@@ -63,7 +63,6 @@ export function MobileNavigation(props: MobileNavigationProps): ReactElement {
     libraryWorkspaces,
     publishWorkspaces,
     brainTypeGroups,
-    brainWorkspaces,
   } = props.model;
   const basePath = getStudioRouterBasePath();
   const mobileTypeOption = (
@@ -156,10 +155,6 @@ export function MobileNavigation(props: MobileNavigationProps): ReactElement {
           })),
           ...group.types.map((info) => mobileTypeOption(info, group.label)),
         ]),
-        ...brainWorkspaces.map((workspace) => ({
-          ...mobileWorkspaceOption(workspace),
-          group: "Pages",
-        })),
       ],
     },
   ].filter((group) => group.options.length > 0);

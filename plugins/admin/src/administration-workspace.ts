@@ -297,6 +297,12 @@ export async function registerAdministrationWorkspace(
   return runtime.studio.register({
     id: "admin:administration",
     label: "Administration",
+    keywords: [
+      "People and access settings",
+      "Invitations",
+      "Access activity",
+      "Members",
+    ],
     rendererName: DECLARATIVE_STUDIO_WORKSPACE_RENDERER,
     priority: 10,
     permission: "admin",

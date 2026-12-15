@@ -222,6 +222,7 @@ function buildFailureNotice(
 const siteWorkspace = defineStudioWorkspace({
   id: "site",
   label: "Site",
+  keywords: ["Site settings", "Website preview", "Live site"],
   permission: "trusted",
   section: "publish",
   entityCatalog: siteEntries,

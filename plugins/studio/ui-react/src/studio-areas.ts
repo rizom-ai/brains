@@ -11,16 +11,6 @@ export const SITE_ENTITY_TYPES: Set<string> = new Set([
 /** Presentation refinements only; registration metadata owns classification. */
 export const SYSTEM_TYPE_GROUPS = [
   {
-    label: "Structure",
-    presentation: "form",
-    types: ["grouping-definitions"],
-  },
-  {
-    label: "Identity",
-    presentation: "form",
-    types: ["anchor-profile", "brain-character", "style-guide"],
-  },
-  {
     label: "Intelligence",
     presentation: "document",
     types: [
@@ -33,6 +23,16 @@ export const SYSTEM_TYPE_GROUPS = [
       "swot",
       "swots",
     ],
+  },
+  {
+    label: "Identity",
+    presentation: "form",
+    types: ["anchor-profile", "brain-character", "style-guide"],
+  },
+  {
+    label: "Structure",
+    presentation: "form",
+    types: ["grouping-definitions"],
   },
   { label: "Network", presentation: "form", types: ["agent", "agents"] },
 ] as const;

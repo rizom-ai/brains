@@ -68,7 +68,6 @@ export interface NavigationModel {
   publishWorkspaces: StudioWorkspaceInfo[];
   /** The brain's own machinery, and pages plugins place in Brain. */
   brainTypeGroups: NavigationTypeGroup[];
-  brainWorkspaces: StudioWorkspaceInfo[];
   currentArea: StudioArea | null;
   /** The open grouping, workspace or type, as one navigation key. */
   destination: string | null;
@@ -161,6 +160,7 @@ export function deriveNavigationModel(
       ),
     );
   const brainTypeGroups = [
+    { label: "Settings", types: [], workspaces: brainWorkspaces },
     ...SYSTEM_TYPE_GROUPS.map((group) => ({
       label: group.label,
       types: systemTypes([...group.types]),
@@ -248,7 +248,7 @@ export function deriveNavigationModel(
       {
         id: "brain",
         label: "Brain",
-        available: brainTypeGroups.length > 0 || brainWorkspaces.length > 0,
+        available: brainTypeGroups.length > 0,
       },
       sectionBadge(brainWorkspaces, badges),
     ),
@@ -265,7 +265,6 @@ export function deriveNavigationModel(
     libraryWorkspaces,
     publishWorkspaces,
     brainTypeGroups,
-    brainWorkspaces,
     currentArea,
     destination,
     sections,

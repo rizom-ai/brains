@@ -701,6 +701,7 @@ export function createDeclarativeStudioWorkspaceRegistration<
   return {
     id: input.runtimeWorkspaceId,
     label: definition.label,
+    ...(definition.keywords && { keywords: definition.keywords }),
     rendererName: DECLARATIVE_STUDIO_WORKSPACE_RENDERER,
     priority: definition.priority ?? 50,
     permission: definition.permission,
