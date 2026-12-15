@@ -13,20 +13,40 @@ const retrievedEntitySchema: RetrievedEntitySchema = z.strictObject({
   entityId: z.string().min(1),
 });
 
+type TurnToolCallSchema = z.ZodObject<
+  { toolName: z.ZodString; ok: z.ZodBoolean; code: z.ZodOptional<z.ZodString> },
+  z.core.$strict
+>;
+
 /**
- * Host-written facts about a completed assistant turn: when it started and
- * which entities its tools actually read. Never model- or user-supplied, and
- * absent on replies that await confirmation or answer a guest.
+ * A tool the turn called and whether it answered: a refused or failed call
+ * keeps its public error code. Never its arguments or what it returned,
+ * which can hold private content.
+ */
+const turnToolCallSchema: TurnToolCallSchema = z.strictObject({
+  toolName: z.string().min(1),
+  ok: z.boolean(),
+  code: z.string().min(1).optional(),
+});
+
+/**
+ * Host-written facts about a completed assistant turn: when it started, which
+ * entities its tools actually read, and which tools it called, in order.
+ * Never model- or user-supplied, and absent on replies that await
+ * confirmation or answer a guest. A turn recorded before turns recorded their
+ * tool calls has no `toolCalls`.
  */
 export const assistantTurnSchema: z.ZodObject<
   {
     startedAt: z.ZodString;
     retrieved: z.ZodArray<RetrievedEntitySchema>;
+    toolCalls: z.ZodOptional<z.ZodArray<TurnToolCallSchema>>;
   },
   z.core.$strict
 > = z.strictObject({
   startedAt: z.string().datetime(),
   retrieved: z.array(retrievedEntitySchema).max(50),
+  toolCalls: z.array(turnToolCallSchema).max(50).optional(),
 });
 
 export type AssistantTurn = z.output<typeof assistantTurnSchema>;

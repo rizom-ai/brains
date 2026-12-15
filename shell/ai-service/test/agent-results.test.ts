@@ -7,6 +7,7 @@ import {
   buildEntityMemoryRefs,
   buildRetrievedEntityRefs,
   buildSourcesCardFromContextItems,
+  buildTurnToolCalls,
   confirmationFrom,
   extractToolResults,
   stepFailures,
@@ -49,6 +50,35 @@ describe("buildRetrievedEntityRefs", () => {
         { toolName: "system_list", data: { entities: [entity("x")] } },
       ]),
     ).toEqual([]);
+  });
+});
+
+describe("buildTurnToolCalls", () => {
+  it("records each call in order, by name and whether it answered", () => {
+    expect(
+      buildTurnToolCalls([
+        {
+          toolName: "unified-inbox_list",
+          args: { limit: 20 },
+          data: { total: 2 },
+        },
+        {
+          toolName: "system_get",
+          args: { id: "x" },
+          error: { code: "not_found", message: "No note x" },
+        },
+        {
+          toolName: "system_get",
+          error: { message: "SDK rejected the tool call" },
+        },
+        { toolName: "unified-inbox_list", data: { total: 2 } },
+      ]),
+    ).toEqual([
+      { toolName: "unified-inbox_list", ok: true },
+      { toolName: "system_get", ok: false, code: "not_found" },
+      { toolName: "system_get", ok: false },
+      { toolName: "unified-inbox_list", ok: true },
+    ]);
   });
 });
 
