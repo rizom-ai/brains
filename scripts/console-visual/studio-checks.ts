@@ -159,8 +159,8 @@ export async function verifyRecordTypography(page: Bun.WebView): Promise<void> {
 
 /**
  * On a phone the sections are a tab bar along the bottom: it sits on the
- * screen's edge, the page above keeps clear of it, a tab opens its section,
- * and the tab of the section you are in opens that section's other pages.
+ * screen's edge, the page above keeps clear of it, and browsing Library
+ * doesn't navigate until a destination is chosen.
  */
 export async function verifyStudioTabBar(page: Bun.WebView): Promise<void> {
   const originalPath = await page.evaluate<string>("location.pathname");
@@ -187,13 +187,9 @@ export async function verifyStudioTabBar(page: Bun.WebView): Promise<void> {
   if (layout) throw new Error(`Studio tab bar: ${layout}`);
 
   await clickSelector(page, '[data-studio-tab="library"]');
-  await waitForPage("the Library tab opens its first page", () =>
-    page.evaluate<boolean>(
-      'location.pathname.startsWith("/studio/entities/") && document.querySelector(\'[data-studio-tab="library"]\')?.getAttribute("aria-current") === "page"',
-    ),
-  );
-  await clickSelector(page, '[data-studio-tab="library"]');
   await waitForSelector(page, ".studio-tab-sheet");
+  if ((await page.evaluate<string>("location.pathname")) !== originalPath)
+    throw new Error("Browsing Library navigated before a page was chosen");
   const options = await page.evaluate<number>(
     'document.querySelectorAll(".studio-tab-sheet [data-studio-tab-option]").length',
   );
@@ -202,6 +198,16 @@ export async function verifyStudioTabBar(page: Bun.WebView): Promise<void> {
   await waitForPage("the sheet returns focus to its tab", () =>
     page.evaluate<boolean>(
       'document.activeElement?.getAttribute("data-studio-tab") === "library"',
+    ),
+  );
+  await clickSelector(page, '[data-studio-tab="library"]');
+  await clickSelector(
+    page,
+    '.studio-tab-sheet [data-studio-tab-option^="type:"]',
+  );
+  await waitForPage("a Library option opens its collection", () =>
+    page.evaluate<boolean>(
+      'location.pathname.startsWith("/studio/entities/") && document.querySelector(\'[data-studio-tab="library"]\')?.getAttribute("aria-current") === "page"',
     ),
   );
   await evaluatePage(page, () => history.back());
