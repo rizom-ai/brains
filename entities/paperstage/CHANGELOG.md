@@ -1,5 +1,17 @@
 # @brains/storyfold
 
+## 0.2.0-alpha.1033
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1033
+  - @brains/image@0.2.0-alpha.1033
+  - @brains/media-page-composer@0.2.0-alpha.1033
+  - @rizom/brain-ui@0.2.0-alpha.1033
+  - @brains/contracts@0.2.0-alpha.1033
+  - @brains/paperstage-format@0.2.0-alpha.1033
+
 ## 0.2.0-alpha.1032
 
 ### Patch Changes

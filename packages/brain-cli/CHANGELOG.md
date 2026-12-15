@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1033
+
+### Patch Changes
+
+- [#1507](https://github.com/rizom-ai/brains/pull/1507) [`4d82f36`](https://github.com/rizom-ai/brains/commit/4d82f36989563179516bc2052273b3e19e9f2d61) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Directory sync's agent tools are `directory-sync_act` (sync), `directory-sync_status` and `directory-sync_history`, which replace `directory_sync`. Studio's Sync now runs the same action. The `brain sync` command is gone: sync from Studio or ask the agent.
+
 ## 0.2.0-alpha.1032
 
 No changes in this release.

@@ -1,5 +1,28 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1033
+
+### Patch Changes
+
+- [#1508](https://github.com/rizom-ai/brains/pull/1508) [`5507ad0`](https://github.com/rizom-ai/brains/commit/5507ad0ffbcfd06c26f6e6e428c3be6fc00882e3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Put shared settings first in the Brain menu on desktop and phone. Find pages by what you want to manage, including people, access, passkeys, automation, guest AI budget and site settings.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1033
+  - @brains/content-formatters@0.2.0-alpha.1033
+  - @brains/contracts@0.2.0-alpha.1033
+  - @brains/site-composition@0.2.0-alpha.1033
+  - @brains/utils@0.2.0-alpha.1033
+  - @brains/ai-service@0.2.0-alpha.1033
+  - @brains/content-service@0.2.0-alpha.1033
+  - @brains/conversation-service@0.2.0-alpha.1033
+  - @brains/entity-service@0.2.0-alpha.1033
+  - @brains/identity-service@0.2.0-alpha.1033
+  - @brains/job-queue@0.2.0-alpha.1033
+  - @brains/mcp-service@0.2.0-alpha.1033
+  - @brains/messaging-service@0.2.0-alpha.1033
+  - @brains/recurring-checks@0.2.0-alpha.1033
+  - @brains/runtime-state@0.2.0-alpha.1033
+  - @brains/templates@0.2.0-alpha.1033
+
 ## 0.2.0-alpha.1032
 
 ### Patch Changes

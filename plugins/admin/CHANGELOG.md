@@ -1,5 +1,15 @@
 # @brains/admin
 
+## 0.2.0-alpha.1033
+
+### Patch Changes
+
+- [#1508](https://github.com/rizom-ai/brains/pull/1508) [`5507ad0`](https://github.com/rizom-ai/brains/commit/5507ad0ffbcfd06c26f6e6e428c3be6fc00882e3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Put shared settings first in the Brain menu on desktop and phone. Find pages by what you want to manage, including people, access, passkeys, automation, guest AI budget and site settings.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1033
+  - @brains/contracts@0.2.0-alpha.1033
+  - @brains/utils@0.2.0-alpha.1033
+
 ## 0.2.0-alpha.1032
 
 ### Patch Changes
