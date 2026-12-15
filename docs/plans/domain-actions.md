@@ -311,6 +311,11 @@ each tab shows, and `admin_act` runs the tabs' actions that hand back no setup l
 is a setup link, `start-person-passkey-registration`, `create-invitation`,
 `resend-invitation` and `invite-external-peer-person`, stay Studio-only.
 
+As built, linkedin-import: the Anchor's connection and import preview are the read
+`linkedin-import_status`; `import-profile` (asks first) and `disconnect` are on
+`linkedin-import_act`. `inspect-shapes`, a diagnostic for the brain's developers, became
+Studio-only.
+
 ### Last phase: retire the workspace tools
 
 Remove what "What goes" lists, once no workspace has an agent surface left.
