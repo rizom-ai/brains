@@ -58,7 +58,7 @@ export function clearSecretFormFields(
 export function ActionFormFields(props: {
   action: RuntimeOperatorActionControl;
 }): ReactElement {
-  const { Input, Select, Textarea, engine } = useContext(
+  const { Input, Select, Textarea, engine, textDraft } = useContext(
     OperatorRendererHostContext,
   ).components;
   const controlStyles = { xstyle: engine === "css" && fieldStyles.control };
@@ -182,6 +182,10 @@ export function ActionFormFields(props: {
             </label>
           );
         }
+        const draft =
+          !field.secret && field.control === "text"
+            ? textDraft?.(props.action, field.name)
+            : undefined;
         const defaultValue =
           !field.secret &&
           (typeof value === "string" || typeof value === "number")
@@ -206,7 +210,13 @@ export function ActionFormFields(props: {
                           ? "date"
                           : "text"
               }
-              defaultValue={defaultValue}
+              {...(draft
+                ? {
+                    value: draft.value,
+                    onChange: (event) =>
+                      draft.change(event.currentTarget.value),
+                  }
+                : { defaultValue })}
               required={field.required}
               autoComplete={field.secret ? "new-password" : undefined}
               {...hinted(field)}

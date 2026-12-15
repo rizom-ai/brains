@@ -17,6 +17,8 @@ import {
 } from "./entity-fields";
 import { derivePipeline } from "./editor-status";
 import { studioKeys } from "./queries";
+import { headingTitleField } from "./heading-title";
+import { studioEditorPresentation } from "./studio-type-navigation";
 import { errorMessage } from "./ui-utils";
 
 import { collectionSearch } from "./collection-url-query";
@@ -327,8 +329,23 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
             }),
           ]);
         }
-        if (error instanceof ApiError && error.issues.length > 0)
-          setMobilePane("details");
+        if (error instanceof ApiError && error.issues.length > 0) {
+          // The heading precedes Properties in the form's focus order. Never
+          // open a sheet over the field that is about to receive focus.
+          const presentation = studioEditorPresentation(
+            schema.entityType,
+            schema.hasBody,
+          );
+          const heading = headingTitleField(schema, presentation);
+          const inHeading =
+            heading &&
+            error.issues.some((issue) => issue.path[0] === heading.name);
+          const inProperties = error.issues.some((issue) =>
+            schema.fields.some((field) => field.name === issue.path[0]),
+          );
+          if (presentation === "split")
+            setMobilePane(!inHeading && inProperties ? "details" : "write");
+        }
         dispatchEditor({
           type: "saveFailed",
           save:

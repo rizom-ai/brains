@@ -3,6 +3,7 @@ import { TAKE_PRIMARY_STEP_EVENT } from "./lifecycle-actions";
 import { noteRecentEntry } from "./recent-entries";
 import { displayTitleFrom } from "@brains/utils/string-utils";
 import { OPEN_STUDIO_ASK_EVENT } from "./palette-events";
+import { dismissStudioPicker } from "./studio-picker-back";
 import { applyClimateChoice } from "./studio-climate";
 import { setStudioCanAsk } from "./studio-ask-availability";
 import { readPreferredBodyMode } from "./studio-body-view";
@@ -68,7 +69,7 @@ import {
 } from "../../src/chat-workspace";
 import { STUDIO_OVERVIEW_WORKSPACE_ID } from "../../src/overview-constants";
 import { StudioHomeView } from "./studio-home";
-import { studioChatDraftKey } from "./studio-chat-draft-key";
+import { NoteDraftContext, StudioNoteDrafts } from "./studio-note-drafts";
 import {
   StudioPrivateWorkspaceView,
   StudioAppStatus,
@@ -221,7 +222,24 @@ export function App(): ReactElement {
   );
   const { mode } = editor;
   const hasUnsavedChanges = hasUnsavedEditorChanges(editor);
+  const [notes] = useState(() => new StudioNoteDrafts());
+  const hasNotes = useSyncExternalStore(
+    notes.subscribe,
+    notes.hasDrafts,
+    notes.hasDrafts,
+  );
   const [chatDraftStore] = useState(() => new StudioChatDraftStore());
+  // Only a one-use ticket enters history, never the user's question. A blocked
+  // navigation must not edit the destination's composer.
+  const [pendingAsk, setPendingAsk] = useState<{
+    id: string;
+    text: string;
+  } | null>(null);
+  const askInChat = (text: string): void => {
+    const id = crypto.randomUUID();
+    setPendingAsk({ id, text });
+    router.history.push(STUDIO_CHAT_ROUTE_PATH, { studioAsk: id });
+  };
   const hasChatDrafts = useSyncExternalStore(
     chatDraftStore.subscribe,
     chatDraftStore.hasDrafts,
@@ -229,6 +247,11 @@ export function App(): ReactElement {
   );
   const [chatNavigation, setChatNavigation] =
     useState<StudioChatNavigationState>({ hasDraft: false, busy: false });
+  // Consume Back before the unsaved-work guard: closing a picker isn't leaving.
+  useBlocker({
+    shouldBlockFn: ({ action }) => action === "BACK" && dismissStudioPicker(),
+    enableBeforeUnload: false,
+  });
   const navigationBlocker = useBlocker({
     shouldBlockFn: ({ next }) =>
       hasUnsavedChanges ||
@@ -238,7 +261,7 @@ export function App(): ReactElement {
           next.pathname,
         )),
     enableBeforeUnload:
-      hasUnsavedChanges || hasChatDrafts || chatNavigation.busy,
+      hasUnsavedChanges || hasChatDrafts || hasNotes || chatNavigation.busy,
     withResolver: true,
   });
   const [fieldAssistState, setFieldAssistState] = useState<FieldAssistState>({
@@ -547,13 +570,8 @@ export function App(): ReactElement {
     else if (command.kind === "publish-entry")
       // The open entry publishes through its own confirmation.
       window.dispatchEvent(new CustomEvent(TAKE_PRIMARY_STEP_EVENT));
-    else if (command.kind === "ask-brain") {
-      // The question waits in a new conversation's composer, as Home's does.
-      chatDraftStore.update(studioChatDraftKey(askChatPath, null), {
-        text: command.question,
-      });
-      router.history.push(STUDIO_CHAT_ROUTE_PATH);
-    } else if (command.kind === "create")
+    else if (command.kind === "ask-brain") askInChat(command.question);
+    else if (command.kind === "create")
       router.history.push(
         studioCreatePath(studioBasePath, command.entityType, command.starter),
       );
@@ -657,7 +675,13 @@ export function App(): ReactElement {
             types={types}
             workspaces={workspaces}
             handoff={readStudioChatHandoffState(routeState)}
-            question={readStudioChatQuestionState(routeState)}
+            question={
+              pendingAsk &&
+              Reflect.get(routeState, "studioAsk") === pendingAsk.id
+                ? pendingAsk.text
+                : readStudioChatQuestionState(routeState)
+            }
+            onQuestionHandled={() => setPendingAsk(null)}
             navigate={(href, options) => {
               // Acknowledged internal transitions keep drafts intact; work is not abandoned.
               router.history.push(href, undefined, {
@@ -722,7 +746,7 @@ export function App(): ReactElement {
     router.history.push(studioEntityPath(studioBasePath, nextType, id));
 
   return (
-    <>
+    <NoteDraftContext.Provider value={notes}>
       {palette}
       <StudioAppView
         groupings={{
@@ -769,14 +793,7 @@ export function App(): ReactElement {
               role={principalRole()}
               chatApiPath={chatWorkspace?.chatApiPath}
               onNavigate={(href) => router.history.push(href)}
-              onAsk={(text) => {
-                // The question waits in a new conversation's composer.
-                chatDraftStore.update(
-                  studioChatDraftKey(chatWorkspace?.chatApiPath, null),
-                  { text },
-                );
-                router.history.push(STUDIO_CHAT_ROUTE_PATH);
-              }}
+              onAsk={askInChat}
             />
           ) : null
         }
@@ -896,6 +913,6 @@ export function App(): ReactElement {
           navigationBlocker.proceed?.();
         }}
       />
-    </>
+    </NoteDraftContext.Provider>
   );
 }

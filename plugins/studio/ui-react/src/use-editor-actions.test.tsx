@@ -228,6 +228,35 @@ async function settle(): Promise<void> {
 }
 
 describe("useEditorActions", () => {
+  for (const [fields, pane] of [
+    [["title"], "write"],
+    [["body"], "write"],
+    [["label"], "details"],
+    [["label", "title"], "write"],
+  ] as const) {
+    it(`reveals ${pane} for a rejected ${fields.join(" and ")}`, async () => {
+      const panes: string[] = [];
+      const harness = await renderActions({
+        schema: {
+          ...noteSchema,
+          fields: [
+            { name: "title", label: "Title", widget: "string" },
+            { name: "label", label: "Label", widget: "string" },
+          ],
+        },
+        setMobilePane: (next) =>
+          panes.push(typeof next === "function" ? next("write") : next),
+      });
+      harness.saveError = new ApiError(
+        400,
+        "Invalid",
+        fields.map((field) => ({ path: [field], message: "Try again" })),
+      );
+      await act(async () => harness.actions().save());
+      await settle();
+      expect(panes).toEqual([pane]);
+    });
+  }
   it("invalidates cached workspace lists on a save, even inside the freshness window", async () => {
     const queryClient = createStudioQueryClient();
     const key = studioKeys.workspace("content-pipeline:publishing", {});

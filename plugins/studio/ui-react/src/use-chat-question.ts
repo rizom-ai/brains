@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 export interface ChatQuestionInput {
   question: string | null | undefined;
@@ -15,8 +15,11 @@ export function useChatQuestion(input: ChatQuestionInput): void {
   const { question, sessionId, setDraft } = input;
   const handledRef = useRef<string | null>(null);
 
-  useEffect(() => {
-    if (!question || sessionId) return;
+  useLayoutEffect(() => {
+    if (!question || sessionId) {
+      handledRef.current = null;
+      return;
+    }
     if (handledRef.current === question) return;
     handledRef.current = question;
     setDraft(question);

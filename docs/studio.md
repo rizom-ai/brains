@@ -25,13 +25,15 @@ On a personal brain the owner is also the **Anchor**, the person the brain speak
 
 Studio's sidebar has five fixed sections: **Home**, **Library**, **Publish**, **Chat** and **Brain**. A section appears only when an installed plugin puts something in it, and a section's count is the number of things in it that wait for you. Select Library, Publish or Brain to show or hide its list without leaving the current page.
 
-On a phone, the sections appear along the bottom. Tap a section with a chevron to see its pages, then tap the one you want. A checkmark shows the current page. Sections with just one page open directly. While you edit an entry, the back button at the top replaces the bottom tabs.
+On a phone, the sections appear along the bottom. Tap a section with a chevron to see its pages, then tap the one you want. A checkmark shows the current page. Browser Back closes the picker before going back a page. Sections with just one page open directly. While you edit an entry, the back button at the top replaces the bottom tabs.
 
 **Account** is not a section; open it from your name in the header. ⌘K (Ctrl+K) opens search. Type a page, collection or entry title and press Enter to open the highlighted match. Search **Settings** to browse the settings available to you, or try **Passkeys** for Account, **People** for Administration, **Budget** for Spending and **Automation** for Capabilities. Admins can also search for a provider or automation by name: for example, **OpenAI** leads to Models and **Discord** to Connections when available. Use the arrow keys to choose another result or select **Ask your brain** to take the text to Chat as a draft.
 
 ### Home
 
-Home is the page Studio opens on (Trusted and Admin). It starts with one sentence that says how much needs you, and a box where you write something down: **Save as note** saves it as a note, and **Ask** sends it to Chat.
+Home is the page Studio opens on (Trusted and Admin). It starts with one sentence that says how much needs you, and a box where you write something down: **Save as note** saves it as a note, and **Ask** opens it in Chat for review. Nothing is sent until you choose Send.
+
+While you move around Studio, this tab keeps your Home text with its selected audience and each unfinished Board note with its card. Reloading or closing the tab clears these drafts.
 
 Choose who can read the note before saving. **Public** (the default) includes public callers. **Shared** is for trusted users and admins, and **Restricted** is for admins only. You can only select levels you can read. Shift+Enter saves with the same selection. [File sync and backups](./guides/self-hosting.md#back-up-and-recover-a-local-brain) are separate from saving in Studio.
 
@@ -98,6 +100,7 @@ Build details, routes and automation follow under **Technical**.
 
 **Chat** (Trusted) is the brain's own chat in Studio, at `/chat`. It needs `web-chat` (the `chat` bundle).
 
+- Ask from Home or search opens the question in the composer. If you already had an unsent message, choose **Switch draft** to go back to it. Its attachments stay with it.
 - A new conversation offers up to four ways to start, drawn from what the brain has: its inbox, its publishing, its posts and notes. Choosing one fills the composer; nothing is sent until you send it.
 - An answer that names an entry it drew on links that name to the entry in Studio, and its sources are chips that open each entry. A source from another brain opens on that brain.
 - Actions the brain proposes, such as saving or changing an entry, wait for your approval in the conversation.

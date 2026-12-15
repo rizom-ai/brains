@@ -6,6 +6,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { phoneTabs, type PhoneTabGroup } from "./phone-tabs";
 import { StudioTabBar } from "./studio-tab-bar";
+import { dismissStudioPicker } from "./studio-picker-back";
 
 const groups: PhoneTabGroup[] = [
   {
@@ -256,6 +257,22 @@ describe("Studio's phone destination picker", () => {
     expect(
       document.querySelector('[data-studio-tab-option="posts"]'),
     ).toBeNull();
+  });
+
+  it("consumes only the first Back while a picker is open and restores focus", async () => {
+    await render();
+    const trigger = tab("brain");
+    await click(trigger);
+    await act(async () => {
+      expect(dismissStudioPicker()).toBe(true);
+    });
+    await act(async () => {
+      await Bun.sleep(10);
+    });
+    expect(dialog()).toBeNull();
+    expect(document.activeElement === trigger).toBe(true);
+    expect(dismissStudioPicker()).toBe(false);
+    expect(selected).toEqual([]);
   });
 
   it("dismisses the picker when browser history changes the destination", async () => {

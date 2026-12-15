@@ -266,4 +266,38 @@ export async function verifyChatAttachments({
   const attachmentName = `studio-chat-attachments-${viewport.width}x${viewport.height}-${climate}`;
   await auditAccessibility(page, attachmentName);
   await recordVisualCapture(`${attachmentName}.png`, await screenshot(page));
+  if (viewport.width === 390) await verifyShortThread(page);
+}
+
+/** After the last capture, rotate the phone and read back in the same thread. */
+async function verifyShortThread(page: Bun.WebView): Promise<void> {
+  await page.cdp("Emulation.setDeviceMetricsOverride", {
+    mobile: true,
+    width: 740,
+    height: 360,
+    deviceScaleFactor: 1,
+  });
+  await waitForPage("landscape Chat", () =>
+    evaluatePage(page, () => innerWidth === 740),
+  );
+  const height = await evaluatePage(page, () => {
+    const thread = document.querySelector(".studio-chat-thread-scroll");
+    if (!thread || thread.clientHeight < 80)
+      throw new Error("No room to read the thread");
+    thread.scrollTop = 0;
+    return thread.clientHeight;
+  });
+  await waitForSelector(page, '[aria-label="Jump to latest"]');
+  await evaluatePageWith(
+    page,
+    (before) => {
+      if (
+        document.querySelector(".studio-chat-thread-scroll")?.clientHeight !==
+        before
+      )
+        throw new Error("Jump to latest squeezed the thread");
+    },
+    height,
+  );
+  await clickSelector(page, '[aria-label="Jump to latest"]');
 }

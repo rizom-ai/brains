@@ -2,6 +2,7 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Window } from "happy-dom";
+import { CSS_COMPONENTS } from "./operator-view-host";
 import {
   OperatorViewRenderer,
   operatorViewStylexCSS,
@@ -77,6 +78,27 @@ const data: RuntimeStudioWorkspaceData = {
     ],
   },
 };
+
+test("a host can restore text drafts but never secrets or other controls", () => {
+  const requested: string[] = [];
+  const html = renderToStaticMarkup(
+    <OperatorViewRenderer
+      data={data}
+      onAction={async () => ({})}
+      onOpenEntity={() => {}}
+      components={{
+        ...CSS_COMPONENTS,
+        textDraft: (action, name) => {
+          requested.push(`${action.actionId}:${name}`);
+          return { value: "Unfinished record", change: (): void => {} };
+        },
+      }}
+    />,
+  );
+  expect(requested).toEqual(["create:name"]);
+  expect(html).toContain('value="Unfinished record"');
+  expect(html).not.toContain("DO-NOT-PREFILL");
+});
 
 test("compiled native form fields preserve validation, defaults and secret suppression", async () => {
   const html = renderToStaticMarkup(
