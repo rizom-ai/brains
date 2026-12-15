@@ -492,6 +492,36 @@ describe("phone Browse destinations", () => {
 });
 
 describe("area and leaf navigation", () => {
+  it("discloses and folds section destinations without moving the current-page mark", async () => {
+    await render();
+    const library = (): Element | null =>
+      document.querySelector('.studio-area-link[aria-label="Library"]');
+    expect(library()?.getAttribute("aria-expanded")).toBe("true");
+    expect(
+      library()?.querySelector("[data-studio-navigation-disclosure]"),
+    ).not.toBeNull();
+    await click(".studio-area-link", "Library");
+    expect(library()?.getAttribute("aria-expanded")).toBe("false");
+    expect(document.querySelector(".studio-leaf-rail")).toBeNull();
+    expect(library()?.getAttribute("aria-current")).toBe("page");
+    expect(selected).toEqual([]);
+    await click(".studio-area-link", "Library");
+    expect(library()?.getAttribute("aria-expanded")).toBe("true");
+    expect(leafText()).toContain("Notes");
+    await click(".studio-area-link", "Publish");
+    expect(
+      document
+        .querySelector('.studio-area-link[aria-label="Publish"]')
+        ?.getAttribute("aria-expanded"),
+    ).toBe("true");
+    expect(library()?.getAttribute("aria-current")).toBe("page");
+    await click(".studio-area-link", "Publish");
+    expect(document.querySelector(".studio-leaf-rail")).toBeNull();
+    expect(selected).toEqual([]);
+    await render("style-guide");
+    expect(leafText()).toContain("Style Guide");
+  });
+
   it("folds to its rail while an entry is open, without changing the preference", async () => {
     await render("note", null, workspaces, true);
     const navigation = (): Element | null =>
@@ -734,6 +764,18 @@ describe("area and leaf navigation", () => {
     expect(leafText()).not.toContain("Overview");
   });
 
+  it("keeps Home reachable from a page in its open list", async () => {
+    await render(null, "inbox:inbox");
+    await click(".studio-area-link", "Home");
+    expect(selected).toEqual(["studio:overview"]);
+    await render(null, "studio:overview");
+    await click(".studio-area-link", "Home");
+    expect(document.querySelector(".studio-leaf-rail")).toBeNull();
+    await click(".studio-area-link", "Home");
+    expect(leafText()).toContain("Inbox");
+    expect(selected).toEqual(["studio:overview"]);
+  });
+
   it("leaves Account outside every section, but still lets it browse destinations", async () => {
     await render(null, "studio:account");
     expect(
@@ -950,7 +992,7 @@ it("counts the brain's images and documents in the phone's Library sheet, as it 
       />,
     ),
   );
-  const library = document.querySelector<HTMLAnchorElement>(
+  const library = document.querySelector<HTMLButtonElement>(
     '[data-studio-tab="library"]',
   );
   await act(async () => library?.click());
@@ -958,4 +1000,53 @@ it("counts the brain's images and documents in the phone's Library sheet, as it 
     document.querySelector(`[data-studio-tab-option$="${key}"]`);
   expect(option("images")?.textContent).toBe("Images7");
   expect(option("documents")?.textContent).toBe("Documents2");
+  expect(
+    [...document.querySelectorAll(".studio-tab-sheet h3")].map(
+      (heading) => heading.textContent,
+    ),
+  ).toEqual(["Entries", "Media"]);
+});
+
+it("preserves the Brain's sidebar group headings in its phone picker", async () => {
+  await act(async () =>
+    root.render(
+      <TypeSwitcher
+        renderMode="mobile"
+        types={types}
+        active="note"
+        workspaces={[
+          ...workspaces,
+          {
+            id: "studio:models",
+            section: "brain",
+            pluginId: "studio",
+            label: "Models",
+            rendererName: "StudioModels",
+            priority: 100,
+            permission: "admin",
+            entityTypes: [],
+          },
+        ]}
+        onSelect={(id) => selected.push(id)}
+        onSelectWorkspace={(id) => selected.push(id)}
+      />,
+    ),
+  );
+  await act(async () =>
+    document
+      .querySelector<HTMLButtonElement>('[data-studio-tab="brain"]')
+      ?.click(),
+  );
+  expect(
+    [...document.querySelectorAll(".studio-tab-sheet h3")].map(
+      (heading) => heading.textContent,
+    ),
+  ).toEqual(["Identity", "Intelligence", "Network", "Pages"]);
+  expect(
+    document
+      .querySelector('[data-studio-tab-option="workspace:studio:models"]')
+      ?.closest("section")
+      ?.querySelector("h3")?.textContent,
+  ).toBe("Intelligence");
+  expect(selected).toEqual([]);
 });

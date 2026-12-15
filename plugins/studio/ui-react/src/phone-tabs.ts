@@ -1,5 +1,4 @@
 import type { StudioArea } from "./studio-areas";
-import { LEAF_AREAS } from "./studio-navigation-model";
 
 /** One page a section holds, as the phone lists it. */
 export interface PhoneTabOption {
@@ -7,6 +6,8 @@ export interface PhoneTabOption {
   href: string;
   label: string;
   accessibleLabel?: string | undefined;
+  /** A heading within the section's destination picker. */
+  group?: string | undefined;
   tally?: number | undefined;
   attention?: number | undefined;
 }
@@ -32,8 +33,8 @@ export interface PhoneTab {
 }
 
 /**
- * Browse Library, Publish and Brain in place, like the sidebar. Home and
- * Chat have their own landing pages; tap again for their other destinations.
+ * The chevron always means a choice, regardless of the current section.
+ * A section with just one destination opens that page directly.
  */
 export function phoneTabs(
   groups: readonly PhoneTabGroup[],
@@ -50,9 +51,7 @@ export function phoneTabs(
         main,
         options: group.options,
         active,
-        opensSheet:
-          group.options.length > 1 &&
-          (active || LEAF_AREAS.includes(group.area)),
+        opensSheet: group.options.length > 1,
         attention: group.options.reduce(
           (sum, option) => sum + (option.attention ?? 0),
           0,

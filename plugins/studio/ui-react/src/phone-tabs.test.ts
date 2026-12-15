@@ -38,7 +38,13 @@ const groups = [
 // On a phone the five sections are a tab bar, with the same lights.
 describe("the phone's tabs", () => {
   it("browses lists on the first tap, without detours through their first entry", () => {
-    for (const area of ["library", "publish", "brain"] as const) {
+    for (const area of [
+      "home",
+      "library",
+      "publish",
+      "chat",
+      "brain",
+    ] as const) {
       const options = groups[1]?.options ?? [];
       const pages = { area, label: area, options };
       expect(phoneTabs([pages], "")).toMatchObject([{ opensSheet: true }]);
@@ -52,7 +58,7 @@ describe("the phone's tabs", () => {
       ),
     ).toEqual([true, true, false]);
     expect(phoneTabs(groups, "type:note").map((tab) => tab.opensSheet)).toEqual(
-      [false, true, false],
+      [true, true, false],
     );
   });
 
