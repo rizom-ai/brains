@@ -16,6 +16,7 @@ import { trafficSnapshotAdapter } from "../../src/entity/adapter";
 import type { TrafficDay } from "../../src/entity/schema";
 import { analyticsRuntime } from "../analytics-plugins";
 import { isoWeekOf } from "../../src/lib/iso-week";
+import { liveTrafficReader } from "../../src/lib/traffic-days";
 import { createTrafficReports } from "../../src/reports/traffic-reports";
 import { createTrafficByEntityReport } from "../../src/reports/traffic-by-entity";
 import { registerTrafficWorkspace } from "../../src/studio/traffic-workspace";
@@ -117,12 +118,12 @@ async function brain(): Promise<Brain> {
   return { shell, runtime };
 }
 
-async function registered({
-  shell,
-  runtime,
-}: Brain): Promise<StudioWorkspaceRegistration> {
+async function registered(
+  { shell, runtime }: Brain,
+  liveDay?: (date: string) => Promise<TrafficDay>,
+): Promise<StudioWorkspaceRegistration> {
   const { registered: workspaces } = recordStudioWorkspaces(shell);
-  const deps = { today: (): string => TODAY };
+  const deps = { today: (): string => TODAY, ...(liveDay ? { liveDay } : {}) };
   const { overview, series } = createTrafficReports(deps);
   await registerTrafficWorkspace(runtime, {
     today: deps.today,
@@ -142,6 +143,72 @@ async function registered({
 }
 
 describe("the Traffic workspace", () => {
+  it("shares one live UTC day across the reports without comparing it to a full day", async () => {
+    const requests: string[] = [];
+    const live = liveTrafficReader(async (date) => {
+      requests.push(date);
+      return day(
+        date,
+        [
+          ["/essays/a", 9],
+          ["/", 3],
+        ],
+        [["example.com", 2]],
+      );
+    });
+    const registration = await registered(await brain(), live);
+    await registration.dataProvider(adminActor, { days: "7" });
+    expect(requests).toEqual([]);
+    const view = JSON.stringify(
+      await registration.dataProvider(adminActor, { days: "today" }),
+    );
+    expect(requests).toEqual([TODAY]);
+    expect(view).toContain("6 visits and 12 pageviews so far today.");
+    expect(view).toContain("Essay A");
+    expect(view).toContain("example.com");
+    expect(view).not.toContain("traffic-daily");
+    expect(view).not.toContain("than the");
+  });
+
+  it("does not show zero readers on a failed or unconfigured Cloudflare read", async () => {
+    for (const live of [
+      undefined,
+      async (): Promise<TrafficDay> => {
+        throw new Error("offline");
+      },
+    ]) {
+      const registration = await registered(await brain(), live);
+      const shown = JSON.stringify(
+        await registration.dataProvider(adminActor, { days: "today" }),
+      );
+      expect(shown).toContain("Today’s traffic is unavailable.");
+      expect(shown).not.toContain("0 visits");
+      expect(shown).not.toContain("traffic-pieces");
+    }
+  });
+
+  it("retries failed reads, refreshes after 30 seconds and never serves yesterday at midnight", async () => {
+    let now = 0;
+    let calls = 0;
+    const load = liveTrafficReader(
+      async (date) => {
+        calls++;
+        if (calls === 1) throw new Error("offline");
+        return day(date, []);
+      },
+      () => now,
+    );
+    expect(load(TODAY)).rejects.toThrow("offline");
+    await Promise.resolve();
+    await load(TODAY);
+    await load(TODAY);
+    expect(calls).toBe(2);
+    now = 30_000;
+    await load(TODAY);
+    await load("2026-10-13");
+    expect(calls).toBe(4);
+  });
+
   it("is the owner's Studio workspace", async () => {
     const registration = await registered(await brain());
     expect(registration.id).toBe("analytics:traffic");
@@ -161,7 +228,7 @@ describe("the Traffic workspace", () => {
     expect(view).toContain('"label":"30 days"');
     // The owner's own visits are named, not counted.
     expect(view).toContain(
-      "Your own 4 views of Studio and sign-in are left out.",
+      "4 views of Studio and sign-in included in totals but excluded from the page rankings.",
     );
   });
 

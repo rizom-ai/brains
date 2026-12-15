@@ -119,7 +119,7 @@ If the domain is proxied through Cloudflare (automatic setup), Cloudflare inject
 What you get:
 
 - **Traffic snapshots.** A daily check stores each day's traffic in weekly `traffic-snapshot` entries (restricted, read-only), and backfills earlier days Cloudflare still returns.
-- **Studio → Publish → Traffic** (Admin): the last 7, 30 or 90 days, against the period before; the busiest day; a daily chart with publish dates marked; the most-read published pieces; top pages, referrers and countries. The owner's own pages (`/studio`, `/login`, `/dashboard`, …) are counted apart.
+- **Studio → Publish → Traffic** (Admin): choose **Today** for Cloudflare totals since midnight UTC, including the most-read pieces, pages, referrers and countries. Refresh to update; live reads are reused for 30 seconds and can lag. If Cloudflare is unavailable, Studio says so instead of reporting zero. The 7, 30 (default), 90 and All ranges use completed days ending yesterday, with a daily chart and publish dates. The owner's own pages (`/studio`, `/login`, `/dashboard`, …) are counted apart.
 - **Reports** for Admin callers through `system_analytics`: `traffic-overview`, `traffic-series` and `traffic-by-entity`. Ask the brain ("how did last month's posts do?") or call them directly.
 
 ## Stock photos

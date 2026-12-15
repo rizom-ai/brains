@@ -145,7 +145,39 @@ describe("counting what the browser does", () => {
     ).toBe(204);
   });
 
-  it("counts plays per talk, only of talks the brain has", async () => {
+  it("counts actions by UTC day and rejects identifying fields", async () => {
+    const s = setup();
+    for (const extra of [
+      { path: "/write" },
+      { outline: "private" },
+      { visitor: "abc" },
+    ]) {
+      expect(
+        (await s.use.record(event({ kind: "first-change", ...extra }), PEER))
+          .status,
+      ).toBe(400);
+    }
+    await s.use.record(event({ kind: "editor-open" }), PEER);
+    await s.use.record(event({ kind: "first-change" }), PEER);
+    s.clock.now = Date.parse("2026-12-11T00:00:00Z");
+    await s.use.record(event({ kind: "editor-open" }), PEER);
+    await s.use.made(PASTED);
+    await s.use.made(PASTED);
+    const { measures, milestonesSince } = await loadUse(
+      sources(s.state),
+      s.clock.now,
+    );
+    expect(milestonesSince).toBe("2026-12-10");
+    expect(row(measures, "editor-open")).toMatchObject({
+      today: 1,
+      week: 2,
+      from: "milestones",
+    });
+    expect(row(measures, "first-change")).toMatchObject({ today: 0, total: 1 });
+    expect(row(measures, "made")).toMatchObject({ today: 1, total: 1 });
+  });
+
+  it("counts public talks by title but only aggregates shared links sent by older pages", async () => {
     const s = setup();
     const play = (path: string): Promise<Response> =>
       s.use.record(event({ kind: "played", path }), PEER);
@@ -155,10 +187,10 @@ describe("counting what the browser does", () => {
     await play("/paperstages/no-such-talk");
     const { played, measures } = await loadUse(sources(s.state), NOON);
     expect(played).toEqual([
-      { id: PASTED, title: "A pasted talk", plays: 2 },
       { id: "a-talk", title: "A gallery talk", plays: 1 },
     ]);
-    expect(counts(measures, "played")).toEqual([3, 3, 3]);
+    expect(counts(measures, "played")).toEqual([1, 1, 1]);
+    expect(counts(measures, "shared-open")).toEqual([2, 2, 2]);
   });
 
   it("lists the ten most played, leaving out talks that are gone", async () => {

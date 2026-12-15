@@ -7,6 +7,7 @@ import {
   defineStudioWorkspace,
   z,
   type ServicePackageDefinition,
+  type StudioWorkspaceViewBlock,
 } from "@brains/sdk/services";
 import {
   internalFullScope,
@@ -36,38 +37,141 @@ function countedFrom(from: "start" | "now", since: string | null): string {
 
 /** What the page says about where its counts start. */
 function sinceNotice(since: string | null): string {
-  const records =
-    "Talks made, claims, the gallery, drawings, Write it for me and the paid waitlist are counted from the brain's records, from the start. A talk made before counting began is counted while it is still kept: an unclaimed talk is removed after 30 days.";
   return since
-    ? `Counting began ${day.format(new Date(since))}: edits, sign-ins, saves and plays are counted from then. ${records}`
-    : `Edits, sign-ins, saves and plays are counted from the next visit. ${records}`;
+    ? `Counting began ${day.format(new Date(since))} for the original counters. Older talks count while kept.`
+    : `Original counters start with the next visit.`;
 }
 
-/**
- * Whether people use Paperstage, for the owner: counts only, for all time
- * and the last 7 and 30 days. No address, network or visitor is shown or
- * kept; the most played talks are counted by talk alone.
- */
+const periodQuery: z.ZodObject<{ period: z.ZodOptional<z.ZodString> }> =
+  z.object({ period: z.string().optional() });
+
+function periodOf(period: string | undefined): NonNullable<UseData["period"]> {
+  if (period === "") return "total";
+  if (period === "week" || period === "month") return period;
+  return "today";
+}
+
+/** The three editor steps are ordered on a single page. Visits, creation
+ * receipts and copies are independent counts, never joined by visitor. */
+function activity(data: UseData): StudioWorkspaceViewBlock[] {
+  const period = data.period ?? "today";
+  const count = (id: string): number =>
+    data.measures.find((m) => m.id === id)?.[period] ?? 0;
+  const stat = (
+    id: string,
+    label: string,
+    caption: string,
+  ): { label: string; value: string; caption: string } => ({
+    label,
+    value: count(id).toLocaleString("en-GB"),
+    caption,
+  });
+  const rows = (
+    id: string,
+    label: string,
+    items: readonly [string, string][],
+  ): Extract<StudioWorkspaceViewBlock, { type: "card" }> => ({
+    type: "card" as const,
+    id,
+    label,
+    presentation: "section" as const,
+    blocks: [
+      {
+        type: "list" as const,
+        id: `${id}-steps`,
+        empty: "No actions recorded yet.",
+        presentation: "ranked" as const,
+        items: items.map(([key, title]) => ({
+          id: key,
+          title,
+          count: count(key),
+        })),
+      },
+    ],
+  });
+  return [
+    {
+      type: "stats" as const,
+      id: "paperstage-results",
+      items: [
+        stat("made", "Links created", "Confirmed by the server"),
+        stat(
+          "link-copied",
+          "Links copied",
+          "Successful copies, not recipients",
+        ),
+        stat(
+          "shared-open",
+          "Shared links opened",
+          "Includes return visits by authors",
+        ),
+      ],
+    },
+    {
+      type: "columns" as const,
+      id: "paperstage-journey",
+      primary: [
+        rows("paperstage-creating", "Creating a talk", [
+          ["editor-open", "Opened the editor"],
+          ["first-change", "Changed the draft"],
+          ["create-request", "Requested a link after editing"],
+        ]),
+      ],
+      aside: [
+        rows("paperstage-reading", "Reading a talk", [
+          ["played", "Opened a talk"],
+          ["step-changed", "Moved to another step"],
+          ["edit-link", "Clicked to edit a copy"],
+        ]),
+      ],
+    },
+  ];
+}
+
+/** Aggregate counts only; this workspace stays restricted to the owner. */
 export const paperstageUseWorkspace: ReturnType<
-  typeof defineStudioWorkspace<"paperstage-use", typeof useDataSchema, []>
+  typeof defineStudioWorkspace<
+    "paperstage-use",
+    typeof useDataSchema,
+    [],
+    typeof periodQuery
+  >
 > = defineStudioWorkspace({
   id: "paperstage-use",
   label: "Paperstage",
   priority: 60,
   permission: "admin",
   section: "publish",
+  query: periodQuery,
   data: useDataSchema,
   actions: [],
   view: ({ data }) => ({
     kicker: "Paperstage",
-    title: "Use",
+    title: "From reading to creating",
     description:
-      "Whether people use paperstage.tech: what they make, keep, draw and save. Days are UTC; the last 7 and 30 days include today.",
+      "UTC · Counts actions, not people. A reader can open the editor without advancing. Direct starts and imports can also create links.",
+    headQuery: {
+      key: "period",
+      label: "Period",
+      value: data.period === "total" ? undefined : (data.period ?? "today"),
+      allLabel: "All",
+      options: [
+        { value: "today", label: "Today" },
+        { value: "week", label: "7 days" },
+        { value: "month", label: "30 days" },
+      ],
+    },
     blocks: [
+      ...activity(data),
       {
         type: "notice" as const,
         id: "paperstage-use-since",
-        text: sinceNotice(data.since),
+        title: data.milestonesSince
+          ? `Page milestones since ${day.format(new Date(data.milestonesSince))}`
+          : "Waiting for the first page milestone",
+        text:
+          "UTC · Each step counts once per page load, not per person. Browser events can be blocked. Reader and editor activity aren’t linked. " +
+          sinceNotice(data.since),
       },
       {
         type: "table" as const,
@@ -76,9 +180,10 @@ export const paperstageUseWorkspace: ReturnType<
         columns: [
           { key: "measure", label: "What" },
           { key: "counts", label: "Counts" },
+          { key: "today", label: "Today", align: "end" as const },
+          { key: "week", label: "7 days", align: "end" as const },
+          { key: "month", label: "30 days", align: "end" as const },
           { key: "total", label: "Total", align: "end" as const },
-          { key: "week", label: "Last 7 days", align: "end" as const },
-          { key: "month", label: "Last 30 days", align: "end" as const },
           { key: "counted", label: "Counted" },
         ],
         rows: data.measures.map((measure) => ({
@@ -86,10 +191,14 @@ export const paperstageUseWorkspace: ReturnType<
           cells: {
             measure: measure.label,
             counts: measure.caption,
+            today: measure.today,
             total: measure.total,
             week: measure.week,
             month: measure.month,
-            counted: countedFrom(measure.from, data.since),
+            counted:
+              measure.from === "milestones"
+                ? countedFrom("now", data.milestonesSince ?? null)
+                : countedFrom(measure.from, data.since),
           },
         })),
       },
@@ -98,8 +207,8 @@ export const paperstageUseWorkspace: ReturnType<
         id: "paperstage-played",
         empty: "No talk played yet.",
         columns: [
-          { key: "talk", label: "Most played" },
-          { key: "plays", label: "Plays", align: "end" as const },
+          { key: "talk", label: "Most opened · all time" },
+          { key: "plays", label: "Opens", align: "end" as const },
         ],
         rows: data.played.map((talk) => ({
           id: talk.id,
@@ -167,10 +276,12 @@ export function useSources(
         ];
       }),
     titleOf: async (id): Promise<string | undefined> => {
+      // Older counts can contain private links. Never expose their keys or titles here.
+      if (keyOf(id)) return undefined;
       const entity = await runtime.entityReads.getEntity({
         entityType: "paperstage",
         id,
-        visibilityScope: internalFullScope(REASON),
+        visibilityScope: "public",
       });
       const title = entity?.metadata["title"];
       return typeof title === "string" && title ? title : undefined;
@@ -197,7 +308,10 @@ export function createPaperstageUsePackage(): ServicePackageDefinition<
         const runtime = serviceRuntime(context);
         return [
           paperstageUseWorkspace.bind(context, {
-            load: (): Promise<UseData> => loadUse(useSources(runtime)),
+            load: async ({ query }): Promise<UseData> => ({
+              ...(await loadUse(useSources(runtime))),
+              period: periodOf(query.get(periodQuery).period),
+            }),
             actions: [],
           }),
         ];

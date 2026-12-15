@@ -303,14 +303,16 @@ export function useTalkAt(
         : undefined;
     }
     const slug = /\/([a-z0-9-]{1,120})\/?$/.exec(path)?.[1];
-    if (!slug) return undefined;
+    if (path !== "/" && !slug) return undefined;
     const [published] = await runtime.entityReads.listEntities({
       entityType: "paperstage",
       options: {
         limit: 1,
         filter: {
           visibilityScope: "public",
-          metadata: { slug, status: "published" },
+          metadata: slug
+            ? { slug, status: "published" }
+            : { home: true, status: "published" },
         },
       },
     });

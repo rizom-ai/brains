@@ -130,6 +130,35 @@ describe("Paperstage use in Studio", () => {
     });
   });
 
+  it("shows creation, readership and confirmed results separately and switches periods", async () => {
+    const { use, workspace } = await studio();
+    for (const kind of [
+      "editor-open",
+      "first-change",
+      "create-request",
+      "step-changed",
+      "link-copied",
+    ])
+      await use.record(event(kind), "203.0.113.9");
+    const show = async (period: string): Promise<string> =>
+      JSON.stringify(
+        await workspace.dataProvider(
+          owner(),
+          { period },
+          new AbortController().signal,
+        ),
+      );
+    const today = await show("unknown");
+    expect(today).toContain('"value":"today"');
+    expect(today).toContain('"title":"Changed the draft","count":1');
+    expect(today).toContain('"title":"Moved to another step","count":1');
+    expect(today).toContain('"label":"Links copied","value":"1"');
+    expect(today).toContain('"label":"Links created","value":"0"');
+    expect(await show("week")).toContain('"label":"Period","value":"week"');
+    expect(await show("month")).toContain('"label":"Period","value":"month"');
+    expect(await show("")).toContain('"label":"Period","allLabel":"All"');
+  });
+
   it("says which counts began only now", async () => {
     const { use, view } = await studio();
     await use.start();

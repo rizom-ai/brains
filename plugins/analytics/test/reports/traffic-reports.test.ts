@@ -127,6 +127,21 @@ describe("traffic reports", () => {
       });
     });
 
+    it("combines old shared link traffic without returning the stored keys", async () => {
+      const brain = await brainWith([
+        day("2026-10-11", 5, {
+          paths: [
+            { path: "/paperstage/" + "a".repeat(64), pageviews: 2 },
+            { path: "/paperstage/" + "b".repeat(64), pageviews: 3 },
+          ],
+        }),
+      ]);
+      const result = await run(reports().overview, brain, { days: 1 });
+      expect(result["topPaths"]).toEqual([
+        { path: "/paperstage/[private]", pageviews: 5 },
+      ]);
+    });
+
     it("lists top pages without the owner's own pages, which it counts apart", async () => {
       const brain = await brainWith([
         day("2026-10-11", 30, {
