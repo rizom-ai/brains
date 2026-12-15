@@ -248,41 +248,40 @@ export function BodyFormatBar(props: {
         <LinkIcon />
       </Tool>
       <span {...stylex.props(f.separator, f.wideOnly)} aria-hidden="true" />
-      <Tool
-        label="Bulleted list"
-        onRun={() => apply(view, (state) => setBlock(state, "bullet"))}
-      >
-        <BulletIcon />
-      </Tool>
+      {/* On phones the / menu has these blocks. Leave room for Done. */}
       <span {...stylex.props(f.wideOnly)}>
+        <Tool
+          label="Bulleted list"
+          onRun={() => apply(view, (state) => setBlock(state, "bullet"))}
+        >
+          <BulletIcon />
+        </Tool>
         <Tool
           label="Numbered list"
           onRun={() => apply(view, (state) => setBlock(state, "numbered"))}
         >
           <NumberedIcon />
         </Tool>
-      </span>
-      <Tool
-        label="Checklist"
-        onRun={() => apply(view, (state) => setBlock(state, "checklist"))}
-      >
-        <ChecklistIcon />
-      </Tool>
-      <Tool
-        label="Quote"
-        onRun={() => apply(view, (state) => setBlock(state, "quote"))}
-      >
-        <QuoteIcon />
-      </Tool>
-      <Tool
-        label="Image"
-        onRun={() => {
-          if (view) openImagePicker(view);
-        }}
-      >
-        <ImageIcon />
-      </Tool>
-      <span {...stylex.props(f.wideOnly)}>
+        <Tool
+          label="Checklist"
+          onRun={() => apply(view, (state) => setBlock(state, "checklist"))}
+        >
+          <ChecklistIcon />
+        </Tool>
+        <Tool
+          label="Quote"
+          onRun={() => apply(view, (state) => setBlock(state, "quote"))}
+        >
+          <QuoteIcon />
+        </Tool>
+        <Tool
+          label="Image"
+          onRun={() => {
+            if (view) openImagePicker(view);
+          }}
+        >
+          <ImageIcon />
+        </Tool>
         <Tool label="Divider" onRun={() => apply(view, insertDivider)}>
           <DividerIcon />
         </Tool>

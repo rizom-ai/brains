@@ -152,17 +152,12 @@ export function StudioFolderRows(
 
 export function StudioCreationLayout(props: {
   active: boolean;
-  split: boolean;
   children: ReactNode;
 }): ReactElement {
   return props.active ? (
     <div
       data-studio-creation-layout
-      className={editorClassName(
-        "",
-        styles.creationBody,
-        props.split && styles.creationBodySplit,
-      )}
+      className={editorClassName("", styles.creationBody)}
     >
       {props.children}
     </div>

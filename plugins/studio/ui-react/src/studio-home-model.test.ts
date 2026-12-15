@@ -63,6 +63,31 @@ describe("a note captured on Home", () => {
     });
   });
 
+  it("keeps a long first paragraph intact instead of saving the link label", () => {
+    const paragraph =
+      "We chose Juniper for the Cedar handover because Saturday is our busiest day and they offer Saturday support. Reconsider if Birch starts answering calls on Saturdays.";
+    for (const body of [
+      paragraph,
+      `${paragraph}\n\nNext steps\n  - Call Birch.`,
+    ]) {
+      const note = noteFromText(body);
+      expect(note?.body).toBe(body);
+      expect(note?.title.length).toBeLessThanOrEqual(120);
+      expect(note?.slug).toBe(
+        "we-chose-juniper-for-the-cedar-handover-because-saturday-is-our-busiest-day-and",
+      );
+    }
+  });
+
+  it("counts whole characters at the heading boundary", () => {
+    const heading = `${"a".repeat(119)}🌱`;
+    expect(noteFromText(heading)?.body).toBe(`# ${heading}`);
+    const text = `${heading}b`;
+    expect(noteFromText(text)?.body).toBe(text);
+    expect(noteFromText(text)?.title).toBe(`${"a".repeat(119)}…`);
+    expect(noteFromText(text)?.slug).toBe("a".repeat(80));
+  });
+
   it("refuses text with nothing to name it by", () => {
     expect(noteFromText("   ")).toBeNull();
     expect(noteFromText("!!!")).toBeNull();
