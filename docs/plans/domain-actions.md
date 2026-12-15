@@ -2,9 +2,9 @@
 
 ## Status
 
-**In progress.** Phase 1, the Inbox read, is implemented on `inbox-read-tool` with its
-review fixes; the live ten-conversation acceptance check on yeehaa.io has not run. The
-plan replaces `workspace_read` and `workspace_run` as the agent's way into a plugin's work.
+**In progress.** Phase 1, the Inbox read, is complete; Phase 2, acting on Inbox items, is
+next. The plan replaces `workspace_read` and `workspace_run` as the agent's way into a
+plugin's work.
 
 ## Problem
 
@@ -182,6 +182,11 @@ Review fixes, each with its regression test:
 
 Done when, on yeehaa.io, "What's in my Inbox?" answers from a successful
 `unified-inbox_list` in ten of ten new conversations.
+
+Met: on `@rizom/brain` 0.2.0-alpha.1024, each of ten new conversations made one
+successful `unified-inbox_list` call and no `workspace_read` call, as each turn's
+`assistantTurn.toolCalls` record shows. Turns record their tool calls since that release,
+so later phases' live checks can read the same record.
 
 ### Phase 2: acting on Inbox items
 
