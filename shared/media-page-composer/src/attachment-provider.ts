@@ -258,8 +258,9 @@ export function createPrintableProvider<TEntity extends BaseEntity, TContent>(
   >(config, {
     metadata: { outputEntityType: "document" },
     format: "pdf",
-    routeSegment: "printable",
-    filenameSuffix: "-printable.pdf",
+    // Named by attachment type, so a post's printable and pamphlet differ.
+    routeSegment: config.attachmentType,
+    filenameSuffix: `-${config.attachmentType}.pdf`,
     envelope: (data, filename) => ({
       type: "document",
       data,

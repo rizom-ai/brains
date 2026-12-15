@@ -15,6 +15,11 @@ import {
   blogOgImageTemplate,
 } from "./attachments/og-image-template";
 import { createBlogPrintableProvider } from "./attachments/printable-provider";
+import { createBlogPamphletProvider } from "./attachments/pamphlet-provider";
+import {
+  BLOG_PAMPHLET_ATTACHMENT_TYPE,
+  blogPamphletTemplate,
+} from "./attachments/pamphlet-template";
 import {
   BLOG_PRINTABLE_ATTACHMENT_TYPE,
   blogPrintableTemplate,
@@ -34,7 +39,7 @@ import { homepageTemplate } from "./templates/homepage";
 import { internalPublishProvider } from "@brains/contracts";
 
 const POST_INSTRUCTIONS =
-  'Saving an essay the user supplies as a post, or turning a note into a post ("turn my note X into a post": source.kind entity), is system_create: the text is kept, a leading # heading becomes the title, and the brain adds the excerpt and author. If the user says the essay was already published, pass fields { status: "published", publishedAt: "YYYY-MM-DD", canonicalUrl } with what they state.';
+  'Saving an essay the user supplies as a post, or turning a note into a post ("turn my note X into a post": source.kind entity), is system_create: the text is kept, a leading # heading becomes the title, and the brain adds the excerpt and author. If the user says the essay was already published, pass fields { status: "published", publishedAt: "YYYY-MM-DD", canonicalUrl } with what they state. A post prints as a printable PDF or as a folded pamphlet (attachment type pamphlet). A pamphlet render refused because the text does not fit names the words to cut or add: edit the post body by about that many words, keeping its argument and voice, and render the pamphlet again.';
 
 /**
  * Datasources return posts before site-builder adds route/display fields.
@@ -138,6 +143,7 @@ export const post: EntityDefinition<"post", typeof blogPostMetadataSchema> =
           excerpt: blogExcerptTemplate,
           "og-image": blogOgImageTemplate,
           printable: blogPrintableTemplate,
+          pamphlet: blogPamphletTemplate,
         },
         create: { fromContent: postFromText },
         generation: postGeneration,
@@ -145,6 +151,10 @@ export const post: EntityDefinition<"post", typeof blogPostMetadataSchema> =
           {
             type: BLOG_PRINTABLE_ATTACHMENT_TYPE,
             provider: (context) => createBlogPrintableProvider(context),
+          },
+          {
+            type: BLOG_PAMPHLET_ATTACHMENT_TYPE,
+            provider: (context) => createBlogPamphletProvider(context),
           },
           {
             type: BLOG_OG_IMAGE_ATTACHMENT_TYPE,

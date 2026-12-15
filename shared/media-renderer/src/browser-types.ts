@@ -33,6 +33,8 @@ export interface MediaPage {
       left?: string | number;
     };
   }): Promise<Buffer | Uint8Array>;
+  /** The value of a script expression, promises awaited. */
+  evaluate(expression: string): Promise<unknown>;
   close?(): Promise<void>;
 }
 

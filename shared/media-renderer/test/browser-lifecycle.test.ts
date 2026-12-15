@@ -19,6 +19,7 @@ const page: MediaPage = {
   goto: async (): Promise<void> => undefined,
   screenshot: async (): Promise<Buffer> => Buffer.alloc(0),
   pdf: async (): Promise<Buffer> => Buffer.alloc(0),
+  evaluate: async (): Promise<unknown> => null,
 };
 
 describe("browser lifecycle", () => {

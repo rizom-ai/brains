@@ -3,7 +3,8 @@ export class MediaRenderError extends Error {
     | "browser-launch-failed"
     | "render-timeout"
     | "output-too-large"
-    | "invalid-output";
+    | "invalid-output"
+    | "page-refused";
 
   constructor(
     message: string,
@@ -11,7 +12,8 @@ export class MediaRenderError extends Error {
       | "browser-launch-failed"
       | "render-timeout"
       | "output-too-large"
-      | "invalid-output",
+      | "invalid-output"
+      | "page-refused",
   ) {
     super(message);
     this.code = code;

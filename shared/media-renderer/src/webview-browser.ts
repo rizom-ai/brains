@@ -40,6 +40,11 @@ interface PrintToPdfResult {
   data: string;
 }
 
+interface RuntimeEvaluateResult {
+  result?: { value?: unknown };
+  exceptionDetails?: { text: string; exception?: { description?: string } };
+}
+
 interface CaptureScreenshotResult {
   data: string;
 }
@@ -249,6 +254,20 @@ class WebViewMediaPage implements MediaPage {
         await this.view.cdp("Emulation.setDefaultBackgroundColorOverride", {});
       }
     }
+  }
+
+  public async evaluate(expression: string): Promise<unknown> {
+    const result = await this.view.cdp<RuntimeEvaluateResult>(
+      "Runtime.evaluate",
+      { expression, awaitPromise: true, returnByValue: true },
+    );
+    if (result.exceptionDetails) {
+      throw new MediaRenderError(
+        `Page script failed: ${result.exceptionDetails.exception?.description ?? result.exceptionDetails.text}`,
+        "invalid-output",
+      );
+    }
+    return result.result?.value ?? null;
   }
 
   public async pdf(options: Parameters<MediaPage["pdf"]>[0]): Promise<Buffer> {

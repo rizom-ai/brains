@@ -1,3 +1,4 @@
+import { z } from "@brains/utils/zod";
 import { withBrowser } from "./browser-lifecycle";
 import type {
   BrowserFactory,
@@ -95,6 +96,7 @@ export async function renderPdf(
           waitUntil: options.waitUntil ?? "networkidle",
           timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
         });
+        await awaitPageReadiness(page);
         const pdfOptions: Parameters<MediaPage["pdf"]>[0] = {
           ...(options.width !== undefined && { width: options.width }),
           ...(options.height !== undefined && { height: options.height }),
@@ -127,6 +129,26 @@ export async function renderPdf(
       ),
     { ...(options.signal && { signal: options.signal }) },
   );
+}
+
+/**
+ * A page that lays itself out, such as a pamphlet paginating its text, sets
+ * `brainMediaReady` to a promise; it is printed once that settles. Settling
+ * `{ ok: false, reason }` refuses the render with the page's own reason.
+ */
+const PAGE_READINESS_EXPRESSION = "globalThis.brainMediaReady ?? null";
+
+const pageRefusalSchema = z.object({
+  ok: z.literal(false),
+  reason: z.string().min(1),
+});
+
+async function awaitPageReadiness(page: MediaPage): Promise<void> {
+  const readiness = await page.evaluate(PAGE_READINESS_EXPRESSION);
+  const refusal = pageRefusalSchema.safeParse(readiness);
+  if (refusal.success) {
+    throw new MediaRenderError(refusal.data.reason, "page-refused");
+  }
 }
 
 async function closePage(page: MediaPage): Promise<void> {

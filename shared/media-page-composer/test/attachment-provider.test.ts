@@ -378,6 +378,31 @@ describe("createPrintableProvider", () => {
     expect(capturedUrl).toContain("/_media/printable/widget/widget-1/");
   });
 
+  it("names a PDF and its page by its attachment type", async () => {
+    let capturedUrl = "";
+
+    const provider = createPrintableProvider({
+      ...WIDGET_OG_CONFIG,
+      attachmentType: "pamphlet",
+    })(createContext(), {
+      renderPdf: async (url) => {
+        capturedUrl = url;
+        return TINY_PDF;
+      },
+    });
+
+    const attachment = await provider.resolve({
+      sourceEntityType: "widget",
+      sourceEntityId: "widget-1",
+      attachmentType: "pamphlet",
+    });
+
+    expect(attachment).toMatchObject({
+      filename: "civic-signals-pamphlet.pdf",
+    });
+    expect(capturedUrl).toContain("/_media/pamphlet/widget/widget-1/");
+  });
+
   it("declares document metadata with no target field", () => {
     const provider = createPrintableProvider({
       ...WIDGET_OG_CONFIG,

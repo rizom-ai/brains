@@ -128,6 +128,7 @@
         "@types/bun": "^1.4.0",
         "bun-types": "^1.4.0",
         "eslint": "^10.5.0",
+        "happy-dom": "^20.10.6",
         "typescript": "^7.0.2",
       },
     },
