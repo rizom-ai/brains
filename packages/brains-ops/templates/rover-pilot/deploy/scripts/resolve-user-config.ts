@@ -54,13 +54,18 @@ if (!user) {
 const previewDomain = derivePreviewDomain(brainDomain, {
   sharedDomain: registry.pilot.domainSuffix,
 });
-const wwwDomain = isFleetDomain(
-  handle,
-  brainDomain,
-  registry.pilot.domainSuffix,
-)
-  ? ""
-  : `www.${brainDomain}`;
+const sharedZoneId = process.env["CF_ZONE_ID"] ?? "";
+const cloudflareZoneId = user.cloudflareZoneId ?? sharedZoneId;
+const sharedDomain = registry.pilot.domainSuffix
+  .replace(/^\./, "")
+  .toLowerCase();
+// The shared wildcard covers team.example.org, not www.team.example.org.
+// A handle override doesn't change that. The apex and delegated zones keep www.
+const wwwDomain =
+  cloudflareZoneId === sharedZoneId &&
+  brainDomain.toLowerCase().endsWith(`.${sharedDomain}`)
+    ? ""
+    : `www.${brainDomain}`;
 
 const brainVersion = envEntries["BRAIN_VERSION"] ?? "";
 
@@ -84,7 +89,7 @@ const outputs: Record<string, string> = {
   brain_domain: brainDomain,
   preview_domain: previewDomain,
   www_domain: wwwDomain,
-  cloudflare_zone_id: user.cloudflareZoneId ?? process.env["CF_ZONE_ID"] ?? "",
+  cloudflare_zone_id: cloudflareZoneId,
   brain_yaml_path: brainYamlPath,
   instance_name: `rover-${handle}`,
   image_repository: `ghcr.io/${repository}`,
@@ -103,12 +108,4 @@ for (const key of required) {
 
 for (const [key, value] of Object.entries(outputs)) {
   writeGitHubOutput(key, value);
-}
-
-function isFleetDomain(
-  userHandle: string,
-  domain: string,
-  pilotDomainSuffix: string,
-): boolean {
-  return domain === `${userHandle}${pilotDomainSuffix}`;
 }

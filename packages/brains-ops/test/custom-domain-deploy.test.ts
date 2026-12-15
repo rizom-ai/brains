@@ -116,14 +116,21 @@ describe("rover-pilot custom-domain deploy scripts", () => {
         expectedZoneId: "shared-zone",
       },
       {
+        label: "shared-zone subdomain different from the handle",
+        domain: "team.rizom.ai",
+        expectedPreview: "team-preview.rizom.ai",
+        expectedWww: "",
+        expectedZoneId: "shared-zone",
+      },
+      {
         label: "pilot-zone apex",
         domain: "rizom.ai",
         expectedPreview: "preview.rizom.ai",
         expectedWww: "www.rizom.ai",
-        expectedZoneId: "alice-zone",
+        expectedZoneId: "shared-zone",
       },
       {
-        label: "another direct pilot-zone site",
+        label: "subdomain with its own delegated zone",
         domain: "project.rizom.ai",
         expectedPreview: "project-preview.rizom.ai",
         expectedWww: "www.project.rizom.ai",
