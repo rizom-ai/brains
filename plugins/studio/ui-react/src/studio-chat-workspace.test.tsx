@@ -133,6 +133,7 @@ async function mountChat(
   store: StudioChatDraftStore,
   sessionId: string | null = "conversation-1",
   apiPath = "/api/chat",
+  question: string | null = null,
 ): Promise<void> {
   await act(async () =>
     root.render(
@@ -145,6 +146,7 @@ async function mountChat(
           createElement(StudioChatWorkspace, {
             draftStore: store,
             apiPath,
+            question,
             studioBasePath: "/studio",
             sessionId,
             handoff: null,
@@ -407,6 +409,25 @@ describe("rich dialogue in Studio Chat", () => {
 });
 
 describe("native Studio Chat workspace", () => {
+  it("opens a carried question separately and keeps both drafts editable", async () => {
+    const store = new StudioChatDraftStore();
+    const key = studioChatDraftKey("/api/chat", null);
+    store.update(key, { text: "Unsent message" });
+    await mountChat(store, null, "/api/chat", "New question?");
+    const input = document.querySelector<HTMLTextAreaElement>(
+      ".studio-chat-message",
+    );
+    expect(input?.value).toBe("New question?");
+    const switcher = [...document.querySelectorAll("button")].find(
+      (button) => button.textContent === "Switch draft",
+    );
+    if (!switcher) throw new Error("Missing draft switch");
+    await act(async () => switcher.click());
+    expect(input?.value).toBe("Unsent message");
+    await act(async () => switcher.click());
+    expect(input?.value).toBe("New question?");
+    expect(navigations).toEqual([]);
+  });
   for (const historyFails of [false, true]) {
     it(`shows one approval across stream completion when history ${historyFails ? "fails" : "loads"}`, async () => {
       const store = new StudioChatDraftStore();

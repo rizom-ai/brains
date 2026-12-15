@@ -48,11 +48,6 @@ export function Composer(props: {
   };
   return (
     <footer className={chatClass("studio-chat-composer", chatLayout.composer)}>
-      {props.onJumpToLatest && (
-        <Button type="button" variant="ghost" onClick={props.onJumpToLatest}>
-          Jump to latest ↓
-        </Button>
-      )}
       {props.above}
       <form
         className={chatClass("studio-chat-composer-form", chatLayout.form)}
@@ -169,6 +164,20 @@ export function Composer(props: {
             chatLayout.composerBar,
           )}
         >
+          {props.onJumpToLatest && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={props.onJumpToLatest}
+              xstyle={chatLayout.toolbarButton}
+              aria-label="Jump to latest"
+            >
+              <span className={chatClass("", chatLayout.jumpLabel)}>
+                Jump to latest{" "}
+              </span>
+              ↓
+            </Button>
+          )}
           {props.allowFiles !== false && (
             <label
               className={chatClass(

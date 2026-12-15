@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from "@brains/app-ui-react";
 import { isPlainLinkClick } from "./link-click";
+import { usePickerBack } from "./studio-picker-back";
 import type { PhoneTab, PhoneTabOption } from "./phone-tabs";
 import type { StudioArea } from "./studio-areas";
 import { StudioAreaMark } from "./studio-desktop-navigation";
@@ -35,6 +36,7 @@ export function StudioTabBar(props: {
     setSheetArea(null);
   }
   const sheet = props.tabs.find((tab) => tab.area === sheetArea);
+  usePickerBack(Boolean(sheet), () => setSheetArea(null));
   if (sheetArea !== null && !sheet) setSheetArea(null);
   const groups = new Map<string | undefined, PhoneTabOption[]>();
   for (const option of sheet?.options ?? []) {

@@ -40,6 +40,41 @@ test("drafts are isolated by session, endpoint, and mounted Studio", () => {
   expect(store.hasDrafts()).toBe(false);
 });
 
+test("a new question never inherits the previous attachments, even after switching and sending", () => {
+  const store = new StudioChatDraftStore();
+  const key = studioChatDraftKey(undefined, null);
+  store.update(key, {
+    text: "Private",
+    uploads: [
+      {
+        id: "file",
+        ref: { kind: "upload", id: "file" },
+        filename: "notes.txt",
+        mediaType: "text/plain",
+        sizeBytes: 3,
+        createdAt: "2026-09-05T12:00:00Z",
+        url: "/api/chat/uploads/file",
+        downloadUrl: "/api/chat/uploads/file?download=true",
+      },
+    ],
+  });
+  const original = store.read(key);
+  store.offerQuestion(key, "A different question");
+  expect(store.read(key)).toEqual({
+    text: "A different question",
+    uploads: [],
+  });
+  store.switchDraft(key);
+  expect(store.read(key)).toEqual(original);
+  store.switchDraft(key);
+  store.update(key, { text: "" });
+  expect(store.hasDrafts()).toBe(true);
+  store.adopt(key, "sent");
+  expect(store.read(key)).toEqual(original);
+  expect(store.hasOtherDrafts(key)).toBe(false);
+  expect(store.read("sent").uploads).toEqual([]);
+});
+
 test("a handoff never overwrites an existing conversation's draft", () => {
   const store = new StudioChatDraftStore();
   store.update("from", { text: "New unsent thought" });

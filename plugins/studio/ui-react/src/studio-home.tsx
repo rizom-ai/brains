@@ -7,6 +7,7 @@ import type * as stylex from "@stylexjs/stylex";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   useState,
+  useSyncExternalStore,
   type KeyboardEvent,
   type MouseEvent,
   type ReactElement,
@@ -26,6 +27,7 @@ import {
 } from "./studio-home-model";
 import { editorClassName } from "./studio-editor.styles";
 import { StudioStatus } from "./studio-status";
+import { useNoteDrafts } from "./studio-note-drafts";
 import { formatUpdated } from "./ui-utils";
 
 /** How often Home asks again while it stays open. */
@@ -219,27 +221,31 @@ function Composer(props: {
   canAsk: boolean;
 }): ReactElement {
   const api = useStudioApi();
-  const [text, setText] = useState("");
-  const [visibility, setVisibility] = useState("public");
+  const notes = useNoteDrafts();
+  const draft = useSyncExternalStore(
+    notes.subscribe,
+    notes.readHome,
+    notes.readHome,
+  );
+  const { text, visibility } = draft;
   const [saved, setSaved] = useState<{ href: string; title: string } | null>(
     null,
   );
   const save = useMutation({
-    mutationFn: async (value: string) => {
-      const note = noteFromText(value);
+    mutationFn: async (submitted: typeof draft) => {
+      const note = noteFromText(submitted.text.trim());
       if (!note) throw new Error("Write a few words to save a note.");
       // A note is plain Markdown: its first heading is its title.
       const result = await api.createEntity({
         entityType: "note",
         idPath: [note.slug],
-        frontmatter: { visibility },
+        frontmatter: { visibility: submitted.visibility },
         body: note.body,
       });
       return { title: note.title, entityId: result.entityId };
     },
     onSuccess: ({ title, entityId }, submitted) => {
-      // A slow save must not erase the next thought being typed.
-      setText((current) => (current.trim() === submitted ? "" : current));
+      notes.savedHome(submitted);
       setSaved({
         title,
         href: studioEntityPath(getStudioRouterBasePath(), "note", entityId),
@@ -258,7 +264,7 @@ function Composer(props: {
       ask();
     } else if (event.shiftKey && trimmed && !save.isPending) {
       event.preventDefault();
-      if (!event.repeat) save.mutate(trimmed);
+      if (!event.repeat) save.mutate(draft);
     }
   };
   const prompt = props.canAsk
@@ -273,7 +279,7 @@ function Composer(props: {
         placeholder={`${prompt}…`}
         className={cx(styles.composerInput)}
         onChange={(event) => {
-          setText(event.target.value);
+          notes.updateHome({ text: event.target.value });
           setSaved(null);
           if (!save.isPending) save.reset();
         }}
@@ -285,7 +291,9 @@ function Composer(props: {
           xstyle={styles.audience}
           value={visibility}
           disabled={save.isPending}
-          onChange={(event) => setVisibility(event.currentTarget.value)}
+          onChange={(event) =>
+            notes.updateHome({ visibility: event.currentTarget.value })
+          }
         >
           {noteAudiences(props.role).map(({ value, label }) => (
             <option key={value} value={value}>
@@ -299,7 +307,7 @@ function Composer(props: {
           size="sm"
           disabled={!trimmed || save.isPending}
           aria-keyshortcuts="Shift+Enter"
-          onClick={() => save.mutate(trimmed)}
+          onClick={() => save.mutate(draft)}
         >
           {save.isPending ? "Saving…" : "Save as note"}
         </Button>
