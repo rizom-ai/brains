@@ -1,5 +1,11 @@
 # @rizom/site-docs
 
+## 0.2.0-alpha.268
+
+### Patch Changes
+
+- [#1500](https://github.com/rizom-ai/brains/pull/1500) [`e06ee4f`](https://github.com/rizom-ai/brains/commit/e06ee4ffa9c5ab6dcf5dc3d1064bbc22737cc706) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add Ask the Docs with editable starter questions, handbook links and a page-specific draft from each guide and reference. Keep the reading links available when guest chat is off.
+
 ## 0.2.0-alpha.267
 
 ### Patch Changes
