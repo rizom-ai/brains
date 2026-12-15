@@ -1,5 +1,15 @@
 # @brains/public-spend
 
+## 0.2.0-alpha.1041
+
+### Patch Changes
+
+- [#1522](https://github.com/rizom-ai/brains/pull/1522) [`6573005`](https://github.com/rizom-ai/brains/commit/65730055d6d84430c1a4187c59398fb7d0bf06e6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Home keeps long first lines intact, names the audience on Save and lets Shift+Enter insert a line break. On phones, new notes and posts open with the writing area clear and the formatting bar keeps Done in reach. An unset guest budget no longer counts as a task. Published posts link to Site where available, without triggering a website build.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1041
+  - @brains/contracts@0.2.0-alpha.1041
+  - @brains/utils@0.2.0-alpha.1041
+
 ## 0.2.0-alpha.1040
 
 ### Patch Changes

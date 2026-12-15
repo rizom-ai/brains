@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1041
+
+### Patch Changes
+
+- [#1520](https://github.com/rizom-ai/brains/pull/1520) [`50ff3f6`](https://github.com/rizom-ai/brains/commit/50ff3f67f71bfcbfb4059882b1e3542b9c244570) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The owner's agent reads Paperstage's drawn pieces with `paperstage-drawn-pieces_list`, and puts one on a shelf (asking first), hides or shows it with `paperstage-drawn-pieces_act`, the same actions as Studio's Drawn pieces page.
+
 ## 0.2.0-alpha.1040
 
 ### Patch Changes
