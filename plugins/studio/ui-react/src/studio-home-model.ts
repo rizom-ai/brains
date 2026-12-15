@@ -1,18 +1,25 @@
 import type { AuthAccountRole } from "@brains/contracts";
 import { slugify, truncateSlug } from "@brains/utils/string-utils";
 
+const audiences = [
+  { value: "public", label: "Public · Everyone" },
+  { value: "shared", label: "Shared · Trusted and admins" },
+  { value: "restricted", label: "Restricted · Admins only" },
+] as const;
+
+export function noteAudienceLabel(value: unknown): string | undefined {
+  return audiences.find((option) => option.value === value)?.label;
+}
+
 export function noteAudiences(
   role: AuthAccountRole,
 ): readonly { value: string; label: string }[] {
-  return [
-    { value: "public", label: "Public · Everyone" },
-    ...(role === "public"
-      ? []
-      : [{ value: "shared", label: "Shared · Trusted and admins" }]),
-    ...(role === "admin"
-      ? [{ value: "restricted", label: "Restricted · Admins only" }]
-      : []),
-  ];
+  return audiences.filter(
+    ({ value }) =>
+      value === "public" ||
+      role === "admin" ||
+      (value === "shared" && role !== "public"),
+  );
 }
 
 const WORDS = [

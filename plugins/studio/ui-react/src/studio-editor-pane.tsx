@@ -65,6 +65,8 @@ import { StudioShortcuts } from "./studio-shortcuts";
 import { FieldIssueSource } from "./field-issue-source";
 import { StudioDocumentMenu, StudioSyncDetails } from "./studio-document-menu";
 import { HeadingTitle, headingTitleField } from "./heading-title";
+import { noteHeader, opensWithTitle } from "./note-writing";
+import { noteAudienceLabel } from "./studio-home-model";
 import {
   AUTOSAVE_DELAY_MS,
   autosaveAllowed,
@@ -128,6 +130,26 @@ export function StudioEditorPane(
     if (!hidden && asking) props.ask?.setOpen(false);
     setInspectorPutAway(hidden);
   };
+  const rawNote = entitySchema.format === "raw";
+  const header = useMemo(
+    () => (rawNote ? noteHeader(body) : ""),
+    [rawNote, body],
+  );
+  // A choice in Details isn't effective until the save succeeds.
+  const audience =
+    rawNote && mode.kind === "edit"
+      ? noteAudienceLabel(mode.entity.frontmatter["visibility"])
+      : undefined;
+  // Use the saved heading, not each keystroke, so editing the first line
+  // doesn't move the entire page under the cursor.
+  const saved = mode.kind === "edit" && rawNote ? mode.entity.body : undefined;
+  const titled = useMemo(
+    () =>
+      saved !== undefined &&
+      opensWithTitle(saved.slice(noteHeader(saved).length), editorHead.title),
+    [saved, editorHead.title],
+  );
+  const titleInBody = titled && (canEdit || bodyMode === "markdown");
   // A document's title is its heading, edited in place.
   const titleField = canEdit
     ? headingTitleField(entitySchema, presentation)
@@ -447,6 +469,8 @@ export function StudioEditorPane(
           model={editorHead}
           appearance="document"
           titleEditor={titleEditor}
+          titleInBody={titleInBody}
+          documentAudience={audience}
           navigation={
             !entitySchema.isSingleton ? (
               <Button
@@ -672,6 +696,7 @@ export function StudioEditorPane(
                   links={bodyLinks}
                   readOnly={!canEdit}
                   documentTitle={titleField ? titleValue : editorHead.title}
+                  noteHeader={rawNote ? header : undefined}
                   onSelectionChange={props.ask?.setSelection}
                 />
                 {/* A collection lists what it holds below its document. */}

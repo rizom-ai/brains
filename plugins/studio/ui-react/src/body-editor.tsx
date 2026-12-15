@@ -51,6 +51,7 @@ import {
 } from "react";
 import { StudioMarkdown } from "./studio-markdown";
 import { livePreview, type LoadImage } from "./body-live-preview";
+import { foldNoteHeader, noteSelection } from "./note-writing";
 
 /** The writing, drawn as it reads, or its plain Markdown. */
 export type BodyMode = "write" | "markdown";
@@ -196,20 +197,24 @@ const bodyEditorBaseExtensions: Extension[] = [
 function viewExtensions(
   live: boolean,
   loadImage: LoadImage | undefined,
+  header: string,
 ): Extension[] {
-  return live
-    ? [
-        livePreview(loadImage ? { loadImage } : {}),
-        // A slash that starts a line offers blocks to write in.
-        autocompletion({
-          override: [slashCompletions],
-          icons: false,
-          activateOnTyping: true,
-          aboveCursor: false,
-        }),
-        EditorView.contentAttributes.of({ "aria-label": "Writing" }),
-      ]
-    : [EditorView.contentAttributes.of({ "aria-label": "Markdown source" })];
+  return [
+    // Keep the completion state alive across a switch: its typing timer can
+    // still fire just after the writer opens Markdown.
+    autocompletion({
+      override: live ? [slashCompletions] : [],
+      icons: false,
+      activateOnTyping: live,
+      aboveCursor: false,
+    }),
+    EditorView.contentAttributes.of({
+      "aria-label": live ? "Writing" : "Markdown source",
+    }),
+    ...(live
+      ? [foldNoteHeader(header), livePreview(loadImage ? { loadImage } : {})]
+      : []),
+  ];
 }
 
 export interface SelectionRange {
@@ -233,11 +238,14 @@ function replaceBodyEditorDocument(view: EditorView, value: string): void {
   view.dispatch({
     changes: { from: 0, to: view.state.doc.length, insert: value },
     annotations: externalDocumentSync.of(true),
+    // A different document replaces the entire file, including folded YAML.
+    filter: false,
   });
 }
 
 function CodeMirrorBodySource(props: {
   value: string;
+  header: string;
   /** The writing drawn as it reads; otherwise the plain Markdown. */
   live: boolean;
   /** Loads an image entry's bytes, to draw it in the writing. */
@@ -263,6 +271,7 @@ function CodeMirrorBodySource(props: {
   const readOnlyCompartmentRef = useRef(new Compartment());
   const viewCompartmentRef = useRef(new Compartment());
   const initialLiveRef = useRef(live);
+  const initialHeaderRef = useRef(props.header);
   const onChangeRef = useRef(onChange);
   const onSelectionChangeRef = useRef(onSelectionChange);
   const onViewRef = useRef(props.onView);
@@ -296,7 +305,11 @@ function CodeMirrorBodySource(props: {
       parent: host,
       state: createBodyEditorState(initialValueRef.current, [
         viewCompartmentRef.current.of(
-          viewExtensions(initialLiveRef.current, loadImageRef.current),
+          viewExtensions(
+            initialLiveRef.current,
+            loadImageRef.current,
+            initialHeaderRef.current,
+          ),
         ),
         readOnlyCompartmentRef.current.of([
           EditorState.readOnly.of(initialReadOnlyRef.current),
@@ -375,12 +388,16 @@ function CodeMirrorBodySource(props: {
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
+    const start = props.header.length;
     view.dispatch({
       effects: viewCompartmentRef.current.reconfigure(
-        viewExtensions(live, loadImageRef.current),
+        viewExtensions(live, loadImageRef.current, props.header),
       ),
+      ...(view.state.selection.main.from < start
+        ? { selection: { anchor: start } }
+        : {}),
     });
-  }, [live]);
+  }, [live, props.header]);
 
   return (
     // CodeMirror's editable content carries the "Markdown source" name; a
@@ -412,6 +429,8 @@ export function BodyEditor(props: {
   readOnly?: boolean;
   /** The document's title, which its preview need not repeat. */
   documentTitle?: string | undefined;
+  /** A raw note retains this prefix in its Markdown, outside the prose. */
+  noteHeader?: string | undefined;
   /** Loads an image entry's bytes, to draw it in the writing. */
   loadImage?: LoadImage | undefined;
   /** The brain's images and upload, to add images to the writing. */
@@ -433,7 +452,12 @@ export function BodyEditor(props: {
     readOnly = false,
   } = props;
   const next: BodyMode = mode === "write" ? "markdown" : "write";
-  const words = value.trim() ? value.trim().split(/\s+/).length : 0;
+  const header = props.noteHeader ?? "";
+  const prose = value.slice(header.length);
+  const rawNote = props.noteHeader !== undefined;
+  const crlf = rawNote && value.includes("\r\n");
+  const counted = rawNote ? prose.replace(/^#[ \t]+/, "") : prose;
+  const words = counted.trim() ? counted.trim().split(/\s+/).length : 0;
   // The formatting bars act on the editor, and redraw as its cursor moves.
   const [view, setView] = useState<EditorView | null>(null);
   const [, setActivity] = useState(0);
@@ -520,6 +544,12 @@ export function BodyEditor(props: {
           </span>
         </button>
       </header>
+      {editable && mode === "markdown" && header && (
+        <p {...stylex.props(s.sourceHint)}>
+          Saving can reformat YAML and remove comments. Change access in
+          Details.
+        </p>
+      )}
       {editable && mode === "write" && (
         <BodySelectionBar view={view} host={root} />
       )}
@@ -536,26 +566,34 @@ export function BodyEditor(props: {
               presentation="document"
               documentTitle={props.documentTitle}
             >
-              {value}
+              {prose}
             </StudioMarkdown>
           </div>
         ) : (
           <CodeMirrorBodySource
-            value={value}
+            value={crlf ? value.replaceAll("\r\n", "\n") : value}
+            header={mode === "write" ? header.replaceAll("\r\n", "\n") : ""}
             live={mode === "write"}
             loadImage={props.loadImage}
             uploadImage={props.images?.upload}
             onImageFailure={setImageStatus}
             onView={setView}
             onActivity={() => setActivity((count) => count + 1)}
-            onChange={onChange}
-            onSelectionChange={(range) =>
-              onSelectionChange?.(
-                range
-                  ? { ...range, text: value.slice(range.from, range.to) }
-                  : null,
-              )
+            onChange={(nextValue) =>
+              onChange(crlf ? nextValue.replaceAll("\n", "\r\n") : nextValue)
             }
+            onSelectionChange={(range) => {
+              const selected =
+                range && crlf ? noteSelection(value, range) : range;
+              onSelectionChange?.(
+                selected
+                  ? {
+                      ...selected,
+                      text: value.slice(selected.from, selected.to),
+                    }
+                  : null,
+              );
+            }}
             readOnly={readOnly}
           />
         )}
