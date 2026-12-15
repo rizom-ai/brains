@@ -48,6 +48,8 @@ const notFetchedByAnEvalBrain: Readonly<Record<string, string>> = {
     "where the analytics beacon reports, allowed in a page's policy for the browser",
   "api.hetzner.cloud": "deploy tooling, never part of a brain",
   "github.com": "a content git remote, which an eval brain never configures",
+  "api.github.com":
+    "private repository verification, only for Studio Git delegation, which no eval brain enables",
   "jetstream2.us-east.bsky.network":
     "atproto's Jetstream socket, off unless a brain opts in",
   "rizom.ai": "an A2A extension identifier, not a URL anything fetches",

@@ -23,7 +23,26 @@ Brain DB  <->  brain-data/ files  <->  git remote
 
 The sync directory is the git working tree. The Brain database is another view of that same content.
 
-## Startup and repository setup
+## Connect a private GitHub repository in Studio
+
+This is an opt-in alternative to deployment-managed Git for a running, supervised Brain. The operator sets a stable `BRAIN_ENCRYPTION_KEY` and lists up to four exact GitHub.com repository names in `brain.yaml`. Use a dedicated content directory outside the runtime databases, keys and deployment files. Omit `git` entirely: a deployment `git` block takes precedence and hides the Studio connection.
+
+```yaml
+plugins:
+  directory-sync:
+    ownerGit:
+      repositories: [example-team/brain-content]
+```
+
+1. Make a separate, full-state backup. Create a **private, empty** repository, without a README, license or initial commit. Limit access: **repository readers can see restricted files and history, regardless of Brain permissions**. Repository writers can change or delete content in the Brain. Git sync isn't a website visibility setting or a complete backup.
+2. As an admin, open **Brain → Settings → Connections → Add connection → GitHub**. Enter the approved name with matching case, a simple branch name such as `main`, a polling interval in minutes (1–1440) and a fine-grained token for this repository with Contents read and write. Confirm the scope, **Test connection**, review and **Connect GitHub**. The test checks GitHub metadata, not an actual push. The save rechecks the destination and stores the credential encrypted, not in the checkout or YAML.
+3. Restart the full Brain with `brain start`. Startup keeps local files, prepares a local checkout and scans locally. Check **Content sync** and use **Sync now** to verify the first push. Automatic transfers can also begin after restart; the interval is not a delay on local pushes. Later pulls bring remote edits back into the Brain. The deletion and history rewrite rules below also apply.
+
+Studio does not adopt an existing clone, merge an unrelated history or switch the attached repository or branch. The broker binds `.git/rizom-owner-git.json` to the repository name, numeric ID and branch. Before transfers it checks the current grant, exact destination and private repository metadata. GitHub outages, access changes and branch rules can prevent sync. Keeping the repository private and controlling its collaborators remain the owner's responsibility. Blocking future transfers cannot recall copies already shared.
+
+**Manage** lets an admin rotate the token or change the interval. Restart after setup, interval changes or resuming a Brain started while paused. Pause retains the credential; disconnect forgets it locally. Both block new transfers, not an operation already in progress, and preserve local files, checkout binding and remote history. Revoke the token separately at GitHub. If the key or checkout is lost, restore matching full state; ask the operator to handle existing repositories or a migration. Do not remove a binding to repoint a checkout.
+
+## Deployment-managed startup and repository setup
 
 On startup, directory-sync ensures the sync directory exists:
 

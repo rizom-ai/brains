@@ -4,6 +4,8 @@ import { SerialQueue } from "@brains/utils/serial-queue";
 import { commitGitChanges, pushGitChanges } from "./git-commit";
 import { getFileHistory, showFileAtCommit } from "./git-history";
 import { initializeGitRepository } from "./git-init";
+import type { GitNetwork } from "./git-stall";
+import type { OwnerGitTarget } from "../owner-git-policy";
 import { pullGitChanges } from "./git-pull";
 import { purgeDeletedHistory } from "./git-purge";
 import { acknowledgePullConflicts } from "./pull-conflict-spool";
@@ -47,6 +49,12 @@ export interface CheckoutExecutorOptions {
    * never reaches `.git/config` or argv. See `git-credentials.ts`.
    */
   authToken?: string | undefined;
+  owner?:
+    | {
+        target: OwnerGitTarget;
+        authorize: NonNullable<GitNetwork["authorize"]>;
+      }
+    | undefined;
   remoteFingerprint: string;
   timeoutMs: number;
   authorName?: string | undefined;
@@ -132,16 +140,12 @@ export class CheckoutOperationExecutor {
    * Only `pull` used to carry it, so a clone or a push that ran long looked
    * stalled to the role waiting on it while transferring perfectly well.
    */
-  #netFor(runOptions: OperationRunOptions): {
-    baseDir: string;
-    timeoutMs: number;
-    credentialEnv: Record<string, string>;
-    onProgress?: (() => void) | undefined;
-  } {
+  #netFor(runOptions: OperationRunOptions): GitNetwork {
     return {
       baseDir: this.#options.dataDir,
       timeoutMs: this.#options.timeoutMs,
       credentialEnv: this.#credentialEnv,
+      authorize: this.#options.owner?.authorize,
       ...(runOptions.onProgress ? { onProgress: runOptions.onProgress } : {}),
     };
   }
@@ -159,6 +163,7 @@ export class CheckoutOperationExecutor {
           dataDir: this.#options.dataDir,
           remoteUrl,
           credentialEnv: this.#credentialEnv,
+          ownerTarget: this.#options.owner?.target,
           branch,
           timeoutMs: this.#options.timeoutMs,
           ...(runOptions.onProgress

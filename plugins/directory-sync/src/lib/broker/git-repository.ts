@@ -3,6 +3,11 @@ import { mkdir, readFile, rm, writeFile } from "fs/promises";
 import { join } from "path";
 import type { Logger } from "@brains/utils/logger";
 import { pathExists } from "../fs-utils";
+import {
+  bindingName,
+  checkoutBound,
+  type OwnerGitTarget,
+} from "../owner-git-policy";
 import { MANAGED_GIT_CONFIG_ARGS } from "./git-credentials";
 import { runGitCommandWithStallTimeout } from "./git-stall";
 
@@ -19,6 +24,7 @@ function managedGit(dataDir: string): SimpleGit {
 
 export interface PrepareGitRepositoryOptions {
   logger: Logger;
+  ownerTarget?: OwnerGitTarget | undefined;
   dataDir: string;
   remoteUrl: string;
   /** Supplied to each Git child; never written to the checkout. */
@@ -45,6 +51,25 @@ export async function prepareGitRepository(
   const gitDir = join(dataDir, ".git");
 
   await mkdir(dataDir, { recursive: true });
+
+  // Studio only attaches a new empty remote to local files. Never use the
+  // deployment path's forced checkout, clean, branch switch or origin repair.
+  if (options.ownerTarget) {
+    const git = managedGit(dataDir);
+    if (!(await checkoutBound(dataDir, options.ownerTarget))) {
+      await mkdir(gitDir);
+      await gitInit(dataDir, branch);
+      await git.addRemote("origin", remoteUrl);
+      await ensureUpstream(git, branch);
+      const { repo, repositoryId } = options.ownerTarget;
+      await writeFile(
+        join(gitDir, bindingName),
+        JSON.stringify({ repo, repositoryId, branch }),
+        { flag: "wx", mode: 0o600 },
+      );
+    }
+    return git;
+  }
 
   // A fresh directory is built; so is a checkout whose bootstrap a crash
   // interrupted, which still carries its marker.

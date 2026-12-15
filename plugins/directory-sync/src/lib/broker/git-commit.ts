@@ -56,7 +56,7 @@ export async function pushGitChanges(
     // Cancellation and stalls are terminal. The fallback exists only for the
     // "no upstream configured" case.
     if (signal?.aborted) throw signal.reason;
-    if (error instanceof GitStallError) {
+    if (net.authorize || error instanceof GitStallError) {
       throw error;
     }
     await runGitCommandWithStallTimeout(
