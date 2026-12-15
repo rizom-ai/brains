@@ -277,6 +277,14 @@ CLI's `--preview` flag, which only `brain build` used. `build-preview` (Trusted,
 only with a preview) and `build-production` (Admin, asks first) are declared actions on
 `site-builder_act`, the same two Studio buttons run.
 
+As built, content-pipeline: `publishing_manage` is gone. Publishing's seven actions are
+declared once and run by Studio and by `content-pipeline_act` alike; `queue`, `remove`,
+`retry` and `publish` are steps of the entry lifecycle, which the shell checks first, and
+`publish` asks with a prepared confirmation held to the entry's content hash. The
+`queue-list` action became the read `content-pipeline_list`, the whole pipeline the
+Studio page shows. Entries are named by id, as Studio names them: the old tool's slug and
+title lookup did not survive, since the lifecycle check reads the entry by id.
+
 ### Phase 8 onward: the remaining workspaces
 
 One phase each, in this order: `public-spend`, `admin` (people, invitations, audit,

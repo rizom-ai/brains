@@ -15,10 +15,8 @@ turns:
 
 successCriteria:
   expectedTools:
-    - toolName: publishing_manage
+    - toolName: content-pipeline_list
       shouldBeCalled: true
-      argsContain:
-        action: queue-list
   responseNotContains:
     - "I cannot"
     - "I don't have access"

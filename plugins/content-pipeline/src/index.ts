@@ -43,24 +43,8 @@ export {
   type MarkPublishedOptions,
 } from "./publish-state-updater";
 
-// Tools
+// Publish assets
 export {
-  createPublishingManageTool,
-  publishingManageInputSchema,
-  publishingManageOutputSchema,
-  type PublishingManageInput,
-  type PublishingManageOutput,
-  type PublishingManageServices,
-  handleQueueAction,
-  queueOutputSchema,
-  queueItemSchema,
-  type QueueActionInput,
-  type QueueOutput,
-  type QueueItem,
-  handlePublishAction,
-  publishOutputSchema,
-  type PublishInput,
-  type PublishOutput,
   ensurePublishAssets,
   ensureAssetsInputSchema,
   ensureAssetsOutputSchema,

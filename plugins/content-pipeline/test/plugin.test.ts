@@ -84,14 +84,14 @@ describe("ContentPipelinePlugin", () => {
       expect(plugin.getQueueManager()).toBe(plugin.getQueueManager());
     });
 
-    it("registers only the canonical publishing management tool", () => {
+    it("registers the Publishing read and act tools only", () => {
       const toolNames = harness
         .getCapabilities()
         .tools.map((tool) => tool.name);
-      expect(toolNames).toContain("publishing_manage");
-      expect(toolNames).not.toContain("content-pipeline_queue");
-      expect(toolNames).not.toContain("content-pipeline_publish");
-      expect(toolNames).not.toContain("content-pipeline_ensure-assets");
+      expect(toolNames).toEqual([
+        "content-pipeline_list",
+        "content-pipeline_act",
+      ]);
     });
 
     it("should start scheduler during ready lifecycle", async () => {

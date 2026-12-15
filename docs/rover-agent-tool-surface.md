@@ -18,7 +18,7 @@ Canonical replacements for removed legacy registered tool names:
 | Playbook lifecycle/status/event tools | `playbook_manage`                                                       |
 | Directory sync/status/history tools   | `directory-sync_act`, `directory-sync_status`, `directory-sync_history` |
 | Site build tool                       | `site-builder_act`                                                      |
-| Publishing queue/publish tools        | `publishing_manage`                                                     |
+| Publishing queue/publish tools        | `content-pipeline_act`, `content-pipeline_list`                         |
 | Newsletter provider subscriber tools  | `newsletter_subscribers`                                                |
 
 The maintenance operation `content-pipeline_ensure-assets` now runs through lifecycle/direct service paths instead of the agent or direct-MCP tool registry.
@@ -84,8 +84,8 @@ system_update
 
 ## Full preset
 
-- Agent tools: 21
-- Asserted tools: 21
+- Agent tools: 22
+- Asserted tools: 22
 - Missing assertions: 0
 - Stale assertions: 0
 
@@ -95,11 +95,12 @@ agent_connect
 agent_scan_directories
 agent_set_standing
 auth-service_get_passkey_setup_url
+content-pipeline_act
+content-pipeline_list
 directory-sync_act
 directory-sync_history
 directory-sync_status
 playbook_manage
-publishing_manage
 site-builder_act
 system_create
 system_delete
