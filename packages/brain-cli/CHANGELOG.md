@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1036
+
+### Patch Changes
+
+- [#1514](https://github.com/rizom-ai/brains/pull/1514) [`545c13b`](https://github.com/rizom-ai/brains/commit/545c13b055493d1e1f0561b95d071e0d4195a5ed) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A person's agent reads their Matrix account with `matrix-server_account` and approves or declines a new device or unlinks an account with `matrix-server_act`, the same actions as Studio's Matrix page. The recovery key and linking stay in Studio.
+
 ## 0.2.0-alpha.1035
 
 ### Patch Changes
