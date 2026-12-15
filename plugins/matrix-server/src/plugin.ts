@@ -40,7 +40,14 @@ import {
   matrixLinkStateSchema,
 } from "./matrix-links";
 import {
+  matrixAccount,
+  matrixApproveDevice,
+  matrixDeclineDevice,
+  matrixHandlers,
+  matrixUnlinkAccount,
   registerMatrixWorkspace,
+  type MatrixHandlers,
+  type MatrixWorkspaceDeps,
   type ApprovalsLike,
   type LinkedAccount,
 } from "./matrix-workspace";
@@ -138,6 +145,8 @@ export type MatrixServerConfig = z.output<typeof matrixServerConfigSchema>;
 
 export interface MatrixServerState {
   routes: WebRouteDefinition[];
+  /** What Studio's Matrix page and the agent's tools run; none in a job worker. */
+  matrix?: MatrixHandlers | undefined;
 }
 
 export interface MatrixServerDeps {
@@ -165,487 +174,533 @@ export interface MatrixServerDeps {
 export function createMatrixServerPackage(
   deps: MatrixServerDeps = {},
 ): ServicePackageDefinition<typeof matrixServerConfigSchema> {
-  const service = defineServicePlugin({
-    id: "matrix-server",
-    config: matrixServerConfigSchema,
-    setup: (context): MatrixServerState => {
-      const runtime = serviceRuntime(context);
-      const config = context.config;
-      const publicBaseUrl = (
-        config.publicBaseUrl ?? `https://${config.serverName}`
-      ).replace(/\/+$/, "");
-      const botUserId = `@${BRAIN_BOT_LOCALPART}:${config.serverName}`;
+  const service = defineServicePlugin(
+    {
+      id: "matrix-server",
+      config: matrixServerConfigSchema,
+      setup: (context): MatrixServerState => {
+        const runtime = serviceRuntime(context);
+        const config = context.config;
+        const publicBaseUrl = (
+          config.publicBaseUrl ?? `https://${config.serverName}`
+        ).replace(/\/+$/, "");
+        const botUserId = `@${BRAIN_BOT_LOCALPART}:${config.serverName}`;
 
-      // The main process writes the homeserver's configuration, keeping the
-      // secrets it already holds; a job worker only reads them.
-      const secrets: Promise<HomeserverSecrets | undefined> =
-        runtime.executionOnly
-          ? readHomeserverSecrets(config.dataDir)
-          : ensureHomeserverConfig({
-              dataDir: config.dataDir,
-              serverName: config.serverName,
-              publicBaseUrl,
-            }).then(({ secrets: held, changed }) => {
-              if (changed) {
-                runtime.logger.info(
-                  "Wrote the homeserver configuration; the homeserver reads it when it starts",
+        // The main process writes the homeserver's configuration, keeping the
+        // secrets it already holds; a job worker only reads them.
+        const secrets: Promise<HomeserverSecrets | undefined> =
+          runtime.executionOnly
+            ? readHomeserverSecrets(config.dataDir)
+            : ensureHomeserverConfig({
+                dataDir: config.dataDir,
+                serverName: config.serverName,
+                publicBaseUrl,
+              }).then(({ secrets: held, changed }) => {
+                if (changed) {
+                  runtime.logger.info(
+                    "Wrote the homeserver configuration; the homeserver reads it when it starts",
+                  );
+                }
+                return held;
+              });
+        // Keep a failed read from going unhandled until someone asks.
+        secrets.catch((error: unknown) =>
+          runtime.logger.error("Homeserver configuration unavailable", {
+            error,
+          }),
+        );
+        const requireSecrets = async (): Promise<HomeserverSecrets> => {
+          const held = await secrets;
+          if (!held)
+            throw new Error("The homeserver configuration is not written yet");
+          return held;
+        };
+
+        // The chat device of this start, once the bot's keys are decided; the
+        // job worker delivers without encryption and decides at once.
+        let chatEncryption: { value: ChatEncryption | undefined } | undefined =
+          runtime.executionOnly ? { value: undefined } : undefined;
+        const chatEncryptionReady = (
+          value: ChatEncryption | undefined,
+        ): void => {
+          chatEncryption = { value };
+        };
+
+        runtime.answer(
+          matrixBotCredentialsContract,
+          async ({ request }) => {
+            const password = (await requireSecrets()).botPassword;
+            if (request.purpose !== "chat") {
+              return { userId: botUserId, password };
+            }
+            // The chat retries its start, so it is refused rather than kept
+            // waiting while the brain becomes ready.
+            if (!chatEncryption) {
+              throw new Error(
+                "The Matrix bot's encryption is still being set up",
+              );
+            }
+            return { userId: botUserId, password, ...chatEncryption.value };
+          },
+          { everyProcess: true },
+        );
+
+        // A job worker serves no HTTP and leaves the homeserver alone.
+        if (runtime.executionOnly) return { routes: [] };
+
+        // The bot, signed in for the brain's own room work.
+        const botSession = secrets.then(
+          (held) =>
+            held &&
+            new BotSession({
+              homeserverUrl: config.homeserverUrl,
+              botUserId,
+              botPassword: held.botPassword,
+              fetch: deps.fetch,
+            }),
+        );
+
+        // What the brain keeps for each person's Matrix account, with their
+        // recovery key and the device's token sealed by the shell. Without the
+        // deployment's key the brain holds no one's keys.
+        const sealer = runtime.sealer(SEALING_PURPOSE);
+        const peopleRows = runtime.classRuntimeState.scoped({
+          namespace: "matrix-server.people",
+          schema: personStateSchema,
+        });
+        const peopleState = sealer
+          ? sealedFields(
+              peopleRows,
+              sealer,
+              ["recoveryKey", "accessToken"],
+              personStateSchema,
+            )
+          : peopleRows;
+        // A person's new devices wait here for them to compare emoji.
+        const approvals = new DeviceApprovals({
+          pollMs: 500,
+          timeoutMs: APPROVAL_TIMEOUT_MS,
+          now: Date.now,
+          logger: runtime.logger,
+        });
+        // A person's Matrix accounts on other servers, linked by a one-time
+        // link the brain's bot sends to the account.
+        const links = new MatrixLinks({
+          serverName: config.serverName,
+          publicBaseUrl,
+          ttlMs: LINK_TTL_MS,
+          now: Date.now,
+          store: runtime.classRuntimeState.scoped({
+            namespace: "matrix-server.links",
+            schema: matrixLinkStateSchema,
+          }),
+          send:
+            deps.sendMatrixMessage ??
+            (async (matrixUserId, body): Promise<void> => {
+              const result = await runtime.messaging.request(
+                notificationsSendContract,
+                {
+                  recipient: { type: "matrix", address: matrixUserId },
+                  title: "Link your Matrix account",
+                  body,
+                  sensitivity: "secret",
+                },
+              );
+              if (
+                result.status !== "answered" ||
+                result.data.status !== "sent"
+              ) {
+                throw new Error(
+                  "The brain could not send a message to that account",
                 );
               }
-              return held;
-            });
-      // Keep a failed read from going unhandled until someone asks.
-      secrets.catch((error: unknown) =>
-        runtime.logger.error("Homeserver configuration unavailable", { error }),
-      );
-      const requireSecrets = async (): Promise<HomeserverSecrets> => {
-        const held = await secrets;
-        if (!held)
-          throw new Error("The homeserver configuration is not written yet");
-        return held;
-      };
-
-      // The chat device of this start, once the bot's keys are decided; the
-      // job worker delivers without encryption and decides at once.
-      let chatEncryption: { value: ChatEncryption | undefined } | undefined =
-        runtime.executionOnly ? { value: undefined } : undefined;
-      const chatEncryptionReady = (value: ChatEncryption | undefined): void => {
-        chatEncryption = { value };
-      };
-
-      runtime.answer(
-        matrixBotCredentialsContract,
-        async ({ request }) => {
-          const password = (await requireSecrets()).botPassword;
-          if (request.purpose !== "chat") {
-            return { userId: botUserId, password };
-          }
-          // The chat retries its start, so it is refused rather than kept
-          // waiting while the brain becomes ready.
-          if (!chatEncryption) {
-            throw new Error(
-              "The Matrix bot's encryption is still being set up",
-            );
-          }
-          return { userId: botUserId, password, ...chatEncryption.value };
-        },
-        { everyProcess: true },
-      );
-
-      // A job worker serves no HTTP and leaves the homeserver alone.
-      if (runtime.executionOnly) return { routes: [] };
-
-      // The bot, signed in for the brain's own room work.
-      const botSession = secrets.then(
-        (held) =>
-          held &&
-          new BotSession({
-            homeserverUrl: config.homeserverUrl,
-            botUserId,
-            botPassword: held.botPassword,
-            fetch: deps.fetch,
-          }),
-      );
-
-      // What the brain keeps for each person's Matrix account, with their
-      // recovery key and the device's token sealed by the shell. Without the
-      // deployment's key the brain holds no one's keys.
-      const sealer = runtime.sealer(SEALING_PURPOSE);
-      const peopleRows = runtime.classRuntimeState.scoped({
-        namespace: "matrix-server.people",
-        schema: personStateSchema,
-      });
-      const peopleState = sealer
-        ? sealedFields(
-            peopleRows,
-            sealer,
-            ["recoveryKey", "accessToken"],
-            personStateSchema,
-          )
-        : peopleRows;
-      // A person's new devices wait here for them to compare emoji.
-      const approvals = new DeviceApprovals({
-        pollMs: 500,
-        timeoutMs: APPROVAL_TIMEOUT_MS,
-        now: Date.now,
-        logger: runtime.logger,
-      });
-      // A person's Matrix accounts on other servers, linked by a one-time
-      // link the brain's bot sends to the account.
-      const links = new MatrixLinks({
-        serverName: config.serverName,
-        publicBaseUrl,
-        ttlMs: LINK_TTL_MS,
-        now: Date.now,
-        store: runtime.classRuntimeState.scoped({
-          namespace: "matrix-server.links",
-          schema: matrixLinkStateSchema,
-        }),
-        send:
-          deps.sendMatrixMessage ??
-          (async (matrixUserId, body): Promise<void> => {
-            const result = await runtime.messaging.request(
-              notificationsSendContract,
+            }),
+          attach: async ({ userId, matrixUserId }): Promise<void> => {
+            await requireAuth().attachIdentity(
               {
-                recipient: { type: "matrix", address: matrixUserId },
-                title: "Link your Matrix account",
-                body,
-                sensitivity: "secret",
+                userId,
+                type: "matrix",
+                subject: matrixUserId,
+                label: matrixUserId,
+                verifiedAt: Date.now(),
+                source: { kind: "provider", id: "matrix-link" },
               },
+              { actorUserId: userId },
             );
-            if (result.status !== "answered" || result.data.status !== "sent") {
-              throw new Error(
-                "The brain could not send a message to that account",
+            // The new account picks up where the person already is. A room it
+            // misses can still invite it; the link stands either way.
+            try {
+              const bot = await botSession;
+              if (!bot) return;
+              const accounts = (await requireAuth().listUserIdentities(userId))
+                .filter(
+                  (identity) =>
+                    identity.type === "matrix" &&
+                    !identity.revokedAt &&
+                    identity.label !== undefined &&
+                    identity.label !== matrixUserId,
+                )
+                .map((identity) => identity.label ?? "");
+              await inviteToSharedRooms({
+                bot,
+                botUserId,
+                personAccounts: accounts,
+                newAccount: matrixUserId,
+              });
+            } catch (error) {
+              runtime.logger.warn(
+                "Could not invite a linked Matrix account to the person's rooms",
+                { error, userId },
               );
             }
-          }),
-        attach: async ({ userId, matrixUserId }): Promise<void> => {
-          await requireAuth().attachIdentity(
-            {
-              userId,
-              type: "matrix",
-              subject: matrixUserId,
-              label: matrixUserId,
-              verifiedAt: Date.now(),
-              source: { kind: "provider", id: "matrix-link" },
-            },
-            { actorUserId: userId },
-          );
-          // The new account picks up where the person already is. A room it
-          // misses can still invite it; the link stands either way.
-          try {
-            const bot = await botSession;
-            if (!bot) return;
-            const accounts = (await requireAuth().listUserIdentities(userId))
-              .filter(
-                (identity) =>
-                  identity.type === "matrix" &&
-                  !identity.revokedAt &&
-                  identity.label !== undefined &&
-                  identity.label !== matrixUserId,
-              )
-              .map((identity) => identity.label ?? "");
-            await inviteToSharedRooms({
-              bot,
-              botUserId,
-              personAccounts: accounts,
-              newAccount: matrixUserId,
-            });
-          } catch (error) {
-            runtime.logger.warn(
-              "Could not invite a linked Matrix account to the person's rooms",
-              { error, userId },
-            );
-          }
-        },
-      });
-      const requireAuth = (): ServiceAuth => {
-        const auth = runtime.auth();
-        if (!auth) throw new Error("This brain runs without sign-in");
-        return auth;
-      };
-      let workspacePath = MATRIX_WORKSPACE_PATH;
-      runtime.registered(async () => {
-        workspacePath =
-          (await registerMatrixWorkspace(runtime.studio, {
-            store: peopleState,
-            approvals: deps.approvals ?? approvals,
-            links,
-            linked: {
-              list: async (userId): Promise<LinkedAccount[]> =>
-                (await requireAuth().listUserIdentities(userId))
-                  .filter(
-                    (identity) =>
-                      identity.type === "matrix" &&
-                      !identity.revokedAt &&
-                      identity.label !== undefined &&
-                      !identity.label.endsWith(`:${config.serverName}`),
-                  )
-                  .map((identity) => ({
-                    id: identity.id,
-                    matrixUserId: identity.label ?? "",
-                  })),
-              unlink: (userId, id): Promise<void> =>
-                requireAuth().detachOwnIdentity({ userId, identityId: id }),
-            },
-          })) ?? MATRIX_WORKSPACE_PATH;
-      });
-      const linkPage = linkRouteHandler({
-        resolveUserId: async (request): Promise<string | undefined> =>
-          (await runtime.auth()?.resolveSession(request))?.userId,
-        complete: (input): Promise<void> => links.complete(input),
-        get workspacePath(): string {
-          return workspacePath;
-        },
-      });
-
-      // A room per trusted peer, opened and closed as trust changes.
-      const peerRooms = secrets.then(
-        (held) =>
-          held &&
-          new PeerRooms({
-            homeserverUrl: config.homeserverUrl,
-            serverName: config.serverName,
-            botUserId,
-            botPassword: held.botPassword,
-            ...(deps.fetch ? { fetch: deps.fetch } : {}),
-          }),
-      );
-      runtime.listen(
-        a2aPeerTrustChangedChannel,
-        async ({ payload }) => {
-          try {
-            const rooms = await peerRooms;
-            if (!rooms) return;
-            await (payload.level === "trusted"
-              ? rooms.trusted(payload.domain)
-              : rooms.revoked(payload.domain));
-          } catch (error) {
-            runtime.logger.warn("Could not update the peer's Matrix room", {
-              error,
-              domain: payload.domain,
-              level: payload.level,
-            });
-          }
-        },
-        { mode: "observe" },
-      );
-
-      runtime.ready(async () => {
-        const held = await requireSecrets();
-        // Provisioning again on each start keeps the secret in step with
-        // the one the homeserver's configuration was written with.
-        await runtime.auth()?.provisionOAuthClient({
-          clientId: HOMESERVER_CLIENT_ID,
-          clientSecret: held.oidcClientSecret,
-          clientName: "Matrix homeserver",
-          redirectUris: [homeserverCallbackUrl(publicBaseUrl)],
-          // A sign-in through the homeserver proves the person's Matrix id,
-          // which the brain then records as theirs.
-          identityClaim: {
-            type: "matrix",
-            subjectPrefix: "@",
-            subjectSuffix: `:${config.serverName}`,
           },
         });
-
-        const ensureBot = async (): Promise<void> => {
-          try {
-            const outcome = await ensureBotAccount({
-              homeserverUrl: config.homeserverUrl,
-              userId: botUserId,
-              password: held.botPassword,
-              registrationToken: held.registrationToken,
-              ...(deps.fetch ? { fetch: deps.fetch } : {}),
-            });
-            if (outcome === "registered") {
-              runtime.logger.info("Registered the Matrix bot account", {
-                userId: botUserId,
-              });
-            }
-          } catch (error) {
-            // The homeserver may still be starting; the chat adapter retries
-            // its own login, and this asks again until the bot exists.
-            runtime.logger.warn("Matrix bot account not ready yet", { error });
-            setTimeout(() => void ensureBot(), BOT_RETRY_DELAY_MS).unref();
-          }
+        const requireAuth = (): ServiceAuth => {
+          const auth = runtime.auth();
+          if (!auth) throw new Error("This brain runs without sign-in");
+          return auth;
         };
-        await ensureBot();
-
-        // The chat bot's encryption: its keys, set up once, and a fresh
-        // chat device for this start, signed once the chat brings it up.
-        const homeserverBase = `${config.homeserverUrl.replace(/\/+$/, "")}/_matrix/client/v3`;
-        const fetchForBot = deps.fetch ?? fetch;
-        if (!sealer) {
-          runtime.logger.warn(
-            "BRAIN_ENCRYPTION_KEY is not set, so the brain holds no Matrix keys: the bot chats without encryption and people set up their own keys",
-          );
-          chatEncryptionReady(undefined);
-          return;
-        }
-        const botKeysState = sealedFields(
-          runtime.classRuntimeState.scoped({
-            namespace: "matrix-server.bot",
-            schema: botKeysStateSchema,
-          }),
-          sealer,
-          ["recoveryKey", "keysAccessToken"],
-          botKeysStateSchema,
-        );
-        const botKeys = new BotKeys({
-          store: {
-            get: (): Promise<BotKeysState | null> => botKeysState.get("bot"),
-            set: (value): Promise<void> => botKeysState.set("bot", value),
-          },
-          login: async (deviceId): Promise<PersonSession> => {
-            const attempt = (): Promise<Response> =>
-              fetchForBot(`${homeserverBase}/login`, {
-                method: "POST",
-                headers: { "content-type": "application/json" },
-                body: JSON.stringify({
-                  type: "m.login.password",
-                  identifier: {
-                    type: "m.id.user",
-                    user: BRAIN_BOT_LOCALPART,
-                  },
-                  password: held.botPassword,
-                  device_id: deviceId,
-                  initial_device_display_name: "your brain's keys",
-                }),
-              });
-            let response = await attempt();
-            if (response.status === 429) {
-              // The bot signs in several times as the brain starts; when the
-              // homeserver asks it to slow down, wait as long as it says.
-              const { retry_after_ms: wait } = rateLimitSchema.parse(
-                await response.json(),
-              );
-              await new Promise((resolve) =>
-                setTimeout(resolve, Math.min(wait, LOGIN_RETRY_CAP_MS)),
-              );
-              response = await attempt();
-            }
-            const login = botLoginSchema.parse(await response.json());
-            return {
-              userId: login.user_id,
-              accessToken: login.access_token,
-              deviceId: login.device_id,
-            };
-          },
-          logout: async (accessToken): Promise<void> => {
-            await fetchForBot(`${homeserverBase}/logout`, {
-              method: "POST",
-              headers: { authorization: `Bearer ${accessToken}` },
-            });
-          },
-          setUpKeys: async ({
-            session,
-            recoveryKey,
-          }): Promise<{ outcome: PersonKeysOutcome; device: KeysDevice }> => {
-            const { outcome, device } = await (
-              deps.setUpPersonKeys ?? setUpPersonKeys
-            )({ homeserverUrl: config.homeserverUrl, session, recoveryKey });
-            return {
-              outcome,
-              device: {
-                stop: (): void => device.stop(),
-                crossSign: async (deviceId): Promise<void> => {
-                  if (isPersonDevice(device)) await device.crossSign(deviceId);
-                },
-              },
-            };
-          },
-          listDeviceIds: async (): Promise<string[]> =>
-            (await botSession)?.listDeviceIds() ?? [],
-          deleteDevice: async (deviceId): Promise<void> => {
-            await (await botSession)?.deleteDevice(deviceId);
-          },
-          newDeviceId: (prefix): string =>
-            `${prefix}${crypto.randomUUID().slice(0, 8)}`,
-          logger: runtime.logger,
-        });
-        // In the background: the set-up may wait on the homeserver, and the
-        // brain must not wait for it to become ready.
-        void botKeys.start().then(chatEncryptionReady, (error: unknown) => {
-          runtime.logger.warn(
-            "Could not set up the Matrix bot's encryption; its chat runs without it",
-            { error },
-          );
-          chatEncryptionReady(undefined);
-        });
-        setInterval(
-          () =>
-            void botKeys.maintain().catch((error: unknown) =>
-              runtime.logger.warn("Could not tend the Matrix bot's devices", {
-                error,
-              }),
-            ),
-          BOT_DEVICES_ROUND_MS,
-        ).unref();
-
-        // The brain's device on each person's account sets up their keys
-        // before their own Matrix app does, so the app asks them to confirm
-        // their identity instead of to create a recovery key.
-        const auth = runtime.auth();
-        if (!auth) return;
-        const fetchFn = deps.fetch ?? fetch;
-        const people = new PersonDevices({
-          listPeople: async (): Promise<{ userId: string; status: string }[]> =>
-            (await auth.listUsers()).map((person) => ({
-              userId: person.userId,
-              status: person.status,
-            })),
+        const workspaceDeps: MatrixWorkspaceDeps = {
           store: peopleState,
-          signIn: (userId): Promise<PersonSession> =>
-            signInAsPerson({
+          approvals: deps.approvals ?? approvals,
+          links,
+          linked: {
+            list: async (userId): Promise<LinkedAccount[]> =>
+              (await requireAuth().listUserIdentities(userId))
+                .filter(
+                  (identity) =>
+                    identity.type === "matrix" &&
+                    !identity.revokedAt &&
+                    identity.label !== undefined &&
+                    !identity.label.endsWith(`:${config.serverName}`),
+                )
+                .map((identity) => ({
+                  id: identity.id,
+                  matrixUserId: identity.label ?? "",
+                })),
+            unlink: (userId, id): Promise<void> =>
+              requireAuth().detachOwnIdentity({ userId, identityId: id }),
+          },
+        };
+        const matrix = matrixHandlers(workspaceDeps);
+        let workspacePath = MATRIX_WORKSPACE_PATH;
+        runtime.registered(async () => {
+          workspacePath =
+            (await registerMatrixWorkspace(
+              runtime.studio,
+              workspaceDeps,
+              matrix,
+            )) ?? MATRIX_WORKSPACE_PATH;
+        });
+        const linkPage = linkRouteHandler({
+          resolveUserId: async (request): Promise<string | undefined> =>
+            (await runtime.auth()?.resolveSession(request))?.userId,
+          complete: (input): Promise<void> => links.complete(input),
+          get workspacePath(): string {
+            return workspacePath;
+          },
+        });
+
+        // A room per trusted peer, opened and closed as trust changes.
+        const peerRooms = secrets.then(
+          (held) =>
+            held &&
+            new PeerRooms({
               homeserverUrl: config.homeserverUrl,
-              userId,
-              authorize: (input) => auth.authorizeForUser(input),
-              deviceName: "your brain",
-              fetch: fetchFn,
+              serverName: config.serverName,
+              botUserId,
+              botPassword: held.botPassword,
+              ...(deps.fetch ? { fetch: deps.fetch } : {}),
             }),
-          setUpKeys: ({
-            session,
-            recoveryKey,
-          }): Promise<{ outcome: PersonKeysOutcome; device: RunningDevice }> =>
-            (deps.setUpPersonKeys ?? setUpPersonKeys)({
-              homeserverUrl: config.homeserverUrl,
-              session,
-              recoveryKey,
+        );
+        runtime.listen(
+          a2aPeerTrustChangedChannel,
+          async ({ payload }) => {
+            try {
+              const rooms = await peerRooms;
+              if (!rooms) return;
+              await (payload.level === "trusted"
+                ? rooms.trusted(payload.domain)
+                : rooms.revoked(payload.domain));
+            } catch (error) {
+              runtime.logger.warn("Could not update the peer's Matrix room", {
+                error,
+                domain: payload.domain,
+                level: payload.level,
+              });
+            }
+          },
+          { mode: "observe" },
+        );
+
+        runtime.ready(async () => {
+          const held = await requireSecrets();
+          // Provisioning again on each start keeps the secret in step with
+          // the one the homeserver's configuration was written with.
+          await runtime.auth()?.provisionOAuthClient({
+            clientId: HOMESERVER_CLIENT_ID,
+            clientSecret: held.oidcClientSecret,
+            clientName: "Matrix homeserver",
+            redirectUris: [homeserverCallbackUrl(publicBaseUrl)],
+            // A sign-in through the homeserver proves the person's Matrix id,
+            // which the brain then records as theirs.
+            identityClaim: {
+              type: "matrix",
+              subjectPrefix: "@",
+              subjectSuffix: `:${config.serverName}`,
+            },
+          });
+
+          const ensureBot = async (): Promise<void> => {
+            try {
+              const outcome = await ensureBotAccount({
+                homeserverUrl: config.homeserverUrl,
+                userId: botUserId,
+                password: held.botPassword,
+                registrationToken: held.registrationToken,
+                ...(deps.fetch ? { fetch: deps.fetch } : {}),
+              });
+              if (outcome === "registered") {
+                runtime.logger.info("Registered the Matrix bot account", {
+                  userId: botUserId,
+                });
+              }
+            } catch (error) {
+              // The homeserver may still be starting; the chat adapter retries
+              // its own login, and this asks again until the bot exists.
+              runtime.logger.warn("Matrix bot account not ready yet", {
+                error,
+              });
+              setTimeout(() => void ensureBot(), BOT_RETRY_DELAY_MS).unref();
+            }
+          };
+          await ensureBot();
+
+          // The chat bot's encryption: its keys, set up once, and a fresh
+          // chat device for this start, signed once the chat brings it up.
+          const homeserverBase = `${config.homeserverUrl.replace(/\/+$/, "")}/_matrix/client/v3`;
+          const fetchForBot = deps.fetch ?? fetch;
+          if (!sealer) {
+            runtime.logger.warn(
+              "BRAIN_ENCRYPTION_KEY is not set, so the brain holds no Matrix keys: the bot chats without encryption and people set up their own keys",
+            );
+            chatEncryptionReady(undefined);
+            return;
+          }
+          const botKeysState = sealedFields(
+            runtime.classRuntimeState.scoped({
+              namespace: "matrix-server.bot",
+              schema: botKeysStateSchema,
             }),
-          logout: async (accessToken): Promise<void> => {
-            await fetchFn(
-              `${config.homeserverUrl.replace(/\/+$/, "")}/_matrix/client/v3/logout`,
-              {
+            sealer,
+            ["recoveryKey", "keysAccessToken"],
+            botKeysStateSchema,
+          );
+          const botKeys = new BotKeys({
+            store: {
+              get: (): Promise<BotKeysState | null> => botKeysState.get("bot"),
+              set: (value): Promise<void> => botKeysState.set("bot", value),
+            },
+            login: async (deviceId): Promise<PersonSession> => {
+              const attempt = (): Promise<Response> =>
+                fetchForBot(`${homeserverBase}/login`, {
+                  method: "POST",
+                  headers: { "content-type": "application/json" },
+                  body: JSON.stringify({
+                    type: "m.login.password",
+                    identifier: {
+                      type: "m.id.user",
+                      user: BRAIN_BOT_LOCALPART,
+                    },
+                    password: held.botPassword,
+                    device_id: deviceId,
+                    initial_device_display_name: "your brain's keys",
+                  }),
+                });
+              let response = await attempt();
+              if (response.status === 429) {
+                // The bot signs in several times as the brain starts; when the
+                // homeserver asks it to slow down, wait as long as it says.
+                const { retry_after_ms: wait } = rateLimitSchema.parse(
+                  await response.json(),
+                );
+                await new Promise((resolve) =>
+                  setTimeout(resolve, Math.min(wait, LOGIN_RETRY_CAP_MS)),
+                );
+                response = await attempt();
+              }
+              const login = botLoginSchema.parse(await response.json());
+              return {
+                userId: login.user_id,
+                accessToken: login.access_token,
+                deviceId: login.device_id,
+              };
+            },
+            logout: async (accessToken): Promise<void> => {
+              await fetchForBot(`${homeserverBase}/logout`, {
                 method: "POST",
                 headers: { authorization: `Bearer ${accessToken}` },
-              },
+              });
+            },
+            setUpKeys: async ({
+              session,
+              recoveryKey,
+            }): Promise<{ outcome: PersonKeysOutcome; device: KeysDevice }> => {
+              const { outcome, device } = await (
+                deps.setUpPersonKeys ?? setUpPersonKeys
+              )({ homeserverUrl: config.homeserverUrl, session, recoveryKey });
+              return {
+                outcome,
+                device: {
+                  stop: (): void => device.stop(),
+                  crossSign: async (deviceId): Promise<void> => {
+                    if (isPersonDevice(device))
+                      await device.crossSign(deviceId);
+                  },
+                },
+              };
+            },
+            listDeviceIds: async (): Promise<string[]> =>
+              (await botSession)?.listDeviceIds() ?? [],
+            deleteDevice: async (deviceId): Promise<void> => {
+              await (await botSession)?.deleteDevice(deviceId);
+            },
+            newDeviceId: (prefix): string =>
+              `${prefix}${crypto.randomUUID().slice(0, 8)}`,
+            logger: runtime.logger,
+          });
+          // In the background: the set-up may wait on the homeserver, and the
+          // brain must not wait for it to become ready.
+          void botKeys.start().then(chatEncryptionReady, (error: unknown) => {
+            runtime.logger.warn(
+              "Could not set up the Matrix bot's encryption; its chat runs without it",
+              { error },
             );
-          },
-          logger: runtime.logger,
-          onStarted: (userId, device): void => {
-            if (isPersonDevice(device)) {
-              watchVerificationRequests(device, (request) =>
-                approvals.received(userId, request),
-              );
-            }
-          },
-        });
-        const round = async (): Promise<void> => {
-          try {
-            await people.ensureAll();
-          } catch (error) {
-            runtime.logger.warn("Could not list people for Matrix keys", {
-              error,
-            });
-          }
-        };
-        void round();
-        setInterval(() => void round(), PEOPLE_ROUND_MS).unref();
-      });
+            chatEncryptionReady(undefined);
+          });
+          setInterval(
+            () =>
+              void botKeys.maintain().catch((error: unknown) =>
+                runtime.logger.warn("Could not tend the Matrix bot's devices", {
+                  error,
+                }),
+              ),
+            BOT_DEVICES_ROUND_MS,
+          ).unref();
 
-      return {
-        routes: [
-          ...wellKnownRoutes({ serverName: config.serverName, publicBaseUrl }),
-          // Public so a signed-out visitor reaches it; it sends them to sign in.
-          {
-            path: MATRIX_LINK_PATH,
-            method: "GET",
-            public: true,
-            handler: (request): Promise<Response> => linkPage(request),
-          },
-          ...forwardingRoutes({
-            homeserverUrl: config.homeserverUrl,
-            ...(deps.fetch ? { fetch: deps.fetch } : {}),
-            onUnreachable: (error, path): void =>
-              runtime.logger.warn("The homeserver did not answer", {
-                error,
-                path,
+          // The brain's device on each person's account sets up their keys
+          // before their own Matrix app does, so the app asks them to confirm
+          // their identity instead of to create a recovery key.
+          const auth = runtime.auth();
+          if (!auth) return;
+          const fetchFn = deps.fetch ?? fetch;
+          const people = new PersonDevices({
+            listPeople: async (): Promise<
+              { userId: string; status: string }[]
+            > =>
+              (await auth.listUsers()).map((person) => ({
+                userId: person.userId,
+                status: person.status,
+              })),
+            store: peopleState,
+            signIn: (userId): Promise<PersonSession> =>
+              signInAsPerson({
+                homeserverUrl: config.homeserverUrl,
+                userId,
+                authorize: (input) => auth.authorizeForUser(input),
+                deviceName: "your brain",
+                fetch: fetchFn,
               }),
-          }),
-        ],
-      };
+            setUpKeys: ({
+              session,
+              recoveryKey,
+            }): Promise<{
+              outcome: PersonKeysOutcome;
+              device: RunningDevice;
+            }> =>
+              (deps.setUpPersonKeys ?? setUpPersonKeys)({
+                homeserverUrl: config.homeserverUrl,
+                session,
+                recoveryKey,
+              }),
+            logout: async (accessToken): Promise<void> => {
+              await fetchFn(
+                `${config.homeserverUrl.replace(/\/+$/, "")}/_matrix/client/v3/logout`,
+                {
+                  method: "POST",
+                  headers: { authorization: `Bearer ${accessToken}` },
+                },
+              );
+            },
+            logger: runtime.logger,
+            onStarted: (userId, device): void => {
+              if (isPersonDevice(device)) {
+                watchVerificationRequests(device, (request) =>
+                  approvals.received(userId, request),
+                );
+              }
+            },
+          });
+          const round = async (): Promise<void> => {
+            try {
+              await people.ensureAll();
+            } catch (error) {
+              runtime.logger.warn("Could not list people for Matrix keys", {
+                error,
+              });
+            }
+          };
+          void round();
+          setInterval(() => void round(), PEOPLE_ROUND_MS).unref();
+        });
+
+        return {
+          matrix,
+          routes: [
+            ...wellKnownRoutes({
+              serverName: config.serverName,
+              publicBaseUrl,
+            }),
+            // Public so a signed-out visitor reaches it; it sends them to sign in.
+            {
+              path: MATRIX_LINK_PATH,
+              method: "GET",
+              public: true,
+              handler: (request): Promise<Response> => linkPage(request),
+            },
+            ...forwardingRoutes({
+              homeserverUrl: config.homeserverUrl,
+              ...(deps.fetch ? { fetch: deps.fetch } : {}),
+              onUnreachable: (error, path): void =>
+                runtime.logger.warn("The homeserver did not answer", {
+                  error,
+                  path,
+                }),
+            }),
+          ],
+        };
+      },
     },
-  });
+    {
+      // The person's own account, as Studio's Matrix page shows and changes it.
+      operations: (context) => {
+        const { matrix } = context.state;
+        if (!matrix) return [];
+        return [
+          matrixAccount.bind(context, ({ caller }) => matrix.account(caller)),
+          matrixApproveDevice.bind(context, ({ caller, input }) =>
+            matrix.approve(caller, input.id),
+          ),
+          matrixDeclineDevice.bind(context, ({ caller, input }) =>
+            matrix.decline(caller, input.id),
+          ),
+          matrixUnlinkAccount.bind(context, ({ caller, input }) =>
+            matrix.unlink(caller, input.id),
+          ),
+        ];
+      },
+    },
+  );
 
   return withWebRoutes<typeof matrixServerConfigSchema, MatrixServerState>(
     service,

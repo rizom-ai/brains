@@ -296,6 +296,11 @@ As built, public-spend: the budget is the read `public-spend_status` and the act
 `set-budget` on `public-spend_act`, Admin only, asking first with the same summary as
 Studio's Spending form; the page no longer reaches the agent through `workspace_read`.
 
+As built, matrix-server: the person's own account is the read `matrix-server_account`;
+`approve-device`, `decline-device` and `unlink-account` are on `matrix-server_act`, as
+the workspace offered them before. Showing the recovery key and linking an account stay
+Studio-only.
+
 ### Last phase: retire the workspace tools
 
 Remove what "What goes" lists, once no workspace has an agent surface left.
