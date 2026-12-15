@@ -25,7 +25,7 @@ Each Brain has its own address. Bookmark yours. If your team already has a Brain
 
 ## <a name="save-your-first-note"></a>Save your first note
 
-Open **Studio → Home**. If you see only **Account**, ask your administrator about [Trusted access](/docs/studio#signing-in-and-roles).
+Open **Studio → Home**. If you see only **Account**, ask your administrator about [Trusted access](/docs/studio#signing-in-and-roles). If you can open Home but can’t save a note, ask whether your role allows you to create notes on this Brain.
 
 Write a note. Here’s an example you can try:
 

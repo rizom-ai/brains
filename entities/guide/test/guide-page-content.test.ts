@@ -25,6 +25,12 @@ describe("guideRecipeHighlights", () => {
     ).toEqual(guideRecipeSchema.options.map(() => true));
   });
 
+  it("distinguishes the team's shared decisions from public content", () => {
+    const highlights = guideRecipeHighlights("team").join(" ");
+    expect(highlights).toContain("shared with trusted members and admins");
+    expect(highlights).not.toContain("shared with everyone");
+  });
+
   it("promises no site for the personal recipe", () => {
     expect(guideRecipeHighlights("personal").join(" ")).not.toMatch(/site/i);
   });
