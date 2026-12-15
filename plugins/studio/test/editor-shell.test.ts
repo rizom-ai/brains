@@ -97,18 +97,23 @@ describe("renderEditorShellHtml", () => {
     );
   });
 
-  it("omits third-party links and preconnects when the theme embeds its ramp", () => {
+  it("never applies the public website's theme or loads third-party fonts", () => {
     const html = renderEditorShellHtml({
       ...SHELL_OPTIONS,
-      themeCSS: ":root { --font-source: embedded; }",
+      themeCSS: ":root { --site-pigment: blue; }",
     });
     expect(html).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
+    expect(html).not.toContain("--site-pigment");
+    expect(html).toBe(renderEditorShellHtml(SHELL_OPTIONS));
   });
 
-  it("loads the shared ramp plus the Studio editorial mono face", () => {
+  it("embeds the five brand faces once and supplies both marks", () => {
     const html = renderEditorShellHtml(SHELL_OPTIONS);
 
-    expect(html).toContain("JetBrains+Mono");
-    expect(html).toContain("IBM+Plex+Mono");
+    expect(html.match(/data:font\/woff2;base64,/g)).toHaveLength(5);
+    expect(html).toContain("IBM Plex Mono");
+    expect(html).toContain("Source Sans 3");
+    expect(html).toContain("Bricolage Grotesque");
+    expect(html.match(/--rizom-studio-mark: url/g)).toHaveLength(2);
   });
 });

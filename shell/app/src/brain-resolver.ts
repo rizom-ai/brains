@@ -98,15 +98,6 @@ function applyPluginDefaults(
     ...authServiceExplicit,
     anchor,
   };
-
-  if (theme !== undefined) {
-    const dashboardDefaults: Record<string, unknown> = { themeCSS: theme };
-    const dashboardExplicit = pluginOverrides["dashboard"] ?? {};
-    pluginOverrides["dashboard"] = deepMerge(
-      dashboardDefaults,
-      dashboardExplicit,
-    );
-  }
 }
 
 /**

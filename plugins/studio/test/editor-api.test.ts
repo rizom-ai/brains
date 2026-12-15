@@ -2683,7 +2683,7 @@ describe("studio image previews", () => {
           entityType: "image",
           content: (await shell.getEntityService().stageAsset(png)).ref,
           metadata: { mediaType: "image/png", ...metadata },
-          visibility: "public",
+          visibility: id === "ledger" ? "shared" : "public",
           created: updated,
           updated,
         },
@@ -2702,6 +2702,16 @@ describe("studio image previews", () => {
       plugin,
       "/studio/api/image-library",
     ).handler(apiRequest("/studio/api/image-library?limit=10", { cookie }));
+    const publicPicker = await findRoute(
+      plugin,
+      "/studio/api/image-library",
+    ).handler(
+      apiRequest("/studio/api/image-library?limit=10&scope=public", { cookie }),
+    );
+    expect(await publicPicker.json()).toMatchObject({
+      total: 1,
+      images: [{ id: "sensor-wall" }],
+    });
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({

@@ -1453,7 +1453,7 @@ describe("resolve with site package", () => {
     const siteBuilder = config.plugins?.find((p) => p.id === "site-builder");
     expect(getConfig(siteBuilder)["themeCSS"]).toBe(expectedThemeCSS);
     const dashboard = config.plugins?.find((p) => p.id === "dashboard");
-    expect(getConfig(dashboard)["themeCSS"]).toBe(expectedThemeCSS);
+    expect(getConfig(dashboard)["themeCSS"]).toBeUndefined();
   });
 
   test("does not inject theme into the retired dashboard-root capability", () => {

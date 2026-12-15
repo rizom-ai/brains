@@ -103,7 +103,15 @@ export async function handleListImages(
   request: Request,
   access: StudioRequestAccess,
 ): Promise<Response> {
-  const page = await listMedia(context, IMAGE, request, access);
+  // A public-facing picker may narrow, never widen, the caller's scope.
+  const publicOnly =
+    new URL(request.url).searchParams.get("scope") === "public";
+  const page = await listMedia(
+    context,
+    IMAGE,
+    request,
+    publicOnly ? { ...access, visibilityScope: "public" } : access,
+  );
   if (!page) return jsonResponse({ error: "Invalid image page" }, 400);
   return jsonResponse({
     total: page.total,

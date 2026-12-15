@@ -6,10 +6,9 @@ import rizomTheme from "@brains/theme-rizom";
 import { withThemeBase } from "@brains/theme-base";
 
 /**
- * Every site theme a brain can load, as Studio receives it: the brain's theme
- * composed over theme-base. A fixture page opened with `?theme=<name>` renders
- * Studio in that theme instead of the console's own default. The fixture
- * serves no remote fonts, so the themes' Google-font imports are dropped.
+ * Site themes to probe for isolation. A fixture opened with `?theme=<name>`
+ * supplies the site's theme to the shell; Studio must ignore it in both climates.
+ * The fixture serves no remote fonts.
  */
 const fixtureTheme = (themeCSS: string): string =>
   withThemeBase(themeCSS).replace(FONT_IMPORT_RE, "");

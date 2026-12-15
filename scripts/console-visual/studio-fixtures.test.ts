@@ -40,6 +40,7 @@ describe("studioWorkspaces", () => {
       "analytics:traffic",
       "directory-sync:sync",
       "admin:administration",
+      "studio:appearance",
       "studio:account",
       "studio:history",
     ]);

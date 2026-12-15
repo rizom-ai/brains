@@ -81,12 +81,20 @@ export function OperatorMasthead(props: {
   title: string;
   description?: string | undefined;
   className?: string;
+  cover?: ((className: string) => ReactNode) | undefined;
+  avatar?: ((className: string) => ReactNode) | undefined;
+  heading?: "h1" | "h2";
 }): ReactElement {
+  const Heading = props.heading ?? "h1";
   return (
     <header {...styledProps({ className: props.className }, s.masthead)}>
-      <h1 {...stylex.props(s.title)}>
-        <BrandText title={props.title} display />
-      </h1>
+      {props.cover?.(stylex.props(s.cover).className ?? "")}
+      <div {...stylex.props(s.identity)}>
+        {props.avatar?.(stylex.props(s.avatar).className ?? "")}
+        <Heading {...stylex.props(s.title)}>
+          <BrandText title={props.title} display />
+        </Heading>
+      </div>
       {props.description && (
         <p {...stylex.props(s.description)}>{props.description}</p>
       )}

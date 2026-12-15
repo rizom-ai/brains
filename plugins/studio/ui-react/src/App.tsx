@@ -60,6 +60,7 @@ import {
   STUDIO_ACCOUNT_WORKSPACE_ID,
   STUDIO_CONNECTIONS_RENDERER,
   STUDIO_CAPABILITIES_RENDERER,
+  STUDIO_APPEARANCE_RENDERER,
   STUDIO_MODELS_RENDERER,
 } from "../../src/account-workspace";
 import {
@@ -118,6 +119,7 @@ const LazyAccountApp = lazy(() =>
 
 const LazyConnections = lazy(() => import("./studio-connections"));
 const LazyModels = lazy(() => import("./studio-models"));
+const LazyAppearance = lazy(() => import("./studio-appearance"));
 const LazyCapabilities = lazy(() => import("./studio-capabilities"));
 const LazyStudioChatWorkspace = lazy(() =>
   loadStudioWorkspace(
@@ -613,8 +615,10 @@ export function App(): ReactElement {
   const capabilities =
     activeWorkspace?.rendererName === STUDIO_CAPABILITIES_RENDERER;
   const models = activeWorkspace?.rendererName === STUDIO_MODELS_RENDERER;
+  const appearance =
+    activeWorkspace?.rendererName === STUDIO_APPEARANCE_RENDERER;
   if (
-    (activeAccount || connections || capabilities || models) &&
+    (activeAccount || connections || capabilities || models || appearance) &&
     activeWorkspace
   ) {
     const accountPath = studioWorkspacePath(
@@ -641,7 +645,9 @@ export function App(): ReactElement {
               </StudioStatus>
             }
           >
-            {models ? (
+            {appearance ? (
+              <LazyAppearance />
+            ) : models ? (
               <LazyModels types={activeWorkspace.connections ?? []} />
             ) : capabilities ? (
               <LazyCapabilities types={activeWorkspace.capabilities ?? []} />

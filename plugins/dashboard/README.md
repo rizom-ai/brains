@@ -39,7 +39,9 @@ protocol includes stats, facts, notices, links, lists, tables, tabs, filters,
 matrices, spatial views, groups, flows, meters, progress, series charts, and host-resolved
 launch intents.
 
-The host serves its CSS, interaction controller, and configured theme CSS from
+Dashboard and Studio use the self-contained Rizom console design, independent of the website. **Studio → Brain → Appearance** previews the public heading. Only an administrator can read or update `/api/console/appearance`; saves require same-origin JSON and the current revision. The Dashboard stores the accent, introduction, logo and cover IDs in per-brain runtime state. The public image route accepts only a selected slot and matching revision and rechecks public visibility on each read. No custom CSS, remote image URLs, or private Library previews are served.
+
+The host serves its CSS, interaction controller, and shared Rizom theme CSS from
 same-origin content-addressed URLs under `<routePath>/assets/`.
 
 See:

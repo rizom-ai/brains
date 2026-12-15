@@ -36,6 +36,7 @@ export function consoleSurfaces(): string[] {
     "studio-administration-invitations",
     "studio-administration-invitations-form",
     "studio-administration-audit",
+    "studio-appearance",
     "studio-account",
     "studio-editor",
     "studio-ask",
@@ -87,6 +88,7 @@ export function isStudioAppShellSurface(surface: string): boolean {
 
 /** Workspace surfaces captured at their own Studio workspace. */
 const WORKSPACE_SURFACES: Partial<Record<string, string>> = {
+  "studio-appearance": "studio:appearance",
   "studio-account": "studio:account",
   "studio-overview": "studio:overview",
   "studio-history": "studio:history",

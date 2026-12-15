@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
 import { expect, test } from "bun:test";
+import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Window } from "happy-dom";
 import {
@@ -142,6 +143,26 @@ test("chrome escapes authored text and bounds long identities without dropping w
   } finally {
     await window.happyDOM.abort();
   }
+});
+
+test("embedded mastheads accept host-owned artwork and a subordinate heading", () => {
+  const html = renderToStaticMarkup(
+    <OperatorMasthead
+      heading="h2"
+      title="Small garden"
+      avatar={(className): ReactElement => (
+        <img className={className} src="/portrait" alt="" />
+      )}
+      cover={(className): ReactElement => (
+        <img className={className} src="/landscape" alt="" />
+      )}
+    />,
+  );
+  expect(html).toContain("<h2");
+  expect(html).not.toContain("<h1");
+  expect(html).toMatch(
+    /<img class="[^"]+" src="\/landscape".*<img class="[^"]+" src="\/portrait"/,
+  );
 });
 
 test("production SSR uses compiled chrome without a DOM, loader, or style injection", () => {

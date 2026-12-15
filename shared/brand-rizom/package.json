@@ -1,12 +1,13 @@
 {
   "name": "@brains/brand-rizom",
-  "version": "0.2.0-alpha.1041",
+  "version": "0.2.0-alpha.1042",
   "description": "Opt-in Rizom identity assets and semantic tokens — Independent by nature.",
   "license": "Apache-2.0",
   "type": "module",
   "private": true,
   "exports": {
     ".": "./src/index.ts",
+    "./console": "./src/console.ts",
     "./tokens.css": "./src/tokens.css",
     "./fonts.css": "./src/fonts.css",
     "./assets/*": "./assets/*",
@@ -22,10 +23,12 @@
     "test": "bun test",
     "typecheck": "tsc --noEmit"
   },
+  "dependencies": {
+    "@brains/theme-base": "workspace:*"
+  },
   "devDependencies": {
     "@brains/console-theme": "workspace:*",
     "@brains/eslint-config": "workspace:*",
-    "@brains/theme-base": "workspace:*",
     "@brains/typescript-config": "workspace:*",
     "bun-types": "^1.4.0",
     "eslint": "^10.5.0",

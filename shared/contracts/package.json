@@ -1,7 +1,7 @@
 {
   "name": "@brains/contracts",
   "license": "Apache-2.0",
-  "version": "0.2.0-alpha.1041",
+  "version": "0.2.0-alpha.1042",
   "dependencies": {
     "@brains/utils": "workspace:*"
   },
@@ -16,6 +16,10 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./dashboard-appearance": {
+      "types": "./src/dashboard-appearance.ts",
+      "default": "./src/dashboard-appearance.ts"
     },
     "./owner-capability": {
       "types": "./src/owner-capability.ts",

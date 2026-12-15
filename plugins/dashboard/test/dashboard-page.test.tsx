@@ -132,19 +132,23 @@ describe("renderDashboardPageHtml", () => {
       profile: { name: "Test Owner" },
       appInfo: createMockAppInfo({ uptime: 100 }),
       widgets: {},
-      themeCSS: ":root { --color-accent: #c6ff00; }",
+      artwork: {
+        accent: "pine",
+        introduction: "Hello <script>!",
+        logo: "/logo.png",
+        cover: "/cover.png",
+      },
     };
 
     const html = renderDashboardPageHtml(input);
 
-    expect(html).toContain("fonts.googleapis.com");
-    const embedded = renderDashboardPageHtml({
-      ...input,
-      themeCSS: ":root { --font-source: embedded; }",
-    });
-    expect(embedded).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
-    expect(html).toContain(":root { --color-accent: #c6ff00; }");
-    expect(html.indexOf("--color-accent: #c6ff00")).toBeLessThan(
+    expect(html).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
+    expect(html).toContain('data-profile-accent="pine"');
+    expect(html).toContain('src="/logo.png"');
+    expect(html).toContain('src="/cover.png"');
+    expect(html).toContain("Hello &lt;script&gt;!");
+    expect(html).toContain("Bricolage Grotesque");
+    expect(html.indexOf("Bricolage Grotesque")).toBeLessThan(
       html.indexOf("data-dashboard-styles"),
     );
   });
@@ -157,7 +161,6 @@ describe("renderDashboardPageHtml", () => {
       profile: { name: "Test Owner" },
       appInfo: createMockAppInfo({ uptime: 100 }),
       widgets: {},
-      themeCSS: ":root { --private-theme: lime; }",
       assetUrls: {
         themeStyles: "/dashboard/assets/theme.hash.css",
         dashboardStyles: "/dashboard/assets/dashboard.hash.css",
@@ -172,7 +175,7 @@ describe("renderDashboardPageHtml", () => {
     expect(themeIndex).toBeGreaterThan(-1);
     expect(themeIndex).toBeLessThan(dashboardIndex);
     expect(html).toContain("/dashboard/assets/dashboard.hash.js");
-    expect(html).not.toContain("--private-theme");
+    expect(html).not.toContain("data:font/woff2");
     expect(html).not.toContain("data-dashboard-widget-styles");
     expect(html).not.toContain("data-dashboard-widget-script");
   });
@@ -678,7 +681,6 @@ describe("renderDashboardPageHtml", () => {
       profile: { name: "Test Owner" },
       appInfo: createMockAppInfo({ uptime: 100 }),
       widgets: {},
-      themeCSS: ":root { --color-bg: black; }",
     };
 
     const html = renderDashboardPageHtml(input);
