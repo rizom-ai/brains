@@ -452,6 +452,7 @@ not provide React components, HTML, CSS, scripts, renderer names, or browser bun
 Use `DashboardOperatorView` blocks for Dashboard data and `StudioWorkspaceView`
 blocks for authenticated Studio operations. Studio-only capabilities include:
 
+- optional `keywords` on a workspace, such as `["Guest AI budget", "Spending limits"]`, to help people find it with ⌘K. Supply up to 12 static, nonempty terms of at most 80 characters each. Like the page label, these can appear to anyone meeting the workspace's permission floor before the page checks access. Never include account data or secrets;
 - a Zod query schema read through `query.get(schema)`, with the host owning URL
   parsing and controls: choices, and one optional free-text `search` written
   to the query when the person submits it; the schema must accept `{}` and provide its initial

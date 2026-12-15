@@ -5,6 +5,9 @@ import type {
 import {
   listBuiltInStudioWorkspaces,
   STUDIO_MODELS_ID,
+  STUDIO_ACCOUNT_WORKSPACE_ID,
+  STUDIO_CAPABILITIES_ID,
+  STUDIO_CONNECTIONS_ID,
   studioConnections,
   studioCapabilities,
 } from "./account-workspace";
@@ -16,6 +19,13 @@ import {
 } from "./config";
 import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import type { StudioContext } from "./studio-context";
+
+const BUILT_IN_KEYWORDS = {
+  [STUDIO_ACCOUNT_WORKSPACE_ID]: ["Personal settings", "Passkeys"],
+  [STUDIO_MODELS_ID]: ["AI", "AI settings", "Embeddings"],
+  [STUDIO_CONNECTIONS_ID]: ["Integration settings", "Integrations"],
+  [STUDIO_CAPABILITIES_ID]: ["Automation settings"],
+};
 
 const RANK: Record<SurfacePermissionLevel, number> = {
   public: 0,
@@ -45,7 +55,7 @@ export function studioJumpDestinations(options: {
     id: string;
     label: string;
     priority: number;
-    keywords?: string[];
+    keywords?: readonly string[];
   }[] = [
     ...options.workspaceRegistry
       .listOffered()
@@ -62,7 +72,7 @@ export function studioJumpDestinations(options: {
       // Only the installed, permission-filtered catalog. Never index saved
       // accounts, credentials, form fields or operator instructions.
       keywords: [
-        ...(workspace.id === STUDIO_MODELS_ID ? ["AI", "Embeddings"] : []),
+        ...BUILT_IN_KEYWORDS[workspace.id],
         ...(workspace.connections ?? []).flatMap((connection) => [
           connection.title,
           ...(connection.variants ?? []).map((variant) => variant.title),
@@ -79,7 +89,9 @@ export function studioJumpDestinations(options: {
       sub: "Studio",
       href: workspaceHref(workspace.id),
       primary: true,
-      ...(workspace.keywords?.length ? { keywords: workspace.keywords } : {}),
+      ...(workspace.keywords?.length
+        ? { keywords: [...workspace.keywords] }
+        : {}),
     }));
 
   const chat =

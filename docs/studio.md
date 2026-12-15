@@ -27,7 +27,7 @@ Studio's sidebar has five fixed sections: **Home**, **Library**, **Publish**, **
 
 On a phone, the sections appear along the bottom. Tap a section with a chevron to see its pages, then tap the one you want. A checkmark shows the current page. Sections with just one page open directly. While you edit an entry, the back button at the top replaces the bottom tabs.
 
-**Account** is not a section; open it from your name in the header. ⌘K (Ctrl+K) opens search. Type a page, collection or entry title and press Enter to open the highlighted match. Admins can also search for a provider or automation by name: for example, **OpenAI** leads to Models and **Discord** to Connections when available. Use the arrow keys to choose another result or select **Ask your brain** to take the text to Chat as a draft.
+**Account** is not a section; open it from your name in the header. ⌘K (Ctrl+K) opens search. Type a page, collection or entry title and press Enter to open the highlighted match. Search **Settings** to browse the settings available to you, or try **Passkeys** for Account, **People** for Administration, **Budget** for Spending and **Automation** for Capabilities. Admins can also search for a provider or automation by name: for example, **OpenAI** leads to Models and **Discord** to Connections when available. Use the arrow keys to choose another result or select **Ask your brain** to take the text to Chat as a draft.
 
 ### Home
 
@@ -107,11 +107,11 @@ Build details, routes and automation follow under **Technical**.
 
 ### Brain
 
-Brain holds the brain's own records and settings, grouped by what they are for:
+Brain starts with **Settings** on desktop and phone. It lists the shared controls and activity pages available to you, such as Administration, Connections, Capabilities, Content sync, Spending and History. Personal settings stay in Account.
 
-- **Structure**: **Groupings**, one document that defines groups (such as Clients or Projects) every content type can carry. Admin-only to edit.
+- **Intelligence**: Models, prompts, skills, playbooks and SWOT assessments.
 - **Identity**: **Anchor Profile** (who the brain speaks for), **Brain Character** (its role and purpose) and **Style Guide** (its voice and visual rules).
-- **Intelligence**: prompts, skills, playbooks and SWOT assessments.
+- **Structure**: **Groupings**, one document that defines groups (such as Clients or Projects) every content type can carry. Admin-only to edit.
 - **Network**: the agents (peer brains) this brain knows; see [Agent Discovery](./agent-discovery.md).
 - **Site**: the site's own records, such as site info and settings.
 

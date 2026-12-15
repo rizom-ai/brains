@@ -141,6 +141,20 @@ describe("the palette's groups", () => {
         resume: "Resume",
       },
     ]);
+    const workspaceRegistry = new StudioWorkspaceRegistry();
+    workspaceRegistry.register({
+      id: "example:billing",
+      pluginId: "example",
+      label: "Billing",
+      keywords: ["Guest AI budget", "Billing settings"],
+      priority: 10,
+      permission: "admin",
+      rendererName: "DeclarativeOperatorWorkspace",
+      accessHandler: () => true,
+      dataProvider: async () => {
+        throw new Error("Discovery must not read workspace data");
+      },
+    });
     const find = (
       query: string,
       permissionLevel: "admin" | "trusted" | "public" = "admin",
@@ -152,7 +166,7 @@ describe("the palette's groups", () => {
           context,
           routePath: "/studio",
           permissionLevel,
-          workspaceRegistry: new StudioWorkspaceRegistry(),
+          workspaceRegistry,
           hasChat: false,
           entityDisplay: undefined,
         }),
@@ -162,12 +176,27 @@ describe("the palette's groups", () => {
       ["Example Relay", "Connections"],
       ["Daily digest", "Capabilities"],
       ["Embeddings", "Models"],
+      ["Automation settings", "Capabilities"],
+      ["Integrations", "Connections"],
+      ["Guest AI budget", "Billing"],
     ] as const) {
       expect(find(query)).toMatchObject([{ items: [{ title, sub: query }] }]);
       expect(find(query, "trusted")).toEqual([]);
       expect(find(query, "public")).toEqual([]);
     }
     expect(find("Not searchable")).toEqual([]);
+    expect(find("budget")[0]?.items[0]?.title).toBe("Billing");
+    expect(find("Passkeys", "public")[0]?.items[0]?.title).toBe("Account");
+    expect(find("Settings")[0]?.items.map((item) => item.title)).toEqual([
+      "Account",
+      "Billing",
+      "Models",
+      "Connections",
+      "Capabilities",
+    ]);
+    expect(
+      find("Settings", "trusted")[0]?.items.map((item) => item.title),
+    ).toEqual(["Account"]);
   });
 
   test("an exact page stays in reach beyond the first eight partial matches", () => {

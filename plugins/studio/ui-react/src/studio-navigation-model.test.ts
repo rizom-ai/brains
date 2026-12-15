@@ -139,7 +139,8 @@ describe("deriveNavigationModel", () => {
     ]);
     expect(ids(model.libraryWorkspaces)).toEqual(["linkedin-import:linkedin"]);
     // Account is reached from the account menu, not a section.
-    expect(ids(model.brainWorkspaces)).toEqual([
+    expect(model.brainTypeGroups[0]?.label).toBe("Settings");
+    expect(ids(model.brainTypeGroups[0]?.workspaces ?? [])).toEqual([
       "directory-sync:sync",
       "admin:administration",
     ]);

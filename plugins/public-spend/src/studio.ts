@@ -87,6 +87,7 @@ export const spendingWorkspace: ReturnType<
 > = defineStudioWorkspace({
   id: "spending",
   label: "Spending",
+  keywords: ["Guest AI budget settings", "Spending limits"],
   priority: 60,
   permission: "admin",
   section: "brain",

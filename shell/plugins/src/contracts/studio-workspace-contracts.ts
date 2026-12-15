@@ -236,10 +236,15 @@ export type StudioWorkspaceAgentSurface = z.input<
   typeof studioWorkspaceAgentSurfaceSchema
 >;
 
+export const studioWorkspaceKeywordsSchema: z.ZodReadonly<
+  z.ZodArray<z.ZodString>
+> = z.array(z.string().trim().min(1).max(80)).max(12).readonly();
+
 type StudioWorkspaceRegistrationSchema = z.ZodObject<{
   id: z.ZodString;
   pluginId: z.ZodString;
   label: z.ZodString;
+  keywords: z.ZodOptional<typeof studioWorkspaceKeywordsSchema>;
   rendererName: z.ZodLiteral<typeof DECLARATIVE_STUDIO_WORKSPACE_RENDERER>;
   priority: z.ZodNumber;
   permission: z.ZodDefault<
@@ -299,6 +304,7 @@ export const studioWorkspaceRegistrationSchema: StudioWorkspaceRegistrationSchem
     id: z.string().trim().min(1),
     pluginId: z.string().trim().min(1),
     label: z.string().trim().min(1),
+    keywords: studioWorkspaceKeywordsSchema.optional(),
     rendererName: z.literal(DECLARATIVE_STUDIO_WORKSPACE_RENDERER),
     priority: z.number().int(),
     permission: z.enum(["public", "trusted", "admin"]).default("trusted"),

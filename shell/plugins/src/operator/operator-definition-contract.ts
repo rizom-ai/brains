@@ -5,6 +5,7 @@ import type { AnyEntityDefinition } from "../entity/entity-definition-contract";
 import { assertIdentifier } from "../package-definition";
 import {
   STUDIO_SECTIONS,
+  studioWorkspaceKeywordsSchema,
   type StudioAttentionItem,
   type StudioSection,
 } from "../contracts/studio-workspace-contracts";
@@ -184,6 +185,8 @@ export interface StudioWorkspaceDefinition<
   readonly kind: "rizom-studio-workspace";
   readonly id: TId;
   readonly label: string;
+  /** Public search terms shown alongside the label, never private workspace data. */
+  readonly keywords?: readonly string[] | undefined;
   readonly description?: string | undefined;
   readonly priority?: number | undefined;
   readonly permission: UserPermissionLevel;
@@ -473,6 +476,9 @@ export function defineStudioWorkspace<
   > = {
     kind: "rizom-studio-workspace",
     ...definition,
+    ...(definition.keywords !== undefined
+      ? { keywords: studioWorkspaceKeywordsSchema.parse(definition.keywords) }
+      : {}),
     ...(definition.entities
       ? { entities: Object.freeze([...definition.entities]) }
       : {}),
