@@ -62,7 +62,7 @@ function routes(plugins: Plugin[]): unknown[] {
  * routes of its consent mode, and the LinkedIn workspace in Studio.
  */
 describe("the LinkedIn import's registered surface", () => {
-  it("is the linkedin-import service, with no tools, resources, instructions, API routes, jobs, templates, data sources or types", async () => {
+  it("is the linkedin-import service, with its read and act tools and no resources, instructions, API routes, jobs, templates, data sources or types", async () => {
     const { shell, plugins, capabilities } = await installed({ oauth });
     expect(
       plugins.map(({ id, type, packageName, dependencies }) => [
@@ -72,7 +72,14 @@ describe("the LinkedIn import's registered surface", () => {
         dependencies ?? [],
       ]),
     ).toEqual([["linkedin-import", "service", "@brains/linkedin-import", []]]);
-    expect(capabilities.flatMap(({ tools }) => tools)).toEqual([]);
+    expect(
+      capabilities.flatMap(({ tools }) =>
+        tools.map(({ name, visibility }) => ({ name, visibility })),
+      ),
+    ).toEqual([
+      { name: "linkedin-import_status", visibility: "admin" },
+      { name: "linkedin-import_act", visibility: "admin" },
+    ]);
     expect(capabilities.flatMap(({ resources }) => resources)).toEqual([]);
     expect(
       capabilities.map(({ instructions }) => instructions ?? null),
@@ -87,7 +94,8 @@ describe("the LinkedIn import's registered surface", () => {
   });
 
   it("registers nothing without a LinkedIn app or broker", async () => {
-    const { shell, plugins, workspaces } = await installed({});
+    const { shell, plugins, workspaces, capabilities } = await installed({});
+    expect(capabilities.flatMap(({ tools }) => tools)).toEqual([]);
     expect(routes(plugins)).toEqual([]);
     expect(workspaces).toEqual([]);
     expect(shell.getAccountSettingsRegistry().listRegistrations()).toEqual([]);
