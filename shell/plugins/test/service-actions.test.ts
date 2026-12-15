@@ -155,7 +155,8 @@ describe("a package's actions", () => {
     expect(response).toMatchObject({
       needsConfirmation: true,
       toolName: "tides_act",
-      summary: "close · 2 items?",
+      summary: "2 items, each as listed?",
+      completionSummary: "2 items acted on.",
       preview: '1. Close "Spring tide"?\n2. Close "Neap tide"?',
     });
     expect(tides.ran).toEqual([]);
@@ -187,6 +188,17 @@ describe("a package's actions", () => {
       "close t2 as usr_trusted",
     ]);
     expect(tides.confirmed).toEqual([true, true]);
+  });
+
+  it("asks for one prepared item in its own words", async () => {
+    const { capabilities } = await install();
+
+    const response = await actTool(capabilities).handler(
+      { action: "close", items: [{ id: "t2" }] },
+      trusted,
+    );
+
+    expect(response).toMatchObject({ summary: 'Close "Neap tide"?' });
   });
 
   it("refuses the whole batch when one item cannot be prepared, and runs nothing", async () => {
