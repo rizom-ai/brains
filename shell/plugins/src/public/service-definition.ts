@@ -50,6 +50,15 @@ export type {
 } from "../operator/operator-context-contract";
 export { defineWorkspaceAction } from "../operator/workspace-action-definition-contract";
 export { defineRead } from "../operator/read-definition-contract";
+export {
+  defineAction,
+  workspaceActionOf,
+} from "../operator/action-definition-contract";
+export type {
+  ActionDefinition,
+  AnyActionDefinition,
+  BoundAction,
+} from "../operator/action-definition-contract";
 export type {
   AnyReadDefinition,
   BoundRead,

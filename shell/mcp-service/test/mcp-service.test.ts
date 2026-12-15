@@ -880,6 +880,61 @@ describe("MCPService", () => {
       ).toEqual(["exposure_default_search", "exposure_agent_only"]);
     });
 
+    it("offers each caller the input its permission allows, and no tool when none", async () => {
+      const narrowed: Tool = {
+        name: "tides_act",
+        description: "Act on tides",
+        inputSchema: { action: z.enum(["close", "purge"]) },
+        visibility: "trusted",
+        sideEffects: "writes",
+        inputSchemaFor: (level) =>
+          level === "admin"
+            ? { action: z.enum(["close", "purge"]) }
+            : level === "trusted"
+              ? { action: z.enum(["close"]) }
+              : undefined,
+        handler: async () => ({ success: true, data: {} }),
+      };
+      mcpService.setProtocolMode("debug");
+      mcpService.registerTool("tides", narrowed);
+
+      const actionsFor = (
+        level: "public" | "trusted" | "admin",
+      ): unknown[] | undefined => {
+        const listed = mcpService
+          .listAgentToolsForPermissionLevel(level)
+          .find(({ tool }) => tool.name === "tides_act")?.tool;
+        const action = listed?.inputSchema["action"];
+        return action instanceof z.ZodEnum ? action.options : undefined;
+      };
+      expect(actionsFor("admin")).toEqual(["close", "purge"]);
+      expect(actionsFor("trusted")).toEqual(["close"]);
+      expect(actionsFor("public")).toBeUndefined();
+      expect(
+        mcpService
+          .listProtocolToolsForPermissionLevel("trusted", "debug")
+          .map(({ tool }) => Object.keys(tool.inputSchema)),
+      ).toEqual([["action"]]);
+
+      const client = new Client({ name: "narrow-test", version: "1.0.0" });
+      const server = mcpService.createMcpServer("trusted");
+      const [clientTransport, serverTransport] =
+        InMemoryTransport.createLinkedPair();
+      await server.connect(serverTransport);
+      await client.connect(clientTransport);
+      try {
+        const { tools } = await client.listTools();
+        const schema = z
+          .object({
+            properties: z.object({ action: z.object({ enum: z.unknown() }) }),
+          })
+          .parse(tools.find((tool) => tool.name === "tides_act")?.inputSchema);
+        expect(schema.properties.action.enum).toEqual(["close"]);
+      } finally {
+        await client.close();
+      }
+    });
+
     it("lists protocol tools by permission and mode without changing server state", () => {
       const readTool: Tool = {
         name: "surface_search",

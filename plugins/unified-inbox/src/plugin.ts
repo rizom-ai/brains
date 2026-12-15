@@ -12,6 +12,7 @@ import { inboxWidget, loadInboxWidget } from "./dashboard-widget";
 import { InboxDataSource } from "./inbox-datasource";
 import { registerUnifiedInboxDigest } from "./digest";
 import {
+  inboxItemAction,
   inboxWorkspace,
   loadInboxWorkspace,
   prepareInboxAction,
@@ -103,7 +104,14 @@ const unifiedInboxPackage: ServicePackageDefinition<
     },
     operations: (context) => {
       const { operator } = context.state.services(serviceRuntime(context));
-      return [inboxRead.bind(context, ({ input }) => operator.read(input))];
+      return [
+        inboxRead.bind(context, ({ input }) => operator.read(input)),
+        inboxItemAction.bind(
+          context,
+          (call) => runInboxActionFor(operator, call),
+          (call) => prepareInboxAction(operator, call),
+        ),
+      ];
     },
     studioWorkspaces: (context) => {
       const { operator } = context.state.services(serviceRuntime(context));

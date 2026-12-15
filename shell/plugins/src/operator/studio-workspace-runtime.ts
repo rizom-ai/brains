@@ -81,11 +81,6 @@ const actionRequestSchema = z
     confirmationToken: z.string().uuid().optional(),
   })
   .strict();
-const conditionalPreparedInputSchema = z
-  .object({
-    capability: z.object({ confirmation: z.literal("prepared").optional() }),
-  })
-  .passthrough();
 const entityTypeCatalogSchema = z
   .array(z.string().trim().min(1).max(120))
   .max(200)
@@ -102,16 +97,19 @@ const lifecycleTargetSchema = z.object({
   entityId: z.string(),
 });
 
-function requiresPreparedConfirmation(
+/**
+ * Whether a run must redeem a prepared confirmation: always for a prepared
+ * action, and for a conditional one when a token came with it. A
+ * conditional run without one goes on unconfirmed, and its `execute` is
+ * told so.
+ */
+function redeemsPreparedConfirmation(
   action: AnyWorkspaceActionDefinition,
-  input: unknown,
+  confirmationToken: string | undefined,
 ): boolean {
   if (action.confirmation?.kind !== "prepared") return false;
-  if (action.confirmation.conditional !== true) return true;
-  const conditional = conditionalPreparedInputSchema.safeParse(input);
   return (
-    conditional.success &&
-    conditional.data.capability.confirmation === "prepared"
+    action.confirmation.conditional !== true || confirmationToken !== undefined
   );
 }
 
@@ -208,6 +206,7 @@ async function executeActionBinding<
     readonly accountSettings: ServiceAccountSettings<
       NonNullable<TAccountSettings>
     >;
+    readonly confirmed: boolean;
   },
   input: z.output<TDefinition["input"]>,
 ): Promise<unknown> {
@@ -666,6 +665,7 @@ export function createDeclarativeStudioWorkspaceRegistration<
     request: ParsedActionRequest,
     runtimeContext: RuntimeContext,
     signal: AbortSignal,
+    confirmed: boolean,
   ): Promise<JsonValue> {
     const action = request.binding.definition;
     let rawOutput: unknown;
@@ -678,6 +678,7 @@ export function createDeclarativeStudioWorkspaceRegistration<
           accountSettings:
             input.accountSettings ??
             noAccountSettings<NonNullable<TAccountSettings>>(),
+          confirmed,
         },
         request.input,
       );
@@ -781,16 +782,22 @@ export function createDeclarativeStudioWorkspaceRegistration<
       asOperator(actor, () =>
         reported(signal, () => handleAction(rawRequest, actor, signal)),
       ),
-    agent: {
-      ...(definition.query
-        ? { querySchema: agentJsonSchema(definition.query) }
-        : {}),
-      actions: definition.actions.filter(offeredToAgent).map(agentActionOf),
-      dataProvider: (actor, rawQuery, signal) =>
-        asOperator(actor, () =>
-          reported(signal, () => loadAgentData(actor, rawQuery, signal)),
-        ),
-    },
+    ...(definition.agent === false
+      ? {}
+      : {
+          agent: {
+            ...(definition.query
+              ? { querySchema: agentJsonSchema(definition.query) }
+              : {}),
+            actions: definition.actions
+              .filter(offeredToAgent)
+              .map(agentActionOf),
+            dataProvider: (actor, rawQuery, signal): Promise<unknown> =>
+              asOperator(actor, () =>
+                reported(signal, () => loadAgentData(actor, rawQuery, signal)),
+              ),
+          },
+        }),
     ...(definition.badge
       ? {
           badgeProvider: (actor: StudioWorkspaceActor): Promise<number> =>
@@ -938,10 +945,8 @@ export function createDeclarativeStudioWorkspaceRegistration<
     const request = parseActionRequest(rawRequest, actor);
     await assertStepAllowed(request, actor);
     const runtimeContext = await contextFor(actor, combinedSignal, undefined);
-    const needsPreparedConfirmation = requiresPreparedConfirmation(
-      request.binding.definition,
-      request.input,
-    );
+    const needsPreparedConfirmation =
+      request.binding.definition.confirmation?.kind === "prepared";
     if (request.mode === "check") {
       return checkAction(request, runtimeContext, needsPreparedConfirmation);
     }
@@ -956,10 +961,14 @@ export function createDeclarativeStudioWorkspaceRegistration<
       }
       return issuePreparedConfirmation(request, actor, runtimeContext);
     }
-    if (needsPreparedConfirmation) {
+    const confirmed = redeemsPreparedConfirmation(
+      request.binding.definition,
+      request.confirmationToken,
+    );
+    if (confirmed) {
       await confirmPreparedConfirmation(request, actor, runtimeContext);
     }
-    return executeAction(request, runtimeContext, combinedSignal);
+    return executeAction(request, runtimeContext, combinedSignal, confirmed);
   }
 
   /** The workspace's data as its badge and attention read it. */

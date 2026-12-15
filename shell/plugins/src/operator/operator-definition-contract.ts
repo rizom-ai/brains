@@ -202,6 +202,11 @@ export interface StudioWorkspaceDefinition<
    */
   readonly section?: StudioSection | undefined;
   /**
+   * Kept from `workspace_read` and `workspace_run`: set on a page whose
+   * package offers the agent its reads and actions as its own tools.
+   */
+  readonly agent?: false | undefined;
+  /**
    * The workspace's URL state, read through `query.get(schema)`; a route
    * that returns the browser here answers with this schema's input.
    */

@@ -49,6 +49,12 @@ export interface WorkspaceActionContext<
     NonNullable<TAccountSettings>
   >;
   readonly input: TInput;
+  /**
+   * A confirmation the runtime checked covers this run: a prepared one it
+   * redeemed, or the agent's confirmed batch. A conditional action that
+   * needs one refuses to run without it.
+   */
+  readonly confirmed: boolean;
 }
 
 /**

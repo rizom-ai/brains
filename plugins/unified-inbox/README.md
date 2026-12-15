@@ -50,9 +50,11 @@ Inbox item, while checks with `includeInInbox: false` remain channel-only. The d
 digest uses that channel-only mode so it never projects a summary of the Inbox back into
 itself.
 
-The brain's agent reads and works the Inbox like any other workspace, through the
-shell's `workspace_read` and `workspace_run`, with or without Studio. An agent read
-leaves out open-item detail, so original mail text stays out of the agent's context.
+The brain's agent reads the Inbox through `unified-inbox_list` and acts on its items
+through `unified-inbox_act`, with or without Studio. The read leaves out original mail
+text and Studio's follow-ups. The act tool runs one of an item's own actions on up to 50
+items, with one confirmation for the batch; the Inbox page's buttons run the same
+action.
 
 ## Source contract
 

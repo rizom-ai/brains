@@ -8,9 +8,8 @@ import { z } from "@brains/utils/zod";
 import { createFullPresetApp } from "./helpers/full-preset-app";
 
 /**
- * A core-only brain has no Studio, yet its Inbox is a workspace the agent
- * reads: the shell keeps the workspace registry and serves workspace_read
- * in every brain.
+ * A core-only brain has no Studio, yet the agent reads and acts on its Inbox
+ * through the Inbox's own tools, not through the workspace tools.
  */
 
 const apps: App[] = [];
@@ -36,7 +35,7 @@ plugins:
 async function bootCoreBrain(): Promise<Shell> {
   const cache = join(import.meta.dir, "..", ".cache");
   await mkdir(cache, { recursive: true });
-  const directory = await mkdtemp(join(cache, "core-workspace-read-"));
+  const directory = await mkdtemp(join(cache, "core-inbox-tools-"));
   directories.push(directory);
   const app = createFullPresetApp(directory, coreOnlyYaml);
   apps.push(app);
@@ -75,7 +74,7 @@ const listed = z.object({
 });
 
 describe("a core-only brain", () => {
-  it("reads its Inbox workspace through workspace_read, without Studio", async () => {
+  it("offers its Inbox through unified-inbox_list and _act, not workspace_read, without Studio", async () => {
     const shell = await bootCoreBrain();
     expect(shell.hasPlugin("studio")).toBe(false);
     expect(shell.hasPlugin("unified-inbox")).toBe(true);
@@ -83,22 +82,16 @@ describe("a core-only brain", () => {
       .getMCPService()
       .listTools()
       .map(({ tool }) => tool.name);
-    expect(tools).toContain("workspace_read");
-    expect(tools).toContain("workspace_run");
-    expect(tools).not.toContain("inbox_list");
+    expect(tools).toContain("unified-inbox_list");
+    expect(tools).toContain("unified-inbox_act");
 
     const { data } = listed.parse(await callTool(shell, "workspace_read", {}));
-    expect(data.workspaces.map(({ id }) => id)).toContain(
+    expect(data.workspaces.map(({ id }) => id)).not.toContain(
       "unified-inbox:inbox",
     );
-
-    expect(
-      await callTool(shell, "workspace_read", {
-        workspace: "unified-inbox:inbox",
-      }),
-    ).toMatchObject({
+    expect(await callTool(shell, "unified-inbox_list", {})).toMatchObject({
       success: true,
-      data: { workspace: { id: "unified-inbox:inbox" } },
+      data: { items: [] },
     });
   }, 120_000);
 });

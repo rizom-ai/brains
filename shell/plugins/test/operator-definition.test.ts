@@ -183,6 +183,7 @@ describe("public operator definitions", () => {
           redeem: refuse,
         },
         input: { id: "saved" },
+        confirmed: false,
       }),
     ).toEqual({ refreshed: "saved" });
     expect(

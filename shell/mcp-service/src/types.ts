@@ -238,6 +238,13 @@ export interface Tool<TOutput = ToolResponse> {
   name: string;
   description: string;
   inputSchema: ToolInputSchema;
+  /**
+   * The input a caller at this permission is offered, where it is narrower
+   * than inputSchema, such as only the actions they may run; undefined when
+   * there is nothing they may run, so the tool is not offered. Offering is
+   * not leave to run: the handler checks the caller again.
+   */
+  inputSchemaFor?: (level: UserPermissionLevel) => ToolInputSchema | undefined;
   outputSchema?: ToolOutputSchema; // Optional: Zod schema for type-safe outputs
   handler: (input: unknown, context: ToolContext) => Promise<TOutput>;
   visibility?: ToolVisibility; // Default: "admin" for safety - only explicitly marked tools are public
