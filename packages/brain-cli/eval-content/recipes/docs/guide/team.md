@@ -42,7 +42,7 @@ Join a team Brain and leave a decision your colleagues can find. If you’re the
 
 **Invited to a Brain?** Open your invitation and register a passkey. If you haven’t received a link, ask your team administrator. You don’t need to install anything or invite anyone else.
 
-In **Studio → Home**, write a decision and the reason behind it. For example: “We chose Saturday support because it’s our busiest day.” Choose **Shared** before you select **Save as note**. This includes everyone with trusted access, not just people in a particular project. **Public** is the default.
+In **Studio → Home**, write a decision and the reason behind it. For example: “We chose Saturday support because it’s our busiest day.” Choose **Shared**, then **Save shared note**. This includes everyone with trusted access, not just people in a particular project. **Public** is the default.
 
 Ask a colleague with access to open **Chat** and ask why Saturday support mattered. Check the answer together. You can skip the next two setup steps and [bring in shared documents](#bring-your-shared-documents).
 

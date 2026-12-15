@@ -1,5 +1,9 @@
 # @brains/brand-rizom
 
+## 0.2.0-alpha.1040
+
+No changes in this release.
+
 ## 0.2.0-alpha.1039
 
 No changes in this release.

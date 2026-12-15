@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1040
+
+### Patch Changes
+
+- [#1519](https://github.com/rizom-ai/brains/pull/1519) [`8a7f39d`](https://github.com/rizom-ai/brains/commit/8a7f39d0919ab082ad1e31cbb7a939871bdbacb6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The agent reads Memory, the decisions and insights the brain picked up from its channels, with `conversation-memory_list`: the same filters, search and opened entry as Studio's page, for trusted members and up.
+
+- [#1518](https://github.com/rizom-ai/brains/pull/1518) [`032f712`](https://github.com/rizom-ai/brains/commit/032f71294ffe25783ed1836a98c3b9bbf8d98962) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The owner's agent reads Paperstage's use counts with `paperstage-use_counts` and the paid waitlist's counts with `paperstage-waitlist_counts`, the same counts as Studio's pages and never an address.
+
 ## 0.2.0-alpha.1039
 
 ### Patch Changes

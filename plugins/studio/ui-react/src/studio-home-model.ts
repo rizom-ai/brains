@@ -78,17 +78,25 @@ export function homeDate(
 }
 
 /**
- * A note written in Home's box: its first line is its title and heading, the
- * rest its body, and its address comes from the title. None when the text
- * has nothing to name it by.
+ * A short first line becomes a heading. Leave prose as Markdown: the note
+ * codec derives its title without needing a second copy of the paragraph.
  */
 export function noteFromText(
   text: string,
 ): { slug: string; title: string; body: string } | null {
-  const [firstLine = "", ...lines] = text.trim().split("\n");
-  const title = firstLine.trim().slice(0, 120);
+  const body = text.trim();
+  const [firstLine = "", ...lines] = body.split("\n");
+  const title = firstLine.trim();
   const slug = truncateSlug(slugify(title), 80);
   if (!slug) return null;
+  const characters = Array.from(title);
+  if (characters.length > 120) {
+    return {
+      slug,
+      title: `${characters.slice(0, 119).join("").trimEnd()}…`,
+      body,
+    };
+  }
   const rest = lines.join("\n").trim();
   return { slug, title, body: rest ? `# ${title}\n\n${rest}` : `# ${title}` };
 }

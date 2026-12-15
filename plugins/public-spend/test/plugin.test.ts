@@ -47,8 +47,11 @@ describe("public spend", () => {
       createPluginHarness().getMockShell().getRuntimeState(),
     );
     const data = await ledger.status();
+    expect(spendingWidget.digest?.({ data })).toEqual({
+      items: [{ label: "Guest AI off", value: "No budget set" }],
+      attention: 0,
+    });
     for (const [refusing, value] of [
-      ["no-budget", "No budget set"],
       ["month-used", "Monthly budget reached"],
       ["day-used", "Daily ceiling reached"],
     ] as const) {

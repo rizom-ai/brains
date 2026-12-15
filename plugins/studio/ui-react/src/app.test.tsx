@@ -120,14 +120,9 @@ describe("compiled editor surface contracts", () => {
       expect(compiledStyles).not.toContain(selector);
     expect(compiledStyles).not.toContain("--console-mono:");
   });
-  it("ships native pane state and safe-area rules", () => {
+  it("ships responsive breakpoints and safe-area rules", () => {
     expect(compiledStyles).toMatch(/@media\s*\(max-width:\s*900px\)/);
     expect(compiledStyles).toMatch(/@media\s*\(max-width:\s*640px\)/);
-    // On a phone the writing panes hide Details; Details is a sheet over them.
-    expect(compiledStyles).toContain("[data-mobile-pane=write]");
-    expect(compiledStyles).toContain("[data-mobile-pane=preview]");
-    expect(compiledStyles).toContain("[data-mobile-pane=write]");
-    expect(compiledStyles).toContain("[data-mobile-pane=preview]");
     expect(compiledStyles).toContain("env(safe-area-inset-bottom)");
   });
   it("keeps native Chat bounded without a second dock", () => {
@@ -761,6 +756,9 @@ function renderCapabilityView(
     frontmatter?: Record<string, unknown>;
     groupings?: StudioAppViewProps["groupings"];
     askOpen?: boolean;
+    segment?: string;
+    mobilePane?: StudioAppViewProps["mobilePane"];
+    site?: boolean;
   } = {},
 ): string {
   const entityType = page.entityType ?? "post";
@@ -799,6 +797,20 @@ function renderCapabilityView(
     onRetryRead: () => {},
     types: [type],
     workspaces: [
+      ...(page.site
+        ? [
+            {
+              id: "site-builder:site",
+              label: "Site",
+              section: "publish",
+              pluginId: "site-builder",
+              rendererName: "DeclarativeOperatorWorkspace",
+              priority: 50,
+              permission: "trusted",
+              entityTypes: [],
+            } satisfies StudioAppViewProps["workspaces"][number],
+          ]
+        : []),
       {
         id: "publishing",
         section: "publish",
@@ -853,7 +865,12 @@ function renderCapabilityView(
     entityListLoading: false,
     schema,
     editor: {
-      mode: mode === "edit" ? { kind: "edit", entity } : { kind: mode },
+      mode:
+        mode === "edit"
+          ? { kind: "edit", entity }
+          : mode === "create" && page.segment !== undefined
+            ? { kind: mode, segment: page.segment }
+            : { kind: mode },
       draft: entity.frontmatter,
       body: entity.body,
       save: { kind: "idle" },
@@ -861,7 +878,7 @@ function renderCapabilityView(
     },
     fieldAssistState: { kind: "idle" },
     bodyMode: "write",
-    mobilePane: "details",
+    mobilePane: page.mobilePane ?? "details",
     syncStatus: null,
     baselineCommit: null,
     agentTargets: [],
@@ -1215,7 +1232,7 @@ it.each([1440, 390])(
       const doc = window.document;
       doc.head.innerHTML = `<style>${compiledStyles}</style>`;
       doc.body.innerHTML = renderToStaticMarkup(
-        <StudioCreationLayout active split>
+        <StudioCreationLayout active>
           <div {...stylex.props(hierarchyStyles.destinationFrame)}>
             <StudioFolderTrail
               collectionLabel="Notes"
@@ -1229,9 +1246,7 @@ it.each([1440, 390])(
       const layout = doc.querySelector("[data-studio-creation-layout]");
       const destination = layout?.firstElementChild;
       if (!layout || !destination) throw new Error("Missing creation layout");
-      expect(window.getComputedStyle(layout).gridRow).toBe(
-        width === 390 ? "2 / 4" : "2",
-      );
+      expect(window.getComputedStyle(layout).gridRow).toBe("2");
       expect(window.getComputedStyle(destination).gridRow).toBe("1");
       const crumb = destination.querySelector('[aria-current="page"]');
       if (!crumb) throw new Error("Missing folder chip");
@@ -1239,7 +1254,7 @@ it.each([1440, 390])(
         expect(window.getComputedStyle(crumb).borderTopWidth).toBe("1px");
       expect(
         renderToStaticMarkup(
-          <StudioCreationLayout active={false} split>
+          <StudioCreationLayout active={false}>
             <span>Body</span>
           </StudioCreationLayout>,
         ),
@@ -1609,9 +1624,14 @@ describe("saving drafts and published entries", () => {
     widget: "select",
     options: ["draft", "published"],
   };
-  const render = (state: "draft" | "published", dirty: boolean): string =>
+  const render = (
+    state: "draft" | "published",
+    dirty: boolean,
+    site = false,
+  ): string =>
     renderCapabilityView(all, "edit", {
       dirty,
+      site,
       fields: [stringField, status],
       frontmatter: { title: "Post one", status: state },
     });
@@ -1622,6 +1642,17 @@ describe("saving drafts and published entries", () => {
     expect(clean).toContain(">Saved<");
     expect(clean).not.toMatch(/<button[^>]*studio-editor-head-save[ "]/);
     expect(render("draft", true)).toContain(">Unsaved changes<");
+  });
+
+  it("offers a separate website step only for a saved published post with Site access", () => {
+    const published = render("published", false, true);
+    expect(published).toContain("The website updates separately.");
+    expect(published).toContain(">Open Site</button>");
+    expect(render("draft", false, true)).not.toContain(">Open Site</button>");
+    expect(render("published", true, true)).not.toContain(
+      ">Open Site</button>",
+    );
+    expect(render("published", false)).not.toContain(">Open Site</button>");
   });
 
   it("names a published entry's save for what it does", () => {
@@ -1641,6 +1672,37 @@ describe("capability-aware Studio controls", () => {
     canPublish: false,
     canAssist: false,
   };
+  it.each(["note", "post"])(
+    "leaves the new %s writing area clear until Details opens",
+    async (entityType) => {
+      const browser = new Window({ width: 390 });
+      try {
+        const doc = browser.document;
+        doc.head.innerHTML = `<style>${compiledStyles}</style>`;
+        for (const mobilePane of ["write", "details"] as const) {
+          doc.body.innerHTML = renderCapabilityView(
+            allowedCapabilities,
+            "create",
+            {
+              entityType,
+              segment: "",
+              mobilePane,
+            },
+          );
+          const inspector = doc.querySelector(
+            "[data-studio-creation-layout] [data-studio-properties]",
+          );
+          if (!inspector) throw new Error("Missing new-entry inspector");
+          expect(browser.getComputedStyle(inspector).display === "none").toBe(
+            mobilePane !== "details",
+          );
+        }
+      } finally {
+        await browser.happyDOM.close();
+      }
+    },
+  );
+
   const allowedCapabilities: EntityTypeInfo["capabilities"] = {
     canRead: true,
     canCreate: true,

@@ -349,7 +349,7 @@ describe("Studio App transport", () => {
     );
     if (!field) throw new Error("Home composer missing");
     expect(field.placeholder).not.toContain("ask");
-    const submit = async (text: string): Promise<void> => {
+    const type = async (text: string): Promise<void> => {
       await act(async () => {
         Object.getOwnPropertyDescriptor(
           HTMLTextAreaElement.prototype,
@@ -357,23 +357,28 @@ describe("Studio App transport", () => {
         )?.set?.call(field, text);
         field.dispatchEvent(new Event("input", { bubbles: true }));
       });
-      await act(async () => {
-        field.dispatchEvent(
-          new KeyboardEvent("keydown", {
-            key: "Enter",
-            shiftKey: true,
-            bubbles: true,
-          }),
-        );
-      });
     };
-    await submit("Saturday cover");
-    await waitFor(
-      () =>
-        document.querySelector('[aria-keyshortcuts="Shift+Enter"]')
-          ?.textContent === "Saving…",
+    await type("Saturday cover");
+    const newline = new KeyboardEvent("keydown", {
+      key: "Enter",
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    await act(async () => {
+      field.dispatchEvent(newline);
+    });
+    expect(newline.defaultPrevented).toBe(false);
+    expect(requests).toHaveLength(0);
+    const save = document.querySelector<HTMLButtonElement>(
+      "[data-home-composer] button",
     );
-    await submit("Ask about opening times");
+    if (!save) throw new Error("Home save button missing");
+    expect(save.textContent).toBe("Save public note");
+    await act(async () => save.click());
+    await waitFor(() => save.textContent === "Saving…");
+    await type("Ask about opening times");
+    await act(async () => save.click());
     expect(requests).toHaveLength(1);
     pending.resolve(
       Response.json({ entityId: "saturday-cover", jobId: "saved" }),
