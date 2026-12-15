@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
 import * as stylex from "@stylexjs/stylex";
+import { VisuallyHidden } from "radix-ui";
 import { toneText } from "@brains/app-ui-react";
 import { headStyles as s } from "./studio-page-head.styles";
 import { editorLayoutStyles as layout } from "./studio-editor-layout.styles";
@@ -62,6 +63,8 @@ export function StudioPageHead(props: {
   readonly control?: ReactNode;
   /** Edits the title in place of the heading's text, as a document does. */
   readonly titleEditor?: ReactNode;
+  readonly titleInBody?: boolean;
+  readonly documentAudience?: string | undefined;
   readonly navigation?: ReactNode;
   /** Where the page sits under; on a phone, the top bar's way back. */
   readonly back?: { readonly label: string; readonly onBack: () => void };
@@ -124,9 +127,20 @@ export function StudioPageHead(props: {
           </nav>
         ) : null}
         <div {...stylex.props(s.copy)}>
-          <h1 className={editorClass("", s.title)}>
-            {props.titleEditor ?? props.model.title}
-          </h1>
+          {props.titleInBody ? (
+            <VisuallyHidden.Root asChild>
+              <h1>{props.model.title}</h1>
+            </VisuallyHidden.Root>
+          ) : (
+            <h1 className={editorClass("", s.title)}>
+              {props.titleEditor ?? props.model.title}
+            </h1>
+          )}
+          {props.documentAudience && (
+            <span {...stylex.props(s.documentAudience)}>
+              {props.documentAudience}
+            </span>
+          )}
         </div>
         {props.action ? (
           <div

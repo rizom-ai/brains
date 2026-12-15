@@ -16,6 +16,7 @@ export const headStyles: Record<
   | "titleGrow"
   | "titleIssue"
   | "metadata"
+  | "documentAudience"
   | "phoneHidden"
   | "phoneBarred"
   | "statusDetail"
@@ -186,6 +187,13 @@ export const headStyles: Record<
       WebkitLineClamp: 3,
       overflow: "hidden",
     },
+  },
+  documentAudience: {
+    fontFamily: "var(--console-ui)",
+    fontSize: 13,
+    fontWeight: 500,
+    lineHeight: 1.5,
+    color: "var(--console-text-dim)",
   },
   metadata: {
     display: "flex",

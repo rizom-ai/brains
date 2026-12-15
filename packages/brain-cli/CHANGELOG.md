@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1029
+
+### Patch Changes
+
+- [#1499](https://github.com/rizom-ai/brains/pull/1499) [`63dbceb`](https://github.com/rizom-ai/brains/commit/63dbceb4fda8c597d4e21fdbc719fb93585087a5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A `<package id>_act` confirmation asks in the items' own words: one prepared item by its summary, such as `Dismiss "Taeke"?`, and several as "2 items, each as listed?" above their lines, instead of by the action's name.
+
 ## 0.2.0-alpha.1028
 
 ### Patch Changes

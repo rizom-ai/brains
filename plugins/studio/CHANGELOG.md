@@ -1,5 +1,19 @@
 # @brains/studio
 
+## 0.2.0-alpha.1029
+
+### Patch Changes
+
+- [#1501](https://github.com/rizom-ai/brains/pull/1501) [`5c4b24f`](https://github.com/rizom-ai/brains/commit/5c4b24f91139c45aa5aa93d361888511e5a2538d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Write plain notes in Studio without seeing YAML as prose or the same heading twice. The saved audience stays visible. Switch to Markdown to edit the full file without losing undo history.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1029
+  - @brains/app-ui-react@0.2.0-alpha.1029
+  - @brains/console-theme@0.2.0-alpha.1029
+  - @brains/contracts@0.2.0-alpha.1029
+  - @brains/document@0.2.0-alpha.1029
+  - @brains/operator-view-react@0.2.0-alpha.1029
+  - @brains/utils@0.2.0-alpha.1029
+
 ## 0.2.0-alpha.1028
 
 ### Patch Changes

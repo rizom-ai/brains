@@ -8,6 +8,7 @@ type BodyStyle =
   | "markdownToggle"
   | "panes"
   | "source"
+  | "sourceHint"
   | "preview";
 export const bodyStyles: Record<BodyStyle, stylex.StyleXStyles> = stylex.create(
   {
@@ -94,6 +95,16 @@ export const bodyStyles: Record<BodyStyle, stylex.StyleXStyles> = stylex.create(
       minHeight: 0,
       overflow: "hidden",
       "@media (max-width: 640px)": { height: "100%" },
+    },
+    sourceHint: {
+      margin: 0,
+      padding: "10px 26px",
+      backgroundColor: "var(--console-card-soft)",
+      color: "var(--console-text-dim)",
+      fontFamily: "var(--console-ui)",
+      fontSize: 13,
+      lineHeight: 1.5,
+      "@media (max-width: 640px)": { padding: "8px 16px" },
     },
     source: {
       color: "var(--console-text)",
