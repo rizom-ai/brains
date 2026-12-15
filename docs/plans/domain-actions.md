@@ -2,8 +2,8 @@
 
 ## Status
 
-**In progress.** Phase 1, the Inbox read, is complete; Phase 2, acting on Inbox items, is
-next. The plan replaces `workspace_read` and `workspace_run` as the agent's way into a
+**In progress.** Phases 1 and 2, the Inbox read and acting on Inbox items, are complete;
+Phase 3, the Board, is next. The plan replaces `workspace_read` and `workspace_run` as the agent's way into a
 plugin's work.
 
 ## Problem
@@ -221,6 +221,12 @@ As built:
 - Lifecycle does not move in this phase: the Inbox has none, and the Board's moves with
   it in Phase 3. An Inbox item's "is this action still offered" check is its `prepare`,
   which refuses an action its source no longer offers.
+
+Met: on `@rizom/brain` 0.2.0-alpha.1027 on yeehaa.io, asked to dismiss two agent
+sightings, the agent made one `unified-inbox_act` call with one confirmation for both;
+both were dismissed and the next read listed neither. The batch confirmation asked "run ·
+2 items?", the action's name, so it now asks for one prepared item in its own words and
+for several by their listed lines.
 
 ### Phase 3: the Board
 

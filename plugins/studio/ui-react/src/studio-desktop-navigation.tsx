@@ -14,7 +14,7 @@ import {
 } from "./grouping-url-query";
 import type { StudioArea } from "./studio-areas";
 import {
-  LEAF_AREAS,
+  sectionHasList,
   type NavigationModel,
   type NavigationTypeGroup,
 } from "./studio-navigation-model";
@@ -87,12 +87,13 @@ function LeafLink(props: {
           props.onSelect();
         }}
       >
-        {props.label}
+        <span className={navClass("", nav.leafText)}>{props.label}</span>
         {props.count !== undefined && (
           <span
             className={navClass(
               props.attention ? "count count--attention" : "count",
               nav.count,
+              props.active && nav.countActive,
             )}
           >
             {props.count}
@@ -156,7 +157,7 @@ export function DesktopNavigation(props: {
   const toggleFold = (): void => {
     if (props.focus === true && !preferred) {
       if (props.tree.browsing) endBrowsing();
-      else if (activeArea) selectArea(activeArea);
+      else if (props.tree.currentArea) selectArea(props.tree.currentArea);
       return;
     }
     setStudioNavigationCollapsed(!collapsed);
@@ -318,6 +319,15 @@ export function DesktopNavigation(props: {
             const current = section.id === activeArea;
             const here = section.id === props.tree.currentArea;
             const listed = current && leafOpen && !collapsed;
+            const expandable = sectionHasList(model, section.id);
+            // From Inbox or Guest chat the heading still leads back to the
+            // section's own page, which isn't repeated in the list below.
+            const primary =
+              section.id === "home"
+                ? model.overviewWorkspace
+                : section.id === "chat"
+                  ? model.chatWorkspace
+                  : undefined;
             return (
               <section
                 key={section.id}
@@ -328,6 +338,7 @@ export function DesktopNavigation(props: {
                   className={navClass(
                     here ? "studio-area-link active" : "studio-area-link",
                     nav.areaLink,
+                    listed && nav.areaOpen,
                     here && nav.areaActive,
                     collapsed && nav.collapsedLink,
                   )}
@@ -342,16 +353,21 @@ export function DesktopNavigation(props: {
                       : undefined
                   }
                   aria-controls={listed ? leafId : undefined}
-                  aria-expanded={
-                    LEAF_AREAS.includes(section.id) ? listed : undefined
-                  }
-                  onClick={() => selectArea(section.id)}
+                  aria-expanded={expandable ? listed : undefined}
+                  onClick={() => {
+                    if (
+                      listed &&
+                      (!primary || primary.id === props.activeWorkspace)
+                    )
+                      props.tree.closeArea();
+                    else selectArea(section.id);
+                  }}
                 >
                   <b
                     className={navClass(
                       "",
                       nav.ordinal,
-                      current && nav.ordinalActive,
+                      here && nav.ordinalActive,
                     )}
                   >
                     <StudioAreaMark area={section.id} />
@@ -371,6 +387,29 @@ export function DesktopNavigation(props: {
                       </small>
                     ) : null}
                   </span>
+                  {expandable && !collapsed && (
+                    <svg
+                      className={navClass(
+                        "",
+                        nav.disclosure,
+                        listed && nav.disclosureOpen,
+                      )}
+                      width="14"
+                      height="14"
+                      viewBox="0 0 16 16"
+                      aria-hidden="true"
+                      focusable="false"
+                      data-studio-navigation-disclosure=""
+                    >
+                      <path d="m6 4 4 4-4 4" />
+                    </svg>
+                  )}
+                  {collapsed && (section.badge ?? 0) > 0 && (
+                    <span
+                      className={navClass("", nav.attentionDot)}
+                      aria-hidden="true"
+                    />
+                  )}
                 </button>
                 {listed ? (
                   <div

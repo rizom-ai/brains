@@ -159,8 +159,8 @@ export async function verifyRecordTypography(page: Bun.WebView): Promise<void> {
 
 /**
  * On a phone the sections are a tab bar along the bottom: it sits on the
- * screen's edge, the page above keeps clear of it, and browsing Library
- * doesn't navigate until a destination is chosen.
+ * screen's edge, the page above keeps clear of it, and a multi-page tab
+ * opens its picker before navigation, even from a different section.
  */
 export async function verifyStudioTabBar(page: Bun.WebView): Promise<void> {
   const originalPath = await page.evaluate<string>("location.pathname");
@@ -177,8 +177,12 @@ export async function verifyStudioTabBar(page: Bun.WebView): Promise<void> {
       return "the page runs under the bar";
     const tabs = Array.from(bar.querySelectorAll("[data-studio-tab]"));
     if (tabs.length < 2 || tabs.length > 5) return `${tabs.length} tabs`;
-    if (tabs.some((tab) => tab.getBoundingClientRect().height < 44))
+    const sizes = tabs.map((tab) => tab.getBoundingClientRect());
+    if (sizes.some(({ width, height }) => width < 44 || height < 44))
       return "a tab is below the touch size";
+    const widths = sizes.map(({ width }) => width);
+    if (Math.max(...widths) - Math.min(...widths) > 1)
+      return "tab widths differ";
     const current = bar.querySelector('[aria-current="page"]');
     return current?.getAttribute("data-studio-tab") === "home"
       ? null
@@ -189,7 +193,19 @@ export async function verifyStudioTabBar(page: Bun.WebView): Promise<void> {
   await clickSelector(page, '[data-studio-tab="library"]');
   await waitForSelector(page, ".studio-tab-sheet");
   if ((await page.evaluate<string>("location.pathname")) !== originalPath)
-    throw new Error("Browsing Library navigated before a page was chosen");
+    throw new Error("Opening the Library picker left Home");
+  await clickSelector(
+    page,
+    '.studio-tab-sheet [data-studio-tab-option^="type:"]',
+  );
+  await waitForPage("choosing a Library destination opens the collection", () =>
+    page.evaluate<boolean>(
+      'location.pathname.startsWith("/studio/entities/") && document.querySelector(\'[data-studio-tab="library"]\')?.getAttribute("aria-current") === "page"',
+    ),
+  );
+  await clickSelector(page, '[data-studio-tab="library"]');
+  await waitForSelector(page, ".studio-tab-sheet");
+  await waitForSelector(page, '.studio-tab-sheet [aria-current="page"]:focus');
   const options = await page.evaluate<number>(
     'document.querySelectorAll(".studio-tab-sheet [data-studio-tab-option]").length',
   );
@@ -198,16 +214,6 @@ export async function verifyStudioTabBar(page: Bun.WebView): Promise<void> {
   await waitForPage("the sheet returns focus to its tab", () =>
     page.evaluate<boolean>(
       'document.activeElement?.getAttribute("data-studio-tab") === "library"',
-    ),
-  );
-  await clickSelector(page, '[data-studio-tab="library"]');
-  await clickSelector(
-    page,
-    '.studio-tab-sheet [data-studio-tab-option^="type:"]',
-  );
-  await waitForPage("a Library option opens its collection", () =>
-    page.evaluate<boolean>(
-      'location.pathname.startsWith("/studio/entities/") && document.querySelector(\'[data-studio-tab="library"]\')?.getAttribute("aria-current") === "page"',
     ),
   );
   await evaluatePage(page, () => history.back());

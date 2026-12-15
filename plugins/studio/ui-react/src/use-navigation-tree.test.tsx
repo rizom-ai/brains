@@ -102,6 +102,22 @@ describe("useNavigationTree", () => {
     expect(harness.tree().activeArea).toBe("publish");
   });
 
+  it("folds the open area without changing the destination, then follows the next route", async () => {
+    const harness = await renderTree();
+    await act(async () => harness.tree().closeArea());
+    expect(harness.tree().activeArea).toBeNull();
+    expect(harness.tree().leafOpen).toBe(false);
+    expect(harness.tree().currentArea).toBe("library");
+    expect(harness.tree().browsing).toBe(false);
+    expect(harness.selected).toEqual([]);
+    await act(async () => harness.tree().selectArea("brain"));
+    expect(harness.tree().leafOpen).toBe(true);
+    await act(async () => harness.tree().closeArea());
+    await harness.render({ currentArea: "publish", destination: "publishing" });
+    expect(harness.tree().activeArea).toBe("publish");
+    expect(harness.tree().leafOpen).toBe(true);
+  });
+
   it("browses an area without navigating", async () => {
     const harness = await renderTree({ currentArea: "library" });
 

@@ -1,6 +1,7 @@
 /** @jsxImportSource react */
 import type { JSX } from "react";
-import { Contents } from "./reader";
+import { ASK_PATH } from "./ask";
+import { Contents, readerCopy } from "./reader";
 import {
   SOCIAL_LINK_PLATFORM_LABELS,
   type NavigationItem,
@@ -12,7 +13,7 @@ import {
    entity type it lists (topics, links, posts); those stay unlinked here, as
    on the other sites whose layout owns the navigation. Labels still come
    from the site's navigation. */
-const DOCS_SECTIONS = ["/docs", "/guides"];
+const DOCS_SECTIONS = ["/docs", "/guides", ASK_PATH];
 
 /* The site-info entity always carries a copyright, but the framework fills
    an empty one with this placeholder; the footer shows a real one or none. */
@@ -23,7 +24,7 @@ function signature(info: SiteLayoutInfo): string | null {
   return value && value !== COPYRIGHT_FALLBACK ? value : null;
 }
 
-/** Reference pages belong to Docs; the other navigation item is Guides. */
+/** Detail pages keep their parent section current. */
 function isCurrent(item: NavigationItem, path: string): boolean {
   return path === item.href || path.startsWith(`${item.href}/`);
 }
@@ -64,6 +65,9 @@ export function DocsSiteLayout({
       DOCS_SECTIONS.includes(item.href),
     ),
   );
+  const article = /^\/(docs|guides)\/[a-z0-9-]+$/.test(path);
+  const ask = article ? `${ASK_PATH}?page=${path}` : ASK_PATH;
+  const askLabel = article ? readerCopy(copy).ask : undefined;
   const secondary = byPriority(siteInfo.navigation.secondary);
   const signed = signature(siteInfo);
   const social = (siteInfo.socialLinks ?? []).map((link) => (
@@ -87,7 +91,8 @@ export function DocsSiteLayout({
             {primary.map((item) => (
               <a
                 key={item.href}
-                href={item.href}
+                href={item.href === ASK_PATH ? ask : item.href}
+                aria-label={item.href === ASK_PATH ? askLabel : undefined}
                 aria-current={isCurrent(item, path) ? "page" : undefined}
               >
                 {item.label}
@@ -96,9 +101,7 @@ export function DocsSiteLayout({
             {social}
           </nav>
           <div className="ds-bar__end">
-            {DOCS_SECTIONS.some((base) => path.startsWith(`${base}/`)) && (
-              <Contents copy={copy} />
-            )}
+            {article && <Contents copy={copy} />}
             {siteInfo.cta && (
               <a className="ds-cta" href={siteInfo.cta.buttonLink}>
                 {siteInfo.cta.buttonText}
@@ -115,7 +118,22 @@ export function DocsSiteLayout({
           </div>
         </div>
       </header>
-      <main className="ds-main">{sections}</main>
+      <main className="ds-main">
+        {path === ASK_PATH ? (
+          <section className="dh da" aria-labelledby="da-title">
+            <div className="dh-wrap da-page">{sections}</div>
+          </section>
+        ) : (
+          sections
+        )}
+        {article && (
+          <div className="dh-wrap ds-ask-page">
+            <a href={ask}>
+              {askLabel} <span aria-hidden="true">→</span>
+            </a>
+          </div>
+        )}
+      </main>
       <footer className="ds-foot">
         <div className="ds-foot__inner">
           {(secondary.length > 0 || social.length > 0) && (

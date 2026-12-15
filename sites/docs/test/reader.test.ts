@@ -5,8 +5,8 @@ import { renderToStaticMarkup as render } from "react-dom/server";
 import site from "../src";
 import { Contents, startingContents } from "../src/reader";
 
-function handbook(html: string): Window {
-  const window = new Window({ url: "https://docs.example/docs" });
+function handbook(html: string, path = "/docs"): Window {
+  const window = new Window({ url: `https://docs.example${path}` });
   const { document } = window;
   document.body.innerHTML = html;
   // happy-dom doesn't implement native popovers. Exercise the list builder,
@@ -96,11 +96,54 @@ describe("handbook navigation", () => {
     expect(document.querySelector(".ds-contents-toggle[hidden]")).toBeNull();
   });
 
+  test("only a handbook path can start an editable question, without focus or submission", () => {
+    const desk = `<div class="da-desk" data-about="Reading"><a class="da-back" hidden></a><textarea></textarea></div>`;
+    const { document } = handbook(desk, "/ask-docs?page=/guides/team");
+    expect(document.querySelector("textarea")?.value).toContain(
+      "Reading “team”",
+    );
+    expect(document.activeElement.tagName).not.toBe("TEXTAREA");
+    expect(document.querySelector("a")?.getAttribute("href")).toBe(
+      "/guides/team",
+    );
+    for (const path of [
+      "//evil.example",
+      "/docs/../studio",
+      "/docs/foo?secret",
+      "/chat",
+      "/guides/team#anything",
+    ]) {
+      const page = handbook(desk, `/ask-docs?page=${encodeURIComponent(path)}`);
+      expect(page.document.querySelector("a")?.hidden).toBe(true);
+      expect(page.document.querySelector("textarea")?.value).toBe("");
+    }
+  });
+
+  test("links only unlinked local handbook citations, preserving section links", async () => {
+    const window = handbook(
+      `<div class="da-desk"><div data-ask-box></div></div>`,
+      "/ask-docs",
+    );
+    const box = window.document.querySelector("[data-ask-box]");
+    if (!box) throw new Error("Missing question box");
+    box.innerHTML = `
+      <li data-ask-source="guide:team"><span>Team</span></li>
+      <li data-ask-source="doc:studio"><span>Studio</span></li>
+      <li data-ask-source="doc:studio"><a href="/docs/studio#home">Home</a></li>
+      <li data-ask-source="doc:remote" data-ask-brain="Peer"><span>Remote</span></li>
+      <li data-ask-source="doc:../oops"><span>Bad path</span></li>
+      <li data-ask-source="post:essay"><span>Post</span></li>`;
+    await window.happyDOM.waitUntilComplete();
+    expect(
+      Array.from(box.querySelectorAll("a"), (a) => a.getAttribute("href")),
+    ).toEqual(["/guides/team", "/docs/studio", "/docs/studio#home"]);
+  });
+
   test("the menu uses authored words and stays hidden without enhancement", () => {
     const html = render(
       h(Contents, { copy: { ...startingContents, title: "In this guide" } }),
     );
     expect(html).toContain('aria-label="In this guide"');
-    expect(html).toMatch(/<button[^>]+hidden[^>]*>In this guide/);
+    expect(html).toMatch(/<button[^>]+hidden[^>]*><span>In this guide/);
   });
 });

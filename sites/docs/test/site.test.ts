@@ -11,6 +11,7 @@ import {
   runContent,
 } from "../src/home/content";
 import { startingDirectory } from "../src/reader";
+import { askSection, startingAsk } from "../src/ask";
 
 const docsQuery = { entityType: "doc", query: { limit: 100 } };
 
@@ -26,8 +27,30 @@ describe("@rizom/site-docs", () => {
       "guides",
       "run",
       "docs",
+      "ask-docs",
     ]);
     expect(site.entityDisplay["doc"]?.pluralName).toBe("docs");
+  });
+
+  test("offers the Docs Brain alongside the indexes and cites handbook pages", () => {
+    expect(route("ask-docs")).toMatchObject({
+      path: "/ask-docs",
+      navigation: { show: true, label: "Ask", slot: "primary", priority: 30 },
+      sections: [
+        { id: "desk", template: "reader:ask", content: startingAsk },
+        { id: "answers", template: "faq:faq-section", dataQuery: {} },
+      ],
+    });
+    expect(site.entityDisplay["doc"]?.citable).toBe(true);
+    const example = {
+      question: "Which?",
+      section: "Guide",
+      href: "//example.com",
+    };
+    expect(
+      askSection.schema.safeParse({ ...startingAsk, examples: [example] })
+        .success,
+    ).toBe(false);
   });
 
   test("validates as a site", () => {
@@ -49,6 +72,7 @@ describe("@rizom/site-docs", () => {
     expect(route("guides")?.navigation?.show).toBe(true);
     expect(site.entityDisplay["guide"]).toEqual({
       label: "Guide",
+      citable: true,
       pluralName: "guides",
       layout: "default",
       paginate: false,
