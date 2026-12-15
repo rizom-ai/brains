@@ -1,5 +1,11 @@
 # @rizom/site-docs
 
+## 0.2.0-alpha.267
+
+### Patch Changes
+
+- [#1492](https://github.com/rizom-ai/brains/pull/1492) [`9a4cf97`](https://github.com/rizom-ai/brains/commit/9a4cf975e02b17552ba50e7b097e7cbcefdd748d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Start the handbook with separate paths for exploring Rizom, using a Brain and running or extending one. Group guides by task and keep the complete reference searchable.
+
 ## 0.2.0-alpha.266
 
 ### Patch Changes
