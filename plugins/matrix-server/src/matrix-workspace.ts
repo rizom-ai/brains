@@ -1,7 +1,12 @@
 import {
+  defineAction,
+  defineRead,
   defineStudioWorkspace,
   defineWorkspaceAction,
+  workspaceActionOf,
+  type ActionDefinition,
   type OperatorCaller,
+  type ReadDefinition,
   type WorkspaceActionResultDefinition,
 } from "@brains/sdk/services";
 import type { ServiceStudio } from "@brains/sdk/internal/service-runtime";
@@ -57,24 +62,37 @@ const showRecoveryKey = defineWorkspaceAction({
   output: recoveryKeySchema,
 });
 
-const approveDevice = defineWorkspaceAction({
+type IdInput = z.ZodObject<{ id: z.ZodString }>;
+const idInput: IdInput = z.object({ id: z.string().min(1) });
+
+export const matrixApproveDevice: ActionDefinition<
+  "approve-device",
+  IdInput,
+  z.ZodObject<{ approved: z.ZodBoolean }>
+> = defineAction({
   name: "approve-device",
-  label: "They match",
+  description:
+    "Approve the caller's new Matrix device waiting for approval, once they say its emoji match the ones matrix-server_account shows. Takes the pending approval's id.",
   permission: "public",
   confirmation: {
     kind: "static",
     message:
       "Approve this device? It will read and send your encrypted messages.",
   },
-  input: z.object({ id: z.string().min(1) }),
+  input: idInput,
   output: z.object({ approved: z.boolean() }),
 });
 
-const declineDevice = defineWorkspaceAction({
+export const matrixDeclineDevice: ActionDefinition<
+  "decline-device",
+  IdInput,
+  z.ZodObject<{ declined: z.ZodBoolean }>
+> = defineAction({
   name: "decline-device",
-  label: "They don't match",
+  description:
+    "Decline the caller's new Matrix device waiting for approval, when its emoji do not match. Takes the pending approval's id.",
   permission: "public",
-  input: z.object({ id: z.string().min(1) }),
+  input: idInput,
   output: z.object({ declined: z.boolean() }),
 });
 
@@ -88,17 +106,32 @@ const linkAccount = defineWorkspaceAction({
   output: z.object({ sent: z.boolean() }),
 });
 
-const unlinkAccount = defineWorkspaceAction({
+export const matrixUnlinkAccount: ActionDefinition<
+  "unlink-account",
+  IdInput,
+  z.ZodObject<{ unlinked: z.ZodBoolean }>
+> = defineAction({
   name: "unlink-account",
-  label: "Unlink",
+  description:
+    "Unlink a Matrix account from another server that the caller linked; the brain no longer knows its messages are theirs. Takes the linked account's id from matrix-server_account.",
   permission: "public",
   confirmation: {
     kind: "static",
     message:
       "Unlink this Matrix account? This brain will no longer know messages from it are yours.",
   },
-  input: z.object({ id: z.string().min(1) }),
+  input: idInput,
   output: z.object({ unlinked: z.boolean() }),
+});
+
+const approveDevice = workspaceActionOf(matrixApproveDevice, {
+  label: "They match",
+});
+const declineDevice = workspaceActionOf(matrixDeclineDevice, {
+  label: "They don't match",
+});
+const unlinkAccount = workspaceActionOf(matrixUnlinkAccount, {
+  label: "Unlink",
 });
 
 const recoveryKeyResult: WorkspaceActionResultDefinition<
@@ -110,21 +143,50 @@ const recoveryKeyResult: WorkspaceActionResultDefinition<
   },
 };
 
-const querySchema = z.object({
+type LinkOutcome = z.ZodOptional<
+  z.ZodEnum<{ linked: "linked"; failed: "failed" }>
+>;
+const querySchema: z.ZodObject<{ link: LinkOutcome }> = z.object({
   link: z.enum(["linked", "failed"]).optional(),
 });
 
-const linkedSchema = z.array(
+type LinkedSchema = z.ZodArray<
+  z.ZodObject<{ id: z.ZodString; matrixUserId: z.ZodString }>
+>;
+const linkedSchema: LinkedSchema = z.array(
   z.object({ id: z.string(), matrixUserId: z.string() }),
 );
 
-const pendingSchema = z.object({
+type PendingSchema = z.ZodObject<{
+  id: z.ZodString;
+  deviceId: z.ZodString;
+  emoji: z.ZodArray<z.ZodObject<{ symbol: z.ZodString; name: z.ZodString }>>;
+}>;
+const pendingSchema: PendingSchema = z.object({
   id: z.string(),
   deviceId: z.string(),
   emoji: z.array(z.object({ symbol: z.string(), name: z.string() })),
 });
 
-const workspaceDataSchema = z.discriminatedUnion("keys", [
+type WorkspaceDataSchema = z.ZodDiscriminatedUnion<
+  [
+    z.ZodObject<{
+      keys: z.ZodLiteral<"held">;
+      matrixUserId: z.ZodString;
+      pending: z.ZodOptional<PendingSchema>;
+      linked: LinkedSchema;
+      link: LinkOutcome;
+    }>,
+    z.ZodObject<{
+      keys: z.ZodLiteral<"elsewhere">;
+      matrixUserId: z.ZodString;
+      linked: LinkedSchema;
+      link: LinkOutcome;
+    }>,
+    z.ZodObject<{ keys: z.ZodLiteral<"none"> }>,
+  ]
+>;
+const workspaceDataSchema: WorkspaceDataSchema = z.discriminatedUnion("keys", [
   z.object({
     keys: z.literal("held"),
     matrixUserId: z.string(),
@@ -140,6 +202,20 @@ const workspaceDataSchema = z.discriminatedUnion("keys", [
   }),
   z.object({ keys: z.literal("none") }),
 ]);
+
+/** The caller's own Matrix account: whether the brain holds their keys, a device waiting for approval, and the accounts they linked. */
+export const matrixAccount: ReadDefinition<
+  "account",
+  z.ZodObject<Record<never, never>>,
+  WorkspaceDataSchema
+> = defineRead({
+  name: "account",
+  description:
+    "Read the caller's own Matrix account on this brain: their Matrix id, whether the brain holds their encryption keys, a new device waiting for approval with the emoji to compare, and the accounts from other servers they linked. Approve or decline a device and unlink an account with matrix-server_act.",
+  permission: "public",
+  input: z.object({}),
+  output: workspaceDataSchema,
+});
 
 interface Notice {
   type: "notice";
@@ -173,6 +249,8 @@ const matrixWorkspace = defineStudioWorkspace({
   priority: 60,
   permission: "public",
   section: "brain",
+  // The agent reads and acts on the account through matrix-server_account and _act.
+  agent: false,
   query: querySchema,
   data: workspaceDataSchema,
   actions: [
@@ -307,48 +385,88 @@ function personId(caller: OperatorCaller | null): string {
   return caller.actor.id;
 }
 
+type MatrixAccount = z.output<WorkspaceDataSchema>;
+type Link = z.output<LinkOutcome>;
+
+/** What Studio's Matrix page and the agent's tools run, one place for both. */
+export interface MatrixHandlers {
+  account(caller: OperatorCaller | null, link?: Link): Promise<MatrixAccount>;
+  approve(
+    caller: OperatorCaller | null,
+    id: string,
+  ): Promise<{ approved: boolean }>;
+  decline(
+    caller: OperatorCaller | null,
+    id: string,
+  ): Promise<{ declined: boolean }>;
+  unlink(
+    caller: OperatorCaller | null,
+    id: string,
+  ): Promise<{ unlinked: boolean }>;
+}
+
+export function matrixHandlers(deps: MatrixWorkspaceDeps): MatrixHandlers {
+  const { store, approvals } = deps;
+  return {
+    account: async (caller, link): Promise<MatrixAccount> => {
+      const userId = personId(caller);
+      const held = await store.get(userId);
+      if (!held) return { keys: "none" };
+      const linked = await deps.linked.list(userId);
+      if (held.keys === "elsewhere") {
+        return {
+          keys: "elsewhere",
+          matrixUserId: held.matrixUserId,
+          linked,
+          link,
+        };
+      }
+      const pending = approvals.pending(userId);
+      return {
+        keys: "held",
+        matrixUserId: held.matrixUserId,
+        linked,
+        link,
+        ...(pending
+          ? {
+              pending: {
+                id: pending.id,
+                deviceId: pending.deviceId,
+                emoji: pending.emoji,
+              },
+            }
+          : {}),
+      };
+    },
+    approve: async (caller, id): Promise<{ approved: boolean }> => {
+      await settle(() => approvals.confirm(personId(caller), id));
+      return { approved: true };
+    },
+    decline: async (caller, id): Promise<{ declined: boolean }> => {
+      await settle(() => approvals.decline(personId(caller), id));
+      return { declined: true };
+    },
+    unlink: async (caller, id): Promise<{ unlinked: boolean }> => {
+      await deps.linked.unlink(personId(caller), id);
+      return { unlinked: true };
+    },
+  };
+}
+
 /** The person's own Matrix page in Studio; returns where it lives. */
 export async function registerMatrixWorkspace(
   studio: ServiceStudio,
   deps: MatrixWorkspaceDeps,
+  handlers: MatrixHandlers = matrixHandlers(deps),
 ): Promise<string | undefined> {
   if (!studio.isAvailable()) return undefined;
-  const { store, approvals } = deps;
+  const { store } = deps;
   const registration = studio.source({
     definition: matrixWorkspace,
     bind: (binding) =>
       matrixWorkspace.bind(binding, {
-        load: async ({ caller, query }) => {
-          const userId = personId(caller);
-          const { link } = query.get(querySchema);
-          const held = await store.get(userId);
-          if (!held) return { keys: "none" as const };
-          const linked = await deps.linked.list(userId);
-          if (held.keys === "elsewhere") {
-            return {
-              keys: "elsewhere" as const,
-              matrixUserId: held.matrixUserId,
-              linked,
-              link,
-            };
-          }
-          const pending = approvals.pending(userId);
-          return {
-            keys: "held" as const,
-            matrixUserId: held.matrixUserId,
-            linked,
-            link,
-            ...(pending
-              ? {
-                  pending: {
-                    id: pending.id,
-                    deviceId: pending.deviceId,
-                    emoji: pending.emoji,
-                  },
-                }
-              : {}),
-          };
-        },
+        load: ({ caller, query }) =>
+          handlers.account(caller, query.get(querySchema).link),
         actions: [
           showRecoveryKey.bind(binding, async ({ caller }) => {
             const held = await store.get(personId(caller));
@@ -360,14 +478,12 @@ export async function registerMatrixWorkspace(
             }
             return { recoveryKey: held.recoveryKey };
           }),
-          approveDevice.bind(binding, async ({ caller, input }) => {
-            await settle(() => approvals.confirm(personId(caller), input.id));
-            return { approved: true };
-          }),
-          declineDevice.bind(binding, async ({ caller, input }) => {
-            await settle(() => approvals.decline(personId(caller), input.id));
-            return { declined: true };
-          }),
+          approveDevice.bind(binding, ({ caller, input }) =>
+            handlers.approve(caller, input.id),
+          ),
+          declineDevice.bind(binding, ({ caller, input }) =>
+            handlers.decline(caller, input.id),
+          ),
           linkAccount.bind(binding, async ({ caller, input }) => {
             try {
               await deps.links.start({
@@ -384,10 +500,9 @@ export async function registerMatrixWorkspace(
             }
             return { sent: true };
           }),
-          unlinkAccount.bind(binding, async ({ caller, input }) => {
-            await deps.linked.unlink(personId(caller), input.id);
-            return { unlinked: true };
-          }),
+          unlinkAccount.bind(binding, ({ caller, input }) =>
+            handlers.unlink(caller, input.id),
+          ),
         ],
       }),
   });
