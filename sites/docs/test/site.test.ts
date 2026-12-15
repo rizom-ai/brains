@@ -36,6 +36,10 @@ describe("@rizom/site-docs", () => {
     expect(route("ask-docs")).toMatchObject({
       path: "/ask-docs",
       navigation: { show: true, label: "Ask", slot: "primary", priority: 30 },
+      sections: [
+        { id: "desk", template: "reader:ask", content: startingAsk },
+        { id: "answers", template: "faq:faq-section", dataQuery: {} },
+      ],
     });
     expect(site.entityDisplay["doc"]?.citable).toBe(true);
     const example = {

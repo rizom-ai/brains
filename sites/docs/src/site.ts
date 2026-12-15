@@ -93,7 +93,10 @@ const docsRoutes: RouteDefinitionInput[] = [
       "Ask a question about Rizom and find the relevant steps in the handbook.",
     layout: "default",
     navigation: { show: true, label: "Ask", slot: "primary", priority: 30 },
-    sections: [{ id: "desk", template: "reader:ask", content: startingAsk }],
+    sections: [
+      { id: "desk", template: "reader:ask", content: startingAsk },
+      { id: "answers", template: "faq:faq-section", dataQuery: {} },
+    ],
   },
 ];
 

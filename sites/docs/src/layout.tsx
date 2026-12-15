@@ -119,7 +119,13 @@ export function DocsSiteLayout({
         </div>
       </header>
       <main className="ds-main">
-        {sections}
+        {path === ASK_PATH ? (
+          <section className="dh da" aria-labelledby="da-title">
+            <div className="dh-wrap da-page">{sections}</div>
+          </section>
+        ) : (
+          sections
+        )}
         {article && (
           <div className="dh-wrap ds-ask-page">
             <a href={ask}>

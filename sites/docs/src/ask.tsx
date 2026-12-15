@@ -22,6 +22,7 @@ const askSchema: z.ZodObject<{
   unavailable: z.ZodString;
   about: z.ZodString;
   questionsHeading: z.ZodString;
+  readingHeading: z.ZodString;
   examples: z.ZodArray<
     z.ZodObject<{
       question: z.ZodString;
@@ -38,6 +39,7 @@ const askSchema: z.ZodObject<{
   unavailable: z.string(),
   about: z.string(),
   questionsHeading: z.string(),
+  readingHeading: z.string(),
   examples: z.array(
     z.object({
       question: z.string(),
@@ -58,9 +60,10 @@ export const startingAsk: AskCopy = {
   notice:
     "Leave out private details. AI answers can be wrong, so check the sources.",
   unavailable:
-    "Live questions are unavailable here. You can still follow the links below to read the handbook.",
+    "Live chat is off. Browse common questions or go straight to the handbook.",
   about: "I’m reading",
   questionsHeading: "Common questions",
+  readingHeading: "In the handbook",
   examples: [
     {
       question: "How do I get a Brain?",
@@ -87,40 +90,41 @@ export const startingAsk: AskCopy = {
 
 function DocsAsk(words: AskCopy): JSX.Element {
   return (
-    <section className="dh da" aria-labelledby="da-title">
-      <div className="dh-wrap da-page">
-        <div className="da-desk" data-about={words.about}>
-          <header className="dh-intro">
-            <p className="dh-kicker">{words.kicker}</p>
-            <h1 id="da-title">{words.heading}</h1>
-            <p className="dh-lede da-live">{words.introduction}</p>
-            <p className="dh-lede da-away">{words.unavailable}</p>
-          </header>
-          <a className="da-back" hidden>
-            <span aria-hidden="true">← </span>
-          </a>
-          <AskBox prefix="da" placeholder={words.placeholder} />
-          <p className="da-notice da-live">{words.notice}</p>
-        </div>
-        <div className="da-index">
-          <h2 className="dh-kicker">{words.questionsHeading}</h2>
-          <ul>
-            {words.examples.map(({ question, section, href }) => (
-              <li key={question}>
-                <button type="button" {...{ [ASK_FILL_ATTRIBUTE]: question }}>
-                  {question}
-                </button>
-                <span>{question}</span>
-                <a href={href}>
-                  {section} <span aria-hidden="true">→</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
+    <>
+      <div className="da-desk" data-about={words.about}>
+        <header className="dh-intro">
+          <p className="dh-kicker">{words.kicker}</p>
+          <h1 id="da-title">{words.heading}</h1>
+          <p className="dh-lede da-live">{words.introduction}</p>
+          <p className="dh-lede da-away">{words.unavailable}</p>
+        </header>
+        <a className="da-back" hidden>
+          <span aria-hidden="true">← </span>
+        </a>
+        <AskBox prefix="da" placeholder={words.placeholder} />
+        <p className="da-notice da-live">{words.notice}</p>
+      </div>
+      <div className="da-index">
+        <h2 className="dh-kicker">
+          <span>{words.questionsHeading}</span>
+          <span>{words.readingHeading}</span>
+        </h2>
+        <ul>
+          {words.examples.map(({ question, section, href }) => (
+            <li key={question}>
+              <button type="button" {...{ [ASK_FILL_ATTRIBUTE]: question }}>
+                {question}
+              </button>
+              <span>{question}</span>
+              <a href={href}>
+                {section} <span aria-hidden="true">→</span>
+              </a>
+            </li>
+          ))}
+        </ul>
       </div>
       <script defer src={ASK_BOX_SCRIPT_PATH} />
-    </section>
+    </>
   );
 }
 
