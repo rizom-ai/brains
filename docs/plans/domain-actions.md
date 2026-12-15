@@ -121,6 +121,8 @@ unified-inbox_act(action, items[1..50])                         unconfirmed call
 │  or its lifecycle disallows the step
 │     → refuse the batch, naming the item and why; nothing runs
 ├─ prepared action → prepare each item: summary + revision
+├─ one item of an action that neither confirms nor destroys → runs at once,
+│     unconfirmed, as its Studio button does
 └─ needsConfirmation: "<action> · N items?", one preview line per item
 
 confirmed replay
@@ -233,6 +235,17 @@ for several by their listed lines.
 `action-board_list` and `action-board_act` cover reading cards and members and the Board's eight
 actions. Its instructions lose the workspace id; the action-item evals expect the new
 tools. Runs on 42, rizom-board and rizom-team.
+
+As built:
+
+- An action names the lifecycle it is a step of, `defineAction({ lifecycle })`. The act
+  tool refuses a batch with a step an entry's state does not allow, naming the item, and
+  skips an item whose entry moved on since the batch was confirmed. Studio and the act
+  tool share one check.
+- One item of an action that neither confirms nor destroys runs at once, so "add a card"
+  stays one step in chat. A batch, a destructive action, or one that confirms asks
+  first.
+- The Board's page and its tools run the same handlers. Its workspace is `agent: false`.
 
 ### Phase 4: the opportunity agenda
 

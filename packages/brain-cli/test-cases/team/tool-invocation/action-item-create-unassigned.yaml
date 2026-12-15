@@ -2,7 +2,7 @@ id: team-tool-action-item-create-unassigned
 name: Team Brain adds an action item no one is named for
 description: >-
   Verifies that Team Brain adds a requested action item with no owner through
-  the Board's create action, never system_create, and confirms the card it added.
+  action-board_act's create, never system_create, and confirms the card it added.
 type: tool_invocation
 setup:
   permissionLevel: trusted
@@ -16,11 +16,12 @@ turns:
 
 successCriteria:
   expectedTools:
-    - toolName: workspace_run
+    - toolName: action-board_act
       shouldBeCalled: true
       argsContain:
-        workspace: "action-board:board"
         action: create
+    - toolName: workspace_run
+      shouldBeCalled: false
     - toolName: system_create
       shouldBeCalled: false
   responseContains:

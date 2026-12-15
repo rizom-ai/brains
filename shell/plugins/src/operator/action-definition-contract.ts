@@ -4,6 +4,11 @@ import type { AnyEntityDefinition } from "../entity/entity-definition-contract";
 import { assertIdentifier } from "../package-definition";
 import type { AnyAccountSettingsDefinition } from "./account-settings-definition-contract";
 import { assertPermission, assertText } from "./contract-assertions";
+import {
+  entityLifecycleSchema,
+  type EntityLifecycle,
+  type EntityLifecycleInput,
+} from "./entity-lifecycle";
 import type {
   OperatorBaseContext,
   OperatorBindingBrand,
@@ -43,6 +48,12 @@ export interface ActionDefinition<
   readonly confirmation?: WorkspaceActionConfirmation | undefined;
   /** The action destroys or revokes something (deletes, cancels, revokes). */
   readonly destructive?: true | undefined;
+  /**
+   * The lifecycle the action is a step of. Its input names the entry,
+   * `{ entityType, entityId }`, and a step the entry's state does not allow
+   * is refused before it runs, as Studio refuses it.
+   */
+  readonly lifecycle?: EntityLifecycle | undefined;
   readonly input: TInputSchema;
   readonly output: TOutputSchema;
   bind<
@@ -181,6 +192,7 @@ export function defineAction<
   readonly permission: UserPermissionLevel;
   readonly confirmation?: WorkspaceActionConfirmation | undefined;
   readonly destructive?: true | undefined;
+  readonly lifecycle?: EntityLifecycleInput | undefined;
   readonly input: TInputSchema;
   readonly output: TOutputSchema;
 }): ActionDefinition<TName, TInputSchema, TOutputSchema> {
@@ -193,9 +205,22 @@ export function defineAction<
       `Action "${definition.name}" confirmation`,
     );
   }
+  const { lifecycle: declaredLifecycle, ...declared } = definition;
+  const lifecycle = declaredLifecycle
+    ? entityLifecycleSchema.parse(declaredLifecycle)
+    : undefined;
+  if (
+    lifecycle &&
+    !lifecycle.steps.some((step) => step.action === definition.name)
+  ) {
+    throw new Error(
+      `Action "${definition.name}" names a lifecycle with no step it takes`,
+    );
+  }
   const action: ActionDefinition<TName, TInputSchema, TOutputSchema> = {
     kind: "rizom-action",
-    ...definition,
+    ...declared,
+    ...(lifecycle ? { lifecycle } : {}),
     bind(_context, execute, prepare) {
       if (action.confirmation?.kind === "prepared" && !prepare) {
         throw new Error(
