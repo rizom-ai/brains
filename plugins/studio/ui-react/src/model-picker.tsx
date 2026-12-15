@@ -1,23 +1,22 @@
 /** @jsxImportSource react */
-import { Button } from "@brains/app-ui-react";
+import { Button, Input } from "@brains/app-ui-react";
+import type { ConnectionType } from "@brains/contracts/owner-connection";
 import {
-  connectionPath,
-  connectionViewSchema,
-  type ConnectionType,
-  type ConnectionView,
-} from "@brains/contracts/owner-connection";
-import type { ModelView } from "@brains/contracts/owner-models";
-import { useState, type ReactElement } from "react";
-import { ManagedConnection } from "./managed-connection";
+  modelCatalogSchema,
+  modelsPath,
+  type ModelCatalog,
+  type ModelView,
+} from "@brains/contracts/owner-models";
+import { useState, useEffect, type ReactElement } from "react";
 import {
   display,
-  exposure,
   hints,
   nameOf,
   providerLabel,
   providerOf,
   type Task,
 } from "./model-options";
+import { ModelProviderEditor } from "./model-providers";
 import {
   accountStyles as styles,
   accountClass as css,
@@ -25,35 +24,56 @@ import {
 import { models } from "./studio-models.styles";
 import { useStudioApi } from "./studio-api-context";
 const detail = css("", styles.rowDetail);
-function Option({
-  title,
-  description,
-  action,
-  select,
-  disabled,
-}: {
-  title: string;
-  description: string;
-  action: string;
-  select: () => void;
-  disabled?: boolean;
-}): ReactElement {
-  return (
-    <button
-      type="button"
-      className={css("", models.selection)}
-      aria-label={`${action} ${title}`}
-      onClick={select}
-      disabled={disabled}
-    >
-      <span className={css("", styles.rowWhat)}>
-        <span className={css("", styles.rowName)}>{title}</span>
-        <span className={detail}>{description}</span>
-      </span>
-      <span className={css("", models.choice)}>{action}</span>
-    </button>
-  );
+const empty: ModelCatalog = { ids: [], failed: [] };
+function useCatalog(
+  view: ModelView,
+  task: Task,
+): {
+  catalog: ModelCatalog;
+  loading: boolean;
+  error: boolean;
+  refresh: () => void;
+} {
+  const api = useStudioApi();
+  const { role, discover } = task;
+  const { revision } = view;
+  const [catalog, setCatalog] = useState<ModelCatalog>(empty);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!discover?.length) return;
+    const controller = new AbortController();
+    async function load(): Promise<void> {
+      setLoading(true);
+      setError(false);
+      setCatalog(empty);
+      try {
+        const response = await api.fetch(modelsPath, {
+          mode: "same-origin",
+          cache: "no-store",
+          redirect: "error",
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({ action: "catalog", role, revision }),
+        });
+        if (!response.ok) throw new Error("Unavailable");
+        const result = modelCatalogSchema.parse(await response.json());
+        if (!controller.signal.aborted) setCatalog(result);
+      } catch {
+        // Keep explicit operator choices usable if discovery is offline.
+        if (!controller.signal.aborted) setError(true);
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    }
+    void load();
+    return (): void => controller.abort();
+  }, [api, revision, role, discover, attempt]);
+  return { catalog, loading, error, refresh: () => setAttempt((n) => n + 1) };
 }
+
 export function ModelPicker({
   task,
   view,
@@ -65,190 +85,215 @@ export function ModelPicker({
   task: Task;
   view: ModelView;
   types: readonly ConnectionType[];
-  onSaved: (revision: number) => Promise<void>;
+  onSaved: (revision: number, message: string) => Promise<void>;
   select: (id: string) => void;
   back: () => void;
 }): ReactElement {
-  const api = useStudioApi();
-  const [provider, setProvider] = useState("");
-  const [setup, setSetup] = useState<{
-    type: ConnectionType;
-    account: ConnectionView;
-  }>();
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const { role, options, running, fallback } = task;
+  const [query, setQuery] = useState("");
+  const [setup, setSetup] = useState<string>();
+  const [expanded, setExpanded] = useState<string[]>([]);
+  const { catalog, loading, error, refresh } = useCatalog(view, task);
+  const { role, options, running, fallback, discover = [] } = task;
   const effort = role === "reasoningEffort";
   const current = view.choices[role];
-  const ids = [...new Set(options.map((o) => providerOf(o.id)))];
-  const choosing = !provider && !effort;
-  const choices = options.filter(
-    (o) => effort || providerOf(o.id) === provider,
-  );
-  function reset(): void {
-    setProvider("");
-    setSetup(undefined);
-    setError("");
-  }
-  async function choose(id: string): Promise<void> {
-    const access = view.providers.find((p) => p.id === id)?.access;
-    if (access !== "missing" && access !== "paused") {
-      const group = options.filter((o) => providerOf(o.id) === id);
-      const only = group[0];
-      if (
-        group.length === 1 &&
-        only &&
-        !only.unavailable &&
-        only.id !== selected
-      )
-        select(only.id);
-      else setProvider(id);
-      return;
-    }
-    setBusy(true);
-    setError("");
-    try {
-      const type = types.find((t) => t.id === `ai-${id}`);
-      if (!type) throw new Error("Missing connection");
-      const response = await api.fetch(connectionPath(type.id), {
-        mode: "same-origin",
-        redirect: "error",
-        cache: "no-store",
-      });
-      if (!response.ok) throw new Error("Unavailable");
-      const account = connectionViewSchema.parse(await response.json());
-      if (
-        account.management !== "owner" ||
-        account.revision !== view.revision ||
-        (access === "paused"
-          ? account.instances[0]?.state !== "paused"
-          : account.instances.length > 0)
-      )
-        throw new Error("Stale account");
-      setSetup({ type, account });
-      setProvider(id);
-    } catch {
-      // No secrets or provider responses belong in the page.
-      setError(
-        "Could not open that connection. Reload to check the latest settings.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function connected(revision: number): Promise<void> {
-    setBusy(true);
-    setSetup(undefined);
-    try {
-      await onSaved(revision);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const selected = current ?? fallback;
   if (setup)
     return (
-      <ManagedConnection
-        key={setup.type.id}
-        inlineSetup
-        type={setup.type}
-        instance={setup.account.instances[0]}
-        view={setup.account}
-        onBack={reset}
-        onSaved={(next) => void connected(next.revision)}
+      <ModelProviderEditor
+        provider={setup}
+        types={types}
+        fromPicker
+        view={view}
+        back={() => setSetup(undefined)}
+        onSaved={async (revision) => {
+          await onSaved(
+            revision,
+            "Provider connected. Choose a model to use it.",
+          );
+          setSetup(undefined);
+        }}
       />
     );
-  const selected = current ?? fallback;
+  const groups = effort
+    ? ["effort"]
+    : [
+        ...new Set([
+          providerOf(running),
+          ...options.map((item) => providerOf(item.id)),
+          ...discover,
+          providerOf(selected),
+          providerOf(fallback),
+        ]),
+      ].filter(Boolean);
+  const matches = (...text: string[]): boolean =>
+    query
+      .toLowerCase()
+      .trim()
+      .split(/\s+/)
+      .every((word) => text.join(" ").toLowerCase().includes(word));
+  const ids = [
+    ...new Set([
+      running,
+      selected,
+      fallback,
+      ...options.map((item) => item.id),
+      ...catalog.ids,
+    ]),
+  ].filter(Boolean);
+  const results = ids.filter((id) =>
+    matches(id, nameOf(id), providerLabel(view, providerOf(id))),
+  );
+  const accounts = view.providers.filter(
+    (p) =>
+      groups.includes(p.id) &&
+      (p.access === "missing" || p.access === "paused"),
+  );
+  const additional = accounts.filter(
+    (p) => !results.some((id) => providerOf(id) === p.id),
+  );
   return (
     <section className={css("", styles.section, styles.stack)}>
-      <Button
-        className={css("", models.back)}
-        variant="link"
-        disabled={busy}
-        onClick={choosing || effort ? back : reset}
-      >
-        ← {choosing || effort ? "Models" : "Providers"}
+      <Button className={css("", models.back)} variant="link" onClick={back}>
+        ← Models
       </Button>
-      <div>
-        <h2 className={css("", models.title)}>
-          {choosing
-            ? "Choose a provider"
-            : effort
-              ? "Choose reasoning effort"
-              : `${providerLabel(view, provider)} models`}
-        </h2>
-        <span className={detail}>
-          {choosing || effort
-            ? hints[role]
-            : exposure(view, task, choices[0]?.id ?? "")}
+      {effort ? (
+        <span className={detail}>{hints[role]}</span>
+      ) : (
+        <Input
+          type="search"
+          placeholder="Search models or providers"
+          aria-label="Search models"
+          value={query}
+          onChange={(event) => setQuery(event.currentTarget.value)}
+        />
+      )}
+      {loading && (
+        <span role="status" className={detail}>
+          Checking available models…
         </span>
-      </div>
-      {choosing
-        ? ids.map((id) => {
-            const access = view.providers.find((p) => p.id === id)?.access;
-            const group = options.filter((o) => providerOf(o.id) === id);
-            const needsKey = access === "missing" || access === "paused";
-            const blocked = !needsKey && group.every((o) => o.unavailable);
-            const title = providerLabel(view, id);
-            return (
-              <Option
-                key={id}
-                title={title}
-                action={
-                  blocked
-                    ? "Unavailable"
-                    : access === "paused"
-                      ? "Manage"
-                      : needsKey
-                        ? "Connect"
-                        : "Choose"
-                }
-                disabled={busy || blocked}
-                select={() => void choose(id)}
-                description={
-                  blocked
-                    ? (group[0]?.unavailable ?? "Not available")
-                    : `${id === "local" ? "Operator’s server" : "Cloud"} · ${group.map((o) => nameOf(o.id)).join(", ")}${access === "paused" ? " · Key paused" : access === "missing" ? " · API key needed" : access === "owner" ? " · Key saved" : ""}`
-                }
-              />
-            );
-          })
-        : choices.map(({ id, unavailable }) => {
-            const picked = selected === id;
-            return (
-              <Option
-                key={id}
-                title={nameOf(id)}
-                action={
-                  picked
-                    ? id === running
-                      ? "Current"
-                      : "Saved"
-                    : unavailable
+      )}
+      {(error || catalog.failed.length > 0) && (
+        <div role="status" className={detail}>
+          Could not load{" "}
+          {error
+            ? "the model catalog"
+            : catalog.failed.map((id) => providerLabel(view, id)).join(", ")}
+          .{" "}
+          <Button variant="link" onClick={refresh}>
+            Try again
+          </Button>
+        </div>
+      )}
+      {groups.map((provider) => {
+        const rows = results.filter(
+          (id) => effort || providerOf(id) === provider,
+        );
+        if (!rows.length) return null;
+        const account = accounts.find((p) => p.id === provider);
+        const label = providerLabel(view, provider);
+        const shown =
+          query || expanded.includes(provider) ? rows : rows.slice(0, 6);
+        return (
+          <div key={provider} className={css("", styles.form)}>
+            {!effort && (
+              <h2 className={css("", models.group)}>
+                {label} · {provider === "local" ? "Operator’s server" : "Cloud"}
+              </h2>
+            )}
+            {shown.map((id) => {
+              const option = options.find((item) => item.id === id);
+              const reset = !!current && id === fallback;
+              const blocked = !(reset || account) && !!option?.unavailable;
+              const action =
+                id === selected
+                  ? id === running
+                    ? "Current"
+                    : "Saved"
+                  : reset
+                    ? "Restore"
+                    : blocked
                       ? "Unavailable"
-                      : "Select"
-                }
-                select={() => select(id)}
-                disabled={busy || picked || !!unavailable}
-                description={
-                  unavailable ??
-                  (effort
-                    ? ({
-                        low: "Favor speed.",
-                        medium: "Balance speed and reasoning.",
-                        high: "Allow more time for complex work.",
-                      }[id] ?? id)
-                    : id)
-                }
-              />
-            );
-          })}
-      {current && (choosing || effort) && (
-        <Button variant="outline" disabled={busy} onClick={() => select("")}>
+                      : account
+                        ? account.access === "paused"
+                          ? "Resume"
+                          : "Connect"
+                        : "Select";
+              const description = effort
+                ? ({
+                    low: "Favor speed.",
+                    medium: "Balance speed and reasoning.",
+                    high: "Allow more time for complex work.",
+                  }[id] ?? id)
+                : blocked
+                  ? option.unavailable
+                  : reset
+                    ? "Operator setting"
+                    : id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  className={css("", models.selection)}
+                  disabled={selected === id || blocked}
+                  aria-label={`${action} ${nameOf(id)}`}
+                  onClick={() => {
+                    if (reset) select("");
+                    else if (account) setSetup(provider);
+                    else select(id);
+                  }}
+                >
+                  <span className={css("", styles.rowWhat)}>
+                    <span className={css("", styles.rowName)}>
+                      {nameOf(id)}
+                    </span>
+                    <span className={detail}>{description}</span>
+                  </span>
+                  <span className={css("", models.choice)}>{action}</span>
+                </button>
+              );
+            })}
+            {shown.length < rows.length && (
+              <Button
+                variant="link"
+                onClick={() => setExpanded((old) => [...old, provider])}
+              >
+                Show all {rows.length} {label} models
+              </Button>
+            )}
+          </div>
+        );
+      })}
+      {!loading && !results.length && (
+        <span role="status" className={detail}>
+          {query ? "No matching models." : "No models available yet."}
+        </span>
+      )}
+      {current && (!fallback || fallback === current) && (
+        <Button variant="outline" onClick={() => select("")}>
           Use operator setting: {display(view, role, fallback)}
         </Button>
       )}
-      {busy && <p role="status">Checking connection…</p>}
-      {error && <p role="alert">{error}</p>}
+      {!!additional.length && (
+        <div className={css("", styles.stack)}>
+          <div>
+            <h2 className={css("", models.group)}>Add a provider</h2>
+            <span className={detail}>
+              Connect a shared key to see its models here.
+            </span>
+          </div>
+          <div className={css("", styles.inline)}>
+            {additional.map((p) => (
+              <Button
+                key={p.id}
+                variant="outline"
+                onClick={() => setSetup(p.id)}
+              >
+                {p.access === "paused" ? "Resume" : "Connect"} {p.label}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

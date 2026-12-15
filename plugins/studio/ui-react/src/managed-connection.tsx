@@ -28,6 +28,7 @@ interface Props {
   view: ConnectionView;
   onBack(): void;
   inlineSetup?: boolean;
+  backLabel?: string;
   onSaved(view: ConnectionView, message: string): void;
 }
 const labels = { disconnect: "Disconnect", pause: "Pause", resume: "Resume" };
@@ -53,6 +54,7 @@ export function ManagedConnection({
   view,
   onBack,
   inlineSetup,
+  backLabel,
   onSaved,
 }: Props): ReactElement {
   const api = useStudioApi();
@@ -161,12 +163,7 @@ export function ManagedConnection({
   return (
     <section className={css("", styles.section)}>
       <Button variant="link" disabled={busy} onClick={onBack}>
-        ←{" "}
-        {inlineSetup
-          ? "Providers"
-          : instance
-            ? "Connections"
-            : "Add connection"}
+        ← {backLabel ?? (instance ? "Connections" : "Add connection")}
       </Button>
       {instance && (
         <p className={css("", styles.note)}>

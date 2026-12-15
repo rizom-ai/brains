@@ -182,18 +182,12 @@ An explicit `provider:` prefix selects the provider; a bare name is matched to o
 
 ### `ownerModels`
 
-An optional per-role list of choices an Admin may select in **Studio → Brain → Intelligence → Models**. New non-headless scaffolds include example cloud choices; older installations keep their deployment settings until you add this block and restart. Omit a role to keep it deployment-managed. Use fully qualified model names; provider support and account access still apply.
+An optional per-role policy for **Studio → Brain → Intelligence → Models**. Omit a role to keep it deployment-managed. An exact ID such as `openai:gpt-5.6-luna` permits only that model; `openai:*` delegates compatible models in that provider’s catalog for that task. Existing exact lists stay exact. To offer more models, an operator can add IDs or a provider wildcard and restart.
 
 ```yaml
 ownerModels:
   allowRestart: true
-  model:
-    [
-      "openai:gpt-5.4-mini",
-      "anthropic:claude-haiku-4-5-20251001",
-      "google:gemini-2.5-flash",
-      "local:qwen3:14b",
-    ]
+  model: ["openai:*", "anthropic:claude-haiku-4-5-20251001", "local:*"]
   embeddingModel:
     [
       "openai:text-embedding-3-small",
@@ -208,7 +202,11 @@ ownerModels:
 
 Keep working deployment defaults and their keys: the Brain must pass startup checks before it can open Studio. The deployment controls `modelRuntime.url` and must provision local models before offering them. The list does not install or download models. **Check local runtime** asks for its model list, not a generation.
 
-For a cloud provider without a deployment key, choose **Change** beside the task in **Models**, then **Connect** beside the provider. You can also use **Connections → Add connection → AI providers**. Testing and saving request the provider's model list with the supplied key, without sending Brain content. This checks access to that endpoint, not model availability, quotas or inference. Deployment keys are read-only and take precedence. Selecting a cloud model can send content to that provider and incur charges. Saving a key alone does not select a model. Switch away and restart before pausing or disconnecting a key in use.
+New non-headless scaffolds enable catalog discovery for conversation (OpenAI, Anthropic, Google and configured local runtimes), embeddings (OpenAI and local, limited to supported index profiles) and image generation (OpenAI and Google). Reasoning effort and local writing and vision stay explicit lists. A wildcard includes future matching models and is not a spending limit. Use exact names for tighter control.
+
+Open **Change** to search all eligible models for a task. **Manage AI providers** on the same page holds shared credentials. You can also connect directly in the picker. Testing and saving keys request the model list without sending Brain content. Deployment keys are read-only and take precedence. Saving a key alone does not select a model. Switch away and restart before pausing or disconnecting a key in use.
+
+For wildcards, opening the picker requests catalogs from the relevant connected providers. The Brain filters model families and available task metadata, then checks catalog membership again before saving a new dynamic selection. A failed catalog does not block other providers or exact choices. Startup and index progress checks do not require catalog access. Catalog inclusion does not establish tool support, quotas or successful inference. Selecting a cloud model can send content to that provider and incur charges.
 
 `allowRestart: true` lets Admins apply pending model settings on a supervised `brain start`. New non-headless scaffolds opt in; omit this flag to reserve restarts for the operator. The supervisor stops both roles gracefully and starts web before worker, retaining the Git broker. This briefly interrupts service and can end active conversations. The request is refused while indexing or a job is processing; saved settings remain pending. Check startup logs if the Brain does not reconnect. This is not a deployment or schema migration: restart normally for code or YAML changes.
 

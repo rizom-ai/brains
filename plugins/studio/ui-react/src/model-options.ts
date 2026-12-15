@@ -30,6 +30,8 @@ export function providerLabel(view: ModelView, id: string): string {
 // Deployment choices can include arbitrary model tags. Only translate known
 // names; always retain the verbatim identifier in the picker and review.
 const names: Record<string, string> = {
+  "openai:gpt-5.6-luna": "GPT-5.6 Luna",
+  "openai:gpt-6-luna": "GPT-6 Luna",
   "openai:gpt-5.4-mini": "GPT-5.4 Mini",
   "anthropic:claude-haiku-4-5-20251001": "Claude Haiku 4.5",
   "google:gemini-2.5-flash": "Gemini 2.5 Flash",

@@ -30,6 +30,7 @@ import {
 } from "@brains/runtime-state";
 import { z } from "@brains/utils/zod";
 import type { ShellConfig } from "./config";
+import { allowedModel, discoveryProviders } from "./owner-model-catalog";
 import { createDatabaseConfig } from "./initialization/service-config";
 
 const id = "ai.models";
@@ -117,7 +118,8 @@ export function candidate(
     const value = choices[role];
     if (!value) continue;
     if (
-      !options(config, role).includes(value) ||
+      (role === "embeddingModel" && !config.embedding.enabled) ||
+      !allowedModel(config, role, value) ||
       unavailable(config, accounts, role, value)
     )
       return;
@@ -202,10 +204,13 @@ export function describeModels(
       role,
       running: state.running.choices[role] ?? fallbackValue(config, role),
       fallback: fallbackValue(config, role),
-      options: options(config, role).map((value) => ({
-        id: value,
-        unavailable: unavailable(config, state.accounts, role, value),
-      })),
+      discover: discoveryProviders(config, role),
+      options: options(config, role)
+        .filter((value) => !value.endsWith(":*"))
+        .map((value) => ({
+          id: value,
+          unavailable: unavailable(config, state.accounts, role, value),
+        })),
     })),
   };
 }

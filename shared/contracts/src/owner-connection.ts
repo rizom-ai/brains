@@ -33,6 +33,7 @@ const connection = z
   .strictObject({
     ...base,
     kind: z.literal("connection"),
+    workspace: z.literal("models").optional(),
     guidance: text,
     limit: z.number().int().min(1).max(20),
     fields: z.array(field).min(1).max(20),
@@ -86,6 +87,7 @@ interface Surface {
 }
 export interface ConnectionType extends Surface {
   kind: "connection";
+  workspace?: "models" | undefined;
   guidance: string;
   limit: number;
   fields: ConnectionField[];

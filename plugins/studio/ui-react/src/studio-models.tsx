@@ -18,6 +18,7 @@ import {
   type Task,
 } from "./model-options";
 import { ModelPicker } from "./model-picker";
+import { ModelProviders, ModelProviderEditor } from "./model-providers";
 import { useStudioApi } from "./studio-api-context";
 import {
   accountStyles as styles,
@@ -69,12 +70,11 @@ type Step =
   | { page: "overview" }
   | { page: "pick"; role: ModelRole }
   | { page: "review"; role: ModelRole; id: string }
+  | { page: "provider"; provider: string }
   | { page: "pending" };
 export default function StudioModels({
-  openConnections,
   types = [],
 }: {
-  openConnections: () => void;
   types?: readonly ConnectionType[];
 }): ReactElement {
   const api = useStudioApi();
@@ -86,6 +86,7 @@ export default function StudioModels({
   const [restarting, setRestarting] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [local, setLocal] = useState("");
+  const [providersOpen, setProvidersOpen] = useState(false);
   const top = useRef<HTMLDivElement>(null);
   const requested = useRef(false);
   useEffect(() => {
@@ -162,7 +163,10 @@ export default function StudioModels({
     }
     return "Could not read the local model list.";
   }
-  async function afterConnection(revision: number): Promise<void> {
+  async function afterConnection(
+    revision: number,
+    message: string,
+  ): Promise<void> {
     try {
       const response = await api.fetch(modelsPath, transport);
       if (!response.ok) throw new Error("Unavailable");
@@ -172,7 +176,8 @@ export default function StudioModels({
         return;
       }
       setView(data);
-      setNotice("Connection saved. Choose a model to use it.");
+      if (step.page === "provider") back();
+      setNotice(message);
     } catch {
       // The account may already be saved. Do not replay it.
       setError(uncertain);
@@ -265,7 +270,7 @@ export default function StudioModels({
           {display(data, role, running)}
         </div>
         <div className={css("", models.change)}>
-          {options.length ? (
+          {options.length || item.discover?.length ? (
             <Button
               variant="outline"
               aria-label={`Change ${labels[role]}`}
@@ -293,11 +298,14 @@ export default function StudioModels({
       </section>
     );
   }
-  const title = task
-    ? labels[task.role]
-    : step.page === "pending"
-      ? "Apply saved changes"
-      : "AI & models";
+  const title =
+    step.page === "provider"
+      ? "AI providers"
+      : task
+        ? labels[task.role]
+        : step.page === "pending"
+          ? "Apply saved changes"
+          : "AI & models";
   return (
     <div className={css("", styles.connectionPage, headStyles.inset)}>
       <div ref={top} tabIndex={-1}>
@@ -308,11 +316,13 @@ export default function StudioModels({
             totals: [],
           }}
           intro={
-            task && view
-              ? `Running now: ${display(view, task.role, task.running)}`
-              : reviewing
-                ? "Review what will change for everyone."
-                : "The models this Brain is using now."
+            step.page === "provider"
+              ? "Manage a shared provider for this Brain."
+              : task && view
+                ? `Running now: ${display(view, task.role, task.running)}`
+                : reviewing
+                  ? "Review what will change for everyone."
+                  : "The models this Brain is using now."
           }
         />
       </div>
@@ -387,31 +397,51 @@ export default function StudioModels({
                 {view.roles
                   .filter((item) => advanced.includes(item.role))
                   .map((item) => row(view, item))}
-                {view.providers.some((p) => p.id === "local") && (
-                  <div>
-                    <Button
-                      variant="link"
-                      disabled={busy || !window.isSecureContext}
-                      onClick={async () => {
-                        setBusy(true);
-                        setLocal(await checkLocal());
-                        setBusy(false);
-                      }}
-                    >
-                      Check local runtime
-                    </Button>
-                    <span className={detail} role="status">
-                      {local}
-                    </span>
-                  </div>
-                )}
               </details>
-              {types.length > 0 && (
-                <Button variant="link" onClick={openConnections}>
-                  Manage provider connections →
-                </Button>
+              {view.providers.length > 0 && (
+                <details
+                  open={providersOpen}
+                  onToggle={(event) =>
+                    setProvidersOpen(event.currentTarget.open)
+                  }
+                >
+                  <summary className={css("", styles.disclosure)}>
+                    Manage AI providers
+                  </summary>
+                  <ModelProviders
+                    view={view}
+                    disabled={disabled}
+                    manage={(provider) => go({ page: "provider", provider })}
+                  />
+                  {view.providers.some((p) => p.id === "local") && (
+                    <div>
+                      <Button
+                        variant="link"
+                        disabled={busy || !window.isSecureContext}
+                        onClick={async () => {
+                          setBusy(true);
+                          setLocal(await checkLocal());
+                          setBusy(false);
+                        }}
+                      >
+                        Check local runtime
+                      </Button>
+                      <span className={detail} role="status">
+                        {local}
+                      </span>
+                    </div>
+                  )}
+                </details>
               )}
             </>
+          ) : step.page === "provider" ? (
+            <ModelProviderEditor
+              provider={step.provider}
+              view={view}
+              types={types}
+              back={back}
+              onSaved={afterConnection}
+            />
           ) : step.page === "pick" && task ? (
             <ModelPicker
               task={task}
