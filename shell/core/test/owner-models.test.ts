@@ -97,7 +97,27 @@ async function call(
       requests.push({ url: String(url), headers, redirect: init?.redirect });
       if (headers.get("Authorization") === "Bearer invalid")
         throw new Error("Private provider details");
-      return Response.json({ data: [], models: [] });
+      if (String(url).startsWith("https://runtime.example.org"))
+        return Response.json({
+          data: [
+            { id: "qwen3:8b" },
+            { id: "nomic-embed-text:v1.5" },
+            { id: "embeddinggemma-2:270m" },
+          ],
+        });
+      return Response.json({
+        data: [
+          { id: "gpt-5.6-luna" },
+          { id: "gpt-5.6-luna" },
+          { id: "gpt-image-2" },
+          { id: "gpt-4o-realtime-preview" },
+          { id: "text-embedding-3-small" },
+          { id: `gpt-5-${key}` },
+          { id: "gpt-5/../../test" },
+          { id: "not-a-chat-model" },
+        ],
+        models: [],
+      });
     },
     supervisor,
   );
@@ -338,6 +358,125 @@ it("checks provider catalogs without inference, redacts failures and refuses sta
   delete config.ownerModels;
   expect(await resolveOwnerModels(config, true)).toBe(config);
 });
+it("discovers only approved roles, checks account membership on save, and starts offline with the pinned Luna model", async () => {
+  const catalog = { action: "catalog", role: "model", revision: 0 };
+  expect(await (await call(modelsPath, catalog)).json()).toEqual({
+    ids: [],
+    failed: [],
+  });
+  expect(requests).toHaveLength(0);
+  config.ownerModels = {
+    model: ["openai:*", "local:*"],
+    embeddingModel: ["openai:*", "local:*"],
+    imageModel: ["openai:*"],
+  };
+  expect(
+    (await call(modelsPath, { ...catalog, url: "https://other" })).status,
+  ).toBe(400);
+  expect((await call(modelsPath, catalog, "https://other")).status).toBe(403);
+  expect(await (await call(modelsPath, catalog)).json()).toEqual({
+    ids: ["local:qwen3:8b"],
+    failed: [],
+  });
+  expect(requests).toHaveLength(1);
+  expect(requests[0]?.headers.has("Authorization")).toBe(false);
+  expect((await call(openai, save)).status).toBe(200);
+  expect((await call(modelsPath, catalog)).status).toBe(409);
+  const chat = await call(modelsPath, { ...catalog, revision: 1 });
+  expect(chat.headers.get("Cache-Control")).toBe("no-store");
+  expect(await chat.json()).toEqual({
+    ids: ["local:qwen3:8b", "openai:gpt-5.6-luna"],
+    failed: [],
+  });
+  expect(
+    await (
+      await call(modelsPath, {
+        ...catalog,
+        role: "embeddingModel",
+        revision: 1,
+      })
+    ).json(),
+  ).toEqual({
+    ids: [
+      "local:embeddinggemma-2:270m",
+      "local:nomic-embed-text:v1.5",
+      embeddingModel,
+    ],
+    failed: [],
+  });
+  expect(
+    await (
+      await call(modelsPath, { ...catalog, role: "imageModel", revision: 1 })
+    ).json(),
+  ).toEqual({ ids: ["openai:gpt-image-2"], failed: [] });
+  const choose = (value: string): Promise<Response> =>
+    call(modelsPath, { revision: 1, choices: { model: value } });
+  for (const id of [
+    "openai:gpt-image-2",
+    "openai:gpt-6-unlisted",
+    "local:nomic-embed-text:v1.5",
+    "local:unlisted",
+  ])
+    expect((await choose(id)).status).toBe(422);
+  expect((await choose("openai:*")).status).toBe(400);
+  expect((await choose("openai:gpt-5.6-luna")).status).toBe(200);
+  expect(requests.at(-1)?.url).toBe("https://api.openai.com/v1/models");
+  expect((await resolveOwnerModels(config, false)).ai.model).toBe("local:chat");
+  expect((await resolveOwnerModels(config, true)).ai.model).toBe(
+    "openai:gpt-5.6-luna",
+  );
+  expect((await resolveOwnerModels(config, false)).ai.model).toBe(
+    "openai:gpt-5.6-luna",
+  );
+  config.ownerModels = { model: [model] };
+  const rejected = await resolveOwnerModels(config, true).catch(
+    (cause: unknown) => cause,
+  );
+  expect(rejected).toMatchObject({
+    message: expect.stringContaining("Cannot load Studio models"),
+  });
+});
+
+it("keeps named lists exact and allows an operator key to discover only delegated tasks", async () => {
+  config.ai.providerKeys.openai = key;
+  const discover = { action: "catalog", revision: 0, role: "model" };
+  expect(await (await call(modelsPath, discover)).json()).toEqual({
+    ids: [],
+    failed: [],
+  });
+  expect(
+    (
+      await call(modelsPath, {
+        revision: 0,
+        choices: { model: "openai:gpt-5.6-luna" },
+      })
+    ).status,
+  ).toBe(422);
+  expect(requests).toHaveLength(0);
+  config.ownerModels = { model: ["openai:*"] };
+  expect(await (await call(modelsPath, discover)).json()).toEqual({
+    ids: ["openai:gpt-5.6-luna"],
+    failed: [],
+  });
+  expect((await call(openai, save)).status).toBe(403);
+  expect(
+    await (await call(modelsPath, { ...discover, role: "imageModel" })).json(),
+  ).toEqual({ ids: [], failed: [] });
+  expect(requests).toHaveLength(1);
+  config.ai.providerKeys.openai = "invalid";
+  expect(await (await call(modelsPath, discover)).json()).toEqual({
+    ids: [],
+    failed: ["openai"],
+  });
+  for (const policy of [
+    { model: ["*"] },
+    { embeddingModel: ["anthropic:*"] },
+    { reasoningEffort: ["local:*"] },
+    { imageModel: ["local:*"] },
+  ])
+    expect(modelPolicySchema.safeParse(policy).success).toBe(false);
+});
+
 it("only restarts a delegated, idle, supervised Brain for the reviewed pending revision", async () => {
   let requests = 0;
   let busy = false;

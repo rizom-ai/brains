@@ -32,12 +32,17 @@ const lists = (
 export const modelPolicySchema: z.ZodType<ModelPolicy> = z
   .strictObject({
     allowRestart: z.boolean().optional(),
-    model: lists(model),
-    embeddingModel: lists(model),
+    model: lists(
+      z.union([
+        model,
+        z.enum(["openai:*", "anthropic:*", "google:*", "local:*"]),
+      ]),
+    ),
+    embeddingModel: lists(z.union([model, z.enum(["openai:*", "local:*"])])),
     reasoningEffort: lists(reasoningEffortSchema),
     answerModel: lists(local),
     visionModel: lists(local),
-    imageModel: lists(image),
+    imageModel: lists(z.union([image, z.enum(["openai:*", "google:*"])])),
   })
   .refine((policy) => modelRoles.some((role) => policy[role]?.length));
 export const modelChoicesSchema: z.ZodType<ModelChoices> = z.strictObject({
@@ -70,6 +75,7 @@ export interface ModelView {
     running: string;
     fallback: string;
     options: { id: string; unavailable?: string | undefined }[];
+    discover?: string[] | undefined;
   }[];
   providers: {
     id: string;
@@ -86,6 +92,23 @@ export interface ModelView {
     | undefined;
 }
 const count = z.number().int().nonnegative();
+export const modelCatalogRequestSchema: z.ZodType<{
+  action: "catalog";
+  revision: number;
+  role: ModelRole;
+}> = z.strictObject({
+  action: z.literal("catalog"),
+  revision: count,
+  role: z.enum(modelRoles),
+});
+export interface ModelCatalog {
+  ids: string[];
+  failed: string[];
+}
+export const modelCatalogSchema: z.ZodType<ModelCatalog> = z.strictObject({
+  ids: z.array(model),
+  failed: z.array(z.string()),
+});
 export const modelViewSchema: z.ZodType<ModelView> = z.strictObject({
   revision: count,
   writable: z.boolean(),
@@ -97,6 +120,7 @@ export const modelViewSchema: z.ZodType<ModelView> = z.strictObject({
       role: z.enum(modelRoles),
       running: z.string(),
       fallback: z.string(),
+      discover: z.array(z.string()).optional(),
       options: z.array(
         z.strictObject({ id: z.string(), unavailable: z.string().optional() }),
       ),

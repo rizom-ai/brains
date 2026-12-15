@@ -135,11 +135,7 @@ it("reviews the exact rebuild target before saving and keeps a conflict from rep
   await act(async () =>
     root.render(
       <StudioApiProvider api={api}>
-        <StudioModels
-          openConnections={() => {
-            throw new Error("Unexpected navigation");
-          }}
-        />
+        <StudioModels />
       </StudioApiProvider>,
     ),
   );
@@ -150,7 +146,7 @@ it("reviews the exact rebuild target before saving and keeps a conflict from rep
   expect(document.querySelector("select")).toBeNull();
   async function review(): Promise<void> {
     await click("Change Knowledge & search");
-    await click("Choose Local");
+    await click("Select Nomic Embed Text v1.5");
   }
   await review();
   expect(document.body.textContent).toContain("17 items");
@@ -236,17 +232,16 @@ it("connects inline and applies the reviewed revision without leaving Models", a
   await act(async () =>
     root.render(
       <StudioApiProvider api={api}>
-        <StudioModels
-          types={[type]}
-          openConnections={() => {
-            throw new Error("Unexpected navigation");
-          }}
-        />
+        <StudioModels types={[type]} />
       </StudioApiProvider>,
     ),
   );
+  expect(document.body.textContent).toContain("Manage AI providers");
+  expect(document.body.textContent).not.toContain(
+    "Manage provider connections",
+  );
   await click("Change Conversation");
-  await click("Connect OpenAI");
+  await click("Connect GPT-5.4 Mini");
   const secret = field("input[type=password]");
   expect(secret.name).toBe("");
   secret.value = "synthetic";
@@ -267,6 +262,75 @@ it("connects inline and applies the reviewed revision without leaving Models", a
   expect(document.body.textContent).toContain(
     "After restart: OpenAI · GPT-5.4 Mini",
   );
+});
+
+it("searches discovered models, keeps the current choice visible and restores a different operator default", async () => {
+  const requests: unknown[] = [];
+  const api = new StudioApi({
+    basePath: "/studio",
+    fetch: async (_path, init): Promise<Response> => {
+      if (init?.body) {
+        requests.push(JSON.parse(String(init.body)));
+        return Response.json({
+          ids: [
+            "openai:gpt-5.6-luna",
+            "openai:gpt-6-luna",
+            "openai:gpt-5.4-mini",
+          ],
+          failed: ["google"],
+        });
+      }
+      return Response.json({
+        revision: 4,
+        writable: true,
+        pending: false,
+        choices: { model: "openai:gpt-6-luna" },
+        providers: [
+          { id: "openai", label: "OpenAI", access: "owner" },
+          { id: "google", label: "Google", access: "operator" },
+        ],
+        roles: [
+          {
+            role: "model",
+            running: "openai:gpt-6-luna",
+            fallback: "local:qwen3:14b",
+            options: [],
+            discover: ["openai", "google"],
+          },
+        ],
+      });
+    },
+  });
+  await act(async () =>
+    root.render(
+      <StudioApiProvider api={api}>
+        <StudioModels />
+      </StudioApiProvider>,
+    ),
+  );
+  expect(requests).toHaveLength(0);
+  await click("Change Conversation");
+  expect(requests).toEqual([{ action: "catalog", role: "model", revision: 4 }]);
+  expect(document.body.textContent).toContain("Could not load Google");
+  expect(
+    document.querySelectorAll('button[aria-label="Current GPT-6 Luna"]'),
+  ).toHaveLength(1);
+  await click("Restore Qwen 3 · 14B");
+  expect(document.body.textContent).toContain("Operator setting");
+  await click("Cancel");
+  await click("Change Conversation");
+  const input = field("input[type=search]");
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )?.set?.call(input, "luna 5.6");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(document.body.textContent).not.toContain("GPT-5.4 Mini");
+  await click("Select GPT-5.6 Luna");
+  expect(document.body.textContent).toContain("openai:gpt-5.6-luna");
+  expect(requests).toHaveLength(2);
 });
 
 // Deliberately not a provider built into this Brain.

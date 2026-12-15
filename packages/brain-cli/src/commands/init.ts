@@ -279,17 +279,10 @@ function writeBrainYaml(
       ...(recipe !== "headless" && {
         ownerModels: {
           allowRestart: true,
-          model: [
-            "openai:gpt-5.4-mini",
-            "anthropic:claude-haiku-4-5-20251001",
-            "google:gemini-2.5-flash",
-          ],
-          embeddingModel: [
-            "openai:text-embedding-3-small",
-            "openai:text-embedding-3-large",
-          ],
+          model: ["openai:*", "anthropic:*", "google:*", "local:*"],
+          embeddingModel: ["openai:*", "local:*"],
           reasoningEffort: ["low", "medium", "high"],
-          imageModel: ["openai:gpt-image-2"],
+          imageModel: ["openai:*", "google:*"],
         },
       }),
       bundles: expansion.bundles,

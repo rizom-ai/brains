@@ -95,6 +95,7 @@ export function listBuiltInStudioWorkspaces(
   ) {
     return [];
   }
+  const shared = available.filter((type) => type.workspace !== "models");
   return [
     {
       id: STUDIO_ACCOUNT_WORKSPACE.id,
@@ -114,13 +115,15 @@ export function listBuiltInStudioWorkspaces(
             id: STUDIO_MODELS_ID,
             rendererName: STUDIO_MODELS_RENDERER,
             label: "Models",
-            connections: available.filter((type) => type.id.startsWith("ai-")),
+            connections: available.filter(
+              (type) => type.workspace === "models",
+            ),
             priority: 39,
           } satisfies StudioPrivateWorkspaceDescriptor,
         ]
       : []),
-    ...(available.length && permissionLevel === "admin"
-      ? [{ ...connections, connections: available }]
+    ...(shared.length && permissionLevel === "admin"
+      ? [{ ...connections, connections: shared }]
       : []),
     ...(capabilities.length && permissionLevel === "admin"
       ? [

@@ -1,6 +1,5 @@
 import {
   findEmbeddingProfile,
-  keyMismatchWarning,
   PROVIDERS,
   type KeyProviderId,
 } from "@brains/ai-service";
@@ -10,6 +9,8 @@ import {
   type ConnectionType,
 } from "@brains/contracts/owner-connection";
 import {
+  modelCatalogRequestSchema,
+  modelCatalogSchema,
   modelChangeSchema,
   modelViewSchema,
 } from "@brains/contracts/owner-models";
@@ -22,6 +23,7 @@ import type { FetchLike } from "@brains/utils/fetch-like";
 import { z } from "@brains/utils/zod";
 import { SerialQueue } from "@brains/utils/serial-queue";
 import type { ShellConfig } from "./config";
+import { createCatalog, readCatalog } from "./owner-model-catalog";
 import type { ShellServices } from "./types/shell-types";
 import {
   approvedProviders,
@@ -48,55 +50,12 @@ const restartSchema = z.strictObject({
   revision: z.number().int().nonnegative(),
 });
 const checkLocal = z.strictObject({ action: z.literal("check-local") });
-const endpoints: Record<KeyProviderId, string> = {
-  openai: "https://api.openai.com/v1/models",
-  anthropic: "https://api.anthropic.com/v1/models",
-  google: "https://generativelanguage.googleapis.com/v1beta/models",
-};
-async function verify(
-  provider: KeyProviderId,
-  key: string,
-  fetcher: FetchLike,
-): Promise<boolean> {
-  if (keyMismatchWarning(provider, key)) return false;
-  const headers: Record<string, string> =
-    provider === "anthropic"
-      ? { "x-api-key": key, "anthropic-version": "2023-06-01" }
-      : provider === "google"
-        ? { "x-goog-api-key": key }
-        : { Authorization: `Bearer ${key}` };
-  return checkCatalog(
-    endpoints[provider],
-    headers,
-    fetcher,
-    provider === "google" ? "models" : "data",
-  );
-}
-async function checkCatalog(
-  url: string,
-  headers: Record<string, string>,
-  fetcher: FetchLike,
-  field: string,
-): Promise<boolean> {
-  try {
-    const response = await fetcher(url, {
-      headers,
-      redirect: "error",
-      signal: AbortSignal.timeout(10000),
-    });
-    if (!response.ok) return false;
-    const body = z.record(z.string(), z.unknown()).parse(await response.json());
-    return Array.isArray(body[field]);
-  } catch {
-    // A provider failure can contain credentials. Only report the check result.
-    return false;
-  }
-}
 function declaration(provider: KeyProviderId): ConnectionType {
   const label = PROVIDERS[provider].label;
   return {
     kind: "connection",
     id: `ai-${provider}`,
+    workspace: "models",
     title: label,
     group: "AI providers",
     limit: 1,
@@ -128,6 +87,7 @@ export function ownerModelRoutes(
     auth: (): AuthBackend | undefined => services.authRegistry.get(),
   };
   const store = modelStore(config, services.runtimeStateService);
+  const catalog = createCatalog(config, fetcher);
   const load = async (): Promise<{ revision: number; state: ModelState }> => {
     const row = await store?.read();
     return { revision: row?.revision ?? 0, state: row?.value ?? emptyModels() };
@@ -156,15 +116,22 @@ export function ownerModelRoutes(
         if (checkLocal.safeParse(body).success) {
           const url = config.ai.modelRuntimeUrl;
           if (!url) return reply(403);
-          const ok = await checkCatalog(
-            `${url.replace(/\/+$/, "")}/v1/models`,
-            {},
-            fetcher,
-            "data",
-          );
+          const ok = await readCatalog("local", url, fetcher);
           return ok ? new Response(null, { status: 204 }) : reply(422);
         }
         if (!store) return reply(403);
+        const discovery = modelCatalogRequestSchema.safeParse(body);
+        if (discovery.success) {
+          if (discovery.data.revision !== revision) return reply(409);
+          const entries = await catalog.list(
+            state,
+            revision,
+            discovery.data.role,
+          );
+          return Response.json(modelCatalogSchema.parse(entries), {
+            headers: { "Cache-Control": "no-store" },
+          });
+        }
         const restart = restartSchema.safeParse(body);
         if (restart.success) {
           if (!canRestart) return reply(403);
@@ -201,6 +168,8 @@ export function ownerModelRoutes(
           change.confirmRebuild !== findEmbeddingProfile(target)?.model
         )
           return reply(412);
+        if (!(await catalog.accepts(state, revision, change.choices)))
+          return reply(422);
         const saved = await store.replace(revision, actor, next);
         if (!saved) return reply(409);
         revision = saved.revision;
@@ -261,12 +230,14 @@ export function ownerModelRoutes(
           change.instanceId !== (current ? "primary" : undefined)
         )
           return reply(409);
+        let verified: Awaited<ReturnType<typeof readCatalog>>;
         if ("input" in change) {
           const input = credential.safeParse(change.input);
           if (!input.success) return reply(400);
           const key = input.data.apiKey ?? current?.key;
-          if (!key || !(await verify(provider, key, fetcher)))
-            return reply(422);
+          if (!key) return reply(422);
+          verified = await readCatalog(provider, key, fetcher);
+          if (!verified) return reply(422);
           if (change.action === "test")
             return view(`${surface.title} model list`);
           state.accounts[provider] = { key, paused: current?.paused ?? false };
@@ -278,6 +249,7 @@ export function ownerModelRoutes(
         const saved = await store.replace(revision, actor, state);
         if (!saved) return reply(409);
         revision = saved.revision;
+        if (verified) catalog.remember(provider, revision, verified);
         return view();
       }),
     );

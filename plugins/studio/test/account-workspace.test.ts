@@ -64,6 +64,28 @@ describe("Studio Account workspace declaration", () => {
     expect(
       listBuiltInStudioWorkspaces("admin", [connection]).at(-1)?.connections,
     ).toEqual([connection]);
+    const provider = {
+      ...connection,
+      id: "ai-example",
+      workspace: "models" as const,
+    };
+    const list = listBuiltInStudioWorkspaces(
+      "admin",
+      [connection, provider],
+      [],
+      true,
+    );
+    expect(list.find((w) => w.id === "studio:models")?.connections).toEqual([
+      provider,
+    ]);
+    expect(
+      list.find((w) => w.id === "studio:connections")?.connections,
+    ).toEqual([connection]);
+    expect(
+      listBuiltInStudioWorkspaces("admin", [provider], [], true).map(
+        (w) => w.id,
+      ),
+    ).not.toContain("studio:connections");
     expect(destinations("admin", false)).not.toContain("studio:connections");
     expect(destinations("trusted", true)).not.toContain("studio:connections");
     expect(destinations("public", true)).not.toContain("studio:connections");

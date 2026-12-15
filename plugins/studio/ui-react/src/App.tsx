@@ -60,7 +60,6 @@ import {
   STUDIO_CONNECTIONS_RENDERER,
   STUDIO_CAPABILITIES_RENDERER,
   STUDIO_MODELS_RENDERER,
-  STUDIO_CONNECTIONS_ID,
 } from "../../src/account-workspace";
 import {
   STUDIO_CHAT_ROUTE_PATH,
@@ -625,10 +624,7 @@ export function App(): ReactElement {
             }
           >
             {models ? (
-              <LazyModels
-                types={activeWorkspace.connections ?? []}
-                openConnections={() => selectWorkspace(STUDIO_CONNECTIONS_ID)}
-              />
+              <LazyModels types={activeWorkspace.connections ?? []} />
             ) : capabilities ? (
               <LazyCapabilities types={activeWorkspace.capabilities ?? []} />
             ) : connections ? (

@@ -6,6 +6,7 @@ type Name =
   | "current"
   | "wide"
   | "change"
+  | "group"
   | "selection"
   | "choice"
   | "pending"
@@ -41,6 +42,14 @@ export const models: Record<Name, stylex.StyleXStyles> = stylex.create({
   },
   wide: { gridColumn: "1 / -1", minWidth: 0, overflowWrap: "anywhere" },
   change: { gridColumn: "2", gridRow: "1 / 3", alignSelf: "center" },
+  group: {
+    fontFamily: "var(--console-ui)",
+    fontSize: 13,
+    fontWeight: 600,
+    letterSpacing: 0.25,
+    color: "var(--console-text-muted)",
+    margin: "8px 0 0",
+  },
   selection: {
     display: "flex",
     alignItems: "center",
