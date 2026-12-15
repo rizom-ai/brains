@@ -28,6 +28,14 @@ export function isMp4(bytes: Uint8Array): boolean {
  */
 export function describeMp4(bytes: Uint8Array): Mp4Description {
   if (!isMp4(bytes)) throw new Error("Only MP4 videos can be kept");
+  return describeIsoMedia(bytes);
+}
+
+/**
+ * The length and frame size an ISO media file records, MP4 or QuickTime,
+ * branded or not. Throws when it records no length.
+ */
+export function describeIsoMedia(bytes: Uint8Array): Mp4Description {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const moov = boxesIn(view, 0, bytes.byteLength).find(
     (found) => found.type === "moov",

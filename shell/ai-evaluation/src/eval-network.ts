@@ -78,6 +78,9 @@ const providers: Readonly<Record<string, Answer>> = {
       message: "Invalid identifier or password",
     }),
   "plc.directory": () => json(404, { message: "DID not registered" }),
+  // social-media: Bluesky's video service, which processes a post's video.
+  "video.bsky.app": () =>
+    json(401, { error: "AuthMissing", message: "Authentication Required" }),
   // chat: Discord and Slack.
   "discord.com": () => json(401, { message: "401: Unauthorized", code: 0 }),
   "slack.com": () => json(200, { ok: false, error: "invalid_auth" }),

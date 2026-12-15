@@ -1,10 +1,11 @@
 import { z } from "@brains/sdk/entities";
+import { VIDEO_MEDIA_TYPES } from "./formats";
 
-/** The one format LinkedIn takes, and the only one a video is kept in. */
+/** The format LinkedIn takes, and the one most videos come in. */
 export const VIDEO_MEDIA_TYPE = "video/mp4";
 /** The largest video kept: 50 MB. */
 export const VIDEO_MAX_BYTES: number = 50 * 1024 * 1024;
-/** The shortest and longest video kept, as LinkedIn takes them. */
+/** The shortest and longest video kept, as LinkedIn and Bluesky take them. */
 export const VIDEO_MIN_SECONDS = 3;
 export const VIDEO_MAX_SECONDS: number = 10 * 60;
 
@@ -12,7 +13,11 @@ export const VIDEO_MAX_SECONDS: number = 10 * 60;
 export const videoMetadataSchema: z.ZodObject<{
   title: z.ZodOptional<z.ZodString>;
   filename: z.ZodOptional<z.ZodString>;
-  mimeType: z.ZodLiteral<"video/mp4">;
+  mimeType: z.ZodEnum<{
+    "video/mp4": "video/mp4";
+    "video/quicktime": "video/quicktime";
+    "video/webm": "video/webm";
+  }>;
   sizeBytes: z.ZodNumber;
   durationSeconds: z.ZodNumber;
   width: z.ZodNumber;
@@ -23,7 +28,7 @@ export const videoMetadataSchema: z.ZodObject<{
   // only its bytes, and it is named by its id.
   title: z.string().min(1).optional(),
   filename: z.string().min(1).optional(),
-  mimeType: z.literal(VIDEO_MEDIA_TYPE),
+  mimeType: z.enum(VIDEO_MEDIA_TYPES),
   sizeBytes: z.number().int().positive(),
   durationSeconds: z.number().positive(),
   width: z.number().int().min(0),

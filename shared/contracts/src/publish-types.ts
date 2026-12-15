@@ -24,17 +24,30 @@ export type PublishMediaData =
       filename: string;
     };
 
+/** The formats a video can be published in; each platform takes its own. */
+export const publishVideoMediaTypes = [
+  "video/mp4",
+  "video/quicktime",
+  "video/webm",
+] as const;
+
+export type PublishVideoMediaType = (typeof publishVideoMediaTypes)[number];
+
 /**
  * A video to publish with a post. Its bytes are streamed from where the
  * brain keeps them, never held whole: `open` starts a fresh read each time.
  */
 export interface PublishVideoData {
   type: "video";
-  mimeType: "video/mp4";
+  mimeType: PublishVideoMediaType;
   filename: string;
   sizeBytes: number;
   /** What the platform shows as the video's title, if anything. */
   title?: string;
+  /** Its length and frame size, when its record has them. */
+  durationSeconds?: number;
+  width?: number;
+  height?: number;
   open(): Promise<AsyncIterable<Uint8Array>>;
 }
 

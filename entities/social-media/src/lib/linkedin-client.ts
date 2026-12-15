@@ -179,6 +179,11 @@ export class LinkedInClient implements PublishProvider {
     documentData?: PublishMediaData[],
     videoData?: PublishVideoData,
   ): Promise<PublishResult> {
+    if (videoData && videoData.mimeType !== "video/mp4") {
+      throw new Error(
+        `LinkedIn takes MP4 videos only; this one is ${videoData.mimeType}`,
+      );
+    }
     const accessToken = await this.token();
 
     // Get author URN (organization or personal)
