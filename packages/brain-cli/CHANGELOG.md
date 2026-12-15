@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1027
+
+### Patch Changes
+
+- [#1497](https://github.com/rizom-ai/brains/pull/1497) [`ffbd257`](https://github.com/rizom-ai/brains/commit/ffbd257b0e855081988ba64c3a915c898a3f5e3b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `@rizom/brain/services` exports `defineAction`, `workspaceActionOf` and `ActionDefinition`. A service declares what the brain's agent can do to its work, one item at a time, and binds it in the `operations` slot beside its reads. Its actions together are the agent's tool `<package id>_act`: one action on up to 50 items, with one confirmation for the batch, offering each caller only the actions their permission allows. A Studio page offers the same action with `workspaceActionOf`. A workspace action's `execute` now learns `confirmed`, and a `conditional` prepared confirmation runs without a token when none is brought, with `confirmed` false, instead of reading the action's input.
+
+- [#1497](https://github.com/rizom-ai/brains/pull/1497) [`ffbd257`](https://github.com/rizom-ai/brains/commit/ffbd257b0e855081988ba64c3a915c898a3f5e3b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain's agent acts on Inbox items with its own tool, `unified-inbox_act`: one of an item's actions, as `unified-inbox_list` lists them, on up to 50 items with one confirmation for the batch. An item that changed since it was confirmed is skipped, and one that fails does not stop the rest. The Inbox no longer appears in `workspace_read` or `workspace_run`.
+
 ## 0.2.0-alpha.1026
 
 No changes in this release.
