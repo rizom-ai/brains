@@ -523,7 +523,10 @@ export {
   type GenerateReportFailurePayload,
   type GenerateReportSuccessPayload,
 } from "./generation-commands";
-export { internalPublishProvider } from "./publish-types";
+export {
+  internalPublishProvider,
+  publishVideoMediaTypes,
+} from "./publish-types";
 export {
   generateFromSourcesContract,
   generateFromSourcesRequestSchema,
@@ -537,6 +540,7 @@ export type {
   PublishImageData,
   PublishMediaData,
   PublishVideoData,
+  PublishVideoMediaType,
 } from "./publish-types";
 export {
   defaultQueryResponseSchema,

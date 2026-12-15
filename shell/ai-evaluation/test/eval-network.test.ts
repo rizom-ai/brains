@@ -60,6 +60,10 @@ describe("the eval network", () => {
         { method: "POST", body: "{}" },
       ],
       ["https://plc.directory/did:plc:abc"],
+      [
+        "https://video.bsky.app/xrpc/app.bsky.video.uploadVideo",
+        { method: "POST", body: "" },
+      ],
       ["https://discord.com/api/v10/channels/1/messages"],
       ["https://slack.com/api/auth.test", { method: "POST", body: "" }],
     ];
@@ -83,6 +87,7 @@ describe("the eval network", () => {
       { host: "www.linkedin.com", status: 401 },
       { host: "bsky.social", status: 401 },
       { host: "plc.directory", status: 404 },
+      { host: "video.bsky.app", status: 401 },
       { host: "discord.com", status: 401 },
       { host: "slack.com", status: 200 },
     ]);

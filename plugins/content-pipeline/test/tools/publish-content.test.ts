@@ -569,6 +569,42 @@ Post with a video.`),
     expect(Buffer.concat(chunks).toString()).toBe(bytes.toString());
   });
 
+  it("passes on a video's format, length and frame size as its record has them", async () => {
+    const bytes = Buffer.from("webm bytes");
+    const asset = await context.entityService.stageAsset(bytes);
+    await context.entityService.createEntity({
+      entity: {
+        id: "clip",
+        entityType: "video",
+        content: asset.ref,
+        metadata: {
+          filename: "clip.webm",
+          mimeType: "video/webm",
+          sizeBytes: bytes.byteLength,
+          durationSeconds: 14.5,
+          width: 1080,
+          height: 1920,
+        },
+      },
+    });
+
+    const result = await preparePublishContent(
+      context,
+      createPublishableEntity(`---
+videoId: clip
+---
+A clip.`),
+    );
+
+    expect(result.videoData).toMatchObject({
+      mimeType: "video/webm",
+      filename: "clip.webm",
+      durationSeconds: 14.5,
+      width: 1080,
+      height: 1920,
+    });
+  });
+
   it("refuses to publish a post whose video is missing, rather than send its text alone", async () => {
     const refused = await preparePublishContent(
       context,

@@ -5,11 +5,13 @@ import type { DeclaredEntityTypePlugin } from "@brains/plugins/test";
 import { createTempDir } from "@brains/test-utils";
 import { VIDEO_MAX_BYTES } from "../src";
 import { mp4 } from "./mp4-fixture";
+import { webm } from "./webm-fixture";
 import { videoPlugin } from "./video-plugin";
 
 async function uploadAndKeep(
   bytes: Uint8Array,
   filename = "Launch Day.mp4",
+  mediaType = "video/mp4",
 ): Promise<{
   result: unknown;
   harness: ReturnType<typeof createPluginHarness<DeclaredEntityTypePlugin>>;
@@ -27,11 +29,11 @@ async function uploadAndKeep(
       routePath: "/api/chat/uploads",
       createId: () => "upload-00000000-0000-4000-8000-000000000201",
     })
-    .save({ filename, mediaType: "video/mp4", content: Buffer.from(bytes) });
+    .save({ filename, mediaType, content: Buffer.from(bytes) });
   const registration = harness
     .getEntityRegistry()
-    .getUploadSaveHandler("video/mp4");
-  if (!registration) throw new Error("no handler keeps MP4 uploads");
+    .getUploadSaveHandler(mediaType);
+  if (!registration) throw new Error(`no handler keeps ${mediaType} uploads`);
   const result = await registration.handler(
     { visibility: "shared", upload: { kind: "upload", id: record.ref.id } },
     { interfaceType: "web-chat", actor: { kind: "user", userId: "operator" } },
@@ -40,14 +42,41 @@ async function uploadAndKeep(
 }
 
 describe("the video entity", () => {
-  it("keeps MP4 uploads of up to 50 MB as videos", async () => {
+  it("keeps MP4, QuickTime and WebM uploads of up to 50 MB as videos", async () => {
     const harness = createPluginHarness<DeclaredEntityTypePlugin>();
     await harness.installPlugin(videoPlugin());
-    const registration = harness
-      .getEntityRegistry()
-      .getUploadSaveHandler("video/mp4");
-    expect(registration?.entityType).toBe("video");
-    expect(registration?.maxBytes).toBe(50 * 1024 * 1024);
+    for (const mediaType of ["video/mp4", "video/quicktime", "video/webm"]) {
+      const registration = harness
+        .getEntityRegistry()
+        .getUploadSaveHandler(mediaType);
+      expect(registration?.entityType).toBe("video");
+      expect(registration?.maxBytes).toBe(50 * 1024 * 1024);
+    }
+  });
+
+  it("keeps an uploaded WebM as what its bytes say it is", async () => {
+    const bytes = webm({ durationSeconds: 14, width: 720, height: 720 });
+    const { result, harness } = await uploadAndKeep(
+      bytes,
+      "Clip.webm",
+      "video/webm",
+    );
+    expect(result).toMatchObject({
+      success: true,
+      data: { entityId: "clip", attachment: { mediaType: "video/webm" } },
+    });
+    const entity = await harness.getEntityService().getEntity({
+      entityType: "video",
+      id: "clip",
+      visibilityScope: "shared",
+    });
+    expect(entity?.metadata).toMatchObject({
+      mimeType: "video/webm",
+      sizeBytes: bytes.byteLength,
+      durationSeconds: 14,
+      width: 720,
+      height: 720,
+    });
   });
 
   it("keeps an uploaded MP4 with its length and frame size, read from the file", async () => {
@@ -101,7 +130,7 @@ describe("the video entity", () => {
     );
     expect(result).toMatchObject({
       success: false,
-      error: "Only MP4 videos can be kept",
+      error: "Only MP4, MOV and WebM videos can be kept",
     });
   });
 
