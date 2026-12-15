@@ -249,6 +249,24 @@ ${REDRAW_LOGIC}
   let playing = false;
   // What runs once the stage has played the outline again.
   const afterPlay = [];
+  // A background render replaces the player and its layers. Hold it while
+  // a gesture or editor still refers to those objects. A committed edit
+  // already renders the latest artwork; only cancellation needs a catch-up.
+  let previewPending = false;
+  const refreshPreview = () => {
+    if (gesture || tying || inlineField || cues.open) {
+      previewPending = true;
+      return;
+    }
+    play();
+  };
+  afterPlay.push(() => { previewPending = false; });
+  const resumePreview = () => {
+    // Let the synchronous commit (or a handoff to the dialog) finish first.
+    if (previewPending) queueMicrotask(() => {
+      if (previewPending) refreshPreview();
+    });
+  };
   // The outline as it plays, and the pictures it may show, each in the
   // stage's family where it has a drawing in it.
   const draft = () => {
@@ -1178,7 +1196,7 @@ ${IMPORT_SCRIPT}
     countLength();
     // A long outline plays after a longer pause, so typing stays quick.
     clearTimeout(timer);
-    timer = setTimeout(play, playDelay(text.value.length));
+    timer = setTimeout(refreshPreview, playDelay(text.value.length));
   });
 ${INSPECTOR_SCRIPT}
 ${ONSTAGE_SCRIPT}

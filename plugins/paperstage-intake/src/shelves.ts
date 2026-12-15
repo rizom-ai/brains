@@ -346,7 +346,7 @@ ${SHELF_LOGIC}
       }
       suggestedFor = "";
       if (drawer && !drawer.hidden) fillSuggest();
-      play();
+      refreshPreview();
     })
     .catch(() => {});
 `;
