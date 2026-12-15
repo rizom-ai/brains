@@ -93,15 +93,15 @@ plugins:
 
 ## Tools
 
-The plugin registers CLI/MCP tools through the shell:
+The plugin declares one action and two reads, which the shell offers as tools, Admin only:
 
 ```bash
-brain tool sync
-brain tool directory_sync '{"action":"status"}'
-brain tool directory_sync '{"action":"history","entityType":"post","id":"my-first-post"}'
+brain tool directory-sync_act '{"action":"sync","items":[{}]}'
+brain tool directory-sync_status '{}'
+brain tool directory-sync_history '{"entityType":"post","id":"my-first-post"}'
 ```
 
-`directory_sync` action `sync` pulls from git when configured, imports changed files, and lets auto-export/auto-commit handle entity changes. Action `status` reports sync and git state. Action `history` reads git history for synced files when git is configured.
+`directory-sync_act` action `sync` pulls from git when configured, imports changed files, and lets auto-export/auto-commit handle entity changes; `full: true` rescans every file. `directory-sync_status` reports sync and git state. `directory-sync_history`, offered only when git is configured, reads git history for synced files.
 
 Queued imports capture visibility-scoped entity revisions before enqueueing, across all file batches. The importer checks those original revisions again and uses atomic conditional writes; retries never refresh a queued precondition. An intervening edit, creation or deletion makes that file's import stale: it is skipped with a visible issue, without overwriting the newer entity, clearing its pending export, or quarantining the source. Direct imports capture their plan before processing files. These are per-file optimistic preconditions, not a global sync lock or a file/database merge policy.
 
@@ -113,7 +113,7 @@ When `@brains/studio` is installed, directory-sync registers an **Operations →
 workspace at `/studio/workspaces/sync`. It shows directory, watcher, Git, automation, recent-run,
 and quarantined-file status from a bounded runtime projection.
 
-**Sync now** follows the same request path as `directory_sync` action `sync`. The workspace
+**Sync now** runs the same declared `sync` action as `directory-sync_act`. The workspace
 is intentionally not a file browser or configuration editor. It exposes relative content
 paths and a sanitized remote label; credentials and internal stack traces are never sent
 to the browser.

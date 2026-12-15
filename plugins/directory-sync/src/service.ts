@@ -4,10 +4,7 @@ import {
 } from "@brains/contracts";
 import { runtimeStateSyncBase } from "./lib/sync-base";
 import type { DirectorySyncContext } from "./lib/sync-context";
-import type {
-  Tool,
-  FirstPartyJobHandler,
-} from "@brains/sdk/internal/service-runtime";
+import type { FirstPartyJobHandler } from "@brains/sdk/internal/service-runtime";
 import type { Logger } from "@brains/utils/logger";
 import { DirectorySync } from "./lib/directory-sync";
 import { connectGitSync } from "./lib/broker/connect";
@@ -42,7 +39,7 @@ import { setupPeriodicGitSync } from "./lib/git-periodic-sync";
 import { DurableEntityExportDispatcher } from "./lib/durable-entity-export-dispatcher";
 import { bootstrapContentRemoteFromSeed } from "./lib/content-remote-bootstrap";
 import { registerMessageHandlers } from "./lib/message-handlers";
-import { createDirectorySyncTools } from "./tools";
+import type { SyncOperationsDeps } from "./lib/sync-operations";
 import { DirectorySyncOperationStatusService } from "./lib/directory-sync-operation-status";
 import { GitReconciliationService } from "./lib/git-reconciliation";
 import { PendingDeleteRegistry } from "./lib/pending-delete-registry";
@@ -508,15 +505,15 @@ export class DirectorySyncService {
       await this.workspaceProvider?.registerStudioWorkspace();
   }
 
-  /** The tools its class offered. */
-  tools(): Tool[] {
-    return createDirectorySyncTools(
-      this.directorySyncFacade,
-      this.getContext(),
-      this.context.pluginId,
-      this.gitSync ? this.gitSyncFacade : undefined,
-      this.operationStatus,
-    );
+  /** What its read and sync action run on, for the agent's tools. */
+  operationsDeps(): SyncOperationsDeps {
+    return {
+      directorySync: this.directorySyncFacade,
+      context: this.getContext(),
+      pluginId: this.context.pluginId,
+      gitSync: this.gitSync ? this.gitSyncFacade : undefined,
+      operationStatus: this.operationStatus,
+    };
   }
 
   /** When the package shuts down, where the class's onShutdown ran. */

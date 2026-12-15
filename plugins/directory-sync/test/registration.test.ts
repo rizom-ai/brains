@@ -108,7 +108,14 @@ describe("the directory-sync package's registered surface", () => {
       capabilities
         .flatMap(({ tools }) => tools)
         .map(({ name, visibility }) => [name, visibility]),
-    ).toEqual([["directory_sync", "admin"]]);
+    ).toEqual([
+      ["directory-sync_status", "admin"],
+      ["directory-sync_act", "admin"],
+    ]);
+    const [instructions] = capabilities.map(
+      ({ instructions: text }) => text ?? "",
+    );
+    expect(instructions).toContain("directory-sync_act");
     expect(capabilities.flatMap(({ resources }) => resources)).toEqual([]);
     for (const plugin of plugins) {
       expect(plugin.getWebRoutes?.() ?? []).toEqual([]);
