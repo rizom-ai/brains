@@ -3,9 +3,11 @@ import {
   paperstagePieceMetadataSchema,
 } from "@brains/paperstage-format";
 import {
+  defineRead,
   defineServicePlugin,
   defineStudioWorkspace,
   z,
+  type ReadDefinition,
   type ServicePackageDefinition,
   type StudioWorkspaceViewBlock,
 } from "@brains/sdk/services";
@@ -142,6 +144,8 @@ export const paperstageUseWorkspace: ReturnType<
   priority: 60,
   permission: "admin",
   section: "publish",
+  // The agent reads the counts through paperstage-use_counts.
+  agent: false,
   query: periodQuery,
   data: useDataSchema,
   actions: [],
@@ -289,6 +293,36 @@ export function useSources(
   };
 }
 
+type CountsInput = z.ZodObject<{
+  period: z.ZodOptional<
+    z.ZodEnum<{
+      today: "today";
+      week: "week";
+      month: "month";
+      total: "total";
+    }>
+  >;
+}>;
+
+/** Paperstage's use, in counts, for the owner. */
+export const paperstageUseCounts: ReadDefinition<
+  "counts",
+  CountsInput,
+  typeof useDataSchema
+> = defineRead({
+  name: "counts",
+  description:
+    "Read how Paperstage is used, in aggregate counts only: visits, talks opened and read, links copied and shared links opened, and the steps from opening the editor to requesting a link, for today (the default), the last week, the last month or in total.",
+  permission: "admin",
+  input: z.object({
+    period: z
+      .enum(["today", "week", "month", "total"])
+      .optional()
+      .describe("Which period to count; today by default"),
+  }),
+  output: useDataSchema,
+});
+
 const useConfigSchema: z.ZodObject<
   Record<never, never>,
   z.core.$strict
@@ -304,6 +338,18 @@ export function createPaperstageUsePackage(): ServicePackageDefinition<
   return defineServicePlugin(
     { id: "paperstage-use", config: useConfigSchema },
     {
+      operations: (context) => {
+        const runtime = serviceRuntime(context);
+        return [
+          paperstageUseCounts.bind(
+            context,
+            async ({ input }): Promise<UseData> => ({
+              ...(await loadUse(useSources(runtime))),
+              period: input.period ?? "today",
+            }),
+          ),
+        ];
+      },
       studioWorkspaces: (context) => {
         const runtime = serviceRuntime(context);
         return [

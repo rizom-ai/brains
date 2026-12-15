@@ -319,6 +319,10 @@ Studio-only.
 As built, linkedin-publishing: the Anchor's publishing connection is the read
 `linkedin-publishing_status`, and `disconnect` (asks first) is on `linkedin-publishing_act`.
 
+As built, paperstage: its two pages have no actions, so each became a read: the use
+counts are `paperstage-use_counts`, for a period, and the paid waitlist's counts are
+`paperstage-waitlist_counts`. Counts only, as in Studio.
+
 ### Last phase: retire the workspace tools
 
 Remove what "What goes" lists, once no workspace has an agent surface left.

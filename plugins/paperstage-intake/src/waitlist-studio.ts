@@ -1,7 +1,9 @@
 import {
+  defineRead,
   defineServicePlugin,
   defineStudioWorkspace,
   z,
+  type ReadDefinition,
   type ServicePackageDefinition,
 } from "@brains/sdk/services";
 import { serviceRuntime } from "@brains/sdk/internal/service-runtime";
@@ -32,6 +34,8 @@ export const paidWaitlistWorkspace: ReturnType<
   priority: 70,
   permission: "admin",
   section: "publish",
+  // The agent reads the counts through paperstage-waitlist_counts.
+  agent: false,
   data: countSchema,
   actions: [],
   view: ({ data }) => ({
@@ -65,6 +69,20 @@ export const paidWaitlistWorkspace: ReturnType<
   }),
 });
 
+/** The paid waitlist's counts, for the owner. */
+export const paidWaitlistCounts: ReadDefinition<
+  "counts",
+  z.ZodObject<Record<never, never>>,
+  CountSchema
+> = defineRead({
+  name: "counts",
+  description:
+    "Read Paperstage's paid waitlist in counts only: how many left their address on the Pricing page, how many of them the newsletter has, and how many are still pending. The addresses stay in the brain.",
+  permission: "admin",
+  input: z.object({}),
+  output: countSchema,
+});
+
 const waitlistConfigSchema: z.ZodObject<
   Record<never, never>,
   z.core.$strict
@@ -83,6 +101,14 @@ export function createPaperstageWaitlistPackage(): ServicePackageDefinition<
       config: waitlistConfigSchema,
     },
     {
+      operations: (context) => {
+        const { classRuntimeState } = serviceRuntime(context);
+        return [
+          paidWaitlistCounts.bind(context, () =>
+            countWaitlist(classRuntimeState),
+          ),
+        ];
+      },
       studioWorkspaces: (context) => {
         const { classRuntimeState } = serviceRuntime(context);
         return [
