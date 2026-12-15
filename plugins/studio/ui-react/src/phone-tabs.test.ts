@@ -37,7 +37,7 @@ const groups = [
 
 // On a phone the five sections are a tab bar, with the same lights.
 describe("the phone's tabs", () => {
-  it("open each section's main page, and mark the one you are in", () => {
+  it("distinguish direct links from pickers and mark the current section", () => {
     expect(
       phoneTabs(groups, "type:note").map((tab) => ({
         area: tab.area,

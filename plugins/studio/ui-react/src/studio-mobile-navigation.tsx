@@ -6,7 +6,11 @@ import {
   type GroupingNavigation,
   type MediaNavigation,
 } from "./grouping-url-query";
-import { phoneTabs, type PhoneTabGroup } from "./phone-tabs";
+import {
+  phoneTabs,
+  type PhoneTabGroup,
+  type PhoneTabOption,
+} from "./phone-tabs";
 import { StudioTabBar } from "./studio-tab-bar";
 import {
   MOBILE_GROUPING_PREFIX,
@@ -15,7 +19,6 @@ import {
   navigationTypeLabel,
   studioMobileSelection,
   workspaceBadge,
-  type MobileNavigationOption,
 } from "./studio-navigation-parts";
 import type { NavigationTree } from "./use-navigation-tree";
 import type { NavigationModel } from "./studio-navigation-model";
@@ -63,15 +66,19 @@ export function MobileNavigation(props: MobileNavigationProps): ReactElement {
     brainWorkspaces,
   } = props.model;
   const basePath = getStudioRouterBasePath();
-  const mobileTypeOption = (info: EntityTypeInfo): MobileNavigationOption => ({
+  const mobileTypeOption = (
+    info: EntityTypeInfo,
+    group: string | undefined,
+  ): PhoneTabOption => ({
     value: `${MOBILE_TYPE_PREFIX}${info.entityType}`,
     href: studioCollectionPath(basePath, info.entityType),
     label: navigationTypeLabel(info),
+    group,
     ...(info.isSingleton ? {} : { tally: info.count }),
   });
   const mobileWorkspaceOption = (
     workspace: StudioWorkspaceInfo,
-  ): MobileNavigationOption => {
+  ): PhoneTabOption => {
     const attention = workspaceBadge(workspace, props.workspaceBadges);
     return {
       value: `${MOBILE_WORKSPACE_PREFIX}${workspace.id}`,
@@ -97,25 +104,32 @@ export function MobileNavigation(props: MobileNavigationProps): ReactElement {
       area: "library" as const,
       label: "Library",
       options: [
-        ...libraryTypes.map(mobileTypeOption),
+        ...libraryTypes.map((info) => mobileTypeOption(info, "Entries")),
         ...(props.groupings?.items ?? []).map((grouping) => ({
           value: `${MOBILE_GROUPING_PREFIX}${grouping.key}`,
           href: studioGroupingPath(basePath, grouping.key),
           label: grouping.label,
+          group: "Groups",
         })),
         ...(props.media
           ? STUDIO_MEDIA_PAGES.map((page) => ({
               value: `${MOBILE_MEDIA_PREFIX}${page.key}`,
               href: page.path(basePath),
               label: page.label,
+              group: "Media",
               ...(props.media?.counts?.[page.key] !== undefined
                 ? { tally: props.media.counts[page.key] }
                 : {}),
             }))
           : []),
-        ...libraryWorkspaces.map(mobileWorkspaceOption),
+        ...libraryWorkspaces.map((workspace) => ({
+          ...mobileWorkspaceOption(workspace),
+          group: "Pages",
+        })),
         // Types with nothing in them yet come last.
-        ...emptyLibraryTypes.map(mobileTypeOption),
+        ...emptyLibraryTypes.map((info) =>
+          mobileTypeOption(info, "More types"),
+        ),
       ],
     },
     {
@@ -136,10 +150,16 @@ export function MobileNavigation(props: MobileNavigationProps): ReactElement {
       label: "Brain",
       options: [
         ...brainTypeGroups.flatMap((group) => [
-          ...(group.workspaces ?? []).map(mobileWorkspaceOption),
-          ...group.types.map(mobileTypeOption),
+          ...(group.workspaces ?? []).map((workspace) => ({
+            ...mobileWorkspaceOption(workspace),
+            group: group.label,
+          })),
+          ...group.types.map((info) => mobileTypeOption(info, group.label)),
         ]),
-        ...brainWorkspaces.map(mobileWorkspaceOption),
+        ...brainWorkspaces.map((workspace) => ({
+          ...mobileWorkspaceOption(workspace),
+          group: "Pages",
+        })),
       ],
     },
   ].filter((group) => group.options.length > 0);

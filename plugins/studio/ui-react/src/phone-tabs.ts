@@ -6,6 +6,8 @@ export interface PhoneTabOption {
   href: string;
   label: string;
   accessibleLabel?: string | undefined;
+  /** A heading within the section's destination picker. */
+  group?: string | undefined;
   tally?: number | undefined;
   attention?: number | undefined;
 }
@@ -16,11 +18,11 @@ export interface PhoneTabGroup {
   options: readonly PhoneTabOption[];
 }
 
-/** A section's tab: where it opens, what it holds, and whether it needs you. */
+/** A section's tab: what it holds, where a lone destination goes, and its attention. */
 export interface PhoneTab {
   area: StudioArea;
   label: string;
-  /** Where tapping the tab goes: the section's first page. */
+  /** The direct destination when this is a single-page section. */
   main: PhoneTabOption;
   options: readonly PhoneTabOption[];
   /** The page open now is in this section. */
@@ -30,9 +32,9 @@ export interface PhoneTab {
 }
 
 /**
- * The phone's tab bar: one tab per section that holds anything, opening its
- * first page, marked when the open page is in it, and lit when anything in
- * it needs you.
+ * One tab per section that holds anything. Multi-page sections open a picker;
+ * single-page sections open directly. The current section stays marked while
+ * browsing, and attention is kept separate from entry tallies.
  */
 export function phoneTabs(
   groups: readonly PhoneTabGroup[],

@@ -30,6 +30,10 @@ type NavigationStyle =
   | "areaLink"
   | "areaLabel"
   | "areaActive"
+  | "areaOpen"
+  | "disclosure"
+  | "disclosureOpen"
+  | "attentionDot"
   | "ordinal"
   | "ordinalActive"
   | "leaf"
@@ -41,8 +45,10 @@ type NavigationStyle =
   | "leafLabel"
   | "list"
   | "leafLink"
+  | "leafText"
   | "leafActive"
   | "count"
+  | "countActive"
   | "singleton"
   | "mobileHost"
   | "browse"
@@ -105,7 +111,12 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
       color: "var(--console-text-dim)",
       cursor: "pointer",
       fontFamily: "var(--console-mono)",
-      fontSize: "11px",
+      fontSize: "13px",
+      ":hover": {
+        backgroundColor: "var(--console-card)",
+        color: "var(--console-text)",
+      },
+      "@media (pointer: coarse)": { width: "44px", minHeight: "44px" },
       ":focus-visible": {
         outlineWidth: 2,
         outlineStyle: "solid",
@@ -248,7 +259,7 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
     areaLink: {
       position: "relative",
       display: "grid",
-      gridTemplateColumns: "22px minmax(0, 1fr)",
+      gridTemplateColumns: "22px minmax(0, 1fr) 14px",
       alignItems: "center",
       gap: "6px",
       minHeight: "38px",
@@ -274,6 +285,29 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
         outlineColor: "var(--studio-current-ink, var(--console-accent))",
         outlineOffset: "-2px",
       },
+    },
+    areaOpen: {
+      borderColor: "var(--console-rule)",
+      backgroundColor: "var(--studio-current-field, var(--console-card))",
+      color: "var(--console-text)",
+    },
+    disclosure: {
+      fill: "none",
+      stroke: "currentColor",
+      strokeWidth: 1.5,
+      strokeLinecap: "round",
+      strokeLinejoin: "round",
+      opacity: 0.7,
+    },
+    disclosureOpen: { transform: "rotate(90deg)" },
+    attentionDot: {
+      position: "absolute",
+      top: 5,
+      insetInlineEnd: 5,
+      width: 6,
+      height: 6,
+      borderRadius: "50%",
+      backgroundColor: "var(--console-accent)",
     },
     areaActive: {
       borderColor: "var(--console-rule-strong)",
@@ -362,13 +396,16 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
         outlineOffset: "-2px",
       },
     },
+    leafText: { minWidth: 0, overflowWrap: "anywhere" },
     leafActive: {
       borderLeftColor: "var(--console-accent)",
       backgroundColor: "var(--studio-selected, var(--console-card))",
       color: "var(--studio-on-selected, var(--console-text))",
       fontWeight: 600,
     },
+    countActive: { color: "inherit" },
     count: {
+      flexShrink: 0,
       marginLeft: "auto",
       color:
         "var(--studio-current-ink, color-mix(in srgb, var(--console-text-muted) 70%, var(--console-text)))",

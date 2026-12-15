@@ -28,6 +28,8 @@ export interface NavigationTree {
   /** Stable id tying the area buttons to the leaf list they control. */
   leafId: string;
   selectArea: (area: StudioArea) => void;
+  /** Fold the open list without changing the current destination. */
+  closeArea: () => void;
   /** Stop browsing and show the area you are in again. */
   endBrowsing: () => void;
   openGroups: Record<string, boolean>;
@@ -46,7 +48,10 @@ export interface NavigationTree {
  */
 export function useNavigationTree(input: NavigationTreeInput): NavigationTree {
   const { currentArea, destination, activeWorkspace, areaWorkspaces } = input;
-  const [browsingArea, setBrowsingArea] = useState<StudioArea | null>(null);
+  // Undefined follows the route; null explicitly folds every destination list.
+  const [browsingArea, setBrowsingArea] = useState<
+    StudioArea | null | undefined
+  >(undefined);
   const [lastDestination, setLastDestination] = useState(destination);
 
   // Set during render on purpose: a destination change — including Back and
@@ -54,10 +59,10 @@ export function useNavigationTree(input: NavigationTreeInput): NavigationTree {
   // own area on the same paint, not after a flash of the old one.
   if (destination !== lastDestination) {
     setLastDestination(destination);
-    setBrowsingArea(null);
+    setBrowsingArea(undefined);
   }
 
-  const activeArea = browsingArea ?? currentArea;
+  const activeArea = browsingArea === undefined ? currentArea : browsingArea;
   const leafId = useId();
 
   const selectArea = (area: StudioArea): void => {
@@ -65,7 +70,8 @@ export function useNavigationTree(input: NavigationTreeInput): NavigationTree {
       (workspace) => workspace && studioArea(null, workspace) === area,
     );
     if (destinationWorkspace) {
-      if (destinationWorkspace.id === activeWorkspace) setBrowsingArea(null);
+      if (destinationWorkspace.id === activeWorkspace)
+        setBrowsingArea(undefined);
       else input.onSelectWorkspace?.(destinationWorkspace.id);
       return;
     }
@@ -86,8 +92,9 @@ export function useNavigationTree(input: NavigationTreeInput): NavigationTree {
     activeArea,
     currentArea,
     leafOpen: activeArea !== null && input.hasList(activeArea),
-    browsing: browsingArea !== null,
-    endBrowsing: () => setBrowsingArea(null),
+    browsing: browsingArea != null,
+    closeArea: () => setBrowsingArea(null),
+    endBrowsing: () => setBrowsingArea(undefined),
     leafId,
     selectArea,
     openGroups,

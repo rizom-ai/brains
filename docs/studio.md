@@ -23,7 +23,9 @@ On a personal brain the owner is also the **Anchor**, the person the brain speak
 
 ## The five sections
 
-Studio's sidebar has five fixed sections: **Home**, **Library**, **Publish**, **Chat** and **Brain**. A section appears only when an installed plugin puts something in it, and a section's count is the number of things in it that wait for you. Library, Publish and Brain open in place, so you can browse their lists without leaving the page you are on. On a phone the same sections are in the **Browse** sheet.
+Studio's sidebar has five fixed sections: **Home**, **Library**, **Publish**, **Chat** and **Brain**. A section appears only when an installed plugin puts something in it, and a section's count is the number of things in it that wait for you. Select Library, Publish or Brain to show or hide its list without leaving the current page.
+
+On a phone, the sections appear along the bottom. Tap a section with a chevron to see its pages, then tap the one you want. A checkmark shows the current page. Sections with just one page open directly. While you edit an entry, the back button at the top replaces the bottom tabs.
 
 **Account** is not a section; open it from your name in the header. ⌘K (Ctrl+K) opens a palette that jumps to any page or collection you may open.
 
