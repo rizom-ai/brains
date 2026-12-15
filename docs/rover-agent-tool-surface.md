@@ -17,6 +17,7 @@ Canonical replacements for removed legacy registered tool names:
 | ------------------------------------- | ----------------------------------------------------------------------- |
 | Playbook lifecycle/status/event tools | `playbook_manage`                                                       |
 | Directory sync/status/history tools   | `directory-sync_act`, `directory-sync_status`, `directory-sync_history` |
+| Site build tool                       | `site-builder_act`                                                      |
 | Publishing queue/publish tools        | `publishing_manage`                                                     |
 | Newsletter provider subscriber tools  | `newsletter_subscribers`                                                |
 
@@ -24,8 +25,8 @@ The maintenance operation `content-pipeline_ensure-assets` now runs through life
 
 ## Core preset
 
-- Agent tools: 17
-- Asserted tools: 17
+- Agent tools: 19
+- Asserted tools: 19
 - Missing assertions: 0
 - Stale assertions: 0
 
@@ -53,8 +54,8 @@ system_update
 
 ## Default preset
 
-- Agent tools: 18
-- Asserted tools: 18
+- Agent tools: 20
+- Asserted tools: 20
 - Missing assertions: 0
 - Stale assertions: 0
 
@@ -68,7 +69,7 @@ directory-sync_act
 directory-sync_history
 directory-sync_status
 playbook_manage
-site-builder_build-site
+site-builder_act
 system_create
 system_delete
 system_generate
@@ -83,8 +84,8 @@ system_update
 
 ## Full preset
 
-- Agent tools: 19
-- Asserted tools: 19
+- Agent tools: 21
+- Asserted tools: 21
 - Missing assertions: 0
 - Stale assertions: 0
 
@@ -99,7 +100,7 @@ directory-sync_history
 directory-sync_status
 playbook_manage
 publishing_manage
-site-builder_build-site
+site-builder_act
 system_create
 system_delete
 system_generate

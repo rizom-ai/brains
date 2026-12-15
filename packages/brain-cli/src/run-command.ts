@@ -669,18 +669,6 @@ export const globalFlags: FlagDefinitions = {
   },
 };
 
-/**
- * Flags only brain commands (not built in) take. Whether one has an effect
- * depends on the command's tool, so it is checked once the tool is found.
- */
-export const brainCommandFlags: FlagDefinitions = {
-  preview: {
-    type: "boolean",
-    description:
-      "Use the preview environment of a command that has one (e.g. `brain build --preview`, as `brain build preview`)",
-  },
-};
-
 export const commands: readonly CommandDefinition<string, CommandResult>[] = [
   initCommand,
   packageCreate,
@@ -735,8 +723,8 @@ export interface CommandFlagScope {
 
 /**
  * Which flags `brain <command> [args]` accepts, derived from the command
- * definitions. A brain command (not built in) accepts the global flags,
- * `brainCommandFlags`, and its tool's input fields.
+ * definitions. A brain command (not built in) accepts the global flags and
+ * its tool's input fields.
  * Undefined for a command that passes its flags on unchecked.
  */
 export function commandFlagScope(
@@ -749,10 +737,7 @@ export function commandFlagScope(
   return {
     name,
     builtIn: builtIn !== undefined,
-    flags: [
-      ...Object.keys(globalFlags),
-      ...Object.keys(builtIn ? (builtIn.flags ?? {}) : brainCommandFlags),
-    ],
+    flags: [...Object.keys(globalFlags), ...Object.keys(builtIn?.flags ?? {})],
     internal: internalFlags[name] ?? [],
   };
 }
@@ -857,7 +842,7 @@ async function runHelp(dir: string, args: string[]): Promise<CommandResult> {
       message: [
         `Usage: brain ${name} [--field value ...]`,
         "Brain command inputs depend on the installed tools. Run brain help in your brain directory to list them.",
-        ...renderFlagList({ ...brainCommandFlags, ...globalFlags }),
+        ...renderFlagList(globalFlags),
       ].join("\n"),
     };
   }
@@ -907,11 +892,6 @@ async function runHelp(dir: string, args: string[]): Promise<CommandResult> {
   }
 
   lines.push("", "Options:", ...renderFlagList(globalFlags));
-  lines.push(
-    "",
-    "Brain command options:",
-    ...renderFlagList(brainCommandFlags),
-  );
   lines.push(...renderCommandFlagSections(commands));
 
   console.log(lines.join("\n"));

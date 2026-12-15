@@ -1,11 +1,13 @@
 import {
   defineEntityCatalog,
   defineStudioWorkspace,
-  defineWorkspaceAction,
+  defineAction,
+  workspaceActionOf,
+  type ActionDefinition,
   type OperatorRegionBlock,
   type OperatorViewBlock,
 } from "@brains/sdk/services";
-import { defineEntity } from "@brains/sdk/entities";
+import { defineEntity, type EntityDefinition } from "@brains/sdk/entities";
 import type {
   ServiceClassMessaging,
   ServiceRuntime,
@@ -130,22 +132,33 @@ const siteWorkspaceDataSchema: z.ZodObject<{
 
 export type SiteWorkspaceSnapshot = z.output<typeof siteWorkspaceDataSchema>;
 
-const actionOutputSchema = z.object({
+const actionOutputSchema: z.ZodObject<{
+  accepted: z.ZodLiteral<true>;
+  environment: z.ZodEnum<{ preview: "preview"; production: "production" }>;
+}> = z.object({
   accepted: z.literal(true),
   environment: z.enum(["preview", "production"]),
 });
-const buildPreviewAction = defineWorkspaceAction({
+type BuildOutcome = z.output<typeof actionOutputSchema>;
+type BuildAction<TName extends string> = ActionDefinition<
+  TName,
+  z.ZodObject<Record<never, never>>,
+  typeof actionOutputSchema
+>;
+
+const BUILD_ROUTING =
+  "Run it whenever the user asks to build, rebuild or publish the site; every repeated request, such as 'build it again', needs a fresh run. Never say a build was started unless this turn ran it.";
+
+export const buildPreview: BuildAction<"build-preview"> = defineAction({
   name: "build-preview",
-  label: "Build preview",
+  description: `Build the preview site from the brain's current content. ${BUILD_ROUTING}`,
   permission: "trusted",
-  // Offered in ⌘K, from any page.
-  palette: true,
   input: z.object({}),
   output: actionOutputSchema,
 });
-const buildProductionAction = defineWorkspaceAction({
+export const buildProduction: BuildAction<"build-production"> = defineAction({
   name: "build-production",
-  label: "Build production",
+  description: `Build and publish the production site. ${BUILD_ROUTING} With a preview, build-preview is the default; production only when asked.`,
   permission: "admin",
   confirmation: {
     kind: "static",
@@ -153,6 +166,37 @@ const buildProductionAction = defineWorkspaceAction({
   },
   input: z.object({}),
   output: actionOutputSchema,
+});
+
+/** A preview build, for a caller who may change the site's settings. */
+export function requestPreviewBuild(
+  requestBuild: (environment: SiteBuildEnvironment) => void,
+  permissions: {
+    allows(entity: typeof siteInfoEntity, operation: "update"): boolean;
+  },
+): BuildOutcome {
+  if (!permissions.allows(siteInfoEntity, "update")) {
+    throw new Error("Preview site build requires update permission");
+  }
+  requestBuild("preview");
+  return { accepted: true, environment: "preview" };
+}
+
+/** A production build; its action has asked first. */
+export function requestProductionBuild(
+  requestBuild: (environment: SiteBuildEnvironment) => void,
+): BuildOutcome {
+  requestBuild("production");
+  return { accepted: true, environment: "production" };
+}
+
+// Offered in ⌘K, from any page.
+const buildPreviewAction = workspaceActionOf(buildPreview, {
+  label: "Build preview",
+  palette: true,
+});
+const buildProductionAction = workspaceActionOf(buildProduction, {
+  label: "Build production",
 });
 type SiteActionDefinition =
   typeof buildPreviewAction | typeof buildProductionAction;
@@ -166,7 +210,10 @@ const ROUTE_PREVIEW_COUNT = 8;
  * checks below: never registered and never read through. Its stored form is
  * the one @brains/site-info declares.
  */
-const siteInfoEntity = defineEntity({
+const siteInfoEntity: EntityDefinition<
+  "site-info",
+  z.ZodObject<Record<never, never>>
+> = defineEntity({
   type: "site-info",
   purpose: "Site identity and navigation settings",
   metadata: z.object({}),
@@ -592,19 +639,12 @@ export class SiteWorkspaceProvider {
           listEntityTypes: () => this.siteEntryTypes(),
           load: () => this.getSnapshot(),
           actions: [
-            buildPreviewAction.bind(context, ({ permissions }) => {
-              if (!permissions.allows(siteInfoEntity, "update")) {
-                throw new Error(
-                  "Preview site build requires update permission",
-                );
-              }
-              this.options.requestBuild("preview");
-              return { accepted: true, environment: "preview" };
-            }),
-            buildProductionAction.bind(context, () => {
-              this.options.requestBuild("production");
-              return { accepted: true, environment: "production" };
-            }),
+            buildPreviewAction.bind(context, ({ permissions }) =>
+              requestPreviewBuild(this.options.requestBuild, permissions),
+            ),
+            buildProductionAction.bind(context, () =>
+              requestProductionBuild(this.options.requestBuild),
+            ),
           ],
         }),
     });
