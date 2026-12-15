@@ -13,6 +13,12 @@ const MICRO = 1_000_000;
 const dollars = (micro: number): string =>
   `$${(micro / MICRO).toFixed(micro > 0 && micro < 10_000 ? 3 : 2)}`;
 
+const BUDGET_STATUS: Record<NonNullable<SpendStatus["refusing"]>, string> = {
+  "no-budget": "No budget set",
+  "month-used": "Monthly budget reached",
+  "day-used": "Daily ceiling reached",
+};
+
 const REFUSING: Record<NonNullable<SpendStatus["refusing"]>, string> = {
   "no-budget":
     "No budget is set, so drawing and public Ask are refused. Set a budget to turn them on.",
@@ -101,12 +107,7 @@ export const spendingWorkspace: ReturnType<
         "One budget for every model call the brain makes for others: guests in public Ask, visitors drawing and writing in the Paperstage editor. Your own use is not counted.",
       status: data.refusing
         ? {
-            label:
-              data.refusing === "no-budget"
-                ? "No budget set"
-                : data.refusing === "month-used"
-                  ? "Month used"
-                  : "Today used",
+            label: BUDGET_STATUS[data.refusing],
             tone: "warn",
           }
         : { label: "Within budget", tone: "good" },
@@ -226,11 +227,13 @@ export const spendingWidget: DashboardWidgetDefinition<
   data: spendStatusSchema,
   digest: ({ data }) => ({
     items: [
-      {
-        label: "This month",
-        value: dollars(data.month.chargedMicroUsd),
-        ...(data.refusing ? { tone: "warn" } : {}),
-      },
+      data.refusing
+        ? {
+            label: "Guest AI paused",
+            value: BUDGET_STATUS[data.refusing],
+            tone: "warn",
+          }
+        : { label: "This month", value: dollars(data.month.chargedMicroUsd) },
     ],
     attention: data.refusing ? 1 : 0,
   }),

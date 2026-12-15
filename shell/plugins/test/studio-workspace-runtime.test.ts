@@ -742,6 +742,132 @@ describe("declarative Studio workspace runtime", () => {
     await plugin.shutdown?.();
   });
 
+  it("runs a conditional action unconfirmed without a token, and tells execute when one covered it", async () => {
+    const conditional = defineWorkspaceAction({
+      name: "clear",
+      label: "Clear",
+      permission: "trusted",
+      confirmation: { kind: "prepared", conditional: true },
+      input: z.object({ id: z.string() }),
+      output: z.object({ confirmed: z.boolean() }),
+    });
+    const workspace = defineStudioWorkspace({
+      id: "conditional",
+      label: "Conditional",
+      permission: "trusted",
+      data: z.object({}),
+      actions: [conditional],
+      view: () => ({ blocks: [] }),
+    });
+    const definition = defineServicePlugin(
+      { id: "conditional-studio", config: z.object({}) },
+      {
+        studioWorkspaces: (context) => [
+          workspace.bind(context, {
+            actions: [
+              conditional.bind(
+                context,
+                ({ confirmed }) => ({ confirmed }),
+                ({ input }) => ({
+                  summary: `Clear ${input.id}?`,
+                  revision: "1",
+                }),
+              ),
+            ],
+            load: () => ({}),
+          }),
+        ],
+      },
+    );
+    const shell = createMockShell();
+    const recorded = recordStudioWorkspaces(shell);
+    const plugin = instantiate(definition);
+    await plugin.register(shell);
+    await plugin.finalizeRegistration?.();
+    const act = recorded.registered[0]?.actionHandler;
+    if (!act) throw new Error("Conditional workspace was not registered");
+
+    expect(
+      await act({ actionId: "clear", input: { id: "a" } }, actor("trusted")),
+    ).toEqual({ confirmed: false });
+    const prepared = z
+      .object({ token: z.string() })
+      .parse(
+        await act(
+          { actionId: "clear", input: { id: "a" }, mode: "prepare" },
+          actor("trusted"),
+        ),
+      );
+    expect(
+      await act(
+        {
+          actionId: "clear",
+          input: { id: "a" },
+          confirmationToken: prepared.token,
+        },
+        actor("trusted"),
+      ),
+    ).toEqual({ confirmed: true });
+    expect(
+      act(
+        {
+          actionId: "clear",
+          input: { id: "a" },
+          confirmationToken: prepared.token,
+        },
+        actor("trusted"),
+      ),
+    ).rejects.toThrow("invalid or stale");
+
+    await plugin.shutdown?.();
+  });
+
+  it("keeps a page from workspace_read and workspace_run when its package offers the agent its own tools", async () => {
+    const ownTools = defineStudioWorkspace({
+      id: "own-tools",
+      label: "Page",
+      permission: "trusted",
+      agent: false,
+      data: z.object({}),
+      actions: [],
+      view: () => ({ blocks: [] }),
+    });
+    const shared = defineStudioWorkspace({
+      id: "shared",
+      label: "Page",
+      permission: "trusted",
+      data: z.object({}),
+      actions: [],
+      view: () => ({ blocks: [] }),
+    });
+    const definition = defineServicePlugin(
+      { id: "agent-surface", config: z.object({}) },
+      {
+        studioWorkspaces: (context) => [
+          ownTools.bind(context, { actions: [], load: () => ({}) }),
+          shared.bind(context, { actions: [], load: () => ({}) }),
+        ],
+      },
+    );
+    const shell = createMockShell();
+    const recorded = recordStudioWorkspaces(shell);
+    const plugin = instantiate(definition);
+    await plugin.register(shell);
+    await plugin.finalizeRegistration?.();
+
+    expect(
+      recorded.registered.map((registration) => [
+        registration.id.split(":").at(-1),
+        registration.agent !== undefined,
+      ]),
+    ).toEqual([
+      ["own-tools", false],
+      ["shared", true],
+    ]);
+
+    await plugin.shutdown?.();
+  });
+
   it("registers its workspaces without Studio, at no URL, but not in a worker", async () => {
     let factories = 0;
     const definition = defineServicePlugin(

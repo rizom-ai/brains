@@ -44,6 +44,10 @@ import type {
   AnyReadDefinition,
   BoundRead,
 } from "../operator/read-definition-contract";
+import type {
+  AnyActionDefinition,
+  BoundAction,
+} from "../operator/action-definition-contract";
 import { assertIdentifier } from "../package-definition";
 import type { AnyDeclaredRouteDefinition } from "../interface/route-definition-contract";
 
@@ -705,23 +709,34 @@ export interface ServiceDefinitionBehavior<
       >[])
     | undefined;
   /**
-   * What the package lets its callers read, in its own terms. Each read is
-   * the agent's tool `<package id>_<name>`, run as the caller; a Studio page
-   * may read through the same service.
+   * What the package lets its callers read and do, in its own terms. Each
+   * read is the agent's tool `<package id>_<name>`; its actions together
+   * are the tool `<package id>_act`. Both run as the caller; a Studio page
+   * may read through the same service and offer the same actions.
    */
   readonly operations?:
     | ((
         context: OperatorBindingContext<
           z.output<TConfigSchema>,
           TState,
-          TAccountSettings
+          TAccountSettings,
+          TOwned
         >,
-      ) => readonly BoundRead<
-        AnyReadDefinition,
-        z.output<TConfigSchema>,
-        TState,
-        TAccountSettings
-      >[])
+      ) => readonly (
+        | BoundRead<
+            AnyReadDefinition,
+            z.output<TConfigSchema>,
+            TState,
+            TAccountSettings
+          >
+        | BoundAction<
+            AnyActionDefinition,
+            z.output<TConfigSchema>,
+            TState,
+            TAccountSettings,
+            TOwned
+          >
+      )[])
     | undefined;
 }
 

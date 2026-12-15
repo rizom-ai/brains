@@ -89,9 +89,12 @@ async function installed(
 }
 
 describe("the unified inbox package's registered surface", () => {
-  it("registers the Inbox read as its one tool", async () => {
+  it("registers the Inbox read and its actions as its tools", async () => {
     const { tools } = await installed();
-    expect(tools.map(({ name }) => name)).toEqual(["unified-inbox_list"]);
+    expect(tools.map(({ name }) => name)).toEqual([
+      "unified-inbox_list",
+      "unified-inbox_act",
+    ]);
   });
 
   it("registers the Inbox workspace, its widget, its digest and its way in", async () => {
@@ -198,13 +201,13 @@ describe("the unified inbox package's registered surface", () => {
     ]);
   });
 
-  it("registers its workspace for the agent, but no widget or way in, without the hosts", async () => {
+  it("registers its workspace, but no widget or way in, without the hosts", async () => {
     const { harness, workspaces, widgets, checks } = await installed({
       hosts: false,
     });
     expect(
       workspaces.map(({ id, agent }) => ({ id, agent: agent !== undefined })),
-    ).toEqual([{ id: "unified-inbox:inbox", agent: true }]);
+    ).toEqual([{ id: "unified-inbox:inbox", agent: false }]);
     expect(widgets).toEqual([]);
     expect(checks).toHaveLength(1);
     expect(

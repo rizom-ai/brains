@@ -1,9 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type {
-  PluginCapabilities,
-  StudioWorkspaceActor,
-  ToolContext,
-} from "@brains/plugins";
+import type { PluginCapabilities, ToolContext } from "@brains/plugins";
 import {
   createPluginHarness,
   recordStudioWorkspaces,
@@ -11,17 +7,15 @@ import {
 
 import { createUnifiedInboxPlugin } from "./unified-inbox-plugin";
 
-const admin: StudioWorkspaceActor = {
+const admin: ToolContext = {
   interfaceType: "agent",
-  userId: "admin-user",
   actor: { kind: "user", userId: "admin-user" },
   userPermissionLevel: "admin",
-  visibilityScope: "restricted",
   isAnchor: true,
 };
 
 describe("unified inbox headless reader", () => {
-  it("serves the agent its Inbox workspace without HTTP, Studio, or Dashboard plugins", async () => {
+  it("serves the agent its Inbox tools without HTTP, Studio, or Dashboard plugins", async () => {
     const harness = createPluginHarness({
       logContext: "unified-inbox-headless-test",
     });
@@ -51,6 +45,7 @@ describe("unified inbox headless reader", () => {
     expect(shell.hasPlugin("dashboard")).toBe(false);
     expect(capabilities.tools.map(({ name }) => name)).toEqual([
       "unified-inbox_list",
+      "unified-inbox_act",
     ]);
     expect(plugin.getWebRoutes?.()).toEqual([]);
     expect(shell.getDataSourceRegistry().has("unified-inbox:inbox")).toBe(
@@ -63,13 +58,15 @@ describe("unified inbox headless reader", () => {
 
     const registry = shell.getStudioWorkspaceRegistry();
     expect(registry.workspaceUrlOf("unified-inbox:inbox")).toBeUndefined();
-    const agent = registry.get("unified-inbox:inbox")?.agent;
-    if (!agent) throw new Error("The Inbox has no agent surface");
-    expect(await agent.dataProvider(admin, {})).toMatchObject({
-      snapshot: {
-        total: 1,
-        entries: [{ item: { title: "Attention mail-high" } }],
-      },
+    // The agent reads and acts through its own tools, not the page.
+    expect(registry.get("unified-inbox:inbox")?.agent).toBeUndefined();
+    expect(
+      await capabilities.tools
+        .find(({ name }) => name === "unified-inbox_list")
+        ?.handler({}, admin),
+    ).toMatchObject({
+      success: true,
+      data: { total: 1, items: [{ title: "Attention mail-high" }] },
     });
   });
 });
@@ -191,5 +188,121 @@ describe("the Inbox read", () => {
     const response = JSON.stringify(await tool?.handler({}, caller));
 
     expect(response).not.toContain("Original request text");
+  });
+});
+
+describe("acting on Inbox items", () => {
+  async function install(): Promise<{
+    readonly tools: PluginCapabilities["tools"];
+    readonly acted: string[];
+  }> {
+    const harness = createPluginHarness({
+      logContext: "unified-inbox-act-test",
+    });
+    const open = new Set(["mail-1", "mail-2", "mail-3"]);
+    const acted: string[] = [];
+    harness
+      .getMockShell()
+      .getInboxRegistry()
+      .registerSource("mail-plugin", {
+        sourceId: "mail-items",
+        displayName: "Email Triage",
+        list: async () =>
+          [...open].map((id) => ({
+            id,
+            title: `Mail ${id}`,
+            receivedAt: "2026-08-04T10:00:00.000Z",
+            urgency: "normal" as const,
+            actions: [
+              { id: "archive", label: "Archive", confirm: true },
+              { id: "snooze", label: "Snooze" },
+            ],
+          })),
+        act: async (itemId, actionId, actor) => {
+          acted.push(`${actionId} ${itemId} at ${actor.permissionLevel}`);
+          open.delete(itemId);
+        },
+      });
+    const capabilities = await harness.installPlugin(
+      createUnifiedInboxPlugin(),
+    );
+    await harness.finalizeRegistration();
+    return { tools: capabilities.tools, acted };
+  }
+
+  const caller: ToolContext = {
+    interfaceType: "agent",
+    actor: { kind: "user", userId: "admin-user" },
+    userPermissionLevel: "admin",
+    isAnchor: true,
+  };
+
+  function tool(
+    tools: PluginCapabilities["tools"],
+    name: string,
+  ): PluginCapabilities["tools"][number] {
+    const found = tools.find((entry) => entry.name === name);
+    if (!found) throw new Error(`No ${name}`);
+    return found;
+  }
+
+  it("is the agent's tool unified-inbox_act, for admins only", async () => {
+    const act = tool((await install()).tools, "unified-inbox_act");
+
+    expect(act.visibility).toBe("admin");
+    expect(act.description).toContain("Inbox");
+    expect(act.inputSchemaFor?.("trusted")).toBeUndefined();
+  });
+
+  it("closes two items in one confirmed run, and a read afterwards lists neither", async () => {
+    const { tools, acted } = await install();
+    const act = tool(tools, "unified-inbox_act");
+    const items = [
+      { sourceId: "mail-items", itemId: "mail-1", actionId: "archive" },
+      { sourceId: "mail-items", itemId: "mail-2", actionId: "snooze" },
+    ];
+
+    const asked = await act.handler({ action: "run", items }, caller);
+    expect(asked).toMatchObject({
+      needsConfirmation: true,
+      preview: '1. Archive "Mail mail-1"?\n2. Snooze "Mail mail-2"?',
+    });
+    expect(acted).toEqual([]);
+    if (!("needsConfirmation" in asked)) throw new Error("Not asked");
+    const done = await act.handler(asked.args, caller);
+
+    expect(done).toMatchObject({
+      success: true,
+      data: { done: 2, skipped: 0, failed: 0 },
+    });
+    expect(acted).toEqual([
+      "archive mail-1 at admin",
+      "snooze mail-2 at admin",
+    ]);
+    const listed = JSON.stringify(
+      await tool(tools, "unified-inbox_list").handler({}, caller),
+    );
+    expect(listed).toContain('"itemId":"mail-3"');
+    expect(listed).not.toContain('"itemId":"mail-1"');
+    expect(listed).not.toContain('"itemId":"mail-2"');
+  });
+
+  it("refuses the batch when a source does not offer the action, and runs nothing", async () => {
+    const { tools, acted } = await install();
+
+    const response = await tool(tools, "unified-inbox_act").handler(
+      {
+        action: "run",
+        items: [
+          { sourceId: "mail-items", itemId: "mail-1", actionId: "archive" },
+          { sourceId: "mail-items", itemId: "mail-2", actionId: "delete" },
+        ],
+      },
+      caller,
+    );
+
+    expect(response).toMatchObject({ success: false, code: "not_found" });
+    expect(JSON.stringify(response)).toContain("Item 2");
+    expect(acted).toEqual([]);
   });
 });

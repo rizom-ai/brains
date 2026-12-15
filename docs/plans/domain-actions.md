@@ -203,6 +203,25 @@ so later phases' live checks can read the same record.
 - An eval closes two Inbox items in one confirmed run, and a successful read afterwards
   lists neither.
 
+As built:
+
+- A tool's input must be an object, so `<plugin id>_act` takes `action`, an enum of the
+  action names, and `items`, each in one of those actions' input shapes; the handler
+  parses each item against the named action. A new `Tool.inputSchemaFor(level)` narrows
+  the listed enum to the caller's actions, on the agent route and over MCP, and returns
+  nothing when none remain, so the tool is not offered.
+- The Inbox's action is `run`, with input `{ sourceId, itemId, actionId }`; the agent no
+  longer echoes a capability object. `workspaceActionOf(action, { label, catalog })`
+  makes the page's button from the same action.
+- A `conditional` prepared confirmation no longer reads `capability.confirmation` from
+  the input. A run without a token goes on with `confirmed: false` in its `execute`
+  context, and the Inbox's source refuses an action it confirms.
+- A workspace declares `agent: false` to leave `workspace_read` and `workspace_run`.
+  It goes with them in the last phase.
+- Lifecycle does not move in this phase: the Inbox has none, and the Board's moves with
+  it in Phase 3. An Inbox item's "is this action still offered" check is its `prepare`,
+  which refuses an action its source no longer offers.
+
 ### Phase 3: the Board
 
 `action-board_list` and `action-board_act` cover reading cards and members and the Board's eight

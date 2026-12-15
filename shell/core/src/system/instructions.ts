@@ -45,7 +45,7 @@ export function createSystemInstructions(services: SystemServices): string {
     "",
     "## Workspaces",
     "",
-    "Work that moves along in a Studio workspace, such as Inbox items, board cards and opportunities, is done through that workspace's own actions: find them with workspace_read, then use workspace_run. A type the system tools refuse to write is written there.",
+    "Work that moves along, such as Inbox items, board cards and opportunities, is done through its plugin's own actions: its <plugin>_act tool where it has one, such as unified-inbox_act; otherwise the Studio workspace's actions, found with workspace_read and run with workspace_run. A type the system tools refuse to write is written there.",
     "",
     "Entity types — select `entityType` by what the type is for:",
     ...typeDescriptions,

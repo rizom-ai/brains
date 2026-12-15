@@ -4,6 +4,7 @@ export { InboxOperatorService } from "./operator-service";
 export { createUnifiedInboxDigest, registerUnifiedInboxDigest } from "./digest";
 export { inboxWidget, loadInboxWidget } from "./dashboard-widget";
 export {
+  inboxItemAction,
   inboxWorkspace,
   loadInboxWorkspace,
   prepareInboxAction,

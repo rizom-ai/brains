@@ -88,7 +88,12 @@ import type {
   OperatorCallScope,
   OperatorRunAs,
 } from "../operator/operator-context-runtime";
-import { createOperatorContext } from "../operator/operator-context-runtime";
+import {
+  accessWithin,
+  createOperatorContext,
+} from "../operator/operator-context-runtime";
+import { createPreparedConfirmationStore } from "../operator/prepared-confirmation-store";
+import { createActTool, type ActionRunContext } from "./action-tool";
 import type { OperatorCaller } from "../operator/operator-context-contract";
 import {
   getReadLoader,
@@ -357,6 +362,8 @@ class DeclarativeServicePlugin<
   private readonly registeringHandlers: Array<() => Promise<void>> = [];
   private routes: WebRouteDefinition[] = [];
   private readonly operatorAbortController = new AbortController();
+  /** What callers confirmed of the package's actions, until it shuts down. */
+  private readonly actionConfirmations = createPreparedConfirmationStore();
   private readonly registeredStudioWorkspaceIds: string[] = [];
   /** Where Studio serves each workspace this package registered. */
   private readonly workspaceUrls = new Map<ReturnToWorkspace, string>();
@@ -714,15 +721,33 @@ class DeclarativeServicePlugin<
         this.withRuntime({ config: this.config, state }),
       ) ?? []
     ).map((tool) => this.toolAsWritten(tool));
-    const reads = (
+    const operations =
       this.definition.operations?.(
         this.withRuntime({
           config: this.config,
           state,
           accountSettings: this.definition.accountSettings,
         }),
-      ) ?? []
-    ).map((binding) => this.readTool(binding));
+      ) ?? [];
+    const reads = operations
+      .filter((binding) => binding.kind === "rizom-read-binding")
+      .map((binding) => this.readTool(binding));
+    const actTool = createActTool({
+      publicId: this.publicId,
+      bindings: operations.filter(
+        (binding) => binding.kind === "rizom-action-binding",
+      ),
+      confirmations: this.actionConfirmations,
+      shutdownSignal: this.operatorAbortController.signal,
+      contextFor: (toolContext, signal) =>
+        this.actionContext(toolContext, signal),
+      runAs: (toolContext, work) =>
+        this.toolContext.run(toolContext, () =>
+          this.calls.run(this.toolCall(toolContext), work),
+        ),
+      logger: this.logger,
+    });
+    if (actTool) reads.push(actTool);
     const names = new Set<string>();
     for (const { name } of [...declared, ...asWritten, ...reads]) {
       if (names.has(name)) {
@@ -764,6 +789,7 @@ class DeclarativeServicePlugin<
     this.operatorAbortController.abort(
       new Error(`Service "${this.publicId}" is shutting down`),
     );
+    this.actionConfirmations.clear();
     await this.rollbackDashboardWidgets(
       this.registeredDashboardWidgetIds.splice(0),
     );
@@ -2005,6 +2031,36 @@ class DeclarativeServicePlugin<
           return { success: false, error: failure.message, code: failure.code };
         }
       },
+    };
+  }
+
+  /** The caller's operator context for an action, its writes ended by `signal`. */
+  private async actionContext(
+    toolContext: ToolContext,
+    signal: AbortSignal,
+  ): Promise<
+    ActionRunContext<
+      z.output<TConfigSchema>,
+      TState,
+      TAccountSettings,
+      TEntities[number]
+    >
+  > {
+    const base = await createOperatorContext({
+      config: this.config,
+      state: this.requireState(),
+      ...(this.accountSettingsRegistration
+        ? { accountSettingsRegistration: this.accountSettingsRegistration }
+        : {}),
+      provider: { caller: readCaller(toolContext), signal },
+      context: this.getContext(),
+      entities: this.entityAccess(),
+      accountSettings: this.accountSettingsWriter(),
+    });
+    return {
+      ...base,
+      entities: accessWithin(this.entityAccess(), signal),
+      accountSettings: this.accountSettingsWriter(),
     };
   }
 

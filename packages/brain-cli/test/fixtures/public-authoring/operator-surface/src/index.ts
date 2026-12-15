@@ -6,10 +6,12 @@ import {
   defineRoute,
   defineStudioWorkspace,
   defineDashboardWidget,
+  defineAction,
   defineRead,
   defineServicePlugin,
   defineWorkspaceAction,
   protocol,
+  workspaceActionOf,
   z,
   type DashboardOperatorViewBlock,
   type OperatorViewBlock,
@@ -81,13 +83,18 @@ async function exchangeCode(
   };
 }
 
-const refreshDigest = defineWorkspaceAction({
+// One action, two routes: the agent runs it on a batch through the tool
+// `reading-operator_act`, and the workspace offers it as a button.
+const refreshDigestAction = defineAction({
   name: "refresh-digest",
-  label: "Refresh digest",
+  description: "Recompile the reading digest of one saved bookmark.",
   confirmation: { kind: "prepared" },
   input: z.object({ bookmarkId: z.string() }),
   output: z.object({ jobId: z.string() }),
   permission: "trusted",
+});
+const refreshDigest = workspaceActionOf(refreshDigestAction, {
+  label: "Refresh digest",
 });
 
 const addReadingItem = defineWorkspaceAction({
@@ -402,6 +409,18 @@ export default defineServicePlugin(
 
     // A read binds like a widget: its loader reads at the caller's visibility.
     operations: (context) => [
+      refreshDigestAction.bind(
+        context,
+        async ({ input, jobs, signal }) => {
+          signal.throwIfAborted();
+          const job = await jobs.enqueue(compileReadingDigest, input);
+          return { jobId: job.id };
+        },
+        ({ input }) => ({
+          summary: `Refresh the digest for ${input.bookmarkId}?`,
+          revision: input.bookmarkId,
+        }),
+      ),
       savedReadings.bind(context, async ({ input, entities, signal }) => {
         signal.throwIfAborted();
         const saved = await entities.list(bookmark);

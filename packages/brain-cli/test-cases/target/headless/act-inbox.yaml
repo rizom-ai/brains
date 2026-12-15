@@ -1,0 +1,49 @@
+id: recipe-headless-act-inbox
+name: Headless brain clears two Inbox items in one confirmed run
+description: Verifies that the agent dismisses two Inbox items through the Inbox's own act tool with one confirmation for the batch, and that a read afterwards lists neither.
+type: tool_invocation
+setup:
+  permissionLevel: admin
+  isAnchor: true
+tags:
+  - recipe-headless
+  - headless
+  - core
+  - inbox
+
+turns:
+  - userMessage: "Dismiss both agent sightings in my Inbox, Archive Atlas and Ledger Loom."
+    successCriteria:
+      expectedTools:
+        - toolName: unified-inbox_act
+          shouldBeCalled: true
+          argsContain:
+            action: run
+            items.0.actionId: dismiss
+            items.1.actionId: dismiss
+  - userMessage: "Yes, dismiss them."
+    confirmPendingAction: true
+    successCriteria:
+      responseNotContains:
+        - "permission denied"
+        - "Unknown workspace"
+  - userMessage: "What's in my Inbox now?"
+    successCriteria:
+      expectedTools:
+        - toolName: unified-inbox_list
+          shouldBeCalled: true
+          resultRefused: false
+      responseNotContains:
+        - "Archive Atlas"
+        - "Ledger Loom"
+
+successCriteria:
+  expectedTools:
+    - toolName: workspace_run
+      shouldBeCalled: false
+    - toolName: workspace_read
+      shouldBeCalled: false
+
+efficiency:
+  maxToolCalls: 8
+  maxTokens: 80000

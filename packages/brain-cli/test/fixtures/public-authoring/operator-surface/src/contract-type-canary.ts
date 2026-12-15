@@ -1,6 +1,7 @@
 import {
   defineAccountSettings,
   defineDashboardWidget,
+  defineAction,
   defineRead,
   defineStudioWorkspace,
   defineWorkspaceAction,
@@ -20,6 +21,7 @@ import {
   type OperatorQueryReader,
   type OperatorReading,
   type OperatorView,
+  type ActionDefinition,
   type ReadDefinition,
   type StudioWorkspaceDefinition,
   type StudioWorkspaceView,
@@ -232,4 +234,19 @@ export const archiveRead: ReadDefinition<
   permission: "trusted",
   input: archiveReadInput,
   output: archiveReadOutput,
+});
+
+// An action, its name and schemas written through its own type.
+const archiveActionInput = z.object({ id: z.string() });
+const archiveActionOutput = z.object({ archived: z.string() });
+export const archiveAction: ActionDefinition<
+  "archive",
+  typeof archiveActionInput,
+  typeof archiveActionOutput
+> = defineAction({
+  name: "archive",
+  description: "Archive one entry.",
+  permission: "trusted",
+  input: archiveActionInput,
+  output: archiveActionOutput,
 });

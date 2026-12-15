@@ -492,6 +492,13 @@ caller, reads only, and answers the read's `output` schema. A Studio page's
 `load` may call the same service code, so the agent and the page agree, but
 the agent never reads the page.
 
+Its actions are declared with `defineAction()` and bound in the same slot. The
+agent is offered them together as the tool `<package id>_act`, one action on
+up to 50 items with one confirmation for the batch, and only the actions its
+caller's permission allows. Each item runs as the caller, prepared again
+before it runs, and one that fails does not stop the rest. A Studio page
+offers the same action through `workspaceActionOf()`.
+
 Widgets and workspaces do not reference or discover each other. A missing
 optional host is a true no-op, and execution-only workers do not bind operator
 callbacks. See the checked [operator fixture](../packages/brain-cli/test/fixtures/public-authoring/operator-surface/src/index.ts)

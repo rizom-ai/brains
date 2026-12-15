@@ -34,6 +34,8 @@ export interface PreparedConfirmationStore {
     token: string | undefined,
     claim: PreparedConfirmationClaim,
   ): RedeemedPreparedConfirmation | undefined;
+  /** Forget every confirmation, as when its plugin shuts down. */
+  clear(): void;
 }
 
 interface PreparedConfirmationRecord {
@@ -109,6 +111,9 @@ export function createPreparedConfirmationStore(
         return undefined;
       }
       return { revision: record.revision };
+    },
+    clear(): void {
+      records.clear();
     },
   };
 }

@@ -64,11 +64,15 @@ function matches(title: string, query: string): boolean {
   return title.toLowerCase().includes(query.toLowerCase());
 }
 
-/**
- * The palette for one query: asking about what is open, then what can be
- * done (start an entry, ask the brain, switch light and dark), then the
- * pages and entries Studio found. A section with nothing in it is left out.
- */
+/** Keep the server's ordering within equally good title matches. */
+function titleRank(title: string, query: string): number {
+  const text = title.toLowerCase();
+  if (text === query) return 0;
+  if (text.startsWith(query)) return 1;
+  return text.includes(query) ? 2 : 3;
+}
+
+/** Recent work and shortcuts at rest; when searching, lead with the best match. */
 export function paletteSections(input: {
   query: string;
   types: readonly PaletteType[];
@@ -150,22 +154,11 @@ export function paletteSections(input: {
     command: { kind: "climate" },
   };
   const actions: PaletteItem[] = query
-    ? [
-        ...[...startedCreates, climate].filter(
-          (item) =>
-            matches(item.title, query) ||
-            (item.sub !== undefined && matches(item.sub, query)),
-        ),
-        ...(input.hasChat
-          ? [
-              {
-                id: "ask-brain",
-                title: `Ask your brain “${query}”`,
-                command: { kind: "ask-brain" as const, question: query },
-              },
-            ]
-          : []),
-      ]
+    ? [...startedCreates, climate].filter(
+        (item) =>
+          matches(item.title, query) ||
+          (item.sub !== undefined && matches(item.sub, query)),
+      )
     : [...creates.slice(0, IDLE_ACTIONS - 1), climate];
   const remote: PaletteSection[] = (input.remote?.groups ?? []).map(
     (group) => ({
@@ -186,7 +179,7 @@ export function paletteSections(input: {
     .filter((section) => section.id === "actions")
     .flatMap((section) => section.items);
   const allActions = [...actions, ...pageActions];
-  return [
+  const sections = [
     { id: "recent", label: "Recent", items: recent },
     ...(forOpen.length > 0 && input.openEntry
       ? [
@@ -202,6 +195,37 @@ export function paletteSections(input: {
       : []),
     ...remote.filter((section) => section.id !== "actions"),
   ].filter((section) => section.items.length > 0);
+  if (!query) return sections;
+
+  const needle = query.toLowerCase();
+  const rank = (item: PaletteItem): number =>
+    item.sub?.toLowerCase() === needle ? 0 : titleRank(item.title, needle);
+  // Prefer opening over acting on a tie. Keep the order of each type's
+  // starters and the server's ordering of equally relevant search hits.
+  const destination = (section: PaletteSection): boolean =>
+    section.id === "pages" || section.id === "entries";
+  for (const section of sections) {
+    if (destination(section)) section.items.sort((a, b) => rank(a) - rank(b));
+  }
+  sections.sort(
+    (a, b) =>
+      Math.min(...a.items.map(rank)) - Math.min(...b.items.map(rank)) ||
+      Number(destination(b)) - Number(destination(a)),
+  );
+  if (input.hasChat) {
+    sections.push({
+      id: "chat",
+      label: "Chat",
+      items: [
+        {
+          id: "ask-brain",
+          title: `Ask your brain “${query}”`,
+          command: { kind: "ask-brain", question: query },
+        },
+      ],
+    });
+  }
+  return sections;
 }
 
 /** The next item to highlight, wrapping at either end; -1 when none. */

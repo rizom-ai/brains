@@ -1,4 +1,5 @@
 import type { StudioArea } from "./studio-areas";
+import { LEAF_AREAS } from "./studio-navigation-model";
 
 /** One page a section holds, as the phone lists it. */
 export interface PhoneTabOption {
@@ -20,8 +21,9 @@ export interface PhoneTabGroup {
 export interface PhoneTab {
   area: StudioArea;
   label: string;
-  /** Where tapping the tab goes: the section's first page. */
+  /** Direct destination when the tab doesn't open a list. */
   main: PhoneTabOption;
+  opensSheet: boolean;
   options: readonly PhoneTabOption[];
   /** The page open now is in this section. */
   active: boolean;
@@ -30,9 +32,8 @@ export interface PhoneTab {
 }
 
 /**
- * The phone's tab bar: one tab per section that holds anything, opening its
- * first page, marked when the open page is in it, and lit when anything in
- * it needs you.
+ * Browse Library, Publish and Brain in place, like the sidebar. Home and
+ * Chat have their own landing pages; tap again for their other destinations.
  */
 export function phoneTabs(
   groups: readonly PhoneTabGroup[],
@@ -41,13 +42,17 @@ export function phoneTabs(
   return groups.flatMap((group) => {
     const [main] = group.options;
     if (!main) return [];
+    const active = group.options.some((option) => option.value === activeValue);
     return [
       {
         area: group.area,
         label: group.label,
         main,
         options: group.options,
-        active: group.options.some((option) => option.value === activeValue),
+        active,
+        opensSheet:
+          group.options.length > 1 &&
+          (active || LEAF_AREAS.includes(group.area)),
         attention: group.options.reduce(
           (sum, option) => sum + (option.attention ?? 0),
           0,

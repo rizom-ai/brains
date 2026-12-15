@@ -97,6 +97,12 @@ describe("the palette's sections", () => {
             title: "New note",
             command: { kind: "create", entityType: "note" },
           },
+        ],
+      },
+      {
+        id: "chat",
+        label: "Chat",
+        items: [
           {
             id: "ask-brain",
             title: "Ask your brain “note”",
@@ -105,6 +111,76 @@ describe("the palette's sections", () => {
         ],
       },
     ]);
+  });
+
+  it("prefers matching destinations to creating content or starting Chat", () => {
+    const results = (query: string): string[] =>
+      paletteSections({
+        query,
+        types,
+        hasChat: true,
+        openEntry: null,
+        remote: {
+          groups: [
+            {
+              id: "pages",
+              label: "Pages",
+              items: [
+                { id: "refined", title: "Refined notes", href: "/refined" },
+                { id: "notes", title: "Notes", href: "/notes" },
+              ],
+            },
+            {
+              id: "entries",
+              label: "Entries",
+              items: [{ id: "entry", title: "Note", href: "/notes/one" }],
+            },
+          ],
+        },
+      }).flatMap((section) => section.items.map((item) => item.id));
+    expect(results(" NOTES ")).toEqual([
+      "pages:notes",
+      "pages:refined",
+      "entries:entry",
+      "ask-brain",
+    ]);
+    expect(results("note")).toEqual([
+      "entries:entry",
+      "pages:notes",
+      "pages:refined",
+      "create:note",
+      "ask-brain",
+    ]);
+    expect(results("new note")[0]).toBe("create:note");
+  });
+
+  it("ranks an exact provider alias above incidental title matches", () => {
+    const sections = paletteSections({
+      query: "ai",
+      types: [],
+      hasChat: true,
+      openEntry: null,
+      remote: {
+        groups: [
+          {
+            id: "pages",
+            label: "Pages",
+            items: [
+              {
+                id: "character",
+                title: "Brain characters",
+                href: "/character",
+              },
+              { id: "models", title: "Models", sub: "AI", href: "/models" },
+            ],
+          },
+        ],
+      },
+    });
+    expect(sections[0]?.items[0]?.command).toEqual({
+      kind: "open",
+      href: "/models",
+    });
   });
 
   it("offers a type's starters beside its empty entry, as the Library's New does", () => {

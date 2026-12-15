@@ -87,7 +87,7 @@ export const REDRAW_SCRIPT: string = `
       .then((response) => (response.ok ? response.json() : { pieces: {} }))
       .then(({ pieces }) => {
         Object.assign(families, pieces);
-        if (Object.keys(pieces).length > 0) play();
+        if (Object.keys(pieces).length > 0) refreshPreview();
         else showRedraw();
       })
       .catch(() => ids.forEach((id) => asked.delete(id)));
@@ -116,7 +116,7 @@ export const REDRAW_SCRIPT: string = `
   };
   const drawingArrived = (family, from, url) => {
     if (families[from]) families[from].drawings[family] = url;
-    play();
+    refreshPreview();
   };
   // Asks while the job is alive (WAIT_LOGIC): a queue of visitors' drawings
   // can keep a redraw waiting for its turn for minutes.
