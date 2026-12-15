@@ -71,7 +71,7 @@ describe("the social media package's registered surface", () => {
     });
     const adapter = registry.getAdapter("social-post");
     expect(adapter.purpose).toBe(
-      "A short post drafted for social media such as LinkedIn or X.",
+      "A short post drafted for social media such as LinkedIn or Bluesky.",
     );
     expect(adapter.supportsCoverImage).toBe(true);
     expect(adapter.buildStub).toBeDefined();
@@ -87,6 +87,7 @@ describe("the social media package's registered surface", () => {
         .map(([name, template]) => [name, template.dataSourceId ?? null])
         .sort(),
     ).toEqual([
+      ["social-media:bluesky", "shell:ai-content"],
       ["social-media:linkedin", "shell:ai-content"],
       ["social-media:social-post-detail", "social-media:posts"],
       ["social-media:social-post-list", "social-media:posts"],
@@ -124,10 +125,13 @@ describe("the social media package's registered surface", () => {
     ]);
   });
 
-  it("publishes through LinkedIn only when it has an access token", async () => {
+  it("publishes through one provider once any platform is configured", async () => {
     expect(await registeredProviders({})).toEqual([]);
     const registered = await registeredProviders({
-      linkedin: { accessToken: "test-token" },
+      platforms: {
+        linkedin: { accessToken: "test-token" },
+        bluesky: { identifier: "ada.bsky.social", appPassword: "app" },
+      },
     });
     expect(
       registered.map(({ entityType, provider, config }) => ({
@@ -138,7 +142,7 @@ describe("the social media package's registered surface", () => {
     ).toEqual([
       {
         entityType: "social-post",
-        provider: "linkedin",
+        provider: "social-media",
         resultIdField: "platformPostId",
       },
     ]);

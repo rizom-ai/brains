@@ -4,6 +4,7 @@ import type {
 } from "@brains/sdk/entities";
 import { entityRuntime } from "@brains/sdk/internal/entity-runtime";
 import { z } from "@brains/utils/zod";
+import { defaultPlatform, platformSchema, socialPlatform } from "../platforms";
 import type { socialPostMetadataSchema } from "../schemas/social-post";
 
 type SocialPostDefinition = EntityDefinition<
@@ -14,14 +15,14 @@ type SocialPostDefinition = EntityDefinition<
 const generationInputSchema = z.object({
   prompt: z.string().optional(),
   content: z.string().optional(),
-  platform: z.enum(["linkedin"]).default("linkedin"),
+  platform: platformSchema.default(defaultPlatform),
 });
 
 const createInputSchema = z.object({
   prompt: z.string().optional(),
   content: z.string().optional(),
   title: z.string().optional(),
-  platform: z.enum(["linkedin"]).optional(),
+  platform: platformSchema.optional(),
 });
 
 interface ProgressStep {
@@ -40,12 +41,13 @@ export function socialPostEvals(
     // Eval: test AI text generation only (fast, no entity persistence)
     generation: async (input, { ai }): Promise<{ content: string }> => {
       const parsed = generationInputSchema.parse(input);
+      const { label } = socialPlatform(parsed.platform);
       return ai.generate(
         {
           template: parsed.platform,
           prompt: parsed.content
-            ? `Write a LinkedIn post to share this content:\n\n${parsed.content}`
-            : (parsed.prompt ?? "Write a LinkedIn post"),
+            ? `Write a ${label} post to share this content:\n\n${parsed.content}`
+            : (parsed.prompt ?? `Write a ${label} post`),
           representedIdentity: "anchor",
           voice: true,
         },
