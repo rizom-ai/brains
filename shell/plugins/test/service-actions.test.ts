@@ -332,7 +332,9 @@ describe("a package's actions", () => {
   it("refuses a confirmation after five minutes", async () => {
     const { capabilities, tides } = await install();
     const tool = actTool(capabilities);
+    // The five minutes start at issuance, after asynchronous preparation.
     const asked = Date.now();
+    setSystemTime(new Date(asked));
     const replay = replayOf(
       await tool.handler({ action: "close", items: [{ id: "t1" }] }, trusted),
     );
