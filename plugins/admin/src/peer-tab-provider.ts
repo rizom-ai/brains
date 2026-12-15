@@ -1,12 +1,19 @@
 import type {
+  AuthBackend,
   ServiceRuntime,
   RuntimeStudioOperatorBlock,
   RuntimeStudioOperatorRegionBlock,
 } from "@brains/sdk/internal/service-runtime";
 import {
+  defineAction,
+  defineRead,
   defineStudioWorkspace,
   defineWorkspaceAction,
+  workspaceActionOf,
+  type ActionDefinition,
+  type OperatorCaller,
   type OperatorViewBlock,
+  type ReadDefinition,
 } from "@brains/sdk/services";
 import { capitalize } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
@@ -27,9 +34,16 @@ import {
   mutationContext,
   requireAuthBackend,
   type AdminWorkspaceSource,
+  type PreparedConfirmation,
+  type StatusResultSchema,
+  type Strict,
 } from "./workspace-format";
 
-const peersQuerySchema = z.strictObject({
+type PeersQuerySchema = Strict<{
+  peerId: z.ZodOptional<z.ZodString>;
+  displayName: z.ZodOptional<z.ZodString>;
+}>;
+const peersQuerySchema: PeersQuerySchema = z.strictObject({
   peerId: z.string().trim().max(2_000).optional(),
   displayName: z.string().trim().max(200).optional(),
 });
@@ -42,7 +56,8 @@ const inviteInputSchema = z.strictObject({
   deliveryLabel: z.string().trim().min(1).max(200).optional(),
   deliveryMode: z.enum(["automatic", "manual"]),
 });
-const linkInputSchema = z.strictObject({
+type LinkInputSchema = Strict<{ peerId: z.ZodString; userId: z.ZodString }>;
+const linkInputSchema: LinkInputSchema = z.strictObject({
   peerId: z.string().trim().min(1).max(2_000),
   userId: z.string().min(1),
 });
@@ -60,16 +75,43 @@ const invitePeer = defineWorkspaceAction({
   input: inviteInputSchema,
   output: setupResultSchema,
 });
-const linkPeer = defineWorkspaceAction({
+export const linkExternalPeer: ActionDefinition<
+  "link-external-peer",
+  LinkInputSchema,
+  StatusResultSchema
+> = defineAction({
   name: "link-external-peer",
-  label: "Link an existing person",
+  description:
+    "Link an external brain peer to an existing local person; local access does not change. Takes { peerId, userId }, the person as admin_people lists them. The admin is asked to confirm.",
   permission: "admin",
   confirmation: { kind: "prepared" },
   input: linkInputSchema,
   output: statusResultSchema,
 });
+const linkPeer = workspaceActionOf(linkExternalPeer, {
+  label: "Link an existing person",
+});
 
-const peersDataSchema = z.strictObject({
+type PeersDataSchema = Strict<{
+  query: PeersQuerySchema;
+  peers: z.ZodArray<
+    Strict<{
+      peerId: z.ZodString;
+      displayName: z.ZodString;
+      role: z.ZodEnum<{ admin: "admin"; trusted: "trusted"; public: "public" }>;
+      verificationStatus: z.ZodEnum<{
+        unverified: "unverified";
+        verified: "verified";
+      }>;
+      createdAt: z.ZodNumber;
+    }>
+  >;
+  people: z.ZodArray<Strict<{ userId: z.ZodString; displayName: z.ZodString }>>;
+  channels: z.ZodArray<typeof invitationChannelSchema>;
+}>;
+export type PeersData = z.output<PeersDataSchema>;
+
+const peersDataSchema: PeersDataSchema = z.strictObject({
   query: peersQuerySchema,
   peers: z.array(
     z.strictObject({
@@ -85,6 +127,19 @@ const peersDataSchema = z.strictObject({
   ),
   channels: z.array(invitationChannelSchema),
 });
+
+type EmptySchema = Strict<Record<never, never>>;
+
+/** The external brain peers linked to local people. */
+export const peersRead: ReadDefinition<"peers", EmptySchema, PeersDataSchema> =
+  defineRead({
+    name: "peers",
+    description:
+      "Read the external brain peers linked to local people: each peer's id, the person, their role, whether the link is verified and when it was made; plus the people a peer can be linked to. Link and unlink them with admin_act.",
+    permission: "admin",
+    input: z.strictObject({}),
+    output: peersDataSchema,
+  });
 
 type PeerAction = typeof invitePeer | typeof linkPeer;
 type PeerBlock = OperatorViewBlock<PeerAction>;
@@ -137,6 +192,8 @@ const setupResultPresentation = setupResultPresentationFor(
 const peerTabProvider = defineStudioWorkspace({
   id: "peers",
   label: "Peers",
+  // The agent reads and acts through admin_peers and admin_act.
+  agent: false,
   priority: 12,
   permission: "admin",
   query: peersQuerySchema,
@@ -278,8 +335,74 @@ const peerTabProvider = defineStudioWorkspace({
   },
 });
 
+type StatusResult = z.output<StatusResultSchema>;
+
+/** What the Peers tab and the agent's admin tools run, one place for both. */
+export interface PeerHandlers {
+  read(query: z.output<PeersQuerySchema>): Promise<PeersData>;
+  link(
+    caller: OperatorCaller | null,
+    input: z.output<LinkInputSchema>,
+  ): Promise<StatusResult>;
+  prepareLink(input: z.output<LinkInputSchema>): Promise<PreparedConfirmation>;
+}
+
+export function createPeerHandlers(
+  runtime: Pick<ServiceRuntime, "auth">,
+): PeerHandlers {
+  const auth = (): AuthBackend => requireAuthBackend(runtime);
+  return {
+    read: async (normalized): Promise<PeersData> => {
+      const [users, channels] = await Promise.all([
+        auth().listAdminUsers(),
+        auth().listInvitationChannels(),
+      ]);
+      const people = users.filter((user) => user.status !== "invited");
+      return {
+        query: normalized,
+        peers: users.flatMap((user) =>
+          user.externalPeers.map((peer) => ({
+            peerId: peer.peerId,
+            displayName: user.displayName,
+            role: user.role,
+            verificationStatus: peer.verificationStatus,
+            createdAt: peer.createdAt,
+          })),
+        ),
+        people: adminUserOptions(people),
+        channels: channels
+          .filter((channel) => channel.deliveryModes.length > 0)
+          .map((channel) => ({
+            type: channel.type,
+            displayName: channel.displayName,
+            subjectLabel: channel.subjectLabel,
+            deliveryModes: channel.deliveryModes,
+          })),
+      };
+    },
+    link: async (caller, input): Promise<StatusResult> => {
+      await auth().linkExternalPeer(
+        { peerId: input.peerId, userId: input.userId },
+        mutationContext(caller),
+      );
+      return { status: "External peer linked to the local person." };
+    },
+    prepareLink: async (input): Promise<PreparedConfirmation> => {
+      const users = await auth().listAdminUsers();
+      const displayName =
+        users.find((user) => user.userId === input.userId)?.displayName ??
+        "person";
+      return {
+        summary: `Link ${input.peerId} to ${displayName}? Local access does not change.`,
+        revision: `${input.peerId}:${input.userId}`,
+      };
+    },
+  };
+}
+
 export function createPeerTabSource(
   runtime: ServiceRuntime,
+  handlers: PeerHandlers = createPeerHandlers(runtime),
 ): AdminWorkspaceSource {
   const authService = requireAuthBackend(runtime);
   const registration = runtime.studio.source({
@@ -311,57 +434,16 @@ export function createPeerTabSource(
           };
         },
       );
-      const link = linkPeer.bind(
-        bindingContext,
-        async ({ input, caller }) => {
-          await authService.linkExternalPeer(
-            { peerId: input.peerId, userId: input.userId },
-            mutationContext(caller),
-          );
-          return { status: "External peer linked to the local person." };
-        },
-        async ({ input }) => {
-          const users = await authService.listAdminUsers();
-          const displayName =
-            users.find((user) => user.userId === input.userId)?.displayName ??
-            "person";
-          return {
-            summary: `Link ${input.peerId} to ${displayName}? Local access does not change.`,
-            revision: `${input.peerId}:${input.userId}`,
-          };
-        },
-      );
       return peerTabProvider.bind(bindingContext, {
-        actions: [invite, link],
-        load: async ({ query }) => {
-          const normalized = query.get(peersQuerySchema);
-          const [users, channels] = await Promise.all([
-            authService.listAdminUsers(),
-            authService.listInvitationChannels(),
-          ]);
-          const people = users.filter((user) => user.status !== "invited");
-          return {
-            query: normalized,
-            peers: users.flatMap((user) =>
-              user.externalPeers.map((peer) => ({
-                peerId: peer.peerId,
-                displayName: user.displayName,
-                role: user.role,
-                verificationStatus: peer.verificationStatus,
-                createdAt: peer.createdAt,
-              })),
-            ),
-            people: adminUserOptions(people),
-            channels: channels
-              .filter((channel) => channel.deliveryModes.length > 0)
-              .map((channel) => ({
-                type: channel.type,
-                displayName: channel.displayName,
-                subjectLabel: channel.subjectLabel,
-                deliveryModes: channel.deliveryModes,
-              })),
-          };
-        },
+        actions: [
+          invite,
+          linkPeer.bind(
+            bindingContext,
+            ({ input, caller }) => handlers.link(caller, input),
+            ({ input }) => handlers.prepareLink(input),
+          ),
+        ],
+        load: ({ query }) => handlers.read(query.get(peersQuerySchema)),
       });
     },
   });

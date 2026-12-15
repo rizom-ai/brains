@@ -14,15 +14,21 @@ import { z } from "@brains/utils/zod";
 import { createAuditTabSource } from "./audit-workspace";
 import {
   composeInvitationTabSections,
+  createInvitationHandlers,
   createInvitationsTabSource,
+  type InvitationHandlers,
 } from "./invitations-workspace";
 import {
+  createPeerHandlers,
   createPeerTabSource,
   selectPeerTabSections,
+  type PeerHandlers,
 } from "./peer-tab-provider";
 import {
   composePeopleTabSections,
+  createPeopleHandlers,
   createPeopleTabSource,
+  type PeopleHandlers,
 } from "./people-workspace";
 import {
   requireAuthBackend,
@@ -122,87 +128,6 @@ async function runChildAction(
   return child.actionHandler(request, actor, signal);
 }
 
-/** A tab source's data for the brain's agent; none when it offers none. */
-async function agentChild(
-  child: ChildRegistration,
-  actor: StudioWorkspaceActor,
-  query: Record<string, string | number | undefined>,
-  signal: AbortSignal | undefined,
-): Promise<unknown> {
-  return child.agent?.dataProvider(actor, definedFields(query), signal);
-}
-
-/**
- * Administration for the brain's agent, tab by tab as Studio shows it: the
- * selected tab's sources read as each offers itself to the agent, and every
- * tab's actions, which run through the tab that declares them.
- */
-function administrationAgentSurface(children: {
-  readonly people: ChildRegistration;
-  readonly invitations: ChildRegistration;
-  readonly peers: ChildRegistration;
-  readonly audit: ChildRegistration;
-}): NonNullable<ChildRegistration["agent"]> {
-  const { $schema: _dialect, ...querySchema } = z.toJSONSchema(
-    administrationQuerySchema,
-    { io: "input", unrepresentable: "any" },
-  );
-  return {
-    querySchema,
-    actions: Object.values(children).flatMap(
-      (child) => child.agent?.actions ?? [],
-    ),
-    dataProvider: async (actor, rawQuery, signal): Promise<unknown> => {
-      const query = administrationQuerySchema.parse(rawQuery ?? {});
-      const peers = { peerId: query.peerId, displayName: query.displayName };
-      if (query.tab === "people") {
-        return {
-          tab: "people",
-          people: await agentChild(
-            children.people,
-            actor,
-            { selected: query.selected },
-            signal,
-          ),
-          peers: await agentChild(children.peers, actor, peers, signal),
-        };
-      }
-      if (query.tab === "invitations") {
-        return {
-          tab: "invitations",
-          invitations: await agentChild(
-            children.invitations,
-            actor,
-            {
-              state: query.state,
-              selected: query.selected,
-              offset: query.offset,
-              limit: query.limit,
-            },
-            signal,
-          ),
-          peers: await agentChild(children.peers, actor, peers, signal),
-        };
-      }
-      return {
-        tab: "audit",
-        audit: await agentChild(
-          children.audit,
-          actor,
-          {
-            actorUserId: query.actorUserId,
-            action: query.action,
-            selected: query.selected,
-            offset: query.offset,
-            limit: query.limit,
-          },
-          signal,
-        ),
-      };
-    },
-  };
-}
-
 function actionRoutes(
   sources: readonly AdminWorkspaceSource[],
 ): ReadonlyMap<string, ChildRegistration> {
@@ -275,13 +200,34 @@ function administrationAttentionItems(counts: {
   ];
 }
 
+/** What Administration and the agent's admin tools run, one place for both. */
+export interface AdminHandlers {
+  readonly people: PeopleHandlers;
+  readonly invitations: InvitationHandlers;
+  readonly peers: PeerHandlers;
+}
+
+export function createAdminHandlers(
+  runtime: Pick<ServiceRuntime, "auth">,
+): AdminHandlers {
+  return {
+    people: createPeopleHandlers(runtime),
+    invitations: createInvitationHandlers(runtime),
+    peers: createPeerHandlers(runtime),
+  };
+}
+
 export async function registerAdministrationWorkspace(
   runtime: ServiceRuntime,
+  handlers: AdminHandlers = createAdminHandlers(runtime),
 ): Promise<string | undefined> {
   if (!runtime.studio.isAvailable()) return undefined;
-  const peopleSource = createPeopleTabSource(runtime);
-  const invitationsSource = createInvitationsTabSource(runtime);
-  const peerSource = createPeerTabSource(runtime);
+  const peopleSource = createPeopleTabSource(runtime, handlers.people);
+  const invitationsSource = createInvitationsTabSource(
+    runtime,
+    handlers.invitations,
+  );
+  const peerSource = createPeerTabSource(runtime, handlers.peers);
   const auditSource = createAuditTabSource(runtime);
   const routes = actionRoutes([
     peopleSource,
@@ -463,7 +409,6 @@ export async function registerAdministrationWorkspace(
       }
       return runChildAction(source, request, actor, signal);
     },
-    agent: administrationAgentSurface({ people, invitations, peers, audit }),
     badgeProvider: async () => {
       const counts = administrationAttention(
         await requireAuthBackend(runtime).listAdminUsers(),

@@ -6,10 +6,16 @@ import type {
   RuntimeStudioOperatorRegionBlock,
 } from "@brains/sdk/internal/service-runtime";
 import {
+  defineAction,
+  defineRead,
   defineStudioWorkspace,
   defineWorkspaceAction,
+  workspaceActionOf,
+  type ActionDefinition,
+  type OperatorCaller,
   type OperatorView,
   type OperatorViewBlock,
+  type ReadDefinition,
 } from "@brains/sdk/services";
 import { queryInteger } from "@brains/utils/query";
 import {
@@ -28,12 +34,28 @@ import {
   mutationContext,
   requireAuthBackend,
   type AdminWorkspaceSource,
+  type PreparedConfirmation,
+  type Strict,
 } from "./workspace-format";
 
 const TERMINAL_INVITATION_STATES = new Set(["claimed", "expired", "cancelled"]);
 const CLOSED_INVITATION_STATES = new Set(["claimed", "cancelled"]);
 
-const invitationQuerySchema = z.strictObject({
+type QueryInteger = z.ZodDefault<
+  z.ZodOptional<z.ZodPipe<z.core.$ZodTransform<unknown, unknown>, z.ZodNumber>>
+>;
+type InvitationStateEnum = z.ZodEnum<{
+  pending: "pending";
+  history: "history";
+}>;
+type InvitationQuerySchema = Strict<{
+  state: z.ZodDefault<z.ZodOptional<InvitationStateEnum>>;
+  selected: z.ZodOptional<z.ZodString>;
+  offset: QueryInteger;
+  limit: QueryInteger;
+}>;
+
+const invitationQuerySchema: InvitationQuerySchema = z.strictObject({
   state: z.enum(["pending", "history"]).optional().default("pending"),
   selected: z.string().trim().min(1).max(200).optional(),
   offset: z
@@ -46,13 +68,25 @@ const invitationQuerySchema = z.strictObject({
     .default(25),
 });
 
-const setupResultSchema = z.strictObject({
+const setupResultSchema: Strict<{
+  status: z.ZodString;
+  setupUrl: z.ZodNullable<z.ZodURL>;
+  expiresAt: z.ZodNullable<z.ZodString>;
+}> = z.strictObject({
   status: z.string(),
   setupUrl: z.url().nullable(),
   expiresAt: z.string().nullable(),
 });
 
-const createInvitationInputSchema = z.strictObject({
+const createInvitationInputSchema: Strict<{
+  idempotencyKey: z.ZodString;
+  displayName: z.ZodString;
+  role: z.ZodEnum<{ admin: "admin"; trusted: "trusted" }>;
+  deliveryType: z.ZodString;
+  deliverySubject: z.ZodString;
+  deliveryLabel: z.ZodOptional<z.ZodString>;
+  deliveryMode: z.ZodEnum<{ automatic: "automatic"; manual: "manual" }>;
+}> = z.strictObject({
   idempotencyKey: z.string().min(1),
   displayName: z.string().trim().min(1).max(200),
   role: z.enum(["admin", "trusted"]),
@@ -62,19 +96,29 @@ const createInvitationInputSchema = z.strictObject({
   deliveryMode: z.enum(["automatic", "manual"]),
 });
 
-const invitationIdInputSchema = z.strictObject({
+type InvitationIdSchema = Strict<{ invitationId: z.ZodString }>;
+const invitationIdInputSchema: InvitationIdSchema = z.strictObject({
   invitationId: z.string().min(1),
 });
 
-const manualConfirmationInputSchema = z.strictObject({
+type ManualConfirmationSchema = Strict<{
+  invitationId: z.ZodString;
+  deliveryAttemptId: z.ZodString;
+}>;
+const manualConfirmationInputSchema: ManualConfirmationSchema = z.strictObject({
   invitationId: z.string().min(1),
   deliveryAttemptId: z.string().min(1),
 });
 
-const invitationMutationResultSchema = z.strictObject({
-  invitationId: z.string(),
-  state: z.string(),
-});
+type InvitationMutationResultSchema = Strict<{
+  invitationId: z.ZodString;
+  state: z.ZodString;
+}>;
+const invitationMutationResultSchema: InvitationMutationResultSchema =
+  z.strictObject({
+    invitationId: z.string(),
+    state: z.string(),
+  });
 
 const createInvitation = defineWorkspaceAction({
   name: "create-invitation",
@@ -101,25 +145,51 @@ const resendInvitation = defineWorkspaceAction({
   output: setupResultSchema,
 });
 
-const cancelInvitation = defineWorkspaceAction({
+export const cancelInvitation: ActionDefinition<
+  "cancel-invitation",
+  InvitationIdSchema,
+  InvitationMutationResultSchema
+> = defineAction({
   name: "cancel-invitation",
+  description:
+    "Cancel an open invitation and revoke its pending setup link. Takes { invitationId }, as admin_invitations lists it. The admin is asked to confirm.",
   destructive: true,
-  label: "Cancel",
   permission: "admin",
   confirmation: { kind: "prepared" },
   input: invitationIdInputSchema,
   output: invitationMutationResultSchema,
 });
 
-const confirmManualDelivery = defineWorkspaceAction({
+export const confirmManualDelivery: ActionDefinition<
+  "confirm-manual-delivery",
+  ManualConfirmationSchema,
+  InvitationMutationResultSchema
+> = defineAction({
   name: "confirm-manual-delivery",
-  label: "Confirm delivered",
+  description:
+    "Record that an invitation delivered by hand reached its person. Takes { invitationId, deliveryAttemptId }, as admin_invitations lists them.",
   permission: "admin",
   input: manualConfirmationInputSchema,
   output: invitationMutationResultSchema,
 });
 
-const invitationRowSchema = z.strictObject({
+const cancelInvitationAction = workspaceActionOf(cancelInvitation, {
+  label: "Cancel",
+});
+const confirmManualDeliveryAction = workspaceActionOf(confirmManualDelivery, {
+  label: "Confirm delivered",
+});
+
+type InvitationRowSchema = Strict<{
+  id: z.ZodString;
+  displayName: z.ZodString;
+  role: z.ZodString;
+  state: z.ZodString;
+  destination: z.ZodString;
+  updatedAt: z.ZodNumber;
+  deliveryAttemptId: z.ZodOptional<z.ZodString>;
+}>;
+const invitationRowSchema: InvitationRowSchema = z.strictObject({
   id: z.string(),
   displayName: z.string(),
   role: z.string(),
@@ -129,7 +199,20 @@ const invitationRowSchema = z.strictObject({
   deliveryAttemptId: z.string().optional(),
 });
 
-const invitationsDataSchema = z.strictObject({
+type InvitationsDataSchema = Strict<{
+  query: InvitationQuerySchema;
+  idempotencyKey: z.ZodString;
+  channels: z.ZodArray<typeof invitationChannelSchema>;
+  invitations: z.ZodArray<InvitationRowSchema>;
+  selectedInvitation: z.ZodOptional<InvitationRowSchema>;
+  selectedTotal: z.ZodNumber;
+  pendingCount: z.ZodNumber;
+  historyCount: z.ZodNumber;
+  failureCount: z.ZodNumber;
+}>;
+export type InvitationsData = z.output<InvitationsDataSchema>;
+
+const invitationsDataSchema: InvitationsDataSchema = z.strictObject({
   query: invitationQuerySchema,
   idempotencyKey: z.string(),
   channels: z.array(invitationChannelSchema),
@@ -141,11 +224,43 @@ const invitationsDataSchema = z.strictObject({
   failureCount: z.number().int().nonnegative(),
 });
 
+type InvitationsReadSchema = Strict<{
+  state: z.ZodOptional<InvitationStateEnum>;
+  selected: z.ZodOptional<z.ZodString>;
+  offset: z.ZodOptional<z.ZodNumber>;
+  limit: z.ZodOptional<z.ZodNumber>;
+}>;
+const invitationsReadSchema: InvitationsReadSchema = z.strictObject({
+  state: z
+    .enum(["pending", "history"])
+    .optional()
+    .describe(
+      "pending, the default, or history: claimed, expired and cancelled",
+    ),
+  selected: z.string().trim().min(1).max(200).optional(),
+  offset: z.number().int().min(0).optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+});
+
+/** The invitations, open or past, as the Invitations tab lists them. */
+export const invitationsRead: ReadDefinition<
+  "invitations",
+  InvitationsReadSchema,
+  InvitationsDataSchema
+> = defineRead({
+  name: "invitations",
+  description:
+    "Read this brain's invitations, pending by default or history: each one's id, person, role, state, destination, and the deliveryAttemptId of one delivered by hand; plus counts and the delivery channels. Act on them with admin_act.",
+  permission: "admin",
+  input: invitationsReadSchema,
+  output: invitationsDataSchema,
+});
+
 type InvitationAction =
   | typeof createInvitation
   | typeof resendInvitation
-  | typeof cancelInvitation
-  | typeof confirmManualDelivery;
+  | typeof cancelInvitationAction
+  | typeof confirmManualDeliveryAction;
 type InvitationBlock = OperatorViewBlock<InvitationAction>;
 type InvitationPrimaryAction = NonNullable<
   OperatorView<typeof createInvitation>["primaryAction"]
@@ -234,7 +349,7 @@ function invitationActions(
     ...(invitation.deliveryAttemptId
       ? [
           {
-            action: confirmManualDelivery,
+            action: confirmManualDeliveryAction,
             input: {
               invitationId: invitation.id,
               deliveryAttemptId: invitation.deliveryAttemptId,
@@ -259,7 +374,12 @@ function invitationActions(
         ]
       : []),
     ...(invitation.state !== "expired"
-      ? [{ action: cancelInvitation, input: { invitationId: invitation.id } }]
+      ? [
+          {
+            action: cancelInvitationAction,
+            input: { invitationId: invitation.id },
+          },
+        ]
       : []),
   ];
 }
@@ -274,6 +394,8 @@ function invitationStateLabel(
 }
 
 const studioInvitationsWorkspace = defineStudioWorkspace({
+  // The agent reads and acts through admin_invitations and admin_act.
+  agent: false,
   id: "invitations",
   label: "Invitations",
   priority: 11,
@@ -283,8 +405,8 @@ const studioInvitationsWorkspace = defineStudioWorkspace({
   actions: [
     createInvitation,
     resendInvitation,
-    cancelInvitation,
-    confirmManualDelivery,
+    cancelInvitationAction,
+    confirmManualDeliveryAction,
   ],
   badge: ({ data }) => data.pendingCount,
   view: ({ data }) => {
@@ -476,174 +598,209 @@ function setupResult(
   };
 }
 
+type InvitationMutationResult = z.output<InvitationMutationResultSchema>;
+type SetupResult = z.output<typeof setupResultSchema>;
+
+/** What the Invitations tab and the agent's admin tools run, one place for both. */
+export interface InvitationHandlers {
+  read(input: z.input<InvitationQuerySchema>): Promise<InvitationsData>;
+  create(
+    caller: OperatorCaller | null,
+    input: z.output<typeof createInvitationInputSchema>,
+  ): Promise<SetupResult>;
+  resend(
+    caller: OperatorCaller | null,
+    input: z.output<InvitationIdSchema>,
+  ): Promise<SetupResult>;
+  cancel(
+    caller: OperatorCaller | null,
+    input: z.output<InvitationIdSchema>,
+  ): Promise<InvitationMutationResult>;
+  prepareCancel(input: z.output<InvitationIdSchema>): PreparedConfirmation;
+  confirmDelivery(
+    caller: OperatorCaller | null,
+    input: z.output<ManualConfirmationSchema>,
+  ): Promise<InvitationMutationResult>;
+}
+
+export function createInvitationHandlers(
+  runtime: Pick<ServiceRuntime, "auth">,
+): InvitationHandlers {
+  const auth = (): AuthBackend => requireAuthBackend(runtime);
+  // Deliveries made by hand wait here for their confirmation, for Studio
+  // and the agent alike.
+  const pendingManualDeliveries = new Map<string, string>();
+  const remember = (
+    access: Awaited<ReturnType<AuthBackend["createInvitation"]>>,
+  ): void => {
+    if (
+      access.invitation.state === "pending" &&
+      access.registration?.deliveryAttemptId
+    ) {
+      pendingManualDeliveries.set(
+        access.invitation.id,
+        access.registration.deliveryAttemptId,
+      );
+    }
+  };
+  return {
+    read: async (rawQuery): Promise<InvitationsData> => {
+      const normalized = invitationQuerySchema.parse(rawQuery);
+      const [users, channels] = await Promise.all([
+        auth().listAdminUsers(),
+        auth().listInvitationChannels(),
+      ]);
+      const availableChannels = channels.filter(
+        (channel) => channel.deliveryModes.length > 0,
+      );
+      const invitations = users.filter((user) => user.invitation !== undefined);
+      const pending = invitations.filter(
+        (user) =>
+          user.invitation &&
+          !TERMINAL_INVITATION_STATES.has(user.invitation.state),
+      );
+      const history = invitations.filter(
+        (user) =>
+          user.invitation &&
+          TERMINAL_INVITATION_STATES.has(user.invitation.state),
+      );
+      const selected = normalized.state === "pending" ? pending : history;
+      const invitationRows = invitations.flatMap((user) => {
+        const invitation = user.invitation;
+        if (!invitation) return [];
+        const destination =
+          user.identities.find((identity) => identity.type !== "passkey")
+            ?.label ??
+          user.externalPeers[0]?.peerId ??
+          "Not recorded";
+        const deliveryAttemptId = pendingManualDeliveries.get(invitation.id);
+        return [
+          {
+            id: invitation.id,
+            displayName: user.displayName,
+            role: user.role,
+            state: invitation.state,
+            destination,
+            updatedAt:
+              invitation.claimedAt ??
+              invitation.cancelledAt ??
+              invitation.expiredAt ??
+              invitation.sentAt ??
+              invitation.updatedAt,
+            ...(deliveryAttemptId ? { deliveryAttemptId } : {}),
+          },
+        ];
+      });
+      const rowsById = new Map(invitationRows.map((row) => [row.id, row]));
+      const selectedInvitation = normalized.selected
+        ? rowsById.get(normalized.selected)
+        : undefined;
+      return {
+        query: normalized,
+        idempotencyKey: randomUUID(),
+        channels: availableChannels.map((channel) => ({
+          type: channel.type,
+          displayName: channel.displayName,
+          subjectLabel: channel.subjectLabel,
+          deliveryModes: channel.deliveryModes,
+        })),
+        invitations: selected
+          .slice(normalized.offset, normalized.offset + normalized.limit)
+          .flatMap((user) => {
+            const row = user.invitation
+              ? rowsById.get(user.invitation.id)
+              : undefined;
+            return row ? [row] : [];
+          }),
+        ...(selectedInvitation ? { selectedInvitation } : {}),
+        selectedTotal: selected.length,
+        pendingCount: pending.length,
+        historyCount: history.length,
+        failureCount: pending.filter(
+          (user) => user.invitation?.state === "failed",
+        ).length,
+      };
+    },
+    create: async (caller, input): Promise<SetupResult> => {
+      const access = await auth().createInvitation(
+        {
+          idempotencyKey: input.idempotencyKey,
+          displayName: input.displayName,
+          role: input.role,
+          delivery: {
+            type: input.deliveryType,
+            subject: input.deliverySubject,
+            ...(input.deliveryLabel ? { label: input.deliveryLabel } : {}),
+            mode: input.deliveryMode,
+          },
+        },
+        mutationContext(caller),
+      );
+      remember(access);
+      return setupResult(access);
+    },
+    resend: async (caller, input): Promise<SetupResult> => {
+      const access = await auth().resendInvitation(
+        input.invitationId,
+        mutationContext(caller),
+      );
+      remember(access);
+      return setupResult(access);
+    },
+    cancel: async (caller, input): Promise<InvitationMutationResult> => {
+      const invitation = await auth().cancelInvitation(
+        input.invitationId,
+        mutationContext(caller),
+      );
+      pendingManualDeliveries.delete(input.invitationId);
+      return { invitationId: invitation.id, state: invitation.state };
+    },
+    prepareCancel: (input): PreparedConfirmation => ({
+      summary: "Cancel this invitation and revoke its pending setup link?",
+      revision: input.invitationId,
+    }),
+    confirmDelivery: async (
+      caller,
+      input,
+    ): Promise<InvitationMutationResult> => {
+      const invitation = await auth().confirmManualInvitationDelivery(
+        input.invitationId,
+        input.deliveryAttemptId,
+        mutationContext(caller),
+      );
+      pendingManualDeliveries.delete(input.invitationId);
+      return { invitationId: invitation.id, state: invitation.state };
+    },
+  };
+}
+
 export function createInvitationsTabSource(
   runtime: ServiceRuntime,
+  handlers: InvitationHandlers = createInvitationHandlers(runtime),
 ): AdminWorkspaceSource {
-  const authService = requireAuthBackend(runtime);
-  const pendingManualDeliveries = new Map<string, string>();
   const registration = runtime.studio.source({
     definition: studioInvitationsWorkspace,
-    bind: (bindingContext) => {
-      const create = createInvitation.bind(
-        bindingContext,
-        async ({ input, caller }) => {
-          const access = await authService.createInvitation(
-            {
-              idempotencyKey: input.idempotencyKey,
-              displayName: input.displayName,
-              role: input.role,
-              delivery: {
-                type: input.deliveryType,
-                subject: input.deliverySubject,
-                ...(input.deliveryLabel ? { label: input.deliveryLabel } : {}),
-                mode: input.deliveryMode,
-              },
-            },
-            mutationContext(caller),
-          );
-          if (
-            access.invitation.state === "pending" &&
-            access.registration?.deliveryAttemptId
-          ) {
-            pendingManualDeliveries.set(
-              access.invitation.id,
-              access.registration.deliveryAttemptId,
-            );
-          }
-          return setupResult(access);
-        },
-      );
-      const resend = resendInvitation.bind(
-        bindingContext,
-        async ({ input, caller }) => {
-          const access = await authService.resendInvitation(
-            input.invitationId,
-            mutationContext(caller),
-          );
-          if (
-            access.invitation.state === "pending" &&
-            access.registration?.deliveryAttemptId
-          ) {
-            pendingManualDeliveries.set(
-              access.invitation.id,
-              access.registration.deliveryAttemptId,
-            );
-          }
-          return setupResult(access);
-        },
-      );
-      const cancel = cancelInvitation.bind(
-        bindingContext,
-        async ({ input, caller }) => {
-          const invitation = await authService.cancelInvitation(
-            input.invitationId,
-            mutationContext(caller),
-          );
-          pendingManualDeliveries.delete(input.invitationId);
-          return { invitationId: invitation.id, state: invitation.state };
-        },
-        ({ input }) => ({
-          summary: "Cancel this invitation and revoke its pending setup link?",
-          revision: input.invitationId,
-        }),
-      );
-      const confirm = confirmManualDelivery.bind(
-        bindingContext,
-        async ({ input, caller }) => {
-          const invitation = await authService.confirmManualInvitationDelivery(
-            input.invitationId,
-            input.deliveryAttemptId,
-            mutationContext(caller),
-          );
-          pendingManualDeliveries.delete(input.invitationId);
-          return { invitationId: invitation.id, state: invitation.state };
-        },
-      );
-      return studioInvitationsWorkspace.bind(bindingContext, {
-        actions: [create, resend, cancel, confirm],
-        load: async ({ query }) => {
-          const normalized = query.get(invitationQuerySchema);
-          const [users, channels] = await Promise.all([
-            authService.listAdminUsers(),
-            authService.listInvitationChannels(),
-          ]);
-          const availableChannels = channels.filter(
-            (channel) => channel.deliveryModes.length > 0,
-          );
-          const invitations = users.filter(
-            (user) => user.invitation !== undefined,
-          );
-          const pending = invitations.filter(
-            (user) =>
-              user.invitation &&
-              !TERMINAL_INVITATION_STATES.has(user.invitation.state),
-          );
-          const history = invitations.filter(
-            (user) =>
-              user.invitation &&
-              TERMINAL_INVITATION_STATES.has(user.invitation.state),
-          );
-          const selected = normalized.state === "pending" ? pending : history;
-          const invitationRows = invitations.flatMap((user) => {
-            const invitation = user.invitation;
-            if (!invitation) return [];
-            const destination =
-              user.identities.find((identity) => identity.type !== "passkey")
-                ?.label ??
-              user.externalPeers[0]?.peerId ??
-              "Not recorded";
-            const deliveryAttemptId = pendingManualDeliveries.get(
-              invitation.id,
-            );
-            return [
-              {
-                id: invitation.id,
-                displayName: user.displayName,
-                role: user.role,
-                state: invitation.state,
-                destination,
-                updatedAt:
-                  invitation.claimedAt ??
-                  invitation.cancelledAt ??
-                  invitation.expiredAt ??
-                  invitation.sentAt ??
-                  invitation.updatedAt,
-                ...(deliveryAttemptId ? { deliveryAttemptId } : {}),
-              },
-            ];
-          });
-          const rowsById = new Map(invitationRows.map((row) => [row.id, row]));
-          const selectedInvitation = normalized.selected
-            ? rowsById.get(normalized.selected)
-            : undefined;
-          return {
-            query: normalized,
-            idempotencyKey: randomUUID(),
-            channels: availableChannels.map((channel) => ({
-              type: channel.type,
-              displayName: channel.displayName,
-              subjectLabel: channel.subjectLabel,
-              deliveryModes: channel.deliveryModes,
-            })),
-            invitations: selected
-              .slice(normalized.offset, normalized.offset + normalized.limit)
-              .flatMap((user) => {
-                const row = user.invitation
-                  ? rowsById.get(user.invitation.id)
-                  : undefined;
-                return row ? [row] : [];
-              }),
-            ...(selectedInvitation ? { selectedInvitation } : {}),
-            selectedTotal: selected.length,
-            pendingCount: pending.length,
-            historyCount: history.length,
-            failureCount: pending.filter(
-              (user) => user.invitation?.state === "failed",
-            ).length,
-          };
-        },
-      });
-    },
+    bind: (bindingContext) =>
+      studioInvitationsWorkspace.bind(bindingContext, {
+        actions: [
+          createInvitation.bind(bindingContext, ({ input, caller }) =>
+            handlers.create(caller, input),
+          ),
+          resendInvitation.bind(bindingContext, ({ input, caller }) =>
+            handlers.resend(caller, input),
+          ),
+          cancelInvitationAction.bind(
+            bindingContext,
+            ({ input, caller }) => handlers.cancel(caller, input),
+            ({ input }) => handlers.prepareCancel(input),
+          ),
+          confirmManualDeliveryAction.bind(
+            bindingContext,
+            ({ input, caller }) => handlers.confirmDelivery(caller, input),
+          ),
+        ],
+        load: ({ query }) => handlers.read(query.get(invitationQuerySchema)),
+      }),
   });
   return adminWorkspaceSource(registration, studioInvitationsWorkspace.actions);
 }
