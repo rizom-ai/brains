@@ -41,11 +41,14 @@
 + auth-service|handler|POST|/webauthn/auth/verify|exact|true
 + auth-service|handler|POST|/webauthn/register/options|exact|true
 + auth-service|handler|POST|/webauthn/register/verify|exact|true
++ dashboard|handler|GET|/api/console/appearance/image|exact|true
++ dashboard|handler|GET|/api/console/appearance|exact|true
 + dashboard|handler|GET|/api/console/jump|exact|true
 + dashboard|handler|GET|/assets/dashboard.[content-hash].css|exact|true
 + dashboard|handler|GET|/assets/dashboard.[content-hash].js|exact|true
 + dashboard|handler|GET|/assets/theme.[content-hash].css|exact|true
 + dashboard|handler|GET|/|exact|true
++ dashboard|handler|POST|/api/console/appearance|exact|true
 + mcp|handler|DELETE|/mcp|exact|true
 + mcp|handler|GET|/mcp|exact|true
 + mcp|handler|GET|/status|exact|true

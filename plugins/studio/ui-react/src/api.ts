@@ -55,6 +55,7 @@ import type {
   STUDIO_ACCOUNT_WORKSPACE_RENDERER,
   STUDIO_CONNECTIONS_RENDERER,
   STUDIO_CAPABILITIES_RENDERER,
+  STUDIO_APPEARANCE_RENDERER,
   STUDIO_MODELS_RENDERER,
 } from "../../src/account-workspace";
 import type { STUDIO_CHAT_WORKSPACE_RENDERER } from "../../src/chat-workspace";
@@ -78,6 +79,7 @@ export interface StudioWorkspaceInfo extends Omit<
     | StudioWorkspaceDescriptor["rendererName"]
     | typeof STUDIO_CONNECTIONS_RENDERER
     | typeof STUDIO_CAPABILITIES_RENDERER
+    | typeof STUDIO_APPEARANCE_RENDERER
     | typeof STUDIO_MODELS_RENDERER
     | typeof STUDIO_ACCOUNT_WORKSPACE_RENDERER
     | typeof STUDIO_CHAT_WORKSPACE_RENDERER;
@@ -657,9 +659,12 @@ export class StudioApi {
   async fetchImageLibrary(page: {
     offset: number;
     limit: number;
+    publicOnly?: boolean;
   }): Promise<{ total: number; images: ImageLibraryEntry[] }> {
     return this.requestJson<{ total: number; images: ImageLibraryEntry[] }>(
-      this.path(`image-library?offset=${page.offset}&limit=${page.limit}`),
+      this.path(
+        `image-library?offset=${page.offset}&limit=${page.limit}${page.publicOnly ? "&scope=public" : ""}`,
+      ),
     );
   }
 

@@ -5,6 +5,11 @@ import { isRecord } from "@brains/utils/is-record";
 import { renameChatSessionRequestSchema } from "@brains/contracts/chat";
 import { renderEditorShellHtml, studioTypeHierarchy } from "@brains/studio";
 import { FIXTURE_THEMES } from "./fixture-themes";
+import {
+  dashboardAppearancePath,
+  dashboardAppearanceSchema,
+  defaultDashboardAppearance,
+} from "@brains/contracts/dashboard-appearance";
 import { renderDashboardPageHtml } from "@brains/dashboard";
 import type { studioAssetManifestSchema } from "../../plugins/studio/src/ui-assets";
 import type { createAdministrationFixture } from "../fixtures/studio-administration";
@@ -200,6 +205,21 @@ export function createFixtureRoutes(
             ],
           },
     );
+  };
+
+  const appearance: FixtureRoute = async (request, url) => {
+    if (url.pathname !== dashboardAppearancePath) return undefined;
+    const appearance =
+      request.method === "POST"
+        ? dashboardAppearanceSchema.parse(await request.json())
+        : defaultDashboardAppearance;
+    return json({
+      appearance,
+      title: "Rover Collective",
+      description:
+        "A field guide to the people, places and ideas behind our work.",
+      href: "/dashboard?view=public",
+    });
   };
 
   const dashboard: FixtureRoute = (request, url) =>
@@ -716,6 +736,7 @@ header{display:flex;justify-content:space-between;padding:28px 64px;font:600 15p
 
   const routes: readonly FixtureRoute[] = [
     fixtureImage,
+    appearance,
     dashboard,
     ask,
     chatSessions,

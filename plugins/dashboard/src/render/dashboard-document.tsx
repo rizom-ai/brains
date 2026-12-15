@@ -2,11 +2,9 @@
 import { DEFAULT_FAVICON_HREF } from "@brains/contracts";
 import {
   CONSOLE_CLIMATE_SCRIPT,
-  CONSOLE_FONTS_URL,
   CONSOLE_PALETTE_SCRIPT,
-  resolveConsoleThemeCSS,
-  usesConsoleWebFonts,
 } from "@brains/console-theme";
+import { RIZOM_CONSOLE_CSS } from "@brains/brand-rizom/console";
 import type { JSX } from "react";
 import {
   OperatorDocumentBody,
@@ -53,7 +51,12 @@ export function DashboardDocument({
   const now = new Date();
 
   return (
-    <html lang="en" data-climate="instrument" data-theme="dark">
+    <html
+      lang="en"
+      data-climate="instrument"
+      data-theme="dark"
+      data-profile-accent={input.artwork?.accent}
+    >
       <head>
         <meta charSet="utf-8" />
         <meta
@@ -63,17 +66,6 @@ export function DashboardDocument({
         <title>{input.title}</title>
         <link rel="icon" type="image/svg+xml" href={DEFAULT_FAVICON_HREF} />
         <script dangerouslySetInnerHTML={{ __html: CONSOLE_CLIMATE_SCRIPT }} />
-        {usesConsoleWebFonts(input.themeCSS) && (
-          <>
-            <link rel="preconnect" href="https://fonts.googleapis.com" />
-            <link
-              rel="preconnect"
-              href="https://fonts.gstatic.com"
-              crossOrigin="anonymous"
-            />
-            <link href={CONSOLE_FONTS_URL} rel="stylesheet" />
-          </>
-        )}
         {input.assetUrls?.themeStyles ? (
           <link
             data-dashboard-theme
@@ -84,7 +76,7 @@ export function DashboardDocument({
           <style
             data-dashboard-theme
             dangerouslySetInnerHTML={{
-              __html: resolveConsoleThemeCSS(input.themeCSS),
+              __html: RIZOM_CONSOLE_CSS,
             }}
           />
         )}
@@ -123,7 +115,11 @@ export function DashboardDocument({
             data-ui-tabs-default="overview"
             data-ui-tabs-hash="true"
           >
-            <Masthead title={input.title} tagline={input.profile.description} />
+            <Masthead
+              title={input.title}
+              tagline={input.profile.description}
+              artwork={input.artwork}
+            />
             <TabBar
               knowledgeCount={input.appInfo.entities}
               networkCount={networkCount}
