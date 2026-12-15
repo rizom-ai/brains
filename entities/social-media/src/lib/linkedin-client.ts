@@ -8,7 +8,7 @@ import type {
   PublishMediaData,
   PublishVideoData,
 } from "@brains/contracts";
-import type { LinkedinConfig } from "../config";
+import type { LinkedinConfig } from "../platforms/linkedin-config";
 import { uploadLinkedInVideo } from "./linkedin-video-upload";
 
 /**

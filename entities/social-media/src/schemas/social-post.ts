@@ -1,13 +1,12 @@
 import { z } from "@brains/utils/zod";
 import { baseEntityParserSchema } from "@brains/sdk/internal/entity-runtime";
+import { platformSchema } from "../platforms";
+
+export { platformSchema };
 
 /**
- * Supported social media platforms
+ * A post's platform: one of the registered platforms (see ../platforms).
  */
-export const platformSchema: z.ZodEnum<{ linkedin: "linkedin" }> = z.enum([
-  "linkedin",
-]);
-
 export type Platform = z.output<typeof platformSchema>;
 
 /**

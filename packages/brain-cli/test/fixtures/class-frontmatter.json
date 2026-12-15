@@ -1487,7 +1487,7 @@
         },
         "platform": {
           "type": "string",
-          "enum": ["linkedin"],
+          "enum": ["linkedin", "bluesky"],
           "description": "Target platform"
         },
         "status": {

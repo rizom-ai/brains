@@ -6,35 +6,41 @@ Each integration is off until it is selected and given its credentials. Some are
 
 ## At a glance
 
-| Integration      | Capability        | Selected by                 | Credentials                                                  | Results show up in                                |
-| ---------------- | ----------------- | --------------------------- | ------------------------------------------------------------ | ------------------------------------------------- |
-| LinkedIn posting | `social-media`    | `publishing` bundle         | `LINKEDIN_ACCESS_TOKEN`, optional `LINKEDIN_ORGANIZATION_ID` | Studio → Publish → Publishing; LinkedIn           |
-| Newsletter       | `newsletter`      | `publishing` bundle         | Buttondown or Resend keys                                    | Studio → Publish → Publishing; site footer signup |
-| AT Protocol      | `atproto`         | `federation` bundle         | `ATPROTO_APP_PASSWORD`                                       | The brain's PDS repo                              |
-| Site analytics   | `analytics`       | `site` bundle               | `CLOUDFLARE_*`                                               | Studio → Publish → Traffic; `system_analytics`    |
-| Stock photos     | `stock-photo`     | `publishing` bundle         | `UNSPLASH_ACCESS_KEY`                                        | Image entries; cover images                       |
-| LinkedIn import  | `linkedin-import` | `add:`                      | A LinkedIn app, or the managed broker                        | Studio → Library → LinkedIn; the Anchor profile   |
-| OAuth broker     | `oauth-broker`    | `add:` (central brain only) | The provider app's client id and secret                      | Nothing visible; it serves other brains           |
-| Contact form     | `contact`         | `add:`                      | None (alerts use `notifications`)                            | `/contact`; Studio Inbox; owner email             |
-| Quizzes          | `quiz`            | `add:`                      | None                                                         | Your quiz pages; Studio Library and Inbox         |
-| Forms            | `form`            | `site` bundle               | None                                                         | The form's page; its target's records             |
+| Integration     | Capability        | Selected by                 | Credentials                                                  | Results show up in                                |
+| --------------- | ----------------- | --------------------------- | ------------------------------------------------------------ | ------------------------------------------------- |
+| Social posting  | `social-media`    | `publishing` bundle         | LinkedIn token or connection; Bluesky `ATPROTO_APP_PASSWORD` | Studio → Publish → Publishing; LinkedIn, Bluesky  |
+| Newsletter      | `newsletter`      | `publishing` bundle         | Buttondown or Resend keys                                    | Studio → Publish → Publishing; site footer signup |
+| AT Protocol     | `atproto`         | `federation` bundle         | `ATPROTO_APP_PASSWORD`                                       | The brain's PDS repo                              |
+| Site analytics  | `analytics`       | `site` bundle               | `CLOUDFLARE_*`                                               | Studio → Publish → Traffic; `system_analytics`    |
+| Stock photos    | `stock-photo`     | `publishing` bundle         | `UNSPLASH_ACCESS_KEY`                                        | Image entries; cover images                       |
+| LinkedIn import | `linkedin-import` | `add:`                      | A LinkedIn app, or the managed broker                        | Studio → Library → LinkedIn; the Anchor profile   |
+| OAuth broker    | `oauth-broker`    | `add:` (central brain only) | The provider app's client id and secret                      | Nothing visible; it serves other brains           |
+| Contact form    | `contact`         | `add:`                      | None (alerts use `notifications`)                            | `/contact`; Studio Inbox; owner email             |
+| Quizzes         | `quiz`            | `add:`                      | None                                                         | Your quiz pages; Studio Library and Inbox         |
+| Forms           | `form`            | `site` bundle               | None                                                         | The form's page; its target's records             |
 
-## LinkedIn posting
+## Social posting: LinkedIn and Bluesky
 
 The `social-media` capability (in the `publishing` bundle) keeps social posts as `social-post` entries: short posts drafted for LinkedIn, written by the AI in the brain's voice, as the Anchor. With a LinkedIn access token, the content pipeline publishes queued posts to LinkedIn: text, an image from `coverImageId`, a native PDF document post from `documents`, or a video from `videoId`. A post goes out with one kind of media: a video before documents, and documents before an image. A video is an MP4 of up to 50 MB and 3 seconds to 10 minutes, kept as a `video` entry when it is attached in chat and saved; publishing uploads it to LinkedIn in parts and waits up to five minutes for LinkedIn to process it, and any failure fails the publish. A published post records `platformPostId` and `publishedAt`.
 
 ```yaml
 plugins:
   social-media:
-    linkedin:
-      accessToken: ${LINKEDIN_ACCESS_TOKEN}
-      # Post as an organization instead of a person (needs the w_organization_social scope):
-      organizationId: ${LINKEDIN_ORGANIZATION_ID}
+    platforms:
+      linkedin:
+        accessToken: ${LINKEDIN_ACCESS_TOKEN}
+        # Post as an organization instead of a person (needs the w_organization_social scope):
+        organizationId: ${LINKEDIN_ORGANIZATION_ID}
+      bluesky:
+        identifier: your-handle.bsky.social # or the account's DID
+        appPassword: ${ATPROTO_APP_PASSWORD}
     autoGenerateOnBlogPublish: true
 ```
 
-- Without `accessToken`, posts are kept and can be drafted, but not published to LinkedIn.
-- `autoGenerateOnBlogPublish` writes a LinkedIn draft for each blog post when it is queued. The `publishing` bundle turns it on; it defaults to `false` otherwise.
+- Each post names its `platform`; it publishes only once `platforms` has that platform's section. A post for a platform without one fails its publish with where to add it.
+- Without `accessToken`, LinkedIn posts publish with the Anchor's LinkedIn publishing connection; without either, they are kept and can be drafted, but not published.
+- Bluesky posts are text of up to 300 characters, sent as the `identifier` account (a handle or DID) with an app password. Links are clickable, and the first gets a card with the linked page's title and description; a post with `coverImageId` shows the image instead. Bluesky posts carry no video or documents. `pdsEndpoint` defaults to `https://bsky.social`. A published post records its `at://` URI as `platformPostId`.
+- `autoGenerateOnBlogPublish` writes a draft for the first configured platform (LinkedIn before Bluesky) for each blog post when it is queued. The `publishing` bundle turns it on; it defaults to `false` otherwise.
 - The `publishing` bundle also schedules social-post generation daily, skipped while a social-post draft is waiting. A scheduled post shares a recent published blog post no social post was written from yet.
 - Ask the brain to write a post from text, from a blog post or deck, or from a prompt (`system_generate` with `social-post`).
 

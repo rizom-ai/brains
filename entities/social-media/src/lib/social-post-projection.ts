@@ -12,12 +12,13 @@ import {
   styleGuideFromRecord,
 } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
-import {
-  linkedinPostSchema,
-  linkedinTemplate,
-} from "../templates/linkedin-template";
+import type { SocialPlatform } from "../platforms";
+import { generatedPostSchema } from "../generated-post";
 import { SOCIAL_POST_GENERATION_PROJECTION_ID } from "../social-channels";
-import type { SocialPostMetadata } from "../schemas/social-post";
+import {
+  platformSchema,
+  type SocialPostMetadata,
+} from "../schemas/social-post";
 import { socialPostDocument, socialPostSlug } from "./social-post-markdown";
 
 const sourcePostSchema = z.object({
@@ -78,6 +79,7 @@ function sourceEntityIdOf(entity: BaseEntity): string | undefined {
 
 async function selectSocialPostInput(
   context: Parameters<ProjectionRule["selectInput"]>[1],
+  platform: SocialPlatform,
   templateName: string,
 ): Promise<SocialPostProjectionInput> {
   const [
@@ -93,7 +95,7 @@ async function selectSocialPostInput(
       entityType: "style-guide",
       id: "style-guide",
     }),
-    context.resolvePrompt(templateName, linkedinTemplate.basePrompt ?? ""),
+    context.resolvePrompt(templateName, platform.template.basePrompt ?? ""),
     context.appInfo(),
   ]);
 
@@ -125,6 +127,7 @@ async function deriveSocialPosts(
   input: SocialPostProjectionInput,
   context: Parameters<ProjectionRule["derive"]>[1],
   signal: AbortSignal,
+  platform: SocialPlatform,
   templateName: string,
 ): Promise<readonly ProjectionWriteIntent[]> {
   const existingSourceIds = new Set(input.existingSourceIds);
@@ -132,32 +135,33 @@ async function deriveSocialPosts(
     (source) => !existingSourceIds.has(source.id),
   );
   const intents: ProjectionWriteIntent[] = [];
+  const platformId = platformSchema.parse(platform.id);
   // One at a time, in order, so a cancelled wave stops between posts.
   for (const source of missing) {
     if (signal.aborted) throw signal.reason;
     const generated = await context.ai.generate(
       {
-        prompt: `Write a linkedin post to share this post:\n\nSource: post/${source.slug}\n\nTitle: ${source.title}\n\n${source.content}`,
+        prompt: `Write a ${platform.label} post to share this post:\n\nSource: post/${source.slug}\n\nTitle: ${source.title}\n\n${source.content}`,
         templateName,
         representedIdentity: "anchor",
         ...(input.voiceGuidance && {
           styleGuide: { voice: input.voiceGuidance },
         }),
       },
-      linkedinPostSchema,
+      generatedPostSchema,
     );
     const metadata: SocialPostMetadata = {
       title: generated.title,
-      platform: "linkedin",
+      platform: platformId,
       status: "draft",
       sourceEntityId: source.id,
       sourceEntityType: "post",
-      slug: socialPostSlug("linkedin", generated.title),
+      slug: socialPostSlug(platformId, generated.title),
     };
     intents.push({
       operation: "upsert",
       entity: {
-        id: `linkedin-${source.id}`,
+        id: `${platformId}-${source.id}`,
         entityType: "social-post",
         content: socialPostDocument({ content: generated.content, metadata }),
         metadata: ProjectionJsonObjectSchema.parse(metadata),
@@ -169,10 +173,12 @@ async function deriveSocialPosts(
 }
 
 /**
- * The rule that writes a LinkedIn draft for each queued blog post that has
- * none, through the type's LinkedIn template, named by its registered name.
+ * The rule that writes a draft for one platform for each queued blog post
+ * that has none, through that platform's template, named by its
+ * registered name.
  */
 export function createSocialPostProjectionRule(
+  platform: SocialPlatform,
   templateName: string,
 ): ProjectionRule {
   return defineProjectionRule({
@@ -182,8 +188,8 @@ export function createSocialPostProjectionRule(
     targetType: "social-post",
     inputSchema: socialPostProjectionInputSchema,
     selectInput: async (_trigger, context) =>
-      selectSocialPostInput(context, templateName),
+      selectSocialPostInput(context, platform, templateName),
     derive: (input, context, signal) =>
-      deriveSocialPosts(input, context, signal, templateName),
+      deriveSocialPosts(input, context, signal, platform, templateName),
   });
 }

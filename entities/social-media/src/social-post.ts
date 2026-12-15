@@ -7,8 +7,8 @@ import { socialPostAtproto } from "./atproto-projection";
 import { socialPostGeneration } from "./generation";
 import { socialPostEvals } from "./lib/eval-handlers";
 import { socialPostMarkdown, socialPostStub } from "./lib/social-post-markdown";
+import { allSocialPlatforms } from "./platforms";
 import { socialPostMetadataSchema } from "./schemas/social-post";
-import { linkedinTemplate } from "./templates/linkedin-template";
 import {
   SocialPostDetailTemplate,
   type SocialPostDetailProps,
@@ -54,8 +54,8 @@ const postDetailSchema = z.object({
  * slug resolved from its platform and title. It is generated from a
  * prompt, from text, or from a blog post or deck it shares (each published
  * blog post in turn when the content pipeline schedules one), rendered on
- * the site, published to the platform once configured, and as an
- * ai.rizom.brain.socialPost record. The LinkedIn provider and the rule
+ * the site, published to its platform once that platform is configured,
+ * and as an ai.rizom.brain.socialPost record. The platform providers and the rule
  * that drafts posts from queued blog posts read the package's config, so
  * the package binds them (configure).
  */
@@ -64,7 +64,7 @@ export const socialPost: EntityDefinition<
   typeof socialPostMetadataSchema
 > = defineEntity({
   type: "social-post",
-  purpose: "A short post drafted for social media such as LinkedIn or X.",
+  purpose: "A short post drafted for social media such as LinkedIn or Bluesky.",
   metadata: socialPostMetadataSchema,
   markdown: socialPostMarkdown,
   config: {
@@ -74,7 +74,10 @@ export const socialPost: EntityDefinition<
   coverImage: true,
   stub: socialPostStub,
   templates: {
-    linkedin: linkedinTemplate,
+    // Each platform's template, under its id: social-media:linkedin, …
+    ...Object.fromEntries(
+      allSocialPlatforms.map((platform) => [platform.id, platform.template]),
+    ),
     "social-post-list": createTemplate<
       z.output<typeof postListSchema>,
       SocialPostListProps

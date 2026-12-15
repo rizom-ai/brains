@@ -16,7 +16,9 @@ import {
   type EntityRuntime,
 } from "@brains/sdk/internal/entity-runtime";
 import { z } from "@brains/utils/zod";
+import { generatedPostSchema } from "./generated-post";
 import { socialPostSlug } from "./lib/social-post-markdown";
+import { defaultPlatform, platformSchema, socialPlatform } from "./platforms";
 import type {
   Platform,
   SocialPostStatus,
@@ -24,14 +26,7 @@ import type {
   socialPostMetadataSchema,
 } from "./schemas/social-post";
 
-/** Shape the social generation templates produce; ai.generate parses through it. */
-export const generatedPostSchema: z.ZodObject<{
-  title: z.ZodString;
-  content: z.ZodString;
-}> = z.object({
-  title: z.string(),
-  content: z.string(),
-});
+export { generatedPostSchema };
 
 const coverImageJobSchema: z.ZodUnion<
   [
@@ -52,7 +47,7 @@ const coverImageJobSchema: z.ZodUnion<
 /** Input schema for the social post generation job. */
 export const generationJobSchema: z.ZodObject<{
   prompt: z.ZodOptional<z.ZodString>;
-  platform: z.ZodOptional<z.ZodEnum<{ linkedin: "linkedin" }>>;
+  platform: z.ZodOptional<typeof platformSchema>;
   sourceEntityType: z.ZodOptional<z.ZodEnum<{ post: "post"; deck: "deck" }>>;
   sourceEntityId: z.ZodOptional<z.ZodString>;
   title: z.ZodOptional<z.ZodString>;
@@ -62,7 +57,7 @@ export const generationJobSchema: z.ZodObject<{
   coverImage: z.ZodOptional<typeof coverImageJobSchema>;
 }> = z.object({
   prompt: z.string().optional(),
-  platform: z.enum(["linkedin"]).optional(),
+  platform: platformSchema.optional(),
   sourceEntityType: z.enum(["post", "deck"]).optional(),
   sourceEntityId: z.string().optional(),
   title: z
@@ -105,11 +100,12 @@ interface Written {
 /** The post's text, written by the AI as the anchor in the brain's voice. */
 async function writeWithAI(
   context: EntityGenerationContext<GenerationJobData>,
+  platform: Platform,
   prompt: string,
 ): Promise<Written> {
   return context.ai.generate(
     {
-      template: "linkedin",
+      template: platform,
       prompt,
       representedIdentity: "anchor",
       voice: true,
@@ -146,7 +142,7 @@ async function sourcePrompt(
   const sourceTitle = z
     .looseObject({ title: z.string() })
     .safeParse(source.fields);
-  return `Write a ${platform} post to share this ${sourceEntityType}:
+  return `Write a ${socialPlatform(platform).label} post to share this ${sourceEntityType}:
 
 Source: ${sourceEntityType}/${slug.success ? slug.data.slug : sourceEntityId}
 
@@ -175,7 +171,7 @@ async function writePost(
       progress: 10,
       message: "Shaping content with AI",
     });
-    const shaped = await writeWithAI(context, content);
+    const shaped = await writeWithAI(context, platform, content);
     await progress.report({
       progress: 50,
       message: "Social post shaped from content",
@@ -198,7 +194,7 @@ async function writePost(
       progress: 30,
       message: "Generating social post from source content",
     });
-    const generated = await writeWithAI(context, shared);
+    const generated = await writeWithAI(context, platform, shared);
     await progress.report({
       progress: 50,
       message: "Social post generated from source",
@@ -211,7 +207,7 @@ async function writePost(
       progress: 10,
       message: "Generating social post with AI",
     });
-    const generated = await writeWithAI(context, prompt);
+    const generated = await writeWithAI(context, platform, prompt);
     await progress.report({
       progress: 50,
       message: "Social post generated",
@@ -233,7 +229,7 @@ const socialPostGenerationDeclaration: EntityGenerationDeclaration<
   ): Promise<EntityGenerationResult<typeof socialPostMetadataSchema>> => {
     const { input } = context;
     const runtime = entityRuntime(context);
-    const platform = input.platform ?? "linkedin";
+    const platform = input.platform ?? defaultPlatform;
     let written: Written;
     try {
       written = await writePost(context, runtime, platform);
