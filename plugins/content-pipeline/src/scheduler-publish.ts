@@ -20,7 +20,7 @@ import {
 export interface PublishDeps {
   retryTracker: RetryTracker;
   messageBus?: SchedulerMessagePublisher | undefined;
-  publishExecutor?: Pick<PublishEntityExecutor, "publish"> | undefined;
+  publishExecutor?: Pick<PublishEntityExecutor, "publishQueued"> | undefined;
   onPublish?: ((event: PublishSuccessEvent) => void) | undefined;
   onFailed?: ((event: PublishFailedPayload) => void) | undefined;
 }
@@ -59,10 +59,13 @@ async function executeWithPublishExecutor(
   if (!deps.publishExecutor) return;
 
   try {
-    const publishResult = await deps.publishExecutor.publish({
+    const publishResult = await deps.publishExecutor.publishQueued({
       entityType: entry.entityType,
       id: entry.entityId,
     });
+
+    // No longer queued: its entry is dropped, and nothing is announced.
+    if ("skipped" in publishResult) return;
 
     if ("error" in publishResult) {
       await announceFailed(deps, {

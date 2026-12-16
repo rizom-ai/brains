@@ -32,11 +32,25 @@ export interface PublishEntityError {
 
 export type PublishEntityResult = PublishEntitySuccess | PublishEntityError;
 
+/** The entry was left alone: it is no longer waiting to be published. */
+export interface PublishEntitySkipped {
+  skipped: string;
+}
+
 export type PublishCandidateResolution =
   { entity: PublishableEntity } | { error: string };
 
 export interface PublishEntityExecutor {
   publish(input: PublishEntityInput): Promise<PublishEntityResult>;
+  /**
+   * Publish an entry because its turn in the queue came. Only an entry that
+   * is still queued is published: one set back to draft, published another
+   * way or failed since it was queued is skipped, not published and not
+   * failed.
+   */
+  publishQueued(
+    input: PublishEntityInput,
+  ): Promise<PublishEntityResult | PublishEntitySkipped>;
   /**
    * Resolve and validate a publish candidate without publishing.
    * Shared with the publish tool so confirmation and execution apply the same
@@ -110,6 +124,22 @@ export class PublishExecutor implements PublishEntityExecutor {
     }
 
     return { entity };
+  }
+
+  public async publishQueued(
+    input: PublishEntityInput,
+  ): Promise<PublishEntityResult | PublishEntitySkipped> {
+    const entity = await this.findPublishableEntity(
+      input.entityType,
+      input.id,
+      input.slug,
+    );
+    if (entity && entity.metadata.status !== "queued") {
+      return {
+        skipped: `${input.entityType}:${entity.id} is ${entity.metadata.status}, not queued`,
+      };
+    }
+    return this.publish(input);
   }
 
   public async publish(

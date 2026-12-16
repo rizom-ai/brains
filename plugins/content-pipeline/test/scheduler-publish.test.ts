@@ -36,7 +36,7 @@ describe("scheduler publish execution", () => {
 
     await executeWithProvider(createEntry(), {
       retryTracker,
-      publishExecutor: { publish: publish },
+      publishExecutor: { publishQueued: publish },
       onPublish,
     });
 
@@ -55,7 +55,7 @@ describe("scheduler publish execution", () => {
     await executeWithProvider(createEntry(), {
       retryTracker,
       publishExecutor: {
-        publish: mock(async () => ({
+        publishQueued: mock(async () => ({
           error: "Entity is already published",
         })),
       },
@@ -80,7 +80,7 @@ describe("scheduler publish execution", () => {
       retryTracker,
       messageBus,
       publishExecutor: {
-        publish: mock(async () => {
+        publishQueued: mock(async () => {
           throw new Error("The provider is down");
         }),
       },
@@ -98,5 +98,27 @@ describe("scheduler publish execution", () => {
         },
       },
     ]);
+  });
+
+  it("announces nothing for an entry that is no longer queued", async () => {
+    const messageBus = createMockMessagePublisher();
+    const onFailed = mock(() => {});
+    const onPublish = mock(() => {});
+
+    await executeWithProvider(createEntry(), {
+      retryTracker: RetryTracker.createFresh(),
+      messageBus,
+      publishExecutor: {
+        publishQueued: mock(async () => ({
+          skipped: "post:post-1 is draft, not queued",
+        })),
+      },
+      onFailed,
+      onPublish,
+    });
+
+    expect(messageBus.sentMessages).toEqual([]);
+    expect(onFailed).not.toHaveBeenCalled();
+    expect(onPublish).not.toHaveBeenCalled();
   });
 });

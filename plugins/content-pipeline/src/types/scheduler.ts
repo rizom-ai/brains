@@ -74,7 +74,7 @@ export interface SchedulerConfig {
   /** Optional message bus for publish/generation events */
   messageBus?: SchedulerMessagePublisher;
   /** Shared executor for provider publishing and durable publish state updates. */
-  publishExecutor?: Pick<PublishEntityExecutor, "publish">;
+  publishExecutor?: Pick<PublishEntityExecutor, "publishQueued">;
   /** Callback on successful publish */
   onPublish?: (event: PublishSuccessEvent) => void;
   /** Callback on failed publish (provider mode) */

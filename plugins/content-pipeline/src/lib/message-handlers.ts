@@ -192,6 +192,7 @@ function subscribeToEntityChangeMessages(
   }: {
     readonly payload: EntityChangePayload;
   }): Promise<void> => {
+    releaseFromQueue(deps, payload);
     await handleEntityChange(context, deps, payload);
   };
 
@@ -231,6 +232,26 @@ async function handlePublishAssetRegister(
     attachmentType: definition.attachmentType,
     mediaEntityType: definition.mediaEntityType,
   });
+}
+
+/**
+ * An entity that left queued by any route (an edit, a form, its file) leaves
+ * the queue with it. Not awaited: the queue's own status writes raise this
+ * event from inside the turn the release waits for.
+ */
+function releaseFromQueue(
+  deps: MessageHandlerDeps,
+  payload: EntityChangePayload,
+): void {
+  void deps.publicationQueueService
+    .releaseIfNotQueued(payload.entityType, payload.entityId)
+    .catch((error: unknown) => {
+      deps.logger.warn("Failed to release a changed entity from the queue", {
+        entityType: payload.entityType,
+        entityId: payload.entityId,
+        error: getErrorMessage(error),
+      });
+    });
 }
 
 async function handleEntityChange(
