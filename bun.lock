@@ -2284,7 +2284,7 @@
     },
     "shared/installable": {
       "name": "@brains/installable",
-      "version": "0.2.0-alpha.1048",
+      "version": "0.2.0-alpha.1049",
       "dependencies": {
         "@resvg/resvg-wasm": "^2.6.2",
       },

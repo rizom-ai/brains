@@ -18,6 +18,11 @@ const LINE_PX = 10;
 const FRAME_LINES = 60;
 const HEAD_LINES = 8;
 
+/** Half the gap between two blocks (0.95em of 10pt type), in px at a scale. */
+function spreadCap(scale: number): number {
+  return 0.475 * (40 / 3) * scale + 0.01;
+}
+
 interface WordChange {
   words: number;
   pages: number;
@@ -489,6 +494,68 @@ describe("pamphlet layout", () => {
     expect(card?.querySelector(".pamphlet-card-title")?.textContent).toBe(
       "Memory they own",
     );
+  });
+
+  it("opens a section on one rule, its cards drawing none of their own", async () => {
+    const body = [
+      sections(1, 3, 80),
+      "## Two steps",
+      "### Memory they own {.brain}",
+      paragraph(73, 30),
+      "### Connection without a center {.network}",
+      paragraph(74, 30),
+    ].join("\n\n");
+    const { window } = await layOut(body, 1, BRAND_THEME);
+
+    const cards = [...window.document.querySelectorAll(".pamphlet-card")];
+    expect(cards.length).toBe(2);
+    const rules = cards.map(
+      (card) => window.getComputedStyle(card).borderTopStyle || "none",
+    );
+    expect(rules.join(",")).toBe("none,none");
+  });
+
+  it("shares the space left at a page's foot between its sections, a closing field set on the foot", async () => {
+    const body = [
+      sections(2, 2, 105),
+      "## The Rizom Foundation {.artwork}",
+      paragraph(75, 20),
+    ].join("\n\n");
+    const { window, report } = await layOut(body, 1);
+
+    expect(report.ok).toBe(true);
+    const [flow] = flows(window);
+    if (!flow) throw new Error("no page");
+    const spread = Number.parseFloat(
+      flow.style.getPropertyValue("--pamphlet-spread"),
+    );
+    const blocks = flow.querySelectorAll(":scope > .pamphlet-block").length;
+    const spacer = flow.querySelector(".pamphlet-spacer");
+    const field = flow.querySelector(".pamphlet-artwork-field");
+    const leftover = FRAME_LINES * LINE_PX - flow.offsetHeight;
+    const spacerHeight = Number.parseFloat(
+      spacer instanceof window.HTMLElement ? spacer.style.height : "",
+    );
+
+    expect(leftover).toBeGreaterThan(0);
+    expect(spread).toBeGreaterThan(0);
+    expect(spread).toBeLessThanOrEqual(spreadCap(report.scale ?? 1));
+    expect(spacer?.nextElementSibling ?? null).toBe(field);
+    expect(Math.round(spread * (blocks - 1) + spacerHeight)).toBe(leftover);
+  });
+
+  it("shares no more than the cap, leaving the rest at the foot of a page that ends in prose", async () => {
+    const { window, report } = await layOut(sections(3, 2, 70), 1);
+
+    expect(report.ok).toBe(true);
+    const [flow] = flows(window);
+    if (!flow) throw new Error("no page");
+    const spread = Number.parseFloat(
+      flow.style.getPropertyValue("--pamphlet-spread"),
+    );
+    expect(spread).toBeGreaterThan(0);
+    expect(spread).toBeLessThanOrEqual(spreadCap(report.scale ?? 1));
+    expect(flow.querySelector(".pamphlet-spacer")).toBeNull();
   });
 
   it("refuses a block taller than a page", async () => {

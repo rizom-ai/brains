@@ -1,5 +1,19 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1049
+
+### Patch Changes
+
+- [`042c56d`](https://github.com/rizom-ai/brains/commit/042c56d3e89a9788194f1cbb917b003532293b0c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Agents now check and disconnect LinkedIn connections by name, move Board, Agenda and Publishing entries through `system_transition`, and read spending details in `system_capacity`. The old agent routes for these operations are removed. Direct MCP, CLI and Studio keep their contracts. Agent guidance distinguishes a requested background site build from a finished build, respects explicit note requests even when the text describes a decision, and explains when Board actions need only the card list.
+
+  Service authors can contribute bound operations with `connections`, `transition` and `capacityDetail`, or publish a shared read or action contract with `defineAgentCapability`. New service starters use `defineRead`. Look up contribution requirements with `brain package api capabilities`.
+
+  Use `TestBrain.read()` and `TestBrain.action()` for typed calls, including approval and rejection of action proposals. `TestBrain.operations()` lists visible operations, permissions, confirmation policies and agent routes. Inspect shared contributions with `agentCapabilities()` and exercise agent tools with `agentTools()` and `agentTool()`.
+
+- [`042c56d`](https://github.com/rizom-ai/brains/commit/042c56d3e89a9788194f1cbb917b003532293b0c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Service plugins can bind aggregate reads to `system_analytics` with `analytics.report()` from `@rizom/brain/services`, keeping individual tools for direct MCP. Paperstage's two Admin counts remain dedicated agent tools by default.
+
+  Tool descriptions list only permitted actions and reports. Strict models now select one action's input shape for an entire batch, preventing mixed-action requests. Existing action handlers, confirmations and direct MCP inputs are unchanged.
+
 ## 0.2.0-alpha.1048
 
 No changes in this release.
