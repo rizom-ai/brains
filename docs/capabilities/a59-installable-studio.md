@@ -10,5 +10,5 @@ bundles: [web]
 docs: [docs/studio]
 maturity: Shipped
 note: requires a connection and a supported browser
-checkedAt: 0.2.0-alpha.1054
+checkedAt: 0.2.0-alpha.1056
 ---
