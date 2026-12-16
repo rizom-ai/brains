@@ -34,6 +34,9 @@ function splitModel(qualified: string): [string, string] {
  * Processes entities to generate embeddings using the EmbeddingService
  */
 export class EmbeddingJobHandler implements JobHandler<"embedding"> {
+  // The index counts an entity whose embedding failed for good as failed,
+  // not missing, by finding its failed job: that row has to outlive a sweep.
+  public readonly retainFailures = true;
   private logger: Logger;
   private embeddingService: IEmbeddingService;
   private entityService: IEntityService;

@@ -26,11 +26,19 @@ jobs:
     # Fork-safety: only run on the canonical repo. Forks shouldn't
     # attempt to publish releases for the upstream packages.
     # For workflow_run events, also gate on the upstream CI run having
-    # succeeded — workflow_run fires on both success and failure.
+    # succeeded — workflow_run fires on both success and failure — and on
+    # that run belonging to main itself. Core CI also runs for pull requests,
+    # and a pull request from a fork whose branch is named main raises this
+    # same event, so the run must come from a push to main or a dispatch on
+    # main (the docs-only escape hatch in ci.yml) in this repository.
     if: >
       github.repository == 'rizom-ai/brains' &&
       (github.event_name == 'workflow_dispatch' ||
-       github.event.workflow_run.conclusion == 'success')
+       (github.event.workflow_run.conclusion == 'success' &&
+        (github.event.workflow_run.event == 'push' ||
+         github.event.workflow_run.event == 'workflow_dispatch') &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main'))
     runs-on: ubuntu-latest
     env:
       DOCS_CONTENT_SYNC_TOKEN: ${{ secrets.DOCS_CONTENT_SYNC_TOKEN }}

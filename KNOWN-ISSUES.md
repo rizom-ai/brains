@@ -86,7 +86,3 @@ The `test` scripts of the affected packages and Studio's `build`/`build:ui` scri
 ## Other Known Issues
 
 _No other known issues at this time._
-
----
-
-Last updated: September 2026
