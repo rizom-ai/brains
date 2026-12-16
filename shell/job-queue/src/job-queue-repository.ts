@@ -73,6 +73,12 @@ export interface RetireUnownedActiveJobRequest {
   now: number;
 }
 
+/** What a brain can claim: the job types it declares, at its version. */
+export interface JobClaimability {
+  types: readonly string[];
+  brainVersion?: BrainVersion | undefined;
+}
+
 export type EnqueueDecision =
   | { kind: "inserted"; jobId: string }
   | { kind: "skipped"; jobId: string }
@@ -275,10 +281,15 @@ export class JobQueueRepository {
       return { kind: "inserted", jobId: jobData.id };
     }
 
+    // A skip or coalesce hands the request to the job it joins. A job a newer
+    // brain queued is one this brain's workers never claim, so joining it
+    // would leave the request unrun for as long as this version is the one
+    // deployed (after a rollback, for good): it gets a job of its own.
     const activeJobs = await this.getActiveDeduplicationCandidates(
       transaction,
       jobData.type,
       deduplicationKey,
+      effectiveStrategy === "replace" ? undefined : jobData.brainVersion,
     );
     const duplicate = this.deduplicator.findDuplicate(
       activeJobs,
@@ -349,7 +360,14 @@ export class JobQueueRepository {
     transaction: Transaction,
     type: string,
     deduplicationKey: string | undefined,
+    claimableBy: BrainVersion | undefined,
   ): Promise<DeduplicationCandidate[]> {
+    const admissible = claimableBy
+      ? {
+          sql: ` AND (\`brainVersionSortKey\` IS NULL OR \`brainVersionSortKey\` <= ?)`,
+          args: [brainVersionSortKey(claimableBy)],
+        }
+      : { sql: "", args: [] };
     const result = await transaction.execute(
       deduplicationKey
         ? {
@@ -357,19 +375,25 @@ export class JobQueueRepository {
                   FROM \`job_queue\`
                   WHERE \`type\` = ?
                     AND json_extract(\`metadata\`, '$.deduplicationKey') = ?
-                    AND \`status\` IN (?, ?)`,
+                    AND \`status\` IN (?, ?)${admissible.sql}`,
             args: [
               type,
               deduplicationKey,
               JOB_STATUS.PENDING,
               JOB_STATUS.PROCESSING,
+              ...admissible.args,
             ],
           }
         : {
             sql: `SELECT \`id\`, \`status\`, \`createdAt\`, \`metadata\`
                   FROM \`job_queue\`
-                  WHERE \`type\` = ? AND \`status\` IN (?, ?)`,
-            args: [type, JOB_STATUS.PENDING, JOB_STATUS.PROCESSING],
+                  WHERE \`type\` = ? AND \`status\` IN (?, ?)${admissible.sql}`,
+            args: [
+              type,
+              JOB_STATUS.PENDING,
+              JOB_STATUS.PROCESSING,
+              ...admissible.args,
+            ],
           },
     );
     return result.rows.map((row) => this.parseDeduplicationCandidate(row));
@@ -1008,9 +1032,27 @@ export class JobQueueRepository {
     return result;
   }
 
+  /**
+   * `claimer` says what the reporting brain can run; pending jobs outside it
+   * are counted as unclaimable. Without one, every pending job is claimable.
+   */
   public async getDiagnostics(
     now: number = Date.now(),
+    claimer?: JobClaimability,
   ): Promise<JobQueueDiagnostics> {
+    const unclaimable = claimer
+      ? or(
+          claimer.types.length === 0
+            ? sql`1 = 1`
+            : notInArray(jobQueue.type, [...claimer.types]),
+          claimer.brainVersion
+            ? gt(
+                jobQueue.brainVersionSortKey,
+                brainVersionSortKey(claimer.brainVersion),
+              )
+            : undefined,
+        )
+      : undefined;
     const [byTypeRows, ageRows, workerSessionRows] = await Promise.all([
       this.db
         .select({
@@ -1026,6 +1068,9 @@ export class JobQueueRepository {
             number | null
           >`min(case when ${jobQueue.status} = ${JOB_STATUS.PENDING} then ${jobQueue.createdAt} end)`,
           duePending: sql<number>`coalesce(sum(case when ${jobQueue.status} = ${JOB_STATUS.PENDING} and ${jobQueue.scheduledFor} <= ${now} then 1 else 0 end), 0)`,
+          unclaimablePending: unclaimable
+            ? sql<number>`coalesce(sum(case when ${jobQueue.status} = ${JOB_STATUS.PENDING} and ${unclaimable} then 1 else 0 end), 0)`
+            : sql<number>`0`,
           oldestDuePendingAt: sql<
             number | null
           >`min(case when ${jobQueue.status} = ${JOB_STATUS.PENDING} and ${jobQueue.scheduledFor} <= ${now} then ${jobQueue.scheduledFor} end)`,
@@ -1071,6 +1116,7 @@ export class JobQueueRepository {
       byType,
       oldestPendingAgeMs: ageSince(ages?.oldestPendingAt),
       duePending: Number(ages?.duePending ?? 0),
+      unclaimablePending: Number(ages?.unclaimablePending ?? 0),
       oldestDuePendingAgeMs: ageSince(ages?.oldestDuePendingAt),
       latestClaimAgeMs: ageSince(ages?.latestClaimAt),
       oldestProcessingAgeMs: ageSince(ages?.oldestProcessingAt),

@@ -106,6 +106,11 @@ export class HandlerRegistry {
     return this.finalizedRegistrations;
   }
 
+  /** Every declared type, in any mode: what this brain's workers can run. */
+  public getDeclaredTypes(): string[] {
+    return [...this.declarations.keys()];
+  }
+
   public getRegisteredTypes(): string[] {
     return [...this.handlers.keys()];
   }

@@ -256,6 +256,12 @@ export interface JobQueueDiagnostics {
   }>;
   oldestPendingAgeMs: number | null;
   duePending: number;
+  /**
+   * Pending jobs, counted in `totals.pending`, that the reporting brain never
+   * claims: a newer brain version queued them, or no plugin of this brain
+   * declares their type. They wait for a brain that can run them.
+   */
+  unclaimablePending: number;
   oldestDuePendingAgeMs: number | null;
   latestClaimAgeMs: number | null;
   oldestProcessingAgeMs: number | null;
