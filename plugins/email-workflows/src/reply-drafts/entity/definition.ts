@@ -1,5 +1,8 @@
 import { defineEntity, type EntityDefinition } from "@brains/sdk/entities";
-import { generateMarkdownWithFrontmatter } from "@brains/sdk/internal/entity-runtime";
+import {
+  generateMarkdownWithFrontmatter,
+  readingStoredDocument,
+} from "@brains/sdk/internal/entity-runtime";
 import { readMarkdownFrontmatter } from "@brains/utils/markdown-frontmatter";
 import { emailReplyDraftAdapter } from "./adapter";
 import {
@@ -37,7 +40,7 @@ export const emailReplyDraftEntity: EntityDefinition<
     // updatedAt repeated the entity's own update time.
     retiredFields: ["updatedAt"],
   },
-  markdown: {
+  markdown: readingStoredDocument({
     decode: ({ content, frontmatter }) => {
       const { visibility: _visibility, ...header } = frontmatter;
       const parsed = emailReplyDraftFrontmatterSchema.parse(header);
@@ -52,7 +55,7 @@ export const emailReplyDraftEntity: EntityDefinition<
       content: readMarkdownFrontmatter(content).content,
       frontmatter: { ...metadata },
     }),
-  },
+  }),
   // Restricted, always, and a reply the drafting operator can read.
   validatePersist: ({ content, visibility }) => {
     if (visibility !== "restricted") {

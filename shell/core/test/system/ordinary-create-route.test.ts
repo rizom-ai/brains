@@ -125,7 +125,7 @@ describe("a create route handing on to the ordinary create", () => {
       run({
         entityType: "page",
         title: "Rotating keys",
-        source: { kind: "text", content: complete },
+        source: { kind: "document", document: complete },
         ...(replace && { replace: true }),
       });
     expect(await save(false)).toMatchObject({ success: true });

@@ -99,7 +99,10 @@ async function execute(
     visibilityScope: "shared",
   });
   if (existing)
-    await service.updateEntity({ entity: { ...existing, content } });
+    await service.updateEntity({
+      entity: { ...existing, content },
+      options: { contentForm: "document" },
+    });
   else
     await service.createEntityFromMarkdown({
       input: { entityType, id, markdown: content, visibility: "shared" },

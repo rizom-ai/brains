@@ -298,6 +298,14 @@ the body's rule from being read as the header's. A leading block counts as a
 header only when a second rule closes it and it holds fields: a block of prose,
 a list or a single value is body text.
 
+A write says what it hands in. Content is a body unless the writer says it is
+a whole document: `entities.create`, `entities.update` and a create route's
+`create` take `contentForm: "document"` beside `content` when the content is a
+complete file whose frontmatter should be stored as written. Content given without it
+is never read for a header, so a body that opens with a block of
+`key: value` lines between two rules keeps that block as text. A file read
+from disk or from a sync client is always a whole document.
+
 A stored file outlives the release that wrote it. To rename or move a field,
 the type's codec reads both forms and writes the new one: `decode` accepts the
 old key or section as well as the new, and `encode` writes only the new. When

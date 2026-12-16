@@ -56,8 +56,10 @@ export {
 } from "./entity-grouping";
 export type { EntityGroupingMembers } from "./types";
 export {
+  entityContentFormSchema,
   entityWriteConditionSchema,
   EntityWriteConflictError,
+  type EntityContentForm,
   type EntityWriteCondition,
 } from "./entity-write-contracts";
 export type { EntityWriteSnapshot } from "./types";

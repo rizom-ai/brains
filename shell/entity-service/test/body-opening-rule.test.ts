@@ -139,31 +139,36 @@ async function read(
   return entity;
 }
 
-/** Bodies no reading takes for a header: they state no field. */
+/** Bodies that open with a rule and state no field. */
 const bodies: [string, string][] = [
   ["text between two rules", "---\nSome intro\n---\n\n# Title\n\nRest."],
   ["a lone opening rule", "---\nSome intro\n\n# Title: one\n\nRest."],
   ["only a rule", "---"],
+  // A block a reading of a whole document would take for its header.
+  ["a closed block of fields", "---\nstatus: draft\ntitle: Other\n---\nRest."],
+  ["an empty pair of rules", "---\n---\nRest."],
 ];
 
-/** A body whose opening block reads as fields; it is a body all the same. */
-const fieldsBody = "---\nstatus: draft\nvisibility: private\n---\nRest.";
+const header = "---\ntitle: One\nstatus: published\n---\n";
+const metadata = { title: "One", status: "published" as const };
+
+function card(content: string): BaseEntity {
+  return {
+    id: "one",
+    entityType: "card",
+    content,
+    metadata,
+    visibility: "public",
+    created: "2026-01-01T00:00:00.000Z",
+    updated: "2026-01-01T00:00:00.000Z",
+    contentHash: "",
+  };
+}
 
 describe.each(bodies)("a body that opens with a rule: %s", (_, body) => {
-  const header = "---\ntitle: One\nstatus: published\n---\n";
-  const metadata = { title: "One", status: "published" as const };
-
-  it("is stored whole under the type's header and read back as written", async () => {
+  it("is stored whole under the type's header by a create, and read back as written", async () => {
     const context = await opened();
-    await context.entityService.createEntity({
-      entity: {
-        id: "one",
-        entityType: "card",
-        content: body,
-        metadata,
-        visibility: "public",
-      },
-    });
+    await context.entityService.createEntity({ entity: card(body) });
     expect(await stored(context, "card")).toEqual({
       content: `${header}${body}\n`,
       metadata,
@@ -172,27 +177,35 @@ describe.each(bodies)("a body that opens with a rule: %s", (_, body) => {
     const entity = await read(context, "card");
     expect(entity.content).toBe(body);
     expect(entity.metadata).toEqual(metadata);
+    expect(entity.visibility).toBe("public");
+  });
+
+  it("replaces another body whole, and leaves the fields as they were", async () => {
+    const context = await opened();
+    await context.entityService.createEntity({ entity: card("Before.") });
+    await context.entityService.updateEntity({
+      entity: { ...(await read(context, "card")), content: body },
+    });
+    expect(await stored(context, "card")).toEqual({
+      content: `${header}${body}\n`,
+      metadata,
+      visibility: "public",
+    });
+    expect((await read(context, "card")).content).toBe(body);
   });
 
   it("is unchanged by writing back what was read, and by a field update", async () => {
     const context = await opened();
-    await context.entityService.createEntity({
-      entity: {
-        id: "one",
-        entityType: "card",
-        content: body,
-        metadata,
-        visibility: "public",
-      },
+    await context.entityService.createEntity({ entity: card(body) });
+    await context.entityService.updateEntity({
+      entity: await read(context, "card"),
     });
-    for (const source of [false, true]) {
-      await context.entityService.updateEntity({
-        entity: await read(context, "card", source),
-      });
-      expect((await stored(context, "card")).content).toBe(
-        `${header}${body}\n`,
-      );
-    }
+    expect((await stored(context, "card")).content).toBe(`${header}${body}\n`);
+    await context.entityService.updateEntity({
+      entity: await read(context, "card", true),
+      options: { contentForm: "document" },
+    });
+    expect((await stored(context, "card")).content).toBe(`${header}${body}\n`);
     const entity = await read(context, "card");
     await context.entityService.updateEntity({
       entity: { ...entity, metadata: { ...entity.metadata, title: "Two" } },
@@ -208,13 +221,7 @@ describe.each(bodies)("a body that opens with a rule: %s", (_, body) => {
   it("is stored under an empty header by a type that states no field", async () => {
     const context = await opened();
     await context.entityService.createEntity({
-      entity: {
-        id: "one",
-        entityType: "memo",
-        content: body,
-        metadata: {},
-        visibility: "public",
-      },
+      entity: { ...card(body), entityType: "memo", metadata: {} },
     });
     expect(await stored(context, "memo")).toEqual({
       content: `---\n{}\n---\n${body}\n`,
@@ -222,109 +229,114 @@ describe.each(bodies)("a body that opens with a rule: %s", (_, body) => {
       visibility: "public",
     });
     expect((await read(context, "memo")).content).toBe(body);
-    for (const source of [false, true]) {
-      await context.entityService.updateEntity({
-        entity: await read(context, "memo", source),
-      });
-      expect((await stored(context, "memo")).content).toBe(
-        `---\n{}\n---\n${body}\n`,
-      );
-    }
+    await context.entityService.updateEntity({
+      entity: await read(context, "memo"),
+    });
+    expect((await stored(context, "memo")).content).toBe(
+      `---\n{}\n---\n${body}\n`,
+    );
+    await context.entityService.updateEntity({
+      entity: await read(context, "memo", true),
+      options: { contentForm: "document" },
+    });
+    expect((await stored(context, "memo")).content).toBe(
+      `---\n{}\n---\n${body}\n`,
+    );
   });
 });
 
-describe("a body whose opening block reads as fields", () => {
-  const document = `---\ntitle: One\nstatus: published\n---\n${fieldsBody}\n`;
-  const metadata = { title: "One", status: "published" as const };
+describe("a body that opens with ordinary text", () => {
+  it("is stored bare, with no header, by a type that states no field", async () => {
+    const context = await opened();
+    await context.entityService.createEntity({
+      entity: { ...card("Just text."), entityType: "memo", metadata: {} },
+    });
+    expect((await stored(context, "memo")).content).toBe("Just text.\n");
+    await context.entityService.updateEntity({
+      entity: { ...(await read(context, "memo")), content: "Other text." },
+    });
+    expect((await stored(context, "memo")).content).toBe("Other text.\n");
+  });
+});
 
-  it("stays in the body of a document written whole, and out of its header", async () => {
+describe("a whole document, when the writer says it is one", () => {
+  const document = "---\ntitle: Whole\nstatus: draft\n---\nIts body.\n";
+
+  it("is stored as that document, its header the entity's fields", async () => {
     const context = await opened();
     await context.entityService.createEntity({
       entity: {
-        id: "one",
-        entityType: "card",
-        content: document,
-        metadata,
-        visibility: "public",
+        ...card(document),
+        metadata: { title: "Whole", status: "draft" },
       },
+      options: { contentForm: "document" },
     });
-    expect(await stored(context, "card")).toEqual({
-      content: document,
-      metadata,
-      visibility: "public",
-    });
+    expect((await stored(context, "card")).content).toBe(document);
     const entity = await read(context, "card");
-    expect(entity.content).toBe(fieldsBody);
-    expect(entity.metadata).toEqual(metadata);
-    expect(entity.visibility).toBe("public");
+    expect(entity.content).toBe("Its body.");
+    expect(entity.metadata).toEqual({ title: "Whole", status: "draft" });
   });
 
-  it("is unchanged by writing the stored document back, and by importing it", async () => {
+  it("sets them as createEntityFromMarkdown imports one", async () => {
     const context = await opened();
     await context.entityService.createEntityFromMarkdown({
       input: { entityType: "card", id: "one", markdown: document },
     });
     expect(await stored(context, "card")).toEqual({
       content: document,
-      metadata,
+      metadata: { title: "Whole", status: "draft" },
       visibility: "public",
     });
+  });
+
+  it("replaces the fields and the body of a stored entity", async () => {
+    const context = await opened();
+    await context.entityService.createEntity({ entity: card("Before.") });
     await context.entityService.updateEntity({
-      entity: await read(context, "card", true),
+      entity: { ...(await read(context, "card")), content: document },
+      options: { contentForm: "document" },
     });
     expect(await stored(context, "card")).toEqual({
       content: document,
+      metadata: { title: "Whole", status: "draft" },
+      visibility: "public",
+    });
+  });
+
+  it("is a body when the writer does not say so: its header stays text", async () => {
+    const context = await opened();
+    await context.entityService.createEntity({ entity: card("Before.") });
+    await context.entityService.updateEntity({
+      entity: { ...(await read(context, "card")), content: document },
+    });
+    expect(await stored(context, "card")).toEqual({
+      content: `${header}${document}`,
       metadata,
       visibility: "public",
     });
   });
 
-  it("is unchanged by writing back the body a read returned, and by a field update", async () => {
+  it("keeps a body that opens with a block of fields under its header", async () => {
     const context = await opened();
-    await context.entityService.createEntityFromMarkdown({
-      input: { entityType: "card", id: "one", markdown: document },
-    });
-    await context.entityService.updateEntity({
-      entity: await read(context, "card"),
+    const nested = `${header}---\nstatus: draft\n---\nRest.\n`;
+    await context.entityService.upsertEntity({
+      entity: card(nested),
+      options: { contentForm: "document" },
     });
     expect(await stored(context, "card")).toEqual({
-      content: document,
+      content: nested,
       metadata,
       visibility: "public",
     });
-    const entity = await read(context, "card");
-    await context.entityService.updateEntity({
-      entity: { ...entity, metadata: { ...entity.metadata, title: "Two" } },
+    expect((await read(context, "card")).content).toBe(
+      "---\nstatus: draft\n---\nRest.",
+    );
+    await context.entityService.upsertEntity({
+      entity: card(nested.replace("Rest.", "More.")),
+      options: { contentForm: "document" },
     });
-    expect(await stored(context, "card")).toEqual({
-      content: `---\ntitle: Two\nstatus: published\n---\n${fieldsBody}\n`,
-      metadata: { title: "Two", status: "published" },
-      visibility: "public",
-    });
-    expect((await read(context, "card")).content).toBe(fieldsBody);
-  });
-
-  it("is kept under an empty header by a type that states no field", async () => {
-    const context = await opened();
-    const headerless = `---\n{}\n---\n${fieldsBody}\n`;
-    await context.entityService.createEntityFromMarkdown({
-      input: { entityType: "memo", id: "one", markdown: headerless },
-    });
-    expect(await stored(context, "memo")).toEqual({
-      content: headerless,
-      metadata: {},
-      visibility: "public",
-    });
-    expect((await read(context, "memo")).content).toBe(fieldsBody);
-    for (const source of [false, true]) {
-      await context.entityService.updateEntity({
-        entity: await read(context, "memo", source),
-      });
-      expect(await stored(context, "memo")).toEqual({
-        content: headerless,
-        metadata: {},
-        visibility: "public",
-      });
-    }
+    expect((await stored(context, "card")).content).toBe(
+      nested.replace("Rest.", "More."),
+    );
   });
 });

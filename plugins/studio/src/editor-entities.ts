@@ -799,6 +799,8 @@ export async function handleUpdateEntity(
         // The check above and this write are one: a change made between
         // them is not overwritten.
         expectedContentHash: payload.baseContentHash,
+        // The editor saves the whole document: its fields above its body.
+        contentForm: "document",
       },
     });
   } catch (error) {
@@ -1113,6 +1115,8 @@ export async function handleCreateEntity(
       options: {
         ...studioMutationOptions(access),
         ...(payload.idPath && { conditionalWrite: { expectedRevision: null } }),
+        // The editor saves the whole document: its fields above its body.
+        contentForm: "document",
       },
     });
   } catch (error) {

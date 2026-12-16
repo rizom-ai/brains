@@ -354,6 +354,7 @@ export type AnyEntityService = Pick<
 /** What an ordinary create takes in place of the request's own. */
 export interface OrdinaryCreateDocument {
   readonly title?: string | undefined;
+  /** The whole document: its frontmatter, read as its fields, and its body. */
   readonly content: string;
   readonly fields?: Readonly<Record<string, unknown>> | undefined;
 }
@@ -1356,6 +1357,7 @@ export function storedDocumentCodec<
   };
   if (options.readAsWritten === true) readAsWrittenCodecs.add(codec);
   if (!options.encode) documentEncodingCodecs.add(codec);
+  documentDecoders.add(codec.decode);
   return codec;
 }
 
@@ -1444,6 +1446,37 @@ const documentEncodingCodecs = new WeakSet<object>();
  */
 export function encodesWholeDocument(codec: object | undefined): boolean {
   return codec !== undefined && documentEncodingCodecs.has(codec);
+}
+
+/** The decoders whose content is the whole stored document. */
+const documentDecoders = new WeakSet<object>();
+
+/**
+ * Whether a codec's decode hands back the whole stored document as its
+ * content, its header included: a stored-document codec's, or a codec that
+ * reads with one's `decode`. What such a type reads and is handed to write
+ * is its document, never a body alone.
+ */
+export function decodesWholeDocument(codec: object | undefined): boolean {
+  return (
+    codec !== undefined &&
+    "decode" in codec &&
+    typeof codec.decode === "function" &&
+    documentDecoders.has(codec.decode)
+  );
+}
+
+/**
+ * States that a codec written by hand reads its stored document whole: its
+ * decode hands back the header and the body as content, as a
+ * stored-document codec's does, so what the type is handed to write is its
+ * document.
+ */
+export function readingStoredDocument<TCodec extends { decode: object }>(
+  codec: TCodec,
+): TCodec {
+  documentDecoders.add(codec.decode);
+  return codec;
 }
 
 /** The stored-document codecs whose read is the document as written. */

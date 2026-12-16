@@ -152,7 +152,8 @@ function linkDocument(
 }
 
 /**
- * A link from content: a full link document is saved as written under its
+ * A link from content: a full link document, handed in as a document, is
+ * saved as written under its
  * URL's slug, as the link plugin class meant its direct save to (its own
  * test saved one, on a store that did not check the metadata; on the
  * brain's store the class's metadata lacked `capturedAt`, and every such
@@ -166,13 +167,22 @@ export function linkFromContent(
   return {
     resolve: async (context): Promise<EntityCreateRouteResolution> => {
       const content = context.input.content ?? "";
-      const document = linkDocument(content);
+      // Only what the writer calls a document is read for a link's header.
+      const document =
+        context.input.contentForm === "document"
+          ? linkDocument(content)
+          : undefined;
       if (
         document &&
         !(await entityRuntime(context).packageEntities.get(link(), document.id))
       ) {
         return {
-          create: { id: document.id, content, metadata: document.metadata },
+          create: {
+            id: document.id,
+            content,
+            contentForm: "document",
+            metadata: document.metadata,
+          },
         };
       }
       const url = requestedUrl(context);

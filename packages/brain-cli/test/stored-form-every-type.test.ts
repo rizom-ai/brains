@@ -149,6 +149,7 @@ async function imported(
         metadata: parsed.metadata ?? {},
         visibility: parsed.visibility ?? "public",
       },
+      options: { contentForm: "document" },
     });
   }
   const row = await opened.stored(golden.type, golden.id);
@@ -194,7 +195,11 @@ describe("every text type's stored form", () => {
             ...(source && { source: true }),
           });
           if (!read) throw new Error(`No ${golden.type}`);
-          await opened_.service.updateEntity({ entity: read });
+          await opened_.service.updateEntity({
+            entity: read,
+            // A source read is the stored document, written back as one.
+            ...(source && { options: { contentForm: "document" } }),
+          });
           expect((await opened_.stored(golden.type, golden.id))?.content).toBe(
             golden.markdown,
           );
@@ -385,7 +390,11 @@ describe("a body that opens with a rule", () => {
         ...(source && { source: true }),
       });
       if (!read) throw new Error("No post");
-      await opened_.service.updateEntity({ entity: read });
+      await opened_.service.updateEntity({
+        entity: read,
+        // A source read is the stored document, written back as one.
+        ...(source && { options: { contentForm: "document" } }),
+      });
       expect((await opened_.stored(golden.type, golden.id))?.content).toBe(
         markdown,
       );

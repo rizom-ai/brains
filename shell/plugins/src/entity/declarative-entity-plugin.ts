@@ -72,6 +72,7 @@ import {
   urlRouteOf,
   storedFormsOf,
   readsAsWritten,
+  decodesWholeDocument,
   encodesWholeDocument,
   frontmatterSchemaOf,
   builtProvider,
@@ -395,6 +396,7 @@ function markdownStorage(
   | "parseFrontMatter"
   | "generateFrontMatter"
   | "metadataFromFrontmatter"
+  | "contentIsDocument"
   | "headerKeyPlaces"
   | "bodyFieldKeys"
   | "bodyFieldsSchema"
@@ -475,6 +477,9 @@ function markdownStorage(
     // Metadata is the frontmatter, decoded by fromMarkdown, so a frontmatter
     // write on an update carries into metadata.
     metadataFromFrontmatter: true,
+    ...(decodesWholeDocument(definition.markdown) && {
+      contentIsDocument: true,
+    }),
     ...(forms?.places && { headerKeyPlaces: forms.places }),
     ...(forms?.bodyFields && { bodyFieldKeys: forms.bodyFields }),
     ...(forms?.bodyFieldsSchema && {

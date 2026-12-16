@@ -241,6 +241,15 @@ describe("converting a brain's links to the one form", () => {
         throw new Error("title: Invalid input: expected string");
       return deserialize(markdown, entityType);
     };
+    const adapterOf = services.entityRegistry.getAdapter.bind(
+      services.entityRegistry,
+    );
+    Object.assign(services.entityRegistry, {
+      getAdapter: (type: string) =>
+        type === "essay"
+          ? { ...adapterOf(type), metadataFromFrontmatter: true }
+          : adapterOf(type),
+    });
     services.addEntities([entry("essay", "foam", "Foam", "See [[notes]].")]);
     const response = toolResponseSchema.parse(
       await tool.handler({}, as("admin")),

@@ -390,7 +390,10 @@ export class EntityMutations {
       this.entityRegistry.captureGroupingWriteGuard(entity.entityType);
     // A missing ID or timestamp is filled; the content hash is always recomputed.
     const now = new Date().toISOString();
-    const current = this.entitySerializer.withoutRetiredFields(entity);
+    const current = this.entitySerializer.asDocument(
+      this.entitySerializer.withoutRetiredFields(entity),
+      options?.contentForm,
+    );
     const entityWithDefaults = {
       ...current,
       id: entity.id ?? createId(),
@@ -643,21 +646,16 @@ export class EntityMutations {
     const assertGroupingsCurrent =
       this.entityRegistry.captureGroupingWriteGuard(entity.entityType);
     // Validate and serialize first to compute the new content hash
-    const handed = this.entitySerializer.withoutRetiredFields(entity);
-    const replaced = this.entitySerializer.opensWithHeader(handed)
-      ? await this.storedContent(entity)
-      : undefined;
-    // The body a read handed back is written as that body, whatever it opens
-    // with: the stored document stands in for it, its header above it, so no
-    // block of the body is taken for a header.
-    const written =
-      replaced !== undefined &&
-      this.entitySerializer.handsBackStoredBody(handed, replaced)
-        ? { ...handed, content: replaced }
-        : handed;
+    const form = options?.contentForm;
+    const written = this.entitySerializer.asDocument(
+      this.entitySerializer.withoutRetiredFields(entity),
+      form,
+    );
     const current = this.entitySerializer.withFrontmatterWrites(
       written,
-      this.entitySerializer.carriesFrontmatter(written) ? replaced : undefined,
+      this.entitySerializer.carriesFrontmatter(written, form)
+        ? await this.storedContent(entity)
+        : undefined,
     );
     const updatedEntity = {
       ...current,
@@ -673,7 +671,10 @@ export class EntityMutations {
     await validatePersist(this.entityRegistry, validatedEntity, "update");
     options?.signal?.throwIfAborted();
 
-    const stored = this.entitySerializer.keepsStoredFrontmatter(validatedEntity)
+    const stored = this.entitySerializer.keepsStoredFrontmatter(
+      validatedEntity,
+      form,
+    )
       ? await this.storedContent(validatedEntity)
       : undefined;
     const { markdown, metadata } =
@@ -1404,7 +1405,10 @@ export class EntityMutations {
     const row = normalizeEntityRow(stored);
     const canonical = this.entitySerializer.serializeEntity({
       ...this.entitySerializer.reconstructEntity(row, true),
-      content: request.body,
+      content: this.entitySerializer.asDocument(
+        { entityType: request.entityType, content: request.body },
+        "body",
+      ).content,
     });
     if (canonical === row.content) return null;
     const restated = await this.storeRestatement(row, canonical, false);

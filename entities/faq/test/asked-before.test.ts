@@ -78,6 +78,7 @@ describe("answering a question asked before", () => {
         visibility,
         metadata: faqMetadata(frontmatter),
       },
+      options: { contentForm: "document" },
     });
     distances = [{ entityId: id, entityType: "faq", distance: 0.1 }];
   }

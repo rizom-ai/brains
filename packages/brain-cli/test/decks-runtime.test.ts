@@ -202,6 +202,7 @@ describe("a deck written whole, as an editor writes it", () => {
     if (!read) throw new Error("Missing deck");
     await opened.service.updateEntity({
       entity: { ...read, content: full.replace("Body", "Changed") },
+      options: { contentForm: "document" },
     });
     expect((await opened.stored("deck", "full"))?.content).toBe(
       full.replace("Body", "Changed"),
@@ -421,6 +422,7 @@ describe("a deck from pasted text", () => {
         content:
           "---\ntitle: Pasted Deck\nstatus: draft\ndescription: Pasted desc\nevent: Meetup\n---\n# Pasted Deck\n\nIntro\n\n---\n\nSecond\n",
         title: "Pasted Deck",
+        contentForm: "document",
       },
     });
   });

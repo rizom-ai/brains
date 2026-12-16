@@ -25,6 +25,7 @@ import {
 } from "./frontmatter";
 import type { Logger } from "@brains/utils/logger";
 import type { EntityData } from "./entity-data";
+import type { EntityContentForm } from "./entity-write-contracts";
 import { toEntityValidationError } from "./errors";
 import { stableJson } from "./entity-revision";
 import {
@@ -588,11 +589,14 @@ export class EntitySerializer {
    * frontmatter: what it writes there is told from what a read handed back
    * against the stored document.
    */
-  public carriesFrontmatter(entity: BaseEntity): boolean {
+  public carriesFrontmatter(
+    entity: BaseEntity,
+    form: EntityContentForm | undefined,
+  ): boolean {
     return (
       this.entityRegistry.getAdapter(entity.entityType)
         .metadataFromFrontmatter === true &&
-      !this.keepsStoredFrontmatter(entity)
+      !this.keepsStoredFrontmatter(entity, form)
     );
   }
 
@@ -600,59 +604,49 @@ export class EntitySerializer {
    * Whether an update has to keep authored frontmatter from the stored
    * record: a declared type's reads hand back its body alone, so a writer
    * that sends the body back has not seen that frontmatter, and leaving it
-   * out removes nothing. A writer that sends frontmatter sends the whole
-   * document, as a file import or an editor does.
+   * out removes nothing. A writer that sends the whole document, as a file
+   * import or an editor does, states all of it.
    */
-  public keepsStoredFrontmatter(entity: BaseEntity): boolean {
-    if (
-      this.entityRegistry.getAdapter(entity.entityType)
-        .metadataFromFrontmatter !== true
-    ) {
-      return false;
-    }
-    const written = readMarkdownFrontmatter(entity.content);
+  public keepsStoredFrontmatter(
+    entity: BaseEntity,
+    form: EntityContentForm | undefined,
+  ): boolean {
     return (
-      !isPlainRecord(written.data) || Object.keys(written.data).length === 0
+      this.entityRegistry.getAdapter(entity.entityType)
+        .metadataFromFrontmatter === true &&
+      !this.writesDocument(entity.entityType, form)
     );
   }
 
   /**
-   * Whether an update's content opens with a block a reading takes for a
-   * header: the one case in which the body a read handed back cannot be told
-   * from a whole document by its text alone.
+   * Whether a write hands in the whole document: its writer says so, or the
+   * type's content is its document, as every type's is but one whose reads
+   * hand back the body alone.
    */
-  public opensWithHeader(entity: BaseEntity): boolean {
-    if (
-      this.entityRegistry.getAdapter(entity.entityType)
-        .metadataFromFrontmatter !== true
-    ) {
-      return false;
-    }
-    try {
-      const read = readMarkdownFrontmatter(entity.content);
-      return (
-        read.content.length !== entity.content.replace(/^\uFEFF/u, "").length
-      );
-    } catch {
-      return true;
-    }
+  public writesDocument(
+    entityType: string,
+    form: EntityContentForm | undefined,
+  ): boolean {
+    const adapter = this.entityRegistry.getAdapter(entityType);
+    return (
+      form === "document" ||
+      adapter.metadataFromFrontmatter !== true ||
+      adapter.contentIsDocument === true
+    );
   }
 
   /**
-   * Whether an update hands back the body under the stored document's
-   * header as it is stored: the body a read returned, which is a body
-   * whatever it opens with, never a document stating a header of its own.
+   * A written entity with its content as the document every later step
+   * reads: a document is that already; a body becomes one that states no
+   * header, so nothing it opens with is read as one.
    */
-  public handsBackStoredBody(entity: BaseEntity, stored: string): boolean {
-    try {
-      const document = readMarkdownFrontmatter(stored);
-      return (
-        document.content.length !== stored.replace(/^\uFEFF/u, "").length &&
-        document.content.trim() === entity.content.trim()
-      );
-    } catch {
-      return false;
-    }
+  public asDocument<T extends { entityType: string; content: string }>(
+    entity: T,
+    form: EntityContentForm | undefined,
+  ): T {
+    return this.writesDocument(entity.entityType, form)
+      ? entity
+      : { ...entity, content: headerlessDocument(entity.content) };
   }
 
   /**

@@ -189,6 +189,7 @@ describe("the declared book types on the entity store", () => {
         metadata:
           opened.service.deserializeEntity(changed, "book").metadata ?? {},
       },
+      options: { contentForm: "document" },
     });
     expect((await opened.stored("book", "erstes"))?.content).toBe(
       main.sparseBook.stored.content.replace("## Contents", "## Inhalt"),

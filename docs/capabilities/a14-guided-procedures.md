@@ -10,5 +10,5 @@ bundles: [automation]
 docs: [docs/feature-overview]
 maturity: Pilot
 note: not mature yet; only onboarding walkthroughs ship built-in; custom procedures are an advanced path
-checkedAt: 0.2.0-alpha.843
+checkedAt: 0.2.0-alpha.1061
 ---

@@ -40,7 +40,7 @@ describe("buildUpdateDiff", () => {
     const content = `# Working plan\n\n${lines("- step", 300)}\n`;
     const diff = buildUpdateDiff(
       note("# Working plan\n\nOld body.\n"),
-      { kind: "content", content },
+      { kind: "content", content, form: "body" },
       entityRegistry,
     );
 
@@ -52,7 +52,7 @@ describe("buildUpdateDiff", () => {
   it("omits the line diff only past a fixed number of changed lines", () => {
     const diff = buildUpdateDiff(
       note(lines("old", 3_000)),
-      { kind: "content", content: lines("new", 3_000) },
+      { kind: "content", content: lines("new", 3_000), form: "body" },
       entityRegistry,
     );
 
@@ -84,16 +84,26 @@ describe("withStoredSourceFields", () => {
     "lays the stored header over a body that opens with a rule: %s",
     (_, body) => {
       expect(
-        withStoredSourceFields(entity(body), `${header}${body}\n`).content,
+        withStoredSourceFields(entity(body), `${header}${body}\n`, "body")
+          .content,
       ).toBe(`${header}${body}\n`);
     },
   );
+
+  it("keeps a body whose opening block restates a stored field as its body", () => {
+    const body = "---\ntitle: Other\n---\nRest.";
+    expect(
+      withStoredSourceFields(entity(body), `${header}Before.\n`, "body")
+        .content,
+    ).toBe(`${header}${body}\n`);
+  });
 
   it("lays the stored header over the header a stored document states", () => {
     expect(
       withStoredSourceFields(
         entity("---\ntitle: Two\n---\nBody"),
         "---\ntitle: One\nseries: Field notes\nvisibility: restricted\n---\nBody\n",
+        "document",
       ).content,
     ).toBe("---\ntitle: One\nseries: Field notes\n---\nBody\n");
   });

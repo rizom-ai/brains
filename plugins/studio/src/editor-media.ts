@@ -152,7 +152,8 @@ export async function saveMediaMetadata(
         ...existing,
         metadata: { ...existing.metadata, ...input.metadata },
       },
-      options: studioMutationOptions(access),
+      // The record was read as stored: its content is its whole document.
+      options: { ...studioMutationOptions(access), contentForm: "document" },
     });
   } catch (error) {
     const invalid = editorValidationResponse(error);

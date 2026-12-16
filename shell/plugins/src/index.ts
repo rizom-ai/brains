@@ -1048,6 +1048,7 @@ export {
   type RecordDisplayTitle,
   withUrlRoute,
   storedDocumentCodec,
+  readingStoredDocument,
   bodyUnderHeader,
   type StoredDocument,
   withFrontmatterSchema,

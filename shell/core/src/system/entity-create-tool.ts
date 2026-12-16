@@ -6,10 +6,13 @@ import {
   type BaseEntity,
   type CreateCheckResult,
   type CreateInput,
+  type EntityContentForm,
 } from "@brains/entity-service";
 import { sharedUploadScope } from "@brains/plugins";
 import { bufferView } from "@brains/utils/bytes";
 import {
+  generateMarkdown,
+  headerlessDocument,
   markdownBody,
   mergeMarkdownFrontmatter,
   parseMarkdown,
@@ -145,6 +148,8 @@ function normalizeCreateSource(
   switch (source.kind) {
     case "text":
       return { content: source.content };
+    case "document":
+      return { content: source.document };
     case "url":
       return { url: source.url };
     case "upload": {
@@ -286,7 +291,12 @@ function structuredCreateMarkdown(
   content: string,
   frontmatterHasTitle: boolean,
 ): string {
-  const parsed = parseMarkdown(content);
+  // Only a whole document states frontmatter; a body is text throughout.
+  const whole = createInput.contentForm === "document";
+  const noFields: Record<string, unknown> = {};
+  const parsed = whole
+    ? parseMarkdown(content)
+    : { content, frontmatter: noFields };
   const heading = parsed.content.match(/^#\s+(.+)$/m)?.[1]?.trim();
   const statesTitle =
     createInput.fields?.["title"] !== undefined ||
@@ -298,6 +308,10 @@ function structuredCreateMarkdown(
     ...(title !== undefined && { title }),
     ...createInput.fields,
   };
+  if (!whole)
+    return Object.keys(fields).length > 0
+      ? generateMarkdown(fields, content)
+      : headerlessDocument(content);
   return Object.keys(fields).length > 0
     ? mergeMarkdownFrontmatter(fields, content)
     : content;
@@ -362,7 +376,12 @@ async function executeDirectCreate(
               created: new Date().toISOString(),
               updated: new Date().toISOString(),
             },
-            options: createOptions,
+            options: {
+              ...createOptions,
+              ...(createInput.contentForm && {
+                contentForm: createInput.contentForm,
+              }),
+            },
           });
     return {
       success: true,
@@ -591,11 +610,11 @@ async function resolveUploadSource(
  */
 function resolveCreateVisibility(
   requested: CreateToolInput["visibility"],
-  content: string | undefined,
+  document: string | undefined,
   toolContext: CreateToolContext,
 ): Guarded<CreateInput["visibility"] | undefined> {
-  const fromSource = content
-    ? extractVisibilityFromMarkdown(content)
+  const fromSource = document
+    ? extractVisibilityFromMarkdown(document)
     : undefined;
   if (
     requested !== undefined &&
@@ -818,6 +837,19 @@ async function resolveSourceWithRetry(
   return { kind: "ok", value: { source: resolved.value, retry } };
 }
 
+/**
+ * What the text a source resolves to is: a whole document, when the source
+ * says so (a user message selected from its opening --- fence, or an
+ * uploaded file), and otherwise a body, which is never read for frontmatter.
+ */
+function sourceContentForm(source: PreferredCreateSource): EntityContentForm {
+  return source.kind === "document" ||
+    source.kind === "upload" ||
+    (source.kind === "user-message" && source.boundaryMode === "frontmatter")
+    ? "document"
+    : "body";
+}
+
 /** What a create saves, once its upload is read. */
 interface CreateContent {
   /** The type it saves as: a kept upload's saver's, else the requested one. */
@@ -879,6 +911,7 @@ function stateCreateInput(
   input: CreateToolInput,
   { url, entitySource }: ResolvedCreateSource,
   { entityType, content, from, transform, upload }: CreateContent,
+  contentForm: EntityContentForm,
   toolContext: CreateToolContext,
 ): Guarded<CreateInput> {
   // Text taken from a non-public entity stays as private as its source
@@ -889,7 +922,7 @@ function stateCreateInput(
       : undefined;
   const visibility = resolveCreateVisibility(
     input.visibility ?? inheritedVisibility,
-    content,
+    contentForm === "document" ? content : undefined,
     toolContext,
   );
   if (visibility.kind === "error") return visibility;
@@ -923,6 +956,7 @@ function stateCreateInput(
         ? { visibility: visibility.value }
         : {}),
       ...(content && { content }),
+      ...(content && contentForm === "document" && { contentForm }),
       ...(url && { url }),
       ...(from && { from }),
       ...(transform && { transform }),
@@ -1009,7 +1043,18 @@ async function prepareCreate(
   if (resolved.kind === "error") return resolved;
   const { content, upload } = resolved.value;
   const uploadPreserve = upload?.uploadPreserve;
-  const stated = stateCreateInput(input, source, resolved.value, toolContext);
+  const confirmationSource = freezeConfirmationSource(
+    input.source,
+    sourced.value,
+    content,
+  );
+  const stated = stateCreateInput(
+    input,
+    source,
+    resolved.value,
+    sourceContentForm(confirmationSource),
+    toolContext,
+  );
   if (stated.kind === "error") return stated;
   const statedInput = stated.value;
 
@@ -1020,11 +1065,6 @@ async function prepareCreate(
     return guardError(UNHANDLED_SOURCE_ERROR);
   }
 
-  const confirmationSource = freezeConfirmationSource(
-    input.source,
-    sourced.value,
-    content,
-  );
   // The approved call was checked already; a kept upload has no check.
   const checked =
     input.confirmed || uploadPreserve

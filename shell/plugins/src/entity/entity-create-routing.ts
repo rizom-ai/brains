@@ -280,6 +280,7 @@ export class EntityCreateRouter {
           ...request,
           ...(title !== undefined && { title }),
           content,
+          contentForm: "document",
           ...(fields !== undefined && { fields: { ...fields } }),
         },
       };
@@ -426,6 +427,9 @@ export class EntityCreateRouter {
         options: {
           conditionalWrite: { expectedRevision: null },
           eventContext,
+          ...(resolution.create.contentForm !== undefined && {
+            contentForm: resolution.create.contentForm,
+          }),
         },
       });
       return createSuccess("created", written.entityId, resolution.attachment);

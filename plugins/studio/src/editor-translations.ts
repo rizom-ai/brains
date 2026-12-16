@@ -360,6 +360,7 @@ export async function handleSaveVersion(
         options: {
           ...studioMutationOptions(access),
           conditionalWrite: { expectedRevision: null },
+          contentForm: "document",
         },
       });
       await allowed("create");
@@ -387,6 +388,7 @@ export async function handleSaveVersion(
       },
       options: {
         ...studioMutationOptions(access),
+        contentForm: "document",
         expectedContentHash: existing.contentHash,
       },
     });
