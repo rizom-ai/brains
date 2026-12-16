@@ -137,7 +137,7 @@ export const homeStyles: Record<
       outlineWidth: 2,
       outlineColor: "var(--console-accent)",
       outlineStyle: "solid",
-      outlineOffset: 1,
+      outlineOffset: 2,
     },
   },
   audienceValue: {
@@ -265,7 +265,7 @@ export const homeStyles: Record<
       outlineWidth: 2,
       outlineStyle: "solid",
       outlineColor: "var(--console-accent)",
-      outlineOffset: 1,
+      outlineOffset: 2,
     },
   },
   actionLabel: {

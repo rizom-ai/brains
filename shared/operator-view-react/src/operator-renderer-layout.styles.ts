@@ -189,8 +189,8 @@ export const rendererLayoutStyles: Record<
     display: "flex",
     overflowX: "auto",
     gap: 2,
-    padding: 3,
-    margin: "-3px -3px 7px",
+    padding: 4,
+    margin: "-4px -4px 6px",
     scrollbarWidth: "thin",
   },
   cellFilter: {
@@ -221,7 +221,7 @@ export const rendererLayoutStyles: Record<
       outlineWidth: 2,
       outlineStyle: "solid",
       outlineColor: "var(--console-accent)",
-      outlineOffset: 1,
+      outlineOffset: 2,
     },
   },
   filterCount: {
