@@ -1,5 +1,14 @@
 # @brains/http-host
 
+## 0.2.0-alpha.1055
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.1055
+  - @brains/contracts@0.2.0-alpha.1055
+  - @brains/utils@0.2.0-alpha.1055
+
 ## 0.2.0-alpha.1054
 
 ### Patch Changes
