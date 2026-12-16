@@ -29,8 +29,15 @@ export function MatrixBlock(props: {
   const host = useContext(OperatorRendererHostContext);
   const [dragging, setDragging] = useState<RuntimeListItem | null>(null);
   const [failure, setFailure] = useState("");
+  const compact = host.components.compactMatrix === true;
+  const { cells } = props.block;
+  const [filter, setFilter] = useState<string | null>(null);
+  const filterable = compact && cells.length > 1;
+  const selected =
+    filterable && cells.some((cell) => cell.id === filter) ? filter : null;
   // Beside an open card there is room for one column of cards, not four.
-  const columns = props.openId !== undefined ? 1 : (props.block.columns ?? 2);
+  const columns =
+    compact || props.openId !== undefined ? 1 : (props.block.columns ?? 2);
   const drop = async (action: RuntimeOperatorActionControl): Promise<void> => {
     setFailure("");
     try {
@@ -45,13 +52,53 @@ export function MatrixBlock(props: {
   };
   return (
     <div {...stylex.props(rendererLayout.matrixFrame)}>
-      <div {...stylex.props(rendererLayout.matrix)} data-columns={columns}>
+      {filterable && (
+        <div
+          role="group"
+          aria-label="Filter by column"
+          {...stylex.props(rendererLayout.cellFilters)}
+        >
+          {[
+            {
+              id: null,
+              label: "All",
+              count: cells.reduce(
+                (total, cell) => total + cell.items.length,
+                0,
+              ),
+            },
+            ...cells.map((cell) => ({
+              id: cell.id,
+              label: cell.label,
+              count: cell.items.length,
+            })),
+          ].map(({ id, label, count }) => (
+            <button
+              key={id === null ? "all" : `cell:${id}`}
+              type="button"
+              aria-pressed={selected === id}
+              onClick={() => setFilter(id)}
+              {...stylex.props(rendererLayout.cellFilter)}
+            >
+              <span>{label}</span>
+              <span {...stylex.props(rendererLayout.filterCount)}>{count}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div
+        {...stylex.props(
+          rendererLayout.matrix,
+          compact && rendererLayout.compactMatrix,
+        )}
+        data-columns={columns}
+      >
         {failure && (
           <p {...stylex.props(rendererLayout.error)} role="alert">
             {failure}
           </p>
         )}
-        {props.block.cells.map((cell) => {
+        {cells.map((cell) => {
           const action = dragging
             ? dropActions(dragging).find(
                 (candidate) => candidate.dropTarget === cell.id,
@@ -61,9 +108,11 @@ export function MatrixBlock(props: {
             <section
               {...stylex.props(
                 rendererLayout.cell,
+                compact && rendererLayout.compactCell,
                 action && rendererLayout.dropAllowed,
               )}
               key={cell.id}
+              hidden={selected !== null && cell.id !== selected}
               data-tone={cell.tone ?? "neutral"}
               data-matrix-cell=""
               data-drop={action ? "allowed" : undefined}
@@ -80,7 +129,14 @@ export function MatrixBlock(props: {
                   : undefined
               }
             >
-              <h3 {...stylex.props(rendererLayout.caption)}>{cell.label}</h3>
+              <h3
+                {...stylex.props(
+                  rendererLayout.caption,
+                  compact && rendererLayout.compactCaption,
+                )}
+              >
+                {cell.label}
+              </h3>
               {cell.items.length === 0 ? (
                 <p
                   {...stylex.props(

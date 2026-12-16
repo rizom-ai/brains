@@ -145,7 +145,7 @@ describe("useFollowTail", () => {
     expect(region.scrollTop).toBe(950);
   });
 
-  it("follows content that grows in any of the region's items, not only the first", async () => {
+  it("follows changes to the scrollport and every item inside it", async () => {
     const observed: Element[] = [];
     const Observer = class {
       private readonly callback: () => void;
@@ -163,7 +163,7 @@ describe("useFollowTail", () => {
       const tail = useFollowTail({ resetKey: "a", contentKey: 1 });
       return createElement(
         "div",
-        { ref: tail.ref },
+        { ref: tail.ref, id: "scrollport" },
         createElement("div", { id: "dock" }),
         createElement("div", { id: "thread" }, "thread"),
       );
@@ -171,7 +171,11 @@ describe("useFollowTail", () => {
     await act(async () => {
       root.render(createElement(Probe));
     });
-    expect(observed.map((element) => element.id)).toEqual(["dock", "thread"]);
+    expect(observed.map((element) => element.id)).toEqual([
+      "scrollport",
+      "dock",
+      "thread",
+    ]);
   });
 
   it("stops following once the reader scrolls away from the bottom", async () => {

@@ -41,6 +41,8 @@ Press ⌘K (Ctrl+K) to search. Type a page, collection or entry title and press 
 
 Home is the page Studio opens on (Trusted and Admin). It shows what needs you and gives you a place to write. The save button names the audience, for example **Save shared note**. **Ask** opens the text in Chat for review. Nothing is sent to Chat until you choose Send.
 
+On phones, tap an item under **Needs you** to open it. To change who can read a note, tap the audience beside Save. The menu explains each option.
+
 While you move around Studio, this tab keeps your Home text with its selected audience and each unfinished Board note with its card. Reloading or closing the tab clears these drafts.
 
 Choose who can read the note before saving. **Public** (the default) includes public callers. **Shared** includes trusted users and admins. [Trusted Brains](./connect-brains.md) can also read eligible Shared entries. **Restricted** is for admins only. You can only select levels you can read. Enter and Shift+Enter both start a new line. Use the save button to create the note. [File sync and backups](./guides/self-hosting.md#back-up-and-recover-a-local-brain) are separate from saving in Studio.
@@ -56,7 +58,7 @@ The brain's health is one line at the bottom, linking to History.
 Other pages in Home:
 
 - **Inbox** (Admin): see [The Inbox](#the-inbox).
-- **Board** (Trusted, with the `action-board` add-on): the team's action items from conversations, by where they stand. A new card can carry a due date.
+- **Board** (Trusted, with the `action-board` add-on): the team's action items from conversations, by where they stand. A new card can carry a due date. On phones, tap a column name to see just those cards, or **All** to see every column. Tap a card to add a note, or use **Move** to change its status without dragging.
 - **Opportunities** (Admin, with the `opportunity` add-on): an agenda of the open opportunities. **Act now** lists missed deadlines, deadlines within 14 days and overdue decisions, each led by its next step; **Next steps** lists what you are pursuing, soonest deadline first, and **Done…** asks what comes next; **Decide** lists the leads to judge, newest first, with **Go for it**, **Pass…** (which asks why) and **Start triage**, a walk through them one at a time; **Waiting on others** lists submissions, earliest decision first, flagging those with no decision date. A side overview counts records per status, sums what is in play per currency, notes records without an amount or deadline and lists the latest reasons for passing. A lens narrows it all to investments, grants and calls, or partners and clients.
 - **Memory** (Trusted, from `conversation-memory`): the decisions and insights picked up from chat, newest first, with who decided or stated each, where it came from, whether it still holds, and what it replaced. Entries recorded since a member last looked are marked New.
 
@@ -110,6 +112,7 @@ Build details, routes and automation follow under **Technical**.
 **Chat** (Trusted) is the brain's own chat in Studio, at `/chat`. It needs `web-chat` (the `chat` bundle).
 
 - On a phone, tap the speech bubble with a plus to start a new conversation. Use Back to return to the list. If the conversation is about an entry, open it from **•••**.
+- The phone composer grows as you write. Tap **+** to attach files. Swipe across the attachments to review them, retry a failed upload or remove a file. Scroll up to read earlier messages; **Jump to latest** resumes following replies.
 - Ask from Home or search opens the question in the composer. If you already had an unsent message, choose **Switch draft** to go back to it. Its attachments stay with it.
 - A new conversation offers up to four ways to start, drawn from what the brain has: its inbox, its publishing, its posts and notes. Choosing one fills the composer; nothing is sent until you send it.
 - An answer that names an entry it drew on links that name to the entry in Studio, and its sources are chips that open each entry. A source from another brain opens on that brain.

@@ -4,6 +4,7 @@ import {
   elementBounds,
   elementDisplay,
   evaluatePage,
+  evaluatePageWith,
   runPageChecks,
 } from "./page";
 import { isStudioAppShellSurface } from "./surfaces";
@@ -65,10 +66,66 @@ export async function checkLayout(
       selectedMarkersClear,
     ]);
   if (surface === "studio-overview") await checkOverviewNavigation(page);
+  if (width <= 640 && !STUDY_STATE) {
+    if (surface === "studio-overview")
+      await checkPhoneRow(
+        page,
+        "[data-home-composer] select, [data-home-composer] button",
+        3,
+      );
+    if (surface === "studio-board")
+      await checkPhoneRow(page, '[aria-label="Filter by column"] button', 5);
+    if (surface === "studio-board-open")
+      await checkPhoneRow(
+        page,
+        "[data-operator-detail-pane] form :is(input,button[type=submit])",
+        2,
+      );
+    if (surface === "studio-chat")
+      await checkPhoneRow(
+        page,
+        ".studio-chat-composer-form :is(label,textarea,button[type=submit])",
+        3,
+      );
+  }
   if (surface.startsWith("studio-chat"))
     await checkStudioChatLayout(page, width, viewportHeight);
   if (isStudioAppShellSurface(surface))
     await checkStudioEditorLayout(page, surface, width, viewportHeight);
+}
+
+async function checkPhoneRow(
+  page: Bun.WebView,
+  selector: string,
+  count: number,
+): Promise<void> {
+  const { width, boxes } = await evaluatePageWith(
+    page,
+    (query: string) => ({
+      width: innerWidth,
+      boxes: [...document.querySelectorAll(query)].map((node) => {
+        const { left, right, width, height, bottom } =
+          node.getBoundingClientRect();
+        return { left, right, width, height, bottom };
+      }),
+    }),
+    selector,
+  );
+  const baseline = boxes[0]?.bottom ?? 0;
+  if (
+    boxes.length !== count ||
+    boxes.some(
+      (box) =>
+        box.width < 44 ||
+        box.height < 44 ||
+        Math.abs(box.bottom - baseline) > 1 ||
+        box.left < 0 ||
+        box.right > width,
+    )
+  )
+    throw new Error(
+      `Expected ${count} touch targets on one phone row: ${selector} ${JSON.stringify(boxes)}`,
+    );
 }
 
 async function checkStudioPhoneChrome(page: Bun.WebView): Promise<void> {

@@ -7,6 +7,8 @@ export const detailStyles: Record<
   | "pane"
   | "heading"
   | "back"
+  | "compactHeading"
+  | "compactBody"
   | "hostedBackWrap"
   | "body",
   stylex.StyleXStyles
@@ -83,5 +85,12 @@ export const detailStyles: Record<
       outlineOffset: 2,
     },
   },
+  compactHeading: {
+    fontSize: 22,
+    lineHeight: 1.2,
+    fontWeight: 560,
+    marginBottom: 8,
+  },
+  compactBody: { gap: 12 },
   body: { display: "grid", gap: 20, minWidth: 0 },
 });

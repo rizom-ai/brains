@@ -33,6 +33,15 @@ export const workspaceStyles: Record<
   },
 });
 
-export function workspaceClassName(name: string): string {
-  return `${name} ${stylex.props(workspaceStyles.surface, headStyles.inset, typographyStyles.operatorRoles).className ?? ""}`;
+const compact = stylex.create({
+  board: {
+    "@media (max-width: 640px)": {
+      paddingTop: 0,
+      "--operator-sections-padding-top": "10px",
+    },
+  },
+});
+
+export function workspaceClassName(name: string, compactBoard = false): string {
+  return `${name} ${stylex.props(workspaceStyles.surface, headStyles.inset, typographyStyles.operatorRoles, compactBoard && compact.board).className ?? ""}`;
 }

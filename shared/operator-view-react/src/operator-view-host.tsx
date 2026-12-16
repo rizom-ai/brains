@@ -82,6 +82,8 @@ export interface OperatorViewComponents {
   readonly engine: "css" | "app";
   /** Readout spacing is independent of the host's control implementation. */
   readonly density: "compact" | "comfortable";
+  /** A narrow matrix can show one cell at a time, with compact card actions. */
+  readonly compactMatrix?: boolean;
   readonly Button: ComponentType<OperatorControlButtonProps>;
   /** A host may keep an individual non-secret text field across form mounts. */
   readonly textDraft?: (

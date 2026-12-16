@@ -42,6 +42,7 @@ import { useChatDelete } from "./use-chat-delete";
 import { useChatHandoff } from "./use-chat-handoff";
 import { useChatQuestion } from "./use-chat-question";
 import { useChatThread } from "./use-chat-thread";
+import { useChatViewport } from "./use-chat-viewport";
 import { useChatNavigationState } from "./use-chat-navigation-state";
 import { TypeSwitcher } from "./studio-type-navigation";
 import { SessionRail } from "./studio-chat-rail";
@@ -259,6 +260,7 @@ export function StudioChatWorkspace(
     void submitPrompt(draft);
   };
 
+  const shell = useChatViewport();
   const workspaceBadges = workspaceRailBadges(props.workspaces);
   // Ways to start sit above the composer while the conversation is empty.
   const starters =
@@ -280,6 +282,7 @@ export function StudioChatWorkspace(
           chatLayout.root,
           tabBarStyles.space,
         )}
+        ref={shell}
         data-view="chat"
         data-studio-shell=""
       >

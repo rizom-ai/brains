@@ -175,7 +175,7 @@ function DetailBlock(
     onQueryChange(next);
   };
   // A host with its own bar carries the way back while a detail is open.
-  const { onDetailChange, onItemOpen } = useContext(
+  const { onDetailChange, onItemOpen, components } = useContext(
     OperatorRendererHostContext,
   );
   useEffect(() => {
@@ -194,6 +194,7 @@ function DetailBlock(
   }, [onDetailChange, requested, openTitle]);
   useEffect(() => (): void => onDetailChange?.(null), [onDetailChange]);
   const hostedBack = onDetailChange !== undefined;
+  const compact = block.master.type === "matrix" && components.compactMatrix;
 
   const master =
     block.master.type === "list" ? (
@@ -268,13 +269,18 @@ function DetailBlock(
                 </button>
               </span>
               <h2
-                {...stylex.props(detail.heading)}
+                {...stylex.props(
+                  detail.heading,
+                  compact && detail.compactHeading,
+                )}
                 ref={headingRef}
                 tabIndex={-1}
               >
                 {open.title}
               </h2>
-              <div {...stylex.props(detail.body)}>
+              <div
+                {...stylex.props(detail.body, compact && detail.compactBody)}
+              >
                 {open.blocks.map((panel, index) => (
                   <section
                     key={panel.id ?? `${panel.type}:${index}`}

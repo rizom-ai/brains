@@ -2,8 +2,12 @@
 import { messageUploadAccept } from "@brains/sdk/internal/message-display";
 import { Button } from "@brains/app-ui-react";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
+import { StudioPhoneIcon } from "./studio-phone-icon";
+import { usePhoneLayout } from "./use-phone-layout";
 import { type ChatUploadResponse } from "@brains/contracts/chat";
 import {
+  useLayoutEffect,
+  useRef,
   useState,
   type ChangeEvent,
   type FormEvent,
@@ -13,6 +17,11 @@ import {
 } from "react";
 import { CHAT_UPLOAD_GUIDANCE } from "./studio-chat-contracts";
 import type { ChatUploadAttempt } from "./studio-chat-contracts";
+
+function fitMessage(input: HTMLTextAreaElement): void {
+  input.style.height = "auto";
+  input.style.height = `${input.scrollHeight}px`;
+}
 
 export function Composer(props: {
   locked: boolean;
@@ -36,6 +45,28 @@ export function Composer(props: {
   /** What sits just above the composer, such as ways to start. */
   above?: ReactNode;
 }): ReactElement {
+  const phone = usePhoneLayout();
+  const field = useRef<HTMLTextAreaElement>(null);
+  // Grow from one line up to the CSS cap, including restored drafts and
+  // wrapping changes when Jump to latest appears or the phone rotates.
+  useLayoutEffect(() => {
+    const input = field.current;
+    if (!input || !phone) return;
+    let width = input.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (width === input.clientWidth) return;
+      width = input.clientWidth;
+      fitMessage(input);
+    });
+    observer.observe(input);
+    return (): void => {
+      observer.disconnect();
+      input.style.removeProperty("height");
+    };
+  }, [phone]);
+  useLayoutEffect(() => {
+    if (phone && field.current) fitMessage(field.current);
+  }, [phone, props.draft]);
   const keyDown = (event: KeyboardEvent<HTMLTextAreaElement>): void => {
     if (
       event.key === "Enter" &&
@@ -46,11 +77,54 @@ export function Composer(props: {
       event.currentTarget.form?.requestSubmit();
     }
   };
+  const attach = props.allowFiles !== false && (
+    <label
+      className={chatClass(
+        "studio-chat-composer-action",
+        chatLayout.attachButton,
+      )}
+      title={CHAT_UPLOAD_GUIDANCE}
+    >
+      {phone ? (
+        <StudioPhoneIcon name="create" />
+      ) : (
+        <span aria-hidden="true">+</span>
+      )}
+      <input
+        className={chatClass(
+          "studio-chat-upload-input",
+          chatLayout.uploadInput,
+        )}
+        aria-label="Attach files"
+        type="file"
+        accept={messageUploadAccept}
+        multiple
+        disabled={props.locked || props.sending || props.uploading}
+        onChange={(event) => void props.onFiles(event)}
+      />
+    </label>
+  );
+  const uploadHint = props.uploadAttempts.length > 0 && (
+    <span
+      className={chatClass(
+        "",
+        chatLayout.kicker,
+        phone && chatLayout.uploadHint,
+      )}
+    >
+      Resolve uploads before sending
+    </span>
+  );
   return (
     <footer className={chatClass("studio-chat-composer", chatLayout.composer)}>
       {props.above}
       <form
-        className={chatClass("studio-chat-composer-form", chatLayout.form)}
+        className={chatClass(
+          "studio-chat-composer-form",
+          chatLayout.form,
+          phone && chatLayout.phoneForm,
+          phone && !attach && chatLayout.noFiles,
+        )}
         onSubmit={props.onSubmit}
       >
         {(props.uploadAttempts.length > 0 || props.uploads.length > 0) && (
@@ -128,8 +202,12 @@ export function Composer(props: {
                 >
                   <DraftUploadPreview upload={upload} />
                   <span className={chatClass("", chatLayout.uploadName)}>
-                    {upload.filename}
-                    <br />
+                    <span
+                      className={chatClass("", chatLayout.filename)}
+                      title={upload.filename}
+                    >
+                      {upload.filename}
+                    </span>
                     Ready · draft only
                   </span>
                   <Button
@@ -148,7 +226,12 @@ export function Composer(props: {
             </ul>
           </div>
         )}
+        {phone && uploadHint}
+        {phone && attach}
         <textarea
+          ref={field}
+          rows={1}
+          enterKeyHint="send"
           className={chatClass("studio-chat-message", chatLayout.input)}
           aria-label="Message"
           aria-describedby="studio-chat-composer-hint"
@@ -170,42 +253,23 @@ export function Composer(props: {
               variant="ghost"
               onClick={props.onJumpToLatest}
               xstyle={chatLayout.toolbarButton}
+              size={phone ? "icon" : "default"}
               aria-label="Jump to latest"
             >
-              <span className={chatClass("", chatLayout.jumpLabel)}>
-                Jump to latest{" "}
-              </span>
-              ↓
+              {phone ? (
+                <StudioPhoneIcon name="latest" size={20} />
+              ) : (
+                <>
+                  <span className={chatClass("", chatLayout.jumpLabel)}>
+                    Jump to latest{" "}
+                  </span>
+                  ↓
+                </>
+              )}
             </Button>
           )}
-          {props.allowFiles !== false && (
-            <label
-              className={chatClass(
-                "studio-chat-composer-action",
-                chatLayout.attachButton,
-              )}
-              title={CHAT_UPLOAD_GUIDANCE}
-            >
-              <span aria-hidden="true">+</span>
-              <input
-                className={chatClass(
-                  "studio-chat-upload-input",
-                  chatLayout.uploadInput,
-                )}
-                aria-label="Attach files"
-                type="file"
-                accept={messageUploadAccept}
-                multiple
-                disabled={props.locked || props.sending || props.uploading}
-                onChange={(event) => void props.onFiles(event)}
-              />
-            </label>
-          )}
-          {props.uploadAttempts.length > 0 && (
-            <span className={chatClass("", chatLayout.kicker)}>
-              Resolve uploads before sending
-            </span>
-          )}
+          {!phone && attach}
+          {!phone && uploadHint}
           {props.locked ? (
             <Button type="button" disabled>
               Archiving…
@@ -225,7 +289,9 @@ export function Composer(props: {
             <Button
               className="studio-chat-composer-action"
               type="submit"
-              xstyle={chatLayout.toolbarButton}
+              size={phone ? "icon" : "default"}
+              variant={phone ? "ghost" : "default"}
+              xstyle={phone ? chatLayout.phoneSend : chatLayout.toolbarButton}
               aria-label="Send message"
               disabled={
                 props.uploading ||
@@ -233,7 +299,13 @@ export function Composer(props: {
                 (!props.draft.trim() && props.uploads.length === 0)
               }
             >
-              ↑
+              {phone ? (
+                <span className={chatClass("", chatLayout.sendSurface)}>
+                  <StudioPhoneIcon name="send" />
+                </span>
+              ) : (
+                "↑"
+              )}
             </Button>
           )}
         </div>

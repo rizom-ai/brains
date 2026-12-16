@@ -409,6 +409,44 @@ describe("rich dialogue in Studio Chat", () => {
 });
 
 describe("native Studio Chat workspace", () => {
+  it("follows the keyboard only while the visual viewport is reduced, not on focus or zoom", async () => {
+    const viewport = Object.assign(new windowInstance.EventTarget(), {
+      height: window.innerHeight,
+      offsetTop: 0,
+      scale: 1,
+    });
+    Object.defineProperty(window, "visualViewport", {
+      value: viewport,
+      configurable: true,
+    });
+    await mountChat(new StudioChatDraftStore());
+    const shell = document.querySelector<HTMLElement>('[data-view="chat"]');
+    const input = document.querySelector<HTMLTextAreaElement>(
+      ".studio-chat-message",
+    );
+    if (!input || !shell) throw Error("Missing Chat shell");
+    input.focus();
+    expect(shell.hasAttribute("data-chat-keyboard")).toBe(false);
+    viewport.height -= 240;
+    viewport.scale = 1.5;
+    viewport.dispatchEvent(new windowInstance.Event("resize"));
+    expect(shell.hasAttribute("data-chat-keyboard")).toBe(false);
+    viewport.scale = 1;
+    viewport.dispatchEvent(new windowInstance.Event("resize"));
+    expect(shell.style.getPropertyValue("--chat-height")).toBe(
+      `${viewport.height}px`,
+    );
+    viewport.offsetTop = 30;
+    viewport.dispatchEvent(new windowInstance.Event("scroll"));
+    expect(shell.style.getPropertyValue("--chat-offset")).toBe("30px");
+    // A tap can blur the field before the keyboard closes. Don't move Send under the finger.
+    input.blur();
+    expect(shell.hasAttribute("data-chat-keyboard")).toBe(true);
+    viewport.height = window.innerHeight;
+    viewport.dispatchEvent(new windowInstance.Event("resize"));
+    expect(shell.hasAttribute("data-chat-keyboard")).toBe(false);
+    expect(shell.style.getPropertyValue("--chat-height")).toBe("");
+  });
   it("opens the composer for the bar's Ask without replacing a draft", async () => {
     const store = new StudioChatDraftStore();
     const key = studioChatDraftKey("/api/chat", null);

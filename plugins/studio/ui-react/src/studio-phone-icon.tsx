@@ -6,16 +6,20 @@ import type { ReactElement } from "react";
 type PhoneIcon =
   | "back"
   | "next"
+  | "down"
   | "filters"
   | "compact"
   | "search"
   | "create"
+  | "send"
+  | "latest"
   | "chat"
   | "more"
   | "saved";
 const glyphs: Record<PhoneIcon, ReactElement> = {
   back: <path d="M14.5 3.5 7 11l7.5 7.5" strokeWidth="2.25" />,
   next: <path d="m7.5 3.5 7.5 7.5-7.5 7.5" strokeWidth="2.25" />,
+  down: <path d="m3.5 7.5 7.5 7.5 7.5-7.5" strokeWidth="2.5" />,
   filters: (
     <>
       <path d="M2.5 6.25H6m5.5 0h8m-17 9.5H11m5.5 0h3" />
@@ -31,6 +35,8 @@ const glyphs: Record<PhoneIcon, ReactElement> = {
     </>
   ),
   create: <path d="M11 3v16M3 11h16" />,
+  send: <path d="M11 18.5V3.75M4.5 10 11 3.5l6.5 6.5" strokeWidth="2.3" />,
+  latest: <path d="M11 2.5V15M5.5 9.5 11 15l5.5-5.5M4 19h14" />,
   chat: (
     <path
       strokeWidth="1.85"

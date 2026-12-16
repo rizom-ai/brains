@@ -1638,6 +1638,7 @@ describe("OperatorViewRenderer confirmations", () => {
     await fillAndSubmit();
 
     expect(container.querySelector("details")?.open).toBe(true);
+    expect(container.textContent).not.toContain("Completed.");
     expect(
       container.querySelector("[data-action-result]")?.textContent,
     ).toContain("This card changed; add it again.");
