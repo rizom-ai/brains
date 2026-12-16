@@ -226,6 +226,41 @@ describe("series projection rule", () => {
     ]);
     expect(generate).not.toHaveBeenCalled();
   });
+
+  it("keeps a body the owner wrote outside the description section", async () => {
+    const ownerContent =
+      "---\ntitle: Systems\nslug: systems\n---\n\nA hand-written introduction.\n";
+    const rule = createSeriesProjectionRule("series:description");
+    const signal = new AbortController().signal;
+    const selected = await rule.selectInput(
+      { waveId: "wave-1", inputs: [] },
+      inputContext([
+        entity({
+          id: "post-1",
+          entityType: "post",
+          metadata: { title: "Post one", series: ["Systems"] },
+        }),
+        entity({
+          id: "systems",
+          entityType: "series",
+          content: ownerContent,
+          metadata: { title: "Systems", slug: "systems" },
+        }),
+      ]),
+      signal,
+    );
+    const { context, generate } = executionContext();
+
+    const intents = await rule.derive(selected, context, signal);
+
+    expect(intents).toEqual([
+      expect.objectContaining({
+        operation: "upsert",
+        entity: expect.objectContaining({ content: ownerContent }),
+      }),
+    ]);
+    expect(generate).not.toHaveBeenCalled();
+  });
 });
 
 describe("series projection rule on declared series reads", () => {

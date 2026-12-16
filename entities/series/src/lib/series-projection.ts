@@ -10,7 +10,7 @@ import {
   readMarkdownFrontmatter,
 } from "@brains/utils/markdown-frontmatter";
 import { slugify } from "@brains/utils/string-utils";
-import { createSeriesBodyFormatter } from "../schemas/series";
+import { createSeriesBodyFormatter, seriesBodyText } from "../schemas/series";
 import { getSeriesName } from "./series-metadata";
 
 const seriesMemberSchema = z.object({
@@ -54,8 +54,12 @@ function memberInput(entity: {
   };
 }
 
+/**
+ * Whether a stored series holds writing, its own or its owner's: one that
+ * does is kept as written, and only one without any is described.
+ */
 function hasSeriesDescription(content: string): boolean {
-  return /^## Description\s*\n\s*\S/m.test(content);
+  return seriesBodyText(readMarkdownFrontmatter(content).content).length > 0;
 }
 
 async function selectSeriesInput(
