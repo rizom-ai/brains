@@ -41,9 +41,12 @@ function view(canonicalUrl: string | null): BlogPostView {
   };
 }
 
-function renderHead(post: BlogPostView): HeadProps | undefined {
+function renderPost(post: BlogPostView): {
+  head: HeadProps | undefined;
+  html: string;
+} {
   let collected: HeadProps | undefined;
-  renderToStaticMarkup(
+  const html = renderToStaticMarkup(
     <HeadProvider
       headCollector={{
         setHeadProps: (props): void => {
@@ -59,19 +62,26 @@ function renderHead(post: BlogPostView): HeadProps | undefined {
       />
     </HeadProvider>,
   );
-  return collected;
+  return { head: collected, html };
 }
 
-describe("post page head", () => {
+describe("post page", () => {
+  it("credits the supplied author as text, without an empty byline", () => {
+    const post = view(null);
+    post.frontmatter.author = "Orchard & Co";
+    expect(renderPost(post).html).toContain("Orchard &amp; Co");
+    post.frontmatter.author = "  ";
+    expect(renderPost(post).html).not.toContain(">Author<");
+  });
   it("names the original address as canonical when the post has one", () => {
     expect(
-      renderHead(view("https://example.substack.com/p/on-slowness")),
+      renderPost(view("https://example.substack.com/p/on-slowness")).head,
     ).toMatchObject({
       canonicalUrl: "https://example.substack.com/p/on-slowness",
     });
   });
 
   it("leaves the canonical link to the site when the post has none", () => {
-    expect(renderHead(view(null))?.canonicalUrl).toBeUndefined();
+    expect(renderPost(view(null)).head?.canonicalUrl).toBeUndefined();
   });
 });

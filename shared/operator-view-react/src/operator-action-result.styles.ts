@@ -83,11 +83,10 @@ export const actionResultStyles: Record<
     margin: 0,
   },
   code: {
-    overflow: "hidden",
     minWidth: 0,
     color: "var(--console-text)",
-    textOverflow: "ellipsis",
-    whiteSpace: "nowrap",
+    overflowWrap: "anywhere",
+    whiteSpace: "normal",
   },
   copy: {
     flexShrink: 0,

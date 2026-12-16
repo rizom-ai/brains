@@ -3,7 +3,7 @@ id: A19
 theme: Publishing and external presence
 title: Draft posts, decks, portfolio
 canDo: Turn rough notes into a written post, a slide deck, a case study, or a pamphlet that fills exactly its pages
-feature: "`publishing` bundle — `blog`, `decks`, `pamphlet`, `portfolio`, `series`"
+feature: "`publishing` bundle — `blog`, `decks`, `pamphlet`, `portfolio`, `series`; the default post page shows the supplied author"
 packages:
   - "@brains/blog"
   - "@brains/decks"
@@ -13,5 +13,5 @@ packages:
 bundles: [publishing]
 docs: [docs/content-management]
 maturity: Production
-checkedAt: 0.2.0-alpha.1049
+checkedAt: 0.2.0-alpha.1052
 ---

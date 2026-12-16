@@ -11,6 +11,6 @@ packages:
 bundles: [web]
 docs: [docs/studio]
 maturity: Shipped
-note: passkey login is proven; the people and invitations console is newer
-checkedAt: 0.2.0-alpha.1049
+note: For manual delivery, copy the single-use setup link before closing, send it privately, then confirm delivery.
+checkedAt: 0.2.0-alpha.1052
 ---

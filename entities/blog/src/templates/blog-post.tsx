@@ -98,6 +98,17 @@ const PostRail = ({
     aria-label="Post details"
     className="relative flex flex-row flex-wrap gap-6 border-t border-rule-strong pt-3.5 before:absolute before:-top-px before:left-0 before:h-px before:w-14 before:bg-accent md:flex-col md:gap-[18px] md:pt-[18px]"
   >
+    {post.frontmatter.author.trim() && (
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className="font-mono text-[0.625rem] uppercase tracking-[0.18em] text-theme-light">
+          Author
+        </span>
+        <span className="text-sm text-theme [overflow-wrap:anywhere]">
+          {post.frontmatter.author.trim()}
+        </span>
+      </div>
+    )}
+
     {post.frontmatter.publishedAt && (
       <div className="flex flex-col gap-1">
         <span className="font-mono text-[0.625rem] uppercase tracking-[0.18em] text-theme-light">

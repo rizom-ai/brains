@@ -325,9 +325,23 @@ function linksTo(answer: string, url: string | undefined): boolean {
 }
 
 /**
- * What an answer drew on: the search results it names by title or links,
- * however they scored, and what it read directly. An answer that names none
- * keeps each search's best results.
+ * A note can be quoted without its title. Look for six consecutive words
+ * from its bounded excerpt, ignoring punctuation and Markdown as for titles.
+ * A shared topic or a couple of common words shouldn't displace other hits.
+ */
+function quotesExcerpt(text: string, excerpt: string | undefined): boolean {
+  if (!excerpt || !text) return false;
+  const words = comparable(excerpt).trim().split(" ");
+  const length = 6;
+  for (let i = 0; i + length <= words.length; i++) {
+    if (text.includes(` ${words.slice(i, i + length).join(" ")} `)) return true;
+  }
+  return false;
+}
+
+/**
+ * What an answer drew on: results it names, links or quotes, however they
+ * scored, and what it read directly. Otherwise keep each search's best hits.
  */
 function selectAnswerSources(
   candidates: SourceCandidate[],
@@ -337,8 +351,9 @@ function selectAnswerSources(
   const searched = candidates.filter(
     (candidate) => candidate.rank !== undefined,
   );
-  const named = searched.filter((candidate) => {
+  const citedResults = searched.filter((candidate) => {
     if (linksTo(answer ?? "", candidate.citation.url)) return true;
+    if (quotesExcerpt(text, candidate.citation.excerpt)) return true;
     // Optional where the citation type is read through its public contract.
     const cited: string | undefined = candidate.citation.title;
     if (cited === undefined) return false;
@@ -346,8 +361,8 @@ function selectAnswerSources(
     return title.trim().length >= 4 && text.includes(title);
   });
   const chosen =
-    named.length > 0
-      ? named
+    citedResults.length > 0
+      ? citedResults
       : searched.filter(
           (candidate) => (candidate.rank ?? 0) < MAX_SEARCH_SOURCES,
         );

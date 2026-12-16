@@ -521,6 +521,15 @@ const studioInvitationsWorkspace = defineStudioWorkspace({
                         value: invitationStateLabel(selected),
                       },
                       { label: "Destination", value: selected.destination },
+                      ...(selected.deliveryAttemptId
+                        ? [
+                            {
+                              label: "Setup link",
+                              value:
+                                "If you no longer have the link, choose Resend to replace it. Confirm delivered only after you pass it on.",
+                            },
+                          ]
+                        : []),
                       {
                         label: "Updated",
                         value: formatWorkspaceDate(selected.updatedAt),
@@ -590,7 +599,7 @@ function setupResult(
         ? "Delivery provider accepted the invitation."
         : access.invitation.state === "failed"
           ? "Invitation saved, but delivery failed."
-          : "Manual delivery is waiting for confirmation.",
+          : "Manual delivery: copy this link before closing. Pass it to the invited person privately, then choose Review → Confirm delivered.",
     setupUrl: access.registration?.setupUrl ?? null,
     expiresAt: access.registration
       ? new Date(access.registration.expiresAt * 1_000).toISOString()

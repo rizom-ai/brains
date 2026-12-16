@@ -1405,9 +1405,7 @@ describe("OperatorViewRenderer confirmations", () => {
     expect(receipt?.textContent).toContain(
       "Delivery provider accepted the invitation.",
     );
-    expect(receipt?.textContent).toContain(
-      "https://brain.test/setup?token=setup_latest",
-    );
+    expect(receipt?.innerHTML).not.toContain("setup_latest");
     expect(receipt?.querySelector("[data-sensitive]")).not.toBeNull();
     await clickButton("Copy");
     expect(copied).toBe("https://brain.test/setup?token=setup_latest");
@@ -1415,13 +1413,68 @@ describe("OperatorViewRenderer confirmations", () => {
     expect(container.querySelector('[data-block="action"]')).toBeNull();
   });
 
+  it("keeps a disclosure receipt through request key rotation, not after dismissal", async () => {
+    const sent: unknown[] = [];
+    const render = async (idempotencyKey: string): Promise<void> => {
+      await act(async () => {
+        root.render(
+          <OperatorActionButton
+            action={{
+              actionId: "invite",
+              label: "Invite",
+              input: { idempotencyKey },
+              form: {
+                presentation: "disclosure",
+                submitLabel: "Create invitation",
+                fields: [],
+              },
+              result: {
+                title: "Setup",
+                fields: [
+                  {
+                    name: "url",
+                    label: "Link",
+                    sensitive: true,
+                    copyable: true,
+                  },
+                ],
+              },
+            }}
+            onAction={async (action) => {
+              sent.push(action.input);
+              return { url: "https://example.test/private" };
+            }}
+          />,
+        );
+      });
+    };
+    await render("first");
+    const sheet = container.querySelector("details");
+    if (!sheet) throw new Error("Missing invitation sheet");
+    sheet.open = true;
+    await clickButton("Create invitation");
+    await render("next");
+    expect(container.querySelector("details")?.open).toBe(true);
+    expect(container.textContent).toContain("Copy");
+    expect(container.innerHTML).not.toContain("example.test/private");
+    await clickButton("Dismiss");
+    expect(container.querySelector("[data-action-result]")).toBeNull();
+    await clickButton("Create invitation");
+    expect(sent).toEqual([
+      { idempotencyKey: "first" },
+      { idempotencyKey: "next" },
+    ]);
+  });
+
   it("submits typed form input and presents bounded action results", async () => {
     const invocations: RuntimeOperatorActionControl[] = [];
     let copied = "";
+    let permitted = false;
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
       value: {
         writeText: async (value: string): Promise<void> => {
+          if (!permitted) throw new Error("Clipboard unavailable");
           copied = value;
         },
       },
@@ -1520,15 +1573,16 @@ describe("OperatorViewRenderer confirmations", () => {
     });
     const result = container.querySelector("[data-action-result]");
     expect(result?.textContent).toContain("Manual delivery pending");
-    expect(result?.textContent).toContain(
-      "https://brain.test/auth/setup/token-1",
-    );
+    expect(result?.innerHTML).not.toContain("token-1");
     expect(result?.textContent).not.toContain("not declared");
     expect(result?.querySelector("[data-sensitive]")).not.toBeNull();
-    expect(
-      result?.querySelector("[data-sensitive] code")?.getAttribute("title"),
-    ).toBe("https://brain.test/auth/setup/token-1");
     await clickButton("Copy");
+    expect(result?.textContent).toContain("Copy failed");
+    expect(result?.innerHTML).not.toContain("token-1");
+    expect(copied).toBe("");
+    permitted = true;
+    await clickButton("Copy failed · Retry");
+    expect(result?.textContent).toContain("Copied");
     expect(copied).toBe("https://brain.test/auth/setup/token-1");
 
     await act(async () => {

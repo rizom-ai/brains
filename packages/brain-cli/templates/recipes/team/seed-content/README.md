@@ -12,7 +12,8 @@ Included content typically covers:
 - `anchor-profile/` — the operator or owner profile
 - `site-info/` — site title, metadata, and presentation defaults
 - `site-content/` — editable homepage and about-page sections for the default site
-- root `.md` files — supporting reference material
+
+The sample brand book, business brief and essay are in `../examples/`, outside the team's knowledge base. To include one, review its contents and visibility before copying it here. Notes are Public by default.
 
 ## How it is used
 

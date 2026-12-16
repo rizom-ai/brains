@@ -72,6 +72,8 @@ Start the Brain and check **Brain → Intelligence → Models** if available. Te
 
 To receive setup links and invitations by email instead, set `MAIL_TO` (the address to send the first setup link to), `MAIL_API_KEY` (a Resend API key), and `MAIL_FROM` (a verified Resend sender). The personal, professional, and team recipes wire these into `brain.yaml`. People are added in Studio under Brain → Administration → Invitations → Add a person; the invitation is emailed only once setup email is configured, and otherwise you copy the invite link and send it yourself.
 
+For manual delivery, choose **Copy** before closing the result. Send the single-use link privately, then open **Review → Confirm delivered**. Lost the link? **Review → Resend** creates a replacement after confirmation. Pass on the new link instead of the old one.
+
 ## Recipes
 
 A recipe chooses a starting set of features. `brain init` writes those bundles to `brain.yaml`. To change them later, edit that file.
@@ -90,7 +92,9 @@ brain init team-brain --recipe team
 | `professional` | `core`, `media`, `automation`, `web`, `chat`, `site`, `publishing`, `federation`             |
 | `team`         | `core`, `media`, `automation`, `web`, `chat`, `site`, `team`, plus `docs` and `action-board` |
 
-Each recipe also copies instance-owned starter content into `seed-content/`.
+Each recipe puts first-boot content in `seed-content/`. New professional and team instances keep optional samples in `examples/`, outside the Brain. The professional post, project and deck are marked published. The team reference notes default to Public. Leave them in `examples/` to keep them out of search and off the site. To include one, review it before first start and copy it under `seed-content/` with its relative path intact.
+
+Existing Brains keep their content. Before publishing, review the actual entries in Studio, including any edited examples. Changing the original seed files does not remove imported material.
 
 ## What `brain init` creates
 
