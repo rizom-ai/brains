@@ -1,6 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import defaultThemeCSS from "@rizom/theme-default";
-import { RIZOM_BRAND_ASSETS, RIZOM_BRAND_CSS } from "@brains/brand-rizom";
+import {
+  RIZOM_BRAND_ASSETS,
+  RIZOM_BRAND_CSS,
+  RIZOM_GLYPHS,
+} from "@brains/brand-rizom";
 import themeCSS, { themeCSSOnly, FONT_IMPORT_RE } from "../src";
 import ownCSS from "../src/theme.css" with { type: "text" };
 
@@ -37,6 +41,28 @@ describe("Rizom / Independent by nature", () => {
     );
     expect(themeCSSOnly).toContain(
       '[data-studio-editor] [data-body-mode="markdown"]',
+    );
+  });
+
+  // Print and media pages (a pamphlet) sign with the brand and mark what
+  // deserves a second look with its pigments, through the theme's roles.
+  it("states the brand's drawings and fields as roles for printed pages", () => {
+    expect(themeCSSOnly).toContain(
+      `--brand-wordmark: url("data:image/svg+xml,${encodeURIComponent(RIZOM_BRAND_ASSETS.wordmark)}")`,
+    );
+    expect(themeCSSOnly).toContain(
+      `--brand-mark: url("data:image/svg+xml,${encodeURIComponent(RIZOM_BRAND_ASSETS.mark)}")`,
+    );
+    for (const name of Object.keys(RIZOM_GLYPHS)) {
+      expect(themeCSSOnly).toContain(`--brand-glyph-${name}: url(`);
+    }
+    expect(themeCSSOnly).toContain("--color-highlight: var(--rizom-highlight)");
+    expect(themeCSSOnly).toContain(
+      "--color-on-highlight: var(--rizom-on-highlight)",
+    );
+    expect(themeCSSOnly).toContain("--color-artwork: var(--rizom-artwork)");
+    expect(themeCSSOnly).toContain(
+      "--color-on-artwork: var(--rizom-on-artwork)",
     );
   });
 

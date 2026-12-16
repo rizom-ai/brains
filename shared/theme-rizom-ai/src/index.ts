@@ -6,6 +6,7 @@ import {
   RIZOM_STUDIO_CSS,
   RIZOM_BRAND_CSS,
   RIZOM_BRAND_FONTS_CSS,
+  RIZOM_PRINT_CSS,
 } from "@brains/brand-rizom";
 import ownCSS from "./theme.css" with { type: "text" };
 
@@ -36,7 +37,7 @@ const defaultStageCSS: string = paperstageStageCSS
     ".paperstage:not([data-stage])",
   );
 
-const themeCSSOnly: string = `${RIZOM_BRAND_FONTS_CSS}\n${brandTokens}\n${ownCSS}\n${RIZOM_STUDIO_CSS}\n${defaultStageCSS}`;
+const themeCSSOnly: string = `${RIZOM_BRAND_FONTS_CSS}\n${brandTokens}\n${ownCSS}\n${RIZOM_PRINT_CSS}\n${RIZOM_STUDIO_CSS}\n${defaultStageCSS}`;
 
 const themeCSS: string = `${defaultThemeCSS.replace(FONT_IMPORT_RE, "")}\n\n${themeCSSOnly}`;
 
