@@ -43,10 +43,18 @@ function withPieces(props: unknown, stage: string | undefined): unknown {
  */
 function withWaysOut(props: unknown): unknown {
   if (typeof props !== "object" || props === null) return props;
-  const { entry, action, ...rest }: { entry?: unknown; action?: unknown } =
-    props;
-  // The player takes an action or none: a page without one leaves it out.
-  const acting = action !== null && action !== undefined ? { action } : {};
+  const {
+    entry,
+    action,
+    embed,
+    ...rest
+  }: { entry?: unknown; action?: unknown; embed?: unknown } = props;
+  // The player takes an action and an embed or none: a page without one
+  // leaves it out (a draft names no embed, as no other site may play it).
+  const acting = {
+    ...(action !== null && action !== undefined && { action }),
+    ...(embed !== null && embed !== undefined && { embed }),
+  };
   // A page that names its ways out, a frame on another site naming none.
   if ("links" in rest && Array.isArray(rest.links))
     return { ...rest, ...acting };
