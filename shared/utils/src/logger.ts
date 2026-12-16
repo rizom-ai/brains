@@ -66,6 +66,14 @@ export function withProcessRole(line: string): string {
   return processRole ? `[${processRole}] ${line}` : line;
 }
 
+/**
+ * Whether this process's stdout belongs to something other than its logs: a
+ * protocol a client parses, such as MCP over stdio. Process-wide, because one
+ * line from any logger corrupts the stream. Set through
+ * `ConsoleLogger.reserveStdout`.
+ */
+let stdoutReserved = false;
+
 /** The logger the runtime constructs: console output, optionally mirrored to a file. */
 export class ConsoleLogger implements Logger {
   /** The singleton instance */
@@ -122,6 +130,15 @@ export class ConsoleLogger implements Logger {
   public static resetInstance(): void {
     ConsoleLogger.instance = null;
     processRole = undefined;
+    stdoutReserved = false;
+  }
+
+  /**
+   * Keep every logger of this process, existing or yet to be made, off
+   * stdout: all levels go to stderr, whatever each logger was asked for.
+   */
+  public static reserveStdout(): void {
+    stdoutReserved = true;
   }
 
   /**
@@ -215,9 +232,14 @@ export class ConsoleLogger implements Logger {
     return JSON.stringify(entry);
   }
 
+  /** Whether info and below go to stderr rather than stdout. */
+  private writesToStderr(): boolean {
+    return this.useStderr || stdoutReserved;
+  }
+
   /** Below info, lines go to stdout unless this logger was asked for stderr. */
   private debugStream(): (...data: unknown[]) => void {
-    return this.useStderr
+    return this.writesToStderr()
       ? console.error.bind(console)
       : console.debug.bind(console);
   }
@@ -242,7 +264,7 @@ export class ConsoleLogger implements Logger {
 
   public info(message: string, ...args: unknown[]): void {
     if (this.level <= LogLevel.INFO) {
-      const fn = this.useStderr
+      const fn = this.writesToStderr()
         ? console.error.bind(console)
         : console.info.bind(console);
       this.write(fn, "info", message, args);

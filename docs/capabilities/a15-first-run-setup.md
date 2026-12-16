@@ -11,5 +11,5 @@ bundles: [automation]
 docs: [docs/feature-overview]
 maturity: Pilot
 note: off by default; no live brain runs it; the moving-in guides at docs.rizom.ai/guides are the newer path
-checkedAt: 0.2.0-alpha.1063
+checkedAt: 0.2.0-alpha.1066
 ---

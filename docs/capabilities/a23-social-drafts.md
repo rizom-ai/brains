@@ -11,5 +11,5 @@ bundles: [publishing]
 docs: [docs/publishing-integrations]
 maturity: Shipped
 note: LinkedIn and Bluesky; publishing needs the platform's section under social-media.platforms
-checkedAt: 0.2.0-alpha.1063
+checkedAt: 0.2.0-alpha.1066
 ---

@@ -1,5 +1,19 @@
 # @brains/ops
 
+## 0.2.0-alpha.1065
+
+No changes in this release.
+
+## 0.2.0-alpha.1064
+
+No changes in this release.
+
+## 0.2.0-alpha.1063
+
+### Patch Changes
+
+- [#1553](https://github.com/rizom-ai/brains/pull/1553) [`b103b32`](https://github.com/rizom-ai/brains/commit/b103b3258057e3268fba0579438e7d142a25b359) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The `@rizom/ops` package from npm carries its license text (the AGPL-3.0 `LICENSE` file), and its type declarations resolve in a TypeScript project: the types of `@rizom/ops` and `@rizom/ops/deploy` are bundled into `dist/index.d.ts` and `dist/deploy.d.ts` and no longer import `@brains/*` packages, which do not exist on npm. The schema types come from `zod`, which is now a dependency. `@rizom/ops/deploy` types now cover everything the entry exports, including `verifyRuntimeImage` and the image helpers.
+
 ## 0.2.0-alpha.1062
 
 No changes in this release.

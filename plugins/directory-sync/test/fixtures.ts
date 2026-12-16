@@ -154,7 +154,6 @@ export function createMockDirectorySync(
     queueSyncBatch: mock(async (): Promise<BatchResult | null> => null),
     startWatching: mock(async () => {}),
     stopWatching: mock(() => Promise.resolve()),
-    suppressWatchPaths: mock(() => {}),
     ignorePulledWatchPaths: mock(() => {}),
     withoutStoredEchoes: mock(async (paths: string[]) => paths),
     recordPendingPullDeletes: mock(async () => {}),

@@ -10,5 +10,5 @@ bundles: [add-on]
 docs: [docs/feature-overview]
 maturity: Shipped
 note: opt-in; no customer brain uses it yet
-checkedAt: 0.2.0-alpha.1063
+checkedAt: 0.2.0-alpha.1066
 ---

@@ -71,6 +71,8 @@ Point the client at your brain directory:
 }
 ```
 
+The brain logs to stderr in this mode and stops when the client disconnects. If the client cannot find `brain`, use the absolute path that `which brain` prints. See [Interface Setup](docs/interface-setup.md#stdio-mcp).
+
 For HTTP MCP after deployment:
 
 ```text

@@ -1,5 +1,71 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1065
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1065
+  - @brains/content-formatters@0.2.0-alpha.1065
+  - @brains/contracts@0.2.0-alpha.1065
+  - @brains/site-composition@0.2.0-alpha.1065
+  - @brains/utils@0.2.0-alpha.1065
+  - @brains/ai-service@0.2.0-alpha.1065
+  - @brains/content-service@0.2.0-alpha.1065
+  - @brains/conversation-service@0.2.0-alpha.1065
+  - @brains/entity-service@0.2.0-alpha.1065
+  - @brains/identity-service@0.2.0-alpha.1065
+  - @brains/job-queue@0.2.0-alpha.1065
+  - @brains/mcp-service@0.2.0-alpha.1065
+  - @brains/messaging-service@0.2.0-alpha.1065
+  - @brains/recurring-checks@0.2.0-alpha.1065
+  - @brains/runtime-state@0.2.0-alpha.1065
+  - @brains/templates@0.2.0-alpha.1065
+
+## 0.2.0-alpha.1064
+
+### Patch Changes
+
+- Updated dependencies [[`fe26752`](https://github.com/rizom-ai/brains/commit/fe267520aa91cd58c9c52c692aed36bd878e714b)]:
+  - @brains/utils@0.2.0-alpha.1064
+  - @brains/atproto-contracts@0.2.0-alpha.1064
+  - @brains/content-formatters@0.2.0-alpha.1064
+  - @brains/contracts@0.2.0-alpha.1064
+  - @brains/site-composition@0.2.0-alpha.1064
+  - @brains/ai-service@0.2.0-alpha.1064
+  - @brains/content-service@0.2.0-alpha.1064
+  - @brains/conversation-service@0.2.0-alpha.1064
+  - @brains/entity-service@0.2.0-alpha.1064
+  - @brains/identity-service@0.2.0-alpha.1064
+  - @brains/job-queue@0.2.0-alpha.1064
+  - @brains/mcp-service@0.2.0-alpha.1064
+  - @brains/messaging-service@0.2.0-alpha.1064
+  - @brains/recurring-checks@0.2.0-alpha.1064
+  - @brains/runtime-state@0.2.0-alpha.1064
+  - @brains/templates@0.2.0-alpha.1064
+
+## 0.2.0-alpha.1063
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1063
+  - @brains/content-formatters@0.2.0-alpha.1063
+  - @brains/contracts@0.2.0-alpha.1063
+  - @brains/site-composition@0.2.0-alpha.1063
+  - @brains/utils@0.2.0-alpha.1063
+  - @brains/ai-service@0.2.0-alpha.1063
+  - @brains/content-service@0.2.0-alpha.1063
+  - @brains/conversation-service@0.2.0-alpha.1063
+  - @brains/entity-service@0.2.0-alpha.1063
+  - @brains/identity-service@0.2.0-alpha.1063
+  - @brains/job-queue@0.2.0-alpha.1063
+  - @brains/mcp-service@0.2.0-alpha.1063
+  - @brains/messaging-service@0.2.0-alpha.1063
+  - @brains/recurring-checks@0.2.0-alpha.1063
+  - @brains/runtime-state@0.2.0-alpha.1063
+  - @brains/templates@0.2.0-alpha.1063
+
 ## 0.2.0-alpha.1062
 
 ### Patch Changes

@@ -1,5 +1,41 @@
 # @brains/storyfold
 
+## 0.2.0-alpha.1065
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1065
+  - @rizom/brain-ui@0.2.0-alpha.1065
+  - @brains/contracts@0.2.0-alpha.1065
+  - @brains/image@0.2.0-alpha.1065
+  - @brains/media-page-composer@0.2.0-alpha.1065
+  - @brains/paperstage-format@0.2.0-alpha.1065
+
+## 0.2.0-alpha.1064
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1064
+  - @rizom/brain-ui@0.2.0-alpha.1064
+  - @brains/contracts@0.2.0-alpha.1064
+  - @brains/image@0.2.0-alpha.1064
+  - @brains/media-page-composer@0.2.0-alpha.1064
+  - @brains/paperstage-format@0.2.0-alpha.1064
+
+## 0.2.0-alpha.1063
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1063
+  - @rizom/brain-ui@0.2.0-alpha.1063
+  - @brains/contracts@0.2.0-alpha.1063
+  - @brains/image@0.2.0-alpha.1063
+  - @brains/media-page-composer@0.2.0-alpha.1063
+  - @brains/paperstage-format@0.2.0-alpha.1063
+
 ## 0.2.0-alpha.1062
 
 ### Patch Changes

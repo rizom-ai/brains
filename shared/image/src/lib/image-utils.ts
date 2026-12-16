@@ -1,4 +1,4 @@
-import { fetchAsBase64DataUrl, isHttpUrl } from "@brains/utils/http-utils";
+import { isHttpUrl } from "@brains/utils/http-utils";
 import { objectEntries } from "@brains/utils/object-keys";
 import { imageFormatSchema, type ImageFormat } from "../schemas/image";
 
@@ -102,13 +102,6 @@ export function isValidDataUrl(str: string): boolean {
 }
 
 export { isHttpUrl };
-
-/**
- * Fetch an image from URL and return as base64 data URL.
- */
-export async function fetchImageAsBase64(url: string): Promise<string> {
-  return fetchAsBase64DataUrl(url, "image/");
-}
 
 /**
  * Detect a supported raster format from its leading signature bytes.
