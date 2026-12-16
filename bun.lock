@@ -2255,6 +2255,9 @@
     "shared/http-signatures": {
       "name": "@brains/http-signatures",
       "version": "0.2.0-alpha.1042",
+      "dependencies": {
+        "@brains/utils": "workspace:*",
+      },
       "devDependencies": {
         "@brains/eslint-config": "workspace:*",
         "@brains/typescript-config": "workspace:*",

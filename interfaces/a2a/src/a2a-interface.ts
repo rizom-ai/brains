@@ -64,6 +64,7 @@ import {
 } from "./search-allowance";
 import packageJson from "../package.json";
 import { withHeaders } from "@brains/utils/http-response";
+import type { ResolveHostname } from "@brains/utils/safe-public-fetch";
 
 const A2A_CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -83,6 +84,11 @@ const A2A_CORS_HEADERS = {
  */
 export interface A2AInterfaceDeps {
   fetch?: FetchFn | undefined;
+  /**
+   * How a peer's host name becomes addresses before its keys are fetched, in
+   * place of DNS: a test's hosts are in no DNS.
+   */
+  resolveHostname?: ResolveHostname | undefined;
   /**
    * Whether an admin approved contacting a peer, in place of the brain's
    * auth runtime: a test's own answer.
@@ -162,6 +168,7 @@ function createClientDeps(
   return {
     ...(requestSigner ? { requestSigner } : {}),
     ...(deps.fetch ? { fetch: deps.fetch } : {}),
+    ...(deps.resolveHostname ? { resolveHostname: deps.resolveHostname } : {}),
     requestTimeoutMs: config.requestTimeoutMs,
     streamIdleTimeoutMs: config.streamIdleTimeoutMs,
     maxNetworkAttempts: config.maxNetworkAttempts,
@@ -504,9 +511,14 @@ export function createA2AInterface(
         servesHttp,
         taskManager: new TaskManager(),
         turnSupervisor: new A2ATurnSupervisor(),
-        // Inbound signature verification fetches the peer's JWKS through the
-        // same fetch the outbound client uses, so one injected fake covers both.
-        jwksResolver: new JwksResolver(deps.fetch ? { fetch: deps.fetch } : {}),
+        // A signed request names where its key is, and anyone can send one:
+        // the resolver fetches a key set from public addresses only. Its
+        // transport is the fetch the outbound client uses, so one injected
+        // fake covers both.
+        jwksResolver: new JwksResolver({
+          fetch: deps.fetch,
+          resolveHostname: deps.resolveHostname,
+        }),
         clientDeps,
         publicAsks,
         searches: new RuntimeSearchAllowance(

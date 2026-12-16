@@ -8,6 +8,7 @@ import {
 import { signStatement } from "@brains/http-signatures";
 import { computeContentHash } from "@brains/utils/hash";
 import type { A2AClientDeps, FetchFn } from "../src/client";
+import { resolvePublicHost } from "./a2a-plugin";
 import {
   fetchSharedEntity,
   fetchEntrySearch,
@@ -150,6 +151,7 @@ function deps(
 ): A2AClientDeps {
   return {
     fetch: network.fetch,
+    resolveHostname: resolvePublicHost,
     entityService: directory("status" in options ? options.status : "approved"),
     isContactApproved: async () => options.approved ?? true,
     ...(options.signed !== false && { requestSigner: signer }),

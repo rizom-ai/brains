@@ -26,6 +26,11 @@ export function createA2APlugin(
   return plugin;
 }
 
+/** A test's peers are in no DNS; each resolves to a public address. */
+export const resolvePublicHost = async (): Promise<string[]> => [
+  "93.184.216.34",
+];
+
 /** A route the plugin serves, read where the shell reads it. */
 export function routeOf(
   plugin: Plugin,
