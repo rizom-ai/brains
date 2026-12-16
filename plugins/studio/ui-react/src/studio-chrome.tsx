@@ -33,6 +33,7 @@ import { TypeSwitcher } from "./studio-type-navigation";
 import { studioDocumentTitle } from "./studio-document-title";
 import { clearDrafts } from "./draft-store";
 import { usePhoneBar } from "./phone-bar";
+import { StudioPhoneIcon } from "./studio-phone-icon";
 
 function clearBrowserDrafts(principalId: string): void {
   try {
@@ -208,6 +209,7 @@ export function StudioChrome(props: {
     props.navigation?.activeWorkspaceId === STUDIO_ACCOUNT_WORKSPACE_ID;
   // On a phone the open page puts its way back, name and action here.
   const bar = usePhoneBar();
+  const focused = bar?.mode === "focused";
   const storeCanAsk = useStudioCanAsk();
   const canAsk = props.canAsk ?? storeCanAsk;
   const climate = useClimate();
@@ -226,10 +228,16 @@ export function StudioChrome(props: {
       : null,
   ].filter((crumb): crumb is string => Boolean(crumb));
   const current = crumbs.length - 1;
+  const linkedContext =
+    props.onContextClick && crumbs[current - 1] === props.contextLabel;
 
   return (
     <header
-      className={navClass("studio-chrome", chrome.header)}
+      className={navClass(
+        "studio-chrome",
+        chrome.header,
+        focused && chrome.focused,
+      )}
       aria-label="Studio"
     >
       {props.navigation && (
@@ -256,7 +264,8 @@ export function StudioChrome(props: {
         className={navClass(
           "studio-chrome-brand",
           chrome.brand,
-          bar?.back !== undefined && chrome.brandGone,
+          bar?.back !== undefined && chrome.phoneGone,
+          bar?.mode === "labelled" && chrome.narrowGone,
         )}
         href={studioPath}
         aria-label={`${brandName} Studio`}
@@ -310,12 +319,30 @@ export function StudioChrome(props: {
             aria-label={`Back to ${bar.back.label}`}
             onClick={bar.back.onBack}
           >
-            <span aria-hidden="true">‹</span>
+            <StudioPhoneIcon name="back" />
           </button>
         )}
         {bar?.title && (
-          <h1 className={navClass("studio-chrome-page", chrome.pageTitle)}>
-            {bar.title}
+          <h1
+            className={navClass(
+              "studio-chrome-page",
+              chrome.pageTitle,
+              Boolean(bar.back) && chrome.detailTitle,
+            )}
+            title={bar.title}
+          >
+            {bar.editTitle ? (
+              <button
+                className={navClass("", chrome.editTitle)}
+                type="button"
+                aria-label={`Edit title: ${bar.title}`}
+                onClick={bar.editTitle}
+              >
+                {bar.title}
+              </button>
+            ) : (
+              bar.title
+            )}
           </h1>
         )}
         <nav
@@ -335,11 +362,19 @@ export function StudioChrome(props: {
             return (
               <span
                 key={`${index}:${crumb}`}
-                className={navClass("", chrome.crumbItem)}
+                className={navClass(
+                  "",
+                  chrome.crumbItem,
+                  !isCurrent && !backToContext && chrome.ancestor,
+                )}
               >
                 {index > 0 && (
                   <span
-                    className={navClass("", chrome.crumbSeparator)}
+                    className={navClass(
+                      "",
+                      chrome.crumbSeparator,
+                      !(isCurrent && linkedContext) && chrome.ancestor,
+                    )}
                     aria-hidden="true"
                   >
                     ›
@@ -372,10 +407,14 @@ export function StudioChrome(props: {
         </nav>
       </div>
 
-      {/* On a phone, search and Ask always start the second line. */}
-      <span className={navClass("", chrome.lineBreak)} aria-hidden="true" />
-      {/* One floating capsule: search and commands, and Ask. */}
-      <div className={navClass("studio-chrome-capsule", chrome.capsule)}>
+      {/* On phones the page action takes Ask's place. Search still offers Ask. */}
+      <div
+        className={navClass(
+          "studio-chrome-capsule",
+          chrome.capsule,
+          Boolean(bar?.mode) && chrome.phoneGone,
+        )}
+      >
         <button
           className={navClass(
             "command-chip studio-chrome-command",
@@ -387,20 +426,32 @@ export function StudioChrome(props: {
           data-studio-search=""
           onClick={openStudioPalette}
         >
-          <SearchIcon />
+          <span className={navClass("", chrome.phoneGone)}>
+            <SearchIcon />
+          </span>
+          <span className={navClass("", chrome.phoneOnly)}>
+            <StudioPhoneIcon name="search" />
+          </span>
           <span className={navClass("", chrome.searchHint)}>
-            {canAsk ? "Search, open, or ask" : "Search or open"}
+            Search
+            <span className={navClass("", chrome.searchSuffix)}>
+              {canAsk ? ", open, or ask" : " or open"}
+            </span>
           </span>
           <kbd className={navClass("", chrome.key)}>⌘K</kbd>
         </button>
         {canAsk && (
           <button
             type="button"
-            className={navClass("studio-chrome-ask", chrome.ask)}
+            className={navClass(
+              "studio-chrome-ask",
+              chrome.ask,
+              Boolean(bar?.action) && chrome.phoneGone,
+            )}
             data-studio-ask=""
             onClick={openStudioAsk}
           >
-            Ask
+            <span className={navClass("", chrome.primaryFace)}>Ask</span>
           </button>
         )}
       </div>
@@ -411,6 +462,7 @@ export function StudioChrome(props: {
             className={navClass(
               "studio-chrome-phone-action",
               chrome.phoneAction,
+              !focused && chrome.primarySpacing,
             )}
             data-studio-phone-action=""
             data-operator-action-popover=""
@@ -455,7 +507,11 @@ export function StudioChrome(props: {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
-              className={navClass("studio-chrome-identity", chrome.identity)}
+              className={navClass(
+                "studio-chrome-identity",
+                chrome.identity,
+                focused && chrome.identityGone,
+              )}
               type="button"
               aria-label={`${displayName} account menu`}
               aria-current={accountCurrent ? "page" : undefined}

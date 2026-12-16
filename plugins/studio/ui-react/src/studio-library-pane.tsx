@@ -127,6 +127,7 @@ export function StudioLibraryPane(
         </StudioStatus>
       )}
       <StudioPageHead
+        barMode={picking ? "focused" : undefined}
         {...(picking ? { barTitle: `${refine.picked.length} picked` } : {})}
         model={
           picking
@@ -145,10 +146,16 @@ export function StudioLibraryPane(
               </Button>
               <Button
                 type="button"
+                aria-label={refineLabel}
                 data-studio-library-refine=""
                 onClick={refine.ask}
               >
-                {refineLabel}
+                <span>
+                  Refine
+                  <span {...stylex.props(headStyles.phoneHidden)}>
+                    {refineLabel.slice("Refine".length)}
+                  </span>
+                </span>
               </Button>
             </>
           ) : (

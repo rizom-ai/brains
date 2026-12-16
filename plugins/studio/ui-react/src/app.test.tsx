@@ -139,8 +139,9 @@ describe("compiled editor surface contracts", () => {
       "232px minmax(0,1fr)",
       "68px minmax(0,1fr)",
       // The bar's brain cell matches the sidebar, open or folded.
-      "232px minmax(0,1fr) minmax(260px,420px) auto",
-      "68px minmax(0,1fr) minmax(240px,var(--studio-editor-search,420px)) auto",
+      "232px minmax(0,1fr) clamp(236px,55vw - 260px,420px) auto",
+      "44px minmax(0,1fr) clamp(158px,50vw - 158px,286px) auto",
+      "68px minmax(0,1fr) clamp(240px,54vw - 238px,var(--studio-editor-search,420px)) auto",
     ])
       expect(compiledStyles).toContain(`grid-template-columns:${columns}`);
     expect(compiledStyles).toContain(
@@ -1721,7 +1722,9 @@ describe("capability-aware Studio controls", () => {
     expect(browse).toContain("1 entry");
     expect(edit).toContain('data-studio-page-head="true"');
     expect(edit).toContain("Post one");
-    expect(browse).toMatch(/<button[^>]*disabled=""[^>]*>New post<\/button>/);
+    expect(browse).toMatch(
+      /<button(?=[^>]*aria-label="New post")[^>]*disabled=""[^>]*>/,
+    );
     expect(edit).toMatch(/<fieldset[^>]*disabled=""/);
     expect(edit).toMatch(
       /<button[^>]*(?:studio-editor-head-save[^>]*disabled|disabled[^>]*studio-editor-head-save)/,
@@ -1830,7 +1833,9 @@ describe("capability-aware Studio controls", () => {
     const browse = renderCapabilityView(allowedCapabilities, "browse");
     const edit = renderCapabilityView(allowedCapabilities, "edit");
 
-    expect(browse).not.toContain('disabled="">New post</button>');
+    expect(browse).not.toMatch(
+      /<button(?=[^>]*aria-label="New post")[^>]*disabled=""[^>]*>/,
+    );
     expect(edit).not.toContain('class="capability-fields" disabled=""');
     expect(edit).not.toMatch(
       /<button[^>]*(?:studio-editor-head-save[^>]*disabled|disabled[^>]*studio-editor-head-save)/,

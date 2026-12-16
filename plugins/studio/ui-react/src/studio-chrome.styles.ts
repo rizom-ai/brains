@@ -7,11 +7,13 @@ type ChromeStyle =
   | "brainName"
   | "brainAccent"
   | "phoneGone"
-  | "brandGone"
+  | "identityGone"
+  | "narrowGone"
   | "barFromStart"
   | "back"
   | "pageTitle"
   | "phoneAction"
+  | "phoneTool"
   | "mark"
   | "location"
   | "crumbs"
@@ -21,7 +23,15 @@ type ChromeStyle =
   | "crumb"
   | "crumbLink"
   | "crumbCurrent"
-  | "lineBreak"
+  | "phoneOnly"
+  | "focused"
+  | "detailTitle"
+  | "editTitle"
+  | "ancestor"
+  | "searchSuffix"
+  | "primarySpacing"
+  | "primaryFace"
+  | "createTrigger"
   | "capsule"
   | "search"
   | "searchHint"
@@ -86,35 +96,56 @@ export const chromeStyles: Record<ChromeStyle, stylex.StyleXStyles> =
       position: { default: "relative", "@media (max-width: 640px)": "sticky" },
       top: { default: null, "@media (max-width: 640px)": 0 },
       zIndex: 40,
-      // A phone wraps two lines: the page's bar, then search, Ask and the
-      // account; a wider screen lays the bar out as one grid row.
+      // One row at every width. Search yields to the page name first.
       display: { default: "grid", "@media (max-width: 640px)": "flex" },
-      flexWrap: "wrap",
       flex: "0 0 auto",
       gridTemplateColumns: {
-        default: "232px minmax(0, 1fr) minmax(260px, 420px) auto",
-        // Media queries outrank the fold, so a narrow screen keeps its own.
-        [FOLDED]:
-          "68px minmax(0, 1fr) minmax(240px, var(--studio-editor-search, 420px)) auto",
+        default: "232px minmax(0, 1fr) clamp(236px, 55vw - 260px, 420px) auto",
+
         "@media (max-width: 900px)":
-          "auto minmax(0, 1fr) minmax(200px, 320px) auto",
+          "44px minmax(0, 1fr) clamp(158px, 50vw - 158px, 286px) auto",
+      },
+      "@media (min-width: 901px)": {
+        [FOLDED]: {
+          gridTemplateColumns:
+            "68px minmax(0, 1fr) clamp(240px, 54vw - 238px, var(--studio-editor-search, 420px)) auto",
+        },
       },
       alignItems: "center",
-      columnGap: { default: "20px", "@media (max-width: 900px)": "12px" },
-      rowGap: "8px",
+      columnGap: {
+        default: 20,
+        "@media (min-width: 641px) and (max-width: 900px)": 10,
+        "@media (max-width: 640px)": 0,
+      },
       minHeight: {
         default: "68px",
-        "@media (max-width: 900px)": "calc(60px + env(safe-area-inset-top))",
+        "@media (min-width: 641px) and (max-width: 900px)":
+          "calc(60px + env(safe-area-inset-top))",
+        "@media (max-width: 640px)": "calc(56px + env(safe-area-inset-top))",
       },
       padding: {
         default: "0 20px 0 0",
         "@media (max-width: 900px)": "env(safe-area-inset-top) 16px 0",
-        "@media (max-width: 640px)": "env(safe-area-inset-top) 16px 10px",
+        "@media (max-width: 640px)":
+          "env(safe-area-inset-top) max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left))",
       },
       borderBottomWidth: { default: 0, "@media (max-width: 900px)": "1px" },
       borderBottomStyle: "solid",
-      borderBottomColor: "var(--console-rule)",
+      borderBottomColor: {
+        default: "var(--console-rule)",
+        "@media (max-width: 640px)": "var(--console-rule-strong)",
+      },
       backgroundColor: "var(--console-frame)",
+    },
+    focused: {
+      paddingInlineStart: {
+        default: null,
+        "@media (max-width: 380px)": "max(5px, env(safe-area-inset-left))",
+      },
+      paddingInlineEnd: {
+        default: null,
+        "@media (max-width: 380px)": "max(5px, env(safe-area-inset-right))",
+      },
     },
     // The brain, named once. On a wide screen it heads the sidebar's column.
     brand: {
@@ -123,7 +154,15 @@ export const chromeStyles: Record<ChromeStyle, stylex.StyleXStyles> =
       minWidth: { default: 0, "@media (max-width: 900px)": 44 },
       minHeight: 44,
       alignItems: "center",
-      justifyContent: { default: "flex-start", [FOLDED]: "center" },
+      justifyContent: {
+        default: "flex-start",
+        [FOLDED]: "center",
+        "@media (max-width: 640px)": "center",
+      },
+      "@media (max-width: 640px)": {
+        marginInlineStart: -2,
+        marginInlineEnd: 4,
+      },
       gap: "10px",
       paddingInline: {
         default: "18px",
@@ -166,10 +205,16 @@ export const chromeStyles: Record<ChromeStyle, stylex.StyleXStyles> =
     },
     // Gone on a phone, where the open page's bar takes its place.
     phoneGone: {
-      display: { default: null, "@media (max-width: 640px)": "none" },
-    },
-    brandGone: {
       display: { default: "flex", "@media (max-width: 640px)": "none" },
+    },
+    phoneOnly: {
+      display: { default: "none", "@media (max-width: 640px)": "inline-flex" },
+    },
+    narrowGone: {
+      display: { default: "flex", "@media (max-width: 380px)": "none" },
+    },
+    identityGone: {
+      display: { default: "grid", "@media (max-width: 640px)": "none" },
     },
     // With a way back, the page's bar starts where the mark was, its back
     // and name read from the start as one.
@@ -184,36 +229,97 @@ export const chromeStyles: Record<ChromeStyle, stylex.StyleXStyles> =
       flexShrink: 0,
       width: 44,
       height: 44,
-      marginInlineStart: -12,
+      marginInlineStart: { default: -2, "@media (max-width: 380px)": -4 },
+      marginInlineEnd: { default: 4, "@media (max-width: 380px)": 0 },
       padding: 0,
       borderWidth: 0,
       backgroundColor: "transparent",
-      color: "var(--console-accent-text)",
-      fontSize: 28,
-      lineHeight: 1,
+      color: "var(--console-text)",
       cursor: "pointer",
+      ...focusRing,
     },
     pageTitle: {
       display: { default: "none", "@media (max-width: 640px)": "block" },
-      // Actions beside it never squeeze the page's name away entirely.
-      minWidth: "6ch",
+      minWidth: 0,
+      flex: 1,
       margin: 0,
       overflow: "hidden",
       textOverflow: "ellipsis",
       whiteSpace: "nowrap",
       fontFamily: "var(--console-display)",
-      fontSize: 18,
-      fontVariationSettings: '"SOFT" 50',
-      fontWeight: 560,
+      fontSize: { default: 20, "@media (max-width: 380px)": 18 },
+      fontWeight: 620,
+      lineHeight: 1.25,
+      letterSpacing: "-0.025em",
+      color: "var(--console-text)",
+    },
+    detailTitle: {
+      fontSize: { default: 18, "@media (max-width: 380px)": 16 },
+      letterSpacing: {
+        default: "-0.017em",
+        "@media (max-width: 380px)": "-0.03em",
+      },
+    },
+    editTitle: {
+      display: "block",
+      width: "100%",
+      minHeight: 44,
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap",
+      backgroundColor: "transparent",
+      borderWidth: 0,
+      padding: 0,
+      color: "inherit",
+      font: "inherit",
+      letterSpacing: "inherit",
+      textAlign: "start",
+      cursor: "text",
+      ...focusRing,
+      outlineOffset: -2,
+    },
+    phoneTool: {
+      minWidth: 44,
+      minHeight: 44,
+      paddingBlock: 0,
+      paddingInline: 0,
       color: "var(--console-text)",
     },
     phoneAction: {
       display: { default: "none", "@media (max-width: 640px)": "flex" },
-      order: { default: null, "@media (max-width: 640px)": 1 },
       flexShrink: 0,
       alignItems: "center",
-      gap: 4,
+      gap: { default: 6, "@media (max-width: 380px)": 0 },
+      marginInlineEnd: { default: 0, "@media (max-width: 380px)": -4 },
       minWidth: 0,
+    },
+    primarySpacing: {
+      marginInlineStart: { default: 3, "@media (max-width: 380px)": 2 },
+      marginInlineEnd: { default: 9, "@media (max-width: 380px)": 6 },
+    },
+    createTrigger: {
+      minWidth: 44,
+      "@media (max-width: 640px)": {
+        paddingBlock: 0,
+        paddingInline: 0,
+        borderWidth: 0,
+        backgroundColor: "transparent",
+        height: 44,
+      },
+    },
+    primaryFace: {
+      alignItems: "center",
+      justifyContent: "center",
+      "@media (max-width: 640px)": {
+        display: "inline-flex",
+        width: 50,
+        height: 34,
+        borderRadius: 11,
+        backgroundColor: "var(--console-accent)",
+        color: "var(--console-on-accent)",
+        fontSize: 15,
+        fontWeight: 640,
+      },
     },
     mark: {
       display: "grid",
@@ -241,7 +347,11 @@ export const chromeStyles: Record<ChromeStyle, stylex.StyleXStyles> =
       minWidth: 0,
       alignItems: "center",
       gap: "9px",
-      "@media (max-width: 640px)": { justifyContent: "center" },
+      marginInlineEnd: {
+        default: 0,
+        "@media (max-width: 640px)": 6,
+        "@media (max-width: 380px)": 0,
+      },
     },
     // Where you are, as a path ending on the open page.
     crumbs: {
@@ -262,6 +372,9 @@ export const chromeStyles: Record<ChromeStyle, stylex.StyleXStyles> =
       alignItems: "baseline",
       gap: "6px",
       flexShrink: { default: 0, ":last-child": 1 },
+    },
+    ancestor: {
+      display: { default: "inline-flex", "@media (max-width: 900px)": "none" },
     },
     crumbSeparator: { color: "var(--console-text-faint)", fontSize: "13px" },
     crumb: {
@@ -288,22 +401,23 @@ export const chromeStyles: Record<ChromeStyle, stylex.StyleXStyles> =
       textOverflow: "ellipsis",
       color: "var(--console-text)",
       fontFamily: "var(--console-display)",
-      fontSize: { default: "20px", "@media (max-width: 640px)": "18px" },
+      fontSize: {
+        default: 20,
+        "@media (max-width: 900px)": 18,
+        "@media (max-width: 640px)": 20,
+        "@media (max-width: 380px)": 18,
+      },
+      "@media (max-width: 640px)": {
+        fontWeight: 620,
+        letterSpacing: "-0.025em",
+      },
       fontVariationSettings: '"SOFT" 50',
       fontWeight: 560,
-    },
-    lineBreak: {
-      display: { default: "none", "@media (max-width: 640px)": "block" },
-      order: 2,
-      flexBasis: "100%",
-      height: 0,
     },
     // One floating capsule: search and commands, and Ask.
     capsule: {
       display: "flex",
-      // On a phone it starts the second line, beside the account.
-      order: { default: null, "@media (max-width: 640px)": 3 },
-      flex: { default: null, "@media (max-width: 640px)": "1 1 0" },
+      "@media (max-width: 640px)": { display: "contents" },
       minWidth: 0,
       height: "44px",
       alignItems: "center",
@@ -322,6 +436,14 @@ export const chromeStyles: Record<ChromeStyle, stylex.StyleXStyles> =
       alignItems: "center",
       gap: "10px",
       paddingInline: "12px 8px",
+      "@media (max-width: 900px)": { paddingInline: "8px 2px", gap: 6 },
+      "@media (max-width: 640px)": {
+        flex: "0 0 44px",
+        height: 44,
+        justifyContent: "center",
+        paddingInline: 0,
+        color: "var(--console-text)",
+      },
       borderWidth: 0,
       borderRadius: "999px",
       backgroundColor: "transparent",
@@ -335,7 +457,11 @@ export const chromeStyles: Record<ChromeStyle, stylex.StyleXStyles> =
       textAlign: "start",
       ...focusRing,
     },
+    searchSuffix: {
+      display: { default: "none", "@media (min-width: 1200px)": "inline" },
+    },
     searchHint: {
+      "@media (max-width: 640px)": { display: "none" },
       flex: "1 1 auto",
       minWidth: 0,
       overflow: "hidden",
@@ -343,9 +469,22 @@ export const chromeStyles: Record<ChromeStyle, stylex.StyleXStyles> =
       whiteSpace: "nowrap",
     },
     ask: {
+      alignItems: "center",
+      justifyContent: "center",
       flex: "0 0 auto",
       minHeight: "32px",
       padding: "0 14px",
+      "@media (max-width: 640px)": {
+        minHeight: 44,
+        padding: 0,
+        backgroundColor: "transparent",
+        borderRadius: 11,
+      },
+      marginInline: {
+        default: 0,
+        "@media (max-width: 640px)": "3px 9px",
+        "@media (max-width: 380px)": "2px 6px",
+      },
       borderWidth: 0,
       borderRadius: "999px",
       backgroundColor: "var(--console-text)",
@@ -407,7 +546,6 @@ export const chromeStyles: Record<ChromeStyle, stylex.StyleXStyles> =
     identity: {
       display: "grid",
       flex: "0 0 auto",
-      order: { default: null, "@media (max-width: 640px)": 4 },
       width: "44px",
       height: "44px",
       placeItems: "center",
@@ -420,8 +558,19 @@ export const chromeStyles: Record<ChromeStyle, stylex.StyleXStyles> =
     },
     identityBadge: {
       display: "grid",
-      width: { default: "34px", "@media (max-width: 640px)": "32px" },
-      height: { default: "34px", "@media (max-width: 640px)": "32px" },
+      width: 34,
+      height: 34,
+      "@media (max-width: 640px)": {
+        backgroundColor:
+          "color-mix(in srgb, var(--console-text) 8%, transparent)",
+        color: "var(--console-text)",
+        fontFamily: "var(--console-ui)",
+        fontSize: 15,
+        fontWeight: 600,
+        borderStyle: "solid",
+        borderWidth: 1,
+        borderColor: "var(--console-rule)",
+      },
       placeItems: "center",
       borderRadius: "50%",
       backgroundColor: "var(--console-secondary)",

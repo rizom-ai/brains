@@ -299,11 +299,26 @@ export async function verifyStudioProfileNavigation(
   await evaluatePage(page, () => {
     document.body.dataset["navigationProbe"] = "same-document";
   });
-  if (surface === "studio-account") {
-    await fillLabel(page, "Your name", "Unsaved profile name");
+  const openAccount = async (): Promise<void> => {
+    if (
+      surface === "studio-chat" &&
+      (await evaluatePage(page, () => innerWidth <= 640))
+    ) {
+      await clickSelector(
+        page,
+        '[aria-label="Conversation details and options"]',
+      );
+      await waitForSelector(page, ".studio-chat-details");
+      await clickText(page, ".studio-chat-details button", "Your account");
+      return;
+    }
     await pointerDownSelector(page, ".studio-chrome-identity");
     await waitForSelector(page, '[role="menuitem"]');
     await clickText(page, '[role="menuitem"]', "Your account");
+  };
+  if (surface === "studio-account") {
+    await fillLabel(page, "Your name", "Unsaved profile name");
+    await openAccount();
     const preserved = await evaluatePage(
       page,
       () =>
@@ -329,9 +344,7 @@ export async function verifyStudioProfileNavigation(
     )?.set?.call(input, "Keep this navigation draft");
     input.dispatchEvent(new InputEvent("input", { bubbles: true }));
   });
-  await pointerDownSelector(page, ".studio-chrome-identity");
-  await waitForSelector(page, '[role="menuitem"]');
-  await clickText(page, '[role="menuitem"]', "Your account");
+  await openAccount();
   await waitForText(page, "Leave this conversation?");
   await clickText(
     page,
@@ -340,9 +353,7 @@ export async function verifyStudioProfileNavigation(
   );
   if ((await page.evaluate<string>("location.href")) !== originalUrl)
     throw new Error("Profile navigation ignored the Chat guard");
-  await pointerDownSelector(page, ".studio-chrome-identity");
-  await waitForSelector(page, '[role="menuitem"]');
-  await clickText(page, '[role="menuitem"]', "Your account");
+  await openAccount();
   await waitForText(page, "Leave this conversation?");
   await clickText(
     page,

@@ -73,10 +73,38 @@ export async function checkLayout(
 
 async function checkStudioPhoneChrome(page: Bun.WebView): Promise<void> {
   const chrome = await elementBounds(page, ".studio > .studio-chrome");
-  // Two rows on a phone: the page's bar, then the search and Ask capsule.
-  if (!chrome || chrome.height > 120) {
-    throw new Error(`Studio header exceeded the phone chrome budget`);
+  // One row plus the device's top safe area. The fixtures have no notch.
+  if (chrome?.height !== 56) {
+    throw new Error(
+      `Expected a 56px Studio phone header, got ${chrome?.height ?? "none"}`,
+    );
   }
+  await evaluatePage(page, () => {
+    const bar = document.querySelector<HTMLElement>(".studio > .studio-chrome");
+    if (!bar) throw new Error("Missing Studio phone bar");
+    const frame = bar.getBoundingClientRect();
+    for (const control of bar.querySelectorAll<HTMLElement>("a, button")) {
+      if (
+        control.closest(".studio-chrome-mobile-navigation, [role=menu]") ||
+        control.classList.contains("studio-skip-content")
+      )
+        continue;
+      const box = control.getBoundingClientRect();
+      if (!box.height) continue;
+      if (
+        box.width < 44 ||
+        box.height < 44 ||
+        box.left < frame.left ||
+        box.right > frame.right ||
+        box.top < frame.top ||
+        box.bottom > frame.bottom
+      ) {
+        throw new Error(
+          `Phone bar target must fit on one row and be at least 44px: ${control.getAttribute("aria-label") ?? control.textContent} ${JSON.stringify(box)}`,
+        );
+      }
+    }
+  });
   const smallActions = await evaluatePage(page, () =>
     Array.from(
       document.querySelectorAll<HTMLElement>(
@@ -221,7 +249,7 @@ async function checkPhonePageHead(
   const head = shown
     ? await elementBounds(page, ".studio-page-head")
     : { x: 0, y: 0, width: 0, height: 0 };
-  // Measured from the top bar's foot, which on a phone is two rows.
+  // Measured from the top bar's foot.
   const bar = await elementBounds(page, ".studio > .studio-chrome");
   const barFoot = bar ? bar.y + bar.height : 56;
   if (!head || head.y > barFoot + 76) {
@@ -304,6 +332,18 @@ function pageHeadingInsets(): void {
   if (!head || !frame) return;
   // A head with nothing left on a phone (a singleton) is not drawn there.
   if (getComputedStyle(head).display === "none") return;
+  if (
+    innerWidth <= 640 &&
+    head.querySelector('textarea[name="title"]') &&
+    head.offsetHeight === 0
+  ) {
+    const edit = document.querySelector<HTMLElement>(
+      ".studio-chrome-page button",
+    );
+    if (!edit || edit.offsetHeight < 44 || !edit.textContent.trim())
+      throw new Error("The folded title must be editable from the phone bar");
+    return;
+  }
   // On a phone the top bar names the page; its head keeps only what is left.
   if (innerWidth <= 640 && head.hasAttribute("data-studio-head-barred")) {
     const named = document.querySelector(".studio-chrome-page");

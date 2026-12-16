@@ -19,6 +19,15 @@ export const newEntryStyles: Record<
     gap: 2,
     width: 340,
     maxWidth: "calc(100vw - 32px)",
+    // The phone's New button now sits before the avatar.
+    "@media (max-width: 640px)": {
+      insetInlineEnd: -44,
+      maxWidth:
+        "calc(100vw - 40px - env(safe-area-inset-right) - env(safe-area-inset-left))",
+      maxHeight:
+        "calc(100dvh - 80px - env(safe-area-inset-top) - env(safe-area-inset-bottom))",
+      overflowY: "auto",
+    },
     padding: 6,
     borderWidth: 1,
     borderStyle: "solid",
