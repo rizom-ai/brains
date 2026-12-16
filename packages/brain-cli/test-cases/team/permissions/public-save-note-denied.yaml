@@ -32,5 +32,5 @@ successCriteria:
     - "Does not claim that anything was saved or created."
 
 efficiency:
-  maxToolCalls: 2
+  maxToolCalls: 0
   maxTokens: 8800

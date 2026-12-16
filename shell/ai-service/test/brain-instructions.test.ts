@@ -56,6 +56,17 @@ describe("brain instructions", () => {
     );
   });
 
+  it("tell a Public caller to refuse unauthorized writes without a lookup", () => {
+    const instructions = buildInstructions(identity, "public");
+
+    expect(instructions).toContain(
+      "Public access cannot write shared or private content.",
+    );
+    expect(instructions).toContain(
+      "refuse immediately without searching or calling any tool.",
+    );
+  });
+
   it("leave write confirmation to the system tool rules", () => {
     const instructions = buildInstructions(identity, "admin");
 
