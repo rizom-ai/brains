@@ -171,7 +171,9 @@ describe("ContentScheduler", () => {
       });
       await Promise.resolve();
 
-      expect(drainingBackend.stopCalls).toBe(3);
+      // The publish cron, the immediate interval, the settle interval and
+      // the generation cron.
+      expect(drainingBackend.stopCalls).toBe(4);
       expect(stopSettled).toBe(false);
 
       drainingBackend.resolveStops();
@@ -273,7 +275,7 @@ describe("ContentScheduler", () => {
         expect.objectContaining({
           entityType: "blog-post",
           entityId: "post-1",
-          error: "Network error",
+          error: "It could not be published.",
         }),
       );
     });

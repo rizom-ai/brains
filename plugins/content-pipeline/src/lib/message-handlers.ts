@@ -25,7 +25,10 @@ import {
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import type { Logger } from "@brains/utils/logger";
 import type { PublicationQueueService } from "../publication-queue-service";
-import type { PublishEntityExecutor } from "../publish-executor";
+import {
+  PUBLISH_FAILED,
+  type PublishEntityExecutor,
+} from "../publish-executor";
 import {
   publishableMetadataSchema,
   type PublishableMetadata,
@@ -107,7 +110,7 @@ async function handlePublishRequest(
         id: request.id,
         error: getErrorMessage(error),
       });
-      throw refused("It could not be published.", error);
+      throw refused(PUBLISH_FAILED, error);
     });
   if ("error" in outcome) throw refused(outcome.error);
   const { url } = outcome.result;

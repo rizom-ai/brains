@@ -24,18 +24,35 @@ type Context = ReturnType<typeof createServicePluginContext>;
 
 export const POST_TYPE = "social-post";
 
-/** One running brain's pipeline: what a boot builds over the stored records. */
-export interface ScheduledPublishPipeline {
-  readonly shell: Shell;
-  readonly context: Context;
+/** How long a publish under way is held for without a sign of life. */
+export const LEASE_MS = 30_000;
+
+/**
+ * One process of the brain: its own queue in memory, executor and scheduler,
+ * over the records and runtime state every process of the brain shares.
+ */
+export interface PublishProcess {
   readonly backend: TestSchedulerBackend;
   readonly queueManager: QueueManager;
   readonly queue: PublicationQueueService;
-  readonly providerRegistry: ProviderRegistry;
   readonly executor: PublishExecutor;
   readonly scheduler: ContentScheduler;
+  readonly logger: ReturnType<typeof createMockLogger>;
   /** What the brain does to its queue when it becomes ready. */
   boot(): Promise<void>;
+  /** Show the publishes this process has under way to be alive. */
+  beat(): Promise<void>;
+}
+
+/** A brain's pipeline: its first process, and what a test does to its records. */
+export interface ScheduledPublishPipeline extends PublishProcess {
+  readonly shell: Shell;
+  readonly context: Context;
+  readonly providerRegistry: ProviderRegistry;
+  /** Another process of the same brain, as a redeploy starts beside the old. */
+  startProcess(): PublishProcess;
+  /** Let time pass for every process. */
+  advance(ms: number): void;
   post(id: string): Promise<BaseEntity>;
   /** Write a status as an edit from outside the pipeline does. */
   setStatus(id: string, status: string): Promise<void>;
@@ -57,17 +74,62 @@ export async function scheduledPublishPipeline(
     createTestEntityAdapter(POST_TYPE),
   );
   const runtime = await pipelineRuntime(shell);
-  const logger = createMockLogger();
-  const queueManager = QueueManager.createFresh();
-  const queue = new PublicationQueueService(context, queueManager);
   const providerRegistry = ProviderRegistry.createFresh();
   providerRegistry.register(POST_TYPE, provider);
-  const retryTracker = RetryTracker.createFresh();
+  const clock = { now: Date.parse("2026-06-04T12:00:00.000Z") };
+
+  const startProcess = (): PublishProcess => {
+    const logger = createMockLogger();
+    const queueManager = QueueManager.createFresh();
+    const queue = new PublicationQueueService(context, queueManager);
+    const beats: Array<() => Promise<void>> = [];
+    const executor = new PublishExecutor({
+      context: { ...context, logger },
+      providerRegistry,
+      lease: {
+        durationMs: LEASE_MS,
+        now: (): number => clock.now,
+        // No timer: a test says when a process shows it is alive.
+        every: (_ms, beat): (() => void) => {
+          beats.push(beat);
+          return (): void => {
+            beats.splice(beats.indexOf(beat), 1);
+          };
+        },
+      },
+    });
+    const backend = new TestSchedulerBackend();
+    const scheduler = ContentScheduler.createFresh({
+      queueManager,
+      providerRegistry,
+      retryTracker: RetryTracker.createFresh(),
+      logger,
+      backend,
+      messageBus: runtime.messaging,
+      publishExecutor: executor,
+    });
+    return {
+      backend,
+      queueManager,
+      queue,
+      executor,
+      scheduler,
+      logger,
+      boot: async (): Promise<void> => {
+        await queue.reconcile([POST_TYPE]);
+        await scheduler.start();
+      },
+      beat: async (): Promise<void> => {
+        await Promise.all(beats.map((beat) => beat()));
+      },
+    };
+  };
+
+  const first = startProcess();
   const publishAssetRegistry = PublishAssetRegistry.createFresh();
-  const executor = new PublishExecutor({ context, providerRegistry });
   subscribeToMessages(runtime, context, {
-    publishExecutor: executor,
-    publicationQueueService: queue,
+    publishExecutor: first.executor,
+    publicationQueueService: first.queue,
     providerRegistry,
     publishAssetRegistry,
     publishAssetPreflight: new PublishAssetPreflight({
@@ -75,17 +137,7 @@ export async function scheduledPublishPipeline(
       registry: publishAssetRegistry,
       retries: runtime.retries,
     }),
-    logger,
-  });
-  const backend = new TestSchedulerBackend();
-  const scheduler = ContentScheduler.createFresh({
-    queueManager,
-    providerRegistry,
-    retryTracker,
-    logger,
-    backend,
-    messageBus: runtime.messaging,
-    publishExecutor: executor,
+    logger: first.logger,
   });
   const post = async (id: string): Promise<BaseEntity> => {
     const entity = await context.entityService.getEntity({
@@ -118,24 +170,20 @@ export async function scheduledPublishPipeline(
     return written;
   };
   return {
+    ...first,
     shell,
     context,
-    backend,
-    queueManager,
-    queue,
     providerRegistry,
-    executor,
-    scheduler,
-    boot: async (): Promise<void> => {
-      await queue.reconcile([POST_TYPE]);
-      await scheduler.start();
+    startProcess,
+    advance: (ms): void => {
+      clock.now += ms;
     },
     post,
     waiting: async (): Promise<string[]> => {
       // A release takes its turn in the queue when the change is heard, so
       // any later turn, as this one that changes nothing, comes after it.
-      await queue.complete(POST_TYPE, "nobody");
-      return (await queueManager.list(POST_TYPE)).map(
+      await first.queue.complete(POST_TYPE, "nobody");
+      return (await first.queueManager.list(POST_TYPE)).map(
         (entry) => entry.entityId,
       );
     },

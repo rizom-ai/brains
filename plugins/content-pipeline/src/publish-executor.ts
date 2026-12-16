@@ -8,11 +8,13 @@ import {
   type PublishableEntity,
 } from "./schemas/publishable";
 import { preparePublishContent } from "./tools/publish-content";
+import { recordSentPublish } from "./publish-state-updater";
 import {
-  markEntityPublished,
-  recordSentPublish,
-} from "./publish-state-updater";
-import { PublishAttempts, sentResult } from "./publish-attempts";
+  PublishAttempts,
+  sentResult,
+  type PublishAttempt,
+  type PublishAttemptLease,
+} from "./publish-attempts";
 import {
   missingPublishFields,
   publishRequirementMessage,
@@ -33,6 +35,15 @@ export interface PublishEntitySuccess {
 export interface PublishEntityError {
   error: string;
 }
+
+/** All a person is told of a publish that threw: the rest is for the log. */
+export const PUBLISH_FAILED = "It could not be published.";
+const PUBLISH_UNDER_WAY = "A publish of this entry is already under way.";
+/** A publish whose process stopped before the provider answered. */
+export const PUBLISH_INTERRUPTED =
+  "Publishing this was interrupted, so it may already have gone out. Check where it publishes before you retry it.";
+const PUBLISH_SENT_UNRECORDED =
+  "It was sent, but could not be marked published. Retry it to mark it published; it will not be sent again.";
 
 export type PublishEntityResult = PublishEntitySuccess | PublishEntityError;
 
@@ -56,6 +67,12 @@ export interface PublishEntityExecutor {
     input: PublishEntityInput,
   ): Promise<PublishEntityResult | PublishEntitySkipped>;
   /**
+   * Settle the publishes whose process stopped in the middle of them. One
+   * the provider had answered is recorded as published. One it had not may
+   * or may not have gone out: it is returned, for its owner to be told.
+   */
+  settleInterrupted(): Promise<Array<{ entityType: string; entityId: string }>>;
+  /**
    * Resolve and validate a publish candidate without publishing.
    * Shared with the publish tool so confirmation and execution apply the same
    * checks from a single source of truth.
@@ -73,6 +90,8 @@ export interface PublishExecutorDeps {
         ensureOrRetry(entity: BaseEntity): Promise<unknown>;
       }
     | undefined;
+  /** How a publish under way is held; the default keeps time by the clock. */
+  lease?: PublishAttemptLease | undefined;
 }
 
 /**
@@ -87,7 +106,7 @@ export class PublishExecutor implements PublishEntityExecutor {
   private readonly attempts: PublishAttempts;
   constructor(deps: PublishExecutorDeps) {
     this.deps = deps;
-    this.attempts = new PublishAttempts(deps.context);
+    this.attempts = new PublishAttempts(deps.context, deps.lease);
   }
 
   public async resolveCandidate(
@@ -145,7 +164,102 @@ export class PublishExecutor implements PublishEntityExecutor {
         skipped: `${input.entityType}:${entity.id} is ${entity.metadata.status}, not queued`,
       };
     }
+    // Another process of the brain may be publishing it: that is its turn.
+    const kept = entity
+      ? await this.attempts.get(input.entityType, entity.id)
+      : undefined;
+    if (kept && this.attempts.isUnderWay(kept)) {
+      return {
+        skipped: `${input.entityType}:${kept.entityId} is being published`,
+      };
+    }
     return this.publish(input);
+  }
+
+  public async settleInterrupted(): Promise<
+    Array<{ entityType: string; entityId: string }>
+  > {
+    const gone = (await this.attempts.list()).filter(
+      (attempt) => !this.attempts.isUnderWay(attempt),
+    );
+    const interrupted = await Promise.all(
+      gone.map(async (attempt) => {
+        const entity = await this.deps.context.entityService.getEntity({
+          entityType: attempt.entityType,
+          id: attempt.entityId,
+          visibilityScope: internalFullScope("interrupted publish bookkeeping"),
+        });
+        const settled = await this.settle(attempt, entity);
+        if (settled !== undefined || !entity) return [];
+        return entity.metadata["status"] === "published" ? [] : [attempt];
+      }),
+    );
+    return interrupted
+      .flat()
+      .map(({ entityType, entityId }) => ({ entityType, entityId }));
+  }
+
+  /**
+   * End an attempt whose owner is gone. Sent, or published since: the entity
+   * is recorded as published with what the provider answered, and that is
+   * returned. Not known to be sent: nothing is returned.
+   */
+  private async settle(
+    attempt: PublishAttempt,
+    entity: BaseEntity | null,
+  ): Promise<PublishEntitySuccess | undefined> {
+    const result = sentResult(attempt);
+    if (!entity || !result) {
+      await this.attempts.clear(attempt.entityType, attempt.entityId);
+      return undefined;
+    }
+    const recorded =
+      entity.metadata["status"] === "published"
+        ? entity
+        : await recordSentPublish(this.deps.context, entity, attempt, result);
+    await this.attempts.clear(attempt.entityType, attempt.entityId);
+    await this.runPublishAssetPreflight(recorded);
+    return { entity: publishableEntitySchema.parse(recorded), result };
+  }
+
+  /**
+   * Call the provider for an attempt on record, and mark the entity
+   * published. Once the provider has answered, nothing that follows may
+   * lead to a second call: its answer stays on record until the entity says
+   * published.
+   */
+  private async sendHeld(
+    attempt: PublishAttempt,
+    entity: PublishableEntity,
+    send: () => Promise<PublishResult>,
+  ): Promise<
+    { updated: BaseEntity; result: PublishResult } | PublishEntityError
+  > {
+    const { entityType, id } = entity;
+    const result = await send().catch(async (error: unknown) => {
+      await this.attempts.clear(entityType, id);
+      throw error;
+    });
+    try {
+      await this.attempts.sent(attempt, result);
+      const updated = await recordSentPublish(
+        this.deps.context,
+        entity,
+        attempt,
+        result,
+      );
+      await this.attempts.clear(entityType, id);
+      return { updated, result };
+    } catch (error) {
+      // Why is for the log: it can name hosts and credentials.
+      this.deps.context.logger.error("A sent publish could not be recorded", {
+        entityType,
+        entityId: id,
+        resultId: result.id,
+        error: getErrorMessage(error),
+      });
+      return { error: PUBLISH_SENT_UNRECORDED };
+    }
   }
 
   public async publish(
@@ -156,21 +270,12 @@ export class PublishExecutor implements PublishEntityExecutor {
 
     const { entity } = resolution;
     const { entityType } = input;
-    // Sent on an earlier attempt that could not be recorded: record it now,
-    // and send nothing.
     const kept = await this.attempts.get(entityType, entity.id);
-    const sent = kept ? sentResult(kept) : undefined;
-    if (kept && sent) {
-      const result = sent;
-      const recorded = await recordSentPublish(
-        this.deps.context,
-        entity,
-        kept,
-        result,
-      );
-      await this.attempts.clear(entityType, entity.id);
-      await this.runPublishAssetPreflight(recorded);
-      return { entity: publishableEntitySchema.parse(recorded), result };
+    if (kept) {
+      if (this.attempts.isUnderWay(kept)) return { error: PUBLISH_UNDER_WAY };
+      // Its owner is gone, so this settles it: nothing is sent now.
+      const settled = await this.settle(kept, entity);
+      return settled ?? { error: PUBLISH_INTERRUPTED };
     }
 
     const provider = this.deps.providerRegistry.get(entityType);
@@ -183,37 +288,24 @@ export class PublishExecutor implements PublishEntityExecutor {
       this.deps.providerRegistry.getPublishTimestampField(entityType);
     // A provider call cannot be taken back, so the attempt is on record
     // before it and stays until the entity says published.
-    const attempt = await this.attempts.begin({
+    const held = await this.attempts.begin({
       entityType,
       entityId: entity.id,
       ...(publishResultIdField ? { publishResultIdField } : {}),
       ...(publishTimestampField ? { publishTimestampField } : {}),
     });
-    if (!attempt) {
-      return { error: "A publish of this entry is already under way." };
-    }
-    const result = await provider
-      .publish(bodyContent, entity.metadata, imageData, documentData, videoData)
-      .catch(async (error: unknown) => {
-        await this.attempts.clear(entityType, entity.id);
-        throw error;
-      });
-    await this.attempts.sent(attempt, result);
-    const updated = await markEntityPublished(
-      this.deps.context,
-      entity,
-      result,
-      {
-        ...(publishResultIdField ? { publishResultIdField } : {}),
-        ...(publishTimestampField ? { publishTimestampField } : {}),
-      },
-    ).catch((error: unknown) => {
-      throw new Error(
-        `It was sent (${result.id}), but could not be marked published: ${getErrorMessage(error)}. Retry it to mark it published; it will not be sent again.`,
-        { cause: error },
-      );
-    });
-    await this.attempts.clear(entityType, entity.id);
+    if (!held) return { error: PUBLISH_UNDER_WAY };
+    const sent = await this.sendHeld(held.attempt, entity, () =>
+      provider.publish(
+        bodyContent,
+        entity.metadata,
+        imageData,
+        documentData,
+        videoData,
+      ),
+    ).finally(held.release);
+    if ("error" in sent) return sent;
+    const { updated, result } = sent;
     // The markEntityPublished update above also emits entity:updated, which the
     // plugin routes to the same preflight for status changes that bypass this
     // executor (e.g. direct system_update). Running it here too is deliberate:

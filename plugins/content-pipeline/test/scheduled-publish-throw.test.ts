@@ -7,11 +7,11 @@ import {
 } from "./scheduled-publish-fixture";
 
 describe("a scheduled publish whose provider throws", () => {
-  it("is announced as failed and leaves the entry failed, with the reason", async () => {
+  it("is announced as failed and leaves the entry failed", async () => {
     const pipeline = await scheduledPublishPipeline({
       name: "linkedin",
       publish: async () => {
-        throw new Error("The provider is down");
+        throw new Error("ECONNREFUSED 10.0.0.7:5432 with token abc123");
       },
     });
     const announced: unknown[] = [];
@@ -31,14 +31,22 @@ describe("a scheduled publish whose provider throws", () => {
       expect.objectContaining({
         entityType: POST_TYPE,
         entityId: "first",
-        error: "The provider is down",
+        error: "It could not be published.",
         willRetry: false,
       }),
     ]);
+    // What a provider threw can name hosts and credentials: it is for the
+    // log, and the Failed column says no more than a direct publish would.
     expect((await pipeline.post("first")).metadata).toMatchObject({
       status: "failed",
-      error: "The provider is down",
+      error: "It could not be published.",
     });
+    expect(pipeline.logger.error).toHaveBeenCalledWith(
+      "A scheduled publish failed",
+      expect.objectContaining({
+        error: "ECONNREFUSED 10.0.0.7:5432 with token abc123",
+      }),
+    );
     await pipeline.scheduler.stop();
   });
 
