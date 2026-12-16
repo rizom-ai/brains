@@ -41,10 +41,10 @@ Create a standalone extension, not a brain instance. The service starter declare
 brain package create service @example/my-calendar
 brain package create entity bookmarks
 brain package create interface my-webhook
-brain package create site my-site
+brain package create site @example/my-site
 ```
 
-Use a lowercase name starting with a letter, with digits and hyphens allowed. An optional npm scope stays in `package.json`, so the first example writes `my-calendar/`. The directory must not already exist. The command writes source, a test, and build configuration without installing dependencies or contacting a brain.
+Use a lowercase name starting with a letter, with digits and hyphens allowed. An npm scope stays in `package.json`, so the first example writes `my-calendar/`. The scope is optional for a service, entity or interface. A site needs one: a brain loads `site.package` only when the name is scoped (`@scope/name`). The directory must not already exist. The command writes source, a test, and build configuration without installing dependencies or contacting a brain.
 
 ```bash
 cd my-calendar
