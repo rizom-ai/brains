@@ -9,7 +9,7 @@ import {
 } from "@brains/contracts";
 import { createPluginHarness } from "@brains/plugins/test";
 import { createEmailPlugin } from "./email-plugin";
-import { createMockLogger } from "@brains/test-utils";
+import { createMockLogger, waitUntil } from "@brains/test-utils";
 
 import {
   createInboundEmailSourceRef,
@@ -1198,6 +1198,12 @@ describe("inbound email ownership and health", () => {
     const registry = harness.getMockShell().getDaemonRegistry();
 
     await registry.startPlugin("email");
+    // The listener is up before it has read the mailbox.
+    await waitUntil(
+      async () =>
+        (await registry.checkHealth("email:email"))?.details !== undefined,
+      "intake to stop at the unacknowledged email",
+    );
     const fresh = await registry.checkHealth("email:email");
     now += INBOUND_EMAIL_HELD_THRESHOLD_MS + 60_000;
     const stale = await registry.checkHealth("email:email");
@@ -1227,6 +1233,11 @@ describe("inbound email ownership and health", () => {
 
     acknowledge = true;
     await registry.startPlugin("email");
+    await waitUntil(
+      async () =>
+        (await registry.checkHealth("email:email"))?.details === undefined,
+      "intake to get past the email it was held at",
+    );
     const recovered = await registry.checkHealth("email:email");
     await registry.stopPlugin("email");
     expect(recovered).toEqual({
