@@ -239,6 +239,15 @@ export function createBrainAgentFactory(
           toolOptions,
         );
 
+        const instructions = buildAgentInstructions(config, callOptions);
+        // Local chat templates can put thousands of tokens of tool schemas
+        // after the first system message. Keep the retrieval cue separate so
+        // it reaches the model next to the conversation, not before the tools.
+        const guideSearch =
+          capabilities.provider === "local" &&
+          !guest &&
+          allowedToolNames.includes("system_search");
+
         return {
           ...settings,
           // A visitor is a public user of the same agent: text-only history,
@@ -249,9 +258,14 @@ export function createBrainAgentFactory(
             // Only the options set below reach the provider for a guest.
             providerOptions: {},
           }),
-          instructions:
-            buildAgentInstructions(config, callOptions) +
-            (guest ? `\n\n${guestVisitorInstructions}` : ""),
+          instructions: guest
+            ? `${instructions}\n\n${guestVisitorInstructions}`
+            : guideSearch
+              ? [
+                  { role: "system", content: instructions },
+                  { role: "system", content: localSearchGuidance },
+                ]
+              : instructions,
           tools: toolsWithContext,
           activeTools: allowedToolNames,
           // Provider options
@@ -350,6 +364,10 @@ export function createBrainAgentFactory(
   };
   return factory;
 }
+
+const localSearchGuidance = `You can search saved records independently of conversation memory. Distinguish personal recall from general advice:
+- “When would we change our venue?” is about our own decision: call system_search first with the topic, even if notes were not mentioned. Quote the relevant evidence. Say what is missing; never invent a URL.
+- “How should a business choose a venue?” is general advice: answer directly without searching. Also respect requests to use only supplied text.`;
 
 /** The model ID a step reports for the model that generated it. */
 function modelIdOf(model: LanguageModel): string {

@@ -51,6 +51,107 @@ describe("a turn's sources", () => {
   });
 });
 
+describe("inline citations", () => {
+  function render(
+    content: string,
+    extra = false,
+    page = "https://peer.test/posts/orchard",
+  ): string {
+    return renderToStaticMarkup(
+      <ChatTurn
+        disabled={false}
+        client={createChatClient()}
+        onAction={async () => {}}
+        onApproval={async () => {}}
+        message={{
+          id: "reply",
+          role: "assistant",
+          content,
+          timestamp: "2026-10-12T00:00:00.000Z",
+          cards: [
+            {
+              kind: "sources",
+              id: "sources:tool-results",
+              sources: [
+                {
+                  id: "note:rota",
+                  source: "note",
+                  title: "Saturday hours",
+                  entityType: "note",
+                  entityId: "rota",
+                },
+                {
+                  id: "@peer.test/post/orchard",
+                  address: "@peer.test/post/orchard",
+                  source: "post",
+                  title: "The orchard",
+                  entityType: "post",
+                  entityId: "orchard",
+                  url: page,
+                },
+                ...(extra
+                  ? [
+                      {
+                        id: "@peer.test/post/rota",
+                        address: "@peer.test/post/rota",
+                        source: "post",
+                        title: "Other rota",
+                        entityType: "post",
+                        entityId: "rota",
+                      },
+                    ]
+                  : []),
+              ],
+            },
+          ],
+        }}
+      />,
+    );
+  }
+
+  test("opens bare record IDs and fragment citations just like their source cards", () => {
+    const html = render("[Read the note](rota) and [the decision](#rota).");
+    expect(html.match(/href="[^"]*\/entities\/note\/rota"/g)).toHaveLength(3);
+    expect(html).not.toContain("[blocked]");
+    expect(html).not.toContain('href="#rota"');
+  });
+
+  test("corrects peer URL text and destination but not code or unrelated sites", () => {
+    const html = render(
+      "[https://peer.test/orchard](https://peer.test/orchard) and [another](https://other.test/orchard), `https://peer.test/orchard`",
+    );
+    expect(
+      html.match(/href="https:\/\/peer.test\/posts\/orchard"/g),
+    ).toHaveLength(2);
+    expect(html).toContain(">https://peer.test/posts/orchard</a>");
+    expect(html).toContain('href="https://other.test/orchard"');
+    expect(html).toContain(">https://peer.test/orchard</code>");
+  });
+
+  test("does not redirect an inline peer link to another origin or reuse a previous answer's route", () => {
+    const answer = "[the post](https://peer.test/orchard)";
+    const html = render(answer, false, "https://elsewhere.test/posts/orchard");
+    expect(html).not.toContain('href="https://peer.test/');
+    // The original attributed card remains, with no second link in the prose.
+    expect(html.match(/href="https:\/\/elsewhere.test\//g)).toHaveLength(1);
+    expect(
+      render(answer, false, "https://peer.test/articles/orchard").match(
+        /href="https:\/\/peer.test\/articles\/orchard"/g,
+      ),
+    ).toHaveLength(2);
+  });
+
+  test("never guesses between two entries or invents a page for an address", () => {
+    const html = render(
+      "[see](#rota) and [remote](https://peer.test/rota)",
+      true,
+    );
+    expect(html.match(/href="[^"]*\/entities\/note\/rota"/g)).toHaveLength(1);
+    expect(html).not.toContain("https://peer.test/rota");
+    expect(html).toContain("Other rota");
+  });
+});
+
 describe("an approval card", () => {
   function renderApproval(
     state: "approval-requested" | "output-available",

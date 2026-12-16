@@ -57,12 +57,17 @@ describe("tools offered to the agent", () => {
     };
   }
 
-  async function offeredTools(tools: Tool[]): Promise<string[]> {
+  async function modelCall(
+    tools: Tool[],
+    modelId?: string,
+    disableTools = false,
+  ): Promise<MockLanguageModelV3["doGenerateCalls"][number]> {
     const model = new MockLanguageModelV3({
       doGenerate: async (): Promise<ModelResponse> => answer(),
     });
     const agent = createBrainAgentFactory({
       model,
+      modelId,
       messageBus: createMockMessageBus(),
     })({
       identity: {
@@ -81,10 +86,52 @@ describe("tools offered to the agent", () => {
         interfaceType: "cli",
         userPermissionLevel: "admin",
         isAnchor: true,
+        disableTools,
       },
     });
-    return (model.doGenerateCalls[0]?.tools ?? []).map((t) => t.name);
+    const call = model.doGenerateCalls[0];
+    if (!call) throw new Error("Expected the model to be called");
+    return call;
   }
+
+  async function offeredTools(tools: Tool[]): Promise<string[]> {
+    return ((await modelCall(tools)).tools ?? []).map((t) => t.name);
+  }
+
+  it("keeps local search guidance separate from identity and the user's words", async () => {
+    const { prompt } = await modelCall(
+      [tool("system_search")],
+      "local:qwen3:8b",
+    );
+    expect(prompt.map((message) => message.role)).toEqual([
+      "system",
+      "system",
+      "user",
+    ]);
+    expect(prompt[0]?.content).toContain("Test Brain");
+    expect(prompt[1]?.content).toContain("system_search");
+    expect(prompt[1]?.content).toContain("general advice");
+    expect(prompt[2]?.content).toMatchObject([{ type: "text", text: "Hi" }]);
+  });
+
+  it("does not advertise a missing, unavailable or disabled search, or change hosted instructions", async () => {
+    const local = "local:qwen3:8b";
+    const search = tool("system_search");
+    for (const call of [
+      await modelCall([], local),
+      await modelCall(
+        [{ ...search, isAvailable: async (): Promise<boolean> => false }],
+        local,
+      ),
+      await modelCall([search], local, true),
+      await modelCall([search], "openai:gpt-4o"),
+    ]) {
+      expect(call.prompt.map((message) => message.role)).toEqual([
+        "system",
+        "user",
+      ]);
+    }
+  });
 
   it("leaves out a tool that cannot serve a call now", async () => {
     const unavailable: Tool = {

@@ -323,6 +323,18 @@ function writeRecipeSeedContent(dir: string, recipe: BrainRecipeName): void {
     throw new Error(`Missing seed template for recipe "${recipe}"`);
   }
   cpSync(source, destination, { recursive: true, errorOnExist: true });
+
+  // Only seed-content is imported on first boot. Keep the optional examples
+  // available to inspect without indexing or publishing them by default.
+  const examples = join(dirname(source), "examples");
+  const target = join(dir, "examples");
+  if (existsSync(examples) && !existsSync(target)) {
+    cpSync(examples, target, {
+      recursive: true,
+      force: false,
+      errorOnExist: true,
+    });
+  }
 }
 
 /**
@@ -687,13 +699,16 @@ function writeReadme(dir: string, recipe: BrainRecipeName): void {
   const siteAuthoringLines = shouldScaffoldLocalSiteTheme(recipe)
     ? "- `src/site.tsx` — local schema-first site scaffold built on `@rizom/site`\n- `src/theme.css` — local theme scaffold\n"
     : "";
+  const examples = existsSync(join(dir, "examples"))
+    ? `The optional examples in \`examples/\` are not imported or published. Before first start, review them and copy only files you want into the same paths under \`seed-content/\`. Check visibility and publication status first.\n\n`
+    : "";
   const content = `# ${name}
 
-A personal brain instance powered by [\`@rizom/brain\`](https://github.com/rizom-ai/brains).
+A brain instance powered by [\`@rizom/brain\`](https://github.com/rizom-ai/brains).
 
 ## Quick start
 
-\`\`\`bash
+${examples}\`\`\`bash
 bun install
 bunx brain start
 \`\`\`

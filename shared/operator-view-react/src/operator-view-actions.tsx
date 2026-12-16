@@ -16,6 +16,7 @@ import {
   type ReactElement,
 } from "react";
 import { OperatorRendererHostContext } from "./operator-view-host";
+import { plainRecord } from "./operator-action-values";
 import type {
   OperatorControlVariant,
   OperatorViewComponents,
@@ -115,7 +116,15 @@ export function OperatorActionButton(props: {
   const components = props.components ?? host.components;
   const { Button, ConfirmDialog, Disclosure } = components;
   const titleId = useId();
-  const actionKey = `${props.action.actionId}:${JSON.stringify(props.action.input)}`;
+  // A refreshed disclosure gets a fresh request key for the next submit.
+  // It is not a different form: keep the sheet and its one-time receipt open.
+  // Only the React identity omits the key, never the submitted input.
+  const identity =
+    props.action.form?.presentation === "disclosure"
+      ? plainRecord(props.action.input)
+      : undefined;
+  if (identity) delete identity["idempotencyKey"];
+  const actionKey = `${props.action.actionId}:${JSON.stringify(identity ?? props.action.input)}`;
   const mounted = useRef(true);
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
@@ -232,6 +241,11 @@ export function OperatorActionButton(props: {
     }
   };
 
+  const dismissResult = (): void => {
+    setResult(null);
+    setMessage("");
+    setCompletions((count) => count + 1);
+  };
   const ActionControl = props.action.form ? "div" : "span";
   const quick =
     components.compactMatrix &&
@@ -328,9 +342,16 @@ export function OperatorActionButton(props: {
                 triggerVariant={props.primary ? "primary" : undefined}
                 title={props.action.label}
                 triggerLabel={props.action.label}
-                {...(props.opened ? { defaultOpen: true } : {})}
+                {...(props.opened && !completions ? { defaultOpen: true } : {})}
+                onOpenChange={(open) => {
+                  if (!open && result) dismissResult();
+                }}
               >
-                {actionForm}
+                {result ? (
+                  <ActionResult result={result} onDismiss={dismissResult} />
+                ) : (
+                  actionForm
+                )}
               </Disclosure>
             ) : (
               actionForm

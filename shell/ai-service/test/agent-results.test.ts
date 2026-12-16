@@ -956,7 +956,13 @@ describe("a tool's result", () => {
 });
 
 describe("an answer's sources", () => {
-  const hit = (id: string, title: string, score: number): unknown => ({
+  const hit = (
+    id: string,
+    title: string,
+    score: number,
+    excerpt?: string,
+  ): unknown => ({
+    excerpt,
     entity: {
       id,
       entityType: id.startsWith("note") ? "note" : "post",
@@ -976,7 +982,12 @@ describe("an answer's sources", () => {
             data: {
               results: [
                 hit("note-a", "Institutional memory", 0.9),
-                hit("note-b", "Writing sample", 0.85),
+                hit(
+                  "note-b",
+                  "Writing sample",
+                  0.85,
+                  "Reconsider if the cheaper supplier starts answering calls on Saturdays.",
+                ),
                 hit("note-c", "Analysis notes", 0.8),
                 hit(
                   "a-colleague-without-context",
@@ -1047,6 +1058,22 @@ describe("an answer's sources", () => {
     expect(linked("See /posts/heroics-revisited and /posts.")).toEqual(
       linked("A general answer."),
     );
+  });
+
+  it("prefer a quoted passage to unrelated high scores without losing other citations", () => {
+    expect(
+      sourceIds(
+        "Only if the **cheaper supplier** starts answering calls on Saturdays!",
+      ),
+    ).toEqual(["note:note-b", "post:read-directly"]);
+    expect(
+      sourceIds(
+        "Analysis notes: supplier starts answering calls on Saturdays.",
+      ),
+    ).toEqual(["note:note-b", "note:note-c", "post:read-directly"]);
+    expect(
+      sourceIds("The cheaper supplier starts answering tomorrow."),
+    ).toEqual(sourceIds());
   });
 
   it("fall back to the best-scored results when the answer names none", () => {

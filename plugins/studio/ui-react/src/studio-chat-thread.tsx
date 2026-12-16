@@ -88,6 +88,7 @@ export function ChatTurn(props: {
    */
   proposals?: ChatTurnProposals | undefined;
 }): ReactElement {
+  const sources = citedSources(props.message.cards);
   const split =
     props.proposals && props.message.role === "assistant"
       ? splitProposals(props.message.content, props.proposals.fields)
@@ -163,12 +164,9 @@ export function ChatTurn(props: {
             <StudioMarkdown
               className={chatClass("studio-chat-prose", chatLayout.cards)}
               presentation="chat"
+              sources={sources}
             >
-              {linkCitedTitles(
-                split.prose,
-                citedSources(props.message.cards),
-                getStudioRouterBasePath(),
-              )}
+              {linkCitedTitles(split.prose, sources, getStudioRouterBasePath())}
             </StudioMarkdown>
           ) : (
             <p className={chatClass("studio-chat-text", chatLayout.paragraph)}>

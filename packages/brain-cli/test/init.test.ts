@@ -261,6 +261,36 @@ describe("brain init", () => {
     });
   });
 
+  it("keeps example publications and reference notes out of first-boot content", () => {
+    const samples = {
+      professional: [
+        "post/my-first-post.md",
+        "deck/my-first-deck.md",
+        "project/sample-project.md",
+      ],
+      team: [
+        "RizomBrandBook.md",
+        "RizomBusinessBrief.md",
+        "The Future of Work is Play.md",
+      ],
+    };
+    for (const recipe of ["professional", "team"] as const) {
+      const dir = join(testDir, recipe);
+      scaffold(dir, { recipe });
+      expect(readFileSync(join(dir, "README.md"), "utf8")).toContain(
+        "examples/",
+      );
+      for (const path of samples[recipe]) {
+        expect(existsSync(join(dir, "examples", path))).toBe(true);
+        expect(existsSync(join(dir, "seed-content", path))).toBe(false);
+      }
+      const chosen = join(dir, "seed-content", "RizomBusinessBrief.md");
+      writeFileSync(chosen, "Our own work");
+      scaffold(dir, { recipe });
+      expect(readFileSync(chosen, "utf8")).toBe("Our own work");
+    }
+  });
+
   describe("base scaffold (default personal recipe)", () => {
     it("should create brain.yaml", () => {
       scaffold(testDir, { recipe: "personal" });

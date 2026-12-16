@@ -2,7 +2,7 @@
 import { actionResultStyles as resultStyles } from "./operator-action-result.styles";
 import * as stylex from "@stylexjs/stylex";
 import type { RuntimeOperatorActionControl } from "@brains/sdk/internal/service-runtime";
-import { useContext, type ReactElement } from "react";
+import { useContext, useState, type ReactElement } from "react";
 import { OperatorRendererHostContext } from "./operator-view-host";
 import type { PresentedActionResult } from "./operator-view-host";
 
@@ -29,7 +29,8 @@ export function presentedActionResult(
   if (!output) return null;
   const fields = action.result.fields.flatMap((field) => {
     const candidate = output[field.name];
-    if (candidate === undefined) return [];
+    if (candidate === undefined || (candidate === null && field.sensitive))
+      return [];
     if (
       candidate !== null &&
       typeof candidate !== "string" &&
@@ -50,6 +51,30 @@ export function presentedActionResult(
   });
   // A reply that names none of the declared fields has nothing to present.
   return fields.length > 0 ? { title: action.result.title, fields } : null;
+}
+
+function CopyValue({ value }: { value: string }): ReactElement {
+  const { Button } = useContext(OperatorRendererHostContext).components;
+  const [label, setLabel] = useState("Copy");
+  const copy = async (): Promise<void> => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setLabel("Copied");
+    } catch {
+      // Clipboard access can be denied; never report a successful handoff.
+      setLabel("Copy failed · Retry");
+    }
+  };
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      onClick={() => void copy()}
+      xstyle={resultStyles.copy}
+    >
+      <span aria-live="polite">{label}</span>
+    </Button>
+  );
 }
 
 export function ActionResult(props: {
@@ -77,21 +102,12 @@ export function ActionResult(props: {
           >
             <dt {...stylex.props(resultStyles.term)}>{field.label}</dt>
             <dd {...stylex.props(resultStyles.value)}>
-              <code {...stylex.props(resultStyles.code)} title={field.value}>
-                {field.value}
-              </code>
-              {field.copyable && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() =>
-                    void navigator.clipboard.writeText(field.value)
-                  }
-                  xstyle={resultStyles.copy}
-                >
-                  Copy
-                </Button>
+              {!(field.sensitive && field.copyable) && (
+                <code {...stylex.props(resultStyles.code)} title={field.value}>
+                  {field.value}
+                </code>
               )}
+              {field.copyable && <CopyValue value={field.value} />}
             </dd>
           </div>
         ))}

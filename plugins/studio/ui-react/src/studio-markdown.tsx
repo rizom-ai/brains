@@ -30,6 +30,8 @@ import { codeTokens } from "./code-tokens";
 import { isPlainLinkClick } from "./link-click";
 import { WIKI_LINK_MARKER, wikiLinkRemarkPlugin } from "./markdown-wikilinks";
 import { getStudioRouterBasePath } from "./studio-router";
+import { chatSourceLinks, citationTargets } from "./chat-source-links";
+import type { CitedSource } from "./chat-mentions";
 import { useStudioApi } from "./studio-api-context";
 
 type MarkdownElementProps<Tag extends keyof React.JSX.IntrinsicElements> =
@@ -420,6 +422,7 @@ export function StudioMarkdown(props: {
   children: string;
   className?: string | undefined;
   presentation?: "document" | "assist" | "chat";
+  sources?: readonly CitedSource[];
   /** A document's own title, which its preview need not repeat. */
   documentTitle?: string | undefined;
 }): ReactElement {
@@ -437,7 +440,17 @@ export function StudioMarkdown(props: {
       components={components}
       controls={false}
       linkSafety={{ enabled: false }}
-      remarkPlugins={previewRemarkPlugins}
+      remarkPlugins={
+        props.presentation === "chat" && props.sources?.length
+          ? [
+              ...previewRemarkPlugins,
+              [
+                chatSourceLinks,
+                citationTargets(props.sources, getStudioRouterBasePath()),
+              ],
+            ]
+          : previewRemarkPlugins
+      }
     >
       {props.presentation === "document"
         ? fenceLeadingFrontmatter(
