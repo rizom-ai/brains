@@ -92,6 +92,7 @@ const rawAccountSnapshotSchema = z.object({
       createdAt: z.number(),
       expiresAt: z.number(),
       device: z.string().optional(),
+      notificationsOnly: z.boolean().optional(),
     }),
   ),
 });

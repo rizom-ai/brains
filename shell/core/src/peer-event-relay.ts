@@ -1,4 +1,4 @@
-import { ENTITY_CHANNELS } from "@brains/contracts";
+import { ENTITY_CHANNELS, inboxChangedChannel } from "@brains/contracts";
 import type { IMessageBus } from "@brains/messaging-service";
 import type { Logger } from "@brains/utils/logger";
 
@@ -14,12 +14,13 @@ export interface PeerChannel {
   onEvent(listener: (event: PeerEvent) => void): () => void;
 }
 
-/** The changes a peer must hear about: every entity write. */
+/** Entity writes and Inbox changes made outside the entity store. */
 const RELAYED_CHANNELS: readonly string[] = [
   ENTITY_CHANNELS.created,
   ENTITY_CHANNELS.updated,
   ENTITY_CHANNELS.deleted,
   ENTITY_CHANNELS.renamed,
+  inboxChangedChannel.name,
 ];
 
 /**

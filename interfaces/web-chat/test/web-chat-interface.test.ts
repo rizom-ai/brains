@@ -3,6 +3,7 @@ import {
   agentActionContract,
   createExternalActorId,
   studioEntryContextContract,
+  studioApprovalRequested,
 } from "@brains/contracts";
 import { coerceConversationMetadata } from "@brains/plugins";
 import { readChatProtocolEvents } from "@brains/contracts/chat";
@@ -1789,7 +1790,12 @@ describe("WebChatPlugin", () => {
     expect(events.at(-1)?.type).toBe("finish");
   });
 
-  it("streams approval cards as AI SDK native tool chunks", async () => {
+  it("streams native approval cards and signals only the authenticated caller's id", async () => {
+    const signals: unknown[] = [];
+    harness.subscribe(studioApprovalRequested.name, async (message) => {
+      signals.push({ sender: message.source, data: message.payload });
+      return { success: true };
+    });
     const agent = createSpyAgentService({
       text: "Confirmation required.",
       cards: [
@@ -1815,7 +1821,7 @@ describe("WebChatPlugin", () => {
       usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
     });
     harness.setAgentService(agent);
-    const plugin = adminPlugin();
+    const plugin = trustedAuthPlugin();
     await harness.installPlugin(plugin);
     const route = getRoute(plugin, "/api/chat", "POST");
 
@@ -1841,6 +1847,9 @@ describe("WebChatPlugin", () => {
     expect(body).toContain("tool-approval-request");
     expect(body).toContain("approval:call-1");
     expect(body).not.toContain("data-approval-card");
+    expect(signals).toEqual([
+      { sender: "web-chat", data: { userId: trustedPrincipal().userId } },
+    ]);
   });
 
   it("streams progress notifications as structured data parts", async () => {

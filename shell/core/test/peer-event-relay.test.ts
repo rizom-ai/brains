@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { ENTITY_CHANNELS } from "@brains/contracts";
+import { ENTITY_CHANNELS, inboxChangedChannel } from "@brains/contracts";
 import { MessageBus } from "@brains/messaging-service";
 import { createSilentLogger } from "@brains/test-utils";
 import {
@@ -56,6 +56,23 @@ describe("peer event relay", () => {
         },
       },
     ]);
+  });
+
+  it("relays Inbox source signals from a worker without item content", async () => {
+    const bus = MessageBus.createFresh(logger);
+    const channel = fakeChannel();
+    const dispose = relayPeerEvents(bus, channel, logger);
+    const event = {
+      type: inboxChangedChannel.name,
+      payload: { sourceId: "recurring-checks" },
+    };
+    await bus.send({
+      ...event,
+      sender: "shell.recurring-checks",
+      broadcast: true,
+    });
+    expect(channel.sent).toEqual([event]);
+    dispose();
   });
 
   it("hands a peer's changes to observers, without sending them back", async () => {

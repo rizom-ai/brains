@@ -29,6 +29,7 @@ export interface ChannelNoticeDeps {
   cardExists: (id: string, kind?: NoticeCard["kind"]) => Promise<boolean>;
   /** Post a space notice; the posted message's id, or undefined when it failed. */
   post: (request: SpaceNoticeRequest) => Promise<string | undefined>;
+  onPostFailed?: () => void;
   now?: () => Date;
 }
 
@@ -225,6 +226,7 @@ export async function postNotice(
           : { ...rest, failedAt: now.toISOString() },
     ),
   );
+  if (!messageId) deps.onPostFailed?.();
   return messageId !== undefined;
 }
 

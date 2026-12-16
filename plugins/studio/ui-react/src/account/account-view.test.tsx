@@ -490,6 +490,19 @@ describe("Account page", () => {
       expect(rows[1]).not.toContain("Browser session");
     });
 
+    it("shows a revocable notification device without claiming it is signed in", () => {
+      const rows = sessionRows({
+        ...account,
+        sessions: [
+          current,
+          { ...other, device: "Chrome on Android", notificationsOnly: true },
+        ],
+      });
+      expect(rows[1]).toContain("Chrome on Android");
+      expect(rows[1]).toContain("Notifications only · signed out");
+      expect(rows[1]).toContain("End");
+    });
+
     it("keeps today's wording for sessions without a device", () => {
       const rows = sessionRows({ ...account, sessions: [current, other] });
 

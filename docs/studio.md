@@ -29,6 +29,14 @@ Open `/studio` in your browser and sign in. On desktop or Android, open **Accoun
 
 Studio opens in its own window and uses the same passkey sign-in. It needs a connection to read or edit content. If the brain is unreachable, reconnect and select **Try again**.
 
+### Notifications on this device
+
+In **Account → Notifications**, select **Turn on** and allow notifications in your browser. On iPhone or iPad, open Studio from the Home Screen first. The control appears only when the browser and the brain support notifications.
+
+You can get reminders for your own Chat approval requests. Admins also get reminders for new Inbox items. The preview hides the details. Tap it to open Chat or Inbox and review the request. Tapping never approves anything.
+
+Notifications stay on in this browser for up to a year, even when your session expires. You still need to sign in to see the details. Select **Turn off** or sign out to stop them. To disconnect a different browser, go to **Sign-in & sessions** and select **End** beside it, even if it’s listed as notifications only.
+
 ## <a name="the-five-sections"></a>The five sections
 
 Studio's sidebar has five fixed sections: **Home**, **Library**, **Publish**, **Chat** and **Brain**. A section appears only when an installed plugin puts something in it, and a section's count is the number of things in it that wait for you. Select Library, Publish or Brain to show or hide its list without leaving the current page.

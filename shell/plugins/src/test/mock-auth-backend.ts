@@ -12,6 +12,8 @@ export function createMockAuthBackend(
   return {
     getIssuer: () => "https://brain.example",
     resolveSession: unstubbed("resolveSession"),
+    notificationDevice: unstubbed("notificationDevice"),
+    resolveNotificationOwner: unstubbed("resolveNotificationOwner"),
     createAuthLoginResponse: () =>
       new Response("Authentication required", { status: 401 }),
     resolveBearerGrant: unstubbed("resolveBearerGrant"),

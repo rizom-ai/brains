@@ -1,5 +1,17 @@
 # @brains/social-media
 
+## 0.2.0-alpha.1058
+
+### Patch Changes
+
+- Updated dependencies [[`1bbfe78`](https://github.com/rizom-ai/brains/commit/1bbfe7852ee4d3d3b847453387a2695fdaf594bf)]:
+  - @brains/contracts@0.2.0-alpha.1058
+  - @brains/sdk@0.2.0-alpha.1058
+  - @rizom/brain-ui@0.2.0-alpha.1058
+  - @brains/atproto-contracts@0.2.0-alpha.1058
+  - @brains/atproto-client@0.2.0-alpha.1058
+  - @brains/utils@0.2.0-alpha.1058
+
 ## 0.2.0-alpha.1057
 
 ### Patch Changes

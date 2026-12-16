@@ -282,6 +282,8 @@ export type InboxSourceDescriptor = z.output<
 >;
 
 export interface InboxSource extends InboxSourceDescriptor {
+  /** Writes to this type can add Inbox items. Other sources signal inboxChangedChannel. */
+  readonly watchedEntityType?: string;
   list(): Promise<InboxItem[]>;
   resolveDetail?(
     itemId: string,
@@ -412,6 +414,9 @@ function normalizeSource(
   };
   return Object.freeze({
     ...metadata,
+    ...(source.watchedEntityType
+      ? { watchedEntityType: source.watchedEntityType }
+      : {}),
     ...(normalizedFacets.length > 0 ? { facets: normalizedFacets } : {}),
     list: async (): Promise<InboxItem[]> => {
       const items = inboxItemListSchema.parse(await source.list());
