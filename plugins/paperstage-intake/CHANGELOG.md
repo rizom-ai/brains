@@ -1,5 +1,33 @@
 # @brains/storyfold-intake
 
+## 0.2.0-alpha.1065
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1065
+  - @rizom/brain-ui@0.2.0-alpha.1065
+  - @brains/assets@0.2.0-alpha.1065
+  - @brains/contracts@0.2.0-alpha.1065
+  - @brains/forms@0.2.0-alpha.1065
+  - @brains/paperstage-format@0.2.0-alpha.1065
+  - @brains/site-composition@0.2.0-alpha.1065
+  - @brains/utils@0.2.0-alpha.1065
+
+## 0.2.0-alpha.1064
+
+### Patch Changes
+
+- Updated dependencies [[`fe26752`](https://github.com/rizom-ai/brains/commit/fe267520aa91cd58c9c52c692aed36bd878e714b)]:
+  - @brains/utils@0.2.0-alpha.1064
+  - @brains/sdk@0.2.0-alpha.1064
+  - @rizom/brain-ui@0.2.0-alpha.1064
+  - @brains/assets@0.2.0-alpha.1064
+  - @brains/contracts@0.2.0-alpha.1064
+  - @brains/forms@0.2.0-alpha.1064
+  - @brains/paperstage-format@0.2.0-alpha.1064
+  - @brains/site-composition@0.2.0-alpha.1064
+
 ## 0.2.0-alpha.1063
 
 ### Patch Changes
