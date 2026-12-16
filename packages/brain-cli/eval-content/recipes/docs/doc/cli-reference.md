@@ -81,7 +81,7 @@ brain init mybrain --no-interactive
 | `--domain <domain>`         | `{directory}.rizom.ai` | Production domain                                                                                                                                                                                                                                                                                        |
 | `--content-repo <repo>`     | —                      | Git repo for content sync                                                                                                                                                                                                                                                                                |
 | `--backend <name>`          | `none`                 | Secret backend. `none` (default) emits no `@plugin` directive — varlock load resolves every value from `process.env` (in CI, usually GitHub Actions secrets). Bitwarden-backed apps are migrated with `brain secrets:push --push-to bitwarden`, which rewrites `.env.schema` with pinned Bitwarden refs. |
-| `--deploy`                  | `false`                | Include `config/deploy.yml`, the Kamal hook, the config extraction script, `deploy/Dockerfile`, the deploy scripts, and the publish/deploy GitHub workflows                                                                                                                                              |
+| `--deploy`                  | `false`                | Include `config/deploy.yml`, the Kamal hook, the config extraction script, `deploy/Dockerfile`, the deploy scripts, and the publish, deploy and provision GitHub workflows                                                                                                                               |
 | `--regen`                   | `false`                | Only with `--deploy`: rewrite every generated deployment file of an existing instance from the current templates and `.env.schema`, including `config/deploy.yml`. `brain.yaml`, `.env.schema`, and other existing files are kept.                                                                       |
 | `--openai-api-key <key>`    | —                      | Pre-fill `.env` with `OPENAI_API_KEY=<key>`                                                                                                                                                                                                                                                              |
 | `--anthropic-api-key <key>` | —                      | Pre-fill `.env` with `ANTHROPIC_API_KEY=<key>`                                                                                                                                                                                                                                                           |
@@ -111,8 +111,9 @@ brain init mybrain --no-interactive
 | `deploy/scripts/*.ts`                 | —                                     | Yes                                   |
 | `.github/workflows/publish-image.yml` | —                                     | Yes                                   |
 | `.github/workflows/deploy.yml`        | —                                     | Yes                                   |
+| `.github/workflows/provision.yml`     | —                                     | Yes                                   |
 
-The `deploy/scripts/` helpers are the ones the deploy workflow runs: `create-predeploy-backup.ts`, `install-health-watchdog.ts`, `provision-server.ts`, `pull-local-models.ts`, `reload-homeserver.ts`, `update-dns.ts`, `write-ssh-key.ts`, and the shared `helpers.ts`.
+The `deploy/scripts/` helpers are the ones the deploy and provision workflows run: `create-predeploy-backup.ts`, `install-health-watchdog.ts`, `origin-firewall.ts`, `provision-server.ts`, `pull-local-models.ts`, `reload-homeserver.ts`, `update-dns.ts`, `verify-host.ts`, `write-ssh-key.ts`, and the shared `helpers.ts`.
 
 Running `brain init` on an existing directory creates only missing files, and refreshes generated deployment files it recognizes as stale; an existing `brain.yaml` keeps its selection and domain.
 
@@ -230,16 +231,16 @@ Start the brain from the current directory.
 ```bash
 cd mybrain
 brain start
-brain start --startup-check    # smoke-test plugin lifecycle and exit
+brain start --startup-check    # run plugin registration and ready hooks, then exit
 ```
 
 This boots the configured interfaces and services for the local instance. To boot with the chat REPL attached, use [`brain chat`](#brain-chat).
 
 **Options**
 
-| Flag              | Description                                                                                                                                                                                |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `--startup-check` | Load configured plugins, run `onRegister` and `onReady`, then exit. Does not start daemons or job workers and does not require provider keys. Intended for external plugin CI smoke tests. |
+| Flag              | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--startup-check` | Load configured plugins, run `onRegister` and `onReady`, then exit. Does not start the HTTP server, daemons or job workers, and does not require provider keys. It does write: it opens the instance's databases and creates default entries such as prompts. With a content repository configured (`plugins.directory-sync.git`) it also starts the Git process, which can clone or check out the repository, and commits and pushes pending content changes to the remote. For a CI smoke test of an external plugin, use an instance without a content repository. |
 
 ### `brain chat`
 
@@ -249,7 +250,7 @@ Start the brain and open the local chat REPL.
 brain chat
 ```
 
-`brain chat` also honors `--startup-check`, with the same behavior as `brain start` (load plugins, run `onRegister`/`onReady`, then exit without starting daemons or job workers).
+`brain chat` also honors `--startup-check`, with the same behavior as `brain start`, including its writes.
 
 ### `brain eval [args...]`
 
@@ -267,12 +268,13 @@ Run diagnostics helpers exposed by the runtime.
 
 ```bash
 brain diagnostics search
+brain diagnostics usage
 ```
 
-Currently documented subcommands:
+Subcommands:
 
 - `search` — inspect search distance distribution for threshold tuning
-- `usage` — aggregate `ai:usage` events from the configured log file
+- `usage` — aggregate `ai:usage` events from the log file; requires `logFile` in `brain.yaml`
 
 ### `brain config migrate`
 
