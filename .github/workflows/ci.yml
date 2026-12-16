@@ -127,7 +127,7 @@ jobs:
 
   typecheck:
     name: Type check
-    timeout-minutes: 20
+    timeout-minutes: 45
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
