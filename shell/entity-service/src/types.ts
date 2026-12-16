@@ -81,6 +81,12 @@ export interface StoredFormRewrite {
   restated: RestatedEntity[];
 }
 
+/** What the retired-field rewrite did: the rows it rewrote, and those it could not. */
+export interface RetiredFieldRewrite {
+  rewritten: number;
+  skipped: number;
+}
+
 /**
  * Embedding job data - minimal data for job queue
  * Content is NOT stored to avoid large base64 data in job queue
@@ -1680,7 +1686,7 @@ export interface EntityServiceClient extends ICoreEntityService {
    */
   searchTextOf(entity: BaseEntity): Promise<string | undefined>;
   /** Rewrite stored entities whose content still carries a retired frontmatter field. */
-  rewriteRetiredFields(): Promise<{ rewritten: number }>;
+  rewriteRetiredFields(): Promise<RetiredFieldRewrite>;
   /** Re-derive declared types' stored metadata from their stored markdown, the metadata column alone. */
   reconcileDeclaredMetadata(): Promise<{ reconciled: number }>;
   /**

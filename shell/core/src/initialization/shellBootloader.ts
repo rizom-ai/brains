@@ -272,6 +272,13 @@ export class ShellBootloader {
           rewritten: retired.rewritten,
         });
       }
+      // Each is logged by type and id; they read past the fields as before.
+      if (retired.skipped > 0) {
+        this.services.logger.warn(
+          "Entities keep retired fields their types would not rewrite",
+          { skipped: retired.skipped },
+        );
+      }
       // A type converted from an entity plugin class to a declaration reads
       // its frontmatter as metadata; rows the class wrote get it before the
       // import reads them and seeds look for them.
