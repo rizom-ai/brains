@@ -1,5 +1,51 @@
 # @brains/studio
 
+## 0.2.0-alpha.1057
+
+### Patch Changes
+
+- [#1538](https://github.com/rizom-ai/brains/pull/1538) [`1de862a`](https://github.com/rizom-ai/brains/commit/1de862a0d78b2df0553fd20ebb12be54d603b2a0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep the newest Chat message in view while editing multiline drafts on phones. Improve the contrast of Inbox and workspace record links when a tap leaves them highlighted.
+- Updated dependencies [[`1de862a`](https://github.com/rizom-ai/brains/commit/1de862a0d78b2df0553fd20ebb12be54d603b2a0)]:
+  - @brains/operator-view-react@0.2.0-alpha.1057
+  - @brains/sdk@0.2.0-alpha.1057
+  - @brains/app-ui-react@0.2.0-alpha.1057
+  - @brains/brand-rizom@0.2.0-alpha.1057
+  - @brains/console-theme@0.2.0-alpha.1057
+  - @brains/contracts@0.2.0-alpha.1057
+  - @brains/document@0.2.0-alpha.1057
+  - @brains/installable@0.2.0-alpha.1057
+  - @brains/utils@0.2.0-alpha.1057
+
+## 0.2.0-alpha.1056
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1056
+  - @brains/app-ui-react@0.2.0-alpha.1056
+  - @brains/brand-rizom@0.2.0-alpha.1056
+  - @brains/console-theme@0.2.0-alpha.1056
+  - @brains/contracts@0.2.0-alpha.1056
+  - @brains/document@0.2.0-alpha.1056
+  - @brains/installable@0.2.0-alpha.1056
+  - @brains/operator-view-react@0.2.0-alpha.1056
+  - @brains/utils@0.2.0-alpha.1056
+
+## 0.2.0-alpha.1055
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1055
+  - @brains/operator-view-react@0.2.0-alpha.1055
+  - @brains/app-ui-react@0.2.0-alpha.1055
+  - @brains/brand-rizom@0.2.0-alpha.1055
+  - @brains/console-theme@0.2.0-alpha.1055
+  - @brains/contracts@0.2.0-alpha.1055
+  - @brains/document@0.2.0-alpha.1055
+  - @brains/installable@0.2.0-alpha.1055
+  - @brains/utils@0.2.0-alpha.1055
+
 ## 0.2.0-alpha.1054
 
 ### Patch Changes

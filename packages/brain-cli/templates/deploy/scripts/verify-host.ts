@@ -11,7 +11,10 @@ import { ensureOriginFirewall } from "./origin-firewall";
 
 // An upgrade can preserve operator-customized files. Never let Kamal or its
 // upload hook silently fall back to the runner's default trust store.
-if (process.argv.includes("--refresh-firewall")) {
+if (
+  process.argv.includes("--refresh-firewall") ||
+  process.argv.includes("--check-kamal")
+) {
   const config: unknown = Bun.YAML.parse(
     await Bun.file(requireEnv("KAMAL_DEPLOY_FILE")).text(),
   );
@@ -39,14 +42,24 @@ if (process.argv.includes("--refresh-firewall")) {
 
 const instanceName = requireEnv("INSTANCE_NAME");
 const token = requireEnv("HCLOUD_TOKEN");
+const privateEnrollment = process.env["DEPLOY_HOST_ENROLLMENT"];
+delete process.env["DEPLOY_HOST_ENROLLMENT"];
 const target = await prepareDeployHost({
   instanceName,
+  ...(privateEnrollment !== undefined ? { privateEnrollment } : {}),
   token,
   project: requireEnv("HCLOUD_PROJECT"),
   rootDir: process.cwd(),
   directory: await mkdtemp(join(tmpdir(), "brain-deploy-")),
   identityFile: join(homedir(), ".ssh", "id_ed25519"),
 });
+if (
+  privateEnrollment !== undefined &&
+  process.env["GITHUB_ACTIONS"] === "true"
+) {
+  console.log(`::add-mask::${target.serverId}`);
+  console.log(`::add-mask::${target.serverIp}`);
+}
 const user = process.env["SSH_USER"] ?? "root";
 if (!/^[a-z_][a-z0-9_-]*$/.test(user))
   throw new Error("Invalid deployment user");

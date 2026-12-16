@@ -70,12 +70,12 @@ const STAGES: Record<string, PosterColors> = {
     ink: "#efe8d6",
     accent: "#d23b3b",
   },
-  cyanotype: {
-    paper: "#1c4a86",
-    lamp: "#2a63a8",
-    edge: "#123766",
+  blueprint: {
+    paper: "#1d4f91",
+    lamp: "#285fa6",
+    edge: "#143c70",
     ink: "#f4f7fb",
-    accent: "#ffe7a3",
+    accent: "#ffb347",
   },
   flat: {
     paper: "#fbfaf6",
