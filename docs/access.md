@@ -5,9 +5,9 @@ Start at **your Brain's address**, not this handbook. A passkey for one Brain do
 ## <a name="lost-passkey"></a>Lost passkey or device? Start here
 
 1. At the original sign-in address select **Choose passkey**. Try another device or password manager where your passkey is available. If you still have a working session, keep it open.
-2. If you can sign in, open your name → **Your account → Sign-in & sessions**. Add a replacement passkey and test it in a separate browser session before removing your last working sign-in method.
+2. If you can sign in, open your name → **Your account → Security**. Add a replacement passkey and test it in a separate browser session before removing your last working sign-in method.
 3. If you can't sign in, contact a known administrator directly. Give them your Brain's address and the account you used, not a passkey or setup link. Ask them to restore access to the **existing** account.
-4. If the device was lost or stolen, have an admin revoke affected access promptly. Review active sessions, linked identities and **Account → Drive** app passwords. A new passkey does not revoke a Drive password.
+4. If the device was lost or stolen, have an admin revoke affected access promptly. Review active sessions, linked identities and **Account → Connected accounts → Drive** app passwords. A new passkey does not revoke a Drive password.
 
 Once back in, open a familiar entry and check your role in **Account**. Seeing only Account usually means you have Public access, not that your files disappeared.
 

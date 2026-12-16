@@ -1,5 +1,35 @@
 # @brains/mcp-service
 
+## 0.2.0-alpha.1062
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1062
+  - @brains/utils@0.2.0-alpha.1062
+  - @brains/messaging-service@0.2.0-alpha.1062
+  - @brains/templates@0.2.0-alpha.1062
+
+## 0.2.0-alpha.1061
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1061
+  - @brains/utils@0.2.0-alpha.1061
+  - @brains/messaging-service@0.2.0-alpha.1061
+  - @brains/templates@0.2.0-alpha.1061
+
+## 0.2.0-alpha.1060
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1060
+  - @brains/utils@0.2.0-alpha.1060
+  - @brains/messaging-service@0.2.0-alpha.1060
+  - @brains/templates@0.2.0-alpha.1060
+
 ## 0.2.0-alpha.1059
 
 ### Patch Changes
