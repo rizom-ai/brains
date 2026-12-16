@@ -65,6 +65,10 @@ on:
       - ".github/workflows/site-ci.yml"
       - ".github/workflows/site-release.yml"
 
+# Every job only reads the repository. A job that needs more declares it.
+permissions:
+  contents: read
+
 env:
   TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
   TURBO_TEAM: ${{ secrets.TURBO_TEAM }}

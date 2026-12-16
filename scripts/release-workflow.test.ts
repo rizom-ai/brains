@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { escapeRegExp } from "@brains/utils/string-utils";
+import { parseYamlDocument } from "@brains/utils/yaml";
+import { z } from "@brains/utils/zod";
 
 const repositoryRoot = join(import.meta.dir, "..");
 
@@ -27,6 +29,116 @@ function workflowStep(fileName: string, name: string): string {
 
   return step[0];
 }
+
+const workflowSchema = z.looseObject({
+  on: z.looseObject({ workflow_run: z.unknown().optional() }),
+  permissions: z.record(z.string(), z.string()).optional(),
+  jobs: z.record(
+    z.string(),
+    z.looseObject({
+      if: z.string().optional(),
+      steps: z.array(
+        z.looseObject({
+          name: z.string().optional(),
+          uses: z.string().optional(),
+          run: z.string().optional(),
+        }),
+      ),
+    }),
+  ),
+});
+
+type Workflow = z.output<typeof workflowSchema>;
+
+function parseWorkflow(fileName: string): Workflow {
+  const result = parseYamlDocument(readWorkflow(fileName), workflowSchema);
+  if (!result.ok) {
+    throw new Error(`Invalid ${fileName}: ${result.error}`);
+  }
+  return result.data;
+}
+
+function jobCondition(workflow: Workflow, jobName: string): string {
+  return (workflow.jobs[jobName]?.if ?? "")
+    .replace(/^\$\{\{|\}\}$/gu, "")
+    .replace(/\s+/gu, " ")
+    .replace(/\( /gu, "(")
+    .trim();
+}
+
+// A run chained off CI may release only when that CI run was started by main
+// itself: a push to main, or a dispatch on main, in this repository. A pull
+// request from a fork whose branch is named main raises the same event.
+const trustedTriggerGuard = [
+  "github.repository == 'rizom-ai/brains' &&",
+  "(github.event_name == 'workflow_dispatch' ||",
+  "(github.event.workflow_run.conclusion == 'success' &&",
+  "(github.event.workflow_run.event == 'push' ||",
+  "github.event.workflow_run.event == 'workflow_dispatch') &&",
+  "github.event.workflow_run.head_repository.full_name == github.repository &&",
+  "github.event.workflow_run.head_branch == 'main'))",
+].join(" ");
+
+const workflowFiles = readdirSync(
+  join(repositoryRoot, ".github/workflows"),
+).filter((fileName) => fileName.endsWith(".yml"));
+
+describe("workflows chained off another workflow's completion", () => {
+  const chained = workflowFiles.filter(
+    (fileName) => parseWorkflow(fileName).on.workflow_run !== undefined,
+  );
+
+  test("are exactly the two release workflows", () => {
+    expect(chained.sort()).toEqual(["release.yml", "site-release.yml"]);
+  });
+
+  test.each(chained)(
+    "%s runs every job only for a trusted run of main",
+    (fileName) => {
+      const workflow = parseWorkflow(fileName);
+      const unguarded = Object.keys(workflow.jobs).filter((jobName) => {
+        const condition = jobCondition(workflow, jobName);
+        return !(
+          condition === trustedTriggerGuard ||
+          condition.startsWith(`${trustedTriggerGuard} && `)
+        );
+      });
+      expect(unguarded).toEqual([]);
+    },
+  );
+
+  test("site-release.yml proves the revision is on main before running its code", () => {
+    const workflow = parseWorkflow("site-release.yml");
+    const unverified = Object.entries(workflow.jobs)
+      .filter(([, job]) =>
+        job.steps.some((step) => step.uses?.startsWith("actions/checkout@")),
+      )
+      .filter(([, job]) => {
+        const next =
+          job.steps[
+            job.steps.findIndex((step) =>
+              step.uses?.startsWith("actions/checkout@"),
+            ) + 1
+          ];
+        return !(
+          next?.name === "Verify release revision is on main" &&
+          next.run?.includes("git merge-base --is-ancestor HEAD origin/main")
+        );
+      })
+      .map(([jobName]) => jobName);
+    expect(unverified).toEqual([]);
+  });
+});
+
+describe("check workflows that also run for pull requests", () => {
+  test.each(["ci.yml", "site-ci.yml", "architecture-ci.yml", "docs-ci.yml"])(
+    "%s grants its jobs read-only repository access",
+    (fileName) => {
+      const workflow = parseWorkflow(fileName);
+      expect(workflow.permissions).toEqual({ contents: "read" });
+    },
+  );
+});
 
 describe("packed and publication gates", () => {
   test.each(["ci.yml", "site-ci.yml"])(
@@ -181,9 +293,9 @@ describe("site release workflow", () => {
     expect(workflow).toContain(
       "group: ${{ needs.classify.outputs.mode == 'stable-version' && 'npm-stable-site-release' || 'npm-release-main' }}",
     );
-    expect(workflow).toContain(
-      "if: ${{ needs.classify.outputs.mode != 'stable-exit' }}",
-    );
+    expect(
+      jobCondition(parseWorkflow("site-release.yml"), "release"),
+    ).toEndWith(" && needs.classify.outputs.mode != 'stable-exit'");
 
     const versionStep = workflowStep(
       "site-release.yml",

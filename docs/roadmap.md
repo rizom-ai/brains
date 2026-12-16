@@ -71,10 +71,13 @@ Plans:
 - [books.md](./plans/books.md) — a `book` plugin whose id paths carry book structure, an importer, and three read-only book brains (Friedrich, Karl, Sigmund) holding the authors' works from openly licensed sources; all three are live, and reseeding Friedrich with the Philologica and Homer remains.
 - [seminar-proposals.md](./plans/seminar-proposals.md) — while public Ask is open, a visitor proposes the question just asked as a seminar with one button; it lands in the owner's Inbox, and only the owner holds it.
 - [linkedin-import.md](./plans/linkedin-import.md) — an opt-in plugin that imports the owner's LinkedIn profile, skills and history into `anchor-profile` from Studio, through LinkedIn's DMA portability API (EEA) or an uploaded data export, merging without overwriting what the owner wrote; the profile basics are built, skills, history and the export upload remain.
+- [linkedin-video.md](./plans/linkedin-video.md) — a social post carries a short MP4 video, held in the brain as a `video` entity, and the brain publishes it to LinkedIn with the post.
 - [linkedin-publishing-connection.md](./plans/linkedin-publishing-connection.md) — the Anchor connects LinkedIn for publishing from Studio instead of a 60-day token in Bitwarden; the brain uses the stored token without a restart, warns before it expires, and renews in one click.
 - [paperstage.md](./plans/paperstage.md) — presentations in layers: a `paperstage` entity in markdown whose screens keep their place, turn over and hold detail behind them, shown in presenting or reading mode; anyone can paste markdown on a brain's site and get a link to a paperstage, and a brain owner's paperstages are written from their own notes.
 - [public-spend-budget.md](./plans/public-spend-budget.md) — one budget for every model call a brain makes for other people (public Ask, Paperstage drawing, writing and answers), set and watched in Studio instead of in `brain.yaml`.
 - [domain-actions.md](./plans/domain-actions.md) — the agent works through each plugin's own reads and actions, as typed tools named for the plugin, instead of reading Studio's pages through `workspace_read` and `workspace_run`; the Inbox moves first.
+- [agent-tool-exposure.md](./plans/agent-tool-exposure.md) — plugins declare what the brain can do and the shell decides how the agent discovers and invokes it: an operation extends an existing capability, joins a shared one, or stays a dedicated typed tool.
+- [discussions.md](./plans/discussions.md) — the brain notices when its work is discussed elsewhere and lists the thread in the Inbox; the `discussions` and `hacker-news` plugins are built, Reddit, LinkedIn comments and reply drafts are not started.
 
 ### 2. The collective posture
 
@@ -107,7 +110,7 @@ Plans:
 
 Discord, Slack, Matrix, standalone `/ask`, native Studio Chat, the WebDAV drive, the Obsidian plugin, and the shared Chat protocol ship today. Studio and Dashboard use the consolidated React/StyleX application grammar, arranged in five fixed sections. The remaining work is product acceptance and bounded follow-up rather than another control-system migration.
 
-[Installable Studio](./plans/operator-console-pwa.md) has shipped on desktop, Android and iOS. It needs a connection and offers a retry page when the brain is unreachable.
+[Installable Studio](./capabilities/a59-installable-studio.md) has shipped on desktop, Android and iOS. It needs a connection and offers a retry page when the brain is unreachable.
 
 Plans:
 

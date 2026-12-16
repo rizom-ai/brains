@@ -103,7 +103,7 @@ High-level structure:
 - `packages/brain-cli/src/model/` — canonical definition and bundle catalog
 - `sites/` — site composition packages
 - `packages/brain-cli/` — published `@rizom/brain` package
-- `apps/` — lightweight instance packages, not workspace members
+- `packages/brain-cli/test-apps/` — brain instances used for local runs and tests
 - `docs/` — architecture, roadmap, plans, and guides
 
 For the fuller package map, see [docs/architecture/package-structure.md](docs/architecture/package-structure.md).
