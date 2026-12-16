@@ -11,6 +11,8 @@ type Name =
   | "indexLink"
   | "indexLinkCurrent"
   | "pills"
+  | "jump"
+  | "picker"
   | "pill"
   | "pillCurrent"
   | "section"
@@ -28,6 +30,7 @@ type Name =
   | "role"
   | "form"
   | "field"
+  | "textInput"
   | "formLabel"
   | "inline"
   | "rows"
@@ -113,7 +116,39 @@ export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
     color: "var(--console-text)",
     fontWeight: 600,
   },
-  // On a tablet or phone: one row of short buttons under the head.
+  // A native picker stays within reach below the phone bar, even with
+  // several plugin settings, AI tools and Drive on the same account.
+  jump: {
+    position: "sticky",
+    top: "calc(56px + env(safe-area-inset-top))",
+    zIndex: 2,
+    display: "flex",
+    alignItems: "center",
+    gap: 16,
+    marginTop: 8,
+    backgroundColor: "var(--console-bg)",
+    color: "var(--console-text-muted)",
+    fontFamily: "var(--console-ui)",
+    fontWeight: 600,
+    fontSize: 14,
+    borderBottomWidth: 1,
+    borderBottomStyle: "solid",
+    borderBottomColor: "var(--console-rule)",
+  },
+  picker: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 44,
+    paddingInline: 4,
+    borderWidth: 0,
+    color: "var(--console-text)",
+    backgroundColor: "var(--console-bg)",
+    fontFamily: "inherit",
+    fontWeight: 600,
+    fontSize: 16,
+    outlineOffset: -2,
+  },
+  // On a tablet: short buttons under the head.
   pills: {
     display: { default: "flex", [INDEXED]: "none" },
     flexWrap: "wrap",
@@ -148,12 +183,12 @@ export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
   },
   section: {
     minWidth: 0,
-    paddingTop: { default: 30, [PHONE]: 24 },
-    paddingBottom: { default: 34, [PHONE]: 28 },
+    paddingTop: { default: 30, [PHONE]: 16 },
+    paddingBottom: { default: 34, [PHONE]: 16 },
     borderBottomWidth: { default: 1, ":last-child": 0 },
     borderBottomStyle: "solid",
     borderBottomColor: "var(--console-rule)",
-    scrollMarginTop: 16,
+    scrollMarginTop: { default: 16, [PHONE]: 0 },
   },
   connectionPage: {
     width: "100%",
@@ -204,11 +239,12 @@ export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
     display: "flex",
     alignItems: "center",
     gap: 16,
-    marginBottom: 22,
+    marginBottom: { default: 22, [PHONE]: 14 },
+    overflowWrap: "anywhere",
   },
   avatar: {
-    width: 64,
-    height: 64,
+    width: { default: 64, [PHONE]: 48 },
+    height: { default: 64, [PHONE]: 48 },
     display: "inline-grid",
     placeItems: "center",
     flex: "0 0 auto",
@@ -238,7 +274,12 @@ export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
     fontSize: 12,
     fontWeight: 600,
   },
-  portal: { color: "var(--console-text)", textUnderlineOffset: 3 },
+  portal: {
+    color: "var(--console-text)",
+    textUnderlineOffset: 3,
+    [PHONE]: { display: "inline-flex", alignItems: "center", minHeight: 44 },
+  },
+  textInput: { minHeight: { default: 40, [PHONE]: 44 } },
   fixedControl: { flexShrink: 0 },
   form: { display: "grid", gap: 14, minWidth: 0 },
   field: { display: "grid", gap: 6, minWidth: 0 },
@@ -248,11 +289,10 @@ export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
     fontSize: 13,
     fontWeight: 600,
   },
-  // A field with its button beside it; stacked on a phone.
   inline: {
-    display: "flex",
-    flexDirection: { default: "row", [PHONE]: "column" },
-    alignItems: { default: "center", [PHONE]: "stretch" },
+    display: { default: "flex", [PHONE]: "grid" },
+    gridTemplateColumns: { default: null, [PHONE]: "minmax(0,1fr) auto" },
+    alignItems: "center",
     gap: 10,
   },
   rows: {
@@ -264,9 +304,9 @@ export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
   row: {
     display: "flex",
     alignItems: "center",
-    gap: 16,
+    gap: { default: 16, [PHONE]: 10 },
     minHeight: 64,
-    paddingBlock: 13,
+    paddingBlock: { default: 13, [PHONE]: 9 },
     boxSizing: "border-box",
     borderBottomWidth: 1,
     borderBottomStyle: "solid",
@@ -361,6 +401,15 @@ export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
     color: "var(--console-err)",
   },
   feedback: {
+    [PHONE]: {
+      position: "sticky",
+      top: "calc(101px + env(safe-area-inset-top))",
+      zIndex: 1,
+      backgroundColor: "var(--console-bg)",
+      maxHeight: "20dvh",
+      overflowY: "auto",
+      overflowWrap: "anywhere",
+    },
     color: "var(--console-ok)",
     fontFamily: "var(--console-ui)",
     fontSize: 13,

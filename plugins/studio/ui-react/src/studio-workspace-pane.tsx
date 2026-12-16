@@ -14,6 +14,7 @@ import {
 } from "react";
 import { useNoteDrafts } from "./studio-note-drafts";
 import { usePhoneLayout } from "./use-phone-layout";
+import { phoneInbox } from "./studio-inbox";
 import { workspaceClassName } from "./studio-workspace.styles";
 import { StudioStatus } from "./studio-status";
 import { STUDIO_OPERATOR_COMPONENTS } from "./app-controls";
@@ -39,6 +40,20 @@ export function StudioWorkspacePane(
   const { declarativeHead } = props.model;
   const phone = usePhoneLayout();
   const compactBoard = phone && activeWorkspaceId === "action-board:board";
+  const compactRows =
+    phone &&
+    (activeWorkspaceId === "admin:administration" ||
+      activeWorkspaceId === "unified-inbox:inbox");
+  const changeQuery = (query: StudioWorkspaceQuery): void => {
+    if (activeWorkspaceId)
+      onWorkspaceQueryChange(activeWorkspaceId, query, query);
+  };
+  const inbox =
+    phone &&
+    activeWorkspaceId === "unified-inbox:inbox" &&
+    declarativeWorkspaceData
+      ? phoneInbox(declarativeWorkspaceData, workspaceQuery, changeQuery)
+      : null;
   const notes = useNoteDrafts();
   const cards = useSyncExternalStore(
     notes.subscribe,
@@ -85,7 +100,12 @@ export function StudioWorkspacePane(
       </StudioStatus>
     </main>
   ) : declarativeWorkspaceData && declarativeHead ? (
-    <div className={workspaceClassName("studio-workspace-frame", compactBoard)}>
+    <div
+      className={workspaceClassName(
+        "studio-workspace-frame",
+        compactBoard || compactRows,
+      )}
+    >
       {workspaceError && (
         <StudioStatus tone="error">
           Showing previously loaded content. {workspaceError}
@@ -133,12 +153,15 @@ export function StudioWorkspacePane(
             }
           : {})}
       />
+      {inbox?.summary}
       <OperatorViewRenderer
         key={activeWorkspaceId}
-        data={declarativeWorkspaceData}
+        data={inbox?.data ?? declarativeWorkspaceData}
         components={{
           ...STUDIO_OPERATOR_COMPONENTS,
           compactMatrix: compactBoard,
+          compactRows,
+          stretchRows: phone,
           textDraft: (action, field) => {
             const id = cardId(action);
             return id && field === "text"
@@ -170,12 +193,7 @@ export function StudioWorkspacePane(
           return result;
         }}
         query={workspaceQuery}
-        {...(activeWorkspaceId
-          ? {
-              onQueryChange: (query: StudioWorkspaceQuery) =>
-                onWorkspaceQueryChange(activeWorkspaceId, query, query),
-            }
-          : {})}
+        onQueryChange={activeWorkspaceId ? changeQuery : undefined}
       />
     </div>
   ) : null;

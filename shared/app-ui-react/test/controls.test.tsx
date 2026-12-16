@@ -11,6 +11,9 @@ import { installDomGlobals, type RestoreGlobals } from "@brains/test-utils";
 import {
   Button,
   ConfirmDialog,
+  Dialog,
+  DialogContent,
+  DialogTitle,
   DisclosureSheet,
   Input,
   NativeSelect,
@@ -64,6 +67,27 @@ describe("app control vocabulary", () => {
     expect(html).toContain('data-slot="switch"');
     expect(html).toContain('data-slot="button"');
     expect(html).not.toContain("@stylexjs");
+  });
+
+  it("offers full-screen layout without losing dialog semantics or leaking the prop", async () => {
+    const render = async (fullScreen: boolean): Promise<string> => {
+      await act(async () =>
+        root.render(
+          <Dialog open>
+            <DialogContent fullScreen={fullScreen} aria-describedby={undefined}>
+              <DialogTitle>Find a page</DialogTitle>
+            </DialogContent>
+          </Dialog>,
+        ),
+      );
+      const content = document.querySelector('[role="dialog"]');
+      if (!content) throw new Error("Missing dialog");
+      expect(content.hasAttribute("fullscreen")).toBe(false);
+      expect(content.querySelector('[aria-label="Close"]')).not.toBeNull();
+      expect(content.textContent).toContain("Find a page");
+      return content.className;
+    };
+    expect(await render(true)).not.toBe(await render(false));
   });
 
   it("retains the accent/on-accent paint pair on primary hover", () => {

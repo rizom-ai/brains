@@ -283,6 +283,7 @@ describe("unified inbox Studio registration", () => {
               type: "list",
               items: [
                 {
+                  tone: "warn",
                   metadata: ["Email Triage", item.receivedAt, "high priority"],
                 },
               ],

@@ -5,10 +5,16 @@
 html:has(body[data-console-host="studio"]) {
   scroll-padding-top: calc(56px + env(safe-area-inset-top));
 }
-/* On a phone the chrome is two rows: the page's bar, then search and Ask. */
+/* Reading pages scroll between the single row and the bottom tabs. */
 @media (max-width: 640px) {
-  html:has(body[data-console-host="studio"]) {
-    scroll-padding-top: calc(120px + env(safe-area-inset-top));
+  html:has(body[data-console-host="studio"] [data-studio-tab-bar]) {
+    scroll-padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+  html:has(body[data-console-host="studio"] [data-account-jump]) {
+    scroll-padding-top: calc(101px + env(safe-area-inset-top));
+  }
+  html:has(body[data-console-host="studio"] .account-status:not(:empty)) {
+    scroll-padding-top: calc(101px + 20dvh + env(safe-area-inset-top));
   }
 }
 html:has(

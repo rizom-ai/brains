@@ -10,6 +10,7 @@ export function OperatorRecordDescription(props: {
   density: "compact" | "comfortable";
   clamp?: boolean | undefined;
   activity?: boolean | undefined;
+  narrow?: boolean | undefined;
   children?: ReactNode;
 }): ReactElement {
   return (
@@ -19,6 +20,7 @@ export function OperatorRecordDescription(props: {
           s.description,
           props.density === "compact" && s.compactDescription,
           props.activity && s.activityDescription,
+          props.narrow && s.narrowDescription,
           props.clamp && s.clamped,
         )}
       >
@@ -39,18 +41,20 @@ export function OperatorRecordCopy(props: {
   presentation?:
     "standard" | "editorial" | "attention" | "activity" | "log" | undefined;
   primary?: boolean | undefined;
+  narrow?: boolean | undefined;
   clamp?: boolean | undefined;
   children?: ReactNode;
 }): ReactElement {
   const compact = props.density === "compact";
   return (
-    <div {...stylex.props(s.copy)}>
+    <div {...stylex.props(s.copy, props.narrow && s.narrowCopy)}>
       {props.lead}
       <strong
         {...stylex.props(
           s.title,
           compact && !props.presentation && s.compactTitle,
           props.presentation === "editorial" && s.editorial,
+          props.narrow && props.presentation === "editorial" && s.narrowTitle,
           props.presentation === "attention" && s.attention,
           props.presentation === "attention" &&
             props.primary &&
@@ -66,13 +70,20 @@ export function OperatorRecordCopy(props: {
           text={props.description}
           density={compact && !props.presentation ? "compact" : "comfortable"}
           activity={props.presentation === "activity"}
+          narrow={props.narrow}
           clamp={props.clamp}
         />
       ) : (
         props.description
       )}
       {props.metadata.length > 0 && (
-        <small {...stylex.props(s.metadata, compact && s.compactMetadata)}>
+        <small
+          {...stylex.props(
+            s.metadata,
+            compact && s.compactMetadata,
+            props.narrow && s.narrowMetadata,
+          )}
+        >
           <OperatorMetadata
             values={props.metadata}
             stackDates={props.presentation === "activity"}

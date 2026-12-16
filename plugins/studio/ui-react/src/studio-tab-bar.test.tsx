@@ -297,6 +297,51 @@ describe("Studio's phone destination picker", () => {
     expect(selected).toEqual([]);
   });
 
+  it("jumps to a Brain group without navigating and announces a single notification", async () => {
+    await render(
+      "notes",
+      groups.map((group) =>
+        group.area !== "brain"
+          ? group
+          : {
+              ...group,
+              options: [
+                ...group.options.map((item) =>
+                  item.value === "admin"
+                    ? {
+                        ...item,
+                        accessibleLabel: "Administration",
+                        attention: 1,
+                      }
+                    : item,
+                ),
+                {
+                  value: "tools",
+                  href: "/studio/tools",
+                  group: "Tools",
+                  label: "Tools",
+                },
+              ],
+            },
+      ),
+    );
+    await click(tab("brain"));
+    expect(tab("brain").getAttribute("aria-label")).toBe("Brain, 1 needs you");
+    expect(option("admin").getAttribute("aria-label")).toBe(
+      "Administration, 1 needs you",
+    );
+    const jump = document.querySelector<HTMLSelectElement>(
+      'select[aria-label="Jump to Brain group"]',
+    );
+    if (!jump) throw new Error("Missing group picker");
+    await act(async () => {
+      jump.selectedIndex = 3;
+      jump.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(document.activeElement).toBe(option("tools"));
+    expect(selected).toEqual([]);
+  });
+
   it("distinguishes attention from entry tallies in both the tab and picker", async () => {
     await render();
     expect(tab("brain").getAttribute("aria-label")).toBe("Brain, 2 need you");

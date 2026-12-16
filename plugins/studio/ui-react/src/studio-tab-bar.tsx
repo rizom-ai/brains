@@ -14,6 +14,10 @@ import type { StudioArea } from "./studio-areas";
 import { StudioAreaMark } from "./studio-desktop-navigation";
 import { tabBarStyles as s } from "./studio-tab-bar.styles";
 
+function attentionLabel(count: number): string {
+  return `${count} ${count === 1 ? "needs" : "need"} you`;
+}
+
 /**
  * Single destinations are links; sections with several destinations are
  * buttons that open a picker on the first tap, without leaving the page.
@@ -45,6 +49,7 @@ export function StudioTabBar(props: {
     groups.set(option.group, group);
   }
 
+  const headings = [...groups.keys()].filter((label) => label !== undefined);
   const choose = (option: PhoneTabOption): void => {
     setSheetArea(null);
     if (option.value !== props.activeValue) props.onSelect(option.value);
@@ -86,7 +91,7 @@ export function StudioTabBar(props: {
             "aria-current": tab.active ? ("page" as const) : undefined,
             "aria-label":
               tab.attention > 0
-                ? `${tab.label}, ${tab.attention} need you`
+                ? `${tab.label}, ${attentionLabel(tab.attention)}`
                 : tab.label,
             "data-studio-tab": tab.area,
           };
@@ -152,7 +157,38 @@ export function StudioTabBar(props: {
           }}
         >
           <DialogHeader {...stylex.props(s.sheetHeader)}>
-            <DialogTitle>{sheet?.label}</DialogTitle>
+            {sheet?.area === "brain" && headings.length >= 3 ? (
+              <div {...stylex.props(s.sheetTitle)}>
+                <DialogTitle>{sheet.label}</DialogTitle>
+                <select
+                  aria-label="Jump to Brain group"
+                  {...stylex.props(s.jump)}
+                  value=""
+                  onChange={(event) => {
+                    const group = document.getElementById(
+                      event.currentTarget.value,
+                    );
+                    const first = group?.closest("section")?.querySelector("a");
+                    first?.focus({ preventScroll: true });
+                    group?.scrollIntoView({ block: "start" });
+                  }}
+                >
+                  <option disabled value="">
+                    Jump to…
+                  </option>
+                  {[...groups.keys()].map(
+                    (label, index) =>
+                      label && (
+                        <option key={label} value={`${sheetId}-${index}`}>
+                          {label}
+                        </option>
+                      ),
+                  )}
+                </select>
+              </div>
+            ) : (
+              <DialogTitle>{sheet?.label}</DialogTitle>
+            )}
           </DialogHeader>
           <div {...stylex.props(s.sheetScroll)}>
             {[...groups].map(([label, options], index) => (
@@ -178,7 +214,11 @@ export function StudioTabBar(props: {
                           href={option.href}
                           {...stylex.props(s.option, current && s.optionActive)}
                           aria-current={current ? "page" : undefined}
-                          aria-label={option.accessibleLabel}
+                          aria-label={
+                            option.attention
+                              ? `${option.accessibleLabel ?? option.label}, ${attentionLabel(option.attention)}`
+                              : option.accessibleLabel
+                          }
                           data-studio-tab-option={option.value}
                           onClick={(event) => {
                             if (!isPlainLinkClick(event)) return;
@@ -189,14 +229,14 @@ export function StudioTabBar(props: {
                           <span {...stylex.props(s.optionLabel)}>
                             {option.label}
                           </span>
-                          {(option.attention ?? 0) > 0 ? (
+                          {option.attention ? (
                             <span
                               {...stylex.props(
                                 s.optionCount,
                                 s.optionAttention,
                               )}
                             >
-                              {option.attention} need you
+                              {attentionLabel(option.attention)}
                             </span>
                           ) : option.tally !== undefined ? (
                             <span {...stylex.props(s.optionCount)}>

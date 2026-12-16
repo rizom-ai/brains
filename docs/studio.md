@@ -35,6 +35,8 @@ The phone header fits on one row. Tap the magnifying glass to search or **Ask** 
 
 ### Search
 
+On a phone, tap Search to open a full-screen list. Choose **Entries**, **Pages** or **Actions** to narrow it without retyping, or **All** to include Chat. **Entries** shows recent work before you type. Clear the text to start again, or tap **Retry** after a failed lookup. Cancel or go Back to return to your work.
+
 Press ⌘K (Ctrl+K) to search. Type a page, collection or entry title and press Enter to open the highlighted match. Search **Settings** to browse the settings available to you, or try **Passkeys** for Account, **People** for Administration, **Budget** for Spending and **Automation** for Capabilities. Admins can also search for a provider or automation by name: for example, **OpenAI** leads to Models and **Discord** to Connections when available. Use the arrow keys to choose another result or select **Ask your brain** to take the text to Chat as a draft.
 
 ### <a name="home"></a>Home
@@ -123,7 +125,7 @@ Build details, routes and automation follow under **Technical**.
 
 ### <a name="brain"></a>Brain
 
-Brain starts with **Settings** on desktop and phone. It lists the shared controls and activity pages available to you, such as Administration, Connections, Capabilities, Content sync, Spending and History. Personal settings stay in Account.
+Brain starts with **Settings** on desktop and phone. It lists the shared controls and activity pages available to you, such as Administration, Connections, Capabilities, Content sync, Spending and History. Personal settings stay in Account. When Brain has three or more groups, use **Jump to…** in the mobile picker to reach a group without leaving the current page. Counts marked **needs you** or **need you** identify pending work, not the number of entries in a collection.
 
 - **Intelligence**: Models, prompts, skills, playbooks and SWOT assessments.
 - **Identity**: **Anchor Profile** (who the brain speaks for), **Brain Character** (its role and purpose) and **Style Guide** (its voice and visual rules).
@@ -151,7 +153,7 @@ Pages in Brain:
 
 ### <a name="account"></a>Account
 
-Account is your own account on this brain, not shared settings. Its tabs:
+Account is your own account on this brain, not shared settings. On a phone, the **Section** picker stays below the top bar as you scroll. Jump between sections without losing edits to other forms. The sections include:
 
 - **Profile**: your name and role. On a brain whose Anchor profile names you, the name follows that profile, with **Edit Anchor Profile →**.
 - **Sign-in & sessions**: your passkeys and active sessions.
@@ -168,7 +170,7 @@ Account is your own account on this brain, not shared settings. Its tabs:
 
 ## The Inbox
 
-The Inbox (Admin, in Home; from `unified-inbox`, part of `core`) gathers everything that waits for a decision, from every plugin that contributes items, urgent first. It is not a second store: each item stays owned by its source, and acting on it changes the source. Filters for source and urgency stay in the page's address.
+The Inbox (Admin, in Home; from `unified-inbox`, part of `core`) gathers everything that waits for a decision, from every plugin that contributes items, urgent first. It is not a second store: each item stays owned by its source, and acting on it changes the source. Filters for source and urgency stay in the page's address. On phones, tap **High priority** to show urgent items across the current source selection, not just the visible page. Tap it again to remove the priority filter, or **Clear** to remove all filters. An accent line marks urgent rows alongside their written priority. The source count and warnings distinguish an empty inbox from an unavailable source.
 
 Sources include:
 

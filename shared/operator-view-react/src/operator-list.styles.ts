@@ -5,6 +5,8 @@ export const listStyles: Record<
   | "row"
   | "railed"
   | "compactRow"
+  | "narrow"
+  | "urgent"
   | "master"
   | "interactive"
   | "trailing"
@@ -106,6 +108,19 @@ export const listStyles: Record<
     borderLeftColor: {
       default: "var(--console-warn)",
       ":is([data-tone=error])": "var(--console-err)",
+    },
+  },
+  narrow: { padding: "12px 0", gap: "2px 8px", outlineOffset: 2 },
+  urgent: {
+    "::before": {
+      content: '""',
+      position: "absolute",
+      left: -9,
+      top: 15,
+      width: 3,
+      height: 17,
+      borderRadius: 2,
+      backgroundColor: "var(--console-accent)",
     },
   },
   compactRow: {

@@ -5,7 +5,8 @@ import type {
   RuntimeOperatorLaunchIntent,
   RuntimeStudioOperatorPanelBlock,
 } from "@brains/sdk/internal/service-runtime";
-import type { ReactElement } from "react";
+import { useContext, type ReactElement } from "react";
+import { OperatorRendererHostContext } from "./operator-view-host";
 import { logStyles as s } from "./operator-log.styles";
 import { OperatorMetadata } from "./operator-metadata";
 import { OperatorLink } from "./operator-view-links";
@@ -57,6 +58,7 @@ export function LogList(props: {
   onOpenEntity: (entityType: string, id: string) => void;
   onLaunch: (launch: RuntimeOperatorLaunchIntent) => void;
 }): ReactElement {
+  const { components } = useContext(OperatorRendererHostContext);
   return (
     <div {...stylex.props(s.root)}>
       {groups(props.items, Date.now()).map((group) => (
@@ -87,6 +89,7 @@ export function LogList(props: {
                       <OperatorLink
                         target={item.link}
                         emphasis="title"
+                        stretch={components.stretchRows ? true : undefined}
                         onOpenEntity={props.onOpenEntity}
                         onLaunch={props.onLaunch}
                       >

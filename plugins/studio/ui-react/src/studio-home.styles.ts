@@ -370,6 +370,12 @@ export const homeStyles: Record<
   statusError: { backgroundColor: "var(--console-err)" },
   statusText: { flex: "1 1 auto", color: "var(--console-text-muted)" },
   link: {
+    "@media (max-width: 640px)": {
+      display: "inline-flex",
+      alignItems: "center",
+      minHeight: 44,
+      minWidth: 44,
+    },
     color: "var(--console-text)",
     textDecoration: "none",
     ":hover": { textDecoration: "underline" },

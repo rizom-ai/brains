@@ -32,6 +32,14 @@ export const logStyles: Record<
     gap: 4,
     padding: "6px",
     borderRadius: 6,
+    minHeight: { default: null, ":has([data-row-link])": 44 },
+    outlineStyle: {
+      default: "none",
+      ":has([data-row-link]:focus-visible)": "solid",
+    },
+    outlineWidth: 2,
+    outlineColor: "var(--console-accent)",
+    outlineOffset: 2,
     // The row a timeline light points at, after the light is chosen.
     backgroundColor: {
       default: null,

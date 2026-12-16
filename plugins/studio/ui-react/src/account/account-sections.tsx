@@ -112,6 +112,7 @@ export function AccountProfileSection(
           <div className={accountClass("", accountLayout.inline)}>
             <Input
               id="display-name"
+              xstyle={accountLayout.textInput}
               maxLength={200}
               autoComplete="name"
               required
@@ -286,6 +287,7 @@ function SettingsForm(props: {
               id={`setting-${settings.id}-${field.name}`}
               name={field.name}
               type={settingInputType(field)}
+              xstyle={accountLayout.textInput}
               required={
                 field.required &&
                 (!settings.configured || field.secret) &&
@@ -433,7 +435,7 @@ function PasskeyRow(props: {
               spellCheck={false}
               required
               value={draft}
-              xstyle={accountLayout.renameInput}
+              xstyle={[accountLayout.renameInput, accountLayout.textInput]}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key !== "Escape") return;

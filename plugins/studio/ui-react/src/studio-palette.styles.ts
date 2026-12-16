@@ -5,6 +5,15 @@ const UI = "var(--console-ui)";
 /** ⌘K: one field, then what it finds, grouped. */
 export const paletteStyles: Record<
   | "content"
+  | "control"
+  | "scopes"
+  | "scope"
+  | "cancel"
+  | "touchField"
+  | "touchInput"
+  | "touchItem"
+  | "touchTitle"
+  | "touchSub"
   | "field"
   | "input"
   | "list"
@@ -28,6 +37,51 @@ export const paletteStyles: Record<
     overflow: "hidden",
     fontFamily: UI,
   },
+  control: {
+    minHeight: 44,
+    minWidth: 44,
+    flexShrink: 0,
+    borderWidth: 0,
+    backgroundColor: "transparent",
+    color: "var(--console-text-muted)",
+    fontFamily: UI,
+    fontSize: 22,
+    cursor: "pointer",
+    padding: 0,
+    outlineOffset: -2,
+  },
+  cancel: {
+    color: "var(--console-accent-text)",
+    fontSize: 15,
+    fontWeight: 600,
+  },
+  scopes: {
+    display: "flex",
+    paddingInline: 12,
+    borderBottomStyle: "solid",
+    borderBottomWidth: 1,
+    borderBottomColor: "var(--console-rule)",
+  },
+  scope: {
+    flex: "1 1 0%",
+    fontSize: 14,
+    fontWeight: 600,
+    color: {
+      default: "var(--console-text-muted)",
+      ":is([aria-pressed=true])": "var(--console-text)",
+    },
+    boxShadow: {
+      default: "none",
+      ":is([aria-pressed=true])": "inset 0 -2px var(--console-accent)",
+    },
+  },
+  touchField: {
+    display: "flex",
+    alignItems: "center",
+    gap: 6,
+    paddingBlock: 4,
+    flexShrink: 0,
+  },
   field: {
     paddingBlock: 12,
     paddingInline: 16,
@@ -46,7 +100,9 @@ export const paletteStyles: Record<
     fontFamily: UI,
     fontSize: 16,
   },
+  touchInput: { minWidth: 0, flex: 1, height: 44 },
   list: {
+    overscrollBehavior: "contain",
     overflowY: "auto",
     paddingBlock: 6,
     margin: 0,
@@ -72,11 +128,26 @@ export const paletteStyles: Record<
     color: "var(--console-text)",
     cursor: "pointer",
   },
+  touchItem: {
+    alignItems: "center",
+    boxSizing: "border-box",
+    minHeight: 44,
+    overflowWrap: "anywhere",
+  },
   active: { backgroundColor: "var(--console-accent-soft)" },
   title: { fontSize: 14 },
+  touchTitle: { fontSize: 16 },
   // Muted text falls short of contrast at this size on the dialog; the
   // smaller size alone marks it as secondary.
-  sub: { fontSize: 12, color: "var(--console-text)" },
+  sub: {
+    fontSize: 12,
+    color: "var(--console-text)",
+  },
+  touchSub: {
+    marginInlineStart: "auto",
+    maxWidth: "40%",
+    fontSize: 13,
+  },
   kbd: {
     // A shortcut is a desktop hint; a phone has no keyboard to hand.
     display: {
@@ -91,8 +162,10 @@ export const paletteStyles: Record<
   },
   empty: {
     margin: 0,
-    paddingBlock: 16,
+    paddingBlock: { default: 16, "@media (max-width: 640px)": 4 },
     paddingInline: 16,
+    maxHeight: "25dvh",
+    overflowY: "auto",
     fontSize: 13,
     color: "var(--console-text-muted)",
   },

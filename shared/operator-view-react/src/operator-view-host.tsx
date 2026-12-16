@@ -85,6 +85,10 @@ export interface OperatorViewComponents {
   readonly density: "compact" | "comfortable";
   /** A narrow matrix can show one cell at a time, with compact card actions. */
   readonly compactMatrix?: boolean;
+  /** Fit a readable summary and its action alongside one another on narrow lists. */
+  readonly compactRows?: boolean;
+  /** Let the whole record open its title destination, except for trailing controls. */
+  readonly stretchRows?: boolean;
   readonly Button: ComponentType<OperatorControlButtonProps>;
   /** A host may keep an individual non-secret text field across form mounts. */
   readonly textDraft?: (

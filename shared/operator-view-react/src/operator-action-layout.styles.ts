@@ -16,6 +16,7 @@ export const actionLayoutStyles: Record<
     borderWidth: 0,
     padding: 0,
     minHeight: { default: 32, "@media (max-width: 640px)": 44 },
+    minWidth: { default: null, "@media (max-width: 640px)": 44 },
     backgroundColor: "transparent",
     color: "var(--console-accent-text)",
     fontFamily: "var(--console-ui)",

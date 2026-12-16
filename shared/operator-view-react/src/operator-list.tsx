@@ -34,6 +34,7 @@ export function OperatorRecordRow(props: {
   /** A matrix card, its foot under its copy. */
   card?: boolean | undefined;
   compactCard?: boolean | undefined;
+  narrow?: boolean | undefined;
   stacked?: boolean | undefined;
   /** A rail in the row's tone marks it as waiting on the operator. */
   railed?: boolean | undefined;
@@ -53,6 +54,8 @@ export function OperatorRecordRow(props: {
         props.master && s.master,
         props.stacked && s.stacked,
         props.compactCard && s.compactCard,
+        props.narrow && s.narrow,
+        props.narrow && props.tone === "warn" && s.urgent,
         props.railed && s.railed,
         props.interactive && s.interactive,
         props.selected && selection.current,

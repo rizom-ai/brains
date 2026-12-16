@@ -15,6 +15,8 @@ export const tabBarStyles: Record<
   | "light"
   | "space"
   | "sheetHeader"
+  | "sheetTitle"
+  | "jump"
   | "sheetScroll"
   | "sheetGroup"
   | "groupLabel"
@@ -135,6 +137,27 @@ export const tabBarStyles: Record<
   // Keep the heading and group labels on whole-pixel rows so the focus
   // outline stays sharp when the picker is centered on tablets.
   sheetHeader: { minHeight: 28 },
+  sheetTitle: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  jump: {
+    minWidth: 0,
+    maxWidth: "60%",
+    minHeight: 44,
+    paddingInline: 6,
+    borderWidth: 0,
+    borderRadius: 8,
+    color: "var(--console-accent-text)",
+    backgroundColor: "var(--console-card)",
+    fontFamily: "var(--console-ui)",
+    fontWeight: 600,
+    fontSize: 16,
+    cursor: "pointer",
+    outlineOffset: -2,
+  },
   // Bound the list, not its heading or close button, even in landscape.
   sheetScroll: {
     minHeight: 0,
