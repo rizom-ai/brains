@@ -1,5 +1,21 @@
 # @brains/studio
 
+## 0.2.0-alpha.1054
+
+### Patch Changes
+
+- [#1536](https://github.com/rizom-ai/brains/pull/1536) [`4d0a9e5`](https://github.com/rizom-ai/brains/commit/4d0a9e5e3f49e661e69637d944938af909b8ded3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Search Studio above the phone keyboard, narrow matches to entries, pages or actions, and retry failed lookups without retyping. Filter the Inbox by high priority, see urgent items at a glance, and clear filters in one tap. Jump to a Brain group or account section, reach administration controls more easily, and hear notification counts in the mobile picker.
+- Updated dependencies [[`4d0a9e5`](https://github.com/rizom-ai/brains/commit/4d0a9e5e3f49e661e69637d944938af909b8ded3)]:
+  - @brains/operator-view-react@0.2.0-alpha.1054
+  - @brains/app-ui-react@0.2.0-alpha.1054
+  - @brains/sdk@0.2.0-alpha.1054
+  - @brains/brand-rizom@0.2.0-alpha.1054
+  - @brains/console-theme@0.2.0-alpha.1054
+  - @brains/contracts@0.2.0-alpha.1054
+  - @brains/document@0.2.0-alpha.1054
+  - @brains/installable@0.2.0-alpha.1054
+  - @brains/utils@0.2.0-alpha.1054
+
 ## 0.2.0-alpha.1053
 
 ### Patch Changes
