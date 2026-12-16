@@ -70,6 +70,16 @@ The interactive setup requires a key. To configure it later instead, run `brain 
 
 `OPENAI_API_KEY` is the only key required for the default models. If you change providers, set the key for each provider you use (`ANTHROPIC_API_KEY` or `GOOGLE_GENERATIVE_AI_API_KEY`). `brain start` names any missing keys. You don’t need a key if both `model` and `embeddingModel` use `local:` in [brain.yaml](/docs/brain-yaml-reference).
 
+### Encryption key
+
+`BRAIN_ENCRYPTION_KEY` encrypts the secrets the Brain stores: connections added in Studio, per-account plugin settings, model settings saved from Studio, and the Matrix keys it holds. New `personal`, `professional` and `team` instances enable the Studio settings that need it. Before using them, add a key of at least 32 characters to `.env`. To generate one:
+
+```bash
+bun -e 'console.log(require("node:crypto").randomBytes(48).toString("base64url"))'
+```
+
+Keep the key stable. A Brain started with a different key cannot read what was stored under the old one; restoring the old key makes it readable again. Keep the key out of the content repository and back it up separately from the `data/` directory. See [Owner delegation](/docs/brain-yaml-reference#owner-delegation).
+
 ### Run a local model
 
 You need a running model server and two compatible models: one for conversation and one for indexing. For a new instance, use non-interactive setup. In `brain.yaml`, set `model` and `embeddingModel` to the installed `local:` IDs and `modelRuntime.url` to your server. See [text models](/docs/brain-yaml-reference#model) and [supported embedding models](/docs/brain-yaml-reference#embeddingmodel) before choosing. Installing the Brain does not install those models on your computer.

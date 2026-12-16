@@ -15,6 +15,13 @@ import {
 import type { Clock } from "@brains/utils/effect";
 
 const TERMINAL_BATCH_RETENTION_MS = 24 * 60 * 60 * 1000;
+// A finished job's row is read after the fact only to reconcile a pointer
+// another store kept to it (an active sync run, a site build, a projection
+// batch) and to answer a status lookup by id. A week outlasts any outage
+// those reconcile across, and matches the activity feed's window.
+const COMPLETED_JOB_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+// A failed job keeps its error for diagnosis and feeds the failed-job count.
+const FAILED_JOB_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
 
 interface BatchJobManagerOptions {
@@ -53,7 +60,7 @@ export class BatchJobManager {
     return this.jobQueue.batchStore;
   }
 
-  // Sweep terminal batches even when no new batches are arriving.
+  // Sweep terminal batches and jobs even when no new batches are arriving.
   private cleanupFiber: Fiber.Fiber<void, never> | null = null;
   private cleanupSupervisor: CleanupSupervisor | null = null;
   private readonly inFlightCleanups = new Set<Promise<number>>();
@@ -102,17 +109,20 @@ export class BatchJobManager {
   }
 
   private runCleanupLoop(intervalMs: number): Effect.Effect<void> {
-    const scheduledCleanup = this.cleanupTerminalBatchMetadata().pipe(
-      Effect.schedule(Schedule.spaced(intervalMs)),
-      Effect.asVoid,
-    );
+    const scheduledCleanup = this.runCleanup("terminal batches and jobs", () =>
+      this.sweep(),
+    ).pipe(Effect.schedule(Schedule.spaced(intervalMs)), Effect.asVoid);
     return withOptionalClock(scheduledCleanup, this.clock);
   }
 
   private scheduleTerminalBatchCleanup(): void {
     if (!this.acceptingWork) return;
     this.cleanupSupervisor ??= this.createCleanupSupervisor();
-    const fiber = Effect.runFork(this.cleanupTerminalBatchMetadata());
+    const fiber = Effect.runFork(
+      this.runCleanup("terminal batch metadata", () =>
+        this.cleanup(TERMINAL_BATCH_RETENTION_MS),
+      ),
+    );
     FiberSet.addUnsafe(this.cleanupSupervisor.fibers, fiber);
   }
 
@@ -202,10 +212,23 @@ export class BatchJobManager {
     return { scope, fibers };
   }
 
-  private cleanupTerminalBatchMetadata(): Effect.Effect<void> {
+  /** The scheduled sweep: expired batches, then expired job rows. */
+  private async sweep(): Promise<number> {
+    const batches = await this.cleanup(TERMINAL_BATCH_RETENTION_MS);
+    const jobs = await this.jobQueue.cleanup(
+      COMPLETED_JOB_RETENTION_MS,
+      FAILED_JOB_RETENTION_MS,
+    );
+    return batches + jobs;
+  }
+
+  private runCleanup(
+    what: string,
+    run: () => Promise<number>,
+  ): Effect.Effect<void> {
     return Effect.tryPromise({
       try: () => {
-        const cleanup = this.cleanup(TERMINAL_BATCH_RETENTION_MS);
+        const cleanup = run();
         this.inFlightCleanups.add(cleanup);
         void cleanup.then(
           () => this.inFlightCleanups.delete(cleanup),
@@ -218,9 +241,7 @@ export class BatchJobManager {
       Effect.asVoid,
       Effect.catch((error) =>
         Effect.sync(() => {
-          this.logger.warn("Failed to clean up terminal batch metadata", {
-            error,
-          });
+          this.logger.warn(`Failed to clean up ${what}`, { error });
         }),
       ),
     );

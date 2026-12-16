@@ -1,5 +1,62 @@
 # @brains/web-chat
 
+## 0.2.0-alpha.1062
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1062
+  - @brains/app-ui-react@0.2.0-alpha.1062
+  - @brains/console-theme@0.2.0-alpha.1062
+  - @brains/contracts@0.2.0-alpha.1062
+  - @brains/utils@0.2.0-alpha.1062
+
+## 0.2.0-alpha.1061
+
+### Patch Changes
+
+- [#1557](https://github.com/rizom-ai/brains/pull/1557) [`1b4d6b5`](https://github.com/rizom-ai/brains/commit/1b4d6b553ff1d30436c773aaf927f4d9a7636ab8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Find recent content in Library and browse shared settings by category in Brain. Chat opens personal conversations directly. Admins can find Visitor questions under Brain instead. Personal profile, security, connected accounts and preferences stay under the avatar, and switching between them preserves unfinished edits.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1061
+  - @brains/app-ui-react@0.2.0-alpha.1061
+  - @brains/console-theme@0.2.0-alpha.1061
+  - @brains/contracts@0.2.0-alpha.1061
+  - @brains/utils@0.2.0-alpha.1061
+
+## 0.2.0-alpha.1060
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1060
+  - @brains/app-ui-react@0.2.0-alpha.1060
+  - @brains/console-theme@0.2.0-alpha.1060
+  - @brains/contracts@0.2.0-alpha.1060
+  - @brains/utils@0.2.0-alpha.1060
+
+## 0.2.0-alpha.1059
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1059
+  - @brains/app-ui-react@0.2.0-alpha.1059
+  - @brains/console-theme@0.2.0-alpha.1059
+  - @brains/contracts@0.2.0-alpha.1059
+  - @brains/utils@0.2.0-alpha.1059
+
+## 0.2.0-alpha.1058
+
+### Patch Changes
+
+- [#1542](https://github.com/rizom-ai/brains/pull/1542) [`1bbfe78`](https://github.com/rizom-ai/brains/commit/1bbfe7852ee4d3d3b847453387a2695fdaf594bf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Turn on notifications in Studio Account for new Inbox items (Admins) and your own Chat approval requests. Notifications hide the details and open Studio for review. Notifications are opt-in per browser, survive session expiry, and stop on sign-out or revocation. They require a supported browser and deployment encryption key.
+- Updated dependencies [[`1bbfe78`](https://github.com/rizom-ai/brains/commit/1bbfe7852ee4d3d3b847453387a2695fdaf594bf)]:
+  - @brains/contracts@0.2.0-alpha.1058
+  - @brains/sdk@0.2.0-alpha.1058
+  - @brains/app-ui-react@0.2.0-alpha.1058
+  - @brains/console-theme@0.2.0-alpha.1058
+  - @brains/utils@0.2.0-alpha.1058
+
 ## 0.2.0-alpha.1057
 
 ### Patch Changes

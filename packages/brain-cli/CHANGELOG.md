@@ -1,5 +1,43 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1062
+
+### Patch Changes
+
+- [#1561](https://github.com/rizom-ai/brains/pull/1561) [`700dc7d`](https://github.com/rizom-ai/brains/commit/700dc7da1c657cbb8e4aa9efd7c40d635b81cd6c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A series keeps what its owner wrote in it. A series body that is not just the generated description section (free prose, an introduction under the title, or an extra section) is now saved as written instead of being replaced by an empty body, and the series projection no longer replaces it with a freshly generated description. Renaming a series by moving all of its members to a new series name now carries the old series' body, cover image and visibility over to the new series before the old one is removed, instead of deleting them and generating a new description.
+
+## 0.2.0-alpha.1061
+
+### Patch Changes
+
+- [#1558](https://github.com/rizom-ai/brains/pull/1558) [`5cc8283`](https://github.com/rizom-ai/brains/commit/5cc8283f646a4898a8c19b895a20e2f4474aeab5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain deployed from a GitHub repository whose owner or name has capitals (such as `MyOrg/Brain`) now deploys. The image was pushed to GHCR under its lowercase name, but the deploy asked for the capitalized one, which GHCR refuses. The scaffolded deploy config and the fleet's image scripts now always name the image in lowercase; existing projects pick this up by running `brain init <dir> --deploy --regen`.
+
+  `brain pin` now pins the version of the CLI you ran it with. The published CLI looked its version up at a path that existed only on the machine that built it, so it wrote `"@rizom/brain": "0.1.0"` and the install that followed failed.
+
+## 0.2.0-alpha.1060
+
+### Patch Changes
+
+- [#1556](https://github.com/rizom-ai/brains/pull/1556) [`7446283`](https://github.com/rizom-ai/brains/commit/7446283604d68949ed18624a16e83eb2176b7295) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Refining notes no longer loses an edit made while the refinement runs. A note changed after the refinement read it is kept beside the new refined note, and the job reports it by name instead of deleting it; unchanged notes are removed as before.
+
+- [#1552](https://github.com/rizom-ai/brains/pull/1552) [`bb7d400`](https://github.com/rizom-ai/brains/commit/bb7d400dfc394585e9c451c7132b40a5282a003d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A file uploaded to a chat is now handed back by the brain only as what it was accepted as. A text upload is recorded as text whatever type came with it, and opens in the browser as plain text; images, PDFs and MP4s open as before; any other recorded type is offered as a download instead of being shown. Upload and site image responses also tell the browser not to guess a type, and an SVG image opened by its address no longer runs scripts.
+
+## 0.2.0-alpha.1059
+
+### Patch Changes
+
+- [#1548](https://github.com/rizom-ai/brains/pull/1548) [`a10cc3e`](https://github.com/rizom-ai/brains/commit/a10cc3e93418eaf798c460403430ceea8f13c5cc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain start` no longer advises deleting the data directory after a database error. It keeps the error, says the data directory was left untouched, and gives safe next steps: check that it is writable and has free space, copy it before trying anything else, and report the error if it persists. When a missing model key or model stops the brain before its migrations, the closing line says no migration ran, not that migrations failed. A malformed `brain.yaml` is reported as a normal failure that names the file and the place of the error.
+
+- [#1546](https://github.com/rizom-ai/brains/pull/1546) [`f49de15`](https://github.com/rizom-ai/brains/commit/f49de153c8b1f9424b2da156939a114c9a97d18e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The job queue no longer grows without bound: finished jobs are deleted a week after they complete, and failed ones after thirty days (failed embedding jobs stay, because the index status reads them). A brain that was suspended or paused for longer than a job lease no longer runs the job it was in the middle of a second time and then restarts itself. After a rollback, or after a plugin is removed, the jobs only the newer version or the removed plugin could run no longer swallow new requests for the same work, and no longer make the pre-deploy backup refuse every later deploy as "not idle"; the backup names them and carries on.
+
+## 0.2.0-alpha.1058
+
+### Patch Changes
+
+- [#1544](https://github.com/rizom-ai/brains/pull/1544) [`a918746`](https://github.com/rizom-ai/brains/commit/a9187465b56a3eb6ad7028d3e2d73dd613b099a6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A draft paperstage plays on the preview site again. Its page named no embed as `null`, which the player refused, so every draft showed "This paperstage could not be shown."
+
+- [#1542](https://github.com/rizom-ai/brains/pull/1542) [`1bbfe78`](https://github.com/rizom-ai/brains/commit/1bbfe7852ee4d3d3b847453387a2695fdaf594bf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Turn on notifications in Studio Account for new Inbox items (Admins) and your own Chat approval requests. Notifications hide the details and open Studio for review. Notifications are opt-in per browser, survive session expiry, and stop on sign-out or revocation. They require a supported browser and deployment encryption key.
+
 ## 0.2.0-alpha.1057
 
 No changes in this release.

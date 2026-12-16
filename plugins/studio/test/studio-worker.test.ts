@@ -16,6 +16,70 @@ it("never registers over a site's root worker", () => {
   expect(studioAppHead(base)).toContain("serviceWorker.register");
 });
 
+it("never renders push text or navigates to an untrusted destination", async () => {
+  const route = studioAppRoutes(base, identity).find(
+    (entry) => entry.path === `${base}/sw.js`,
+  );
+  if (!route) throw new Error("No worker");
+  const script = await route.handler(new Request(origin + route.path));
+  const shown: unknown[] = [];
+  const opened: string[] = [];
+  interface Event {
+    data: { text: () => string };
+    notification: { data: string; close: () => void };
+    waitUntil: (task: Promise<void>) => void;
+  }
+  const listeners = new Map<string, (event: Event) => void>();
+  const worker = {
+    registration: {
+      scope: origin + base,
+      showNotification: async (
+        title: string,
+        options: unknown,
+      ): Promise<void> => {
+        shown.push({ title, options });
+      },
+    },
+    clients: {
+      openWindow: async (url: string): Promise<void> => {
+        opened.push(url);
+      },
+    },
+    addEventListener: (
+      name: string,
+      listener: (event: Event) => void,
+    ): void => {
+      listeners.set(name, listener);
+    },
+  };
+  new Function("self", await script.text())(worker);
+  const tasks: Promise<void>[] = [];
+  for (const data of [
+    "inbox",
+    "approval",
+    "https://outside.example/private-title",
+  ]) {
+    const event: Event = {
+      data: { text: () => data },
+      notification: { data, close: () => undefined },
+      waitUntil: (task) => tasks.push(task),
+    };
+    listeners.get("push")?.(event);
+    listeners.get("notificationclick")?.(event);
+  }
+  await Promise.all(tasks);
+  expect(shown).toHaveLength(2);
+  expect(shown[0]).toMatchObject({
+    title: "Studio",
+    options: { body: "Open Studio to review what needs your attention." },
+  });
+  expect(JSON.stringify(shown)).not.toContain("private-title");
+  expect(opened).toEqual([
+    `${origin}${base}/workspaces/unified-inbox%3Ainbox`,
+    `${origin}/chat`,
+  ]);
+});
+
 type Handler = (event: {
   request?: Request;
   waitUntil(work: Promise<void>): void;

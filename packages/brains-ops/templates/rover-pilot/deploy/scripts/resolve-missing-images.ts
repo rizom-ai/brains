@@ -1,4 +1,5 @@
 import {
+  ghcrImageRepository,
   requireEnv,
   runResolveMissingImages,
   writeGitHubOutput,
@@ -8,6 +9,6 @@ import {
 // pilot repo only supplies its own paths and repository.
 await runResolveMissingImages({
   rootDir: process.cwd(),
-  imageRepository: `ghcr.io/${requireEnv("GITHUB_REPOSITORY")}`,
+  imageRepository: ghcrImageRepository(requireEnv("GITHUB_REPOSITORY")),
   writeOutput: writeGitHubOutput,
 });
