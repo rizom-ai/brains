@@ -18,6 +18,11 @@ import {
 import { matrixType, slackType } from "./connection-types";
 import type { ConnectionDetails } from "@brains/contracts/owner-connection";
 import { MatrixDelivery } from "./matrix-delivery";
+import {
+  CHAT_START_RETRY_MAX_MS,
+  isChatConfigurationError,
+} from "./chat-start-errors";
+import { RetryingStart, type RetrySchedule } from "./retrying-start";
 
 const options = {
   requireMention: z.boolean(),
@@ -209,6 +214,20 @@ function matchesPolicy(
   return policy?.baseUrl === value.baseUrl && policy.userId === value.userId;
 }
 
+/**
+ * A delegated listener that did not start. It names no cause: what a
+ * platform said about a saved credential stays out of the log. It does say
+ * whether another try could work.
+ */
+export class ChatListenerStartError extends Error {
+  readonly retryable: boolean;
+  constructor(retryable: boolean) {
+    super("Could not start chat listener");
+    this.name = "ChatListenerStartError";
+    this.retryable = retryable;
+  }
+}
+
 export interface ChatSession {
   app: ChatSdkApp;
   listener?: { start(): void; stop(): Promise<void>; isRunning(): boolean };
@@ -245,9 +264,9 @@ export class ChatSlot<T> {
     try {
       await candidate.app.initialize();
       candidate.listener?.start();
-    } catch {
+    } catch (error) {
       await candidate.app.shutdown();
-      throw new Error("Could not start chat listener");
+      throw new ChatListenerStartError(!isChatConfigurationError(error));
     }
     this.session = candidate;
     this.value = value;
@@ -346,6 +365,15 @@ export interface ChatConnections {
   start(): Promise<void>;
   stop(): Promise<void>;
   ready(): boolean;
+  /** Whether a connection that failed to start is being tried again. */
+  retrying(): boolean;
+}
+/** What chatConnections needs of one delegated connection. */
+interface DelegatedConnection {
+  routes(): WebRouteDefinition[];
+  start(): Promise<void>;
+  stop(): Promise<void>;
+  ready(): boolean;
 }
 export function chatConnections(
   runtime: InterfaceRuntime,
@@ -353,8 +381,9 @@ export function chatConnections(
   fetcher: ChatFetch,
   slack: ChatSlot<OwnerSlack>,
   matrix: ChatSlot<MatrixChatAdapterConfig>,
+  schedule?: RetrySchedule,
 ): ChatConnections {
-  const connections: ChatConnections[] = [];
+  const connections: DelegatedConnection[] = [];
   if (config.ownerSlack)
     connections.push(
       new OwnerConnection(runtime, {
@@ -371,20 +400,45 @@ export function chatConnections(
     );
   if (config.ownerMatrix)
     connections.push(matrixConnection(runtime, config, fetcher, matrix));
+  // A saved connection whose listener cannot start, because its platform or
+  // homeserver is unreachable, is restored again later. One whose settings
+  // cannot be read or are refused is reported once, as before.
+  const starts = connections.map((connection) => {
+    let restored = false;
+    return new RetryingStart({
+      attempt: async (): Promise<void> => {
+        if (connection.ready()) return;
+        // A connection that failed to start still counts as started to
+        // itself; stopping it first lets it read its settings again.
+        if (restored) await connection.stop();
+        restored = true;
+        await connection.start();
+      },
+      baseDelayMs: Math.max(1, config.gatewayRestartDelayMs),
+      maxDelayMs: CHAT_START_RETRY_MAX_MS,
+      isPermanent: (error): boolean =>
+        !(error instanceof ChatListenerStartError && error.retryable),
+      onFailure: (_error, retryInMs): void =>
+        runtime.logger.warn(
+          retryInMs === undefined
+            ? "Could not restore a delegated chat connection. Check its settings and encryption key."
+            : "Could not start a delegated chat connection yet; trying again",
+          retryInMs === undefined ? undefined : { retryInMs },
+        ),
+      schedule,
+    });
+  });
   return {
     routes: () => connections.flatMap((connection) => connection.routes()),
     ready: () => connections.every((connection) => connection.ready()),
+    retrying: () => starts.some((start) => start.status === "retrying"),
     start: async (): Promise<void> => {
-      for (const connection of connections)
-        await connection
-          .start()
-          .catch(() =>
-            runtime.logger.warn(
-              "Could not restore a delegated chat connection. Check its settings and encryption key.",
-            ),
-          );
+      for (const start of starts) await start.start();
     },
     stop: async (): Promise<void> => {
+      for (const start of starts) start.stop();
+      // A retry can be restoring a session while shutdown starts.
+      await Promise.all(starts.map((start) => start.settled()));
       for (const connection of connections)
         await connection
           .stop()
