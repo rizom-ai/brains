@@ -352,6 +352,36 @@ describe("JSON-RPC Handler", () => {
       expect(task.status.state).toBe("failed");
       expect(statusMessageText(task)).toBe("Over for today.");
       expect(chats).toBe(0);
+      // Nothing of a refused request is held: no task, no message text.
+      expect(taskManager.size).toBe(0);
+      expect(taskManager.getTask(task.id)).toBeUndefined();
+      expect(JSON.stringify(task)).not.toContain("Hello");
+    });
+
+    it("answers busy, and admits no one, while the task store is full of tasks in flight", async () => {
+      const full = new TaskManager(60 * 60 * 1000, 5 * 60 * 1000, 1);
+      full.updateState(full.createTask("held").task.id, "working");
+      let admits = 0;
+      const response = await handleJsonRpc(
+        rpcRequest("message/send", userMessage("Hello")),
+        {
+          taskManager: full,
+          turnSupervisor,
+          agentService,
+          callerPermissionLevel: "public",
+          publicAsks: {
+            admit: async () => {
+              admits += 1;
+              return { ok: true };
+            },
+            settle: async () => {},
+          },
+        },
+      );
+
+      expect(expectError(response).code).toBe(-32000);
+      expect(full.size).toBe(1);
+      expect(admits).toBe(0);
     });
 
     it("settles an admitted public caller's answer tokens against its allowance", async () => {
@@ -1086,7 +1116,9 @@ describe("JSON-RPC Handler", () => {
     }
 
     /** Assert a stream result (not a JSON-RPC error) and return it */
-    function expectStream(result: ReturnType<typeof handleStreamMessage>): {
+    function expectStream(
+      result: Awaited<ReturnType<typeof handleStreamMessage>>,
+    ): {
       taskId: string;
       stream: ReadableStream<Uint8Array>;
     } {
@@ -1096,8 +1128,8 @@ describe("JSON-RPC Handler", () => {
       return result;
     }
 
-    it("should reject a message with no text parts with -32602", () => {
-      const result = handleStreamMessage(
+    it("should reject a message with no text parts with -32602", async () => {
+      const result = await handleStreamMessage(
         1,
         { kind: "message", parts: [{ kind: "data", data: {} }] },
         {
@@ -1123,7 +1155,7 @@ describe("JSON-RPC Handler", () => {
       agentService = createMockAgentService({ text: "Streamed result" });
 
       const result = expectStream(
-        handleStreamMessage(
+        await handleStreamMessage(
           1,
           { kind: "message", parts: [{ kind: "text", text: "Hello" }] },
           {
@@ -1172,7 +1204,7 @@ describe("JSON-RPC Handler", () => {
       });
 
       const result = expectStream(
-        handleStreamMessage(
+        await handleStreamMessage(
           1,
           { kind: "message", parts: [{ kind: "text", text: "Hello" }] },
           {
@@ -1203,7 +1235,7 @@ describe("JSON-RPC Handler", () => {
 
     it("ends a refused public caller's stream with a failed status", async () => {
       const result = expectStream(
-        handleStreamMessage(
+        await handleStreamMessage(
           1,
           { kind: "message", parts: [{ kind: "text", text: "Hello" }] },
           {
@@ -1227,6 +1259,9 @@ describe("JSON-RPC Handler", () => {
         "result.status.message.parts.0.text",
         "Over for today.",
       );
+      expect(events).toHaveLength(1);
+      expect(taskManager.size).toBe(0);
+      expect(taskManager.getTask(result.taskId)).toBeUndefined();
     });
 
     it("should stream failed status-update when agent throws", async () => {
@@ -1237,7 +1272,7 @@ describe("JSON-RPC Handler", () => {
       });
 
       const result = expectStream(
-        handleStreamMessage(
+        await handleStreamMessage(
           1,
           { kind: "message", parts: [{ kind: "text", text: "Hello" }] },
           {
@@ -1257,9 +1292,9 @@ describe("JSON-RPC Handler", () => {
       expect(last).toHaveProperty("result.final", true);
     });
 
-    it("should return taskId with the stream", () => {
+    it("should return taskId with the stream", async () => {
       const result = expectStream(
-        handleStreamMessage(
+        await handleStreamMessage(
           1,
           { kind: "message", parts: [{ kind: "text", text: "Hello" }] },
           {
@@ -1290,7 +1325,7 @@ describe("JSON-RPC Handler", () => {
       };
 
       const first = expectStream(
-        handleStreamMessage(1, message, {
+        await handleStreamMessage(1, message, {
           taskManager,
           turnSupervisor,
           agentService: trackingService,
@@ -1301,7 +1336,7 @@ describe("JSON-RPC Handler", () => {
       await collectEvents(first.stream);
 
       const second = expectStream(
-        handleStreamMessage(2, message, {
+        await handleStreamMessage(2, message, {
           taskManager,
           turnSupervisor,
           agentService: trackingService,
@@ -1322,7 +1357,7 @@ describe("JSON-RPC Handler", () => {
       });
 
       const result = expectStream(
-        handleStreamMessage(
+        await handleStreamMessage(
           1,
           { kind: "message", parts: [{ kind: "text", text: "Hello" }] },
           {
@@ -1357,7 +1392,7 @@ describe("JSON-RPC Handler", () => {
       });
 
       const result = expectStream(
-        handleStreamMessage(
+        await handleStreamMessage(
           1,
           { kind: "message", parts: [{ kind: "text", text: "Hello" }] },
           {

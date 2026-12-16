@@ -62,6 +62,7 @@ import {
   RuntimeSearchAllowance,
   type SearchAllowance,
 } from "./search-allowance";
+import { A2A_MAX_REQUEST_BYTES, readRequestText } from "./request-body";
 import packageJson from "../package.json";
 import { withHeaders } from "@brains/utils/http-response";
 import type { ResolveHostname } from "@brains/utils/safe-public-fetch";
@@ -297,10 +298,21 @@ function createApp(
   app.options("/a2a", () => withCors(new Response(null, { status: 204 })));
 
   app.post("/a2a", async (c) => {
-    // A body cut off mid-read, by the client or by a stopping host's forced
-    // close, is the caller's lost request, not a fault here.
-    const bodyText = await c.req.text().catch(() => undefined);
-    if (bodyText === undefined) {
+    // Read before the caller is known, so within a limit: anyone can post.
+    const read = await readRequestText(c.req.raw, A2A_MAX_REQUEST_BYTES);
+    if (read.status === "too-large") {
+      return withCors(
+        c.json(
+          {
+            jsonrpc: "2.0",
+            error: { code: -32600, message: "Request body is too large" },
+            id: null,
+          },
+          413,
+        ),
+      );
+    }
+    if (read.status === "unreadable") {
       return withCors(
         c.json(
           {
@@ -312,6 +324,7 @@ function createApp(
         ),
       );
     }
+    const bodyText = read.text;
     let caller: {
       permissionLevel: UserPermissionLevel;
       isAnchor: boolean;
@@ -433,7 +446,7 @@ function createApp(
         );
       }
 
-      const streamResult = handleStreamMessage(
+      const streamResult = await handleStreamMessage(
         parsed.data.id,
         streamParams.data.message,
         {

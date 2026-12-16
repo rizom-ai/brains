@@ -6,6 +6,8 @@ import type { Artifact, Task } from "@a2a-js/sdk";
 import {
   SOURCES_ARTIFACT_NAME,
   TERMINAL_STATES,
+  TaskCapacityError,
+  refusedTask,
   type TaskManager,
   type TaskRecord,
 } from "./task-manager";
@@ -153,6 +155,30 @@ async function settlePublicCaller(
   );
 }
 
+const BUSY_MESSAGE =
+  "This brain is handling as many tasks as it holds; try again later.";
+
+/**
+ * Hold a new task for an admitted message. Undefined when the store is full
+ * of tasks still in flight, which the caller is told as busy.
+ */
+function openTask(
+  context: JsonRpcHandlerContext,
+  messageText: string,
+  contextId: string | undefined,
+  messageId: string | undefined,
+): TaskRecord | undefined {
+  try {
+    return context.taskManager.createTask(messageText, contextId, {
+      callerDomain: context.callerDomain ?? null,
+      ...(messageId ? { messageId } : {}),
+    });
+  } catch (error) {
+    if (error instanceof TaskCapacityError) return undefined;
+    throw error;
+  }
+}
+
 // -- Main handler --
 
 /**
@@ -215,22 +241,22 @@ async function handleSendMessage(
     return successResponse(id, existing.task);
   }
 
-  // Create task and move to working
-  const record = context.taskManager.createTask(messageText, contextId, {
-    callerDomain,
-    ...(messageId ? { messageId } : {}),
-  });
-  const taskId = record.task.id;
-  context.taskManager.updateState(taskId, "working");
+  if (!context.taskManager.hasRoom()) {
+    return errorResponse(id, -32000, BUSY_MESSAGE);
+  }
 
+  // Admission comes before anything of the message is held: a refused
+  // caller is answered with a task that is kept nowhere.
   const admission = await admitPublicCaller(context);
   if (!admission.ok) {
-    context.taskManager.updateState(taskId, "failed", admission.reason);
-    const refused = context.taskManager.getTask(taskId);
-    return refused
-      ? successResponse(id, refused.task)
-      : errorResponse(id, -32603, "Internal error: task disappeared");
+    return successResponse(id, refusedTask(admission.reason, contextId));
   }
+
+  // Create task and move to working
+  const record = openTask(context, messageText, contextId, messageId);
+  if (!record) return errorResponse(id, -32000, BUSY_MESSAGE);
+  const taskId = record.task.id;
+  context.taskManager.updateState(taskId, "working");
 
   // Fire agent processing in background, return "working" immediately.
   // Caller polls tasks/get until completion.
@@ -339,15 +365,17 @@ interface StreamOptions {
 
 /**
  * Handle message/stream — returns an SSE stream of task status updates.
- * Creates a task, starts processing, and streams events until terminal state.
+ * Admits the caller, creates a task, starts processing, and streams events
+ * until terminal state. A refused caller's stream is its one failed status,
+ * of a task held nowhere.
  * Each SSE event is wrapped in a JSON-RPC 2.0 response envelope.
  */
-export function handleStreamMessage(
+export async function handleStreamMessage(
   requestId: string | number,
   message: StreamParams["message"],
   context: JsonRpcHandlerContext,
   options: StreamOptions = {},
-): StreamResult | JsonRpcError {
+): Promise<StreamResult | JsonRpcError> {
   const textParts = message.parts.filter(
     (p): p is { kind: "text"; text: string } =>
       p.kind === "text" && typeof p.text === "string",
@@ -376,14 +404,21 @@ export function handleStreamMessage(
     };
   }
 
-  const record = context.taskManager.createTask(
-    messageText,
-    message.contextId,
-    {
-      callerDomain,
-      ...(messageId ? { messageId } : {}),
-    },
-  );
+  if (!context.taskManager.hasRoom()) {
+    return errorResponse(requestId, -32000, BUSY_MESSAGE);
+  }
+
+  const admission = await admitPublicCaller(context);
+  if (!admission.ok) {
+    const refused = refusedTask(admission.reason, message.contextId);
+    return {
+      taskId: refused.id,
+      stream: taskSnapshotStream(requestId, refused),
+    };
+  }
+
+  const record = openTask(context, messageText, message.contextId, messageId);
+  if (!record) return errorResponse(requestId, -32000, BUSY_MESSAGE);
   const taskId = record.task.id;
 
   context.taskManager.updateState(taskId, "working");
@@ -465,17 +500,6 @@ export function handleStreamMessage(
         taskId,
         async (signal) => {
           try {
-            const admission = await admitPublicCaller(context);
-            if (!admission.ok) {
-              context.taskManager.updateState(
-                taskId,
-                "failed",
-                admission.reason,
-              );
-              const refused = context.taskManager.getTask(taskId);
-              if (refused) send(statusEvent(refused.task, true));
-              return;
-            }
             const agentResponse = await context.agentService.chat(
               messageText,
               record.conversationId,
