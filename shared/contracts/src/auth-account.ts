@@ -93,6 +93,8 @@ export interface AuthAccountConnectedChannel {
 }
 
 export interface AuthAccountSessionSummary {
+  /** An expired login retained only so the owner can revoke reminders. */
+  notificationsOnly?: boolean;
   id: string;
   current: boolean;
   createdAt: number;

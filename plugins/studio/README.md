@@ -10,6 +10,10 @@ Studio needs a connection. On a failed navigation, its service worker can show a
 
 The public site and Studio have separate manifests. Some browsers suppress the Studio install prompt if the site is already installed on the same origin.
 
+**Account → Notifications** opts the current browser into Web Push for up to a year. A separate Secure, HttpOnly device cookie cannot sign in. Routine session expiry leaves reminders on. Signing out, ending the device in Account or switching accounts disconnects it. Studio needs a non-root worker scope, a deployment encryption key and a browser that supports Push. The brain generates one VAPID key pair and seals it and the browser subscriptions in private runtime state. No subscription is stored in content. The browser push service receives only an encrypted category with a two-minute lifetime. The preview contains no item, identity or tool details.
+
+The serving process checks for missed Inbox items at startup, then groups change signals and reads only the affected sources for subscribed Admins. Entity-backed sources declare `watchedEntityType`; others broadcast `inboxChangedChannel` after writing. Chat signals a pending approval only to its requester. Delivery rechecks device authorization, account status and role, drops expired subscriptions, and never approves an action. Delivery is best effort; check Studio itself for outstanding work.
+
 ## Integration test support
 
 Cross-plugin tests using real Note/Post adapters live in `packages/brain-cli/test/studio-groupings`, the application composition layer. They import backend support through `@brains/studio/test` and mounted UI support through `@brains/studio/test/ui`, not cross-package relative paths. `@brains/studio/test/preload` supplies the DOM setup alongside the existing StyleX test preload.

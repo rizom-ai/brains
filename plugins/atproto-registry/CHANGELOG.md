@@ -1,5 +1,41 @@
 # @brains/atproto-registry
 
+## 0.2.0-alpha.1058
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1058
+  - @brains/atproto-contracts@0.2.0-alpha.1058
+  - @brains/utils@0.2.0-alpha.1058
+
+## 0.2.0-alpha.1057
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1057
+  - @brains/atproto-contracts@0.2.0-alpha.1057
+  - @brains/utils@0.2.0-alpha.1057
+
+## 0.2.0-alpha.1056
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1056
+  - @brains/atproto-contracts@0.2.0-alpha.1056
+  - @brains/utils@0.2.0-alpha.1056
+
+## 0.2.0-alpha.1055
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1055
+  - @brains/atproto-contracts@0.2.0-alpha.1055
+  - @brains/utils@0.2.0-alpha.1055
+
 ## 0.2.0-alpha.1054
 
 ### Patch Changes

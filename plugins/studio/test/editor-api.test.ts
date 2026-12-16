@@ -805,6 +805,13 @@ describe("studio editor api", () => {
     const attempts: Array<[WebRouteDefinition, Request]> = [
       [findRoute(plugin, "/studio/api/types"), apiRequest("/studio/api/types")],
       [
+        findRoute(plugin, "/studio/api/push", "POST"),
+        apiRequest("/studio/api/push", {
+          method: "POST",
+          body: { action: "disable" },
+        }),
+      ],
+      [
         findRoute(plugin, "/studio/api/schema"),
         apiRequest("/studio/api/schema?type=post"),
       ],

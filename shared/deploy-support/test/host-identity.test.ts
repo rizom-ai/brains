@@ -82,6 +82,57 @@ describe("deployment host identity", () => {
       expect(called).toBe(false);
     }
   });
+  it("requires the exact private record, with no fallback to public or malformed pins", async () => {
+    const nonce = "ae".repeat(32);
+    const secret = JSON.stringify({ nonce, binding: pin });
+    const commit = (text: string): { sha256: string } => ({
+      sha256: createHash("sha256").update(text).digest("hex"),
+    });
+    const invalid = [
+      "{private-marker",
+      JSON.stringify({ binding: pin }),
+      JSON.stringify({ nonce, binding: { ...pin, state: "revoked" } }),
+      JSON.stringify({ nonce, binding: { ...pin, project: "other" } }),
+    ];
+    for (const options of [
+      await fixture(commit(secret)),
+      { ...(await fixture(pin)), privateEnrollment: secret },
+      { ...(await fixture(commit(secret))), privateEnrollment: secret + " " },
+      {
+        ...(await fixture({ ...commit(secret), ...pin })),
+        privateEnrollment: secret,
+      },
+      ...(await Promise.all(
+        invalid.map(async (text) => ({
+          ...(await fixture(commit(text))),
+          privateEnrollment: text,
+        })),
+      )),
+    ]) {
+      let requests = 0;
+      const error: unknown = await prepareDeployHost({
+        ...options,
+        fetchImpl: async (): Promise<Response> => {
+          requests++;
+          return Response.json({ servers: [server] });
+        },
+      }).catch((reason: unknown) => reason);
+      expect(error).toBeInstanceOf(Error);
+      expect(String(error)).not.toContain("private-marker");
+      expect(requests).toBe(0);
+    }
+    const options = await fixture(commit(secret));
+    await writeFile(
+      join(options.rootDir, "deploy/ssh-host-key.sha256"),
+      "SHA256:other\n",
+    );
+    const conflict: unknown = await prepareDeployHost({
+      ...options,
+      privateEnrollment: secret,
+    }).catch((reason: unknown) => reason);
+    expect(conflict).toBeInstanceOf(Error);
+    expect(String(conflict)).toContain("fingerprint");
+  });
   it("keeps a standalone fingerprint authoritative over an enrollment or overlap", async () => {
     const fingerprint = createHash("sha256")
       .update(Buffer.from(key.slice(12), "base64"))
@@ -160,51 +211,70 @@ describe("deployment host identity", () => {
       expect(hosts).toContain(key);
     }
   });
-  it("refuses a stale checkout on the next connection, even with a cached main ref", async () => {
-    const options = await fixture(pin);
-    const cwd = options.rootDir;
-    const git = (...args: string[]): void => {
-      const result = Bun.spawnSync(
-        [
-          "git",
-          "-c",
-          "user.name=Fixture",
-          "-c",
-          "user.email=test@example.org",
-          "-c",
-          "commit.gpgSign=false",
-          "-c",
-          "core.hooksPath=/dev/null",
-          ...args,
-        ],
-        { cwd },
+  it.each(["plain", "private"])(
+    "refuses stale %s trust on the next connection even with a cached main ref",
+    async (mode) => {
+      const privateEnrollment = JSON.stringify({
+        nonce: "4e".repeat(32),
+        binding: pin,
+      });
+      const options = await fixture(
+        mode === "private"
+          ? {
+              sha256: createHash("sha256")
+                .update(privateEnrollment)
+                .digest("hex"),
+            }
+          : pin,
       );
-      expect(result.exitCode).toBe(0);
-    };
-    // Local-only origin. The fake transport records whether the guard admitted a connection.
-    git("init", "-b", "main");
-    git("add", "deploy");
-    git("commit", "-m", "enrolled");
-    git("remote", "add", "origin", cwd);
-    await writeFile(join(cwd, "nc"), "#!/bin/sh\necho connected\n", {
-      mode: 0o700,
-    });
-    await prepareDeployHost(options);
-    const connect = (): string =>
-      Bun.spawnSync(["bash", join(cwd, "connect")], {
-        cwd,
-        env: { PATH: `${cwd}:${process.env["PATH"]}` },
-      })
-        .stdout.toString()
-        .trim();
-    expect(connect()).toBe("connected");
-    await writeFile(
-      join(cwd, "deploy/hosts/rover-sample.json"),
-      JSON.stringify({ ...pin, state: "revoked" }),
-    );
-    git("commit", "-am", "revoke");
-    expect(connect()).toBe("");
-    git("remote", "set-url", "origin", join(cwd, "absent"));
-    expect(connect()).toBe("");
-  });
+      if (mode === "private") options.privateEnrollment = privateEnrollment;
+      const cwd = options.rootDir;
+      const git = (...args: string[]): void => {
+        const result = Bun.spawnSync(
+          [
+            "git",
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=test@example.org",
+            "-c",
+            "commit.gpgSign=false",
+            "-c",
+            "core.hooksPath=/dev/null",
+            ...args,
+          ],
+          { cwd },
+        );
+        expect(result.exitCode).toBe(0);
+      };
+      // Local-only origin. The fake transport records whether the guard admitted a connection.
+      git("init", "-b", "main");
+      git("add", "deploy");
+      git("commit", "-m", "enrolled");
+      git("remote", "add", "origin", cwd);
+      await writeFile(join(cwd, "nc"), "#!/bin/sh\necho connected\n", {
+        mode: 0o700,
+      });
+      await prepareDeployHost(options);
+      const guard = await readFile(join(cwd, "connect"), "utf8");
+      expect(guard).not.toContain(privateEnrollment);
+      expect(guard).not.toContain(pin.key);
+      const connect = (): string =>
+        Bun.spawnSync(["bash", join(cwd, "connect")], {
+          cwd,
+          env: { PATH: `${cwd}:${process.env["PATH"]}` },
+        })
+          .stdout.toString()
+          .trim();
+      expect(connect()).toBe("connected");
+      await writeFile(
+        join(cwd, "deploy/hosts/rover-sample.json"),
+        JSON.stringify({ ...pin, state: "revoked" }),
+      );
+      git("commit", "-am", "revoke");
+      expect(connect()).toBe("");
+      git("remote", "set-url", "origin", join(cwd, "absent"));
+      expect(connect()).toBe("");
+    },
+  );
 });

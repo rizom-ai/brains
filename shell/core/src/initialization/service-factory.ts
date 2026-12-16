@@ -27,7 +27,8 @@ import {
 import { ProfileKindRegistry } from "@brains/identity-service";
 import type { ResettableAmbientScope } from "@brains/job-queue";
 import { MCPService } from "@brains/mcp-service";
-import { MessageBus } from "@brains/messaging-service";
+import { broadcastChannel, MessageBus } from "@brains/messaging-service";
+import { inboxChangedChannel } from "@brains/contracts";
 import {
   AccountSettingsRegistry,
   AttachmentRegistry,
@@ -245,6 +246,14 @@ export function createShellServices(options: {
       jobQueue: jobQueueService,
       logger,
       delivery: createRecurringCheckDelivery(messageBus),
+      onInboxAlert: (): void => {
+        void broadcastChannel(
+          messageBus,
+          inboxChangedChannel,
+          { sourceId: "recurring-checks" },
+          "shell.recurring-checks",
+        ).catch(() => logger.warn("Recurring check Inbox signal unavailable"));
+      },
     });
   lifecycle.addSyncFinalizer(() => recurringCheckService.abandon());
   inboxRegistry.registerSource(

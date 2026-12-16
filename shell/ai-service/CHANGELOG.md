@@ -1,5 +1,66 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1058
+
+### Patch Changes
+
+- Updated dependencies [[`1bbfe78`](https://github.com/rizom-ai/brains/commit/1bbfe7852ee4d3d3b847453387a2695fdaf594bf)]:
+  - @brains/contracts@0.2.0-alpha.1058
+  - @brains/conversation-service@0.2.0-alpha.1058
+  - @brains/entity-service@0.2.0-alpha.1058
+  - @brains/identity-service@0.2.0-alpha.1058
+  - @brains/mcp-service@0.2.0-alpha.1058
+  - @brains/messaging-service@0.2.0-alpha.1058
+  - @brains/templates@0.2.0-alpha.1058
+  - @brains/document@0.2.0-alpha.1058
+  - @brains/utils@0.2.0-alpha.1058
+
+## 0.2.0-alpha.1057
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1057
+  - @brains/document@0.2.0-alpha.1057
+  - @brains/utils@0.2.0-alpha.1057
+  - @brains/conversation-service@0.2.0-alpha.1057
+  - @brains/entity-service@0.2.0-alpha.1057
+  - @brains/identity-service@0.2.0-alpha.1057
+  - @brains/mcp-service@0.2.0-alpha.1057
+  - @brains/messaging-service@0.2.0-alpha.1057
+  - @brains/templates@0.2.0-alpha.1057
+
+## 0.2.0-alpha.1056
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1056
+  - @brains/document@0.2.0-alpha.1056
+  - @brains/utils@0.2.0-alpha.1056
+  - @brains/conversation-service@0.2.0-alpha.1056
+  - @brains/entity-service@0.2.0-alpha.1056
+  - @brains/identity-service@0.2.0-alpha.1056
+  - @brains/mcp-service@0.2.0-alpha.1056
+  - @brains/messaging-service@0.2.0-alpha.1056
+  - @brains/templates@0.2.0-alpha.1056
+
+## 0.2.0-alpha.1055
+
+### Patch Changes
+
+- [`0037849`](https://github.com/rizom-ai/brains/commit/00378494c46a5f92b2f878a20e65a186cde43b50) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The agent now refuses unauthorized public write requests without searching for related records first. Public searches and explicitly available public actions remain available.
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1055
+  - @brains/document@0.2.0-alpha.1055
+  - @brains/utils@0.2.0-alpha.1055
+  - @brains/conversation-service@0.2.0-alpha.1055
+  - @brains/entity-service@0.2.0-alpha.1055
+  - @brains/identity-service@0.2.0-alpha.1055
+  - @brains/mcp-service@0.2.0-alpha.1055
+  - @brains/messaging-service@0.2.0-alpha.1055
+  - @brains/templates@0.2.0-alpha.1055
+
 ## 0.2.0-alpha.1054
 
 ### Patch Changes

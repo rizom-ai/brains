@@ -50,6 +50,7 @@ const MAIL_FACETS: InboxFacetDefinition[] = [
 
 export class MailTriageInboxSource implements InboxSource {
   readonly sourceId: string = "mail-items";
+  readonly watchedEntityType: string = "mail-item";
   readonly displayName: string = "Email Triage";
   readonly facets: InboxFacetDefinition[] = MAIL_FACETS;
 

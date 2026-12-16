@@ -11,6 +11,7 @@ export function prepareDeployHost(options: {
   instanceName: string;
   project: string;
   token: string;
+  privateEnrollment?: string;
   fetchImpl?: (url: string, init: RequestInit) => Promise<Response>;
 }): Promise<{ serverId: number; serverIp: string; configPath: string }>;
 
