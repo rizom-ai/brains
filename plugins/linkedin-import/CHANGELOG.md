@@ -1,5 +1,15 @@
 # @brains/linkedin-import
 
+## 0.2.0-alpha.1064
+
+### Patch Changes
+
+- Updated dependencies [[`fe26752`](https://github.com/rizom-ai/brains/commit/fe267520aa91cd58c9c52c692aed36bd878e714b)]:
+  - @brains/utils@0.2.0-alpha.1064
+  - @brains/sdk@0.2.0-alpha.1064
+  - @brains/contracts@0.2.0-alpha.1064
+  - @brains/linkedin-oauth@0.2.0-alpha.1064
+
 ## 0.2.0-alpha.1063
 
 ### Patch Changes

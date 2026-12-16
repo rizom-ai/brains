@@ -1,5 +1,17 @@
 # @brains/auth-service
 
+## 0.2.0-alpha.1064
+
+### Patch Changes
+
+- [#1545](https://github.com/rizom-ai/brains/pull/1545) [`510f89f`](https://github.com/rizom-ai/brains/commit/510f89f7c9552d7a6eaba7ea08d30d777d717a25) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The sign-in and passkey setup pages now encode the values they embed, and the path a brain returns you to after signing in or out is always a path on that brain; anything else falls back to the home page. Auth pages are also served with `X-Content-Type-Options: nosniff`.
+- Updated dependencies [[`fe26752`](https://github.com/rizom-ai/brains/commit/fe267520aa91cd58c9c52c692aed36bd878e714b)]:
+  - @brains/utils@0.2.0-alpha.1064
+  - @brains/contracts@0.2.0-alpha.1064
+  - @brains/db@0.2.0-alpha.1064
+  - @brains/plugins@0.2.0-alpha.1064
+  - @brains/notifications@0.2.0-alpha.1064
+
 ## 0.2.0-alpha.1063
 
 ### Patch Changes
