@@ -37,6 +37,48 @@ function attachSourcesArtifact(
   return record?.task.artifacts?.at(-1);
 }
 
+const PUBLIC_FAILURE_MESSAGE = "This brain could not answer the request.";
+
+/**
+ * What a caller is told of a failed turn: the cause for a caller this brain
+ * trusts, and never for a public one, since a provider's error text is the
+ * brain's own business.
+ */
+function failureText(
+  callerPermissionLevel: UserPermissionLevel,
+  cause: string,
+): string {
+  return callerPermissionLevel === "public"
+    ? PUBLIC_FAILURE_MESSAGE
+    : `Error: ${cause}`;
+}
+
+/**
+ * End a task as its turn ended. A response that carries an error is a failed
+ * task, not an answer. Returns the sources artifact of a completed one.
+ */
+function endTask(
+  taskId: string,
+  agentResponse: AgentResponse,
+  context: Pick<JsonRpcHandlerContext, "taskManager" | "callerPermissionLevel">,
+): Artifact | undefined {
+  if (agentResponse.error !== undefined) {
+    context.taskManager.updateState(
+      taskId,
+      "failed",
+      failureText(context.callerPermissionLevel, agentResponse.error),
+    );
+    return undefined;
+  }
+  const artifact = attachSourcesArtifact(
+    taskId,
+    agentResponse,
+    context.taskManager,
+  );
+  context.taskManager.updateState(taskId, "completed", agentResponse.text);
+  return artifact;
+}
+
 // -- Zod schemas for request validation --
 
 const messagePartSchema: z.ZodObject<{
@@ -294,20 +336,17 @@ function processInBackground(
         if (signal.aborted || isTaskCanceled(taskId, context.taskManager)) {
           return;
         }
-        attachSourcesArtifact(taskId, agentResponse, context.taskManager);
-        context.taskManager.updateState(
-          taskId,
-          "completed",
-          agentResponse.text,
-        );
+        endTask(taskId, agentResponse, context);
         await settlePublicCaller(context, agentResponse);
       } catch (error) {
         if (signal.aborted) return;
-        const errorMessage = getErrorMessage(error, "Unknown error");
         context.taskManager.updateState(
           taskId,
           "failed",
-          `Error: ${errorMessage}`,
+          failureText(
+            context.callerPermissionLevel,
+            getErrorMessage(error, "Unknown error"),
+          ),
         );
       }
     },
@@ -513,31 +552,24 @@ export async function handleStreamMessage(
             if (signal.aborted || isTaskCanceled(taskId, context.taskManager)) {
               return;
             }
-            const artifact = attachSourcesArtifact(
-              taskId,
-              agentResponse,
-              context.taskManager,
-            );
-            context.taskManager.updateState(
-              taskId,
-              "completed",
-              agentResponse.text,
-            );
-            const completed = context.taskManager.getTask(taskId);
-            if (completed) {
+            const artifact = endTask(taskId, agentResponse, context);
+            const ended = context.taskManager.getTask(taskId);
+            if (ended) {
               if (artifact) {
-                send(artifactEvent(completed.task, artifact));
+                send(artifactEvent(ended.task, artifact));
               }
-              send(statusEvent(completed.task, true));
+              send(statusEvent(ended.task, true));
             }
             await settlePublicCaller(context, agentResponse);
           } catch (error) {
             if (signal.aborted) return;
-            const errorMessage = getErrorMessage(error, "Unknown error");
             context.taskManager.updateState(
               taskId,
               "failed",
-              `Error: ${errorMessage}`,
+              failureText(
+                context.callerPermissionLevel,
+                getErrorMessage(error, "Unknown error"),
+              ),
             );
             const failed = context.taskManager.getTask(taskId);
             if (failed) {
