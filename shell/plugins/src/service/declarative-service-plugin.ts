@@ -63,6 +63,7 @@ import { z } from "@brains/utils/zod";
 import { emptyPluginState } from "../base/empty-state";
 import { SYSTEM_CHANNELS } from "../system-channels";
 import type {
+  Plugin,
   PluginCapabilities,
   PluginRegistrationContext,
   IShell,
@@ -94,14 +95,23 @@ import {
   createOperatorContext,
 } from "../operator/operator-context-runtime";
 import { createPreparedConfirmationStore } from "../operator/prepared-confirmation-store";
-import { createActTool, type ActionRunContext } from "./action-tool";
+import { createActTool } from "./action-tool";
+import {
+  createActionOperations,
+  type ActionRunContext,
+} from "./action-operation";
 import type { OperatorCaller } from "../operator/operator-context-contract";
 import {
   getReadLoader,
   type AnyReadDefinition,
   type BoundRead,
 } from "../operator/read-definition-contract";
-import { meetsPermission } from "../operator/contract-assertions";
+import { createReadOperation } from "./read-operation";
+import type {
+  ActionOperation,
+  OperationCall,
+  ReadOperation,
+} from "../contracts/operation";
 import type {
   AnyStudioWorkspaceDefinition,
   AnyDashboardWidgetDefinition,
@@ -318,6 +328,18 @@ function runtimeJobHandler(
   };
 }
 
+export type BoundServiceOperation = { readonly pluginId: string } & (
+  | { readonly kind: "read"; readonly operation: ReadOperation }
+  | { readonly kind: "action"; readonly operation: ActionOperation }
+);
+
+/** Access the already checked operations, never the raw bindings or MCP handlers. */
+export function serviceOperationsOf(plugin: Plugin): BoundServiceOperation[] {
+  return plugin instanceof DeclarativeServicePlugin
+    ? plugin.boundOperations()
+    : [];
+}
+
 class DeclarativeServicePlugin<
   TConfigSchema extends z.ZodType<object, object>,
   TState extends object,
@@ -391,6 +413,8 @@ class DeclarativeServicePlugin<
   >[] = [];
   private scopedShell: IShell | undefined;
   private state: TState | undefined;
+  private reads: ReadOperation[] = [];
+  private actions: ActionOperation[] = [];
   private tools: Tool[] | undefined;
   private resources: Resource[] | undefined;
 
@@ -443,6 +467,14 @@ class DeclarativeServicePlugin<
     this.context = context;
     this.setupMessageHandlers(context);
     await this.onRegister();
+    try {
+      this.bindOperations();
+    } catch (error) {
+      throw new Error(
+        `Service "${this.publicId}" package "${this.packageName}" could not bind operations: ${getErrorMessage(error)}`,
+        { cause: error },
+      );
+    }
     return this.getCapabilities();
   }
 
@@ -697,6 +729,81 @@ class DeclarativeServicePlugin<
     }
   }
 
+  public boundOperations(): BoundServiceOperation[] {
+    if (
+      !this.context ||
+      this.operatorAbortController.signal.aborted ||
+      this.context.executionOnly
+    )
+      return [];
+    const pluginId = this.publicId;
+    return [
+      ...this.reads.map((operation): BoundServiceOperation => ({
+        pluginId,
+        kind: "read",
+        operation,
+      })),
+      ...this.actions.map((operation): BoundServiceOperation => ({
+        pluginId,
+        kind: "action",
+        operation,
+      })),
+    ];
+  }
+
+  /** Bind once per registration, before any transport builds its catalogue. */
+  private bindOperations(): void {
+    const bindings =
+      this.definition.operations?.(
+        this.withRuntime({
+          config: this.config,
+          state: this.requireState(),
+          accountSettings: this.definition.accountSettings,
+        }),
+      ) ?? [];
+    this.actions = createActionOperations(
+      bindings.filter((binding) => binding.kind === "rizom-action-binding"),
+      {
+        publicId: this.publicId,
+        confirmations: this.actionConfirmations,
+        shutdownSignal: this.operatorAbortController.signal,
+        contextFor: (call, signal) => this.actionContext(call, signal),
+        entryOf: (call, entityType, id) =>
+          this.getContext().entityService.getEntity({
+            entityType,
+            id,
+            visibilityScope: callerVisibilityScope(operationCaller(call)),
+          }),
+        runAs: (call, work) =>
+          this.toolContext.run(call, () =>
+            this.calls.run(this.toolCall(call), work),
+          ),
+        logger: this.logger,
+      },
+    );
+    this.reads = bindings
+      .filter((binding) => binding.kind === "rizom-read-binding")
+      .map((binding) => this.bindRead(binding));
+    if (this.getContext().executionOnly) return;
+    const registry = this.requireShell().getAgentCapabilityRegistry();
+    const pluginId = this.publicId;
+    for (const operation of this.actions) {
+      const route = operation.agentRoute;
+      if (route)
+        registry.register({ kind: "action", pluginId, operation, route });
+    }
+    for (const operation of this.reads) {
+      const route = operation.agentRoute;
+      if (!route) continue;
+      registry.register({ kind: "read", pluginId, operation, route });
+      if (route.tool === "system_analytics") {
+        this.requireShell()
+          .getAnalyticsRegistry()
+          .register({ type: route.member, operation });
+      }
+    }
+  }
+
   protected override async getTools(): Promise<Tool[]> {
     if (this.tools) return this.tools;
     const state = this.requireState();
@@ -722,41 +829,19 @@ class DeclarativeServicePlugin<
         this.withRuntime({ config: this.config, state }),
       ) ?? []
     ).map((tool) => this.toolAsWritten(tool));
-    const operations =
-      this.definition.operations?.(
-        this.withRuntime({
-          config: this.config,
-          state,
-          accountSettings: this.definition.accountSettings,
-        }),
-      ) ?? [];
-    const reads = operations
-      .filter((binding) => binding.kind === "rizom-read-binding")
-      .map((binding) => this.readTool(binding));
-    const actTool = createActTool({
-      publicId: this.publicId,
-      bindings: operations.filter(
-        (binding) => binding.kind === "rizom-action-binding",
-      ),
-      confirmations: this.actionConfirmations,
-      shutdownSignal: this.operatorAbortController.signal,
-      contextFor: (toolContext, signal) =>
-        this.actionContext(toolContext, signal),
-      entryOf: (toolContext, entityType, id) =>
-        this.getContext().entityService.getEntity({
-          entityType,
-          id,
-          visibilityScope: callerVisibilityScope(readCaller(toolContext)),
-        }),
-      runAs: (toolContext, work) =>
-        this.toolContext.run(toolContext, () =>
-          this.calls.run(this.toolCall(toolContext), work),
-        ),
-      logger: this.logger,
-    });
-    if (actTool) reads.push(actTool);
+    const tools = [
+      ...declared,
+      ...asWritten,
+      ...this.reads.map((operation) => this.readTool(operation)),
+    ];
+    const actTool = createActTool(
+      `${this.publicId}_act`,
+      this.actions,
+      this.actions.filter((operation) => !operation.agentRoute),
+    );
+    if (actTool) tools.push(actTool);
     const names = new Set<string>();
-    for (const { name } of [...declared, ...asWritten, ...reads]) {
+    for (const { name } of tools) {
       if (names.has(name)) {
         throw new Error(
           `Service "${this.publicId}" defines tool "${name}" more than once`,
@@ -764,7 +849,7 @@ class DeclarativeServicePlugin<
       }
       names.add(name);
     }
-    this.tools = [...declared, ...asWritten, ...reads];
+    this.tools = tools;
     return this.tools;
   }
 
@@ -808,6 +893,8 @@ class DeclarativeServicePlugin<
     this.workspaceUrls.clear();
     this.returnTargets.splice(0);
     this.tools = undefined;
+    this.reads = [];
+    this.actions = [];
     this.resources = undefined;
     this.routes = [];
     for (const job of this.registeredJobs) {
@@ -2043,7 +2130,7 @@ class DeclarativeServicePlugin<
 
   /** The caller's operator context for an action, its writes ended by `signal`. */
   private async actionContext(
-    toolContext: ToolContext,
+    call: OperationCall,
     signal: AbortSignal,
   ): Promise<
     ActionRunContext<
@@ -2059,7 +2146,7 @@ class DeclarativeServicePlugin<
       ...(this.accountSettingsRegistration
         ? { accountSettingsRegistration: this.accountSettingsRegistration }
         : {}),
-      provider: { caller: readCaller(toolContext), signal },
+      provider: { caller: operationCaller(call), signal },
       context: this.getContext(),
       entities: this.entityAccess(),
       accountSettings: this.accountSettingsWriter(),
@@ -2071,92 +2158,59 @@ class DeclarativeServicePlugin<
     };
   }
 
-  /** A read the package declares, as the agent's tool, run as its caller. */
-  private readTool(
+  private bindRead(
     binding: BoundRead<
       AnyReadDefinition,
       z.output<TConfigSchema>,
       TState,
       TAccountSettings
     >,
-  ): Tool {
-    const definition = binding.definition;
+  ): ReadOperation {
     const load = getReadLoader(binding);
-    const name = `${this.publicId}_${definition.name}`;
+    return createReadOperation(binding, {
+      publicId: this.publicId,
+      shutdown: this.operatorAbortController.signal,
+      logger: this.logger,
+      load: (input, toolContext, signal) =>
+        this.toolContext.run(toolContext, () =>
+          this.calls.run(this.toolCall(toolContext), async () => {
+            const base = await createOperatorContext({
+              config: this.config,
+              state: this.requireState(),
+              ...(this.accountSettingsRegistration
+                ? {
+                    accountSettingsRegistration:
+                      this.accountSettingsRegistration,
+                  }
+                : {}),
+              provider: { caller: operationCaller(toolContext), signal },
+              context: this.getContext(),
+              entities: this.entityAccess(),
+              accountSettings: this.accountSettingsWriter(),
+            });
+            signal.throwIfAborted();
+            return load({ ...base, input });
+          }),
+        ),
+    });
+  }
+
+  /** A contribution still has its own direct MCP tool, not a second agent route. */
+  private readTool(operation: ReadOperation): Tool {
+    const { definition } = operation;
     return {
-      name,
+      name: `${this.publicId}_${definition.name}`,
       description: definition.description,
       inputSchema: definition.input.shape,
       outputSchema: definition.output,
       visibility: definition.permission,
       sideEffects: "none",
-      handler: async (rawInput, toolContext): Promise<ToolResponse> => {
-        // A read ends with its request or with the plugin: either way it
-        // answers with no data, even when its loader ignored the signal.
-        const signal = AbortSignal.any(
-          [toolContext.signal, this.operatorAbortController.signal].filter(
-            (entry): entry is AbortSignal => entry !== undefined,
-          ),
-        );
-        const throwIfCancelled = (): void => {
-          if (signal.aborted) throw new SdkError("cancelled");
-        };
-        let stage: SdkErrorCode = "invalid_input";
+      ...(operation.agentRoute && { agentTool: false }),
+      handler: async (input, context): Promise<ToolResponse> => {
         try {
-          throwIfCancelled();
-          // Being offered a tool is not leave to run it: the caller is
-          // checked when the read is called.
-          const granted = toolContext.userPermissionLevel ?? "public";
-          if (!meetsPermission(granted, definition.permission)) {
-            throw new SdkError("permission_denied", {
-              publicMessage: `${name} needs ${definition.permission} permission`,
-            });
-          }
-          const parsedInput = definition.input.safeParse(rawInput);
-          if (!parsedInput.success) {
-            throw new SdkError("invalid_input", {
-              cause: parsedInput.error,
-              publicMessage: formatZodIssues(parsedInput.error, {
-                maxLength: SDK_ERROR_MESSAGE_MAX_LENGTH,
-              }),
-            });
-          }
-          stage = "handler_failed";
-          const output = await this.toolContext.run(toolContext, () =>
-            this.calls.run(this.toolCall(toolContext), async () => {
-              const base = await createOperatorContext({
-                config: this.config,
-                state: this.requireState(),
-                ...(this.accountSettingsRegistration
-                  ? {
-                      accountSettingsRegistration:
-                        this.accountSettingsRegistration,
-                    }
-                  : {}),
-                provider: { caller: readCaller(toolContext), signal },
-                context: this.getContext(),
-                entities: this.entityAccess(),
-                accountSettings: this.accountSettingsWriter(),
-              });
-              throwIfCancelled();
-              return load({ ...base, input: parsedInput.data });
-            }),
-          );
-          throwIfCancelled();
-          stage = "invalid_response";
-          return { success: true, data: definition.output.parse(output) };
+          return { success: true, data: await operation.run(input, context) };
         } catch (error) {
-          const failure = toSdkError(
-            signal.aborted
-              ? new SdkError("cancelled", { cause: error })
-              : error,
-            stage,
-          ).toJSON();
-          this.logger.debug("Declared read failed", {
-            tool: name,
-            code: failure.code,
-            error: getErrorMessage(error),
-          });
+          const failure = toSdkError(error).toJSON();
           return { success: false, error: failure.message, code: failure.code };
         }
       },
@@ -2165,22 +2219,19 @@ class DeclarativeServicePlugin<
 }
 
 /**
- * Who a read runs as: the tool's caller, a person by their account and a
+ * Who an operation runs as: a person by their account and a
  * caller with none, such as a chat speaker, by the key the brain knows them by.
  */
-function readCaller(toolContext: ToolContext): OperatorCaller {
-  const { actor, conversationId, channelId, channelName, interfaceType } =
-    toolContext;
+function operationCaller(call: OperationCall): OperatorCaller {
+  const { actor, conversationId, channelId, channelName, interfaceType } = call;
   return Object.freeze({
     actor: Object.freeze({
       id: actor.kind === "user" ? actor.userId : actorRefKey(actor),
-      ...(toolContext.displayName
-        ? { displayName: toolContext.displayName }
-        : {}),
+      ...(call.displayName ? { displayName: call.displayName } : {}),
     }),
     ref: actor,
-    permission: toolContext.userPermissionLevel ?? "public",
-    isAnchor: toolContext.isAnchor ?? false,
+    permission: call.userPermissionLevel ?? "public",
+    isAnchor: call.isAnchor ?? false,
     ...(conversationId && channelId
       ? {
           conversation: Object.freeze({

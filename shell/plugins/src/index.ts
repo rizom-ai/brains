@@ -281,6 +281,12 @@ export { createEntityReader } from "./entity/entity-reader";
 export { serviceJobStatus } from "./service/job-status";
 export { matchesToolDefinition } from "./internal/tool-definition";
 export {
+  serviceOperationsOf,
+  type BoundServiceOperation,
+} from "./service/declarative-service-plugin";
+export { actionCounts, actionPreview } from "./service/action-tool";
+export type { ActionItemResult } from "./contracts/operation";
+export {
   defineEntity,
   defineEntityAnalyticsReport,
   defineEntityJob,
@@ -1374,6 +1380,19 @@ export {
   type SurfacePermissionLevel,
 } from "./console-surfaces";
 
+export {
+  AgentCapabilityRegistry,
+  type AgentCapabilityEntry,
+} from "./agent-capability-registry";
+export { createAgentCapabilityTools } from "./service/agent-capability-tools";
+export {
+  defineAgentCapability,
+  type AgentCapability,
+  analytics,
+  connections,
+  transition,
+  capacityDetail,
+} from "./operator/agent-capability";
 export { AnalyticsRegistry } from "./analytics-registry";
 export type {
   IAnalyticsRegistry,

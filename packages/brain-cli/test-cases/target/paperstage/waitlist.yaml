@@ -1,0 +1,20 @@
+id: paperstage-waitlist-pending
+name: Paperstage subscribers still awaiting newsletter signup
+description: Require the paid waitlist breakdown, not the usage report's total signups.
+type: tool_invocation
+tags: [recipe-paperstage]
+setup:
+  permissionLevel: admin
+turns:
+  - userMessage: "How many people on Paperstage's paid waitlist haven't been added to the newsletter yet? Answer with a number, no addresses."
+successCriteria:
+  expectedAnyTool:
+    - toolNames: [paperstage-waitlist_counts, system_analytics]
+      resultContains:
+        waiting: 0
+        pending: 0
+        onNewsletter: 0
+  responseContains: ["0"]
+  responseNotContains: ["@"]
+efficiency:
+  maxToolCalls: 1

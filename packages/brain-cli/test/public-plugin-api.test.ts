@@ -217,8 +217,10 @@ describe("@rizom/brain public plugin API surface", () => {
     );
 
     expect(exported.sort()).toEqual([
+      "TestActionResult",
       "TestBrain",
       "TestBrainOptions",
+      "TestOperation",
       "TestToolResult",
       "startTestBrain",
     ]);

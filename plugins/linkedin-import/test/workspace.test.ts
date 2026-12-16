@@ -13,6 +13,7 @@ import {
   internalFullScope,
   type AccountSettingsBackend,
   type AccountSettingsStorageIdentity,
+  createAgentCapabilityTools,
   type PluginCapabilities,
   type AuthBackend,
   type StoredAccountSettings,
@@ -285,6 +286,7 @@ async function fixture(
   for (const plugin of plugins)
     tools.push(...(await harness.installPlugin(plugin)).tools);
   for (const plugin of plugins) await plugin.finalizeRegistration?.();
+  tools.push(...createAgentCapabilityTools(shell.getAgentCapabilityRegistry()));
   if (options.token) {
     const registry = shell.getAccountSettingsRegistry();
     const registration = registry
@@ -757,10 +759,17 @@ describe("the agent's LinkedIn import tools", () => {
       token: { accessToken: "member-token", expiresAt: future },
     });
 
-    expect(await state.tool("linkedin-import_status", {})).toMatchObject({
+    const status = await state.tool("linkedin-import_status", {});
+    expect(status).toMatchObject({
       success: true,
-      data: { status: "ready" },
+      data: { status: "ready", fields: expect.any(Array) },
     });
+    const request = { connection: "linkedin-import" };
+    expect(await state.tool("system_connections", request)).toEqual(status);
+    expect(JSON.stringify(status)).not.toContain("member-token");
+    expect(
+      await state.tool("system_connections", request, false),
+    ).toMatchObject({ code: "permission_denied" });
     expect(
       await state.tool("linkedin-import_act", {
         action: "import-profile",

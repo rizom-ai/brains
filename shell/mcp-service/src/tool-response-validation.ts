@@ -114,15 +114,23 @@ export function wrapToolWithResponseValidation(
   tool: Tool,
   logger: Logger,
 ): Tool {
-  return {
-    ...tool,
-    handler: async (input, context): Promise<ToolResponse> => {
-      const raw = await tool.handler(input, context);
-      return normalizeToolResponse(raw, {
+  const checked =
+    (handler: Tool["handler"]): Tool["handler"] =>
+    async (input, context): Promise<ToolResponse> =>
+      normalizeToolResponse(await handler(input, context), {
         pluginId,
         toolName: tool.name,
         logger,
       });
-    },
+  const { agentVariant } = tool;
+  return {
+    ...tool,
+    handler: checked(tool.handler),
+    ...(agentVariant && {
+      agentVariant: (level): ReturnType<typeof agentVariant> => {
+        const view = agentVariant(level);
+        return view && { ...view, handler: checked(view.handler) };
+      },
+    }),
   };
 }

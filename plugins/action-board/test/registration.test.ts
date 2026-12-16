@@ -26,8 +26,7 @@ async function installed(
 
 /**
  * What the action board registers, pinned as the action-board plugin class
- * registered it. Chat reads the Board with action-board_list and adds and
- * moves cards with action-board_act, which its instructions name. The Inbox
+ * registered it. Chat moves cards through the shared lifecycle. The Inbox
  * shows blocked cards and offers to track an item as one, and Studio shows
  * the Board once the brain is ready.
  */
@@ -46,8 +45,13 @@ describe("the action board's registered surface", () => {
     const [instructions] = capabilities.map(
       ({ instructions: text }) => text ?? "",
     );
-    expect(instructions).toContain("action-board_list");
-    expect(instructions).toContain("action-board_act");
+    expect(instructions).toContain("separate calls");
+    expect(instructions).not.toMatch(/action-board_|system_transition/);
+    expect(
+      shell
+        .getAgentCapabilityRegistry()
+        .members("system_transition", "trusted"),
+    ).toHaveLength(5);
     expect(instructions).not.toContain("workspace_");
     for (const plugin of plugins) {
       expect(plugin.getWebRoutes?.() ?? []).toEqual([]);

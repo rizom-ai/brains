@@ -147,7 +147,7 @@ type BuildAction<TName extends string> = ActionDefinition<
 >;
 
 const BUILD_ROUTING =
-  "Run it whenever the user asks to build, rebuild or publish the site; every repeated request, such as 'build it again', needs a fresh run. Never say a build was started unless this turn ran it.";
+  "Run it whenever the user asks to build, rebuild or publish the site; every repeated request, such as 'build it again', needs a fresh run. Never say a build was started unless this turn ran it. On success report only that the build was requested. It runs in the background; accepted does not mean built or published.";
 
 export const buildPreview: BuildAction<"build-preview"> = defineAction({
   name: "build-preview",

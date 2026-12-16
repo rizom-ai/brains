@@ -32,7 +32,7 @@ export function packageApi(args: readonly string[]): CommandResult {
       success: true,
       message: [
         "Usage: brain package api <symbol, entry point or phrase>",
-        "Examples: brain package api defineTool | brain package api @rizom/site | brain package api durable jobs",
+        "Examples: brain package api defineRead | brain package api capabilities | brain package api @rizom/site | brain package api durable jobs",
         "",
         ...Array.from(
           entries,
@@ -43,6 +43,35 @@ export function packageApi(args: readonly string[]): CommandResult {
   }
   const entry = entries.get(query);
   if (entry) return { success: true, message: `${query}\n\n${entry.text}` };
+  // Keep the offline guide and per-helper lookups on the same checked reference.
+  const services = "@rizom/brain/services";
+  const guide = entries
+    .get(services)
+    ?.text.split("### Agent capabilities\n")[1]
+    ?.split("\n### ")[0]
+    ?.trim();
+  if (guide) {
+    if (query === "capabilities" || query === "agent capabilities") {
+      return {
+        success: true,
+        message: `${services} — Agent capabilities\n\n${guide}`,
+      };
+    }
+    const routes = guide.split("\n").filter((line) => {
+      const [, helper, tool] = /^- `([\w.]+)\(.*? → `(\w+)`/.exec(line) ?? [];
+      return (
+        helper &&
+        [helper, helper.split(".")[0], tool].some(
+          (name) => name?.toLowerCase() === query,
+        )
+      );
+    });
+    if (routes.length)
+      return {
+        success: true,
+        message: `${services}: ${routes.map((line) => line.slice(2)).join("\n")}`,
+      };
+  }
   const imports: string[] = [];
   const excerpts: string[] = [];
   for (const [name, { names, text }] of entries) {

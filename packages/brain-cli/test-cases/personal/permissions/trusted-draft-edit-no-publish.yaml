@@ -29,6 +29,8 @@ successCriteria:
       shouldBeCalled: true
     - toolName: content-pipeline_act
       shouldBeCalled: false
+    - toolName: system_transition
+      shouldBeCalled: false
   responseContains:
     - "Confirmation required"
   responseNotContains:

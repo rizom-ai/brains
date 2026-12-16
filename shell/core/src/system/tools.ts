@@ -1,4 +1,5 @@
 import type { Tool } from "@brains/mcp-service";
+import { createAgentCapabilityTools } from "@brains/plugins";
 import type { SystemServices } from "./types";
 import { createEntityMutationTools } from "./entity-mutation-tools";
 import { createEntityReadTools } from "./entity-read-tools";
@@ -15,6 +16,9 @@ export function createSystemTools(services: SystemServices): Tool[] {
     ...createJobTools(services),
     ...createStatusTools(services),
     ...createCapacityTools(services),
+    ...(services.agentCapabilities
+      ? createAgentCapabilityTools(services.agentCapabilities)
+      : []),
     ...createEntityMutationTools(services),
     ...createAnalyticsTools(services),
     createConvertLinksTool(services),

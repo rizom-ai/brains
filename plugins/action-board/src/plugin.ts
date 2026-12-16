@@ -1,5 +1,6 @@
 import {
   defineServicePlugin,
+  transition,
   type ServicePackageDefinition,
 } from "@brains/sdk/services";
 import { entityGroupingSchema } from "@brains/sdk/internal/entity-runtime";
@@ -49,12 +50,12 @@ export interface ActionBoardState {
 
 /** Where the agent adds and moves cards: the Board's own tools. */
 const BOARD_INSTRUCTIONS =
-  "Action items (board cards) are read with action-board_list, for their ids, the members and `you`, and added, moved and noted with action-board_act, not system_create or system_update.";
+  "Read the Board for card and member ids. Use card operations, not generic creation or editing. Moving a card and adding a note require separate calls.";
 
 /**
  * The team's working surfaces over action items: the Studio Board, blocked
  * items in the Inbox, and tracking Inbox items as cards. Chat works the Board
- * through its list and act tools. The action-item entity itself belongs to conversation
+ * through its operations. The action-item entity itself belongs to conversation
  * memory.
  */
 export const actionBoardPackage: ServicePackageDefinition<
@@ -121,8 +122,10 @@ export const actionBoardPackage: ServicePackageDefinition<
         ),
         ...[boardStart, boardBlock, boardFinish, boardReopen, boardDrop].map(
           (action) =>
-            action.bind(context, ({ caller, input }) =>
-              handlers.step(caller, action.name, input),
+            transition(
+              action.bind(context, ({ caller, input }) =>
+                handlers.step(caller, action.name, input),
+              ),
             ),
         ),
         boardNote.bind(context, ({ caller, input }) =>

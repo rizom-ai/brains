@@ -280,6 +280,7 @@
         "OperatorView",
         "OperatorViewBlock",
         "OperatorViewStatus",
+        "AgentCapability",
         "ReadDefinition",
         "ActionDefinition",
         "ServiceContentGeneration",
@@ -308,6 +309,11 @@
         "WorkspaceActionResultFieldDefinition",
         "WorkspaceActionResultFieldMap",
         "WorkspacePreparedConfirmation",
+        "analytics",
+        "capacityDetail",
+        "connections",
+        "defineAgentCapability",
+        "transition",
         "contentGenerationResultSchema",
         "defineAccountSettings",
         "defineStudioWorkspace",
@@ -418,8 +424,10 @@
     "@rizom/brain/testing": {
       "source": "packages/brain-cli/src/entries/testing.ts",
       "stable": [
+        "TestActionResult",
         "TestBrain",
         "TestBrainOptions",
+        "TestOperation",
         "TestToolResult",
         "startTestBrain"
       ],

@@ -1,4 +1,5 @@
 import type { AppConfig } from "@brains/app";
+import type { AgentCapabilityEntry } from "@brains/plugins";
 import { AgentService } from "@brains/ai-service";
 import type { MCPProtocolMode, Tool } from "@brains/mcp-service";
 import type { UserPermissionLevel } from "@brains/templates";
@@ -32,6 +33,7 @@ export type ProtocolToolSurface = Record<
 >;
 
 export interface ToolSurfaceReportInput {
+  contributions?: AgentCapabilityEntry[];
   internalTools: RegisteredToolView[];
   agentTools: Record<UserPermissionLevel, RegisteredToolView[]>;
   protocolTools: Record<
@@ -52,6 +54,7 @@ export interface AgentPromptSize {
 }
 
 export interface ToolSurfaceReport {
+  contributions?: AgentCapabilityEntry[];
   internalTools: ToolSurfaceEntry[];
   agentTools: PermissionToolSurface;
   agentPrompt: Record<UserPermissionLevel, AgentPromptSize>;
@@ -92,6 +95,7 @@ export async function runToolSurfaceReport(
       );
     }
     return createToolSurfaceReport({
+      contributions: shell.getAgentCapabilityRegistry().describe("admin"),
       internalTools: mcpService.listTools(),
       agentTools: byPermission((level) =>
         mcpService.listAgentToolsForPermissionLevel(level),
@@ -119,6 +123,7 @@ export function createToolSurfaceReport(
 ): ToolSurfaceReport {
   const agentTools = mapPermissionTools(input.agentTools);
   return {
+    ...(input.contributions && { contributions: input.contributions }),
     internalTools: toEntries(input.internalTools),
     agentTools,
     agentPrompt: byPermission((level) =>
@@ -138,6 +143,18 @@ export function renderToolSurfaceReport(report: ToolSurfaceReport): string {
     "",
     renderSummary(report),
     "",
+    ...(report.contributions?.length
+      ? [
+          "## Agent capability contributions (minimum permission)",
+          ...report.contributions
+            .map(
+              ({ tool, member, pluginId, operation, kind, permission }) =>
+                `- ${tool}.${member} ← ${pluginId}.${operation} (${kind}, ${permission})`,
+            )
+            .sort(),
+          "",
+        ]
+      : []),
     renderEntries("Internal registry", report.internalTools),
     renderPermissionSurface("Agent tools", report.agentTools),
     renderPermissionSurface("MCP basic tools", report.protocolTools.basic),

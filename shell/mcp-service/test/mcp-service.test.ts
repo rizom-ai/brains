@@ -883,7 +883,9 @@ describe("MCPService", () => {
     it("offers each caller the input its permission allows, and no tool when none", async () => {
       const narrowed: Tool = {
         name: "tides_act",
-        description: "Act on tides",
+        description: "Close or purge tides",
+        descriptionFor: (level) =>
+          level === "admin" ? "Close or purge tides" : "Close tides",
         inputSchema: { action: z.enum(["close", "purge"]) },
         visibility: "trusted",
         sideEffects: "writes",
@@ -909,6 +911,10 @@ describe("MCPService", () => {
       };
       expect(actionsFor("admin")).toEqual(["close", "purge"]);
       expect(actionsFor("trusted")).toEqual(["close"]);
+      expect(
+        mcpService.listAgentToolsForPermissionLevel("trusted")[0]?.tool
+          .description,
+      ).toBe("Close tides");
       expect(actionsFor("public")).toBeUndefined();
       expect(
         mcpService
@@ -930,6 +936,9 @@ describe("MCPService", () => {
           })
           .parse(tools.find((tool) => tool.name === "tides_act")?.inputSchema);
         expect(schema.properties.action.enum).toEqual(["close"]);
+        expect(
+          tools.find((tool) => tool.name === "tides_act")?.description,
+        ).toBe("Close tides");
       } finally {
         await client.close();
       }

@@ -1,6 +1,7 @@
 import type { UserPermissionLevel } from "@brains/templates";
 import type { z } from "@brains/utils/zod";
 import type { AnyEntityDefinition } from "../entity/entity-definition-contract";
+import type { OperationSignature } from "../contracts/operation";
 import { assertIdentifier } from "../package-definition";
 import type { AnyAccountSettingsDefinition } from "./account-settings-definition-contract";
 import { assertPermission, assertText } from "./contract-assertions";
@@ -26,20 +27,16 @@ import {
 
 /**
  * What a package lets its callers do, in its own terms: the brain's agent
- * runs it on a batch of items through the tool `<package id>_act`, run as
- * the caller, and a Studio page offers it through `workspaceActionOf`.
+ * runs it as the caller through `<package id>_act` or a shared capability.
+ * A Studio page offers it through `workspaceActionOf`.
  * Its `input` is one item's.
  */
 export interface ActionDefinition<
   TName extends string = string,
   TInputSchema extends ReadInputSchema = ReadInputSchema,
   TOutputSchema extends OperatorSchema = OperatorSchema,
-> {
+> extends OperationSignature<TName, TInputSchema, TOutputSchema> {
   readonly kind: "rizom-action";
-  readonly name: TName;
-  /** What the agent is told the action does to one item, and when to use it. */
-  readonly description: string;
-  readonly permission: UserPermissionLevel;
   /**
    * What confirming means. The agent confirms every batch; Studio asks as
    * declared. A `conditional` prepared confirmation lets Studio run it
@@ -54,8 +51,6 @@ export interface ActionDefinition<
    * is refused before it runs, as Studio refuses it.
    */
   readonly lifecycle?: EntityLifecycle | undefined;
-  readonly input: TInputSchema;
-  readonly output: TOutputSchema;
   bind<
     TConfig,
     TState extends object,

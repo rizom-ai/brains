@@ -347,6 +347,11 @@ Publishing to AT Protocol on `defineEntity`:
 
 Definitions and schema vocabulary:
 
+- `analytics`
+- `capacityDetail`
+- `connections`
+- `transition`
+- `defineAgentCapability`
 - `contentGenerationResultSchema`
 - `defineAccountSettings`
 - `defineBusContract`
@@ -373,6 +378,7 @@ Definitions and schema vocabulary:
 
 Types:
 
+- `AgentCapability`
 - `BusContract`
 - `BusResult`
 - `Channel`
@@ -461,7 +467,7 @@ Refusals are `SdkError`s: `permission_denied` for an unowned type or a policy th
 
 ### Failures, tools and jobs
 
-You can export the result of `defineTool()` directly, for example to call `brain.tool(greet, input)` in another module. TypeScript can name the inferred `ServiceToolDefinition` in your package's declarations without an annotation. The same applies to `defineRoute()` and `protocol()` on both the service and interface entries.
+For new domain operations, start with reads and actions. Use `defineTool()` when the tool itself needs a specific contract, such as a pre-existing write that cannot take a batch. You can export the result of `defineTool()` directly, for example to call `brain.tool(greet, input)` in another module. TypeScript can name the inferred `ServiceToolDefinition` in your package's declarations without an annotation. The same applies to `defineRoute()` and `protocol()` on both the service and interface entries.
 
 `SdkError` is a coded failure. Its `code` (`SdkErrorCode`, validated by `sdkErrorCodeSchema`) survives every supported boundary; its message is diagnostic and stays local, and only an explicit, bounded `publicMessage` is ever published. `toJSON()` returns `SdkErrorData` (`{ code, message }`, validated by `sdkErrorSchema`) with the public message alone. Check the code, not the class or the wording: a copy of the SDK bundled into another package, or an error that crossed a process, is not the same class.
 
@@ -471,9 +477,23 @@ A durable job reports a failure by its code. `jobs.status(job, id)` gives a fail
 
 ### Reads
 
-A read is what the brain's agent asks a package about its work. `defineRead({ name, description, permission, input, output })` (`ReadDefinition`) is declared at module scope, its `input` a Zod object, and bound with `bind(context, load)` in the `operations` slot. The agent is offered it as the tool `<package id>_<name>`, a list read conventionally named `list`, with the read's `description` and its input schema, and only at or above its `permission`; a caller below it who calls the tool anyway is refused `permission_denied` and `load` does not run. Two reads, or a read and a tool, with the same name are refused when the package registers.
+A read is what the brain's agent asks a package about its work. `defineRead({ name, description, permission, input, output })` (`ReadDefinition`) is declared at module scope, its `input` a Zod object, and bound with `bind(context, load)` in the `operations` slot. By default the agent is offered it as the tool `<package id>_<name>`, a list read conventionally named `list`, with the read's `description` and its input schema, and only at or above its `permission`; a caller below it who calls the tool anyway is refused `permission_denied` and `load` does not run. Two reads, or a read and a tool, with the same name are refused when the package registers.
 
 `load` acts as its caller, as an operator callback does, and reads only: it is handed `config`, `state`, `caller`, the caller's redacted `settings` and a sealed read of them, `accountSettings`, `entities` at the caller's visibility, `jobs`, `permissions`, `signal` and the parsed `input`. The runtime parses the call's input once, including its transforms, whether the agent called it directly or over MCP, and the answer once against `output`. Its `signal` ends with the caller's request or with the package's shutdown, and either way the read answers `cancelled` with no data, even when `load` ignored the signal. Its failures reach the caller in their public form, as a tool's do: input the schema refuses is `invalid_input`, an answer outside `output` is `invalid_response`, and any other error is `handler_failed` unless it is an `SdkError`.
+
+### Agent capabilities
+
+In `operations`, return a bound read or action for a dedicated route. To share an agent tool, wrap the binding once. The operation keeps its permission, validation and cancellation checks. Direct MCP and Studio keep their original contracts. Use unique member names within each tool: up to 50 lowercase letters or digits, starting with a letter, with single hyphens between words.
+
+- `analytics.report("reading-count", read.bind(context, load))` → `system_analytics` (select by `type`): an aggregate read returning an object. Direct MCP keeps the individual read, not the report.
+- `connections.status("calendar", status.bind(context, load))` → `system_connections` (select by `connection`): a no-input read returning an object with `status: string`.
+- `connections.disconnect("calendar", forget.bind(context, run))` → `system_disconnect` (select by `connection`): a no-input action with confirmation returning an object with `disconnected: boolean`. Name distinct credentials separately.
+- `transition(move.bind(context, run))` → `system_transition` (select by `action`): a lifecycle action with `entityType` and `entityId` inputs. Use `transition("start-review", move.bind(context, run))` to alias the step.
+- `capacityDetail("storage", usage.bind(context, load))` → `system_capacity` under `details.storage`: an Admin-only no-input read returning an object.
+
+`defineAgentCapability({ name, description, kind, input, output })` defines an `AgentCapability` for one family of reads or actions. Contributors import the same definition, reuse `family.input` and `family.output` and return `family.bind(member, boundOperation)` in `operations`. The agent sees `capability_<name>` with visible members only. A read takes `{ member, params }` (omit `params` for empty input); an action takes `{ action, items }` with the member as `action`.
+
+`TestBrain.agentCapabilities(level)` lists visible contributions with tool, member, pluginId, operation, kind and permission. Use `agentTools(level)` for tool names and `agentTool(level, name, input)` to exercise the agent route.
 
 ### Actions
 
@@ -618,22 +638,28 @@ Testing a package on the runtime:
 
 Types:
 
+- `TestActionResult`
 - `TestBrain`
 - `TestBrainOptions`
+- `TestOperation`
 - `TestToolResult`
 
 `startTestBrain({ plugins })` starts a brain in the test's own process, on the runtime's own services, and runs the packages it is given, each configured with `use()` as `defineBrain` takes them. They belong to the package under test: the nearest `package.json` at or above the working directory names them, as an installed package's manifest does, so the package owns its channels, state and jobs under that name, and its `@rizom/brain` peer range must admit the brain the test runs. The brain keeps its storage in a temporary directory of its own and writes nothing beside the package. It computes no embeddings and reaches no AI provider: a generation is refused. `stop()` shuts the brain down and deletes what it stored.
 
 A `TestBrain` drives the packages through the brain's own surfaces:
 
+- `operations(level)` lists visible reads and actions as `TestOperation` records. Each identifies the plugin, operation, kind, description, permission, agent tool and optional shared member. `confirmation` is `none` for reads, `batch-only` for ordinary actions, or `static`, `prepared` or `destructive` when a single item also needs approval. `destructive` is independent of the confirmation style. No handlers, credentials or confirmation tokens are returned.
+- `read(definition, input, options?)` calls a bound `defineRead` and returns `{ success: true, data }` with the parsed output or `{ success: false, code, error }`. Both `read` and `action` take the original definition object and infer input from its schema. Options are `level` (default `admin`), `signal` and `pluginId` to select a service when multiple services bind the same object. Unknown or ambiguous definitions throw.
+- `action(definition, itemOrItems, options?)` calls a bound `defineAction`. Its `TestActionResult` is a failure, a completion with `data.done`, `data.skipped`, `data.failed` and `data.results` (each `done` item has typed `output`), or a proposal with `needsConfirmation: true`, `summary` and `preview`. Call `approve()` on the proposal to recheck and run the original batch as the same caller, or `reject()` to consume it without executing. Rejection returns true only on first consumption of a live approval. Replaying a consumed approval returns `conflict`; a changed prepared revision skips that item.
 - `tool(definition, input)` calls the exact `defineTool()` object returned from the service's `tools` slot. Input and successful `data` are inferred from the schemas. An unregistered definition is refused, even if its name matches. If multiple services register the same object, use a scoped name instead.
 - `tool(name, input)` calls a tool by the name the brain gives it, as `brain tool` does: as the brain's operator, an admin. It answers a `TestToolResult`: `{ success: true, data }`, a failure in its public form `{ success: false, code, error }`, or `{ needsConfirmation: true, summary }` for a tool that waits for approval. A name no tool has is refused.
+- `agentTools(level)` lists agent tool names at `public`, `trusted` or `admin`. `agentCapabilities(level)` lists contributions from bound operations at that level, not native system tools. `agentTool(level, name, input)` calls the permission-specific agent variant and returns a `TestToolResult`. A tool absent from that agent view is refused, even if it exists for direct callers.
 - `request(contract, request)` asks a request contract's owner, as the brain itself asks, and answers its `BusResult`.
 - `fetch(request)` serves a `Request` as the brain's web server serves the routes its packages declare. A path no package serves answers 404.
 - `entities` is an `EntityReader` over everything the brain stores, at every visibility. Records are written through tools, a package's own or the brain's.
 - `jobs.wait(definition, id)` waits for a job the packages queued, which the brain's worker runs, and answers its `ServiceJobStatus` once the job is neither running nor due: completed, failed, or waiting to be retried after an attempt failed, with that attempt's `code`. It answers `null` when no package queued a job of that definition with that id.
 
-A test brain does not yet cover three things. It calls every tool as the operator, an admin, so a tool's refusal of a lesser caller is not exercised. It asks every contract as the brain itself, with the sender `shell`, so a steward's decision by another package's sender is not exercised. It has no AI provider, so generation and agent turns are refused rather than run. A tool that waits for approval answers with its summary and cannot be approved through it.
+A test brain asks every contract as the brain itself, with the sender `shell`, so a steward's decision by another package's sender is not exercised. It has no AI provider, so generation and agent turns are refused rather than run. Raw `tool` and `agentTool` calls return only the approval summary. Use `action` to test decisions on declared actions.
 
 ## `@rizom/site`
 

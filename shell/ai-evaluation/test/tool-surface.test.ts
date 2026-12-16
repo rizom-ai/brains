@@ -78,6 +78,26 @@ describe("tool surface report", () => {
     expect(report.internalTools[0]?.schemaBytes).toBeGreaterThan(0);
   });
 
+  it("identifies each member's source and minimum permission without counting another tool", () => {
+    const report = createToolSurfaceReport({
+      ...emptySurfaces,
+      contributions: [
+        {
+          tool: "system_transition",
+          member: "draft",
+          pluginId: "agenda",
+          operation: "start-drafting",
+          kind: "action",
+          permission: "admin",
+        },
+      ],
+    });
+    expect(renderToolSurfaceReport(report)).toContain(
+      "system_transition.draft ← agenda.start-drafting (action, admin)",
+    );
+    expect(report.agentTools.admin).toHaveLength(0);
+  });
+
   it("renders counts for each surface", () => {
     const report = createToolSurfaceReport({
       internalTools: [{ pluginId: "system", tool: tool("system_search") }],

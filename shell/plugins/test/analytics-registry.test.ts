@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "@brains/utils/zod";
-import { AnalyticsRegistry, defineAnalyticsReport } from "../src";
+import { AnalyticsRegistry, defineAnalyticsReport, defineRead } from "../src";
 import { createMockEntityStore } from "../src/test/mock-entity-store";
 import { createMockEntityService } from "../src/test/mock-entity-service";
 
@@ -84,6 +84,39 @@ describe("AnalyticsRegistry", () => {
     ).rejects.toThrow(
       /Unknown analytics report: absent\. Available: notes, links/,
     );
+  });
+
+  it("reserves a bound read's name until it is unregistered, on the agent only", () => {
+    const registry = new AnalyticsRegistry();
+    const read = {
+      type: "notes",
+      operation: {
+        definition: defineRead({
+          name: "totals",
+          description: "Owner's counts",
+          permission: "admin",
+          input: z.object({}),
+          output: z.object({ total: z.number() }),
+        }),
+        run: async (): Promise<{ total: number }> => ({ total: 4 }),
+      },
+    };
+    registry.register(read);
+    expect(registry.getDefinitions("admin", true)).toMatchObject([
+      { type: "notes", agentOnly: true, minVisibility: "admin" },
+    ]);
+    expect(registry.getDefinitions("trusted", true)).toEqual([]);
+    expect(registry.getDefinitions("admin")).toEqual([]);
+    expect(
+      registry.run({ type: "notes", permission: "admin", entityService }),
+    ).rejects.toThrow("Unknown analytics report");
+    expect(() => registry.register(notes)).toThrow(
+      "Duplicate analytics report",
+    );
+    registry.unregister("notes");
+    expect(registry.getDefinitions("admin", true)).toEqual([]);
+    registry.register(notes);
+    expect(() => registry.register(read)).toThrow("Duplicate analytics report");
   });
 
   it("replaces a report registered twice and forgets one unregistered", () => {

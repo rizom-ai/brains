@@ -161,7 +161,8 @@ describe("declared analytics reports", () => {
       const refused = await run(harness, "clip-audit", "trusted").catch(
         (error: unknown) => error,
       );
-      expect(String(refused)).toContain("answers admin callers only");
+      expect(String(refused)).toContain("Unknown analytics report: clip-audit");
+      expect(String(refused)).not.toContain("admin");
       const invalid = await run(harness, "clip-length", "admin", {
         minWords: -1,
       }).catch((error: unknown) => error);

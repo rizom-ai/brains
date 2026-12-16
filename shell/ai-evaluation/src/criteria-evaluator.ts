@@ -321,6 +321,15 @@ function evaluateExpectedAnyTool(
       continue;
     }
 
+    if (expected.shouldBeCalled && expected.resultContains) {
+      results.push(
+        ...evaluateResultContains(
+          toolList,
+          expected.resultContains,
+          argsMatchingCalls,
+        ),
+      );
+    }
     results.push({
       criterion: "expectedAnyTool",
       expected: expected.shouldBeCalled ? "one called" : "none called",

@@ -1,5 +1,6 @@
 import {
   defineServicePlugin,
+  connections as agentConnections,
   type ServicePackageDefinition,
 } from "@brains/sdk/services";
 import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
@@ -199,11 +200,17 @@ export function createLinkedInPublishingPackage(
         const { linkedIn } = context.state;
         if (!linkedIn) return [];
         return [
-          linkedInPublishingStatus.bind(context, ({ caller }) =>
-            linkedIn.status(caller),
+          agentConnections.status(
+            "linkedin-publishing",
+            linkedInPublishingStatus.bind(context, ({ caller }) =>
+              linkedIn.status(caller),
+            ),
           ),
-          linkedInPublishingDisconnect.bind(context, ({ caller }) =>
-            linkedIn.disconnect(caller),
+          agentConnections.disconnect(
+            "linkedin-publishing",
+            linkedInPublishingDisconnect.bind(context, ({ caller }) =>
+              linkedIn.disconnect(caller),
+            ),
           ),
         ];
       },

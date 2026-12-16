@@ -130,7 +130,7 @@ export const spendingWorkspace: ReturnType<
   section: "brain",
   data: spendStatusSchema,
   actions: [setBudgetAction],
-  // The agent reads and sets the budget through public-spend_status and _act.
+  // The agent reads spending in system_capacity. Budget changes stay on public-spend_act.
   agent: false,
   view: ({ data }) => {
     const budget = data.budget;

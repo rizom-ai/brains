@@ -58,6 +58,20 @@ suites:
     plugins:
       directory-sync:
         seedContentPath: eval-content/publishing
+  paperstage:
+    extends: professional
+    inheritTags: false
+    add:
+      - paperstage
+      - paperstage-intake
+    tags:
+      - recipe-paperstage
+  # Same prompts and data; only the two Admin counts change their agent route.
+  paperstage-reports:
+    extends: paperstage
+    plugins:
+      paperstage-intake:
+        reportCounts: true
   # Professional plus the optional Buttondown and stock-photo providers, to
   # prove their conditional tool exposure. The keys are placeholders, and the
   # eval process answers both services as they answer a key they do not know:
@@ -74,6 +88,26 @@ suites:
           apiKey: eval-placeholder-buttondown-key
       stock-photo:
         apiKey: eval-placeholder-stock-photo-key
+  # Exercise all three lifecycle providers, two independent LinkedIn grants
+  # and per-feature spending together. No real OAuth app or saved credentials.
+  capabilities:
+    extends: professional
+    inheritTags: false
+    add: [action-board, opportunity, linkedin-import, linkedin-publishing]
+    tags: [recipe-capabilities]
+    plugins:
+      directory-sync:
+        seedContentPath: eval-content/recipes/capabilities
+      linkedin-import:
+        oauth:
+          clientId: fixture-import
+          clientSecret: eval-placeholder-import
+          redirectUri: https://brain.example/linkedin/oauth/callback
+      linkedin-publishing:
+        oauth:
+          clientId: fixture-publishing
+          clientSecret: eval-placeholder-publishing
+          redirectUri: https://brain.example/linkedin/publishing/oauth/callback
   # Professional with the agent network, the lexicon registry and saved pages: the seed peer brains,
   # on .example hosts, and the pages links are saved from, which the eval
   # process answers itself from shell/ai-evaluation/src/eval-pages.

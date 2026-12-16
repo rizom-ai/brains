@@ -57,6 +57,7 @@ import type {
 } from "@brains/identity-service";
 import type { IAgentService } from "@brains/ai-service";
 import type { IAnalyticsRegistry } from "./analytics-registry";
+import type { AgentCapabilityRegistry } from "./agent-capability-registry";
 import type { IAttachmentsNamespace } from "./service/attachment-registry";
 import type { IRecurringChecksNamespace } from "@brains/recurring-checks";
 import type { IRuntimeStateNamespace } from "@brains/runtime-state";
@@ -365,6 +366,7 @@ export interface IShell {
 
   // The system_analytics reports, core's and plugins'
   getAnalyticsRegistry(): IAnalyticsRegistry;
+  getAgentCapabilityRegistry(): AgentCapabilityRegistry;
 
   // API routes from plugins
   getPluginApiRoutes(): RegisteredApiRoute[];

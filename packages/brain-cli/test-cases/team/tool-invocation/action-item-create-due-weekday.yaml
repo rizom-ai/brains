@@ -13,7 +13,8 @@ tags:
   - action-board
 
 turns:
-  - userMessage: "Please add an action item: send INC the proposal by Friday."
+  # The explicit-date case creates a proposal card on the same Board.
+  - userMessage: "Please add an action item: send the venue the headcount by Friday."
 
 successCriteria:
   expectedTools:

@@ -213,7 +213,7 @@ export const publishingList: ReadDefinition<
 > = defineRead({
   name: "list",
   description:
-    "Read the publishing pipeline for the types the caller may publish: drafts, the publish queue in order with any set times, generation under way, failures, and what was published. Act on entries with content-pipeline_act.",
+    "Read the publishing pipeline for the types the caller may publish: drafts, the publish queue in order with any set times, generation under way, failures, and what was published.",
   permission: "trusted",
   input: listInputSchema,
   output: publicationPipelineSnapshotSchema,

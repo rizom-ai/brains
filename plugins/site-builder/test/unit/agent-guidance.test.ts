@@ -26,6 +26,9 @@ describe("site-builder agent guidance", () => {
     expect(act?.description).toContain(
       "Never say a build was started unless this turn ran it.",
     );
+    expect(act?.description).toContain(
+      "accepted does not mean built or published",
+    );
   });
 
   it("keeps only the site facts in the prompt", async () => {

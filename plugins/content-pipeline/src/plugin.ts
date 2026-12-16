@@ -1,5 +1,6 @@
 import {
   defineServicePlugin,
+  transition,
   type ServicePackageDefinition,
 } from "@brains/sdk/services";
 import {
@@ -222,14 +223,20 @@ export function createContentPipelinePackage(
           publishingList.bind(context, ({ caller, input }) =>
             publishing.list(caller, input),
           ),
-          publishingQueue.bind(context, ({ caller, input }) =>
-            publishing.queue(caller, input),
+          transition(
+            publishingQueue.bind(context, ({ caller, input }) =>
+              publishing.queue(caller, input),
+            ),
           ),
-          publishingRemove.bind(context, ({ caller, input }) =>
-            publishing.remove(caller, input),
+          transition(
+            publishingRemove.bind(context, ({ caller, input }) =>
+              publishing.remove(caller, input),
+            ),
           ),
-          publishingRetry.bind(context, ({ caller, input }) =>
-            publishing.retry(caller, input),
+          transition(
+            publishingRetry.bind(context, ({ caller, input }) =>
+              publishing.retry(caller, input),
+            ),
           ),
           publishingReorder.bind(context, ({ caller, input }) =>
             publishing.reorder(caller, input),
@@ -240,10 +247,12 @@ export function createContentPipelinePackage(
           publishingUnschedule.bind(context, ({ caller, input }) =>
             publishing.unschedule(caller, input),
           ),
-          publishingPublish.bind(
-            context,
-            ({ caller, input }) => publishing.publish(caller, input),
-            ({ caller, input }) => publishing.preparePublish(caller, input),
+          transition(
+            publishingPublish.bind(
+              context,
+              ({ caller, input }) => publishing.publish(caller, input),
+              ({ caller, input }) => publishing.preparePublish(caller, input),
+            ),
           ),
         ];
       },

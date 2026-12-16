@@ -455,7 +455,7 @@ export const boardRead: ReadDefinition<
 > = defineRead({
   name: "list",
   description:
-    "Read the Board: the team's action items (cards) in To do, Doing, Blocked and Done, each with its id, status, assignees and due date; the members a card can be assigned to; and `you`, the caller's own member id. Name a card to read its text and notes. Add and move cards with action-board_act.",
+    "Read the Board: the team's action items (cards) in To do, Doing, Blocked and Done, each with its id, status, assignees and due date; the members a card can be assigned to; and `you`, the caller's own member id. Use the listed id and status directly to move a card or add a note. Pass `card` only to read its text and existing notes.",
   permission: "trusted",
   input: readInput,
   output: readOutput,

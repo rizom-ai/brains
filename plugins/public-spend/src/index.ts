@@ -11,6 +11,7 @@ import {
 } from "@brains/contracts";
 import {
   defineServicePlugin,
+  capacityDetail,
   z,
   type ServicePackageDefinition,
 } from "@brains/sdk/services";
@@ -151,7 +152,10 @@ const publicSpendPackage: ServicePackageDefinition<
         context.state.ledger(serviceRuntime(context)),
       );
       return [
-        spendingStatus.bind(context, () => budget.status()),
+        capacityDetail(
+          "spending",
+          spendingStatus.bind(context, () => budget.status()),
+        ),
         setBudget.bind(
           context,
           ({ input }) => budget.set(input),

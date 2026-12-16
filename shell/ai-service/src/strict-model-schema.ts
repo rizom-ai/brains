@@ -162,9 +162,11 @@ function matchingBranches(
       return Object.entries(properties).every(
         ([name, property]) =>
           !isPlainRecord(property) ||
-          !("const" in property) ||
           value[name] === undefined ||
-          value[name] === property["const"],
+          ((!("const" in property) || value[name] === property["const"]) &&
+            (typeof value[name] !== "string" ||
+              !Array.isArray(property["enum"]) ||
+              property["enum"].includes(value[name]))),
       );
     });
 }

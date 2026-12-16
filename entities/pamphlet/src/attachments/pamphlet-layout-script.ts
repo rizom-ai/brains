@@ -349,6 +349,38 @@ export const pamphletLayoutScript = `(function () {
     };
   }
 
+  // --- Spreading --------------------------------------------------------------
+
+  /** Half the 0.95em gap between two blocks, in px of 10pt type at a scale. */
+  function spreadCap(scale) { return 0.475 * (40 / 3) * scale; }
+
+  function isField(block) {
+    return ["pamphlet-highlight-field", "pamphlet-artwork-field", "pamphlet-night"].some(function (name) {
+      return block.classList.contains(name);
+    });
+  }
+
+  /**
+   * Shares the space left at a page's foot between its blocks, each gap
+   * growing by at most half its own size. What is left beyond that stays at
+   * the foot, unless the page closes on a field: then it goes above the
+   * field, which sits on the foot.
+   */
+  function spread(flow, scale) {
+    var blocks = slice(flow.children).filter(function (child) { return child.classList.contains("pamphlet-block"); });
+    var leftover = flow.parentNode.clientHeight - flow.offsetHeight;
+    if (blocks.length < 2 || leftover <= 0) return;
+    var gaps = blocks.length - 1;
+    var each = Math.min(leftover / gaps, spreadCap(scale));
+    flow.style.setProperty("--pamphlet-spread", each + "px");
+    var rest = leftover - each * gaps;
+    var last = blocks[gaps];
+    if (rest < 1 || flow.lastElementChild !== last || !isField(last)) return;
+    var spacer = element("div", "pamphlet-spacer");
+    spacer.style.height = rest + "px";
+    flow.insertBefore(spacer, last);
+  }
+
   // --- Fitting ----------------------------------------------------------------
 
   function used(result) { return result.pages - 1 + result.fill; }
@@ -416,7 +448,10 @@ export const pamphletLayoutScript = `(function () {
       var result = layout(scale);
       return !result.oversized && result.pages === target && result.fill >= minFill ? result : null;
     }, null);
-    if (fitting) return { ok: true, pages: fitting.pages, scale: fitting.scale };
+    if (fitting) {
+      pages().forEach(function (page) { spread(page.querySelector(".pamphlet-flow"), fitting.scale); });
+      return { ok: true, pages: fitting.pages, scale: fitting.scale };
+    }
     var atLargest = layout(maxScale);
     var atSmallest = layout(minScale);
     var refused = refusal(atSmallest, atLargest, target);

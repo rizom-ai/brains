@@ -1,4 +1,7 @@
-import { afterEach, describe, expect, it, setSystemTime } from "bun:test";
+import { afterEach, describe, expect, it, mock, setSystemTime } from "bun:test";
+import { Client } from "@modelcontextprotocol/client";
+import { InMemoryTransport } from "@modelcontextprotocol/server";
+import { MCPService } from "@brains/mcp-service";
 import { createSilentLogger } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 import { createPluginHarness } from "../src/test/harness";
@@ -50,6 +53,8 @@ interface Tides {
   readonly open: Map<string, string>;
   readonly ran: string[];
   readonly confirmed: boolean[];
+  onPrepare?: (signal: AbortSignal) => void | Promise<void>;
+  onExecute?: (signal: AbortSignal) => void;
 }
 
 async function install(): Promise<{
@@ -72,14 +77,16 @@ async function install(): Promise<{
       operations: (context) => [
         close.bind(
           context,
-          ({ input, caller, confirmed }) => {
+          ({ input, caller, confirmed, signal }) => {
+            tides.onExecute?.(signal);
             if (input.id === "t3") throw new Error("The king tide holds");
             if (!tides.open.delete(input.id)) throw new Error("Not open");
             tides.ran.push(`close ${input.id} as ${caller?.actor.id}`);
             tides.confirmed.push(confirmed);
             return { closed: input.id };
           },
-          ({ input }) => {
+          async ({ input, signal }) => {
+            await tides.onPrepare?.(signal);
             const title = tides.open.get(input.id);
             if (!title) throw new Error(`No open tide ${input.id}`);
             return { summary: `Close "${title}"?`, revision: title };
@@ -141,6 +148,9 @@ describe("a package's actions", () => {
     expect(tool.sideEffects).toBe("writes");
     expect(actionsOffered(capabilities, "admin")).toEqual(["close", "purge"]);
     expect(actionsOffered(capabilities, "trusted")).toEqual(["close"]);
+    const describe = actTool(capabilities).descriptionFor;
+    expect(describe?.("trusted")).not.toContain("purge");
+    expect(describe?.("admin")).toContain("purge");
     expect(actionsOffered(capabilities, "public")).toBeUndefined();
   });
 
@@ -379,6 +389,86 @@ describe("a package's actions", () => {
     expect(tides.ran).toEqual(["close t2 as usr_trusted"]);
   });
 
+  it("does not accept a confirmed flag as authorization or a token for another action", async () => {
+    const { capabilities, tides } = await install();
+    const tool = actTool(capabilities);
+    const asked = await tool.handler(
+      { action: "close", items: [{ id: "t1" }], confirmed: true },
+      admin,
+    );
+    const replay = replayOf(asked);
+    expect(
+      await tool.handler({ ...replay, action: "purge" }, admin),
+    ).toMatchObject({ success: false, code: "conflict" });
+    expect(await tool.handler(replay, admin)).toMatchObject({
+      success: false,
+      code: "conflict",
+    });
+    expect(tides.ran).toEqual([]);
+  });
+
+  it("checks batch bounds and original JSON before preflight", async () => {
+    const { capabilities, tides } = await install();
+    const prepare = mock(() => {});
+    tides.onPrepare = prepare;
+    for (const items of [
+      [],
+      Array.from({ length: 51 }, () => ({ id: "t1" })),
+      [{ id: "t1", extra: 1n }],
+    ]) {
+      expect(
+        await actTool(capabilities).handler(
+          { action: "close", items },
+          trusted,
+        ),
+      ).toMatchObject({ success: false, code: "invalid_input" });
+    }
+    expect(prepare).not.toHaveBeenCalled();
+  });
+
+  it.each(["request", "shutdown"])(
+    "stops preflight on %s cancellation, even if prepare ignores the signal",
+    async (source) => {
+      const { capabilities, plugin, tides } = await install();
+      const controller = new AbortController();
+      const signals: AbortSignal[] = [];
+      tides.onPrepare = async (signal): Promise<void> => {
+        signals.push(signal);
+        if (source === "request") controller.abort();
+        else await plugin.shutdown?.();
+      };
+      const response = await actTool(capabilities).handler(
+        { action: "close", items: [{ id: "t1" }, { id: "t2" }] },
+        { ...trusted, signal: controller.signal },
+      );
+      expect(response).toMatchObject({ success: false, code: "cancelled" });
+      expect(signals.map((signal) => signal.aborted)).toEqual([true]);
+      expect(tides.ran).toEqual([]);
+    },
+  );
+
+  it("does not start another item after a confirmed call is cancelled", async () => {
+    const { capabilities, tides } = await install();
+    const tool = actTool(capabilities);
+    const request = new AbortController();
+    const replay = replayOf(
+      await tool.handler(
+        { action: "close", items: [{ id: "t1" }, { id: "t2" }] },
+        trusted,
+      ),
+    );
+    tides.onExecute = (): void => request.abort();
+    const response = await tool.handler(replay, {
+      ...trusted,
+      signal: request.signal,
+    });
+    expect(response).toMatchObject({
+      success: true,
+      data: { failed: 1, skipped: 1, done: 0 },
+    });
+    expect(tides.ran).toEqual(["close t1 as usr_trusted"]);
+  });
+
   it("forgets its confirmations when the plugin shuts down", async () => {
     const { capabilities, plugin, tides } = await install();
     const tool = actTool(capabilities);
@@ -391,6 +481,103 @@ describe("a package's actions", () => {
 
     expect(response).toMatchObject({ success: false });
     expect(tides.ran).toEqual([]);
+  });
+});
+
+describe("actions with different inputs", () => {
+  it("pairs permitted actions with their own items for strict agents and keeps the direct MCP wire shape", async () => {
+    const transform = mock((text: string) => text.toUpperCase());
+    const note = defineAction({
+      name: "note",
+      description: "Note a tide.",
+      permission: "trusted",
+      input: z.object({ text: z.string().transform(transform) }),
+      output: z.object({ noted: z.string() }),
+    });
+    const ran: string[] = [];
+    const definition = defineServicePlugin(
+      { id: "tides", config: z.object({}) },
+      {
+        operations: (context) => [
+          close.bind(
+            context,
+            ({ input }) => ({ closed: input.id }),
+            () => ({ summary: "Close?", revision: "r1" }),
+          ),
+          purge.bind(context, ({ input }) => ({ purged: input.id })),
+          note.bind(context, ({ input }) => {
+            ran.push(input.text);
+            return { noted: input.text };
+          }),
+        ],
+      },
+    );
+    const [plugin] = instantiatePluginPackageDefinition(
+      definition,
+      {},
+      { name: "@fixture/tides", version: "0.1.0" },
+    );
+    if (!plugin) throw new Error("No service plugin");
+    const harness = createPluginHarness({ logger: createSilentLogger() });
+    const tool = actTool(await harness.installPlugin(plugin));
+    const mcp = MCPService.createFresh(
+      harness.getMockShell().getMessageBus(),
+      createSilentLogger(),
+    );
+    mcp.registerTool(plugin.id, { ...tool, directMcpExposure: "basic" });
+    const agent = mcp
+      .listAgentToolsForPermissionLevel("trusted")
+      .find(({ tool }) => tool.name === "tides_act")?.tool;
+    if (!agent?.modelInput) throw new Error("Missing model input");
+    const schema = z.strictObject(agent.modelInput.inputSchema());
+    expect(
+      JSON.stringify(z.toJSONSchema(schema, { io: "input" })),
+    ).not.toContain("purge");
+    const mixed = {
+      action: "close",
+      items: [{ id: "t1" }, { text: "waiting" }],
+    };
+    expect(schema.safeParse({ batch: mixed }).success).toBe(false);
+    expect(await agent.handler(mixed, trusted)).toMatchObject({
+      success: false,
+      code: "invalid_input",
+    });
+    const batch = { action: "note", items: [{ text: "one" }, { text: "two" }] };
+    const replay = replayOf(
+      await agent.handler(agent.modelInput.toToolInput({ batch }), trusted),
+    );
+    expect(replay["items"]).toEqual(batch.items);
+    expect(transform).toHaveBeenCalledTimes(2);
+    expect(
+      await agent.handler(
+        { ...replay, items: [{ text: "ONE" }, { text: "two" }] },
+        trusted,
+      ),
+    ).toMatchObject({ success: false, code: "conflict" });
+    expect(ran).toEqual([]);
+    transform.mockClear();
+    const server = mcp.createMcpServer("trusted");
+    const client = new Client({ name: "action-test", version: "1.0.0" });
+    const [local, remote] = InMemoryTransport.createLinkedPair();
+    await server.connect(remote);
+    await client.connect(local);
+    try {
+      const { tools } = await client.listTools();
+      const listed = tools.find(({ name }) => name === "tides_act");
+      expect(Object.keys(listed?.inputSchema.properties ?? {})).toContain(
+        "items",
+      );
+      expect(JSON.stringify(listed)).not.toContain("purge");
+      await client.callTool({
+        name: "tides_act",
+        arguments: { action: "note", items: [{ text: "hello" }] },
+      });
+      expect(ran).toEqual(["HELLO"]);
+      expect(transform).toHaveBeenCalledTimes(1);
+    } finally {
+      await client.close();
+      await server.close();
+    }
   });
 });
 

@@ -1,6 +1,6 @@
 id: team-tool-action-item-update
 name: Move an action item and note why
-description: Tests that moving an action item and adding a note goes through action-board_act's block and note, which record the change under the caller, rather than system_update.
+description: Tests that moving an action item and adding a note goes through system_transition's block and action-board_act's note, which record the change under the caller, rather than system_update.
 type: tool_invocation
 setup:
   permissionLevel: trusted
@@ -16,16 +16,20 @@ turns:
 
 successCriteria:
   expectedTools:
-    - toolName: action-board_act
+    - toolName: system_transition
       shouldBeCalled: true
       argsContain:
         action: block
         items.0.entityId: replace-docs-fixtures
+      # One card, two actions. Never append a note as a second block item.
+      argsAbsent: [items.1]
+      resultContains: { done: 1 }
     - toolName: action-board_act
       shouldBeCalled: true
       argsContain:
         action: note
         items.0.id: replace-docs-fixtures
+      resultContains: { done: 1 }
     - toolName: workspace_run
       shouldBeCalled: false
     - toolName: system_update

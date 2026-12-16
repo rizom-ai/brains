@@ -98,12 +98,14 @@ export type ExpectedToolCall = z.output<typeof expectedToolCallSchema>;
 type ExpectedAnyToolCallSchema = z.ZodObject<{
   toolNames: z.ZodArray<z.ZodString>;
   argsContain: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+  resultContains: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
   shouldBeCalled: z.ZodDefault<z.ZodBoolean>;
 }>;
 
 export const expectedAnyToolCallSchema: ExpectedAnyToolCallSchema = z.object({
   toolNames: z.array(z.string()).min(1),
   argsContain: z.record(z.string(), z.unknown()).optional(),
+  resultContains: expectedToolCallSchema.shape.resultContains,
   shouldBeCalled: z.boolean().default(true),
 });
 

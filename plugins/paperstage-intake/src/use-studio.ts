@@ -3,6 +3,7 @@ import {
   paperstagePieceMetadataSchema,
 } from "@brains/paperstage-format";
 import {
+  analytics,
   defineRead,
   defineServicePlugin,
   defineStudioWorkspace,
@@ -144,7 +145,7 @@ export const paperstageUseWorkspace: ReturnType<
   priority: 60,
   permission: "admin",
   section: "publish",
-  // The agent reads the counts through paperstage-use_counts.
+  // The agent reads the counts through the declared read, not Studio.
   agent: false,
   query: periodQuery,
   data: useDataSchema,
@@ -312,7 +313,7 @@ export const paperstageUseCounts: ReadDefinition<
 > = defineRead({
   name: "counts",
   description:
-    "Read how Paperstage is used, in aggregate counts only: visits, talks opened and read, links copied and shared links opened, and the steps from opening the editor to requesting a link, for today (the default), the last week, the last month or in total.",
+    "Paperstage usage counts for today (default), the last week, the last month or all time. Links created are talks made (made), not links requested or copied. Also counts visits, talks opened and read, shared links opened and editor steps.",
   permission: "admin",
   input: z.object({
     period: z
@@ -324,9 +325,9 @@ export const paperstageUseCounts: ReadDefinition<
 });
 
 const useConfigSchema: z.ZodObject<
-  Record<never, never>,
+  { asReport: z.ZodOptional<z.ZodBoolean> },
   z.core.$strict
-> = z.strictObject({});
+> = z.strictObject({ asReport: z.boolean().optional() });
 
 /**
  * Paperstage's use in Studio, installed with the try-it page, which counts
@@ -340,14 +341,17 @@ export function createPaperstageUsePackage(): ServicePackageDefinition<
     {
       operations: (context) => {
         const runtime = serviceRuntime(context);
+        const counts = paperstageUseCounts.bind(
+          context,
+          async ({ input }): Promise<UseData> => ({
+            ...(await loadUse(useSources(runtime))),
+            period: input.period ?? "today",
+          }),
+        );
         return [
-          paperstageUseCounts.bind(
-            context,
-            async ({ input }): Promise<UseData> => ({
-              ...(await loadUse(useSources(runtime))),
-              period: input.period ?? "today",
-            }),
-          ),
+          context.config.asReport
+            ? analytics.report("paperstage-use", counts)
+            : counts,
         ];
       },
       studioWorkspaces: (context) => {

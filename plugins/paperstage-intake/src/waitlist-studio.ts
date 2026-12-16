@@ -1,4 +1,5 @@
 import {
+  analytics,
   defineRead,
   defineServicePlugin,
   defineStudioWorkspace,
@@ -34,7 +35,7 @@ export const paidWaitlistWorkspace: ReturnType<
   priority: 70,
   permission: "admin",
   section: "publish",
-  // The agent reads the counts through paperstage-waitlist_counts.
+  // The agent reads the counts through the declared read, not Studio.
   agent: false,
   data: countSchema,
   actions: [],
@@ -84,9 +85,9 @@ export const paidWaitlistCounts: ReadDefinition<
 });
 
 const waitlistConfigSchema: z.ZodObject<
-  Record<never, never>,
+  { asReport: z.ZodOptional<z.ZodBoolean> },
   z.core.$strict
-> = z.strictObject({});
+> = z.strictObject({ asReport: z.boolean().optional() });
 
 /**
  * The paid waitlist's page in Studio, installed with the try-it page, which
@@ -103,10 +104,13 @@ export function createPaperstageWaitlistPackage(): ServicePackageDefinition<
     {
       operations: (context) => {
         const { classRuntimeState } = serviceRuntime(context);
+        const counts = paidWaitlistCounts.bind(context, () =>
+          countWaitlist(classRuntimeState),
+        );
         return [
-          paidWaitlistCounts.bind(context, () =>
-            countWaitlist(classRuntimeState),
-          ),
+          context.config.asReport
+            ? analytics.report("paperstage-waitlist", counts)
+            : counts,
         ];
       },
       studioWorkspaces: (context) => {

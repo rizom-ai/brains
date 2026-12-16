@@ -1,8 +1,14 @@
 import {
   defineAccountSettings,
+  capacityDetail,
+  connections,
+  transition,
+  defineAgentCapability,
+  type AgentCapability,
   defineDashboardWidget,
   defineAction,
   defineRead,
+  defineServicePlugin,
   defineStudioWorkspace,
   defineWorkspaceAction,
   entityLifecycleSchema,
@@ -235,6 +241,32 @@ export const archiveRead: ReadDefinition<
   input: archiveReadInput,
   output: archiveReadOutput,
 });
+
+// An external package can publish a shared contract without a shell change.
+export const archives: AgentCapability<
+  "read",
+  typeof archiveReadInput,
+  typeof archiveReadOutput
+> = defineAgentCapability({
+  name: "archives",
+  description: "List archived entries by collection.",
+  kind: "read",
+  input: archiveReadInput,
+  output: archiveReadOutput,
+});
+// Export a provider, not a runtime binding with private loader and context types.
+export const archiveService = defineServicePlugin(
+  { id: "reading-archive", config: z.object({}) },
+  {
+    operations: (context) => [
+      archives.bind(
+        "readings",
+        archiveRead.bind(context, () => ({ archived: [] })),
+      ),
+    ],
+  },
+);
+export { capacityDetail, connections, transition };
 
 // An action, its name and schemas written through its own type.
 const archiveActionInput = z.object({ id: z.string() });

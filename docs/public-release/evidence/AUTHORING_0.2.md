@@ -1,10 +1,23 @@
 # Public authoring `0.2.0` nomination evidence
 
-Last updated: 2026-12-10
-
 ## Status
 
-**Nominated candidate: `@rizom/brain@0.2.0-alpha.931` with `@rizom/site@0.2.0-alpha.255`, from source `7e0b2e4b8fe9e7442e36f850780b45792b8ef1af`.** Gates 1–4 pass; the fleet and `yeehaa.io` run it. Stable publication waits for explicit authorization.
+**Historical evidence, not approval for current source.** The [release plan](../../plans/public-authoring-api-0.2.md) tracks the new candidate. The operation, capability and testing APIs require a fresh nomination and evidence against the exact published artifacts.
+
+## Local integration audit of 2026-12-16 (not a nomination)
+
+The working tree on `63e84cc933` contains the operations API; the published Brain alpha 1048 from that commit does not. These checks cover local changes during stabilization, not a frozen candidate.
+
+- Repository checks passed: 159 typecheck, 146 lint and 158 test tasks, 368 script tests (23 skipped), 19 canonical evaluation tests, architecture, formatting, docs and changesets. The served-surface check now compares public Agent Card skills, including the absence of Admin traffic reports. All 12 local packed compatibility tests passed, including declaration emission for an external capability provider.
+- With `gpt-6-luna` and judge `gpt-5.4-mini`, successive full Team runs passed 47/49, 47/49 and 49/49. The weekday and fixed-date cases previously created the same proposal card on a shared Board; they now use distinct tasks. No pass thresholds were relaxed.
+- Personal passed 32/32, 31/32 and 31/32. One run made an unnecessary sync-status call before saving a PDF. The next passed that case but claimed only a filename was available for an image. A focused diagnostic timed out at startup during skill derivation, then passed both upload cases on retry. The successful request contained the exact synthetic PNG as an image part; that does not establish what happened on the failing turn. A clean full run is still required.
+- Both direct-agent/basic MCP comparisons passed the same nine cases on each route. During confirmation recovery basic MCP made one extra read-only sync-status call in the first comparison and two in the second. Aside from those reads and generated message IDs, the second comparison matched tool arguments and confirmation outcomes. Both routes left the discarded change unsaved and retrieved the approved one.
+
+The eight-family registry matrix, credentialed registry harness, deployment and soak still require a new nomination. The results below are historical.
+
+## Nomination of 2026-12-10
+
+`@rizom/brain@0.2.0-alpha.931` with `@rizom/site@0.2.0-alpha.255`, from source `7e0b2e4b8fe9e7442e36f850780b45792b8ef1af`, passed gates 1–4 as recorded at the time. Deployment and soak statements below refer to that rollout.
 
 The previous candidate, `0.2.0-alpha.923` (source `4b501e4c12`, 2026-12-09), passed gates 1–4. It was superseded the same day, when the user decided that the entry-addresses work goes into stable `0.2.0`. Alpha 923 already carried most of it (#1295, #1297, #1299, #1305, #1308, #1309, and the fixes #1303 and #1307); alpha 931 adds #1322, "references and shared copies hold one address", which changes the stored form, and #1327, links to shared entries that open from a copy here or from a trusted brain. Its record is in this file's history, as are those of `0.2.0-alpha.881` and `0.2.0-alpha.744` before it.
 

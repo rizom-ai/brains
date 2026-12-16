@@ -11,8 +11,10 @@ import {
 import pkg from "../../package.json" with { type: "json" };
 
 export type {
+  TestActionResult,
   TestBrain,
   TestBrainOptions,
+  TestOperation,
   TestToolResult,
 } from "@brains/app/testing";
 

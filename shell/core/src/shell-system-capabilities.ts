@@ -8,7 +8,11 @@ import {
 } from "@brains/job-queue";
 import type { DefaultQueryResponse } from "@brains/contracts";
 import type { BaseEntity } from "@brains/entity-service";
-import type { IAnalyticsRegistry, QueryContext } from "@brains/plugins";
+import type {
+  AgentCapabilityRegistry,
+  IAnalyticsRegistry,
+  QueryContext,
+} from "@brains/plugins";
 import {
   createAttachmentsNamespace,
   type RuntimeAppInfo,
@@ -21,6 +25,7 @@ export interface ShellSystemCapabilityOptions {
   services: ShellServices;
   jobs: IJobsNamespace;
   analytics: IAnalyticsRegistry;
+  agentCapabilities: AgentCapabilityRegistry;
   query: (
     prompt: string,
     context?: QueryContext,
@@ -68,6 +73,7 @@ export function registerShellSystemCapabilities(
       getCapacity,
       searchBudget: searchBudgetFor(services.aiService.getConfig().model),
       analytics,
+      agentCapabilities: options.agentCapabilities,
       studioWorkspaces: services.studioWorkspaceRegistry,
       permissionService: services.permissionService,
       pageUrlOf,

@@ -7,6 +7,7 @@ import {
   defineStudioWorkspace,
   defineDashboardWidget,
   defineAction,
+  analytics,
   defineRead,
   defineServicePlugin,
   defineWorkspaceAction,
@@ -366,6 +367,15 @@ const savedReadings = defineRead({
   }),
 });
 
+// One aggregate, available to the agent only through system_analytics.
+const readingCount = defineRead({
+  name: "count",
+  permission: "trusted",
+  description: "Number of bookmarks saved by the reader.",
+  input: z.object({}),
+  output: z.object({ total: z.number().int().nonnegative() }),
+});
+
 export default defineServicePlugin(
   {
     id: "reading-operator",
@@ -420,6 +430,12 @@ export default defineServicePlugin(
           summary: `Refresh the digest for ${input.bookmarkId}?`,
           revision: input.bookmarkId,
         }),
+      ),
+      analytics.report(
+        "reading-count",
+        readingCount.bind(context, async ({ entities }) => ({
+          total: (await entities.list(bookmark)).length,
+        })),
       ),
       savedReadings.bind(context, async ({ input, entities, signal }) => {
         signal.throwIfAborted();

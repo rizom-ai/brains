@@ -36,16 +36,16 @@ The runtime owns:
 
 ## Choose the narrowest package family
 
-| You want to…                                 | Import                    | Start with                                                                                                        |
-| -------------------------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Store typed content or derive another type   | `@rizom/brain/entities`   | [`defineEntity()`](../packages/brain-cli/test/fixtures/public-authoring/entity/src/index.ts)                      |
-| Add tools, resources, or durable work        | `@rizom/brain/services`   | [`defineServicePlugin()`](../packages/brain-cli/test/fixtures/public-authoring/service/src/index.tsx)             |
-| Add Account settings, Dashboard, or Studio   | `@rizom/brain/services`   | [`operator-surface`](../packages/brain-cli/test/fixtures/public-authoring/operator-surface/src/index.ts)          |
-| Add HTTP routes or a supervised event feed   | `@rizom/brain/interfaces` | [`defineInterface()`](../packages/brain-cli/test/fixtures/public-authoring/interface/src/index.ts)                |
-| Connect a conversational/outbound transport  | `@rizom/brain/interfaces` | [`defineMessageInterface()`](../packages/brain-cli/test/fixtures/public-authoring/message-interface/src/index.ts) |
-| Define layouts, routes, sections, and assets | `@rizom/site`             | [`defineSite()`](../packages/brain-cli/test/fixtures/public-authoring/site/src/index.tsx)                         |
-| Compose packages into one Brain              | `@rizom/brain`            | [`defineBrain()`](../packages/brain-cli/test/fixtures/public-authoring/brain-definition/src/index.ts)             |
-| Test a package on the runtime                | `@rizom/brain/testing`    | [`startTestBrain()`](../packages/brain-cli/test/fixtures/public-authoring/reminders/test/reminders.exercise.ts)   |
+| You want to…                                  | Import                    | Start with                                                                                                        |
+| --------------------------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Store typed content or derive another type    | `@rizom/brain/entities`   | [`defineEntity()`](../packages/brain-cli/test/fixtures/public-authoring/entity/src/index.ts)                      |
+| Add reads, actions, resources or durable work | `@rizom/brain/services`   | [`defineServicePlugin()`](../packages/brain-cli/test/fixtures/public-authoring/service/src/index.tsx)             |
+| Add Account settings, Dashboard, or Studio    | `@rizom/brain/services`   | [`operator-surface`](../packages/brain-cli/test/fixtures/public-authoring/operator-surface/src/index.ts)          |
+| Add HTTP routes or a supervised event feed    | `@rizom/brain/interfaces` | [`defineInterface()`](../packages/brain-cli/test/fixtures/public-authoring/interface/src/index.ts)                |
+| Connect a conversational/outbound transport   | `@rizom/brain/interfaces` | [`defineMessageInterface()`](../packages/brain-cli/test/fixtures/public-authoring/message-interface/src/index.ts) |
+| Define layouts, routes, sections, and assets  | `@rizom/site`             | [`defineSite()`](../packages/brain-cli/test/fixtures/public-authoring/site/src/index.tsx)                         |
+| Compose packages into one Brain               | `@rizom/brain`            | [`defineBrain()`](../packages/brain-cli/test/fixtures/public-authoring/brain-definition/src/index.ts)             |
+| Test a package on the runtime                 | `@rizom/brain/testing`    | [`startTestBrain()`](../packages/brain-cli/test/fixtures/public-authoring/reminders/test/reminders.exercise.ts)   |
 
 ### Which definition do I export?
 
@@ -126,14 +126,22 @@ published, use the exact alpha you develop against for both.
 }
 ```
 
-### 2. Declare the capability once
+### 2. Declare and bind a read
 
 `src/index.ts`:
 
 <!-- public-authoring-example: external-calendar-service -->
 
 ```ts
-import { defineServicePlugin, defineTool, z } from "@rizom/brain/services";
+import { defineRead, defineServicePlugin, z } from "@rizom/brain/services";
+
+const timezone = defineRead({
+  name: "timezone",
+  description: "Return the configured calendar timezone.",
+  permission: "trusted",
+  input: z.object({}),
+  output: z.object({ timezone: z.string() }),
+});
 
 export default defineServicePlugin(
   {
@@ -143,15 +151,8 @@ export default defineServicePlugin(
     }),
   },
   {
-    tools: ({ config }) => [
-      defineTool({
-        name: "timezone",
-        description: "Return the configured calendar timezone.",
-        input: z.object({}),
-        output: z.object({ timezone: z.string() }),
-        sideEffects: "none",
-        execute: () => ({ timezone: config.timezone }),
-      }),
+    operations: (context) => [
+      timezone.bind(context, ({ config }) => ({ timezone: config.timezone })),
     ],
   },
 );
@@ -164,7 +165,7 @@ Important details:
   when it holds state); the second says what it does;
 - `config` is authored once and inferred in every callback;
 - the callback returns plain schema-valid data, not a framework wrapper;
-- tools are called as `<service id>_<tool name>`. Use `timezone`, not `calendar-timezone`, to get `calendar_timezone`; the npm scope is not part of the tool name;
+- a dedicated read becomes `<service id>_<read name>`. Trusted and Admin callers get `calendar_timezone`; the npm scope is not part of the tool name;
 - the package default is the definition object, not a constructor or factory.
 
 Build the package with ordinary tooling:
@@ -394,14 +395,14 @@ Several unrelated concepts also use the word “template”:
 ### Services and durable jobs
 
 `defineJob()` is a reusable input/output contract. Bind execution inside the
-owning service with `.handle()`, then import the definition from an interface or
-tool and call `jobs.enqueue(job, input)`. The runtime owns retries, deadlines,
+owning service with `.handle()`, then call `jobs.enqueue(job, input)` from an
+action, interface or tool. The runtime owns retries, deadlines,
 worker execution, cancellation, progress storage, restart recovery, and result
 validation.
 
-The `jobs` and `tools` slots are given one `entities`, which reads and writes
-as the current caller. Inside a running job that is whoever started it: the
-tool's caller, the Studio or Dashboard viewer, or the caller of an interface
+Actions, jobs and tools use `entities` to read and write as the current caller.
+Inside a running job that is whoever started it: the action or tool's caller,
+the Studio or Dashboard viewer, or the caller of an interface
 route. A job another package enqueued outside a request, such as from a daemon,
 reads and writes with that package's own grant, which is public unless the
 brain grants more. A job the service queued for itself, like an answer to
@@ -487,7 +488,7 @@ blocks for authenticated Studio operations. Studio-only capabilities include:
   note-capture handoffs without author-supplied URLs.
 
 A service can also declare what the brain's agent reads about its work with
-`defineRead()`, bound in the `operations` slot. The agent is offered each read
+`defineRead()`, bound in the `operations` slot. By default the agent is offered each read
 as the tool `<package id>_<name>`, at the read's permission; `load` runs as the
 caller, reads only, and answers the read's `output` schema. A Studio page's
 `load` may call the same service code, so the agent and the page agree, but
@@ -499,6 +500,25 @@ up to 50 items with one confirmation for the batch, and only the actions its
 caller's permission allows. Each item runs as the caller, prepared again
 before it runs, and one that fails does not stop the rest. A Studio page
 offers the same action through `workspaceActionOf()`.
+
+### Share an agent tool across services
+
+Run `brain package api capabilities` offline for the available contracts, or look one up by helper (`connections.status`) or tool (`system_connections`).
+
+Bind the operation first. To share an agent tool, wrap that binding in the
+`operations` slot. Named contributions always take the member name first and
+the binding second. Leave a specialized operation unwrapped. Direct MCP keeps
+the original contract either way. Import the helpers from `@rizom/brain/services`:
+
+- `analytics.report("reading-count", readingCount.bind(context, loadCounts))` offers an object-valued read as a named report in `system_analytics`.
+- `connections.status("calendar", status.bind(context, load))` offers a no-input read with a `status` string through `system_connections`.
+- `connections.disconnect("calendar", forget.bind(context, run))` offers a confirmed no-input action returning `{ disconnected: boolean }` through `system_disconnect`. Keep distinct credentials under distinct names.
+- `transition(move.bind(context, run))` contributes an action declared on a lifecycle, taking `entityType` and `entityId`, to `system_transition`. The action name is the default selector. If two workflows use the same verb, use `transition("start-review", move.bind(context, run))`. The lifecycle still checks the original step.
+- `capacityDetail("storage", usage.bind(context, load))` adds an Admin-only no-input read to `system_capacity` under `details.storage`.
+
+For a new family, publish `defineAgentCapability({ name, kind, description, input, output })` once. Use `kind: "read"` or `kind: "action"`. Each service imports that object, declares its own operation using `family.input` and `family.output`, then returns `family.bind("member", operation.bind(context, handler))`. Use lower-case, hyphen-separated names. Duplicate members, competing definitions and independently recreated schemas fail registration. The agent sees `capability_<name>` with `{ member, params }` for reads (omit `params` for empty input) or `{ action, items }` for actions. Direct MCP keeps each original name and schema. The brain still checks permissions, item inputs, caller and confirmation at execution.
+
+See the [shared definition and first provider](../packages/brain-cli/test/fixtures/public-authoring/reminders/src/due-work.ts) and [second provider and contract test](../packages/brain-cli/test/fixtures/public-authoring/reminders/test/due-work.exercise.ts). `startTestBrain()` exposes `agentCapabilities(level)` for visible contributions and their source operations, `agentTools(level)` for tool names and `agentTool(level, name, input)` to invoke one. In an eval composition, `bun run brain-eval --suite capabilities --tool-surface` lists each routed member, source operation and minimum permission.
 
 Widgets and workspaces do not reference or discover each other. A missing
 optional host is a true no-op, and execution-only workers do not bind operator
@@ -549,17 +569,22 @@ example.
 `startTestBrain({ plugins: [use(definition)] })` starts a brain in the test's
 process, on the runtime's own services and a temporary storage of its own, and
 runs the packages under the name the working directory's `package.json` gives
-them. The brain calls tools as `brain tool` does, asks contracts, serves the
-packages' routes, reads what they stored, and waits for queued jobs. It calls
-tools only as the operator, an admin, asks contracts only as the brain itself,
-and reaches no AI provider. The [Package Quickstart](./package-quickstart.md)
+them. Start with the operation, then test the agent or direct tool contract separately:
+
+- `await brain.read(timezone, {}, { level: "trusted" })` calls the bound read. A successful answer has typed `data`. Pass the original definition, not a copy. If multiple services bind it, supply `pluginId` in the options. Both reads and actions default to Admin and accept an abort `signal`.
+- `await brain.action(archive, { id: "milk" })` takes one item or an array. If `"needsConfirmation" in result`, inspect `result.preview` and call `await result.approve()` or `result.reject()`. The proposal holds the original caller and items. Reusing it cannot repeat the write. Check each completed item's `status` before reading `output`.
+- `brain.operations("trusted")` lists the visible reads and actions, including their agent tool, optional shared member and confirmation policy. `agentTool` tests the actual permission-specific route. `tool` calls the direct tool as Admin. These two raw calls return approval summaries only.
+
+The test brain also asks
+contracts as the brain itself, serves routes, reads stored entities and waits
+for queued jobs. It reaches no AI provider. The [Package Quickstart](./package-quickstart.md)
 shows a complete test, and the
 [reminders test](../packages/brain-cli/test/fixtures/public-authoring/reminders/test/reminders.exercise.ts)
 drives a tool, a contract, a route and a job together.
 
-## Packaging checklist
+For a low-level tool declared at module scope, return that object from `tools: () => [greet]` and call `await brain.tool(greet, { name: "Ada" })`. The test gets input checking and inferred `data` after narrowing to a successful answer. Pass the same object, not a copy. For closures built inside `tools`, deliberately invalid input, or a definition shared by two services, use the scoped string name instead.
 
-For a tool declared at module scope, return that object from `tools: () => [greet]` and call `await brain.tool(greet, { name: "Ada" })`. The test gets input checking and inferred `data` after narrowing to a successful answer. Pass the same object, not a copy. For closures built inside `tools`, deliberately invalid input, or a definition shared by two services, use the scoped string name instead.
+## Packaging checklist
 
 Before publishing an external package:
 

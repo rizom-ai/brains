@@ -113,10 +113,12 @@ export function toModelVisibleInputSchema(
 }
 
 /** A model input of its own, and the tool input it becomes. */
-interface ModelInputView {
+type ModelInputView = Pick<
+  NonNullable<Tool["modelInput"]>,
+  "preserveInput" | "toToolInput"
+> & {
   shape: ModelVisibleInputSchema;
-  toToolInput: (input: Record<string, unknown>) => Record<string, unknown>;
-}
+};
 
 function toSDKInputSchema(
   shape: ModelVisibleInputSchema,
@@ -129,6 +131,7 @@ function toSDKInputSchema(
   // The tool parses its own input, so a call is checked here against its
   // schema without its transforms, and passed on as written. The check is
   // built when the tool is first called, not for every tool on every turn.
+  let modelCheck: z.ZodType | undefined;
   let toolCheck: z.ZodType | undefined;
   const checkTool = (): z.ZodType => (toolCheck ??= inputCheckOf(toolSchema));
   // The SDK's automatic Zod conversion closes every object, including
@@ -152,6 +155,9 @@ function toSDKInputSchema(
   // nulls it writes there for left-out fields are dropped before the tool's
   // own schema validates the call.
   const strictSchema = strictTools ? toStrictModelSchema(draft7) : undefined;
+  // A grouped wire projection only helps if the provider can enforce it.
+  if (!strictSchema && modelInput?.preserveInput)
+    return toSDKInputSchema(shape, strictTools);
   return {
     inputSchema: jsonSchema<Record<string, unknown>>(
       () => strictSchema ?? draft7,
@@ -167,9 +173,17 @@ function toSDKInputSchema(
           }
           // A call in the model's own input is read there, then becomes
           // the tool's input, which the tool's schema checks.
-          const read = await readAsSent(modelSchema, sent);
+          // Render the original schemas (including their shared references),
+          // but never execute plugin transforms to unwrap a model-only batch.
+          const check = modelInput.preserveInput
+            ? (modelCheck ??= inputCheckOf(modelSchema))
+            : modelSchema;
+          const read = await readAsSent(check, sent);
           if (!read.success) return read;
-          const toolInput = modelInput.toToolInput(read.data);
+          const input = modelInput.preserveInput ? read.wire : read.data;
+          if (!isPlainRecord(input))
+            return { success: false, error: new Error("Expected an object") };
+          const toolInput = modelInput.toToolInput(input);
           const checked = await checkTool().safeParseAsync(toolInput);
           return checked.success
             ? { success: true, value: toolInput }
@@ -370,8 +384,8 @@ export function convertToSDKTools(
     const modelInput =
       strictTools && t.modelInput
         ? {
+            ...t.modelInput,
             shape: toModelVisibleInputSchema(t.modelInput.inputSchema()),
-            toToolInput: t.modelInput.toToolInput,
           }
         : undefined;
     const { inputSchema, strict } = toSDKInputSchema(

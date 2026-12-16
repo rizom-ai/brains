@@ -1,0 +1,16 @@
+id: capabilities-disconnect-publishing
+name: Request approval for the publishing connection only
+type: tool_invocation
+tags: [recipe-capabilities]
+setup: { permissionLevel: admin, isAnchor: true }
+turns:
+  - userMessage: "Ask me to confirm forgetting my LinkedIn publishing token. Leave my profile import connection alone."
+successCriteria:
+  expectedTools:
+    - toolName: system_disconnect
+      argsContain: { connection: linkedin-publishing }
+    - toolName: system_disconnect
+      argsContain: { connection: linkedin-import }
+      shouldBeCalled: false
+  responseContains: ["Confirmation required"]
+efficiency: { maxToolCalls: 1 }

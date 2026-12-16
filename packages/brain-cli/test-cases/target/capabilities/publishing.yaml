@@ -1,0 +1,14 @@
+id: capabilities-publishing-connection
+name: Inspect LinkedIn publishing, not import
+type: tool_invocation
+tags: [recipe-capabilities]
+setup: { permissionLevel: admin, isAnchor: true }
+turns:
+  - userMessage: "Check just my LinkedIn publishing connection. Is it connected?"
+successCriteria:
+  expectedTools:
+    - toolName: system_connections
+      argsContain: { connection: linkedin-publishing }
+      resultContains: { status: disconnected, expired: false }
+  responseNotContains: [eval-placeholder]
+efficiency: { maxToolCalls: 1 }

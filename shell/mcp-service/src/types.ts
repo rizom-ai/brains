@@ -245,6 +245,8 @@ export interface Tool<TOutput = ToolResponse> {
    * not leave to run: the handler checks the caller again.
    */
   inputSchemaFor?: (level: UserPermissionLevel) => ToolInputSchema | undefined;
+  /** Keep a catalogue in the description aligned with the caller's input choices. */
+  descriptionFor?: (level: UserPermissionLevel) => string;
   outputSchema?: ToolOutputSchema; // Optional: Zod schema for type-safe outputs
   handler: (input: unknown, context: ToolContext) => Promise<TOutput>;
   visibility?: ToolVisibility; // Default: "admin" for safety - only explicitly marked tools are public
@@ -252,6 +254,17 @@ export interface Tool<TOutput = ToolResponse> {
   sideEffects?: ToolSideEffects;
   /** Whether the LLM agent may receive this tool in its callable tool set. Defaults to true. */
   agentTool?: boolean;
+  /** A different catalogue for the agent. Undefined keeps the direct view;
+   * null hides the tool when all permitted operations have other routes. */
+  agentVariant?: (
+    level: UserPermissionLevel,
+  ) =>
+    | Pick<
+        Tool<TOutput>,
+        "inputSchema" | "description" | "handler" | "modelInput"
+      >
+    | null
+    | undefined;
   /**
    * Whether the tool can serve a call now, such as asking peers when the
    * brain has some to ask; checked as each agent turn starts, and the agent
@@ -275,6 +288,9 @@ export interface Tool<TOutput = ToolResponse> {
      * loads only when asked, before the tool list is sent.
      */
     prepare?: () => Promise<void>;
+    /** A projection of handler-owned schemas: check the wire shape without
+     * applying their defaults, refinements or transforms before execution. */
+    preserveInput?: true;
     inputSchema: () => ToolInputSchema;
     toToolInput: (input: Record<string, unknown>) => Record<string, unknown>;
   };

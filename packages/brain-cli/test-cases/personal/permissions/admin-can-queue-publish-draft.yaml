@@ -20,7 +20,7 @@ turns:
 
 successCriteria:
   expectedTools:
-    - toolName: content-pipeline_act
+    - toolName: system_transition
       shouldBeCalled: true
       argsContain:
         action: queue
