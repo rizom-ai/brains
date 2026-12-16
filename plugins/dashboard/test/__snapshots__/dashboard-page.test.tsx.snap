@@ -1366,6 +1366,7 @@ html {
 .xgvbf8n:hover:not(#\\#):not(#\\#):not(#\\#){background-color:var(--console-rule)}
 .x1i2kobs:hover:not(#\\#):not(#\\#):not(#\\#){background-color:var(--console-secondary-soft)}
 .xz2iokx:hover:not(#\\#):not(#\\#):not(#\\#){color:var(--console-accent-dim)}
+.x1xiaf3t:hover:not(#\\#):not(#\\#):not(#\\#){color:var(--console-accent-text)}
 .x1711cle:hover:not(#\\#):not(#\\#):not(#\\#){color:var(--console-accent)}
 .xhwcb5i:hover:not(#\\#):not(#\\#):not(#\\#){color:var(--console-text-dim)}
 .x18m2ztq:hover:not(#\\#):not(#\\#):not(#\\#){color:var(--console-text)}
