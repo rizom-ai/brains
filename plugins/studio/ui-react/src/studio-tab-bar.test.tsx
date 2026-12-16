@@ -297,7 +297,7 @@ describe("Studio's phone destination picker", () => {
     expect(selected).toEqual([]);
   });
 
-  it("jumps to a Brain group without navigating and announces a single notification", async () => {
+  it("expands a Brain category without navigating and announces attention even while folded", async () => {
     await render(
       "notes",
       groups.map((group) =>
@@ -318,7 +318,7 @@ describe("Studio's phone destination picker", () => {
                 {
                   value: "tools",
                   href: "/studio/tools",
-                  group: "Tools",
+                  group: "Pages",
                   label: "Tools",
                 },
               ],
@@ -330,15 +330,14 @@ describe("Studio's phone destination picker", () => {
     expect(option("admin").getAttribute("aria-label")).toBe(
       "Administration, 1 needs you",
     );
-    const jump = document.querySelector<HTMLSelectElement>(
-      'select[aria-label="Jump to Brain group"]',
-    );
-    if (!jump) throw new Error("Missing group picker");
-    await act(async () => {
-      jump.selectedIndex = 3;
-      jump.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-    expect(document.activeElement).toBe(option("tools"));
+    const group = option("admin").closest("details");
+    const trigger = group?.querySelector("summary");
+    if (!group || !trigger) throw new Error("Missing group disclosure");
+    expect(group.open).toBe(false);
+    expect(trigger.querySelector('[aria-label="1 needs you"]')).not.toBeNull();
+    await click(trigger);
+    expect(group.open).toBe(true);
+    expect(group.contains(option("tools"))).toBe(true);
     expect(selected).toEqual([]);
   });
 

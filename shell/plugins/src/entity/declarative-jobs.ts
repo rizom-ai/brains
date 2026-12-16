@@ -923,6 +923,8 @@ interface GenerationRun {
   readonly input: unknown;
   readonly authority: EntityRunAuthority;
   readonly source: GenerationSource | undefined;
+  /** Each source's content hash before the generation read it, by id. */
+  readonly read: Map<string, string>;
   /** The used-up sources still there after the run, each with why. */
   readonly kept: string[];
 }
@@ -1008,6 +1010,7 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
       input: job.input,
       authority: await runAuthority(this.context, call, this.target.ownsType),
       source: job.source,
+      read: new Map(),
       kept: [],
     };
     const result = await this.runs.run(run, () =>
@@ -1028,6 +1031,7 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
     progressReporter: ProgressReporter,
   ): Promise<GeneratedContent> {
     const { signal, input, authority, source } = this.currentRun();
+    await this.recordSourcesRead();
     const entityId = allocatedEntityId(data);
     // Written as its requester: a create of this type is held to its policy,
     // and an allocated entity is filled only while they may still see it, so
@@ -1262,20 +1266,51 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
     return placement.content;
   }
 
+  /** The source of this run when this type's generation uses it up. */
+  private usedUpSource(): GenerationSource | undefined {
+    const { source } = this.currentRun();
+    const usedUp =
+      this.context.entityService.getEntityTypeConfig(this.entityType)
+        .consumesSources ?? [];
+    return source && usedUp.includes(source.entityType) ? source : undefined;
+  }
+
+  /**
+   * Note each used-up source's content hash before the generation reads
+   * it, so only the version it was written from is removed afterwards.
+   */
+  private async recordSourcesRead(): Promise<void> {
+    const source = this.usedUpSource();
+    if (!source) return;
+    const { read } = this.currentRun();
+    await Promise.all(
+      source.ids.map(async (id) => {
+        const held = await this.context.entityService.getEntity({
+          entityType: source.entityType,
+          id,
+          visibilityScope: internalFullScope(
+            "a used-up source is removed only as it was read; only its content hash is read",
+          ),
+        });
+        if (held) read.set(id, held.contentHash);
+      }),
+    );
+  }
+
   /**
    * Delete the sources this type's generation uses up, now that what it
    * wrote is saved: as the run, held to the source type's delete policy,
    * and only those it can see. One it may not or could not delete is kept
-   * and recorded on the run with why, so the result names it. One that is
-   * already gone is removed: a job killed after removing it runs this
-   * again. Links to a removed source then point at what was written.
+   * and recorded on the run with why, so the result names it; so is one
+   * changed since the generation read it, whose edit would otherwise be
+   * lost. One that is already gone is removed: a job killed after removing
+   * it runs this again. Links to a removed source then point at what was
+   * written.
    */
   private async removeUsedUpSources(writtenId: string): Promise<void> {
-    const { source, authority, kept } = this.currentRun();
-    const usedUp =
-      this.context.entityService.getEntityTypeConfig(this.entityType)
-        .consumesSources ?? [];
-    if (!source || !usedUp.includes(source.entityType)) return;
+    const { authority, kept, read } = this.currentRun();
+    const source = this.usedUpSource();
+    if (!source) return;
     const refused = authority.refusal(source.entityType, "delete");
     const outcomes = await Promise.all(
       source.ids.map(async (id): Promise<string | undefined> => {
@@ -1298,11 +1333,33 @@ export class DeclarativeGenerationHandler extends BaseGenerationJobHandler<unkno
           ) {
             return `${entry} (not visible to its requester)`;
           }
-          await this.context.entityService.deleteEntity({
+          const changed = `${entry} (changed since it was read; kept so the edit is not lost)`;
+          const readHash = read.get(id);
+          // Removed only while it still holds what was read, in one step.
+          const removed =
+            readHash !== undefined &&
+            (await this.context.entityService.deleteEntity({
+              entityType: source.entityType,
+              id,
+              options: { expectedContentHash: readHash },
+            }));
+          if (removed) return undefined;
+          // Removed meanwhile by something else is removed all the same.
+          const still = await this.context.entityService.getEntity({
             entityType: source.entityType,
             id,
+            visibilityScope: internalFullScope(
+              "a used-up source that is already gone needs no removal; only its presence is read",
+            ),
           });
-          return undefined;
+          if (!still) return undefined;
+          this.logger.warn("Kept a used-up source changed since it was read", {
+            jobType: this.jobTypeName,
+            entityType: source.entityType,
+            entityId: id,
+            writtenId,
+          });
+          return changed;
         } catch (error) {
           return `${entry} (${getErrorMessage(error)})`;
         }

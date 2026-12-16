@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1060
+
+### Patch Changes
+
+- [#1556](https://github.com/rizom-ai/brains/pull/1556) [`7446283`](https://github.com/rizom-ai/brains/commit/7446283604d68949ed18624a16e83eb2176b7295) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Refining notes no longer loses an edit made while the refinement runs. A note changed after the refinement read it is kept beside the new refined note, and the job reports it by name instead of deleting it; unchanged notes are removed as before.
+
+- [#1552](https://github.com/rizom-ai/brains/pull/1552) [`bb7d400`](https://github.com/rizom-ai/brains/commit/bb7d400dfc394585e9c451c7132b40a5282a003d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A file uploaded to a chat is now handed back by the brain only as what it was accepted as. A text upload is recorded as text whatever type came with it, and opens in the browser as plain text; images, PDFs and MP4s open as before; any other recorded type is offered as a download instead of being shown. Upload and site image responses also tell the browser not to guess a type, and an SVG image opened by its address no longer runs scripts.
+
 ## 0.2.0-alpha.1059
 
 ### Patch Changes

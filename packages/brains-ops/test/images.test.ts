@@ -647,3 +647,34 @@ describe("imageTagExists", () => {
     expect(outcome).toBe("spawn docker ENOENT");
   });
 });
+
+describe("the pilot's image repository", () => {
+  // GHCR rejects capitals: the Build workflow's metadata-action pushes
+  // lowercase, so the scripts that probe, verify and deploy the image must
+  // name it through the same lowercasing helper.
+  it("is derived by ghcrImageRepository in every pilot script", async () => {
+    const scriptsDir = join(
+      import.meta.dir,
+      "..",
+      "templates",
+      "rover-pilot",
+      "deploy",
+      "scripts",
+    );
+    const scripts = [
+      "resolve-missing-images.ts",
+      "resolve-user-config.ts",
+      "verify-runtime-image.ts",
+    ];
+    const sources = await Promise.all(
+      scripts.map((script) => Bun.file(join(scriptsDir, script)).text()),
+    );
+
+    expect(
+      sources.map((source) => ({
+        raw: source.includes("`ghcr.io/${"),
+        helper: source.includes("ghcrImageRepository("),
+      })),
+    ).toEqual(scripts.map(() => ({ raw: false, helper: true })));
+  });
+});
