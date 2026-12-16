@@ -62,15 +62,25 @@ import {
   getAllMarkdownFiles as findMarkdownFiles,
   getAllSyncFiles as findSyncFiles,
 } from "./file-discovery";
-import { pathExists } from "./fs-utils";
+import { fileDigest, pathExists } from "./fs-utils";
+import { isErrnoException } from "@brains/utils/predicates";
 import { OversizedFileError } from "./oversized-file-error";
 import type { PendingDeleteTarget } from "./pending-delete-registry";
+
+/**
+ * A file an export wrote or removed: the SHA-256 of the bytes it left, or
+ * null where it left none.
+ */
+export interface OwnWrite {
+  path: string;
+  digest: string | null;
+}
 
 // Legacy: also reads a YAML type's record from its .md file; removed with stored-form-yaml-type-markdown-files (docs/legacy-code-inventory.json).
 
 export { IMAGE_EXTENSIONS, isImageFile } from "./image-file-utils";
 export { isDocumentFile } from "./document-file-utils";
-export { DOCUMENT_EXTENSIONS };
+export { DOCUMENT_EXTENSIONS, fileDigest };
 
 export type FileOperationsEntityService = Pick<
   ServiceEntityMirrorClient,
@@ -91,6 +101,7 @@ const sidecarMetadataSchema = z.record(z.string(), z.unknown());
 export class FileOperations {
   private readonly syncPath: string;
   private readonly entityService: FileOperationsEntityService;
+  private ownWriteListener: ((write: OwnWrite) => void) | undefined;
 
   constructor(syncPath: string, entityService: FileOperationsEntityService) {
     this.syncPath = syncPath;
@@ -220,7 +231,7 @@ export class FileOperations {
     });
     if (computeContentHash(asWritten) !== computeContentHash(serialized))
       return;
-    await unlink(oldPath);
+    await this.removeOwnFile(oldPath);
   }
 
   /** Whether a type stores its records as YAML files in the next form. */
@@ -389,6 +400,41 @@ export class FileOperations {
    * Write entity to file
    * Skips write if serialized content matches current file content
    */
+  /**
+   * Hear of every file an export writes or removes, as it does: only a write
+   * that happened is reported, with the bytes it left.
+   */
+  onOwnWrite(listener: (write: OwnWrite) => void): void {
+    this.ownWriteListener = listener;
+  }
+
+  private reportOwnWrite(path: string, digest: string | null): void {
+    this.ownWriteListener?.({ path, digest });
+  }
+
+  /** Replace a file with an export's bytes, and report them. */
+  private async writeOwnFile(
+    filePath: string,
+    data: string | Uint8Array,
+  ): Promise<void> {
+    await writeFileAtomic(filePath, data);
+    this.reportOwnWrite(
+      filePath,
+      createHash("sha256").update(data).digest("hex"),
+    );
+  }
+
+  /** Remove a file an export no longer keeps; one already gone is no removal. */
+  private async removeOwnFile(filePath: string): Promise<void> {
+    try {
+      await unlink(filePath);
+    } catch (error) {
+      if (isErrnoException(error) && error.code === "ENOENT") return;
+      throw error;
+    }
+    this.reportOwnWrite(filePath, null);
+  }
+
   /** A pending or failed binary has no bytes to mirror yet, so no file. */
   hasNoFileToWrite(entity: BaseEntity): boolean {
     return (
@@ -418,21 +464,7 @@ export class FileOperations {
       await Promise.all(
         this.getEntityDeletePaths(entity.entityType, entity.id)
           .filter((candidate) => candidate !== filePath)
-          .map(async (candidate) => {
-            try {
-              await unlink(candidate);
-            } catch (error) {
-              if (
-                typeof error === "object" &&
-                error !== null &&
-                "code" in error &&
-                error.code === "ENOENT"
-              ) {
-                return;
-              }
-              throw error;
-            }
-          }),
+          .map((candidate) => this.removeOwnFile(candidate)),
       );
       // A markdown file keeps the data URL as text, whatever its format.
       if (filePath.endsWith(".md")) {
@@ -457,6 +489,7 @@ export class FileOperations {
         filePath,
         await this.entityService.openAsset(assetRef.data),
       );
+      this.reportOwnWrite(filePath, getAssetDigest(assetRef.data));
       if (isDocument) {
         await this.writeDocumentSidecar(entity, filePath);
       }
@@ -490,7 +523,7 @@ export class FileOperations {
 
       if (!binaryUnchanged) {
         await this.ensureEntityDirectory(filePath);
-        await writeFileAtomic(filePath, contentToWrite);
+        await this.writeOwnFile(filePath, contentToWrite);
       }
 
       if (isDocument) {
@@ -518,7 +551,7 @@ export class FileOperations {
       }
 
       await this.ensureEntityDirectory(filePath);
-      await writeFileAtomic(filePath, contentToWrite);
+      await this.writeOwnFile(filePath, contentToWrite);
       if (filePath.endsWith(".yaml"))
         await this.removeOldCopy(entity, serialized);
     }
@@ -569,7 +602,7 @@ export class FileOperations {
       ? await this.assetDataUrl(entity, assetRef.data)
       : entity.content;
     await this.ensureEntityDirectory(filePath);
-    await writeFileAtomic(filePath, text);
+    await this.writeOwnFile(filePath, text);
     const updatedTime = new Date(entity.updated);
     await utimes(filePath, updatedTime, updatedTime);
   }
@@ -607,7 +640,7 @@ export class FileOperations {
     }
 
     await this.ensureEntityDirectory(sidecarPath);
-    await writeFileAtomic(sidecarPath, serialized);
+    await this.writeOwnFile(sidecarPath, serialized);
   }
 
   getFilePath(
@@ -674,13 +707,6 @@ export class FileOperations {
       : [filePath];
   }
 
-  /** Every path that may change while converging the latest entity revision. */
-  getEntityConvergencePaths(entity: BaseEntity): string[] {
-    return entity.entityType === "image"
-      ? this.getEntityDeletePaths(entity.entityType, entity.id)
-      : this.getEntityWritePaths(entity);
-  }
-
   getEntityDeletePaths(entityType: string, entityId: string): string[] {
     if (entityType === "document") {
       // A document's file is in one format; either may be on disk.
@@ -711,21 +737,9 @@ export class FileOperations {
           : ".md",
     );
     await Promise.all(
-      this.getEntityDeletePaths(entityType, entityId).map(async (filePath) => {
-        try {
-          await unlink(filePath);
-        } catch (error) {
-          if (
-            typeof error === "object" &&
-            error !== null &&
-            "code" in error &&
-            error.code === "ENOENT"
-          ) {
-            return;
-          }
-          throw error;
-        }
-      }),
+      this.getEntityDeletePaths(entityType, entityId).map((filePath) =>
+        this.removeOwnFile(filePath),
+      ),
     );
   }
 
@@ -804,13 +818,6 @@ export interface EntityFileStat {
   sizeBytes: number;
   created: Date;
   updated: Date;
-}
-
-/** A file's SHA-256, hashed as a stream so its size never stalls a read. */
-export async function fileDigest(filePath: string): Promise<string> {
-  const hash = createHash("sha256");
-  for await (const chunk of Bun.file(filePath).stream()) hash.update(chunk);
-  return hash.digest("hex");
 }
 
 const DATA_URL_PAYLOAD = /^data:[^;,]+;base64,([\s\S]*)$/;
