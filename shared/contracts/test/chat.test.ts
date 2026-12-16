@@ -449,6 +449,20 @@ describe("public headless Chat contract", () => {
     });
   });
 
+  it("carries a refusal of a question the brain could not take at all", async () => {
+    const client = createChatClient({
+      fetch: async (): Promise<Response> =>
+        Response.json({ error: "unavailable" }, { status: 503 }),
+    });
+    const error = await client
+      .streamMessages({ messages: [{ role: "user", content: "Hello" }] })
+      .catch((failure: unknown): unknown => failure);
+    if (!(error instanceof ChatApiError))
+      throw new Error("Expected HTTP error");
+    expect(error.status).toBe(503);
+    expect(error.guestRefusal).toEqual({ error: "unavailable" });
+  });
+
   it.each([
     "private diagnostic",
     JSON.stringify({ error: "private diagnostic" }),

@@ -395,6 +395,39 @@ describe("useGuestSend", () => {
     },
   );
 
+  it("reports asking unavailable when the brain turns a question away before running it, and hands the question back", async () => {
+    const harness = await render({
+      streamMessages: () =>
+        Promise.reject(
+          new ChatApiError("send messages", 503, "http", undefined, {
+            error: "unavailable",
+          }),
+        ),
+    });
+
+    await act(async () => harness.send().send());
+
+    expect(harness.gate().boxState).toBe("unavailable");
+    expect(harness.gate().status).toContain("unavailable right now");
+    expect(harness.gate().status).not.toContain("locator");
+    // Nothing ran, so nothing is pending and the question is theirs to keep.
+    expect(harness.send().pending).toBeUndefined();
+    expect(harness.messages()).toEqual([]);
+    expect(harness.draft()).toBe("A question");
+  });
+
+  it("still cannot confirm a question whose refusal the brain did not word", async () => {
+    const harness = await render({
+      streamMessages: () =>
+        Promise.reject(new ChatApiError("send messages", 503)),
+    });
+
+    await act(async () => harness.send().send());
+
+    expect(harness.gate().boxState).toBe("uncertain");
+    expect(harness.send().pending).toBeDefined();
+  });
+
   it("says stopping is not a cancellation guarantee", async () => {
     const harness = await render({
       conversationId: locator,

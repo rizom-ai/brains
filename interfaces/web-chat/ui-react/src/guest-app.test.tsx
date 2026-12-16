@@ -569,6 +569,37 @@ describe("public Ask UI with mocked Chat transport", () => {
     expect(sends()).toHaveLength(1);
   });
 
+  it("says chat is unavailable when the brain turns a question away unrun, keeps the question, and is not offered until it is back", async () => {
+    await mount({ box: boxCopy });
+    refusal = { status: 503, body: { error: "unavailable" } };
+    available = false;
+    await ask("A question the record has no room for");
+    expect(document.body.textContent).toContain(
+      "Chat isn’t available right now.",
+    );
+    expect(document.body.textContent).not.toContain("Connection lost");
+    expect(document.querySelector("textarea")?.value).toBe(
+      "A question the record has no room for",
+    );
+    await click("Check availability");
+    expect(document.body.textContent).toContain(
+      "Chat is unavailable. Your text stays here; nothing was sent.",
+    );
+    expect(sends()).toHaveLength(1);
+    refusal = undefined;
+    available = true;
+    await click("Check availability");
+    await act(async (): Promise<void> => {
+      document
+        .querySelector("form")
+        ?.dispatchEvent(
+          new Event("submit", { bubbles: true, cancelable: true }),
+        );
+    });
+    expect(sends()).toHaveLength(2);
+    expect(document.body.textContent).toContain("An actual transport reply");
+  });
+
   it("offers a new question after a limit the brain gave no reason for", async () => {
     await mount({ box: boxCopy });
     refusal = { status: 429, body: { error: "Too many requests" } };

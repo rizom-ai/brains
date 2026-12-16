@@ -167,6 +167,10 @@ The `web-chat` interface serves guest chat at `/ask`: site visitors ask question
 
 Each answer holds a fixed cap on the brain's budget while it runs, and is charged what it measurably cost, or the cap when the cost cannot be measured. Once the brain's budget for the month (or its daily ceiling) is used, guest questions are refused until it starts over or the budget is raised. Per-visitor and site-wide rate limits apply as well.
 
+A refused question never leaves the Ask box stuck. A conversation that has reached its length offers a new question. A rate limit or an answer that is still running reopens the box by itself once it has passed, and the box says so. A used-up budget closes the box for now.
+
+The brain keeps a bounded record of guest questions for **Chat → Guest chat**. When that record is full, new questions are refused and visitors are told chat isn't available. The brain's health reports the guest usage record as full meanwhile, and room comes back as the oldest records reach the end of their retention.
+
 The `guest: local-test` preset is for loopback testing only, never a deployed site.
 
 ### What guests see

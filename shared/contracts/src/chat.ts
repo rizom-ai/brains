@@ -1522,7 +1522,7 @@ export function createChatClient(options: ChatClientOptions = {}): ChatClient {
       if (!response.ok) {
         let submission: GuestChatSubmissionStatus | undefined;
         let refusal: GuestChatRefusal | undefined;
-        if ([409, 429].includes(response.status)) {
+        if ([409, 429, 503].includes(response.status)) {
           try {
             const body: unknown = await response.json();
             const status = guestChatSubmissionStatusSchema.safeParse(body);

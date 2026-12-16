@@ -201,6 +201,33 @@ describe("guest usage record", () => {
     expect(await usage.list(10)).toHaveLength(2);
   });
 
+  it("says whether a new request would get a place, without taking one", async () => {
+    let now = start;
+    const usage = record(undefined, bounds, () => now);
+    expect(await usage.hasRoom()).toBe(true);
+    await usage.open(request("a"));
+    expect(await usage.hasRoom()).toBe(true);
+    await usage.open(request("b"));
+    expect(await usage.hasRoom()).toBe(false);
+    expect(await usage.list(10)).toHaveLength(2);
+    // Retention frees the places; nothing else does.
+    now += bounds.retentionSeconds * 1000;
+    await usage.cleanup();
+    expect(await usage.hasRoom()).toBe(true);
+  });
+
+  it("has no room while the record cannot be read", async () => {
+    const unreadable: IRuntimeStateNamespace = {
+      scoped: (options) => ({
+        ...createMemoryRuntimeStateNamespace().scoped(options),
+        get: async (): Promise<never> => {
+          throw new Error("private storage detail");
+        },
+      }),
+    };
+    expect(await record(unreadable).hasRoom()).toBe(false);
+  });
+
   it("gives back the place of a request the admission ledger turned away", async () => {
     const usage = record();
     await usage.open(request("a"));
@@ -438,6 +465,10 @@ describe("guest usage retention and health", () => {
     const degraded = await full.health();
     expect(degraded.status).toBe("degraded");
     expect(degraded.details).toMatchObject({ records: 1, maxRecords: 1 });
+    // The owner reads what is full, what that does, and what frees it.
+    expect(degraded.message).toContain("usage record is full");
+    expect(degraded.message).toContain("kept for 1 day");
+    expect(degraded.message).toContain("Ask is unavailable to visitors");
     expect(JSON.stringify(degraded)).not.toContain("What is public?");
 
     let failing = true;

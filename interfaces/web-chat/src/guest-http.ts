@@ -329,7 +329,9 @@ export class GuestHttpHandlers {
       // A budgeted door opens a session only while the brain's budget has
       // money left.
       (!policy.budgeted ||
-        (await this.admission?.accessStatus())?.enabled === true);
+        (await this.admission?.accessStatus())?.enabled === true) &&
+      // A full usage record refuses every question, so none is offered.
+      (await this.usage?.hasRoom()) === true;
     let visitor = await this.visitors.resolve(request);
     let cookie: string | undefined;
     if (!visitor) {
