@@ -125,15 +125,30 @@ export function isUploadableTextFile(
   filename: string,
   mediaType: string | undefined,
 ): boolean {
-  if (
-    mediaType &&
-    textMimeTypes.some((type) => mediaType.toLowerCase().startsWith(type))
-  ) {
-    return true;
-  }
+  if (textMimeTypes.includes(baseMediaType(mediaType))) return true;
   return textFileExtensions.some((extension) =>
     filename.toLowerCase().endsWith(extension),
   );
+}
+
+/** A media type without its parameters, lowercased. */
+function baseMediaType(mediaType: string | undefined): string {
+  return mediaType?.split(";", 1)[0]?.trim().toLowerCase() ?? "";
+}
+
+/**
+ * The media type a text upload is recorded under: the text type it declared,
+ * else the one its extension names. Never another declared type, which a
+ * browser handed the bytes back would treat as something other than text.
+ */
+function acceptedTextUploadMediaType(
+  filename: string,
+  mediaType: string,
+): string {
+  const declared = baseMediaType(mediaType);
+  return textMimeTypes.includes(declared)
+    ? declared
+    : normalizeTextUploadMediaType(filename, undefined);
 }
 
 export function isTextUploadSizeAllowed(sizeBytes: number): boolean {
@@ -210,8 +225,11 @@ export function validateTextUpload(
     input.filename,
     input.fallbackFilename,
   );
-  const mediaType = normalizeTextUploadMediaType(filename, input.mediaType);
-  if (!isUploadableTextFile(filename, mediaType)) {
+  const declaredMediaType = normalizeTextUploadMediaType(
+    filename,
+    input.mediaType,
+  );
+  if (!isUploadableTextFile(filename, declaredMediaType)) {
     return {
       ok: false,
       code: "unsupported_type",
@@ -238,7 +256,7 @@ export function validateTextUpload(
   return {
     ok: true,
     filename,
-    mediaType,
+    mediaType: acceptedTextUploadMediaType(filename, declaredMediaType),
     sizeBytes: input.content.byteLength,
     text: new TextDecoder("utf-8").decode(input.content).replace(/^\uFEFF/, ""),
   };

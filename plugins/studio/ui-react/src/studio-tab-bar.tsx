@@ -8,6 +8,7 @@ import {
   DialogTitle,
 } from "@brains/app-ui-react";
 import { isPlainLinkClick } from "./link-click";
+import { DestinationGroup } from "./studio-destination-group";
 import { usePickerBack } from "./studio-picker-back";
 import type { PhoneTab, PhoneTabOption } from "./phone-tabs";
 import type { StudioArea } from "./studio-areas";
@@ -49,7 +50,6 @@ export function StudioTabBar(props: {
     groups.set(option.group, group);
   }
 
-  const headings = [...groups.keys()].filter((label) => label !== undefined);
   const choose = (option: PhoneTabOption): void => {
     setSheetArea(null);
     if (option.value !== props.activeValue) props.onSelect(option.value);
@@ -143,8 +143,8 @@ export function StudioTabBar(props: {
               content?.querySelector<HTMLAnchorElement>(
                 '[aria-current="page"]',
               ) ??
-              content?.querySelector<HTMLAnchorElement>(
-                "[data-studio-tab-option]",
+              content?.querySelector<HTMLElement>(
+                "summary, [data-studio-tab-option]",
               );
             if (destination) {
               event.preventDefault();
@@ -157,54 +157,11 @@ export function StudioTabBar(props: {
           }}
         >
           <DialogHeader {...stylex.props(s.sheetHeader)}>
-            {sheet?.area === "brain" && headings.length >= 3 ? (
-              <div {...stylex.props(s.sheetTitle)}>
-                <DialogTitle>{sheet.label}</DialogTitle>
-                <select
-                  aria-label="Jump to Brain group"
-                  {...stylex.props(s.jump)}
-                  value=""
-                  onChange={(event) => {
-                    const group = document.getElementById(
-                      event.currentTarget.value,
-                    );
-                    const first = group?.closest("section")?.querySelector("a");
-                    first?.focus({ preventScroll: true });
-                    group?.scrollIntoView({ block: "start" });
-                  }}
-                >
-                  <option disabled value="">
-                    Jump to…
-                  </option>
-                  {[...groups.keys()].map(
-                    (label, index) =>
-                      label && (
-                        <option key={label} value={`${sheetId}-${index}`}>
-                          {label}
-                        </option>
-                      ),
-                  )}
-                </select>
-              </div>
-            ) : (
-              <DialogTitle>{sheet?.label}</DialogTitle>
-            )}
+            <DialogTitle>{sheet?.label}</DialogTitle>
           </DialogHeader>
           <div {...stylex.props(s.sheetScroll)}>
-            {[...groups].map(([label, options], index) => (
-              <section
-                key={label ?? "destinations"}
-                {...stylex.props(s.sheetGroup)}
-                aria-labelledby={label ? `${sheetId}-${index}` : undefined}
-              >
-                {label && (
-                  <h3
-                    id={`${sheetId}-${index}`}
-                    {...stylex.props(s.groupLabel)}
-                  >
-                    {label}
-                  </h3>
-                )}
+            {[...groups].map(([label, options], index) => {
+              const list = (
                 <ul {...stylex.props(s.sheetList)}>
                   {options.map((option) => {
                     const current = option.value === props.activeValue;
@@ -265,8 +222,63 @@ export function StudioTabBar(props: {
                     );
                   })}
                 </ul>
-              </section>
-            ))}
+              );
+              const category =
+                sheet?.area === "brain" ||
+                label === "Collections" ||
+                label === "More types" ||
+                label === "Library tools";
+              if (
+                label &&
+                category &&
+                (options.length > 1 || label === "More types") &&
+                groups.size > 1
+              ) {
+                return (
+                  <DestinationGroup
+                    key={label}
+                    name={sheetId}
+                    label={label}
+                    current={options.some(
+                      (option) => option.value === props.activeValue,
+                    )}
+                    attention={options.reduce(
+                      (sum, option) => sum + (option.attention ?? 0),
+                      0,
+                    )}
+                    hint={
+                      sheet?.area === "brain"
+                        ? options
+                            .slice(0, 3)
+                            .map((option) => option.label)
+                            .join(" · ")
+                        : undefined
+                    }
+                    phone
+                  >
+                    {list}
+                  </DestinationGroup>
+                );
+              }
+              const heading = category ? undefined : label;
+              return (
+                <section
+                  key={label ?? "destinations"}
+                  {...stylex.props(Boolean(heading) && s.sheetGroup)}
+                  aria-labelledby={heading ? `${sheetId}-${index}` : undefined}
+                >
+                  {heading && (
+                    <h3
+                      id={`${sheetId}-${index}`}
+                      {...stylex.props(s.groupLabel)}
+                    >
+                      {heading}
+                    </h3>
+                  )}
+                  {list}
+                </section>
+              );
+            })}
           </div>
         </DialogContent>
       </Dialog>

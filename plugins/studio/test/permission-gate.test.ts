@@ -85,6 +85,16 @@ function uploadRequest(cookie?: string): Request {
 function apiRouteRequests(): RouteRequest[] {
   return [
     {
+      routePath: "/studio/api/push",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/push", {
+          cookie,
+          method: "POST",
+          body: { action: "status", endpoint: null },
+        }),
+    },
+    {
       routePath: "/studio/api/types",
       request: (cookie) => request("/studio/api/types", { cookie }),
     },

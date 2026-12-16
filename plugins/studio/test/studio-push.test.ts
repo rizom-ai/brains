@@ -1,0 +1,334 @@
+import { expect, it, spyOn } from "bun:test";
+import { generateVAPIDKeys } from "web-push";
+import {
+  ENTITY_CHANNELS,
+  inboxChangedChannel,
+  type AuthPrincipal,
+} from "@brains/contracts";
+import {
+  type MockShell,
+  createMockAuthBackend,
+  createMockShell,
+} from "@brains/plugins/test";
+import { createSilentLogger } from "@brains/test-utils";
+import { z } from "@brains/utils/zod";
+import { StudioPush } from "../src/studio-push";
+import {
+  deliverPush,
+  pushSubscriptionSchema,
+  type PushResult,
+  type StudioPushSubscription,
+} from "../src/push-delivery";
+import { studioPlugin, studioRuntime } from "./studio-plugins";
+
+const origin = "https://brain.test";
+function subscription(id: string): StudioPushSubscription {
+  return {
+    endpoint: `https://fcm.googleapis.com/fcm/send/${id}`,
+    keys: {
+      p256dh: generateVAPIDKeys().publicKey,
+      auth: Buffer.alloc(16).toString("base64url"),
+    },
+  };
+}
+function person(
+  userId: string,
+  role: "admin" | "trusted" = "admin",
+): AuthPrincipal {
+  return {
+    userId,
+    role,
+    permissionLevel: role,
+    personId: userId,
+    displayName: userId,
+    isAnchor: false,
+    status: "active",
+  };
+}
+function post(data: unknown, user: AuthPrincipal, from = origin): Request {
+  return new Request(`${origin}/studio/api/push`, {
+    method: "POST",
+    headers: {
+      Origin: from,
+      "Content-Type": "application/json",
+      "x-test-user": user.userId,
+    },
+    body: JSON.stringify(data),
+  });
+}
+interface PushHarness {
+  shell: MockShell;
+  admin: AuthPrincipal;
+  trusted: AuthPrincipal;
+  users: Map<string, AuthPrincipal>;
+  store: { get(key: string): Promise<string | null> };
+  create(): StudioPush;
+  handle(user: AuthPrincipal, data: unknown): Promise<Response>;
+  enable(user: AuthPrincipal): Promise<void>;
+  push: StudioPush;
+  times: number[];
+  reads: string[];
+  sent: string[];
+  setResult(result: PushResult): void;
+}
+function setup(): PushHarness {
+  const shell = createMockShell({
+    domain: "brain.test",
+    encryptionKey: "test encryption key for private browser registrations",
+  });
+  const store = shell
+    .getRuntimeState()
+    .scoped({ namespace: "push", schema: z.string() });
+  const sealer = shell.getSealing().forPurpose("studio-push");
+  if (!sealer) throw new Error("Expected a deployment key");
+  const admin = person("first");
+  const trusted = person("second", "trusted");
+  const users = new Map([admin, trusted].map((user) => [user.userId, user]));
+  const auth = createMockAuthBackend({
+    getIssuer: () => origin,
+    notificationDevice: async (request, id) =>
+      request.headers.get("x-test-user") === id
+        ? { deviceId: `device-${id}` }
+        : undefined,
+    resolveNotificationOwner: async (id, device) =>
+      device === `device-${id}` ? users.get(id) : undefined,
+    resolveSession: async (request) =>
+      users.get(request.headers.get("x-test-user") ?? ""),
+  });
+  shell.getAuthRegistry().bindBackend(auth);
+  const inbox = shell.getInboxRegistry();
+  const times = [Date.now() - 10000];
+  const reads: string[] = [];
+  inbox.registerSource("notices", {
+    sourceId: "notices",
+    displayName: "Notices",
+    act: async () => undefined,
+    list: async () => {
+      reads.push("notices");
+      return [];
+    },
+  });
+  inbox.registerSource("alerts", {
+    sourceId: "alerts",
+    watchedEntityType: "alert",
+    displayName: "Alerts",
+    act: async () => undefined,
+    list: async () => {
+      reads.push("alerts");
+      return times.map((time, index) => ({
+        id: `item-${index}`,
+        receivedAt: new Date(time).toISOString(),
+        title: "private text",
+        actions: [{ id: "read", label: "Read" }],
+        urgency: "normal",
+      }));
+    },
+  });
+  inbox.finalize();
+  const sent: string[] = [];
+  let outcome: PushResult = "accepted";
+  const runtime = {
+    auth: (): typeof auth => auth,
+    hasPlugin: (): boolean => true,
+    logger: createSilentLogger(),
+    inbox,
+  };
+  const create = (): StudioPush =>
+    new StudioPush(runtime, store, sealer, async (device, kind) => {
+      sent.push(`${device.endpoint.split("/").at(-1)}:${kind}`);
+      return outcome;
+    });
+  const push = create();
+  const handle = (user: AuthPrincipal, data: unknown): Promise<Response> =>
+    push.handle(post(data, user), user);
+  const enable = async (user: AuthPrincipal): Promise<void> => {
+    expect(
+      (
+        await handle(user, {
+          action: "enable",
+          subscription: subscription(user.userId),
+        })
+      ).status,
+    ).toBe(200);
+  };
+  return {
+    shell,
+    admin,
+    trusted,
+    users,
+    store,
+    create,
+    handle,
+    enable,
+    push,
+    times,
+    reads,
+    sent,
+    setResult: (result: PushResult): void => {
+      outcome = result;
+    },
+  };
+}
+
+it("guards the route and issues a stable public key without subscribing", async () => {
+  const { shell, admin } = setup();
+  spyOn(shell, "getPluginPackageName").mockImplementation((id) =>
+    id === "web-chat" ? "@brains/web-chat" : undefined,
+  );
+  const plugin = studioPlugin();
+  await plugin.register(shell);
+  const route = plugin
+    .getWebRoutes()
+    .find((entry) => entry.path === "/studio/api/push");
+  if (!route) throw new Error("Missing push route");
+  const data = { action: "status", endpoint: null };
+  expect(
+    (await route.handler(post(data, admin, "https://other.test"))).status,
+  ).toBe(403);
+  const response = await route.handler(post(data, admin));
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  const result = await response.json();
+  expect(result).toMatchObject({
+    enabled: false,
+    available: true,
+    approvals: true,
+  });
+  expect(result).not.toHaveProperty("privateKey");
+  expect(await (await route.handler(post(data, admin))).json()).toEqual(result);
+});
+
+it("isolates approvals, skips old Inbox items and keeps a sealed cursor across restarts", async () => {
+  const { admin, trusted, store, enable, create, push, times, sent, handle } =
+    setup();
+  await push.approval(admin.userId);
+  await enable(admin);
+  await enable(trusted);
+  expect(await store.get("browsers")).not.toContain("fcm.googleapis.com");
+  await push.scan();
+  expect(sent).toEqual([]);
+  await push.approval(trusted.userId);
+  await Bun.sleep(5);
+  times.push(Date.now(), Date.now());
+  await Promise.all([push.scan(), push.scan()]);
+  await create().scan();
+  expect(sent).toEqual(["second:approval", "first:inbox"]);
+  await handle(trusted, { action: "disable" });
+  await push.approval(trusted.userId);
+  expect(sent).toHaveLength(2);
+});
+
+it("batches peer changes, skips unrelated and unsubscribed sources, and stops on cleanup", async () => {
+  const { shell, admin, enable, push, times, sent, reads, handle } = setup();
+  const runtime = await studioRuntime(shell);
+  const bus = shell.getMessageBus();
+  const changed = (): Promise<void> =>
+    bus.deliverPeer(ENTITY_CHANNELS.created, {
+      entityType: "alert",
+      entityId: "example",
+    });
+  push.listen({
+    listen: runtime.listen,
+    ready: (fn) => {
+      void fn();
+    },
+  });
+  try {
+    await Bun.sleep(600);
+    expect(reads).toEqual([]);
+    await enable(admin);
+    await Bun.sleep(5);
+    times.push(Date.now());
+    await bus.deliverPeer(ENTITY_CHANNELS.updated, {
+      entityType: "other",
+      entityId: "ignored",
+    });
+    await changed();
+    await changed();
+    await Bun.sleep(600);
+    expect(reads).toEqual(["alerts"]);
+    expect(sent).toEqual(["first:inbox"]);
+    await bus.deliverPeer(inboxChangedChannel.name, { sourceId: "notices" });
+    await Bun.sleep(600);
+    expect(reads).toEqual(["alerts", "notices"]);
+    await handle(admin, { action: "disable" });
+    await changed();
+    await Bun.sleep(600);
+    expect(reads).toHaveLength(2);
+    await enable(admin);
+    await changed();
+    push.stop();
+    await Bun.sleep(600);
+    expect(reads).toHaveLength(2);
+  } finally {
+    push.stop();
+  }
+});
+
+it("respects revocation and role changes and drops expired subscriptions", async () => {
+  const { users, admin, trusted, enable, push, sent, setResult } = setup();
+  await enable(admin);
+  await enable(trusted);
+  users.delete(trusted.userId);
+  users.set(admin.userId, person(admin.userId, "trusted"));
+  await push.approval(trusted.userId);
+  await push.scan();
+  users.set(admin.userId, admin);
+  await push.approval(admin.userId);
+  expect(sent).toEqual([]);
+  await enable(admin);
+  setResult("expired");
+  await push.approval(admin.userId);
+  await push.approval(admin.userId);
+  expect(sent).toEqual(["first:approval"]);
+});
+
+it("rejects untrusted destinations and malformed subscription keys", async () => {
+  const { handle, admin } = setup();
+  for (const endpoint of [
+    "http://fcm.googleapis.com/fcm/send/foo",
+    "https://fcm.googleapis.com.other.test/fcm/send/foo",
+    "https://localhost/push",
+    "https://web.push.apple.com:4443/x",
+  ]) {
+    expect(
+      (
+        await handle(admin, {
+          action: "enable",
+          subscription: { ...subscription("a"), endpoint },
+        })
+      ).status,
+    ).toBe(400);
+  }
+  expect(
+    pushSubscriptionSchema.safeParse({
+      ...subscription("a"),
+      keys: { auth: "no", p256dh: "no" },
+    }).success,
+  ).toBe(false);
+});
+
+it("encrypts a generic category, signs the request, refuses redirects and retires a gone endpoint", async () => {
+  const fetch = spyOn(globalThis, "fetch").mockResolvedValue(
+    new Response(null, { status: 410 }),
+  );
+  try {
+    const device = subscription("test");
+    expect(
+      await deliverPush(device, "inbox", {
+        ...generateVAPIDKeys(),
+        subject: origin,
+      }),
+    ).toBe("expired");
+    const call = fetch.mock.calls[0];
+    expect(call?.[0]).toBe(device.endpoint);
+    const options = call?.[1];
+    expect(options?.redirect).toBe("error");
+    const headers = new Headers(options?.headers);
+    expect(headers.get("Content-Encoding")).toBe("aes128gcm");
+    expect(headers.get("Authorization")).toStartWith("vapid ");
+    expect(headers.get("TTL")).toBe("120");
+    expect(await new Response(options?.body).text()).not.toContain("inbox");
+  } finally {
+    fetch.mockRestore();
+  }
+});

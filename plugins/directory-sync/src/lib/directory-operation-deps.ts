@@ -93,7 +93,7 @@ export class DirectoryOperationDeps {
     deleteOnFileRemoval: boolean,
     entityTypes?: string[],
   ): CleanupPipelineDeps {
-    const { entityService } = this.options;
+    const { entityService, conflicts } = this.options;
     return {
       entityService: {
         getEntityTypes: () => entityService.getEntityTypes(),
@@ -102,6 +102,11 @@ export class DirectoryOperationDeps {
       },
       logger: this.options.logger,
       fileOperations: this.options.fileOperations,
+      // The base is recorded whenever a file is imported or written.
+      ...(conflicts && {
+        syncedVersion: (entityType: string, id: string) =>
+          conflicts.base.get(entityType, id),
+      }),
       deleteOnFileRemoval,
       entityTypes,
       keptOutOfRepo: (entityType) => this.keptOutOfRepo(entityType),
@@ -124,14 +129,20 @@ export class DirectoryOperationDeps {
   private async deleteForRemovedFile(request: {
     entityType: string;
     id: string;
+    options?: { expectedContentHash?: string };
   }): Promise<boolean> {
     const { entityService, guard } = this.options;
     if (!guard) {
       return entityService.deleteEntity({
-        ...request,
-        options: { persistenceOrigin: "directory-sync" },
+        entityType: request.entityType,
+        id: request.id,
+        options: {
+          persistenceOrigin: "directory-sync",
+          ...request.options,
+        },
       });
     }
+    // The guard deletes by the same recorded version, read again.
     const outcome = await guard.deleteForRemovedFile(
       request.entityType,
       request.id,

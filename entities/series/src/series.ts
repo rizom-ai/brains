@@ -9,10 +9,9 @@ import { seriesAtproto } from "./atproto-projection";
 import { getTemplates } from "./lib/register-templates";
 import { createSeriesProjectionRule } from "./lib/series-projection";
 import {
-  createSeriesBodyFormatter,
-  parseSeriesBody,
   seriesFrontmatterSchema,
   seriesMetadataSchema,
+  writeSeriesBody,
 } from "./schemas/series";
 import { seriesDescriptionTemplate } from "./templates/description-template";
 
@@ -24,9 +23,7 @@ function seriesDocument(
   metadata: z.output<typeof seriesMetadataSchema>,
 ): { content: string; frontmatter: Record<string, unknown> } {
   return {
-    content: createSeriesBodyFormatter(metadata.title, "compact").format(
-      parseSeriesBody(metadata.title, content),
-    ),
+    content: writeSeriesBody(metadata.title, content),
     frontmatter: {
       title: metadata.title,
       slug: metadata.slug,

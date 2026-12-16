@@ -145,6 +145,7 @@ export interface RecurringCheckServiceOptions {
   runtimeState: IRuntimeStateNamespace;
   jobQueue: RecurringCheckJobQueue;
   delivery: RecurringCheckDelivery;
+  onInboxAlert?: () => void;
   logger: Logger;
   /** Effect clock shared with scheduler tests. Defaults to the live clock. */
   clock?: Clock.Clock | undefined;
@@ -163,6 +164,7 @@ export class RecurringCheckService {
   private readonly state: IRuntimeStateStore<RecurringCheckState>;
   private readonly jobQueue: RecurringCheckJobQueue;
   private readonly delivery: RecurringCheckDelivery;
+  private readonly onInboxAlert: (() => void) | undefined;
   private readonly logger: Logger;
   private readonly clock: Clock.Clock | undefined;
   private readonly checks = new Map<string, RegisteredCheck>();
@@ -177,6 +179,7 @@ export class RecurringCheckService {
     this.scheduler = options.scheduler;
     this.jobQueue = options.jobQueue;
     this.delivery = options.delivery;
+    this.onInboxAlert = options.onInboxAlert;
     this.logger = options.logger.child("RecurringCheckService");
     this.clock = options.clock;
     this.state = options.runtimeState.scoped({
@@ -706,7 +709,11 @@ export class RecurringCheckService {
           prior.includeInInbox === options.includeInInbox
             ? prior
             : { ...prior, includeInInbox: options.includeInInbox };
-        if (current !== prior) await this.state.set(key, current);
+        if (current !== prior) {
+          await this.state.set(key, current);
+          if (current.includeInInbox && current.status !== "resolved")
+            this.onInboxAlert?.();
+        }
         if (current.status === "delivered" || current.status === "resolved") {
           return;
         }
@@ -724,6 +731,7 @@ export class RecurringCheckService {
         includeInInbox: options.includeInInbox,
       };
       await this.state.set(key, pending);
+      if (pending.includeInInbox) this.onInboxAlert?.();
       if (options.deliver) await this.deliverStoredAlert(key, pending);
     });
   }

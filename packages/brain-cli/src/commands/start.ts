@@ -2,7 +2,7 @@ import { existsSync } from "fs";
 import { join } from "path";
 import type { BootMode } from "@brains/core";
 import type { CommandResult } from "../lib/command-result";
-import { parseBrainYaml } from "../lib/brain-yaml";
+import { parseBrainYaml, type BrainYamlConfig } from "../lib/brain-yaml";
 import {
   hasCanonicalDefinition,
   loadDefinitionForBoot,
@@ -18,13 +18,17 @@ import {
   type BrainStartChildRole,
   type ProcessSupervisorDependencies,
 } from "../lib/process-supervisor";
-import { runMigrationsChild } from "../lib/migrate-child";
+import {
+  MIGRATION_PREFLIGHT_EXIT_CODE,
+  runMigrationsChild,
+} from "../lib/migrate-child";
 import {
   resolveGitBrokerEntrypointPath,
   supervisedGitBrokerSpec,
 } from "../lib/git-broker-spec";
 import { withGitBrokerSidecar } from "../lib/git-broker-sidecar";
 import type { GitBrokerChildDependencies } from "../lib/git-broker-child";
+import { servesMcpOverStdio } from "../lib/stdio-protocol";
 
 type StartDependencies = ProcessSupervisorDependencies &
   GitBrokerChildDependencies;
@@ -61,7 +65,21 @@ export async function start(
       message: `No brain.yaml found in ${cwd}. Run 'brain init <dir>' first.`,
     };
   }
-  const config = parseBrainYaml(cwd);
+  let config: BrainYamlConfig;
+  try {
+    config = parseBrainYaml(cwd);
+  } catch (error) {
+    // The parser's message carries the line and column of a syntax error.
+    return {
+      success: false,
+      message: `${getErrorMessage(error)}\n\nFile: ${join(cwd, "brain.yaml")}`,
+    };
+  }
+  // Decided here, before anything is spawned or booted, from the one file the
+  // supervisor and each of its children read: they all keep their logs off a
+  // stdout that carries the MCP protocol.
+  const stdioProtocol = servesMcpOverStdio(config);
+  if (stdioProtocol) ConsoleLogger.reserveStdout();
 
   // The broker child must be recognized before monorepo runner selection;
   // otherwise a development sidecar recursively starts another sidecar.
@@ -99,6 +117,13 @@ export async function start(
   if (hasCanonicalDefinition()) {
     // In-process boot — the package bundles the canonical definition. Explicitly
     // scoped external definitions remain dynamically authorable.
+    // A migrate child stopped by a check before it migrates says so with its
+    // exit status: the supervisor must not report a failed migration.
+    const preflightStatus =
+      childRole === "migrate"
+        ? { exitCode: MIGRATION_PREFLIGHT_EXIT_CODE }
+        : {};
+    let migrating = false;
     try {
       if (flags.mode === undefined && !flags.chat && childRole === undefined) {
         // The supervisor loads no definition: it migrates in a child that
@@ -115,6 +140,7 @@ export async function start(
         const migration = await runMigrationsChild({
           cwd,
           entrypointPath,
+          stdioProtocol,
           ...dependencies,
         });
         if (migration.kind === "failed") {
@@ -125,6 +151,7 @@ export async function start(
         const gitBrokerEntrypoint =
           resolveGitBrokerEntrypointPath(entrypointPath);
         return await superviseRuntimeChildren(cwd, entrypointPath, {
+          stdioProtocol,
           ...dependencies,
           ...(gitBroker
             ? {
@@ -161,12 +188,14 @@ export async function start(
           return {
             success: false,
             message: keyCheck.message ?? "The brain's models cannot run.",
+            ...preflightStatus,
           };
         }
       }
       const { bootBrain } = await import("../lib/boot");
 
       if (childRole === "migrate") {
+        migrating = true;
         await bootBrain(cwd, definition, {
           chat: false,
           operation: "migrate",
@@ -181,6 +210,9 @@ export async function start(
             childRole,
             migrationsCompleted: true,
           }),
+          // The web child hosts the stdio transport: a client that closes
+          // stdin has ended the session the brain was started for.
+          ...(stdioProtocol && childRole === "web" && { stopOnStdinEnd: true }),
         });
         if (flags.mode === "startup-check") {
           await bootedBrain?.stop?.();
@@ -202,6 +234,7 @@ export async function start(
       return {
         success: false,
         message: formatBootError(error),
+        ...(migrating ? {} : preflightStatus),
       };
     }
   }

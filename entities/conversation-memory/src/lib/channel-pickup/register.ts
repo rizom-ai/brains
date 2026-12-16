@@ -9,6 +9,7 @@ import {
   type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
 import {
+  inboxChangedChannel,
   spaceNoticeActionContract,
   spaceNoticeContract,
 } from "@brains/contracts";
@@ -216,6 +217,13 @@ export function registerChannelActionItems(
       await wakeUpChannel(trigger, payload);
   });
   const notices: ChannelNoticeDeps = {
+    onPostFailed: () => {
+      void runtime.messaging
+        .broadcast(inboxChangedChannel, { sourceId: "channel-notices" })
+        .catch(() =>
+          context.logger.warn("Channel notice Inbox signal unavailable"),
+        );
+    },
     conversations: context.conversations,
     bookmarks,
     cardExists: async (id, kind): Promise<boolean> =>

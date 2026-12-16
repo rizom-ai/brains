@@ -3,6 +3,14 @@ import {
   type SpawnBunRunnerDependencies,
 } from "./spawn-bun-runner";
 import { spawn } from "child_process";
+import { childStdio } from "./process-supervisor";
+
+/**
+ * The status the migrate child exits with when a check stopped it before it
+ * migrated anything (a model without its key, no model at all): sysexits'
+ * EX_CONFIG. The supervisor then says that, not that a migration failed.
+ */
+export const MIGRATION_PREFLIGHT_EXIT_CODE = 78;
 
 /** How the migrations the supervisor ran in a child ended. */
 export type MigrationOutcome =
@@ -21,6 +29,8 @@ export function runMigrationsChild(
   options: {
     cwd: string;
     entrypointPath: string;
+    /** The brain serves MCP over stdio: the child stays off that stream. */
+    stdioProtocol?: boolean;
   } & SpawnBunRunnerDependencies,
 ): Promise<MigrationOutcome> {
   const spawnImpl = options.spawnImpl ?? spawn;
@@ -30,7 +40,11 @@ export function runMigrationsChild(
     const child = spawnImpl(
       "bun",
       ["--no-orphans", options.entrypointPath, "start", "--child=migrate"],
-      { cwd: options.cwd, stdio: "inherit", env: processImpl.env },
+      {
+        cwd: options.cwd,
+        stdio: childStdio("migrate", options.stdioProtocol ?? false),
+        env: processImpl.env,
+      },
     );
     let stopRequested = false;
     let settled = false;
@@ -73,6 +87,14 @@ export function runMigrationsChild(
       }
       if (code === 0 && signal === null) {
         finish({ kind: "migrated" });
+        return;
+      }
+      if (code === MIGRATION_PREFLIGHT_EXIT_CODE) {
+        finish({
+          kind: "failed",
+          message:
+            "Brain not started: a check that runs before migrating failed, as printed above. No migration ran.",
+        });
         return;
       }
       // The child printed why; this names where it happened.

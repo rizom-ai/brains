@@ -11,5 +11,5 @@ bundles: [add-on]
 docs: [docs/feature-overview]
 maturity: Pilot
 note: opt-in; not yet run on a live brain
-checkedAt: 0.2.0-alpha.923
+checkedAt: 0.2.0-alpha.1054
 ---

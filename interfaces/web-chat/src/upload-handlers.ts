@@ -3,9 +3,9 @@ import {
   RuntimeUploadStoreError,
   defaultMessageUploadFilename,
   chatAttachmentFromUpload,
-  formatContentDispositionHeader,
   messageUploadLargestMaxBytes,
   sanitizeUploadFilename,
+  userContentResponseHeaders,
   validateMessageUpload,
   type ChatAttachment,
   type ResolvedRuntimeUpload,
@@ -106,15 +106,15 @@ export async function handleUploadDownloadRequest(
     ? "attachment"
     : "inline";
   const body = new Uint8Array(content).buffer;
+  // By the recorded type, not the one validation would give it now: a record
+  // naming a type a browser runs is never shown, whatever its filename.
   return new Response(body, {
-    headers: {
-      "Content-Type": record.mediaType,
-      "Content-Length": String(content.byteLength),
-      "Content-Disposition": formatContentDispositionHeader({
-        disposition,
-        filename: record.filename,
-      }),
-    },
+    headers: userContentResponseHeaders({
+      mediaType: record.mediaType,
+      filename: record.filename,
+      sizeBytes: content.byteLength,
+      disposition,
+    }),
   });
 }
 

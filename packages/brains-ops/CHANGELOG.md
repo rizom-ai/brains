@@ -1,5 +1,35 @@
 # @brains/ops
 
+## 0.2.0-alpha.1063
+
+### Patch Changes
+
+- [#1553](https://github.com/rizom-ai/brains/pull/1553) [`b103b32`](https://github.com/rizom-ai/brains/commit/b103b3258057e3268fba0579438e7d142a25b359) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The `@rizom/ops` package from npm carries its license text (the AGPL-3.0 `LICENSE` file), and its type declarations resolve in a TypeScript project: the types of `@rizom/ops` and `@rizom/ops/deploy` are bundled into `dist/index.d.ts` and `dist/deploy.d.ts` and no longer import `@brains/*` packages, which do not exist on npm. The schema types come from `zod`, which is now a dependency. `@rizom/ops/deploy` types now cover everything the entry exports, including `verifyRuntimeImage` and the image helpers.
+
+## 0.2.0-alpha.1062
+
+No changes in this release.
+
+## 0.2.0-alpha.1061
+
+### Patch Changes
+
+- [#1558](https://github.com/rizom-ai/brains/pull/1558) [`5cc8283`](https://github.com/rizom-ai/brains/commit/5cc8283f646a4898a8c19b895a20e2f4474aeab5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain deployed from a GitHub repository whose owner or name has capitals (such as `MyOrg/Brain`) now deploys. The image was pushed to GHCR under its lowercase name, but the deploy asked for the capitalized one, which GHCR refuses. The scaffolded deploy config and the fleet's image scripts now always name the image in lowercase; existing projects pick this up by running `brain init <dir> --deploy --regen`.
+
+  `brain pin` now pins the version of the CLI you ran it with. The published CLI looked its version up at a path that existed only on the machine that built it, so it wrote `"@rizom/brain": "0.1.0"` and the install that followed failed.
+
+## 0.2.0-alpha.1060
+
+No changes in this release.
+
+## 0.2.0-alpha.1059
+
+No changes in this release.
+
+## 0.2.0-alpha.1058
+
+No changes in this release.
+
 ## 0.2.0-alpha.1057
 
 No changes in this release.

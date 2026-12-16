@@ -114,7 +114,7 @@
     "typecheck:scripts": "tsc --noEmit -p scripts/tsconfig.json",
     "visual:console": "bun scripts/console-visual-regression.ts",
     "workspace:affected": "turbo run test --filter=[HEAD^1]",
-    "workspace:check": "manypkg check",
+    "workspace:check": "manypkg check && bun test scripts/package-licenses.test.ts",
     "workspace:fix": "manypkg fix",
     "workspace:graph": "turbo run build --graph"
   },

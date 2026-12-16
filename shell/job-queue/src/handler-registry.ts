@@ -106,6 +106,18 @@ export class HandlerRegistry {
     return this.finalizedRegistrations;
   }
 
+  /** Every declared type, in any mode: what this brain's workers can run. */
+  public getDeclaredTypes(): string[] {
+    return [...this.declarations.keys()];
+  }
+
+  /** The declared types whose failed jobs the retention sweep keeps. */
+  public getFailureRetainingTypes(): string[] {
+    return [...this.declarations]
+      .filter(([, { handler }]) => handler.retainFailures === true)
+      .map(([type]) => type);
+  }
+
   public getRegisteredTypes(): string[] {
     return [...this.handlers.keys()];
   }
