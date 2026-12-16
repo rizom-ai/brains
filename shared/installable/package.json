@@ -1,7 +1,7 @@
 {
   "name": "@brains/installable",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1058",
+  "version": "0.2.0-alpha.1059",
   "description": "Web app manifest icons and SVG to PNG rendering",
   "dependencies": {
     "@resvg/resvg-wasm": "^2.6.2"
