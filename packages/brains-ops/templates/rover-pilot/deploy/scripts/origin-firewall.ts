@@ -64,25 +64,35 @@ interface ExistingFirewall {
 
 function readFirewalls(payload: unknown): ExistingFirewall[] {
   const firewalls = isRecord(payload) ? payload["firewalls"] : undefined;
-  if (!Array.isArray(firewalls))
-    throw new Error(
-      `Hetzner firewall lookup failed: ${JSON.stringify(payload)}`,
-    );
-  return firewalls.filter(isRecord).flatMap((firewall) => {
+  if (!Array.isArray(firewalls) || firewalls.length > 1)
+    throw new Error("Invalid or ambiguous origin firewall lookup");
+  return firewalls.flatMap((firewall: unknown) => {
+    if (!isRecord(firewall)) throw new Error("Invalid origin firewall");
     const id = firewall["id"];
-    if (typeof id !== "number") return [];
-    const appliedTo = Array.isArray(firewall["applied_to"])
-      ? firewall["applied_to"].filter(isRecord)
-      : [];
+    const appliedTo = firewall["applied_to"];
+    if (
+      typeof id !== "number" ||
+      !Number.isSafeInteger(id) ||
+      id <= 0 ||
+      !Array.isArray(appliedTo) ||
+      !appliedTo.every(isRecord)
+    )
+      throw new Error("Invalid origin firewall");
     return [
       {
         id,
-        appliedToServer: (serverId: number): boolean =>
-          appliedTo.some(
-            (resource) =>
-              isRecord(resource["server"]) &&
-              resource["server"]["id"] === serverId,
-          ),
+        appliedToServer: (serverId: number): boolean => {
+          if (
+            appliedTo.some(
+              (resource) =>
+                resource["type"] !== "server" ||
+                !isRecord(resource["server"]) ||
+                resource["server"]["id"] !== serverId,
+            )
+          )
+            throw new Error("Origin firewall attached to unexpected resources");
+          return appliedTo.length > 0;
+        },
       },
     ];
   });
@@ -107,23 +117,23 @@ export async function ensureOriginFirewall(
     const response = await fetchImpl(`${HETZNER_API}${path}`, {
       method,
       headers,
+      redirect: "error",
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const payload: unknown = await response.json().catch(() => undefined);
     if (!response.ok)
-      throw new Error(
-        `Hetzner ${method} ${path} failed: ${JSON.stringify(payload)}`,
-      );
+      throw new Error(`Hetzner ${method} ${path} failed (${response.status})`);
     return payload;
   };
   const applyTo = [{ type: "server", server: { id: options.serverId } }];
 
-  const [existing] = readFirewalls(
+  const firewalls = readFirewalls(
     await call(
       "GET",
       `/firewalls?label_selector=${encodeURIComponent(`brain=${options.instanceName}`)}`,
     ),
   );
+  const [existing] = firewalls;
   if (!existing) {
     await call("POST", "/firewalls", {
       name: `${options.instanceName}-origin`,
@@ -133,9 +143,10 @@ export async function ensureOriginFirewall(
     });
     return;
   }
+  const attached = existing.appliedToServer(options.serverId);
   // Cloudflare's ranges change rarely; each deploy brings them up to date.
   await call("POST", `/firewalls/${existing.id}/actions/set_rules`, { rules });
-  if (!existing.appliedToServer(options.serverId))
+  if (!attached)
     await call("POST", `/firewalls/${existing.id}/actions/apply_to_resources`, {
       apply_to: applyTo,
     });

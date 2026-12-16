@@ -1,0 +1,37 @@
+name: Provision new server
+on:
+  workflow_dispatch:
+    inputs:
+      handle:
+        description: Existing pilot handle without a server
+        type: string
+        required: true
+      confirmation:
+        description: Type create:rover-<handle> to create a new billable server
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency: deploy-${{ inputs.handle }}
+jobs:
+  provision:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Check registry entry
+        env:
+          HANDLE: ${{ inputs.handle }}
+        run: |
+          [[ "$HANDLE" =~ ^[a-z0-9][a-z0-9-]*$ && -f "users/$HANDLE.yaml" ]]
+      - name: Load provider credentials
+        uses: ./.github/actions/varlock-env
+        env:
+          BWS_ACCESS_TOKEN: ${{ secrets.BWS_ACCESS_TOKEN }}
+      - name: Create an untrusted server without deploying
+        env:
+          INSTANCE_NAME: rover-${{ inputs.handle }}
+          CONFIRM_PROVISION: ${{ inputs.confirmation }}
+        run: bun deploy/scripts/provision-server.ts

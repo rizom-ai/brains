@@ -1215,6 +1215,8 @@ export async function runPredeployBackup(): Promise<PredeployBackupResult> {
     );
   }
 
+  const sshConfig = process.env["BRAIN_SSH_CONFIG"];
+  if (!sshConfig) throw new Error("Verify the deployment host before backup");
   const source = await Bun.file(import.meta.path).arrayBuffer();
   const remoteScript = renderPredeployBackupRemoteScript({
     captureProgramBase64: Buffer.from(source).toString("base64"),
@@ -1222,6 +1224,8 @@ export async function runPredeployBackup(): Promise<PredeployBackupResult> {
   const child = Bun.spawn(
     [
       "ssh",
+      "-F",
+      sshConfig,
       `${sshUser}@${serverIp}`,
       "bash",
       "-s",

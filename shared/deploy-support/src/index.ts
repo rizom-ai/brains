@@ -4,13 +4,25 @@ import { fileURLToPath } from "url";
 import dockerfileTemplate from "./Dockerfile" with { type: "text" };
 import kamalDeployTemplate from "./kamal-deploy.yml" with { type: "text" };
 export {
+  installKamal,
   predeployBackupSkipCondition,
   predeployBackupSkipInput,
   renderDeployWorkflow,
   renderExtractBrainConfigScript,
   renderPreDeployHook,
+  renderProvisionWorkflow,
   renderPublishImageWorkflow,
 } from "./scaffold";
+export { prepareDeployHost } from "./host-identity";
+
+export function isPriorDeployHook(current: string, template: string): boolean {
+  return (
+    current.replace(
+      /scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=\/dev\/null /,
+      'scp -F "${BRAIN_SSH_CONFIG:?Verify the deployment host first}" ',
+    ) === template
+  );
+}
 export type {
   DeployWorkflowTemplateOptions,
   PreDeployHookTemplateOptions,
@@ -102,6 +114,7 @@ export const deployScriptNames = [
   "create-predeploy-backup.ts",
   "install-health-watchdog.ts",
   "origin-firewall.ts",
+  "verify-host.ts",
   "provision-server.ts",
   "pull-local-models.ts",
   "reload-homeserver.ts",
@@ -138,6 +151,7 @@ const deployScriptFingerprints: Record<DeployScriptName, string> = {
   "create-predeploy-backup.ts": "brains-predeploy-backup-v1",
   "install-health-watchdog.ts": "/usr/local/sbin/brains-health-watchdog",
   "origin-firewall.ts": "export async function ensureOriginFirewall",
+  "verify-host.ts": "prepareDeployHost(",
   "provision-server.ts": 'requireEnv("HCLOUD_TOKEN")',
   "pull-local-models.ts": "export async function pullLocalModels",
   "reload-homeserver.ts": "export async function reloadHomeserver",
@@ -268,6 +282,13 @@ export function isStaleDeployMounts(
   normalize: (content: string) => string = (content) => content,
 ): boolean {
   const template = renderKamalDeploy({ serviceName });
+  // Compare pre-pinning vintages with their original shape. Never claim an
+  // operator-edited file merely because it lacks the SSH configuration.
+  const prior = template.replace(
+    /\nssh:\n {2}config: .*\n {2}forward_agent: false\n/,
+    "",
+  );
+  if (current === prior) return true;
   const isTemplate =
     normalizeOptionalWwwDeployHost(normalize(current)) ===
     normalizeOptionalWwwDeployHost(normalize(template));
@@ -276,7 +297,11 @@ export function isStaleDeployMounts(
     normalize(withoutDeployModelRuntime(current)),
   );
   const normalizedTemplate = normalizeOptionalWwwDeployHost(
-    normalize(withoutDeployModelRuntime(template)),
+    normalize(
+      withoutDeployModelRuntime(
+        current.includes("\nssh:\n") ? template : prior,
+      ),
+    ),
   );
   if (!isTemplate && normalizedCurrent === normalizedTemplate) return true;
 

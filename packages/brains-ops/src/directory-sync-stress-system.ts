@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
+import { prepareDeployHost } from "@brains/deploy-support";
 import type { FetchLike } from "@brains/utils/fetch-like";
 import { getErrorMessage } from "@brains/utils/error";
 import { z } from "@brains/utils/zod";
@@ -59,20 +60,9 @@ export {
 
 const requiredEnvironmentSchema = z.object({
   HCLOUD_TOKEN: z.string().min(1),
+  HCLOUD_PROJECT: z.string().min(1),
   KAMAL_SSH_PRIVATE_KEY: z.string().min(1),
   CONTENT_REPO_ADMIN_TOKEN: z.string().min(1),
-});
-
-const hetznerServersSchema = z.object({
-  servers: z.array(
-    z.object({
-      id: z.number().int(),
-      status: z.string(),
-      public_net: z.object({
-        ipv4: z.object({ ip: z.string().min(1) }),
-      }),
-    }),
-  ),
 });
 
 const stressQueueHealthPayloadSchema = z.object({
@@ -228,7 +218,7 @@ export async function runDeployedDirectorySyncStress(
     artifactsDir,
     user,
     githubOrg: pilot.githubOrg,
-    serverLabel: `${pilot.contentRepoPrefix}${user.handle}`,
+    rootDir: options.rootDir,
     environment,
     fetchImpl: options.fetchImpl ?? fetch,
     commandRunner: options.commandRunner ?? runStressCommand,
@@ -411,7 +401,7 @@ interface SystemDriverOptions {
   artifactsDir: string;
   user: ResolvedUser;
   githubOrg: string;
-  serverLabel: string;
+  rootDir: string;
   environment: z.infer<typeof requiredEnvironmentSchema>;
   fetchImpl: FetchLike;
   commandRunner: StressCommandRunner;
@@ -425,8 +415,7 @@ class SystemDirectorySyncStressDriver implements DirectorySyncStressDriver {
   readonly #monitor: StressHealthMonitor;
   #temporaryRoot: string | undefined;
   #checkout: GitCheckout | undefined;
-  #sshKeyPath: string | undefined;
-  #knownHostsPath: string | undefined;
+  #configPath: string | undefined;
   #serverIp: string | undefined;
   #container: string | undefined;
   #backupBranch: string | undefined;
@@ -454,27 +443,24 @@ class SystemDirectorySyncStressDriver implements DirectorySyncStressDriver {
       join(tmpdir(), "brains-ops-directory-sync-stress-"),
     );
     const checkoutDir = join(this.#temporaryRoot, "content");
-    this.#sshKeyPath = join(this.#temporaryRoot, "id_ed25519");
-    this.#knownHostsPath = join(this.#temporaryRoot, "known_hosts");
-
-    this.#serverIp = await this.#resolveServerIp();
+    const sshKeyPath = join(this.#temporaryRoot, "id_ed25519");
+    const target = await prepareDeployHost({
+      rootDir: this.#options.rootDir,
+      instanceName: `rover-${this.#options.user.handle}`,
+      project: this.#options.environment.HCLOUD_PROJECT,
+      token: this.#options.environment.HCLOUD_TOKEN,
+      directory: this.#temporaryRoot,
+      identityFile: sshKeyPath,
+      fetchImpl: this.#options.fetchImpl,
+    });
+    this.#serverIp = target.serverIp;
+    this.#configPath = target.configPath;
     await writeFile(
-      this.#sshKeyPath,
+      sshKeyPath,
       normalizePrivateKey(this.#options.environment.KAMAL_SSH_PRIVATE_KEY),
       { mode: 0o600 },
     );
-    await chmod(this.#sshKeyPath, 0o600);
-    const hostKeys = await this.#run("ssh-keyscan", [
-      "-T",
-      "10",
-      "-t",
-      "ed25519",
-      this.#serverIp,
-    ]);
-    if (hostKeys.exitCode !== 0 || !hostKeys.stdout.trim()) {
-      throw new Error("Unable to resolve smoke SSH host key");
-    }
-    await writeFile(this.#knownHostsPath, hostKeys.stdout, { mode: 0o600 });
+    await chmod(sshKeyPath, 0o600);
 
     const containerResult = await this.#ssh([
       "docker",
@@ -846,27 +832,6 @@ class SystemDirectorySyncStressDriver implements DirectorySyncStressDriver {
     };
   }
 
-  async #resolveServerIp(): Promise<string> {
-    const selector = encodeURIComponent(`brain=${this.#options.serverLabel}`);
-    const response = await this.#options.fetchImpl(
-      `https://api.hetzner.cloud/v1/servers?label_selector=${selector}`,
-      {
-        headers: {
-          Authorization: `Bearer ${this.#options.environment.HCLOUD_TOKEN}`,
-        },
-      },
-    );
-    if (!response.ok) {
-      throw new Error(`Hetzner server lookup failed with ${response.status}`);
-    }
-    const payload = hetznerServersSchema.parse(await response.json());
-    const server = payload.servers[0];
-    if (server?.status !== "running") {
-      throw new Error("Smoke server is not running");
-    }
-    return server.public_net.ipv4.ip;
-  }
-
   async #waitForRuntimeCommit(
     commit: string,
     timeoutMs: number,
@@ -1025,25 +990,13 @@ class SystemDirectorySyncStressDriver implements DirectorySyncStressDriver {
     remoteArgs: readonly string[],
     required = true,
   ): Promise<StressCommandResult> {
-    const sshKeyPath = this.#sshKeyPath;
-    const knownHostsPath = this.#knownHostsPath;
     const serverIp = this.#serverIp;
-    if (!sshKeyPath || !knownHostsPath || !serverIp) {
+    if (!this.#configPath || !serverIp) {
       throw new Error("Directory-sync stress SSH access is not prepared");
     }
     const result = await this.#run("ssh", [
-      "-i",
-      sshKeyPath,
-      "-o",
-      "BatchMode=yes",
-      "-o",
-      "IdentitiesOnly=yes",
-      "-o",
-      "ConnectTimeout=10",
-      "-o",
-      "StrictHostKeyChecking=yes",
-      "-o",
-      `UserKnownHostsFile=${knownHostsPath}`,
+      "-F",
+      this.#configPath,
       `root@${serverIp}`,
       ...remoteArgs,
     ]);
@@ -1064,8 +1017,7 @@ class SystemDirectorySyncStressDriver implements DirectorySyncStressDriver {
   #assertPrepared(): void {
     if (
       !this.#checkout ||
-      !this.#sshKeyPath ||
-      !this.#knownHostsPath ||
+      !this.#configPath ||
       !this.#serverIp ||
       !this.#container
     ) {
