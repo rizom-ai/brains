@@ -281,6 +281,7 @@
                 : matches(heading + " " + section.prose)
                   ? 2
                   : 0;
+      if (rank === 8 && heading.startsWith(query + " ")) rank += 0.5;
       if (rank > score) {
         score = rank;
         best = section;
@@ -292,7 +293,7 @@
       score > 2 &&
       score < 10 &&
       terms.length === 1 &&
-      entry.href.endsWith("-reference")
+      (entry.href.endsWith("-reference") || entry.href.endsWith("-model"))
     )
       score -= 2;
     return {

@@ -50,7 +50,8 @@
   font-family: var(--font-label);
   border-radius: var(--rizom-radius-control);
 }
-.docs-handbook .docs-article__body :not(pre) > code {
+.docs-handbook .docs-article__body :not(pre) > code,
+.docs-handbook .docs-article__body p {
   overflow-wrap: anywhere;
 }
 /* A plain table remains scrollable without the enhancement. A comparison
