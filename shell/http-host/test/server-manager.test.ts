@@ -410,6 +410,30 @@ describe("ServerManager (in-process)", () => {
     );
   });
 
+  it("serves an image as an image, and one that can hold scripts sandboxed", async () => {
+    // An image is a brain's own content, so its original may be an SVG: shown
+    // in a page it is a picture, opened by its address it is a document.
+    const m = setup();
+    const imagesDir = join(testDir, "dist", "images");
+    writeFileSync(join(imagesDir, "photo.png"), "png");
+    writeFileSync(join(imagesDir, "mark.svg"), "<svg/>");
+    await m.start();
+    const url = m.getStatus().productionUrl;
+    if (!url) throw new Error("Listener missing");
+
+    const raster = await fetch(`${url}/images/photo.png`);
+    expect(raster.headers.get("content-type")).toBe("image/png");
+    expect(raster.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(raster.headers.get("content-security-policy")).toBeNull();
+
+    const vector = await fetch(`${url}/images/mark.svg`);
+    expect(vector.headers.get("content-type")).toBe("image/svg+xml");
+    expect(vector.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(vector.headers.get("content-security-policy")).toBe(
+      "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+    );
+  });
+
   it("should stop cleanly", async () => {
     const m = setup();
     await m.start();
