@@ -6,13 +6,13 @@ snippets: a Brain that saves bookmarks, derives reading digests, keeps a reader
 profile under one steward, keeps reminders, accepts webhook and Campfire events,
 and renders a reading-library site.
 
-Each package's `@rizom/brain` peer floor is the first release containing the
-contract it was written for: `>=0.2.0-alpha.272` for the original packages,
-`>=0.2.0-alpha.304` for account settings and `>=0.2.0-alpha.339` for
-operator composition. Floors move to the first published release containing
-every contract a package uses when a stable release is nominated. The npm
-registry matrix last ran against `@rizom/brain@0.2.0-alpha.313` and
-`@rizom/site@0.2.0-alpha.233`.
+The existing `@rizom/brain` peer floors record the original contracts:
+`>=0.2.0-alpha.272` for the original packages, `>=0.2.0-alpha.304` for
+account settings and `>=0.2.0-alpha.339` for operator composition. The
+fixtures have evolved since then. At nomination, verify the first published
+release containing every contract each fixture now uses. In particular, the
+operator and reminders fixtures use capability APIs not in Brain alpha 1048.
+Use local packed proofs until a matching alpha is published.
 
 Start with the practical guide at `docs/external-plugin-authoring.md`. Use this
 directory when you want complete source, manifests, and TypeScript
@@ -158,10 +158,10 @@ fixtures. A real external package should declare both:
 }
 ```
 
-A site package also carries exact direct dependencies on
-`@rizom/site@0.2.0-alpha.233` during the preview, and on
-`@rizom/brain-ui@0.2.0-alpha.649`, the first release that publishes the
-component library. The library versions with `@rizom/brain`.
+A site package also needs exact direct dependencies on `@rizom/site` and
+`@rizom/brain-ui`. The component library versions with `@rizom/brain`;
+the Site SDK releases independently. The harness substitutes the tested
+artifacts for the fixture's original pins.
 
 ## How the evidence works
 
@@ -199,12 +199,13 @@ unless `RIZOM_PUBLIC_API_PACKED_EVIDENCE=1`; use the command above rather than
 setting the flag directly. The canonical packed consumer remains in ordinary
 tests.
 
-The npm registry matrix is opt-in and exact-version only:
+The npm registry matrix is opt-in and exact-version only. Set `BRAIN_ALPHA`
+and `SITE_VERSION` to the versions under review, not npm tags:
 
 ```bash
 RIZOM_PUBLIC_API_REGISTRY_EVIDENCE=1 \
-RIZOM_PUBLIC_API_BRAIN_VERSION=0.2.0-alpha.313 \
-RIZOM_PUBLIC_API_SITE_VERSION=0.2.0-alpha.233 \
+RIZOM_PUBLIC_API_BRAIN_VERSION="${BRAIN_ALPHA:?}" \
+RIZOM_PUBLIC_API_SITE_VERSION="${SITE_VERSION:?}" \
 bun test packages/brain-cli/test/public-authoring-registry-packed.test.ts
 ```
 
@@ -220,9 +221,9 @@ and never reads repository secret files:
 
 ```bash
 RIZOM_PUBLIC_API_LIVE_EVIDENCE=1 \
-RIZOM_PUBLIC_API_BRAIN_VERSION=<final-alpha> \
-RIZOM_PUBLIC_API_SITE_VERSION=<published-compatible-site> \
-OPENAI_API_KEY=<provider-secret> \
+RIZOM_PUBLIC_API_BRAIN_VERSION="${BRAIN_ALPHA:?}" \
+RIZOM_PUBLIC_API_SITE_VERSION="${SITE_VERSION:?}" \
+OPENAI_API_KEY="${OPENAI_API_KEY:?}" \
 bun test packages/brain-cli/test/public-authoring-live-packed.test.ts
 ```
 

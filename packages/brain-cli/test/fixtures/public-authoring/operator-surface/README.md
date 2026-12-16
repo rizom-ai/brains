@@ -38,11 +38,10 @@ The source intentionally contains no package identity plumbing, registry call,
 host route, renderer name, UI-framework import, process role, or private
 workspace dependency. Dashboard and Studio receive their distinct typed semantic view profiles; the hosts own markup, themes, loading/error states, confirmation, routing, accessibility, query URLs, and lifecycle.
 
-The `>=0.2.0-alpha.313 <0.3.0` peer range names the first published Brain
-release containing this fixture's complete contract, including semantic view
-heads, status, cards, and primary/aside columns. Exact registry evidence checks
-that floor against the published package alongside runtime, host, and local
-packed-consumer coverage.
+The original operator composition predates the shared analytics report and
+custom agent capability. See the [fixture peer floors](../README.md) for
+which releases cover these additions. The registry check builds the fixture
+against the exact nominated package, not every version in its peer range.
 
 See [CAPABILITY_INVENTORY.md](./CAPABILITY_INVENTORY.md) for the complete
 capability inventory and the
