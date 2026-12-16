@@ -11,5 +11,5 @@ bundles: [chat, add-on]
 docs: [docs/interface-setup]
 maturity: Shipped
 note: opt-in
-checkedAt: 0.2.0-alpha.1018
+checkedAt: 0.2.0-alpha.1054
 ---

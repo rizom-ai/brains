@@ -72,6 +72,7 @@ export interface EditorRouteOptions {
   /** Base route the editor is served from, e.g. "/studio". */
   routePath: string;
   getContext: () => StudioContext;
+  push?: (request: Request, principal: AuthPrincipal) => Promise<Response>;
   resolveAuthPrincipal: (
     request: Request,
   ) => Promise<AuthPrincipal | undefined>;

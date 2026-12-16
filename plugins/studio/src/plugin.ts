@@ -7,7 +7,10 @@ import {
   STUDIO_INTERACTION_ID,
   consoleJumpDestinationsContract,
   studioEntryContextContract,
+  studioApprovalRequested,
 } from "@brains/contracts";
+import { StudioPush } from "./studio-push";
+import { jsonResponse } from "./editor-response";
 import { studioEntryContext } from "./entry-context";
 import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 import {
@@ -23,6 +26,7 @@ import {
 import { z } from "@brains/utils/zod";
 import type { StudioEntityDisplayMap } from "./config";
 import {
+  normalizeStudioBasePath,
   studioCreatePath,
   studioEntityPath,
   studioWorkspacePath,
@@ -136,6 +140,7 @@ function entityBacklink(entityType: string, entityId: string): string {
 /** What Studio holds once set up, which its editor routes are built from. */
 interface StudioState {
   readonly context: StudioContext;
+  readonly push: StudioPush | undefined;
   readonly workspaceRegistry: StudioWorkspaceRegistry;
   /** The activity feed and the re-homed widgets Home and History read. */
   readonly overviewRegistry: StudioOverviewRegistry;
@@ -159,6 +164,22 @@ const studioService = defineServicePlugin({
     const runtime = serviceRuntime(slot);
     const context = studioContextOf(runtime);
     const { routePath } = slot.config;
+    const sealer = runtime.sealer("studio-push");
+    const push =
+      sealer && normalizeStudioBasePath(routePath)
+        ? new StudioPush(
+            runtime,
+            slot.runtimeState({ namespace: "push", schema: z.string() }),
+            sealer,
+          )
+        : undefined;
+    if (push && !runtime.executionOnly) {
+      runtime.answer(studioApprovalRequested, async ({ request, sender }) => {
+        if (sender === "web-chat") await push.approval(request.userId);
+      });
+      push.listen(runtime);
+      slot.lifecycle.onCleanup(() => push.stop());
+    }
     const entityDisplay = (): StudioEntityDisplayMap | undefined =>
       slot.config.entityDisplay ?? parseEntityDisplay(context.entityDisplay);
     // The shell keeps the brain's workspaces, Studio or not; Studio serves
@@ -359,6 +380,7 @@ const studioService = defineServicePlugin({
 
     return {
       context,
+      push,
       workspaceRegistry,
       overviewRegistry,
       entityDisplay,
@@ -383,6 +405,9 @@ export function createStudioPackage(): ServicePackageDefinition<
       createEditorRoutes({
         routePath: config.routePath,
         getContext: () => state.context,
+        push: async (request, principal) =>
+          state.push?.handle(request, principal) ??
+          jsonResponse({ available: false }),
         resolveAuthPrincipal: (request) =>
           state.context.auth()?.resolveSession(request) ??
           Promise.resolve(undefined),
