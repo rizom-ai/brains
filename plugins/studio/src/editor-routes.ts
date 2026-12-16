@@ -38,6 +38,7 @@ import {
 } from "./config";
 import { SITE_TEXT_TYPE, sectionFields } from "./section-fields";
 import { renderEditorShellHtml } from "./editor-shell";
+import { studioAppRoutes } from "./installable";
 import { normalizeStudioBasePath } from "./studio-paths";
 import {
   listBuiltInStudioWorkspaces,
@@ -195,8 +196,8 @@ async function serveStudioAsset(
 
 /**
  * Routes for the first-party Studio editor: the React shell, its bundled
- * asset, and the entity read/write API. Every route except the asset is
- * gated on an authenticated session; writes go through the entity service so
+ * assets, install metadata and entity API. Shell and API requests require
+ * an authenticated session; writes go through the entity service so
  * the entity DB stays the single authoritative writer.
  */
 export function createEditorRoutes(
@@ -211,6 +212,8 @@ export function createEditorRoutes(
   } = options;
   const normalizedBase = normalizeStudioBasePath(routePath);
   const shellPath = normalizedBase || "/";
+  const brandName = (): string =>
+    getContext().identity.getProfile().name.trim() || "Brain";
   const assetPrefix = `${normalizedBase}/assets`;
   const apiPath = (suffix: string): string => `${normalizedBase}/api/${suffix}`;
 
@@ -279,7 +282,6 @@ export function createEditorRoutes(
     }
     const context = getContext();
     const dashboardHref = context.routeByRole("dashboard")?.fullPath;
-    const profileName = context.identity.getProfile().name.trim();
     const [mcpUrl, davUrl] = await Promise.all(
       [MCP_INTERACTION_ID, WEBDAV_INTERACTION_ID].map((interactionId) =>
         resolveInteractionUrl(
@@ -311,7 +313,7 @@ export function createEditorRoutes(
         siteHref: context.hasPlugin("site-builder")
           ? context.siteUrl
           : undefined,
-        brandName: profileName || "Brain",
+        brandName: brandName(),
         principal: {
           id: resolution.access.principal.userId,
           displayName: resolution.access.principal.displayName,
@@ -386,6 +388,10 @@ export function createEditorRoutes(
       handler: (request): Promise<Response> =>
         serveStudioAsset(request, assetPrefix),
     },
+    ...studioAppRoutes(normalizedBase, () => ({
+      name: brandName(),
+      hasChat: Boolean(resolveStudioChatApiPath(getContext())),
+    })),
     {
       path: apiPath("types"),
       method: "GET",

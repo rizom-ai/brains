@@ -108,7 +108,7 @@ Discord, Slack, Matrix, standalone `/ask`, native Studio Chat, the WebDAV drive,
 
 Plans:
 
-- [operator-console-pwa.md](./plans/operator-console-pwa.md) — optional network-first installable shell without an offline-authoring claim.
+- [operator-console-pwa.md](./plans/operator-console-pwa.md) — install Studio as a standalone app. It needs a connection and offers a retry page when the brain is unreachable. Mobile device checks remain.
 - [email-reply-drafts.md](./plans/email-reply-drafts.md) — a reply the brain writes on request is saved into the mailbox's Drafts folder and sent from the mail program; the brain never sends a reply, and the dormant send backend is removed.
 - [matrix-identity.md](./plans/matrix-identity.md) — one Matrix account per person across brains, with encryption on and no key to manage: the hosting brain holds the keys and approves new devices.
 - [cross-brain-sign-in.md](./plans/cross-brain-sign-in.md) — one sign-in across brains: a person signs in to Studio, the drive and Claude on any brain through their account on a brain they chose, with no passkey per brain.

@@ -1,321 +1,273 @@
-# Plan: Installable operator-console PWA
+# Plan: Installable Studio
 
 ## Status
 
-**Proposed.** Add an installable, network-first PWA shell for Dashboard, web-chat, and Studio.
-The first release deliberately does not promise offline chat, offline Studio editing, mutation
-replay, or background synchronization.
+**Implemented; device verification pending.** Studio is installable from the browser.
+Its worker provides a retry page, not offline reading or authoring. Chrome 142 desktop
+passed installation, standalone launch, virtual-passkey sign-in, sign-out, offline retry,
+and worker coexistence. The separate install offer with the public app already installed
+remains browser-dependent (see Risks). Android and iOS still need real-device checks.
+
+## Baseline
+
+- Studio is the operator console. Its shell serves Home, Account, entity workspaces, and
+  native Chat. The shell answers at `{routePath}` (default `/studio`) and at `/chat`, and
+  redirects a signed-out request to `/login?return_to=…`.
+- The Dashboard is the anonymous public brain card, and web-chat is the guest Ask at
+  `/ask`. Neither is an operator surface, so neither is part of the installed app.
+- Studio assets are content-hashed and immutable. The shell is `no-store`.
+- The shell already sets `viewport-fit=cover` and pads for safe areas.
+- A public site can already be installed: site-builder's `installable` setting emits
+  `/site.webmanifest` (start URL `/`, scope `/`) and `/site-sw.js`, a worker with scope `/`
+  that keeps only responses the brain marks cacheable. Its code is in
+  `plugins/site-builder/src/lib/installable-site.ts` and `shared/installable/src/`.
 
 ## Goal
 
-Allow an operator to install the Brain console from a supported browser and launch it in a
-standalone window while preserving the existing route, authentication, responsive, and
-service semantics.
-
-The PWA should:
-
-- install from the same origin that serves the operator console;
-- launch into the best registered operator surface;
-- retain shared Dashboard/Chat/Studio navigation in standalone display mode;
-- provide correct icons, colors, names, and mobile safe-area behavior;
-- show a branded offline fallback when the Brain is unreachable;
-- update safely without serving stale authenticated HTML or stale client bundles;
-- remain optional for brains that do not expose operator web surfaces.
+An operator installs Studio from a supported browser and launches it in its own window,
+signed in or not, with the brain's name and icon. Studio in a browser tab is unchanged.
 
 ## Non-goals
 
-- Offline Studio creation or editing.
-- Queued mutation replay, uploads, or conflict resolution.
-- Offline model inference or Chat responses.
-- Caching entity/API responses for offline reading.
-- Web push or notification permission prompts.
-- Background Sync, Periodic Background Sync, or badge APIs.
-- Combining Dashboard, Studio, and web-chat into one SPA.
-- Replacing passkey authentication or changing session-cookie semantics.
-- Registering a root-scoped service worker for public sites unless explicitly configured.
+- Offline reading, offline editing, queued mutations, or conflict resolution.
+- Caching entity data, API responses, conversations, or authenticated HTML.
+- Web push, Background Sync, or badge APIs.
+- Installing the Dashboard or the guest Ask.
+- Changing passkey authentication, session cookies, or the `/chat` and `/login` paths.
+- A second worker at scope `/`.
 
-## Product levels
+## Decisions
 
-This plan implements only Level 1.
+### Studio owns it
 
-1. **Installable, network-first console:** manifest, service worker, offline fallback,
-   standalone composition, safe updates.
-2. **Read-only offline console:** selected durable snapshots with an explicit privacy and
-   retention policy. Deferred.
-3. **Offline authoring:** local drafts, queued mutations/uploads, conflict resolution, and
-   reconnect UX. Separate future plan.
+The Studio plugin serves its own manifest and icons and writes its own head tags. There is
+no separate PWA package: one surface is installed, and it already owns its shell.
 
-## Architecture decision
+### No configuration
 
-### Ownership
+Every Studio is installable. A manifest link changes nothing for an operator who does not
+install, so there is no setting to turn it on.
 
-Create an optional operator-console PWA interface package rather than placing generic PWA
-behavior in `@brains/http-host` or making one surface own all others.
+### Manifest scope is `/`, start URL is the Studio route
 
-Recommended package: `interfaces/console-pwa` as a `defineInterface` definition.
+| Field              | Value                                          |
+| ------------------ | ---------------------------------------------- |
+| `id`               | `{routePath}`                                  |
+| `start_url`        | `{routePath}`                                  |
+| `scope`            | `/`                                            |
+| `display`          | `standalone`                                   |
+| `name`             | `{brain name} Studio`                          |
+| `short_name`       | `{brain name}`                                 |
+| `theme_color`      | the paper climate's background                 |
+| `background_color` | the paper climate's background                 |
+| `icons`            | 192 and 512 PNG, plus the SVG                  |
+| `shortcuts`        | Home; Chat only when native Chat is configured |
 
-It owns public GET routes for:
+Scope `/` is required because `/chat` and `/login` sit outside `{routePath}`. With a
+narrower scope, signing in and opening Chat would leave the app window.
 
-- `/manifest.webmanifest`;
-- `/console-sw.js`;
-- `/console-offline`;
-- versioned icon assets, unless icons are embedded or supplied by configuration.
+The site's manifest also has scope `/`. The two apps differ by `id` (`/` and
+`{routePath}`) and by manifest URL, so both can be installed from one origin.
 
-The runtime-owned HTTP host does not silently install a service worker. This avoids
-affecting public sites served from the same Brain. Capability composition opts into the PWA
-interface only when it intentionally exposes an installable operator console.
+### Shared icon and manifest code
 
-### Scope decision
+Studio is the second user of icon drawing, so `drawIconPng` and the manifest icon types
+live in a shared package, `@brains/installable`, which carries the
+`@resvg/resvg-wasm` dependency. Site-builder and Studio both import it. Site-builder's
+behavior and output do not change.
 
-The worker scope is `/`. This is decided, not open for a later audit, because the code
-forces it:
+Studio draws its icons from the default console favicon in `@brains/contracts`: a 180 px
+opaque touch icon and 192 and 512 px manifest icons, drawn once per process and served
+under a versioned URL.
 
-- The production server serves the public static site and the dynamic console routes from
-  one origin (`server-manager.ts` mounts `serveStatic` at `/*` on the same Hono app that
-  dispatches registered web routes); the preview site is a separate server and domain.
-- The console surfaces live at `/dashboard`, `/chat`, `/studio`, and `/login` — there is no
-  common path prefix, and service-worker scope is prefix-based, so a single worker covering
-  all surfaces must be root-scoped. Re-homing every console route under a `/console/`
-  prefix would break existing deep links for no gain.
+### Routes
 
-Root scope is made safe by two rules rather than by a narrower scope:
+All three are `public: true`, because browsers fetch manifests and icons without
+credentials. They carry the brain's name and the console icon, both already public on the
+Dashboard.
 
-- Registration is emitted only from console surfaces, so a public visitor never registers
-  the worker; only operator browsers are affected.
-- The worker intercepts only navigation requests (network-first, pass-through while
-  online), so an operator browsing the public site sees no behavior change when online.
-  When offline, public-site paths in an operator's registered browser receive the console
-  offline fallback; this is harmless and accepted.
+| Route                          | Cache                 |
+| ------------------------------ | --------------------- |
+| `{routePath}/app.webmanifest`  | revalidate            |
+| `{routePath}/icons/{name}?v=…` | long-lived, immutable |
+| `{routePath}/sw.js` (Phase 3)  | `no-cache`            |
 
-One consequence of manifest scope `/`: same-origin public-site links clicked inside the
-standalone window stay in-app. The standalone link audit covers same-origin site links, not
-only external ones.
+### Head tags
 
-### Shared head contract
+The shell emits, on both `{routePath}` and `/chat`:
 
-`@brains/console-theme` remains framework-neutral and may export small HTML helpers or
-constants for:
+- `<link rel="manifest">`;
+- `<link rel="apple-touch-icon">` and `<link rel="icon">`;
+- `<meta name="theme-color">` for each climate, kept current by the climate script when
+  the operator chooses a climate.
 
-- manifest link;
-- `theme-color` and Apple standalone metadata;
-- touch-icon links;
-- guarded service-worker registration;
-- standalone/safe-area CSS hooks.
+The framework-neutral tag builder lives in `@brains/console-theme`.
 
-Dashboard, Studio, and web-chat include this head contract only when the PWA route is
-registered. Route presence—not hardcoded assumptions—determines whether registration is
-emitted.
+### Worker scope is the Studio route, not `/`
 
-The service-worker implementation itself does not live in `@brains/console-theme`; it is
-runtime behavior owned by the PWA interface.
+The Phase 3 worker registers with scope `{routePath}`. A browser gives a page to the worker
+with the most specific scope, so the Studio worker and the site worker coexist: Studio
+pages belong to the Studio worker, everything else to the site worker when the site is
+installable.
 
-### Manifest
+- The script is served at `{routePath}/sw.js` with `Service-Worker-Allowed: {routePath}`,
+  since the default maximum scope `{routePath}/` would not cover the shell path itself.
+- Scope matching is a string prefix, so the worker handles a request only when its path is
+  `{routePath}` or starts with `{routePath}/`.
+- It handles navigations only: network first, the offline page when the network fails.
+  Every other request passes through unhandled.
+- It embeds the offline page in the worker and stores only that page in a `studio-`
+  cache. No network response enters it. The site worker deletes only `site-` caches.
+- A Studio mounted at `/` emits install metadata but no worker. Choose a distinct mount
+  to get the retry page and an app identity separate from the public site's.
+- It uses the default lifecycle: no `skipWaiting()`, no `clients.claim()`.
+- `/chat` is outside its scope. A cold offline launch at `/chat` gets the site worker's
+  offline page when the site is installable, otherwise the browser's error. The installed
+  app starts at `{routePath}`, so this affects only a direct `/chat` bookmark.
 
-The manifest is generated from typed, validated configuration and registered console
-routes.
+## Flows
 
-Initial contract:
+### Install
 
-```ts
-interface ConsolePwaConfig {
-  enabled?: boolean;
-  name?: string;
-  shortName?: string;
-  description?: string;
-  startUrl?: string;
-  themeColor?: string;
-  backgroundColor?: string;
-  iconSource?: string;
-}
-```
+1. The operator opens Studio in a browser tab.
+2. The browser reads the manifest and icons.
+   - Chromium desktop and Android: the browser offers to install.
+   - iOS: the operator uses Add to Home Screen.
+   - A browser with no install support: nothing is offered; Studio works as before.
+3. The installed app appears as `{brain name} Studio` with the console icon.
 
-Defaults derive from Brain identity and shared console climate tokens where practical.
-Runtime validation uses Zod. The generated manifest includes:
+### Launch
 
-- stable `id`;
-- `name` and `short_name`;
-- route-aware `start_url`;
-- `scope: "/"` (see Scope decision above);
-- `display: "standalone"`;
-- `theme_color` and `background_color`;
-- maskable and standard icons at required sizes;
-- optional Dashboard/Chat/Studio shortcuts only for registered surfaces.
+1. The app opens `{routePath}` in a standalone window.
+2. The shell checks the session.
+   - Signed in: Studio Home renders.
+   - Signed out: the shell redirects to `/login`, inside the window. After the passkey
+     sign-in, `return_to` brings the operator back to `{routePath}`.
+   - Brain unreachable, before Phase 3: the browser's own error page.
+   - Brain unreachable, after Phase 3: the Studio offline page with a retry control. It
+     says the brain cannot be reached and nothing about the session.
 
-The default start URL is the registered Dashboard route, then Chat, then Studio. Configuration
-may override it only with a same-origin path that is inside scope.
+### Leaving Studio from the installed app
 
-### Service-worker policy
+Studio's account menu already opens the site and Dashboard in a new tab with `noopener`.
+The installed app keeps this behavior, so following a link does not replace an open editor.
+For same-window navigation, scope `/` includes both destinations.
 
-The first service worker intercepts **only navigation requests**: network-first with the
-dedicated offline page as fallback, and no authenticated navigation response ever written
-to Cache Storage. Every non-navigation request — `/api/**`, `/mcp`, auth/passkey routes,
-`/studio/api/**`, `/api/chat/**`, streams, uploads, bundles — passes through untouched because
-the worker never handles it. This satisfies the entire "never cache APIs, auth, documents,
-history, or streams" requirement structurally rather than by matching an allowlist.
+1. The operator chooses the site or the Dashboard from the account menu.
+2. If the platform opens a separate tab or window, the original Studio is still open.
+3. If navigation stays in the same window, the operator returns to Studio.
+   - Desktop Chromium: the back button in the window's title bar.
+   - Android: the system back.
+   - iOS: the edge-swipe back gesture; the window has no visible back button.
+4. A link to another origin is out of scope, so the platform opens it outside the app
+   window.
 
-A later slice extends it, still conservatively:
+## Phases
 
-- Cache-first only for an explicit allowlist of immutable/versioned PWA icons and console
-  static assets.
-- Do not cache opaque cross-origin font responses.
-- Delete old named caches during activation, limited to caches owned by this interface.
-- Call `clients.claim()` only after update behavior is tested; do not force `skipWaiting()`
-  in a way that can replace code during an active Studio save or Chat stream.
+Tests are written first within each phase.
 
-### Asset versioning
+### Phase 1 — Installable Studio
 
-Chat and Studio currently expose stable client-asset URLs. A PWA cache must not make those URLs
-stale across releases.
+1. Create `@brains/installable` from site-builder's icon drawing and manifest icon types;
+   site-builder imports it. Its existing tests pass unchanged.
+2. Add the manifest and icon routes to Studio.
+3. Add the head-tag builder to `@brains/console-theme` and call it from the Studio shell.
+4. Export the climate background colors as constants from the brand package for the
+   manifest and `theme-color`.
 
-Before caching them, add one of these contracts:
+Gate:
 
-1. content-hashed asset URLs; preferred; or
-2. a release/build fingerprint included in the cache name plus network revalidation.
+- Chromium desktop and Android offer installation from `{routePath}` with no worker
+  registered. If a target browser refuses without a worker, Phase 3 moves ahead of Phase 2.
+- iOS Add to Home Screen opens standalone with the right name and icon.
+- A signed-out launch completes passkey sign-in inside the window.
+- With the site also installable, the site app and the Studio app install separately, and
+  the browser offers the Studio install on a Studio page while the site app is installed.
+- A Studio with a non-default `routePath` produces a correct manifest.
 
-Until that contract exists, the service worker leaves surface bundles network-only. Basic
-installability and offline fallback do not depend on bundle precaching.
+### Phase 2 — Standalone behavior
 
-### Authentication and privacy
+1. Verify 390×844, 768×1024, and desktop standalone windows: safe areas, the virtual
+   keyboard, the Chat composer, the editor save bar, and scroll containment.
+2. Verify the leaving-Studio flow on desktop, Android, and iOS for site, Dashboard, and
+   external links, and for downloaded documents and images. If a platform has no way back,
+   Studio opens the site and Dashboard links in the system browser on that platform.
+3. Add an Install row to the Account workspace only where `beforeinstallprompt` exists.
+   On iOS, Account shows a line of Add to Home Screen guidance and no button.
+4. Verify sign-out, an expired session, and a session revoked while the app is open.
 
-- Manifest, worker, icons, and offline fallback are public and contain no operator data.
-- Existing cookies continue to authenticate standalone windows.
-- No authenticated HTML or API payload enters Cache Storage in Level 1.
-- The offline page must not imply that a previous authenticated session is still valid.
-- Logout should not require cache deletion because no private data is cached; tests assert
-  that invariant.
-- Passkeys and service workers require secure contexts in production. Loopback HTTP remains
-  valid for local development.
+Gate: every Studio workspace is usable in standalone mode on desktop, Android, and iOS;
+browser-tab behavior is unchanged; the authenticated smoke passes.
 
-## Implementation phases
+### Phase 3 — Offline page
 
-Each phase is a thin vertical slice that ships an installable, testable increment; tests
-are written inside the slice that needs them. The scope decision is already made above —
-no audit phase precedes coding.
+1. Serve the worker and the offline page from Studio.
+2. Register the worker from the shell with scope `{routePath}`. A registration failure is
+   logged to the console and nothing else changes.
+3. Test coexistence with the site worker on a brain that has both.
 
-### Phase 1 — Walking skeleton: installable Dashboard
+Gate:
 
-1. Add `interfaces/console-pwa` with typed, Zod-validated config and package-local tests.
-2. Register manifest, worker, offline-page, and icon routes through the existing web-route
-   contract (`public: true`), with correct content types and cache headers:
-   - manifest: revalidate;
-   - service worker: `no-cache`/revalidate;
-   - versioned icons: long-lived immutable;
-   - offline page: revalidate.
-3. Add original project-owned icon assets in standard and maskable forms.
-4. Add framework-neutral head/registration helpers to `@brains/console-theme` and wire
-   them into Dashboard only, emitted exactly once per document and only when the PWA route
-   is registered. Registration failures log to browser diagnostics only; the console works
-   without service-worker support.
-5. Ship the navigation-only worker: network-first navigation, branded accessible offline
-   fallback with retry, nothing else intercepted, nothing cached except the offline shell.
-6. Encode the route/strategy matrix as data with tests, covering every route class served
-   on the origin (public site, operator surfaces, auth, assets, MCP, APIs).
-
-Gate: Chromium installability passes from Dashboard; going offline shows the fallback and
-reconnect reloads the live surface; Cache Storage contains nothing but the offline shell
-and icons; non-PWA brains are byte-equivalent.
-
-### Phase 2 — All surfaces
-
-1. Wire the head contract into Studio and web-chat shells via PWA route availability — route
-   presence, not hardcoded assumptions.
-2. Generate route-aware shortcuts and start URL from registered console surfaces
-   (Dashboard, then Chat, then Studio).
-3. Ensure climate switching updates document theme color where supported without changing
-   manifest identity.
-4. Add the interface to the explicitly selected personal/professional/team recipes.
-
-Gate: manifest is discoverable from all three surfaces with identical metadata when
-enabled and none when disabled; startup registers no duplicate paths.
-
-### Phase 3 — Asset caching and update safety
-
-1. Add cache-first handling for the explicit allowlist of immutable/versioned PWA icons
-   and console static assets; cache names carry a build/release fingerprint.
-2. Add activate-time cleanup limited to caches owned by this interface.
-3. Prove that an active Studio edit/save and Chat stream are not interrupted by worker
-   activation; only then enable `clients.claim()`.
-4. Add browser tests that inspect Cache Storage after visiting Dashboard, Chat, Studio,
-   login, and API routes.
-5. Test an installed old release against a newly deployed worker and assets.
-
-Gate: installed-console upgrade succeeds across two release versions; cache inspection
-contains no cookies, entity data, conversation data, Studio content, or authenticated HTML;
-surface bundles remain network-only until content-hashed or fingerprint-revalidated.
-
-### Phase 4 — Standalone UX and release
-
-1. Verify 390×844, 768×1024, and desktop standalone windows: safe areas, virtual keyboard
-   behavior, composer/save-bar placement, and scroll containment.
-2. Audit link behavior in standalone mode: external links, same-origin public-site links
-   (which stay in-app under scope `/`), and generated/downloaded attachments.
-3. Add an optional install affordance only where `beforeinstallprompt` exists; never show
-   a dead install button on iOS or unsupported browsers. Document iOS "Add to Home Screen"
-   without intrusive prompting.
-4. Verify logout, passkey login, expired sessions, and signed-out launch behavior.
-5. Run installability audits and real-device smoke tests; add package changesets,
-   documentation, and deployment notes.
-6. Release Level 1 without claims of offline authoring or offline Chat.
-
-Gate: Dashboard, Chat, and Studio remain fully usable in standalone mode; browser-tab
-behavior is unchanged; authenticated smoke passes.
+- Offline navigation inside Studio renders the offline page; reconnecting and retrying
+  loads the live shell.
+- Cache Storage holds the offline page and nothing else under `studio-`.
+- An active editor save and an active Chat stream continue across a worker update.
+- With the site installable, the site worker still controls public pages and the Studio
+  worker controls Studio pages.
 
 ## Validation
 
 ### Unit and route tests
 
-- Config defaults, validation, and same-origin start URL.
-- Manifest shape, route-aware shortcuts, icon declarations, and content types.
-- Worker route-strategy matrix.
-- Cache naming and old-cache cleanup limited to owned prefixes.
-- Surface shells include registration only when the PWA interface is registered.
-- No Content-Security-Policy header is set today; if one is introduced later it must
-  permit the same-origin worker and manifest without broadening unrelated policies.
+- Manifest shape, content type, start URL and `id` for default and custom `routePath`.
+- Chat shortcut present only when native Chat is configured.
+- Icon routes: sizes, content type, immutable caching.
+- Manifest and icon routes answer without a session.
+- Shell head tags on both `{routePath}` and `/chat`.
+- Worker request matrix: handles navigations under `{routePath}` only; ignores `/chat`,
+  `/login`, `{routePath}/api/**`, assets, and sibling paths such as `{routePath}-config`.
+- Studio API and shell responses are never keepable by the site worker: `Cache-Control`
+  absent, `no-store`, or `private`.
 
-### Browser integration tests
+### Browser tests
 
-- Manifest is discoverable from Dashboard, Chat, and Studio.
-- Worker controls all intended console routes after reload.
+Build the UI with `bun run --filter @brains/studio build:ui`, then run
+`CONSOLE_CHROMIUM_PATH=/path/to/chrome bun test scripts/console-visual/studio-install.test.ts`
+from the repository root. The test uses an isolated profile and the console fixtures.
+
 - Installability criteria pass in Chromium.
-- Offline navigation renders `/console-offline`.
-- API, auth, Chat stream, Studio API, and authenticated HTML responses are absent from Cache
-  Storage.
-- Worker update does not interrupt active surface operations.
-- No document-level overflow in standalone target viewports.
+- No document-level overflow in the standalone viewports.
+- Cache Storage contents after visiting Home, an editor, Chat, Account, and `/login`.
 
 ### Manual smoke
 
-- Chromium desktop installation and relaunch.
-- Android installation, safe areas, and keyboard.
-- iOS Add to Home Screen, passkey login, and standalone navigation.
-- Signed-in and signed-out launches.
-- Server unavailable, reconnect, and session-expired flows.
+- Chromium desktop: install, relaunch, sign out, sign in.
+- Android: install, safe areas, keyboard.
+- iOS: Add to Home Screen, passkey sign-in, leaving and returning to Studio.
+- Brain stopped, then restarted.
 
-## Risks and mitigations
+## Risks
 
-- **Root worker affects the public site:** registration is emitted only from console
-  surfaces and the worker intercepts only navigations, so public visitors are untouched
-  and online operators see pass-through; never make generic webserver registration
-  automatic.
-- **Private data leaks through caches:** cache only an allowlist of public immutable assets
-  and the public offline shell; assert cache contents in browser tests.
-- **Stale Chat/Studio bundles:** leave stable bundle URLs network-only until they are hashed or
-  fingerprint-revalidated.
-- **Worker update interrupts work:** avoid unconditional immediate activation and test Studio
-  saves/Chat streams across updates.
-- **Install UI differs by browser:** treat install affordances as progressive enhancement
-  and document iOS separately.
-- **PWA becomes an implied offline promise:** label the first release as installable and
-  network-first; keep offline authoring in a separate future plan.
-- **Multiple plugins register PWA routes:** one optional interface owns the routes; surfaces
-  only consume its availability.
+- **A browser still requires a worker to install.** Chrome 142 desktop reports no
+  installability errors for a manifest with 192 and 512 px icons and no worker. Android is
+  checked in the Phase 1 gate; the fallback is to ship the Phase 3 worker first.
+- **Two apps with scope `/` on one origin.** Chrome 142 can install and launch both
+  identities via its DevTools protocol, but suppresses `beforeinstallprompt` when the
+  site is already installed. Narrowing Studio's scope to `/studio` did not restore the
+  offer and Chrome ignored the Chat shortcut. Keep `/` for Chat and sign-in. Account
+  never shows a button without an actual browser offer.
+- **The operator is stranded on a public page in the app window.** Each target platform
+  has its own way back; Phase 2 verifies it on a device, iOS in particular.
+- **The site worker keeps a Studio response.** Studio responses stay non-keepable, and a
+  test asserts it.
+- **Installation reads as an offline promise.** The offline page states that the brain is
+  unreachable; release notes describe an installable app that needs a connection.
 
-## Success criteria
+## Done when
 
-- Operators can install and relaunch the console in standalone mode.
-- Dashboard, Chat, and Studio share one manifest identity and service worker when enabled.
-- Brains without the PWA interface are unaffected.
-- Offline launch produces a useful fallback rather than a browser error.
-- No authenticated content or API payload is stored in Cache Storage.
-- Updates do not strand old assets or interrupt active operator work.
-- The release makes no unsupported offline-editing or offline-chat claims.
+- An operator can install Studio on Chromium desktop, Android, and iOS and relaunch it.
+- Sign-in, Chat, and every workspace work inside the installed window.
+- A brain with an installable site and an installed Studio shows no interference between
+  the two.
+- Nothing authenticated is stored in Cache Storage.
+- Studio in a browser tab behaves as before.

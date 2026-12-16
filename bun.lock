@@ -1797,12 +1797,12 @@
       "dependencies": {
         "@brains/contracts": "workspace:*",
         "@brains/image": "workspace:*",
+        "@brains/installable": "workspace:*",
         "@brains/sdk": "workspace:*",
         "@brains/site-composition": "workspace:*",
         "@brains/site-engine": "workspace:*",
         "@brains/utils": "workspace:*",
         "@brains/webfonts": "workspace:*",
-        "@resvg/resvg-wasm": "^2.6.2",
         "@rizom/brain-ui": "workspace:*",
         "@tailwindcss/typography": "^0.5.20",
         "react": "^19.2.7",
@@ -1899,6 +1899,7 @@
         "@brains/console-theme": "workspace:*",
         "@brains/contracts": "workspace:*",
         "@brains/document": "workspace:*",
+        "@brains/installable": "workspace:*",
         "@brains/operator-view-react": "workspace:*",
         "@brains/sdk": "workspace:*",
         "@brains/utils": "workspace:*",
@@ -2278,6 +2279,22 @@
         "@types/bun": "^1.4.0",
         "bun-types": "^1.4.0",
         "eslint": "^10.5.0",
+        "typescript": "^7.0.2",
+      },
+    },
+    "shared/installable": {
+      "name": "@brains/installable",
+      "version": "0.2.0-alpha.1048",
+      "dependencies": {
+        "@resvg/resvg-wasm": "^2.6.2",
+      },
+      "devDependencies": {
+        "@brains/eslint-config": "workspace:*",
+        "@brains/typescript-config": "workspace:*",
+        "@types/pngjs": "^6.0.5",
+        "bun-types": "^1.4.0",
+        "eslint": "^10.5.0",
+        "pngjs": "^7.0.0",
         "typescript": "^7.0.2",
       },
     },
@@ -3547,6 +3564,8 @@
     "@brains/image": ["@brains/image@workspace:shared/image"],
 
     "@brains/image-plugin": ["@brains/image-plugin@workspace:entities/image"],
+
+    "@brains/installable": ["@brains/installable@workspace:shared/installable"],
 
     "@brains/job-queue": ["@brains/job-queue@workspace:shell/job-queue"],
 

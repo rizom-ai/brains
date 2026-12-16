@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./console": "./src/console.ts",
+    "./colors": "./src/colors.ts",
     "./tokens.css": "./src/tokens.css",
     "./fonts.css": "./src/fonts.css",
     "./assets/*": "./assets/*",

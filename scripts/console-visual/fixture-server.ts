@@ -49,7 +49,9 @@ async function loadStudioAssets(): Promise<StudioAssets> {
   return { directory, manifest };
 }
 
-export async function startFixtureServer(): Promise<FixtureServer> {
+export async function startFixtureServer(
+  publicFiles?: ReadonlyMap<string, Response>,
+): Promise<FixtureServer> {
   const studio = await loadStudioAssets();
   // Deterministic preview image for the attachment card: a flat verdigris
   // board rendered once at startup.
@@ -93,7 +95,10 @@ export async function startFixtureServer(): Promise<FixtureServer> {
     // Pages and stylesheets load the pinned fonts, never Google's: the
     // baselines are drawn with one exact build of each face.
     async fetch(request) {
-      const font = await servePinnedConsoleFont(new URL(request.url).pathname);
+      const pathname = new URL(request.url).pathname;
+      const file = publicFiles?.get(pathname);
+      if (file) return file.clone();
+      const font = await servePinnedConsoleFont(pathname);
       if (font) return font;
       const response = await routes.fetch(request);
       const type = response.headers.get("content-type") ?? "";

@@ -2,6 +2,14 @@
 
 `@brains/studio` provides an active-session operator shell, a Trusted-floor Home workspace, the self-service Account workspace, and Trusted entity browsing and editing while preserving entity-service conflict and pipeline semantics. Trusted and Admin sessions land in Home; Public-rank active sessions can enter the shell and use Account. Dedicated entity, assist, upload, and agent APIs remain Trusted; repository sync diagnostics and administration workspaces remain Admin-only.
 
+## Install Studio
+
+Open Studio over HTTPS (or localhost). Use the browser's install command or **Account → Install** when the browser offers it. On iOS, use **Share → Add to Home Screen**. No plugin setting is needed. The installed app opens the configured Studio route and uses the same passkey sign-in as a browser tab.
+
+Studio needs a connection. On a failed navigation, its service worker can show a retry page. It stores only that page, never authenticated HTML, conversations, API responses, or pending edits. Direct `/chat` launches are outside the worker's scope. A Studio mounted at `/` skips worker registration to avoid replacing the public site's worker.
+
+The public site and Studio have separate manifests. Some browsers suppress the Studio install prompt if the site is already installed on the same origin.
+
 ## Integration test support
 
 Cross-plugin tests using real Note/Post adapters live in `packages/brain-cli/test/studio-groupings`, the application composition layer. They import backend support through `@brains/studio/test` and mounted UI support through `@brains/studio/test/ui`, not cross-package relative paths. `@brains/studio/test/preload` supplies the DOM setup alongside the existing StyleX test preload.

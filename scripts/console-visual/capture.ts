@@ -65,6 +65,12 @@ async function addVisualInitScript(
   await page.cdp("Page.addScriptToEvaluateOnNewDocument", {
     source: `(() => {
       Date.now = () => ${FIXED_NOW};
+      // Keep Account snapshots in the normal browser-tab state. Prompt timing
+      // varies by profile; studio-install.test.ts covers the installable state.
+      window.addEventListener("beforeinstallprompt", event => {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      });
       localStorage.setItem(
         "console.climate",
         new URL(location.href).searchParams.get("climate") ?? "instrument",

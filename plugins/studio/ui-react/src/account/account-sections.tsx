@@ -14,6 +14,7 @@ import {
   accountStyles as accountLayout,
 } from "../studio-account.styles";
 import { typographyStyles } from "../studio-typography.styles";
+import { useStudioInstall } from "../studio-install";
 import { capitalize } from "@brains/utils/string-utils";
 import {
   accountDate,
@@ -43,6 +44,7 @@ export function AccountProfileSection(
   props: AccountSectionProps & { title: string; studioPath: string },
 ): ReactElement {
   const { account, actions, title, studioPath } = props;
+  const install = useStudioInstall();
   const role = account.role;
   const profileHref = account.profileEntityId
     ? studioEntityHref(studioPath, account.profileEntityId)
@@ -145,6 +147,21 @@ export function AccountProfileSection(
           </>
         ) : null}
       </AccountNote>
+      {install === "ios" ? (
+        <AccountNote>
+          To open Studio as an app, tap Share, then Add to Home Screen.
+        </AccountNote>
+      ) : install ? (
+        <AccountRow
+          name="Install Studio"
+          detail="Open Studio in its own window. A connection is required."
+          action={
+            <Button type="button" variant="outline" onClick={install}>
+              Install
+            </Button>
+          }
+        />
+      ) : null}
     </AccountSection>
   );
 }

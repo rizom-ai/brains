@@ -7,9 +7,11 @@ import { StudioApi } from "./api";
 import { StudioApiProvider } from "./studio-api-context";
 import { createStudioRouter } from "./studio-router";
 import { createStudioQueryClient } from "./query-client";
+import { listenForStudioInstall } from "./studio-install";
 
 const root = document.querySelector("[data-studio-root]");
 if (root) {
+  listenForStudioInstall();
   const basePath = root.getAttribute("data-studio-base-path") ?? "/studio";
   const api = new StudioApi({ basePath });
   root.textContent = "";
