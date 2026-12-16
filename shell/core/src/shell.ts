@@ -115,7 +115,10 @@ import {
   type BootMode,
 } from "./initialization/shellBootloader";
 import { createAnalyticsRegistry } from "./system/analytics";
-import type { IAnalyticsRegistry } from "@brains/plugins";
+import {
+  AgentCapabilityRegistry,
+  type IAnalyticsRegistry,
+} from "@brains/plugins";
 import type { HttpRouteManifestEntry } from "@brains/plugins/internal/http-routes";
 import { EndpointRegistry } from "./endpoint-registry";
 import { InteractionRegistry } from "./interaction-registry";
@@ -155,6 +158,7 @@ export class Shell implements IShell {
   private bootPromise: Promise<void> | null = null;
   private shutdownPromise: Promise<void> | null = null;
   private readonly analyticsRegistry: IAnalyticsRegistry;
+  private readonly agentCapabilities = new AgentCapabilityRegistry();
   private readonly bootTime = Date.now();
   private readonly endpointRegistry = new EndpointRegistry();
   private readonly interactionRegistry = new InteractionRegistry();
@@ -256,6 +260,7 @@ export class Shell implements IShell {
               services: this.services,
               jobs: this.jobs,
               analytics: this.analyticsRegistry,
+              agentCapabilities: this.agentCapabilities,
               query: (prompt, context) => this.query(prompt, context),
               getAppInfo: () => this.getAppInfo(),
               getCapacity: () => this.getCapacity(),
@@ -359,6 +364,10 @@ export class Shell implements IShell {
     );
     // A rule that abstains writes nothing.
     return Array.isArray(derived) ? derived : [];
+  }
+
+  public getAgentCapabilityRegistry(): AgentCapabilityRegistry {
+    return this.agentCapabilities;
   }
 
   public getAnalyticsRegistry(): IAnalyticsRegistry {

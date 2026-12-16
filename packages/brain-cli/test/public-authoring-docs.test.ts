@@ -2,6 +2,10 @@ import { describe, expect, it } from "bun:test";
 import { runProcess } from "@brains/utils/run-process";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
+import {
+  authoringExamples,
+  type AuthoringExample,
+} from "./helpers/authoring-examples";
 
 const repositoryRoot = join(import.meta.dir, "../../..");
 const documents = [
@@ -31,18 +35,7 @@ const expectedExampleIds = [
   "quickstart-package",
   "quickstart-test",
 ];
-const examplePattern =
-  /<!-- public-authoring-example: ([a-z0-9-]+)(?: source=([^ ]+))?(?: file=([^ ]+))? -->\s*```(ts|tsx|typescript)\n([\s\S]*?)\n```/gu;
 const typedFencePattern = /^```(?:ts|tsx|typescript)\s*$/gmu;
-
-interface AuthoringExample {
-  readonly id: string;
-  readonly language: string;
-  readonly sourcePath?: string | undefined;
-  /** Where the example lives in the package it describes, as `src/index.ts`. */
-  readonly file?: string | undefined;
-  readonly code: string;
-}
 
 function normalizedExcerpt(source: string): string {
   return source.replace(/,\s*([)\]}])/gu, "$1").replace(/\s+/gu, "");
@@ -53,24 +46,7 @@ async function readExamples(): Promise<AuthoringExample[]> {
   for (const documentPath of documents) {
     const markdown = await readFile(join(repositoryRoot, documentPath), "utf8");
     const typedFenceCount = [...markdown.matchAll(typedFencePattern)].length;
-    const documentExamples: AuthoringExample[] = [];
-    for (const match of markdown.matchAll(examplePattern)) {
-      const id = match[1];
-      const language = match[4];
-      const code = match[5];
-      if (!id || !language || !code) {
-        throw new Error(
-          `Invalid public authoring example marker in ${documentPath}`,
-        );
-      }
-      documentExamples.push({
-        id,
-        language,
-        code,
-        ...(match[2] ? { sourcePath: match[2] } : {}),
-        ...(match[3] ? { file: match[3] } : {}),
-      });
-    }
+    const documentExamples = authoringExamples(markdown, documentPath);
     expect(
       documentExamples.length,
       `${documentPath} must inventory every TypeScript fence`,

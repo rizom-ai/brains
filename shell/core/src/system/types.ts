@@ -14,6 +14,7 @@ import type {
   RuntimeAppInfo,
 } from "@brains/plugins";
 import type {
+  AgentCapabilityRegistry,
   IAnalyticsRegistry,
   StudioWorkspaceRegistry,
 } from "@brains/plugins";
@@ -52,6 +53,7 @@ export interface SystemServices {
 
   /** The system_analytics reports, core's and plugins' */
   analytics: IAnalyticsRegistry;
+  agentCapabilities?: AgentCapabilityRegistry;
 
   /** The brain's Studio workspaces, which workspace_read and workspace_run reach. */
   studioWorkspaces: StudioWorkspaceRegistry;

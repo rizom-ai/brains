@@ -79,7 +79,7 @@ export const statusRead: ReadDefinition<
 > = defineRead({
   name: "status",
   description:
-    "Directory and git sync status: the sync directory, the last sync, the startup import and its issues, and the git branch, changes and remote. For every sync status follow-up, including a bare 'what is the status' after a sync.",
+    "Only for directory or git sync questions, including 'what is the status' after a sync. Reports the directory, last sync, startup import issues, git branch, changes and remote. Not for saving or checking entries or chat uploads.",
   permission: "admin",
   input: z.object({}),
   output: statusOutput,

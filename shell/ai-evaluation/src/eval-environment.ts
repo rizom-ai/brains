@@ -77,6 +77,9 @@ export async function bootEvalApp(options: BootEvalAppOptions): Promise<App> {
   const { evalDbBase, config, evalHandlerRegistry, model } = options;
   const evalConfig = {
     ...config,
+    // Even an empty account-settings store needs a sealer. Give an isolated
+    // evaluation its own key when the operator didn't supply one.
+    encryptionKey: config.encryptionKey ?? randomUUID(),
     database: undefined,
     ...(model && { ai: { ...config.ai, model } }),
     shellConfig: {

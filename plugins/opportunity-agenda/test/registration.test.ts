@@ -58,7 +58,13 @@ describe("the opportunity agenda's registered surface", () => {
     const [instructions] = capabilities.map(
       ({ instructions: text }) => text ?? "",
     );
-    expect(instructions).toContain("opportunity-agenda_act");
+    expect(instructions).toContain("lifecycle");
+    expect(instructions).not.toMatch(
+      /opportunity-agenda_|system_transition|pursue/,
+    );
+    const registry = shell.getAgentCapabilityRegistry();
+    expect(registry.members("system_transition", "trusted")).toHaveLength(0);
+    expect(registry.members("system_transition", "admin")).toHaveLength(7);
     expect(capabilities.flatMap(({ resources }) => resources)).toEqual([]);
     for (const plugin of plugins) {
       expect(plugin.getWebRoutes?.() ?? []).toEqual([]);

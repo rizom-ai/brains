@@ -6,6 +6,7 @@ import {
   type PluginTestHarness,
 } from "@brains/plugins/test";
 import {
+  createAgentCapabilityTools,
   instantiatePluginPackageDefinition,
   type AccountSettingsBackend,
   type AccountSettingsStorageIdentity,
@@ -21,6 +22,7 @@ import {
   type LinkedInPublishingToken,
 } from "@brains/contracts";
 import { requestContract } from "@brains/messaging-service";
+import { z } from "@brains/utils/zod";
 import {
   createLinkedInPublishingPackage,
   type LinkedInPublishingDeps,
@@ -152,6 +154,7 @@ async function fixture(config: Record<string, unknown>): Promise<Fixture> {
   for (const plugin of plugins)
     tools.push(...(await harness.installPlugin(plugin)).tools);
   for (const plugin of plugins) await plugin.finalizeRegistration?.();
+  tools.push(...createAgentCapabilityTools(shell.getAgentCapabilityRegistry()));
   const workspace = workspaces.find(
     (registered) => registered.id === "linkedin-publishing:linkedin",
   );
@@ -302,16 +305,40 @@ describe("the agent's LinkedIn publishing tools", () => {
     });
 
     await connect(state);
-    expect(await state.tool("linkedin-publishing_status", {})).toMatchObject({
+    const status = await state.tool("linkedin-publishing_status", {});
+    expect(status).toMatchObject({
       success: true,
-      data: { status: "connected" },
+      data: { status: "connected", expiresAt: expect.any(String) },
     });
+    const request = { connection: "linkedin-publishing" };
+    expect(await state.tool("system_connections", request)).toEqual(status);
+    expect(JSON.stringify(status)).not.toContain("member-token");
     expect(
       await state.tool("linkedin-publishing_act", {
         action: "disconnect",
         items: [{}],
       }),
     ).toMatchObject({ needsConfirmation: true });
+    const proposal = await state.tool("system_disconnect", {
+      ...request,
+      confirmed: true,
+    });
+    expect(proposal).toMatchObject({
+      needsConfirmation: true,
+      toolName: "system_disconnect",
+      args: request,
+    });
     expect(await state.token()).toMatchObject({ status: "connected" });
+    const { args } = z
+      .object({ args: z.record(z.string(), z.unknown()) })
+      .parse(proposal);
+    expect(await state.tool("system_disconnect", args)).toMatchObject({
+      success: true,
+      data: { done: 1 },
+    });
+    expect(await state.token()).toEqual({ status: "not-connected" });
+    expect(await state.tool("system_disconnect", args)).toMatchObject({
+      code: "conflict",
+    });
   });
 });

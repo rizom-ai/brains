@@ -92,7 +92,9 @@ Declare each question one package answers with `defineBusContract({ channel, req
 
 ## Services
 
-Replace positional `createTool(...)`, `toolSuccess()`, and direct queue contracts with object-style `defineTool()` and schema-first `defineJob()`:
+Declare domain queries with `defineRead()` and changes with `defineAction()`. Bind both in `operations`. Check existing consumers before migrating a write: actions use `<service id>_act` with `{ action, items }` and per-item results. Keep a specific tool contract with `defineTool()` when needed. Use `brain package api capabilities` for optional shared agent routes.
+
+Replace positional `createTool(...)`, `toolSuccess()`, and direct queue contracts with schema-first definitions:
 
 - `execute` is given the parsed `input` and returns plain schema-valid output;
 - `.handle()` binds durable job execution to the service;

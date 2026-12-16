@@ -208,10 +208,13 @@ so later phases' live checks can read the same record.
 As built:
 
 - A tool's input must be an object, so `<plugin id>_act` takes `action`, an enum of the
-  action names, and `items`, each in one of those actions' input shapes; the handler
-  parses each item against the named action. A new `Tool.inputSchemaFor(level)` narrows
-  the listed enum to the caller's actions, on the agent route and over MCP, and returns
-  nothing when none remain, so the tool is not offered.
+  action names, and `items`. Permission filters both the enum and descriptions on the
+  agent route and over MCP. Strict models get a `batch` wrapper where needed so the
+  action selects one shape for the entire array. The SDK removes that wrapper before
+  execution. The [action comparison](./agent-tool-exposure.md) explains why.
+- A service binds each `ActionOperation` before building tools. The operation checks
+  permission again, parses the original items against the named action, runs preflight
+  and owns confirmation replay. The tool renders the proposal or per-item results.
 - The Inbox's action is `run`, with input `{ sourceId, itemId, actionId }`; the agent no
   longer echoes a capability object. `workspaceActionOf(action, { label, catalog })`
   makes the page's button from the same action.
@@ -232,9 +235,9 @@ for several by their listed lines.
 
 ### Phase 3: the Board
 
-`action-board_list` and `action-board_act` cover reading cards and members and the Board's eight
-actions. Its instructions lose the workspace id; the action-item evals expect the new
-tools. Runs on rizom-board and rizom-team; 42, the third, was offboarded.
+`action-board_list` reads cards and members. Agents use `system_transition` for
+`start`, `block`, `finish`, `reopen` and `drop`, and `action-board_act` for `create`,
+`track` and `note`. Direct MCP retains all eight actions on `action-board_act`.
 
 As built:
 
@@ -253,11 +256,10 @@ Its read and its actions; one that launches the browser stays in Studio.
 
 As built: `opportunity-agenda_list` reads the agenda's sections (act now, next,
 decide with each suggested call, waiting, passed) and the pass themes;
-`opportunity-agenda_act` takes the nine moves at admin. None launches the browser. The
-lifecycle moves name the opportunity lifecycle; `done` and `decide-by` keep the
-record's status and check it in their handlers. The page and the tools run the same
-handlers, and the workspace is `agent: false`. No eval brain holds opportunities, so
-the tools are checked by the package's tests and live on yeehaa.io.
+`system_transition` offers seven Admin moves. `done` and `decide-by` keep the
+record's status and stay on `opportunity-agenda_act`. Direct MCP keeps all nine.
+The page and tools use the same handlers, and the workspace is `agent: false`.
+The `capabilities` eval brain includes a restricted opportunity.
 
 ### Phases 5 to 7: one route per act
 
@@ -278,8 +280,9 @@ only with a preview) and `build-production` (Admin, asks first) are declared act
 `site-builder_act`, the same two Studio buttons run.
 
 As built, content-pipeline: `publishing_manage` is gone. Publishing's seven actions are
-declared once and run by Studio and by `content-pipeline_act` alike; `queue`, `remove`,
-`retry` and `publish` are steps of the entry lifecycle, which the shell checks first, and
+declared once for Studio and direct MCP. Agents use `content-pipeline_act` for
+`reorder`, `schedule` and `unschedule`, and `system_transition` for `queue`, `remove`,
+`retry` and `publish`. The shell checks the entry lifecycle first, and
 `publish` asks with a prepared confirmation held to the entry's content hash. The
 `queue-list` action became the read `content-pipeline_list`, the whole pipeline the
 Studio page shows. Entries are named by id, as Studio names them: the old tool's slug and
@@ -300,7 +303,8 @@ As built, drawn pieces: the list is the read `paperstage-drawn-pieces_list`, and
 `add-to-shelf` (asks first), `hide` and `show` are on `paperstage-drawn-pieces_act`. A
 shelf edit records the agent's conversation as where it came from.
 
-As built, public-spend: the budget is the read `public-spend_status` and the action
+As built, public-spend: agents read `system_capacity` → `details.spending` (direct
+MCP: `public-spend_status`). The budget changes only through the action
 `set-budget` on `public-spend_act`, Admin only, asking first with the same summary as
 Studio's Spending form; the page no longer reaches the agent through `workspace_read`.
 
@@ -319,17 +323,31 @@ each tab shows, and `admin_act` runs the tabs' actions that hand back no setup l
 is a setup link, `start-person-passkey-registration`, `create-invitation`,
 `resend-invitation` and `invite-external-peer-person`, stay Studio-only.
 
-As built, linkedin-import: the Anchor's connection and import preview are the read
-`linkedin-import_status`; `import-profile` (asks first) and `disconnect` are on
-`linkedin-import_act`. `inspect-shapes`, a diagnostic for the brain's developers, became
-Studio-only.
-
-As built, linkedin-publishing: the Anchor's publishing connection is the read
-`linkedin-publishing_status`, and `disconnect` (asks first) is on `linkedin-publishing_act`.
+As built, LinkedIn: `system_connections` and `system_disconnect` each take a
+`connection` of `linkedin-import` or `linkedin-publishing`. These are independent
+Anchor credentials. Import previews fields; publishing reports expiry. Disconnect
+asks first. `import-profile` stays on `linkedin-import_act`, and `inspect-shapes`
+stays in Studio. Direct MCP keeps both packages' `_status` and `_act` tools.
 
 As built, paperstage: its two pages have no actions, so each became a read: the use
 counts are `paperstage-use_counts`, for a period, and the paid waitlist's counts are
 `paperstage-waitlist_counts`. Counts only, as in Studio.
+
+### Follow-up experiment: two reads as reports
+
+A plugin can contribute an aggregate read to `system_analytics` at binding time
+with `analytics.report("report-name", read.bind(context, load))`. This changes only how the agent calls
+it. The same read handles the request as the caller, and direct MCP keeps the
+individual tool. Caller permissions filter report and action descriptions as
+well as the advertised inputs. The handler still rechecks permission.
+
+Paperstage's `reportCounts` option on `paperstage-intake` is **off by default**.
+With it on, the agent asks for `paperstage-use` or `paperstage-waitlist` through
+`system_analytics` instead of seeing two dedicated tools. No other read moves.
+
+Keep the dedicated reads. The [tool exposure experiment](./agent-tool-exposure.md)
+found that naming the metric helped the model answer correctly. Combining the
+reads did not save model tokens.
 
 ### Last phase: retire the workspace tools
 

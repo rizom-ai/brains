@@ -17,14 +17,17 @@ Use `brain help <command>` or append `--help` to see one command's usage and fla
 Search the offline authoring contract bundled with this CLI. With no query it lists public entry points. Search by symbol (case-insensitive), read a full entry, or find a phrase:
 
 ```bash
-brain package api defineTool
+brain package api defineRead
+brain package api capabilities
+brain package api connections.status
+brain package api system_transition
 brain package api @rizom/site
 brain package api durable jobs
 ```
 
 ### `brain package create <family> <name>`
 
-Create a standalone extension, not a brain instance. Choose one starter:
+Create a standalone extension, not a brain instance. The service starter declares a Trusted read and tests the direct and agent routes. Use `brain package api defineAction` for writes or `brain package api capabilities` to find shared routes and their requirements. Choose one starter:
 
 ```bash
 brain package create service @example/my-calendar

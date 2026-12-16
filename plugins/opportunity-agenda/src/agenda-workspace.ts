@@ -354,7 +354,7 @@ export const agendaRead: ReadDefinition<
 > = defineRead({
   name: "list",
   description:
-    "Read the opportunity agenda: what to act on now (late or due), the next steps on records In or Drafting, the watch records to decide (each with the brain's suggested call), what waits on others after submitting, what was passed, and the themes passed for before. Each record has its id and status. Move records with opportunity-agenda_act.",
+    "Read the opportunity agenda: what to act on now (late or due), the next steps on records In or Drafting, the watch records to decide (each with the brain's suggested call), what waits on others after submitting, what was passed, and the themes passed for before. Each record has its id and status.",
   permission: "admin",
   input: readInput,
   output: readOutput,

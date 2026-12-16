@@ -709,10 +709,9 @@ export interface ServiceDefinitionBehavior<
       >[])
     | undefined;
   /**
-   * What the package lets its callers read and do, in its own terms. Each
-   * read is the agent's tool `<package id>_<name>`; its actions together
-   * are the tool `<package id>_act`. Both run as the caller; a Studio page
-   * may read through the same service and offer the same actions.
+   * Bind reads and actions once. Unless routed to a shared capability, each
+   * read has a dedicated agent tool and the actions share `<package id>_act`.
+   * Both run as the caller; Studio can use the same service and actions.
    */
   readonly operations?:
     | ((

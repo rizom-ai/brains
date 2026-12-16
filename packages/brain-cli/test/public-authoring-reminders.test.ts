@@ -59,12 +59,17 @@ describe("public authoring reminders fixture", () => {
       );
       expect(compiled.exitCode, `${compiled.stdout}${compiled.stderr}`).toBe(0);
       const result = await runProcess(
-        ["bun", "test", "./test/reminders.test.ts"],
+        [
+          "bun",
+          "test",
+          "./test/reminders.test.ts",
+          "./test/due-work.exercise.ts",
+        ],
         { cwd: stage, env: process.env },
       );
       const output = `${result.stdout}${result.stderr}`;
       expect(result.exitCode, output).toBe(0);
-      expect(output).toContain(" 4 pass");
+      expect(output).toContain(" 6 pass");
       expect(output).toContain(" 0 fail");
     } finally {
       rmSync(stage, { recursive: true, force: true });

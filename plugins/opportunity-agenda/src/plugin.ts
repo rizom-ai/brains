@@ -1,5 +1,6 @@
 import {
   defineServicePlugin,
+  transition,
   z,
   type ServicePackageDefinition,
 } from "@brains/sdk/services";
@@ -52,7 +53,7 @@ export interface OpportunityAgendaState {
 
 /** Where the agent reads and moves opportunities: the agenda's own tools. */
 const AGENDA_INSTRUCTIONS =
-  "Opportunities are read with opportunity-agenda_list, for their ids, statuses and suggested calls, and moved with opportunity-agenda_act (pursue, draft, submit, back, win, lose, pass with a reason, done with the next step, decide-by with a date), not system_update.";
+  "Read the opportunity agenda for ids, statuses and suggested calls. Move records through their lifecycle, not a generic update. Recording a next step or decision date does not move a record.";
 
 const opportunityAgendaConfigSchema: z.ZodObject<Record<never, never>> =
   z.object({});
@@ -221,15 +222,21 @@ export const opportunityAgendaPackage: ServicePackageDefinition<
           ),
           ...[agendaPursue, agendaDraft, agendaBack, agendaWin, agendaLose].map(
             (action) =>
-              action.bind(context, ({ caller, input }) =>
-                handlers.move(caller, action.name, input),
+              transition(
+                action.bind(context, ({ caller, input }) =>
+                  handlers.move(caller, action.name, input),
+                ),
               ),
           ),
-          agendaSubmit.bind(context, ({ caller, input }) =>
-            handlers.move(caller, agendaSubmit.name, input),
+          transition(
+            agendaSubmit.bind(context, ({ caller, input }) =>
+              handlers.move(caller, agendaSubmit.name, input),
+            ),
           ),
-          agendaPass.bind(context, ({ caller, input }) =>
-            handlers.move(caller, agendaPass.name, input),
+          transition(
+            agendaPass.bind(context, ({ caller, input }) =>
+              handlers.move(caller, agendaPass.name, input),
+            ),
           ),
           agendaDone.bind(context, ({ caller, input }) =>
             handlers.done(caller, input),

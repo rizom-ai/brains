@@ -98,7 +98,7 @@ export const linkedInPublishingStatus: ReadDefinition<
 > = defineRead({
   name: "status",
   description:
-    "Read whether the brain can publish posts to LinkedIn as the Anchor: connected and until when, or disconnected (or expired) with the URL the Anchor opens to connect. Disconnect with linkedin-publishing_act.",
+    "Read whether the brain can publish posts to LinkedIn as the Anchor: connected and until when, or disconnected (or expired) with the URL the Anchor opens to connect.",
   permission: "admin",
   input: z.object({}),
   output: workspaceDataSchema,
@@ -120,7 +120,7 @@ const publishingWorkspace = defineStudioWorkspace({
   priority: 70,
   permission: "admin",
   section: "publish",
-  // The agent reads and disconnects through linkedin-publishing_status and _act.
+  // Connection tools target the publishing credential, not profile import.
   agent: false,
   query: querySchema,
   data: workspaceDataSchema,

@@ -32,7 +32,7 @@ function bodyHeading(content: string): string | undefined {
 }
 
 const DECISION_INSTRUCTIONS =
-  "Record a decision when someone asks to note what was decided: its title is the decision in a few words, its content what was decided. State its visibility as shared for a team's decision or restricted for a private one; a decision is never public.";
+  "Record a decision when asked to log what was decided. If the user asks to save a note, use entityType note even if the text describes a decision. A decision's title summarizes it; its content says what was decided. State its visibility as shared for a team's decision or restricted for a private one; a decision is never public.";
 
 /**
  * A decision picked up from a conversation or recorded by hand: a heading

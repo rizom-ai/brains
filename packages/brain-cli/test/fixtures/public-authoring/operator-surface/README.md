@@ -14,6 +14,8 @@ loaders/actions bind once inside the typed service factories after setup:
 - an independently declared schema-validated Dashboard widget;
 - a read the agent calls as the tool `reading-operator_list`, declared once
   with its input, output and permission and bound in `operations`;
+- a bookmark count contributed to `system_analytics` as `reading-count` with
+  `analytics.report("reading-count", boundRead)`, retaining `reading-operator_count` for direct MCP;
 - an action the agent runs on a batch through `reading-operator_act`, with one
   prepared confirmation, which the workspace offers as its refresh button
   through `workspaceActionOf`; and

@@ -98,6 +98,7 @@ export function canExposeTool(
 export function toolForPermission(
   permissionLevel: UserPermissionLevel,
   tool: Tool,
+  agent = false,
 ): Tool | undefined {
   if (
     !PermissionService.hasPermission(
@@ -107,18 +108,32 @@ export function toolForPermission(
   ) {
     return undefined;
   }
-  if (!tool.inputSchemaFor) return tool;
-  const inputSchema = tool.inputSchemaFor(permissionLevel);
-  return inputSchema ? { ...tool, inputSchema } : undefined;
+  if (!tool.agentVariant && !tool.inputSchemaFor && !tool.descriptionFor)
+    return tool;
+  // Only the selected view, including its model schema, leaves the registry.
+  const { agentVariant, inputSchemaFor, descriptionFor, ...base } = tool;
+  const variant = agent ? agentVariant?.(permissionLevel) : undefined;
+  if (variant === null) return undefined;
+  if (variant) return { ...base, ...variant };
+  const inputSchema = inputSchemaFor
+    ? inputSchemaFor(permissionLevel)
+    : base.inputSchema;
+  if (!inputSchema) return undefined;
+  return {
+    ...base,
+    inputSchema,
+    description: descriptionFor?.(permissionLevel) ?? base.description,
+  };
 }
 
 function narrowedFor(
   tools: RegisteredTool[],
   userLevel: UserPermissionLevel,
   offered: (tool: Tool) => boolean,
+  agent = false,
 ): RegisteredTool[] {
   return tools.flatMap((entry) => {
-    const tool = toolForPermission(userLevel, entry.tool);
+    const tool = toolForPermission(userLevel, entry.tool, agent);
     return tool && offered(tool) ? [{ ...entry, tool }] : [];
   });
 }
@@ -131,7 +146,10 @@ export function canExposeToolToAgent(
   permissionLevel: UserPermissionLevel,
   tool: Tool,
 ): boolean {
-  return canExposeTool(permissionLevel, tool) && tool.agentTool !== false;
+  return (
+    tool.agentTool !== false &&
+    toolForPermission(permissionLevel, tool, true) !== undefined
+  );
 }
 
 export function canExposeToolOnProtocol(
@@ -193,7 +211,12 @@ export function filterAgentToolsForPermission(
   tools: RegisteredTool[],
   userLevel: UserPermissionLevel,
 ): RegisteredTool[] {
-  return narrowedFor(tools, userLevel, (tool) => tool.agentTool !== false);
+  return narrowedFor(
+    tools,
+    userLevel,
+    (tool) => tool.agentTool !== false,
+    true,
+  );
 }
 
 export function filterProtocolToolsForPermission(

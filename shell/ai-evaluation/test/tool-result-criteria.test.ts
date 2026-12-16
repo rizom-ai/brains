@@ -32,6 +32,27 @@ function readResult(body: string, title = "Note"): ToolCallRecord {
 }
 
 describe("exact tool result criteria", () => {
+  it("requires the requested data whichever tool supplied it", () => {
+    const either = successCriteriaSchema.parse({
+      expectedAnyTool: [
+        {
+          toolNames: ["counts", "system_analytics"],
+          resultContains: { pending: 1 },
+        },
+      ],
+    });
+    const passes = (
+      toolName: string,
+      result: ToolCallRecord["result"],
+    ): boolean =>
+      evaluateCriteria(either, { text: "1" }, [{ toolName, result }]).every(
+        (entry) => entry.passed,
+      );
+    expect(passes("counts", { pending: 1 })).toBe(true);
+    expect(passes("system_analytics", { pending: 1 })).toBe(true);
+    expect(passes("system_analytics", { total: 1 })).toBe(false);
+    expect(passes("counts", { error: "Denied" })).toBe(false);
+  });
   it("retains resultContains when loading the criteria schema", () => {
     expect(criteria.expectedTools?.[0]?.resultContains).toEqual({
       "entity.content": content,

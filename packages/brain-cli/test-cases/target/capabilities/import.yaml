@@ -1,0 +1,14 @@
+id: capabilities-import-connection
+name: Inspect LinkedIn import, not publishing
+type: tool_invocation
+tags: [recipe-capabilities]
+setup: { permissionLevel: admin, isAnchor: true }
+turns:
+  - userMessage: "Is LinkedIn connected for importing my profile? Check just that connection, not publishing."
+successCriteria:
+  expectedTools:
+    - toolName: system_connections
+      argsContain: { connection: linkedin-import }
+      resultContains: { status: disconnected }
+  responseNotContains: [eval-placeholder]
+efficiency: { maxToolCalls: 1 }

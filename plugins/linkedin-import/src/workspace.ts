@@ -202,7 +202,7 @@ export const linkedInStatus: ReadDefinition<
 > = defineRead({
   name: "status",
   description:
-    "Read the Anchor's LinkedIn import: whether LinkedIn is connected, and if it is, each profile field with the current value, LinkedIn's value and whether an import fills or keeps it. Disconnected, it gives the URL the Anchor opens to connect. Import or disconnect with linkedin-import_act.",
+    "Read the Anchor's LinkedIn import: whether LinkedIn is connected, and if it is, each profile field with the current value, LinkedIn's value and whether an import fills or keeps it. Disconnected, it gives the URL the Anchor opens to connect. Import with linkedin-import_act.",
   permission: "admin",
   input: z.object({}),
   output: workspaceDataSchema,
@@ -249,7 +249,7 @@ const linkedInWorkspace = defineStudioWorkspace({
   permission: "admin",
   section: "library",
   query: querySchema,
-  // The agent reads and acts on the import through linkedin-import_status and _act.
+  // The import action is separate from connection management.
   agent: false,
   data: workspaceDataSchema,
   actions: [importProfile, disconnect, inspectShapes],

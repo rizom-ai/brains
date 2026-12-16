@@ -1,4 +1,4 @@
-import type { UserPermissionLevel } from "@brains/templates";
+import type { OperationSignature } from "../contracts/operation";
 import type { z } from "@brains/utils/zod";
 import { assertIdentifier } from "../package-definition";
 import type { AnyAccountSettingsDefinition } from "./account-settings-definition-contract";
@@ -14,22 +14,16 @@ import type {
 export type ReadInputSchema = z.ZodObject;
 
 /**
- * What a package lets its callers read, in its own terms: the brain's agent
- * gets it as the tool `<package id>_<name>`, run as the caller. Its output is
- * the package's data, not a view's.
+ * A read runs as the caller and returns the package's data. The agent gets
+ * `<package id>_<name>` unless the binding contributes to a capability.
+ * Direct MCP keeps the read's own contract either way.
  */
 export interface ReadDefinition<
   TName extends string = string,
   TInputSchema extends ReadInputSchema = ReadInputSchema,
   TOutputSchema extends OperatorSchema = OperatorSchema,
-> {
+> extends OperationSignature<TName, TInputSchema, TOutputSchema> {
   readonly kind: "rizom-read";
-  readonly name: TName;
-  /** What the agent is told the read answers, and when to use it. */
-  readonly description: string;
-  readonly permission: UserPermissionLevel;
-  readonly input: TInputSchema;
-  readonly output: TOutputSchema;
   bind<
     TConfig,
     TState extends object,
@@ -102,13 +96,9 @@ export function defineRead<
   const TName extends string,
   TInputSchema extends ReadInputSchema,
   TOutputSchema extends OperatorSchema,
->(definition: {
-  readonly name: TName;
-  readonly description: string;
-  readonly permission: UserPermissionLevel;
-  readonly input: TInputSchema;
-  readonly output: TOutputSchema;
-}): ReadDefinition<TName, TInputSchema, TOutputSchema> {
+>(
+  definition: OperationSignature<TName, TInputSchema, TOutputSchema>,
+): ReadDefinition<TName, TInputSchema, TOutputSchema> {
   assertIdentifier(definition.name, "Read name");
   assertText(definition.description, `Read "${definition.name}" description`);
   assertPermission(definition.permission, `Read "${definition.name}"`);

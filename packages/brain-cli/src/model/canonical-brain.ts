@@ -399,7 +399,7 @@ export const canonicalBrain: BrainDefinition = defineBrain({
     // type's package: added with it, never on their own.
     [
       "paperstage-intake",
-      (forms): Plugin[] => {
+      ({ reportCounts, ...forms }): Plugin[] => {
         return [
           ...instantiatePluginPackageDefinition(
             paperstagePastePackage,
@@ -429,14 +429,14 @@ export const canonicalBrain: BrainDefinition = defineBrain({
           // The paid waitlist's count, for the owner in Studio.
           ...instantiatePluginPackageDefinition(
             paperstageWaitlistPackage,
-            {},
+            { asReport: reportCounts },
             { name: "@brains/paperstage-intake", version: packageJson.version },
             { pluginId: "paperstage-waitlist" },
           ),
           // Paperstage's use, in counts, for the owner in Studio.
           ...instantiatePluginPackageDefinition(
             paperstageUsePackage,
-            {},
+            { asReport: reportCounts },
             { name: "@brains/paperstage-intake", version: packageJson.version },
             { pluginId: "paperstage-use" },
           ),

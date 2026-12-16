@@ -452,6 +452,96 @@ describe("a tool with its own model input", () => {
   });
 });
 
+describe("a model-only projection of a handler's schemas", () => {
+  it("matches the action group before dropping nulls and preserves original batch items", async () => {
+    const transform = mock((value: string) => value.toUpperCase());
+    const step = z.strictObject({
+      id: z.string(),
+      from: z.string().nullable(),
+    });
+    const note = z.strictObject({
+      id: z.string().transform(transform),
+      text: z.string().default("empty"),
+    });
+    const tool = createTool({
+      action: z.string(),
+      items: z.array(z.union([step, note])),
+    });
+    tool.modelInput = {
+      preserveInput: true,
+      inputSchema: (): Tool["inputSchema"] => ({
+        batch: z.discriminatedUnion("action", [
+          z.strictObject({
+            action: z.enum(["start", "block"]),
+            items: z.array(step),
+          }),
+          z.strictObject({
+            action: z.enum(["note", "reply"]),
+            items: z.array(note),
+          }),
+        ]),
+      }),
+      toToolInput: ({ batch }): Record<string, unknown> =>
+        z.record(z.string(), z.unknown()).parse(batch),
+    };
+    const sdk = convertToSDKTools([tool], context, emitter, {
+      strictTools: true,
+    })[tool.name];
+    if (!sdk) throw new Error("Missing tool");
+    expect(sdk.strict).toBe(true);
+    const { validate } = asSchema(sdk.inputSchema);
+    const stepItem = { id: "t1", from: null };
+    expect(
+      await validate?.({ batch: { action: "block", items: [stepItem] } }),
+    ).toEqual({
+      success: true,
+      value: { action: "block", items: [stepItem] },
+    });
+    expect(
+      await validate?.({
+        batch: { action: "note", items: [{ id: "t1", text: null }] },
+      }),
+    ).toEqual({
+      success: true,
+      value: { action: "note", items: [{ id: "t1" }] },
+    });
+    expect(
+      (
+        await validate?.({
+          batch: {
+            action: "block",
+            items: [stepItem, { id: "t1", text: "waiting" }],
+          },
+        })
+      )?.success,
+    ).toBe(false);
+    expect(transform).not.toHaveBeenCalled();
+  });
+
+  it("keeps the ordinary call when an open map prevents strict grouping", async () => {
+    const tool = createTool({ values: z.record(z.string(), z.string()) });
+    tool.modelInput = {
+      preserveInput: true,
+      inputSchema: (): Tool["inputSchema"] => ({
+        batch: z.object(tool.inputSchema),
+      }),
+      toToolInput: (): never => {
+        throw new Error("No wrapper expected");
+      },
+    };
+    const sdk = convertToSDKTools([tool], context, emitter, {
+      strictTools: true,
+    })[tool.name];
+    if (!sdk) throw new Error("Missing tool");
+    expect(sdk.strict).toBeUndefined();
+    const value = { values: { title: "Tide" } };
+    expect(await asSchema(sdk.inputSchema).validate?.(value)).toEqual({
+      success: true,
+      value,
+    });
+  });
+});
+
 describe("a null the model sends inside one branch of a union", () => {
   // Each branch is used twice, so each is written once and referred to.
   const text = z.strictObject({ kind: z.literal("text"), text: z.string() });

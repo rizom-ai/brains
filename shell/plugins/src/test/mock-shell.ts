@@ -61,6 +61,7 @@ import {
 } from "@brains/content-service";
 import { createMockDaemonRegistry } from "./mock-daemon-registry";
 import { createMockAnalyticsRegistry } from "./mock-analytics-registry";
+import { AgentCapabilityRegistry } from "../agent-capability-registry";
 import { createMockEntityService } from "./mock-entity-service";
 import type {
   IRuntimeStateNamespace,
@@ -335,6 +336,7 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
   // --- Analytics Registry ---
   // --- Daemon and Analytics registries ---
   const analyticsRegistry = createMockAnalyticsRegistry();
+  const agentCapabilities = new AgentCapabilityRegistry();
   const daemonRegistry = createMockDaemonRegistry();
   // Recorded, not scheduled, so a test can run a check by hand.
   const recurringChecks = new Map<string, RecurringCheckDefinition>();
@@ -702,6 +704,7 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
 
     // Analytics registry
     getAnalyticsRegistry: () => analyticsRegistry,
+    getAgentCapabilityRegistry: () => agentCapabilities,
 
     // API routes
     getPluginApiRoutes: (): RegisteredApiRoute[] => {

@@ -57,6 +57,21 @@ export function registerSystemCapabilities(
 ): () => void {
   // ── Tools ──
   const tools = createSystemTools(services);
+  // A routed operation has no dedicated agent fallback. Silently skipping a
+  // collision would hand its name to the wrong plugin and strand the provider.
+  const routes = services.agentCapabilities?.describe("admin") ?? [];
+  if (routes.length) {
+    const owners = new Map(
+      mcpService.listTools().map(({ tool, pluginId }) => [tool.name, pluginId]),
+    );
+    for (const { tool, pluginId } of routes) {
+      const owner = owners.get(tool);
+      if (owner)
+        throw new Error(
+          `Agent capability ${tool} from ${pluginId} conflicts with a tool from ${owner}`,
+        );
+    }
+  }
   registerSkippingDuplicates<Tool>(
     tools,
     (tool) => mcpService.registerTool(SYSTEM_ID, tool),

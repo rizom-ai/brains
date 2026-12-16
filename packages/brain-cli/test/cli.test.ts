@@ -163,6 +163,31 @@ describe("brain package api", () => {
     }
   });
 
+  it("finds the contribution guide by topic and individual contracts by helper or agent name", async () => {
+    const lookup = (query: string): Promise<CommandResult> =>
+      runCommand(parseArgs(["package", "api", query]), tmpdir());
+    const guide = (await lookup("capabilities")).message;
+    expect(guide).toContain("defineAgentCapability");
+    expect(guide).toContain("agentCapabilities(level)");
+    expect(guide).not.toContain("### Actions");
+    for (const [helper, tool, requirement] of [
+      ["analytics.report", "system_analytics", "returning an object"],
+      ["connections.status", "system_connections", "status: string"],
+      ["connections.disconnect", "system_disconnect", "confirmation"],
+      ["transition", "system_transition", "entityId"],
+      ["capacityDetail", "system_capacity", "Admin-only"],
+    ] as const) {
+      expect(guide).toContain(tool);
+      const contract = (await lookup(helper)).message;
+      expect(contract).toContain(helper);
+      expect(contract).toContain(requirement);
+      expect((await lookup(tool)).message).toBe(contract);
+    }
+    const connections = (await lookup("connections")).message;
+    expect(connections).toContain("connections.status");
+    expect(connections).toContain("connections.disconnect");
+  });
+
   it("searches symbols, entries and prose without a brain", async () => {
     const lookup = (...query: string[]): Promise<CommandResult> =>
       runCommand(parseArgs(["package", "api", ...query]), tmpdir());
@@ -191,7 +216,9 @@ describe("brain package create", () => {
       "service",
       "@example/my-calendar",
     ]);
-    expect((await runCommand(command, cwd)).success).toBeTrue();
+    const created = await runCommand(command, cwd);
+    expect(created.success).toBeTrue();
+    expect(created.message).toContain("brain package api capabilities");
     const dir = join(cwd, "my-calendar");
     expect(readFileSync(join(dir, "package.json"), "utf8")).toContain(
       "@example/my-calendar",
@@ -201,6 +228,11 @@ describe("brain package create", () => {
         .prepack,
     ).toBe("bun run build");
     const source = join(dir, "src/index.ts");
+    expect(readFileSync(source, "utf8")).toContain("defineRead(");
+    expect(readFileSync(source, "utf8")).toContain("greet.bind(context,");
+    const test = readFileSync(join(dir, "test/index.test.ts"), "utf8");
+    expect(test).toContain("brain.read(greet, input");
+    expect(test).toContain('brain.agentTool("trusted", "my-calendar_greet"');
     writeFileSync(source, "// my work");
     expect((await runCommand(command, cwd)).success).toBeFalse();
     expect(readFileSync(source, "utf8")).toBe("// my work");

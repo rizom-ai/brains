@@ -17,6 +17,9 @@ import {
   type TestCase,
 } from "@brains/ai-evaluation";
 import { internalFullScope } from "@brains/plugins";
+import { SpendLedger } from "@brains/public-spend";
+import { toStrictModelSchema } from "@brains/ai-service";
+import { seedPaperstageCounts } from "../scripts/eval-paperstage";
 import { parseYamlDocument } from "@brains/utils/yaml";
 import { computeContentHash } from "@brains/utils/hash";
 import { z } from "@brains/utils/zod";
@@ -77,7 +80,10 @@ const suiteNames = [
   "headless",
   "personal",
   "professional",
+  "paperstage",
+  "paperstage-reports",
   "providers",
+  "capabilities",
   "network",
   "team",
   "docs",
@@ -88,7 +94,11 @@ const catalogIds = [
   ...canonicalBrain.capabilities.map(([id]) => id),
   ...canonicalBrain.interfaces.map(([id]) => id),
 ];
+const paperstageMembers =
+  "a2a admin agents analytics ask-content atproto auth-service blog chat conflict content-pipeline conversation-memory dashboard decks directory-sync document email faq form image link mcp newsletter note notifications onboarding pamphlet paperstage paperstage-intake playbooks portfolio profile prompt public-spend references refined-note series site-builder site-content site-info social-media stock-photo studio style-guide topics translation unified-inbox video web-chat webdav";
 const expectedMembers: Record<SuiteName, string> = {
+  paperstage: paperstageMembers,
+  "paperstage-reports": paperstageMembers,
   headless:
     "a2a agents conflict directory-sync link mcp note profile prompt refined-note style-guide topics unified-inbox",
   personal:
@@ -97,6 +107,8 @@ const expectedMembers: Record<SuiteName, string> = {
     "a2a admin agents analytics ask-content atproto auth-service blog chat conflict content-pipeline conversation-memory dashboard decks directory-sync document email faq form image link mcp newsletter note notifications onboarding pamphlet playbooks portfolio profile prompt public-spend references refined-note series site-builder site-content site-info social-media stock-photo studio style-guide topics translation unified-inbox video web-chat webdav",
   providers:
     "a2a admin agents analytics ask-content atproto auth-service blog chat conflict content-pipeline conversation-memory dashboard decks directory-sync document email faq form image link mcp newsletter note notifications onboarding pamphlet playbooks portfolio profile prompt public-spend references refined-note series site-builder site-content site-info social-media stock-photo studio style-guide topics translation unified-inbox video web-chat webdav",
+  capabilities:
+    "a2a action-board admin agents analytics ask-content atproto auth-service blog chat conflict content-pipeline conversation-memory dashboard decks directory-sync document email faq form image link linkedin-import linkedin-publishing mcp newsletter note notifications onboarding opportunity pamphlet playbooks portfolio profile prompt public-spend references refined-note series site-builder site-content site-info social-media stock-photo studio style-guide topics translation unified-inbox video web-chat webdav",
   network:
     "a2a admin agents analytics ask-content atproto atproto-registry auth-service blog chat conflict content-pipeline conversation-memory dashboard decks directory-sync document email faq form image link mcp newsletter note notifications onboarding pamphlet playbooks portfolio profile prompt public-spend references refined-note series site-builder site-content site-info social-media stock-photo studio style-guide topics translation unified-inbox video web-chat webdav",
   docs: "a2a admin agents analytics ask-content auth-service blog chat conflict conversation-memory dashboard decks directory-sync docs email faq form guides link mcp note notifications pamphlet profile prompt public-spend refined-note site-builder site-content site-info studio style-guide topics translation unified-inbox web-chat webdav",
@@ -106,7 +118,10 @@ const expectedCaseCounts: Record<SuiteName, number> = {
   headless: 31,
   personal: 30,
   professional: 103,
+  paperstage: 2,
+  "paperstage-reports": 2,
   providers: 2,
+  capabilities: 5,
   network: 20,
   team: 45,
   docs: 8,
@@ -167,7 +182,10 @@ function resolveSuite(
       deleteOnFileRemoval: false,
     },
   };
-  const environment = { OPENAI_API_KEY: "placeholder-canonical-eval-test" };
+  const environment = {
+    OPENAI_API_KEY: "placeholder-canonical-eval-test",
+    BRAIN_ENCRYPTION_KEY: crypto.randomUUID(),
+  };
   const overrides = {
     bundleContract: rawManifest.bundleContract,
     anchor: selection.anchor ?? rawManifest.anchor,
@@ -359,7 +377,7 @@ describe("canonical eval recipe ladder", () => {
         ),
       )
     ).flat();
-    expect(testCases.length).toBe(244);
+    expect(testCases.length).toBe(251);
     for (const testCase of testCases) {
       expect(
         testCase.tags?.filter(
@@ -458,6 +476,335 @@ describe("canonical eval recipe ladder", () => {
       }
     }
   }, 120_000);
+
+  test.each(["paperstage", "paperstage-reports"] as const)(
+    "%s gives the owner one route to the same counts, without changing direct MCP",
+    async (suite) => {
+      const selection = suiteSelection(suite);
+      const { app } = createSuiteApp(
+        suite,
+        selection,
+        seedContentPath(selection),
+      );
+      try {
+        await app.initialize();
+        const shell = app.getShell();
+        await seedPaperstageCounts(shell.getRuntimeState());
+        const mcp = shell.getMCPService();
+        const agent = mcp.listAgentToolsForPermissionLevel("admin");
+        const debug = mcp.listProtocolToolsForPermissionLevel("admin", "debug");
+        const reports = suite === "paperstage-reports";
+        const context = {
+          interfaceType: "agent",
+          actor: { kind: "user", userId: "owner" },
+          userPermissionLevel: "admin",
+        } as const;
+        const analytics = agent.find(
+          ({ tool }) => tool.name === "system_analytics",
+        )?.tool;
+        if (!analytics) throw new Error("Missing analytics");
+        expect(Boolean(analytics.modelInput)).toBe(reports);
+        expect(
+          debug.find(({ tool }) => tool.name === "system_analytics")?.tool
+            .modelInput,
+        ).toBeUndefined();
+        for (const type of ["paperstage-use", "paperstage-waitlist"]) {
+          const name = `${type}_counts`;
+          const direct = debug.find(({ tool }) => tool.name === name)?.tool;
+          const standalone = agent.find(({ tool }) => tool.name === name)?.tool;
+          if (!direct) throw new Error(`Missing ${name} over MCP`);
+          expect(Boolean(standalone)).toBe(!reports);
+          expect(analytics.description.includes(type)).toBe(reports);
+          const params = type === "paperstage-use" ? { period: "week" } : {};
+          const result = standalone
+            ? await standalone.handler(params, context)
+            : await analytics.handler({ type, params }, context);
+          expect(result).toEqual(await direct.handler(params, context));
+          expect(JSON.stringify(result)).not.toContain("@example.com");
+          expect(result).toMatchObject({
+            success: true,
+            data:
+              type === "paperstage-use"
+                ? {
+                    period: "week",
+                    measures: expect.arrayContaining([
+                      expect.objectContaining({
+                        id: "made",
+                        week: 2,
+                        total: 3,
+                      }),
+                    ]),
+                  }
+                : { waiting: 3, onNewsletter: 2, pending: 1 },
+          });
+          for (const level of ["public", "trusted"] as const) {
+            const listed = mcp.listAgentToolsForPermissionLevel(level);
+            expect(listed.some(({ tool }) => tool.name === name)).toBe(false);
+            const offered = listed.find(
+              ({ tool }) => tool.name === "system_analytics",
+            )?.tool;
+            if (!offered) throw new Error("Missing public reports");
+            expect(offered.description).not.toContain(type);
+            expect(offered.modelInput).toBeUndefined();
+            expect(
+              JSON.stringify(z.toJSONSchema(z.object(offered.inputSchema))),
+            ).not.toContain(type);
+            expect(
+              await analytics.handler(
+                { type, params },
+                { ...context, userPermissionLevel: level },
+              ),
+            ).toMatchObject({ success: false });
+          }
+        }
+        if (reports) {
+          const request = {
+            type: "paperstage-use",
+            params: { period: "week" },
+          };
+          const adapter = analytics.modelInput;
+          if (!adapter) throw new Error("Missing report model input");
+          const input = z.strictObject(adapter.inputSchema());
+          const strict = toStrictModelSchema(
+            z.toJSONSchema(input, {
+              target: "draft-7",
+              io: "input",
+              reused: "ref",
+            }),
+          );
+          expect(strict).toMatchObject({
+            properties: { report: { anyOf: expect.any(Array) } },
+          });
+          expect(adapter.toToolInput(input.parse({ report: request }))).toEqual(
+            request,
+          );
+          expect(
+            input.safeParse({ report: { type: "paperstage-waitlist" } })
+              .success,
+          ).toBe(true);
+          for (const report of [
+            { ...request, type: "paperstage-waitlist" },
+            { ...request, params: { period: "invalid" } },
+            { ...request, params: { days: 7 } },
+          ]) {
+            expect(input.safeParse({ report }).success).toBe(false);
+          }
+          expect(
+            await analytics.handler(
+              { ...request, params: { period: "invalid" } },
+              context,
+            ),
+          ).toMatchObject({ success: false, code: "invalid_input" });
+          expect(
+            await analytics.handler(request, {
+              ...context,
+              signal: AbortSignal.abort(),
+            }),
+          ).toMatchObject({ success: false, code: "cancelled" });
+        }
+      } finally {
+        await app.stop();
+      }
+    },
+    30_000,
+  );
+
+  test("shares connections, lifecycle moves and spending only on the authorized agent surface", async () => {
+    const selection = suiteSelection("capabilities");
+    const { app } = createSuiteApp(
+      "capabilities",
+      selection,
+      seedContentPath(selection),
+    );
+    try {
+      await initializeImported(app);
+      const shell = app.getShell();
+      const mcp = shell.getMCPService();
+      const agent = mcp.listAgentToolsForPermissionLevel("admin");
+      const direct = mcp.listProtocolToolsForPermissionLevel("admin", "debug");
+      const trusted = mcp.listAgentToolsForPermissionLevel("trusted");
+      const owner = {
+        interfaceType: "agent",
+        actor: { kind: "user", userId: "owner" },
+        userPermissionLevel: "admin",
+        isAnchor: true,
+      } as const;
+      const find = (
+        catalogue: typeof agent,
+        name: string,
+      ): (typeof agent)[number]["tool"] => {
+        const matches = catalogue.filter(({ tool }) => tool.name === name);
+        const [match] = matches;
+        if (!match || matches.length !== 1)
+          throw new Error(`Expected exactly one ${name}`);
+        return match.tool;
+      };
+      for (const name of [
+        "linkedin-import_status",
+        "linkedin-publishing_status",
+        "linkedin-publishing_act",
+        "public-spend_status",
+      ]) {
+        find(direct, name);
+        expect(agent.some(({ tool }) => tool.name === name)).toBe(false);
+      }
+      for (const name of [
+        "system_connections",
+        "system_disconnect",
+        "system_transition",
+      ]) {
+        find(agent, name);
+        expect(direct.some(({ tool }) => tool.name === name)).toBe(false);
+        expect(
+          mcp
+            .listAgentToolsForPermissionLevel("public")
+            .some(({ tool }) => tool.name === name),
+        ).toBe(false);
+      }
+      for (const name of [
+        "system_connections",
+        "system_disconnect",
+        "system_capacity",
+      ])
+        expect(trusted.some(({ tool }) => tool.name === name)).toBe(false);
+      const connections = find(agent, "system_connections");
+      const disconnect = find(agent, "system_disconnect");
+      for (const connection of ["linkedin-import", "linkedin-publishing"]) {
+        const status = await connections.handler({ connection }, owner);
+        expect(status).toEqual(
+          await find(direct, `${connection}_status`).handler({}, owner),
+        );
+        expect(status).toMatchObject({
+          success: true,
+          data: { status: "disconnected" },
+        });
+        expect(
+          await connections.handler(
+            { connection },
+            { ...owner, isAnchor: false },
+          ),
+        ).toMatchObject({ code: "permission_denied" });
+        const proposal = await disconnect.handler(
+          { connection, confirmed: true },
+          owner,
+        );
+        expect(proposal).toMatchObject({
+          needsConfirmation: true,
+          args: { connection },
+        });
+        if (!("needsConfirmation" in proposal) || !isRecord(proposal.args))
+          throw new Error("No proposal");
+        const other =
+          connection === "linkedin-import"
+            ? "linkedin-publishing"
+            : "linkedin-import";
+        expect(
+          await disconnect.handler(
+            { ...proposal.args, connection: other },
+            owner,
+          ),
+        ).toMatchObject({ code: "conflict" });
+      }
+      const moves = find(agent, "system_transition");
+      const adapter = moves.modelInput;
+      if (!adapter) throw new Error("Missing paired transition schema");
+      const model = z.strictObject(adapter.inputSchema());
+      expect(
+        toStrictModelSchema(
+          z.toJSONSchema(model, {
+            target: "draft-7",
+            io: "input",
+            reused: "ref",
+          }),
+        ),
+      ).toMatchObject({ properties: { batch: { anyOf: expect.any(Array) } } });
+      expect(
+        shell
+          .getAgentCapabilityRegistry()
+          .describe("admin")
+          .filter(({ tool }) => tool === "system_transition"),
+      ).toHaveLength(16);
+      const lower = find(trusted, "system_transition");
+      expect(lower.description).not.toContain("pursue");
+      expect(
+        JSON.stringify(z.toJSONSchema(z.object(lower.inputSchema))),
+      ).not.toContain("pursue");
+      const request = {
+        action: "pursue",
+        items: [
+          { entityType: "opportunity", entityId: "civic-grant", from: "watch" },
+        ],
+      };
+      expect(
+        await moves.handler(request, {
+          ...owner,
+          userPermissionLevel: "trusted",
+        }),
+      ).toMatchObject({ code: "permission_denied" });
+      for (const [plugin, action, kept] of [
+        ["action-board", "block", "note"],
+        ["opportunity-agenda", "pursue", "done"],
+        ["content-pipeline", "publish", "schedule"],
+        ["linkedin-import", "disconnect", "import-profile"],
+      ] as const) {
+        const dedicated = find(agent, `${plugin}_act`);
+        expect(dedicated.description).toContain(`- ${kept}:`);
+        expect(dedicated.description).not.toContain(`- ${action}:`);
+        expect(find(direct, `${plugin}_act`).description).toContain(
+          `- ${action}:`,
+        );
+        expect(
+          await dedicated.handler({ ...request, action }, owner),
+        ).toMatchObject({ code: "invalid_input" });
+      }
+      expect(model.safeParse({ batch: request }).success).toBe(true);
+      expect(await moves.handler(request, owner)).toMatchObject({
+        success: true,
+        data: { done: 1 },
+      });
+      expect(await moves.handler(request, owner)).toMatchObject({
+        success: false,
+      });
+
+      const ledger = new SpendLedger(shell.getRuntimeState());
+      await ledger.setBudget({ monthlyUsd: 10, dailyUsd: 1 });
+      const lease = await ledger.reserve(
+        { id: "guest-chat", label: "Public Ask" },
+        1_000_000,
+      );
+      if (lease.kind !== "reserved") throw new Error("No lease");
+      await ledger.settle(lease.leaseId, 1_000_000);
+      const capacity = find(agent, "system_capacity");
+      const spending = await find(direct, "public-spend_status").handler(
+        {},
+        owner,
+      );
+      if (!("success" in spending) || !spending.success)
+        throw new Error("No spend status");
+      expect(spending.data).toMatchObject({
+        refusing: "day-used",
+        day: { features: [{ id: "guest-chat", chargedMicroUsd: 1_000_000 }] },
+      });
+      expect(await capacity.handler({}, owner)).toMatchObject({
+        success: true,
+        data: { details: { spending: spending.data } },
+      });
+      expect(
+        await capacity.handler({}, { ...owner, signal: AbortSignal.abort() }),
+      ).toMatchObject({ code: "cancelled" });
+      expect(
+        await capacity.handler(
+          {},
+          { ...owner, userPermissionLevel: "trusted" },
+        ),
+      ).toMatchObject({ code: "permission_denied" });
+      const cli = find(direct, "system_capacity");
+      expect(cli.cli?.name).toBe("capacity");
+      expect(await cli.handler({}, owner)).not.toHaveProperty("data.details");
+    } finally {
+      await app.stop();
+    }
+  }, 30_000);
 
   test("the onboarding playbook's anchor-profile shape is a valid profile", async () => {
     // The playbook tells the model exactly which frontmatter to write; if that

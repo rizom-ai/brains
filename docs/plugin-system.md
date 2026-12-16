@@ -6,13 +6,13 @@ For a first working package, follow [Package Quickstart](./package-quickstart.md
 
 Choose the narrowest family:
 
-| Family            | Public helper              | Use for                                                          |
-| ----------------- | -------------------------- | ---------------------------------------------------------------- |
-| Entity            | `defineEntityPackage()`    | Durable markdown-backed entities and deterministic projections   |
-| Service           | `defineServicePlugin()`    | Tools, resources, prompts, templates, jobs, and integrations     |
-| Interface         | `defineInterface()`        | HTTP routes and supervised non-chat listeners                    |
-| Message interface | `defineMessageInterface()` | Conversational and outbound channels                             |
-| Site              | `defineSite()`             | Layouts, routes, sections, content, display metadata, and assets |
+| Family            | Public helper              | Use for                                                              |
+| ----------------- | -------------------------- | -------------------------------------------------------------------- |
+| Entity            | `defineEntityPackage()`    | Durable markdown-backed entities and deterministic projections       |
+| Service           | `defineServicePlugin()`    | Reads, actions, resources, prompts, templates, jobs and integrations |
+| Interface         | `defineInterface()`        | HTTP routes and supervised non-chat listeners                        |
+| Message interface | `defineMessageInterface()` | Conversational and outbound channels                                 |
+| Site              | `defineSite()`             | Layouts, routes, sections, content, display metadata, and assets     |
 
 A package default-exports one definition. Packages with multiple concerns remain focused and are composed in the brain-definition package.
 
@@ -23,14 +23,14 @@ External packages import one family entry point, not internal `@brains/*` worksp
 <!-- public-authoring-example: plugin-system-service-import -->
 
 ```ts
-import { defineServicePlugin, defineTool, z } from "@rizom/brain/services";
+import { defineRead, defineServicePlugin, z } from "@rizom/brain/services";
 ```
 
 The stable entries are:
 
 - `@rizom/brain` — root composition with `defineBrain()`, `defineBundle()`, and `use()`;
 - `@rizom/brain/entities` — entity and projection definitions;
-- `@rizom/brain/services` — service, tool, and job definitions;
+- `@rizom/brain/services` — service, read, action, capability, tool and job definitions;
 - `@rizom/brain/interfaces` — route, daemon, and message-interface definitions;
 - `@rizom/brain/testing` — running a package's own tests on the runtime;
 - `@rizom/brain/chat` — the Chat API client and its request and response schemas, for code that talks to a running brain's chat;

@@ -13,8 +13,10 @@ import { use } from "@brains/sdk";
 import { defineEntity } from "@brains/sdk/entities";
 import {
   SdkError,
+  defineAction,
   defineBusContract,
   defineJob,
+  defineRead,
   defineRoute,
   defineServicePlugin,
   defineTool,
@@ -49,6 +51,26 @@ const echo = defineTool({
   execute: ({ input }) => ({ size: input.text.length }),
 });
 
+const greetingRead = defineRead({
+  name: "salute",
+  description: "Read the configured greeting",
+  permission: "trusted",
+  input: z.object({ suffix: z.string().default("!") }),
+  output: z.string().transform((message) => message.length),
+});
+const deliver = defineAction({
+  name: "deliver",
+  description: "Deliver one greeting",
+  permission: "admin",
+  input: z.object({
+    recipient: z
+      .string()
+      .min(1)
+      .transform((value) => `@${value}`),
+  }),
+  output: z.object({ delivered: z.string() }),
+});
+
 const notes = defineServicePlugin(
   {
     id: "notes",
@@ -56,6 +78,13 @@ const notes = defineServicePlugin(
     entities: [note],
   },
   {
+    operations: (context) => [
+      greetingRead.bind(
+        context,
+        ({ config, input }) => config.greeting + input.suffix,
+      ),
+      deliver.bind(context, ({ input }) => ({ delivered: input.recipient })),
+    ],
     tools: ({ config, entities, jobs }) => [
       echo,
       defineTool({
@@ -233,6 +262,86 @@ describe("a test brain", () => {
     });
   });
 
+  it("inspects dedicated operations and invokes the original definitions at the requested permission", async () => {
+    const brain = await start();
+    expect(brain.operations("public")).toEqual([]);
+    expect(brain.operations("trusted")).toEqual([
+      {
+        pluginId: "notes",
+        operation: "salute",
+        kind: "read",
+        permission: "trusted",
+        description: greetingRead.description,
+        tool: "notes_salute",
+        confirmation: "none",
+        destructive: false,
+      },
+    ]);
+    expect(brain.operations("admin")).toContainEqual({
+      pluginId: "notes",
+      operation: "deliver",
+      kind: "action",
+      permission: "admin",
+      description: deliver.description,
+      tool: "notes_act",
+      confirmation: "batch-only",
+      destructive: false,
+    });
+    expect(await brain.read(greetingRead, {}, { level: "trusted" })).toEqual({
+      success: true,
+      data: 6,
+    });
+    expect(
+      await brain.read(greetingRead, {}, { level: "public" }),
+    ).toMatchObject({ code: "permission_denied" });
+    expect(
+      await brain.action(deliver, { recipient: "Ada" }, { level: "trusted" }),
+    ).toMatchObject({ code: "permission_denied" });
+    const signal = AbortSignal.abort();
+    expect(await brain.read(greetingRead, {}, { signal })).toMatchObject({
+      code: "cancelled",
+    });
+    expect(
+      await brain.action(deliver, { recipient: "Ada" }, { signal }),
+    ).toMatchObject({ code: "cancelled" });
+    expect(await refusal(brain.read({ ...greetingRead }, {}))).toContain(
+      'No registered operation for "salute"',
+    );
+    expect(
+      await refusal(brain.action({ ...deliver }, { recipient: "Ada" })),
+    ).toContain('No registered operation for "deliver"');
+  });
+
+  it("preflights batches and confirms the original JSON without reapplying transforms to parsed items", async () => {
+    const brain = await start();
+    const first = { recipient: "Ada" };
+    expect(
+      await brain.action(deliver, [first, { recipient: "" }]),
+    ).toMatchObject({ code: "invalid_input" });
+    const proposal = await brain.action(deliver, [first, { recipient: "Bo" }]);
+    if (!("needsConfirmation" in proposal))
+      throw new Error("Expected a batch preview");
+    expect(proposal.preview).toContain("Ada");
+    expect(proposal).not.toHaveProperty("token");
+    first.recipient = "Eve";
+    expect(await proposal.approve()).toEqual({
+      success: true,
+      data: {
+        done: 2,
+        skipped: 0,
+        failed: 0,
+        results: [
+          { item: 1, status: "done", output: { delivered: "@Ada" } },
+          { item: 2, status: "done", output: { delivered: "@Bo" } },
+        ],
+      },
+    });
+    expect(proposal.reject()).toBeFalse();
+    expect(await proposal.approve()).toMatchObject({ code: "conflict" });
+    await brain.stop();
+    expect(brain.operations("admin")).toEqual([]);
+  });
+
   it("calls a registered definition, not another object with the same name", async () => {
     const brain = await start();
     expect(await brain.tool(echo, {})).toEqual({
@@ -256,7 +365,10 @@ describe("a test brain", () => {
   it("requires a scoped name if two services register the same definition", async () => {
     const other = defineServicePlugin(
       { id: "other", config: z.object({}) },
-      { tools: () => [echo] },
+      {
+        tools: () => [echo],
+        operations: (context) => [greetingRead.bind(context, () => "Hi")],
+      },
     );
     const brain = await startTestBrain(
       { plugins: [use(notes), use(other)] },
@@ -267,6 +379,17 @@ describe("a test brain", () => {
       },
     );
     brains.push(brain);
+    expect(await refusal(brain.read(greetingRead, {}))).toContain(
+      "specify pluginId",
+    );
+    expect(await brain.read(greetingRead, {}, { pluginId: "other" })).toEqual({
+      success: true,
+      data: 2,
+    });
+    expect(await brain.read(greetingRead, {}, { pluginId: "notes" })).toEqual({
+      success: true,
+      data: 6,
+    });
     const error = await refusal(brain.tool(echo, {}));
     expect(error).toContain("notes_echo");
     expect(error).toContain("other_echo");

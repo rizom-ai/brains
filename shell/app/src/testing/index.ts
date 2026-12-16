@@ -30,6 +30,7 @@ import {
   instantiatePluginPackageDefinition,
   matchesToolDefinition,
   serviceJobStatus,
+  type AgentCapabilityEntry,
   type AnyServiceToolDefinition,
   type EntityReader,
   type Plugin,
@@ -48,6 +49,8 @@ import { definedFields } from "@brains/utils/strip-undefined";
 import type { z } from "@brains/utils/zod";
 import { buildShellConfig, toAppConfig } from "../shell-config";
 import { createCliOperatorContext } from "../cli-operator";
+import { createTestOperations, type TestOperations } from "./operations";
+export type { TestActionResult, TestOperation } from "./operations";
 import {
   assertBrainPeerCompatibility,
   findPackageManifest,
@@ -100,7 +103,7 @@ type TestToolReference = Pick<
 >;
 
 /** A brain a test runs in its own process, on the runtime's own services. */
-export interface TestBrain {
+export interface TestBrain extends TestOperations {
   /**
    * Call a tool by the name the brain gives it, as `brain tool` does: as the
    * brain's operator, an admin. A name no package declares is refused.
@@ -111,6 +114,18 @@ export interface TestBrain {
     definition: T,
     input: z.input<T["input"]>,
   ): Promise<TestToolResult<z.output<T["output"]>>>;
+  /** Inspect the actual agent catalogue, without exposing handlers or private schemas. */
+  agentTools(level: "public" | "trusted" | "admin"): readonly string[];
+  /** Inspect visible operation contributions, not handlers or native system tools. */
+  agentCapabilities(
+    level: "public" | "trusted" | "admin",
+  ): readonly Readonly<AgentCapabilityEntry>[];
+  /** Invoke the selected agent variant at this permission, never the direct fallback. */
+  agentTool(
+    level: "public" | "trusted" | "admin",
+    name: string,
+    input: unknown,
+  ): Promise<TestToolResult>;
   /** Ask a request contract's owner, as the brain itself asks. */
   request<TRequest extends z.ZodType, TResponse extends z.ZodType>(
     contract: BusContract<TRequest, TResponse, "request">,
@@ -303,7 +318,33 @@ export async function startTestBrain(
   }
 
   return Object.freeze({
+    ...createTestOperations(plugins),
     tool,
+    agentTools(level: "public" | "trusted" | "admin"): readonly string[] {
+      return shell
+        .getMCPService()
+        .listAgentToolsForPermissionLevel(level)
+        .map(({ tool }) => tool.name);
+    },
+    agentCapabilities(
+      level: "public" | "trusted" | "admin",
+    ): readonly Readonly<AgentCapabilityEntry>[] {
+      return shell.getAgentCapabilityRegistry().describe(level);
+    },
+    async agentTool(
+      level: "public" | "trusted" | "admin",
+      name: string,
+      input: unknown,
+    ): Promise<TestToolResult> {
+      const match = shell
+        .getMCPService()
+        .listAgentToolsForPermissionLevel(level)
+        .find(({ tool }) => tool.name === name);
+      if (!match) throw new Error(`No agent tool "${name}" for ${level}`);
+      return toTestToolResult(
+        await match.tool.handler(input, createCliOperatorContext(level)),
+      );
+    },
     request: <TRequest extends z.ZodType, TResponse extends z.ZodType>(
       contract: BusContract<TRequest, TResponse, "request">,
       request: z.input<TRequest>,

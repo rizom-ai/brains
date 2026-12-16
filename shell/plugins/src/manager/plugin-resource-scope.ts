@@ -434,6 +434,14 @@ export function createPluginScopedShell(
       }
     },
   );
+  const scopedAgentCapabilities = scopeRegistry(
+    shell.getAgentCapabilityRegistry(),
+    ["register"],
+    resources,
+    (_args, release): void => {
+      if (isRelease(release)) release();
+    },
+  );
   const analyticsRegistry = shell.getAnalyticsRegistry();
   const scopedAnalyticsRegistry = scopeRegistry(
     analyticsRegistry,
@@ -492,6 +500,8 @@ export function createPluginScopedShell(
       if (property === "getAtprotoProjectionRegistry") {
         return () => scopedAtprotoProjectionRegistry;
       }
+      if (property === "getAgentCapabilityRegistry")
+        return () => scopedAgentCapabilities;
       if (property === "getAnalyticsRegistry") {
         return () => scopedAnalyticsRegistry;
       }

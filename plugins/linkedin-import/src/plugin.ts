@@ -1,5 +1,6 @@
 import {
   defineServicePlugin,
+  connections as agentConnections,
   type ServicePackageDefinition,
 } from "@brains/sdk/services";
 import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
@@ -199,14 +200,22 @@ export function createLinkedInImportPackage(
         const { linkedIn } = context.state;
         if (!linkedIn) return [];
         return [
-          linkedInStatus.bind(context, ({ caller }) => linkedIn.status(caller)),
+          agentConnections.status(
+            "linkedin-import",
+            linkedInStatus.bind(context, ({ caller }) =>
+              linkedIn.status(caller),
+            ),
+          ),
           linkedInImportProfile.bind(
             context,
             ({ caller }) => linkedIn.importProfile(caller),
             ({ caller }) => linkedIn.prepareImport(caller),
           ),
-          linkedInDisconnect.bind(context, ({ caller }) =>
-            linkedIn.disconnect(caller),
+          agentConnections.disconnect(
+            "linkedin-import",
+            linkedInDisconnect.bind(context, ({ caller }) =>
+              linkedIn.disconnect(caller),
+            ),
           ),
         ];
       },

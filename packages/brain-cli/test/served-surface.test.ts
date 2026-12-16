@@ -169,6 +169,12 @@ async function requestSurface(
     ...(request.body !== undefined ? { body: request.body } : {}),
   });
   const body = await readBody(response, request.read ?? "none", port);
+  if (request.path === "/.well-known/agent-card.json") {
+    // The public card lists analytics but must not advertise Admin reports.
+    const card = JSON.stringify(body);
+    expect(card).toContain("system_analytics");
+    expect(card).not.toMatch(/traffic-(overview|series|by-entity)/u);
+  }
   return {
     request: `${method} ${request.host ?? "localhost"}${request.path}${
       request.headers ? ` ${JSON.stringify(request.headers)}` : ""
@@ -220,7 +226,8 @@ const runtimeRequests: SurfaceRequest[] = [
     path: "/mcp",
     headers: { ...origin, "access-control-request-method": "POST" },
   },
-  { path: "/.well-known/agent-card.json", read: "none" },
+  // Check public skills, not the byte length of the changing package version.
+  { path: "/.well-known/agent-card.json", read: "json" },
   { path: "/.well-known/agent-directory.json", read: "none" },
   {
     method: "OPTIONS",

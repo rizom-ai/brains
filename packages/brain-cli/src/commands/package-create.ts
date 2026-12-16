@@ -47,20 +47,23 @@ export default defineInterface(
 );
 `;
     case "service":
-      return `import { defineServicePlugin, defineTool, z } from "@rizom/brain/services";
+      return `import { defineRead, defineServicePlugin, z } from "@rizom/brain/services";
+
+export const greet = defineRead({
+  name: "greet",
+  description: "Greet someone by name",
+  permission: "trusted",
+  input: z.object({ name: z.string() }),
+  output: z.object({ message: z.string() }),
+});
 
 export default defineServicePlugin(
   { id: "${id}", config: z.object({ greeting: z.string().default("Hello") }) },
   {
-    tools: ({ config }) => [
-      defineTool({
-        name: "greet",
-        description: "Greet someone by name",
-        input: z.object({ name: z.string() }),
-        output: z.object({ message: z.string() }),
-        sideEffects: "none",
-        execute: ({ input }) => ({ message: config.greeting + ", " + input.name }),
-      }),
+    operations: (context) => [
+      greet.bind(context, ({ config, input }) => ({
+        message: config.greeting + ", " + input.name,
+      })),
     ],
   },
 );
@@ -79,10 +82,12 @@ test("the home page starts with the hero's content", () => {
 `;
   }
   const assertions = {
-    service: `expect(await brain.tool("${id}_greet", { name: "Ada" })).toEqual({
-      success: true,
-      data: { message: "Hello, Ada" },
-    });`,
+    service: `const input = { name: "Ada" };
+    expect(brain.agentTools("public")).not.toContain("${id}_greet");
+    const greeting = await brain.read(greet, input, { level: "trusted" });
+    expect(greeting).toEqual({ success: true, data: { message: "Hello, Ada" } });
+    expect(await brain.agentTool("trusted", "${id}_greet", input)).toEqual(greeting);
+    expect(await brain.tool("${id}_greet", input)).toEqual(greeting);`,
     entity: `expect(await brain.entities.count(entry)).toBe(0);`,
     interface: `const response = await brain.fetch(new Request("http://localhost/${id}/health"));
     expect(response.status).toBe(200);
@@ -91,7 +96,7 @@ test("the home page starts with the hero's content", () => {
   return `import { expect, test } from "bun:test";
 import { use } from "@rizom/brain";
 import { startTestBrain } from "@rizom/brain/testing";
-import plugin${kind === "entity" ? ", { entry }" : ""} from "../src/index";
+import plugin${kind === "entity" ? ", { entry }" : kind === "service" ? ", { greet }" : ""} from "../src/index";
 
 test("${id} runs on a test brain", async () => {
   const brain = await startTestBrain({ plugins: [use(plugin)] });
@@ -218,6 +223,6 @@ export function createPackage(
   }
   return {
     success: true,
-    message: `Created ${name}. Run:\n  cd ${id} && bun install && bun run check && bun test && bun run build`,
+    message: `Created ${name}. Run:\n  cd ${id} && bun install && bun run check && bun test && bun run build${parsed.data === "service" ? "\nFor writes: brain package api defineAction\nFor shared agent tools: brain package api capabilities" : ""}`,
   };
 }

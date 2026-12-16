@@ -9,6 +9,8 @@ import {
   type PluginTestHarness,
 } from "../src/test/harness";
 import {
+  analytics,
+  createAgentCapabilityTools,
   defineRead,
   defineServicePlugin,
   instantiatePluginPackageDefinition,
@@ -306,6 +308,66 @@ describe("a read's transforms", () => {
     expect(loaded).toHaveBeenCalledWith(2);
     expect(countIn).toHaveBeenCalledTimes(1);
     expect(countOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("run once through a report, independently of the direct tool and as the original caller", async () => {
+    const { capabilities, harness, plugin } = await installWith(
+      defineServicePlugin(
+        { id: "tides", config: z.object({}) },
+        {
+          operations: (context) => [
+            analytics.report(
+              "tide-count",
+              read.bind(context, ({ input, caller: operator }) => {
+                expect(operator?.actor.id).toBe("usr_tide");
+                return { counted: input.from };
+              }),
+            ),
+          ],
+        },
+      ),
+    );
+    const routes = harness.getMockShell().getAgentCapabilityRegistry();
+    expect(routes.describe("trusted")).toEqual([]);
+    expect(routes.describe("admin")).toEqual([
+      {
+        tool: "system_analytics",
+        member: "tide-count",
+        kind: "read",
+        pluginId: "tides",
+        operation: "count",
+        permission: "admin",
+      },
+    ]);
+    // The existing analytics catalogue owns the projection, not a second tool.
+    expect(createAgentCapabilityTools(routes)).toEqual([]);
+    const registry = harness.getMockShell().getAnalyticsRegistry();
+    const direct = toolOf(capabilities, "tides_count");
+    expect(direct.agentTool).toBe(false);
+    expect(registry.getDefinitions("admin")).toEqual([]);
+    const request = {
+      type: "tide-count",
+      params: { from: 1 },
+      permission: "admin",
+      agentCaller: caller,
+      entityService: harness.getEntityService(),
+    } as const;
+    const denied = await registry
+      .run({
+        ...request,
+        agentCaller: { ...caller, userPermissionLevel: "trusted" },
+      })
+      .catch((error: unknown) => error);
+    expect(denied).toMatchObject({ code: "permission_denied" });
+    expect(countIn).not.toHaveBeenCalled();
+    expect(await registry.run(request)).toEqual({ counted: 20 });
+    expect(countIn).toHaveBeenCalledTimes(1);
+    expect(countOut).toHaveBeenCalledTimes(1);
+    await plugin.shutdown?.();
+    // The harness retains the registration. Even a stale call must stop.
+    const stale = await registry.run(request).catch((error: unknown) => error);
+    expect(stale).toMatchObject({ code: "cancelled" });
+    expect(countIn).toHaveBeenCalledTimes(1);
   });
 
   it("run once each when the read is called over the MCP protocol", async () => {

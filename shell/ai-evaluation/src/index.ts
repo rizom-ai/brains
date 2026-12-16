@@ -30,6 +30,7 @@ export type { RemoteAgentServiceConfig } from "./remote-agent-service";
 export { YAMLLoader } from "./loaders";
 export type { YAMLLoaderOptions } from "./loaders/yaml-loader";
 export {
+  loadEvalConfig,
   resolveEvalSelection,
   resolveEvalConfig,
   shellTestCasesDirectory,
@@ -65,4 +66,9 @@ export {
   evalPagePath,
   evalProviderHosts,
 } from "./eval-network";
-export { serveSeedPeers } from "./eval-environment";
+export {
+  bootEvalApp,
+  prepareEvalEnvironment,
+  serveSeedPeers,
+} from "./eval-environment";
+export { waitForIndexReadiness, waitForJobsToDrain } from "./eval-settle";

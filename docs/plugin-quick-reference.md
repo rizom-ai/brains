@@ -4,13 +4,13 @@ Use this checklist when choosing a declarative extension family. For package and
 
 ## Choose a definition family
 
-| Need                                                          | Entry point               | Use                                                             |
-| ------------------------------------------------------------- | ------------------------- | --------------------------------------------------------------- |
-| Durable markdown-backed entities and deterministic derivation | `@rizom/brain/entities`   | `defineEntity()`, `defineProjection()`, `defineEntityPackage()` |
-| Tools, resources, prompts, templates, or durable jobs         | `@rizom/brain/services`   | `defineServicePlugin()`, `defineTool()`, `defineJob()`          |
-| HTTP routes or supervised event listeners                     | `@rizom/brain/interfaces` | `defineInterface()`, `defineRoute()`, `defineDaemon()`          |
-| Conversational or outbound channels                           | `@rizom/brain/interfaces` | `defineMessageInterface()`                                      |
-| Site layouts, routes, sections, content, and assets           | `@rizom/site`             | `defineSite()`, `defineSection()`, `sectionGroup()`             |
+| Need                                                           | Entry point               | Use                                                                      |
+| -------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------ |
+| Durable markdown-backed entities and deterministic derivation  | `@rizom/brain/entities`   | `defineEntity()`, `defineProjection()`, `defineEntityPackage()`          |
+| Reads, actions, resources, prompts, templates, or durable jobs | `@rizom/brain/services`   | `defineServicePlugin()`, `defineRead()`, `defineAction()`, `defineJob()` |
+| HTTP routes or supervised event listeners                      | `@rizom/brain/interfaces` | `defineInterface()`, `defineRoute()`, `defineDaemon()`                   |
+| Conversational or outbound channels                            | `@rizom/brain/interfaces` | `defineMessageInterface()`                                               |
+| Site layouts, routes, sections, content, and assets            | `@rizom/site`             | `defineSite()`, `defineSection()`, `sectionGroup()`                      |
 
 Every extension package default-exports one definition. A package with several concerns composes focused packages rather than exposing runtime classes.
 
@@ -21,7 +21,7 @@ Import helpers and the blessed `z` from one family entry point:
 <!-- public-authoring-example: quick-service-import -->
 
 ```ts
-import { defineServicePlugin, defineTool, z } from "@rizom/brain/services";
+import { defineRead, defineServicePlugin, z } from "@rizom/brain/services";
 ```
 
 Do not import:
@@ -38,7 +38,15 @@ Declare one config schema. `use()` and `brain.yaml` accept its inferred input; d
 <!-- public-authoring-example: quick-service-definition -->
 
 ```ts
-import { defineServicePlugin, defineTool, z } from "@rizom/brain/services";
+import { defineRead, defineServicePlugin, z } from "@rizom/brain/services";
+
+const greet = defineRead({
+  name: "greet",
+  description: "Return a greeting.",
+  permission: "trusted",
+  input: z.object({ name: z.string() }),
+  output: z.object({ message: z.string() }),
+});
 
 export default defineServicePlugin(
   {
@@ -49,20 +57,18 @@ export default defineServicePlugin(
     }),
   },
   {
-    tools: ({ state }) => [
-      defineTool({
-        name: "greet",
-        description: "Return a greeting.",
-        input: z.object({ name: z.string() }),
-        output: z.object({ message: z.string() }),
-        execute: ({ input }) => ({ message: state.greet(input.name) }),
-      }),
+    operations: (context) => [
+      greet.bind(context, ({ input, state }) => ({
+        message: state.greet(input.name),
+      })),
     ],
   },
 );
 ```
 
 The first argument says what the package is and sets up the `state` it holds; the second says what it does with that state. Package name, version, and runtime capability scoping are loader-owned.
+
+Use `defineRead` for a query and `defineAction` for a change. Bind both in `operations`. Use `brain package api capabilities` to see which shared tools accept them. Keep `defineTool` for a specific tool contract that does not fit an operation, such as a write with an existing non-batch input.
 
 ## Templates and entity data
 
