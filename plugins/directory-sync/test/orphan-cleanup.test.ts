@@ -13,11 +13,14 @@ function createMockDeps(
     entities: Record<string, BaseEntity[]>;
     existingFiles: Set<string>;
     deleteOnFileRemoval: boolean;
+    /** Ids of entities sync never wrote or read a file for. */
+    neverSynced: Set<string>;
   }> = {},
 ): CleanupPipelineDeps {
   const entities = overrides.entities ?? {};
   const existingFiles = overrides.existingFiles ?? new Set<string>();
   const deleteOnFileRemoval = overrides.deleteOnFileRemoval ?? true;
+  const neverSynced = overrides.neverSynced ?? new Set<string>();
 
   return {
     entityService: {
@@ -45,7 +48,12 @@ function createMockDeps(
       ],
       fileExists: (filePath: string) =>
         Promise.resolve(existingFiles.has(filePath)),
+      hasNoFileToWrite: (entity: BaseEntity) => entity.content === "",
     },
+    // Every other entity had a file: sync recorded the version it held.
+    syncedVersion: mock(async (_entityType: string, id: string) =>
+      neverSynced.has(id) ? undefined : `synced-${id}`,
+    ),
     deleteOnFileRemoval,
   };
 }
@@ -102,7 +110,10 @@ describe("removeOrphanedEntities", () => {
     expect(deps.entityService.deleteEntity).toHaveBeenCalledWith({
       entityType: "social-post",
       id: "deleted-post",
-      options: { persistenceOrigin: "directory-sync" },
+      options: {
+        persistenceOrigin: "directory-sync",
+        expectedContentHash: "synced-deleted-post",
+      },
     });
   });
 
@@ -111,6 +122,37 @@ describe("removeOrphanedEntities", () => {
     const deps = createMockDeps({
       entities: { "social-post": [existing] },
       existingFiles: new Set(["/data/social-post/existing-post.md"]),
+    });
+
+    const result = await removeOrphanedEntities(deps);
+
+    expect(result.deleted).toBe(0);
+    expect(deps.entityService.deleteEntity).not.toHaveBeenCalled();
+  });
+
+  it("keeps an entity that never had a file: one created while the scan runs", async () => {
+    const created = createTestEntity("note", { id: "just-created" });
+    const removed = createTestEntity("note", { id: "file-removed" });
+    const deps = createMockDeps({
+      entities: { note: [created, removed] },
+      existingFiles: new Set(),
+      neverSynced: new Set(["just-created"]),
+    });
+
+    const result = await removeOrphanedEntities(deps);
+
+    expect(result.deleted).toBe(1);
+    expect(deps.entityService.deleteEntity).toHaveBeenCalledTimes(1);
+    expect(deps.entityService.deleteEntity).toHaveBeenCalledWith(
+      expect.objectContaining({ entityType: "note", id: "file-removed" }),
+    );
+  });
+
+  it("keeps an entity that has no file to write: a placeholder without bytes", async () => {
+    const failed = createTestEntity("image", { id: "failed", content: "" });
+    const deps = createMockDeps({
+      entities: { image: [failed] },
+      existingFiles: new Set(),
     });
 
     const result = await removeOrphanedEntities(deps);
@@ -138,12 +180,18 @@ describe("removeOrphanedEntities", () => {
     expect(deps.entityService.deleteEntity).toHaveBeenCalledWith({
       entityType: "skill",
       id: "organize-personal-knowledge",
-      options: { persistenceOrigin: "directory-sync" },
+      options: {
+        persistenceOrigin: "directory-sync",
+        expectedContentHash: "synced-organize-personal-knowledge",
+      },
     });
     expect(deps.entityService.deleteEntity).toHaveBeenCalledWith({
       entityType: "skill",
       id: "clarify-agent-positioning",
-      options: { persistenceOrigin: "directory-sync" },
+      options: {
+        persistenceOrigin: "directory-sync",
+        expectedContentHash: "synced-clarify-agent-positioning",
+      },
     });
   });
 
@@ -242,7 +290,10 @@ describe("removeOrphanedEntities", () => {
     expect(deps.entityService.deleteEntity).toHaveBeenCalledWith({
       entityType: "social-post",
       id: "post-1",
-      options: { persistenceOrigin: "directory-sync" },
+      options: {
+        persistenceOrigin: "directory-sync",
+        expectedContentHash: "synced-post-1",
+      },
     });
     // blog-post should not be touched
     expect(deps.entityService.listEntities).not.toHaveBeenCalledWith(

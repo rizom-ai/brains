@@ -389,6 +389,14 @@ export class FileOperations {
    * Write entity to file
    * Skips write if serialized content matches current file content
    */
+  /** A pending or failed binary has no bytes to mirror yet, so no file. */
+  hasNoFileToWrite(entity: BaseEntity): boolean {
+    return (
+      (entity.entityType === "image" || entity.entityType === "document") &&
+      entity.content === ""
+    );
+  }
+
   async writeEntity(entity: BaseEntity): Promise<void> {
     this.assertEntityPlacement(entity);
     // A YAML type's record is written in the extension the store writes,
@@ -399,9 +407,9 @@ export class FileOperations {
     const isImage = entity.entityType === "image";
     const isDocument = entity.entityType === "document";
 
-    // A pending or failed binary has no bytes to mirror yet. Its current file,
-    // if any, stays until the bytes it is waiting for replace it.
-    if ((isImage || isDocument) && entity.content === "") return;
+    // Its current file, if any, stays until the bytes it is waiting for
+    // replace it.
+    if (this.hasNoFileToWrite(entity)) return;
 
     // The durable outbox keeps only the latest mutation per (type, id).
     // Image extensions are content-derived, so converge that stable namespace
