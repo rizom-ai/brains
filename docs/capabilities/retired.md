@@ -4,6 +4,8 @@ retired:
     reason: Moved to the planned items as C18 (Import a LinkedIn profile)
   - id: A56
     reason: Dropped; hosting is a service, not part of the product
+  - id: C12
+    reason: Installable Studio moved into the product as A59 (Shipped)
   - id: C14
     reason: Run all AI on your own hardware moved into the product as A39 (local models, Pilot)
   - id: C5

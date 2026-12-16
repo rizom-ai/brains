@@ -2,11 +2,13 @@
 
 ## Status
 
-**Implemented; device verification pending.** Studio is installable from the browser.
-Its worker provides a retry page, not offline reading or authoring. Chrome 142 desktop
-passed installation, standalone launch, virtual-passkey sign-in, sign-out, offline retry,
-and worker coexistence. The separate install offer with the public app already installed
-remains browser-dependent (see Risks). Android and iOS still need real-device checks.
+**Complete — shipped as A59.** All 18 active pilot brains serve installable Studio.
+Chrome 142 desktop passed installation, standalone launch, virtual-passkey sign-in,
+sign-out, offline retry and worker coexistence. The operator confirmed installation,
+passkey sign-in, keyboard behavior and offline recovery on Android and iOS.
+Studio needs a connection: its worker offers a retry page, not offline reading or
+editing. A separate install offer when the public app is already installed remains
+browser-dependent (see Risks).
 
 ## Baseline
 
@@ -249,8 +251,8 @@ from the repository root. The test uses an isolated profile and the console fixt
 ## Risks
 
 - **A browser still requires a worker to install.** Chrome 142 desktop reports no
-  installability errors for a manifest with 192 and 512 px icons and no worker. Android is
-  checked in the Phase 1 gate; the fallback is to ship the Phase 3 worker first.
+  installability errors for a manifest with 192 and 512 px icons and no worker. The
+  released app includes the scoped worker and passed Android installation checks.
 - **Two apps with scope `/` on one origin.** Chrome 142 can install and launch both
   identities via its DevTools protocol, but suppresses `beforeinstallprompt` when the
   site is already installed. Narrowing Studio's scope to `/studio` did not restore the
