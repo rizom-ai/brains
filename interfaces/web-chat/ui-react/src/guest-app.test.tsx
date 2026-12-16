@@ -551,6 +551,18 @@ describe("public Ask UI with mocked Chat transport", () => {
     },
   );
 
+  it("does not offer to check for an answer to a refused follow-up", async () => {
+    await mount({ box: boxCopy });
+    await ask("A first question");
+    refusal = {
+      status: 429,
+      body: { error: "visitor-rate-limit", retryAfterSeconds: 60 },
+    };
+    await ask("A refused follow-up");
+    expect(document.body.textContent).toContain("You can ask again in");
+    expect(document.body.textContent).not.toContain("Check answer");
+  });
+
   it("says chat is closed once the site's allowance is used up, and offers nothing that pretends otherwise", async () => {
     await mount({ box: boxCopy });
     refusal = { status: 429, body: { error: "budget-exhausted" } };

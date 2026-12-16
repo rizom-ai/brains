@@ -1623,6 +1623,27 @@ describe("guest usage record over HTTP", () => {
     await events(first);
   });
 
+  it("waits out both a visitor's minute limit and the site's longer daily limit", async () => {
+    const state = await setup({
+      limits: {
+        requestsPerMinute: 1,
+        globalRequestsPerMinute: 1,
+        globalRequestsPerDay: 1,
+      },
+    });
+    const browser = state.browser();
+    await browser.client.openGuestSession();
+    await events(await browser.client.streamMessages(message()));
+    state.now += 1500;
+    const refused = await post(browser, message("Another question"));
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get("Retry-After")).toBe("86399");
+    expect(await refused.json()).toEqual({
+      error: "visitor-rate-limit",
+      retryAfterSeconds: 86399,
+    });
+  });
+
   it("names no time for a refusal that does not end by itself", async () => {
     const state = await setup({ limits: { userTurns: 1 } });
     const browser = state.browser();
@@ -1775,6 +1796,23 @@ describe("guest usage record over HTTP", () => {
     if (!(error instanceof ChatApiError)) throw new Error("Expected a refusal");
     expect(error.status).toBe(503);
     expect(error.guestRefusal).toEqual({ error: "unavailable" });
+  });
+
+  it("tells a visitor asking is unavailable once the brain stops answering guests mid-session", async () => {
+    const state = await setup();
+    const browser = state.browser();
+    await browser.client.openGuestSession();
+    state.ready = false;
+    const error = await browser.client
+      .streamMessages(message())
+      .catch((failure: unknown): unknown => failure);
+    if (!(error instanceof ChatApiError)) throw new Error("Expected a refusal");
+    expect(error.status).toBe(503);
+    expect(error.guestRefusal).toEqual({ error: "unavailable" });
+    expect(state.calls).toHaveLength(0);
+    expect((await state.denials()).map((denial) => denial.reason)).toEqual([
+      "closed",
+    ]);
   });
 
   it("adds no record for a retried submission", async () => {

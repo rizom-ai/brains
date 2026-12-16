@@ -384,8 +384,12 @@ export class GuestHttpHandlers {
     request: Request,
     policy: EnabledGuestPolicy,
   ): Promise<Response> {
-    if (!this.ready() || !this.admission || !this.usage)
-      throw new GuestHttpError(503, "Guest access unavailable");
+    if (!this.ready() || !this.admission || !this.usage) {
+      // Turned away before anything runs, and worded as every such refusal
+      // is: the box says asking is unavailable, not that a connection dropped.
+      await this.usage?.deny("closed", undefined);
+      return Response.json({ error: "unavailable" }, { status: 503 });
+    }
     const visitor = await this.owner(request);
     const { id, explicitId, messageId, text } = await this.parseSend(
       request,

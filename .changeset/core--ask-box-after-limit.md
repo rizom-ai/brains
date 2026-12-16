@@ -2,4 +2,4 @@
 "@rizom/brain": patch
 ---
 
-The Ask box on a site no longer stays disabled after a refused question. When a conversation reaches its length the box offers a new question. After a rate limit, or while an earlier answer is still running, it reopens by itself when the wait has passed and says so. When the budget is used up it says chat is closed for now. When the record of guest questions is full, visitors are told chat isn't available instead of "Connection lost", the box reports itself unavailable, and the brain's health says the record is full and what frees it.
+The Ask box now offers a new conversation at the question limit, tells visitors when they can ask again after a temporary limit, and explains when the site's budget is spent. When the guest usage record fills up, the site stops offering the box, visitors already using it see that Ask is unavailable instead of “Connection lost,” and the brain's health report explains when space will be freed.

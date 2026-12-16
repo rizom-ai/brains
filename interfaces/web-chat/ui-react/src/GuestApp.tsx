@@ -308,7 +308,7 @@ export function GuestApp({
           !pending &&
           ["ready", "complete", "ended", "reopened"].includes(boxState)
         }
-        canCheck={!!id && ["incomplete", "limit", "paused"].includes(boxState)}
+        canCheck={!!id && ["incomplete", "limit"].includes(boxState)}
         reopensAt={boxReopensAt}
         canContinue={
           !busy && !!id && isSavedConversation(id) && boxState !== "expired"

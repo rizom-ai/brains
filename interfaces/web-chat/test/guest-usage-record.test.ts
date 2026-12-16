@@ -216,6 +216,16 @@ describe("guest usage record", () => {
     expect(await usage.hasRoom()).toBe(true);
   });
 
+  it("reports short retention periods without rounding them up to an hour", async () => {
+    const usage = record(undefined, {
+      ...bounds,
+      maxRecords: 1,
+      retentionSeconds: 90,
+    });
+    await usage.open(request("a"));
+    expect((await usage.health()).message).toContain("kept for 90 seconds");
+  });
+
   it("has no room while the record cannot be read", async () => {
     const unreadable: IRuntimeStateNamespace = {
       scoped: (options) => ({

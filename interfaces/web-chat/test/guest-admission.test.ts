@@ -766,6 +766,29 @@ describe("guest admission: when a refusal ends", () => {
     });
   });
 
+  it("does not reopen at the running answer's deadline if the daily limit will still apply", async () => {
+    const admission = new GuestAdmission(
+      createMemoryRuntimeStateNamespace(),
+      {
+        ...testGuestPolicy,
+        limits: {
+          ...testGuestPolicy.limits,
+          requestsPerMinute: 1,
+          requestsPerDay: 1,
+        },
+      },
+      { now: (): number => start },
+    );
+    const owner = visitor();
+    const chat = conversation(owner);
+    await admission.reserve(owner, chat, "one", "hello");
+    expect(await admission.reserve(owner, chat, "two", "hello")).toEqual({
+      kind: "denied",
+      reason: "visitor-busy",
+      retryAfterSeconds: 86_400,
+    });
+  });
+
   it("says nothing about a running answer already past its deadline", async () => {
     let now = start;
     const admission = new GuestAdmission(

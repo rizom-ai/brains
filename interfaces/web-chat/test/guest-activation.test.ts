@@ -21,6 +21,8 @@ import {
 } from "@brains/contracts";
 import { createWebChatPlugin, type WebChatPlugin } from "./web-chat-plugin";
 import { FakeGuestSpend } from "./guest-spend-fake";
+import { testGuestPolicy } from "./fixtures/guest-policy";
+import { GuestUsageRecord } from "../src/guest-usage-record";
 import {
   guestIssuanceNamespace,
   guestIssuanceStateSchema,
@@ -81,6 +83,8 @@ async function fixture(
     profileAvailable?: boolean;
     disabled?: boolean;
     guest?: "local-test";
+    guestPolicy?: typeof testGuestPolicy;
+    now?: () => number;
     studio?: boolean;
     /** Whether the brain has a site builder to hear build requests. */
     siteBuilder?: boolean;
@@ -118,7 +122,8 @@ async function fixture(
     {
       resolveAuthSession: async (): Promise<boolean> => role !== "public",
       resolvePermissionLevel: async (): Promise<typeof role> => role,
-      guestHttp: { spend },
+      ...(options.guestPolicy ? { guestPolicy: options.guestPolicy } : {}),
+      guestHttp: { spend, ...(options.now ? { now: options.now } : {}) },
     },
   );
   recordStudioWorkspaces(harness.getMockShell(), { host: () => "/studio" });
@@ -246,6 +251,30 @@ describe("Ask box availability for site builds in any process", () => {
     expect(f.buildRequests).toEqual([
       { public: true, preview: true },
       { public: false, preview: false },
+    ]);
+  });
+
+  it("withdraws the box while the usage record is full and offers it again after cleanup", async () => {
+    let now = Date.now();
+    const clock = (): number => now;
+    const bounds = { ...testGuestPolicy.usageRecord, maxRecords: 1 };
+    const f = await fixture("public", "brain.test", {
+      guestPolicy: { ...testGuestPolicy, usageRecord: bounds, budgeted: true },
+      now: clock,
+    });
+    const usage = new GuestUsageRecord(f.state, bounds, clock);
+    expect(f.askDoor()?.status).toBe("available");
+    expect(await usage.open("a".repeat(64))).toBe("opened");
+    await f.cycle();
+    expect(await f.askBox()).toEqual({ public: false, preview: false });
+    expect(f.askDoor()?.status).toBe("disabled");
+    await f.cycle();
+    now += bounds.retentionSeconds * 1000;
+    await f.cycle();
+    expect(f.askDoor()?.status).toBe("available");
+    expect(f.buildRequests).toEqual([
+      { public: false, preview: false },
+      { public: true, preview: true },
     ]);
   });
 

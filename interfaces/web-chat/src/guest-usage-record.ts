@@ -54,10 +54,11 @@ const storedBytes = (ledger: Ledger | null): number =>
 
 /** How long a record is kept, in the owner's words. */
 function retention(seconds: number): string {
-  const days = Math.round(seconds / 86_400);
-  if (days >= 1) return days === 1 ? "1 day" : `${days} days`;
-  const hours = Math.max(1, Math.round(seconds / 3600));
-  return hours === 1 ? "1 hour" : `${hours} hours`;
+  if (seconds % 86_400 === 0)
+    return seconds === 86_400 ? "1 day" : `${seconds / 86_400} days`;
+  if (seconds % 3600 === 0)
+    return seconds === 3600 ? "1 hour" : `${seconds / 3600} hours`;
+  return seconds === 1 ? "1 second" : `${seconds} seconds`;
 }
 
 export interface GuestUsageHealth {
@@ -766,7 +767,7 @@ export class GuestUsageRecord {
       if (ledger && this.isFull(ledger))
         return {
           status: "degraded",
-          message: `Guest usage record is full: new guest questions are refused and Ask is unavailable to visitors. Each recorded question is kept for ${retention(this.bounds.retentionSeconds)}; room comes back as the oldest reach that age and are removed.`,
+          message: `Guest usage record is full. Ask is unavailable to visitors until cleanup removes expired records. Each question is kept for ${retention(this.bounds.retentionSeconds)}.`,
           details,
         };
       return {
