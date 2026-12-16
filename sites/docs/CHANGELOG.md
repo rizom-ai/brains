@@ -1,5 +1,11 @@
 # @rizom/site-docs
 
+## 0.2.0-alpha.269
+
+### Patch Changes
+
+- [#1527](https://github.com/rizom-ai/brains/pull/1527) [`5989bc9`](https://github.com/rizom-ai/brains/commit/5989bc94c422c0990e06a233460700ee3e191c99) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Find a task or section in the handbook without sending a query to a service. Link the everyday and operator paths to access recovery, privacy, upgrades and troubleshooting.
+
 ## 0.2.0-alpha.268
 
 ### Patch Changes
