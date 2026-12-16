@@ -1,5 +1,11 @@
 # @brains/utils
 
+## 0.2.0-alpha.1047
+
+### Patch Changes
+
+- [#1527](https://github.com/rizom-ai/brains/pull/1527) [`5989bc9`](https://github.com/rizom-ai/brains/commit/5989bc94c422c0990e06a233460700ee3e191c99) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Help readers check access, hand over decisions, recover a Brain and verify publication. Include section search data on the docs directory and guide band, and avoid implying every Brain supports every guide.
+
 ## 0.2.0-alpha.1046
 
 No changes in this release.
