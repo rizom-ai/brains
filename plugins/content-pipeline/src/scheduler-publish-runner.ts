@@ -1,10 +1,20 @@
 import type { QueueEntry } from "./queue-manager";
 import type { ScheduledJob } from "@brains/sdk/internal/service-runtime";
-import { executeWithProvider, type PublishDeps } from "./scheduler-publish";
+import {
+  executeWithProvider,
+  settleInterruptedPublishes,
+  type PublishDeps,
+} from "./scheduler-publish";
 import type { ResolvedSchedulerConfig } from "./types/scheduler";
 
 /** Interval for immediate processing (1 second) */
 const IMMEDIATE_INTERVAL_MS = 1000;
+
+/**
+ * How often publishes a stopped process left under way are settled: as long
+ * as such a publish is held for, so one is settled within two of these.
+ */
+const SETTLE_INTERVAL_MS = 30_000;
 
 export interface PublishScheduleRunnerDeps {
   config: ResolvedSchedulerConfig;
@@ -20,6 +30,7 @@ export class PublishScheduleRunner {
   private readonly deps: PublishScheduleRunnerDeps;
   private publishJobs: Map<string, ScheduledJob> = new Map();
   private immediateIntervalJob: ScheduledJob | null = null;
+  private settleIntervalJob: ScheduledJob | null = null;
 
   constructor(deps: PublishScheduleRunnerDeps) {
     this.deps = deps;
@@ -37,6 +48,12 @@ export class PublishScheduleRunner {
       IMMEDIATE_INTERVAL_MS,
       () => this.processUnscheduledTypes(),
     );
+    // Not only at start: a process that starts beside a publishing one
+    // cannot tell yet whether that one will finish.
+    this.settleIntervalJob = this.deps.config.backend.scheduleInterval(
+      SETTLE_INTERVAL_MS,
+      () => this.settleInterrupted(),
+    );
   }
 
   public async stop(): Promise<void> {
@@ -46,6 +63,10 @@ export class PublishScheduleRunner {
     if (this.immediateIntervalJob) {
       jobs.push(this.immediateIntervalJob);
       this.immediateIntervalJob = null;
+    }
+    if (this.settleIntervalJob) {
+      jobs.push(this.settleIntervalJob);
+      this.settleIntervalJob = null;
     }
 
     await Promise.all(jobs.map((job) => job.stop()));
@@ -93,6 +114,19 @@ export class PublishScheduleRunner {
     } catch (error) {
       this.deps.config.logger.error(
         "Scheduler error for unscheduled types:",
+        error,
+      );
+    }
+  }
+
+  private async settleInterrupted(): Promise<void> {
+    if (!this.deps.isRunning()) return;
+
+    try {
+      await settleInterruptedPublishes(this.deps.getPublishDeps());
+    } catch (error) {
+      this.deps.config.logger.error(
+        "Scheduler error settling interrupted publishes:",
         error,
       );
     }
