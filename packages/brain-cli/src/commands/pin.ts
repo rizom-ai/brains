@@ -1,18 +1,14 @@
-import { existsSync, readFileSync, writeFileSync } from "fs";
+import { existsSync, writeFileSync } from "fs";
 import { join } from "path";
 import { execSync } from "child_process";
 import type { CommandResult } from "../lib/command-result";
-import { z } from "@brains/utils/zod";
+import pkg from "../../package.json" with { type: "json" };
 
 interface PinPackageJson {
   name: string;
   private: boolean;
   dependencies: Record<string, string>;
 }
-
-const selfPackageJsonSchema = z.looseObject({
-  version: z.string().optional(),
-});
 
 /**
  * Generate a package.json that pins @rizom/brain to a specific version.
@@ -30,10 +26,15 @@ export function generatePinPackageJson(version: string): PinPackageJson {
 /**
  * Pin the current @rizom/brain version by creating package.json and installing.
  *
- * This locks the brain instance to a specific version. When a local
- * @rizom/brain is detected, the global CLI re-execs with the local copy.
+ * This locks the brain instance to the version of the CLI running it. The
+ * version is imported, not read at runtime, so the published bundle carries it.
+ * When a local @rizom/brain is detected, the global CLI re-execs with the
+ * local copy.
  */
-export function pin(cwd: string): CommandResult {
+export function pin(
+  cwd: string,
+  install: (cwd: string) => void = runBunInstall,
+): CommandResult {
   const pkgPath = join(cwd, "package.json");
 
   if (existsSync(pkgPath)) {
@@ -51,26 +52,14 @@ export function pin(cwd: string): CommandResult {
     };
   }
 
-  // Read current version from our own package
-  let version = "0.1.0";
-  try {
-    const selfPkg = join(__dirname, "..", "..", "package.json");
-    if (existsSync(selfPkg)) {
-      const pkg = selfPackageJsonSchema.safeParse(
-        JSON.parse(readFileSync(selfPkg, "utf-8")),
-      );
-      if (pkg.success && pkg.data.version) version = pkg.data.version;
-    }
-  } catch {
-    // Fall back to hardcoded version
-  }
+  const version = pkg.version;
+  writeFileSync(
+    pkgPath,
+    JSON.stringify(generatePinPackageJson(version), null, 2) + "\n",
+  );
 
-  const pkg = generatePinPackageJson(version);
-  writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + "\n");
-
-  // Install
   try {
-    execSync("bun install", { cwd, stdio: "inherit" });
+    install(cwd);
   } catch {
     return {
       success: false,
@@ -83,4 +72,8 @@ export function pin(cwd: string): CommandResult {
     success: true,
     message: `Pinned @rizom/brain@${version}. Local version will be used on next 'brain start'.`,
   };
+}
+
+function runBunInstall(cwd: string): void {
+  execSync("bun install", { cwd, stdio: "inherit" });
 }

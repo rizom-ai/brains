@@ -1,5 +1,19 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1062
+
+### Patch Changes
+
+- [#1561](https://github.com/rizom-ai/brains/pull/1561) [`700dc7d`](https://github.com/rizom-ai/brains/commit/700dc7da1c657cbb8e4aa9efd7c40d635b81cd6c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A series keeps what its owner wrote in it. A series body that is not just the generated description section (free prose, an introduction under the title, or an extra section) is now saved as written instead of being replaced by an empty body, and the series projection no longer replaces it with a freshly generated description. Renaming a series by moving all of its members to a new series name now carries the old series' body, cover image and visibility over to the new series before the old one is removed, instead of deleting them and generating a new description.
+
+## 0.2.0-alpha.1061
+
+### Patch Changes
+
+- [#1558](https://github.com/rizom-ai/brains/pull/1558) [`5cc8283`](https://github.com/rizom-ai/brains/commit/5cc8283f646a4898a8c19b895a20e2f4474aeab5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain deployed from a GitHub repository whose owner or name has capitals (such as `MyOrg/Brain`) now deploys. The image was pushed to GHCR under its lowercase name, but the deploy asked for the capitalized one, which GHCR refuses. The scaffolded deploy config and the fleet's image scripts now always name the image in lowercase; existing projects pick this up by running `brain init <dir> --deploy --regen`.
+
+  `brain pin` now pins the version of the CLI you ran it with. The published CLI looked its version up at a path that existed only on the machine that built it, so it wrote `"@rizom/brain": "0.1.0"` and the install that followed failed.
+
 ## 0.2.0-alpha.1060
 
 ### Patch Changes

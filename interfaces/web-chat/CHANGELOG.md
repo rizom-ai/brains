@@ -1,5 +1,28 @@
 # @brains/web-chat
 
+## 0.2.0-alpha.1062
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1062
+  - @brains/app-ui-react@0.2.0-alpha.1062
+  - @brains/console-theme@0.2.0-alpha.1062
+  - @brains/contracts@0.2.0-alpha.1062
+  - @brains/utils@0.2.0-alpha.1062
+
+## 0.2.0-alpha.1061
+
+### Patch Changes
+
+- [#1557](https://github.com/rizom-ai/brains/pull/1557) [`1b4d6b5`](https://github.com/rizom-ai/brains/commit/1b4d6b553ff1d30436c773aaf927f4d9a7636ab8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Find recent content in Library and browse shared settings by category in Brain. Chat opens personal conversations directly. Admins can find Visitor questions under Brain instead. Personal profile, security, connected accounts and preferences stay under the avatar, and switching between them preserves unfinished edits.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1061
+  - @brains/app-ui-react@0.2.0-alpha.1061
+  - @brains/console-theme@0.2.0-alpha.1061
+  - @brains/contracts@0.2.0-alpha.1061
+  - @brains/utils@0.2.0-alpha.1061
+
 ## 0.2.0-alpha.1060
 
 ### Patch Changes
