@@ -137,7 +137,7 @@ function sectionHtml(html: string, id: string): string {
 }
 
 describe("Account page", () => {
-  it("is one page of sections, with no tabs", () => {
+  it("keeps all forms mounted behind a four-part index", () => {
     const html = render({ ...account, pluginSettings: [mailbox] });
 
     expect(html).not.toContain('role="tab"');
@@ -147,6 +147,7 @@ describe("Account page", () => {
       "Sign-in",
       "Linked identities",
       "Mailbox",
+      "Preferences",
     ]);
   });
 
@@ -157,7 +158,7 @@ describe("Account page", () => {
     expect(html).toContain("Your account");
     expect(
       html.split(
-        "Your name, how you sign in, and where the brain knows you from. Only you see this page.",
+        "Your profile, security and personal connections. Only you see this page.",
       ),
     ).toHaveLength(2);
     expect(html).not.toContain("not shared services");
@@ -166,28 +167,31 @@ describe("Account page", () => {
     expect(html).not.toContain("Your account on this brain");
   });
 
-  it("indexes each section, with a short label for a phone", () => {
+  it("groups connections under one destination and respects a settings deep link", () => {
     const html = render({ ...account, pluginSettings: [mailbox] });
 
     expect(indexLinks(html)).toEqual([
-      ["Profile", "#account-profile"],
-      ["Sign-in", "#account-sign-in"],
-      ["Linked identities", "#account-identities"],
-      ["Mailbox", "#account-settings-mailbox"],
+      ["My profile", "?section=profile"],
+      ["Security", "?section=security"],
+      ["Connected accounts", "?section=identities"],
+      ["Preferences", "?section=preferences"],
     ]);
-    expect(indexLinks(html, "[data-account-pills]")).toEqual([
-      ["Profile", "#account-profile"],
-      ["Sign-in", "#account-sign-in"],
-      ["Identities", "#account-identities"],
-      ["Mailbox", "#account-settings-mailbox"],
-    ]);
-    for (const [, href] of indexLinks(html)) {
+    expect(indexLinks(html, "[data-account-pills]")).toEqual(indexLinks(html));
+    const linked = render(
+      { ...account, pluginSettings: [mailbox] },
+      { initialSection: "settings" },
+    );
+    withDocument(linked, (doc) => {
       expect(
-        withDocument(html, (document) =>
-          document.querySelector(`section${href}`),
-        ),
+        doc.querySelector("[data-account-index] [aria-current]")?.textContent,
+      ).toBe("Connected accounts");
+      expect(
+        doc.querySelector("#account-settings-mailbox")?.closest("[hidden]"),
+      ).toBeNull();
+      expect(
+        doc.querySelector("#account-sign-in")?.closest("[hidden]"),
       ).not.toBeNull();
-    }
+    });
   });
 
   it("marks the first section as the one in view before anything scrolls", () => {
@@ -198,7 +202,7 @@ describe("Account page", () => {
         ),
       ].map((link) => link.textContent),
     );
-    expect(current).toEqual(["Profile"]);
+    expect(current).toEqual(["My profile"]);
   });
 
   describe("Profile", () => {
@@ -531,7 +535,7 @@ describe("Account page", () => {
     };
     const drive = (html: string): string => sectionHtml(html, "account-drive");
 
-    it("follows AI tools as the last section when the brain serves a drive", () => {
+    it("groups Drive with AI tools without growing the index", () => {
       const html = render(account, {
         davUrl,
         mcpUrl: "https://becca.rizom.ai/mcp",
@@ -543,11 +547,9 @@ describe("Account page", () => {
         "Linked identities",
         "AI tools",
         "Drive",
+        "Preferences",
       ]);
-      expect(indexLinks(html).slice(-2)).toEqual([
-        ["AI tools", "#account-ai-tools"],
-        ["Drive", "#account-drive"],
-      ]);
+      expect(indexLinks(html)).toHaveLength(4);
     });
 
     it("has no Drive section without a drive address", () => {
@@ -701,6 +703,7 @@ describe("Account page", () => {
         "Sign-in",
         "Linked identities",
         "AI tools",
+        "Preferences",
       ]);
     });
 

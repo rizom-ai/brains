@@ -10,7 +10,10 @@ import {
   MOBILE_GROUPING_PREFIX,
   workspaceBadge,
 } from "./studio-navigation-parts";
-import { STUDIO_MODELS_ID } from "../../src/account-workspace";
+import {
+  STUDIO_APPEARANCE_ID,
+  STUDIO_MODELS_ID,
+} from "../../src/account-workspace";
 import { STUDIO_CHAT_WORKSPACE_ID } from "../../src/chat-workspace";
 
 export interface NavigationTypeGroup {
@@ -58,11 +61,11 @@ export interface NavigationModel {
   chatWorkspace: StudioWorkspaceInfo | undefined;
   /** Pages listed under Home, such as Inbox and Board. */
   homeWorkspaces: StudioWorkspaceInfo[];
-  /** Pages listed under Chat, such as Guest chat. */
+  /** Additional conversation destinations contributed by plugins. */
   chatWorkspaces: StudioWorkspaceInfo[];
   /** The content types in use, collections among them, most recently opened first. */
   libraryTypes: EntityTypeInfo[];
-  /** Library types with no entries yet, listed under All types. */
+  /** Library types with no entries yet, still available under their shelf. */
   emptyLibraryTypes: EntityTypeInfo[];
   libraryWorkspaces: StudioWorkspaceInfo[];
   publishWorkspaces: StudioWorkspaceInfo[];
@@ -100,6 +103,58 @@ export function sectionHasList(
   return LEAF_AREAS.includes(area);
 }
 
+const BRAIN_GROUPS = [
+  "Identity",
+  "Intelligence",
+  "Appearance",
+  "Access & visitors",
+  "Operations",
+] as const;
+type BrainGroup = (typeof BRAIN_GROUPS)[number];
+
+function brainWorkspaceGroup(id: string): BrainGroup {
+  switch (id) {
+    case STUDIO_MODELS_ID:
+      return "Intelligence";
+    case STUDIO_APPEARANCE_ID:
+      return "Appearance";
+    case "admin:administration":
+    case "web-chat:guest-chat":
+      return "Access & visitors";
+    default:
+      return "Operations";
+  }
+}
+
+function brainTypeGroup(id: string): BrainGroup {
+  if (id === "profile") return "Identity";
+  if (id === "site-info" || id === "siteInfo" || id === "settings")
+    return "Appearance";
+  const group = SYSTEM_TYPE_GROUPS.find((item) =>
+    item.types.some((type) => type === id),
+  );
+  return group?.label === "Intelligence" || group?.label === "Identity"
+    ? group.label
+    : "Operations";
+}
+
+/** One destination per type. Keep the most recently used entries at hand and
+ * put the rest behind a disclosure, never behind a second navigation. */
+export function libraryShelves(model: NavigationModel): {
+  quick: EntityTypeInfo[];
+  collections: EntityTypeInfo[];
+  more: EntityTypeInfo[];
+} {
+  const types = [...model.libraryTypes, ...model.emptyLibraryTypes];
+  const entries = model.libraryTypes.filter((info) => !info.collection);
+  const quick = entries.slice(0, model.libraryWorkspaces.length ? 2 : 3);
+  return {
+    quick,
+    collections: types.filter((info) => info.collection),
+    more: types.filter((info) => !info.collection && !quick.includes(info)),
+  };
+}
+
 export function deriveNavigationModel(
   input: NavigationModelInput,
 ): NavigationModel {
@@ -125,16 +180,9 @@ export function deriveNavigationModel(
   const libraryWorkspaces = inSection("library");
   const publishWorkspaces = inSection("publish");
   const brain = inSection("brain");
-  const brainWorkspaces = brain.filter((page) => page.id !== STUDIO_MODELS_ID);
-  const models = brain.filter((page) => page.id === STUDIO_MODELS_ID);
-  const groups = (["Content", "Site", "System"] as const)
-    .map((label) => ({
-      label,
-      types: types.filter((info) => studioTypeGroup(info) === label),
-    }))
-    .filter((group) => group.types.length > 0);
+  const system = types.filter((info) => info.classification === "system");
   // Library lists the types in use, most recently opened first; a type with
-  // no entries waits under All types unless it is the one open.
+  // no entries waits under More types or Collections unless it is open.
   const recent = input.recentTypes ?? [];
   const recency = (info: EntityTypeInfo): number => {
     const at = recent.indexOf(info.entityType);
@@ -142,8 +190,7 @@ export function deriveNavigationModel(
   };
   const inUse = (info: EntityTypeInfo): boolean =>
     info.count > 0 || info.isSingleton || info.entityType === active;
-  // One list, as the types are used: a collection such as a topic or a
-  // series sits among the types it collects from.
+  // Rank once, before splitting into shelves for both navigation layouts.
   const contentTypes = types.filter(
     (info) => studioTypeGroup(info) === "Content",
   );
@@ -153,36 +200,24 @@ export function deriveNavigationModel(
     .sort((a, b) => recency(a.info) - recency(b.info) || a.index - b.index)
     .map(({ info }) => info);
   const emptyLibraryTypes = contentTypes.filter((info) => !inUse(info));
-  const systemTypes = (ids: string[]): EntityTypeInfo[] =>
-    ids.flatMap((id) =>
-      types.filter(
-        (info) => info.entityType === id && info.classification === "system",
-      ),
+  const brainTypeGroups = BRAIN_GROUPS.map((label) => {
+    const groupTypes = system.filter(
+      (type) => brainTypeGroup(type.entityType) === label,
     );
-  const brainTypeGroups = [
-    { label: "Settings", types: [], workspaces: brainWorkspaces },
-    ...SYSTEM_TYPE_GROUPS.map((group) => ({
-      label: group.label,
-      types: systemTypes([...group.types]),
-      ...(group.label === "Intelligence" && models.length
-        ? { workspaces: models }
-        : {}),
-    })),
-    ...groups.filter((group) => group.label === "Site"),
-    {
-      label: "Other",
-      types: types.filter(
-        (info) =>
-          studioTypeGroup(info) === "System" &&
-          !SYSTEM_TYPE_GROUPS.some((group) =>
-            group.types.some((type) => type === info.entityType),
-          ),
-      ),
-    },
-  ].filter(
-    (group: NavigationTypeGroup) =>
-      group.types.length > 0 || group.workspaces?.length,
-  );
+    const workspaces = brain
+      .filter((page) => brainWorkspaceGroup(page.id) === label)
+      .map((page) =>
+        // Distinguish Dashboard appearance from the website's own settings.
+        page.id === STUDIO_APPEARANCE_ID && groupTypes.length
+          ? { ...page, label: "Dashboard appearance" }
+          : page,
+      );
+    return {
+      label,
+      types: groupTypes,
+      ...(workspaces.length ? { workspaces } : {}),
+    };
+  }).filter((group) => group.types.length > 0 || group.workspaces?.length);
   const openWorkspace = workspaces.find(
     (workspace) => workspace.id === input.activeWorkspace,
   );
@@ -250,7 +285,7 @@ export function deriveNavigationModel(
         label: "Brain",
         available: brainTypeGroups.length > 0,
       },
-      sectionBadge(brainWorkspaces, badges),
+      sectionBadge(brain, badges),
     ),
   ];
   return {

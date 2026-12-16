@@ -21,7 +21,10 @@ import {
   workspaceBadge,
 } from "./studio-navigation-parts";
 import type { NavigationTree } from "./use-navigation-tree";
-import type { NavigationModel } from "./studio-navigation-model";
+import {
+  libraryShelves,
+  type NavigationModel,
+} from "./studio-navigation-model";
 import {
   studioCollectionPath,
   studioGroupingPath,
@@ -58,12 +61,11 @@ export function MobileNavigation(props: MobileNavigationProps): ReactElement {
     chatWorkspace,
     homeWorkspaces,
     chatWorkspaces,
-    libraryTypes,
-    emptyLibraryTypes,
     libraryWorkspaces,
     publishWorkspaces,
     brainTypeGroups,
   } = props.model;
+  const { quick, collections, more } = libraryShelves(props.model);
   const basePath = getStudioRouterBasePath();
   const mobileTypeOption = (
     info: EntityTypeInfo,
@@ -103,12 +105,13 @@ export function MobileNavigation(props: MobileNavigationProps): ReactElement {
       area: "library" as const,
       label: "Library",
       options: [
-        ...libraryTypes.map((info) => mobileTypeOption(info, "Entries")),
+        ...quick.map((info) => mobileTypeOption(info, "Quick access")),
+        ...collections.map((info) => mobileTypeOption(info, "Collections")),
         ...(props.groupings?.items ?? []).map((grouping) => ({
           value: `${MOBILE_GROUPING_PREFIX}${grouping.key}`,
           href: studioGroupingPath(basePath, grouping.key),
           label: grouping.label,
-          group: "Groups",
+          group: "Collections",
         })),
         ...(props.media
           ? STUDIO_MEDIA_PAGES.map((page) => ({
@@ -123,12 +126,9 @@ export function MobileNavigation(props: MobileNavigationProps): ReactElement {
           : []),
         ...libraryWorkspaces.map((workspace) => ({
           ...mobileWorkspaceOption(workspace),
-          group: "Pages",
+          group: "Library tools",
         })),
-        // Types with nothing in them yet come last.
-        ...emptyLibraryTypes.map((info) =>
-          mobileTypeOption(info, "More types"),
-        ),
+        ...more.map((info) => mobileTypeOption(info, "More types")),
       ],
     },
     {
