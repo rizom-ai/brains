@@ -23,6 +23,12 @@ Any signed-in person can open Studio, but what they see depends on their role:
 
 On a personal brain the owner is also the **Anchor**, the person the brain speaks for. A few pages, such as **LinkedIn** in Library, appear only to the Anchor.
 
+## Install Studio as an app
+
+Open `/studio` in your browser and sign in. On desktop or Android, open **Account** and select **Install** if your browser offers it. On iPhone or iPad, open Studio in Safari and choose **Share → Add to Home Screen**.
+
+Studio opens in its own window and uses the same passkey sign-in. It needs a connection to read or edit content. If the brain is unreachable, reconnect and select **Try again**.
+
 ## <a name="the-five-sections"></a>The five sections
 
 Studio's sidebar has five fixed sections: **Home**, **Library**, **Publish**, **Chat** and **Brain**. A section appears only when an installed plugin puts something in it, and a section's count is the number of things in it that wait for you. Select Library, Publish or Brain to show or hide its list without leaving the current page.
