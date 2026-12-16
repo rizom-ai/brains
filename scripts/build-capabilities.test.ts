@@ -32,8 +32,8 @@ describe("the capabilities page", () => {
     expect(page).toContain("against `@rizom/brain` 0.2.0-alpha.843");
   });
 
-  test("points to the solutions page", () => {
-    expect(page).toContain("[Solutions](./solutions.md)");
+  test("points to the public handover rather than internal sales guidance", () => {
+    expect(page).toContain("[hand over a decision](./handover.md)");
   });
 
   test("groups capabilities by theme, in the catalog's theme order", () => {
@@ -47,19 +47,21 @@ describe("the capabilities page", () => {
 
   test("lists each capability with its id, feature, status and docs", () => {
     expect(page).toContain(
-      "| A1 | Edit content in a browser | Add and change notes in Studio | `studio` plugin (web bundle) | Shipped (actively evolving) | [Studio](./studio.md) |",
+      "| A1 | Edit content in a browser | Add and change notes in Studio | `studio` plugin (web bundle) | Shipped (actively evolving) · 0.2.0-alpha.843 | [Studio](./studio.md) |",
     );
   });
 
   test("shows a maturity per part, and links guides by their source", () => {
-    expect(page).toContain(
-      "| action items: Shipped · decisions: Pilot (still being validated) | [Moving in as a team](./guides/team.md) |",
+    expect(page).toMatch(
+      /action items: Shipped · decisions: Pilot \(still being validated\) · 0\.2\.0-alpha\.\d+ \| \[Moving in as a team\]\(\.\/guides\/team\.md\)/,
     );
   });
 
   test("links a service row to where it is offered", () => {
     expect(page).toContain("| A6 | Hosted by Rizom, on request |");
-    expect(page).toContain("| Production | [rizom.work](https://rizom.work) |");
+    expect(page).toMatch(
+      /\| Production · 0\.2\.0-alpha\.\d+ \| \[rizom\.work\]\(https:\/\/rizom\.work\) \|/,
+    );
   });
 
   test("lists planned items with their plan and status", () => {

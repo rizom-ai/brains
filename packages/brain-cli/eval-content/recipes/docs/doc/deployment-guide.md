@@ -51,6 +51,8 @@ KAMAL_SSH_PRIVATE_KEY_FILE=~/.ssh/mybrain_deploy_ed25519
 
 ## Quick deploy
 
+**Before provisioning:** verify the target repository, domain, provider accounts, expected costs and recovery plan. The example below starts a new instance. If you already have one, [back it up](/guides/self-hosting#back-up-and-recover-a-local-brain) and run `brain init . --deploy` inside it instead of creating another directory. Existing `brain.yaml` values win over init flags. Check `domain:` explicitly before issuing a certificate or pushing secrets. Review the generated files before pushing; deployment does not copy your local data.
+
 ```bash
 # Scaffold with deploy files
 brain init mybrain --deploy --domain mybrain.example.com
@@ -363,7 +365,7 @@ The workflow updates DNS before Kamal deploys, because `kamal-proxy` healthcheck
 - finishes with `Verify origin TLS` for every served hostname
 - dumps remote proxy diagnostics on failure
 
-### Pre-deploy rollback snapshot
+### <a name="pre-deploy-rollback-snapshot"></a>Pre-deploy rollback snapshot
 
 Existing stateful targets are captured under `/opt/brain-state/backups/` before replacement. The snapshot contains online, internally consistent SQLite captures; checksums and `quick_check` results; exact Git refs plus staged, unstaged, untracked, and ignored state; deployed configuration; and sanitized container metadata. It is finalized atomically only after every verification passes. A new server with no persistent state is explicitly not applicable, while ambiguous state fails closed.
 

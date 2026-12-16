@@ -6,7 +6,8 @@ Current release status: `0.2.0` alpha; stable nomination is pending the final au
 
 - **Using a Brain:** [Save a note and ask about it](../packages/brain-cli/docs/getting-started.md#save-your-first-note), [find your way around Studio](./studio.md), then [bring in files](./content-management.md#chat-uploads).
 - **Running a Brain:** [Choose a recipe](./guides/self-hosting.md#choose-a-recipe), [install locally](../packages/brain-cli/docs/getting-started.md#prerequisites), then [deploy to a server](../packages/brain-cli/docs/deployment-guide.md) if others need to reach it.
-- **Developing a Brain:** [Choose what to customize](./customization-guide.md), then [build a site](./external-site-authoring.md) or [write a plugin](./external-plugin-authoring.md).
+- **Developing a Brain:** [Choose what to customize](./customization-guide.md), then [build a site](./external-site-authoring.md) or [try a working plugin](./package-quickstart.md).
+- **Need help?** [Recover access](./access.md), [check visibility](./visibility.md) or [troubleshoot an answer, file or post](./troubleshooting.md).
 
 ## Setup and operation
 
@@ -21,7 +22,7 @@ Current release status: `0.2.0` alpha; stable nomination is pending the final au
 - [Moving in as a writer](./guides/writer.md) — years of essays and drafts
 - [Moving in as a researcher](./guides/researcher.md) — notes, papers, and saved links
 - [Moving in as a consultant](./guides/consultant.md) — client work, decks, and a profile
-- [Moving in as a team](./guides/team.md) — what a team knows, in one place
+- [Moving in as a team](./guides/team.md) — [hand over a decision](./handover.md) or [ask another Brain](./connect-brains.md)
 - [Writing in Obsidian](./guides/obsidian.md) — connect a vault
 - [Writing in Neovim](./guides/neovim.md) — edit and sync files
 - [Building a test](./guides/forms.md) — questions, scoring and results on your site
@@ -59,7 +60,7 @@ Current release status: `0.2.0` alpha; stable nomination is pending the final au
 These are useful once you are extending or contributing to the framework:
 
 - [Architecture Overview](./architecture-overview.md)
-- [Brain Model](./brain-model.md)
+- [Brain definition and bundles](./brain-model.md)
 - [Agent Discovery](./agent-discovery.md) — how a brain finds capabilities in itself and calls other brains
 - [ATProto Lexicons](./atproto-lexicons.md) — the AT Protocol lexicons published under `ai.rizom.brain`
 
@@ -77,6 +78,4 @@ Maintainer planning notes, prototypes, and design mockups still live under `docs
 
 ### Console design references
 
-- [Studio chrome mockup](./studio-chrome-mockups.html) — current single-shell authenticated Studio and anonymous Dashboard direction
-- [Console unification mockups](./console-unification-mockups.html) — historical desktop reference for the retired cross-product strip
-- [Responsive console mockups](./console-responsive-mockups.html) — historical desktop, tablet, and phone compositions before Studio consolidation
+For the current interface, use the [Studio guide](./studio.md). Historical mockups are not instructions for the running product.

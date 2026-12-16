@@ -110,8 +110,9 @@ export const guidesContent: DocsHomeDoorsContent = {
           "Save a note and ask about it",
           "/docs/getting-started#save-your-first-note",
         ],
-        ["Choose who can read it", "/docs/content-management#visibility"],
+        ["Choose who can read it", "/docs/visibility"],
         ["Join with an invitation", "/docs/getting-started#join-a-brain"],
+        ["Get back into my account", "/docs/access#lost-passkey"],
       ],
     ),
     group(
@@ -133,14 +134,15 @@ export const guidesContent: DocsHomeDoorsContent = {
           "/guides/team#bring-your-shared-documents",
         ],
         ["Keep track of open work", "/guides/team#keep-track-of-the-work"],
-        ["Ask about a team decision", "/guides/team#ask-the-team-brain"],
+        ["Hand over a decision", "/docs/handover"],
+        ["Ask another Brain", "/docs/connect-brains"],
       ],
     ),
     group("Use your own tools", "Keep writing where you already work.", [
       ["Connect Obsidian", "/guides/obsidian"],
       ["Connect Neovim", "/guides/neovim"],
       ["Open your files as a network drive", "/docs/drive-and-obsidian"],
-      ["Connect an AI assistant", "/docs/interface-setup#mcp"],
+      ["Connect an AI assistant", "/docs/studio#connect-an-assistant"],
     ]),
     group(
       "Publish something",
@@ -149,6 +151,17 @@ export const guidesContent: DocsHomeDoorsContent = {
         ["Turn a draft into a post", "/guides/writer#turn-a-draft-into-a-post"],
         ["Build a test with questions and results", "/guides/forms"],
         ["Set up a newsletter", "/docs/publishing-integrations#newsletter"],
+        ["Check why a post isn’t live", "/docs/troubleshooting#post-not-live"],
+      ],
+    ),
+    group(
+      "Get help",
+      "Keep your original files while you check what happened.",
+      [
+        ["Check a wrong answer", "/docs/troubleshooting#wrong-answer"],
+        ["Resolve conflicting edits", "/docs/troubleshooting#sync-conflict"],
+        ["Correct a note’s audience", "/docs/visibility#wrong-audience"],
+        ["Find a missing control", "/docs/troubleshooting#missing-controls"],
       ],
     ),
     group(
@@ -186,6 +199,8 @@ export const runContent: DocsHomeDoorsContent = {
       [
         ["Invite people and choose roles", "/guides/team#invite-your-people"],
         ["Connect a chat channel", "/guides/team#connect-your-channel"],
+        ["Help a member sign in", "/docs/access#help-a-member"],
+        ["When someone leaves the team", "/docs/access#leaving"],
         [
           "Choose who can read imported notes",
           "/guides/self-hosting#bring-a-folder",
@@ -199,6 +214,12 @@ export const runContent: DocsHomeDoorsContent = {
       ],
       ["Put your Brain online", "/docs/deployment-guide"],
       ["Configure Git sync", "/docs/directory-sync-git"],
+      ["Upgrade safely", "/guides/self-hosting#upgrade-a-local-brain"],
+      [
+        "Review guest access and spending",
+        "/docs/interface-setup#switching-guest-chat-on",
+      ],
+      ["Troubleshoot a problem", "/docs/troubleshooting"],
     ]),
     group(
       "Build on it",
@@ -208,7 +229,7 @@ export const runContent: DocsHomeDoorsContent = {
         ["Look up a CLI command", "/docs/cli-reference"],
         ["Build a site", "/docs/external-site-authoring"],
         ["Design a theme", "/docs/theming-guide"],
-        ["Write a plugin", "/docs/external-plugin-authoring"],
+        ["Write a plugin", "/docs/package-quickstart"],
         ["Search all reference pages", "/docs"],
       ],
     ),

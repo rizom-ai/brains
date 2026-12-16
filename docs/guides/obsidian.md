@@ -4,13 +4,13 @@ slug: obsidian
 order: 44
 section: Use a brain
 persona: Writing in Obsidian
-for: You think in Obsidian. You want your brain to hold what you write there, without leaving the editor you know or giving up the speed of a local vault.
+for: Sync a separate vault through your Brain’s Drive. You need a Trusted or Admin account.
 summary: Your vault, kept in step with your brain
 material:
   - from: Notes
     where: A vault you already keep
     becomes: note
-    how: Copy them to the top of a new vault for your brain
+    how: Check visibility before adding one test note to an empty vault
   - from: Drafts of posts
     where: Notes you meant to publish
     becomes: post
@@ -25,15 +25,11 @@ material:
     how: Put them in the document folder
 ---
 
-## Install the plugin
-
-You need Obsidian, an account on your brain, and a brain at version 0.2.0-alpha.769 or later. The plugin syncs through your brain's drive, which is on unless whoever runs the brain turned it off.
-
-In Obsidian, open **Settings → Community plugins**, turn community plugins on if Obsidian asks, choose **Browse**, search for **Rizom Brain**, then **Install** and **Enable**.
-
 ## Start with a new vault
 
-The plugin syncs whichever vault it is turned on in, so give your brain a vault of its own: **Open another vault → Create new vault**, then install the plugin there. Notes you already have go to your brain on the first sync, so copy in only the ones you want it to hold. One vault per brain keeps two brains, or a brain and your private notes, apart.
+In Obsidian, choose **Open another vault → Create new vault**. Keep your original vault separate. The plugin syncs the vault where you enable it, including eligible files already there.
+
+**New notes without visibility start Public.** Start with one harmless test note. For team material, [set the audience in the file](../visibility.md#before-sync) before copying it in. Keep the rest outside the vault until you've verified the result.
 
 Your vault mirrors your brain:
 
@@ -47,6 +43,10 @@ Your vault mirrors your brain:
 
 Folders of your own, canvases, and PDFs outside `document/` stay in the vault. Nothing is lost by keeping them there; your brain just does not see them.
 
+## Install the plugin
+
+You need a Trusted or Admin account, **Account → Drive** enabled and a Brain at version 0.2.0-alpha.769 or later. Check that you're in the **new vault**. In **Settings → Community plugins**, enable community plugins if prompted, choose **Browse**, search for **Rizom Brain**, then **Install** and **Enable**.
+
 ## Connect
 
 1. Open **Settings → Rizom Brain** and enter your brain's address in **Brain address**, for example `yourname.rizom.ai`.
@@ -55,7 +55,7 @@ Folders of your own, canvases, and PDFs outside `document/` stay in the vault. N
 
 The vault now has an app password of its own, kept in Obsidian's secret storage on this device. You can see it, and revoke it if you lose the device, in your brain under **Account → Drive**.
 
-If the Drive page shows no **Connect Obsidian** card, your brain is older than the plugin needs: ask whoever runs it to update. **Check the connection** in the plugin's settings tells you what it sees.
+If **Connect Obsidian** is missing, check the address, account and Drive access first. Ask the operator to verify the running version. **Check the connection** in the plugin's settings tells you what it sees.
 
 ## The first sync
 
@@ -69,7 +69,7 @@ Before anything moves, a window titled **Start syncing with your brain** lists w
 
 Read it, then choose **Start syncing**. **Not now** leaves everything as it was.
 
-When it is done, the status bar at the bottom says **Brain: synced**.
+When the status bar says **Brain: synced**, open the test note in **Studio → Library → Notes**. Check the full text and audience before bringing in more.
 
 ## Write
 
@@ -134,7 +134,7 @@ To see what the brains yours is connected with hold near the note too, turn on *
 
 Open a post, a deck or a project and run **Publish this entry**. Confirm once. What you changed in the file goes up first, and then your brain publishes it. If the entry is not ready, your brain says why and nothing is published.
 
-Publishing is for an admin of the brain, as it is in chat.
+Publishing requires an admin. [Check the website separately](../troubleshooting.md#post-not-live).
 
 ## When both sides changed
 

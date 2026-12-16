@@ -141,7 +141,7 @@ describe("GuideDetailTemplate", () => {
     expect(html).toContain("Not quite a writer?");
     expect(html).toContain("Guide II");
     expect(html).toContain("recipe · personal");
-    expect(html).toContain("any recipe");
+    expect(html).toContain("see requirements");
     expect(count(html, 'class="guide-card guide-reveal"')).toBe(2);
   });
 });
@@ -218,7 +218,7 @@ describe("GuideListTemplate", () => {
     expect(html).toContain("You are a researcher.");
     expect(html).toContain("recipe · professional");
     expect(html).toContain("recipe · personal");
-    expect(html).toContain("any recipe");
+    expect(html).toContain("see requirements");
   });
 });
 
@@ -239,7 +239,8 @@ describe("GuideBandTemplate", () => {
       "The self-hosting",
     ]);
     expect(html).toContain("recipe · professional");
-    expect(html).toContain("any recipe");
+    expect(html).toContain("see requirements");
+    expect(html).toContain("data-sections=");
   });
 });
 

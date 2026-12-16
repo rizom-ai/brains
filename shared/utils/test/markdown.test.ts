@@ -2,11 +2,23 @@ import { describe, it, expect } from "bun:test";
 import {
   parseMarkdown,
   firstMarkdownHeading,
+  markdownSections,
   generateMarkdown,
   updateFrontmatterField,
 } from "../src/markdown";
 
 describe("Markdown Utilities", () => {
+  it("indexes visible heading labels and bounded prose, not code or link targets", () => {
+    expect(
+      markdownSections(
+        '# Heading\n\n## <a name="intro"></a>First `step`\n\n[Source](https://example.org)\n\n```\n## Fake\n```\n\n### Next\n\n' +
+          "x".repeat(200),
+      ),
+    ).toEqual([
+      ["First step", "Source"],
+      ["Next", "x".repeat(180)],
+    ]);
+  });
   it("derives a plain title from ATX and Setext headings, not code or HTML", () => {
     expect(
       firstMarkdownHeading(

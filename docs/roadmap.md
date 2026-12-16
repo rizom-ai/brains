@@ -10,7 +10,7 @@ The [product strategy](./product-strategy.md) explains who Rizom Brain is for an
 
 What remains of `v0.2.0` is release certification. The [previous candidate](./public-release/evidence/AUTHORING_0.2.md) passed gates 1–4, but later changes to the authoring and MCP contracts require fresh evidence. A stable release needs a new final alpha, the registry/packed/live/eval evidence rerun against that exact source, the candidate proven on approved canaries and `yeehaa.io`, and explicit authorization before stable publication.
 
-Public Ask ships: on any deployed site the owner switches guest chat on in Studio with a monthly budget, which also serves its preview, and the same switch turns it off. It is per deployment, so no site inherits another's switch, budget or spend, and it is off until an owner switches it on.
+Public Ask ships: on an eligible HTTPS site, setting the Brain's spending budget can open guest chat. The site and preview share that budget. There is no separate switch in Studio. Operators can block guest chat in configuration.
 
 What exists today:
 

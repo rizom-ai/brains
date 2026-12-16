@@ -9,5 +9,5 @@ packages:
 bundles: [add-on]
 docs: [docs/entity-types-reference, guides/team]
 maturity: Shipped
-checkedAt: 0.2.0-alpha.992
+checkedAt: 0.2.0-alpha.1045
 ---

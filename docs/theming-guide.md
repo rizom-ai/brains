@@ -2,7 +2,7 @@
 
 > **Complete guide to the Brains theming system using Tailwind v4**
 
-This guide explains how themes work in the Brains project, how to customize existing themes, and how to create new themes using Tailwind v4 best practices.
+This guide covers **website themes**. To change a Brain's public Dashboard heading, images or accent, see [Dashboard appearance](./studio.md#the-public-dashboard). Changing a website theme does not change Studio.
 
 ## Table of Contents
 
@@ -109,7 +109,7 @@ real `theme-default` palette (warm paper/ink/amber):
 
 ### The `@theme inline` Directive
 
-**What it does**: Tells Tailwind v4 to generate utilities from CSS variables **at runtime**.
+**What it does**: Tailwind v4 generates utilities at build time. The browser resolves their CSS variables at runtime.
 
 **Why `inline`?**: The `inline` keyword makes Tailwind use `var(--color-brand)` directly in the generated CSS instead of resolving it at build time. This is **essential** for dark mode and multi-site theming.
 

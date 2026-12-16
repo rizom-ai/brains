@@ -4,7 +4,9 @@ Studio is the brain's signed-in workspace in the browser. It is where you read a
 
 This page describes what Studio shows. For how content is stored and synced, see [Content Management](./content-management.md).
 
-## Signing in and roles
+**Looking for a particular task?** [Get back into your account](./access.md) · [Check a note's audience](./visibility.md#check-a-note) · [Fix a missing post](./troubleshooting.md#post-not-live) · [Connect an assistant](#connect-an-assistant) · [Remove team access](./access.md#leaving)
+
+## <a name="signing-in-and-roles"></a>Signing in and roles
 
 Studio has no passwords. People sign in at `/login` with a passkey:
 
@@ -21,7 +23,7 @@ Any signed-in person can open Studio, but what they see depends on their role:
 
 On a personal brain the owner is also the **Anchor**, the person the brain speaks for. A few pages, such as **LinkedIn** in Library, appear only to the Anchor.
 
-## The five sections
+## <a name="the-five-sections"></a>The five sections
 
 Studio's sidebar has five fixed sections: **Home**, **Library**, **Publish**, **Chat** and **Brain**. A section appears only when an installed plugin puts something in it, and a section's count is the number of things in it that wait for you. Select Library, Publish or Brain to show or hide its list without leaving the current page.
 
@@ -29,15 +31,19 @@ On a phone, the sections appear along the bottom. Tap a section with a chevron t
 
 The phone header fits on one row. Tap the magnifying glass to search or **Ask** to open the Chat composer. In a Library collection, **+** starts an entry. In an editor or conversation, **•••** opens more actions, including **Search and commands** and **Your account**.
 
-**Account** is not a section; open it from your initial in the header. ⌘K (Ctrl+K) opens search. Type a page, collection or entry title and press Enter to open the highlighted match. Search **Settings** to browse the settings available to you, or try **Passkeys** for Account, **People** for Administration, **Budget** for Spending and **Automation** for Capabilities. Admins can also search for a provider or automation by name: for example, **OpenAI** leads to Models and **Discord** to Connections when available. Use the arrow keys to choose another result or select **Ask your brain** to take the text to Chat as a draft.
+**Account** is not a section; open it from your initial in the header.
 
-### Home
+### Search
+
+Press ⌘K (Ctrl+K) to search. Type a page, collection or entry title and press Enter to open the highlighted match. Search **Settings** to browse the settings available to you, or try **Passkeys** for Account, **People** for Administration, **Budget** for Spending and **Automation** for Capabilities. Admins can also search for a provider or automation by name: for example, **OpenAI** leads to Models and **Discord** to Connections when available. Use the arrow keys to choose another result or select **Ask your brain** to take the text to Chat as a draft.
+
+### <a name="home"></a>Home
 
 Home is the page Studio opens on (Trusted and Admin). It shows what needs you and gives you a place to write. The save button names the audience, for example **Save shared note**. **Ask** opens the text in Chat for review. Nothing is sent to Chat until you choose Send.
 
 While you move around Studio, this tab keeps your Home text with its selected audience and each unfinished Board note with its card. Reloading or closing the tab clears these drafts.
 
-Choose who can read the note before saving. **Public** (the default) includes public callers. **Shared** is for trusted users and admins, and **Restricted** is for admins only. You can only select levels you can read. Enter and Shift+Enter both start a new line. Use the save button to create the note. [File sync and backups](./guides/self-hosting.md#back-up-and-recover-a-local-brain) are separate from saving in Studio.
+Choose who can read the note before saving. **Public** (the default) includes public callers. **Shared** includes trusted users and admins. [Trusted Brains](./connect-brains.md) can also read eligible Shared entries. **Restricted** is for admins only. You can only select levels you can read. Enter and Shift+Enter both start a new line. Use the save button to create the note. [File sync and backups](./guides/self-hosting.md#back-up-and-recover-a-local-brain) are separate from saving in Studio.
 
 Below that are three bands:
 
@@ -54,7 +60,7 @@ Other pages in Home:
 - **Opportunities** (Admin, with the `opportunity` add-on): an agenda of the open opportunities. **Act now** lists missed deadlines, deadlines within 14 days and overdue decisions, each led by its next step; **Next steps** lists what you are pursuing, soonest deadline first, and **Done…** asks what comes next; **Decide** lists the leads to judge, newest first, with **Go for it**, **Pass…** (which asks why) and **Start triage**, a walk through them one at a time; **Waiting on others** lists submissions, earliest decision first, flagging those with no decision date. A side overview counts records per status, sums what is in play per currency, notes records without an amount or deadline and lists the latest reasons for passing. A lens narrows it all to investments, grants and calls, or partners and clients.
 - **Memory** (Trusted, from `conversation-memory`): the decisions and insights picked up from chat, newest first, with who decided or stated each, where it came from, whether it still holds, and what it replaced. Entries recorded since a member last looked are marked New.
 
-### Library
+### <a name="library"></a>Library
 
 Library holds the brain's content: notes, links, posts, decks, documents and every other content type a plugin installs. It lists the types that hold something, the ones you opened most recently first. Types with no entries yet are under **All types**.
 
@@ -74,7 +80,7 @@ Opening an entry shows it as a document with its properties beside it:
 
 In a collection whose entries can be combined (notes into a refined note), pick rows by their number and choose **Refine**. Studio asks the brain to write one refined entry from them and says when it is written; the picked entries are removed.
 
-### Publish
+### <a name="publish"></a>Publish
 
 Publish holds the pages that get content out. Which ones appear depends on the bundles and add-ons installed.
 
@@ -98,7 +104,7 @@ Build details, routes and automation follow under **Technical**.
 
 **Traffic** (Admin, with `analytics` and Cloudflare configured) shows the last 7, 30 or 90 days of site traffic; see [Publishing Integrations](./publishing-integrations.md#site-analytics).
 
-### Chat
+### <a name="chat"></a>Chat
 
 **Chat** (Trusted) is the brain's own chat in Studio, at `/chat`. It needs `web-chat` (the `chat` bundle).
 
@@ -109,9 +115,9 @@ Build details, routes and automation follow under **Technical**.
 - Actions the brain proposes, such as saving or changing an entry, wait for your approval in the conversation.
 - **History** lists past conversations. A conversation can be renamed, archived or deleted.
 
-**Guest chat** (Admin) controls the public Ask surface; see [Guest Ask](#guest-ask).
+**Guest chat** (Admin) shows activity and readiness. [Guest Ask](#guest-ask) uses the budget under **Brain → Spending**.
 
-### Brain
+### <a name="brain"></a>Brain
 
 Brain starts with **Settings** on desktop and phone. It lists the shared controls and activity pages available to you, such as Administration, Connections, Capabilities, Content sync, Spending and History. Personal settings stay in Account.
 
@@ -139,7 +145,7 @@ Pages in Brain:
   - **Access activity**: the access audit log.
 - **History** (Trusted): what happened over the last week. Repeated saves of one entry read once, and a run of the same change reads as one line.
 
-### Account
+### <a name="account"></a>Account
 
 Account is your own account on this brain, not shared settings. Its tabs:
 
@@ -149,6 +155,12 @@ Account is your own account on this brain, not shared settings. Its tabs:
 - **Personal settings**: per-account plugin settings, when a plugin declares them (for example the LinkedIn token for `linkedin-import`).
 - **AI tools**: shown when the brain serves MCP over HTTP and your role may use it. It gives the brain's MCP address and how to connect Claude and ChatGPT.
 - **Drive**: shown when the drive is on, for Trusted and Admin people. App passwords for mounting the brain as a network drive and connecting Obsidian; see [The Drive and Obsidian](./drive-and-obsidian.md).
+
+### <a name="connect-an-assistant"></a>Connect Claude or ChatGPT
+
+1. Open your name → **Your account → AI tools** on the Brain you want to use. If the section is absent, ask the operator whether your role and the Brain's [MCP setup](./interface-setup.md#mcp) allow it.
+2. Follow the instructions for your assistant there. Use the address that page gives you, not the handbook URL. Check the destination and the account before approving access. Do not paste a passkey or setup link into chat.
+3. Ask the assistant to find a harmless note you can already open in Studio. Ask for its title and a quote. Compare both with the original before using real material. The assistant is a separate service; review what it will receive.
 
 ## The Inbox
 
@@ -178,17 +190,13 @@ A batch asks once, listing each item, and so does an action that confirms in Stu
 
 The agent never sees an item's original text in the Inbox, only what the list shows. It is never offered an action whose result is a credential, such as a passkey setup link or the Matrix recovery key. MCP clients reach both tools through `chat`, or directly in debug mode.
 
-## Guest Ask
+## <a name="guest-ask"></a>Guest Ask
 
-Visitors can ask the brain questions at `/ask` and, on sites that show it, from the homepage Ask box. Guest Ask stays off until an Admin switches it on in **Chat → Guest chat**:
+Visitors use `/ask` or a site's Ask box. **Setting a budget in Brain → Spending can let visitors spend it.** There is no separate guest switch in Studio. Check [guest access and spending](./interface-setup.md#switching-guest-chat-on) before changing the shared budget. The operator can block guest chat independently.
 
-- **Turn on guest chat** opens it on the brain's budget, set under **Brain → Spending**; with none set, it points there. Each answer is charged what it measurably cost, usually about a cent.
-- **Turn off guest chat** stops it at once, without a confirmation.
-- The page shows questions and cost today and this month, screened-out questions and why, and the recent questions with their outcome and cost. **Save as note** keeps a visitor's question as a note.
+**Chat → Guest chat** shows readiness, usage, recent questions, screening and costs. **Save as note** keeps a visitor's question as a note. The `ask-content` entry supplies welcome copy and suggested questions.
 
-Switching guest chat on or off rebuilds the site, so the Ask box appears or goes with it. Setting `plugins.web-chat.guest: false` in `brain.yaml` keeps guest chat off regardless of the switch. The welcome copy and suggested questions are the `ask-content` entry.
-
-## The public dashboard
+## <a name="the-public-dashboard"></a>The public dashboard
 
 Studio and Dashboard use the same Rizom type, controls and light and dark palettes on every brain. Changing a public website theme does not restyle either one.
 

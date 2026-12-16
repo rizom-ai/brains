@@ -35,7 +35,7 @@ Write a note. Here’s an example you can try:
 2. Check the audience on the save button, then select it (for example, **Save shared note**). Open the saved note and check the text and audience.
 3. In **Chat**, ask “What would make us reconsider our supplier?” Check the answer against the note. Look for both conditions: a cheaper offer and someone answering calls on Saturdays. If the answer misses one, ask it to quote the note.
 
-**That’s enough to start.** Next, [bring in a draft](/guides/writer#bring-your-drafts-in), [collect research](/guides/researcher) or [work with your team](/guides/team#join-your-team). The instructions below are for people running their own Brain.
+**That’s enough to start.** If the answer looks wrong, [check the source](/docs/troubleshooting#wrong-answer). Before using real material, [check who can see it](/docs/visibility). Next, [bring in a draft](/guides/writer#bring-your-drafts-in), [collect research](/guides/researcher) or [work with your team](/guides/team#join-your-team). The instructions below are for people running their own Brain.
 
 ## <a name="prerequisites"></a>Prerequisites
 
@@ -66,11 +66,17 @@ Open Studio at `/studio` on your running Brain and [save your first note](#save-
 
 ## <a name="model-keys"></a>Model keys
 
-The interactive setup requires a key. To configure it later instead, run `brain init my-brain --recipe personal --no-interactive` in place of the second command. In `my-brain`, copy `.env.example` to `.env` and set `OPENAI_API_KEY` before starting the brain.
+The interactive setup requires a key. To configure it later instead, run `brain init my-brain --recipe personal --no-interactive` in place of the second command. In `my-brain`, copy `.env.example` to `.env` **only if `.env` does not exist**, then set `OPENAI_API_KEY` before starting the brain. Don't overwrite a file created by interactive setup.
 
 `OPENAI_API_KEY` is the only key required for the default models. If you change providers, set the key for each provider you use (`ANTHROPIC_API_KEY` or `GOOGLE_GENERATIVE_AI_API_KEY`). `brain start` names any missing keys. You don’t need a key if both `model` and `embeddingModel` use `local:` in [brain.yaml](/docs/brain-yaml-reference).
 
-## Invite other people
+### Run a local model
+
+You need a running model server and two compatible models: one for conversation and one for indexing. For a new instance, use non-interactive setup. In `brain.yaml`, set `model` and `embeddingModel` to the installed `local:` IDs and `modelRuntime.url` to your server. See [text models](/docs/brain-yaml-reference#model) and [supported embedding models](/docs/brain-yaml-reference#embeddingmodel) before choosing. Installing the Brain does not install those models on your computer.
+
+Start the Brain and check **Brain → Intelligence → Models** if available. Test with a harmless note. Changing the embedding model on an existing Brain can rebuild the index. Check other features and providers separately before assuming all processing stays local.
+
+## <a name="invite-other-people"></a>Invite other people
 
 To receive setup links and invitations by email instead, set `MAIL_TO` (the address to send the first setup link to), `MAIL_API_KEY` (a Resend API key), and `MAIL_FROM` (a verified Resend sender). The personal, professional, and team recipes wire these into `brain.yaml`. People are added in Studio under Brain → Administration → Invitations → Add a person; the invitation is emailed only once setup email is configured, and otherwise you copy the invite link and send it yourself.
 

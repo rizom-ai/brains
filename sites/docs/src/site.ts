@@ -75,7 +75,7 @@ const docsRoutes: RouteDefinitionInput[] = [
     id: "docs",
     path: "/docs",
     title: "Reference",
-    description: "Find a document or guide by title or description.",
+    description: "Find a task, document, guide or section in the handbook.",
     layout: "default",
     navigation: {
       show: true,
