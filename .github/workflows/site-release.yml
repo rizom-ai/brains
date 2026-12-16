@@ -17,10 +17,19 @@ jobs:
   # a distinct lock and can run while Core Release waits for the stable SDK.
   classify:
     name: Classify Site Release
+    # Site CI also runs for pull requests, and a pull request from a fork whose
+    # branch is named main raises this same event. Release only for a Site CI
+    # run that main itself started in this repository: a push to main, or the
+    # dispatch on main that Core Release sends for stable graduation. Every job
+    # repeats the guard so none depends on another job's condition.
     if: >
       github.repository == 'rizom-ai/brains' &&
       (github.event_name == 'workflow_dispatch' ||
-       github.event.workflow_run.conclusion == 'success')
+       (github.event.workflow_run.conclusion == 'success' &&
+        (github.event.workflow_run.event == 'push' ||
+         github.event.workflow_run.event == 'workflow_dispatch') &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main'))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -30,7 +39,13 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ github.event.workflow_run.head_sha || 'main' }}
-          fetch-depth: 2
+          fetch-depth: 0
+      # The checked-out revision is about to run with release rights. Fail
+      # before any of its code runs unless main already contains it.
+      - name: Verify release revision is on main
+        run: |
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          git merge-base --is-ancestor HEAD origin/main
       - uses: actions/setup-node@v5
         with:
           node-version-file: .node-version
@@ -48,7 +63,15 @@ jobs:
   release:
     name: Site and Theme Release
     needs: classify
-    if: ${{ needs.classify.outputs.mode != 'stable-exit' }}
+    if: >
+      github.repository == 'rizom-ai/brains' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        (github.event.workflow_run.event == 'push' ||
+         github.event.workflow_run.event == 'workflow_dispatch') &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main')) &&
+      needs.classify.outputs.mode != 'stable-exit'
     concurrency:
       group: ${{ needs.classify.outputs.mode == 'stable-version' && 'npm-stable-site-release' || 'npm-release-main' }}
       cancel-in-progress: false
@@ -65,6 +88,12 @@ jobs:
           ref: ${{ needs.classify.outputs.mode == 'stable-version' && github.event.workflow_run.head_sha || 'main' }}
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
+      # The checked-out revision is about to run with release rights. Fail
+      # before any of its code runs unless main already contains it.
+      - name: Verify release revision is on main
+        run: |
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          git merge-base --is-ancestor HEAD origin/main
       - uses: actions/setup-node@v5
         with:
           node-version-file: .node-version
@@ -168,7 +197,15 @@ jobs:
   defer-stable-exit:
     name: Await Global Stable Version Commit
     needs: classify
-    if: ${{ needs.classify.outputs.mode == 'stable-exit' }}
+    if: >
+      github.repository == 'rizom-ai/brains' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        (github.event.workflow_run.event == 'push' ||
+         github.event.workflow_run.event == 'workflow_dispatch') &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main')) &&
+      needs.classify.outputs.mode == 'stable-exit'
     runs-on: ubuntu-latest
     steps:
       - run: echo "Core Release must create the one global stable version commit."
