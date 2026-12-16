@@ -1,5 +1,28 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1058
+
+### Patch Changes
+
+- [#1542](https://github.com/rizom-ai/brains/pull/1542) [`1bbfe78`](https://github.com/rizom-ai/brains/commit/1bbfe7852ee4d3d3b847453387a2695fdaf594bf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Turn on notifications in Studio Account for new Inbox items (Admins) and your own Chat approval requests. Notifications hide the details and open Studio for review. Notifications are opt-in per browser, survive session expiry, and stop on sign-out or revocation. They require a supported browser and deployment encryption key.
+- Updated dependencies [[`1bbfe78`](https://github.com/rizom-ai/brains/commit/1bbfe7852ee4d3d3b847453387a2695fdaf594bf)]:
+  - @brains/contracts@0.2.0-alpha.1058
+  - @brains/recurring-checks@0.2.0-alpha.1058
+  - @brains/atproto-contracts@0.2.0-alpha.1058
+  - @brains/content-formatters@0.2.0-alpha.1058
+  - @brains/site-composition@0.2.0-alpha.1058
+  - @brains/ai-service@0.2.0-alpha.1058
+  - @brains/content-service@0.2.0-alpha.1058
+  - @brains/conversation-service@0.2.0-alpha.1058
+  - @brains/entity-service@0.2.0-alpha.1058
+  - @brains/identity-service@0.2.0-alpha.1058
+  - @brains/job-queue@0.2.0-alpha.1058
+  - @brains/mcp-service@0.2.0-alpha.1058
+  - @brains/messaging-service@0.2.0-alpha.1058
+  - @brains/templates@0.2.0-alpha.1058
+  - @brains/utils@0.2.0-alpha.1058
+  - @brains/runtime-state@0.2.0-alpha.1058
+
 ## 0.2.0-alpha.1057
 
 ### Patch Changes

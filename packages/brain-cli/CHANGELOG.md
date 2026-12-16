@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1058
+
+### Patch Changes
+
+- [#1544](https://github.com/rizom-ai/brains/pull/1544) [`a918746`](https://github.com/rizom-ai/brains/commit/a9187465b56a3eb6ad7028d3e2d73dd613b099a6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A draft paperstage plays on the preview site again. Its page named no embed as `null`, which the player refused, so every draft showed "This paperstage could not be shown."
+
+- [#1542](https://github.com/rizom-ai/brains/pull/1542) [`1bbfe78`](https://github.com/rizom-ai/brains/commit/1bbfe7852ee4d3d3b847453387a2695fdaf594bf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Turn on notifications in Studio Account for new Inbox items (Admins) and your own Chat approval requests. Notifications hide the details and open Studio for review. Notifications are opt-in per browser, survive session expiry, and stop on sign-out or revocation. They require a supported browser and deployment encryption key.
+
 ## 0.2.0-alpha.1057
 
 No changes in this release.
