@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import packageJson from "../package.json";
 import {
   deployScriptNames,
+  installKamal,
   isStaleDeployDockerfile,
   isStaleDeployMounts,
   isStaleDeployScript,
@@ -13,8 +14,10 @@ import {
   renderDockerfile,
   stripDeployVolumes,
   renderKamalDeploy,
+  REQUIRED_DEPLOY_MOUNTS,
   withoutDeployModelRuntime,
   renderPreDeployHook,
+  isPriorDeployHook,
   type DeployScriptName,
 } from "@brains/deploy-support";
 import { writeUsersTable } from "./render-users-table";
@@ -33,6 +36,7 @@ const starterFilePaths = [
   ".github/workflows/directory-sync-stress.yml",
   ".github/workflows/health-watchdog-smoke.yml",
   ".github/workflows/offboard.yml",
+  ".github/workflows/provision.yml",
   ".github/workflows/reconcile.yml",
   ".github/workflows/upgrade.yml",
   "deploy/Dockerfile",
@@ -42,6 +46,7 @@ const starterFilePaths = [
   "deploy/scripts/install-health-watchdog.ts",
   "deploy/scripts/origin-firewall.ts",
   "deploy/scripts/provision-server.ts",
+  "deploy/scripts/verify-host.ts",
   "deploy/scripts/pull-local-models.ts",
   "deploy/scripts/reload-homeserver.ts",
   "deploy/scripts/update-dns.ts",
@@ -247,6 +252,9 @@ const stalenessChecks: Partial<Record<StarterFilePath, StalenessCheck>> = {
     "install-health-watchdog.ts",
   ),
   ".github/workflows/offboard.yml": hasOpsScriptFingerprint("user:offboard"),
+  ".github/workflows/provision.yml":
+    hasOpsScriptFingerprint("CONFIRM_PROVISION"),
+  ".kamal/hooks/pre-deploy": isPriorDeployHook,
   ".github/workflows/reconcile.yml": hasOpsScriptFingerprint(
     "brains-ops reconcile",
   ),
@@ -323,6 +331,19 @@ async function writeStarterFileIfMissing(
   }
 
   if (!isStaleVintage(relativePath, current, content)) {
+    // Operators tune rollout timings, accessories and secrets. Upgrade only
+    // the generated header, never replace a customized SSH section.
+    if (
+      relativePath === "deploy/kamal/deploy.yml" &&
+      !/^ssh:/m.test(current) &&
+      REQUIRED_DEPLOY_MOUNTS.every((mount) => current.includes(mount))
+    ) {
+      const header = content.split("\nssh:\n")[0];
+      const pinned = content.split("\nservers:\n")[0];
+      if (header && pinned && current.startsWith(`${header}\nservers:\n`)) {
+        await writeFile(targetPath, pinned + current.slice(header.length));
+      }
+    }
     return;
   }
 
@@ -358,6 +379,7 @@ function renderTemplate(templateContent: string): string {
   return templateContent
     .replaceAll("__BRAINS_OPS_VERSION__", packageJson.version)
     .replaceAll("__BUN_VERSION__", Bun.version)
+    .replaceAll("__INSTALL_KAMAL__", installKamal)
     .replaceAll("__PREDEPLOY_BACKUP_SKIP_INPUT__", predeployBackupSkipInput)
     .replaceAll(
       "__PREDEPLOY_BACKUP_SKIP_CONDITION__",

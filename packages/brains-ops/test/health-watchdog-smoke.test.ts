@@ -16,6 +16,15 @@ import type { StressCommandRunner } from "../src/stress-command";
 async function createSmokePilotRepo(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "brains-ops-watchdog-smoke-test-"));
   const files = {
+    "deploy/hosts/rover-smoke.json": JSON.stringify({
+      instance: "rover-smoke",
+      project: "test",
+      serverId: 1,
+      method: "verified",
+      approvedBy: "fixture",
+      state: "active",
+      key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcH",
+    }),
     "pilot.yaml": `brainVersion: 0.2.0-alpha.260
 bundleContract: capability-bundles-v1
 githubOrg: rizom-ai
@@ -110,13 +119,7 @@ describe("health watchdog fleet smoke", () => {
     const calls: Array<{ command: string; args: readonly string[] }> = [];
     const runner: StressCommandRunner = async (command, args, options) => {
       calls.push({ command, args });
-      if (command === "ssh-keyscan") {
-        return {
-          exitCode: 0,
-          stdout: "203.0.113.10 ssh-ed25519 AAAATEST\n",
-          stderr: "",
-        };
-      }
+      expect(args[0]).toBe("-F");
       if (command === "scp") {
         await writeFile(join(artifactsDir, "summary.txt"), "success=true\n");
         return { exitCode: 0, stdout: "", stderr: "" };
@@ -136,6 +139,7 @@ describe("health watchdog fleet smoke", () => {
       runId: "gha-123-1",
       artifactsDir,
       env: {
+        HCLOUD_PROJECT: "test",
         HCLOUD_TOKEN: "hetzner-token",
         KAMAL_SSH_PRIVATE_KEY: "PRIVATE KEY",
       },
@@ -145,6 +149,8 @@ describe("health watchdog fleet smoke", () => {
           Response.json({
             servers: [
               {
+                id: 1,
+                labels: { brain: "rover-smoke" },
                 status: "running",
                 public_net: { ipv4: { ip: "203.0.113.10" } },
               },
@@ -167,14 +173,9 @@ describe("health watchdog fleet smoke", () => {
       },
     });
     expect(requestedUrls[0]).toContain("label_selector=brain%3Drover-smoke");
-    expect(calls.map((call) => call.command)).toEqual([
-      "ssh-keyscan",
-      "ssh",
-      "scp",
-      "ssh",
-    ]);
-    expect(calls[1]?.args).toContain("run");
-    expect(calls[3]?.args).toContain("cleanup");
+    expect(calls.map((call) => call.command)).toEqual(["ssh", "scp", "ssh"]);
+    expect(calls[0]?.args).toContain("run");
+    expect(calls[2]?.args).toContain("cleanup");
   });
 
   it("fails closed when scp succeeds without the required remote summary", async () => {
@@ -182,13 +183,6 @@ describe("health watchdog fleet smoke", () => {
     const calls: string[] = [];
     const runner: StressCommandRunner = async (command) => {
       calls.push(command);
-      if (command === "ssh-keyscan") {
-        return {
-          exitCode: 0,
-          stdout: "203.0.113.10 ssh-ed25519 AAAATEST\n",
-          stderr: "",
-        };
-      }
       return { exitCode: 0, stdout: "", stderr: "" };
     };
 
@@ -199,6 +193,7 @@ describe("health watchdog fleet smoke", () => {
         confirmation: "watchdog-smoke:smoke",
         runId: "gha-124-1",
         env: {
+          HCLOUD_PROJECT: "test",
           HCLOUD_TOKEN: "hetzner-token",
           KAMAL_SSH_PRIVATE_KEY: "PRIVATE KEY",
         },
@@ -207,6 +202,8 @@ describe("health watchdog fleet smoke", () => {
             Response.json({
               servers: [
                 {
+                  id: 1,
+                  labels: { brain: "rover-smoke" },
                   status: "running",
                   public_net: { ipv4: { ip: "203.0.113.10" } },
                 },
@@ -218,6 +215,6 @@ describe("health watchdog fleet smoke", () => {
         logger: () => undefined,
       }),
     ).rejects.toThrow("evidence is missing summary.txt");
-    expect(calls).toEqual(["ssh-keyscan", "ssh", "scp", "ssh"]);
+    expect(calls).toEqual(["ssh", "scp", "ssh"]);
   });
 });

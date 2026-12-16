@@ -96,6 +96,7 @@ Brains should be installable, maintainable, observable, and recoverable by an op
 
 Plans:
 
+- [deploy-host-identity.md](./plans/deploy-host-identity.md) — verify each server before unattended deployments, separate provisioning from releases, and limit credentials to one brain.
 - [bootstrap-secrets-bitwarden.md](./plans/bootstrap-secrets-bitwarden.md) — make `--push-to bitwarden` on the bootstrap commands store the secret in Bitwarden and map it in `.env.schema`, instead of pushing to GitHub.
 - [artifacts-content-repos.md](./plans/artifacts-content-repos.md) — move pilot content repositories from GitHub to Cloudflare Artifacts, with a repo-scoped token per brain and Studio clone access for each user.
 - [operational-alert-delivery.md](./plans/operational-alert-delivery.md) — deliver sustained operational degradation to a human over a path that survives a dead worker.

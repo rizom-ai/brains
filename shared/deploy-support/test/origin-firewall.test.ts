@@ -112,6 +112,23 @@ describe("ensureOriginFirewall", () => {
     ).toEqual({ apply_to: [{ type: "server", server: { id: 42 } }] });
   });
 
+  it("never updates ambiguous, malformed or unrelated firewalls", async () => {
+    const detached = { id: 7, applied_to: [] };
+    for (const matches of [
+      [detached, detached],
+      [detached, null],
+      [{}],
+      [{ id: 7, applied_to: [{ type: "server", server: { id: 43 } }] }],
+    ]) {
+      const { calls, fetch } = fakeApis(matches);
+      const result = await ensureOriginFirewall({ ...options, fetch }).catch(
+        (error: unknown) => error,
+      );
+      expect(result).toBeInstanceOf(Error);
+      expect(calls.map((call) => call.method)).toEqual(["GET", "GET"]);
+    }
+  });
+
   it("changes nothing when Cloudflare's ranges cannot be read", async () => {
     const calls: Call[] = [];
     const fetchImpl: FetchJson = async (url) => {

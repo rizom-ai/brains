@@ -12,7 +12,7 @@ import { z } from "@brains/utils/zod";
 
 import remoteSmokeTemplate from "./health-watchdog-smoke-remote.sh" with { type: "text" };
 import { loadPilotRegistry, type ResolvedUser } from "./load-registry";
-import type { PilotConfig } from "./schema";
+import { prepareDeployHost } from "@brains/deploy-support";
 import {
   commandError,
   runStressCommand,
@@ -23,18 +23,8 @@ import { fileExists } from "./fs-paths";
 
 const requiredEnvironmentSchema = z.object({
   HCLOUD_TOKEN: z.string().min(1),
+  HCLOUD_PROJECT: z.string().min(1),
   KAMAL_SSH_PRIVATE_KEY: z.string().min(1),
-});
-
-const hetznerServersSchema = z.object({
-  servers: z.array(
-    z.object({
-      status: z.string(),
-      public_net: z.object({
-        ipv4: z.object({ ip: z.string().min(1) }),
-      }),
-    }),
-  ),
 });
 
 export interface HealthWatchdogSmokeTarget {
@@ -91,14 +81,13 @@ export interface CleanupHealthWatchdogSmokeResult {
 }
 
 interface ResolvedSmokeTarget {
-  pilot: PilotConfig;
+  rootDir: string;
   user: ResolvedUser;
 }
 
 interface SmokeSshContext {
   temporaryRoot: string;
-  sshKeyPath: string;
-  knownHostsPath: string;
+  configPath: string;
   serverIp: string;
   commandRunner: StressCommandRunner;
 }
@@ -299,7 +288,7 @@ async function resolveSmokeTarget(
   const registry = await loadPilotRegistry(rootDir);
   const user = registry.users.find((candidate) => candidate.handle === handle);
   if (!user) throw new Error(`Unknown pilot user: ${handle}`);
-  return { pilot: registry.pilot, user };
+  return { rootDir, user };
 }
 
 async function prepareSmokeSsh(options: {
@@ -312,32 +301,16 @@ async function prepareSmokeSsh(options: {
     join(tmpdir(), "brains-ops-watchdog-smoke-"),
   );
   const sshKeyPath = join(temporaryRoot, "id_ed25519");
-  const knownHostsPath = join(temporaryRoot, "known_hosts");
   try {
-    const selector = encodeURIComponent(
-      `brain=${options.target.pilot.contentRepoPrefix}${options.target.user.handle}`,
-    );
-    const response = await options.fetchImpl(
-      `https://api.hetzner.cloud/v1/servers?label_selector=${selector}`,
-      {
-        headers: {
-          Authorization: `Bearer ${options.environment.HCLOUD_TOKEN}`,
-        },
-      },
-    );
-    if (!response.ok) {
-      throw new Error(`Hetzner server lookup failed with ${response.status}`);
-    }
-    const payload = hetznerServersSchema.parse(await response.json());
-    if (payload.servers.length !== 1) {
-      throw new Error(
-        `Expected one smoke server, found ${payload.servers.length}`,
-      );
-    }
-    const server = payload.servers[0];
-    if (server?.status !== "running") {
-      throw new Error("Smoke server is not running");
-    }
+    const server = await prepareDeployHost({
+      rootDir: options.target.rootDir,
+      instanceName: `rover-${options.target.user.handle}`,
+      project: options.environment.HCLOUD_PROJECT,
+      token: options.environment.HCLOUD_TOKEN,
+      directory: temporaryRoot,
+      identityFile: sshKeyPath,
+      fetchImpl: options.fetchImpl,
+    });
 
     await writeFile(
       sshKeyPath,
@@ -345,23 +318,10 @@ async function prepareSmokeSsh(options: {
       { mode: 0o600 },
     );
     await chmod(sshKeyPath, 0o600);
-    const hostKeys = await options.commandRunner("ssh-keyscan", [
-      "-T",
-      "10",
-      "-t",
-      "ed25519",
-      server.public_net.ipv4.ip,
-    ]);
-    if (hostKeys.exitCode !== 0 || !hostKeys.stdout.trim()) {
-      throw new Error("Unable to resolve watchdog smoke SSH host key");
-    }
-    await writeFile(knownHostsPath, hostKeys.stdout, { mode: 0o600 });
-
     return {
       temporaryRoot,
-      sshKeyPath,
-      knownHostsPath,
-      serverIp: server.public_net.ipv4.ip,
+      configPath: server.configPath,
+      serverIp: server.serverIp,
       commandRunner: options.commandRunner,
     };
   } catch (error) {
@@ -404,20 +364,7 @@ async function copyRemoteArtifacts(
 }
 
 function sshConnectionArgs(context: SmokeSshContext): string[] {
-  return [
-    "-i",
-    context.sshKeyPath,
-    "-o",
-    "BatchMode=yes",
-    "-o",
-    "IdentitiesOnly=yes",
-    "-o",
-    "ConnectTimeout=10",
-    "-o",
-    "StrictHostKeyChecking=yes",
-    "-o",
-    `UserKnownHostsFile=${context.knownHostsPath}`,
-  ];
+  return ["-F", context.configPath];
 }
 
 async function writeCommandArtifacts(

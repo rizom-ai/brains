@@ -47,6 +47,7 @@ const notFetchedByAnEvalBrain: Readonly<Record<string, string>> = {
   "cloudflareinsights.com":
     "where the analytics beacon reports, allowed in a page's policy for the browser",
   "api.hetzner.cloud": "deploy tooling, never part of a brain",
+  "rubygems.org": "Bundler installs Kamal on the deployment runner only",
   "github.com": "a content git remote, which an eval brain never configures",
   "api.github.com":
     "private repository verification, only for Studio Git delegation, which no eval brain enables",

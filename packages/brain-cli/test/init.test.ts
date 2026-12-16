@@ -776,6 +776,32 @@ volumes:
       );
     });
 
+    it("upgrades the standalone SSH paths together without rewriting enrollment", () => {
+      scaffold(testDir, { recipe: "personal", deploy: true });
+      const paths = [
+        ".github/workflows/deploy.yml",
+        ".kamal/hooks/pre-deploy",
+        "config/deploy.yml",
+        "deploy/scripts/create-predeploy-backup.ts",
+      ];
+      const pin = join(testDir, "deploy/hosts");
+      mkdirSync(pin, { recursive: true });
+      writeFileSync(join(pin, "test.json"), "operator-owned");
+      for (const path of paths)
+        writeFileSync(join(testDir, path), "old scaffold");
+      scaffold(testDir, { recipe: "personal", deploy: true, regen: true });
+      for (const path of paths) {
+        const source = readFileSync(join(testDir, path), "utf8");
+        expect(source).toContain("BRAIN_SSH_CONFIG");
+        expect(source).not.toMatch(
+          /StrictHostKeyChecking[= ]no|ssh-keyscan|KnownHostsFile[= ]\/dev\/null/,
+        );
+      }
+      expect(readFileSync(join(pin, "test.json"), "utf8")).toBe(
+        "operator-owned",
+      );
+    });
+
     it("should reconcile prior generated deploy scripts when --deploy is used", () => {
       writeFileSync(
         join(testDir, "brain.yaml"),
@@ -1055,7 +1081,8 @@ volumes:
       expect(hook).toContain("scp");
       expect(hook).toContain('YAML.load_file("config/deploy.yml")');
       expect(hook).toContain('dig("ssh", "user") || "root"');
-      expect(hook).toContain("StrictHostKeyChecking=no");
+      expect(hook).toContain('scp -F "${BRAIN_SSH_CONFIG:?');
+      expect(hook).not.toContain("/dev/null");
       expect(hook).not.toContain("deploy@");
     });
 
@@ -1103,7 +1130,14 @@ volumes:
       expect(workflow).toContain("HCLOUD_SERVER_TYPE");
       expect(workflow).toContain("HCLOUD_LOCATION");
       expect(workflow).toContain(".kamal/secrets");
-      expect(workflow).toContain("bun deploy/scripts/provision-server.ts");
+      expect(workflow).not.toContain("provision-server.ts");
+      const provision = readFileSync(
+        join(testDir, ".github/workflows/provision.yml"),
+        "utf8",
+      );
+      expect(provision).toContain("workflow_dispatch:");
+      expect(provision).not.toContain("workflow_run:");
+      expect(provision).toContain("bun deploy/scripts/provision-server.ts");
       expect(workflow).toContain("bun deploy/scripts/update-dns.ts");
       expect(workflow).toContain(
         'BRAIN_DOMAIN="$WWW_DOMAIN" bun deploy/scripts/update-dns.ts',
@@ -1115,27 +1149,24 @@ volumes:
       expect(workflow).not.toContain(
         "printf '%s\\n' \"$KAMAL_SSH_PRIVATE_KEY\"",
       );
-      expect(workflow).toContain("Provision server");
+      expect(workflow).toContain("Verify enrolled server");
       expect(workflow).toContain("Update Cloudflare DNS");
       expect(workflow).toContain("steps.provision.outputs.server_ip");
-      expect(workflow).toMatch(
-        /- name: Provision server\n\s+id: provision\n\s+run:/,
+      const verify = workflow.indexOf(
+        "bun deploy/scripts/verify-host.ts --refresh-firewall",
       );
+      expect(verify).toBeGreaterThan(0);
+      expect(verify).toBeLessThan(workflow.indexOf("Update Cloudflare DNS"));
       expect(workflow).toMatch(
         /- name: Update Cloudflare DNS\n\s+env:\n\s+SERVER_IP: \$\{\{ steps\.provision\.outputs\.server_ip \}\}\n\s+run:/,
       );
-      expect(workflow).toContain("gem install --user-install kamal");
+      expect(workflow).toContain('gem "kamal", "2.12.0"');
+      expect(workflow).toContain('gem "net-ssh", "7.3.10"');
+      expect(workflow).toContain('ssh -F "$BRAIN_SSH_CONFIG"');
       expect(workflow).toContain(
-        'ruby -r rubygems -e \'puts Gem.user_dir + "/bin"\' >> "$GITHUB_PATH"',
+        "failure() && steps.provision.outcome == 'success'",
       );
-      expect(workflow).toContain("Configure SSH client");
-      expect(workflow).toContain("IdentityFile ~/.ssh/id_ed25519");
-      expect(workflow).toContain("IdentitiesOnly yes");
-      expect(workflow).toContain("BatchMode yes");
-      expect(workflow).toContain("Wait for SSH access");
-      expect(workflow).toContain(
-        'ssh "$SSH_USER@$SERVER_IP" true >/dev/null 2>&1',
-      );
+      expect(workflow).not.toMatch(/StrictHostKeyChecking[= ]no|ssh-keyscan/);
       expect(workflow).toContain("Validate SSH key");
       expect(workflow).toContain(
         "ssh-keygen -y -f ~/.ssh/id_ed25519 >/dev/null",
@@ -1151,12 +1182,12 @@ volumes:
         "TARGET_VERSION: ${{ github.event.workflow_run.head_sha || github.sha }}",
       );
       expect(workflow).toContain("SERVICE_NAME: brain");
-      expect(workflow).toContain("Release stale Kamal deploy lock");
-      expect(workflow).toContain("kamal lock release || true");
+      expect(workflow).toContain("if: ${{ inputs.release_stale_lock }}");
+      expect(workflow).not.toContain("kamal lock release || true");
       const backupIndex = workflow.indexOf(
         "bun deploy/scripts/create-predeploy-backup.ts",
       );
-      const lockIndex = workflow.indexOf("kamal lock release || true");
+      const lockIndex = workflow.indexOf("bundle exec kamal lock release");
       const deployIndex = workflow.indexOf("kamal setup --skip-push");
       const watchdogIndex = workflow.indexOf(
         "bun deploy/scripts/install-health-watchdog.ts",

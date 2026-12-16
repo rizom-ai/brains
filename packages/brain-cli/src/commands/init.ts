@@ -20,6 +20,8 @@ import {
   renderExtractBrainConfigScript,
   renderKamalDeploy,
   renderPreDeployHook,
+  isPriorDeployHook,
+  renderProvisionWorkflow,
   renderPublishImageWorkflow,
   type DeployScriptName,
 } from "@brains/deploy-support";
@@ -405,12 +407,14 @@ function writeEnv(
 }
 
 function writePreDeployHook(dir: string, regen = false): void {
-  writeScaffoldFile(
-    join(dir, ".kamal", "hooks", "pre-deploy"),
-    renderPreDeployHook(),
-    true,
+  const content = renderPreDeployHook();
+  writeReconcilableScaffoldFile({
+    path: join(dir, ".kamal", "hooks", "pre-deploy"),
+    content,
+    executable: true,
+    shouldReconcile: (current) => isPriorDeployHook(current, content),
     regen,
-  );
+  });
 }
 function writeExtractBrainConfigScript(dir: string, regen = false): void {
   writeScaffoldFile(
@@ -482,6 +486,11 @@ function writeDeployWorkflow(dir: string, regen = false): void {
     content: renderDeployWorkflow(resolveWorkflowSecrets(dir)),
     regen,
   });
+  writeReconcilableScaffoldFile({
+    path: join(dir, ".github", "workflows", "provision.yml"),
+    content: renderProvisionWorkflow(resolveWorkflowSecrets(dir)),
+    regen,
+  });
 }
 
 const SHARED_DEPLOY_SCRIPTS: readonly DeployScriptName[] = [
@@ -489,6 +498,7 @@ const SHARED_DEPLOY_SCRIPTS: readonly DeployScriptName[] = [
   "install-health-watchdog.ts",
   "origin-firewall.ts",
   "provision-server.ts",
+  "verify-host.ts",
   "pull-local-models.ts",
   "reload-homeserver.ts",
   "update-dns.ts",
@@ -496,6 +506,7 @@ const SHARED_DEPLOY_SCRIPTS: readonly DeployScriptName[] = [
 ];
 
 const DEPLOY_HELPERS_SHIM = `export {
+  prepareDeployHost,
   readJsonResponse,
   parseEnvFile,
   parseEnvSchema,

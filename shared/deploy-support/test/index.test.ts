@@ -198,6 +198,13 @@ RUN test -n "$BRAIN_VERSION" \\
     // Off by default and only on a dispatched run: a deploy started by
     // Publish Image carries no inputs, so its backup always runs.
     expect(workflow.on.workflow_dispatch.inputs).toEqual({
+      release_stale_lock: {
+        description:
+          "Release an operator-confirmed stale Kamal lock before retrying",
+        required: false,
+        type: "boolean",
+        default: false,
+      },
       skip_predeploy_backup: {
         description:
           "Skip the predeploy backup, operator-confirmed, when the running runtime cannot go idle; its last verified backup stands",

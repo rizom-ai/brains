@@ -42,6 +42,7 @@ copyDeployScripts(join(packageDir, "templates", "deploy", "scripts"), [
   "install-health-watchdog.ts",
   "origin-firewall.ts",
   "provision-server.ts",
+  "verify-host.ts",
   "pull-local-models.ts",
   "reload-homeserver.ts",
   "update-dns.ts",

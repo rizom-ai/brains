@@ -20,7 +20,7 @@ The current deploy contract separates image publication from deployment:
 4. **Cloudflare** terminates at the edge, while `kamal-proxy` serves the Cloudflare Origin CA cert at the origin
 5. **A Hetzner firewall**, set up by provisioning, keeps SSH open and lets only Cloudflare's address ranges reach ports 80 and 443, so nobody can skip the edge or forge the visitor address Cloudflare forwards. Each deploy refreshes the ranges. Reach the brain through its domain, not the server's IP address.
 
-This is the same publish-then-deploy shape that has already been proven on live instances.
+Deploy never creates a server. It requires a separately approved [server identity](#enroll-the-server). An ordinary version update needs no new trust decision.
 
 ### Process containment
 
@@ -91,10 +91,35 @@ brain init . --deploy --regen
 # In Bitwarden mode, CI needs only the BWS_ACCESS_TOKEN GitHub secret.
 # Use a separate read-only Bitwarden machine account token for CI.
 
-# Push to main so the scaffolded workflows run:
-#   1. Publish Image
-#   2. Deploy
+# Review the generated files and follow the enrollment steps below.
+# Until enrolled, Publish Image can succeed but Deploy will stop.
 ```
+
+## Enroll the server
+
+**Existing server:** keep it in place. Do not run Provision. Before upgrading, check that you have a recovery path. Upgrade the exact `@rizom/brain` dependency and lockfile alongside the generated files. In a clean branch run `brain init . --deploy --regen`, then review the whole diff and reapply any operator customizations. In particular, retain existing fingerprint checks, environment entries, domains and mounts. Review every custom maintenance job. A plain `--deploy` preserves customized files and is not a complete migration.
+
+**New server only:** review costs and provider settings. Once the scaffold is on `main`, dispatch **Provision new server** on `main` with `create:<repository-name>` replacing the placeholder. It refuses an existing label or enrollment record. It does not deploy, enroll or change DNS. If provisioning fails, check for newly created resources before retrying; never assume creation failed or delete an unknown machine.
+
+1. Set the GitHub Actions repository variable `HCLOUD_PROJECT` to the operator's stable project identifier. Check that `HCLOUD_TOKEN` is scoped to that project. The variable is a configuration check, not independent proof of the token's scope.
+2. In that project confirm exactly one running server with label `brain=<repository-name>` and record its numeric ID. Verify its Ed25519 public host key against a trusted record for **that server ID**. The deployment client key is not the server key. Preserve existing fingerprint pins. A mismatch stops enrollment. If no trusted record exists, follow the [operator review procedure](https://github.com/rizom-ai/brains/blob/main/docs/plans/deploy-host-identity.md#flow-enrolling-an-existing-host); never automatically trust a scan.
+3. In a separate reviewed change record `deploy/hosts/<repository-name>.json` on `main`. Use the full public key without comments. Keep evidence and approvals in private operator records. Example shape (replace all sample values):
+
+```json
+{
+  "instance": "mybrain",
+  "project": "example-project",
+  "serverId": 12345,
+  "state": "active",
+  "key": "ssh-ed25519 <base64-public-key>",
+  "method": "verified",
+  "approvedBy": "operator-name"
+}
+```
+
+Only `active` permits deployment. `pending`, `revoked` and `retired` block it. Use `operator-tofu` only for an explicitly approved first-use exception, never replacement or mismatch. For a planned rotation on the same server, use the verified new `key` and optionally `previous: { key, expiresAt }` with a fixed UTC ISO timestamp. Remove the previous key after verification. For compromise revoke immediately and stop running jobs.
+
+4. Run Deploy from current `main`. The checkout's record must still match `origin/main` at every new SSH connection. If trust changed or the lookup failed, investigate and start a fresh job; do not disable checking. Verify the actual target, backup, readiness, access and configured integrations. A new empty server has no prior snapshot. For a rollback, deploy the earlier application version using current trust, not an old workflow.
 
 ## Instance repo structure
 
@@ -111,7 +136,9 @@ mybrain/
   .env.schema                         # Deploy/runtime secret contract
   .kamal/hooks/pre-deploy             # Uploads brain.yaml to server
   .github/workflows/publish-image.yml # Build + publish immutable image tags
-  .github/workflows/deploy.yml        # Provision + DNS + Kamal deploy
+  deploy/hosts/<repository-name>.json # Operator-owned server identity
+  .github/workflows/provision.yml     # Manual creation only
+  .github/workflows/deploy.yml        # Verify + DNS + Kamal deploy
 ```
 
 `scripts/extract-brain-config.rb` reads `brain` and `domain` from `brain.yaml` and fails when either is missing, so keep the `brain: brain` line `brain init` writes. It also derives the preview domain (`preview.<domain>`), a `www.` domain for a two-label domain such as `example.com`, the `local:` models to pull, and whether the `matrix` bundle is selected.
@@ -125,6 +152,10 @@ The scaffolded file is generic and repo-owned. It does not hardcode the monorepo
 ```yaml
 service: brain
 image: <%= ENV['IMAGE_REPOSITORY'] %>
+
+ssh:
+  config: ["<%= ENV.fetch('BRAIN_SSH_CONFIG') %>"]
+  forward_agent: false
 
 servers:
   web:
@@ -335,7 +366,7 @@ The workflow updates DNS before Kamal deploys, because `kamal-proxy` healthcheck
 
 ## CI/CD
 
-`brain init --deploy` scaffolds two workflows:
+`brain init --deploy` scaffolds three workflows: manual **Provision new server** (see [enrollment](#enroll-the-server)), **Publish Image** and **Deploy**.
 
 ### `Publish Image`
 
@@ -354,16 +385,14 @@ The workflow updates DNS before Kamal deploys, because `kamal-proxy` healthcheck
 - masks resolved non-bootstrap values before exporting them to `$GITHUB_ENV`
 - writes multiline `$GITHUB_ENV` values with heredoc syntax and keeps `/tmp/varlock-env.json` available for PEM/SSH handling
 - writes the SSH key and `.kamal/secrets`
-- provisions or reuses the Hetzner server
-- updates Cloudflare DNS
-- validates the SSH key and waits for SSH readiness
+- verifies one enrolled Hetzner server over strict SSH, then refreshes its firewall and updates Cloudflare DNS
 - creates and verifies a rollback snapshot immediately before stale-lock handling and `kamal setup --skip-push`; failures stop deployment before replacement
 - pulls the `local:` models `brain.yaml` names into `/opt/brain-models`, when there are any
 - deploys `VERSION: ${{ github.event.workflow_run.head_sha || github.sha }}`
 - restarts the Matrix homeserver when the brain wrote it a new configuration, with the `matrix` bundle
 - installs the container health watchdog
 - finishes with `Verify origin TLS` for every served hostname
-- dumps remote proxy diagnostics on failure
+- runs remote diagnostics only after successful verification, using the same isolated trust configuration
 
 ### <a name="pre-deploy-rollback-snapshot"></a>Pre-deploy rollback snapshot
 
@@ -391,21 +420,18 @@ So in-flight work finishes on the code that started it, and new work moves to th
 
 ## Common operations
 
-```bash
-# Deploy latest
-kamal deploy
+Deploy and roll back through the verified workflow. Stale-lock release requires separate operator confirmation and is off by default. The following examples require the same verified job environment, including `BRAIN_SSH_CONFIG` and `SERVER_IP`; use the job's pinned Bundler installation.
 
-# Rollback to previous version
-kamal rollback
+```bash
 
 # View logs
-kamal app logs
+bundle exec kamal app logs
 
 # Open remote console
-kamal app exec -i bash
+bundle exec kamal app exec -i bash
 
 # Check status
-kamal details
+bundle exec kamal details
 ```
 
 A deployed brain runs as a supervisor with child processes that share one log

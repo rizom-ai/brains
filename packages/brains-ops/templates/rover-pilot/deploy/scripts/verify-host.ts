@@ -1,0 +1,93 @@
+import { mkdtemp } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  prepareDeployHost,
+  requireEnv,
+  writeGitHubEnv,
+  writeGitHubOutput,
+} from "./helpers";
+import { ensureOriginFirewall } from "./origin-firewall";
+
+// An upgrade can preserve operator-customized files. Never let Kamal or its
+// upload hook silently fall back to the runner's default trust store.
+if (process.argv.includes("--refresh-firewall")) {
+  const config: unknown = Bun.YAML.parse(
+    await Bun.file(requireEnv("KAMAL_DEPLOY_FILE")).text(),
+  );
+  const ssh =
+    config && typeof config === "object" && "ssh" in config
+      ? config.ssh
+      : undefined;
+  const hook = await Bun.file(".kamal/hooks/pre-deploy").text();
+  if (
+    !ssh ||
+    typeof ssh !== "object" ||
+    !("config" in ssh) ||
+    !Array.isArray(ssh.config) ||
+    ssh.config.length !== 1 ||
+    ssh.config[0] !== "<%= ENV.fetch('BRAIN_SSH_CONFIG') %>" ||
+    !/^\s*scp -F "\$\{BRAIN_SSH_CONFIG:\?/m.test(hook) ||
+    /StrictHostKeyChecking[= ]no|KnownHostsFile[= ]\/dev\/null|ssh-keyscan/i.test(
+      hook,
+    )
+  )
+    throw new Error(
+      "Review the Kamal configuration and pre-deploy hook. Both must use the verified SSH configuration.",
+    );
+}
+
+const instanceName = requireEnv("INSTANCE_NAME");
+const token = requireEnv("HCLOUD_TOKEN");
+const target = await prepareDeployHost({
+  instanceName,
+  token,
+  project: requireEnv("HCLOUD_PROJECT"),
+  rootDir: process.cwd(),
+  directory: await mkdtemp(join(tmpdir(), "brain-deploy-")),
+  identityFile: join(homedir(), ".ssh", "id_ed25519"),
+});
+const user = process.env["SSH_USER"] ?? "root";
+if (!/^[a-z_][a-z0-9_-]*$/.test(user))
+  throw new Error("Invalid deployment user");
+
+// Nothing mutates the server, its firewall or DNS until authentication succeeds.
+for (let attempt = 1; ; attempt++) {
+  const check = Bun.spawn(
+    ["ssh", "-F", target.configPath, `${user}@${target.serverIp}`, "true"],
+    {
+      stdin: "ignore",
+      stdout: "ignore",
+      stderr: "pipe",
+      env: { ...process.env, LC_ALL: "C" },
+    },
+  );
+  const errors = await new Response(check.stderr).text();
+  if ((await check.exited) === 0) break;
+  // Only retry failures before a host has offered a key. A verification or
+  // authorization error must never be retried as a readiness failure.
+  if (
+    attempt < 3 &&
+    /^(?:nc: .*: |ssh: connect to host [^ ]+ port 22: )(?:Connection refused|Connection timed out|No route to host)\r?$/m.test(
+      errors,
+    ) &&
+    !/host key|fingerprint|identification has changed/i.test(errors)
+  ) {
+    await Bun.sleep(5000);
+    continue;
+  }
+  const offered = errors.match(/SHA256:[A-Za-z0-9+/]{43}/)?.[0];
+  throw new Error(
+    `SSH verification failed for server ${target.serverId}${offered ? ` (${offered})` : ""}. Check enrollment and connectivity.`,
+  );
+}
+if (process.argv.includes("--refresh-firewall")) {
+  await ensureOriginFirewall({
+    token,
+    instanceName,
+    serverId: target.serverId,
+  });
+}
+writeGitHubEnv("BRAIN_SSH_CONFIG", target.configPath);
+writeGitHubEnv("SERVER_IP", target.serverIp);
+writeGitHubOutput("server_ip", target.serverIp);

@@ -41,6 +41,7 @@ interface ScriptedSystemOptions {
 
 const environment = {
   HCLOUD_TOKEN: "test-hcloud-token",
+  HCLOUD_PROJECT: "test",
   KAMAL_SSH_PRIVATE_KEY: "test-private-key",
   CONTENT_REPO_ADMIN_TOKEN: "test-content-token",
 };
@@ -48,6 +49,15 @@ const environment = {
 async function createSmokePilotRepo(): Promise<string> {
   const root = await createTempDir("brains-ops-stress-driver-");
   const files = {
+    "deploy/hosts/rover-smoke.json": JSON.stringify({
+      instance: "rover-smoke",
+      project: "test",
+      serverId: 1,
+      method: "verified",
+      approvedBy: "fixture",
+      state: "active",
+      key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcH",
+    }),
     "pilot.yaml": `brainVersion: 0.2.0-alpha.253
 bundleContract: capability-bundles-v1
 githubOrg: rizom-ai
@@ -179,6 +189,7 @@ class ScriptedStressSystem {
         servers: [
           {
             id: 1,
+            labels: { brain: "rover-smoke" },
             status: "running",
             public_net: { ipv4: { ip: "203.0.113.10" } },
           },
@@ -288,9 +299,6 @@ class ScriptedStressSystem {
     };
     this.calls.push(call);
 
-    if (command === "ssh-keyscan") {
-      return ok("smoke ssh-ed25519 AAAATEST\n");
-    }
     if (command === "git" && args.includes("clone")) {
       const checkoutDir = args.at(-1);
       if (!checkoutDir) throw new Error("Missing scripted checkout path");
@@ -322,6 +330,7 @@ class ScriptedStressSystem {
       return ok();
     }
     if (command === "ssh") {
+      expect(args[0]).toBe("-F");
       const hostIndex = args.findIndex((arg) => arg.startsWith("root@"));
       const remote = args.slice(hostIndex + 1);
       if (remote[0] === "docker" && remote[1] === "ps") {
