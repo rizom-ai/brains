@@ -1,5 +1,11 @@
 # @brains/theme-rizom-ai
 
+## 0.2.0-alpha.246
+
+### Patch Changes
+
+- [#1528](https://github.com/rizom-ai/brains/pull/1528) [`a327aae`](https://github.com/rizom-ai/brains/commit/a327aaebb16f57f20f95dde38a3f2843c1375e33) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Rizom theme states the brand's drawings and fields as roles for printed pages: the outlined wordmark, the symbol and the open-joint pictograms as `--brand-wordmark`, `--brand-mark` and `--brand-glyph-<name>` (inverse on dark pages), and acid and vermilion as the highlight and artwork fields. A pamphlet printed by a Rizom brain is signed with the wordmark, sets the symbol beside its title and marks its cards with the pictograms.
+
 ## 0.2.0-alpha.245
 
 ### Patch Changes
