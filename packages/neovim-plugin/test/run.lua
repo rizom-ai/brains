@@ -56,7 +56,7 @@ file:close()
 local asked = {}
 vim.ui.select = function(items, options, on_choice)
   table.insert(asked, options.prompt)
-  on_choice(items[1])
+  on_choice(vim.tbl_contains(items, "Yes") and "Yes" or items[1])
 end
 
 local fake = { vim.v.progpath, "--headless", "--noplugin", "-u", "NONE", "-l", here .. "/fake-brain.lua" }
@@ -118,8 +118,10 @@ end)
 
 -- Notices kept to be looked at.
 local notices = {}
+local levels = {}
 local notify = vim.notify
 vim.notify = function(text, level, options)
+  levels[text] = level
   table.insert(notices, text)
   return notify(text, level, options)
 end
@@ -1174,7 +1176,7 @@ local function answering(choice)
   local asked_now = {}
   vim.ui.select = function(items, options, on_choice)
     table.insert(asked_now, options.prompt)
-    on_choice(choice == "Yes" and items[1] or items[2])
+    on_choice(choice)
   end
   return asked_now
 end
@@ -2211,6 +2213,213 @@ test("asks about the lines selected, quoted under the question", function()
     return chat_text():find("> three minutes.", 1, true) ~= nil
   end)
   vim.cmd("set nomodified")
+  brain.setup({})
+end)
+
+-- The brain command itself failing: told, never silent.
+local version = require("rizom-brain.version")
+
+--- How often brain vault was started in a folder.
+local function starts(folder_path)
+  return #vim.tbl_filter(function(line)
+    return line.type == "started"
+  end, received(folder_path))
+end
+
+--- How many notices hold a text.
+local function told_times(text)
+  return #vim.tbl_filter(function(notice)
+    return notice:find(text, 1, true) ~= nil
+  end, notices)
+end
+
+test("orders versions as @rizom/brain numbers them", function()
+  assert(version.of("brain v0.2.0-alpha.931\n") == "0.2.0-alpha.931")
+  assert(version.of("no version here") == nil)
+  assert(version.of("Bun 1.4.0") == nil)
+  assert(version.of("brain v0.2.0") == "0.2.0")
+  assert(version.of("brain v0.2.0-alpha.1058") == "0.2.0-alpha.1058")
+end)
+
+test("offers No first when brain vault asks, and passes the no on", function()
+  local careful = made_folder("careful")
+  restart(careful)
+  local offered
+  local select = vim.ui.select
+  vim.ui.select = function(items, _, on_choice)
+    offered = items
+    on_choice(items[1])
+  end
+  vim.cmd("edit " .. careful .. "/a.md")
+  wait_for("the question", function()
+    return offered ~= nil
+  end)
+  vim.ui.select = select
+  assert(vim.deep_equal(offered, { "No", "Yes" }), vim.inspect(offered))
+  wait_for("the no", function()
+    return sent(careful, { type = "answer", id = 1, yes = false })
+  end)
+  brain.setup({})
+end)
+
+test("says so when brain vault dies: its exit code and last words, once", function()
+  local dying = made_folder("dying")
+  restart(dying)
+  vim.env.FAKE_BRAIN_DIES = "1"
+  vim.cmd("edit " .. dying .. "/a.md")
+  wait_for("the death told", function()
+    return told("exit code 3")
+  end)
+  assert(told("error: the folder could not be read"), vim.inspect(notices))
+  -- The last of what it wrote, not all of it.
+  assert(not told("noise 1\n"), "all it wrote was told")
+  assert(told_times("exit code 3") == 1, vim.inspect(notices))
+  assert(brain.state() == "failed", brain.state())
+  assert(brain.status() == "Brain: stopped, see :messages", brain.status())
+  vim.env.FAKE_BRAIN_DIES = nil
+  brain.setup({})
+end)
+
+test("combines a failed job's message, exit code and stderr in one error", function()
+  local failed = made_folder("failed")
+  restart(failed)
+  vim.env.FAKE_BRAIN_DONE_ERROR = "1"
+  vim.cmd("edit " .. failed .. "/a.md")
+  wait_for("failure", function()
+    return told("Could not open the folder.")
+  end)
+  vim.env.FAKE_BRAIN_DONE_ERROR = nil
+  assert(#notices == 1, vim.inspect(notices))
+  assert(levels[notices[1]] == vim.log.levels.ERROR, vim.inspect(notices))
+  assert(told("exit code 1") and told("read error"), vim.inspect(notices))
+  brain.setup({})
+end)
+
+test("stops starting a brain vault that keeps dying, and says how to start it again", function()
+  local dying = made_folder("dying-again")
+  restart(dying)
+  vim.env.FAKE_BRAIN_DIES = "1"
+  for count, name in ipairs({ "a.md", "b.md", "c.md" }) do
+    vim.cmd("edit " .. dying .. "/" .. name)
+    wait_for("death " .. count, function()
+      return told_times("exit code 3") == count
+    end)
+  end
+  assert(told(":Brain start tries again"), vim.inspect(notices))
+  assert(told_times(":Brain start tries again") == 1, vim.inspect(notices))
+  -- Not started on its own any more.
+  vim.cmd("edit " .. dying .. "/d.md")
+  vim.wait(500)
+  assert(starts(dying) == 3, "started " .. starts(dying) .. " times")
+  -- By hand it is, and a start that works is started on its own again.
+  vim.env.FAKE_BRAIN_DIES = nil
+  vim.cmd("Brain start")
+  wait_for("in step", function()
+    return brain.state() == "in-step"
+  end)
+  assert(starts(dying) == 4, "started " .. starts(dying) .. " times")
+  brain.stop()
+  vim.cmd("edit " .. dying .. "/e.md")
+  wait_for("started on its own", function()
+    return starts(dying) == 5
+  end)
+  brain.setup({})
+end)
+
+test("does not start a brain command that is too old, and says which it needs", function()
+  local olden = made_folder("olden")
+  restart(olden)
+  vim.env.FAKE_BRAIN_VERSION = "0.2.0-alpha.700"
+  vim.cmd("edit " .. olden .. "/a.md")
+  wait_for("told it is too old", function()
+    return told("0.2.0-alpha.700")
+  end)
+  assert(told(version.min_brain_cli .. " or later"), vim.inspect(notices))
+  assert(told("bun add -g @rizom/brain"), vim.inspect(notices))
+  assert(brain.state() == "failed", brain.state())
+  -- Told once: another file opened does not ask or tell again.
+  vim.cmd("edit " .. olden .. "/b.md")
+  vim.wait(500)
+  assert(told_times("0.2.0-alpha.700") == 1, vim.inspect(notices))
+  assert(starts(olden) == 0, "brain vault was started")
+  -- Updated meanwhile: by hand it starts.
+  vim.env.FAKE_BRAIN_VERSION = nil
+  vim.cmd("Brain start")
+  wait_for("started", function()
+    return starts(olden) == 1
+  end)
+  brain.setup({})
+end)
+
+test("says why when the brain command cannot tell its version", function()
+  local broken = made_folder("broken")
+  restart(broken)
+  vim.env.FAKE_BRAIN_VERSION_FAILS = "1"
+  vim.cmd("edit " .. broken .. "/a.md")
+  wait_for("told", function()
+    return told("error: brain needs Bun 1.3.3 or later")
+  end)
+  vim.env.FAKE_BRAIN_VERSION_FAILS = nil
+  assert(told("exit code 1"), vim.inspect(notices))
+  assert(starts(broken) == 0, "brain vault was started")
+  assert(brain.state() == "failed", brain.state())
+  brain.setup({})
+end)
+
+test("says how to install the brain command when there is none", function()
+  local none = made_folder("none")
+  brain.setup({})
+  vim.cmd("silent! %bwipeout!")
+  notices = {}
+  brain.setup({ vaults = { { folder = none } }, cmd = { "/nowhere/brain" } })
+  vim.cmd("edit " .. none .. "/a.md")
+  wait_for("told", function()
+    return told("/nowhere/brain")
+  end)
+  assert(told("bun add -g @rizom/brain"), vim.inspect(notices))
+  assert(brain.state() == "failed", brain.state())
+  brain.setup({})
+end)
+
+test("does not accept an unreadable version as a compatible command", function()
+  local unknown = made_folder("unknown")
+  restart(unknown)
+  vim.env.FAKE_BRAIN_VERSION = "not-a-version"
+  vim.cmd("edit " .. unknown .. "/a.md")
+  wait_for("the version check", function()
+    return brain.state() == "failed" or starts(unknown) > 0
+  end)
+  vim.env.FAKE_BRAIN_VERSION = nil
+  assert(starts(unknown) == 0, "brain vault was started")
+  assert(told("--version") and told(version.min_brain_cli), vim.inspect(notices))
+  brain.setup({})
+end)
+
+test("checks the command once per folder, since a project can pin its own brain", function()
+  local first = made_folder("first")
+  local second = made_folder("second")
+  local log = vim.fn.tempname()
+  vim.env.FAKE_BRAIN_VERSION_LOG = log
+  restart({ { folder = first }, { folder = second } })
+  vim.cmd("edit " .. first .. "/a.md")
+  wait_for("the first in step", function()
+    return brain.state() == "in-step"
+  end)
+  brain.stop()
+  brain.start()
+  wait_for("first restarted", function()
+    return starts(first) == 2
+  end)
+  assert(#vim.fn.readfile(log) == 1, vim.inspect(vim.fn.readfile(log)))
+  vim.env.FAKE_BRAIN_VERSION = "0.1.0"
+  vim.cmd("edit " .. second .. "/a.md")
+  wait_for("second checked", function()
+    return brain.state() == "failed" or starts(second) > 0
+  end)
+  vim.env.FAKE_BRAIN_VERSION_LOG = nil
+  vim.env.FAKE_BRAIN_VERSION = nil
+  assert(starts(second) == 0, "ran a project-pinned old brain")
+  assert(#vim.fn.readfile(log) == 2, vim.inspect(vim.fn.readfile(log)))
   brain.setup({})
 end)
 

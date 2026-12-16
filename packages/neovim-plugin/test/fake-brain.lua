@@ -2,6 +2,24 @@
 -- and asks the first sync, "downloads" tea.md on a yes, and keeps every
 -- line it is sent in .rizom-brain/received for the tests to read.
 
+-- Asked its version, as `brain --version` is: a recent one, unless the test
+-- set another, or set it to fail as under a Bun that is too old. Each ask is
+-- kept in the file the test named.
+if arg[1] == "--version" then
+  local log = os.getenv("FAKE_BRAIN_VERSION_LOG")
+  if log then
+    local asks = assert(io.open(log, "a"))
+    asks:write("asked\n")
+    asks:close()
+  end
+  if os.getenv("FAKE_BRAIN_VERSION_FAILS") then
+    io.stderr:write("error: brain needs Bun 1.3.3 or later\n")
+    os.exit(1)
+  end
+  io.stdout:write("brain v" .. (os.getenv("FAKE_BRAIN_VERSION") or "0.2.0-alpha.99999") .. "\n")
+  os.exit(0)
+end
+
 local folder = arg[2]
 
 local function send(event)
@@ -18,6 +36,20 @@ end
 
 -- Where it was started, for the tests to read.
 keep(vim.json.encode({ type = "started", cwd = vim.uv.cwd() }))
+
+-- Set to die: it ends before it says anything, as brain vault does when it
+-- throws at its start, with much written as errors and the reason last.
+if os.getenv("FAKE_BRAIN_DIES") then
+  io.stderr:write("noise 1\n" .. string.rep("noise\n", 800))
+  io.stderr:write("error: the folder could not be read\n")
+  os.exit(3)
+end
+
+if os.getenv("FAKE_BRAIN_DONE_ERROR") then
+  send({ type = "done", exitCode = 1, message = "Could not open the folder." })
+  io.stderr:write("read error\n")
+  os.exit(1)
+end
 
 -- Asked to connect: says where to confirm, as brain vault does, and then
 -- nothing more while it waits, as brain vault waits for the browser.
