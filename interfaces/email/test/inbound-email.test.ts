@@ -10,6 +10,7 @@ import {
 import { createPluginHarness } from "@brains/plugins/test";
 import { createEmailPlugin } from "./email-plugin";
 import { createMockLogger, waitUntil } from "@brains/test-utils";
+import { deferred } from "@brains/utils/deferred";
 
 import {
   createInboundEmailSourceRef,
@@ -1176,6 +1177,49 @@ describe("inbound email ownership and health", () => {
     expect(String(failure)).toContain("email:inbound");
     expect(String(failure)).toContain("email-workflows");
     expect(clients).toBe(0);
+  });
+
+  it("retries from the first unacknowledged UID even when IDLE never reports new mail", async () => {
+    const messages = await Promise.all([
+      fixtureMessage(1, "plain.eml"),
+      fixtureMessage(2, "html.eml"),
+    ]);
+    const requested: number[] = [];
+    // This client's IDLE ignores the retry wake and only ends on shutdown.
+    const mailbox = createFakeClient(messages, requested);
+    const timer = deferred<void>();
+    const delays: number[] = [];
+    const harness = createPluginHarness();
+    await harness.installPlugin(
+      createEmailPlugin(
+        { imap: imapConfig },
+        {
+          imapClientFactory: () => mailbox,
+          inboundSleep: (ms) => {
+            delays.push(ms);
+            return timer.promise;
+          },
+        },
+      ),
+    );
+    let calls = 0;
+    acknowledgingOwner(harness, () => ++calls !== 2);
+    const registry = harness.getMockShell().getDaemonRegistry();
+    await registry.startPlugin("email");
+    try {
+      await waitUntil(() => delays.length > 0, "the held UID retry timer");
+      expect(requested).toEqual([1]);
+      timer.resolve();
+      await waitUntil(
+        async () =>
+          calls === 3 && !(await registry.checkHealth("email:email"))?.details,
+        "the held UID to be acknowledged",
+      );
+      expect(requested).toEqual([1, 2]);
+      expect(delays).toEqual([5_000]);
+    } finally {
+      await registry.stopPlugin("email");
+    }
   });
 
   it("reports how long intake has been held, and turns unhealthy past the threshold", async () => {
