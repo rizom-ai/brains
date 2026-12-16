@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { createTempDirSync } from "@brains/test-utils";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { z } from "@brains/utils/zod";
 import {
@@ -133,6 +133,51 @@ RUN test -n "$BRAIN_VERSION" \\
 
     expect(isStaleDeployMounts(previous, "brain")).toBe(true);
     expect(isStaleDeployMounts("service: custom\n", "brain")).toBe(false);
+  });
+
+  it("checks proxied standalone hostnames and fails on TLS or origin errors", () => {
+    const workflow = renderDeployWorkflow({
+      secretNames: [],
+      bootstrapSecrets: [],
+    });
+    const step = workflow
+      .split("- name: Verify origin TLS")[1]
+      ?.split("- name:")[0]
+      ?.split("run: |\n")[1];
+    if (!step) throw new Error("Missing origin check");
+    const cwd = createTempDirSync("origin-check-");
+    writeFileSync(
+      join(cwd, "curl"),
+      `#!/usr/bin/env bash
+[[ "$*" != *--resolve* && "$*" != *" -k "* ]] || exit 1
+echo "\${!#}" >> hosts
+if [[ "$*" == *health/live* ]]; then exit "$PRIMARY_EXIT"; fi
+echo "$ALIAS_CODE"
+`,
+      { mode: 0o700 },
+    );
+    const check = (code: string, primaryExit = "0"): number =>
+      Bun.spawnSync(["bash", "-e", "-c", step], {
+        cwd,
+        env: {
+          PATH: cwd + ":" + process.env["PATH"],
+          BRAIN_DOMAIN: "example.org",
+          WWW_DOMAIN: "www.example.org",
+          PREVIEW_DOMAIN: "preview.example.org",
+          ALIAS_CODE: code,
+          PRIMARY_EXIT: primaryExit,
+        },
+      }).exitCode;
+    expect(check("401")).toBe(0);
+    expect(readFileSync(join(cwd, "hosts"), "utf8").trim().split("\n")).toEqual(
+      [
+        "https://example.org/health/live",
+        "https://www.example.org/",
+        "https://preview.example.org/",
+      ],
+    );
+    expect(check("526")).not.toBe(0);
+    expect(check("200", "60")).not.toBe(0);
   });
 
   it("ships one canonical verified predeploy backup command", () => {

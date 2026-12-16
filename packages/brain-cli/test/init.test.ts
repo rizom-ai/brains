@@ -1205,7 +1205,9 @@ volumes:
       expect(workflow).toContain("Verify origin TLS");
       expect(workflow).toContain("Dump remote proxy diagnostics");
       expect(workflow).toContain("docker logs kamal-proxy --tail 200");
-      expect(workflow).toContain("curl -I -k --max-time 20 --resolve");
+      expect(workflow).not.toContain("--resolve");
+      expect(workflow).toContain('"https://$BRAIN_DOMAIN/health/live"');
+      expect(workflow).toContain('check "https://$PREVIEW_DOMAIN/"');
 
       const script = readFileSync(
         join(testDir, "scripts", "extract-brain-config.rb"),

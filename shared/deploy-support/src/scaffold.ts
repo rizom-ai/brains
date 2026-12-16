@@ -479,15 +479,22 @@ ${predeployBackupSkipCondition}
           SSH_USER="$(ruby -e 'require "yaml"; config = YAML.load_file("config/deploy.yml") || {}; puts(config.dig("ssh", "user") || "root")')" \\
             bun deploy/scripts/install-health-watchdog.ts
 
-      - name: Verify origin TLS
-        env:
-          SERVER_IP: \${{ steps.provision.outputs.server_ip }}
+      - name: Verify origin TLS through Cloudflare
+        # The origin firewall permits web traffic only from Cloudflare. Check
+        # the public route with TLS verification on, including optional aliases.
         run: |
-          curl -I -k --max-time 20 --resolve "$BRAIN_DOMAIN:443:$SERVER_IP" "https://$BRAIN_DOMAIN"
+          check() {
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$1")
+            case "$code" in
+              2??|3??|4??) return 0 ;;
+              *) echo "Origin check failed for $1 (HTTP $code)" >&2; exit 1 ;;
+            esac
+          }
+          curl -fsS -o /dev/null --max-time 20 "https://$BRAIN_DOMAIN/health/live"
           if [ -n "\${WWW_DOMAIN:-}" ]; then
-            curl -I -k --max-time 20 --resolve "$WWW_DOMAIN:443:$SERVER_IP" "https://$WWW_DOMAIN"
+            check "https://$WWW_DOMAIN/"
           fi
-          curl -I -k --max-time 20 --resolve "$PREVIEW_DOMAIN:443:$SERVER_IP" "https://$PREVIEW_DOMAIN"
+          check "https://$PREVIEW_DOMAIN/"
 
       - name: Dump remote proxy diagnostics
         if: failure() && steps.provision.outcome == 'success'
