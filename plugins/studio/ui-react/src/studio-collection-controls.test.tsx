@@ -156,6 +156,55 @@ it("offers one way back out of a filtered collection", async () => {
   expect(clear?.textContent).toBe("Clear");
 });
 
+it("keeps density and paging outside the phone filters, including a single match", async () => {
+  const actions: string[] = [];
+  const render = async (total: number): Promise<void> =>
+    act(async () =>
+      root.render(
+        <StudioCollectionControls
+          collectionLabel="Field notes"
+          phonePage={{
+            label: "Field notes pagination",
+            total,
+            count: Math.min(25, total),
+            offset: 0,
+            loading: false,
+            hasNext: total > 25,
+            onPrevious: () => actions.push("previous"),
+            onNext: () => actions.push("next"),
+          }}
+          query={studioCollectionQuerySchema.parse({ q: "note" })}
+          fields={[]}
+          total={total}
+          density="comfortable"
+          onDensityChange={(density) => actions.push(density)}
+          onChange={(query) => actions.push(query.q)}
+        />,
+      ),
+    );
+  await render(54);
+  const button = (name: string): HTMLButtonElement => {
+    const control = document.querySelector<HTMLButtonElement>(
+      `button[aria-label="${name}"]`,
+    );
+    if (!control) throw Error(`Missing ${name}`);
+    return control;
+  };
+  expect(document.querySelector("input")?.placeholder).toBe(
+    "Search field notes",
+  );
+  expect(document.querySelector("nav")?.textContent).toContain("1–25 of 54");
+  expect(button("Previous").disabled).toBe(true);
+  await act(async () => button("Next").click());
+  await render(1);
+  expect(document.querySelector("nav")).toBeNull();
+  expect(document.body.textContent).toContain("1 match");
+  expect(button("Compact rows").closest("details")).toBeNull();
+  await act(async () => button("Compact rows").click());
+  await act(async () => button("Clear search and filters").click());
+  expect(actions).toEqual(["next", "compact", ""]);
+});
+
 it("offers compact rows where rows have more than a title to show", async () => {
   const chosen: Array<"comfortable" | "compact"> = [];
   const render = async (density?: "comfortable" | "compact"): Promise<void> =>

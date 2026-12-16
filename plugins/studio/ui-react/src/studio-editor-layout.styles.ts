@@ -8,6 +8,9 @@ type LayoutStyle =
   | "fields"
   | "manuscript"
   | "pipeline"
+  | "dock"
+  | "dockNotice"
+  | "unsaved"
   | "desktopOnly"
   | "phoneOnly"
   | "colophonHidden"
@@ -171,9 +174,34 @@ export const editorLayoutStyles: Record<LayoutStyle, stylex.StyleXStyles> =
         ":is([data-climate=instrument] *)": "var(--console-card-soft)",
       },
     },
+    dock: {
+      minWidth: 0,
+      "@media (max-width: 640px)": { display: "flex", gap: 2 },
+    },
+    dockNotice: {
+      flexBasis: "100%",
+      minWidth: 0,
+      maxHeight: { default: "35dvh", "@media (max-height: 520px)": "24dvh" },
+      overflowY: "auto",
+      display: { default: "block", ":empty": "none" },
+    },
+    unsaved: {
+      display: "inline-flex",
+      alignItems: "center",
+      gap: 6,
+      "::before": {
+        content: '""',
+        width: 7,
+        height: 7,
+        borderRadius: "50%",
+        backgroundColor: "var(--console-accent)",
+      },
+    },
     detailsToggle: {
       display: { default: "none", "@media (max-width: 640px)": "inline-flex" },
       minHeight: 44,
+      paddingInline: { default: 11, "@media (max-width: 380px)": 7 },
+      fontSize: { default: 15, "@media (max-width: 380px)": 14 },
     },
     saveState: {
       display: "flex",

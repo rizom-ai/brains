@@ -3,9 +3,27 @@ import type { ReactElement } from "react";
 
 // A common 22px drawing box. The two isolated strokes of the chevron
 // need a little more weight than the enclosed conversation bubble.
-type PhoneIcon = "back" | "search" | "create" | "chat" | "more" | "saved";
+type PhoneIcon =
+  | "back"
+  | "next"
+  | "filters"
+  | "compact"
+  | "search"
+  | "create"
+  | "chat"
+  | "more"
+  | "saved";
 const glyphs: Record<PhoneIcon, ReactElement> = {
   back: <path d="M14.5 3.5 7 11l7.5 7.5" strokeWidth="2.25" />,
+  next: <path d="m7.5 3.5 7.5 7.5-7.5 7.5" strokeWidth="2.25" />,
+  filters: (
+    <>
+      <path d="M2.5 6.25H6m5.5 0h8m-17 9.5H11m5.5 0h3" />
+      <circle cx="8.75" cy="6.25" r="2.5" />
+      <circle cx="13.75" cy="15.75" r="2.5" />
+    </>
+  ),
+  compact: <path d="M3 5h16M3 9h10M3 13h16M3 17h10" />,
   search: (
     <>
       <circle cx="9.5" cy="9.5" r="7.25" />
@@ -29,8 +47,13 @@ const glyphs: Record<PhoneIcon, ReactElement> = {
   saved: <path d="m3.5 11.5 4.7 4.7L18.5 6" strokeWidth="2.4" />,
 };
 
-export function StudioPhoneIcon({ name }: { name: PhoneIcon }): ReactElement {
-  const size = name === "saved" ? 18 : 22;
+export function StudioPhoneIcon({
+  name,
+  size = name === "saved" ? 18 : 22,
+}: {
+  name: PhoneIcon;
+  size?: number;
+}): ReactElement {
   return (
     <svg
       aria-hidden="true"

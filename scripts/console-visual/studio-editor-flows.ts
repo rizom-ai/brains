@@ -95,6 +95,28 @@ export async function exerciseStudioEditor({
   climate,
 }: VisualCase): Promise<void> {
   if (viewport.width > 900) await verifyEditorFocus(page);
+  if (viewport.width <= 640) {
+    await evaluatePage(page, () => {
+      const dock = document.querySelector("[data-studio-save-bar]");
+      const pane = document
+        .querySelector(".cm-scroller")
+        ?.getBoundingClientRect();
+      if (
+        !dock?.querySelector("[data-markdown-toggle]") ||
+        !dock.textContent.includes("words")
+      )
+        throw Error("Phone editor must keep the count and Markdown together");
+      if (
+        dock.querySelector("[data-studio-save-state]") ||
+        !pane ||
+        pane.top > 57 ||
+        pane.bottom < dock.getBoundingClientRect().top - 1
+      )
+        throw Error(
+          "The saved writing must use the space between both phone bars",
+        );
+    });
+  }
   // An entry opens on the writing, drawn as it reads.
   await verifyLivePreview(
     page,
@@ -246,6 +268,20 @@ async function verifyWritingTools(
   });
   await waitForText(page, "Heading");
   await waitForSelector(page, ".cm-tooltip-autocomplete");
+  await evaluatePage(page, () => {
+    if (innerWidth > 640) return;
+    const bar = document.querySelector("[data-format-bar]");
+    if (
+      !bar?.querySelector('[aria-label="Show Markdown"]') ||
+      bar.scrollWidth > bar.clientWidth + 1
+    )
+      throw Error("Phone formatting tools must fit alongside the mode switch");
+    for (const button of bar.querySelectorAll("button")) {
+      const { width, height } = button.getBoundingClientRect();
+      if (width && (width < 44 || height < 44))
+        throw Error("Phone formatting controls need 44px targets");
+    }
+  });
   await waitForVisualStability(page);
   await recordVisualCapture(
     `studio-editor-slash-${capture}.png`,

@@ -68,14 +68,43 @@ export async function exerciseStudioLibrary({
   viewport,
   climate,
 }: VisualCase): Promise<void> {
+  const turnPage = (label: "Next" | "Previous"): Promise<void> =>
+    viewport.width <= 640
+      ? clickSelector(page, `.listing-pagination button[aria-label="${label}"]`)
+      : clickText(page, ".listing-pagination button", label);
   await waitForText(page, "1–25 of 54");
-  await clickText(page, ".listing-pagination button", "Next");
+  if (viewport.width <= 640)
+    await evaluatePage(page, () => {
+      const records = Array.from(
+        document.querySelectorAll("[data-studio-record]"),
+      );
+      const bottom =
+        document.querySelector("[data-studio-tab-bar]")?.getBoundingClientRect()
+          .top ?? innerHeight;
+      if (!records[0] || records[0].getBoundingClientRect().top > 170)
+        throw Error("Phone library controls crowded out the first entry");
+      if (
+        innerWidth === 390 &&
+        innerHeight === 844 &&
+        records.filter((row) => row.getBoundingClientRect().bottom <= bottom)
+          .length < 8
+      )
+        throw Error("The phone library must fit eight complete sample entries");
+      for (const el of document.querySelectorAll(
+        ".studio-collection-controls :is(input, summary, button)",
+      )) {
+        const rect = el.getBoundingClientRect();
+        if (rect.width < 44 || rect.height < 44)
+          throw Error("Phone listing controls need 44px targets");
+      }
+    });
+  await turnPage("Next");
   await waitForText(page, "26–50 of 54");
   await waitForText(page, "Archive note 22");
-  await clickText(page, ".listing-pagination button", "Previous");
+  await turnPage("Previous");
   await waitForText(page, "A console that travels well");
   await waitForText(page, "1–25 of 54");
-  await clickText(page, ".listing-pagination button", "Next");
+  await turnPage("Next");
   await fillLabel(page, "Search title or content", "Archive note 22");
   // One page of results has no pager; the filter bar states the match.
   await waitForText(page, "1 match");
@@ -83,11 +112,7 @@ export async function exerciseStudioLibrary({
     if (new URLSearchParams(location.search).has("offset"))
       throw new Error("Searching must reset collection offset");
   });
-  await clickText(
-    page,
-    ".studio-collection-controls summary",
-    "Filter and sort",
-  );
+  await clickText(page, ".studio-collection-controls summary", "Filter");
   await verifyCollectionFiltersFit(page);
   await settleVisualCapture(page);
   const filtersName = `studio-library-filters-${viewport.width}x${viewport.height}-${climate}`;

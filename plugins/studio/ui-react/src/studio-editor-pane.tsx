@@ -12,11 +12,13 @@ import {
   type ReactElement,
 } from "react";
 import { usePublishPhoneBar } from "./phone-bar";
+import { usePhoneLayout } from "./use-phone-layout";
 import { StudioPhoneIcon } from "./studio-phone-icon";
 import { STUDIO_ACCOUNT_WORKSPACE_ID } from "../../src/account-workspace";
 import type { StudioAppViewProps } from "./app-view-props";
 import {
   BodyEditor,
+  BodyTools,
   MARKDOWN_TOGGLE_LABEL,
   type BodyMode,
 } from "./body-editor";
@@ -132,6 +134,7 @@ export function StudioEditorPane(
     if (!hidden && asking) props.ask?.setOpen(false);
     setInspectorPutAway(hidden);
   };
+  const docked = usePhoneLayout() && entitySchema.hasBody;
   const rawNote = entitySchema.format === "raw";
   const header = useMemo(
     () => (rawNote ? noteHeader(body) : ""),
@@ -264,7 +267,11 @@ export function StudioEditorPane(
       ) : saveState.kind === "error" || saveState.kind === "conflict" ? (
         "Not saved"
       ) : hasUnsavedChanges ? (
-        "Unsaved changes"
+        docked ? (
+          <span {...stylex.props(layout.unsaved)}>Unsaved</span>
+        ) : (
+          "Unsaved changes"
+        )
       ) : (
         <>
           <span {...stylex.props(headStyles.phoneOnly)}>
@@ -453,6 +460,27 @@ export function StudioEditorPane(
     event.preventDefault();
     if (!saveBlocked) formRef.current?.requestSubmit();
   }
+  const recovery = props.draftRecovery;
+  const draftOffer = recovery?.offer && (
+    <div data-studio-draft-offer="">
+      <StudioStatus className={editorClass("", !docked && headStyles.inset)}>
+        Unsaved changes from{" "}
+        <time dateTime={new Date(recovery.offer.savedAt).toISOString()}>
+          {new Date(recovery.offer.savedAt).toLocaleString(undefined, {
+            dateStyle: "medium",
+            timeStyle: "short",
+          })}
+        </time>{" "}
+        were kept in this browser.{" "}
+        <Button type="button" variant="outline" onClick={recovery.restore}>
+          Restore
+        </Button>{" "}
+        <Button type="button" variant="ghost" onClick={recovery.discard}>
+          Discard
+        </Button>
+      </StudioStatus>
+    </div>
+  );
   return (
     <form
       role="main"
@@ -523,38 +551,7 @@ export function StudioEditorPane(
             ) : undefined
           }
         />
-        {props.draftRecovery?.offer && (
-          <div data-studio-draft-offer="">
-            <StudioStatus className={editorClass("", headStyles.inset)}>
-              Unsaved changes from{" "}
-              <time
-                dateTime={new Date(
-                  props.draftRecovery.offer.savedAt,
-                ).toISOString()}
-              >
-                {new Date(props.draftRecovery.offer.savedAt).toLocaleString(
-                  undefined,
-                  { dateStyle: "medium", timeStyle: "short" },
-                )}
-              </time>{" "}
-              were kept in this browser.{" "}
-              <Button
-                type="button"
-                variant="outline"
-                onClick={props.draftRecovery.restore}
-              >
-                Restore
-              </Button>{" "}
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={props.draftRecovery.discard}
-              >
-                Discard
-              </Button>
-            </StudioStatus>
-          </div>
-        )}
+        {!docked && draftOffer}
         <StudioCreationLayout active={namedCreate}>
           {mode.kind === "create" && namedCreate && (
             <div
@@ -699,6 +696,7 @@ export function StudioEditorPane(
                   </header>
                 )}
                 <BodyEditor
+                  docked={docked}
                   value={body}
                   mode={bodyMode}
                   onChange={(nextBody) =>
@@ -726,7 +724,21 @@ export function StudioEditorPane(
             )}
           </StudioEditorContent>
         </StudioCreationLayout>
-        <StudioEditorSaveBar {...props} />
+        <StudioEditorSaveBar
+          {...props}
+          autosaving={autosaving}
+          draftOffer={docked && draftOffer}
+        >
+          {docked && (
+            <BodyTools
+              docked
+              value={body}
+              noteHeader={rawNote ? header : undefined}
+              mode={bodyMode}
+              onModeChange={changeBodyMode}
+            />
+          )}
+        </StudioEditorSaveBar>
         <StudioShortcuts />
       </FieldIssueSource>
     </form>

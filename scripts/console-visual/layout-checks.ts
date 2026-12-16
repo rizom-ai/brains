@@ -670,8 +670,7 @@ async function checkStudioEditorLayout(
     if ((await elementDisplay(page, "[data-markdown-toggle]")) === "none")
       throw new Error("The Markdown toggle must remain available on phones");
   } else {
-    // The Markdown toggle is at the body's head at every width; on a phone
-    // the bottom bar pulls Details up over the writing.
+    // On phones Markdown moves beside Details in the bottom bar.
     const modes = await elementDisplay(page, "[data-markdown-toggle]");
     const details = await elementDisplay(page, ".studio-details-toggle");
     if (

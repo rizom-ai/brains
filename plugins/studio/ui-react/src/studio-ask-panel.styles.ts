@@ -30,7 +30,15 @@ export const askStyles: Record<
   },
   toggleBar: {
     display: { default: "none", "@media (max-width: 640px)": "inline-flex" },
-    marginInlineStart: "auto",
+    marginInlineStart: {
+      default: "auto",
+      ":is([data-studio-save-bar]:has([data-markdown-toggle]) > *)": 0,
+    },
+    minHeight: 44,
+    minWidth: 44,
+    paddingInline: { default: 11, "@media (max-width: 380px)": 7 },
+    fontSize: { default: 15, "@media (max-width: 380px)": 14 },
+    color: "var(--console-accent-text)",
   },
   row: { display: "flex", minWidth: 0, minHeight: 0, height: "100%" },
   grow: { display: "grid", flexGrow: 1, minWidth: 0, minHeight: 0 },

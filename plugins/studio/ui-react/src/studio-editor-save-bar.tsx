@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
 import { StudioAskToggle } from "./studio-ask-toggle";
 import { Button } from "@brains/app-ui-react";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import type { StudioAppViewProps } from "./app-view-props";
 import { createEditorDocument } from "./editor-document";
 import { editorSaveLabel, SaveStateNotice } from "./editor-status";
@@ -20,7 +20,12 @@ import { StudioStatus } from "./studio-status";
 
 /** The editor's footer: one line on where the save stands and why. */
 export function StudioEditorSaveBar(
-  props: StudioAppViewProps & { model: StudioAppModel },
+  props: StudioAppViewProps & {
+    model: StudioAppModel;
+    autosaving: boolean;
+    draftOffer: ReactNode;
+    children: ReactNode;
+  },
 ): ReactElement {
   const { editor, syncStatus, hasUnsavedChanges, dispatchEditor } = props;
   const { mode, draft, body, save: saveState } = editor;
@@ -38,52 +43,72 @@ export function StudioEditorSaveBar(
       ? editorSaveBlockReason(editor, props.model, hasUnsavedChanges)
       : undefined;
 
+  const docked = Boolean(props.children);
+  // The autosave status is already announced in the phone header. Keep
+  // refusals, manual saves, conflicts and recovery actions in the footer.
+  const inHeader =
+    docked &&
+    props.autosaving &&
+    !saveBlockReason &&
+    !site &&
+    saveState.kind !== "conflict" &&
+    saveState.kind !== "error";
   return (
     <footer
-      className={editorClass("", editorStyles.pipeline, layout.pipeline)}
+      className={editorClass(
+        "",
+        editorStyles.pipeline,
+        layout.pipeline,
+        docked && layout.dock,
+      )}
       data-studio-save-bar=""
     >
-      <div>
-        <span
-          data-studio-save-state=""
-          className={editorClass("", layout.saveState)}
-        >
+      <div className={editorClass("", docked && layout.dockNotice)}>
+        {/* Share a bounded scroll area so a recovery offer and a refusal
+            together cannot use up the writing pane in landscape. */}
+        {props.draftOffer}
+        {!inHeader && (
           <span
-            role="status"
-            aria-live="polite"
-            title="Saved means stored in this brain. File export and Git synchronization are separate."
+            data-studio-save-state=""
+            className={editorClass("", layout.saveState)}
           >
-            {!canEdit && presentation !== "split"
-              ? "Read-only"
-              : editorSaveLabel(
-                  saveState,
-                  hasUnsavedChanges,
-                  mode.kind !== "create"
-                    ? "edit"
-                    : entitySchema.isSingleton
-                      ? "first-save"
-                      : "create",
-                )}
+            <span
+              role="status"
+              aria-live="polite"
+              title="Saved means stored in this brain. File export and Git synchronization are separate."
+            >
+              {!canEdit && presentation !== "split"
+                ? "Read-only"
+                : editorSaveLabel(
+                    saveState,
+                    hasUnsavedChanges,
+                    mode.kind !== "create"
+                      ? "edit"
+                      : entitySchema.isSingleton
+                        ? "first-save"
+                        : "create",
+                  )}
+            </span>
+            {site && !hasUnsavedChanges && (
+              <>
+                <span>
+                  Published in this Brain. The website updates separately.
+                </span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => props.selectWorkspace(site.id)}
+                >
+                  Open Site
+                </Button>
+              </>
+            )}
+            {saveBlockReason && (
+              <span id={STUDIO_SAVE_REASON_ID}>{saveBlockReason}</span>
+            )}
           </span>
-          {site && !hasUnsavedChanges && (
-            <>
-              <span>
-                Published in this Brain. The website updates separately.
-              </span>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => props.selectWorkspace(site.id)}
-              >
-                Open Site
-              </Button>
-            </>
-          )}
-          {saveBlockReason && (
-            <span id={STUDIO_SAVE_REASON_ID}>{saveBlockReason}</span>
-          )}
-        </span>
+        )}
         {props.readError && (
           <StudioStatus tone="error">
             Your draft is unchanged. {props.readError}
@@ -97,7 +122,7 @@ export function StudioEditorSaveBar(
           // notice stays for conflicts, errors, and no-op saves
           // (which the strip cannot distinguish from a real write).
           state={
-            syncStatus?.directorySync &&
+            (syncStatus?.directorySync || inHeader) &&
             saveState.kind === "saved" &&
             !saveState.noop
               ? { kind: "idle" }
@@ -125,6 +150,7 @@ export function StudioEditorSaveBar(
           }
         />
       </div>
+      {props.children}
       {presentation === "split" && (
         // On a phone, Details is pulled up over the writing from here.
         <Button
