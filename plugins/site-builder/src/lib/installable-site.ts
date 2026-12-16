@@ -17,7 +17,7 @@ import {
  * asks the network first, so a reader online always gets the current page;
  * a versioned file (`?v=`) and another site's font or stylesheet come from
  * the copy first. Its scope is the whole site; the paths differ from the
- * operator console's (docs/plans/operator-console-pwa.md).
+ * operator console's.
  */
 
 export const INSTALLABLE_MANIFEST_PATH = "/site.webmanifest";

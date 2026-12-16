@@ -99,6 +99,7 @@ describe("ServerManager (in-process)", () => {
         latestClaimAgeMs: null,
         oldestProcessingAgeMs: null,
         staleLeaseCount: 0,
+        unclaimablePending: 0,
         workerSessions: {
           total: 1,
           active: 1,

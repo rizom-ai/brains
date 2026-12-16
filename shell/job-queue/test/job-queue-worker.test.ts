@@ -572,6 +572,7 @@ describe("JobQueueWorker", () => {
         workerSlotId: "stable-slot",
         workerSessionId: startCall[1],
         leaseDurationMs: 5_000,
+        executingJobIds: [],
         onTerminalReclaim: expect.any(Function),
       });
 
@@ -706,6 +707,93 @@ describe("JobQueueWorker", () => {
         release();
       }
       await worker.stop();
+    });
+
+    // A suspended laptop or paused VM: the wall clock jumps past the lease
+    // while the handler is still in flight and no heartbeat has fired yet.
+    it("does not reclaim its own running job when the process stalls past the lease", async () => {
+      const database = await createTestJobQueueDatabase();
+      const service = JobQueueService.createFresh(
+        database.config,
+        createSilentLogger(),
+      );
+      const handler = createMockHandler();
+      const releases: Array<() => void> = [];
+      handler.process.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            releases.push((): void => resolve({ success: true }));
+          }),
+      );
+      service.registerHandler("shell:embedding", handler);
+      const onUnhealthy = mock((_reason: string): void => undefined);
+      const realNow = Date.now.bind(Date);
+      const clock = { stalledMs: 0 };
+      const now = spyOn(Date, "now").mockImplementation(
+        () => realNow() + clock.stalledMs,
+      );
+      const leaseDurationMs = 30_000;
+      try {
+        const id = await service.enqueue({
+          type: "shell:embedding",
+          data: { id: "entity-123", content: "test" },
+          options: {
+            source: "test",
+            metadata: { operationType: "data_processing" },
+          },
+        });
+        worker = JobQueueWorker.createFresh(
+          service,
+          mockProgressMonitor,
+          createSilentLogger(),
+          {
+            // A free slot beside the running job, as any real worker has.
+            concurrency: 2,
+            pollInterval: 5,
+            workerSlotId: "stalled-slot",
+            workerHeartbeatIntervalMs: 10,
+            attemptHeartbeatIntervalMs: 250,
+            leaseDurationMs,
+            onUnhealthy,
+          },
+        );
+        await worker.start();
+        await waitUntil(
+          () => releases.length > 0,
+          "the worker to start the long job",
+        );
+        const claimed = await service.getStatus(id);
+
+        clock.stalledMs = leaseDurationMs + 1_000;
+        // The first heartbeat after the stall renews the lease it still holds.
+        await waitUntil(
+          async () =>
+            ((await service.getStatus(id))?.leaseExpiresAt ?? 0) > Date.now(),
+          "the stalled attempt to renew its own lease",
+        );
+
+        expect(handler.process).toHaveBeenCalledTimes(1);
+        expect(onUnhealthy).not.toHaveBeenCalled();
+        expect(await service.getStatus(id)).toMatchObject({
+          status: "processing",
+          attemptId: claimed?.attemptId,
+          retryCount: 0,
+        });
+
+        releases.forEach((release) => release());
+        await waitUntil(
+          async () => (await service.getStatus(id))?.status === "completed",
+          "the job to complete on its first attempt",
+        );
+        expect(handler.process).toHaveBeenCalledTimes(1);
+        expect(worker.getStats().isHealthy).toBe(true);
+      } finally {
+        releases.forEach((release) => release());
+        if (worker.isWorkerRunning()) await worker.stop();
+        now.mockRestore();
+        service.close();
+        await database.cleanup();
+      }
     });
   });
 

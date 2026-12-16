@@ -11,6 +11,7 @@ import {
   setCanonicalDefinition,
 } from "../src/lib/definition-registry";
 import { resetBootFn, setBootFn, type BootedBrain } from "../src/lib/boot";
+import { MIGRATION_PREFLIGHT_EXIT_CODE } from "../src/lib/migrate-child";
 import type {
   SignalProcess,
   SpawnedProcess,
@@ -260,6 +261,98 @@ describe("builtin process supervision", () => {
     expect(result.success).toBe(false);
     expect(result.message).toContain("migrations failed");
     expect(spawnImpl).toHaveBeenCalledTimes(1);
+  });
+
+  // The child printed which check stopped it; the closing line must not
+  // blame a migration that never ran.
+  it("does not call it a failed migration when the migrate child stopped on a check before migrating", async () => {
+    const migrateChild = fakeChild();
+    const spawnImpl = mock(() => migrateChild);
+
+    const resultPromise = start(
+      testDir,
+      { chat: false },
+      {
+        argv: ["start"],
+        entrypointPath: "/tmp/brain.js",
+        spawnImpl,
+        processImpl: fakeSignals(),
+      },
+    );
+    await Bun.sleep(0);
+    migrateChild.emit("close", MIGRATION_PREFLIGHT_EXIT_CODE, null);
+
+    const result = await resultPromise;
+    expect(result.success).toBe(false);
+    expect(result.message).not.toContain("migrations failed");
+    expect(result.message).toBe(
+      "Brain not started: a check that runs before migrating failed, as printed above. No migration ran.",
+    );
+    expect(spawnImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("exits the migrate child with the preflight status when a model key is missing", async () => {
+    delete process.env["OPENAI_API_KEY"];
+    const boot = mock(async (): Promise<void> => {});
+    setBootFn(boot);
+
+    const result = await start(
+      testDir,
+      { chat: false },
+      { argv: ["start", "--child=migrate"], entrypointPath: "/tmp/brain.js" },
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.message).toContain("The brain's models cannot run");
+    expect(result.exitCode).toBe(MIGRATION_PREFLIGHT_EXIT_CODE);
+    expect(boot).not.toHaveBeenCalled();
+  });
+
+  it("exits the migrate child with the preflight status when no model is configured", async () => {
+    const { model: _model, ...withoutModel } = definition;
+    setCanonicalDefinition(withoutModel);
+    const boot = mock(async (): Promise<void> => {});
+    setBootFn(boot);
+
+    const result = await start(
+      testDir,
+      { chat: false },
+      { argv: ["start", "--child=migrate"], entrypointPath: "/tmp/brain.js" },
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.message).toContain("No AI model configured");
+    expect(result.exitCode).toBe(MIGRATION_PREFLIGHT_EXIT_CODE);
+    expect(boot).not.toHaveBeenCalled();
+  });
+
+  it("exits the migrate child with an ordinary failure when a migration fails", async () => {
+    setBootFn(async (): Promise<void> => {
+      throw new Error("SQLITE_ERROR: no such table: entities");
+    });
+
+    const result = await start(
+      testDir,
+      { chat: false },
+      { argv: ["start", "--child=migrate"], entrypointPath: "/tmp/brain.js" },
+    );
+
+    expect(result.success).toBe(false);
+    expect(result.message).toContain("SQLITE_ERROR: no such table: entities");
+    expect(result.exitCode).toBeUndefined();
+  });
+
+  it("fails as a command, naming the file and place, when brain.yaml is malformed", async () => {
+    writeFileSync(
+      join(testDir, "brain.yaml"),
+      "brain: brain\nbundles: [core\nname: broken\n",
+    );
+
+    const result = await start(testDir, { chat: false }, { argv: ["start"] });
+
+    expect(result.success).toBe(false);
+    expect(result.message).toContain(join(testDir, "brain.yaml"));
+    expect(result.message).toMatch(/\(\d+:\d+\)/);
   });
 
   it("starts nothing more when it is stopped while migrating", async () => {
