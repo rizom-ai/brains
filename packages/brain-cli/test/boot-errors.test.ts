@@ -1,11 +1,28 @@
 import { describe, it, expect } from "bun:test";
 import { formatBootError } from "../src/lib/boot-errors";
+import pkg from "../package.json" with { type: "json" };
 
 describe("formatBootError", () => {
   it("should classify database errors", () => {
     const msg = formatBootError(new Error("SQLITE_CANTOPEN: unable to open"));
     expect(msg).toContain("Database error");
     expect(msg).toContain("data directory");
+  });
+
+  // ./data holds the entities, conversations, runtime state and sign-in
+  // state: following the advice must never cost the user any of it.
+  it("keeps the error and gives only safe next steps for a database error", () => {
+    const msg = formatBootError(
+      new Error("SQLITE_ERROR: no such column: entities.visibility"),
+    );
+    expect(msg).toContain("SQLITE_ERROR: no such column: entities.visibility");
+    expect(msg).not.toMatch(/delet|remov|rm /i);
+    expect(msg).toContain("The data directory was left untouched.");
+    expect(msg).toContain("writable");
+    expect(msg).toContain("free space");
+    expect(msg).toContain("Make a copy of the data directory");
+    expect(msg).toContain(`report it at ${pkg.bugs}`);
+    expect(pkg.bugs).toStartWith("https://");
   });
 
   it("should classify port-in-use errors", () => {
