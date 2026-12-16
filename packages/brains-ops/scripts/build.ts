@@ -1,12 +1,10 @@
 #!/usr/bin/env bun
-import {
-  cpSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import {
+  findInternalDeclarationImports,
+  formatDeclarationLeakError,
+} from "@brains/build-tools";
 import { copyDeployScripts } from "@brains/deploy-support";
 
 const packageDir = join(import.meta.dir, "..");
@@ -65,10 +63,20 @@ const binPath = join(outdir, "brains-ops.js");
 const stripped = readFileSync(binPath, "utf8").replace(/^#!.*\n/, "");
 writeFileSync(binPath, `#!/usr/bin/env bun\n${stripped}`);
 
+// Declarations are bundled per public entry with the private workspace
+// packages they reach inlined: no @brains/* package exists on npm, so a
+// declaration importing one leaves a consumer's types unresolved.
 const dts = await Bun.spawn(
-  ["bunx", "tsc", "-p", join(packageDir, "tsconfig.dts.json")],
+  [
+    "bun",
+    "x",
+    "rolldown",
+    "-c",
+    join(import.meta.dir, "bundle-declarations.mjs"),
+  ],
   {
     cwd: packageDir,
+    env: { ...process.env, OUTPUT_DIR: outdir },
     stdout: "inherit",
     stderr: "inherit",
   },
@@ -79,10 +87,33 @@ if (dts !== 0) {
   process.exit(1);
 }
 
-cpSync(
-  join(packageDir, "src", "types", "deploy.d.ts"),
-  join(outdir, "deploy.d.ts"),
-);
+const leaks = [...new Bun.Glob("**/*.d.ts").scanSync(outdir)]
+  .sort()
+  .flatMap((file) => {
+    const declarationPath = join(outdir, file);
+    const leakedImports = findInternalDeclarationImports(
+      readFileSync(declarationPath, "utf8"),
+      { internalPrefixes: ["@brains/"] },
+    );
+    return leakedImports.length > 0
+      ? [
+          formatDeclarationLeakError(
+            declarationPath,
+            leakedImports,
+            [
+              "A public export reaches a private workspace package that the declaration",
+              "bundle did not inline (packages/brains-ops/scripts/bundle-declarations.mjs).",
+              "Inline it, or remove the public export path that exposes it.",
+            ].join("\n"),
+          ),
+        ]
+      : [];
+  });
+
+if (leaks.length > 0) {
+  console.error(leaks.join("\n\n"));
+  process.exit(1);
+}
 
 console.log("Built dist/brains-ops.js");
 console.log("Built dist/index.js");
