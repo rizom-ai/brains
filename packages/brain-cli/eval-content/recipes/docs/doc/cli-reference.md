@@ -254,7 +254,7 @@ brain chat
 
 ### `brain eval [args...]`
 
-Run AI evaluations. Arguments are passed through to the eval runner.
+Run the `eval` script of the current directory's `package.json`, passing the arguments through. The directory needs an eval config (`brain.eval.yaml`, `eval.yaml`, or `brain.eval.config.ts`) and its own `eval` script: the published package does not include an eval runner.
 
 ```bash
 brain eval
