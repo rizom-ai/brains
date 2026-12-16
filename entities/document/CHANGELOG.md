@@ -1,5 +1,16 @@
 # @brains/document-plugin
 
+## 0.2.0-alpha.1045
+
+### Patch Changes
+
+- Updated dependencies [[`575c93c`](https://github.com/rizom-ai/brains/commit/575c93c0aa8118142e689b20492df7762e285e78)]:
+  - @brains/media-renderer@0.2.0-alpha.1045
+  - @brains/sdk@0.2.0-alpha.1045
+  - @brains/contracts@0.2.0-alpha.1045
+  - @brains/document@0.2.0-alpha.1045
+  - @brains/utils@0.2.0-alpha.1045
+
 ## 0.2.0-alpha.1044
 
 ### Patch Changes
