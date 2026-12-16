@@ -2,7 +2,7 @@ import { existsSync } from "fs";
 import { join } from "path";
 import type { BootMode } from "@brains/core";
 import type { CommandResult } from "../lib/command-result";
-import { parseBrainYaml } from "../lib/brain-yaml";
+import { parseBrainYaml, type BrainYamlConfig } from "../lib/brain-yaml";
 import {
   hasCanonicalDefinition,
   loadDefinitionForBoot,
@@ -64,7 +64,16 @@ export async function start(
       message: `No brain.yaml found in ${cwd}. Run 'brain init <dir>' first.`,
     };
   }
-  const config = parseBrainYaml(cwd);
+  let config: BrainYamlConfig;
+  try {
+    config = parseBrainYaml(cwd);
+  } catch (error) {
+    // The parser's message carries the line and column of a syntax error.
+    return {
+      success: false,
+      message: `${getErrorMessage(error)}\n\nFile: ${join(cwd, "brain.yaml")}`,
+    };
+  }
 
   // The broker child must be recognized before monorepo runner selection;
   // otherwise a development sidecar recursively starts another sidecar.

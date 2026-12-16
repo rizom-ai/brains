@@ -342,6 +342,19 @@ describe("builtin process supervision", () => {
     expect(result.exitCode).toBeUndefined();
   });
 
+  it("fails as a command, naming the file and place, when brain.yaml is malformed", async () => {
+    writeFileSync(
+      join(testDir, "brain.yaml"),
+      "brain: brain\nbundles: [core\nname: broken\n",
+    );
+
+    const result = await start(testDir, { chat: false }, { argv: ["start"] });
+
+    expect(result.success).toBe(false);
+    expect(result.message).toContain(join(testDir, "brain.yaml"));
+    expect(result.message).toMatch(/\(\d+:\d+\)/);
+  });
+
   it("starts nothing more when it is stopped while migrating", async () => {
     const fakeProcess = fakeSignals();
     const migrateChild = fakeChild();
