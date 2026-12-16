@@ -232,6 +232,37 @@ describe("job queue brain-version gate", () => {
     });
   });
 
+  it("counts the pending jobs a version cannot claim", async () => {
+    await enqueue(job({ brainVersion: NEW }));
+    await enqueue(job({ brainVersion: OLD }));
+    await enqueue(job());
+    await enqueue(job({ type: "removed:job" }));
+    const types = ["test:job"];
+
+    expect(
+      await repository.getDiagnostics(NOW, { types, brainVersion: OLD }),
+    ).toMatchObject({ totals: { pending: 4 }, unclaimablePending: 2 });
+    expect(
+      await repository.getDiagnostics(NOW, { types, brainVersion: NEW }),
+    ).toMatchObject({ totals: { pending: 4 }, unclaimablePending: 1 });
+    expect(await repository.getDiagnostics(NOW, { types })).toMatchObject({
+      unclaimablePending: 1,
+    });
+    expect(await repository.getDiagnostics(NOW)).toMatchObject({
+      unclaimablePending: 0,
+    });
+  });
+
+  it("still lets an older brain replace a newer brain's pending job", async () => {
+    const newer = job({ brainVersion: NEW });
+    const older = job({ brainVersion: OLD });
+    await repository.enqueueAtomic({ jobData: newer, strategy: "replace" });
+
+    expect(
+      await repository.enqueueAtomic({ jobData: older, strategy: "replace" }),
+    ).toEqual({ kind: "replaced", jobId: older.id, replacedJobId: newer.id });
+  });
+
   for (const strategy of ["skip", "coalesce"] as const) {
     it(`hands a ${strategy}ped older job to the newer brain that asked for it again`, async () => {
       const older = job({ brainVersion: OLD });
@@ -249,17 +280,22 @@ describe("job queue brain-version gate", () => {
       expect(await claim(oldWorker)).toBeNull();
     });
 
-    it(`keeps the newer version when an older brain ${strategy}s into a newer job`, async () => {
+    it(`gives an older brain its own job instead of a ${strategy} into a newer one it can never claim`, async () => {
       const newer = job({ brainVersion: NEW });
+      const older = job({ brainVersion: OLD });
       await repository.enqueueAtomic({ jobData: newer, strategy });
-      await repository.enqueueAtomic({
-        jobData: job({ brainVersion: OLD }),
+      const decision = await repository.enqueueAtomic({
+        jobData: older,
         strategy,
       });
+      await register(oldWorker);
 
+      expect(decision).toEqual({ kind: "inserted", jobId: older.id });
       expect(await repository.getStatus(newer.id)).toMatchObject({
         brainVersion: NEW,
+        status: JOB_STATUS.PENDING,
       });
+      expect((await claim(oldWorker))?.id).toBe(older.id);
     });
   }
 });

@@ -259,6 +259,46 @@ describe("predeploy readiness gate", () => {
     );
   });
 
+  it("backs up past pending jobs the running version can never claim", async () => {
+    const result = await gate(200, {
+      status: "ready",
+      operationalStatus: "degraded",
+      checks: [{ name: "job-queue-progress", status: "degraded" }],
+      resources: {
+        queue: {
+          totals: { pending: 2, processing: 0 },
+          unclaimablePending: 2,
+          staleLeaseCount: 0,
+        },
+      },
+    });
+
+    expect(result.exitCode).toBe(0);
+    expect(result.stderr).toContain(
+      "pre-deploy snapshot: 2 pending job(s) cannot run on this version; backing them up as they stand",
+    );
+  });
+
+  it("still refuses while work the running version can claim is pending", async () => {
+    const result = await gate(200, {
+      status: "ready",
+      operationalStatus: "operational",
+      checks: [],
+      resources: {
+        queue: {
+          totals: { pending: 3, processing: 0 },
+          unclaimablePending: 2,
+          staleLeaseCount: 0,
+        },
+      },
+    });
+
+    expect(result.exitCode).toBe(1);
+    expect(result.stderr).toContain(
+      "pre-deploy snapshot: job queue is not idle (1 pending, 0 processing, 0 abandoned); rerun once it drains",
+    );
+  });
+
   it("refuses a runtime that is not ready", async () => {
     const result = await gate(503, {
       status: "not_ready",

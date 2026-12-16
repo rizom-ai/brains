@@ -1,5 +1,16 @@
 # @brains/faq
 
+## 0.2.0-alpha.1059
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1059
+  - @rizom/brain-ui@0.2.0-alpha.1059
+  - @brains/content-formatters@0.2.0-alpha.1059
+  - @brains/contracts@0.2.0-alpha.1059
+  - @brains/utils@0.2.0-alpha.1059
+
 ## 0.2.0-alpha.1058
 
 ### Patch Changes

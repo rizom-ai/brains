@@ -1,4 +1,5 @@
 import { getErrorMessage } from "@brains/utils/error";
+import pkg from "../../package.json" with { type: "json" };
 
 /**
  * Classify boot errors into user-friendly messages.
@@ -13,7 +14,14 @@ export function formatBootError(error: unknown): string {
 
   // Database errors
   if (msg.includes("SQLITE") || msg.includes("database")) {
-    return `Database error: ${msg}\n\nCheck that the data directory is writable and not corrupted.\nTry deleting ./data/ and restarting.`;
+    return [
+      `Database error: ${msg}`,
+      "",
+      "The data directory was left untouched.",
+      "- Check that it is writable and that its disk has free space.",
+      "- Make a copy of the data directory before trying anything else.",
+      `- If the error persists, report it at ${pkg.bugs}`,
+    ].join("\n");
   }
 
   // Missing API key (shouldn't reach here due to preflight, but just in case)

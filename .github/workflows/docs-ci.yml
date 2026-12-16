@@ -12,6 +12,10 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
 
+# Every job only reads the repository. A job that needs more declares it.
+permissions:
+  contents: read
+
 jobs:
   docs:
     name: Docs checks
