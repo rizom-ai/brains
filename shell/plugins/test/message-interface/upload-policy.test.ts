@@ -64,6 +64,59 @@ describe("message upload policy", () => {
     });
   });
 
+  it("records the text type it accepted a file under, not another declared one", () => {
+    const content = Buffer.from("<script>alert(1)</script>");
+    expect(
+      validateMessageUpload({
+        filename: "x.md",
+        mediaType: "text/html",
+        content,
+      }),
+    ).toMatchObject({ ok: true, kind: "text", mediaType: "text/markdown" });
+    expect(
+      validateMessageUpload({
+        filename: "x.txt",
+        mediaType: "image/svg+xml",
+        content,
+      }),
+    ).toMatchObject({ ok: true, kind: "text", mediaType: "text/plain" });
+    expect(
+      validateTextUpload({
+        filename: "x.markdown",
+        mediaType: "application/xhtml+xml",
+        content,
+      }),
+    ).toMatchObject({ ok: true, mediaType: "text/markdown" });
+  });
+
+  it("keeps a declared text type, without its parameters", () => {
+    const content = Buffer.from("# Notes");
+    expect(
+      validateTextUpload({
+        filename: "notes.md",
+        mediaType: "text/plain; charset=utf-7",
+        content,
+      }),
+    ).toMatchObject({ ok: true, mediaType: "text/plain" });
+    expect(
+      validateMessageUpload({
+        filename: "notes",
+        mediaType: "Text/X-Markdown",
+        content,
+      }),
+    ).toMatchObject({ ok: true, kind: "text", mediaType: "text/x-markdown" });
+  });
+
+  it("refuses a type that only begins like a text type", () => {
+    expect(
+      validateMessageUpload({
+        filename: "notes",
+        mediaType: "text/plain-but-not",
+        content: Buffer.from("notes"),
+      }),
+    ).toMatchObject({ ok: false, code: "unsupported_type" });
+  });
+
   it("rejects unsupported media policies before storing text content", () => {
     expect(
       validateTextUpload({

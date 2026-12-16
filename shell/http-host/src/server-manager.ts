@@ -81,6 +81,15 @@ const CACHE_PRODUCTION_BEHIND_EDGE = "public, max-age=60";
  * browser may keep it only as long as a page.
  */
 const CONTENT_ADDRESSED = /\/[0-9a-f]{16}-\d+w\.webp$/;
+/** Image files a browser only ever paints. */
+const RASTER_IMAGE = /\.(png|jpe?g|webp|gif|avif)$/i;
+/**
+ * For an image file that is not one of those, an SVG above all: opened by its
+ * address it is a document on this origin, so it is sandboxed and its scripts
+ * never run with the reader's session. Shown in a page's <img> it is unaffected.
+ */
+const IMAGE_DOCUMENT_SANDBOX =
+  "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 
 function resolveConfiguredRoutes(
   options: ServerManagerOptions,
@@ -645,6 +654,10 @@ export class ServerManager {
         "Cache-Control": CONTENT_ADDRESSED.test(url.pathname)
           ? CACHE_IMMUTABLE
           : CACHE_PRODUCTION,
+        "X-Content-Type-Options": "nosniff",
+        ...(!RASTER_IMAGE.test(url.pathname) && {
+          "Content-Security-Policy": IMAGE_DOCUMENT_SANDBOX,
+        }),
       },
     });
   }

@@ -60,11 +60,11 @@ Runtime package names, versions, scoped IDs, process roles, and registries must 
 
 An alpha service, interface or message interface was one object. In `0.2` it takes two arguments: a header that says what the package is, and a behavior that says what it does with that.
 
-| Family            | Header                                                 | Behavior                                                                                                                                |
-| ----------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Service           | `id`, `config`, `entities`, `accountSettings`, `setup` | `instructions`, `resources`, `prompts`, `templates`, `jobs`, `tools`, `subscriptions`, `routes`, `dashboardWidgets`, `studioWorkspaces` |
-| Generic interface | `id`, `config`, `accountSettings`, `setup`             | `routes`, `daemons`                                                                                                                     |
-| Message interface | `id`, `config`, `accountSettings`, `channel`, `setup`  | `daemons`, `listen`, `send`, `edit`, `deliver`                                                                                          |
+| Family            | Header                                                 | Behavior                                                                                                                                              |
+| ----------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Service           | `id`, `config`, `entities`, `accountSettings`, `setup` | `instructions`, `resources`, `prompts`, `templates`, `jobs`, `tools`, `subscriptions`, `routes`, `dashboardWidgets`, `studioWorkspaces`, `operations` |
+| Generic interface | `id`, `config`, `accountSettings`, `setup`             | `routes`, `daemons`                                                                                                                                   |
+| Message interface | `id`, `config`, `accountSettings`, `channel`, `setup`  | `daemons`, `listen`, `send`, `edit`, `deliver`                                                                                                        |
 
 A package with no behavior passes the header alone. A slot in the wrong argument is refused.
 
@@ -109,7 +109,7 @@ Replace raw `WebRouteDefinition`, `public: true`, daemon classes, and context re
 
 - `defineRoute({ security: { kind: "public" }, ... })` for public routes;
 - `defineRoute({ security: protocol({ authenticate }), ... })` for protocol-authenticated routes;
-- `defineDaemon({ run({ signal, health }) { ... } })` for listeners; and
+- `defineDaemon({ id, run({ signal, health }) { ... } })` for listeners; and
 - `defineInterface(header, behavior)` as the package default.
 
 The authenticator returns only the transport actor. The runtime derives permission and Anchor status and supplies the shared HTTP host. Import reusable service job definitions for typed enqueue rather than registering interface-owned handlers.

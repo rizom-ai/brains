@@ -56,6 +56,8 @@ export interface JobAttemptClaim {
   executableTypes: readonly string[];
   /** Types claimed only while no other job of the type holds a live lease. */
   exclusiveTypes?: readonly string[] | undefined;
+  /** Jobs the claiming worker is still running; never claimed again by it. */
+  executingJobIds?: readonly string[] | undefined;
   /**
    * The claiming worker's brain version. It claims no job a newer brain
    * queued, and nothing while a live session of a newer brain exists.
@@ -69,6 +71,12 @@ export interface RetireUnownedActiveJobRequest {
   expectedType: string;
   reason: string;
   now: number;
+}
+
+/** What a brain can claim: the job types it declares, at its version. */
+export interface JobClaimability {
+  types: readonly string[];
+  brainVersion?: BrainVersion | undefined;
 }
 
 export type EnqueueDecision =
@@ -119,6 +127,10 @@ const WRITE_RETRY_BUDGET_MS = 2_000;
 const WRITE_RETRY_BASE_DELAY_MS = 5;
 const WRITE_RETRY_MAX_DELAY_MS = 40;
 
+// One delete statement removes at most this many expired jobs, so the first
+// sweep of a long-lived database never holds the write lock for its backlog.
+const CLEANUP_CHUNK_SIZE = 500;
+
 // Match the service's existing default; negative SQLite LIMITs are unbounded.
 const runtimeUpdatePageLimitSchema: z.ZodNumber = z
   .number()
@@ -143,13 +155,14 @@ export class JobQueueRepository {
   private logger: Logger;
   private deduplicator = new JobDeduplicator();
   private writeRetryBudgetMs: number;
+  private cleanupChunkSize: number;
 
   constructor(
     db: LibSQLDatabase<Record<string, unknown>>,
     transactionClient: JobQueueWriteTransactionClient,
     databaseUrl: string,
     logger: Logger,
-    options?: { writeRetryBudgetMs?: number },
+    options?: { writeRetryBudgetMs?: number; cleanupChunkSize?: number },
   ) {
     this.db = db;
     this.transactionClient = transactionClient;
@@ -157,6 +170,7 @@ export class JobQueueRepository {
     this.logger = logger.child("JobQueueRepository");
     this.writeRetryBudgetMs =
       options?.writeRetryBudgetMs ?? WRITE_RETRY_BUDGET_MS;
+    this.cleanupChunkSize = options?.cleanupChunkSize ?? CLEANUP_CHUNK_SIZE;
   }
 
   public async insert(jobData: InsertJobQueue): Promise<void> {
@@ -273,10 +287,15 @@ export class JobQueueRepository {
       return { kind: "inserted", jobId: jobData.id };
     }
 
+    // A skip or coalesce hands the request to the job it joins. A job a newer
+    // brain queued is one this brain's workers never claim, so joining it
+    // would leave the request unrun for as long as this version is the one
+    // deployed (after a rollback, for good): it gets a job of its own.
     const activeJobs = await this.getActiveDeduplicationCandidates(
       transaction,
       jobData.type,
       deduplicationKey,
+      effectiveStrategy === "replace" ? undefined : jobData.brainVersion,
     );
     const duplicate = this.deduplicator.findDuplicate(
       activeJobs,
@@ -347,7 +366,14 @@ export class JobQueueRepository {
     transaction: Transaction,
     type: string,
     deduplicationKey: string | undefined,
+    claimableBy: BrainVersion | undefined,
   ): Promise<DeduplicationCandidate[]> {
+    const admissible = claimableBy
+      ? {
+          sql: ` AND (\`brainVersionSortKey\` IS NULL OR \`brainVersionSortKey\` <= ?)`,
+          args: [brainVersionSortKey(claimableBy)],
+        }
+      : { sql: "", args: [] };
     const result = await transaction.execute(
       deduplicationKey
         ? {
@@ -355,19 +381,25 @@ export class JobQueueRepository {
                   FROM \`job_queue\`
                   WHERE \`type\` = ?
                     AND json_extract(\`metadata\`, '$.deduplicationKey') = ?
-                    AND \`status\` IN (?, ?)`,
+                    AND \`status\` IN (?, ?)${admissible.sql}`,
             args: [
               type,
               deduplicationKey,
               JOB_STATUS.PENDING,
               JOB_STATUS.PROCESSING,
+              ...admissible.args,
             ],
           }
         : {
             sql: `SELECT \`id\`, \`status\`, \`createdAt\`, \`metadata\`
                   FROM \`job_queue\`
-                  WHERE \`type\` = ? AND \`status\` IN (?, ?)`,
-            args: [type, JOB_STATUS.PENDING, JOB_STATUS.PROCESSING],
+                  WHERE \`type\` = ? AND \`status\` IN (?, ?)${admissible.sql}`,
+            args: [
+              type,
+              JOB_STATUS.PENDING,
+              JOB_STATUS.PROCESSING,
+              ...admissible.args,
+            ],
           },
     );
     return result.rows.map((row) => this.parseDeduplicationCandidate(row));
@@ -1006,9 +1038,27 @@ export class JobQueueRepository {
     return result;
   }
 
+  /**
+   * `claimer` says what the reporting brain can run; pending jobs outside it
+   * are counted as unclaimable. Without one, every pending job is claimable.
+   */
   public async getDiagnostics(
     now: number = Date.now(),
+    claimer?: JobClaimability,
   ): Promise<JobQueueDiagnostics> {
+    const unclaimable = claimer
+      ? or(
+          claimer.types.length === 0
+            ? sql`1 = 1`
+            : notInArray(jobQueue.type, [...claimer.types]),
+          claimer.brainVersion
+            ? gt(
+                jobQueue.brainVersionSortKey,
+                brainVersionSortKey(claimer.brainVersion),
+              )
+            : undefined,
+        )
+      : undefined;
     const [byTypeRows, ageRows, workerSessionRows] = await Promise.all([
       this.db
         .select({
@@ -1024,6 +1074,9 @@ export class JobQueueRepository {
             number | null
           >`min(case when ${jobQueue.status} = ${JOB_STATUS.PENDING} then ${jobQueue.createdAt} end)`,
           duePending: sql<number>`coalesce(sum(case when ${jobQueue.status} = ${JOB_STATUS.PENDING} and ${jobQueue.scheduledFor} <= ${now} then 1 else 0 end), 0)`,
+          unclaimablePending: unclaimable
+            ? sql<number>`coalesce(sum(case when ${jobQueue.status} = ${JOB_STATUS.PENDING} and ${unclaimable} then 1 else 0 end), 0)`
+            : sql<number>`0`,
           oldestDuePendingAt: sql<
             number | null
           >`min(case when ${jobQueue.status} = ${JOB_STATUS.PENDING} and ${jobQueue.scheduledFor} <= ${now} then ${jobQueue.scheduledFor} end)`,
@@ -1069,6 +1122,7 @@ export class JobQueueRepository {
       byType,
       oldestPendingAgeMs: ageSince(ages?.oldestPendingAt),
       duePending: Number(ages?.duePending ?? 0),
+      unclaimablePending: Number(ages?.unclaimablePending ?? 0),
       oldestDuePendingAgeMs: ageSince(ages?.oldestDuePendingAt),
       latestClaimAgeMs: ageSince(ages?.latestClaimAt),
       oldestProcessingAgeMs: ageSince(ages?.oldestProcessingAt),
@@ -1107,25 +1161,55 @@ export class JobQueueRepository {
     }));
   }
 
-  public async cleanup(olderThanMs: number): Promise<number> {
-    const cutoff = Date.now() - olderThanMs;
-
-    const result = await this.write("cleanup", async () =>
-      this.db
-        .delete(jobQueue)
-        .where(
-          and(
-            or(
-              eq(jobQueue.status, JOB_STATUS.COMPLETED),
-              eq(jobQueue.status, JOB_STATUS.FAILED),
-            ),
-            lte(jobQueue.completedAt, cutoff),
-            sql`NOT EXISTS (SELECT 1 FROM job_batch_members m JOIN job_batches b ON b.id = m.batchId WHERE m.jobId = ${jobQueue.id} AND b.terminalAt IS NULL)`,
-          ),
+  /**
+   * Delete the jobs that finished longer ago than their retention: completed
+   * ones after `completedOlderThanMs`, failed ones after `failedOlderThanMs`.
+   * Failed jobs of `keepFailedTypes` stay, whatever their age. A job of a
+   * batch still running stays too: the batch lists its operations from it.
+   * Deletes in chunks, each its own write; how many jobs were deleted.
+   */
+  public async cleanup(
+    completedOlderThanMs: number,
+    failedOlderThanMs: number = completedOlderThanMs,
+    keepFailedTypes: readonly string[] = [],
+  ): Promise<number> {
+    const now = Date.now();
+    const expired = and(
+      or(
+        and(
+          eq(jobQueue.status, JOB_STATUS.COMPLETED),
+          lte(jobQueue.completedAt, now - completedOlderThanMs),
         ),
+        and(
+          eq(jobQueue.status, JOB_STATUS.FAILED),
+          lte(jobQueue.completedAt, now - failedOlderThanMs),
+          keepFailedTypes.length === 0
+            ? undefined
+            : notInArray(jobQueue.type, [...keepFailedTypes]),
+        ),
+      ),
+      sql`NOT EXISTS (SELECT 1 FROM job_batch_members m JOIN job_batches b ON b.id = m.batchId WHERE m.jobId = ${jobQueue.id} AND b.terminalAt IS NULL)`,
     );
+    return this.deleteInChunks(expired, 0);
+  }
 
-    return result.rowsAffected;
+  private async deleteInChunks(
+    expired: SQL | undefined,
+    deleted: number,
+  ): Promise<number> {
+    const chunk = this.db
+      .select({ id: jobQueue.id })
+      .from(jobQueue)
+      .where(expired)
+      .limit(this.cleanupChunkSize);
+    const result = await this.write("cleanup", async () =>
+      this.db.delete(jobQueue).where(inArray(jobQueue.id, chunk)),
+    );
+    const total = deleted + result.rowsAffected;
+    if (result.rowsAffected < this.cleanupChunkSize) return total;
+    // Let a waiting enqueue or claim take the write lock between chunks.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return this.deleteInChunks(expired, total);
   }
 
   public async getActiveJobs(types?: string[]): Promise<JobInfo[]> {
@@ -1176,6 +1260,7 @@ export class JobQueueRepository {
    * Atomically claim the highest-priority executable pending or reclaimable job.
    * A superseded session is reclaimable immediately; any other attempt once
    * its lease expires, since a live worker renews the leases it still runs.
+   * The claimer is never handed a job it names as still executing.
    * A reclaim past the job's retries fails it instead and returns it with
    * status failed, so the caller can surface that terminal failure.
    */
@@ -1190,6 +1275,7 @@ export class JobQueueRepository {
       leaseDurationMs,
       executableTypes,
       exclusiveTypes = [],
+      executingJobIds = [],
       brainVersion,
     } = claim;
     const versionGate = brainVersion
@@ -1257,6 +1343,11 @@ export class JobQueueRepository {
       .where(
         and(
           inArray(jobQueue.type, executableTypes),
+          // An expired lease on a job this worker still runs is the worker's
+          // own stall, not an abandoned attempt: its heartbeat renews it.
+          executingJobIds.length === 0
+            ? undefined
+            : notInArray(jobQueue.id, [...executingJobIds]),
           exclusiveFree,
           versionGate.admissible,
           or(

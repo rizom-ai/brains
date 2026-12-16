@@ -61,6 +61,7 @@ cd mybrain
 # Put local secrets in .env.local, including:
 # OPENAI_API_KEY=... (and the keys of any other provider your models use)
 # GIT_SYNC_TOKEN=...
+# BRAIN_ENCRYPTION_KEY=... (at least 32 random characters; see Local secret sources)
 # MAIL_TO=... MAIL_API_KEY=... MAIL_FROM=...
 # HCLOUD_TOKEN=...
 # HCLOUD_SSH_KEY_NAME=...
@@ -221,6 +222,8 @@ env:
     - DISCORD_PUBLIC_KEY
     - DISCORD_APPLICATION_ID
     - ATPROTO_APP_PASSWORD
+    - RESEND_API_KEY
+    - BRAIN_ENCRYPTION_KEY
     - MAIL_TO
     - MAIL_API_KEY
     - MAIL_FROM
@@ -286,6 +289,8 @@ Recommended local values:
 | `MCP_AUTH_TOKEN`               | local development only; a production brain refuses it                        |
 | `DISCORD_BOT_TOKEN`            | optional Discord bot, with `DISCORD_PUBLIC_KEY` and `DISCORD_APPLICATION_ID` |
 | `ATPROTO_APP_PASSWORD`         | optional AT Protocol publishing and discovery                                |
+| `RESEND_API_KEY`               | optional newsletter delivery through Resend                                  |
+| `BRAIN_ENCRYPTION_KEY`         | encrypts the secrets the brain stores; at least 32 characters, kept stable   |
 | `MAIL_TO`                      | address the first setup link is emailed to                                   |
 | `MAIL_API_KEY`                 | Resend API key for setup links, invitations, and email notifications         |
 | `MAIL_FROM`                    | verified Resend sender                                                       |
@@ -301,6 +306,14 @@ Recommended local values:
 GitHub stores the pushed runtime/deploy values as normal secrets in the default GitHub Secrets mode, including `KAMAL_SSH_PRIVATE_KEY`, `CERTIFICATE_PEM`, and `PRIVATE_KEY_PEM`. In Bitwarden mode, GitHub should keep only `BWS_ACCESS_TOKEN`; Bitwarden stores the app/runtime/deploy secret values.
 
 The generated `.env.schema` marks `GIT_SYNC_TOKEN` and the three `MAIL_*` values as required, so the deploy's Varlock validation needs them set. Other integrations are optional; see the [brain.yaml Reference](/docs/brain-yaml-reference#integrations).
+
+`BRAIN_ENCRYPTION_KEY` encrypts the secrets the brain stores: connections added in Studio, per-account plugin settings, model settings saved from Studio, and the Matrix keys it holds. The scaffolded `brain.yaml` of the personal, professional and team recipes enables the Studio settings that need it, so set it before the first deploy. It must be at least 32 characters; generate one with:
+
+```bash
+bun -e 'console.log(require("node:crypto").randomBytes(48).toString("base64url"))'
+```
+
+Keep the key stable and use the same value in every process of one brain. Each stored secret is encrypted with a key derived from it, so a brain started with a different key cannot read what was stored under the old one; restoring the old key makes it readable again. Keep the key out of the content repository and back it up separately from the server's data.
 
 `MCP_AUTH_TOKEN` is a static MCP token for local development only; a production brain refuses it at boot. Leave it unset for deployed brains: the brain's OAuth/passkey provider handles MCP authorization when `auth-service` is enabled.
 
@@ -472,11 +485,18 @@ For simple setups, you can run the repo-owned image directly after `Publish Imag
 docker run -d \
   --name mybrain \
   -p 4321:8080 \
+  -e NODE_ENV=production \
   -v ~/brain-data:/app/brain-data \
   -v ~/brain.yaml:/app/brain.yaml \
+  -v mybrain-runtime:/app/data \
+  -v mybrain-state:/data \
+  -v mybrain-config:/config \
+  -v mybrain-dist:/app/dist \
   --env-file .env \
   ghcr.io/<owner>/<repo>:latest
 ```
+
+These are the mounts and the `NODE_ENV` the generated `config/deploy.yml` uses. The image sets `XDG_DATA_HOME=/data` and `XDG_CONFIG_HOME=/config`, so the brain's databases live in `/data`, and the passkey and OAuth state lives in `/app/data/auth`. Without the `/app/data` and `/data` volumes, removing the container deletes the registered passkeys and the databases. `/app/dist` holds the built site.
 
 ## Health checks and recovery
 
