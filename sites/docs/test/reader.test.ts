@@ -78,6 +78,26 @@ describe("handbook navigation", () => {
     expect(document.querySelector(".is-filtering")).toBeNull();
   });
 
+  test("an opening section about audiences beats incidental mentions of Public and Shared", () => {
+    const window = handbook(`<main>
+      <div class="ds-directory"><div class="ds-filter" hidden><input><button>Clear</button><p role="status"></p></div></div>
+      <div id="sections"><article><ol>
+        <li data-sections='[["Signing in and roles", ""], ["The public dashboard", ""], ["Shared setup", ""]]'><a href="/docs/studio">Studio</a></li>
+        <li data-sections='[["Public, Shared or Restricted?", ""]]'><a href="/docs/visibility">Who can read this?</a></li>
+      </ol></article></div>
+    </main>`);
+    const { document } = window;
+    const input = document.querySelector("input");
+    if (!input) throw new Error("Missing filter");
+    for (const term of ["public", "shared", "restricted"]) {
+      input.value = term;
+      input.dispatchEvent(new window.Event("input"));
+      expect(
+        document.querySelector(".ds-results a")?.getAttribute("href"),
+      ).toBe("/docs/visibility#public-shared-or-restricted");
+    }
+  });
+
   test("a repository fragment and handbook fragment land at the same heading", () => {
     const { document } = handbook(
       `<section class="docs-article__body"><h2><code>add</code> / <code>remove</code></h2></section>`,

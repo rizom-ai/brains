@@ -207,7 +207,7 @@
       .replace(/\broll[ -]?back\b/g, "rollback")
       .replace(/\b(restore|recovery)\b/g, "recover")
       .replace(/\bhand[ -]?(off|over)\b/g, "handover")
-      .replace(/\b(sign[ -]?in|log[ -]?in)\b/g, "signin")
+      .replace(/\b(sign(ing)?|log(ging)?)[ -]?in\b/g, "signin")
       .replace(/\b(offboarding|departing)\b/g, "leaving")
       .replace(/\b(privacy|private)\b/g, "visibility")
       .replace(/\bbudget\b/g, "spending")
@@ -281,7 +281,9 @@
                 : matches(heading + " " + section.prose)
                   ? 2
                   : 0;
-      if (rank === 8 && heading.startsWith(query + " ")) rank += 0.5;
+      // When several headings contain the phrase, favor the article that
+      // opens with it over a later aside (e.g. Shared vs Shared setup).
+      if (rank === 8 && section === entry.sections[0]) rank += 0.5;
       if (rank > score) {
         score = rank;
         best = section;
