@@ -273,13 +273,13 @@ export class EntityCreateRouter {
       };
       if (!ordinary.document) return { kind: "continue", input: targeted };
       const { fields: _folded, ...request } = targeted;
-      const { title, content, fields } = ordinary.document;
+      const { title, document, fields } = ordinary.document;
       return {
         kind: "continue",
         input: {
           ...request,
           ...(title !== undefined && { title }),
-          content,
+          content: document,
           contentForm: "document",
           ...(fields !== undefined && { fields: { ...fields } }),
         },

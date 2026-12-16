@@ -153,7 +153,7 @@ describe("a create route handing on to the ordinary create", () => {
         resolve: async (create) =>
           entityRuntime(create).ordinaryCreate({
             title: "Rotating keys",
-            content:
+            document:
               "---\ntitle: Rotating keys\nsection: Handbook\n---\n\nKeys rotate.",
           }),
       },

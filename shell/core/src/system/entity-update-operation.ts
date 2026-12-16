@@ -484,7 +484,7 @@ function validateFieldUpdatePersistence(
     error:
       `${entity.entityType} does not persist ${dropped.join(", ")} through 'fields'. ` +
       "The update would report success without changing anything. " +
-      "Provide full markdown with frontmatter via 'content' instead.",
+      "Provide the whole document, frontmatter included, via 'document' instead.",
   };
 }
 

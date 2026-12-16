@@ -106,6 +106,17 @@ brain tool system_update '{
 }'
 ```
 
+**Breaking change:** a whole file (frontmatter and body) sent as `content` to `system_update`, or as a `text` source to `system_create`, is stored as body text, its frontmatter included. Send a whole file with the document form:
+
+```bash
+brain tool system_update '{
+  "entityType":"note",
+  "id":"working-plan",
+  "operation":{"document":"---\ntitle: Working plan\n---\n\nReview cadence: weekly."}
+}'
+brain tool system_create '{"entityType":"note","source":{"kind":"document","document":"---\ntitle: Idea\n---\n\nA short note."}}'
+```
+
 For small content changes, fetch the entity first and use the `edits` operation rather than regenerating the whole Markdown document:
 
 ```bash

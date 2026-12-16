@@ -355,7 +355,7 @@ export type AnyEntityService = Pick<
 export interface OrdinaryCreateDocument {
   readonly title?: string | undefined;
   /** The whole document: its frontmatter, read as its fields, and its body. */
-  readonly content: string;
+  readonly document: string;
   readonly fields?: Readonly<Record<string, unknown>> | undefined;
 }
 
@@ -594,7 +594,7 @@ function isOrdinaryCreateDocument(
   return (
     typeof value === "object" &&
     value !== null &&
-    typeof Reflect.get(value, "content") === "string"
+    typeof Reflect.get(value, "document") === "string"
   );
 }
 

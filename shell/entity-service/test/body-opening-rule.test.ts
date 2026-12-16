@@ -303,6 +303,34 @@ describe("a whole document, when the writer says it is one", () => {
     });
   });
 
+  it("keeps the stored memberships and extension fields when it states no header", async () => {
+    const context = await opened();
+    context.entityRegistry.registerGrouping({
+      key: "clients",
+      label: "Clients",
+      field: "clients",
+      types: ["card"],
+    });
+    // A file saved with a membership and a field the type does not name.
+    const kept =
+      "---\ntitle: One\nstatus: published\nclients:\n  - Acme\nreviewer: Ada\n---\n";
+    await context.entityService.createEntity({
+      entity: card(`${kept}Before.\n`),
+      options: { contentForm: "document" },
+    });
+    expect((await stored(context, "card")).content).toBe(`${kept}Before.\n`);
+    // The same file saved again without its header, as an editor may.
+    await context.entityService.updateEntity({
+      entity: { ...(await read(context, "card")), content: "After.\n" },
+      options: { contentForm: "document" },
+    });
+    expect(await stored(context, "card")).toEqual({
+      content: `${kept}After.\n`,
+      metadata: { ...metadata, clients: ["Acme"] },
+      visibility: "public",
+    });
+  });
+
   it("is a body when the writer does not say so: its header stays text", async () => {
     const context = await opened();
     await context.entityService.createEntity({ entity: card("Before.") });

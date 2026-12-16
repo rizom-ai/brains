@@ -605,16 +605,24 @@ export class EntitySerializer {
    * record: a declared type's reads hand back its body alone, so a writer
    * that sends the body back has not seen that frontmatter, and leaving it
    * out removes nothing. A writer that sends the whole document, as a file
-   * import or an editor does, states all of it.
+   * import or an editor does, states all of it in its header; a document
+   * that states no header, such as a file saved without one, removes
+   * nothing either, so its memberships and extension fields stay.
    */
   public keepsStoredFrontmatter(
     entity: BaseEntity,
     form: EntityContentForm | undefined,
   ): boolean {
-    return (
+    if (
       this.entityRegistry.getAdapter(entity.entityType)
-        .metadataFromFrontmatter === true &&
-      !this.writesDocument(entity.entityType, form)
+        .metadataFromFrontmatter !== true
+    ) {
+      return false;
+    }
+    if (!this.writesDocument(entity.entityType, form)) return true;
+    const written = readMarkdownFrontmatter(entity.content);
+    return (
+      !isPlainRecord(written.data) || Object.keys(written.data).length === 0
     );
   }
 

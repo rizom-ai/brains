@@ -18,10 +18,14 @@
 "@brains/email-workflows": patch
 "@brains/playbooks": patch
 "@brains/site-info": patch
+"@brains/onboarding": patch
+"@brains/doc": patch
 "@rizom/brain": patch
 ---
 
 A note, post, link, project, deck or any other entry whose text opens with a horizontal rule (`---`) is now saved exactly as written, including text that opens with a block of `key: value` lines between two rules. Before, that opening block was read as the entry's frontmatter: it disappeared from the body, turned into stray header fields, could change the entry's status or visibility, and a lone opening rule could make the save fail.
+
+**Breaking for anyone driving a brain through MCP or the tool API:** a whole file (frontmatter and body) sent as `content` to `system_update`, or as a `text` source to `system_create`, is now stored as body text, its frontmatter included. Send it with the document form instead: the `document` operation on `system_update`, or `source.kind: "document"` on `system_create`.
 
 This changes what a write means. Every write now says whether it hands in a body or a whole document, and the brain no longer guesses from the text:
 

@@ -1889,7 +1889,7 @@ describe("system_update tool", () => {
       error:
         "brain-character does not persist role through 'fields'. " +
         "The update would report success without changing anything. " +
-        "Provide full markdown with frontmatter via 'content' instead.",
+        "Provide the whole document, frontmatter included, via 'document' instead.",
     });
     expect(services.getLastUpdateRequest()).toBeUndefined();
   });
@@ -1943,7 +1943,7 @@ describe("system_update tool", () => {
       error:
         "source-owned-test does not persist title through 'fields'. " +
         "The update would report success without changing anything. " +
-        "Provide full markdown with frontmatter via 'content' instead.",
+        "Provide the whole document, frontmatter included, via 'document' instead.",
     });
     expect(services.getLastUpdateRequest()).toBeUndefined();
   });
