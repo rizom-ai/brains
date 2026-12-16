@@ -163,6 +163,77 @@ describe("login page", () => {
       expect(html).toContain(JSON.stringify("/"));
     }
   });
+
+  it("renders only its own script element for a return_to containing markup", async () => {
+    const service = await makeService();
+    const returnTo = "/</script><script>alert(1)</script>";
+
+    const [baseline, response] = await Promise.all(
+      ["/dashboard", returnTo].map((value) =>
+        service.handleRequest(
+          new Request(`${ISSUER}/login?return_to=${encodeURIComponent(value)}`),
+        ),
+      ),
+    );
+    const baselineHtml = (await baseline?.text()) ?? "";
+    const html = (await response?.text()) ?? "";
+
+    expect(baselineHtml.match(/<script/gi)).toHaveLength(1);
+    expect(html.match(/<script/gi)).toHaveLength(1);
+    expect(html.match(/<\/script/gi)).toHaveLength(1);
+    expect(html).not.toContain("</script><script>");
+    expect(response?.headers.get("x-content-type-options")).toBe("nosniff");
+  });
+
+  it("falls back to the root for return_to values browsers read as another host", async () => {
+    const service = await makeService();
+
+    for (const returnTo of [
+      "/\\evil.example",
+      "/%5Cevil.example",
+      "/%09/evil.example",
+    ]) {
+      const response = await service.handleRequest(
+        new Request(`${ISSUER}/login?return_to=${returnTo}`),
+      );
+      const html = await response.text();
+      expect(html).not.toContain("evil.example");
+      expect(html).toContain('location.href = "/";');
+    }
+  });
+});
+
+describe("logout redirect", () => {
+  it("keeps an ordinary return_to", async () => {
+    const service = await makeService();
+
+    const response = await service.handleRequest(
+      new Request(
+        `${ISSUER}/logout?return_to=${encodeURIComponent("/studio?x=1#y")}`,
+      ),
+    );
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe("/studio?x=1#y");
+  });
+
+  it("redirects to the root for return_to values browsers read as another host", async () => {
+    const service = await makeService();
+
+    for (const returnTo of [
+      "/\\evil.example",
+      "/%5Cevil.example",
+      "/%09/evil.example",
+      "/%0D%0A/evil.example",
+    ]) {
+      const response = await service.handleRequest(
+        new Request(`${ISSUER}/logout?return_to=${returnTo}`),
+      );
+
+      expect(response.status).toBe(302);
+      expect(response.headers.get("location")).toBe("/");
+    }
+  });
 });
 
 describe("authorize request validation", () => {
