@@ -146,7 +146,7 @@ export const recordStyles: Record<
     },
   },
   titleLink: {
-    color: { default: "inherit", ":hover": "var(--console-accent-dim)" },
+    color: { default: "inherit", ":hover": "var(--console-accent-text)" },
   },
   // A row's own action (Open in editor, Move, Done) is a finger's width on a
   // phone, as quiet links are; a title's target is its whole row.
@@ -159,7 +159,7 @@ export const recordStyles: Record<
   quietLink: {
     color: {
       default: "var(--console-text-dim)",
-      ":hover": "var(--console-accent-dim)",
+      ":hover": "var(--console-accent-text)",
     },
     "@media (max-width: 640px)": {
       display: "inline-flex",

@@ -300,4 +300,35 @@ async function verifyShortThread(page: Bun.WebView): Promise<void> {
     height,
   );
   await clickSelector(page, '[aria-label="Jump to latest"]');
+
+  // Keep typing after the composer has grown: measuring the second edit
+  // must not scroll a long thread back by one line.
+  await page.cdp("Emulation.setDeviceMetricsOverride", {
+    mobile: true,
+    width: 320,
+    height: 568,
+    deviceScaleFactor: 1,
+  });
+  await waitForPage("narrow portrait Chat", () =>
+    evaluatePage(page, () => innerWidth === 320),
+  );
+  for (const draft of ["First\n", "First\nSecond"]) {
+    await fillLabel(page, "Message", draft);
+    await settleVisualCapture(page);
+    await evaluatePage(page, () => {
+      const field = document.querySelector(".studio-chat-message");
+      const thread = document.querySelector(".studio-chat-thread-scroll");
+      if (
+        !field ||
+        field.clientHeight <= 44 ||
+        !thread ||
+        thread.scrollHeight <= thread.clientHeight
+      )
+        throw new Error("Expected a multiline composer and scrolling thread");
+      if (thread.scrollHeight - thread.clientHeight - thread.scrollTop > 2)
+        throw new Error(
+          "Typing moved the conversation away from the latest message",
+        );
+    });
+  }
 }
