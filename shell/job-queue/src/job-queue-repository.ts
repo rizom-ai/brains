@@ -56,6 +56,8 @@ export interface JobAttemptClaim {
   executableTypes: readonly string[];
   /** Types claimed only while no other job of the type holds a live lease. */
   exclusiveTypes?: readonly string[] | undefined;
+  /** Jobs the claiming worker is still running; never claimed again by it. */
+  executingJobIds?: readonly string[] | undefined;
   /**
    * The claiming worker's brain version. It claims no job a newer brain
    * queued, and nothing while a live session of a newer brain exists.
@@ -1176,6 +1178,7 @@ export class JobQueueRepository {
    * Atomically claim the highest-priority executable pending or reclaimable job.
    * A superseded session is reclaimable immediately; any other attempt once
    * its lease expires, since a live worker renews the leases it still runs.
+   * The claimer is never handed a job it names as still executing.
    * A reclaim past the job's retries fails it instead and returns it with
    * status failed, so the caller can surface that terminal failure.
    */
@@ -1190,6 +1193,7 @@ export class JobQueueRepository {
       leaseDurationMs,
       executableTypes,
       exclusiveTypes = [],
+      executingJobIds = [],
       brainVersion,
     } = claim;
     const versionGate = brainVersion
@@ -1257,6 +1261,11 @@ export class JobQueueRepository {
       .where(
         and(
           inArray(jobQueue.type, executableTypes),
+          // An expired lease on a job this worker still runs is the worker's
+          // own stall, not an abandoned attempt: its heartbeat renews it.
+          executingJobIds.length === 0
+            ? undefined
+            : notInArray(jobQueue.id, [...executingJobIds]),
           exclusiveFree,
           versionGate.admissible,
           or(

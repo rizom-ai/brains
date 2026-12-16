@@ -47,6 +47,12 @@ export interface JobClaimOptions {
   workerSessionId: string;
   leaseDurationMs: number;
   /**
+   * The jobs the claiming worker is running right now. It is never handed one
+   * of them again: a process that stalled past a lease (suspend, VM pause)
+   * still holds the handler, and renews the lease instead.
+   */
+  executingJobIds?: readonly string[] | undefined;
+  /**
    * Called for an expired attempt the claim fails terminally instead of
    * reclaiming, because its retries are spent. Its handler never ran to the
    * end, so this is the only place its terminal failure surfaces.
