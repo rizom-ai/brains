@@ -275,7 +275,11 @@ export class PublicationQueueService {
         id: entityId,
         visibilityScope: internalFullScope("publish failure bookkeeping"),
       });
-      if (entity) await this.persistStatus(entity, "failed", { error });
+      // What is out is out: a failure reported for a published entity,
+      // as a stale queue entry's is, does not take that back.
+      if (entity && entity.metadata["status"] !== "published") {
+        await this.persistStatus(entity, "failed", { error });
+      }
       await this.queueManager.remove(entityType, entityId);
       await this.store.delete(recordKey(entityType, entityId));
       await this.persistCurrentOrder(entityType);
