@@ -8,7 +8,11 @@ import {
   type PublishableEntity,
 } from "./schemas/publishable";
 import { preparePublishContent } from "./tools/publish-content";
-import { markEntityPublished } from "./publish-state-updater";
+import {
+  markEntityPublished,
+  recordSentPublish,
+} from "./publish-state-updater";
+import { PublishAttempts, sentResult } from "./publish-attempts";
 import {
   missingPublishFields,
   publishRequirementMessage,
@@ -80,8 +84,10 @@ export interface PublishExecutorDeps {
  */
 export class PublishExecutor implements PublishEntityExecutor {
   private readonly deps: PublishExecutorDeps;
+  private readonly attempts: PublishAttempts;
   constructor(deps: PublishExecutorDeps) {
     this.deps = deps;
+    this.attempts = new PublishAttempts(deps.context);
   }
 
   public async resolveCandidate(
@@ -150,21 +156,49 @@ export class PublishExecutor implements PublishEntityExecutor {
 
     const { entity } = resolution;
     const { entityType } = input;
+    // Sent on an earlier attempt that could not be recorded: record it now,
+    // and send nothing.
+    const kept = await this.attempts.get(entityType, entity.id);
+    const sent = kept ? sentResult(kept) : undefined;
+    if (kept && sent) {
+      const result = sent;
+      const recorded = await recordSentPublish(
+        this.deps.context,
+        entity,
+        kept,
+        result,
+      );
+      await this.attempts.clear(entityType, entity.id);
+      await this.runPublishAssetPreflight(recorded);
+      return { entity: publishableEntitySchema.parse(recorded), result };
+    }
+
     const provider = this.deps.providerRegistry.get(entityType);
     const { bodyContent, imageData, documentData, videoData } =
       await preparePublishContent(this.deps.context, entity);
 
-    const result = await provider.publish(
-      bodyContent,
-      entity.metadata,
-      imageData,
-      documentData,
-      videoData,
-    );
     const publishResultIdField =
       this.deps.providerRegistry.getPublishResultIdField(entityType);
     const publishTimestampField =
       this.deps.providerRegistry.getPublishTimestampField(entityType);
+    // A provider call cannot be taken back, so the attempt is on record
+    // before it and stays until the entity says published.
+    const attempt = await this.attempts.begin({
+      entityType,
+      entityId: entity.id,
+      ...(publishResultIdField ? { publishResultIdField } : {}),
+      ...(publishTimestampField ? { publishTimestampField } : {}),
+    });
+    if (!attempt) {
+      return { error: "A publish of this entry is already under way." };
+    }
+    const result = await provider
+      .publish(bodyContent, entity.metadata, imageData, documentData, videoData)
+      .catch(async (error: unknown) => {
+        await this.attempts.clear(entityType, entity.id);
+        throw error;
+      });
+    await this.attempts.sent(attempt, result);
     const updated = await markEntityPublished(
       this.deps.context,
       entity,
@@ -173,7 +207,13 @@ export class PublishExecutor implements PublishEntityExecutor {
         ...(publishResultIdField ? { publishResultIdField } : {}),
         ...(publishTimestampField ? { publishTimestampField } : {}),
       },
-    );
+    ).catch((error: unknown) => {
+      throw new Error(
+        `It was sent (${result.id}), but could not be marked published: ${getErrorMessage(error)}. Retry it to mark it published; it will not be sent again.`,
+        { cause: error },
+      );
+    });
+    await this.attempts.clear(entityType, entity.id);
     // The markEntityPublished update above also emits entity:updated, which the
     // plugin routes to the same preflight for status changes that bypass this
     // executor (e.g. direct system_update). Running it here too is deliberate:

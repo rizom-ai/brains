@@ -18,9 +18,13 @@ import {
   type PublishAuthContext,
 } from "./types/messages";
 import type { PipelineContext } from "./lib/pipeline-context";
+import { PublishAttempts, sentResult } from "./publish-attempts";
+import { recordSentPublish } from "./publish-state-updater";
 
 const QUEUE_STATE_NAMESPACE = "content-pipeline.queue.v1";
 const RANK_STEP = 1024;
+const INTERRUPTED_PUBLISH =
+  "Publishing this was interrupted, so it may already have gone out. Check where it publishes before you retry it.";
 
 const publishAuthContextSchema: z.ZodObject<{
   interfaceType: z.ZodOptional<z.ZodString>;
@@ -84,11 +88,13 @@ export class PublicationQueueService {
   private readonly context: PipelineContext;
   private readonly queueManager: QueueManager;
   private readonly store: ClassRuntimeStateStore<PublicationQueueRecord>;
+  private readonly attempts: PublishAttempts;
   private mutationTail: Promise<void> = Promise.resolve();
 
   constructor(context: PipelineContext, queueManager: QueueManager) {
     this.context = context;
     this.queueManager = queueManager;
+    this.attempts = new PublishAttempts(context);
     this.store = context.runtimeState.scoped({
       namespace: QUEUE_STATE_NAMESPACE,
       schema: publicationQueueRecordSchema,
@@ -291,6 +297,7 @@ export class PublicationQueueService {
   /** Rebuild the in-memory projection and repair recoverable runtime records. */
   async reconcile(entityTypes: string[]): Promise<void> {
     await this.runExclusive(async () => {
+      await this.settleInterruptedPublishes();
       const queuedEntities = new Map<string, BaseEntity>();
       for (const entityType of entityTypes) {
         const entities = await this.context.entityService.listEntities({
@@ -370,6 +377,32 @@ export class PublicationQueueService {
       });
       this.queueManager.replace(entries);
     });
+  }
+
+  /**
+   * A publish the brain stopped in the middle of is never sent again unasked.
+   * One the provider had answered is recorded as published. One it had not
+   * may or may not have gone out, so it waits for its owner as failed.
+   */
+  private async settleInterruptedPublishes(): Promise<void> {
+    for (const attempt of await this.attempts.list()) {
+      const entity = await this.context.entityService.getEntity({
+        entityType: attempt.entityType,
+        id: attempt.entityId,
+        visibilityScope: internalFullScope("interrupted publish bookkeeping"),
+      });
+      if (entity && entity.metadata["status"] !== "published") {
+        const result = sentResult(attempt);
+        if (result) {
+          await recordSentPublish(this.context, entity, attempt, result);
+        } else {
+          await this.persistStatus(entity, "failed", {
+            error: INTERRUPTED_PUBLISH,
+          });
+        }
+      }
+      await this.attempts.clear(attempt.entityType, attempt.entityId);
+    }
   }
 
   async listStored(entityType?: string): Promise<PublicationQueueRecord[]> {
