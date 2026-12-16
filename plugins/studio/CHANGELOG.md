@@ -1,5 +1,20 @@
 # @brains/studio
 
+## 0.2.0-alpha.1048
+
+### Patch Changes
+
+- [#1529](https://github.com/rizom-ai/brains/pull/1529) [`04022a4`](https://github.com/rizom-ai/brains/commit/04022a4358388b61c9c5b39d1d3fba7d50fc441f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Give the phone Library more room for entries, with trailing covers, compact filters and paging together with the entry count. Put the word count and Markdown switch in the phone editor’s bottom bar, keeping Markdown available beside formatting tools while typing.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1048
+  - @brains/app-ui-react@0.2.0-alpha.1048
+  - @brains/brand-rizom@0.2.0-alpha.1048
+  - @brains/console-theme@0.2.0-alpha.1048
+  - @brains/contracts@0.2.0-alpha.1048
+  - @brains/document@0.2.0-alpha.1048
+  - @brains/operator-view-react@0.2.0-alpha.1048
+  - @brains/utils@0.2.0-alpha.1048
+
 ## 0.2.0-alpha.1047
 
 ### Patch Changes
