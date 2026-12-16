@@ -18,7 +18,10 @@ import {
   type BrainStartChildRole,
   type ProcessSupervisorDependencies,
 } from "../lib/process-supervisor";
-import { runMigrationsChild } from "../lib/migrate-child";
+import {
+  MIGRATION_PREFLIGHT_EXIT_CODE,
+  runMigrationsChild,
+} from "../lib/migrate-child";
 import {
   resolveGitBrokerEntrypointPath,
   supervisedGitBrokerSpec,
@@ -99,6 +102,13 @@ export async function start(
   if (hasCanonicalDefinition()) {
     // In-process boot — the package bundles the canonical definition. Explicitly
     // scoped external definitions remain dynamically authorable.
+    // A migrate child stopped by a check before it migrates says so with its
+    // exit status: the supervisor must not report a failed migration.
+    const preflightStatus =
+      childRole === "migrate"
+        ? { exitCode: MIGRATION_PREFLIGHT_EXIT_CODE }
+        : {};
+    let migrating = false;
     try {
       if (flags.mode === undefined && !flags.chat && childRole === undefined) {
         // The supervisor loads no definition: it migrates in a child that
@@ -161,12 +171,14 @@ export async function start(
           return {
             success: false,
             message: keyCheck.message ?? "The brain's models cannot run.",
+            ...preflightStatus,
           };
         }
       }
       const { bootBrain } = await import("../lib/boot");
 
       if (childRole === "migrate") {
+        migrating = true;
         await bootBrain(cwd, definition, {
           chat: false,
           operation: "migrate",
@@ -202,6 +214,7 @@ export async function start(
       return {
         success: false,
         message: formatBootError(error),
+        ...(migrating ? {} : preflightStatus),
       };
     }
   }
