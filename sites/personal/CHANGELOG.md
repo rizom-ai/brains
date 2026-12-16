@@ -1,5 +1,33 @@
 # @brains/site-personal
 
+## 0.2.0-alpha.1060
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.1060
+  - @brains/sdk@0.2.0-alpha.1060
+  - @rizom/brain-ui@0.2.0-alpha.1060
+  - @brains/profile@0.2.0-alpha.1060
+  - @brains/site-info@0.2.0-alpha.1060
+  - @brains/site-composition@0.2.0-alpha.1060
+  - @brains/site-engine@0.2.0-alpha.1060
+  - @brains/utils@0.2.0-alpha.1060
+
+## 0.2.0-alpha.1059
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/blog@0.2.0-alpha.1059
+  - @brains/sdk@0.2.0-alpha.1059
+  - @rizom/brain-ui@0.2.0-alpha.1059
+  - @brains/profile@0.2.0-alpha.1059
+  - @brains/site-info@0.2.0-alpha.1059
+  - @brains/site-composition@0.2.0-alpha.1059
+  - @brains/site-engine@0.2.0-alpha.1059
+  - @brains/utils@0.2.0-alpha.1059
+
 ## 0.2.0-alpha.1058
 
 ### Patch Changes

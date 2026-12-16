@@ -187,10 +187,11 @@ function period(events: GuestUsageEvent[], since: number): Period {
 
 const guestMonitor = defineStudioWorkspace({
   id: "guest-chat",
-  label: "Guest chat",
+  label: "Visitor questions",
+  keywords: ["Guest chat", "Public Ask"],
   priority: 80,
   permission: "admin",
-  section: "chat",
+  section: "brain",
   data: monitorDataSchema,
   actions: [saveQuestionAction],
   view: ({ data }) => {
@@ -198,7 +199,7 @@ const guestMonitor = defineStudioWorkspace({
     const month = data.month;
     return {
       kicker: "Public questions",
-      title: "Guest chat",
+      title: "Visitor questions",
       description:
         "What visitors asked, and what screening turned away. What guest chat may spend is set under Brain → Spending.",
       status: {
