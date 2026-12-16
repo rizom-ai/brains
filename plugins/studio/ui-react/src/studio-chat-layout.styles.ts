@@ -33,7 +33,7 @@ export const chatLayout: Record<
   | "brainMark"
   | "about"
   | "openEntry"
-  | "openEntryIcon"
+  | "phoneCommands"
   | "starters"
   | "starter"
   | "answer"
@@ -352,21 +352,20 @@ export const chatLayout: Record<
     alignItems: "center",
     minHeight: 44,
     paddingInline: 10,
-    whiteSpace: "nowrap",
+    overflowWrap: "anywhere",
     fontFamily: "var(--console-ui)",
-    fontSize: 13,
+    fontSize: 14,
     color: {
-      default: "var(--console-text-muted)",
+      default: "var(--console-accent-text)",
       ":hover": "var(--console-text)",
     },
     textDecoration: "none",
   },
-  openEntryIcon: {
-    justifyContent: "center",
-    minWidth: 44,
-    paddingInline: 0,
-    fontSize: 18,
-    color: "var(--console-text)",
+  phoneCommands: {
+    display: { default: "none", "@media (max-width: 640px)": "flex" },
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: 4,
   },
   starters: {
     display: "flex",

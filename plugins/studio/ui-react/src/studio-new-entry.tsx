@@ -12,6 +12,8 @@ import {
 } from "react";
 import { newEntryStyles as s } from "./studio-new-entry.styles";
 import { sentenceLabel } from "./ui-utils";
+import { StudioPhoneIcon } from "./studio-phone-icon";
+import { chromeStyles } from "./studio-chrome.styles";
 
 /**
  * The Library's New: an empty entry at once, or, for a type whose installed
@@ -30,6 +32,22 @@ export function StudioNewEntry(props: {
   const menuId = useId();
   const noun = sentenceLabel(entryLabel);
   const label = `New ${noun}`;
+  const trigger = {
+    "aria-label": label,
+    title: label,
+    disabled,
+    xstyle: chromeStyles.createTrigger,
+    children: (
+      <>
+        <span {...stylex.props(chromeStyles.phoneGone)}>{label}</span>
+        <span
+          {...stylex.props(chromeStyles.phoneOnly, chromeStyles.primaryFace)}
+        >
+          <StudioPhoneIcon name="create" />
+        </span>
+      </>
+    ),
+  };
 
   useEffect(() => {
     if (!open) return undefined;
@@ -50,12 +68,10 @@ export function StudioNewEntry(props: {
     return (
       <Button
         type="button"
-        disabled={disabled}
+        {...trigger}
         data-studio-library-new=""
         onClick={() => onCreate()}
-      >
-        {label}
-      </Button>
+      />
     );
 
   const choose = (starter?: string): void => {
@@ -91,15 +107,13 @@ export function StudioNewEntry(props: {
     <div ref={anchor} {...stylex.props(s.anchor)}>
       <Button
         type="button"
-        disabled={disabled}
+        {...trigger}
         data-studio-library-new=""
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={() => setOpen((current) => !current)}
-      >
-        {label}
-      </Button>
+      />
       {open && (
         <div
           id={menuId}

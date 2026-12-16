@@ -237,11 +237,14 @@ export function App(): ReactElement {
     id: string;
     text: string;
   } | null>(null);
-  const askInChat = (text: string): void => {
-    const id = crypto.randomUUID();
-    setPendingAsk({ id, text });
-    router.history.push(STUDIO_CHAT_ROUTE_PATH, { studioAsk: id });
-  };
+  const askInChat = useCallback(
+    (text: string): void => {
+      const id = crypto.randomUUID();
+      setPendingAsk({ id, text });
+      router.history.push(STUDIO_CHAT_ROUTE_PATH, { studioAsk: id });
+    },
+    [router],
+  );
   const hasChatDrafts = useSyncExternalStore(
     chatDraftStore.subscribe,
     chatDraftStore.hasDrafts,
@@ -382,11 +385,12 @@ export function App(): ReactElement {
     if (!askChatPath) return;
     const ask = (): void => {
       if (askableEntry) setAskOpen(true);
-      else router.history.push(STUDIO_CHAT_ROUTE_PATH);
+      // Unlike the Chat tab, Ask opens the composer, even without a prompt.
+      else askInChat("");
     };
     window.addEventListener(OPEN_STUDIO_ASK_EVENT, ask);
     return (): void => window.removeEventListener(OPEN_STUDIO_ASK_EVENT, ask);
-  }, [askChatPath, askableEntry, router]);
+  }, [askChatPath, askableEntry, askInChat]);
   // A confirmed refine is followed to its end wherever the person goes.
   const refineOutcome = useRefineOutcome({ entityType, entities });
   // Unsaved edits are kept in this browser for this person, and offered back.

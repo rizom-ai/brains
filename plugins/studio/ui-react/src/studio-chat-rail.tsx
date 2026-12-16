@@ -4,6 +4,8 @@ import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { type ChatSession } from "@brains/contracts/chat";
 import { useState, type ReactElement } from "react";
 import { usePublishPhoneBar } from "./phone-bar";
+import { StudioPhoneIcon } from "./studio-phone-icon";
+import { chromeStyles } from "./studio-chrome.styles";
 import {
   StudioCollectionBar,
   StudioCollectionPager,
@@ -42,11 +44,13 @@ export function SessionRail(props: {
     <Button
       className="studio-chat-new"
       type="button"
-      size="sm"
+      xstyle={chromeStyles.createTrigger}
       aria-label="New conversation"
       onClick={props.onNew}
     >
-      New
+      <span className={chatClass("", chromeStyles.primaryFace)}>
+        <StudioPhoneIcon name="chat" />
+      </span>
     </Button>
   );
   // On a phone, while the conversations are the screen, the top bar is theirs.

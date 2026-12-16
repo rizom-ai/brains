@@ -27,7 +27,9 @@ Studio's sidebar has five fixed sections: **Home**, **Library**, **Publish**, **
 
 On a phone, the sections appear along the bottom. Tap a section with a chevron to see its pages, then tap the one you want. A checkmark shows the current page. Browser Back closes the picker before going back a page. Sections with just one page open directly. While you edit an entry, the back button at the top replaces the bottom tabs.
 
-**Account** is not a section; open it from your name in the header. ⌘K (Ctrl+K) opens search. Type a page, collection or entry title and press Enter to open the highlighted match. Search **Settings** to browse the settings available to you, or try **Passkeys** for Account, **People** for Administration, **Budget** for Spending and **Automation** for Capabilities. Admins can also search for a provider or automation by name: for example, **OpenAI** leads to Models and **Discord** to Connections when available. Use the arrow keys to choose another result or select **Ask your brain** to take the text to Chat as a draft.
+The phone header fits on one row. Tap the magnifying glass to search or **Ask** to open the Chat composer. In a Library collection, **+** starts an entry. In an editor or conversation, **•••** opens more actions, including **Search and commands** and **Your account**.
+
+**Account** is not a section; open it from your initial in the header. ⌘K (Ctrl+K) opens search. Type a page, collection or entry title and press Enter to open the highlighted match. Search **Settings** to browse the settings available to you, or try **Passkeys** for Account, **People** for Administration, **Budget** for Spending and **Automation** for Capabilities. Admins can also search for a provider or automation by name: for example, **OpenAI** leads to Models and **Discord** to Connections when available. Use the arrow keys to choose another result or select **Ask your brain** to take the text to Chat as a draft.
 
 ### Home
 
@@ -63,7 +65,7 @@ Library holds the brain's content: notes, links, posts, decks, documents and eve
 
 Opening an entry shows it as a document with its properties beside it:
 
-- The title is the heading, edited in place. A new entry's file is named after its title, shown as "Saves as …" with a **Change** link.
+- Edit a document's title in its heading. On a phone, tap the title in the top bar to edit it. A blank title or one that needs correcting stays visible below the bar. A new entry's file is named after its title, shown as "Saves as …" with a **Change** link.
 - The writing view formats your Markdown as you work. **M↓** (Ctrl/⌘+/) switches to the Markdown source and back. Properties fold away with Ctrl/⌘+\ and `?` lists the editor's shortcuts.
 - In a plain note, edit the opening title directly in the writing. When it matches the note's title, Studio shows it only once. The saved audience stays above the writing; use **Details → Visibility** to change it. A complete YAML header stays in the Markdown file but out of the writing and word count. Switch to Markdown to inspect the full file. Switching views does not rewrite it; saving can reformat YAML and remove YAML comments.
 - An entry whose type marks translatable texts, such as a form, has a language switch above its fields: **Original**, each language it has a version in, and **Add language**. In a language, each text shows its original over a box for its translation, fields that are not translated are hidden, and lists cannot be reordered, added to or emptied. The switch counts the texts not yet translated. A save writes each changed language version as the file next to the entry (`form/brand-test.zh-TW.yaml`) and deletes a version left with no text; a version the brain refuses is named under the switch, with why. Versions are reached only from their entry, never listed on their own. An item added to a list whose items translations are matched by gets an id of its own, such as `step-3`. Site Info keeps its section blurbs in the body of its file; Studio edits them as fields and writes them back there.
@@ -100,6 +102,7 @@ Build details, routes and automation follow under **Technical**.
 
 **Chat** (Trusted) is the brain's own chat in Studio, at `/chat`. It needs `web-chat` (the `chat` bundle).
 
+- On a phone, tap the speech bubble with a plus to start a new conversation. Use Back to return to the list. If the conversation is about an entry, open it from **•••**.
 - Ask from Home or search opens the question in the composer. If you already had an unsent message, choose **Switch draft** to go back to it. Its attachments stay with it.
 - A new conversation offers up to four ways to start, drawn from what the brain has: its inbox, its publishing, its posts and notes. Choosing one fills the composer; nothing is sent until you send it.
 - An answer that names an entry it drew on links that name to the entry in Studio, and its sources are chips that open each entry. A source from another brain opens on that brain.
