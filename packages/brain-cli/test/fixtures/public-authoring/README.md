@@ -6,13 +6,13 @@ snippets: a Brain that saves bookmarks, derives reading digests, keeps a reader
 profile under one steward, keeps reminders, accepts webhook and Campfire events,
 and renders a reading-library site.
 
-The existing `@rizom/brain` peer floors record the original contracts:
-`>=0.2.0-alpha.272` for the original packages, `>=0.2.0-alpha.304` for
-account settings and `>=0.2.0-alpha.339` for operator composition. The
-fixtures have evolved since then. At nomination, verify the first published
-release containing every contract each fixture now uses. In particular, the
-operator and reminders fixtures use capability APIs not in Brain alpha 1048.
-Use local packed proofs until a matching alpha is published.
+The original packages retain their `@rizom/brain` peer floor of
+`>=0.2.0-alpha.272` and account settings retains `>=0.2.0-alpha.304`.
+The operator and reminders fixtures now require `>=0.2.0-alpha.1049`, the
+first release with shared agent capabilities and typed operation tests.
+Their previous floors (alpha 339 and 272 respectively) predate those APIs.
+All ranges end at `<0.3.0`. The registry checks verify an exact release,
+not every earlier alpha in a range.
 
 Start with the practical guide at `docs/external-plugin-authoring.md`. Use this
 directory when you want complete source, manifests, and TypeScript
@@ -76,7 +76,7 @@ entity/service dependencies from one immutable Brain tarball. The operator
 fixture compiles typed Dashboard and Studio profiles, host-owned query state,
 prepared confirmation, and bounded view composition without UI code. The
 account-settings fixture's floor is `>=0.2.0-alpha.304`, and the operator
-fixture's `>=0.2.0-alpha.339`. The operator fixture's
+fixture's `>=0.2.0-alpha.1049`. The operator fixture's
 [capability inventory](./operator-surface/CAPABILITY_INVENTORY.md) records the
 checked built-in equivalence boundary.
 
