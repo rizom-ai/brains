@@ -430,6 +430,29 @@ export class ShellBootloader {
 
   /** Create ready-state defaults, then announce that startup content settled. */
   private async settleStartupContent(): Promise<void> {
+    // The rewrite is upkeep of content that is already in place: when it
+    // fails, defaults are still created and the signal still goes out, since
+    // plugins start their own work on it. The next start rewrites again.
+    try {
+      await this.restateStoredContent();
+    } catch (error) {
+      this.services.logger.error(
+        "Startup content settles without its stored-form rewrite",
+        error,
+      );
+    }
+    await this.prepareReadyState();
+    await broadcastChannel(
+      this.services.messageBus,
+      startupContentSettledChannel,
+      { timestamp: new Date().toISOString() },
+      "shell",
+    );
+    this.services.logger.debug("Emitted startup content settled event");
+  }
+
+  /** Bring stored rows to their stored form, and announce the restated ones. */
+  private async restateStoredContent(): Promise<void> {
     // Stored rows take the form their types write now, quietly: after the
     // initial import, so a file edited while the brain was down lands first.
     const forms = await this.services.entityService.rewriteStoredForms();
@@ -471,14 +494,6 @@ export class ShellBootloader {
         "shell",
       );
     }
-    await this.prepareReadyState();
-    await broadcastChannel(
-      this.services.messageBus,
-      startupContentSettledChannel,
-      { timestamp: new Date().toISOString() },
-      "shell",
-    );
-    this.services.logger.debug("Emitted startup content settled event");
   }
 
   private async loadIdentityServices(): Promise<void> {
