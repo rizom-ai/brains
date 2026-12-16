@@ -34,6 +34,8 @@ let unavailableHistory: boolean;
 let receiptActive: boolean;
 let held: boolean;
 let deleted: boolean;
+/** What the brain answers a question with instead of an answer, if set. */
+let refusal: { status: number; body: unknown } | undefined;
 let lockNames: string[];
 const session = {
   expiresAt: Date.now() + 3600000,
@@ -111,6 +113,7 @@ beforeEach(() => {
   receiptActive = false;
   held = false;
   deleted = false;
+  refusal = undefined;
 });
 afterEach(async (): Promise<void> => {
   await act(async (): Promise<void> => root.unmount());
@@ -172,6 +175,8 @@ async function mount(
         deleted = true;
         return Response.json({ deleted: true });
       }
+      if (path === "/api/chat/guest" && refusal)
+        return Response.json(refusal.body, { status: refusal.status });
       if (path === "/api/chat/guest" && lostResponse)
         throw new TypeError("PRIVATE transport diagnostic");
       if (path === "/api/chat/guest" && held)
@@ -262,6 +267,10 @@ async function scrollRegion(region: HTMLElement, top: number): Promise<void> {
   await act(async (): Promise<void> => {
     region.dispatchEvent(new Event("scroll", { bubbles: false }));
   });
+}
+/** Every question that reached the brain. */
+function sends(): typeof calls {
+  return calls.filter((call) => call.path === "/api/chat/guest");
 }
 async function ask(text: string): Promise<void> {
   const textarea = document.querySelector<
@@ -489,6 +498,90 @@ describe("public Ask UI with mocked Chat transport", () => {
     expect(sends).toHaveLength(2);
     expect(sends[1]?.body).not.toHaveProperty("id");
     expect(deleted).toBe(false);
+  });
+
+  it("offers a new question when the conversation has reached its limit, as the full page does", async () => {
+    await mount({ box: boxCopy });
+    await ask("A first question");
+    refusal = { status: 429, body: { error: "conversation-limit" } };
+    await ask("One question too many");
+    expect(document.body.textContent).toContain(
+      "This conversation has reached its limit",
+    );
+    // Nothing more goes to this conversation.
+    await ask("And another");
+    expect(sends()).toHaveLength(2);
+    refusal = undefined;
+    await click("New question");
+    await click("Continue");
+    await ask("A separate question");
+    expect(sends()).toHaveLength(3);
+    expect(sends()[2]?.body).not.toHaveProperty("id");
+    expect(document.body.textContent).toContain("An actual transport reply");
+  });
+
+  it.each([
+    ["visitor-busy"],
+    ["deployment-busy"],
+    ["visitor-rate-limit"],
+    ["deployment-rate-limit"],
+  ])(
+    "reopens by itself once a %s refusal has passed, and says so",
+    async (reason) => {
+      await mount({ box: boxCopy });
+      refusal = {
+        status: 429,
+        body: { error: reason, retryAfterSeconds: 1 },
+      };
+      await ask("Asked too soon");
+      expect(document.body.textContent).toContain(
+        "You can ask again in less than a minute.",
+      );
+      await ask("Still too soon");
+      expect(sends()).toHaveLength(1);
+      refusal = undefined;
+      await act(async (): Promise<void> => {
+        await new Promise((resolve) => setTimeout(resolve, 1100));
+      });
+      expect(document.body.textContent).toContain("You can ask again.");
+      expect(document.body.textContent).toContain("Asked too soon");
+      await ask("Asked in time");
+      expect(sends()).toHaveLength(2);
+      expect(document.body.textContent).toContain("An actual transport reply");
+    },
+  );
+
+  it("says chat is closed once the site's allowance is used up, and offers nothing that pretends otherwise", async () => {
+    await mount({ box: boxCopy });
+    refusal = { status: 429, body: { error: "budget-exhausted" } };
+    await ask("One question past the allowance");
+    expect(document.body.textContent).toContain("Chat is closed for now.");
+    expect(
+      [...document.querySelectorAll("button")].map(
+        (button) => button.textContent,
+      ),
+    ).not.toContainAnyValues([
+      "New question",
+      "Check availability",
+      "Check answer",
+    ]);
+    await ask("Asked again anyway");
+    expect(sends()).toHaveLength(1);
+  });
+
+  it("offers a new question after a limit the brain gave no reason for", async () => {
+    await mount({ box: boxCopy });
+    refusal = { status: 429, body: { error: "Too many requests" } };
+    await ask("A refused question");
+    expect(document.body.textContent).toContain(
+      "No more questions can be sent right now.",
+    );
+    refusal = undefined;
+    await click("New question");
+    await click("Continue");
+    await ask("A separate question");
+    expect(sends()).toHaveLength(2);
+    expect(document.body.textContent).toContain("An actual transport reply");
   });
 
   it("preserves oversized text and never sends it, including an initial send intent", async () => {

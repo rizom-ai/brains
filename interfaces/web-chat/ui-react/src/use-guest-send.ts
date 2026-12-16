@@ -12,6 +12,7 @@ import {
   type GuestChatSessionResponse,
 } from "@brains/contracts/chat";
 import type { GuestGate } from "./use-guest-gate";
+import { guestRefusalOutcome } from "./guest-refusal";
 
 export interface GuestSendInput {
   client: Pick<ChatClient, "streamMessages" | "getMessages">;
@@ -79,7 +80,7 @@ export function useGuestSend(input: GuestSendInput): GuestSend {
     onAnswered,
   } = input;
   const [pending, setPending] = useState<ChatMessageRequest>();
-  const { setBoxState, setBoxNotice, setStatus } = gate;
+  const { setBoxState, setBoxNotice, setBoxReopensAt, setStatus } = gate;
 
   const send = useCallback(
     async (retry?: ChatMessageRequest): Promise<void> => {
@@ -232,10 +233,16 @@ export function useGuestSend(input: GuestSendInput): GuestSend {
               );
             }
           } else if (error instanceof ChatApiError && error.status === 429) {
-            setBoxState("limit");
-            setStatus(
-              "A guest limit has been reached, or another request is still running. Nothing will be retried automatically.",
+            // The brain turned the question away and says why: the way out
+            // follows the reason.
+            const refused = guestRefusalOutcome(error.guestRefusal);
+            setBoxReopensAt(
+              refused.waitSeconds === undefined
+                ? undefined
+                : Date.now() + refused.waitSeconds * 1000,
             );
+            setBoxState(refused.state);
+            setStatus(refused.status);
           } else if (!submission.id && !locatorReceived) {
             setBoxState("uncertain");
             setStatus(
@@ -272,6 +279,7 @@ export function useGuestSend(input: GuestSendInput): GuestSend {
       onAnswered,
       setBoxState,
       setBoxNotice,
+      setBoxReopensAt,
       setStatus,
     ],
   );

@@ -344,6 +344,57 @@ describe("useGuestSend", () => {
     expect(harness.gate().status).toContain("Nothing will be retried");
   });
 
+  it.each([
+    ["visitor-busy"],
+    ["deployment-busy"],
+    ["visitor-rate-limit"],
+    ["deployment-rate-limit"],
+  ] as const)(
+    "pauses after %s until the time the brain gave",
+    async (reason) => {
+      const before = Date.now();
+      const harness = await render({
+        streamMessages: () =>
+          Promise.reject(
+            new ChatApiError("send messages", 429, "http", undefined, {
+              error: reason,
+              retryAfterSeconds: 30,
+            }),
+          ),
+      });
+
+      await act(async () => harness.send().send());
+
+      expect(harness.gate().boxState).toBe("paused");
+      expect(harness.gate().boxReopensAt).toBeGreaterThanOrEqual(
+        before + 30_000,
+      );
+      expect(harness.gate().status).toContain("You can ask again in");
+    },
+  );
+
+  it.each([
+    [{ error: "conversation-limit" }, "conversation-limit"],
+    [{ error: "budget-exhausted" }, "closed"],
+    // No time given: a limit of some kind, with the page's own way out.
+    [{ error: "visitor-busy" }, "limit"],
+  ] as const)(
+    "sets no wait for a refusal that names none: %j ends %s",
+    async (refusal, state) => {
+      const harness = await render({
+        streamMessages: () =>
+          Promise.reject(
+            new ChatApiError("send messages", 429, "http", undefined, refusal),
+          ),
+      });
+
+      await act(async () => harness.send().send());
+
+      expect(harness.gate().boxState).toBe(state);
+      expect(harness.gate().boxReopensAt).toBeUndefined();
+    },
+  );
+
   it("says stopping is not a cancellation guarantee", async () => {
     const harness = await render({
       conversationId: locator,
