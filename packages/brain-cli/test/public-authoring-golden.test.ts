@@ -23,7 +23,7 @@ const stableLedgerDocumentPath = join(
 // exercises. All floors remain pre-stable until coordinated stable nomination.
 const nominatedBrainPeerRange = ">=0.2.0-alpha.272 <0.3.0";
 const accountSettingsBrainPeerRange = ">=0.2.0-alpha.304 <0.3.0";
-const operatorCompositionBrainPeerRange = ">=0.2.0-alpha.339 <0.3.0";
+const agentCapabilityBrainPeerRange = ">=0.2.0-alpha.1049 <0.3.0";
 const nominatedSiteVersion = "0.2.0-alpha.233";
 // The first release that publishes the component library. It versions with
 // @rizom/brain, so its floor is a Brain release number.
@@ -279,7 +279,7 @@ describe("public authoring 0.2 golden packages", () => {
     expect(manifest.type).toBe("module");
     expect(manifestSource).not.toContain("workspace:");
     expect(manifest.peerDependencies?.["@rizom/brain"]).toBe(
-      operatorCompositionBrainPeerRange,
+      agentCapabilityBrainPeerRange,
     );
     expect(tsconfig.extends).toBeUndefined();
     expect([...publicNamedImports(source).keys()].sort()).toEqual([
@@ -634,7 +634,9 @@ describe("public authoring 0.2 golden packages", () => {
       });
       expect(manifestSource).not.toContain("workspace:");
       expect(manifest.peerDependencies?.["@rizom/brain"]).toBe(
-        nominatedBrainPeerRange,
+        fixture.directory === "reminders"
+          ? agentCapabilityBrainPeerRange
+          : nominatedBrainPeerRange,
       );
       if (fixture.directory === "site") {
         expect(manifest.dependencies?.["@rizom/site"]).toBe(

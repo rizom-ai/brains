@@ -4,18 +4,13 @@ Last updated: 2026-12-16
 
 ## Status
 
-**Active — gate 1: integrate and freeze the intended source.** Brain alpha 931 and Site alpha 255 passed the then-current gates 1–4 on 2026-12-10. That evidence belongs to `7e0b2e4b8f`, not to the new operations API. Do not exit prerelease mode on the strength of that nomination.
+**Active — gate 4: certify deployment.** Brain `0.2.0-alpha.1049` (`88f3b0aad2`) and Site `0.2.0-alpha.261` (`4a1fecae83`) are nominated. Gates 1–3 passed for this pair. Deployment, a three-day soak and explicit stable authorization remain outstanding.
 
 The alpha authoring foundation, external fixtures, declaration checks, packed harnesses, exact-registry harness, and site-first stable release orchestration are implemented. The declarative boundary landed on `main` in #867–#943: every package is a declarative definition importing only the SDK, and dependency-cruiser enforces the boundary.
 
-### Integration audit (not a nomination)
+Use the nominated versions, not floating tags. Later changes on `main` are not certified by this evidence. Before prerelease exit, reconcile the intended stable source with the nomination. If the release payload changes, nominate and verify the replacement before proceeding.
 
-- Local integration base: `main` at `63e84cc933`. Registry SHA512 and source commits verified for Brain, Brain UI and Ops `0.2.0-alpha.1048` (`63e84cc933`) and Site `0.2.0-alpha.261` (`4a1fecae83`). The Site SDK source is unchanged from that commit to the base. Recheck both lanes at nomination.
-- The integrated ledger has 371 stable entry/name pairs across eight entries, up from 321 on alpha 931, with no previously stable names removed. This counts promotions from advanced; it does not establish signature or behavioral compatibility. Three new current stored-form goldens were added since 931; no previous golden changed.
-- The declarations in Brain alpha 1048 lack the eight new exports present in the local build: `AgentCapability`, `analytics`, `capacityDetail`, `connections`, `defineAgentCapability`, `transition`, `TestActionResult` and `TestOperation`. The current operator and reminders fixtures need a new Brain build. Their historical peer floors are not evidence that those alphas support these additions.
-- After integration, identify the first published versions containing the contracts used by each changed fixture, then reconcile its manifest and matching test expectations before freezing. Do not guess a future version, widen a peer range to force a pass or substitute a local tarball for the registry matrix.
-
-This plan owns the remaining work: nominate a new final alpha from current `main`, rerun gates 2–4 against it, then obtain authorization and publish stable. The accepted contract is documented in:
+The accepted contract is documented in:
 
 - [Authoring API `0.2`](../public-release/AUTHORING_API_0.2.md);
 - [Alpha authoring migration](../public-release/AUTHORING_0.2_MIGRATION.md);
@@ -80,7 +75,7 @@ Mocked providers prove mechanics but do not satisfy the live gate. Earlier succe
 
 - Deploy the nominated alpha to approved canaries with coherent config/image/package pins.
 - Require operational health, app-managed site rebuild evidence, and zero second-pass generated drift.
-- Complete the approved soak and validate `yeehaa.io` on the same candidate, running its migrated asset storage.
+- Complete a three-day soak and validate `yeehaa.io` on the same candidate, running its migrated asset storage.
 - Roll back code/config together if a gate fails.
 
 **Exit:** deployment evidence certifies the candidate rather than an older alpha or persisted predeploy output.
