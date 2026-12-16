@@ -1,0 +1,7 @@
+# @brains/installable
+
+## 0.2.0-alpha.1051
+
+### Patch Changes
+
+- [#1533](https://github.com/rizom-ai/brains/pull/1533) [`b72d435`](https://github.com/rizom-ai/brains/commit/b72d43582574311d41c3adc117aedd8dcdf70193) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Install Studio from a supported browser and launch it in its own window. Studio still needs a connection. Its offline page offers a retry without storing authenticated pages, conversations, or edits.

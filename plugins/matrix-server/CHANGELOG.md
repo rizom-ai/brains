@@ -1,5 +1,14 @@
 # @brains/matrix-server
 
+## 0.2.0-alpha.1051
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1051
+  - @brains/contracts@0.2.0-alpha.1051
+  - @brains/utils@0.2.0-alpha.1051
+
 ## 0.2.0-alpha.1050
 
 ### Patch Changes

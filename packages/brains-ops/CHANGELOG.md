@@ -1,5 +1,11 @@
 # @brains/ops
 
+## 0.2.0-alpha.1051
+
+### Patch Changes
+
+- [#1532](https://github.com/rizom-ai/brains/pull/1532) [`d3e2735`](https://github.com/rizom-ai/brains/commit/d3e2735cac478f03b15d90e16902bafcf6b83391) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Require an enrolled server identity for unattended deployments, backup, watchdog and stress checks. Server creation moves to a separate, explicitly confirmed workflow. Before adopting the new deployment files, configure HCLOUD_PROJECT, review the operator-owned host pins and migrate customized hooks and maintenance workflows. An unenrolled target fails closed.
+
 ## 0.2.0-alpha.1050
 
 No changes in this release.

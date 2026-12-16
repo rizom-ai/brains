@@ -1,5 +1,21 @@
 # @brains/site-builder-plugin
 
+## 0.2.0-alpha.1051
+
+### Patch Changes
+
+- [#1533](https://github.com/rizom-ai/brains/pull/1533) [`b72d435`](https://github.com/rizom-ai/brains/commit/b72d43582574311d41c3adc117aedd8dcdf70193) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Install Studio from a supported browser and launch it in its own window. Studio still needs a connection. Its offline page offers a retry without storing authenticated pages, conversations, or edits.
+- Updated dependencies [[`b72d435`](https://github.com/rizom-ai/brains/commit/b72d43582574311d41c3adc117aedd8dcdf70193)]:
+  - @brains/installable@0.2.0-alpha.1051
+  - @brains/sdk@0.2.0-alpha.1051
+  - @rizom/brain-ui@0.2.0-alpha.1051
+  - @brains/contracts@0.2.0-alpha.1051
+  - @brains/image@0.2.0-alpha.1051
+  - @brains/site-composition@0.2.0-alpha.1051
+  - @brains/site-engine@0.2.0-alpha.1051
+  - @brains/utils@0.2.0-alpha.1051
+  - @brains/webfonts@0.2.0-alpha.1051
+
 ## 0.2.0-alpha.1050
 
 ### Patch Changes
