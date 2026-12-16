@@ -3,6 +3,7 @@ import {
   type SpawnBunRunnerDependencies,
 } from "./spawn-bun-runner";
 import { spawn } from "child_process";
+import { childStdio } from "./process-supervisor";
 
 /**
  * The status the migrate child exits with when a check stopped it before it
@@ -28,6 +29,8 @@ export function runMigrationsChild(
   options: {
     cwd: string;
     entrypointPath: string;
+    /** The brain serves MCP over stdio: the child stays off that stream. */
+    stdioProtocol?: boolean;
   } & SpawnBunRunnerDependencies,
 ): Promise<MigrationOutcome> {
   const spawnImpl = options.spawnImpl ?? spawn;
@@ -37,7 +40,11 @@ export function runMigrationsChild(
     const child = spawnImpl(
       "bun",
       ["--no-orphans", options.entrypointPath, "start", "--child=migrate"],
-      { cwd: options.cwd, stdio: "inherit", env: processImpl.env },
+      {
+        cwd: options.cwd,
+        stdio: childStdio("migrate", options.stdioProtocol ?? false),
+        env: processImpl.env,
+      },
     );
     let stopRequested = false;
     let settled = false;

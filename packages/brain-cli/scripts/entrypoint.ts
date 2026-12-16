@@ -132,6 +132,7 @@ setBootFn(async (cwd, definition, flags): Promise<BootedBrain | void> => {
 
   await handleCLI(config, {
     ...(flags.migrationsCompleted && { migrationsCompleted: true }),
+    ...(flags.stopOnStdinEnd && { stopOnStdinEnd: true }),
     ...(flags.childRole && {
       processRole: flags.childRole,
       // Tells the other app role, through the supervisor, what this one changed.

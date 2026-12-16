@@ -52,6 +52,27 @@ export interface GitBrokerSpec {
   readonly entrypointPath?: string | undefined;
 }
 
+/**
+ * The streams `brain start` gives a child.
+ *
+ * Outside stdio mode every child shares the supervisor's. In stdio mode the
+ * web child hosts the transport and keeps stdin and stdout to itself. Every
+ * other child gets no stdin, so it cannot take a request meant for the
+ * transport, and has its stdout joined to the supervisor's stderr, so nothing
+ * it or a library it loads prints can land between two protocol messages.
+ */
+export function childStdio(
+  role: BrainStartChildRole,
+  stdioProtocol: boolean,
+): NonNullable<SpawnOptions["stdio"]> {
+  if (role === "migrate") {
+    return stdioProtocol ? ["ignore", 2, 2] : "inherit";
+  }
+  return stdioProtocol && role !== "web"
+    ? ["ignore", 2, 2, "ipc"]
+    : ["inherit", "inherit", "inherit", "ipc"];
+}
+
 // Defined by the package that consumes it, so the supervisor and the roles
 // cannot disagree about the names of the handoff.
 export { GIT_BROKER_CHECKOUT_ENV, GIT_BROKER_SOCKET_ENV };
@@ -91,6 +112,11 @@ export interface ProcessSupervisorDependencies extends SpawnBunRunnerDependencie
   reportIncident?: (incident: Record<string, unknown>) => void;
   reportReady?: (role: SupervisedChildRole) => void;
   gitBroker?: GitBrokerSpec;
+  /**
+   * The brain serves MCP over stdio: stdin and stdout belong to the web
+   * child, and nothing else may write to stdout (see `childStdio`).
+   */
+  stdioProtocol?: boolean;
 }
 
 const defaultClock: SupervisorClock = {
@@ -216,6 +242,7 @@ interface RuntimeSupervisorOptions {
   reportIncident: (incident: Record<string, unknown>) => void;
   reportReady: (role: SupervisedChildRole) => void;
   gitBroker: GitBrokerSpec | undefined;
+  stdioProtocol: boolean;
 }
 
 interface ManagedChild {
@@ -611,7 +638,7 @@ function runRuntimeSupervisor(
           : [options.entrypointPath, "start", `--child=${role}`],
         {
           cwd: options.cwd,
-          stdio: ["inherit", "inherit", "inherit", "ipc"],
+          stdio: childStdio(role, options.stdioProtocol),
           // The broker leads its own process group so its Git children can be
           // terminated as a unit without touching web or worker.
           detached: role === "git-broker",
@@ -786,6 +813,7 @@ export function superviseRuntimeChildren(
     brokerGroupProbeAttempts:
       dependencies.brokerGroupProbeAttempts ?? BROKER_GROUP_PROBE_ATTEMPTS,
     gitBroker: dependencies.gitBroker,
+    stdioProtocol: dependencies.stdioProtocol ?? false,
     reportIncident:
       dependencies.reportIncident ??
       ((incident): void => {
@@ -794,7 +822,10 @@ export function superviseRuntimeChildren(
     reportReady:
       dependencies.reportReady ??
       ((role): void => {
-        console.log(`Brain ${role} runtime ready`);
+        const line = `Brain ${role} runtime ready`;
+        // A stdout that carries a protocol takes no line of the supervisor's.
+        if (dependencies.stdioProtocol) console.error(line);
+        else console.log(line);
       }),
   });
 }
