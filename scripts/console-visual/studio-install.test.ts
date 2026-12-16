@@ -136,6 +136,9 @@ test.skipIf(!chrome || !built)(
       const manifestId = `${server.origin}/studio`;
       await tab.setViewportSize({ width: 390, height: 844 });
       await tab.goto(`${manifestId}/workspaces/studio%3Aaccount`);
+      await tab
+        .getByLabel("Account section", { exact: true })
+        .selectOption("account-preferences");
       const install = tab.getByRole("button", { name: "Install", exact: true });
       await install.waitFor({ timeout: 8000 });
       const title = tab.getByText("Install Studio", { exact: true });

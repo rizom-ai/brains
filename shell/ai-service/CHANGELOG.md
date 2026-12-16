@@ -1,5 +1,80 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1061
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1061
+  - @brains/document@0.2.0-alpha.1061
+  - @brains/utils@0.2.0-alpha.1061
+  - @brains/conversation-service@0.2.0-alpha.1061
+  - @brains/entity-service@0.2.0-alpha.1061
+  - @brains/identity-service@0.2.0-alpha.1061
+  - @brains/mcp-service@0.2.0-alpha.1061
+  - @brains/messaging-service@0.2.0-alpha.1061
+  - @brains/templates@0.2.0-alpha.1061
+
+## 0.2.0-alpha.1060
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1060
+  - @brains/document@0.2.0-alpha.1060
+  - @brains/utils@0.2.0-alpha.1060
+  - @brains/conversation-service@0.2.0-alpha.1060
+  - @brains/entity-service@0.2.0-alpha.1060
+  - @brains/identity-service@0.2.0-alpha.1060
+  - @brains/mcp-service@0.2.0-alpha.1060
+  - @brains/messaging-service@0.2.0-alpha.1060
+  - @brains/templates@0.2.0-alpha.1060
+
+## 0.2.0-alpha.1059
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1059
+  - @brains/document@0.2.0-alpha.1059
+  - @brains/utils@0.2.0-alpha.1059
+  - @brains/conversation-service@0.2.0-alpha.1059
+  - @brains/entity-service@0.2.0-alpha.1059
+  - @brains/identity-service@0.2.0-alpha.1059
+  - @brains/mcp-service@0.2.0-alpha.1059
+  - @brains/messaging-service@0.2.0-alpha.1059
+  - @brains/templates@0.2.0-alpha.1059
+
+## 0.2.0-alpha.1058
+
+### Patch Changes
+
+- Updated dependencies [[`1bbfe78`](https://github.com/rizom-ai/brains/commit/1bbfe7852ee4d3d3b847453387a2695fdaf594bf)]:
+  - @brains/contracts@0.2.0-alpha.1058
+  - @brains/conversation-service@0.2.0-alpha.1058
+  - @brains/entity-service@0.2.0-alpha.1058
+  - @brains/identity-service@0.2.0-alpha.1058
+  - @brains/mcp-service@0.2.0-alpha.1058
+  - @brains/messaging-service@0.2.0-alpha.1058
+  - @brains/templates@0.2.0-alpha.1058
+  - @brains/document@0.2.0-alpha.1058
+  - @brains/utils@0.2.0-alpha.1058
+
+## 0.2.0-alpha.1057
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1057
+  - @brains/document@0.2.0-alpha.1057
+  - @brains/utils@0.2.0-alpha.1057
+  - @brains/conversation-service@0.2.0-alpha.1057
+  - @brains/entity-service@0.2.0-alpha.1057
+  - @brains/identity-service@0.2.0-alpha.1057
+  - @brains/mcp-service@0.2.0-alpha.1057
+  - @brains/messaging-service@0.2.0-alpha.1057
+  - @brains/templates@0.2.0-alpha.1057
+
 ## 0.2.0-alpha.1056
 
 ### Patch Changes

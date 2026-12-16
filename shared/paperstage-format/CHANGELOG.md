@@ -1,5 +1,50 @@
 # @brains/storyfold-format
 
+## 0.2.0-alpha.1061
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1061
+  - @brains/utils@0.2.0-alpha.1061
+  - @brains/webfonts@0.2.0-alpha.1061
+
+## 0.2.0-alpha.1060
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1060
+  - @brains/utils@0.2.0-alpha.1060
+  - @brains/webfonts@0.2.0-alpha.1060
+
+## 0.2.0-alpha.1059
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1059
+  - @brains/utils@0.2.0-alpha.1059
+  - @brains/webfonts@0.2.0-alpha.1059
+
+## 0.2.0-alpha.1058
+
+### Patch Changes
+
+- Updated dependencies [[`1bbfe78`](https://github.com/rizom-ai/brains/commit/1bbfe7852ee4d3d3b847453387a2695fdaf594bf)]:
+  - @brains/contracts@0.2.0-alpha.1058
+  - @brains/utils@0.2.0-alpha.1058
+  - @brains/webfonts@0.2.0-alpha.1058
+
+## 0.2.0-alpha.1057
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1057
+  - @brains/utils@0.2.0-alpha.1057
+  - @brains/webfonts@0.2.0-alpha.1057
+
 ## 0.2.0-alpha.1056
 
 ### Patch Changes

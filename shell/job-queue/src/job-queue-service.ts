@@ -605,11 +605,14 @@ export class JobQueueService implements IJobQueueService {
   }
 
   public getDiagnostics(now?: number): Promise<JobQueueDiagnostics> {
-    return this.repository.getDiagnostics(now);
+    return this.repository.getDiagnostics(now, {
+      types: this.handlerRegistry.getDeclaredTypes(),
+      brainVersion: this.brainVersion,
+    });
   }
 
   /**
-   * Resolve once no work is pending or processing and none has arrived for
+   * Resolve once no claimable work is pending or processing and none has arrived for
    * `quietMs`. Completing a job can enqueue the next one, so a momentarily
    * empty queue is not a finished queue; the quiet window is what separates
    * the two. The durable rows are the source of truth because other processes
@@ -622,13 +625,15 @@ export class JobQueueService implements IJobQueueService {
 
     const settle = async (quietSince: number | null): Promise<void> => {
       options.signal?.throwIfAborted();
-      const { totals } = await this.getDiagnostics();
-      const empty = totals.pending === 0 && totals.processing === 0;
+      const { totals, unclaimablePending } = await this.getDiagnostics();
+      // A job this brain never claims is not work it can settle.
+      const pending = totals.pending - unclaimablePending;
+      const empty = pending === 0 && totals.processing === 0;
       const since = empty ? (quietSince ?? Date.now()) : null;
       if (since !== null && Date.now() - since >= quietMs) return;
       if (Date.now() >= deadline) {
         throw new Error(
-          `Timed out waiting for the job queue to settle: ${totals.pending} pending, ${totals.processing} processing`,
+          `Timed out waiting for the job queue to settle: ${pending} pending, ${totals.processing} processing`,
         );
       }
       await Bun.sleep(pollIntervalMs);
@@ -646,15 +651,24 @@ export class JobQueueService implements IJobQueueService {
   }
 
   /**
-   * Clean up old completed/failed jobs
+   * Delete completed jobs older than `olderThanMs` and failed jobs older than
+   * `failedOlderThanMs`, except failed jobs a handler reads as lasting state.
    */
-  public async cleanup(olderThanMs: number): Promise<number> {
-    const deletedCount = await this.repository.cleanup(olderThanMs);
+  public async cleanup(
+    olderThanMs: number,
+    failedOlderThanMs: number = olderThanMs,
+  ): Promise<number> {
+    const deletedCount = await this.repository.cleanup(
+      olderThanMs,
+      failedOlderThanMs,
+      this.handlerRegistry.getFailureRetainingTypes(),
+    );
 
     if (deletedCount > 0) {
       this.logger.info("Cleaned up old jobs", {
         deletedCount,
         olderThanMs,
+        failedOlderThanMs,
       });
     }
 

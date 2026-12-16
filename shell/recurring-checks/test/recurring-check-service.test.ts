@@ -187,6 +187,7 @@ const fixtureClock: Clock.Clock = await Effect.runPromise(
 
 interface CreateServiceOptions {
   clock?: Clock.Clock;
+  onInboxAlert?: () => void;
   delivery?: (body: string, idempotencyKey: string) => Promise<boolean | void>;
 }
 
@@ -222,6 +223,7 @@ function createService(
     jobQueue: queue,
     logger,
     clock,
+    ...(options.onInboxAlert ? { onInboxAlert: options.onInboxAlert } : {}),
     delivery: {
       deliver: async (alert, { idempotencyKey }): Promise<boolean | void> => {
         deliveryKeys.push(idempotencyKey);
@@ -888,7 +890,12 @@ describe("RecurringCheckService", () => {
   });
 
   it("dedupes an unchanged condition and delivers a changed episode", async () => {
-    const { service, delivered } = createService();
+    let signals = 0;
+    const { service, delivered } = createService({
+      onInboxAlert: (): void => {
+        signals++;
+      },
+    });
     let episode = 1;
     service.namespace("agent").register({
       id: "directory-scan",
@@ -910,6 +917,7 @@ describe("RecurringCheckService", () => {
     await service.runNow("agent:directory-scan");
 
     expect(delivered).toEqual(["one", "two"]);
+    expect(signals).toBe(2);
   });
 
   it("sends an alert once when its run dies between delivery and the delivered mark", async () => {

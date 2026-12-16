@@ -393,6 +393,21 @@ export function createEditorRoutes(
       hasChat: Boolean(resolveStudioChatApiPath(getContext())),
     })),
     {
+      path: apiPath("push"),
+      method: "POST",
+      public: true,
+      handler: async (request): Promise<Response> => {
+        const access = await requireTrustedAccess(request);
+        if (access instanceof Response) return access;
+        const denied = requireSameOriginJson(request);
+        if (denied) return denied;
+        return (
+          options.push?.(request, access.principal) ??
+          jsonResponse({ available: false })
+        );
+      },
+    },
+    {
       path: apiPath("types"),
       method: "GET",
       public: true,

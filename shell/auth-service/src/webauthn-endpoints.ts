@@ -167,6 +167,7 @@ export class WebAuthnEndpoints {
       await this.setupFlow.consumeSetupToken(setup.token);
     }
     const session = await this.sessionStore.createSession(result.subject, {
+      browserRequest: request,
       secure: isSecureRequest(request),
       userAgent: request.headers.get("user-agent"),
     });
@@ -256,6 +257,7 @@ export class WebAuthnEndpoints {
     }
 
     const session = await this.sessionStore.createSession(result.subject, {
+      browserRequest: request,
       secure: isSecureRequest(request),
       userAgent: request.headers.get("user-agent"),
     });

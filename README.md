@@ -4,7 +4,7 @@
 
 `brains` lets you run an AI assistant around files you own. Your notes, posts, pages, images, and profile data live as markdown in a local `brain-data/` folder. The running brain can search that content, update it, expose it to tools like Claude or Cursor, and publish a static website from the same source.
 
-> **Status:** `0.2.0` alpha; stable nomination is pending final authoring, live/eval, and deployment evidence. It works today, but APIs outside the documented `0.2` candidate surface may still change before `1.0`. See [the roadmap](docs/roadmap.md) and [STABILITY.md](STABILITY.md).
+> **Status:** `0.2.0` alpha. A candidate is nominated for stable `0.2.0` and passed its registry, packed, live and evaluation checks; deployment certification, a soak and explicit authorization remain before stable publication. It works today, but APIs outside the documented `0.2` candidate surface may still change before `1.0`. See [the roadmap](docs/roadmap.md) and [STABILITY.md](STABILITY.md).
 
 ## Who this is for
 
@@ -138,6 +138,7 @@ This is mainly useful if you are developing the framework itself:
 ```text
 packages/brain-cli/    canonical definition, recipes, assets, and @rizom/brain CLI/runtime
 packages/brains-ops/   operator CLI for fleets: @rizom/ops
+packages/site/         site authoring surface: @rizom/site
 packages/ui/           React components for sites and plugin views: @rizom/brain-ui
 shell/                 core runtime and services
 plugins/               built-in service plugins
@@ -145,9 +146,9 @@ entities/              built-in content/entity plugins
 interfaces/            built-in interfaces: MCP, web, Discord, etc.
 shared/                shared utilities, themes, site engine
 sites/                 site packages
-deploy/                deployment templates and helper scripts
 docs/                  documentation and plans
-apps/                  local development / legacy instance directories
+scripts/               repository checks and release tooling
+patches/               version-pinned dependency patches
 ```
 
 ## Requirements

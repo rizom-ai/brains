@@ -19,15 +19,23 @@ Any signed-in person can open Studio, but what they see depends on their role:
 | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Public  | Only **Account**: profile, sign-in and sessions, linked identities.                                                                                      |
 | Trusted | Home, Library, Publish, Chat and Brain, with the pages Trusted people may use, and Account. Entries are shown at Trusted visibility (public and shared). |
-| Admin   | Everything, including restricted entries and the Admin-only pages: Inbox, Guest chat, Traffic, Content sync and Administration.                          |
+| Admin   | Everything, including restricted entries and the Admin-only pages: Inbox, Visitor questions, Traffic, Content sync and Administration.                   |
 
 On a personal brain the owner is also the **Anchor**, the person the brain speaks for. A few pages, such as **LinkedIn** in Library, appear only to the Anchor.
 
 ## Install Studio as an app
 
-Open `/studio` in your browser and sign in. On desktop or Android, open **Account** and select **Install** if your browser offers it. On iPhone or iPad, open Studio in Safari and choose **Share → Add to Home Screen**.
+Open `/studio` in your browser and sign in. On desktop or Android, open **Account → Preferences** and select **Install** if your browser offers it. On iPhone or iPad, open Studio in Safari and choose **Share → Add to Home Screen**.
 
 Studio opens in its own window and uses the same passkey sign-in. It needs a connection to read or edit content. If the brain is unreachable, reconnect and select **Try again**.
+
+### Notifications on this device
+
+In **Account → Preferences → Notifications**, select **Turn on** and allow notifications in your browser. On iPhone or iPad, open Studio from the Home Screen first. The control appears only when the browser and the brain support notifications.
+
+You can get reminders for your own Chat approval requests. Admins also get reminders for new Inbox items. The preview hides the details. Tap it to open Chat or Inbox and review the request. Tapping never approves anything.
+
+Notifications stay on in this browser for up to a year, even when your session expires. You still need to sign in to see the details. Select **Turn off** or sign out to stop them. To disconnect a different browser, go to **Sign-in & sessions** and select **End** beside it, even if it’s listed as notifications only.
 
 ## <a name="the-five-sections"></a>The five sections
 
@@ -72,7 +80,7 @@ Other pages in Home:
 
 ### <a name="library"></a>Library
 
-Library holds the brain's content: notes, links, posts, decks, documents and every other content type a plugin installs. It lists the types that hold something, the ones you opened most recently first. Types with no entries yet are under **All types**.
+Library holds the brain's content: notes, links, posts, decks, documents and every other content type a plugin installs. Your most recently opened types come first. Expand **More types** for the rest, including types with no entries yet. **Collections** includes series and groups, **Media** links to images and documents, and **Library tools** holds additional pages supplied by plugins. A single collection or tool appears as a direct link.
 
 - Search within a collection by title or content. Use **Filters** on a phone to change visibility or sort order. In a flat list, the count and page controls sit together. **Compact** hides excerpts and covers where available.
 - A collection type, such as a series or a topic, lists its members when opened, and its row says how many it holds ("12 posts").
@@ -127,17 +135,17 @@ Build details, routes and automation follow under **Technical**.
 - Actions the brain proposes, such as saving or changing an entry, wait for your approval in the conversation.
 - **History** lists past conversations. A conversation can be renamed, archived or deleted.
 
-**Guest chat** (Admin) shows activity and readiness. [Guest Ask](#guest-ask) uses the budget under **Brain → Spending**.
+Chat opens your own conversations. Admins monitor [Guest Ask](#guest-ask) separately in **Brain → Access & visitors → Visitor questions**.
 
 ### <a name="brain"></a>Brain
 
-Brain starts with **Settings** on desktop and phone. It lists the shared controls and activity pages available to you, such as Administration, Connections, Capabilities, Content sync, Spending and History. Personal settings stay in Account. When Brain has three or more groups, use **Jump to…** in the mobile picker to reach a group without leaving the current page. Counts marked **needs you** or **need you** identify pending work, not the number of entries in a collection.
+Brain holds shared settings and activity, not your personal account. Expand a category to browse without leaving the current page. Only available destinations appear. If a category has just one destination, select it directly. Counts marked **needs you** or **need you** identify pending work, not the number of entries in a collection.
 
-- **Intelligence**: Models, prompts, skills, playbooks and SWOT assessments.
 - **Identity**: **Anchor Profile** (who the brain speaks for), **Brain Character** (its role and purpose) and **Style Guide** (its voice and visual rules).
-- **Structure**: **Groupings**, one document that defines groups (such as Clients or Projects) every content type can carry. Admin-only to edit.
-- **Network**: the agents (peer brains) this brain knows; see [Agent Discovery](./agent-discovery.md).
-- **Site**: the site's own records, such as site info and settings.
+- **Intelligence**: Models, prompts, skills, playbooks and SWOT assessments.
+- **Appearance**: the public Dashboard and the site's own records, such as site info and settings.
+- **Access & visitors**: Administration (people, invitations and access activity) and Visitor questions.
+- **Operations**: shared connections, capabilities, sync, spending, history and [peer brains](./agent-discovery.md). **Groupings** defines groups (such as Clients or Projects) every content type can carry. Only admins can edit it.
 
 Pages in Brain:
 
@@ -159,18 +167,16 @@ Pages in Brain:
 
 ### <a name="account"></a>Account
 
-Account is your own account on this brain, not shared settings. On a phone, the **Section** picker stays below the top bar as you scroll. Jump between sections without losing edits to other forms. The sections include:
+Open your initial → **Your account**. On a phone, use the **Section** picker below the top bar. Switching panels keeps unfinished edits in the other forms.
 
-- **Profile**: your name and role. On a brain whose Anchor profile names you, the name follows that profile, with **Edit Anchor Profile →**.
-- **Sign-in & sessions**: your passkeys and active sessions.
-- **Linked identities**: how the brain recognizes messages from you, such as your chat accounts.
-- **Personal settings**: per-account plugin settings, when a plugin declares them (for example the LinkedIn token for `linkedin-import`).
-- **AI tools**: shown when the brain serves MCP over HTTP and your role may use it. It gives the brain's MCP address and how to connect Claude and ChatGPT.
-- **Drive**: shown when the drive is on, for Trusted and Admin people. App passwords for mounting the brain as a network drive and connecting Obsidian; see [The Drive and Obsidian](./drive-and-obsidian.md).
+- **My profile**: your name and role. On a brain whose Anchor profile names you, the name follows that profile, with **Edit Anchor Profile →**.
+- **Security**: your passkeys and active sessions.
+- **Connected accounts**: linked identities and personal plugin settings, such as your mailbox. **AI tools** shows the MCP address when available to your role. **Drive** lets Trusted and Admin users create app passwords when the drive is on; see [The Drive and Obsidian](./drive-and-obsidian.md).
+- **Preferences**: the Studio theme for this device, installation and notifications when supported.
 
 ### <a name="connect-an-assistant"></a>Connect Claude or ChatGPT
 
-1. Open your name → **Your account → AI tools** on the Brain you want to use. If the section is absent, ask the operator whether your role and the Brain's [MCP setup](./interface-setup.md#mcp) allow it.
+1. Open your name → **Your account → Connected accounts → AI tools** on the Brain you want to use. If the section is absent, ask the operator whether your role and the Brain's [MCP setup](./interface-setup.md#mcp) allow it.
 2. Follow the instructions for your assistant there. Use the address that page gives you, not the handbook URL. Check the destination and the account before approving access. Do not paste a passkey or setup link into chat.
 3. Ask the assistant to find a harmless note you can already open in Studio. Ask for its title and a quote. Compare both with the original before using real material. The assistant is a separate service; review what it will receive.
 
@@ -206,7 +212,7 @@ The agent never sees an item's original text in the Inbox, only what the list sh
 
 Visitors use `/ask` or a site's Ask box. **Setting a budget in Brain → Spending can let visitors spend it.** There is no separate guest switch in Studio. Check [guest access and spending](./interface-setup.md#switching-guest-chat-on) before changing the shared budget. The operator can block guest chat independently.
 
-**Chat → Guest chat** shows readiness, usage, recent questions, screening and costs. **Save as note** keeps a visitor's question as a note. The `ask-content` entry supplies welcome copy and suggested questions.
+**Brain → Access & visitors → Visitor questions** shows readiness, usage, recent questions, screening and costs. **Save as note** keeps a visitor's question as a note. The `ask-content` entry supplies welcome copy and suggested questions.
 
 ## <a name="the-public-dashboard"></a>The public dashboard
 

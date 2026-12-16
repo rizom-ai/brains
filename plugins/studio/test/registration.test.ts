@@ -101,6 +101,7 @@ describe("the Studio package's registered surface", () => {
       "GET /studio/icons/icon-192.png exact",
       "GET /studio/icons/icon-512.png exact",
       "GET /studio/sw.js exact",
+      "POST /studio/api/push exact",
       "GET /studio/api/types exact",
       "GET /studio/api/palette exact",
       "GET /studio/api/entry-link exact",

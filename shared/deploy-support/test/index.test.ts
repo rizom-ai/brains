@@ -7,6 +7,7 @@ import {
   backendBootstrapEnvSchema,
   deployProvisionEnvSchema,
   deployScriptNames,
+  ghcrImageRepository,
   isStaleDeployDockerfile,
   isStaleDeployMounts,
   isStaleDeployScript,
@@ -409,5 +410,25 @@ describe("deploy script inventory", () => {
       .sort();
 
     expect(present).toEqual([...deployScriptNames].sort());
+  });
+});
+
+describe("GHCR image name", () => {
+  // GHCR rejects image references with capitals, so a repository under
+  // MyOrg/Brain publishes to ghcr.io/myorg/brain (docker/metadata-action
+  // lowercases what it pushes) and every deploy must pull that same name.
+  it("lowercases the repository it names", () => {
+    expect(ghcrImageRepository("MyOrg/Brain")).toBe("ghcr.io/myorg/brain");
+  });
+
+  it("lowercases the image the standalone deploy pulls", () => {
+    const script = renderExtractBrainConfigScript();
+
+    expect(script).toContain(
+      'image_repository = "ghcr.io/#{registry_username}/#{repository_name}".downcase',
+    );
+    expect(script).toContain(
+      'file.puts("IMAGE_REPOSITORY=#{image_repository}")',
+    );
   });
 });

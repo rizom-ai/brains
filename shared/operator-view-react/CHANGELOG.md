@@ -1,5 +1,46 @@
 # @brains/operator-view-react
 
+## 0.2.0-alpha.1061
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1061
+  - @brains/app-ui-react@0.2.0-alpha.1061
+
+## 0.2.0-alpha.1060
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1060
+  - @brains/app-ui-react@0.2.0-alpha.1060
+
+## 0.2.0-alpha.1059
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1059
+  - @brains/app-ui-react@0.2.0-alpha.1059
+
+## 0.2.0-alpha.1058
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1058
+  - @brains/app-ui-react@0.2.0-alpha.1058
+
+## 0.2.0-alpha.1057
+
+### Patch Changes
+
+- [#1538](https://github.com/rizom-ai/brains/pull/1538) [`1de862a`](https://github.com/rizom-ai/brains/commit/1de862a0d78b2df0553fd20ebb12be54d603b2a0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep the newest Chat message in view while editing multiline drafts on phones. Improve the contrast of Inbox and workspace record links when a tap leaves them highlighted.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1057
+  - @brains/app-ui-react@0.2.0-alpha.1057
+
 ## 0.2.0-alpha.1056
 
 ### Patch Changes
