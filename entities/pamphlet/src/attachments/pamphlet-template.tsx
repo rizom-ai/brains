@@ -151,6 +151,8 @@ html, body { margin: 0; padding: 0; }
 }
 
 .pamphlet-block { margin: 0 0 0.95em; }
+/* A page shares the space left at its foot between its blocks: the layout sets how much. */
+.pamphlet-flow > .pamphlet-block:not(:last-child) { margin-bottom: calc(0.95em + var(--pamphlet-spread, 0px)); }
 /* A labelled section opens on a rule, numbered as the brand numbers them. */
 .pamphlet-block:not(.pamphlet-night):not(.pamphlet-highlight-field):not(.pamphlet-artwork-field) > .pamphlet-label:first-child {
   padding-top: 0.7em;
@@ -177,8 +179,8 @@ html, body { margin: 0; padding: 0; }
   gap: 0.9em;
 }
 .pamphlet-block > p + .pamphlet-cards { margin-top: 0.8em; }
-/* Cards stand apart by space and a rule, not a box. */
-.pamphlet-card { padding: 0.6em 0 0; border-top: 2px solid var(--pamphlet-heading); }
+/* Cards stand apart by space alone: their section already opens on a rule, and a pictogram or number marks where each begins. */
+.pamphlet-card { padding: 0.4em 0 0; }
 .pamphlet-glyph { display: block; width: 1.6em; height: 1.6em; margin: 0 0 0.55em; }
 .pamphlet-num { margin-bottom: 0.8em; font-size: 0.7em; line-height: 1; color: var(--pamphlet-accent); }
 .pamphlet-card-title {
@@ -190,7 +192,7 @@ html, body { margin: 0; padding: 0; }
 .pamphlet-card p, .pamphlet-card li { font-size: 0.84em; line-height: 1.45; }
 .pamphlet-card p + p { margin-top: 0.5em; }
 .pamphlet-columns { gap: 1.6em; }
-.pamphlet-columns .pamphlet-card { padding: 0; border: 0; }
+.pamphlet-columns .pamphlet-card { padding: 0; }
 .pamphlet-columns .pamphlet-card-title {
   margin-bottom: 0.7em;
   font: 400 0.7em/1.4 var(--pamphlet-label);
