@@ -55,6 +55,7 @@ type RuntimeQueueSignalsSchema = z.ZodObject<{
   >;
   oldestPendingAgeMs: z.ZodNullable<z.ZodNumber>;
   duePending: z.ZodNumber;
+  unclaimablePending: z.ZodNumber;
   oldestDuePendingAgeMs: z.ZodNullable<z.ZodNumber>;
   latestClaimAgeMs: z.ZodNullable<z.ZodNumber>;
   oldestProcessingAgeMs: z.ZodNullable<z.ZodNumber>;
@@ -78,6 +79,7 @@ export const RuntimeQueueSignalsSchema: RuntimeQueueSignalsSchema = z.object({
   ),
   oldestPendingAgeMs: z.number().nonnegative().nullable(),
   duePending: z.number().int().nonnegative(),
+  unclaimablePending: z.number().int().nonnegative(),
   oldestDuePendingAgeMs: z.number().nonnegative().nullable(),
   latestClaimAgeMs: z.number().nonnegative().nullable(),
   oldestProcessingAgeMs: z.number().nonnegative().nullable(),

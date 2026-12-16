@@ -214,6 +214,7 @@ export function createMockJobQueue(): MockJobQueue {
       latestClaimAgeMs: null,
       oldestProcessingAgeMs: null,
       staleLeaseCount: 0,
+      unclaimablePending: 0,
       workerSessions: {
         total: 0,
         active: 0,

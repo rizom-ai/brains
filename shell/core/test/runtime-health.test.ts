@@ -46,6 +46,7 @@ function createDependencies(): RuntimeDependencies {
       latestClaimAgeMs: null,
       oldestProcessingAgeMs: null,
       staleLeaseCount: 0,
+      unclaimablePending: 0,
       workerSessions: {
         total: 1,
         active: 1,
@@ -152,6 +153,7 @@ describe("getRuntimeReadiness", () => {
         latestClaimAgeMs: null,
         oldestProcessingAgeMs: null,
         staleLeaseCount: 0,
+        unclaimablePending: 0,
         workerSessions: {
           total: 1,
           active: 1,
@@ -182,6 +184,7 @@ describe("getRuntimeReadiness", () => {
     > => ({
       ...(await createDependencies().jobQueueService.getDiagnostics()),
       staleLeaseCount: 2,
+      unclaimablePending: 0,
       workerSessions: {
         total: 1,
         active: 0,
