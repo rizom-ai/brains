@@ -1,5 +1,47 @@
 # @brains/ai-evaluation
 
+## 0.2.0-alpha.1060
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1060
+  - @brains/contracts@0.2.0-alpha.1060
+  - @brains/utils@0.2.0-alpha.1060
+  - @brains/ai-service@0.2.0-alpha.1060
+  - @brains/app@0.2.0-alpha.1060
+  - @brains/mcp-service@0.2.0-alpha.1060
+  - @brains/plugins@0.2.0-alpha.1060
+  - @brains/templates@0.2.0-alpha.1060
+
+## 0.2.0-alpha.1059
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1059
+  - @brains/contracts@0.2.0-alpha.1059
+  - @brains/utils@0.2.0-alpha.1059
+  - @brains/ai-service@0.2.0-alpha.1059
+  - @brains/app@0.2.0-alpha.1059
+  - @brains/mcp-service@0.2.0-alpha.1059
+  - @brains/plugins@0.2.0-alpha.1059
+  - @brains/templates@0.2.0-alpha.1059
+
+## 0.2.0-alpha.1058
+
+### Patch Changes
+
+- Updated dependencies [[`1bbfe78`](https://github.com/rizom-ai/brains/commit/1bbfe7852ee4d3d3b847453387a2695fdaf594bf)]:
+  - @brains/plugins@0.2.0-alpha.1058
+  - @brains/contracts@0.2.0-alpha.1058
+  - @brains/app@0.2.0-alpha.1058
+  - @brains/content-formatters@0.2.0-alpha.1058
+  - @brains/ai-service@0.2.0-alpha.1058
+  - @brains/mcp-service@0.2.0-alpha.1058
+  - @brains/templates@0.2.0-alpha.1058
+  - @brains/utils@0.2.0-alpha.1058
+
 ## 0.2.0-alpha.1057
 
 ### Patch Changes

@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
-import { Button, Input, Switch } from "@brains/app-ui-react";
+import { Button, Input, NativeSelect, Switch } from "@brains/app-ui-react";
+import { applyClimateChoice, useClimateChoice } from "../studio-climate";
 import type {
   AuthAccountPasskey,
   AuthAccountPluginSettingsField,
@@ -15,6 +16,7 @@ import {
 } from "../studio-account.styles";
 import { typographyStyles } from "../studio-typography.styles";
 import { useStudioInstall } from "../studio-install";
+import { AccountPush } from "./account-push";
 import { capitalize } from "@brains/utils/string-utils";
 import {
   accountDate,
@@ -44,7 +46,6 @@ export function AccountProfileSection(
   props: AccountSectionProps & { title: string; studioPath: string },
 ): ReactElement {
   const { account, actions, title, studioPath } = props;
-  const install = useStudioInstall();
   const role = account.role;
   const profileHref = account.profileEntityId
     ? studioEntityHref(studioPath, account.profileEntityId)
@@ -148,6 +149,45 @@ export function AccountProfileSection(
           </>
         ) : null}
       </AccountNote>
+    </AccountSection>
+  );
+}
+
+export function AccountPreferencesSection({
+  account,
+  studioPath,
+}: {
+  account: AuthAccountSnapshot;
+  studioPath: string;
+}): ReactElement {
+  const install = useStudioInstall();
+  const climate = useClimateChoice();
+  return (
+    <AccountSection id="account-preferences" title="Preferences">
+      <AccountRow
+        name="Studio theme"
+        detail="Applies to Studio and Dashboard on this device only."
+        action={
+          <NativeSelect
+            aria-label="Studio theme"
+            value={climate}
+            xstyle={accountLayout.textInput}
+            onChange={(event) => {
+              const value = event.currentTarget.value;
+              if (
+                value === "system" ||
+                value === "paper" ||
+                value === "instrument"
+              )
+                applyClimateChoice(value);
+            }}
+          >
+            <option value="system">System</option>
+            <option value="paper">Light</option>
+            <option value="instrument">Dark</option>
+          </NativeSelect>
+        }
+      />
       {install === "ios" ? (
         <AccountNote>
           To open Studio as an app, tap Share, then Add to Home Screen.
@@ -163,6 +203,7 @@ export function AccountProfileSection(
           }
         />
       ) : null}
+      {account.role !== "public" && <AccountPush studioPath={studioPath} />}
     </AccountSection>
   );
 }
@@ -508,7 +549,9 @@ export function AccountSignInSection(props: AccountSectionProps): ReactElement {
               current: "This browser",
               unlabeled: "Browser session",
             });
-            const signedIn = `signed in ${accountDate(session.createdAt)}`;
+            const signedIn = session.notificationsOnly
+              ? "notifications only · signed out"
+              : `signed in ${accountDate(session.createdAt)}`;
             return (
               <AccountRow
                 key={session.id}

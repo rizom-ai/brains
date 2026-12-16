@@ -916,6 +916,7 @@ export {
   resolveArtifactEntityRefFromUrl,
   formatConfirmationResult,
   formatContentDispositionHeader,
+  userContentResponseHeaders,
   formatToolStatusLabel,
   formatPendingConfirmationHelp,
   formatPendingConfirmationsFallback,

@@ -1776,6 +1776,7 @@ class DeclarativeEntityPlugin extends PluginCore<
     const resolveDetail = declared.resolveDetail?.bind(declared);
     return {
       sourceId: declared.sourceId,
+      watchedEntityType: this.entityType,
       displayName: declared.displayName,
       ...(declared.facets ? { facets: [...declared.facets] } : {}),
       // The listing is gathered for every operator at once, with no viewer

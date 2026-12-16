@@ -811,7 +811,10 @@ function shellSafe(value: string, name: string): string {
  * runtime with no queued work, not a healthy one: a deploy is often the fix
  * for whatever a plugin reports as degraded. Degradation is named, not refused.
  * A job whose lease expired is abandoned, not running: the next worker
- * reclaims and reruns it, so it is named and backed up as it stands.
+ * reclaims and reruns it, so it is named and backed up as it stands. So is a
+ * pending job this version never claims (a newer version queued it, or its
+ * plugin is gone): it cannot drain, and waits for a version that runs it.
+ * A runtime from before the count was reported has none to name.
  */
 export function renderPredeployReadinessProgram(
   healthUrl: string = "http://127.0.0.1:8080/health/ready",
@@ -824,9 +827,14 @@ if (response.status !== 200 || health.status !== "ready") {
   process.exit(1);
 }
 const abandoned = queue?.staleLeaseCount ?? 0;
-if (queue && (queue.totals?.pending !== 0 || queue.totals?.processing !== abandoned)) {
-  console.error("pre-deploy snapshot: job queue is not idle (" + (queue.totals?.pending ?? "?") + " pending, " + (queue.totals?.processing ?? "?") + " processing, " + abandoned + " abandoned); rerun once it drains");
+const unclaimable = queue?.unclaimablePending ?? 0;
+const pending = typeof queue?.totals?.pending === "number" ? queue.totals.pending - unclaimable : "?";
+if (queue && (pending !== 0 || queue.totals?.processing !== abandoned)) {
+  console.error("pre-deploy snapshot: job queue is not idle (" + pending + " pending, " + (queue.totals?.processing ?? "?") + " processing, " + abandoned + " abandoned); rerun once it drains");
   process.exit(1);
+}
+if (unclaimable > 0) {
+  console.error("pre-deploy snapshot: " + unclaimable + " pending job(s) cannot run on this version; backing them up as they stand");
 }
 if (abandoned > 0) {
   console.error("pre-deploy snapshot: " + abandoned + " abandoned job(s) will rerun after the deploy");

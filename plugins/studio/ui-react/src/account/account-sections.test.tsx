@@ -217,7 +217,7 @@ it("disconnects a mailbox only once it is confirmed", async () => {
   ]);
 });
 
-it("jumps to a section from the index", async () => {
+it("switches panels from the index without losing or submitting draft edits", async () => {
   const scrolled: string[] = [];
   const original = windowInstance.HTMLElement.prototype.scrollIntoView;
   windowInstance.HTMLElement.prototype.scrollIntoView = function (
@@ -228,24 +228,38 @@ it("jumps to a section from the index", async () => {
     );
   };
   try {
-    await mountAccount(snapshot, []);
+    const sent: Array<{ path: string; body: unknown }> = [];
+    await mountAccount(snapshot, sent);
+    const name = document.querySelector<HTMLInputElement>("#display-name");
+    if (!name) throw Error("Missing profile name");
+    await type(name, "Unsubmitted name");
     const link = document.querySelector<HTMLAnchorElement>(
-      '[data-account-index] a[href="#account-identities"]',
+      '[data-account-index] a[href="?section=identities"]',
     );
     if (!link) throw Error("Missing index link");
     await act(async () => {
       link.click();
     });
     expect(scrolled).toEqual(["account-identities"]);
+    expect(
+      document.getElementById("account-profile")?.parentElement?.hidden,
+    ).toBe(true);
+    expect(
+      document.getElementById("account-identities")?.parentElement?.hidden,
+    ).toBe(false);
 
     // The first section opens the page from its top, head and all.
     const profile = document.querySelector<HTMLAnchorElement>(
-      '[data-account-index] a[href="#account-profile"]',
+      '[data-account-index] a[href="?section=profile"]',
     );
     await act(async () => {
       profile?.click();
     });
     expect(scrolled).toEqual(["account-identities", "account-page"]);
+    expect(
+      document.querySelector<HTMLInputElement>("#display-name")?.value,
+    ).toBe("Unsubmitted name");
+    expect(sent).toEqual([]);
   } finally {
     windowInstance.HTMLElement.prototype.scrollIntoView = original;
   }

@@ -10,6 +10,16 @@ export const ENTITY_CHANNELS = {
   fileTextRead: "entity:file-text:read",
 } as const;
 
+/** Invalidate an Inbox projection after a non-entity write. No item data travels. */
+export const inboxChangedChannel: Channel<
+  { sourceId: string },
+  unknown,
+  "inbox:changed"
+> = defineChannel(
+  "inbox:changed",
+  z.strictObject({ sourceId: z.string().min(1) }),
+);
+
 export const JOB_CHANNELS = {
   progress: "job-progress",
 } as const;

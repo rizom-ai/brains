@@ -10,7 +10,10 @@ import { getErrorMessage } from "@brains/utils/error";
 import { privateJsonResponse, readJsonRequest } from "./http-responses";
 import { isSecureRequest, webAuthnRequestContext } from "./issuer";
 import { AuthRouteTable, type AuthRoute } from "./route-table";
-import { clearAuthSessionCookie } from "./session-store";
+import {
+  clearAuthSessionCookie,
+  clearNotificationCookie,
+} from "./session-store";
 import { registrationResponseSchema } from "./webauthn-request-schemas";
 
 export interface AuthAccountOperations {
@@ -319,6 +322,7 @@ function withClearedSessionCookies(
     "Set-Cookie",
     clearAuthSessionCookie(isSecureRequest(request)),
   );
+  clearNotificationCookie(request, headers);
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,

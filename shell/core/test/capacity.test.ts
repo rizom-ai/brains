@@ -32,6 +32,7 @@ function jobQueue(): Parameters<typeof createCapacityReport>[0]["jobQueue"] {
       latestClaimAgeMs: null,
       oldestProcessingAgeMs: null,
       staleLeaseCount: 0,
+      unclaimablePending: 0,
       workerSessions: {
         total: 1,
         active: 1,

@@ -47,6 +47,12 @@ export interface JobClaimOptions {
   workerSessionId: string;
   leaseDurationMs: number;
   /**
+   * The jobs the claiming worker is running right now. It is never handed one
+   * of them again: a process that stalled past a lease (suspend, VM pause)
+   * still holds the handler, and renews the lease instead.
+   */
+  executingJobIds?: readonly string[] | undefined;
+  /**
    * Called for an expired attempt the claim fails terminally instead of
    * reclaiming, because its retries are spent. Its handler never ran to the
    * end, so this is the only place its terminal failure surfaces.
@@ -175,6 +181,12 @@ export interface JobHandler<
   readonly slots?: number | undefined;
 
   /**
+   * Failed jobs of this type are read later as lasting state (which work
+   * failed for good), so the retention sweep never deletes them.
+   */
+  readonly retainFailures?: boolean | undefined;
+
+  /**
    * Process a job of this type
    * @param data - The job input data
    * @param jobId - Unique identifier for this job
@@ -250,6 +262,12 @@ export interface JobQueueDiagnostics {
   }>;
   oldestPendingAgeMs: number | null;
   duePending: number;
+  /**
+   * Pending jobs, counted in `totals.pending`, that the reporting brain never
+   * claims: a newer brain version queued them, or no plugin of this brain
+   * declares their type. They wait for a brain that can run them.
+   */
+  unclaimablePending: number;
   oldestDuePendingAgeMs: number | null;
   latestClaimAgeMs: number | null;
   oldestProcessingAgeMs: number | null;
@@ -412,9 +430,12 @@ export interface IJobQueueService {
   ): Promise<JobRuntimeUpdate[]>;
 
   /**
-   * Clean up old completed jobs
+   * Delete completed jobs that finished more than `olderThanMs` ago and
+   * failed jobs that finished more than `failedOlderThanMs` ago (the same,
+   * when omitted). Failed jobs of a type whose handler sets `retainFailures`
+   * are kept.
    */
-  cleanup(olderThanMs: number): Promise<number>;
+  cleanup(olderThanMs: number, failedOlderThanMs?: number): Promise<number>;
 
   /**
    * Get active jobs (pending or processing)

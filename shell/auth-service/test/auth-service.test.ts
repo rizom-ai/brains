@@ -1944,24 +1944,39 @@ describe("AuthService", () => {
     });
 
     const beforeLogout = await service.getAuthSession(request);
-    expect(beforeLogout).toMatchObject({
-      subject: expect.stringMatching(/^usr_/),
-    });
+    if (!beforeLogout) throw new Error("Missing browser session");
+    expect(beforeLogout.subject).toMatch(/^usr_/);
+    const binding = await service.notificationDevice(
+      request,
+      beforeLogout.subject,
+      "enable",
+    );
+    const deviceId = binding?.deviceId;
+    if (!deviceId) throw new Error("Expected a notification device");
+    const bound = (): Promise<unknown> =>
+      service.resolveNotificationOwner(beforeLogout.subject, deviceId);
+    expect(await bound()).toMatchObject({ userId: beforeLogout.subject });
+    expect(
+      await service.resolveNotificationOwner("another-user", deviceId),
+    ).toBeUndefined();
 
     const response = await service.handleRequest(
       new Request("https://brain.example.com/logout?return_to=/dashboard", {
-        headers: { cookie: session.cookie },
+        headers: { cookie: `${session.cookie}; ${binding.cookie}` },
       }),
     );
 
     expect(response.status).toBe(302);
     expect(response.headers.get("location")).toBe("/dashboard");
     const cleared = response.headers.getSetCookie();
-    expect(cleared).toHaveLength(1);
+    expect(cleared).toHaveLength(2);
+    expect(cleared[1]).toContain("__Host-brains_notifications=");
+    expect(cleared[1]).toContain("Max-Age=0");
     expect(cleared[0]).toContain("brains_auth_session=");
     expect(cleared[0]).toContain("Max-Age=0");
     expect(cleared[0]).toContain("; Secure");
     expect(await service.getAuthSession(request)).toBeUndefined();
+    expect(await bound()).toBeUndefined();
   });
 
   it("rejects obsolete browser cookie names", async () => {

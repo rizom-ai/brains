@@ -64,6 +64,7 @@ const when = (iso: string): string =>
  */
 export class DiscussionInboxSource implements InboxSource {
   readonly sourceId: string = "discussions";
+  readonly watchedEntityType: string = DISCUSSION_ENTITY_TYPE;
   readonly displayName: string = "Discussions";
   private readonly deps: DiscussionInboxSourceDeps;
 
