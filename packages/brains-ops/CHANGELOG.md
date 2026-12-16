@@ -1,5 +1,11 @@
 # @brains/ops
 
+## 0.2.0-alpha.1056
+
+### Patch Changes
+
+- [#1539](https://github.com/rizom-ai/brains/pull/1539) [`7987814`](https://github.com/rizom-ai/brains/commit/7987814bcf8b8e9be6c3e751135ca97c7513cdc8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Allow a public deployment repository to verify a private server enrollment against a reviewed digest, without publishing the provider identity. Keep the independent fingerprint and current-main connection checks.
+
 ## 0.2.0-alpha.1055
 
 No changes in this release.
