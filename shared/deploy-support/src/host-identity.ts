@@ -22,6 +22,37 @@ const binding = z.strictObject({
     .strictObject({ key: publicKey, expiresAt: z.iso.datetime() })
     .optional(),
 });
+const commitment = z.strictObject({
+  sha256: z.string().regex(/^[a-f0-9]{64}$/),
+});
+const envelope = z.strictObject({
+  nonce: z.string().regex(/^[a-f0-9]{64}$/),
+  binding,
+});
+
+// A public repository can commit to an exact private record. The random nonce
+// prevents guessing a provider ID from an otherwise predictable binding.
+function readBinding(
+  raw: unknown,
+  privateEnrollment: string | undefined,
+): z.infer<typeof binding> | undefined {
+  if (privateEnrollment === undefined) return binding.safeParse(raw).data;
+  const expected = commitment.safeParse(raw).data;
+  if (
+    createHash("sha256").update(privateEnrollment).digest("hex") !==
+    expected?.sha256
+  )
+    return undefined;
+  // JSON syntax errors can contain pieces of the secret. Never surface them.
+  let decoded: unknown;
+  try {
+    decoded = JSON.parse(privateEnrollment);
+  } catch {
+    throw new Error("Invalid private enrollment JSON");
+  }
+  return envelope.safeParse(decoded).data?.binding;
+}
+
 const lookup = z.object({
   servers: z.tuple([
     z.object({
@@ -40,6 +71,7 @@ export interface DeployHostOptions {
   instanceName: string;
   project: string;
   token: string;
+  privateEnrollment?: string;
   fetchImpl?: (url: string, init: RequestInit) => Promise<Response>;
 }
 
@@ -64,18 +96,16 @@ export async function prepareDeployHost(
   const relative = `deploy/hosts/${instanceName}.json`;
   const source = await readFile(join(rootDir, relative), "utf8");
   const raw: unknown = JSON.parse(source);
-  const parsed = binding.safeParse(raw);
+  const pin = readBinding(raw, options.privateEnrollment);
   if (
-    !parsed.success ||
-    parsed.data.state !== "active" ||
-    parsed.data.instance !== instanceName ||
-    parsed.data.project !== project
+    pin?.state !== "active" ||
+    pin.instance !== instanceName ||
+    pin.project !== project
   ) {
     throw new Error(
       `No matching active server identity in ${relative}. Review enrollment.`,
     );
   }
-  const pin = parsed.data;
   // Some standalone deployments already have an independent fingerprint.
   // Enrollment must not silently weaken or replace that prior constraint.
   const fingerprintPath = join(rootDir, "deploy/ssh-host-key.sha256");
