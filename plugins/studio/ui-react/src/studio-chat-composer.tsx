@@ -19,8 +19,14 @@ import { CHAT_UPLOAD_GUIDANCE } from "./studio-chat-contracts";
 import type { ChatUploadAttempt } from "./studio-chat-contracts";
 
 function fitMessage(input: HTMLTextAreaElement): void {
+  // Measuring at `auto` briefly shrinks a multiline field. Keep the form's
+  // space until the final height is known, or WebKit and Firefox clamp the
+  // thread's scroll position even when its final size doesn't change.
+  const form = input.form;
+  if (form) form.style.minHeight = `${form.getBoundingClientRect().height}px`;
   input.style.height = "auto";
   input.style.height = `${input.scrollHeight}px`;
+  form?.style.removeProperty("min-height");
 }
 
 export function Composer(props: {

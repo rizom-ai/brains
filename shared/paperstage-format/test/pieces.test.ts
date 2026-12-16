@@ -20,7 +20,7 @@ describe("drawing a piece", () => {
       "dusk",
       "theatre",
       "noir",
-      "cyanotype",
+      "blueprint",
       "brand-x",
     ])
       expect(drawFamily(stage)).toBe("cut-paper");
@@ -32,7 +32,7 @@ describe("drawing a piece", () => {
 
   it("draws one style per family: every stage in a family asks for the same drawing, but Theatre", () => {
     const kite = (stage: string): string => drawPrompt(stage, "a kite");
-    for (const stage of ["night", "dusk", "noir", "cyanotype"])
+    for (const stage of ["night", "dusk", "noir", "blueprint"])
       expect(kite(stage)).toBe(kite("paper"));
     expect(kite("grocer")).toBe(kite("riso"));
     expect(kite("site")).toBe(kite("flat"));
