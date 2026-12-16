@@ -141,7 +141,13 @@ const styles = stylex.create({
     justifyContent: "center",
     width: "36px",
   },
-  disclosureTrigger: { justifySelf: "start" },
+  disclosureTrigger: {
+    justifySelf: "start",
+    minWidth: {
+      default: null,
+      "@media (max-width: 640px)": "var(--console-touch)",
+    },
+  },
   tabsList: {
     borderBottomColor: "var(--console-rule-strong)",
     borderBottomStyle: "solid",

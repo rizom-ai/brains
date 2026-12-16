@@ -27,6 +27,8 @@ import {
 } from "./studio-home-model";
 import { editorClassName } from "./studio-editor.styles";
 import { StudioStatus } from "./studio-status";
+import { StudioPhoneIcon } from "./studio-phone-icon";
+import { usePhoneLayout } from "./use-phone-layout";
 import { useNoteDrafts } from "./studio-note-drafts";
 import { formatUpdated } from "./ui-utils";
 
@@ -87,6 +89,7 @@ function NeedsYou(props: {
   items: StudioHome["needsYou"];
   onNavigate: (href: string) => void;
 }): ReactElement {
+  const phone = usePhoneLayout();
   return (
     <section aria-labelledby="home-needs-you">
       <h2 id="home-needs-you" className={cx(styles.bandHead)}>
@@ -117,16 +120,29 @@ function NeedsYou(props: {
               </div>
               {item.action && (
                 <span className={cx(styles.attentionAction)}>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      if (item.action) props.onNavigate(item.action.href);
-                    }}
-                  >
-                    {item.action.label}
-                  </Button>
+                  {phone ? (
+                    <HomeLink
+                      href={item.action.href}
+                      onNavigate={props.onNavigate}
+                      className={cx(styles.rowLink)}
+                    >
+                      <span className={cx(styles.actionLabel)}>
+                        {item.action.label}: {item.title}
+                      </span>
+                      <StudioPhoneIcon name="next" size={16} />
+                    </HomeLink>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        if (item.action) props.onNavigate(item.action.href);
+                      }}
+                    >
+                      {item.action.label}
+                    </Button>
+                  )}
                 </span>
               )}
             </li>
@@ -263,6 +279,7 @@ function Composer(props: {
       ask();
     }
   };
+  const phone = usePhoneLayout();
   const prompt = props.canAsk
     ? "Write something down, or ask your brain"
     : "Write something down";
@@ -272,7 +289,13 @@ function Composer(props: {
         aria-label={prompt}
         rows={2}
         value={text}
-        placeholder={`${prompt}…`}
+        placeholder={
+          phone
+            ? props.canAsk
+              ? "Write a note or ask your brain…"
+              : "Write a note…"
+            : `${prompt}…`
+        }
         className={cx(styles.composerInput)}
         onChange={(event) => {
           notes.updateHome({ text: event.target.value });
@@ -282,22 +305,31 @@ function Composer(props: {
         onKeyDown={onKeyDown}
       />
       <div className={cx(styles.composerBar)}>
-        <NativeSelect
-          aria-label="Who can read this note"
-          xstyle={styles.audience}
-          value={visibility}
-          disabled={save.isPending}
-          onChange={(event) =>
-            notes.updateHome({ visibility: event.currentTarget.value })
-          }
-        >
-          {noteAudiences(props.role).map(({ value, label }) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </NativeSelect>
+        <span className={cx(styles.audienceField)}>
+          {phone && (
+            <span aria-hidden="true" className={cx(styles.audienceValue)}>
+              {visibility}
+              <StudioPhoneIcon name="down" size={12} />
+            </span>
+          )}
+          <NativeSelect
+            aria-label="Who can read this note"
+            xstyle={styles.audience}
+            value={visibility}
+            disabled={save.isPending}
+            onChange={(event) =>
+              notes.updateHome({ visibility: event.currentTarget.value })
+            }
+          >
+            {noteAudiences(props.role).map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </NativeSelect>
+        </span>
         <Button
+          xstyle={phone && styles.captureAction}
           type="button"
           variant={trimmed ? "default" : "secondary"}
           size="sm"
@@ -312,6 +344,7 @@ function Composer(props: {
             variant="secondary"
             size="sm"
             disabled={!trimmed}
+            xstyle={phone && styles.captureAction}
             aria-keyshortcuts="Control+Enter Meta+Enter"
             title="Open in Chat to review before sending"
             onClick={ask}

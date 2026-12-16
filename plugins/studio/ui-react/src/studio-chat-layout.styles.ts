@@ -65,6 +65,12 @@ export const chatLayout: Record<
   | "empty"
   | "error"
   | "form"
+  | "phoneForm"
+  | "noFiles"
+  | "phoneSend"
+  | "sendSurface"
+  | "filename"
+  | "uploadHint"
   | "composer"
   | "composerHint"
   | "input"
@@ -129,14 +135,15 @@ export const chatLayout: Record<
     display: "flex",
     justifyContent: "flex-end",
     alignItems: "center",
-    gap: 8,
+    gap: { default: 8, "@media (max-width: 640px)": 0 },
   },
   userTurn: {
     marginLeft: "auto",
     maxWidth: "min(580px, 100%)",
     backgroundColor: "var(--console-card-soft)",
     borderRadius: "12px 12px 2px 12px",
-    padding: "14px 16px",
+    padding: { default: "14px 16px", "@media (max-width: 640px)": "9px 13px" },
+    "@media (max-width: 640px)": { width: "fit-content", maxWidth: "94%" },
   },
   source: {
     whiteSpace: "pre-wrap",
@@ -175,8 +182,24 @@ export const chatLayout: Record<
     minWidth: 0,
     scrollbarWidth: "thin",
     marginBottom: 6,
+    "@media (max-width: 640px)": {
+      maxHeight: 76,
+      marginBottom: 0,
+      padding: "4px 4px 0",
+      scrollSnapType: "x proximity",
+    },
   },
+  uploadHint: { gridColumn: "1 / -1", paddingInline: 8 },
   uploadPreview: { width: 40, height: 40, objectFit: "cover", borderRadius: 4 },
+  filename: {
+    display: "block",
+    "@media (max-width: 640px)": {
+      overflow: "hidden",
+      textOverflow: "ellipsis",
+      whiteSpace: "nowrap",
+      fontWeight: 600,
+    },
+  },
   uploadName: { minWidth: 0, flex: 1, overflowWrap: "anywhere", fontSize: 12 },
   sessionControls: {
     display: "grid",
@@ -217,6 +240,14 @@ export const chatLayout: Record<
     flexDirection: "column",
     height: "100dvh",
     maxHeight: "100dvh",
+    ":is([data-chat-keyboard])": {
+      "@media (max-width: 900px)": {
+        position: "fixed",
+        insetInline: 0,
+        top: "var(--chat-offset)",
+        height: "var(--chat-height)",
+      },
+    },
     minHeight: 0,
     minWidth: 0,
     overflow: "hidden",
@@ -369,12 +400,20 @@ export const chatLayout: Record<
   },
   starters: {
     display: "flex",
+    flexShrink: 0,
     flexWrap: "wrap",
     gap: 6,
     marginBottom: 8,
+    "@media (max-width: 640px)": {
+      flexWrap: "nowrap",
+      overflowX: "auto",
+      padding: 3,
+      marginBottom: 2,
+    },
   },
   starter: {
     minHeight: { default: 30, "@media (max-width: 640px)": 44 },
+    "@media (max-width: 640px)": { flexShrink: 0, maxWidth: "90%" },
     paddingBlock: 4,
     paddingInline: 12,
     borderWidth: 1,
@@ -394,7 +433,7 @@ export const chatLayout: Record<
     fontWeight: 380,
     fontVariationSettings: '"SOFT" 50, "opsz" 30',
     fontSize: { default: 17, "@media (max-width: 640px)": 16 },
-    lineHeight: 1.6,
+    lineHeight: { default: 1.6, "@media (max-width: 640px)": 1.5 },
   },
   picker: {
     "--console-text-muted":
@@ -564,14 +603,17 @@ export const chatLayout: Record<
     minWidth: 0,
     maxWidth: 740,
     marginInline: "auto",
-    padding: { default: "26px 24px", "@media (max-width: 640px)": "18px 16px" },
+    padding: {
+      default: "26px 24px",
+      "@media (max-width: 640px)": "14px 16px 0",
+    },
   },
   turn: {
     display: "grid",
     gridTemplateColumns: "minmax(0,1fr)",
-    gap: 8,
+    gap: { default: 8, "@media (max-width: 640px)": 4 },
     padding: 0,
-    marginBottom: 26,
+    marginBottom: { default: 26, "@media (max-width: 640px)": 16 },
     minWidth: 0,
   },
   speaker: {
@@ -597,7 +639,11 @@ export const chatLayout: Record<
   },
   userBody: { fontWeight: 400 },
   paragraph: { margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
-  cards: { display: "grid", gap: 12, minWidth: 0 },
+  cards: {
+    display: "grid",
+    gap: { default: 12, "@media (max-width: 640px)": 8 },
+    minWidth: 0,
+  },
   attachmentPreview: {
     display: "block",
     width: "100%",
@@ -646,6 +692,8 @@ export const chatLayout: Record<
   error: { color: "var(--console-err)" },
   form: {
     display: "grid",
+    order: -1,
+    flexShrink: 0,
     gridTemplateColumns: {
       default: "minmax(0,1fr)",
       "@media (max-height: 520px)": "minmax(0,1fr) auto",
@@ -671,26 +719,72 @@ export const chatLayout: Record<
     },
     backgroundColor: "var(--console-card)",
   },
+  phoneForm: {
+    gridTemplateColumns: "44px minmax(0,1fr) auto",
+    alignItems: "end",
+    padding: 3,
+    gap: 0,
+  },
+  noFiles: {
+    gridTemplateColumns: "minmax(0,1fr) auto",
+    paddingInlineStart: 10,
+  },
+  phoneSend: {
+    width: 44,
+    height: 44,
+    paddingInline: 0,
+    paddingBlock: 0,
+    ":disabled": { opacity: 1 },
+  },
+  sendSurface: {
+    display: "grid",
+    placeItems: "center",
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    backgroundColor: {
+      default: "var(--console-accent)",
+      ":is(:disabled *)": "var(--console-card-soft)",
+    },
+    color: {
+      default: "var(--console-on-accent)",
+      ":is(:disabled *)": "var(--console-text-muted)",
+    },
+  },
   composer: {
     flexShrink: 0,
     minWidth: 0,
     width: "100%",
     maxWidth: 740,
     alignSelf: "center",
-    // Tall upload lists and suggestions can scroll, never squeeze out the thread.
+    // Scroll from the bottom in short windows: keep the field and Send in
+    // reach when the attachment strip and the keyboard compete for space.
+    display: {
+      default: "block",
+      "@media (max-height: 520px)": "flex",
+      ":is([data-chat-keyboard] *)": "flex",
+    },
+    flexDirection: "column-reverse",
     maxHeight: {
       default: null,
-      "@media (max-height: 520px)": "max(58px, calc(100% - 132px))",
+      "@media (max-height: 520px)": {
+        default: "max(62px, calc(100% - 132px))",
+        ":has(.studio-chat-upload-strip)": "max(62px, calc(100% - 72px))",
+      },
+      ":is([data-chat-keyboard] *)": "max(62px, calc(100% - 68px))",
     },
     overflowY: {
       default: null,
       "@media (max-height: 520px)": "auto",
+      ":is([data-chat-keyboard] *)": "auto",
     },
     padding: {
       default: "10px 24px 16px",
       "@media (max-height: 520px)": "4px 12px",
-      "@media (max-width: 640px)":
-        "8px 16px calc(10px + env(safe-area-inset-bottom))",
+      "@media (max-width: 640px)": {
+        default: "5px 12px 8px",
+        "@media (max-height: 520px)": "3px 12px",
+      },
     },
   },
   input: {
@@ -699,9 +793,12 @@ export const chatLayout: Record<
     minWidth: 0,
     height: 44,
     minHeight: 44,
-    maxHeight: 140,
+    maxHeight: {
+      default: 140,
+      "@media (max-width: 640px)": "clamp(44px, 18dvh, 116px)",
+    },
     resize: "none",
-    padding: 5,
+    padding: { default: 5, "@media (max-width: 640px)": "10px 4px" },
     borderWidth: 0,
     borderStyle: "solid",
     borderColor: "var(--console-rule)",
@@ -722,6 +819,13 @@ export const chatLayout: Record<
       "@media (max-width: 640px)": "var(--console-touch)",
     },
     padding: "8px 12px",
+    "@media (max-width: 640px)": {
+      padding: 0,
+      width: 44,
+      justifyContent: "center",
+      borderWidth: 0,
+      borderRadius: 10,
+    },
     boxSizing: "border-box",
     borderWidth: 1,
     borderStyle: "solid",
@@ -762,6 +866,16 @@ export const chatLayout: Record<
     flexShrink: 0,
     margin: 0,
     maxWidth: 280,
+    ":is(.studio-chat-upload-strip *)": {
+      "@media (max-width: 640px)": {
+        borderRadius: 8,
+        backgroundColor: "var(--console-card-soft)",
+        maxWidth: "min(258px, 76vw)",
+        paddingInlineStart: 8,
+        scrollSnapAlign: "start",
+        fontFamily: "var(--console-ui)",
+      },
+    },
     fontFamily: "var(--console-mono)",
     fontSize: 11,
     fontWeight: 400,

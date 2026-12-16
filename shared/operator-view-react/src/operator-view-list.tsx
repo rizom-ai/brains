@@ -72,15 +72,20 @@ export function ListItems(props: {
         const card = props.card === true;
         const badgesInCopy = item.badgePlacement === "copy";
         const links = item.links ?? [];
-        const footLinks = card ? links.slice(0, 1) : links;
-        const copyLinks = card ? links.slice(1) : [];
+        const compactCard = card && components.compactMatrix === true;
+        const splitLinks = card && !compactCard;
+        const footLinks = splitLinks ? links.slice(0, 1) : links;
+        const copyLinks = splitLinks ? links.slice(1) : [];
         const linkNav = (
           shown: typeof links,
           label: string,
           quiet = false,
         ): ReactElement | null =>
           shown.length > 0 ? (
-            <nav {...stylex.props(list.links)} aria-label={label}>
+            <nav
+              {...stylex.props(list.links, compactCard && list.cardLinks)}
+              aria-label={label}
+            >
               {shown.map((link, linkIndex) => (
                 <OperatorLink
                   key={`${link.label}:${linkIndex}`}
@@ -119,6 +124,7 @@ export function ListItems(props: {
             selected={props.openId === item.id}
             master={master && props.openId !== undefined}
             card={card}
+            compactCard={compactCard}
             stacked={
               card ||
               props.presentation === "activity" ||

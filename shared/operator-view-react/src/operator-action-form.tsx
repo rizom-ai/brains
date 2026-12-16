@@ -58,10 +58,11 @@ export function clearSecretFormFields(
 export function ActionFormFields(props: {
   action: RuntimeOperatorActionControl;
 }): ReactElement {
-  const { Input, Select, Textarea, engine, textDraft } = useContext(
-    OperatorRendererHostContext,
-  ).components;
-  const controlStyles = { xstyle: engine === "css" && fieldStyles.control };
+  const { Input, Select, Textarea, engine, textDraft, compactMatrix } =
+    useContext(OperatorRendererHostContext).components;
+  const controlStyles = {
+    xstyle: (engine === "css" || compactMatrix) && fieldStyles.control,
+  };
   // A field's hint says what it is for, under it, and describes its control.
   const formId = useId();
   const hintId = (name: string): string => `${formId}-${name}-hint`;

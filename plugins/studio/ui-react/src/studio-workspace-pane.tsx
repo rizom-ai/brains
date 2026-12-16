@@ -13,6 +13,7 @@ import {
   type ReactElement,
 } from "react";
 import { useNoteDrafts } from "./studio-note-drafts";
+import { usePhoneLayout } from "./use-phone-layout";
 import { workspaceClassName } from "./studio-workspace.styles";
 import { StudioStatus } from "./studio-status";
 import { STUDIO_OPERATOR_COMPONENTS } from "./app-controls";
@@ -36,6 +37,8 @@ export function StudioWorkspacePane(
     onWorkspaceQueryChange,
   } = props;
   const { declarativeHead } = props.model;
+  const phone = usePhoneLayout();
+  const compactBoard = phone && activeWorkspaceId === "action-board:board";
   const notes = useNoteDrafts();
   const cards = useSyncExternalStore(
     notes.subscribe,
@@ -82,7 +85,7 @@ export function StudioWorkspacePane(
       </StudioStatus>
     </main>
   ) : declarativeWorkspaceData && declarativeHead ? (
-    <div className={workspaceClassName("studio-workspace-frame")}>
+    <div className={workspaceClassName("studio-workspace-frame", compactBoard)}>
       {workspaceError && (
         <StudioStatus tone="error">
           Showing previously loaded content. {workspaceError}
@@ -135,6 +138,7 @@ export function StudioWorkspacePane(
         data={declarativeWorkspaceData}
         components={{
           ...STUDIO_OPERATOR_COMPONENTS,
+          compactMatrix: compactBoard,
           textDraft: (action, field) => {
             const id = cardId(action);
             return id && field === "text"

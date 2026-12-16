@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { Window } from "happy-dom";
 import { installDomGlobals, type RestoreGlobals } from "@brains/test-utils";
 import { OperatorViewRenderer } from "./operator-view-renderer";
+import { CSS_COMPONENTS } from "./operator-view-host";
 
 /*
  * A matrix card reads top down: its title, what it is, the date or state
@@ -35,9 +36,14 @@ describe("OperatorViewRenderer matrix cards", () => {
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
+    await render(false);
+  });
+
+  async function render(compactMatrix: boolean): Promise<void> {
     await act(async () =>
       root.render(
         <OperatorViewRenderer
+          components={{ ...CSS_COMPONENTS, compactMatrix }}
           data={{
             view: {
               blocks: [
@@ -111,7 +117,7 @@ describe("OperatorViewRenderer matrix cards", () => {
         />,
       ),
     );
-  });
+  }
 
   afterEach(async () => {
     await act(async () => root.unmount());
@@ -154,6 +160,35 @@ describe("OperatorViewRenderer matrix cards", () => {
     );
     expect(source).toBeDefined();
     expect(source?.closest('[data-record-trailing="true"]')).toBeNull();
+  });
+
+  it("filters compact cards by column and restores the full grid when space returns", async () => {
+    const filters = (): HTMLButtonElement[] => [
+      ...container.querySelectorAll<HTMLButtonElement>(
+        '[aria-label="Filter by column"] button',
+      ),
+    ];
+    const visible = (): string[] =>
+      [
+        ...container.querySelectorAll("[data-matrix-cell]:not([hidden]) h3"),
+      ].map((h) => h.textContent);
+    expect(filters()).toHaveLength(0);
+    await render(true);
+    expect(filters().map((button) => button.textContent)).toEqual([
+      "All1",
+      "Drafting1",
+      "Done0",
+    ]);
+    expect(foot().textContent).toContain("from Kestrel newsletter");
+    await act(async () => filters()[2]?.click());
+    expect(visible()).toEqual(["Done"]);
+    expect(filters()[2]?.getAttribute("aria-pressed")).toBe("true");
+    await render(false);
+    expect(visible()).toEqual(["Drafting", "Done"]);
+    await render(true);
+    expect(visible()).toEqual(["Done"]);
+    await act(async () => filters()[0]?.click());
+    expect(visible()).toEqual(["Drafting", "Done"]);
   });
 
   it("stacks the foot under the copy", () => {

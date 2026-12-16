@@ -11,6 +11,11 @@ export const homeStyles: Record<
   | "composerInput"
   | "composerBar"
   | "audience"
+  | "audienceField"
+  | "audienceValue"
+  | "captureAction"
+  | "rowLink"
+  | "actionLabel"
   | "composerHint"
   | "composerNote"
   | "columns"
@@ -46,7 +51,13 @@ export const homeStyles: Record<
     boxSizing: "border-box",
     width: "100%",
     maxWidth: 1040,
-    paddingBlock: { default: 40, "@media (max-width: 640px)": 20 },
+    paddingBlock: {
+      default: 40,
+      "@media (max-width: 640px)": {
+        default: 14,
+        "@media (max-height: 520px)": 8,
+      },
+    },
     paddingInline: { default: 52, "@media (max-width: 640px)": 16 },
     color: "var(--console-text)",
     fontFamily: UI,
@@ -62,18 +73,28 @@ export const homeStyles: Record<
     fontWeight: "var(--studio-heading-weight, 500)",
     fontSize: {
       default: "var(--studio-home-title, 34px)",
-      "@media (max-width: 640px)": 26,
+      "@media (max-width: 640px)": {
+        default: 24,
+        "@media (max-height: 520px)": 20,
+      },
+      "@media (max-width: 380px)": 22,
     },
     lineHeight: 1.15,
     letterSpacing: "var(--studio-heading-tracking, -0.01em)",
     maxWidth: 560,
-    marginTop: 10,
-    marginBottom: 24,
+    marginTop: { default: 10, "@media (max-width: 640px)": 6 },
+    marginBottom: {
+      default: 24,
+      "@media (max-width: 640px)": {
+        default: 14,
+        "@media (max-height: 520px)": 8,
+      },
+    },
   },
   composer: {
     boxSizing: "border-box",
     maxWidth: "var(--studio-composer-width, 820px)",
-    padding: 16,
+    padding: { default: 16, "@media (max-width: 640px)": "10px 10px 8px" },
     borderWidth: 1,
     borderStyle: "solid",
     borderColor: "var(--console-rule-strong)",
@@ -83,8 +104,13 @@ export const homeStyles: Record<
   composerInput: {
     boxSizing: "border-box",
     width: "100%",
-    minHeight: 28,
-    resize: "vertical",
+    minHeight: { default: 28, "@media (max-width: 640px)": 44 },
+    resize: { default: "vertical", "@media (max-width: 640px)": "none" },
+    "@media (max-width: 640px)": {
+      display: "block",
+      fontSize: 16,
+      padding: "4px 3px",
+    },
     borderWidth: 0,
     borderStyle: "none",
     outlineStyle: "none",
@@ -95,16 +121,59 @@ export const homeStyles: Record<
     fontSize: 17,
     lineHeight: 1.5,
   },
+  // Keep the native menu and its full explanations. Only the closed field
+  // uses the short name next to the explicit save action.
+  audienceField: {
+    display: {
+      default: "contents",
+      "@media (max-width: 640px)": "inline-flex",
+    },
+    position: "relative",
+    marginInlineEnd: "auto",
+    minHeight: 44,
+    alignItems: "center",
+    borderRadius: 8,
+    ":focus-within": {
+      outlineWidth: 2,
+      outlineColor: "var(--console-accent)",
+      outlineStyle: "solid",
+      outlineOffset: 1,
+    },
+  },
+  audienceValue: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 5,
+    paddingInline: 4,
+    textTransform: "capitalize",
+    fontSize: 14,
+    fontWeight: 550,
+  },
   audience: {
     width: "auto",
     maxWidth: "100%",
+    "@media (max-width: 640px)": {
+      position: "absolute",
+      inset: 0,
+      width: "100%",
+      height: "100%",
+      opacity: 0,
+    },
+  },
+  captureAction: {
+    paddingInline: { default: 8, "@media (max-width: 380px)": 5 },
+    minWidth: 44,
   },
   composerBar: {
     display: "flex",
     flexWrap: "wrap",
     alignItems: "center",
-    gap: 8,
-    marginTop: 8,
+    gap: {
+      default: 8,
+      "@media (max-width: 640px)": 6,
+      "@media (max-width: 380px)": 4,
+    },
+    marginTop: { default: 8, "@media (max-width: 640px)": 4 },
   },
   composerHint: {
     marginLeft: "auto",
@@ -129,8 +198,8 @@ export const homeStyles: Record<
       "@media (max-width: 900px)": "minmax(0, 1fr)",
     },
     columnGap: 44,
-    rowGap: 32,
-    marginTop: 36,
+    rowGap: { default: 32, "@media (max-width: 640px)": 20 },
+    marginTop: { default: 36, "@media (max-width: 640px)": 20 },
   },
   bandHead: {
     display: "flex",
@@ -148,14 +217,12 @@ export const homeStyles: Record<
   bandCount: { fontWeight: 400, color: "var(--console-text-muted)" },
   attention: {
     display: "grid",
-    gridTemplateColumns: {
-      default: "auto minmax(0, 1fr) auto",
-      "@media (max-width: 380px)": "auto minmax(0, 1fr)",
-    },
-    columnGap: 12,
+    gridTemplateColumns: "auto minmax(0, 1fr) auto",
+    position: "relative",
+    columnGap: { default: 12, "@media (max-width: 640px)": 10 },
     rowGap: 8,
     alignItems: "start",
-    paddingBlock: 14,
+    paddingBlock: { default: 14, "@media (max-width: 640px)": 10 },
     borderBottomWidth: 1,
     borderBottomStyle: "solid",
     borderBottomColor: "var(--console-rule-strong)",
@@ -170,18 +237,44 @@ export const homeStyles: Record<
   dotError: { backgroundColor: "var(--console-err)" },
   dotWarn: { backgroundColor: "var(--console-accent)" },
   dotInfo: { backgroundColor: "var(--console-text-dim)" },
-  attentionText: { minWidth: 0 },
-  attentionTitle: { margin: 0, fontSize: 14, fontWeight: 600 },
+  attentionText: { minWidth: 0, overflowWrap: "anywhere" },
+  attentionTitle: {
+    margin: 0,
+    fontSize: { default: 14, "@media (max-width: 640px)": 16 },
+    fontWeight: 600,
+  },
   attentionDetail: {
     margin: 0,
     marginTop: 3,
-    fontSize: 13,
-    lineHeight: 1.45,
+    fontSize: { default: 13, "@media (max-width: 640px)": 14 },
+    lineHeight: { default: 1.45, "@media (max-width: 640px)": 1.4 },
     color: "var(--console-text-muted)",
   },
-  attentionAction: {
-    alignSelf: "center",
-    "@media (max-width: 380px)": { gridColumn: "2" },
+  attentionAction: { alignSelf: "center" },
+  rowLink: {
+    display: "flex",
+    justifyContent: "flex-end",
+    alignItems: "center",
+    minHeight: 44,
+    minWidth: 44,
+    marginInlineStart: -20,
+    color: "var(--console-text-muted)",
+    outlineStyle: "none",
+    "::after": { content: '""', position: "absolute", inset: 0 },
+    ":focus-visible::after": {
+      outlineWidth: 2,
+      outlineStyle: "solid",
+      outlineColor: "var(--console-accent)",
+      outlineOffset: 1,
+    },
+  },
+  actionLabel: {
+    position: "absolute",
+    width: 1,
+    height: 1,
+    overflow: "hidden",
+    clipPath: "inset(50%)",
+    whiteSpace: "nowrap",
   },
   allClear: {
     margin: 0,

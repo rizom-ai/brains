@@ -12,6 +12,8 @@ export const listStyles: Record<
   | "stackedTrailing"
   | "count"
   | "links"
+  | "compactCard"
+  | "cardLinks"
   | "footerMetadata"
   | "tags"
   | "badge"
@@ -125,6 +127,14 @@ export const listStyles: Record<
   master: { alignItems: "start", paddingLeft: 14, paddingRight: 14 },
   stacked: { flexDirection: "column", alignItems: "stretch", gap: 12 },
   stackedTrailing: { maxWidth: "100%", justifyContent: "flex-start" },
+  compactCard: { gap: 0, padding: "8px 0 2px", outlineOffset: 4 },
+  cardLinks: {
+    gap: "0 12px",
+    fontSize: { default: 13, "@media (max-width: 380px)": 12 },
+    flexWrap: "wrap",
+    minWidth: 0,
+    overflowWrap: "anywhere",
+  },
   interactive: {
     backgroundColor: {
       default: "transparent",

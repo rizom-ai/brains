@@ -167,7 +167,10 @@ export function OperatorActionButton(props: {
             output !== null &&
             "accepted" in output &&
             output.accepted === true;
-          setMessage(accepted ? "Request accepted." : "Completed.");
+          // A returned result may describe a refusal. Let it speak for
+          // itself instead of announcing success above it.
+          if (accepted) setMessage("Request accepted.");
+          else if (!presented) setMessage("Completed.");
         } else {
           setCompletions((count) => count + 1);
           setExpanded(false);
@@ -230,7 +233,12 @@ export function OperatorActionButton(props: {
   };
 
   const ActionControl = props.action.form ? "div" : "span";
-  const formStyles = stylex.props(formLayout.form);
+  const quick =
+    components.compactMatrix &&
+    props.action.form?.presentation !== "disclosure" &&
+    props.action.form?.fields.length === 1 &&
+    props.action.form.fields[0]?.control === "text";
+  const formStyles = stylex.props(formLayout.form, quick && formLayout.quick);
   const actionForm = props.action.form ? (
     <form
       key={`${actionKey}:${completions}`}
@@ -265,8 +273,11 @@ export function OperatorActionButton(props: {
         <small
           className={[
             failed ? "status status-error" : "status",
-            stylex.props(rendererLayout.message, failed && rendererLayout.error)
-              .className,
+            stylex.props(
+              rendererLayout.message,
+              quick && formLayout.feedback,
+              failed && rendererLayout.error,
+            ).className,
           ]
             .filter(Boolean)
             .join(" ")}
@@ -276,7 +287,14 @@ export function OperatorActionButton(props: {
           {message}
         </small>
       )}
-      {result && <ActionResult result={result} />}
+      {result &&
+        (quick ? (
+          <div {...stylex.props(formLayout.feedback)}>
+            <ActionResult result={result} />
+          </div>
+        ) : (
+          <ActionResult result={result} />
+        ))}
     </form>
   ) : null;
   // A button outside the renderer (a page head's) hands its controls on to
@@ -285,7 +303,7 @@ export function OperatorActionButton(props: {
     <OperatorRendererHostContext.Provider value={{ ...host, components }}>
       <>
         <ActionControl
-          {...stylex.props(rendererLayout.control)}
+          {...stylex.props(rendererLayout.control, quick && formLayout.full)}
           data-control-engine={components.engine}
         >
           {props.action.form ? (
@@ -320,6 +338,11 @@ export function OperatorActionButton(props: {
           ) : (
             <Button
               type="button"
+              xstyle={
+                components.compactMatrix &&
+                !props.inMenu &&
+                formLayout.compactAction
+              }
               variant={actionVariant(
                 props.action,
                 props.subordinate === true,

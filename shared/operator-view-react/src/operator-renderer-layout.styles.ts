@@ -17,6 +17,12 @@ export const rendererLayoutStyles: Record<
   | "cell"
   | "dropAllowed"
   | "matrixFrame"
+  | "cellFilters"
+  | "cellFilter"
+  | "filterCount"
+  | "compactCaption"
+  | "compactMatrix"
+  | "compactCell"
   | "matrix",
   stylex.StyleXStyles
 > & {
@@ -179,6 +185,53 @@ export const rendererLayoutStyles: Record<
     borderRadius: 8,
     backgroundColor: "var(--console-card)",
   },
+  cellFilters: {
+    display: "flex",
+    overflowX: "auto",
+    gap: 2,
+    padding: 3,
+    margin: "-3px -3px 7px",
+    scrollbarWidth: "thin",
+  },
+  cellFilter: {
+    display: "grid",
+    justifyItems: "center",
+    alignContent: "center",
+    gap: 2,
+    flex: "1 0 auto",
+    minHeight: { default: 48, "@media (max-height: 520px)": 44 },
+    minWidth: 44,
+    padding: "4px 6px",
+    borderWidth: 0,
+    borderRadius: 9,
+    fontFamily: "var(--console-ui)",
+    fontSize: 13,
+    fontWeight: 600,
+    lineHeight: 1.2,
+    cursor: "pointer",
+    color: {
+      default: "var(--console-text-muted)",
+      ':is([aria-pressed="true"])': "var(--console-accent-text)",
+    },
+    backgroundColor: {
+      default: "transparent",
+      ':is([aria-pressed="true"])': "var(--console-accent-soft)",
+    },
+    ":focus-visible": {
+      outlineWidth: 2,
+      outlineStyle: "solid",
+      outlineColor: "var(--console-accent)",
+      outlineOffset: 1,
+    },
+  },
+  filterCount: {
+    fontFamily: "var(--console-mono)",
+    fontSize: 12,
+    fontWeight: 500,
+  },
+  compactMatrix: { gap: 12 },
+  compactCell: { padding: "10px 10px 4px" },
+  compactCaption: { marginBottom: 0, fontSize: 14, fontWeight: 600 },
   /** A cell the dragged card can move to. */
   dropAllowed: {
     borderStyle: "dashed",

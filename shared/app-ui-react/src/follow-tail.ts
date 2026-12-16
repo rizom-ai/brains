@@ -66,6 +66,9 @@ export function useFollowTail(input: FollowTailInput): FollowTail {
     };
     follow();
     const observer = new ResizeObserver(follow);
+    // A growing composer or an on-screen keyboard can shrink the scrollport
+    // without changing any message. Keep the end in view only if following.
+    observer.observe(scroll);
     Array.from(scroll.children).forEach((item) => observer.observe(item));
     const added =
       typeof MutationObserver === "function"

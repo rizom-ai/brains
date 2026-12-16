@@ -28,7 +28,13 @@ export const tabBarStyles: Record<
   stylex.StyleXStyles
 > = stylex.create({
   bar: {
-    display: { default: "none", "@media (max-width: 900px)": "flex" },
+    display: {
+      default: "none",
+      "@media (max-width: 900px)": {
+        default: "flex",
+        ":is([data-chat-keyboard] *)": "none",
+      },
+    },
     position: "fixed",
     insetInline: 0,
     bottom: 0,
@@ -119,7 +125,10 @@ export const tabBarStyles: Record<
       default: null,
       ":has([data-studio-tab-bar])": {
         default: null,
-        "@media (max-width: 900px)": `calc(${BAR_HEIGHT} + env(safe-area-inset-bottom))`,
+        "@media (max-width: 900px)": {
+          default: `calc(${BAR_HEIGHT} + env(safe-area-inset-bottom))`,
+          ":is([data-chat-keyboard])": 0,
+        },
       },
     },
   },
