@@ -526,6 +526,57 @@ describe("directory-sync against the version it last synced", () => {
     });
   });
 
+  describe("an entity that never had a file", () => {
+    it("keeps a placeholder with no bytes yet through a full scan", async () => {
+      await brain.service.createEntity({
+        entity: {
+          id: "cover",
+          entityType: "image",
+          content: "",
+          visibility: "shared",
+          metadata: { status: "failed" },
+        },
+      });
+      const placeholder = await brain.service.getEntity({
+        entityType: "image",
+        id: "cover",
+        visibilityScope: "restricted",
+        source: true,
+      });
+      if (!placeholder) throw new Error("No placeholder");
+      // Its export runs, and writes no file: there are no bytes to write.
+      await brain.sync.writeEntityFile(placeholder);
+
+      await brain.sync.sync();
+
+      expect(
+        await brain.service.getEntity({
+          entityType: "image",
+          id: "cover",
+          visibilityScope: "restricted",
+          source: true,
+        }),
+      ).not.toBeNull();
+    });
+
+    it("keeps an entity created in the brain whose file is not written yet", async () => {
+      await brain.service.createEntity({
+        entity: {
+          id: "a",
+          entityType: "post",
+          content: "Written in Studio\n",
+          visibility: "shared",
+          metadata: {},
+        },
+      });
+
+      const result = await brain.sync.removeOrphanedEntities();
+
+      expect(result.deleted).toBe(0);
+      expect((await stored())?.content).toContain("Written in Studio\n");
+    });
+  });
+
   describe("an image file", () => {
     // Bytes after a PNG's end are ignored by a reader, and make another file.
     const png = (mark: string): Buffer =>

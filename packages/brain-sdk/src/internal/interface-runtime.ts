@@ -84,6 +84,7 @@ export {
   collectDeniedArtifactCardIds,
   formatArtifactDisplay,
   formatContentDispositionHeader,
+  userContentResponseHeaders,
   createArtifactResponse,
   getArtifactEntityFilename,
   parseArtifactDataUrl,

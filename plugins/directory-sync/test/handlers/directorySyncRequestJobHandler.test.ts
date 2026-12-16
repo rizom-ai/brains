@@ -33,7 +33,6 @@ function createReconciliation(): ConstructorParameters<
         pull.files,
         pull.deletedFiles,
       );
-      if (batch) options.directorySync.suppressWatchPaths(pull.files);
       return {
         mode: "incremental",
         files: pull.files,
@@ -74,7 +73,6 @@ describe("DirectorySyncRequestJobHandler", () => {
       };
     });
     const recordPendingPullDeletes = mock(async () => {});
-    const suppressWatchPaths = mock(() => {});
     const context = createMockServicePluginContext();
     const handler = new DirectorySyncRequestJobHandler(
       context,
@@ -82,7 +80,6 @@ describe("DirectorySyncRequestJobHandler", () => {
         createMockDirectorySync({
           queueSyncBatch,
           recordPendingPullDeletes,
-          suppressWatchPaths,
         }),
       () => createMockGitSync({ pull }),
       createReconciliation(),
@@ -115,7 +112,6 @@ describe("DirectorySyncRequestJobHandler", () => {
       ["test.md", "deleted.md"],
       ["deleted.md"],
     );
-    expect(suppressWatchPaths).toHaveBeenCalledWith(["test.md", "deleted.md"]);
     expect(result).toEqual({
       gitPulled: true,
       batchQueued: true,

@@ -4,7 +4,7 @@
 
 `brains` lets you run an AI assistant around files you own. Your notes, posts, pages, images, and profile data live as markdown in a local `brain-data/` folder. The running brain can search that content, update it, expose it to tools like Claude or Cursor, and publish a static website from the same source.
 
-> **Status:** `0.2.0` alpha; stable nomination is pending final authoring, live/eval, and deployment evidence. It works today, but APIs outside the documented `0.2` candidate surface may still change before `1.0`. See [the roadmap](docs/roadmap.md) and [STABILITY.md](STABILITY.md).
+> **Status:** `0.2.0` alpha. A candidate is nominated for stable `0.2.0` and passed its registry, packed, live and evaluation checks; deployment certification, a soak and explicit authorization remain before stable publication. It works today, but APIs outside the documented `0.2` candidate surface may still change before `1.0`. See [the roadmap](docs/roadmap.md) and [STABILITY.md](STABILITY.md).
 
 ## Who this is for
 
@@ -71,6 +71,8 @@ Point the client at your brain directory:
 }
 ```
 
+The brain logs to stderr in this mode and stops when the client disconnects. If the client cannot find `brain`, use the absolute path that `which brain` prints. See [Interface Setup](docs/interface-setup.md#stdio-mcp).
+
 For HTTP MCP after deployment:
 
 ```text
@@ -136,6 +138,7 @@ This is mainly useful if you are developing the framework itself:
 ```text
 packages/brain-cli/    canonical definition, recipes, assets, and @rizom/brain CLI/runtime
 packages/brains-ops/   operator CLI for fleets: @rizom/ops
+packages/site/         site authoring surface: @rizom/site
 packages/ui/           React components for sites and plugin views: @rizom/brain-ui
 shell/                 core runtime and services
 plugins/               built-in service plugins
@@ -143,9 +146,9 @@ entities/              built-in content/entity plugins
 interfaces/            built-in interfaces: MCP, web, Discord, etc.
 shared/                shared utilities, themes, site engine
 sites/                 site packages
-deploy/                deployment templates and helper scripts
 docs/                  documentation and plans
-apps/                  local development / legacy instance directories
+scripts/               repository checks and release tooling
+patches/               version-pinned dependency patches
 ```
 
 ## Requirements
@@ -165,7 +168,7 @@ This project is currently maintainer-led. Bug reports, documentation fixes, and 
 This repository uses a split licensing model:
 
 - **Core** — the runtime, brain models, agents, interfaces, plugins, the `@rizom/brain` CLI, deploy tooling, and apps — is licensed under [AGPL-3.0-only](LICENSE).
-- **SDK and contract packages** — `@rizom/site`, `@rizom/brain-ui`, `@rizom/theme-default`, `@rizom/theme-rizom-ai`, `@brains/contracts`, and `@brains/atproto-contracts` — are licensed under Apache-2.0 (see the `LICENSE` file in each package directory).
+- **SDK and contract packages** — `@rizom/site`, `@rizom/brain-ui`, `@rizom/theme-default`, `@rizom/theme-rizom-ai`, `@rizom/theme-books`, `@rizom/theme-thefourth`, `@brains/contracts`, `@brains/atproto-contracts`, `@brains/brand-rizom`, and `@brains/assets` — are licensed under Apache-2.0 (see the `LICENSE` file in each package directory).
 
 Plugins, themes, and site packages built against the Apache-licensed interfaces are **not** considered derivative works of the runtime and may be licensed however their authors choose. In particular, importing types and interfaces from `@rizom/brain` for the purpose of authoring a plugin, theme, or site package does not, by itself, make the resulting work a derivative of the AGPL-licensed runtime.
 

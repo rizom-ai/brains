@@ -1,5 +1,83 @@
 # @brains/content-service
 
+## 0.2.0-alpha.1064
+
+### Patch Changes
+
+- Updated dependencies [[`fe26752`](https://github.com/rizom-ai/brains/commit/fe267520aa91cd58c9c52c692aed36bd878e714b)]:
+  - @brains/utils@0.2.0-alpha.1064
+  - @brains/content-formatters@0.2.0-alpha.1064
+  - @brains/contracts@0.2.0-alpha.1064
+  - @brains/ai-service@0.2.0-alpha.1064
+  - @brains/entity-service@0.2.0-alpha.1064
+  - @brains/job-queue@0.2.0-alpha.1064
+  - @brains/templates@0.2.0-alpha.1064
+
+## 0.2.0-alpha.1063
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1063
+  - @brains/contracts@0.2.0-alpha.1063
+  - @brains/utils@0.2.0-alpha.1063
+  - @brains/ai-service@0.2.0-alpha.1063
+  - @brains/entity-service@0.2.0-alpha.1063
+  - @brains/job-queue@0.2.0-alpha.1063
+  - @brains/templates@0.2.0-alpha.1063
+
+## 0.2.0-alpha.1062
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1062
+  - @brains/contracts@0.2.0-alpha.1062
+  - @brains/utils@0.2.0-alpha.1062
+  - @brains/ai-service@0.2.0-alpha.1062
+  - @brains/entity-service@0.2.0-alpha.1062
+  - @brains/job-queue@0.2.0-alpha.1062
+  - @brains/templates@0.2.0-alpha.1062
+
+## 0.2.0-alpha.1061
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1061
+  - @brains/contracts@0.2.0-alpha.1061
+  - @brains/utils@0.2.0-alpha.1061
+  - @brains/ai-service@0.2.0-alpha.1061
+  - @brains/entity-service@0.2.0-alpha.1061
+  - @brains/job-queue@0.2.0-alpha.1061
+  - @brains/templates@0.2.0-alpha.1061
+
+## 0.2.0-alpha.1060
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1060
+  - @brains/contracts@0.2.0-alpha.1060
+  - @brains/utils@0.2.0-alpha.1060
+  - @brains/ai-service@0.2.0-alpha.1060
+  - @brains/entity-service@0.2.0-alpha.1060
+  - @brains/job-queue@0.2.0-alpha.1060
+  - @brains/templates@0.2.0-alpha.1060
+
+## 0.2.0-alpha.1059
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1059
+  - @brains/contracts@0.2.0-alpha.1059
+  - @brains/utils@0.2.0-alpha.1059
+  - @brains/ai-service@0.2.0-alpha.1059
+  - @brains/entity-service@0.2.0-alpha.1059
+  - @brains/job-queue@0.2.0-alpha.1059
+  - @brains/templates@0.2.0-alpha.1059
+
 ## 0.2.0-alpha.1058
 
 ### Patch Changes

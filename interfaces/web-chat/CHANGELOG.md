@@ -1,5 +1,72 @@
 # @brains/web-chat
 
+## 0.2.0-alpha.1064
+
+### Patch Changes
+
+- Updated dependencies [[`fe26752`](https://github.com/rizom-ai/brains/commit/fe267520aa91cd58c9c52c692aed36bd878e714b)]:
+  - @brains/utils@0.2.0-alpha.1064
+  - @brains/sdk@0.2.0-alpha.1064
+  - @brains/contracts@0.2.0-alpha.1064
+  - @brains/app-ui-react@0.2.0-alpha.1064
+  - @brains/console-theme@0.2.0-alpha.1064
+
+## 0.2.0-alpha.1063
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1063
+  - @brains/app-ui-react@0.2.0-alpha.1063
+  - @brains/console-theme@0.2.0-alpha.1063
+  - @brains/contracts@0.2.0-alpha.1063
+  - @brains/utils@0.2.0-alpha.1063
+
+## 0.2.0-alpha.1062
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1062
+  - @brains/app-ui-react@0.2.0-alpha.1062
+  - @brains/console-theme@0.2.0-alpha.1062
+  - @brains/contracts@0.2.0-alpha.1062
+  - @brains/utils@0.2.0-alpha.1062
+
+## 0.2.0-alpha.1061
+
+### Patch Changes
+
+- [#1557](https://github.com/rizom-ai/brains/pull/1557) [`1b4d6b5`](https://github.com/rizom-ai/brains/commit/1b4d6b553ff1d30436c773aaf927f4d9a7636ab8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Find recent content in Library and browse shared settings by category in Brain. Chat opens personal conversations directly. Admins can find Visitor questions under Brain instead. Personal profile, security, connected accounts and preferences stay under the avatar, and switching between them preserves unfinished edits.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1061
+  - @brains/app-ui-react@0.2.0-alpha.1061
+  - @brains/console-theme@0.2.0-alpha.1061
+  - @brains/contracts@0.2.0-alpha.1061
+  - @brains/utils@0.2.0-alpha.1061
+
+## 0.2.0-alpha.1060
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1060
+  - @brains/app-ui-react@0.2.0-alpha.1060
+  - @brains/console-theme@0.2.0-alpha.1060
+  - @brains/contracts@0.2.0-alpha.1060
+  - @brains/utils@0.2.0-alpha.1060
+
+## 0.2.0-alpha.1059
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1059
+  - @brains/app-ui-react@0.2.0-alpha.1059
+  - @brains/console-theme@0.2.0-alpha.1059
+  - @brains/contracts@0.2.0-alpha.1059
+  - @brains/utils@0.2.0-alpha.1059
+
 ## 0.2.0-alpha.1058
 
 ### Patch Changes

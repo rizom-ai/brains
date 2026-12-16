@@ -1761,7 +1761,9 @@ describe("guest chat monitor in Studio", () => {
     const state = await setup(managed);
     const monitor = state.monitor();
     if (!monitor) throw new Error("Monitor was not registered");
-    expect(monitor.label).toBe("Guest chat");
+    expect(monitor.label).toBe("Visitor questions");
+    expect(monitor.keywords).toContain("Guest chat");
+    expect(monitor.section).toBe("brain");
     expect(monitor.permission).toBe("admin");
     expect(await monitor.accessHandler(studioActor("trusted"))).toBe(false);
     expect(await monitor.accessHandler(studioActor("admin"))).toBe(true);

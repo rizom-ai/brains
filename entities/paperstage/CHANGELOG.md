@@ -1,5 +1,77 @@
 # @brains/storyfold
 
+## 0.2.0-alpha.1064
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1064
+  - @rizom/brain-ui@0.2.0-alpha.1064
+  - @brains/contracts@0.2.0-alpha.1064
+  - @brains/image@0.2.0-alpha.1064
+  - @brains/media-page-composer@0.2.0-alpha.1064
+  - @brains/paperstage-format@0.2.0-alpha.1064
+
+## 0.2.0-alpha.1063
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1063
+  - @rizom/brain-ui@0.2.0-alpha.1063
+  - @brains/contracts@0.2.0-alpha.1063
+  - @brains/image@0.2.0-alpha.1063
+  - @brains/media-page-composer@0.2.0-alpha.1063
+  - @brains/paperstage-format@0.2.0-alpha.1063
+
+## 0.2.0-alpha.1062
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1062
+  - @rizom/brain-ui@0.2.0-alpha.1062
+  - @brains/contracts@0.2.0-alpha.1062
+  - @brains/image@0.2.0-alpha.1062
+  - @brains/media-page-composer@0.2.0-alpha.1062
+  - @brains/paperstage-format@0.2.0-alpha.1062
+
+## 0.2.0-alpha.1061
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1061
+  - @rizom/brain-ui@0.2.0-alpha.1061
+  - @brains/contracts@0.2.0-alpha.1061
+  - @brains/image@0.2.0-alpha.1061
+  - @brains/media-page-composer@0.2.0-alpha.1061
+  - @brains/paperstage-format@0.2.0-alpha.1061
+
+## 0.2.0-alpha.1060
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1060
+  - @rizom/brain-ui@0.2.0-alpha.1060
+  - @brains/contracts@0.2.0-alpha.1060
+  - @brains/image@0.2.0-alpha.1060
+  - @brains/media-page-composer@0.2.0-alpha.1060
+  - @brains/paperstage-format@0.2.0-alpha.1060
+
+## 0.2.0-alpha.1059
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1059
+  - @rizom/brain-ui@0.2.0-alpha.1059
+  - @brains/contracts@0.2.0-alpha.1059
+  - @brains/image@0.2.0-alpha.1059
+  - @brains/media-page-composer@0.2.0-alpha.1059
+  - @brains/paperstage-format@0.2.0-alpha.1059
+
 ## 0.2.0-alpha.1058
 
 ### Patch Changes

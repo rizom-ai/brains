@@ -474,6 +474,7 @@ export class JobQueueWorker {
       workerSlotId: this.config.workerSlotId,
       workerSessionId,
       leaseDurationMs: this.config.leaseDurationMs,
+      executingJobIds: [...this.activeJobs.keys()],
       onTerminalReclaim: (failed: JobInfo): Promise<void> =>
         this.emitTerminalReclaim(failed),
     };
