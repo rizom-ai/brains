@@ -472,11 +472,18 @@ For simple setups, you can run the repo-owned image directly after `Publish Imag
 docker run -d \
   --name mybrain \
   -p 4321:8080 \
+  -e NODE_ENV=production \
   -v ~/brain-data:/app/brain-data \
   -v ~/brain.yaml:/app/brain.yaml \
+  -v mybrain-runtime:/app/data \
+  -v mybrain-state:/data \
+  -v mybrain-config:/config \
+  -v mybrain-dist:/app/dist \
   --env-file .env \
   ghcr.io/<owner>/<repo>:latest
 ```
+
+These are the mounts and the `NODE_ENV` the generated `config/deploy.yml` uses. The image sets `XDG_DATA_HOME=/data` and `XDG_CONFIG_HOME=/config`, so the brain's databases live in `/data`, and the passkey and OAuth state lives in `/app/data/auth`. Without the `/app/data` and `/data` volumes, removing the container deletes the registered passkeys and the databases. `/app/dist` holds the built site.
 
 ## Health checks and recovery
 
