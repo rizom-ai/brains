@@ -1343,8 +1343,8 @@ export function storedDocumentCodec<
         metadata: options.deriveMetadata(parsed),
       };
     },
-    // The header fields metadata names; the rest of the header is kept
-    // from the document written.
+    // The header fields metadata names, over the document handed in, which
+    // is this codec's content: the rest of its header is kept from it.
     encode:
       options.encode ??
       (({ content, metadata }): EncodedEntityMarkdown => ({
@@ -1355,6 +1355,7 @@ export function storedDocumentCodec<
       })),
   };
   if (options.readAsWritten === true) readAsWrittenCodecs.add(codec);
+  if (!options.encode) documentEncodingCodecs.add(codec);
   return codec;
 }
 
@@ -1431,6 +1432,18 @@ export function storedFormsOf(
   codec: object | undefined,
 ): StoredForms | undefined {
   return codec ? storedForms.get(codec) : undefined;
+}
+
+/** The stored-document codecs whose encoded content is the whole document. */
+const documentEncodingCodecs = new WeakSet<object>();
+
+/**
+ * Whether a codec's encode hands back the whole stored document as its
+ * content, its header included, rather than the body alone: the header it
+ * encodes is laid over the document's own.
+ */
+export function encodesWholeDocument(codec: object | undefined): boolean {
+  return codec !== undefined && documentEncodingCodecs.has(codec);
 }
 
 /** The stored-document codecs whose read is the document as written. */

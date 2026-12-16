@@ -1,5 +1,6 @@
 import { defineEntity, type EntityDefinition } from "@brains/sdk/entities";
 import { generateMarkdownWithFrontmatter } from "@brains/sdk/internal/entity-runtime";
+import { readMarkdownFrontmatter } from "@brains/utils/markdown-frontmatter";
 import { emailReplyDraftAdapter } from "./adapter";
 import {
   emailReplyDraftFrontmatterSchema,
@@ -45,8 +46,10 @@ export const emailReplyDraftEntity: EntityDefinition<
       emailReplyDraftAdapter.parseContent(document);
       return { content: document, metadata: parsed };
     },
+    // The content handed in is the whole document, as a read hands it back:
+    // its reply is written under the header its metadata states.
     encode: ({ content, metadata }) => ({
-      content,
+      content: readMarkdownFrontmatter(content).content,
       frontmatter: { ...metadata },
     }),
   },

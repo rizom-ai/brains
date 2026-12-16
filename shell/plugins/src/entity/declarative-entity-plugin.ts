@@ -19,6 +19,7 @@ import {
   applyVisibilityToMarkdown,
   generateFrontmatter,
   generateMarkdownWithFrontmatter,
+  layFrontmatterOverDocument,
   nestedHeaderValueKeys,
   parseMarkdownWithFrontmatter,
   type BaseEntity,
@@ -71,6 +72,7 @@ import {
   urlRouteOf,
   storedFormsOf,
   readsAsWritten,
+  encodesWholeDocument,
   frontmatterSchemaOf,
   builtProvider,
   withEntityRuntime,
@@ -309,7 +311,11 @@ function encodeEntityMarkdown(
   },
 ): string {
   const encoded = encodeParts(definition, input);
-  return generateMarkdownWithFrontmatter(encoded.content, encoded.frontmatter);
+  // A codec encodes a body, written as it is under the header; a stored
+  // document's codec encodes the document, which keeps its own header.
+  return encodesWholeDocument(definition.markdown)
+    ? layFrontmatterOverDocument(encoded.content, encoded.frontmatter)
+    : generateMarkdownWithFrontmatter(encoded.content, encoded.frontmatter);
 }
 
 /**
@@ -321,8 +327,9 @@ function encodeEntityMarkdown(
  */
 function bodyAsRead(definition: AnyEntityDefinition, content: string): string {
   const document = readMarkdownFrontmatter(content);
+  // An empty header states nothing to decode; the body under it is the body.
   if (!isPlainRecord(document.data) || Object.keys(document.data).length === 0)
-    return content;
+    return document.content;
   if (!definition.markdown) return document.content;
   try {
     return definition.markdown.decode({

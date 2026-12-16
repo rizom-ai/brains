@@ -2,6 +2,7 @@ import { getErrorMessage } from "@brains/utils/error";
 import {
   FRONTMATTER_BLOCK,
   generateMarkdown,
+  headerlessDocument,
   readMarkdownFrontmatter,
 } from "@brains/utils/markdown-frontmatter";
 import { isPlainRecord } from "@brains/utils/predicates";
@@ -230,7 +231,7 @@ function withoutUnstatedDefaults(
   if (kept.length === fields.length) return written;
   return kept.length > 0
     ? generateMarkdown(Object.fromEntries(kept), document.content)
-    : document.content;
+    : headerlessDocument(document.content);
 }
 
 const HEADER = /^---[^\n]*\n(?:[\s\S]*?\n)?---(?:\n|$)/u;
@@ -613,6 +614,45 @@ export class EntitySerializer {
     return (
       !isPlainRecord(written.data) || Object.keys(written.data).length === 0
     );
+  }
+
+  /**
+   * Whether an update's content opens with a block a reading takes for a
+   * header: the one case in which the body a read handed back cannot be told
+   * from a whole document by its text alone.
+   */
+  public opensWithHeader(entity: BaseEntity): boolean {
+    if (
+      this.entityRegistry.getAdapter(entity.entityType)
+        .metadataFromFrontmatter !== true
+    ) {
+      return false;
+    }
+    try {
+      const read = readMarkdownFrontmatter(entity.content);
+      return (
+        read.content.length !== entity.content.replace(/^\uFEFF/u, "").length
+      );
+    } catch {
+      return true;
+    }
+  }
+
+  /**
+   * Whether an update hands back the body under the stored document's
+   * header as it is stored: the body a read returned, which is a body
+   * whatever it opens with, never a document stating a header of its own.
+   */
+  public handsBackStoredBody(entity: BaseEntity, stored: string): boolean {
+    try {
+      const document = readMarkdownFrontmatter(stored);
+      return (
+        document.content.length !== stored.replace(/^\uFEFF/u, "").length &&
+        document.content.trim() === entity.content.trim()
+      );
+    } catch {
+      return false;
+    }
   }
 
   /**

@@ -3,6 +3,7 @@ import { diffArrays } from "diff";
 import {
   FRONTMATTER_BLOCK,
   generateMarkdown,
+  mergeMarkdownFrontmatter,
   parseMarkdown,
   updateFrontmatterField,
 } from "@brains/utils/markdown-frontmatter";
@@ -101,14 +102,21 @@ export function withStoredSourceFields(
   // (docs/external-plugin-authoring.md, The stored format): the write keeps its order and what it
   // states. The type's own values still come from its metadata, which an
   // encode states over these; visibility is the record's own.
+  const document = parseMarkdown(stored);
   const kept = Object.fromEntries(
-    Object.entries(parseMarkdown(stored).frontmatter).filter(
+    Object.entries(document.frontmatter).filter(
       ([key]) => key !== "visibility",
     ),
   );
-  return Object.keys(kept).length > 0
-    ? { ...entity, content: generateMarkdown(kept, entity.content) }
-    : entity;
+  if (Object.keys(kept).length === 0) return entity;
+  // The body the read handed back goes under the header as it is, whatever
+  // it opens with; a type read as its stored document keeps its own header,
+  // these fields laid over it.
+  const content =
+    document.content === entity.content.trim()
+      ? generateMarkdown(kept, entity.content)
+      : mergeMarkdownFrontmatter(kept, entity.content);
+  return { ...entity, content };
 }
 
 export function applyFieldUpdates(

@@ -334,3 +334,77 @@ describe.each(moved.map((golden) => [golden.type, golden] as const))(
     });
   },
 );
+
+/**
+ * A body that opens with a horizontal rule is a body: its golden file
+ * (fixtures/stored-form/post/rule-opening-body.md) is stored byte for byte
+ * on every path, the rule and the text under it never read as its header's.
+ */
+describe("a body that opens with a rule", () => {
+  const post = goldens.find((golden) => golden.type === "post");
+  if (!post) throw new Error("No post golden");
+  const markdown = readFileSync(
+    join(GOLDEN, "post", "rule-opening-body.md"),
+    "utf8",
+  );
+  const golden: Golden = { type: post.type, id: post.id, markdown };
+
+  test("is stored byte for byte, its header the post's own fields", async () => {
+    const opened_ = await opened();
+    expect(await imported(opened_, golden, markdown)).toBe(markdown);
+    expect(header(markdown)).toEqual(header(post.markdown));
+    expect(
+      opened_.service.deserializeEntity(markdown, golden.type).metadata,
+    ).toEqual(
+      opened_.service.deserializeEntity(post.markdown, post.type).metadata,
+    );
+  });
+
+  test("is read back whole", async () => {
+    const opened_ = await opened();
+    await imported(opened_, golden, markdown);
+    const read = await opened_.service.getEntity({
+      entityType: golden.type,
+      id: golden.id,
+      visibilityScope: "restricted",
+    });
+    expect(read?.content).toBe(body(markdown).trim());
+    expect(read?.content.startsWith("---\nA note before the title.\n---")).toBe(
+      true,
+    );
+  });
+
+  test("writing back what a read returned changes no byte", async () => {
+    const opened_ = await opened();
+    await imported(opened_, golden, markdown);
+    for (const source of [false, true]) {
+      const read = await opened_.service.getEntity({
+        entityType: golden.type,
+        id: golden.id,
+        visibilityScope: "restricted",
+        ...(source && { source: true }),
+      });
+      if (!read) throw new Error("No post");
+      await opened_.service.updateEntity({ entity: read });
+      expect((await opened_.stored(golden.type, golden.id))?.content).toBe(
+        markdown,
+      );
+    }
+  });
+
+  test("a note that states no field is stored under an empty header", async () => {
+    const opened_ = await opened();
+    const note = goldens.find((candidate) => candidate.type === "note");
+    if (!note) throw new Error("No note golden");
+    const text = "---\nA note before the title.\n---\n\n# Field notes\n";
+    const stored = await imported(opened_, note, text);
+    expect(stored).toBe(`---\n{}\n---\n${text}`);
+    expect(await imported(opened_, note, stored)).toBe(stored);
+    const read = await opened_.service.getEntity({
+      entityType: note.type,
+      id: note.id,
+      visibilityScope: "restricted",
+    });
+    expect(read?.content).toBe(text.trim());
+  });
+});

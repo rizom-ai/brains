@@ -298,6 +298,7 @@ export {
   ENTITY_SYSTEM_FIELDS,
   entityTitle,
   generateMarkdownWithFrontmatter,
+  layFrontmatterOverDocument,
   parseMarkdownWithFrontmatter,
   generateFrontmatter,
   extractVisibilityFromMarkdown,

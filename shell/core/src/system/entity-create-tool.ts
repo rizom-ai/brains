@@ -11,9 +11,9 @@ import { sharedUploadScope } from "@brains/plugins";
 import { bufferView } from "@brains/utils/bytes";
 import {
   markdownBody,
+  mergeMarkdownFrontmatter,
   parseMarkdown,
 } from "@brains/utils/markdown-frontmatter";
-import { generateMarkdown } from "@brains/utils/markdown";
 import type { Tool, ToolResponse } from "@brains/mcp-service";
 import { slugify } from "@brains/utils/string-utils";
 import type { z } from "@brains/utils/zod";
@@ -299,7 +299,7 @@ function structuredCreateMarkdown(
     ...createInput.fields,
   };
   return Object.keys(fields).length > 0
-    ? generateMarkdown(fields, content)
+    ? mergeMarkdownFrontmatter(fields, content)
     : content;
 }
 

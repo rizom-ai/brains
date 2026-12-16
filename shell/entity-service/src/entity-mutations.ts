@@ -643,11 +643,21 @@ export class EntityMutations {
     const assertGroupingsCurrent =
       this.entityRegistry.captureGroupingWriteGuard(entity.entityType);
     // Validate and serialize first to compute the new content hash
+    const handed = this.entitySerializer.withoutRetiredFields(entity);
+    const replaced = this.entitySerializer.opensWithHeader(handed)
+      ? await this.storedContent(entity)
+      : undefined;
+    // The body a read handed back is written as that body, whatever it opens
+    // with: the stored document stands in for it, its header above it, so no
+    // block of the body is taken for a header.
+    const written =
+      replaced !== undefined &&
+      this.entitySerializer.handsBackStoredBody(handed, replaced)
+        ? { ...handed, content: replaced }
+        : handed;
     const current = this.entitySerializer.withFrontmatterWrites(
-      this.entitySerializer.withoutRetiredFields(entity),
-      this.entitySerializer.carriesFrontmatter(entity)
-        ? await this.storedContent(entity)
-        : undefined,
+      written,
+      this.entitySerializer.carriesFrontmatter(written) ? replaced : undefined,
     );
     const updatedEntity = {
       ...current,
