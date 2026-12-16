@@ -67,6 +67,24 @@ function offline() {
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(cacheName).then(cache => cache.put(page, offline())));
 });
+// Only a fixed category crosses the push service. Never render payload text,
+// take an action, or navigate to a URL supplied by a push or notification.
+self.addEventListener("push", event => {
+  const kind = event.data?.text();
+  if (kind !== "inbox" && kind !== "approval") return;
+  event.waitUntil(self.registration.showNotification("Studio", {
+    body: "Open Studio to review what needs your attention.",
+    icon: scope.href + "/icons/icon-192.png",
+    tag: "studio-" + kind, data: kind
+  }));
+});
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const kind = event.notification.data;
+  if (kind !== "inbox" && kind !== "approval") return;
+  const url = kind === "inbox" ? scope.href + "/workspaces/unified-inbox%3Ainbox" : scope.origin + "/chat";
+  event.waitUntil(self.clients.openWindow(url));
+});
 self.addEventListener("fetch", event => {
   const request = event.request;
   if (request.method !== "GET" || request.mode !== "navigate") return;

@@ -8,6 +8,7 @@ import {
   ASK_BOX_STATE_KEY,
   askBoxAvailabilityState,
   siteBuildRequestContract,
+  studioApprovalRequested,
   type AskBoxAvailability,
   type AuthPrincipal,
   type AgentResponse,
@@ -972,8 +973,22 @@ class WebChatHost {
       handleAgentResponseToolStatuses: (
         response: Pick<AgentResponse, "cards" | "pendingConfirmations">,
         id: string,
-      ): Promise<void> =>
-        streamContext.messages.handleAgentResponseToolStatuses(response, id),
+      ): Promise<void> => {
+        if (principal && response.pendingConfirmations?.length) {
+          // Delivery must never block the approval card or decide it for the user.
+          void streamContext
+            .command(studioApprovalRequested, { userId: principal.userId })
+            .catch(() => {
+              streamContext.logger.warn(
+                "Could not signal a pending Studio approval",
+              );
+            });
+        }
+        return streamContext.messages.handleAgentResponseToolStatuses(
+          response,
+          id,
+        );
+      },
       createId: (prefix: string): string => this.createId(prefix),
       persistUnmatchedApprovalTerminal: (
         id: string,

@@ -15,6 +15,7 @@ import {
 } from "../studio-account.styles";
 import { typographyStyles } from "../studio-typography.styles";
 import { useStudioInstall } from "../studio-install";
+import { AccountPush } from "./account-push";
 import { capitalize } from "@brains/utils/string-utils";
 import {
   accountDate,
@@ -163,6 +164,7 @@ export function AccountProfileSection(
           }
         />
       ) : null}
+      {role !== "public" && <AccountPush studioPath={studioPath} />}
     </AccountSection>
   );
 }
@@ -508,7 +510,9 @@ export function AccountSignInSection(props: AccountSectionProps): ReactElement {
               current: "This browser",
               unlabeled: "Browser session",
             });
-            const signedIn = `signed in ${accountDate(session.createdAt)}`;
+            const signedIn = session.notificationsOnly
+              ? "notifications only · signed out"
+              : `signed in ${accountDate(session.createdAt)}`;
             return (
               <AccountRow
                 key={session.id}

@@ -6,6 +6,7 @@ import type {
 } from "@brains/sdk/internal/service-runtime";
 import { truncateText } from "@brains/utils/string-utils";
 import type { ConflictItem, ConflictStore } from "./lib/conflict-store";
+import { CONFLICT_ENTITY_TYPE } from "@brains/contracts";
 
 const APPLY = "apply";
 const KEEP = "keep-current";
@@ -29,6 +30,7 @@ const ORIGINS: Record<ConflictItem["origin"], string> = {
  */
 export class ConflictInboxSource implements InboxSource {
   readonly sourceId: string = "conflicts";
+  readonly watchedEntityType: string = CONFLICT_ENTITY_TYPE;
   readonly displayName: string = "Conflicts";
   private readonly store: ConflictStore;
 

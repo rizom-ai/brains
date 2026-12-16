@@ -75,6 +75,7 @@ import type {
 } from "./user-store";
 import type {
   AuthSessionRecord,
+  NotificationDevice,
   CreateAuthSessionOptions,
   CreateAuthSessionResult,
 } from "./session-store";
@@ -838,6 +839,40 @@ export class AuthService implements AuthBackend {
     return this.operations.run(async () => {
       await this.runtime.ensureStarted();
       return this.runtime.getPrincipalService().getSession(request);
+    });
+  }
+
+  async notificationDevice(
+    request: Request,
+    userId: string,
+    action: "status" | "enable" | "disable",
+  ): Promise<NotificationDevice | undefined> {
+    return this.operations.run(async () => {
+      await this.runtime.ensureStarted();
+      return this.runtime.sessionStore.notificationDevice(
+        request,
+        userId,
+        action,
+      );
+    });
+  }
+
+  async resolveNotificationOwner(
+    userId: string,
+    deviceId: string,
+  ): Promise<AuthPrincipal | undefined> {
+    return this.operations.run(async () => {
+      await this.runtime.ensureStarted();
+      if (
+        !(await this.runtime.sessionStore.ownsNotificationDevice(
+          userId,
+          deviceId,
+        ))
+      )
+        return undefined;
+      return this.runtime
+        .getPrincipalService()
+        .resolveActor({ kind: "user", userId });
     });
   }
 

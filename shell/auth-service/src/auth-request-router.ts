@@ -16,7 +16,10 @@ import {
 import { isSecureRequest } from "./issuer";
 import { renderLoginPage } from "./pages";
 import { AuthRouteTable, type AuthRoute } from "./route-table";
-import { clearAuthSessionCookie } from "./session-store";
+import {
+  clearAuthSessionCookie,
+  clearNotificationCookie,
+} from "./session-store";
 
 interface AuthRouteContext {
   issuer: string;
@@ -292,5 +295,6 @@ async function handleLogout(
     "Set-Cookie",
     clearAuthSessionCookie(isSecureRequest(request)),
   );
+  clearNotificationCookie(request, headers);
   return new Response(null, { status: 302, headers });
 }
