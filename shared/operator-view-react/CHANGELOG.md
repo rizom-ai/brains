@@ -1,5 +1,14 @@
 # @brains/operator-view-react
 
+## 0.2.0-alpha.1052
+
+### Patch Changes
+
+- [#1534](https://github.com/rizom-ai/brains/pull/1534) [`8ab9e4e`](https://github.com/rizom-ai/brains/commit/8ab9e4e4342d5ce815f4766fed2f81320c3467dc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On phones, Chat grows from one line and keeps the latest reply in view above the keyboard. Home puts the audience and capture actions on one row and opens attention items with a tap. Filter the Board by column, move cards and add notes with less scrolling. A returned action result no longer gets a misleading completion message.
+- Updated dependencies [[`8ab9e4e`](https://github.com/rizom-ai/brains/commit/8ab9e4e4342d5ce815f4766fed2f81320c3467dc)]:
+  - @brains/app-ui-react@0.2.0-alpha.1052
+  - @brains/sdk@0.2.0-alpha.1052
+
 ## 0.2.0-alpha.1051
 
 ### Patch Changes
