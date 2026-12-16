@@ -676,6 +676,16 @@ type AuthSessionsTable = AuthTable<
     revokedAt: AuthIntegerColumn<"auth_sessions", "revoked_at", false>;
     createdAt: AuthIntegerColumn<"auth_sessions", "created_at", true>;
     device: AuthTextColumn<"auth_sessions", "device", false>;
+    notificationDevice: AuthTextColumn<
+      "auth_sessions",
+      "notification_device",
+      false
+    >;
+    notificationUntil: AuthIntegerColumn<
+      "auth_sessions",
+      "notification_until",
+      false
+    >;
   }
 >;
 
@@ -691,9 +701,15 @@ export const authSessions: AuthSessionsTable = sqliteTable(
     createdAt: integer("created_at").notNull(),
     /** A short browser-and-system name, e.g. "Firefox on macOS"; never the raw User-Agent. */
     device: text("device"),
+    /** Hash of a non-login cookie. Only an explicit opt-in creates a binding. */
+    notificationDevice: text("notification_device"),
+    notificationUntil: integer("notification_until"),
   },
   (table) => ({
     userIdIdx: index("idx_auth_sessions_user_id").on(table.userId),
+    notificationDeviceIdx: uniqueIndex(
+      "idx_auth_sessions_notification_device",
+    ).on(table.notificationDevice),
   }),
 );
 

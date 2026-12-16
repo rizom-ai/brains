@@ -31,6 +31,8 @@ export interface BootFlags {
   childRole?: "web" | "worker";
   migrationsCompleted?: boolean;
   operation?: "migrate";
+  /** Stop the brain when its stdin ends: it serves MCP over stdio. */
+  stopOnStdinEnd?: boolean;
 }
 
 type BootFn = (

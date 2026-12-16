@@ -613,6 +613,59 @@ describe("JobQueueRepository fenced attempts", () => {
     ).toBe(false);
   });
 
+  // A stalled process (suspend, VM pause) wakes with its lease lapsed and its
+  // handler still running: its own poll must not take the job a second time.
+  it("does not hand a session a job it is still executing once its lease lapses", async () => {
+    const job = createTestJob();
+    await repository.insert(job);
+    await repository.startWorkerSession("worker-a", "session-a", 10_000, 5_000);
+    const running = claimOptions({ leaseDurationMs: 100 });
+    await repository.claimNextReady(running);
+
+    const reclaimed = await repository.claimNextReady(
+      claimOptions({
+        now: 10_200,
+        attemptId: createId(),
+        executingJobIds: [job.id],
+      }),
+    );
+
+    expect(reclaimed).toBeNull();
+    expect(await repository.getStatus(job.id)).toMatchObject({
+      status: JOB_STATUS.PROCESSING,
+      attemptId: running.attemptId,
+      retryCount: 0,
+    });
+    expect(
+      await repository.renewAttemptLease(
+        job.id,
+        running.attemptId,
+        10_300,
+        100,
+      ),
+    ).toBe(true);
+  });
+
+  it("does not terminally fail a job its own session is still executing", async () => {
+    const job = createTestJob({ maxRetries: 0 });
+    await repository.insert(job);
+    await repository.startWorkerSession("worker-a", "session-a", 10_000, 5_000);
+    await repository.claimNextReady(claimOptions({ leaseDurationMs: 100 }));
+
+    const reclaimed = await repository.claimNextReady(
+      claimOptions({
+        now: 10_200,
+        attemptId: createId(),
+        executingJobIds: [job.id],
+      }),
+    );
+
+    expect(reclaimed).toBeNull();
+    expect((await repository.getStatus(job.id))?.status).toBe(
+      JOB_STATUS.PROCESSING,
+    );
+  });
+
   it("renews long-running attempt and worker-session liveness with fenced heartbeats", async () => {
     const job = createTestJob();
     const claim = claimOptions({ leaseDurationMs: 100 });

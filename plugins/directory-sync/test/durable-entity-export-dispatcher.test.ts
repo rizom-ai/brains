@@ -58,14 +58,9 @@ describe("DurableEntityExportDispatcher", () => {
             },
           };
           const directorySync: DurableEntityExportDirectory = {
-            suppressWatchPaths: () => {},
             isPendingDelete: () => false,
             writeEntityFile: writeEntity,
             removeEntityFiles: async () => {},
-            fileOps: {
-              getEntityConvergencePaths: () => [`${entity.id}.md`],
-              getEntityDeletePaths: () => [`${entity.id}.md`],
-            },
           };
           const dispatcher = new DurableEntityExportDispatcher({
             runtime,

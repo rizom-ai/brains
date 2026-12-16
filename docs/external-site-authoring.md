@@ -5,7 +5,7 @@ Brains monorepo. `@rizom/site` is the sole structural authoring SDK, and
 `@rizom/brain-ui` holds the components a section renders entities with. Site,
 theme, and Brain versions are selected independently.
 
-Start with `brain package create site my-site`, then run `cd my-site && bun install && bun run check && bun test && bun run build`. This checks a standalone definition and its initial content, not a running site's output. For a full preview, see [Build and review locally](#build-and-review-locally).
+Start with `brain package create site @example/my-site`, then run `cd my-site && bun install && bun run check && bun test && bun run build`. Give the package an npm scope: a brain loads `site.package` only when the name is scoped (`@scope/name`). This checks a standalone definition and its initial content, not a running site's output. For a full preview, see [Build and review locally](#build-and-review-locally).
 
 For the complete checked implementation, read the
 [reading-site fixture](../packages/brain-cli/test/fixtures/public-authoring/site/src/index.tsx).

@@ -1,5 +1,35 @@
 # @brains/utils
 
+## 0.2.0-alpha.1064
+
+### Patch Changes
+
+- [#1565](https://github.com/rizom-ai/brains/pull/1565) [`fe26752`](https://github.com/rizom-ai/brains/commit/fe267520aa91cd58c9c52c692aed36bd878e714b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain set to `plugins.mcp.transport: stdio` now works as a stdio MCP server when a client launches `brain start`. Its stdout carries only MCP messages: the startup banner, the `/setup` URL, the ready lines and every other log line of the supervisor, the migration step, the web process and the worker go to stderr. Requests are answered whenever they are sent, including after the worker has started, where they used to be lost. The brain stops when the client closes its end of the connection.
+
+## 0.2.0-alpha.1063
+
+No changes in this release.
+
+## 0.2.0-alpha.1062
+
+No changes in this release.
+
+## 0.2.0-alpha.1061
+
+No changes in this release.
+
+## 0.2.0-alpha.1060
+
+No changes in this release.
+
+## 0.2.0-alpha.1059
+
+No changes in this release.
+
+## 0.2.0-alpha.1058
+
+No changes in this release.
+
 ## 0.2.0-alpha.1057
 
 No changes in this release.

@@ -1,5 +1,21 @@
 import { escapeHtml } from "@brains/utils/string-utils";
+import { htmlResponse, safeRelativeReturnTo } from "./http-responses";
 import type { ValidAuthorizationRequest } from "./types";
+
+const INLINE_SCRIPT_UNSAFE = /[<>&\u2028\u2029]/g;
+
+/**
+ * Serialize a value as a JavaScript literal for an inline `<script>`.
+ * JSON.stringify alone leaves `<`, `>`, `&` and the line separators as-is,
+ * which lets a value end the script element or the statement it sits in.
+ */
+export function inlineScriptValue(value: string): string {
+  return JSON.stringify(value).replace(
+    INLINE_SCRIPT_UNSAFE,
+    (character) =>
+      `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
+}
 
 const AUTH_FONTS_URL =
   "https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..900,30..100;1,9..144,300..900,30..100&family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500;600&display=swap";
@@ -66,7 +82,7 @@ export function renderSetupPage(setupToken: string, homePath = "/"): string {
       const status = document.getElementById('status');
       try {
         status.textContent = 'Waiting for passkey...';
-        const setupToken = ${JSON.stringify(setupToken)};
+        const setupToken = ${inlineScriptValue(setupToken)};
         const options = await fetchJSON('/webauthn/register/options?setup_token=' + encodeURIComponent(setupToken), { method: 'POST' });
         const credential = await navigator.credentials.create({ publicKey: prepareCreationOptions(options) });
         await fetchJSON('/webauthn/register/verify?setup_token=' + encodeURIComponent(setupToken), {
@@ -75,7 +91,7 @@ export function renderSetupPage(setupToken: string, homePath = "/"): string {
           body: JSON.stringify(credentialToJSON(credential)),
         });
         status.textContent = 'Passkey registered. You are logged in.';
-        location.href = ${JSON.stringify(homePath)};
+        location.href = ${inlineScriptValue(homePath)};
       } catch (error) {
         status.textContent = error instanceof Error ? error.message : String(error);
       }
@@ -116,7 +132,7 @@ export function renderLoginPage(
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(credentialToJSON(credential)),
         });
-        location.href = ${JSON.stringify(returnTo)};
+        location.href = ${inlineScriptValue(returnTo)};
       } catch (error) {
         status.textContent = error instanceof Error ? error.message : String(error);
       }
@@ -440,12 +456,7 @@ export function renderAuthorizePage(
 }
 
 export function unauthorizedHtmlResponse(request: Request): Response {
-  const returnTo = `${new URL(request.url).pathname}${new URL(request.url).search}`;
-  return new Response(renderLoginPage(returnTo, "Passkey login required"), {
-    status: 401,
-    headers: {
-      "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "no-store",
-    },
-  });
+  const url = new URL(request.url);
+  const returnTo = safeRelativeReturnTo(`${url.pathname}${url.search}`);
+  return htmlResponse(renderLoginPage(returnTo, "Passkey login required"), 401);
 }

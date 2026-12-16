@@ -92,6 +92,11 @@ export {
 } from "./content-disposition";
 
 export {
+  userContentResponseHeaders,
+  type UserContentResponseInput,
+} from "./user-content-headers";
+
+export {
   canReceiveNativeArtifactFile,
   collectDeniedArtifactCardIds,
   resolveMessageArtifactAccess,

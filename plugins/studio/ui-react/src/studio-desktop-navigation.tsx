@@ -5,6 +5,7 @@ import {
   studioGroupingPath,
 } from "../../src/studio-paths";
 import { isPlainLinkClick } from "./link-click";
+import { DestinationGroup } from "./studio-destination-group";
 import { getStudioRouterBasePath, studioWorkspaceHref } from "./studio-router";
 import type { EntityTypeInfo, StudioWorkspaceInfo } from "./api";
 import {
@@ -15,6 +16,7 @@ import {
 import type { StudioArea } from "./studio-areas";
 import {
   sectionHasList,
+  libraryShelves,
   type NavigationModel,
   type NavigationTypeGroup,
 } from "./studio-navigation-model";
@@ -164,23 +166,61 @@ export function DesktopNavigation(props: {
   };
   const basePath = getStudioRouterBasePath();
 
-  const typeGroup = (group: NavigationTypeGroup): ReactElement => (
-    <LeafGroup key={group.label} label={group.label}>
-      {[
-        ...(group.workspaces ?? []).map(workspaceLink),
-        ...group.types.map((info: EntityTypeInfo) => (
-          <LeafLink
-            key={info.entityType}
-            label={navigationTypeLabel(info)}
-            active={info.entityType === props.active}
-            href={studioCollectionPath(basePath, info.entityType)}
-            onSelect={() => props.onSelect(info.entityType)}
-            count={info.isSingleton ? undefined : info.count}
-          />
-        )),
-      ]}
-    </LeafGroup>
-  );
+  const shelves = libraryShelves(model);
+  const typeGroup = (
+    group: NavigationTypeGroup,
+    includeGroupings = false,
+  ): ReactElement | null => {
+    const groupings = includeGroupings ? (props.groupings?.items ?? []) : [];
+    const workspaces = group.workspaces ?? [];
+    const links = [
+      ...workspaces.map(workspaceLink),
+      ...group.types.map((info: EntityTypeInfo) => (
+        <LeafLink
+          key={info.entityType}
+          label={navigationTypeLabel(info)}
+          active={info.entityType === props.active}
+          href={studioCollectionPath(basePath, info.entityType)}
+          onSelect={() => props.onSelect(info.entityType)}
+          count={info.isSingleton ? undefined : info.count}
+        />
+      )),
+      ...groupings.map((grouping) => (
+        <LeafLink
+          key={`group:${grouping.key}`}
+          label={grouping.label}
+          active={grouping.key === props.groupings?.active}
+          href={studioGroupingPath(basePath, grouping.key)}
+          onSelect={() => props.groupings?.onSelect(grouping.key)}
+        />
+      )),
+    ];
+    if (!links.length) return null;
+    if (
+      !group.label ||
+      (links.length === 1 && group.label !== "More types") ||
+      (activeArea === "brain" && model.brainTypeGroups.length === 1)
+    )
+      return <LeafGroup key={group.label}>{links}</LeafGroup>;
+    const current =
+      workspaces.some((page) => page.id === props.activeWorkspace) ||
+      group.types.some((item) => item.entityType === props.active) ||
+      groupings.some((item) => item.key === props.groupings?.active);
+    return (
+      <DestinationGroup
+        key={group.label}
+        name={leafId}
+        label={group.label}
+        current={current}
+        attention={workspaces.reduce(
+          (sum, page) => sum + (props.workspaceBadges?.[page.id] ?? 0),
+          0,
+        )}
+      >
+        <ul className={navClass("", nav.list)}>{links}</ul>
+      </DestinationGroup>
+    );
+  };
   const workspaceLink = (workspace: StudioWorkspaceInfo): ReactElement => {
     const badge = props.workspaceBadges?.[workspace.id] ?? 0;
     return (
@@ -213,42 +253,11 @@ export function DesktopNavigation(props: {
       case "library":
         return (
           <>
-            {model.libraryTypes.length > 0
-              ? typeGroup({ types: model.libraryTypes })
-              : null}
-            {model.emptyLibraryTypes.length > 0 ? (
-              <details className={navClass("", nav.allTypes)}>
-                <summary
-                  className={navClass("", nav.leafLabel, nav.allTypesSummary)}
-                >
-                  All types
-                </summary>
-                <ul className={navClass("", nav.list)}>
-                  {model.emptyLibraryTypes.map((info) => (
-                    <LeafLink
-                      key={info.entityType}
-                      label={navigationTypeLabel(info)}
-                      active={false}
-                      href={studioCollectionPath(basePath, info.entityType)}
-                      onSelect={() => props.onSelect(info.entityType)}
-                    />
-                  ))}
-                </ul>
-              </details>
-            ) : null}
-            {(props.groupings?.items.length ?? 0) > 0 ? (
-              <LeafGroup label="Groups">
-                {(props.groupings?.items ?? []).map((grouping) => (
-                  <LeafLink
-                    key={grouping.key}
-                    label={grouping.label}
-                    active={grouping.key === props.groupings?.active}
-                    href={studioGroupingPath(basePath, grouping.key)}
-                    onSelect={() => props.groupings?.onSelect(grouping.key)}
-                  />
-                ))}
-              </LeafGroup>
-            ) : null}
+            {typeGroup({ types: shelves.quick })}
+            {typeGroup(
+              { label: "Collections", types: shelves.collections },
+              true,
+            )}
             {props.media ? (
               <LeafGroup label="Media">
                 {STUDIO_MEDIA_PAGES.map((page) => (
@@ -262,13 +271,18 @@ export function DesktopNavigation(props: {
                 ))}
               </LeafGroup>
             ) : null}
-            {workspaceGroup("Pages", model.libraryWorkspaces)}
+            {typeGroup({
+              label: "Library tools",
+              types: [],
+              workspaces: model.libraryWorkspaces,
+            })}
+            {typeGroup({ label: "More types", types: shelves.more })}
           </>
         );
       case "publish":
         return workspaceGroup(undefined, model.publishWorkspaces);
       case "brain":
-        return <>{model.brainTypeGroups.map(typeGroup)}</>;
+        return <>{model.brainTypeGroups.map((group) => typeGroup(group))}</>;
       case "chat":
         return workspaceGroup(undefined, model.chatWorkspaces);
     }
@@ -315,7 +329,7 @@ export function DesktopNavigation(props: {
             const here = section.id === props.tree.currentArea;
             const listed = current && leafOpen && !collapsed;
             const expandable = sectionHasList(model, section.id);
-            // From Inbox or Guest chat the heading still leads back to the
+            // From a secondary page the heading still leads back to the
             // section's own page, which isn't repeated in the list below.
             const primary =
               section.id === "home"

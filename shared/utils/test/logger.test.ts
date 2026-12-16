@@ -223,4 +223,45 @@ describe("Logger", () => {
       stdout.mockRestore();
     });
   });
+
+  describe("reserved stdout", () => {
+    test("no logger of the process writes to stdout once it is reserved", () => {
+      const stderr = spyOn(console, "error").mockImplementation(() => {});
+      const stdout = [
+        spyOn(console, "log").mockImplementation(() => {}),
+        spyOn(console, "info").mockImplementation(() => {}),
+        spyOn(console, "debug").mockImplementation(() => {}),
+      ];
+      // Made before the reservation, as the loggers plugins hold are.
+      const earlier = ConsoleLogger.createFresh({ level: LogLevel.SILLY });
+      const shared = ConsoleLogger.getInstance({ level: LogLevel.SILLY });
+
+      ConsoleLogger.reserveStdout();
+      const later = ConsoleLogger.createFresh({
+        level: LogLevel.SILLY,
+        format: "json",
+      });
+      for (const logger of [earlier, shared, later, earlier.child("child")]) {
+        logger.silly("s");
+        logger.verbose("v");
+        logger.debug("d");
+        logger.info("i");
+      }
+
+      expect(stderr).toHaveBeenCalledTimes(16);
+      for (const spy of stdout) expect(spy).not.toHaveBeenCalled();
+      for (const spy of [stderr, ...stdout]) spy.mockRestore();
+    });
+
+    test("resetting the logger releases stdout", () => {
+      const stdout = spyOn(console, "info").mockImplementation(() => {});
+      ConsoleLogger.reserveStdout();
+      ConsoleLogger.resetInstance();
+
+      ConsoleLogger.createFresh().info("i");
+
+      expect(stdout).toHaveBeenCalledTimes(1);
+      stdout.mockRestore();
+    });
+  });
 });

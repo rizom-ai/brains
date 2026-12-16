@@ -1,5 +1,89 @@
 # @brains/guide
 
+## 0.2.0-alpha.1064
+
+### Patch Changes
+
+- Updated dependencies [[`fe26752`](https://github.com/rizom-ai/brains/commit/fe267520aa91cd58c9c52c692aed36bd878e714b)]:
+  - @brains/utils@0.2.0-alpha.1064
+  - @brains/sdk@0.2.0-alpha.1064
+  - @rizom/brain-ui@0.2.0-alpha.1064
+  - @brains/atproto-contracts@0.2.0-alpha.1064
+  - @brains/content-formatters@0.2.0-alpha.1064
+  - @brains/docs-chrome@0.2.0-alpha.1064
+
+## 0.2.0-alpha.1063
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1063
+  - @rizom/brain-ui@0.2.0-alpha.1063
+  - @brains/atproto-contracts@0.2.0-alpha.1063
+  - @brains/content-formatters@0.2.0-alpha.1063
+  - @brains/docs-chrome@0.2.0-alpha.1063
+  - @brains/utils@0.2.0-alpha.1063
+
+## 0.2.0-alpha.1062
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1062
+  - @rizom/brain-ui@0.2.0-alpha.1062
+  - @brains/atproto-contracts@0.2.0-alpha.1062
+  - @brains/content-formatters@0.2.0-alpha.1062
+  - @brains/docs-chrome@0.2.0-alpha.1062
+  - @brains/utils@0.2.0-alpha.1062
+
+## 0.2.0-alpha.1061
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1061
+  - @rizom/brain-ui@0.2.0-alpha.1061
+  - @brains/atproto-contracts@0.2.0-alpha.1061
+  - @brains/content-formatters@0.2.0-alpha.1061
+  - @brains/docs-chrome@0.2.0-alpha.1061
+  - @brains/utils@0.2.0-alpha.1061
+
+## 0.2.0-alpha.1060
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1060
+  - @rizom/brain-ui@0.2.0-alpha.1060
+  - @brains/atproto-contracts@0.2.0-alpha.1060
+  - @brains/content-formatters@0.2.0-alpha.1060
+  - @brains/docs-chrome@0.2.0-alpha.1060
+  - @brains/utils@0.2.0-alpha.1060
+
+## 0.2.0-alpha.1059
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1059
+  - @rizom/brain-ui@0.2.0-alpha.1059
+  - @brains/atproto-contracts@0.2.0-alpha.1059
+  - @brains/content-formatters@0.2.0-alpha.1059
+  - @brains/docs-chrome@0.2.0-alpha.1059
+  - @brains/utils@0.2.0-alpha.1059
+
+## 0.2.0-alpha.1058
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1058
+  - @rizom/brain-ui@0.2.0-alpha.1058
+  - @brains/atproto-contracts@0.2.0-alpha.1058
+  - @brains/content-formatters@0.2.0-alpha.1058
+  - @brains/docs-chrome@0.2.0-alpha.1058
+  - @brains/utils@0.2.0-alpha.1058
+
 ## 0.2.0-alpha.1057
 
 ### Patch Changes

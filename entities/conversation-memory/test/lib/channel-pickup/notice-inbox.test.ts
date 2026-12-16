@@ -71,9 +71,14 @@ async function withPending(
 describe("a notice the channel never got", () => {
   it("is remembered as failed, and no longer once it is posted", async () => {
     const deps = channel(undefined, "notice-1");
+    let signals = 0;
+    deps.onPostFailed = (): void => {
+      signals++;
+    };
     await withPending(deps, pending);
 
     await postPendingNotices(deps, ROOM);
+    expect(signals).toBe(1);
     expect((await deps.bookmarks.get(ROOM))?.notices).toEqual([
       { ...pending, failedAt: NOW.toISOString() },
     ]);
@@ -82,6 +87,7 @@ describe("a notice the channel never got", () => {
     expect((await deps.bookmarks.get(ROOM))?.notices).toEqual([
       { ...pending, postedMessageId: "notice-1" },
     ]);
+    expect(signals).toBe(1);
   });
 
   it("becomes an Inbox item saying which channel was not told, and about how much", async () => {
