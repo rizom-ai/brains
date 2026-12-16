@@ -3,6 +3,8 @@ import { executeWithProvider } from "../src/scheduler-publish";
 import { RetryTracker } from "../src/retry-tracker";
 import type { QueueEntry } from "../src/queue-manager";
 import { SYSTEM_PUBLISH_AUTH_CONTEXT } from "../src/types/messages";
+import { PUBLISH_CHANNELS } from "@brains/contracts";
+import { createMockMessagePublisher } from "@brains/test-utils";
 
 function createEntry(): QueueEntry {
   return {
@@ -34,7 +36,7 @@ describe("scheduler publish execution", () => {
 
     await executeWithProvider(createEntry(), {
       retryTracker,
-      publishExecutor: { publish },
+      publishExecutor: { publish: publish },
       onPublish,
     });
 
@@ -53,7 +55,9 @@ describe("scheduler publish execution", () => {
     await executeWithProvider(createEntry(), {
       retryTracker,
       publishExecutor: {
-        publish: mock(async () => ({ error: "Entity is already published" })),
+        publish: mock(async () => ({
+          error: "Entity is already published",
+        })),
       },
       onFailed,
     });
@@ -66,5 +70,33 @@ describe("scheduler publish execution", () => {
       willRetry: false,
     });
     expect(retryTracker.getRetryInfo("post-1")).toBeNull();
+  });
+
+  it("announces a publish that throws as failed, as a returned error is", async () => {
+    const retryTracker = RetryTracker.createFresh();
+    const messageBus = createMockMessagePublisher();
+
+    await executeWithProvider(createEntry(), {
+      retryTracker,
+      messageBus,
+      publishExecutor: {
+        publish: mock(async () => {
+          throw new Error("The provider is down");
+        }),
+      },
+    });
+
+    expect(messageBus.sentMessages).toEqual([
+      {
+        type: PUBLISH_CHANNELS.failed,
+        payload: {
+          entityType: "post",
+          entityId: "post-1",
+          error: "The provider is down",
+          retryCount: 1,
+          willRetry: false,
+        },
+      },
+    ]);
   });
 });

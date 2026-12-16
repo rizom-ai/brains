@@ -65,17 +65,13 @@ async function executeWithPublishExecutor(
     });
 
     if ("error" in publishResult) {
-      const event: PublishFailedPayload = {
+      await announceFailed(deps, {
         entityType: entry.entityType,
         entityId: entry.entityId,
         error: publishResult.error,
         retryCount: 0,
         willRetry: false,
-      };
-      if (deps.messageBus) {
-        await deps.messageBus.broadcast(publishFailedChannel, event);
-      }
-      deps.onFailed?.(event);
+      });
       return;
     }
 
@@ -91,7 +87,10 @@ async function executeWithPublishExecutor(
     deps.retryTracker.recordFailure(entry.entityId, errorMessage);
     const retryInfo = deps.retryTracker.getRetryInfo(entry.entityId);
 
-    deps.onFailed?.({
+    // A throw fails the entry as a returned error does: its queue entry is
+    // gone already, so unannounced it would stay queued and publish again,
+    // unasked, when the brain next starts.
+    await announceFailed(deps, {
       entityType: entry.entityType,
       entityId: entry.entityId,
       error: errorMessage,
@@ -99,6 +98,16 @@ async function executeWithPublishExecutor(
       willRetry: false,
     });
   }
+}
+
+async function announceFailed(
+  deps: Pick<PublishDeps, "messageBus" | "onFailed">,
+  event: PublishFailedPayload,
+): Promise<void> {
+  if (deps.messageBus) {
+    await deps.messageBus.broadcast(publishFailedChannel, event);
+  }
+  deps.onFailed?.(event);
 }
 
 /**
