@@ -1,5 +1,20 @@
 # @brains/blog
 
+## 0.2.0-alpha.1053
+
+### Patch Changes
+
+- [#1535](https://github.com/rizom-ai/brains/pull/1535) [`0f8094a`](https://github.com/rizom-ai/brains/commit/0f8094a989821504cbb775a748d419cf5c31083f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio opens unambiguous inline citations at their source card destinations and keeps manual invitation links available to copy after creation. Published posts show the supplied author. New professional and team Brains keep optional examples outside first-boot content.
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.1053
+  - @brains/sdk@0.2.0-alpha.1053
+  - @brains/image@0.2.0-alpha.1053
+  - @brains/media-page-composer@0.2.0-alpha.1053
+  - @brains/atproto-contracts@0.2.0-alpha.1053
+  - @brains/contracts@0.2.0-alpha.1053
+  - @brains/site-composition@0.2.0-alpha.1053
+  - @brains/utils@0.2.0-alpha.1053
+
 ## 0.2.0-alpha.1052
 
 ### Patch Changes

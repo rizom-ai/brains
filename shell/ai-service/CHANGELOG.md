@@ -1,5 +1,21 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1053
+
+### Patch Changes
+
+- [#1535](https://github.com/rizom-ai/brains/pull/1535) [`0f8094a`](https://github.com/rizom-ai/brains/commit/0f8094a989821504cbb775a748d419cf5c31083f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Guide local chat models to search saved records for questions about your decisions without needing an explicit search request. Recognize passages quoted in an answer when choosing which retrieved sources to show.
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1053
+  - @brains/document@0.2.0-alpha.1053
+  - @brains/utils@0.2.0-alpha.1053
+  - @brains/conversation-service@0.2.0-alpha.1053
+  - @brains/entity-service@0.2.0-alpha.1053
+  - @brains/identity-service@0.2.0-alpha.1053
+  - @brains/mcp-service@0.2.0-alpha.1053
+  - @brains/messaging-service@0.2.0-alpha.1053
+  - @brains/templates@0.2.0-alpha.1053
+
 ## 0.2.0-alpha.1052
 
 ### Patch Changes
