@@ -475,6 +475,8 @@ export async function exerciseStudioConflict(page: Bun.WebView): Promise<void> {
       .querySelector("[data-studio-root]")
       ?.removeAttribute("data-studio-autosave");
   });
+  if (await evaluatePage(page, () => innerWidth <= 640))
+    await clickSelector(page, ".studio-chrome-page button");
   await fillLabel(page, "Title", "Notes from the rhizome, revised");
   await waitForSelector(page, "[data-studio-conflict]");
   await waitForText(page, "Not saved");
@@ -533,6 +535,16 @@ export async function exerciseStudioInvalid({
   page,
   viewport,
 }: VisualCase): Promise<void> {
+  if (viewport.width <= 640) {
+    await clickSelector(page, ".studio-chrome-page button");
+    await waitForPage("phone title opens for editing", () =>
+      evaluatePage(
+        page,
+        () =>
+          document.activeElement?.matches('textarea[name="title"]') === true,
+      ),
+    );
+  }
   await fillLabel(page, "Title", "Notes from the rhizome!!");
   if (viewport.width <= 640) await showPhoneWriting(page);
   await saveNow(page);
@@ -822,7 +834,13 @@ export async function exerciseStudioPalette({
   page,
 }: VisualCase): Promise<void> {
   await waitForSelector(page, "[data-studio-editor]");
-  await clickSelector(page, ".studio-chrome-command");
+  if (await evaluatePage(page, () => innerWidth <= 640)) {
+    await pointerDownSelector(
+      page,
+      'button[aria-label="More document actions"]',
+    );
+    await clickText(page, '[role="menuitem"]', "Search and commands");
+  } else await clickSelector(page, ".studio-chrome-command");
   await waitForSelector(page, "[data-studio-palette]");
   await waitForSelector(page, '[data-palette-item="ask-entry"]');
   const field = "Search or run a command";

@@ -8,6 +8,9 @@ import {
 import type { ChatCard } from "@brains/contracts/chat";
 import { useId, useRef, useState, type ReactElement } from "react";
 import { usePublishPhoneBar } from "./phone-bar";
+import { StudioPhoneIcon } from "./studio-phone-icon";
+import { chromeStyles } from "./studio-chrome.styles";
+import { openStudioPalette } from "./palette-events";
 import type { StudioChatStreamState } from "./chat-workspace-model";
 import { ConversationContext } from "./studio-chat-context-panel";
 import { CHAT_UPLOAD_GUIDANCE } from "./studio-chat-contracts";
@@ -41,6 +44,7 @@ export function StudioChatThreadHead(props: {
   /** Studio's address for an entry, which the head opens. */
   entryHref: (entityType: string, entityId: string) => string;
   onOpenEntry: (href: string) => void;
+  onAccount: () => void;
 }): ReactElement {
   const {
     currentSession,
@@ -65,38 +69,22 @@ export function StudioChatThreadHead(props: {
   const title =
     currentSession?.title ??
     (props.sessionId ? "Conversation" : "New conversation");
-  // In the phone bar the link is its mark alone, named for what it does.
-  const openEntryLink = (compact: boolean): ReactElement | null =>
-    entryHref !== undefined ? (
-      <a
-        href={entryHref}
-        className={chatClass(
-          "studio-chat-open-entry",
-          chatLayout.openEntry,
-          compact && chatLayout.openEntryIcon,
-        )}
-        aria-label={compact ? `Open ${about ?? "entry"}` : undefined}
-        title={about !== undefined ? `Open ${about}` : undefined}
-        onClick={(event) => {
-          if (!isPlainLinkClick(event)) return;
-          event.preventDefault();
-          props.onOpenEntry(entryHref);
-        }}
-      >
-        {compact ? <span aria-hidden="true">→</span> : "Open entry →"}
-      </a>
-    ) : null;
-  const detailsButton = (
+  const afterDetails = useRef<(() => void) | null>(null);
+  const leaveDetails = (action: () => void): void => {
+    afterDetails.current = action;
+    setDetailsOpen(false);
+  };
+  const detailsButton = (phone: boolean): ReactElement => (
     <Button
       type="button"
       variant="ghost"
-      xstyle={chatLayout.toolbarButton}
+      xstyle={phone ? chromeStyles.phoneTool : chatLayout.toolbarButton}
       aria-label="Conversation details and options"
       aria-haspopup="dialog"
       aria-expanded={detailsOpen}
       onClick={() => setDetailsOpen(true)}
     >
-      •••
+      {phone ? <StudioPhoneIcon name="more" /> : "•••"}
     </Button>
   );
   // On a phone the top bar is the thread's head, leading back to the list.
@@ -106,14 +94,26 @@ export function StudioChatThreadHead(props: {
     props.phoneShown
       ? {
           title,
+          mode: "focused",
           back: {
             label: "Conversations",
             onBack: (): void => setConversationsOpen(true),
           },
           action: (
             <>
-              {openEntryLink(true)}
-              {detailsButton}
+              {props.sessionId && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  xstyle={chromeStyles.phoneTool}
+                  aria-label="New conversation"
+                  onClick={() => props.sessions.navigateToSession()}
+                >
+                  <StudioPhoneIcon name="chat" />
+                </Button>
+              )}
+              {detailsButton(true)}
             </>
           ),
         }
@@ -174,7 +174,7 @@ export function StudioChatThreadHead(props: {
         <div
           className={chatClass("studio-chat-head-actions", chatLayout.toolbar)}
         >
-          <span ref={detailsTrigger}>{detailsButton}</span>
+          <span ref={detailsTrigger}>{detailsButton(false)}</span>
         </div>
       </header>
       <Dialog
@@ -196,11 +196,46 @@ export function StudioChatThreadHead(props: {
               [...triggers].find((button) => button.offsetParent !== null) ??
               detailsTrigger.current?.querySelector("button")
             )?.focus();
+            const action = afterDetails.current;
+            afterDetails.current = null;
+            action?.();
           }}
         >
           <DialogTitle>Conversation details</DialogTitle>
           <div className={chatClass("studio-chat-details", chatLayout.details)}>
             <p>{currentSession?.title ?? "New conversation"}</p>
+            <div className={chatClass("", chatLayout.phoneCommands)}>
+              {entryHref && (
+                <a
+                  href={entryHref}
+                  className={chatClass(
+                    "studio-chat-open-entry",
+                    chatLayout.openEntry,
+                  )}
+                  onClick={(event) => {
+                    if (!isPlainLinkClick(event)) return;
+                    event.preventDefault();
+                    leaveDetails(() => props.onOpenEntry(entryHref));
+                  }}
+                >
+                  Open {about ?? "entry"} →
+                </a>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => leaveDetails(openStudioPalette)}
+              >
+                Search and commands
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => leaveDetails(props.onAccount)}
+              >
+                Your account
+              </Button>
+            </div>
             <div
               className={chatClass(
                 "studio-chat-session-actions",

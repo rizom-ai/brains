@@ -18,6 +18,9 @@ export const headStyles: Record<
   | "metadata"
   | "documentAudience"
   | "phoneHidden"
+  | "phoneOnly"
+  | "savedLabel"
+  | "collapsedTitle"
   | "phoneBarred"
   | "statusDetail"
   | "saveStatus"
@@ -33,11 +36,47 @@ export const headStyles: Record<
   | "intro",
   stylex.StyleXStyles
 > = stylex.create({
+  // Keep the real title field in its form and keyboard order. Editing or
+  // validation expands it below the phone bar, without moving the writing
+  // to Details or creating a second field.
+  collapsedTitle: {
+    minHeight: 0,
+    "@media (max-width: 640px)": {
+      ":not(:focus-within):not(:has(:placeholder-shown, :user-invalid, [aria-invalid=true]))":
+        {
+          marginTop: 0,
+          height: 0,
+          overflow: "hidden",
+          paddingBottom: 0,
+          borderBottomWidth: 0,
+        },
+    },
+  },
+  phoneOnly: {
+    display: { default: "none", "@media (max-width: 640px)": "inline-flex" },
+  },
+  savedLabel: {
+    position: { default: null, "@media (max-width: 380px)": "absolute" },
+    "@media (max-width: 380px)": {
+      width: 1,
+      height: 1,
+      overflow: "hidden",
+      clipPath: "inset(50%)",
+    },
+  },
   // A draft's save state, where Save changes stands for other entries.
   saveStatus: {
     display: "inline-flex",
     alignItems: "center",
     minHeight: 36,
+    "@media (max-width: 640px)": {
+      gap: 4,
+      fontSize: 14,
+      marginInlineStart: 5,
+      minWidth: 30,
+      justifyContent: "center",
+      paddingInline: 0,
+    },
     paddingInline: 4,
     color: "var(--console-text-dim)",
     fontFamily: "var(--console-ui)",

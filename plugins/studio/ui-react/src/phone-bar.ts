@@ -9,6 +9,10 @@ export interface PhoneBarContent {
   readonly title?: string | undefined;
   readonly back?: { readonly label: string; readonly onBack: () => void };
   readonly action?: ReactNode;
+  /** Labelled actions leave Search in the account menu. A focused task
+   * owns the whole trailing edge, including its own way to leave. */
+  readonly mode?: "labelled" | "focused" | undefined;
+  readonly editTitle?: (() => void) | undefined;
 }
 
 let current: { owner: symbol; content: PhoneBarContent } | null = null;

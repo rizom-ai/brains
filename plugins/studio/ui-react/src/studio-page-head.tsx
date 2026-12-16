@@ -12,7 +12,7 @@ import type {
 } from "@brains/sdk/internal/service-runtime";
 import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 import { useState, type ReactElement, type ReactNode } from "react";
-import { usePublishPhoneBar } from "./phone-bar";
+import { usePublishPhoneBar, type PhoneBarContent } from "./phone-bar";
 import type { StudioWorkspaceInfo } from "./api";
 import {
   editorClassName as editorClass,
@@ -74,6 +74,7 @@ export function StudioPageHead(props: {
   /** What the phone's top bar calls the page, when not its title: "3 picked"
    * while entries are picked. */
   readonly barTitle?: string | undefined;
+  readonly barMode?: PhoneBarContent["mode"];
   readonly appearance?: "document";
   /** A sentence under the title saying what the page is for; kept on a phone. */
   readonly intro?: ReactNode;
@@ -88,6 +89,7 @@ export function StudioPageHead(props: {
     barred
       ? {
           title: props.barTitle ?? props.model.title,
+          mode: props.itemOpen ? undefined : props.barMode,
           ...(props.back ? { back: props.back } : {}),
           // The page's action (New card) is not the open item's.
           ...(props.action && !props.itemOpen ? { action: props.action } : {}),
@@ -113,6 +115,8 @@ export function StudioPageHead(props: {
           Boolean(props.action) && s.hasAction,
           s.documentInset,
           layout.head,
+          !props.documentAudience &&
+            (props.titleEditor ? s.collapsedTitle : s.phoneHidden),
         )}
         data-studio-page-head="true"
         data-has-status="false"

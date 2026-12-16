@@ -32,6 +32,7 @@ import { StudioLinkNavigationProvider } from "./studio-markdown";
 import { Composer } from "./studio-chat-composer";
 import { StudioChatInterruption } from "./studio-chat-interruption";
 import { StudioChatThreadHead } from "./studio-chat-thread-head";
+import { STUDIO_ACCOUNT_WORKSPACE_ID } from "../../src/account-workspace";
 import { useChatDraft } from "./use-chat-draft";
 import { useChatSessions } from "./use-chat-sessions";
 import { useChatStream } from "./use-chat-stream";
@@ -162,7 +163,7 @@ export function StudioChatWorkspace(
     question: props.question,
     sessionId: props.sessionId,
     setDraft: (question) => {
-      draftStore.offerQuestion(draftKey, question);
+      if (question) draftStore.offerQuestion(draftKey, question);
       chatSessions.setConversationsOpen(false);
       props.onQuestionHandled?.();
     },
@@ -350,6 +351,9 @@ export function StudioChatWorkspace(
                     entryHref(props.studioBasePath, entityType, entityId)
                   }
                   onOpenEntry={(href) => props.navigate(href)}
+                  onAccount={() =>
+                    props.selectWorkspace(STUDIO_ACCOUNT_WORKSPACE_ID)
+                  }
                   phoneShown={!chatSessions.conversationsOpen}
                 />
                 <div

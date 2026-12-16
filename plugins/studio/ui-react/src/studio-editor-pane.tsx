@@ -12,6 +12,8 @@ import {
   type ReactElement,
 } from "react";
 import { usePublishPhoneBar } from "./phone-bar";
+import { StudioPhoneIcon } from "./studio-phone-icon";
+import { STUDIO_ACCOUNT_WORKSPACE_ID } from "../../src/account-workspace";
 import type { StudioAppViewProps } from "./app-view-props";
 import {
   BodyEditor,
@@ -175,7 +177,7 @@ export function StudioEditorPane(
   // An invalid field on a hidden phone pane would fail silently, so the
   // Properties pane opens and the first invalid field takes focus.
   function revealFirstInvalid(event: FormEvent<HTMLFormElement>): void {
-    // The heading's title is always in view: the browser focuses it itself.
+    // Focusing the title reveals it below the bar, without opening Details.
     const firstInvalid = event.currentTarget.querySelector(
       "input:invalid, select:invalid, textarea:invalid",
     );
@@ -257,13 +259,20 @@ export function StudioEditorPane(
       aria-live="polite"
       title="Drafts save as you type (Ctrl+S or ⌘S saves now)"
     >
-      {saveState.kind === "saving"
-        ? "Saving…"
-        : saveState.kind === "error" || saveState.kind === "conflict"
-          ? "Not saved"
-          : hasUnsavedChanges
-            ? "Unsaved changes"
-            : "Saved"}
+      {saveState.kind === "saving" ? (
+        "Saving…"
+      ) : saveState.kind === "error" || saveState.kind === "conflict" ? (
+        "Not saved"
+      ) : hasUnsavedChanges ? (
+        "Unsaved changes"
+      ) : (
+        <>
+          <span {...stylex.props(headStyles.phoneOnly)}>
+            <StudioPhoneIcon name="saved" />
+          </span>
+          <span {...stylex.props(headStyles.savedLabel)}>Saved</span>
+        </>
+      )}
     </span>
   );
   const saveButton = autosaving ? (
@@ -368,44 +377,47 @@ export function StudioEditorPane(
   };
   const canDelete =
     mode.kind === "edit" && !entitySchema.isSingleton && props.model.canDelete;
-  const documentMenu =
-    canDelete || entitySchema.hasBody ? (
-      <StudioDocumentMenu
-        view={
-          entitySchema.hasBody
-            ? {
-                label: MARKDOWN_TOGGLE_LABEL[bodyMode],
-                onToggle: (): void =>
-                  changeBodyMode(bodyMode === "write" ? "markdown" : "write"),
-              }
-            : undefined
-        }
-        onDelete={
-          canDelete
-            ? (): void => dispatchEditor({ type: "deleteRequested" })
-            : undefined
-        }
-      />
-    ) : null;
+  const documentActions = {
+    view:
+      editable && entitySchema.hasBody
+        ? {
+            label: MARKDOWN_TOGGLE_LABEL[bodyMode],
+            onToggle: (): void =>
+              changeBodyMode(bodyMode === "write" ? "markdown" : "write"),
+          }
+        : undefined,
+    onDelete:
+      editable && canDelete
+        ? (): void => dispatchEditor({ type: "deleteRequested" })
+        : undefined,
+  };
   // On a phone the top bar leads back to the collection and holds Save; a
   // singleton is a page of its own, named there, with the tab bar below.
   const returnLabel = props.groupReturnLabel ?? collectionLabel;
   const [barOwner] = useState(() => Symbol("editor"));
   usePublishPhoneBar(barOwner, {
-    title: entitySchema.isSingleton ? editorHead.title : returnLabel,
+    title: titleField && titleValue.trim() ? titleValue : editorHead.title,
+    mode: "focused",
+    editTitle: titleField
+      ? (): void => {
+          setMobilePane("write");
+          formRef.current
+            ?.querySelector<HTMLTextAreaElement>("textarea[name=title]")
+            ?.focus();
+        }
+      : undefined,
     ...(!entitySchema.isSingleton
       ? { back: { label: returnLabel, onBack: backToList } }
       : {}),
-    ...(editable
-      ? {
-          action: (
-            <>
-              {saveButton}
-              {documentMenu}
-            </>
-          ),
-        }
-      : {}),
+    action: (
+      <>
+        {editable && saveButton}
+        <StudioDocumentMenu
+          {...documentActions}
+          onAccount={() => props.selectWorkspace(STUDIO_ACCOUNT_WORKSPACE_ID)}
+        />
+      </>
+    ),
   });
   // The shortcuts work wherever focus is while the entry is open, so Ctrl/⌘+S
   // never falls through to the browser's "Save page".
@@ -504,7 +516,9 @@ export function StudioEditorPane(
                   </Button>
                 )}
                 {saveButton}
-                {documentMenu}
+                {(canDelete || entitySchema.hasBody) && (
+                  <StudioDocumentMenu {...documentActions} />
+                )}
               </>
             ) : undefined
           }

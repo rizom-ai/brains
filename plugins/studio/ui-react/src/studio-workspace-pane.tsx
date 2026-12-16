@@ -93,6 +93,7 @@ export function StudioWorkspacePane(
       )}
       <StudioPageHead
         model={declarativeHead}
+        barMode={declarativeHead.primaryAction ? "labelled" : undefined}
         {...(detail
           ? {
               back: { label: declarativeHead.title, onBack: detail.close },

@@ -448,7 +448,9 @@ test.each([
       );
       await waitFor(() => document.querySelector('[role="menuitem"]') !== null);
       await act(async () =>
-        document.querySelector<HTMLElement>('[role="menuitem"]')?.click(),
+        [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+          .find((item) => item.textContent === "Delete entry")
+          ?.click(),
       );
       await waitFor(() =>
         document.body.textContent.includes("Delete this entry?"),

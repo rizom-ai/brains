@@ -409,6 +409,20 @@ describe("rich dialogue in Studio Chat", () => {
 });
 
 describe("native Studio Chat workspace", () => {
+  it("opens the composer for the bar's Ask without replacing a draft", async () => {
+    const store = new StudioChatDraftStore();
+    const key = studioChatDraftKey("/api/chat", null);
+    store.update(key, { text: "Still writing" });
+    await mountChat(store, null, "/api/chat", "");
+    expect(
+      document.querySelector("[data-studio-phone-bar] h1")?.textContent,
+    ).toBe("New conversation");
+    expect(
+      document.querySelector<HTMLTextAreaElement>(".studio-chat-message")
+        ?.value,
+    ).toBe("Still writing");
+    expect(navigations).toEqual([]);
+  });
   it("opens a carried question separately and keeps both drafts editable", async () => {
     const store = new StudioChatDraftStore();
     const key = studioChatDraftKey("/api/chat", null);
@@ -1630,6 +1644,22 @@ describe("native Studio Chat workspace", () => {
     expect(open?.getAttribute("title")).toBe("Open Urban Sensing Networks");
     click(open, "Open entry");
     expect(navigations).toContain("/studio/entities/post/urban-sensing");
+  });
+
+  it("starts a new chat from the phone bar without moving the current draft", async () => {
+    const store = new StudioChatDraftStore();
+    const key = studioChatDraftKey("/api/chat", "conversation-1");
+    store.update(key, { text: "Still writing" });
+    await mountChat(store);
+    click(
+      document.querySelector(
+        '[data-studio-phone-action] [aria-label="New conversation"]',
+      ),
+      "New conversation in the phone bar",
+    );
+    expect(navigations).toEqual(["/chat"]);
+    expect(store.read(key).text).toBe("Still writing");
+    expect(store.read(studioChatDraftKey("/api/chat", null)).text).toBe("");
   });
 
   it("keeps the conversations in view, choosing one keeping messages and drafts", async () => {
