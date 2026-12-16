@@ -122,6 +122,7 @@ const expectedMembers: Record<TargetRecipeName, string[]> = {
     "references",
     "topics",
     "decks",
+    "pamphlet",
     "directory-sync",
     "agents",
     "auth-service",

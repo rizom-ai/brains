@@ -174,3 +174,42 @@ async function chromiumProcessCount(executableName: string): Promise<number> {
   );
   return count;
 }
+
+it.skipIf(!chromePath)(
+  "renders again just after the shared browser shut down",
+  async () => {
+    if (!chromePath) throw new Error("WebView test Chrome path is missing");
+    const originalChromePath = process.env["BUN_CHROME_PATH"];
+    process.env["BUN_CHROME_PATH"] = chromePath;
+    const server = Bun.serve({
+      port: 0,
+      fetch: () =>
+        new Response("<p>again</p>", {
+          headers: { "content-type": "text/html" },
+        }),
+    });
+    try {
+      const url = `http://localhost:${server.port}/`;
+      // A render a few milliseconds after the last one finished starts while
+      // the browser it used is still exiting.
+      const outcomes = await [1, 2, 3].reduce<Promise<string[]>>(
+        async (previous) => {
+          const done = await previous;
+          await Bun.sleep(5);
+          const pdf = await renderPdf(url);
+          return [...done, pdf.subarray(0, 4).toString("ascii")];
+        },
+        Promise.resolve([]),
+      );
+      expect(outcomes).toEqual(["%PDF", "%PDF", "%PDF"]);
+    } finally {
+      await server.stop(true);
+      if (originalChromePath === undefined) {
+        delete process.env["BUN_CHROME_PATH"];
+      } else {
+        process.env["BUN_CHROME_PATH"] = originalChromePath;
+      }
+    }
+  },
+  60_000,
+);

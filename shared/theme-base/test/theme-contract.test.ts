@@ -32,6 +32,20 @@ describe("app theme token contract", () => {
     },
   );
 
+  // Print and media pages mark what deserves a second look and set a field
+  // of graphic color; a theme with its own highlight or artwork names them.
+  it("derives a highlight and an artwork field from the accent unless a theme says otherwise", () => {
+    for (const theme of ["light", "dark"] as const) {
+      const block = themeBlock(theme);
+      expect(block).toContain(
+        "--color-highlight: color-mix(in srgb, var(--color-accent) 24%, var(--color-bg))",
+      );
+      expect(block).toContain("--color-on-highlight: var(--color-text)");
+      expect(block).toContain("--color-artwork: var(--color-accent)");
+      expect(block).toContain("--color-on-artwork: var(--color-on-accent)");
+    }
+  });
+
   it("sets the secondary as text in the secondary itself unless a theme says otherwise", () => {
     for (const theme of ["light", "dark"] as const)
       expect(themeBlock(theme)).toContain(

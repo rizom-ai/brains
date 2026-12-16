@@ -220,6 +220,12 @@
        words here, lighter under dark-mode's dark words. A theme whose ink
        runs the other way names its own. */
     --color-brand-hover: var(--color-brand-dark);
+    /* What deserves a second look, and a field of graphic color, for print
+       and media pages: from the accent, unless a theme names its own. */
+    --color-highlight: color-mix(in srgb, var(--color-accent) 24%, var(--color-bg));
+    --color-on-highlight: var(--color-text);
+    --color-artwork: var(--color-accent);
+    --color-on-artwork: var(--color-on-accent);
   }
 
   [data-theme="dark"] {
@@ -242,6 +248,12 @@
     --color-secondary-text: var(--color-secondary);
     --color-accent-text: var(--color-accent);
     --color-brand-hover: var(--color-brand-light);
+    /* What deserves a second look, and a field of graphic color, for print
+       and media pages: from the accent, unless a theme names its own. */
+    --color-highlight: color-mix(in srgb, var(--color-accent) 24%, var(--color-bg));
+    --color-on-highlight: var(--color-text);
+    --color-artwork: var(--color-accent);
+    --color-on-artwork: var(--color-on-accent);
   }
 }
 

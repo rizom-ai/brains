@@ -98,6 +98,7 @@
     "@brains/operation-context": "workspace:*",
     "@brains/opportunity": "workspace:*",
     "@brains/opportunity-agenda": "workspace:*",
+    "@brains/pamphlet": "workspace:*",
     "@brains/paperstage": "workspace:*",
     "@brains/paperstage-intake": "workspace:*",
     "@brains/playbooks": "workspace:*",

@@ -9,6 +9,12 @@ import type {
 import { MediaRenderError } from "./media-render-error";
 
 const NETWORK_IDLE_MS = 500;
+/**
+ * How long a shut-down browser is given to exit. WebView kills it without
+ * telling when it is gone, and a view created meanwhile attaches to the
+ * dying process ("Chrome process closed the pipe").
+ */
+const BROWSER_EXIT_SETTLE_MS = 250;
 const NETWORK_POLL_MS = 10;
 const CSS_PIXELS_PER_INCH = 96;
 const PDF_FORMAT_DIMENSIONS: Readonly<
@@ -38,6 +44,11 @@ export interface BrowserLaunchOptions {
 
 interface PrintToPdfResult {
   data: string;
+}
+
+interface RuntimeEvaluateResult {
+  result?: { value?: unknown };
+  exceptionDetails?: { text: string; exception?: { description?: string } };
 }
 
 interface CaptureScreenshotResult {
@@ -95,7 +106,9 @@ function scheduleBrowserShutdown(): void {
   scheduledBrowserShutdown = setTimeout(() => {
     scheduledBrowserShutdown = undefined;
     Bun.WebView.closeAll();
-    const shutdown = new Promise<void>((resolve) => setTimeout(resolve, 0));
+    const shutdown = new Promise<void>((resolve) =>
+      setTimeout(resolve, BROWSER_EXIT_SETTLE_MS),
+    );
     browserShutdown = shutdown;
     void shutdown.then(() => {
       if (browserShutdown === shutdown) browserShutdown = undefined;
@@ -249,6 +262,20 @@ class WebViewMediaPage implements MediaPage {
         await this.view.cdp("Emulation.setDefaultBackgroundColorOverride", {});
       }
     }
+  }
+
+  public async evaluate(expression: string): Promise<unknown> {
+    const result = await this.view.cdp<RuntimeEvaluateResult>(
+      "Runtime.evaluate",
+      { expression, awaitPromise: true, returnByValue: true },
+    );
+    if (result.exceptionDetails) {
+      throw new MediaRenderError(
+        `Page script failed: ${result.exceptionDetails.exception?.description ?? result.exceptionDetails.text}`,
+        "invalid-output",
+      );
+    }
+    return result.result?.value ?? null;
   }
 
   public async pdf(options: Parameters<MediaPage["pdf"]>[0]): Promise<Buffer> {

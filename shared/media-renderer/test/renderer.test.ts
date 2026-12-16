@@ -53,6 +53,10 @@ class FakePage implements MediaPage {
     };
   }> = [];
   public closed = false;
+  public printed = false;
+  /** What the page's own readiness resolves to; null when it declares none. */
+  public readiness: Promise<unknown> = Promise.resolve(null);
+  public evaluated: string[] = [];
 
   constructor(screenshotData: Buffer = pngBuffer, pdfData: Buffer = pdfBuffer) {
     this.screenshotData = screenshotData;
@@ -74,7 +78,13 @@ class FakePage implements MediaPage {
   }
 
   async pdf(): Promise<Buffer> {
+    this.printed = true;
     return this.pdfData;
+  }
+
+  async evaluate(expression: string): Promise<unknown> {
+    this.evaluated.push(expression);
+    return this.readiness;
   }
 
   async close(): Promise<void> {
@@ -155,6 +165,50 @@ describe("media renderer", () => {
 
     expect(page.closed).toBe(true);
     expect(browser.closed).toBe(true);
+  });
+
+  it("prints a PDF only once the page reports itself ready", async () => {
+    const page = new FakePage();
+    const ready = deferred<unknown>();
+    page.readiness = ready.promise;
+
+    const rendering = renderPdf("http://localhost/_media/pamphlet/example", {
+      browserFactory: fakeFactory(new FakeBrowser(page)),
+    });
+
+    await waitUntil(
+      () => page.evaluated.length === 1,
+      "the page readiness is awaited",
+    );
+    expect(page.printed).toBe(false);
+    ready.resolve({ ok: true });
+    expect(await rendering).toEqual(pdfBuffer);
+    expect(page.printed).toBe(true);
+  });
+
+  it("refuses a PDF whose page reports it cannot render, with its reason", async () => {
+    const page = new FakePage();
+    page.readiness = Promise.resolve({
+      ok: false,
+      reason: "Cut about 300 words",
+      details: { cut: 300 },
+    });
+
+    const rendering = renderPdf("http://localhost/_media/pamphlet/example", {
+      browserFactory: fakeFactory(new FakeBrowser(page)),
+    });
+
+    const refusal = await rendering.then(
+      () => new Error("Expected renderPdf to reject"),
+      (error: unknown) => error,
+    );
+    expect(refusal).toMatchObject({
+      code: "page-refused",
+      message: "Cut about 300 words",
+      details: { cut: 300 },
+    });
+    expect(page.printed).toBe(false);
+    expect(page.closed).toBe(true);
   });
 
   it("closes the browser only once when a timeout fires", async () => {
