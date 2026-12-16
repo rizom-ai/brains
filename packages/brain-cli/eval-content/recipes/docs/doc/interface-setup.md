@@ -14,27 +14,20 @@ Interfaces are selected by the active capability bundles, then refined with `add
 
 ## Quick reference
 
-| Interface | Plugin id  | Local surface                        | Common use                                                |
-| --------- | ---------- | ------------------------------------ | --------------------------------------------------------- |
-| MCP       | `mcp`      | `http://localhost:8080/mcp` or stdio | Claude Desktop, Cursor, CLI remote/tooling                |
-| Web chat  | `web-chat` | `http://localhost:8080/ask`          | Guest questions from site visitors; off until switched on |
-| Chat      | `chat`     | Discord, Slack and/or Matrix         | Community, team, and authenticated chat                   |
-| Email     | `email`    | Resend (outbound), IMAP (inbound)    | Setup and invitation mail, notifications, mailbox intake  |
-| A2A       | `a2a`      | `http://localhost:8080/a2a`          | Agent-to-agent communication                              |
-| Chat REPL | command    | `brain chat`                         | Local terminal chat                                       |
+| Interface | Plugin id  | Local surface                        | Common use                                               |
+| --------- | ---------- | ------------------------------------ | -------------------------------------------------------- |
+| MCP       | `mcp`      | `http://localhost:8080/mcp` or stdio | Claude Desktop, Cursor, CLI remote/tooling               |
+| Web chat  | `web-chat` | `http://localhost:8080/ask`          | Guest questions on eligible HTTPS sites with a budget    |
+| Chat      | `chat`     | Discord, Slack and/or Matrix         | Community, team, and authenticated chat                  |
+| Email     | `email`    | Resend (outbound), IMAP (inbound)    | Setup and invitation mail, notifications, mailbox intake |
+| A2A       | `a2a`      | `http://localhost:8080/a2a`          | Agent-to-agent communication                             |
+| Chat REPL | command    | `brain chat`                         | Local terminal chat                                      |
 
 ## Shared setup
 
-Start from a generated instance:
+**Connecting your own assistant?** Start with [Account → AI tools](/docs/studio#connect-an-assistant). You don't need to start a second Brain.
 
-```bash
-bun add -g @rizom/brain
-brain init mybrain
-cd mybrain
-cp .env.example .env
-# set OPENAI_API_KEY in .env
-brain start
-```
+**Running the Brain?** Follow [local setup](/docs/getting-started#prerequisites) once. Interactive setup saves the provider key. Don't copy a template over an existing secrets file. For a non-interactive install, follow [Model keys](/docs/getting-started#model-keys).
 
 Most interfaces also need permissions. The common identity forms are:
 
@@ -172,19 +165,17 @@ brain --remote http://localhost:8080 --token "$MCP_AUTH_TOKEN" status
 
 The `web-chat` interface serves guest chat at `/ask`: site visitors ask questions and the brain answers from its public content. People with an account chat in Studio Chat at `/chat` instead, which is limited to Trusted and Admin users.
 
-Guest chat is open while the brain's budget, set under **Brain → Spending**, has money left; there is no separate switch. Until a budget is set, `/ask` redirects to Studio Chat, or returns `404` when Studio is not installed.
+### <a name="switching-guest-chat-on"></a>Guest access and spending
 
-### Switching guest chat on
+**Setting a budget can open guest chat.** There is no separate on/off switch in Studio. The budget also covers other enabled public features. Review public content and the operator's configuration before approving spending.
 
-1. Sign in to Studio as an Admin and set a budget under **Brain → Spending**, if none is set.
-2. Open **Chat → Guest chat** and choose **Turn on guest chat**.
-3. Confirm. The brain rebuilds every built site, so the homepage Ask box appears with `/ask`.
-
-**Turn off guest chat** stops it in one step, without a confirmation, and the sites are rebuilt without the Ask box. One switch covers the site and its preview host.
+1. **Operator:** check the HTTPS site address, the chat bundle and whether `plugins.web-chat.guest` is blocked. To keep guest chat off even with a budget, configure `guest: false` under `plugins.web-chat` and apply the configuration. Don't change a shared budget just to block one feature.
+2. **Admin:** inspect **Brain → Spending**. Only with authorization, use **Set budget** to review and confirm a monthly amount and an optional daily ceiling in USD. A daily ceiling of zero means **no daily cap**, not zero spending. The site and preview draw on the same budget.
+3. **Verify:** check **Chat → Guest chat** for readiness and activity. While the index loads, the Brain may not be ready to answer. Open `/ask` signed out without sending a question. With no budget the normal guest route redirects to Studio Chat or returns `404` without Studio. With an exhausted budget the page can still load. A page load does not prove a paid answer works.
 
 Each answer holds a fixed cap on the brain's budget while it runs, and is charged what it measurably cost, or the cap when the cost cannot be measured. Once the brain's budget for the month (or its daily ceiling) is used, guest questions are refused until it starts over or the budget is raised. Per-visitor and site-wide rate limits apply as well.
 
-Configuration can only block guest chat, not switch it on: `plugins.web-chat.guest: false` keeps it off whatever Studio says, and `guest: local-test` is a loopback-only convention for local testing.
+The `guest: local-test` preset is for loopback testing only, never a deployed site.
 
 ### What guests see
 
@@ -262,7 +253,7 @@ Operators rarely configure this directly. It matters when:
 
 Keep the auth data volume (`/app/data/auth` in a deploy): it holds the signing keys, clients, and sessions, and losing it signs everyone out of every client.
 
-## Multi-platform chat
+## <a name="multi-platform-chat"></a>Multi-platform chat
 
 The `chat` interface hosts Discord, Slack, and Matrix through the Chat SDK. Each adapter can run by itself, or any of them can run together. A Discord connection managed in Studio has its own listener so changes do not restart Slack or Matrix.
 
@@ -354,7 +345,7 @@ POST /api/webhooks/chat/slack
 
 Grant `app_mentions:read`, `chat:write`, `users:read`, `channels:read` and `channels:history` for mentions and public channels. Add `groups:read` and `groups:history` for private channels, `im:read`, `im:history` and `im:write` for DMs, and `files:read` and `files:write` for attachments. Reinstall the app after changing its scopes. Testing does not establish that two opaque tokens belong to the same Slack app; verify the app in Slack and check an actual mention after setup.
 
-### Matrix adapter
+### <a name="matrix-adapter"></a>Matrix adapter
 
 For an external homeserver, the operator can approve one dedicated bot with `plugins.chat.ownerMatrix: { baseUrl: https://matrix.example.org, userId: "@bot:example.org" }`. This is the trusted HTTPS client API origin, not a URL an admin can change from the browser. Join the rooms first. In Studio, enter the bot password and up to twenty room IDs (`!room:example.org`). The check signs in, confirms identity and room membership and signs out. The running adapter keeps its delegated session in memory. Pausing also disables outbound Matrix delivery. A changed homeserver or account requires disconnecting the previous connection. Hosting, encrypted device provisioning and existing `adapters.matrix` remain operator-managed.
 
@@ -530,7 +521,9 @@ plugins:
 
 The brain does not reply to mail. Reply drafting is not part of the shipped capability; see the [email-workflows README](https://github.com/rizom-ai/brains/blob/main/plugins/email-workflows/README.md).
 
-## A2A
+## <a name="a2a"></a>A2A
+
+To try one public question first, see [Ask another Brain](/docs/connect-brains).
 
 A2A enables brain-to-brain communication.
 
@@ -614,7 +607,7 @@ The chat REPL is useful for quick local testing because it runs against the same
 | MCP HTTP unauthorized        | For OAuth clients, clear stale client auth and repeat the browser/passkey flow. For local-only static-token mode, pass `MCP_AUTH_TOKEN` as a bearer token. |
 | Discord bot does not respond | Check all three Discord credentials, Message Content Intent, bot permissions, `requireMention`, and `allowedChannels`.                                     |
 | Slack app does not respond   | Check bot/app or signing-secret credentials, installed scopes, Socket Mode/webhook setup, `requireMention`, and `allowedChannels`.                         |
-| `/ask` redirects to `/chat`  | Guest chat is off. Set a budget in Studio under **Brain → Spending**, and check that `plugins.web-chat.guest` is not `false`.                              |
+| `/ask` redirects to `/chat`  | Check [guest eligibility and budget status](#switching-guest-chat-on). Don't enable spending just to test access.                                          |
 | No email is sent             | Check `MAIL_API_KEY` and `MAIL_FROM`; without them the brain logs a warning and the setup link.                                                            |
 | Inbound mail does not appear | Check the `imap` block and credentials, and that `email-workflows` is added; unhandled mail waits in the mailbox.                                          |
 | A2A card missing             | Ensure `a2a` is enabled and the brain serves HTTP, on its domain or locally.                                                                               |

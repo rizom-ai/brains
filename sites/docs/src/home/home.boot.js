@@ -72,14 +72,18 @@
 
   // Markdown links use heading fragments, but the shared renderer strips IDs.
   // Leave existing targets intact and number repeated headings in reading order.
+  function headingWords(text) {
+    return text
+      .trim()
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\p{M}_\s-]/gu, "");
+  }
+
   function linkHeadings() {
     document
       .querySelectorAll(".docs-article__body :is(h2,h3,h4,h5,h6):not([id])")
       .forEach(function (heading) {
-        var words = heading.textContent
-          .trim()
-          .toLowerCase()
-          .replace(/[^\p{L}\p{N}\p{M}_\s-]/gu, "");
+        var words = headingWords(heading.textContent);
         var slug = words.replace(/\s+/g, "-");
         if (!slug) return;
         var id = slug;
@@ -194,26 +198,161 @@
     narrow.addEventListener("change", place);
   }
 
-  // Both filters work from the links on this page. No separate index,
-  // requests, or duplicate list to keep in sync with the authored content.
-  function filterList(field, rows, onChange) {
+  // Index only what was rendered with the directory. The article links still
+  // work on older Brains and when the browser doesn't run this script.
+  function searchText(text) {
+    return text
+      .toLowerCase()
+      .replace(/\bback[ -]?ups?\b/g, "backup")
+      .replace(/\broll[ -]?back\b/g, "rollback")
+      .replace(/\b(restore|recovery)\b/g, "recover")
+      .replace(/\bhand[ -]?(off|over)\b/g, "handover")
+      .replace(/\b(sign[ -]?in|log[ -]?in)\b/g, "signin")
+      .replace(/\b(offboarding|departing)\b/g, "leaving")
+      .replace(/\b(privacy|private)\b/g, "visibility")
+      .replace(/\bbudget\b/g, "spending")
+      .replace(/\bwebsites?\b/g, "site")
+      .replace(/\b(publishing|published)\b/g, "publish")
+      .replace(/[^\p{L}\p{N}_]+/gu, " ")
+      .trim();
+  }
+
+  function directoryEntry(row) {
+    var link = row.matches("a") ? row : row.querySelector("a");
+    var title = (
+      link.querySelector("h3, p:not(.guide-label)") || link
+    ).textContent.trim();
+    var seen = new Set();
+    var sections = JSON.parse(row.dataset.sections || "[]").map(
+      function (part) {
+        var slug = part[2] || headingWords(part[0]).replace(/\s+/g, "-");
+        var id = slug;
+        var n = 0;
+        while (seen.has(id)) id = slug + "-" + ++n;
+        seen.add(id);
+        return {
+          label: part[0],
+          id: id,
+          heading: searchText(part[0]),
+          prose: searchText(part[1]),
+        };
+      },
+    );
+    return {
+      row: row,
+      title: title,
+      href: link.getAttribute("href"),
+      text: searchText(row.textContent),
+      sections: sections,
+    };
+  }
+
+  // Prefer the exact title or heading, then a heading containing all terms,
+  // then a description or section introduction. Show one hit per article.
+  function bestSection(entry, query) {
+    var terms = query.split(" ");
+    function matches(text) {
+      return terms.every(function (term) {
+        return text.includes(term);
+      });
+    }
+    var title = searchText(entry.title);
+    var topic = searchText(entry.href.split("/").pop());
+    var score =
+      title === query || topic === query
+        ? 10
+        : matches(title)
+          ? 7
+          : matches(entry.text)
+            ? 4
+            : 0;
+    var best;
+    entry.sections.forEach(function (section) {
+      var heading = section.heading;
+      var rank =
+        heading === query
+          ? 9
+          : (" " + heading + " ").includes(" " + query + " ")
+            ? 8
+            : matches(heading)
+              ? 6
+              : matches(title + " " + heading)
+                ? 5
+                : matches(heading + " " + section.prose)
+                  ? 2
+                  : 0;
+      if (rank > score) {
+        score = rank;
+        best = section;
+      }
+    });
+    // For a single task word, prefer a procedure to the field of the same
+    // name in a schema. Keep exact article names and multi-term lookups.
+    if (
+      score > 2 &&
+      score < 10 &&
+      terms.length === 1 &&
+      entry.href.endsWith("-reference")
+    )
+      score -= 2;
+    return {
+      score: score,
+      href: entry.href + (best ? "#" + best.id : ""),
+      title: entry.title,
+      section: best && best.label,
+    };
+  }
+
+  function showMatches(list, hits) {
+    list.replaceChildren();
+    hits
+      .sort(function (a, b) {
+        return b.score - a.score;
+      })
+      .forEach(function (hit) {
+        var item = document.createElement("li");
+        var link = document.createElement("a");
+        link.href = hit.href;
+        link.textContent = hit.section || hit.title;
+        if (hit.section) {
+          var source = document.createElement("span");
+          source.textContent = hit.title;
+          link.prepend(source);
+        }
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+  }
+
+  function filterList(field, rows, onChange, results) {
     if (!field || !rows.length) return;
     var input = field.querySelector("input");
     var clear = field.querySelector("button");
     var status = field.querySelector("[role=status]");
     var entries = rows.map(function (row) {
-      return { row: row, text: row.textContent.toLowerCase() };
+      return results
+        ? directoryEntry(row)
+        : { row: row, text: row.textContent.toLowerCase() };
     });
     function update() {
       var query = input.value.trim().toLowerCase();
       var terms = query.split(/\s+/);
       var found = 0;
+      var hits = [];
+      var normalized = results && searchText(query);
       entries.forEach(function (entry) {
-        entry.row.hidden = !terms.every(function (term) {
-          return entry.text.includes(term);
-        });
+        if (results && query) {
+          var hit = normalized && bestSection(entry, normalized);
+          if (hit && hit.score) hits.push(hit);
+          entry.row.hidden = !hit || !hit.score;
+        } else {
+          entry.row.hidden = !terms.every(function (term) {
+            return entry.text.includes(term);
+          });
+        }
         if (!entry.row.hidden) found++;
       });
+      if (results) showMatches(results, hits);
       clear.hidden = !input.value;
       status.textContent = !found
         ? status.dataset.empty
@@ -226,9 +365,11 @@
     input.addEventListener("keydown", function (event) {
       if (event.key !== "Enter" || event.isComposing || !input.value.trim())
         return;
-      var first = rows.find(function (row) {
-        return !row.hidden;
-      });
+      var first = results
+        ? results.querySelector("a")
+        : rows.find(function (row) {
+            return !row.hidden;
+          });
       if (first) {
         event.preventDefault();
         (first.matches("a") ? first : first.querySelector("a")).click();
@@ -252,14 +393,22 @@
       "#sections article > ol > li, .guide-home .guide-card",
     );
     var main = field.closest("main");
-    var update = filterList(field, Array.from(rows), function (active) {
-      main.classList.toggle("is-filtering", active);
-      groups.forEach(function (group) {
-        group.hidden = !group.querySelector(
-          "li:not([hidden]), .guide-card:not([hidden])",
-        );
-      });
-    });
+    var results = document.createElement("ol");
+    results.className = "ds-results";
+    field.after(results);
+    var update = filterList(
+      field,
+      Array.from(rows),
+      function (active) {
+        main.classList.toggle("is-filtering", active);
+        groups.forEach(function (group) {
+          group.hidden = !group.querySelector(
+            "li:not([hidden]), .guide-card:not([hidden])",
+          );
+        });
+      },
+      results,
+    );
     // A browser may restore the field after initial layout on Back.
     if (update) window.addEventListener("pageshow", update);
   }

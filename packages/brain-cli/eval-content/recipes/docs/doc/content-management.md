@@ -1,7 +1,7 @@
 ---
 title: "Content Management"
 section: "Use a brain"
-order: 2
+order: 3
 slug: "content-management"
 description: "Import files, choose who can read them and publish content"
 ---
@@ -9,6 +9,12 @@ description: "Import files, choose who can read them and publish content"
 # Content Management Guide
 
 `brains` treats content as typed markdown entities. You can work with those entities through chat/MCP tools, the Studio, direct markdown edits, or plugin-owned generation jobs. The same content graph powers search, agent context, Studio editing, and static-site publishing.
+
+**Before importing:** [choose an audience](/docs/visibility). New notes default to Public. Keep the originals, try a single harmless file and check the saved result in **Studio → Library** before importing a folder.
+
+- **Using Studio?** [Write or edit a note](/docs/studio#library), [bring in attachments](#chat-uploads) or [resolve a conflict](#edit-conflicts).
+- **Publishing?** [Check the live website](/docs/troubleshooting#post-not-live) separately from the entry's publication status.
+- **Working with files or tools?** The paths, formats and tool inputs below describe the same entries.
 
 ## Where content lives
 
@@ -134,7 +140,7 @@ When you paste your own text and ask for a post, project, deck, or doc, the text
 
 Facts you state outside the text go in `fields`, for example `{"status":"published","publishedAt":"2025-03-12","canonicalUrl":"https://example.com/essay"}` for an essay first published elsewhere.
 
-### Chat uploads
+### <a name="chat-uploads"></a>Chat uploads
 
 Files attached in Studio Chat or a chat platform can be saved as content. Only Trusted and Admin users' attachments reach the brain; public users can chat, but their files are not downloaded.
 
@@ -206,19 +212,19 @@ Create and generate requests use the standard confirmation flow before anything 
 
 ## <a name="visibility"></a>Visibility
 
-Every entity has one of three visibilities. As the owner, choose by who should read it:
+A new note defaults to **Public**. [Check the audience in Studio](/docs/visibility#check-a-note) or [prepare files before sync](/docs/visibility#before-sync). Some entry types have fixed visibility, such as Restricted quiz results.
 
 | Visibility   | Who can read it                                                                                                                                              |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `public`     | Everyone, including site visitors, guest chat, and public A2A callers. The default when `visibility` is omitted. Only public content is built into the site. |
+| `public`     | Everyone, including site visitors, guest chat, and public A2A callers. The default for new notes without `visibility`. A public website uses public content. |
 | `shared`     | Trusted and Admin callers. Peer brains you trust at `trusted` can also ask for a shared entity and take a signed copy of it.                                 |
 | `restricted` | Admin callers only.                                                                                                                                          |
 
 A caller can only write at a visibility they can read, so a Trusted caller cannot create `restricted` content. Visibility is a sibling of `source`; do not add policy frontmatter to exact source text merely to select access. If both are given and they disagree, the create is refused.
 
-Marking an entity `shared` is also how you share it with other brains. A trusted peer asks for it by type and id; your brain answers without a model and signs what it serves. The peer keeps it as a read-only `shared-copy` entity, refreshed daily while you keep sharing it and erased to a stub when you stop. See [Agent Discovery](/docs/agent-discovery) for the details.
+A trusted Brain can request a signed copy of eligible Shared material. The copy is read-only and checked periodically. Revoking access does not immediately recall every copy. [Check contact and trust separately](/docs/connect-brains#stop-sharing).
 
-## Edit conflicts
+## <a name="edit-conflicts"></a>Edit conflicts
 
 An entry can be changed in several places at once: Studio, the drive, a file in `brain-data/`, and the content repository. When an edit was made over a version that is no longer the current one, the brain does not save it over the newer version and does not drop it. It keeps the losing edit as a conflict in the Inbox:
 
@@ -231,9 +237,15 @@ An entry can be changed in several places at once: Studio, the drive, a file in 
 
 Each conflict in the Inbox names the entry and where the edit came from, and shows how it differs from the current version. **Apply this version** replaces the current version with the edit, after a confirmation; **Keep current** dismisses it. The person who made the edit, or an Admin, can resolve it, from the Inbox or from the entry in Studio. An image that changed in both places is not kept as a conflict: the brain's newer image stays, and the file takes it.
 
+## Delete an entry
+
+If you only need to limit access, [change the audience](/docs/visibility#wrong-audience) first. If you want to remove the entry, open it in Studio and check the title, type and any links to it. Keep a protected copy if your retention policy permits. Ask an admin to review the deletion if you don't have permission.
+
+In Chat, name the exact entry to delete and review the proposed action before confirming. Check Library afterward. Deleting a synced item can remove it from other devices. It doesn't erase Git history, messages, backups or a website that's already built. Check those separately.
+
 ## Publishing workflow
 
-Publishing-oriented entities usually use status fields.
+A post marked **published** is published in the Brain. Check the destination, then [verify the live site](/docs/troubleshooting#post-not-live). A draft or queued post is not proof of delivery. These are the stored statuses:
 
 | Entity type   | Status values                                          |
 | ------------- | ------------------------------------------------------ |

@@ -52,6 +52,32 @@ describe("handbook navigation", () => {
     expect(document.activeElement).toBe(input);
   });
 
+  test("ranks a procedure before a reset command and links headings and guide stages", () => {
+    const window = handbook(`<main>
+      <div class="ds-directory"><div class="ds-filter" hidden><input><button>Clear</button><p role="status" data-empty="Try again"></p></div></div>
+      <div id="sections"><article><ol>
+        <li data-sections='[["brain auth reset-passkeys", ""]]'><a href="/docs/cli-reference">CLI</a></li>
+        <li data-sections='[["Lost passkey or device?", "Try another device"],["Help", "First"],["Help", "Review permissions"]]'><a href="/docs/access">Access recovery</a></li>
+      </ol></article></div>
+      <div class="guide-home"><a class="guide-card" href="/guides/local" data-sections='[["Back up and recover", "", "local-backup"]]'>Local</a></div>
+    </main>`);
+    const { document } = window;
+    const input = document.querySelector("input");
+    if (!input) throw new Error("Missing filter");
+    function search(value: string): string | null | undefined {
+      if (!input) throw new Error("Missing filter");
+      input.value = value;
+      input.dispatchEvent(new window.Event("input"));
+      return document.querySelector(".ds-results a")?.getAttribute("href");
+    }
+    expect(search("passkey")).toBe("/docs/access#lost-passkey-or-device");
+    expect(search("permissions")).toBe("/docs/access#help-1");
+    expect(search("restore BACKUP")).toBe("/guides/local#local-backup");
+    expect(search("...")).toBeUndefined();
+    expect(search("")).toBeUndefined();
+    expect(document.querySelector(".is-filtering")).toBeNull();
+  });
+
   test("a repository fragment and handbook fragment land at the same heading", () => {
     const { document } = handbook(
       `<section class="docs-article__body"><h2><code>add</code> / <code>remove</code></h2></section>`,

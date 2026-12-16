@@ -25,7 +25,7 @@ import { parseDocsManifest } from "./docs-manifest";
 /**
  * Renders the capability catalog (docs/capabilities/) into two pages:
  * docs/capabilities.md (capabilities and planned items) and docs/solutions.md
- * (solutions and the notes). The release syncs both to rizom.ai/docs; other
+ * (solutions and the notes). The handbook publishes both under Product and project; other
  * brains, the team brain among them, hold references to them, not copies.
  *
  * `--check` fails when a committed page differs from the catalog.
@@ -179,9 +179,9 @@ export function renderCapabilitiesPage(
   const lines = [
     "# Capabilities",
     "",
-    "What a Brain lets you do today, how far along each part is, and what is planned. Every capability is backed by the packages that provide it, and the catalog is checked against the code on every change, so a status here is never older than the release you are reading. How capabilities combine for a customer situation is on [Solutions](./solutions.md).",
+    "Check whether a feature is available, still in pilot or planned. Your Brain may have different features enabled. For a practical example, [hand over a decision](./handover.md).",
     "",
-    `**Last checked:** against \`@rizom/brain\` ${newestCheck(catalog.capabilities)}.`,
+    `**Most recent individual check:** against \`@rizom/brain\` ${newestCheck(catalog.capabilities)}. Each status lists its own checked version.`,
     "",
     section(catalog.readmeBody, "Maturity tags") || DEFAULT_MATURITY_TAGS,
   ];
@@ -203,7 +203,7 @@ export function renderCapabilitiesPage(
           capability.title,
           capability.canDo,
           capability.feature,
-          maturityText(capability),
+          `${maturityText(capability)} · ${capability.checkedAt}`,
           docsCell(capability),
         ]),
       ),

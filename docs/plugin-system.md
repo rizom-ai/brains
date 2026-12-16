@@ -1,6 +1,6 @@
 # Plugin System
 
-`brains` composes behavior from package definitions. External authors declare domain capabilities; the runtime normalizes those definitions into its internal plugin lifecycle.
+For a first working package, follow [Package Quickstart](./package-quickstart.md). For a review checklist, use the [authoring reference](./plugin-quick-reference.md). This page explains how the runtime loads a definition and manages its lifecycle.
 
 ## Public definition families
 

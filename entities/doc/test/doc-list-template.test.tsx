@@ -176,6 +176,7 @@ describe("docs home in parts", () => {
     );
 
     expect(html).toContain('id="sections"');
+    expect(html).toContain("data-sections=");
     expect(html).toContain('href="/docs/latest"');
     expect(html).not.toContain("docs-header");
     expect(html).not.toContain("Build, run, and publish");

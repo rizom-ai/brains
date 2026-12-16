@@ -30,9 +30,9 @@ material:
 
 **Invited to a Brain?** Open your invitation and register a passkey. If you haven’t received a link, ask your team administrator. You don’t need to install anything or invite anyone else.
 
-In **Studio → Home**, write a decision and the reason behind it. For example: “We chose Saturday support because it’s our busiest day.” Choose **Shared**, then **Save shared note**. This includes everyone with trusted access, not just people in a particular project. **Public** is the default.
+In **Studio → Home**, write a decision and the reason behind it. For example: “We chose Saturday support because it’s our busiest day.” Choose **Shared**, then **Save shared note**. This includes everyone with trusted access, including trusted Brains, not just people in a particular project. **Public** is the default.
 
-Ask a colleague with access to open **Chat** and ask why Saturday support mattered. Check the answer together. You can skip the next two setup steps and [bring in shared documents](#bring-your-shared-documents).
+Ask a colleague with access to open **Chat** and ask why Saturday support mattered. Check the answer together. **Members:** skip the setup steps and [bring in shared documents](#bring-your-shared-documents). **Admins:** review [who can read them](../visibility.md), then follow the invitation steps below. If someone is leaving, [review their access](../access.md#leaving).
 
 Exact steps: [Your first note](../../packages/brain-cli/docs/getting-started.md#save-your-first-note), [Who can read it](../content-management.md#visibility).
 
@@ -50,7 +50,7 @@ Exact steps: [Interface setup](../interface-setup.md).
 
 ## Bring your shared documents
 
-Start with a document you can make public. A note saved without an explicit audience is public. For internal material, check [who can read it](../content-management.md#visibility) before you confirm the import.
+Start with a document you can make public. A note saved without an explicit audience is public. For internal material, check [who can read it](../visibility.md) **before uploading**, including the channel and model provider. Ask explicitly for Shared and verify the proposed audience. If the audience isn't clear, cancel and save the text in Studio with Shared selected.
 
 Export documents from your shared drive as Markdown or PDF. Upload the files in the brain's chat, in Studio or in your channel, and ask the brain to keep them as notes. It lists every file with the title it will get, a Markdown file's first top-level `#` heading or else the file name, and asks you once to confirm before it saves them. Each PDF's text is extracted into its note.
 
@@ -60,7 +60,7 @@ Exact steps: [Content management](../content-management.md), [Studio](../studio.
 
 ## Keep track of the work
 
-In the channels the brain is set up for, it also picks up action items and decisions as people talk, and posts what it found with an Undo. Decisions show on the **Memory** page under **Home**, with who decided and what each replaced.
+When shared space memory is enabled and the channel is configured, the Brain can pick up action items and decisions as people talk and post a notice with an Undo. In the team recipe these entries default to Shared, not just the channel's participants. Agree with the team what can be recorded before connecting a space. Decisions show on the **Memory** page under **Home**, with who decided and what each replaced.
 
 Ask the brain to add an action item, with an owner from the team and a due date if you have one. The **Board** in Studio, under **Home**, shows open items in To do, Doing and Blocked, and in Done the items finished in the last 14 days, up to 20. Dropped items leave the board. Blocked items also show up in the admins' Inbox, so nothing stalls quietly.
 
@@ -74,11 +74,10 @@ Exact steps: [Feature overview](../feature-overview.md).
 
 ## A week later
 
-What the team knows stays with the team.
+Revisit one decision with a colleague. If the reason has changed, record what replaced it, when and why. Ask again and check that the source reflects the new decision.
 
-- **New people ask the brain** before they ask a colleague.
-- **One board** for open work, fed from chat.
-- **A handbook** that answers questions instead of waiting to be read.
-- **Shared memory** that outlasts any one member.
+- **A new colleague:** can they explain the decision from the [handover note](../handover.md)?
+- **An open task:** does the Board show the right owner and deadline?
+- **A shared record:** can the intended people read it, and only the intended audience?
 
 Exact steps: [Feature overview](../feature-overview.md).

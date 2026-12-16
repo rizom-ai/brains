@@ -1,6 +1,8 @@
 # Directory Sync Git Overview
 
-This document explains how `@brains/directory-sync` behaves in traditional git command terms.
+Start with a private repository. Its readers can see files and history outside Studio’s access rules, including Restricted material. Git is not a [full backup](./guides/self-hosting.md#back-up-and-recover-a-local-brain).
+
+[Connect a repository in Studio](#connect-a-private-github-repository-in-studio) · [Resolve conflicting edits](#conflict-resolution) · [Check why the site still shows old text](./troubleshooting.md#old-site)
 
 ## Mental model
 

@@ -15,7 +15,7 @@ material:
   - from: Published essays
     where: Substack, Medium, your old blog
     becomes: post
-    how: Upload in chat; the original address stays canonical
+    how: Include the original date and address and check them before confirming
   - from: Essays that belong together
     where: A run you wrote over months
     becomes: series
@@ -28,7 +28,7 @@ material:
 
 ## Bring your drafts in
 
-Try a draft you’re happy to make public first. Notes are public by default, even if you never publish a post. For a private draft, [check who can read the note](../content-management.md#visibility) before you save it.
+Try a draft you’re happy to make public first. Notes are public by default, even if you never publish a post. For an unpublished draft, [check who can read the note](../visibility.md) before uploading, including the chat channel and provider.
 
 In Google Docs, choose **File → Download → Markdown** for each draft you want to keep.
 
@@ -42,7 +42,7 @@ Exact steps: [Content management](../content-management.md), [Interface setup](.
 
 Save each published essay as a Markdown file and upload them in the brain's chat, several in one message if you like. Tell the brain when and where each first appeared. It lists every essay with its title and asks you once to confirm.
 
-Each becomes a **published post** with its original date. The original address stays the canonical one, so search engines keep crediting the first publication.
+Check the proposed status, original date and canonical URL before confirming. Only import as a **published post** if you have the right to republish. A canonical link points to the original; it doesn't guarantee how a search engine will rank it.
 
 Exact steps: [Content management](../content-management.md), [Entity types](../entity-types-reference.md).
 
@@ -58,21 +58,21 @@ Exact steps: [Studio](../studio.md#brain), [Entity types](../entity-types-refere
 
 Ask for it by name: _"Turn my note On slowness into a draft post."_ The brain keeps your text, adds the title, excerpt and slug a post needs, and leaves it as a **draft**.
 
-Open it in Studio, edit until it is yours, and move it to the queue when it is ready.
+Open it in Studio, check the audience and fill in the author and excerpt. Leave it as a draft while editing. Queueing can publish it on the next run, possibly immediately. For a specific time, use **Schedule or queue → Schedule** instead.
 
 Exact steps: [Content management](../content-management.md), [Studio](../studio.md#publish).
 
 ## Publish
 
-A queued post goes out on the schedule you set, or right away when you say so. It appears on your site with its series, an RSS feed and a generated share image.
+**Publishing a post and publishing a website are separate.** For a public post that's ready now, an admin can choose **Publish now → This Brain** and confirm. If you scheduled it or imported an already published essay, check its status first.
 
-Your old essays are already there, with their original dates. The site starts with your whole body of work, not an empty first post. It is live at your brain's address from the start; a custom domain is set by whoever runs the brain.
+On a saved, published post, choose **Open Site** or go to **Publish → Site**. Review the preview when available. If the live site needs updating, an admin chooses **Publish site** and confirms. Wait for the build to finish, then open the live URL signed out. Check the text, date and original link.
 
-Exact steps: [Content management](../content-management.md).
+Exact steps: [My post isn't live](../troubleshooting.md#post-not-live), [Publishing and schedules](../studio.md#publish).
 
 ## A week later
 
-The brain has read everything you brought. New drafts start from your notes instead of a blank page. Ask it what you have written about a subject, and it answers from your essays, with links to the posts.
+Ask what you've already written about a subject. Open the links it returns and compare the quotes with your essays. If it missed one, [check the saved text and its audience](../troubleshooting.md#wrong-answer). With the relevant integrations set up, try one of these next:
 
 - **Answers from your work:** what you wrote on a subject, citing the posts it draws on.
 - **Drafts from your notes** when you ask for a post on something you have written around.

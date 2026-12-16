@@ -2,6 +2,8 @@
 
 A brain can be mounted as a network drive. The drive serves the brain's entries over WebDAV on `/dav`, as the same folders and files `brain-data/` holds, so you can open and edit them in your computer's file manager or any editor. The Rizom Brain plugin for Obsidian uses the same drive to keep an Obsidian vault in step with the brain.
 
+**Before your first sync:** a new note without visibility starts Public. [Prepare one file safely](./visibility.md#before-sync). Choose [Obsidian](./guides/obsidian.md#start-with-a-new-vault), [Neovim](./guides/neovim.md) or [a folder on disk](#brain-vault). If edits disagree, [compare both versions](./troubleshooting.md#sync-conflict).
+
 ## Turning it on and off
 
 The drive is the `webdav` capability, a member of the `web` bundle, so every brain that serves HTTP has it. It is served by the brain's own HTTP listener and signs people in through `auth-service`. A brain without `web` has no drive. To turn it off:
@@ -21,7 +23,12 @@ plugins:
 
 ## App passwords
 
-File managers and mount tools send a username and password, not a passkey, so the drive signs in with app passwords. Create one in Studio under **Account → Drive** (Trusted and Admin people; Public accounts cannot). The generated username and password are shown once.
+File managers and mount tools use an app password rather than a passkey. You need a Trusted or Admin account.
+
+1. In Studio, open your name → **Your account → Drive**. Copy the drive address from this page.
+2. Name the computer. Leave **Allow saving changes** off for read-only access. Enable it only if this device should edit your files.
+3. Choose **New app password**. Save the generated username and password securely when shown; you won't see the password again. Try opening a harmless file before relying on the mount.
+4. To disconnect a device, select **Revoke → Revoke app password** for its entry. The old credentials should no longer open a file. Previously downloaded files remain on the device.
 
 An app password:
 
@@ -67,7 +74,7 @@ A file saved on the drive goes through the same checks as a Studio edit:
 
 - The type's schema reads the file. A file it cannot read (frontmatter that is not YAML, a missing required field) is refused with the reason, and nothing changes.
 - Your role's permissions apply. Moving an entry into a published status needs permission to publish. Refusals are recorded in the access log.
-- A file that names no `visibility` keeps the stored one; a new file without one is public.
+- A file that names no `visibility` keeps the stored one; a new note without one is Public. The local file may not show the field after saving. Reopen the note in Studio to verify the stored audience.
 - A save that changes nothing writes nothing.
 
 **Creating.** A new file creates the entry its path names: `post/first.md` is the post `first`, and a file at the root is a note. The path must be one `brain-data/` could hold, and the id must be free. A new folder is only a place to save into until an entry is saved inside it.
@@ -132,7 +139,7 @@ When the drive is opened directly as a vault, Obsidian keeps its settings, open 
 
 With the plugin, `.obsidian` is the local vault's own folder and is not synced. The plugin stores its app password and sync record in its `data.json` there, unencrypted like any plugin's settings; revoke the app password in **Account → Drive** if a device is lost.
 
-## A folder on disk: `brain vault`
+## <a name="brain-vault"></a>A folder on disk: `brain vault`
 
 `brain vault` keeps a plain folder in step with the brain, for any editor, with the same engine as the Obsidian plugin and the same layout (see What it syncs):
 

@@ -151,13 +151,11 @@ const MaterialMap = ({
       <div className="guide-wrap">
         <div className="guide-band__head guide-reveal">
           <p className="guide-label">What you're bringing</p>
-          <h2 className="guide-display">
-            Everything you have already has a place.
-          </h2>
+          <h2 className="guide-display">Start with one example.</h2>
           <p>
-            Nothing needs to be rewritten before it comes in. Each kind of
-            material lands as its own kind of content, and the brain can read
-            across all of it.
+            Keep the original. Check who can read the saved entry and what text
+            you can find. Storing a file doesn't always make its contents
+            searchable.
           </p>
         </div>
         <div className="guide-map" data-guide-map>

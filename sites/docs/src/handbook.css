@@ -296,29 +296,40 @@
 }
 /* In a filtered directory, show the matches immediately after the input,
    not below another index or the introduction to the guide collection. */
-.ds-main.is-filtering :is(.docs-rail, .guide-home__head),
-.ds-main.is-filtering #sections:not(:has(article:not([hidden]))) {
+.ds-site .ds-main.is-filtering :is(#sections, .guide-home),
+.ds-main .ds-results:empty,
+.ds-main [data-cross-section],
+.ds-main
+  nav:has(> [data-cross-section]):not(:has(> a:not([data-cross-section]))) {
   display: none;
 }
-.ds-main.is-filtering #sections {
-  display: block;
-  padding-block: 24px 0;
+.ds-directory .ds-results {
+  margin: 1.5rem 0 0;
+  padding: 0;
+  max-width: 45rem;
+  list-style: none;
 }
-.ds-main.is-filtering #sections article {
-  margin-bottom: 24px;
+.ds-results li {
+  border-top: 1px solid var(--ds-rule);
 }
-.ds-main.is-filtering #sections article header {
-  display: none;
-}
-.ds-main.is-filtering #sections article a {
-  padding-inline-start: 0;
-}
-.ds-main.is-filtering .guide-home {
-  padding-top: 0;
-}
-.ds-main.is-filtering .guide-card__for {
+.ds-directory .ds-results a {
   display: block;
   margin: 0;
+  padding-block: 1rem;
+  color: var(--ds-text);
+  font-size: 1.25rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.ds-results a span {
+  display: block;
+  margin-bottom: 0.2rem;
+  color: var(--ds-muted);
+  font-size: 1rem;
+}
+.ds-directory .ds-results a:is(:hover, :focus-visible) {
+  color: var(--ds-accent);
+  text-decoration: underline;
 }
 html:has(.ds-contents-toggle:not([hidden]), .ds-directory) {
   scroll-behavior: auto;

@@ -1,5 +1,6 @@
 import type { JSX } from "react";
 import { docsClasses } from "@brains/docs-chrome";
+import { markdownSections } from "@brains/utils/markdown";
 import type { DocWithData } from "../schemas/doc";
 import type { DocsHero } from "../config";
 import {
@@ -124,7 +125,9 @@ export const DocsSectionIndex = ({
 export const DocsChapter = ({
   group,
   index,
+  searchable,
 }: {
+  searchable?: boolean;
   group: GroupedDocs[number];
   index: number;
 }): JSX.Element => (
@@ -145,6 +148,9 @@ export const DocsChapter = ({
         <li
           className="border-b border-[var(--docs-border-light)] last:border-b-0"
           key={doc.id}
+          data-sections={
+            searchable ? JSON.stringify(markdownSections(doc.body)) : undefined
+          }
         >
           <a
             className="group block py-[18px] pl-12 md:pl-[68px]"
@@ -251,11 +257,13 @@ export const DocsDetailSidebar = ({
 );
 
 interface DocsPagerProps {
+  section: string;
   prevDoc: DocWithData | null;
   nextDoc: DocWithData | null;
 }
 
 export const DocsPager = ({
+  section,
   prevDoc,
   nextDoc,
 }: DocsPagerProps): JSX.Element | null => {
@@ -269,6 +277,7 @@ export const DocsPager = ({
       {prevDoc ? (
         <a
           className="group border-t border-[var(--docs-border-light)] pt-[18px] transition-colors duration-150 hover:border-[var(--docs-accent)]"
+          data-cross-section={prevDoc.metadata.section !== section || undefined}
           href={hrefFor(prevDoc)}
         >
           <span className="block docs-font-label text-[10.5px] uppercase tracking-[0.22em] text-[var(--docs-text-light)]">
@@ -284,6 +293,7 @@ export const DocsPager = ({
       {nextDoc && (
         <a
           className="group border-t border-[var(--docs-border-light)] pt-[18px] text-left transition-colors duration-150 hover:border-[var(--docs-accent)] md:text-right"
+          data-cross-section={nextDoc.metadata.section !== section || undefined}
           href={hrefFor(nextDoc)}
         >
           <span className="block docs-font-label text-[10.5px] uppercase tracking-[0.22em] text-[var(--docs-text-light)]">

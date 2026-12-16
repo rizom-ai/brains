@@ -62,13 +62,15 @@ The brain keeps the folder and itself in step while it runs: add or edit a file 
 
 To open a hosted brain's files on your computer, mount its drive: in Studio under **Account → Drive**, create an app password, allowing saving changes if you want to edit, and follow the steps for macOS Finder, Windows, GNOME Files or rclone.
 
-To work in Obsidian, install the Rizom Brain plugin, enter the brain's address in its settings and choose **Connect**, then confirm in Studio under **Account → Drive**. It keeps a vault on your computer in step with the brain, and writes templates, field definitions and table views for every type into the vault's `_obsidian/` folder.
+To work in Obsidian, [create a separate empty vault](./obsidian.md#start-with-a-new-vault) before enabling the plugin. Don't connect your private archive to try it out.
 
 Exact steps: [Content management](../content-management.md), [The Drive and Obsidian](../drive-and-obsidian.md).
 
 ## Keep it in git
 
-Create the brain with `--content-repo owner/name`, which sets the repository under `directory-sync` in `brain.yaml`, and put a token that can push to it in `.env` as `GIT_SYNC_TOKEN`. The brain clones the repository, pulls on a schedule, and commits and pushes its own changes, so your content has a history and a backup outside the server.
+**Use a private repository.** Anyone who can read it may see Restricted material and earlier revisions, regardless of their Studio role. Review repository access before the first push. Git history is not a complete backup.
+
+For an existing Brain, check [Git setup options](../directory-sync-git.md) first. For a new Brain, create it with `--content-repo owner/name`, which sets the repository under `directory-sync` in `brain.yaml`, and put a token that can push to it in `.env` as `GIT_SYNC_TOKEN`. The brain clones the repository, pulls on a schedule, and commits and pushes its own changes, so the repository keeps a history of the files it receives.
 
 Exact steps: [Directory sync and git](../directory-sync-git.md).
 
@@ -84,17 +86,30 @@ For a deployed brain, use the [deployment backup procedure](../../packages/brain
 
 ## Put it online
 
-The deployment path uses a GitHub repository, a Cloudflare zone and a Hetzner server. `brain init my-brain --deploy --domain your.domain` adds the deployment files; `brain ssh-key:bootstrap --push-to gh`, `brain secrets:push --push-to gh` and `brain cert:bootstrap --push-to gh` put the deploy key, secrets and certificate into the repository's GitHub Actions secrets; a push to `main` builds the image and deploys it.
+The deployment path uses a GitHub repository, a Cloudflare zone and a Hetzner server. Review the prerequisites, cost and backup plan before provisioning anything.
+
+- **New instance:** supply the intended domain with `brain init my-brain --deploy --domain your.domain` (replace the example name and domain).
+- **Existing local instance:** back it up first. Inside its directory, `brain init . --deploy` adds deployment files but preserves the existing `brain.yaml`. **Passing a new domain does not replace the old one.** Review the generated changes and set `domain:` in `brain.yaml` explicitly.
+
+Check the actual domain and deployment target before preparing certificates, pushing secrets or deploying. A code deployment does not transfer your local database or passkeys.
 
 Exact steps: [Deployment guide](../../packages/brain-cli/docs/deployment-guide.md).
 
+## Upgrade a local brain
+
+1. In the instance directory, record `bunx brain --version` and the installed configuration. Choose an exact target release and read its migration notes. Stop the Brain and [back up the full instance](#back-up-and-recover-a-local-brain), including the manifest and lockfile.
+2. Rehearse on an isolated copy with external integrations disconnected. Set `@rizom/brain` to the exact target in `package.json`, run `bun install` and compare `bunx brain --version` with the target. Review the lockfile changes. Updating the global CLI alone doesn't upgrade this instance.
+3. Start the copy with `bunx brain start`. Verify sign-in, a recent note and its audience, the saved files and any preview you rely on. Don't switch over if checks fail. Keep the original stopped while testing a copy of its state.
+4. For the real upgrade, repeat with a fresh backup and the reviewed manifest and lockfile. Install with `bun install --frozen-lockfile`. If recovery is necessary, stop the new version and restore the matching pre-upgrade state and software together. A version downgrade alone doesn't undo a database migration.
+
+For a managed deployment, use the operator's release and recovery process instead. See [deployment snapshots](../../packages/brain-cli/docs/deployment-guide.md#pre-deploy-rollback-snapshot).
+
 ## A week later
 
-The brain runs on its own, and you know where everything is.
+Verify a recent note and its visibility in both Studio and the exported file. Check that you can locate the latest backup.
 
 - **Content in a folder and in git**, readable without the brain.
 - **Deploys on push**, with a backup of the brain's state before each one.
-- **Versions you choose**: `brain init` pins the CLI's exact `@rizom/brain` version in `package.json`. For older instances, check for a `^` range. To upgrade, back up first, set an exact version, run `bun install` and check `bunx brain --version`. `brain pin` writes that file for a brain started without `brain init`.
-- **Everything else** works as in the guide for your kind of user.
+- **A known version**: compare `bunx brain --version` with the version pinned in `package.json`.
 
 Exact steps: [Getting started](../../packages/brain-cli/docs/getting-started.md), [CLI reference](../../packages/brain-cli/docs/cli-reference.md).

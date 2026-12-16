@@ -21,10 +21,10 @@ http://localhost:8080/mcp
 
 ### 2. Start MCP Inspector
 
-For local development, run the Inspector UI without its own UI auth. This does **not** disable the brain's MCP OAuth checks.
+Keep Inspector's own authentication enabled. Use the local URL it prints, including its session token. Keep that URL private. Signing in to the Brain is a separate step.
 
 ```bash
-DANGEROUSLY_OMIT_AUTH=true npx @modelcontextprotocol/inspector
+npx @modelcontextprotocol/inspector
 ```
 
 Open the Inspector UI it prints, usually:

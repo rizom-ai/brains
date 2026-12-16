@@ -70,7 +70,13 @@ const Hero = ({
   );
 };
 
-const Sections = ({ docs }: { docs: DocWithData[] }): JSX.Element => {
+const Sections = ({
+  docs,
+  searchable = false,
+}: {
+  docs: DocWithData[];
+  searchable?: boolean;
+}): JSX.Element => {
   const groups = groupDocs(sortDocs(docs));
 
   return (
@@ -81,7 +87,12 @@ const Sections = ({ docs }: { docs: DocWithData[] }): JSX.Element => {
       <DocsSectionIndex groups={groups} />
       <div>
         {groups.map((group, index) => (
-          <DocsChapter group={group} index={index} key={group.section} />
+          <DocsChapter
+            group={group}
+            index={index}
+            key={group.section}
+            searchable={searchable}
+          />
         ))}
       </div>
     </section>
@@ -139,6 +150,6 @@ export const DocHomeSectionsTemplate = ({
   docs,
 }: DocListProps): JSX.Element => (
   <DocsPageSection>
-    <Sections docs={docs} />
+    <Sections docs={docs} searchable />
   </DocsPageSection>
 );

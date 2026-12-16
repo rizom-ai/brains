@@ -52,7 +52,7 @@ Exact steps: [Entity types](../entity-types-reference.md).
 
 ## Ask across it
 
-Ask in chat what you have on a question, where two sources disagree, or what a paper you saved found. Answers come from what you have saved, with the sources listed under each answer.
+Ask in chat what you have on a question, where two sources disagree, or what a paper you saved found. Ask for a short quote and a source link. Open the original and check the words in context. If a source is missing or the quote doesn't support the claim, [check what was indexed](../troubleshooting.md#wrong-answer) before using it.
 
 With your brain connected under **AI tools**, you can ask the same from Claude or ChatGPT while you work.
 

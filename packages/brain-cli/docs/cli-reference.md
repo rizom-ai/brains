@@ -154,15 +154,17 @@ brain secrets:push --push-to bitwarden
 
 Generated deploy workflows resolve `.env.schema` with Varlock, retry compact resolution, mask resolved non-bootstrap values before exporting them to `$GITHUB_ENV`, and use multiline-safe `$GITHUB_ENV` entries. In Bitwarden mode, GitHub Actions should keep only the `BWS_ACCESS_TOKEN` bootstrap secret.
 
-### `brain auth reset-passkeys`
+### <a name="brain-auth-reset-passkeys"></a>`brain auth reset-passkeys`
+
+**Last resort, not a single-user reset.** Try [account recovery](../../../docs/access.md) first. Stop the instance and back up its full state before using one of the alternatives below.
 
 Break-glass recovery for lost or compromised auth passkeys. This is a local-only destructive command that atomically clears passkey credentials and claims, WebAuthn challenges, auth sessions, authorization codes, refresh tokens, and active global setup links from `auth.db`. It preserves users, non-passkey identities, OAuth clients, and signing keys. Legacy JSON/JWK backup files are never read or modified.
 
 ```bash
 cd mybrain
-# Stop the running brain first.
-brain auth reset-passkeys --yes
-brain auth reset-passkeys --yes --storage-dir ./data/auth
+# Stop the running brain first. Use the instance's installed CLI.
+bunx brain auth reset-passkeys --yes
+# For a non-default auth directory, use --storage-dir <path> instead of relying on the default.
 ```
 
 After running it, restart the brain. On boot, the auth service detects that no passkeys remain and logs a fresh one-shot `/setup` URL. Auth storage must stay outside `brain-data`; the command refuses to modify paths under `brain-data`.
@@ -334,6 +336,19 @@ brain tool system_search '{"query":"recent posts","scope":{"kind":"all"}}' --per
 | `--permission <level>` | Run the call as `public`, `trusted`, or `admin` (default: Admin, like other CLI commands)  |
 
 Both flags work only with the bundled runtime; a project with its own runner refuses them.
+
+### <a name="brain-vault"></a>`brain vault <folder>`
+
+Sync a local folder with a running Brain through its Drive. Use a Trusted or Admin account with Drive access. Start with an empty folder and review the first plan. A new note without `visibility` is **Public**. [Set the audience before syncing](../../../docs/visibility.md#before-sync).
+
+```bash
+# First connection: substitute your Brain's address. Review the browser confirmation.
+brain vault ~/brain --address yourbrain.example --connect --once
+# After a successful first sync, follow changes until Ctrl+C.
+brain vault ~/brain
+```
+
+`--once` exits after one sync. `--json` is the editor protocol. `--yes` accepts the first plan without review; omit it when checking a new folder. Changes and deletions can propagate in both directions. See [Drive sync, conflicts and exit codes](../../../docs/drive-and-obsidian.md#brain-vault).
 
 ### `brain help`
 

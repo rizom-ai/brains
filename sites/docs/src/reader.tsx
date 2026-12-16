@@ -48,9 +48,9 @@ export const startingContents: z.output<typeof contents> = {
 export const startingDirectory: z.output<typeof directory> = {
   title: "Reference",
   filter: {
-    label: "Find a doc or guide",
+    label: "Find a doc, guide or section",
     clear: "Clear",
-    empty: "No matching titles or descriptions. Try another term.",
+    empty: "No matches. Try a shorter phrase or clear the search to browse.",
   },
   startLabel: "Getting Started",
   startHref: "/docs/getting-started",

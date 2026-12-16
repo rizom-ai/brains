@@ -25,7 +25,7 @@ export const GuideBandTemplate = ({ guides }: GuideListProps): JSX.Element =>
           </h2>
           <p>{guidesIntro.sentence}</p>
         </div>
-        <GuideCards guides={sortGuides(guides)} />
+        <GuideCards guides={sortGuides(guides)} searchable />
       </section>
     </DocsPageSection>
   );

@@ -3,12 +3,14 @@ title: "Directory Sync Git Overview"
 section: "Run a brain"
 order: 150
 slug: "directory-sync-git"
-description: "How synced content directories behave, in git terms"
+description: "Connect a private GitHub repository, verify sync and resolve conflicts"
 ---
 
 # Directory Sync Git Overview
 
-This document explains how `@brains/directory-sync` behaves in traditional git command terms.
+Start with a private repository. Its readers can see files and history outside Studio’s access rules, including Restricted material. Git is not a [full backup](/guides/self-hosting#back-up-and-recover-a-local-brain).
+
+[Connect a repository in Studio](#connect-a-private-github-repository-in-studio) · [Resolve conflicting edits](#conflict-resolution) · [Check why the site still shows old text](/docs/troubleshooting#old-site)
 
 ## Mental model
 

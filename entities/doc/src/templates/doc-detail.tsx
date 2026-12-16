@@ -87,7 +87,11 @@ export const DocDetailTemplate = ({
             <MarkdownContent markdown={doc.body} />
           </div>
 
-          <DocsPager prevDoc={prevDoc} nextDoc={nextDoc} />
+          <DocsPager
+            section={doc.metadata.section}
+            prevDoc={prevDoc}
+            nextDoc={nextDoc}
+          />
         </article>
       </div>
     </DocsPageShell>

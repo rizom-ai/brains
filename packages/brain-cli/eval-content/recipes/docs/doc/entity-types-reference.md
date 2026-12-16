@@ -1,7 +1,7 @@
 ---
 title: "Entity Types Reference"
-section: "Use a brain"
-order: 30
+section: "Technical reference"
+order: 275
 slug: "entity-types-reference"
 description: "The built-in content types and their fields"
 ---

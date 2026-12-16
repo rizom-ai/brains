@@ -16,5 +16,5 @@ export function guideHref(guide: GuideWithData): string {
 
 /** The recipe line on a guide's card. */
 export function guideRecipeLabel(recipe: GuideRecipe | null): string {
-  return recipe ? `recipe · ${recipe}` : "any recipe";
+  return recipe ? `recipe · ${recipe}` : "see requirements";
 }

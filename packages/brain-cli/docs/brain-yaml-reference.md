@@ -71,7 +71,7 @@ bundleContract: capability-bundles-v1
 
 The contract is separate from the bundle IDs because names such as `core` and `site` existed before the capability taxonomy with different meanings. The runtime rejects a missing or different contract before bundle resolution, preventing an old `brain.yaml` from silently changing behavior under a new image.
 
-### `bundles`
+### <a name="bundles"></a>`bundles`
 
 Required for the canonical definition. Select one or more fixed bundles:
 
@@ -161,7 +161,7 @@ With `edgeCacheSeconds`, production site pages send `CDN-Cache-Control: max-age=
 
 A site builder's own output directories are the ones served; an `http` directory that names another one is refused at start. `plugins.webserver` and `add`/`remove: [webserver]` are retired and refused.
 
-### `model`
+### <a name="model"></a>`model`
 
 Select the AI text model. This field is unrelated to the retired built-in brain models.
 
@@ -204,7 +204,7 @@ For wildcards, opening the picker requests catalogs from the relevant connected 
 
 Use the same stable `BRAIN_ENCRYPTION_KEY` for all processes. Settings are encrypted, separate from YAML, and staged until both roles restart. A worker-only restart does not apply them. Changing the embedding model requires confirmation and rebuilds the full index; Studio shows progress. Back up the database and key separately. Restore the original policy and key if a saved choice becomes unreadable or is no longer allowed. To recover with deployment defaults, remove `ownerModels` and restart; this can also rebuild the index. It does not forget the encrypted settings, which return if you delegate again.
 
-### `embeddingModel`
+### <a name="embeddingmodel"></a>`embeddingModel`
 
 Select the model that builds the semantic index. Defaults to `openai:text-embedding-3-small`; `openai:text-embedding-3-large`, `local:embeddinggemma-2:270m` and `local:nomic-embed-text:v1.5` are also supported, and any other model fails config validation.
 

@@ -7,38 +7,73 @@ docs:
     description: Join a Brain or install your own, save a note and ask about it
     source: packages/brain-cli/docs/getting-started.md
 
-  - id: index
-    title: Suggested reading order
+  - id: visibility
+    title: Who can see my information?
     section: Use a brain
-    order: 8
-    description: Where to read next for everyday use, setup or development
+    order: 2
+    description: Public, Shared and Restricted notes, visibility before import, trusted Brains and private files
+    source: docs/visibility.md
+
+  - id: access
+    title: Sign-in and access recovery
+    section: Get help
+    order: 20
+    description: Recover a lost passkey, replace a device, review permissions or suspend a departing member
+    source: docs/access.md
+
+  - id: troubleshooting
+    title: Troubleshooting
+    section: Get help
+    order: 21
+    description: Fix missing posts, incorrect answers, sync conflicts and missing controls
+    source: docs/troubleshooting.md
+
+  - id: connect-brains
+    title: Ask another Brain
+    section: Work together
+    order: 11
+    description: Ask a peer a question, check its source and decide whether to share trusted material
+    source: docs/connect-brains.md
+
+  - id: index
+    title: Handbook and repository map
+    section: Product and project
+    order: 330
+    description: Documentation, release notes, known issues, security and contributing
     source: docs/README.md
 
   - id: feature-overview
     title: Feature Overview
-    section: Use a brain
-    order: 10
+    section: Product and project
+    order: 310
     description: What a brain does today, from knowledge and publishing to interfaces and integrations
     source: docs/feature-overview.md
 
   - id: capabilities
     title: Capabilities
-    section: Use a brain
-    order: 11
-    description: What a Brain lets you do today and how far along each part is, generated from the capability catalog
+    section: Product and project
+    order: 320
+    description: Which features are in production, shipped, in pilot or planned
     source: docs/capabilities.md
 
   - id: solutions
     title: Solutions
-    section: Use a brain
-    order: 12
-    description: Capabilities combined for a customer situation, and whether each can be delivered today
+    section: Product and project
+    order: 325
+    description: Delivery planning for people evaluating a Brain for their organization
     source: docs/solutions.md
+
+  - id: handover
+    title: Hand over a decision
+    section: Work together
+    order: 10
+    description: A handover example for leave, onboarding or a change of owner
+    source: docs/handover.md
 
   - id: content-management
     title: Content Management
     section: Use a brain
-    order: 2
+    order: 3
     description: Import files, choose who can read them and publish content
     source: docs/content-management.md
 
@@ -52,21 +87,21 @@ docs:
   - id: drive-and-obsidian
     title: The Drive and Obsidian
     section: Use a brain
-    order: 3
+    order: 4
     description: Mount the brain as a network drive and keep an Obsidian vault in step with it
     source: docs/drive-and-obsidian.md
 
   - id: entity-types-reference
     title: Entity Types Reference
-    section: Use a brain
-    order: 30
+    section: Technical reference
+    order: 275
     description: The built-in content types and their fields
     source: docs/entity-types-reference.md
 
   - id: seminars
     title: Seminars
-    section: Use a brain
-    order: 40
+    section: Work together
+    order: 12
     description: Hold a structured discussion between peer brains and publish it
     source: docs/seminars.md
 
@@ -82,7 +117,7 @@ docs:
     title: CLI Reference
     section: Run a brain
     order: 120
-    description: Commands such as brain init, brain start, brain chat and brain tool
+    description: Look up brain init, start, vault, chat, tool and other commands
     source: packages/brain-cli/docs/cli-reference.md
 
   - id: deployment-guide
@@ -101,8 +136,8 @@ docs:
 
   - id: publishing-integrations
     title: Publishing Integrations and Site Add-ons
-    section: Run a brain
-    order: 145
+    section: Publish
+    order: 15
     description: LinkedIn, newsletters, AT Protocol, analytics and stock photos, plus contact forms, quizzes and other forms
     source: docs/publishing-integrations.md
 
@@ -110,13 +145,13 @@ docs:
     title: Directory Sync Git Overview
     section: Run a brain
     order: 150
-    description: How synced content directories behave, in git terms
+    description: Connect a private GitHub repository, verify sync and resolve conflicts
     source: docs/directory-sync-git.md
 
   - id: mcp-inspector-guide
     title: MCP Inspector Guide
-    section: Run a brain
-    order: 160
+    section: Technical reference
+    order: 305
     description: Debug MCP connections and tool calls
     source: docs/mcp-inspector-guide.md
 
@@ -131,7 +166,7 @@ docs:
   - id: site-mockup-migration
     title: Site Mockup Migration
     section: Extend a brain
-    order: 210
+    order: 265
     description: Prototype a site in an AI coding tool, then move it into a brain
     source: docs/site-mockup-migration.md
 
@@ -159,7 +194,7 @@ docs:
   - id: package-quickstart
     title: Package Quickstart
     section: Extend a brain
-    order: 245
+    order: 205
     description: Write, test and compose one package with the two-stage definition
     source: docs/package-quickstart.md
 
@@ -179,36 +214,36 @@ docs:
 
   - id: entity-model
     title: Entity Model
-    section: Extend a brain
+    section: Technical reference
     order: 270
     description: How markdown files, frontmatter and schemas fit together
     source: docs/entity-model.md
 
   - id: architecture-overview
     title: Architecture Overview
-    section: Extend a brain
+    section: Technical reference
     order: 280
     description: How the shell, plugins, entities and interfaces fit together
     source: docs/architecture-overview.md
 
   - id: brain-model
-    title: Brain Models
-    section: Extend a brain
+    title: Brain definition and bundles
+    section: Technical reference
     order: 290
     description: The canonical brain definition, its capability catalog and bundles
     source: docs/brain-model.md
 
   - id: agent-discovery
     title: Agent Discovery
-    section: Extend a brain
+    section: Technical reference
     order: 300
     description: How a brain finds capabilities in itself and calls other brains
     source: docs/agent-discovery.md
 
   - id: atproto-lexicons
     title: ATProto Lexicons
-    section: Extend a brain
-    order: 310
+    section: Technical reference
+    order: 308
     description: The AT Protocol lexicons published under ai.rizom.brain
     source: docs/atproto-lexicons.md
 
