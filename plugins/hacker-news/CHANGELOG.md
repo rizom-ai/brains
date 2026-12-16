@@ -1,5 +1,14 @@
 # @brains/hacker-news
 
+## 0.2.0-alpha.1046
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1046
+  - @brains/contracts@0.2.0-alpha.1046
+  - @brains/utils@0.2.0-alpha.1046
+
 ## 0.2.0-alpha.1045
 
 ### Patch Changes

@@ -1,5 +1,20 @@
 # @brains/studio
 
+## 0.2.0-alpha.1046
+
+### Patch Changes
+
+- [#1526](https://github.com/rizom-ai/brains/pull/1526) [`8e308d7`](https://github.com/rizom-ai/brains/commit/8e308d7a83e82858fd8c42be6eca003d154fde72) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Give Studio a single-row mobile header with larger touch targets, a tappable document title and a new conversation shortcut. Keep Search and Account available under More while editing or chatting, and give page titles more space on tablets and small desktops.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1046
+  - @brains/app-ui-react@0.2.0-alpha.1046
+  - @brains/brand-rizom@0.2.0-alpha.1046
+  - @brains/console-theme@0.2.0-alpha.1046
+  - @brains/contracts@0.2.0-alpha.1046
+  - @brains/document@0.2.0-alpha.1046
+  - @brains/operator-view-react@0.2.0-alpha.1046
+  - @brains/utils@0.2.0-alpha.1046
+
 ## 0.2.0-alpha.1045
 
 ### Patch Changes

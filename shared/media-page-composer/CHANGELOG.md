@@ -1,5 +1,17 @@
 # @brains/media-page-composer
 
+## 0.2.0-alpha.1046
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1046
+  - @rizom/brain-ui@0.2.0-alpha.1046
+  - @brains/contracts@0.2.0-alpha.1046
+  - @brains/media-renderer@0.2.0-alpha.1046
+  - @brains/site-engine@0.2.0-alpha.1046
+  - @brains/utils@0.2.0-alpha.1046
+
 ## 0.2.0-alpha.1045
 
 ### Patch Changes
