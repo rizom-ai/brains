@@ -1,4 +1,4 @@
-import { drawIconPng } from "./site-icon-png";
+import { drawIconPng } from "@brains/installable";
 
 /** Where a browser looks for a page's icon when the page links none. */
 export const FAVICON_ICO_PATH = "/favicon.ico";

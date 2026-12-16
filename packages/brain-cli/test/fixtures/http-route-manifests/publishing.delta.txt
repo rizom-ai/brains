@@ -108,11 +108,17 @@
 + studio|handler|GET|/studio/api/sync-status|exact|true
 + studio|handler|GET|/studio/api/types|exact|true
 + studio|handler|GET|/studio/api/workspace|exact|true
++ studio|handler|GET|/studio/app.webmanifest|exact|true
 + studio|handler|GET|/studio/assets|prefix|true
 + studio|handler|GET|/studio/documents|exact|true
 + studio|handler|GET|/studio/entities|prefix|true
 + studio|handler|GET|/studio/groups|prefix|true
++ studio|handler|GET|/studio/icons/apple-touch-icon.png|exact|true
++ studio|handler|GET|/studio/icons/favicon.svg|exact|true
++ studio|handler|GET|/studio/icons/icon-192.png|exact|true
++ studio|handler|GET|/studio/icons/icon-512.png|exact|true
 + studio|handler|GET|/studio/images|exact|true
++ studio|handler|GET|/studio/sw.js|exact|true
 + studio|handler|GET|/studio/workspaces|prefix|true
 + studio|handler|GET|/studio|exact|true
 + studio|handler|POST|/studio/api/ask-agent|exact|true

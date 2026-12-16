@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 import {
   createMockShell,
   createTempDataDir,
@@ -77,6 +77,12 @@ describe("studio plugin", () => {
       "GET /studio/documents exact",
       "GET /studio/workspaces prefix",
       "GET /studio/assets prefix",
+      "GET /studio/app.webmanifest exact",
+      "GET /studio/icons/favicon.svg exact",
+      "GET /studio/icons/apple-touch-icon.png exact",
+      "GET /studio/icons/icon-192.png exact",
+      "GET /studio/icons/icon-512.png exact",
+      "GET /studio/sw.js exact",
       "GET /studio/api/types exact",
       "GET /studio/api/palette exact",
       "GET /studio/api/entry-link exact",
@@ -115,6 +121,66 @@ describe("studio plugin", () => {
       "GET /studio/api/sync-status exact",
     ]);
   });
+
+  it.each(["/studio", "/tools/authoring"])(
+    "serves public install metadata at %s without Chat",
+    async (base) => {
+      const shell = createStudioTestShell();
+      const plugin = studioPlugin({ routePath: `${base}/` });
+      await plugin.register(shell);
+      const routes = plugin.getWebRoutes();
+      const get = async (path: string): Promise<Response> => {
+        const request = new Request(`https://yeehaa.io${path}`);
+        const route = findRoute(routes, new URL(request.url).pathname);
+        expect(route.public).toBe(true);
+        return route.handler(request);
+      };
+      const response = await get(`${base}/app.webmanifest`);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toContain(
+        "application/manifest+json",
+      );
+      expect(response.headers.get("cache-control")).toContain("no-cache");
+      const name = shell.getProfile().name.trim() || "Brain";
+      expect(await response.json()).toEqual({
+        id: base,
+        start_url: base,
+        scope: "/",
+        display: "standalone",
+        name: `${name} Studio`,
+        short_name: name,
+        theme_color: "#f5f3eb",
+        background_color: "#f5f3eb",
+        shortcuts: [{ name: "Home", url: base }],
+        icons: [
+          {
+            src: expect.stringContaining(`${base}/icons/favicon.svg?v=`),
+            sizes: "any",
+            type: "image/svg+xml",
+          },
+          ...[192, 512].map((size) => ({
+            src: expect.stringContaining(`${base}/icons/icon-${size}.png?v=`),
+            sizes: `${size}x${size}`,
+            type: "image/png",
+          })),
+        ],
+      });
+      const svg = await get(`${base}/icons/favicon.svg`);
+      expect(svg.headers.get("content-type")).toContain("image/svg+xml");
+      expect(svg.headers.get("cache-control")).toContain("immutable");
+      for (const size of [180, 192, 512]) {
+        const icon = await get(
+          `${base}/icons/${size === 180 ? "apple-touch-icon" : `icon-${size}`}.png`,
+        );
+        expect(icon.status).toBe(200);
+        expect(icon.headers.get("content-type")).toBe("image/png");
+        expect(icon.headers.get("cache-control")).toContain("immutable");
+        expect(
+          await new Bun.Image(await icon.arrayBuffer()).metadata(),
+        ).toMatchObject({ width: size, height: size, format: "png" });
+      }
+    },
+  );
 
   it("always gates the Studio and canonical Chat shells on an auth session", async () => {
     const shell = createStudioTestShell();
@@ -167,7 +233,57 @@ describe("studio plugin", () => {
 
     expect(shellResponse.status).toBe(200);
     expect(apiResponse.status).toBe(200);
+    for (const response of [shellResponse, apiResponse]) {
+      expect(response.headers.get("cache-control")).toBe("no-store");
+    }
   });
+
+  it.each(["expired", "revoked"])(
+    "rejects a session that has been %s on the next API call and launch",
+    async (state) => {
+      const shell = createStudioTestShell();
+      const authPlugin = authServicePlugin({
+        storageDir: await createTempDataDir("brains-studio-auth-"),
+        issuer: "https://yeehaa.io",
+      });
+      await authPlugin.register(shell);
+      const auth = authServiceOf(shell.getAuthRegistry());
+      const session = await auth.createAuthSession();
+      const plugin = studioPlugin();
+      await plugin.register(shell);
+      const get = async (path: string): Promise<Response> =>
+        findRoute(plugin.getWebRoutes(), path).handler(
+          new Request(`https://yeehaa.io${path}`, {
+            headers: { Cookie: session.cookie },
+          }),
+        );
+      expect((await get("/studio")).status).toBe(200);
+      if (state === "revoked") {
+        const logout = await auth.handleRequest(
+          new Request("https://yeehaa.io/logout?return_to=%2Fstudio", {
+            headers: { Cookie: session.cookie },
+          }),
+        );
+        expect(logout.headers.get("Location")).toBe("/studio");
+      }
+      const clock =
+        state === "expired"
+          ? spyOn(Date, "now").mockReturnValue((session.expiresAt + 1) * 1000)
+          : undefined;
+      try {
+        const api = await get("/studio/api/types");
+        expect(api.status).toBe(401);
+        expect(api.headers.get("cache-control")).toBe("no-store");
+        const launch = await get("/studio");
+        expect(launch.headers.get("location")).toBe(
+          "/login?return_to=%2Fstudio",
+        );
+        expect(launch.headers.get("cache-control")).toBe("no-store");
+      } finally {
+        clock?.mockRestore();
+      }
+    },
+  );
 
   it("preserves a deep Studio path through authentication", async () => {
     const shell = createStudioTestShell();

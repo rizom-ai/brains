@@ -1,7 +1,7 @@
 import { initWasm, Resvg } from "@resvg/resvg-wasm";
 
 /**
- * PNG icons drawn from a site's SVG icon, for what reads no SVG: an iPhone's
+ * PNG icons drawn from an SVG icon, for what reads no SVG: an iPhone's
  * home screen (`apple-touch-icon`) and the sizes an installed app's manifest
  * names. Drawn with resvg (WebAssembly), started once per process.
  */

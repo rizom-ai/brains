@@ -1,9 +1,5 @@
-import {
-  readJsonResponse,
-  requireEnv,
-  writeGitHubOutput,
-  writeGitHubEnv,
-} from "./helpers";
+import { existsSync } from "node:fs";
+import { readJsonResponse, requireEnv, writeGitHubOutput } from "./helpers";
 import { ensureOriginFirewall } from "./origin-firewall";
 
 const token = requireEnv("HCLOUD_TOKEN");
@@ -44,7 +40,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isHetznerServer(value: unknown): value is HetznerServer {
   if (!isRecord(value)) return false;
-  if (typeof value["id"] !== "number") return false;
+  if (
+    typeof value["id"] !== "number" ||
+    !Number.isSafeInteger(value["id"]) ||
+    value["id"] <= 0
+  )
+    return false;
   if (typeof value["status"] !== "string") return false;
   const publicNet = value["public_net"];
   if (publicNet === undefined) return true;
@@ -72,11 +73,11 @@ function readServers(payload: unknown): HetznerServer[] | undefined {
 
 async function listServers(): Promise<HetznerServer[]> {
   const url = `${baseUrl}/servers?label_selector=${encodeURIComponent(labelSelector)}`;
-  const response = await fetch(url, { headers });
+  const response = await fetch(url, { headers, redirect: "error" });
   const payload = await readJsonResponse(response, "Hetzner server lookup");
   const servers = readServers(payload);
   if (!response.ok || !servers) {
-    throw new Error(`Hetzner server lookup failed: ${JSON.stringify(payload)}`);
+    throw new Error(`Hetzner server lookup failed (${response.status})`);
   }
   return servers;
 }
@@ -84,6 +85,7 @@ async function listServers(): Promise<HetznerServer[]> {
 async function createServer(): Promise<HetznerServer> {
   const response = await fetch(`${baseUrl}/servers`, {
     method: "POST",
+    redirect: "error",
     headers,
     body: JSON.stringify({
       name: instanceName,
@@ -97,23 +99,46 @@ async function createServer(): Promise<HetznerServer> {
   const payload = await readJsonResponse(response, "Hetzner server create");
   const server = readServer(payload);
   if (!response.ok || !server) {
-    throw new Error(`Hetzner server create failed: ${JSON.stringify(payload)}`);
+    throw new Error(
+      `Hetzner server create failed (${response.status}). Check inventory before retrying.`,
+    );
   }
   return server;
 }
 
 async function getServer(id: number): Promise<HetznerServer> {
-  const response = await fetch(`${baseUrl}/servers/${id}`, { headers });
+  const response = await fetch(`${baseUrl}/servers/${id}`, {
+    headers,
+    redirect: "error",
+  });
   const payload = await readJsonResponse(response, "Hetzner server poll");
   const server = readServer(payload);
   if (!response.ok || !server) {
-    throw new Error(`Hetzner server poll failed: ${JSON.stringify(payload)}`);
+    throw new Error(`Hetzner server poll failed (${response.status})`);
   }
   return server;
 }
 
-let server: HetznerServer | undefined = (await listServers())[0];
-server ??= await createServer();
+if (
+  requireEnv("CONFIRM_PROVISION") !== `create:${instanceName}` ||
+  !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,62}$/.test(instanceName)
+) {
+  throw new Error("Confirm the exact new instance name before provisioning");
+}
+if (existsSync(`deploy/hosts/${instanceName}.json`))
+  throw new Error(
+    "Instance has an enrollment record. Review its lifecycle instead.",
+  );
+if ((await listServers()).length !== 0) {
+  throw new Error(
+    "Instance already exists. Enroll the existing server instead.",
+  );
+}
+let server = await createServer();
+const createdId = server.id;
+console.log(
+  `Created server ${createdId}; deployment blocked pending enrollment.`,
+);
 
 let polls = 0;
 while (server.status !== "running" || !server.public_net?.ipv4?.ip) {
@@ -129,7 +154,9 @@ while (server.status !== "running" || !server.public_net?.ipv4?.ip) {
     `Waiting for server ${server.id} (status: ${server.status}, poll ${polls}/${MAX_POLLS})...`,
   );
   await sleep(POLL_INTERVAL_MS);
-  server = await getServer(server.id);
+  server = await getServer(createdId);
+  if (server.id !== createdId)
+    throw new Error("Unexpected server ID during provisioning");
 }
 
 const serverIp = server.public_net.ipv4.ip;
@@ -138,5 +165,7 @@ if (!serverIp) {
 }
 // Web ports answer Cloudflare only; DNS for every brain is proxied.
 await ensureOriginFirewall({ token, instanceName, serverId: server.id });
-writeGitHubOutput("server_ip", serverIp);
-writeGitHubEnv("SERVER_IP", serverIp);
+writeGitHubOutput("server_id", String(server.id));
+console.log(
+  `Created server ${server.id}. Enroll its public host key separately before deployment.`,
+);

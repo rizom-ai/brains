@@ -1,0 +1,171 @@
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { z } from "@brains/utils/zod";
+
+// An OpenSSH Ed25519 wire key: length-prefixed type and 32-byte public key.
+// Never interpolate comments, host patterns, or unvalidated lines into SSH config.
+const publicKey = z
+  .string()
+  .regex(/^ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43}$/);
+const instance = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}$/);
+const binding = z.strictObject({
+  instance,
+  project: z.string().trim().min(1),
+  serverId: z.number().int().positive(),
+  state: z.enum(["pending", "active", "revoked", "retired"]),
+  method: z.enum(["verified", "operator-tofu"]),
+  approvedBy: z.string().trim().min(1),
+  key: publicKey,
+  previous: z
+    .strictObject({ key: publicKey, expiresAt: z.iso.datetime() })
+    .optional(),
+});
+const lookup = z.object({
+  servers: z.tuple([
+    z.object({
+      id: z.number().int().positive(),
+      labels: z.object({ brain: instance }),
+      status: z.literal("running"),
+      public_net: z.object({ ipv4: z.object({ ip: z.ipv4() }) }),
+    }),
+  ]),
+});
+
+export interface DeployHostOptions {
+  rootDir: string;
+  directory: string;
+  identityFile: string;
+  instanceName: string;
+  project: string;
+  token: string;
+  fetchImpl?: (url: string, init: RequestInit) => Promise<Response>;
+}
+
+export interface DeployHost {
+  serverId: number;
+  serverIp: string;
+  configPath: string;
+}
+
+/** One active record per provider label. The checkout is a candidate, never
+ * sufficient authorization: every new transport checks the current main blob. */
+export async function prepareDeployHost(
+  options: DeployHostOptions,
+): Promise<DeployHost> {
+  const { instanceName, project, token, directory, rootDir, identityFile } =
+    options;
+  if (!instance.safeParse(instanceName).success || !project || !token) {
+    throw new Error(
+      "Expected an instance, HCLOUD_PROJECT and project-scoped HCLOUD_TOKEN",
+    );
+  }
+  const relative = `deploy/hosts/${instanceName}.json`;
+  const source = await readFile(join(rootDir, relative), "utf8");
+  const raw: unknown = JSON.parse(source);
+  const parsed = binding.safeParse(raw);
+  if (
+    !parsed.success ||
+    parsed.data.state !== "active" ||
+    parsed.data.instance !== instanceName ||
+    parsed.data.project !== project
+  ) {
+    throw new Error(
+      `No matching active server identity in ${relative}. Review enrollment.`,
+    );
+  }
+  const pin = parsed.data;
+  // Some standalone deployments already have an independent fingerprint.
+  // Enrollment must not silently weaken or replace that prior constraint.
+  const fingerprintPath = join(rootDir, "deploy/ssh-host-key.sha256");
+  if (existsSync(fingerprintPath)) {
+    const expected = (await readFile(fingerprintPath, "utf8")).trim();
+    const wireKey = Buffer.from(pin.key.slice("ssh-ed25519 ".length), "base64");
+    const actual = createHash("sha256")
+      .update(wireKey)
+      .digest("base64")
+      .replace(/=+$/, "");
+    if (expected !== `SHA256:${actual}` || pin.previous) {
+      throw new Error(
+        "Enrollment conflicts with the existing host fingerprint",
+      );
+    }
+  }
+  const request = options.fetchImpl ?? fetch;
+  const response = await request(
+    `https://api.hetzner.cloud/v1/servers?label_selector=${encodeURIComponent(`brain=${instanceName}`)}`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+      redirect: "error",
+      signal: AbortSignal.timeout(10000),
+    },
+  );
+  if (!response.ok)
+    throw new Error(`Hetzner server lookup failed (${response.status})`);
+  const result = lookup.safeParse(await response.json());
+  if (!result.success)
+    throw new Error(
+      "Expected exactly one running server with a valid IPv4 address",
+    );
+  const [server] = result.data.servers;
+  if (server.id !== pin.serverId || server.labels.brain !== instanceName) {
+    throw new Error(
+      "Hetzner server identity differs from enrollment. Refusing deployment.",
+    );
+  }
+  const serverIp = server.public_net.ipv4.ip;
+  const configPath = join(directory, "config");
+  const hosts = join(directory, "known_hosts");
+  const guard = join(directory, "connect");
+  for (const path of [directory, identityFile, resolve(rootDir)]) {
+    if (!/^\/[a-zA-Z0-9/_.-]+$/.test(path))
+      throw new Error("Unsafe deployment path");
+  }
+  const deadline = pin.previous
+    ? Math.floor(Date.parse(pin.previous.expiresAt) / 1000)
+    : 0;
+  const overlapping = pin.previous && deadline > Math.floor(Date.now() / 1000);
+  const keys = [pin.key];
+  if (pin.previous && overlapping) keys.push(pin.previous.key);
+  const exclusive = { mode: 0o600, flag: "wx" };
+  await writeFile(
+    hosts,
+    keys.map((key) => `${serverIp} ${key}\n`).join(""),
+    exclusive,
+  );
+  // Use checkout's authenticated origin. Never accept a cached ref when a
+  // fetch fails. A rotation deadline during a job requires a fresh job.
+  const digest = createHash("sha256").update(source).digest("hex");
+  await writeFile(
+    guard,
+    `#!/bin/bash
+set -euo pipefail
+cd ${resolve(rootDir)}
+GIT_TERMINAL_PROMPT=0 timeout 20s git fetch --quiet --no-tags --no-write-fetch-head origin +refs/heads/main:refs/remotes/origin/main </dev/null >&2
+actual=$(git show refs/remotes/origin/main:${relative} | sha256sum | cut -d' ' -f1)
+[[ "$actual" == ${digest} ]] || { echo 'Server binding changed; start a fresh job.' >&2; exit 1; }
+${overlapping ? `(( $(date +%s) < ${deadline} )) || exit 1` : ""}
+exec nc ${serverIp} 22
+`,
+    exclusive,
+  );
+  await writeFile(
+    configPath,
+    `Host *
+  IdentityFile ${identityFile}
+  IdentitiesOnly yes
+  BatchMode yes
+  ConnectTimeout 30
+  StrictHostKeyChecking yes
+  UserKnownHostsFile ${hosts}
+  GlobalKnownHostsFile ${hosts}
+  UpdateHostKeys no
+  ForwardAgent no
+  ControlPath none
+  ProxyCommand bash ${guard}
+`,
+    exclusive,
+  );
+  return { serverId: server.id, serverIp, configPath };
+}

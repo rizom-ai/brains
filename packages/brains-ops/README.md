@@ -2,11 +2,17 @@
 
 Operator CLI package for managing pilot brain fleet registry repos.
 
+## Enrolling deployment targets
+
+Before adopting the scaffold, use the [server enrollment procedure](../brain-cli/docs/deployment-guide.md#enroll-the-server) with `rover-<handle>` as the instance name, provider label value and `deploy/hosts/rover-<handle>.json` basename. Use the project-scoped Hetzner token and set `HCLOUD_PROJECT` as a repository variable. Keep these operator-owned records separate from generated `users/` files. `brains-ops init` never enrolls a server. Review the generated diff, especially customized hooks, Kamal configuration and operator-maintained stress, watchdog and maintenance workflows. Pass `HCLOUD_PROJECT` into those workflows too. Do not adopt the new workflow for an unenrolled target.
+
+For a **new** desired-state handle only, dispatch **Provision new server** on `main` with its handle and `create:rover-<handle>` after approving the cost. Verify and enroll it separately, then dispatch Deploy. Existing instances migrate in place without provisioning. Normal version changes verify the current pin before updating firewall rules or DNS and never create a server.
+
 ## Runtime images
 
 The fleet builds one immutable image per effective Brain version and site pin set. An instance without a site override runs `brain-${brainVersion}`; an instance with one runs `brain-${brainVersion}--<pins>--s<digest>`, the pins spelled out and sorted (`@rizom/site-x@1.2.3` → `rizom-site-x-1.2.3`), with a digest of the exact version and normalized pin set even for short names. Long names omit the readable pins. Distinct requirements that collide are refused, never silently overwritten. Upgrading selects new immutable tags for pinned images; do not overwrite or retag existing registry images as a migration workaround. Every instance with the same version and pins shares one image. A site's pin change therefore builds that site's image and no other, and smoke-to-fleet promotion reuses the smoke-tested image unchanged, because its name already carries its pins. The generated `users/<handle>/.env` of an instance with site pins names its image (`IMAGE_TAG`), so a pin change is a changed config and deploys; a plain instance's env says only its version.
 
-Before reusing an existing image, Build verifies its actual installed Brain and package versions against what its name says it holds. Deploy independently verifies the selected instance's requirements before provisioning or replacing containers, including manual deploys. Verification runs only a manifest-reading command in a read-only, network-disabled container on the CI runner; it never starts the Brain or mounts fleet data. Missing packages, mismatched versions, and verification failures stop the workflow.
+Before reusing an existing image, Build verifies its actual installed Brain and package versions against what its name says it holds. Deploy independently verifies the selected instance's requirements before connecting to the enrolled server or replacing containers, including manual deploys. Verification runs only a manifest-reading command in a read-only, network-disabled container on the CI runner; it never starts the Brain or mounts fleet data. Missing packages, mismatched versions, and verification failures stop the workflow.
 
 Explicit builds (`brain_version` and `site_packages` dispatch inputs) build exactly the dispatched version and pins. Published tags are immutable: the gates reject reuse of an image that does not hold what its name says rather than silently rebuilding it. Recovery of an already deployed incomplete image requires a separately reviewed artifact recovery plan.
 

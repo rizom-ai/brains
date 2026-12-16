@@ -53,11 +53,20 @@ export async function pullLocalModels(): Promise<void> {
   const serverIp = requireEnv("SERVER_IP");
   const sshUser = requireEnv("SSH_USER").trim();
   if (!sshUser) throw new Error("Missing SSH_USER");
-  const child = Bun.spawn(["ssh", `${sshUser}@${serverIp}`, "bash -s"], {
-    stdin: new Blob([buildLocalModelPullScript(models)]),
-    stdout: "inherit",
-    stderr: "inherit",
-  });
+  const child = Bun.spawn(
+    [
+      "ssh",
+      "-F",
+      requireEnv("BRAIN_SSH_CONFIG"),
+      `${sshUser}@${serverIp}`,
+      "bash -s",
+    ],
+    {
+      stdin: new Blob([buildLocalModelPullScript(models)]),
+      stdout: "inherit",
+      stderr: "inherit",
+    },
+  );
   const exitCode = await child.exited;
   if (exitCode !== 0) {
     throw new Error(`Pulling local models failed with exit ${exitCode}`);

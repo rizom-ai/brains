@@ -7,6 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 import type { AuthAccountSnapshot } from "@brains/contracts";
 import { AccountApp } from "./account-view";
 import { AccountClient } from "./account-api";
+import { listenForStudioInstall } from "../studio-install";
 
 let windowInstance: Window;
 let root: Root;
@@ -309,6 +310,52 @@ async function press(label: string): Promise<void> {
     button.click();
   });
 }
+
+it("keeps the browser's install offer until Account opens and consumes it once", async () => {
+  listenForStudioInstall();
+  let prompts = 0;
+  const offer = (): void => {
+    window.dispatchEvent(
+      Object.assign(new Event("beforeinstallprompt", { cancelable: true }), {
+        prompt: async () => {
+          prompts++;
+        },
+      }),
+    );
+  };
+  offer();
+  await mountAccount(snapshot, []);
+  await press("Install");
+  expect(prompts).toBe(1);
+  expect(document.body.textContent).not.toContain("Install Studio");
+  await act(async () => offer());
+  expect(document.body.textContent).toContain("Install Studio");
+  await act(async () => {
+    window.dispatchEvent(new Event("appinstalled"));
+  });
+  expect(document.body.textContent).not.toContain("Install Studio");
+});
+
+it.each([false, true])(
+  "offers iOS guidance without a button unless standalone (%s)",
+  async (standalone) => {
+    Object.defineProperty(window.navigator, "standalone", {
+      value: standalone,
+    });
+    await mountAccount(snapshot, []);
+    expect(document.body.textContent.includes("Add to Home Screen")).toBe(
+      !standalone,
+    );
+    expect(document.body.textContent).not.toContain("Install Studio");
+  },
+);
+
+it("shows no install row without a browser offer", async () => {
+  await mountAccount(snapshot, []);
+  expect(document.body.textContent).not.toMatch(
+    /Install Studio|Add to Home Screen/,
+  );
+});
 
 it("ends another browser session only once it is confirmed", async () => {
   const sent: Array<{ path: string; body: unknown }> = [];

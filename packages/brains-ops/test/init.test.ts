@@ -454,7 +454,7 @@ describe("initPilotRepo", () => {
       deployWorkflow.indexOf("- name: Wait for image tag"),
     );
     expect(inventoryGate).toBeLessThan(
-      deployWorkflow.indexOf("- name: Provision server"),
+      deployWorkflow.indexOf("- name: Verify enrolled server"),
     );
     expect(inventoryGate).toBeLessThan(
       deployWorkflow.indexOf("- name: Create verified predeploy backup"),
@@ -486,7 +486,25 @@ describe("initPilotRepo", () => {
       "bun deploy/scripts/resolve-user-config.ts",
     );
     expect(deployWorkflow).toContain("bun deploy/scripts/sync-content-repo.ts");
-    expect(deployWorkflow).toContain("bun deploy/scripts/provision-server.ts");
+    expect(deployWorkflow).not.toContain("provision-server.ts");
+    const provision = await readFile(
+      join(repo, ".github/workflows/provision.yml"),
+      "utf8",
+    );
+    expect(provision).toContain("bun deploy/scripts/provision-server.ts");
+    expect(provision).toContain("workflow_dispatch:");
+    expect(provision).not.toContain("workflow_run:");
+    expect(deployWorkflow).toContain(
+      "bun deploy/scripts/verify-host.ts --refresh-firewall",
+    );
+    expect(deployWorkflow.indexOf("verify-host.ts")).toBeLessThan(
+      deployWorkflow.indexOf("update-dns.ts"),
+    );
+    expect(deployWorkflow).toContain('gem "kamal", "2.12.0"');
+    expect(deployWorkflow).toContain('ssh -F "$BRAIN_SSH_CONFIG"');
+    expect(deployWorkflow).not.toMatch(
+      /StrictHostKeyChecking[= ]no|ssh-keyscan/,
+    );
     expect(deployWorkflow).toContain(
       "bun deploy/scripts/install-health-watchdog.ts",
     );
@@ -1196,6 +1214,47 @@ describe("initPilotRepo", () => {
     expect(upgradeWorkflow).toContain("gh pr create");
     // Untracked files count as changes too — porcelain, not diff.
     expect(upgradeWorkflow).toContain("git status --porcelain");
+  });
+
+  it("upgrades the prior fleet SSH paths without rewriting operator enrollment", async () => {
+    const root = await createTempDir("brains-ops-init-");
+    const repo = join(root, "rover-pilot");
+    await initPilotRepo(repo);
+    const pin = join(repo, "deploy/hosts/test.json");
+    await mkdir(dirname(pin), { recursive: true });
+    await writeFile(pin, "operator-owned");
+    const paths = [
+      ".github/workflows/deploy.yml",
+      ".kamal/hooks/pre-deploy",
+      "deploy/kamal/deploy.yml",
+      "deploy/scripts/create-predeploy-backup.ts",
+    ];
+    for (const path of paths) {
+      const file = join(repo, path);
+      const current = await readFile(file, "utf8");
+      const old = current
+        .replace(/\nssh:\n {2}config: .*\n {2}forward_agent: false\n/, "")
+        .replace("\nservers:\n", "\nservers:\n  # custom rollout\n")
+        .replace(
+          /scp -F "[^"\n]+" /,
+          "scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null ",
+        )
+        .replaceAll("BRAIN_SSH_CONFIG", "OLD_SSH_CONFIG");
+      expect(old).not.toEqual(current);
+      await writeFile(file, old);
+    }
+    await initPilotRepo(repo);
+    for (const path of paths) {
+      const source = await readFile(join(repo, path), "utf8");
+      expect(source).toContain("BRAIN_SSH_CONFIG");
+      expect(source).not.toMatch(
+        /StrictHostKeyChecking[= ]no|ssh-keyscan|KnownHostsFile[= ]\/dev\/null/,
+      );
+    }
+    expect(
+      await readFile(join(repo, "deploy/kamal/deploy.yml"), "utf8"),
+    ).toContain("# custom rollout");
+    expect(await readFile(pin, "utf8")).toBe("operator-owned");
   });
 
   it("reconciles generated ATProto deploy env artifacts on rerun", async () => {

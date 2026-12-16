@@ -1,4 +1,5 @@
 export {
+  prepareDeployHost,
   readJsonResponse,
   parseEnvFile,
   parseEnvSchema,

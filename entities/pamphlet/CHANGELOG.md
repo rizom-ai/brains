@@ -1,5 +1,17 @@
 # @brains/pamphlet
 
+## 0.2.0-alpha.1050
+
+### Patch Changes
+
+- [#1531](https://github.com/rizom-ai/brains/pull/1531) [`1711158`](https://github.com/rizom-ai/brains/commit/17111585232386105ffc8f71cf43e4ab659b9ace) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A pamphlet's cards no longer draw a thick rule of their own: their section already opens on a rule, and a pictogram or number marks where each card begins. Each page now shares the space left at its foot between its sections, each gap growing by at most half its size; a page that closes on a field sets that field on the foot.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1050
+  - @rizom/brain-ui@0.2.0-alpha.1050
+  - @brains/media-page-composer@0.2.0-alpha.1050
+  - @brains/media-renderer@0.2.0-alpha.1050
+  - @brains/utils@0.2.0-alpha.1050
+
 ## 0.2.0-alpha.1049
 
 ### Patch Changes

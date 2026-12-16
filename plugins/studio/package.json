@@ -1,7 +1,7 @@
 {
   "name": "@brains/studio",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1049",
+  "version": "0.2.0-alpha.1050",
   "description": "Studio plugin for config and browser authoring routes",
   "dependencies": {
     "@brains/app-ui-react": "workspace:*",
@@ -9,6 +9,7 @@
     "@brains/console-theme": "workspace:*",
     "@brains/contracts": "workspace:*",
     "@brains/document": "workspace:*",
+    "@brains/installable": "workspace:*",
     "@brains/operator-view-react": "workspace:*",
     "@brains/sdk": "workspace:*",
     "@brains/utils": "workspace:*",

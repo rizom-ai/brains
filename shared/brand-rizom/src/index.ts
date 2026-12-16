@@ -14,6 +14,7 @@ import socialCard from "../assets/social-card.svg" with { type: "text" };
 import { RIZOM_GLYPHS } from "./glyphs";
 
 export { RIZOM_GLYPHS, type RizomGlyph } from "./glyphs";
+export { RIZOM_CLIMATE_BACKGROUNDS } from "./colors";
 
 // Studio may run without a site builder or a public /brand route.
 const markURL = (svg: string): string =>

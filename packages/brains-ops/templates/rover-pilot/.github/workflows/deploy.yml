@@ -138,35 +138,26 @@ jobs:
       - name: Verify runtime image packages
         run: bun deploy/scripts/verify-runtime-image.ts
 
-      - name: Install Kamal
-        run: |
-          gem install --user-install kamal
-          ruby -r rubygems -e 'puts Gem.user_dir + "/bin"' >> "$GITHUB_PATH"
+__INSTALL_KAMAL__
 
       - name: Write Kamal SSH key
         run: bun deploy/scripts/write-ssh-key.ts
 
-      - name: Configure SSH client
-        run: |
-          mkdir -p ~/.ssh
-          cat > ~/.ssh/config <<'EOF'
-          Host *
-            IdentityFile ~/.ssh/id_ed25519
-            IdentitiesOnly yes
-            BatchMode yes
-            StrictHostKeyChecking no
-            UserKnownHostsFile /dev/null
-          EOF
-          chmod 600 ~/.ssh/config
+      - name: Validate SSH key
+        run: ssh-keygen -y -f ~/.ssh/id_ed25519 >/dev/null
 
       - name: Write .kamal/secrets
         run: bun deploy/scripts/write-kamal-secrets.ts
 
-      - name: Provision server
+      - name: Verify enrolled server
         id: provision
         env:
           INSTANCE_NAME: ${{ steps.user_config.outputs.instance_name }}
-        run: bun deploy/scripts/provision-server.ts
+          HCLOUD_PROJECT: ${{ vars.HCLOUD_PROJECT }}
+          KAMAL_DEPLOY_FILE: deploy/kamal/deploy.yml
+        run: |
+          SSH_USER="$(ruby -e 'require "yaml"; config = YAML.load_file("deploy/kamal/deploy.yml") || {}; puts(config.dig("ssh", "user") || "root")')" \
+            bun deploy/scripts/verify-host.ts --refresh-firewall
 
       - name: Update Cloudflare DNS
         env:
@@ -181,24 +172,6 @@ jobs:
             BRAIN_DOMAIN="$WWW_DOMAIN" bun deploy/scripts/update-dns.ts
           fi
           BRAIN_DOMAIN="$PREVIEW_DOMAIN" bun deploy/scripts/update-dns.ts
-
-      - name: Validate SSH key
-        run: ssh-keygen -y -f ~/.ssh/id_ed25519 >/dev/null
-
-      - name: Wait for SSH access
-        env:
-          SERVER_IP: ${{ steps.provision.outputs.server_ip }}
-        run: |
-          SSH_USER="$(ruby -e 'require "yaml"; config = YAML.load_file("deploy/kamal/deploy.yml") || {}; puts(config.dig("ssh", "user") || "root")')"
-          for attempt in $(seq 1 18); do
-            if ssh "$SSH_USER@$SERVER_IP" true >/dev/null 2>&1; then
-              exit 0
-            fi
-            echo "SSH not ready yet (attempt $attempt/18); retrying in 5s..."
-            sleep 5
-          done
-          echo "SSH never became ready for $SSH_USER@$SERVER_IP" >&2
-          exit 1
 
       - name: Create verified predeploy backup
 __PREDEPLOY_BACKUP_SKIP_CONDITION__
@@ -228,7 +201,7 @@ __PREDEPLOY_BACKUP_SKIP_CONDITION__
           WWW_DOMAIN: ${{ steps.user_config.outputs.www_domain }}
           PREVIEW_DOMAIN: ${{ steps.user_config.outputs.preview_domain }}
           BRAIN_YAML_PATH: ${{ steps.user_config.outputs.brain_yaml_path }}
-        run: kamal lock release -c deploy/kamal/deploy.yml
+        run: bundle exec kamal lock release -c deploy/kamal/deploy.yml
 
       - name: Deploy
         env:
@@ -242,7 +215,7 @@ __PREDEPLOY_BACKUP_SKIP_CONDITION__
           BRAIN_YAML_PATH: ${{ steps.user_config.outputs.brain_yaml_path }}
           LOCAL_MODELS: ${{ steps.user_config.outputs.local_models }}
           MATRIX_ENABLED: ${{ steps.user_config.outputs.matrix_enabled }}
-        run: kamal setup --skip-push -c deploy/kamal/deploy.yml
+        run: bundle exec kamal setup --skip-push -c deploy/kamal/deploy.yml
 
       - name: Restart the homeserver on a new configuration
         if: steps.user_config.outputs.matrix_enabled == 'true'
@@ -295,7 +268,7 @@ __PREDEPLOY_BACKUP_SKIP_CONDITION__
             users/${{ matrix.handle }}/content
 
       - name: Dump remote proxy diagnostics
-        if: failure()
+        if: failure() && steps.provision.outcome == 'success'
         env:
           SERVER_IP: ${{ steps.provision.outputs.server_ip }}
         run: |
@@ -304,7 +277,7 @@ __PREDEPLOY_BACKUP_SKIP_CONDITION__
             exit 0
           fi
           SSH_USER="$(ruby -e 'require "yaml"; config = YAML.load_file("deploy/kamal/deploy.yml") || {}; puts(config.dig("ssh", "user") || "root")')"
-          ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$SSH_USER@$SERVER_IP" '
+          ssh -F "$BRAIN_SSH_CONFIG" "$SSH_USER@$SERVER_IP" '
             docker ps --format "table {{.Names}}\t{{.Image}}\t{{.Status}}"
             echo "--- kamal-proxy logs ---"
             docker logs kamal-proxy --tail 200 || true

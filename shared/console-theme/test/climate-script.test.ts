@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { Window } from "happy-dom";
 import { installGlobals, type RestoreGlobals } from "@brains/test-utils";
-import { CONSOLE_CLIMATE_SCRIPT } from "../src";
+import { CONSOLE_CLIMATE_SCRIPT, consoleAppHead } from "../src";
 
 let restoreGlobals: RestoreGlobals;
 let restoreStorage: RestoreGlobals | undefined;
@@ -30,6 +30,27 @@ afterEach(() => {
 });
 
 describe("console climate behavior", () => {
+  it("follows both the saved climate and direct changes by the Studio controls", async () => {
+    window.document.head.innerHTML = consoleAppHead({
+      manifest: "/app.webmanifest",
+      icon: "/icon.svg",
+      touchIcon: "/touch.png",
+      backgrounds: { paper: "#ffffff", instrument: "#111111" },
+    });
+    window.localStorage.setItem("console.climate", "paper");
+    const script = window.document.head.querySelector("script");
+    if (!script) throw new Error("Missing app climate script");
+    eval(script.textContent);
+    const activeColor = (): string | null | undefined =>
+      window.document
+        .querySelector('meta[name="theme-color"][media="all"]')
+        ?.getAttribute("content");
+    expect(activeColor()).toBe("#ffffff");
+    window.document.documentElement.setAttribute("data-climate", "instrument");
+    await window.happyDOM.whenAsyncComplete();
+    expect(activeColor()).toBe("#111111");
+  });
+
   it("maps the initial instrument climate to dark theme tokens", () => {
     runClimateScript();
 

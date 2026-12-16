@@ -12,6 +12,7 @@ import {
 } from "@brains/contracts/dashboard-appearance";
 import { renderDashboardPageHtml } from "@brains/dashboard";
 import type { studioAssetManifestSchema } from "../../plugins/studio/src/ui-assets";
+import { studioAppRoutes } from "../../plugins/studio/src/installable";
 import type { createAdministrationFixture } from "../fixtures/studio-administration";
 import type { createDeliveryViewFixtures } from "../fixtures/studio-delivery-views";
 import type { createTrafficViewFixture } from "../fixtures/studio-traffic-view";
@@ -734,7 +735,13 @@ header{display:flex;justify-content:space-between;padding:28px 64px;font:600 15p
         })
       : undefined;
 
+  const appRoutes = studioAppRoutes("/studio", () => ({
+    name: "Rover Collective",
+    hasChat: true,
+  }));
   const routes: readonly FixtureRoute[] = [
+    (request, url): ReturnType<FixtureRoute> =>
+      appRoutes.find((route) => route.path === url.pathname)?.handler(request),
     fixtureImage,
     appearance,
     dashboard,

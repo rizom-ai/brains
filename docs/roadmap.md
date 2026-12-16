@@ -1,6 +1,6 @@
 # brains roadmap
 
-Last updated: 2026-12-14
+Last updated: 2026-12-16
 
 The [product strategy](./product-strategy.md) explains who Rizom Brain is for and why we prioritize a working product with a supported extension path. This roadmap records what comes next and what blocks release. Implementation details belong in the [active plans](./plans/README.md).
 
@@ -8,7 +8,7 @@ The [product strategy](./product-strategy.md) explains who Rizom Brain is for an
 
 `brains` is late in the `v0.2.0` alpha cycle. The canonical one-brain runtime, capability-bundle contract, React renderer, multi-user identity boundary, independent site/theme release lanes, native Studio Chat, the Studio overhaul, the closed public authoring boundary, durable binary assets for images and PDFs, and the frozen stored format have shipped. Changesets remains in prerelease mode.
 
-What remains of `v0.2.0` is release certification. The [previous candidate](./public-release/evidence/AUTHORING_0.2.md) passed gates 1–4, but later changes to the authoring and MCP contracts require fresh evidence. A stable release needs a new final alpha, the registry/packed/live/eval evidence rerun against that exact source, the candidate proven on approved canaries and `yeehaa.io`, and explicit authorization before stable publication.
+The [nominated candidate](./public-release/evidence/AUTHORING_0.2.md), Brain alpha 1049 with Site alpha 261, passed the registry, packed, live and evaluation checks for `v0.2.0`. Deployment certification on approved canaries and `yeehaa.io`, a three-day soak and explicit authorization remain before stable publication.
 
 Public Ask ships: on an eligible HTTPS site, setting the Brain's spending budget can open guest chat. The site and preview share that budget. There is no separate switch in Studio. Operators can block guest chat in configuration.
 
@@ -96,6 +96,7 @@ Brains should be installable, maintainable, observable, and recoverable by an op
 
 Plans:
 
+- [deploy-host-identity.md](./plans/deploy-host-identity.md) — verify each server before unattended deployments, separate provisioning from releases, and limit credentials to one brain.
 - [bootstrap-secrets-bitwarden.md](./plans/bootstrap-secrets-bitwarden.md) — make `--push-to bitwarden` on the bootstrap commands store the secret in Bitwarden and map it in `.env.schema`, instead of pushing to GitHub.
 - [artifacts-content-repos.md](./plans/artifacts-content-repos.md) — move pilot content repositories from GitHub to Cloudflare Artifacts, with a repo-scoped token per brain and Studio clone access for each user.
 - [operational-alert-delivery.md](./plans/operational-alert-delivery.md) — deliver sustained operational degradation to a human over a path that survives a dead worker.
@@ -108,7 +109,7 @@ Discord, Slack, Matrix, standalone `/ask`, native Studio Chat, the WebDAV drive,
 
 Plans:
 
-- [operator-console-pwa.md](./plans/operator-console-pwa.md) — optional network-first installable shell without an offline-authoring claim.
+- [operator-console-pwa.md](./plans/operator-console-pwa.md) — install Studio as a standalone app. It needs a connection and offers a retry page when the brain is unreachable. Mobile device checks remain.
 - [email-reply-drafts.md](./plans/email-reply-drafts.md) — a reply the brain writes on request is saved into the mailbox's Drafts folder and sent from the mail program; the brain never sends a reply, and the dormant send backend is removed.
 - [matrix-identity.md](./plans/matrix-identity.md) — one Matrix account per person across brains, with encryption on and no key to manage: the hosting brain holds the keys and approves new devices.
 - [cross-brain-sign-in.md](./plans/cross-brain-sign-in.md) — one sign-in across brains: a person signs in to Studio, the drive and Claude on any brain through their account on a brain they chose, with no passkey per brain.
@@ -128,7 +129,7 @@ Site and theme packages already publish independently with standard peer metadat
 
 Plans:
 
-- [public-authoring-api-0.2.md](./plans/public-authoring-api-0.2.md) — the stable release: a new final alpha after the stored-format freeze, its evidence, release authorization, stable publication, and baseline freezing.
+- [public-authoring-api-0.2.md](./plans/public-authoring-api-0.2.md) — the stable release: deployment certification, the soak, release authorization, stable publication and baseline freezing.
 - [npm-package-boundaries.md](./plans/npm-package-boundaries.md) — narrow official package dependencies and prove an official package through public-only imports.
 - [atproto-integration.md](./plans/atproto-integration.md) — finish the safe known-peer discovery tail before any Jetstream canary; later ingestion/feed work remains demand-gated.
 - [trustflow-federation-integration.md](./plans/trustflow-federation-integration.md) — proposed asset-catalogue federation, gated on a real external catalogue endpoint.

@@ -4,6 +4,16 @@ export interface EnvSchemaEntry {
   sensitive: boolean;
 }
 
+export function prepareDeployHost(options: {
+  rootDir: string;
+  directory: string;
+  identityFile: string;
+  instanceName: string;
+  project: string;
+  token: string;
+  fetchImpl?: (url: string, init: RequestInit) => Promise<Response>;
+}): Promise<{ serverId: number; serverIp: string; configPath: string }>;
+
 export function readJsonResponse(
   response: Response,
   label: string,
