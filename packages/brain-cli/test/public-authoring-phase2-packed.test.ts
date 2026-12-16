@@ -187,8 +187,8 @@ describe("public authoring Phase 2 packed entity contract", () => {
           entityType: "bookmark",
           title: "Deep Focus",
           source: {
-            kind: "text",
-            content: bookmarkMarkdown({
+            kind: "document",
+            document: bookmarkMarkdown({
               title: "Deep Focus",
               url: "https://example.com/deep-focus",
               body: "Hermetic quokka reading notes",
@@ -203,8 +203,8 @@ describe("public authoring Phase 2 packed entity contract", () => {
         entityType: "bookmark",
         title: "Deep Focus",
         source: {
-          kind: "text",
-          content: bookmarkMarkdown({
+          kind: "document",
+          document: bookmarkMarkdown({
             title: "Deep Focus copy",
             url: "https://example.com/deep-focus-copy",
             body: "A deliberate duplicate title",
@@ -231,8 +231,8 @@ describe("public authoring Phase 2 packed entity contract", () => {
           entityType: "bookmark",
           title: "Private Reading",
           source: {
-            kind: "text",
-            content: bookmarkMarkdown({
+            kind: "document",
+            document: bookmarkMarkdown({
               title: "Private Reading",
               url: "https://example.com/private",
               body: "Restricted reading notes",
