@@ -33,6 +33,7 @@ const LIST_LIMIT = 100;
  */
 export class ActionItemInboxSource implements InboxSource {
   readonly sourceId: string = "action-items";
+  readonly watchedEntityType: string = ACTION_ITEM_ENTITY_TYPE;
   readonly displayName: string = "Action items";
   private readonly context: Pick<BoardContext, "entityService">;
 

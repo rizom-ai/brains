@@ -824,7 +824,8 @@
       "cache-control": "public, max-age=3600",
       "content-length": "10",
       "content-type": "image/webp",
-      "date": "<date>"
+      "date": "<date>",
+      "x-content-type-options": "nosniff"
     },
     "body": "sha256:41ba365b918842ef0b5eac14288ed693d97774538feaa7721c10311f065b98fc"
   },
@@ -933,7 +934,8 @@
       "cache-control": "public, max-age=3600",
       "content-length": "10",
       "content-type": "image/webp",
-      "date": "<date>"
+      "date": "<date>",
+      "x-content-type-options": "nosniff"
     },
     "body": "sha256:41ba365b918842ef0b5eac14288ed693d97774538feaa7721c10311f065b98fc"
   },

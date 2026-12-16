@@ -29,6 +29,7 @@ import type {
 } from "./session-store";
 import type { AuthUser } from "./runtime-schema";
 import type { AuthUserStore } from "./user-store";
+import { nowSeconds } from "@brains/utils/date";
 
 export interface AuthAccountContext {
   userId: string;
@@ -77,7 +78,7 @@ export class AuthAccountService {
       await Promise.all([
         this.identities.listIdentities(user.id),
         this.credentials.listPasskeys(user.id),
-        this.sessions.listActiveSessionsForSubject(user.id),
+        this.sessions.listAccountSessionsForSubject(user.id),
         this.anchorProfileEntityId(user.personId),
         this.appPasswords.list(user.id),
       ]);
@@ -231,7 +232,7 @@ export class AuthAccountService {
     sessionId: string,
   ): Promise<AuthAccountSnapshot> {
     await this.requireActiveUser(context.userId);
-    const sessions = await this.sessions.listActiveSessionsForSubject(
+    const sessions = await this.sessions.listAccountSessionsForSubject(
       context.userId,
     );
     const session = sessions.find(
@@ -242,7 +243,7 @@ export class AuthAccountService {
       throw new Error("Use revoke all sessions to sign out this session");
     }
     if (
-      !(await this.sessions.revokeActiveSessionForSubject(
+      !(await this.sessions.revokeAccountSessionForSubject(
         context.userId,
         session.id,
       ))
@@ -409,6 +410,7 @@ function sessionSummary(
     current: session.id === currentSessionId,
     createdAt: session.createdAt,
     expiresAt: session.expiresAt,
+    ...(session.expiresAt <= nowSeconds() ? { notificationsOnly: true } : {}),
     ...(session.device ? { device: session.device } : {}),
   };
 }

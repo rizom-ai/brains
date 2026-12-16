@@ -39,6 +39,10 @@ on:
       - "scripts/test-wiring*"
       - ".github/workflows/**"
 
+# Every job only reads the repository. A job that needs more declares it.
+permissions:
+  contents: read
+
 jobs:
   architecture:
     name: Dependency architecture

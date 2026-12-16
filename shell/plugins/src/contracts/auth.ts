@@ -38,6 +38,16 @@ import type {
 export interface AuthBackend {
   getIssuer(): string;
   resolveSession(request: Request): Promise<AuthPrincipal | undefined>;
+  /** A device can receive reminders but can never authorize a request. */
+  notificationDevice(
+    request: Request,
+    userId: string,
+    action: "status" | "enable" | "disable",
+  ): Promise<{ deviceId: string | null; cookie?: string } | undefined>;
+  resolveNotificationOwner(
+    userId: string,
+    deviceId: string,
+  ): Promise<AuthPrincipal | undefined>;
   createAuthLoginResponse(request: Request): Response;
   resolveBearerGrant(request: Request): Promise<AuthBearerGrant | undefined>;
   /**

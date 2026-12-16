@@ -52,6 +52,10 @@ on:
       - ".changeset/core--*.md"
       - "!.changeset/site--*.md"
 
+# Every job only reads the repository. A job that needs more declares it.
+permissions:
+  contents: read
+
 # Turbo Remote Cache: populated by Vercel-hosted cache server. TURBO_TOKEN
 # is a Vercel CLI token; TURBO_TEAM is the Vercel team slug. With both set,
 # turbo reads/writes cache entries shared with developer machines. Without,

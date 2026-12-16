@@ -122,6 +122,25 @@ describe("the paperstage page in a brain", () => {
     expect(paper).not.toContain("/fonts/");
   });
 
+  it("plays a draft, which names no embed and no action, as the template gives them: null", () => {
+    const page = renderToStaticMarkup(
+      PaperstageDetail({
+        title: "T",
+        model: parsePaperstage(BODY),
+        stage: null,
+        paper: null,
+        author: null,
+        action: null,
+        id: null,
+        entry: null,
+        embed: null,
+        links: null,
+      }),
+    );
+    expect(page).not.toContain("This paperstage could not be shown.");
+    expect(page).toContain("ps-actor");
+  });
+
   it("shows a notice instead of a broken page when its data does not fit", () => {
     expect(renderToStaticMarkup(PaperstageDetail({ title: "x" }))).toContain(
       "This paperstage could not be shown.",

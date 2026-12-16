@@ -5,6 +5,7 @@ export {
   type AskContentFrontmatter,
 } from "./ask-content";
 export { askContentFromRecord } from "./ask-content-markdown";
+export { studioApprovalRequested } from "./studio-approval";
 export {
   ASK_BOX_ATTRIBUTE,
   ASK_COVER_ATTRIBUTE,
@@ -345,6 +346,7 @@ export {
   PLUGIN_CHANNELS,
   PUBLISH_CHANNELS,
   SHELL_CHANNELS,
+  inboxChangedChannel,
   publishCompletedChannel,
   publishFailedChannel,
   type PublishCompletedPayload,
