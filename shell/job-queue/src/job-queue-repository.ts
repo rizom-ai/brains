@@ -127,6 +127,10 @@ const WRITE_RETRY_BUDGET_MS = 2_000;
 const WRITE_RETRY_BASE_DELAY_MS = 5;
 const WRITE_RETRY_MAX_DELAY_MS = 40;
 
+// One delete statement removes at most this many expired jobs, so the first
+// sweep of a long-lived database never holds the write lock for its backlog.
+const CLEANUP_CHUNK_SIZE = 500;
+
 // Match the service's existing default; negative SQLite LIMITs are unbounded.
 const runtimeUpdatePageLimitSchema: z.ZodNumber = z
   .number()
@@ -151,13 +155,14 @@ export class JobQueueRepository {
   private logger: Logger;
   private deduplicator = new JobDeduplicator();
   private writeRetryBudgetMs: number;
+  private cleanupChunkSize: number;
 
   constructor(
     db: LibSQLDatabase<Record<string, unknown>>,
     transactionClient: JobQueueWriteTransactionClient,
     databaseUrl: string,
     logger: Logger,
-    options?: { writeRetryBudgetMs?: number },
+    options?: { writeRetryBudgetMs?: number; cleanupChunkSize?: number },
   ) {
     this.db = db;
     this.transactionClient = transactionClient;
@@ -165,6 +170,7 @@ export class JobQueueRepository {
     this.logger = logger.child("JobQueueRepository");
     this.writeRetryBudgetMs =
       options?.writeRetryBudgetMs ?? WRITE_RETRY_BUDGET_MS;
+    this.cleanupChunkSize = options?.cleanupChunkSize ?? CLEANUP_CHUNK_SIZE;
   }
 
   public async insert(jobData: InsertJobQueue): Promise<void> {
@@ -1155,25 +1161,55 @@ export class JobQueueRepository {
     }));
   }
 
-  public async cleanup(olderThanMs: number): Promise<number> {
-    const cutoff = Date.now() - olderThanMs;
-
-    const result = await this.write("cleanup", async () =>
-      this.db
-        .delete(jobQueue)
-        .where(
-          and(
-            or(
-              eq(jobQueue.status, JOB_STATUS.COMPLETED),
-              eq(jobQueue.status, JOB_STATUS.FAILED),
-            ),
-            lte(jobQueue.completedAt, cutoff),
-            sql`NOT EXISTS (SELECT 1 FROM job_batch_members m JOIN job_batches b ON b.id = m.batchId WHERE m.jobId = ${jobQueue.id} AND b.terminalAt IS NULL)`,
-          ),
+  /**
+   * Delete the jobs that finished longer ago than their retention: completed
+   * ones after `completedOlderThanMs`, failed ones after `failedOlderThanMs`.
+   * Failed jobs of `keepFailedTypes` stay, whatever their age. A job of a
+   * batch still running stays too: the batch lists its operations from it.
+   * Deletes in chunks, each its own write; how many jobs were deleted.
+   */
+  public async cleanup(
+    completedOlderThanMs: number,
+    failedOlderThanMs: number = completedOlderThanMs,
+    keepFailedTypes: readonly string[] = [],
+  ): Promise<number> {
+    const now = Date.now();
+    const expired = and(
+      or(
+        and(
+          eq(jobQueue.status, JOB_STATUS.COMPLETED),
+          lte(jobQueue.completedAt, now - completedOlderThanMs),
         ),
+        and(
+          eq(jobQueue.status, JOB_STATUS.FAILED),
+          lte(jobQueue.completedAt, now - failedOlderThanMs),
+          keepFailedTypes.length === 0
+            ? undefined
+            : notInArray(jobQueue.type, [...keepFailedTypes]),
+        ),
+      ),
+      sql`NOT EXISTS (SELECT 1 FROM job_batch_members m JOIN job_batches b ON b.id = m.batchId WHERE m.jobId = ${jobQueue.id} AND b.terminalAt IS NULL)`,
     );
+    return this.deleteInChunks(expired, 0);
+  }
 
-    return result.rowsAffected;
+  private async deleteInChunks(
+    expired: SQL | undefined,
+    deleted: number,
+  ): Promise<number> {
+    const chunk = this.db
+      .select({ id: jobQueue.id })
+      .from(jobQueue)
+      .where(expired)
+      .limit(this.cleanupChunkSize);
+    const result = await this.write("cleanup", async () =>
+      this.db.delete(jobQueue).where(inArray(jobQueue.id, chunk)),
+    );
+    const total = deleted + result.rowsAffected;
+    if (result.rowsAffected < this.cleanupChunkSize) return total;
+    // Let a waiting enqueue or claim take the write lock between chunks.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return this.deleteInChunks(expired, total);
   }
 
   public async getActiveJobs(types?: string[]): Promise<JobInfo[]> {

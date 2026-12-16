@@ -111,6 +111,13 @@ export class HandlerRegistry {
     return [...this.declarations.keys()];
   }
 
+  /** The declared types whose failed jobs the retention sweep keeps. */
+  public getFailureRetainingTypes(): string[] {
+    return [...this.declarations]
+      .filter(([, { handler }]) => handler.retainFailures === true)
+      .map(([type]) => type);
+  }
+
   public getRegisteredTypes(): string[] {
     return [...this.handlers.keys()];
   }

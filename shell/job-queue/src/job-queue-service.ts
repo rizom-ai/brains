@@ -651,15 +651,24 @@ export class JobQueueService implements IJobQueueService {
   }
 
   /**
-   * Clean up old completed/failed jobs
+   * Delete completed jobs older than `olderThanMs` and failed jobs older than
+   * `failedOlderThanMs`, except failed jobs a handler reads as lasting state.
    */
-  public async cleanup(olderThanMs: number): Promise<number> {
-    const deletedCount = await this.repository.cleanup(olderThanMs);
+  public async cleanup(
+    olderThanMs: number,
+    failedOlderThanMs: number = olderThanMs,
+  ): Promise<number> {
+    const deletedCount = await this.repository.cleanup(
+      olderThanMs,
+      failedOlderThanMs,
+      this.handlerRegistry.getFailureRetainingTypes(),
+    );
 
     if (deletedCount > 0) {
       this.logger.info("Cleaned up old jobs", {
         deletedCount,
         olderThanMs,
+        failedOlderThanMs,
       });
     }
 

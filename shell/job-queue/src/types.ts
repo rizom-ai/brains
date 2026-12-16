@@ -181,6 +181,12 @@ export interface JobHandler<
   readonly slots?: number | undefined;
 
   /**
+   * Failed jobs of this type are read later as lasting state (which work
+   * failed for good), so the retention sweep never deletes them.
+   */
+  readonly retainFailures?: boolean | undefined;
+
+  /**
    * Process a job of this type
    * @param data - The job input data
    * @param jobId - Unique identifier for this job
@@ -424,9 +430,12 @@ export interface IJobQueueService {
   ): Promise<JobRuntimeUpdate[]>;
 
   /**
-   * Clean up old completed jobs
+   * Delete completed jobs that finished more than `olderThanMs` ago and
+   * failed jobs that finished more than `failedOlderThanMs` ago (the same,
+   * when omitted). Failed jobs of a type whose handler sets `retainFailures`
+   * are kept.
    */
-  cleanup(olderThanMs: number): Promise<number>;
+  cleanup(olderThanMs: number, failedOlderThanMs?: number): Promise<number>;
 
   /**
    * Get active jobs (pending or processing)
