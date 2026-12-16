@@ -113,6 +113,14 @@ Only `active` permits deployment. `pending`, `revoked` and `retired` block it. U
 
 4. Run Deploy from current `main`. The checkout's record must still match `origin/main` at every new SSH connection. If trust changed or the lookup failed, investigate and start a fresh job; do not disable checking. Verify the actual target, backup, readiness, access and configured integrations. A new empty server has no prior snapshot. For a rollback, deploy the earlier application version using current trust, not an old workflow.
 
+### Keep an enrollment private in a public repository
+
+Instead of publishing the record above, store a compact JSON envelope `{"nonce":"<64 lowercase hex digits>","binding":<record>}` as the `DEPLOY_HOST_ENROLLMENT` Actions secret. Use 32 cryptographically random bytes for the nonce so that a reader cannot guess the server ID from the digest. Commit only `{"sha256":"<64 lowercase hex digits>"}` at the same enrollment path. Compute SHA-256 over the exact UTF-8 secret bytes, without a trailing newline. Pass `DEPLOY_HOST_ENROLLMENT: ${{ secrets.DEPLOY_HOST_ENROLLMENT }}` **only** to the verifier step in each deployment and maintenance workflow. Never put the envelope in logs or build inputs.
+
+A missing or mismatched secret stops verification. The current main branch commitment is checked again at each new connection. Preserve the independent fingerprint file. To revoke, remove the commitment on main and stop active jobs; removing only the secret does not revoke a running job. A reviewed change to the binding needs a fresh envelope and commitment. Repository writers who can change privileged workflows are still trusted.
+
+The standard deployment verifies the Kamal files and refreshes the origin firewall with `--refresh-firewall`. Operators managing the firewall separately can use `--check-kamal` to require the same transport checks without changing network rules.
+
 ## Instance repo structure
 
 ```text

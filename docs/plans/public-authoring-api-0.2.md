@@ -4,7 +4,7 @@ Last updated: 2026-12-16
 
 ## Status
 
-**Active — gate 4: certify deployment.** Brain `0.2.0-alpha.1049` (`88f3b0aad2`) and Site `0.2.0-alpha.261` (`4a1fecae83`) are nominated. Gates 1–3 passed for this pair. Deployment, a three-day soak and explicit stable authorization remain outstanding.
+**Active — gate 4: certify deployment.** Brain `0.2.0-alpha.1055` (`bf9e071181`) and Site `0.2.0-alpha.261` (`4a1fecae83`) are nominated. Gates 1–3 passed for this pair. Deployment, a three-day soak and explicit stable authorization remain outstanding.
 
 The alpha authoring foundation, external fixtures, declaration checks, packed harnesses, exact-registry harness, and site-first stable release orchestration are implemented. The declarative boundary landed on `main` in #867–#943: every package is a declarative definition importing only the SDK, and dependency-cruiser enforces the boundary.
 

@@ -224,7 +224,7 @@ describe("Write and Stage on a phone", () => {
     expect(rows).toEqual([
       ["Cut paper", ["paper", "night", "dusk", "theatre"]],
       ["Print", ["riso", "grocer"]],
-      ["One ink", ["noir", "cyanotype"]],
+      ["One ink", ["noir", "blueprint"]],
       ["Flat", ["flat", "site"]],
     ]);
     expect(menu).toMatch(

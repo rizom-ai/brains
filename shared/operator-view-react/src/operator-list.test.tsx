@@ -9,6 +9,28 @@ import {
   OperatorBadge,
 } from "./operator-list";
 import { OperatorRecordCopy, OperatorTextLink } from "./operator-record";
+test("record links use the readable accent when a tap leaves hover active", async () => {
+  const window = new Window({ width: 390 });
+  try {
+    const doc = window.document;
+    // Happy DOM has no pointer. Apply the compiled hover rules to the two links.
+    doc.head.innerHTML = `<style>:root{--console-accent-text:rgb(164,54,30);--console-accent-dim:rgb(193,97,76)}${operatorViewStylexCSS.replaceAll(":hover", "[data-hover]")}</style>`;
+    for (const emphasis of ["title", "quiet"] as const) {
+      doc.body.innerHTML = renderToStaticMarkup(
+        <OperatorTextLink emphasis={emphasis} href="/entry" external={false}>
+          Read
+        </OperatorTextLink>,
+      );
+      const link = doc.querySelector("a");
+      if (!link) throw new Error("Expected record link");
+      link.setAttribute("data-hover", "");
+      expect(window.getComputedStyle(link).color).toBe("rgb(164, 54, 30)");
+    }
+  } finally {
+    await window.happyDOM.abort();
+  }
+});
+
 for (const density of ["comfortable", "compact"] as const) {
   test(`compiled ${density} records keep badges bounded and historic failures quiet`, async () => {
     const window = new Window({ width: 1440 });

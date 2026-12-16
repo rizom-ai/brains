@@ -1,5 +1,23 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1057
+
+No changes in this release.
+
+## 0.2.0-alpha.1056
+
+### Patch Changes
+
+- [#1540](https://github.com/rizom-ai/brains/pull/1540) [`98f3cf5`](https://github.com/rizom-ai/brains/commit/98f3cf5a645f1440da6a8852fc8cf02472ca0a4a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Paperstage 0.18.0: the `blueprint` stage replaces `cyanotype`. A drafting sheet in blueprint blue with a faint grid: pictures are drawn as white lines with their shapes left solid blue, so a nearer layer hides what stands behind it, and words sit in white-ruled title blocks. A picture marked `lit` is picked out in the stage's accent, drawn in amber on a blueprint. A paperstage that still names `cyanotype` plays on paper.
+
+- [#1539](https://github.com/rizom-ai/brains/pull/1539) [`7987814`](https://github.com/rizom-ai/brains/commit/7987814bcf8b8e9be6c3e751135ca97c7513cdc8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Allow a public deployment repository to verify a private server enrollment against a reviewed digest, without publishing the provider identity. Keep the independent fingerprint and current-main connection checks.
+
+## 0.2.0-alpha.1055
+
+### Patch Changes
+
+- [`0037849`](https://github.com/rizom-ai/brains/commit/00378494c46a5f92b2f878a20e65a186cde43b50) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The agent now refuses unauthorized public write requests without searching for related records first. Public searches and explicitly available public actions remain available.
+
 ## 0.2.0-alpha.1054
 
 No changes in this release.
