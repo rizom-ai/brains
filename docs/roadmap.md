@@ -8,7 +8,7 @@ The [product strategy](./product-strategy.md) explains who Rizom Brain is for an
 
 `brains` is late in the `v0.2.0` alpha cycle. The canonical one-brain runtime, capability-bundle contract, React renderer, multi-user identity boundary, independent site/theme release lanes, native Studio Chat, the Studio overhaul, the closed public authoring boundary, durable binary assets for images and PDFs, and the frozen stored format have shipped. Changesets remains in prerelease mode.
 
-The [nominated candidate](./public-release/evidence/AUTHORING_0.2.md), Brain alpha 1049 with Site alpha 261, passed the registry, packed, live and evaluation checks for `v0.2.0`. Deployment certification on approved canaries and `yeehaa.io`, a three-day soak and explicit authorization remain before stable publication.
+The [nominated candidate](./public-release/evidence/AUTHORING_0.2.md), Brain alpha 1055 with Site alpha 261, passed the registry, packed, live and evaluation checks for `v0.2.0`. Deployment certification on approved canaries and `yeehaa.io`, a three-day soak and explicit authorization remain before stable publication.
 
 Public Ask ships: on an eligible HTTPS site, setting the Brain's spending budget can open guest chat. The site and preview share that budget. There is no separate switch in Studio. Operators can block guest chat in configuration.
 
