@@ -20,7 +20,7 @@ const result = await Bun.build({
   target: "bun",
   format: "esm",
   splitting: false,
-  sourcemap: "external",
+  sourcemap: "none",
   minify: false,
   jsx: productionReactJsx,
   // Site composition still needs the SDK's workspace-only validators when
