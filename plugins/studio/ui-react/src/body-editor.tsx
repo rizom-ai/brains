@@ -64,7 +64,8 @@ const studioMarkdownHighlightStyle = HighlightStyle.define([
   {
     tag: tags.heading1,
     fontFamily: "var(--console-display)",
-    fontSize: "1.75em",
+    fontSize: "var(--studio-h1-size, 1.75em)",
+    lineHeight: "var(--studio-h1-leading, inherit)",
     fontWeight: "600",
     color: "var(--console-text)",
   },
@@ -412,6 +413,49 @@ export const MARKDOWN_TOGGLE_LABEL: Record<BodyMode, string> = {
   markdown: "Show the writing",
 };
 
+/** One mode switch and count, either beside the wide tools or in the phone footer. */
+export function BodyTools(props: {
+  value: string;
+  noteHeader?: string | undefined;
+  mode: BodyMode;
+  onModeChange: (mode: BodyMode) => void;
+  docked?: boolean;
+}): ReactElement {
+  const { value, noteHeader, mode, onModeChange, docked } = props;
+  const counted =
+    noteHeader === undefined
+      ? value
+      : value.slice(noteHeader.length).replace(/^#[ \t]+/, "");
+  const words = counted.trim() ? counted.trim().split(/\s+/).length : 0;
+  return (
+    <>
+      <span {...stylex.props(docked ? s.dockCount : s.metadata)}>
+        {words.toLocaleString()} {words === 1 ? "word" : "words"}
+      </span>
+      <button
+        type="button"
+        {...stylex.props(s.markdownToggle, docked && s.dockToggle)}
+        aria-pressed={mode === "markdown"}
+        aria-label="Markdown"
+        aria-keyshortcuts="Control+/ Meta+/"
+        title={`${MARKDOWN_TOGGLE_LABEL[mode]} (Ctrl+/ or ⌘/)`}
+        data-markdown-toggle=""
+        onClick={() => onModeChange(mode === "write" ? "markdown" : "write")}
+      >
+        <span
+          style={{ display: "var(--studio-mode-icon, inline)" }}
+          aria-hidden="true"
+        >
+          M↓
+        </span>
+        <span style={{ display: "var(--studio-mode-name, none)" }}>
+          Markdown
+        </span>
+      </button>
+    </>
+  );
+}
+
 /**
  * Markdown body editor. It opens on the writing: CodeMirror draws the
  * Markdown as it reads (live preview), the bytes untouched. The plain
@@ -422,6 +466,8 @@ export function BodyEditor(props: {
   mode: BodyMode;
   onChange: (value: string) => void;
   onModeChange: (mode: BodyMode) => void;
+  /** Studio's phone footer already has the count and mode switch. */
+  docked?: boolean;
   /** The passage selected in the source, for Ask to be about. */
   onSelectionChange?:
     | ((selection: { from: number; to: number; text: string } | null) => void)
@@ -456,8 +502,6 @@ export function BodyEditor(props: {
   const prose = value.slice(header.length);
   const rawNote = props.noteHeader !== undefined;
   const crlf = rawNote && value.includes("\r\n");
-  const counted = rawNote ? prose.replace(/^#[ \t]+/, "") : prose;
-  const words = counted.trim() ? counted.trim().split(/\s+/).length : 0;
   // The formatting bars act on the editor, and redraw as its cursor moves.
   const [view, setView] = useState<EditorView | null>(null);
   const [, setActivity] = useState(0);
@@ -511,38 +555,32 @@ export function BodyEditor(props: {
         }
       }}
     >
-      <header {...stylex.props(s.toolbar)}>
+      <header
+        {...stylex.props(s.toolbar, props.docked && !imageStatus && s.docked)}
+      >
         {editable && (
-          <BodyFormatBar view={view} writing={view?.hasFocus ?? false} />
+          <BodyFormatBar
+            view={view}
+            writing={view?.hasFocus ?? false}
+            {...(props.docked && {
+              modeLabel: MARKDOWN_TOGGLE_LABEL[mode],
+              onToggleMode: () => onModeChange(next),
+            })}
+          />
         )}
         {imageStatus && (
           <span {...stylex.props(s.imageStatus)} role="status">
             {imageStatus}
           </span>
         )}
-        <span {...stylex.props(s.metadata)}>
-          {words.toLocaleString()} {words === 1 ? "word" : "words"}
-        </span>
-        <button
-          type="button"
-          {...stylex.props(s.markdownToggle)}
-          aria-pressed={mode === "markdown"}
-          aria-label="Markdown"
-          aria-keyshortcuts="Control+/ Meta+/"
-          title={`${MARKDOWN_TOGGLE_LABEL[mode]} (Ctrl+/ or ⌘/)`}
-          data-markdown-toggle=""
-          onClick={() => onModeChange(next)}
-        >
-          <span
-            style={{ display: "var(--studio-mode-icon, inline)" }}
-            aria-hidden="true"
-          >
-            M↓
-          </span>
-          <span style={{ display: "var(--studio-mode-name, none)" }}>
-            Markdown
-          </span>
-        </button>
+        {!props.docked && (
+          <BodyTools
+            value={value}
+            noteHeader={props.noteHeader}
+            mode={mode}
+            onModeChange={onModeChange}
+          />
+        )}
       </header>
       {editable && mode === "markdown" && header && (
         <p {...stylex.props(s.sourceHint)}>

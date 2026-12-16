@@ -8,7 +8,6 @@ export const refineStyles: Record<
   | "box"
   | "boxPicked"
   | "open"
-  | "updated"
   | "notice"
   | "picked"
   | "pickedItem"
@@ -22,7 +21,12 @@ export const refineStyles: Record<
   stylex.StyleXStyles
 > = stylex.create({
   // The row is a grid of the mark and the entry; each is its own control.
-  row: { cursor: "default" },
+  row: {
+    cursor: "default",
+    "@media (max-width: 640px)": {
+      gridTemplateColumns: "44px minmax(0, 1fr) auto",
+    },
+  },
   rowPicked: {
     backgroundColor:
       "color-mix(in srgb, var(--console-accent) 9%, transparent)",
@@ -36,6 +40,11 @@ export const refineStyles: Record<
     alignItems: "center",
     minWidth: 0,
     minHeight: 20,
+    "@media (max-width: 640px)": {
+      minHeight: 44,
+      alignSelf: "center",
+      justifyItems: "center",
+    },
     margin: 0,
     padding: 0,
     borderWidth: 0,
@@ -101,11 +110,7 @@ export const refineStyles: Record<
     lineHeight: "normal",
     cursor: "pointer",
   },
-  updated: {
-    gridColumn: { default: null, "@media (max-width: 640px)": "-2 / -1" },
-    gridRow: { default: null, "@media (max-width: 640px)": "2" },
-    justifySelf: { default: null, "@media (max-width: 640px)": "start" },
-  },
+
   notice: { margin: "14px 0 4px" },
   picked: {
     margin: "14px 0 0",

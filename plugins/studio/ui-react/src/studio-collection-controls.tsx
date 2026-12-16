@@ -15,6 +15,7 @@ import type { FieldDescriptor } from "./api";
 import { editorClassName } from "./studio-editor.styles";
 import { collectionControlStyles as styles } from "./studio-collection-controls.styles";
 import { libraryStyles as library } from "./studio-library.styles";
+import { StudioPhoneIcon } from "./studio-phone-icon";
 import { StudioSearchField } from "./studio-search-field";
 import type { HierarchyKind } from "./studio-hierarchy";
 import { optionLabel } from "./ui-utils";
@@ -24,6 +25,8 @@ import type { RowDensity } from "./use-density-preference";
 export function StudioCollectionBar(props: {
   label: string;
   searchLabel: string;
+  /** Flat phone listings group the count, density and paging below search. */
+  phoneListing?: { page: CollectionPage; placeholder: string };
   search: string;
   onSearch: (value: string) => void;
   filterLabel: string;
@@ -36,6 +39,17 @@ export function StudioCollectionBar(props: {
   trailing?: ReactNode;
 }): ReactElement {
   const filters = useRef<HTMLDetailsElement>(null);
+  const { phoneListing } = props;
+  const clear = props.filtered && (
+    <Button
+      type="button"
+      variant="ghost"
+      aria-label="Clear search and filters"
+      onClick={props.onClear}
+    >
+      Clear
+    </Button>
+  );
   useEffect(() => {
     // Dialogs listen on document capture; this inner disclosure owns Escape
     // first, but only when the event originated inside its open controls.
@@ -58,24 +72,42 @@ export function StudioCollectionBar(props: {
   }, []);
   return (
     <section
-      className={editorClassName("studio-collection-controls", styles.controls)}
+      className={editorClassName(
+        "studio-collection-controls",
+        styles.controls,
+        phoneListing && styles.phoneControls,
+      )}
       aria-label={props.label}
     >
-      <div className={editorClassName("", styles.row)}>
+      <div
+        className={editorClassName(
+          "",
+          styles.row,
+          phoneListing && styles.phoneRow,
+        )}
+      >
         <StudioSearchField
           label={props.searchLabel}
-          placeholder={props.searchLabel}
+          placeholder={phoneListing?.placeholder ?? props.searchLabel}
+          listing={Boolean(phoneListing)}
           value={props.search}
           wide
           onChange={props.onSearch}
         />
         <details
           ref={filters}
-          className={editorClassName("", styles.filters)}
+          className={editorClassName(
+            "",
+            styles.filters,
+            phoneListing && styles.phoneDetails,
+          )}
           onBlur={(event) => {
             if (
-              event.relatedTarget instanceof Node &&
-              !event.currentTarget.contains(event.relatedTarget)
+              event.relatedTarget instanceof Element &&
+              !event.currentTarget.contains(event.relatedTarget) &&
+              // Collapsing on pointer focus moves the next control between
+              // press and release, cancelling a tap on Clear or a result.
+              (!phoneListing || event.relatedTarget.matches(":focus-visible"))
             )
               event.currentTarget.open = false;
           }}
@@ -84,33 +116,56 @@ export function StudioCollectionBar(props: {
             className={editorClassName(
               "",
               styles.summary,
+              phoneListing && styles.phoneFilters,
               props.filterCount > 0 && styles.open,
             )}
           >
-            {props.filterLabel}
+            {phoneListing ? (
+              <>
+                <StudioPhoneIcon name="filters" size={19} />
+                Filters
+              </>
+            ) : (
+              props.filterLabel
+            )}
             {props.filterCount > 0 ? ` · ${props.filterCount}` : ""}
           </summary>
-          <div className={editorClassName("", styles.panel)}>
+          <div
+            className={editorClassName(
+              "",
+              phoneListing ? styles.phonePanel : styles.panel,
+            )}
+          >
             {props.children}
           </div>
         </details>
-        {props.trailing}
-        {props.filtered && (
+        {phoneListing ? (
+          <StudioCollectionPager
+            {...phoneListing.page}
+            phone={{
+              filtered: props.filtered,
+              tools: (
+                <>
+                  {clear}
+                  {props.trailing}
+                </>
+              ),
+            }}
+          />
+        ) : (
           <>
-            {props.matchingCount !== undefined && (
-              <span className={editorClassName("", styles.state)}>
-                {props.matchingCount}{" "}
-                {props.matchingCount === 1 ? "match" : "matches"}
-              </span>
+            {props.trailing}
+            {props.filtered && (
+              <>
+                {props.matchingCount !== undefined && (
+                  <span className={editorClassName("", styles.state)}>
+                    {props.matchingCount}{" "}
+                    {props.matchingCount === 1 ? "match" : "matches"}
+                  </span>
+                )}
+                {clear}
+              </>
             )}
-            <Button
-              type="button"
-              variant="ghost"
-              aria-label="Clear search and filters"
-              onClick={props.onClear}
-            >
-              Clear
-            </Button>
           </>
         )}
       </div>
@@ -119,7 +174,7 @@ export function StudioCollectionBar(props: {
 }
 
 /** Unknown totals stay unknown (Chat only provides one page at a time). */
-export function StudioCollectionPager(props: {
+interface CollectionPage {
   label: string;
   offset: number;
   count: number;
@@ -128,52 +183,100 @@ export function StudioCollectionPager(props: {
   hasNext: boolean;
   onPrevious: () => void;
   onNext: () => void;
-}): ReactElement | null {
-  // One page needs no paging: the heading or filter bar already counts it.
-  if (props.offset === 0 && !props.hasNext && !props.loading) return null;
+}
+
+export function StudioCollectionPager(
+  props: CollectionPage & {
+    phone?: { filtered: boolean; tools: ReactNode };
+  },
+): ReactElement | null {
+  const { phone } = props;
+  // No navigation landmark on a single page. Keep the phone controls.
+  if (props.offset === 0 && !props.hasNext && !props.loading) {
+    if (!phone) return null;
+    const total = props.total ?? props.count;
+    return (
+      <div className={editorClassName("", styles.phonePage)}>
+        <span
+          aria-live="polite"
+          className={editorClassName("", styles.phoneRange)}
+        >
+          {total}{" "}
+          {phone.filtered
+            ? total === 1
+              ? "match"
+              : "matches"
+            : total === 1
+              ? "entry"
+              : "entries"}
+        </span>
+        {phone.tools}
+      </div>
+    );
+  }
   const range =
     props.count > 0
       ? `${props.offset + 1}–${props.offset + props.count}`
       : "No results on this page";
-  // The heading already counts the whole; on a phone the range stands alone.
+  // Library phones combine the range and total; Chat may not know the total.
   const ofTotal =
     props.count > 0 && props.total !== undefined ? ` of ${props.total}` : "";
   return (
     <nav
-      className={editorClassName("listing-pagination", library.pagination)}
+      className={editorClassName(
+        "listing-pagination",
+        phone ? styles.phonePage : library.pagination,
+      )}
       aria-label={props.label}
       aria-busy={props.loading}
     >
-      <span className={editorClassName("", library.range)} aria-live="polite">
+      <span
+        className={editorClassName(
+          "",
+          phone ? styles.phoneRange : library.range,
+        )}
+        aria-live="polite"
+      >
         {props.loading ? (
           "Loading…"
         ) : (
           <>
             {range}
             {ofTotal && (
-              <span className={editorClassName("", styles.wideOnly)}>
+              <span className={editorClassName("", !phone && styles.wideOnly)}>
                 {ofTotal}
               </span>
             )}
           </>
         )}
       </span>
-      <span className={editorClassName("", library.pager)}>
+      {phone?.tools}
+      <span
+        className={editorClassName(
+          "",
+          phone ? styles.phoneArrows : library.pager,
+        )}
+      >
         <Button
           type="button"
           variant="ghost"
+          {...(phone && {
+            "aria-label": "Previous",
+            xstyle: styles.phoneArrow,
+          })}
           disabled={props.loading || props.offset === 0}
           onClick={props.onPrevious}
         >
-          Previous
+          {phone ? <StudioPhoneIcon name="back" size={19} /> : "Previous"}
         </Button>
         <Button
           type="button"
           variant="ghost"
+          {...(phone && { "aria-label": "Next", xstyle: styles.phoneArrow })}
           disabled={props.loading || !props.hasNext}
           onClick={props.onNext}
         >
-          Next
+          {phone ? <StudioPhoneIcon name="next" size={19} /> : "Next"}
         </Button>
       </span>
     </nav>
@@ -187,6 +290,8 @@ export function StudioCollectionControls(props: {
   query: StudioCollectionQuery;
   fields: FieldDescriptor[];
   total: number;
+  phonePage?: CollectionPage;
+  collectionLabel?: string;
   onChange: (query: StudioCollectionQuery) => void;
   /** Offered only where rows have an excerpt or cover to leave out. */
   density?: RowDensity;
@@ -234,9 +339,9 @@ export function StudioCollectionControls(props: {
     Boolean(props.query.q) ||
     filterCount > 0 ||
     props.query.sort !== "updated-desc";
-  // Compact sits beside the search on a wide screen and in the filter
-  // panel on a phone, where beside the search it would take a row alone.
-  const compactToggle = (placement: "wide" | "phone"): ReactElement | null =>
+  const compactToggle = (
+    placement: "wide" | "phone" | "page",
+  ): ReactElement | null =>
     props.density && props.onDensityChange ? (
       <button
         type="button"
@@ -245,8 +350,10 @@ export function StudioCollectionControls(props: {
         className={editorClassName(
           "",
           styles.summary,
+          placement === "page" && styles.phoneCompact,
           props.density === "compact" && styles.open,
-          placement === "wide" ? styles.wideOnly : styles.phoneOnly,
+          placement === "wide" && styles.wideOnly,
+          placement === "phone" && styles.phoneOnly,
         )}
         onClick={() =>
           props.onDensityChange?.(
@@ -254,6 +361,7 @@ export function StudioCollectionControls(props: {
           )
         }
       >
+        {placement === "page" && <StudioPhoneIcon name="compact" size={17} />}
         Compact
       </button>
     ) : null;
@@ -265,7 +373,13 @@ export function StudioCollectionControls(props: {
         search={search}
         onSearch={setSearch}
         filterLabel="Filter and sort"
-        trailing={compactToggle("wide")}
+        {...(props.phonePage && {
+          phoneListing: {
+            page: props.phonePage,
+            placeholder: `Search ${props.collectionLabel?.toLocaleLowerCase() ?? "entries"}`,
+          },
+        })}
+        trailing={compactToggle(props.phonePage ? "page" : "wide")}
         filterCount={filterCount}
         filtered={filtered}
         matchingCount={props.total}
@@ -280,10 +394,13 @@ export function StudioCollectionControls(props: {
           );
         }}
       >
-        {compactToggle("phone")}
-        <label>
+        {!props.phonePage && compactToggle("phone")}
+        <label
+          className={editorClassName("", props.phonePage && styles.phoneLabel)}
+        >
           Visibility
           <NativeSelect
+            xstyle={props.phonePage && styles.phoneSelect}
             value={props.query.visibility}
             onChange={(event) => commit({ visibility: event.target.value })}
           >
@@ -294,9 +411,15 @@ export function StudioCollectionControls(props: {
           </NativeSelect>
         </label>
         {statuses.length > 0 && (
-          <label>
+          <label
+            className={editorClassName(
+              "",
+              props.phonePage && styles.phoneLabel,
+            )}
+          >
             Status
             <NativeSelect
+              xstyle={props.phonePage && styles.phoneSelect}
               value={props.query.status}
               onChange={(event) => commit({ status: event.target.value })}
             >
@@ -309,9 +432,12 @@ export function StudioCollectionControls(props: {
             </NativeSelect>
           </label>
         )}
-        <label>
+        <label
+          className={editorClassName("", props.phonePage && styles.phoneLabel)}
+        >
           Sort
           <NativeSelect
+            xstyle={props.phonePage && styles.phoneSelect}
             value={props.query.sort}
             onChange={(event) => commit({ sort: event.target.value })}
           >

@@ -16,11 +16,13 @@ export function StudioSearchField(props: {
   value: string;
   hook?: string;
   wide?: boolean;
+  listing?: boolean;
   onChange: (value: string) => void;
 }): ReactElement {
   const applied = stylex.props(
     search.field,
     props.wide === true && search.wide,
+    props.listing && search.listing,
   );
   return (
     <div
@@ -29,7 +31,7 @@ export function StudioSearchField(props: {
       data-studio-search=""
     >
       <svg
-        {...stylex.props(search.glyph)}
+        {...stylex.props(search.glyph, props.listing && search.listingGlyph)}
         viewBox="0 0 16 16"
         aria-hidden="true"
         focusable="false"
@@ -53,7 +55,11 @@ export function StudioSearchField(props: {
         />
       </svg>
       <Input
-        xstyle={[search.input, props.value.length > 0 && search.roomy]}
+        xstyle={[
+          search.input,
+          props.listing && search.listingInput,
+          props.value.length > 0 && search.roomy,
+        ]}
         type="search"
         aria-label={props.label}
         placeholder={props.placeholder}

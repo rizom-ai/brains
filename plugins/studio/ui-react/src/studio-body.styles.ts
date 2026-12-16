@@ -4,6 +4,9 @@ type BodyStyle =
   | "root"
   | "toolbar"
   | "metadata"
+  | "docked"
+  | "dockToggle"
+  | "dockCount"
   | "imageStatus"
   | "markdownToggle"
   | "panes"
@@ -35,6 +38,20 @@ export const bodyStyles: Record<BodyStyle, stylex.StyleXStyles> = stylex.create(
         minHeight: 44,
         padding: "var(--studio-tools-mobile-inset, 7px 16px)",
       },
+    },
+    // Fixed formatting tools still ride above the keyboard; no empty strip.
+    docked: { display: "contents" },
+    dockCount: {
+      marginInlineEnd: "auto",
+      color: "var(--console-text-dim)",
+      fontFamily: "var(--console-ui)",
+      fontSize: 14,
+    },
+    dockToggle: {
+      fontFamily: "var(--console-ui)",
+      fontSize: { default: 15, "@media (max-width: 380px)": 14 },
+      paddingInline: { default: 11, "@media (max-width: 380px)": 7 },
+      color: "var(--console-text)",
     },
     imageStatus: {
       minWidth: 0,

@@ -161,6 +161,8 @@ export function BodyFormatBar(props: {
   view: EditorView | null;
   /** Whether the writing has the focus: on a phone, when the bar shows. */
   writing: boolean;
+  modeLabel?: string;
+  onToggleMode?: () => void;
 }): ReactElement {
   const { view } = props;
   const bar = useRef<HTMLDivElement | null>(null);
@@ -288,6 +290,11 @@ export function BodyFormatBar(props: {
       </span>
       {/* On a phone: the / menu, and Done to put the keyboard away. */}
       <span {...stylex.props(f.phoneOnly)}>
+        {props.onToggleMode && props.modeLabel && (
+          <Tool label={props.modeLabel} onRun={props.onToggleMode}>
+            M↓
+          </Tool>
+        )}
         <Tool
           label="More blocks"
           onRun={() => {

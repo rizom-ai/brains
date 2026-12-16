@@ -17,6 +17,7 @@ import { StudioPageHead } from "./studio-page-head";
 import { StudioNewEntry } from "./studio-new-entry";
 import { StudioEntityImage } from "./studio-entity-image";
 import { useDensityPreference } from "./use-density-preference";
+import { usePhoneLayout } from "./use-phone-layout";
 import { STUDIO_THUMBNAIL_WIDTH } from "../../src/studio-thumbnail";
 import {
   entityGenerationState,
@@ -107,9 +108,27 @@ export function StudioLibraryPane(
     collectionLabel,
   );
   const target = activeType?.refinesInto;
+  const phone = usePhoneLayout();
+  // Keep paging below folders when the collection has two separate lists.
+  const phonePage = phone && !entitySchema.isSingleton && !props.folders.length;
+  const page = {
+    label: `${activeType?.label ?? "Entity"} pagination`,
+    offset: entityOffset,
+    count: Math.max(0, pageEnd - entityOffset),
+    total: entityTotal,
+    loading: entityListLoading,
+    hasNext: entityOffset + entityLimit < entityTotal,
+    onPrevious: (): void =>
+      changeEntityPage(Math.max(0, entityOffset - entityLimit)),
+    onNext: (): void => changeEntityPage(entityOffset + entityLimit),
+  };
+  const head =
+    phonePage && !collectionFiltered && !props.collectionQuery.prefix
+      ? { ...listingHead, metadata: listingHead.metadata?.slice(1) }
+      : listingHead;
   return (
     <main
-      className={editorClass("", library.listing, headStyles.inset)}
+      className={editorClass("", headStyles.inset, library.listing)}
       data-studio-library=""
       aria-busy={entityListLoading}
       onKeyDown={(event) => {
@@ -135,7 +154,7 @@ export function StudioLibraryPane(
                 ...listingHead,
                 metadata: [pickedLine(refine.picked.length, entityTotal)],
               }
-            : listingHead
+            : head
         }
         action={
           picking ? (
@@ -197,6 +216,7 @@ export function StudioLibraryPane(
           query={props.collectionQuery}
           fields={entitySchema.fields}
           total={entityTotal}
+          {...(phonePage && { phonePage: page, collectionLabel })}
           onChange={props.onCollectionQueryChange}
           {...(compactable && { density, onDensityChange: setDensity })}
         />
@@ -216,19 +236,8 @@ export function StudioLibraryPane(
           <span>{entityTotal}</span>
         </div>
       )}
-      {!entitySchema.isSingleton && entityTotal > 0 && (
-        <StudioCollectionPager
-          label={`${activeType?.label ?? "Entity"} pagination`}
-          offset={entityOffset}
-          count={Math.max(0, pageEnd - entityOffset)}
-          total={entityTotal}
-          loading={entityListLoading}
-          hasNext={entityOffset + entityLimit < entityTotal}
-          onPrevious={() =>
-            changeEntityPage(Math.max(0, entityOffset - entityLimit))
-          }
-          onNext={() => changeEntityPage(entityOffset + entityLimit)}
-        />
+      {!phonePage && !entitySchema.isSingleton && entityTotal > 0 && (
+        <StudioCollectionPager {...page} />
       )}
       {entityListLoading && (
         <StudioStatus className={editorClass("", library.empty)}>
@@ -245,6 +254,7 @@ export function StudioLibraryPane(
             refine={refine}
             picking={picking}
             compact={compact}
+            phone={phone}
             covers={covers}
           />
         ))}
@@ -316,8 +326,9 @@ function LibraryRow(props: {
   compact: boolean;
   /** Whether rows on this page give a column to covers. */
   covers: boolean;
+  phone: boolean;
 }): ReactElement {
-  const { entity, view, refine } = props;
+  const { entity, view, refine, phone } = props;
   const { systemDesign, entitySchema } = view.model;
   const query = view.collectionQuery;
   const title = entityTitle(entity, entity.path?.at(-1));
@@ -330,7 +341,7 @@ function LibraryRow(props: {
   const covered = props.covers;
   const coverImage = entityRowCover(entity, entitySchema.fields);
   // The title names the entry, so its thumbnail is decorative.
-  const coverCell = covered && (
+  const coverCell = covered && (!phone || coverImage) && (
     <span
       data-studio-row-cover=""
       aria-hidden="true"
@@ -360,6 +371,28 @@ function LibraryRow(props: {
     event.preventDefault();
     open();
   };
+  const time = (
+    <time
+      className={editorClass("", phone ? library.phoneTime : library.updated)}
+      dateTime={rowDate.iso}
+      title={rowDate.iso}
+    >
+      {rowDateText(rowDate)}
+    </time>
+  );
+  const publication = status && (
+    <span
+      className={editorClass(
+        "studio-publication-state",
+        editorStyles.publication,
+        props.compact && library.inlineStatus,
+        phone && library.phoneStatus,
+        phone && status === "published" && library.published,
+      )}
+    >
+      {optionLabel(status)}
+    </span>
+  );
   const titleCell = (
     <span className={editorClass("", library.title)} title={entity.id}>
       {title}
@@ -371,20 +404,21 @@ function LibraryRow(props: {
           </span>
         )}
       {excerpt && (
-        <span data-studio-row-excerpt="" {...stylex.props(library.excerpt)}>
+        <span
+          data-studio-row-excerpt=""
+          {...stylex.props(library.excerpt, phone && library.phoneExcerpt)}
+        >
           {excerpt}
         </span>
       )}
-      {status && (
-        <span
-          className={editorClass(
-            "studio-publication-state",
-            editorStyles.publication,
-            props.compact && library.inlineStatus,
-          )}
-        >
-          {optionLabel(status)}
+      {phone ? (
+        <span {...stylex.props(library.byline)}>
+          {publication}
+          {status && <span aria-hidden="true">·</span>}
+          {time}
         </span>
+      ) : (
+        publication
       )}
       {generation && (
         <span
@@ -404,6 +438,13 @@ function LibraryRow(props: {
       )}
     </span>
   );
+  const entry = (
+    <>
+      {coverCell}
+      {titleCell}
+      {!phone && time}
+    </>
+  );
   if (refine.available && !systemDesign) {
     const picked = refine.picked.includes(entity.id);
     return (
@@ -414,8 +455,9 @@ function LibraryRow(props: {
           "",
           library.row,
           editorStyles.listingRow,
-          refineStyles.row,
           covered && library.covered,
+          phone && library.phoneEntry,
+          refineStyles.row,
           props.compact && library.compact,
           picked && refineStyles.rowPicked,
         )}
@@ -432,15 +474,7 @@ function LibraryRow(props: {
           {...stylex.props(refineStyles.open)}
           onClick={follow}
         >
-          {coverCell}
-          {titleCell}
-          <time
-            className={editorClass("", library.updated, refineStyles.updated)}
-            dateTime={rowDate.iso}
-            title={rowDate.iso}
-          >
-            {rowDateText(rowDate)}
-          </time>
+          {entry}
         </a>
       </div>
     );
@@ -454,21 +488,16 @@ function LibraryRow(props: {
         library.recordLink,
         editorStyles.listingRow,
         covered && library.covered,
+        phone && library.phoneEntry,
         props.compact && library.compact,
       )}
       data-studio-record=""
       onClick={follow}
     >
-      <span className={editorClass("", library.index)}>{props.index}</span>
-      {coverCell}
-      {titleCell}
-      <time
-        className={editorClass("", library.updated)}
-        dateTime={rowDate.iso}
-        title={rowDate.iso}
-      >
-        {rowDateText(rowDate)}
-      </time>
+      {!phone && (
+        <span className={editorClass("", library.index)}>{props.index}</span>
+      )}
+      {entry}
     </a>
   );
 }

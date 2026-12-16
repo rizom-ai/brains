@@ -7,6 +7,12 @@ export const libraryStyles: Record<
   | "row"
   | "index"
   | "title"
+  | "phoneEntry"
+  | "phoneTime"
+  | "phoneExcerpt"
+  | "byline"
+  | "phoneStatus"
+  | "published"
   | "excerpt"
   | "members"
   | "covered"
@@ -68,6 +74,7 @@ export const libraryStyles: Record<
     "@media (max-width: 640px)": {
       minWidth: 0,
       overflow: "visible",
+      paddingTop: 12,
       paddingBottom: "calc(28px + env(safe-area-inset-bottom))",
     },
   },
@@ -103,6 +110,22 @@ export const libraryStyles: Record<
       padding: "14px 2px",
     },
   },
+  phoneTime: { fontSize: 13 },
+  phoneExcerpt: {
+    WebkitLineClamp: { default: 2, "@media (max-height: 520px)": 1 },
+  },
+  phoneEntry: {
+    minWidth: 0,
+    "@media (max-width: 640px)": {
+      gridTemplateColumns: "minmax(0, 1fr) auto",
+      gap: 0,
+      alignItems: "center",
+      minHeight: 44,
+      padding: "11px 0 12px",
+      borderBottomColor: "var(--console-rule)",
+    },
+    "@media (max-height: 520px)": { padding: "7px 0" },
+  },
   index: {
     fontFamily: "var(--console-mono)",
     fontSize: 11,
@@ -120,30 +143,83 @@ export const libraryStyles: Record<
       default: "var(--console-text)",
       ":is([data-studio-record]:hover *)": "var(--console-accent-dim)",
     },
-    "@media (max-width: 640px)": { fontSize: 17, lineHeight: 1.2 },
+    "@media (max-width: 640px)": {
+      fontSize: 17,
+      lineHeight: 1.24,
+      fontWeight: 620,
+      letterSpacing: "-.014em",
+    },
   },
-  // A type with covers gives every row a thumbnail column, so titles align
-  // whether or not an entry has a cover.
-  // Shaped as the listing row's columns are, so it overrides them at
-  // every width.
+  byline: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    gap: "2px 7px",
+    marginTop: 5,
+    fontFamily: "var(--console-ui)",
+    fontSize: 13,
+    fontWeight: 430,
+    lineHeight: 1.2,
+    letterSpacing: 0,
+    color: "var(--console-text-dim)",
+  },
+  phoneStatus: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 0,
+    marginLeft: 0,
+    fontSize: 13,
+    color: "var(--console-text-dim)",
+  },
+  published: {
+    "::before": {
+      content: '""',
+      width: 6,
+      height: 6,
+      borderRadius: "50%",
+      backgroundColor: "var(--console-ok)",
+    },
+  },
+  // Wide listings reserve a leading slot. On phones a cover trails the
+  // title only when present, so rows without one use the full width.
   covered: {
     gridTemplateColumns: "36px 64px minmax(0, 1fr) auto",
     "@media (max-width: 640px)": {
-      gridTemplateColumns: "24px 48px minmax(0, 1fr)",
+      gridTemplateColumns: "minmax(0, 1fr) auto",
     },
   },
   cover: {
     display: "block",
     alignSelf: "start",
-    width: "100%",
+    width: {
+      default: "100%",
+      "@media (max-width: 640px)": 60,
+      "@media (max-width: 380px)": 48,
+    },
+    height: {
+      default: "auto",
+      "@media (max-width: 640px)": 48,
+      "@media (max-width: 380px)": 40,
+    },
+    marginInlineStart: {
+      default: 0,
+      "@media (max-width: 640px)": 14,
+      "@media (max-width: 380px)": 8,
+    },
     aspectRatio: "4 / 3",
     overflow: "hidden",
     borderRadius: 4,
+    "@media (max-width: 640px)": {
+      order: 1,
+      alignSelf: "center",
+      borderRadius: 7,
+    },
   },
   // One line per entry, for scanning a long list.
   compact: {
     padding: "8px 4px 7px",
-    "@media (max-width: 640px)": { minHeight: 0, padding: "10px 2px" },
+    "@media (max-width: 640px)": { minHeight: 44, padding: "7px 0" },
   },
   // A compact row states its status beside the title, not under it.
   inlineStatus: { display: "inline", marginTop: 0, marginLeft: 10 },
@@ -181,6 +257,12 @@ export const libraryStyles: Record<
     fontSize: 13.5,
     fontWeight: 400,
     lineHeight: 1.45,
+    "@media (max-width: 640px)": {
+      fontSize: 15,
+      lineHeight: 1.3,
+      marginTop: 3,
+      color: "var(--console-text-dim)",
+    },
     letterSpacing: 0,
     color: "var(--console-text-muted)",
   },
@@ -191,7 +273,6 @@ export const libraryStyles: Record<
     fontSize: 12.5,
     letterSpacing: 0,
     "@media (max-width: 640px)": {
-      // Under the title, in the last column, with or without a thumbnail.
       gridColumn: "-2 / -1",
       gridRow: "2",
       justifySelf: "start",

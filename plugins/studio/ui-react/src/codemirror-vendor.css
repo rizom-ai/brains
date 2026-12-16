@@ -32,7 +32,13 @@
 }
 @media (max-width: 640px) {
   [data-editor="codemirror6"] .cm-content {
-    padding: 22px 18px 88px;
+    padding: 13px 18px 88px;
+    --studio-h1-leading: 1.35;
+  }
+}
+@media (max-width: 380px) {
+  [data-editor="codemirror6"] .cm-content {
+    --studio-h1-size: 1.45em;
   }
 }
 /* Live preview: the writing drawn as it reads (body-live-preview.ts). */

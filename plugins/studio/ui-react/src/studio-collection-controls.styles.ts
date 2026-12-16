@@ -1,6 +1,18 @@
 import * as stylex from "@stylexjs/stylex";
 export const collectionControlStyles: Record<
   | "controls"
+  | "phoneControls"
+  | "phoneRow"
+  | "phonePanel"
+  | "phoneLabel"
+  | "phoneSelect"
+  | "phoneFilters"
+  | "phoneDetails"
+  | "phoneCompact"
+  | "phonePage"
+  | "phoneRange"
+  | "phoneArrows"
+  | "phoneArrow"
   | "row"
   | "filters"
   | "summary"
@@ -129,8 +141,106 @@ export const collectionControlStyles: Record<
     fontSize: 11,
     whiteSpace: "nowrap",
   },
-  // Beside the search on a wide screen; on a phone it would take a row of
-  // its own, so it moves into the filter panel.
+  // The paging row wraps under the query until both fit side by side.
+  phoneControls: {
+    paddingBlock: 0,
+    "@media (max-height: 520px)": { paddingBottom: 4 },
+  },
+  phoneRow: { gap: "0 8px" },
+  phoneFilters: {
+    fontSize: 15,
+    fontWeight: 560,
+    color: "var(--console-text)",
+    borderRadius: 11,
+    paddingInline: { default: 12, "@media (max-width: 380px)": 9 },
+    borderColor: "var(--console-rule)",
+    ":is(details[open] > *)": {
+      backgroundColor:
+        "color-mix(in srgb, var(--console-text) 9%, transparent)",
+    },
+  },
+  // The details content box participates in the wrapping row in Chromium.
+  phoneDetails: {
+    minWidth: 0,
+    "::details-content": {
+      flexBasis: "100%",
+      minWidth: 0,
+      order: { default: 0, "@media (max-height: 520px)": 1 },
+    },
+  },
+  phonePanel: {
+    display: "grid",
+    flexBasis: "100%",
+    minWidth: 0,
+    gap: { default: 10, "@media (max-width: 380px)": 4 },
+    gridTemplateColumns: {
+      default: "minmax(0, .93fr) minmax(0, 1.2fr)",
+      "@media (max-width: 380px)": "minmax(0, 1fr)",
+    },
+    marginBlockStart: { default: 8, "@media (max-height: 520px)": 2 },
+    "@media (max-height: 520px)": { order: 1 },
+  },
+  phoneLabel: {
+    minWidth: 0,
+    fontSize: 14,
+    fontWeight: 520,
+    lineHeight: 1.75,
+    color: "var(--console-text-dim)",
+    "@media (max-height: 520px)": {
+      display: "flex",
+      flexWrap: "wrap",
+      alignItems: "center",
+      columnGap: 8,
+    },
+  },
+  phoneSelect: {
+    minWidth: 0,
+    width: "100%",
+    minHeight: 44,
+    borderRadius: 9,
+    paddingInlineStart: 10,
+    "@media (max-height: 520px)": { flex: "1 1 155px" },
+  },
+  phoneCompact: {
+    borderWidth: 0,
+    backgroundColor: "transparent",
+    paddingInline: 6,
+    fontSize: 14,
+    fontWeight: 530,
+  },
+  phonePage: {
+    display: "flex",
+    alignItems: "center",
+    flexWrap: "wrap",
+    flex: "1 1 238px",
+    minWidth: 0,
+    minHeight: 48,
+    columnGap: 4,
+    color: "var(--console-text-dim)",
+    fontSize: 14,
+  },
+  phoneRange: {
+    marginInlineEnd: "auto",
+    overflowWrap: "anywhere",
+    fontWeight: 460,
+  },
+  phoneArrows: {
+    display: "inline-flex",
+    alignItems: "center",
+    marginInlineEnd: -8,
+    "::before": {
+      content: '""',
+      height: 16,
+      width: 1,
+      backgroundColor: "var(--console-rule)",
+    },
+  },
+  phoneArrow: {
+    minHeight: 44,
+    minWidth: 44,
+    padding: 0,
+    color: "var(--console-text)",
+  },
   wideOnly: { display: { default: null, "@media (max-width: 640px)": "none" } },
   phoneOnly: {
     display: { default: "none", "@media (max-width: 640px)": "inline-flex" },
