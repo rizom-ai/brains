@@ -1,5 +1,6 @@
 import { createTempDir } from "@brains/test-utils";
 import { expect, it } from "bun:test";
+import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -45,19 +46,20 @@ it("checks upgraded Kamal files and verifies SSH before publishing the IP or tou
     `#!/bin/sh
 set -eu
 [ "$1" = -F ] && [ -f "$2" ] && [ "$3" = root@203.0.113.1 ] && [ "$4" = true ] || exit 2
+[ -z "\${DEPLOY_HOST_ENROLLMENT:-}" ] || exit 3
 echo ssh >> events
 if [ "$VERIFY" != yes ]; then echo 'Host key verification failed. private-diagnostic' >&2; exit 255; fi
 `,
     { mode: 0o700 },
   );
-  const run = (verify: boolean): string => {
+  const run = (verify: boolean, privateRecord?: string): string => {
     const result = Bun.spawnSync(
       [
         process.execPath,
         "--preload",
         join(cwd, "provider.ts"),
         resolveDeployScriptPath("verify-host.ts"),
-        "--refresh-firewall",
+        privateRecord ? "--check-kamal" : "--refresh-firewall",
       ],
       {
         cwd,
@@ -71,10 +73,18 @@ if [ "$VERIFY" != yes ]; then echo 'Host key verification failed. private-diagno
           HCLOUD_TOKEN: "fixture",
           HCLOUD_PROJECT: "fixture",
           KAMAL_DEPLOY_FILE: config,
+          ...(privateRecord
+            ? { DEPLOY_HOST_ENROLLMENT: privateRecord, GITHUB_ACTIONS: "true" }
+            : {}),
         },
       },
     );
     expect(result.exitCode).toBe(verify ? 0 : 1);
+    if (privateRecord && verify) {
+      expect(result.stdout.toString()).toContain("::add-mask::203.0.113.1");
+      expect(result.stdout.toString()).toContain("::add-mask::7");
+      expect(result.stdout.toString()).not.toContain(privateRecord);
+    }
     return result.stderr.toString();
   };
   await writeFile(config, "service: example\n");
@@ -96,4 +106,19 @@ if [ "$VERIFY" != yes ]; then echo 'Host key verification failed. private-diagno
     "GET /v1/servers\nssh\nGET /client/v4/ips\nGET /v1/firewalls\nPOST /v1/firewalls\n",
   );
   expect(await readFile(output, "utf8")).toBe("server_ip=203.0.113.1\n");
+  const path = join(cwd, "deploy/hosts/example.json");
+  const binding: unknown = JSON.parse(await readFile(path, "utf8"));
+  const secret = JSON.stringify({ nonce: "ac".repeat(32), binding });
+  await writeFile(
+    path,
+    JSON.stringify({
+      sha256: createHash("sha256").update(secret).digest("hex"),
+    }),
+  );
+  await writeFile(events, "");
+  await writeFile(hook, "scp brain.yaml server:/opt/brain.yaml");
+  expect(run(false, secret)).toContain("Review the Kamal configuration");
+  await writeFile(hook, renderPreDeployHook());
+  run(true, secret);
+  expect(await readFile(events, "utf8")).toBe("GET /v1/servers\nssh\n");
 });

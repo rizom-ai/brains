@@ -50,8 +50,8 @@ describe("pictures in one ink", () => {
 
   it("makes each picture once per stage, then serves it again from memory", async () => {
     const { inked, reads } = setup();
-    await get(inked, "cyanotype/org-tree.webp");
-    await get(inked, "cyanotype/org-tree.webp");
+    await get(inked, "blueprint/org-tree.webp");
+    await get(inked, "blueprint/org-tree.webp");
     expect(reads).toEqual(["org-tree"]);
     await get(inked, "noir/org-tree.webp");
     expect(reads).toEqual(["org-tree", "org-tree"]);
