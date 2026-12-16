@@ -15,7 +15,9 @@ import {
 } from "react";
 import type { StudioPalette as StudioPaletteResult } from "../../src/palette-contract";
 import {
+  paletteScopes,
   paletteSections,
+  type PaletteScope,
   stepActive,
   type PaletteCommand,
   type PaletteType,
@@ -24,6 +26,30 @@ import { useStudioApi } from "./studio-api-context";
 import { errorMessage } from "./ui-utils";
 import { OPEN_STUDIO_PALETTE_EVENT } from "./palette-events";
 import { paletteStyles as s } from "./studio-palette.styles";
+import { usePhoneLayout } from "./use-phone-layout";
+import { usePickerBack } from "./studio-picker-back";
+import { StudioPhoneIcon } from "./studio-phone-icon";
+
+// The keyboard may pan the visual viewport without resizing the page. Anchor
+// the search field to its top, leaving the list independently scrollable.
+function fitSearchSheet(node: HTMLDivElement | null): (() => void) | undefined {
+  const viewport = window.visualViewport;
+  if (!node || !viewport) return;
+  const fit = (): void => {
+    if (viewport.scale !== 1) return;
+    node.style.setProperty("--dialog-top", `${viewport.offsetTop}px`);
+    node.style.setProperty("--dialog-height", `${viewport.height}px`);
+  };
+  fit();
+  viewport.addEventListener("resize", fit);
+  viewport.addEventListener("scroll", fit);
+  return () => {
+    viewport.removeEventListener("resize", fit);
+    viewport.removeEventListener("scroll", fit);
+    node.style.removeProperty("--dialog-top");
+    node.style.removeProperty("--dialog-height");
+  };
+}
 
 /** Wait this long after typing before asking Studio, as the old palette did. */
 const SEARCH_DELAY_MS = 150;
@@ -44,6 +70,13 @@ export function StudioPalette(props: {
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  // A phone on its side can be wider than the phone breakpoint, but its
+  // keyboard leaves much less space for matches than it does in portrait.
+  const phone = usePhoneLayout(true);
+  const field = useRef<HTMLInputElement>(null);
+  const [filter, setFilter] = useState<PaletteScope>("All");
+  const scope = phone ? filter : "All";
+  const [attempt, setAttempt] = useState(0);
   const [remote, setRemote] = useState<StudioPaletteResult | "failed" | null>(
     null,
   );
@@ -70,6 +103,7 @@ export function StudioPalette(props: {
       )
         return;
       event.preventDefault();
+      setFilter("All");
       resetSearch("");
       setOpen((current) => !current);
     };
@@ -99,7 +133,7 @@ export function StudioPalette(props: {
       current = false;
       window.clearTimeout(timer);
     };
-  }, [api, open, query]);
+  }, [api, open, query, attempt]);
 
   // Read each time it opens, so what was opened since is there.
   const recent = useMemo(() => (open ? readRecentEntries() : []), [open]);
@@ -107,13 +141,14 @@ export function StudioPalette(props: {
     () =>
       paletteSections({
         query,
+        scope,
         types: props.types,
         hasChat: props.hasChat,
         openEntry: props.openEntry,
         remote: remote === "failed" ? null : remote,
         recent,
       }),
-    [query, props.types, props.hasChat, props.openEntry, remote, recent],
+    [query, scope, props.types, props.hasChat, props.openEntry, remote, recent],
   );
   const items = sections.flatMap((section) => section.items);
   const searching = remote === null && !!query.trim();
@@ -133,8 +168,10 @@ export function StudioPalette(props: {
   };
   const close = (): void => {
     setOpen(false);
+    setFilter("All");
     resetSearch("");
   };
+  usePickerBack(open, close);
   const choose = (command: PaletteCommand): void => {
     if (command.kind !== "run") {
       close();
@@ -199,15 +236,21 @@ export function StudioPalette(props: {
       <DialogContent
         aria-describedby={undefined}
         data-studio-palette=""
-        {...stylex.props(s.content)}
+        ref={phone ? fitSearchSheet : undefined}
+        showCloseButton={!phone}
+        fullScreen={phone}
+        {...stylex.props(!phone && s.content)}
       >
         {/* The field says what this is; the title is for assistive tech. */}
         <VisuallyHidden.Root>
           <DialogTitle>Search or run a command</DialogTitle>
         </VisuallyHidden.Root>
-        <div {...stylex.props(s.field)}>
+        <div {...stylex.props(s.field, phone && s.touchField)}>
+          {phone && <StudioPhoneIcon name="search" size={20} />}
           <input
-            {...stylex.props(s.input)}
+            ref={field}
+            enterKeyHint="search"
+            {...stylex.props(s.input, phone && s.touchInput)}
             role="combobox"
             aria-expanded="true"
             aria-controls={listId}
@@ -215,13 +258,54 @@ export function StudioPalette(props: {
               items[activeIndex] ? `${listId}-${activeIndex}` : undefined
             }
             aria-label="Search or run a command"
-            placeholder="Search or do…"
+            placeholder={phone ? "Search Studio…" : "Search or do…"}
             value={query}
             autoFocus
             onChange={(event) => resetSearch(event.currentTarget.value)}
             onKeyDown={keydown}
           />
+          {phone && query && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              {...stylex.props(s.control)}
+              onClick={() => {
+                resetSearch("");
+                field.current?.focus();
+              }}
+            >
+              ×
+            </button>
+          )}
+          {phone && (
+            <button
+              type="button"
+              {...stylex.props(s.control, s.cancel)}
+              onClick={close}
+            >
+              Cancel
+            </button>
+          )}
         </div>
+        {phone && (
+          <div role="group" aria-label="Search in" {...stylex.props(s.scopes)}>
+            {paletteScopes.map((name) => (
+              <button
+                key={name}
+                type="button"
+                {...stylex.props(s.control, s.scope)}
+                aria-pressed={scope === name}
+                onClick={() => {
+                  select(null);
+                  setFilter(name);
+                  field.current?.focus();
+                }}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
         {(running ?? failure) && (
           <p {...stylex.props(s.empty)} role="status">
             {running ? "Running…" : failure}
@@ -234,7 +318,19 @@ export function StudioPalette(props: {
         )}
         {remote === "failed" && (
           <p role="status" {...stylex.props(s.empty)}>
-            Couldn’t search pages and entries. Try again.
+            Couldn’t search pages and entries.{" "}
+            <button
+              type="button"
+              {...stylex.props(s.control, s.cancel)}
+              onClick={() => {
+                select(null);
+                setRemote(null);
+                setAttempt((value) => value + 1);
+                field.current?.focus();
+              }}
+            >
+              Retry
+            </button>
           </p>
         )}
         <div
@@ -244,7 +340,13 @@ export function StudioPalette(props: {
           aria-busy={searching}
         >
           {items.length === 0 && remote !== null && remote !== "failed" ? (
-            <p {...stylex.props(s.empty)}>Nothing matches “{query.trim()}”.</p>
+            <p role="option" aria-disabled="true" {...stylex.props(s.empty)}>
+              {query.trim()
+                ? `Nothing matches “${query.trim()}”.`
+                : scope === "Entries"
+                  ? "Type to find an entry."
+                  : "No results."}
+            </p>
           ) : (
             sections.map((section) => (
               <div
@@ -271,14 +373,21 @@ export function StudioPalette(props: {
                       data-palette-item={item.id}
                       {...stylex.props(
                         s.item,
+                        phone && s.touchItem,
                         index === activeIndex && s.active,
                       )}
-                      onMouseMove={() => select(item.id)}
+                      onPointerMove={(event) => {
+                        if (event.pointerType === "mouse") select(item.id);
+                      }}
                       onClick={() => choose(item.command)}
                     >
-                      <span {...stylex.props(s.title)}>{item.title}</span>
+                      <span {...stylex.props(s.title, phone && s.touchTitle)}>
+                        {item.title}
+                      </span>
                       {item.sub && (
-                        <span {...stylex.props(s.sub)}>{item.sub}</span>
+                        <span {...stylex.props(s.sub, phone && s.touchSub)}>
+                          {item.sub}
+                        </span>
                       )}
                       {item.kbd && (
                         <kbd {...stylex.props(s.kbd)}>{item.kbd}</kbd>

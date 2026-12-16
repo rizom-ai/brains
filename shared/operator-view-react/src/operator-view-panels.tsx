@@ -194,7 +194,10 @@ function DetailBlock(
   }, [onDetailChange, requested, openTitle]);
   useEffect(() => (): void => onDetailChange?.(null), [onDetailChange]);
   const hostedBack = onDetailChange !== undefined;
-  const compact = block.master.type === "matrix" && components.compactMatrix;
+  const compact =
+    block.master.type === "matrix"
+      ? components.compactMatrix
+      : components.compactRows;
 
   const master =
     block.master.type === "list" ? (

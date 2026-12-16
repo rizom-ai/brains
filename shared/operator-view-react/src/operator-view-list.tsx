@@ -73,6 +73,7 @@ export function ListItems(props: {
         const badgesInCopy = item.badgePlacement === "copy";
         const links = item.links ?? [];
         const compactCard = card && components.compactMatrix === true;
+        const narrow = !card && components.compactRows === true;
         const splitLinks = card && !compactCard;
         const footLinks = splitLinks ? links.slice(0, 1) : links;
         const copyLinks = splitLinks ? links.slice(1) : [];
@@ -125,6 +126,7 @@ export function ListItems(props: {
             master={master && props.openId !== undefined}
             card={card}
             compactCard={compactCard}
+            narrow={narrow}
             stacked={
               card ||
               props.presentation === "activity" ||
@@ -193,6 +195,7 @@ export function ListItems(props: {
               }
               metadata={props.presentation === "attention" ? [] : metadata}
               presentation={props.presentation}
+              narrow={narrow}
               primary={index === 0}
               clamp={master}
               title={
@@ -200,6 +203,7 @@ export function ListItems(props: {
                   <OperatorLink
                     target={item.link}
                     emphasis="title"
+                    stretch={components.stretchRows ? true : undefined}
                     onOpenEntity={props.onOpenEntity}
                     onLaunch={props.onLaunch}
                   >
@@ -211,6 +215,7 @@ export function ListItems(props: {
               }
               description={
                 item.description &&
+                props.presentation !== "editorial" &&
                 (item.tone === "warn" || item.tone === "error") &&
                 item.description.length > 160 ? (
                   <div {...stylex.props(list.controls)}>

@@ -43,7 +43,7 @@ export const segmentedStyles: Record<
   },
   button: {
     minHeight: { default: 28, "@media (max-width: 640px)": 44 },
-    minWidth: 0,
+    minWidth: { default: 0, "@media (max-width: 640px)": 44 },
     maxWidth: "100%",
     padding: "0 13px",
     borderWidth: 0,

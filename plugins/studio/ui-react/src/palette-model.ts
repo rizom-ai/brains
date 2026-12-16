@@ -72,9 +72,13 @@ function titleRank(title: string, query: string): number {
   return text.includes(query) ? 2 : 3;
 }
 
+export const paletteScopes = ["All", "Entries", "Pages", "Actions"] as const;
+export type PaletteScope = (typeof paletteScopes)[number];
+
 /** Recent work and shortcuts at rest; when searching, lead with the best match. */
 export function paletteSections(input: {
   query: string;
+  scope?: PaletteScope;
   types: readonly PaletteType[];
   hasChat: boolean;
   /** The entry being edited, when Ask can be about it. */
@@ -91,6 +95,7 @@ export function paletteSections(input: {
   recent?: readonly PaletteRecent[] | undefined;
 }): PaletteSection[] {
   const query = input.query.trim();
+  const scope = input.scope ?? "All";
   // Before anything is typed, where the person was last comes first.
   const recent: PaletteItem[] = query
     ? []
@@ -159,7 +164,10 @@ export function paletteSections(input: {
           matches(item.title, query) ||
           (item.sub !== undefined && matches(item.sub, query)),
       )
-    : [...creates.slice(0, IDLE_ACTIONS - 1), climate];
+    : [
+        ...(scope === "Actions" ? creates : creates.slice(0, IDLE_ACTIONS - 1)),
+        climate,
+      ];
   const remote: PaletteSection[] = (input.remote?.groups ?? []).map(
     (group) => ({
       id: group.id,
@@ -194,7 +202,12 @@ export function paletteSections(input: {
       ? [{ id: "actions", label: "Actions", items: allActions }]
       : []),
     ...remote.filter((section) => section.id !== "actions"),
-  ].filter((section) => section.items.length > 0);
+  ].filter(({ id, items }) => {
+    if (!items.length) return false;
+    if (scope === "Entries") return id === "entries" || id === "recent";
+    if (scope === "Actions") return id === "actions" || id === "for-open";
+    return scope === "All" || id === "pages";
+  });
   if (!query) return sections;
 
   const needle = query.toLowerCase();
@@ -212,7 +225,7 @@ export function paletteSections(input: {
       Math.min(...a.items.map(rank)) - Math.min(...b.items.map(rank)) ||
       Number(destination(b)) - Number(destination(a)),
   );
-  if (input.hasChat) {
+  if (input.hasChat && scope === "All") {
     sections.push({
       id: "chat",
       label: "Chat",

@@ -692,7 +692,7 @@ header{display:flex;justify-content:space-between;padding:28px 64px;font:600 15p
                         id: "post:field-notes",
                         title: "Field notes from the rhizome",
                         sub: "Post",
-                        href: "/studio/entities/post/field-notes",
+                        href: "/studio/entities/posts/field-notes",
                       },
                     ],
                   },

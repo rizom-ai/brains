@@ -69,6 +69,42 @@ for (const density of ["comfortable", "compact"] as const) {
   });
 }
 
+test("a narrow editorial row fits an independent trailing action beside its summary", async () => {
+  const window = new Window({ width: 390 });
+  try {
+    const doc = window.document;
+    doc.head.innerHTML = `<style>${operatorViewStylexCSS}</style>`;
+    doc.body.innerHTML = renderToStaticMarkup(
+      <OperatorRecordRow
+        density="comfortable"
+        narrow
+        tone="warn"
+        trailing={<button>Resolve</button>}
+      >
+        <OperatorRecordCopy
+          density="comfortable"
+          narrow
+          presentation="editorial"
+          title="Report"
+          description="Needs review"
+          metadata={["High"]}
+        />
+      </OperatorRecordRow>,
+    );
+    const row = doc.querySelector("li"),
+      title = doc.querySelector("strong");
+    if (!row || !title) throw new Error("Missing editorial row");
+    expect(window.getComputedStyle(row).paddingTop).toBe("12px");
+    expect(window.getComputedStyle(title).fontSize).toBe("17px");
+    expect(row.getAttribute("data-tone")).toBe("warn");
+    expect(
+      row.querySelector("[data-record-trailing] button")?.textContent,
+    ).toBe("Resolve");
+  } finally {
+    await window.happyDOM.abort();
+  }
+});
+
 test("a selected row reads as the current choice, not as a warning", () => {
   // A tinted accent wash turns maroon on the dark climate; Studio marks the
   // current item with its card surface and an accent edge instead.

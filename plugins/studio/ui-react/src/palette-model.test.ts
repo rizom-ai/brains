@@ -51,6 +51,45 @@ const remote = {
 
 // ⌘K: what is open first, then what you can do, then where you can go.
 describe("the palette's sections", () => {
+  it("narrows the same matches without offering a shortcut outside its scope", () => {
+    const input = {
+      query: "post",
+      types,
+      hasChat: true,
+      openEntry: { typeLabel: "post" },
+      remote: {
+        groups: [
+          ...remote.groups,
+          {
+            id: "entries" as const,
+            label: "Entries",
+            items: [{ id: "post:a", title: "Post", href: "/a" }],
+          },
+        ],
+      },
+    };
+    expect(
+      paletteSections({ ...input, scope: "Entries" }).map((s) => s.id),
+    ).toEqual(["entries"]);
+    expect(
+      paletteSections({ ...input, scope: "Pages" }).map((s) => s.id),
+    ).toEqual(["pages"]);
+    expect(
+      paletteSections({ ...input, scope: "Actions" })
+        .flatMap((s) => s.items)
+        .map((item) => item.command.kind),
+    ).toContain("ask-entry");
+    expect(paletteSections({ ...input, scope: "All" }).at(-1)?.id).toBe("chat");
+    expect(
+      paletteSections({
+        ...input,
+        query: "",
+        remote: null,
+        scope: "Entries",
+        recent: [{ key: "post:b", title: "Recent", href: "/b" }],
+      }).map((s) => s.id),
+    ).toEqual(["recent"]);
+  });
   it("offers asking about the open entry first, then actions, then pages", () => {
     const sections = paletteSections({
       query: "",

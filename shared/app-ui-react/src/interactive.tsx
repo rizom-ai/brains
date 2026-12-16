@@ -69,6 +69,25 @@ const styles = stylex.create({
       width: "100%",
     },
   },
+  fullScreen: {
+    position: "fixed",
+    zIndex: 1001,
+    top: "var(--dialog-top, 0px)",
+    left: 0,
+    width: "100%",
+    height: "var(--dialog-height, 100dvh)",
+    display: "flex",
+    flexDirection: "column",
+    boxSizing: "border-box",
+    padding:
+      "env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)",
+    backgroundColor: "var(--console-card)",
+    color: "var(--console-text)",
+    fontFamily: "var(--console-ui)",
+    overflowWrap: "anywhere",
+    overflowY: "auto",
+    outline: "none",
+  },
   dialogTitle: {
     color: "var(--console-text)",
     fontFamily: "var(--console-display)",
@@ -168,7 +187,7 @@ const styles = stylex.create({
     fontFamily: "var(--console-ui)",
     fontSize: "13px",
     fontWeight: 600,
-    minHeight: "40px",
+    minHeight: { default: "40px", "@media (max-width: 640px)": "44px" },
     outline: "none",
     paddingInline: "12px",
     whiteSpace: "nowrap",
@@ -339,18 +358,25 @@ export function DialogOverlay({
 
 export function DialogContent({
   className,
+  fullScreen,
   children,
   showCloseButton = true,
   ...props
 }: ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean | undefined;
+  /** Fill the viewport instead of floating or docking to its bottom. */
+  fullScreen?: boolean | undefined;
 }): ReactElement {
   return (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
-        className={classes(stylex.props(styles.dialog).className, className)}
+        className={classes(
+          stylex.props(fullScreen ? styles.fullScreen : styles.dialog)
+            .className,
+          className,
+        )}
         {...props}
       >
         {children}

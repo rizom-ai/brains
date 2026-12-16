@@ -23,6 +23,7 @@ import { AccountDriveSection } from "./account-drive";
 import type { DriveConnect } from "./drive-connect";
 import { useAccountActions } from "./use-account-actions";
 import { useStudioApi } from "../studio-api-context";
+import { usePhoneLayout } from "../use-phone-layout";
 import { StudioPageHead, studioAccessRequirement } from "../studio-page-head";
 
 export interface AccountBootstrap {
@@ -50,7 +51,7 @@ interface AccountSectionEntry {
   /** The `section` query value that opens the page at it. */
   query: string;
   label: string;
-  /** The label on a phone, where every one shares a single row. */
+  /** The short label for the tablet's row of links. */
   short: string;
 }
 
@@ -143,6 +144,7 @@ function useSectionInView(
   const [inView, setInView] = useState(initial);
   const pinned = useRef(initial !== undefined);
   const key = ids.join(" ");
+  const phone = usePhoneLayout();
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined" || ids.length === 0) return;
     const visible = new Map<string, boolean>();
@@ -153,7 +155,7 @@ function useSectionInView(
         const first = ids.find((id) => visible.get(id) === true);
         if (first && !pinned.current) setInView(first);
       },
-      { rootMargin: "0px 0px -55% 0px" },
+      { rootMargin: phone ? "-104px 0px -24px 0px" : "0px 0px -55% 0px" },
     );
     for (const id of ids) {
       const section = document.getElementById(id);
@@ -169,7 +171,7 @@ function useSectionInView(
       for (const move of READER_MOVES) window.removeEventListener(move, unpin);
     };
     // The ids are read through their joined key.
-  }, [key]);
+  }, [key, phone]);
   const jumpedTo = (id: string): void => {
     pinned.current = true;
     setInView(id);
@@ -183,6 +185,26 @@ function SectionLinks(props: {
   onJump: (id: string) => void;
   phone?: boolean;
 }): ReactElement {
+  const phone = usePhoneLayout();
+  if (props.phone && phone)
+    return (
+      <label className={accountClass("", accountLayout.jump)}>
+        Section
+        <select
+          aria-label="Account section"
+          data-account-jump=""
+          className={accountClass("", accountLayout.picker)}
+          value={props.current}
+          onChange={(event) => props.onJump(event.currentTarget.value)}
+        >
+          {props.sections.map((section) => (
+            <option key={section.id} value={section.id}>
+              {section.label}
+            </option>
+          ))}
+        </select>
+      </label>
+    );
   return (
     <nav
       aria-label="Account sections"
@@ -283,6 +305,7 @@ export function AccountApp({
               title: "Your account",
               totals: [],
             }}
+            barTitle="Account"
             intro={INTRO}
           />
           {current ? (

@@ -428,6 +428,19 @@ export async function exerciseStudioAccount({
       throw new Error(`Account sections out of order: ${titles.join("/")}`);
     const index = document.querySelector<HTMLElement>("[data-account-index]");
     const pills = document.querySelector<HTMLElement>("[data-account-pills]");
+    if (innerWidth <= 640) {
+      const jump = document.querySelector<HTMLSelectElement>(
+        "[data-account-jump]",
+      );
+      if (
+        !jump?.parentElement ||
+        jump.options.length !== titles.length ||
+        jump.getBoundingClientRect().height < 44 ||
+        getComputedStyle(jump.parentElement).position !== "sticky"
+      )
+        throw new Error("Phone account section picker must stay in reach");
+      return;
+    }
     if (!index || !pills) throw new Error("Account index missing");
     const wide = innerWidth >= 1200;
     if ((getComputedStyle(index).display !== "none") !== wide)
@@ -463,6 +476,14 @@ export async function exerciseStudioAccount({
     await evaluatePageWith(
       page,
       (id) => {
+        const jump = document.querySelector<HTMLSelectElement>(
+          "[data-account-jump]",
+        );
+        if (jump) {
+          jump.value = id;
+          jump.dispatchEvent(new Event("change", { bubbles: true }));
+          return;
+        }
         const link = [
           ...document.querySelectorAll<HTMLAnchorElement>(
             "[data-account-index] a, [data-account-pills] a",
@@ -488,9 +509,14 @@ export async function exerciseStudioAccount({
           const box = heading?.getBoundingClientRect();
           // On a phone the top bar stays over the page; the heading clears it.
           const floor = innerWidth <= 640 && bar ? bar.bottom : 0;
-          const marked = document.querySelector(
-            `[aria-current="true"][href="#${id}"]`,
+          const jump = document.querySelector<HTMLSelectElement>(
+            "[data-account-jump]",
           );
+          const marked = jump
+            ? jump.value === id &&
+              box &&
+              box.top >= jump.getBoundingClientRect().bottom - 1
+            : document.querySelector(`[aria-current="true"][href="#${id}"]`);
           return Boolean(
             box && marked && box.top >= floor - 1 && box.top < innerHeight / 2,
           );

@@ -529,6 +529,9 @@ export const inboxWorkspace: StudioWorkspaceDefinition<
                 items: snapshot.entries.map((entry) => ({
                   id: inboxRowId(entry.source.sourceId, entry.item.id),
                   title: entry.item.title,
+                  ...(entry.item.urgency === "high"
+                    ? { tone: "warn" as const }
+                    : {}),
                   link: {
                     detail: {
                       itemId: inboxRowId(entry.source.sourceId, entry.item.id),

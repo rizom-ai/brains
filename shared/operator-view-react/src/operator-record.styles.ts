@@ -4,6 +4,10 @@ export const recordStyles: Record<
   | "title"
   | "compactTitle"
   | "editorial"
+  | "narrowCopy"
+  | "narrowTitle"
+  | "narrowDescription"
+  | "narrowMetadata"
   | "attention"
   | "primaryAttention"
   | "activity"
@@ -52,6 +56,20 @@ export const recordStyles: Record<
     fontWeight: 400,
     lineHeight: 1.35,
     letterSpacing: "-0.15px",
+  },
+  narrowCopy: { minWidth: "min(100%, 12rem)" },
+  narrowTitle: { fontSize: 17, fontWeight: 600, lineHeight: 1.25 },
+  narrowDescription: {
+    marginTop: 3,
+    fontSize: 14,
+    lineHeight: 1.4,
+    color: "var(--console-text-muted)",
+  },
+  narrowMetadata: {
+    marginTop: 4,
+    fontSize: 12,
+    fontFamily: "var(--console-ui)",
+    lineHeight: 1.4,
   },
   attention: {
     fontSize: 18,
@@ -136,6 +154,7 @@ export const recordStyles: Record<
     display: { default: null, "@media (max-width: 640px)": "inline-flex" },
     alignItems: { default: null, "@media (max-width: 640px)": "center" },
     minHeight: { default: null, "@media (max-width: 640px)": 44 },
+    minWidth: { default: null, "@media (max-width: 640px)": 44 },
   },
   quietLink: {
     color: {

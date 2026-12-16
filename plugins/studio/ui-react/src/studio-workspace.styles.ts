@@ -34,7 +34,7 @@ export const workspaceStyles: Record<
 });
 
 const compact = stylex.create({
-  board: {
+  workspace: {
     "@media (max-width: 640px)": {
       paddingTop: 0,
       "--operator-sections-padding-top": "10px",
@@ -42,6 +42,56 @@ const compact = stylex.create({
   },
 });
 
-export function workspaceClassName(name: string, compactBoard = false): string {
-  return `${name} ${stylex.props(workspaceStyles.surface, headStyles.inset, typographyStyles.operatorRoles, compactBoard && compact.board).className ?? ""}`;
+export const inboxStyles: Record<
+  "summary" | "counts" | "sources" | "warn" | "filter" | "priority",
+  stylex.StyleXStyles
+> = stylex.create({
+  summary: {
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    paddingBlock: 6,
+    fontFamily: "var(--console-ui)",
+    color: "var(--console-text)",
+  },
+  counts: {
+    display: "grid",
+    marginInlineEnd: "auto",
+    fontSize: 15,
+    lineHeight: 1.35,
+  },
+  sources: { fontSize: 12, color: "var(--console-text-muted)" },
+  warn: { color: "var(--console-warn)" },
+  filter: {
+    display: "grid",
+    placeItems: "center",
+    minHeight: 44,
+    minWidth: 44,
+    fontFamily: "inherit",
+    fontWeight: 600,
+    fontSize: 14,
+    padding: 0,
+    cursor: "pointer",
+    backgroundColor: "transparent",
+    borderWidth: 0,
+    color: "var(--console-accent-text)",
+    outlineOffset: 2,
+  },
+  priority: {
+    padding: "7px 10px",
+    borderRadius: 10,
+    boxShadow: "inset 0 0 0 1px var(--console-rule-strong)",
+    color: {
+      default: "var(--console-text)",
+      ":is([aria-pressed=true] span)": "var(--console-on-accent)",
+    },
+    backgroundColor: {
+      default: "transparent",
+      ":is([aria-pressed=true] span)": "var(--console-accent)",
+    },
+  },
+});
+
+export function workspaceClassName(name: string, dense = false): string {
+  return `${name} ${stylex.props(workspaceStyles.surface, headStyles.inset, typographyStyles.operatorRoles, dense && compact.workspace).className ?? ""}`;
 }

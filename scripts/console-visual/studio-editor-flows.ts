@@ -888,8 +888,34 @@ export async function exerciseStudioPalette({
     page,
     '[data-palette-item="entries:post:field-notes"][aria-selected="true"]',
   );
-  // Restore the idle state and wait for its server-provided destinations.
-  await fillLabel(page, field, "");
+  if (await evaluatePage(page, () => innerWidth <= 640)) {
+    const filters = '[data-studio-palette] [aria-label="Search in"] button';
+    await clickText(page, filters, "Entries");
+    await waitForPage(
+      "Entry scope keeps focus and shows only touch-sized matches",
+      () =>
+        evaluatePage(page, () => {
+          const results = [
+            ...document.querySelectorAll<HTMLElement>("[data-palette-item]"),
+          ];
+          return Boolean(
+            document.activeElement?.matches('[role="combobox"]') &&
+            results.length &&
+            results.every(
+              (item) =>
+                item.dataset["paletteItem"]?.startsWith("entries:") &&
+                item.getBoundingClientRect().height >= 44,
+            ),
+          );
+        }),
+    );
+    await clickText(page, filters, "All");
+    await clickSelector(
+      page,
+      '[data-studio-palette] button[aria-label="Clear search"]',
+    );
+  } else await fillLabel(page, field, "");
+  // The idle state must include server-provided destinations again.
   await waitForSelector(page, home);
 }
 
