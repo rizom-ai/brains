@@ -286,6 +286,30 @@ function pngBytes(): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
+/** A stored upload as the shared store keeps it, written without its policy. */
+async function seedStoredUpload(input: {
+  filename: string;
+  mediaType: string;
+  content: Uint8Array;
+}): Promise<string> {
+  const id = `upload-${crypto.randomUUID()}`;
+  const dir = join("/tmp/mock-shell-test-data", "upload", "uploads", id);
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, "content"), input.content);
+  await writeFile(
+    join(dir, "metadata.json"),
+    JSON.stringify({
+      id,
+      ref: { kind: "upload", id },
+      filename: input.filename,
+      mediaType: input.mediaType,
+      sizeBytes: input.content.byteLength,
+      createdAt: new Date().toISOString(),
+    }),
+  );
+  return id;
+}
+
 function pngDataUrl(bytes = pngBytes()): string {
   return `data:image/png;base64,${Buffer.from(bytes).toString("base64")}`;
 }
@@ -2901,7 +2925,9 @@ describe("WebChatPlugin", () => {
     );
 
     expect(response?.status).toBe(200);
-    expect(response?.headers.get("Content-Type")).toBe("text/markdown");
+    expect(response?.headers.get("Content-Type")).toBe(
+      "text/plain; charset=utf-8",
+    );
     expect(response?.headers.get("Content-Disposition")).toBe(
       "inline; filename=\"notes.md\"; filename*=UTF-8''notes.md",
     );
@@ -2945,6 +2971,96 @@ describe("WebChatPlugin", () => {
     );
     if (!response) throw new Error("Missing download response");
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(image);
+  });
+
+  it("stores a text upload under the type it was accepted as", async () => {
+    // Holds whether the runtime's form parser passes the part's declared type
+    // on or names one from the filename; the policy's own test covers both.
+    const plugin = trustedAuthPlugin();
+    await harness.installPlugin(plugin);
+    const route = getRoute(plugin, "/api/chat/uploads", "POST");
+    const form = new FormData();
+    form.set(
+      "file",
+      new File(["<script>alert(1)</script>"], "x.md", { type: "text/html" }),
+    );
+
+    const response = await route?.handler(
+      new Request("http://brain/api/chat/uploads", {
+        method: "POST",
+        body: form,
+      }),
+    );
+    const body = uploadResponseSchema.parse(await response?.json());
+
+    expect(response?.status).toBe(201);
+    expect(body.mediaType).toBe("text/markdown");
+  });
+
+  it("serves text and image uploads inline as types a browser does not run", async () => {
+    const plugin = adminPlugin();
+    await harness.installPlugin(plugin);
+    const downloadRoute = getRoute(plugin, "/api/chat/uploads", "GET");
+    const noteId = await seedStoredUpload({
+      filename: "notes.md",
+      mediaType: "text/markdown",
+      content: Buffer.from("# Notes"),
+    });
+    const imageId = await seedStoredUpload({
+      filename: "robot.png",
+      mediaType: "image/png",
+      content: pngBytes(),
+    });
+
+    const note = await downloadRoute?.handler(
+      new Request(`http://brain/api/chat/uploads?id=${noteId}`),
+    );
+    const image = await downloadRoute?.handler(
+      new Request(`http://brain/api/chat/uploads?id=${imageId}`),
+    );
+
+    expect(note?.status).toBe(200);
+    expect(note?.headers.get("Content-Type")).toBe("text/plain; charset=utf-8");
+    expect(note?.headers.get("Content-Disposition")).toStartWith("inline;");
+    expect(note?.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(image?.status).toBe(200);
+    expect(image?.headers.get("Content-Type")).toBe("image/png");
+    expect(image?.headers.get("Content-Disposition")).toStartWith("inline;");
+    expect(image?.headers.get("X-Content-Type-Options")).toBe("nosniff");
+  });
+
+  it("serves a stored upload of a type a browser would run as a download", async () => {
+    const plugin = adminPlugin();
+    await harness.installPlugin(plugin);
+    const downloadRoute = getRoute(plugin, "/api/chat/uploads", "GET");
+    const content = Buffer.from("<script>alert(1)</script>");
+    const ids = await Promise.all(
+      ["text/html", "image/svg+xml", "application/xhtml+xml"].map((mediaType) =>
+        seedStoredUpload({ filename: "x.md", mediaType, content }),
+      ),
+    );
+
+    const responses = await Promise.all(
+      ids.map(async (id) =>
+        downloadRoute?.handler(
+          new Request(`http://brain/api/chat/uploads?id=${id}`),
+        ),
+      ),
+    );
+
+    responses.forEach((response) => {
+      expect(response?.status).toBe(200);
+      expect(response?.headers.get("Content-Type")).toBe(
+        "application/octet-stream",
+      );
+      expect(response?.headers.get("Content-Disposition")).toBe(
+        "attachment; filename=\"x.md\"; filename*=UTF-8''x.md",
+      );
+      expect(response?.headers.get("X-Content-Type-Options")).toBe("nosniff");
+      expect(response?.headers.get("Content-Security-Policy")).toBe(
+        "sandbox; default-src 'none'",
+      );
+    });
   });
 
   it("rejects stored upload downloads from unauthenticated callers", async () => {

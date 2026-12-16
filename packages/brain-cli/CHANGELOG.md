@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1059
+
+### Patch Changes
+
+- [#1548](https://github.com/rizom-ai/brains/pull/1548) [`a10cc3e`](https://github.com/rizom-ai/brains/commit/a10cc3e93418eaf798c460403430ceea8f13c5cc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain start` no longer advises deleting the data directory after a database error. It keeps the error, says the data directory was left untouched, and gives safe next steps: check that it is writable and has free space, copy it before trying anything else, and report the error if it persists. When a missing model key or model stops the brain before its migrations, the closing line says no migration ran, not that migrations failed. A malformed `brain.yaml` is reported as a normal failure that names the file and the place of the error.
+
+- [#1546](https://github.com/rizom-ai/brains/pull/1546) [`f49de15`](https://github.com/rizom-ai/brains/commit/f49de153c8b1f9424b2da156939a114c9a97d18e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The job queue no longer grows without bound: finished jobs are deleted a week after they complete, and failed ones after thirty days (failed embedding jobs stay, because the index status reads them). A brain that was suspended or paused for longer than a job lease no longer runs the job it was in the middle of a second time and then restarts itself. After a rollback, or after a plugin is removed, the jobs only the newer version or the removed plugin could run no longer swallow new requests for the same work, and no longer make the pre-deploy backup refuse every later deploy as "not idle"; the backup names them and carries on.
+
 ## 0.2.0-alpha.1058
 
 ### Patch Changes
