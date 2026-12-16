@@ -432,9 +432,19 @@ export class GuestHttpHandlers {
       await usage.withdraw(usageId);
     if (reservation.kind === "denied") {
       await usage.deny(reservation.reason, visitor.id);
+      // A refusal that ends by itself says when, in the header and the body.
+      const retryAfterSeconds = reservation.retryAfterSeconds;
       return Response.json(
-        { error: reservation.reason },
-        { status: GUEST_DENIAL_STATUS[reservation.reason] },
+        {
+          error: reservation.reason,
+          ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
+        },
+        {
+          status: GUEST_DENIAL_STATUS[reservation.reason],
+          ...(retryAfterSeconds !== undefined
+            ? { headers: { "Retry-After": String(retryAfterSeconds) } }
+            : {}),
+        },
       );
     }
     if (reservation.kind === "duplicate")

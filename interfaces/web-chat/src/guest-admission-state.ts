@@ -173,4 +173,13 @@ export type GuestAdmissionDenial = z.output<typeof guestAdmissionDenialSchema>;
 export type GuestAdmissionResult =
   | { kind: "reserved"; lease: GuestExecutionLease }
   | { kind: "duplicate"; state: GuestAdmissionReceipt["state"] | "uncertain" }
-  | { kind: "denied"; reason: GuestAdmissionDenial };
+  | {
+      kind: "denied";
+      reason: GuestAdmissionDenial;
+      /**
+       * Whole seconds until the refusal must have ended by itself: a running
+       * answer's deadline, or a rolling window reopening. Absent where no
+       * such time is known.
+       */
+      retryAfterSeconds?: number;
+    };

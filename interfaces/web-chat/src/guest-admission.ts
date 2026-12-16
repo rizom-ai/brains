@@ -30,8 +30,40 @@ const microUsd = 1_000_000;
 /** How long past an answer's timeout the brain's budget holds its cap. */
 const holdGraceMs = minuteMs;
 
-function denied(reason: GuestAdmissionDenial): GuestAdmissionResult {
-  return { kind: "denied", reason };
+function denied(
+  reason: GuestAdmissionDenial,
+  /** When the refusal ends by itself, in epoch milliseconds, if known. */
+  until?: { at: number | undefined; now: number },
+): GuestAdmissionResult {
+  return {
+    kind: "denied",
+    reason,
+    // A time already past says nothing about when the refusal ends.
+    ...(until?.at !== undefined && until.at > until.now
+      ? { retryAfterSeconds: Math.ceil((until.at - until.now) / 1000) }
+      : {}),
+  };
+}
+
+/**
+ * When a rolling window holding `limit` or more requests has room again:
+ * once enough of its oldest have left it. Undefined while it has room.
+ */
+function windowReopensAt(
+  requests: GuestAdmissionReceipt[],
+  limit: number,
+  windowMs: number,
+): number | undefined {
+  const leaving = requests
+    .map((receipt) => receipt.createdAt + windowMs)
+    .sort((a, b) => a - b)[requests.length - limit];
+  return requests.length >= limit ? leaving : undefined;
+}
+
+/** The later of the times given, ignoring the unknown ones. */
+function latest(...times: (number | undefined)[]): number | undefined {
+  const known = times.filter((time): time is number => time !== undefined);
+  return known.length > 0 ? Math.max(...known) : undefined;
 }
 
 /** The UTC calendar month a budget covers, as `YYYY-MM`. */
@@ -280,28 +312,58 @@ export class GuestAdmission {
         return { result: denied("unavailable") };
       const receipts = Object.values(state.receipts);
       const active = receipts.filter((receipt) => receipt.state === "active");
-      if (active.some((receipt) => receipt.visitor === visitorKey))
-        return { result: denied("visitor-busy") };
+      // A running answer holds its place until its deadline at the latest.
+      const own = active.filter((receipt) => receipt.visitor === visitorKey);
+      if (own.length > 0)
+        return {
+          result: denied("visitor-busy", {
+            at: Math.max(...own.map((receipt) => receipt.deadline)),
+            now,
+          }),
+        };
       if (active.length >= this.policy.limits.globalConcurrency)
-        return { result: denied("deployment-busy") };
+        return {
+          result: denied("deployment-busy", {
+            at: Math.min(...active.map((receipt) => receipt.deadline)),
+            now,
+          }),
+        };
       const day = receipts.filter((receipt) => now - receipt.createdAt < dayMs);
       const minute = day.filter(
         (receipt) => now - receipt.createdAt < minuteMs,
       );
       const limits = this.policy.limits;
+      const ownDay = day.filter((receipt) => receipt.visitor === visitorKey);
+      const ownMinute = minute.filter(
+        (receipt) => receipt.visitor === visitorKey,
+      );
       if (
-        day.filter((receipt) => receipt.visitor === visitorKey).length >=
-          limits.requestsPerDay ||
-        minute.filter((receipt) => receipt.visitor === visitorKey).length >=
-          limits.requestsPerMinute
+        ownDay.length >= limits.requestsPerDay ||
+        ownMinute.length >= limits.requestsPerMinute
       ) {
-        return { result: denied("visitor-rate-limit") };
+        return {
+          result: denied("visitor-rate-limit", {
+            at: latest(
+              windowReopensAt(ownDay, limits.requestsPerDay, dayMs),
+              windowReopensAt(ownMinute, limits.requestsPerMinute, minuteMs),
+            ),
+            now,
+          }),
+        };
       }
       if (
         day.length >= limits.globalRequestsPerDay ||
         minute.length >= limits.globalRequestsPerMinute
       ) {
-        return { result: denied("deployment-rate-limit") };
+        return {
+          result: denied("deployment-rate-limit", {
+            at: latest(
+              windowReopensAt(day, limits.globalRequestsPerDay, dayMs),
+              windowReopensAt(minute, limits.globalRequestsPerMinute, minuteMs),
+            ),
+            now,
+          }),
+        };
       }
       if (
         receipts.filter((receipt) => receipt.conversation === conversationKey)
