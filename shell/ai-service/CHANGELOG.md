@@ -1,5 +1,21 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1055
+
+### Patch Changes
+
+- [`0037849`](https://github.com/rizom-ai/brains/commit/00378494c46a5f92b2f878a20e65a186cde43b50) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The agent now refuses unauthorized public write requests without searching for related records first. Public searches and explicitly available public actions remain available.
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1055
+  - @brains/document@0.2.0-alpha.1055
+  - @brains/utils@0.2.0-alpha.1055
+  - @brains/conversation-service@0.2.0-alpha.1055
+  - @brains/entity-service@0.2.0-alpha.1055
+  - @brains/identity-service@0.2.0-alpha.1055
+  - @brains/mcp-service@0.2.0-alpha.1055
+  - @brains/messaging-service@0.2.0-alpha.1055
+  - @brains/templates@0.2.0-alpha.1055
+
 ## 0.2.0-alpha.1054
 
 ### Patch Changes
