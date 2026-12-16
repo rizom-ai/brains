@@ -519,6 +519,7 @@ describe("studio editor shell", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(html).toContain('data-studio-base-path="/studio"');
     expect(html).not.toContain("sveltia");
+    expect(html).toContain('rel="manifest" href="/studio/app.webmanifest"');
   });
 
   it("serves native Studio Chat at the canonical /chat URL without redirecting", async () => {
@@ -565,6 +566,17 @@ describe("studio editor shell", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(html).toContain('rel="manifest" href="/studio/app.webmanifest"');
+    const manifest = await findRoute(plugin, "/studio/app.webmanifest").handler(
+      apiRequest("/studio/app.webmanifest"),
+    );
+    expect(await manifest.json()).toMatchObject({
+      shortcuts: [
+        { name: "Home", url: "/studio" },
+        { name: "Chat", url: "/chat" },
+      ],
+    });
     expect(html).toContain(
       `/studio/assets/${(await readAssetManifest()).entrypoints.script}`,
     );

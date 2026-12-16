@@ -35,6 +35,24 @@ describe("renderEditorShellHtml", () => {
     expect(html).toMatch(/<html [^>]*data-climate-follow-system[ >]/);
   });
 
+  it("links the install metadata under the configured mount before applying the climate", () => {
+    const html = renderEditorShellHtml({
+      ...SHELL_OPTIONS,
+      basePath: "/tools/write",
+    });
+    expect(html).toContain(
+      'rel="manifest" href="/tools/write/app.webmanifest"',
+    );
+    expect(html).toContain(
+      'rel="apple-touch-icon" href="/tools/write/icons/apple-touch-icon.png?v=',
+    );
+    expect(html).toContain('href="/tools/write/icons/favicon.svg?v=');
+    expect(html.match(/<meta name="theme-color"/g)).toHaveLength(2);
+    expect(html.indexOf('<meta name="theme-color"')).toBeLessThan(
+      html.indexOf("console.climate"),
+    );
+  });
+
   it("defines no local palette", () => {
     const html = renderEditorShellHtml(SHELL_OPTIONS);
 

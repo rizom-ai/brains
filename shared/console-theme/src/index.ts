@@ -11,6 +11,7 @@ import consoleThemeCSS from "./console.css" with { type: "text" };
  */
 export const CONSOLE_THEME_CSS: string = consoleThemeCSS;
 
+export { consoleAppHead } from "./app-head";
 export { CONSOLE_CLIMATE_SCRIPT } from "./climate-script";
 export { CONSOLE_FONTS_URL, usesConsoleWebFonts } from "./fonts";
 export { CONSOLE_PALETTE_SCRIPT } from "./palette-script";

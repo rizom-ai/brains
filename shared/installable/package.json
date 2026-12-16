@@ -1,0 +1,28 @@
+{
+  "name": "@brains/installable",
+  "license": "AGPL-3.0-only",
+  "version": "0.2.0-alpha.1049",
+  "description": "Web app manifest icons and SVG to PNG rendering",
+  "dependencies": {
+    "@resvg/resvg-wasm": "^2.6.2"
+  },
+  "devDependencies": {
+    "@brains/eslint-config": "workspace:*",
+    "@brains/typescript-config": "workspace:*",
+    "@types/pngjs": "^6.0.5",
+    "bun-types": "^1.4.0",
+    "eslint": "^10.5.0",
+    "pngjs": "^7.0.0",
+    "typescript": "^7.0.2"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "private": true,
+  "scripts": {
+    "lint": "eslint . --max-warnings 0",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "type": "module"
+}

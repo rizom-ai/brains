@@ -1,11 +1,10 @@
-import {
-  CONSOLE_CLIMATE_SCRIPT,
-  CONSOLE_THEME_CSS,
-} from "@brains/console-theme";
+import { CONSOLE_THEME_CSS } from "@brains/console-theme";
 import { RIZOM_CONSOLE_CSS } from "@brains/brand-rizom/console";
 import { RIZOM_STUDIO_CSS } from "@brains/brand-rizom";
 import { operatorApplicationDocumentClasses } from "@brains/operator-view-react";
 import { escapeHtml } from "@brains/utils/string-utils";
+import { studioAppHead } from "./installable";
+import { normalizeStudioBasePath } from "./studio-paths";
 
 export interface EditorShellPrincipal {
   /** Keeps one person's browser drafts apart from another's. */
@@ -56,7 +55,7 @@ export function renderEditorShellHtml(options: EditorShellOptions): string {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Content Studio</title>
-    <script>${CONSOLE_CLIMATE_SCRIPT}</script>
+    ${studioAppHead(normalizeStudioBasePath(options.basePath))}
     <style data-console-theme>
 ${RIZOM_CONSOLE_CSS}
 ${RIZOM_STUDIO_CSS}
@@ -87,7 +86,7 @@ ${CONSOLE_THEME_CSS}
         ? ` data-studio-site-href="${escapeHtml(options.siteHref)}"`
         : ""
     }><p class="${classes.boot}">Opening the content studio…</p></div>
-    <script type="module" src="${options.assetPath}"></script>
+    <script type="module" src="${escapeHtml(options.assetPath)}"></script>
   </body>
 </html>`;
 }

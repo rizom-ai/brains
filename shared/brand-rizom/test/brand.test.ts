@@ -5,6 +5,7 @@ import { RIZOM_CONSOLE_CSS } from "../src/console";
 import postcss, { type Root } from "postcss";
 import {
   RIZOM_BRAND_ASSETS,
+  RIZOM_CLIMATE_BACKGROUNDS,
   RIZOM_BRAND_CSS,
   RIZOM_BRAND_FONTS_CSS,
   RIZOM_GLYPHS,
@@ -87,6 +88,15 @@ function contrast(a: string, b: string): number {
 }
 
 describe("opt-in Rizom primitives", () => {
+  it("exposes the same climate backgrounds outside CSS", () => {
+    expect(resolve(tokens("light", true), "--console-bg")).toBe(
+      RIZOM_CLIMATE_BACKGROUNDS.paper,
+    );
+    expect(resolve(tokens("dark", true), "--console-bg")).toBe(
+      RIZOM_CLIMATE_BACKGROUNDS.instrument,
+    );
+  });
+
   it("is scoped to an explicitly branded document, with no element styling", () => {
     root.walkRules((rule) => {
       expect(rule.selector.startsWith(brandSelector)).toBe(true);

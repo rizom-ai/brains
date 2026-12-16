@@ -1,5 +1,10 @@
 import { z } from "@brains/utils/zod";
-import { drawIconPng } from "./site-icon-png";
+import {
+  DRAWN_ICONS,
+  TOUCH_ICON_PATH,
+  drawIconPng,
+  type ManifestIcon,
+} from "@brains/installable";
 
 /**
  * An installable site: a web app manifest, so a browser offers to install
@@ -43,12 +48,6 @@ export const installableSchema: z.ZodObject<{
 
 export type Installable = z.output<typeof installableSchema>;
 
-interface ManifestIcon {
-  src: string;
-  sizes: string;
-  type: string;
-}
-
 const rooted = (path: string): string =>
   path.startsWith("/") ? path : `/${path}`;
 
@@ -59,15 +58,6 @@ function pngSize(base64: string): string | undefined {
     return undefined;
   return `${bytes.readUInt32BE(16)}x${bytes.readUInt32BE(20)}`;
 }
-
-export const TOUCH_ICON_PATH = "/apple-touch-icon.png";
-
-/** The PNGs drawn from a site's SVG icon: the iPhone's, then the manifest's. */
-const DRAWN_ICONS = [
-  { path: TOUCH_ICON_PATH, size: 180, opaque: true, listed: false },
-  { path: "/icon-192.png", size: 192, opaque: false, listed: true },
-  { path: "/icon-512.png", size: 512, opaque: false, listed: true },
-] as const;
 
 /** The site's icons, as a manifest names them. */
 function manifestIcons(
