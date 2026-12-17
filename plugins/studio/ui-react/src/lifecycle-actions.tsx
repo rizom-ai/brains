@@ -24,22 +24,36 @@ export function StepConfirmationDialog(props: {
   /** What the step will do, as its workspace prepared it. */
   summary: string;
   confirming: boolean;
+  error?: string | null;
   onCancel: () => void;
   onConfirm: () => void;
 }): ReactElement {
   return (
     <ConfirmDialog
-      mark="↑"
-      title={`${props.stepLabel}: ${props.title}?`}
+      mark={props.error ? "!" : "↑"}
+      title={
+        props.error
+          ? `Review ${props.title}`
+          : `${props.stepLabel}: ${props.title}?`
+      }
       titleId="step-confirm-title"
       cancelLabel="Review again"
-      confirmLabel={props.confirming ? "Working…" : "Confirm"}
+      confirmLabel={
+        props.error ? null : props.confirming ? "Working…" : "Confirm"
+      }
       pending={props.confirming}
       confirmVariant="primary"
       onCancel={props.onCancel}
       onConfirm={props.onConfirm}
     >
-      <p {...stylex.props(s.confirmation)}>{props.summary}</p>
+      {props.error ? (
+        <>
+          <StudioStatus tone="error">{props.error}</StudioStatus>
+          <p>Check the entry’s status before trying again.</p>
+        </>
+      ) : (
+        <p {...stylex.props(s.confirmation)}>{props.summary}</p>
+      )}
     </ConfirmDialog>
   );
 }
@@ -101,10 +115,10 @@ export function LifecycleActions(props: {
           });
           return;
         }
-        setConfirmation(null);
-        if (!result.success) setError(result.error);
+        if (result.success) setConfirmation(null);
+        else setError(result.error || "The step failed.");
       } catch (stepError: unknown) {
-        setError(errorMessage(stepError));
+        setError(errorMessage(stepError) || "Could not confirm the result.");
       } finally {
         setBusy(null);
       }
@@ -116,7 +130,8 @@ export function LifecycleActions(props: {
   const primary = steps.find((step) => step.primary);
   useEffect(() => {
     const takePrimary = (): void => {
-      if (!disabled && primary && !blocked(primary)) void take(primary);
+      if (!confirmation && !disabled && primary && !blocked(primary))
+        void take(primary);
     };
     window.addEventListener(TAKE_PRIMARY_STEP_EVENT, takePrimary);
     return (): void =>
@@ -183,14 +198,20 @@ export function LifecycleActions(props: {
           ))}
         </div>
       )}
-      {error && <StudioStatus tone="error">{error}</StudioStatus>}
+      {error && !confirmation && (
+        <StudioStatus tone="error">{error}</StudioStatus>
+      )}
       {confirmation && (
         <StepConfirmationDialog
           stepLabel={confirmation.step.label}
           title={props.title}
           summary={confirmation.summary}
           confirming={busy === confirmation.step.action}
-          onCancel={() => setConfirmation(null)}
+          error={error}
+          onCancel={() => {
+            setConfirmation(null);
+            setError(null);
+          }}
           onConfirm={() =>
             void take(confirmation.step, { token: confirmation.token })
           }

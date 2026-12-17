@@ -472,7 +472,8 @@ export interface ConfirmDialogProps {
   titleId: string;
   children: ReactNode;
   cancelLabel: string;
-  confirmLabel: string;
+  /** Null retires a spent confirmation, leaving only the return action. */
+  confirmLabel: string | null;
   pending?: boolean | undefined;
   sectionClassName?: string | undefined;
   confirmVariant?: "primary" | "danger" | undefined;
@@ -542,15 +543,17 @@ export function ConfirmDialog(props: ConfirmDialogProps): ReactElement {
                 {props.cancelLabel}
               </Button>
             </AlertDialogPrimitive.Cancel>
-            <Button
-              type="button"
-              variant={props.confirmVariant ?? "primary"}
-              className={props.confirmClassName}
-              disabled={pending}
-              onClick={props.onConfirm}
-            >
-              {props.confirmLabel}
-            </Button>
+            {props.confirmLabel !== null && (
+              <Button
+                type="button"
+                variant={props.confirmVariant ?? "primary"}
+                className={props.confirmClassName}
+                disabled={pending}
+                onClick={props.onConfirm}
+              >
+                {props.confirmLabel}
+              </Button>
+            )}
           </div>
         </AlertDialogPrimitive.Content>
       </Surface>
