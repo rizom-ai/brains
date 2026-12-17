@@ -69,7 +69,8 @@ import { StudioShortcuts } from "./studio-shortcuts";
 import { FieldIssueSource } from "./field-issue-source";
 import { StudioDocumentMenu, StudioSyncDetails } from "./studio-document-menu";
 import { HeadingTitle, headingTitleField } from "./heading-title";
-import { noteHeader, opensWithTitle } from "./note-writing";
+import { noteHeader, opensWithTitle, noteCardAction } from "./note-writing";
+import { useNoteDrafts } from "./studio-note-drafts";
 import { noteAudienceLabel } from "./studio-home-model";
 import {
   AUTOSAVE_DELAY_MS,
@@ -384,7 +385,23 @@ export function StudioEditorPane(
   };
   const canDelete =
     mode.kind === "edit" && !entitySchema.isSingleton && props.model.canDelete;
+  const notes = useNoteDrafts();
+  const board = "action-board:board";
+  const note =
+    selectedEntityType === "note" && mode.kind === "edit" ? mode.entity : null;
   const documentActions = {
+    card:
+      note && props.workspaces.some(({ id }) => id === board)
+        ? noteCardAction(
+            note,
+            editorHead.title,
+            hasUnsavedChanges ||
+              saveState.kind === "saving" ||
+              saveState.kind === "conflict",
+            notes,
+            () => props.selectWorkspace(board),
+          )
+        : undefined,
     view:
       editable && entitySchema.hasBody
         ? {

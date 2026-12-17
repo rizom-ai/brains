@@ -42,7 +42,7 @@ Join a team Brain and leave a decision your colleagues can find. If you’re the
 
 **Invited to a Brain?** Open your invitation and register a passkey. If you haven’t received a link, ask your team administrator. You don’t need to install anything or invite anyone else.
 
-In **Studio → Home**, write a decision and the reason behind it. For example: “We chose Saturday support because it’s our busiest day.” Choose **Shared**, then **Save shared note**. This includes everyone with trusted access, including trusted Brains, not just people in a particular project. **Public** is the default.
+In **Studio → Home**, write a decision and the reason behind it. For example: “We chose Saturday support because it’s our busiest day.” Confirm **Shared**, then choose **Save shared note**. This includes everyone with trusted access, including trusted Brains, not just people in a particular project. Team Studio starts new notes at **Shared**. Home keeps your selection for the rest of the tab, so check the button before each save.
 
 Ask a colleague with access to open **Chat** and ask why Saturday support mattered. Check the answer together. **Members:** skip the setup steps and [bring in shared documents](#bring-your-shared-documents). **Admins:** review [who can read them](/docs/visibility), then follow the invitation steps below. If someone is leaving, [review their access](/docs/access#leaving).
 
@@ -75,6 +75,8 @@ Exact steps: [Content management](/docs/content-management), [Studio](/docs/stud
 When shared space memory is enabled and the channel is configured, the Brain can pick up action items and decisions as people talk and post a notice with an Undo. In the team recipe these entries default to Shared, not just the channel's participants. Agree with the team what can be recorded before connecting a space. Decisions show on the **Memory** page under **Home**, with who decided and what each replaced.
 
 Ask the brain to add an action item, with an owner from the team and a due date if you have one. The **Board** in Studio, under **Home**, shows open items in To do, Doing and Blocked, and in Done the items finished in the last 14 days, up to 20. Dropped items leave the board. Blocked items also show up in the admins' Inbox, so nothing stalls quietly.
+
+For a decision you already saved as a Shared note, open **More document actions → Create card from note**. Review the audience and wording, choose an assignee and date, then select **Add to To do**. Your teammate can choose **Assigned to me** on the Board and follow **Open source note** to see why the work matters.
 
 Exact steps: [Studio](/docs/studio#home), [Entity types](/docs/entity-types-reference).
 
