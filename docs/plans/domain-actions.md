@@ -211,7 +211,8 @@ As built:
   action names, and `items`. Permission filters both the enum and descriptions on the
   agent route and over MCP. Strict models get a `batch` wrapper where needed so the
   action selects one shape for the entire array. The SDK removes that wrapper before
-  execution. The [action comparison](./agent-tool-exposure.md) explains why.
+  execution. On the Board eval, pairing the action with its item shape passed 5/5;
+  independent action and items passed 2/5.
 - A service binds each `ActionOperation` before building tools. The operation checks
   permission again, parses the original items against the named action, runs preflight
   and owns confirmation replay. The tool renders the proposal or per-item results.
@@ -345,7 +346,7 @@ Paperstage's `reportCounts` option on `paperstage-intake` is **off by default**.
 With it on, the agent asks for `paperstage-use` or `paperstage-waitlist` through
 `system_analytics` instead of seeing two dedicated tools. No other read moves.
 
-Keep the dedicated reads. The [tool exposure experiment](./agent-tool-exposure.md)
+Keep the dedicated reads. A five-run comparison on `gpt-6-luna`
 found that naming the metric helped the model answer correctly. Combining the
 reads did not save model tokens.
 

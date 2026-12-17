@@ -1,6 +1,7 @@
 import type { BaseEntity, IEntityService } from "@brains/entity-service";
 import {
   generateMarkdownWithFrontmatter,
+  internalFullScope,
   parseMarkdownWithFrontmatter,
 } from "@brains/entity-service";
 import type { TemplateRegistry } from "@brains/templates";
@@ -11,6 +12,15 @@ import { z } from "@brains/utils/zod";
 
 /** A prompt copy is written as its whole document: its fields above its body. */
 const asDocument = { contentForm: "document" } as const;
+
+/**
+ * A prompt's visibility says who may read its text, never whether the brain
+ * uses it: the brain reads its own prompts at full scope, so a Shared or
+ * Restricted prompt still applies and is never taken for a missing one.
+ */
+const promptReadScope = internalFullScope(
+  "the brain reads its own prompt, whatever its visibility",
+);
 
 function targetToEntityId(target: string): string {
   return target.replace(/:/g, "-");
@@ -84,11 +94,17 @@ function defaultPromptEntity(
 
 /** Read an override without global caches, materialization, or tolerated read errors. */
 export async function readPromptOverride(
-  read: (entityType: string, id: string) => Promise<{ content: string } | null>,
+  entityService: Pick<IEntityService, "getEntity">,
   target: string,
   fallback: string,
+  signal?: AbortSignal,
 ): Promise<string> {
-  const entity = await read("prompt", targetToEntityId(target));
+  const entity = await entityService.getEntity({
+    entityType: "prompt",
+    id: targetToEntityId(target),
+    visibilityScope: promptReadScope,
+    ...(signal && { signal }),
+  });
   return entity?.content ? promptBody(entity.content) : fallback;
 }
 
@@ -135,6 +151,7 @@ export async function resolvePrompt(
     entity = await entityService.getEntity({
       entityType: "prompt",
       id: entityId,
+      visibilityScope: promptReadScope,
     });
   } catch {
     // DB error — answer the fallback; the next call reads again
@@ -225,6 +242,7 @@ async function syncPromptDefault(
     entityType: "prompt",
     id: targetToEntityId(target),
     source: true,
+    visibilityScope: promptReadScope,
   });
   if (!entity) {
     await entityService.createEntity({
@@ -281,6 +299,7 @@ async function correctGeneratedTitle(
     entityType: "prompt",
     id: targetToEntityId(target),
     source: true,
+    visibilityScope: promptReadScope,
   });
   if (!entity) return false;
   const { body, frontmatter } = parsePrompt(entity.content);

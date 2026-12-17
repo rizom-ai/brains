@@ -202,13 +202,24 @@ export function actionItemCapturedAt(entity: ActionItemEntity): string {
 export interface ActionItemSource {
   /** Where the item came from, in a word: its channel, the Inbox, or the Board. */
   place: string;
-  /** The entity it came from; a card added on the board has none. */
+  /** The entity it came from, if any. */
   link?: { label: string; entityType: string; entityId: string };
 }
 
 export function actionItemSource(entity: ActionItemEntity): ActionItemSource {
   const origin = actionItemOrigin(entity.metadata);
-  if (origin.kind === "board") return { place: "Board" };
+  if (origin.kind === "board") {
+    return origin.sourceRef?.entityType === "note"
+      ? {
+          place: "Note",
+          link: {
+            label: "Open source note",
+            entityType: "note",
+            entityId: origin.sourceRef.entityId,
+          },
+        }
+      : { place: "Board" };
+  }
   return origin.kind === "conversation"
     ? {
         place: channelLabel(origin.channelName, origin.channelId),
