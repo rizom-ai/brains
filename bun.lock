@@ -1582,6 +1582,7 @@
       "dependencies": {
         "@brains/atproto-contracts": "workspace:*",
         "@brains/contracts": "workspace:*",
+        "@brains/forms": "workspace:*",
         "@brains/sdk": "workspace:*",
         "@brains/site-composition": "workspace:*",
         "@brains/utils": "workspace:*",
