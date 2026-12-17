@@ -137,6 +137,25 @@ describe("an entry's lifecycle", () => {
     expect(html.match(/<button[^>]*disabled/g)).toHaveLength(2);
   });
 
+  it("replaces a spent confirmation with the failure and a way back to review", () => {
+    const html = renderToStaticMarkup(
+      <StepConfirmationDialog
+        stepLabel="Publish now"
+        title="Field notes"
+        summary="Publish this?"
+        confirming={false}
+        error="The entry changed."
+        onCancel={() => {}}
+        onConfirm={() => {}}
+      />,
+    );
+    expect(html).toContain('role="alertdialog"');
+    expect(html).toContain('role="alert"');
+    expect(text(html)).toContain("The entry changed.");
+    expect(html).toContain(">Review again<");
+    expect(html).not.toContain(">Confirm<");
+  });
+
   it("asks before a step that needs a confirmation, with what it will do", () => {
     const html = renderToStaticMarkup(
       createElement(StepConfirmationDialog, {
