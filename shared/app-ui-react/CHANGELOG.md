@@ -1,5 +1,11 @@
 # @brains/app-ui-react
 
+## 0.2.0-alpha.1075
+
+### Patch Changes
+
+- [#1579](https://github.com/rizom-ai/brains/pull/1579) [`5530236`](https://github.com/rizom-ai/brains/commit/5530236eb8245ffe55c2ed1e5bae9fc8daaa96e0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Resume unfinished Board cards and see the outcome of Home note saves after navigating away. Publishing shows unresolved failures first, and a failed confirmation explains what happened instead of letting you repeat the same request.
+
 ## 0.2.0-alpha.1074
 
 No changes in this release.
