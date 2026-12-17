@@ -341,7 +341,7 @@ export async function exerciseStudioPublishing(
     if (
       !document
         .querySelector("[data-studio-page-head]")
-        ?.textContent.includes("14 published") ||
+        ?.textContent.includes("1 failed · 14 published") ||
       document.querySelector('[data-block-id="publishing-summary"]')
     )
       throw Error(
@@ -357,12 +357,17 @@ export async function exerciseStudioPublishing(
       throw new Error(`The board shows ${cells.length} columns, not 5`);
     if (!cells.some((cell) => cell.textContent.includes("Scheduled")))
       throw new Error("The board lost its Scheduled column");
-    const failed = cells.find((cell) => cell.textContent.includes("Failed"));
-    const retry = [...(failed?.querySelectorAll("button") ?? [])].find(
-      (button) => button.textContent.includes("Retry"),
+    const failed = cells[0];
+    if (
+      !failed?.textContent.includes("Failed") ||
+      failed.getBoundingClientRect().top >= innerHeight
+    )
+      throw new Error("Unresolved failures must be visible first on the board");
+    const retry = [...failed.querySelectorAll("button")].find((button) =>
+      button.textContent.includes("Retry"),
     );
     if (
-      !failed?.textContent.includes(
+      !failed.textContent.includes(
         "Provider rejected the last delivery attempt.",
       ) ||
       !failed.textContent.includes("Retries: 1") ||
@@ -415,6 +420,12 @@ export async function exerciseStudioPublishing(
   );
   await waitForText(page, "One entry is being prepared");
   await waitForText(page, "Quiet infrastructure");
+  // Reviewing the queue scrolls the phone. Record the opening view, not that scroll position.
+  await evaluatePage(page, () => {
+    document
+      .querySelector("[data-studio-page-head]")
+      ?.scrollIntoView({ block: "start" });
+  });
 }
 
 /**

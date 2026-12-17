@@ -314,12 +314,34 @@ describe("content-pipeline Studio workspace registration", () => {
     expect(JSON.stringify(workspace)).toContain('"entityType":"social-post"');
     expect(workspace).toMatchObject({
       view: {
-        status: { label: "0 published", tone: "neutral" },
+        status: { label: "1 failed · 0 published", tone: "error" },
         blocks: [
           {
             type: "matrix",
             id: "publishing-board",
             cells: [
+              {
+                id: "failed",
+                tone: "error",
+                items: [
+                  {
+                    title: "Failed post",
+                    description:
+                      "Provider refused delivery.\nRequest: delivery-123",
+                    metadata: ["Social post", "Retries: 0"],
+                    actions: [
+                      {
+                        actionId: "retry",
+                        dropTarget: "queued",
+                        input: {
+                          entityType: "social-post",
+                          entityId: "failed-post",
+                        },
+                      },
+                    ],
+                  },
+                ],
+              },
               { id: "drafts", items: [] },
               {
                 id: "queued",
@@ -343,28 +365,6 @@ describe("content-pipeline Studio workspace registration", () => {
               },
               { id: "scheduled", items: [] },
               { id: "published", items: [] },
-              {
-                id: "failed",
-                tone: "error",
-                items: [
-                  {
-                    title: "Failed post",
-                    description:
-                      "Provider refused delivery.\nRequest: delivery-123",
-                    metadata: ["Social post", "Retries: 0"],
-                    actions: [
-                      {
-                        actionId: "retry",
-                        dropTarget: "queued",
-                        input: {
-                          entityType: "social-post",
-                          entityId: "failed-post",
-                        },
-                      },
-                    ],
-                  },
-                ],
-              },
             ],
           },
           { id: "publishing-calendar-card" },

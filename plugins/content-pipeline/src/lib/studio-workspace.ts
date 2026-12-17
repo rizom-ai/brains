@@ -553,6 +553,38 @@ const publishingWorkspace = defineStudioWorkspace({
       .sort((a, b) =>
         (a.scheduledFor ?? "").localeCompare(b.scheduledFor ?? ""),
       );
+    const failed: Extract<
+      PublishingBlock,
+      { type: "matrix" }
+    >["cells"][number] = {
+      id: "failed",
+      label: "Failed",
+      tone: data.failures.length > 0 ? "error" : undefined,
+      empty: "Nothing failed.",
+      items: data.failures.map((failure) => ({
+        id: `failure-${failure.entityType}-${failure.entityId}`,
+        title: failure.title,
+        description: failure.blocked ?? failure.error,
+        metadata: [
+          typeLabel(failure.entityType),
+          `Retries: ${failure.retryCount}`,
+        ],
+        tone: "error",
+        link: targetLink(failure.entityType, failure.entityId),
+        actions: failure.blocked
+          ? []
+          : [
+              {
+                action: retryAction,
+                input: target(failure),
+                dropTarget: "queued",
+              },
+            ],
+      })),
+    };
+    // The matrix stacks on phones. Keep unresolved deliveries above history,
+    // but don't put an empty column ahead of drafts.
+    const needsRetry = data.failures.length > 0;
     // One board from draft to out the door: a card moves on by its button,
     // or by dragging it to the column its move leads to.
     const board: PublishingBlock = {
@@ -560,6 +592,7 @@ const publishingWorkspace = defineStudioWorkspace({
       id: "publishing-board",
       columns: 4,
       cells: [
+        ...(needsRetry ? [failed] : []),
         {
           id: "drafts",
           label: "Drafts",
@@ -695,32 +728,7 @@ const publishingWorkspace = defineStudioWorkspace({
             link: targetLink(entry.entityType, entry.entityId),
           })),
         },
-        {
-          id: "failed",
-          label: "Failed",
-          tone: data.failures.length > 0 ? "error" : undefined,
-          empty: "Nothing failed.",
-          items: data.failures.map((failure) => ({
-            id: `failure-${failure.entityType}-${failure.entityId}`,
-            title: failure.title,
-            description: failure.blocked ?? failure.error,
-            metadata: [
-              typeLabel(failure.entityType),
-              `Retries: ${failure.retryCount}`,
-            ],
-            tone: "error",
-            link: targetLink(failure.entityType, failure.entityId),
-            actions: failure.blocked
-              ? []
-              : [
-                  {
-                    action: retryAction,
-                    input: target(failure),
-                    dropTarget: "queued",
-                  },
-                ],
-          })),
-        },
+        ...(needsRetry ? [] : [failed]),
       ],
     };
     const preparing: PublishingBlock[] =
@@ -758,7 +766,12 @@ const publishingWorkspace = defineStudioWorkspace({
     return {
       kicker: "Publication operations",
       title: "Publishing",
-      status: { label: `${data.summary.published} published`, tone: "neutral" },
+      status: needsRetry
+        ? {
+            label: `${data.summary.failed} failed · ${data.summary.published} published`,
+            tone: "error",
+          }
+        : { label: `${data.summary.published} published`, tone: "neutral" },
       blocks: [...preparing, board, calendarOf(data, typeLabel)],
     };
   },
