@@ -300,8 +300,13 @@ describe("Export echo suppression", () => {
       "test",
     );
 
-    await waitUntil(() => !existsSync(filePath), "the durable delete export");
-    expect(told).toContainEqual([filePath, null]);
+    // The watcher is told a tick after the file goes: wait for the telling,
+    // not for the file, or a slow run looks between the two.
+    await waitUntil(
+      () => told.some(([path, digest]) => path === filePath && digest === null),
+      "the durable delete export",
+    );
+    expect(existsSync(filePath)).toBe(false);
   });
 
   it("does not recreate a pull-deleted entity from a late create event", async () => {
