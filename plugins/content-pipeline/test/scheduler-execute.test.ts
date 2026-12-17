@@ -79,7 +79,7 @@ describe("ContentScheduler - provider execution", () => {
       });
       scheduler = ContentScheduler.createFresh(
         baseConfig({
-          publishExecutor: { publish },
+          publishExecutor: { publishQueued: publish },
         }),
       );
 
