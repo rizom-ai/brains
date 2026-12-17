@@ -8,9 +8,9 @@ import {
   defineWorkspaceAction,
   SdkError,
   type OperatorViewBlock,
+  z,
   type WorkspaceActionDefinition,
 } from "@brains/sdk/services";
-import { z } from "@brains/utils/zod";
 
 /** The channel types a notification recipient can name. */
 const RECIPIENT_TYPES = [
