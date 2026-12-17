@@ -86,7 +86,7 @@ This determines what changes for users, and the answer is that nothing does.
   override, then cohort override, then `pilot.gitSyncToken`. The default is therefore **one
   fleet-wide token with access to every user's content repository**; the per-user
   `GIT_SYNC_TOKEN_<HANDLE_SUFFIX>` secrets that offboarding revokes
-  (`docs/plans/user-offboarding-plan.md:233`) exist only where an override was set.
+  (`brains-ops user:offboard`) exist only where an override was set.
 
 Pilot users do not own their content repositories, are not required to have a GitHub account,
 and never see a repository credential. A GitHub App is installed on the pilot org by the org
@@ -239,7 +239,7 @@ Implementation:
   id in `AuthAccountSettingsStore` (`shell/auth-service/src/account-settings-store.ts`), which
   provides authenticated encryption per field keyed by package, definition, actor and revision,
   and whose `string | number | boolean | null` value type fits an installation id unchanged;
-- `docs/plans/user-offboarding-plan.md:233` — per-user git secret revocation becomes a no-op for
+- pilot offboarding (`brains-ops user:offboard`) — per-user git secret revocation becomes a no-op for
   App-backed users and is retained only for override users still on a token.
 
 ## Risks

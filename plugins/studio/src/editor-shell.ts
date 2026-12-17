@@ -14,6 +14,7 @@ export interface EditorShellPrincipal {
 }
 
 export interface EditorShellOptions {
+  sharedNotes?: boolean;
   /** Module path of the Bun-bundled React app. */
   assetPath: string;
   /** Static StyleX stylesheet emitted beside the app bundle. */
@@ -69,7 +70,7 @@ ${CONSOLE_THEME_CSS}
     ${options.stylesheetPath ? `<link data-studio-app-styles rel="stylesheet" href="${escapeHtml(options.stylesheetPath)}" />` : ""}
   </head>
   <body data-console-host="studio" class="${classes.body}">
-    <div id="root" class="${classes.mount}" data-studio-root data-studio-base-path="${basePath}" data-studio-session-href="${escapeHtml(options.sessionHref)}" data-studio-dashboard-href="${escapeHtml(options.dashboardHref)}" data-studio-brand-name="${escapeHtml(options.brandName)}"${
+    <div id="root" class="${classes.mount}" data-studio-root${options.sharedNotes ? ' data-studio-note-visibility="shared"' : ""} data-studio-base-path="${basePath}" data-studio-session-href="${escapeHtml(options.sessionHref)}" data-studio-dashboard-href="${escapeHtml(options.dashboardHref)}" data-studio-brand-name="${escapeHtml(options.brandName)}"${
       options.principal
         ? ` data-studio-principal-id="${escapeHtml(options.principal.id)}" data-studio-principal-name="${escapeHtml(options.principal.displayName)}" data-studio-principal-role="${escapeHtml(options.principal.role)}"`
         : ""

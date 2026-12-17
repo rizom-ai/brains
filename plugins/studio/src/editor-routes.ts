@@ -308,6 +308,9 @@ export function createEditorRoutes(
         assetPath: `${assetPrefix}/${manifest.entrypoints.script}`,
         stylesheetPath: `${assetPrefix}/${manifest.entrypoints.stylesheet}`,
         basePath: shellPath,
+        sharedNotes:
+          options.defaultNoteVisibility === "shared" &&
+          canWriteVisibility(resolution.access.permissionLevel, "shared"),
         sessionHref: `/logout?return_to=${encodeURIComponent(returnTo)}`,
         dashboardHref: `${dashboardHref ?? "/dashboard"}?view=public`,
         // A brain with a public site offers it from the account menu.
@@ -1314,7 +1317,12 @@ async function handleGetSchema(
     label: "Visibility",
     widget: "select",
     required: true,
-    default: "public",
+    default:
+      entityType === "note" &&
+      options.defaultNoteVisibility === "shared" &&
+      canWriteVisibility(access.permissionLevel, "shared")
+        ? "shared"
+        : "public",
     options: CONTENT_VISIBILITIES.filter((visibility) =>
       canWriteVisibility(access.permissionLevel, visibility),
     ),

@@ -1,5 +1,25 @@
 # @brains/conversation-service
 
+## 0.2.0-alpha.1076
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1076
+  - @brains/db@0.2.0-alpha.1076
+  - @brains/utils@0.2.0-alpha.1076
+  - @brains/messaging-service@0.2.0-alpha.1076
+
+## 0.2.0-alpha.1075
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1075
+  - @brains/db@0.2.0-alpha.1075
+  - @brains/utils@0.2.0-alpha.1075
+  - @brains/messaging-service@0.2.0-alpha.1075
+
 ## 0.2.0-alpha.1074
 
 ### Patch Changes
