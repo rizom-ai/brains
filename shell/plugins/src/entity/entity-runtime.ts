@@ -354,7 +354,8 @@ export type AnyEntityService = Pick<
 /** What an ordinary create takes in place of the request's own. */
 export interface OrdinaryCreateDocument {
   readonly title?: string | undefined;
-  readonly content: string;
+  /** The whole document: its frontmatter, read as its fields, and its body. */
+  readonly document: string;
   readonly fields?: Readonly<Record<string, unknown>> | undefined;
 }
 
@@ -593,7 +594,7 @@ function isOrdinaryCreateDocument(
   return (
     typeof value === "object" &&
     value !== null &&
-    typeof Reflect.get(value, "content") === "string"
+    typeof Reflect.get(value, "document") === "string"
   );
 }
 
@@ -1343,8 +1344,8 @@ export function storedDocumentCodec<
         metadata: options.deriveMetadata(parsed),
       };
     },
-    // The header fields metadata names; the rest of the header is kept
-    // from the document written.
+    // The header fields metadata names, over the document handed in, which
+    // is this codec's content: the rest of its header is kept from it.
     encode:
       options.encode ??
       (({ content, metadata }): EncodedEntityMarkdown => ({
@@ -1355,6 +1356,8 @@ export function storedDocumentCodec<
       })),
   };
   if (options.readAsWritten === true) readAsWrittenCodecs.add(codec);
+  if (!options.encode) documentEncodingCodecs.add(codec);
+  documentDecoders.add(codec.decode);
   return codec;
 }
 
@@ -1431,6 +1434,49 @@ export function storedFormsOf(
   codec: object | undefined,
 ): StoredForms | undefined {
   return codec ? storedForms.get(codec) : undefined;
+}
+
+/** The stored-document codecs whose encoded content is the whole document. */
+const documentEncodingCodecs = new WeakSet<object>();
+
+/**
+ * Whether a codec's encode hands back the whole stored document as its
+ * content, its header included, rather than the body alone: the header it
+ * encodes is laid over the document's own.
+ */
+export function encodesWholeDocument(codec: object | undefined): boolean {
+  return codec !== undefined && documentEncodingCodecs.has(codec);
+}
+
+/** The decoders whose content is the whole stored document. */
+const documentDecoders = new WeakSet<object>();
+
+/**
+ * Whether a codec's decode hands back the whole stored document as its
+ * content, its header included: a stored-document codec's, or a codec that
+ * reads with one's `decode`. What such a type reads and is handed to write
+ * is its document, never a body alone.
+ */
+export function decodesWholeDocument(codec: object | undefined): boolean {
+  return (
+    codec !== undefined &&
+    "decode" in codec &&
+    typeof codec.decode === "function" &&
+    documentDecoders.has(codec.decode)
+  );
+}
+
+/**
+ * States that a codec written by hand reads its stored document whole: its
+ * decode hands back the header and the body as content, as a
+ * stored-document codec's does, so what the type is handed to write is its
+ * document.
+ */
+export function readingStoredDocument<TCodec extends { decode: object }>(
+  codec: TCodec,
+): TCodec {
+  documentDecoders.add(codec.decode);
+  return codec;
 }
 
 /** The stored-document codecs whose read is the document as written. */

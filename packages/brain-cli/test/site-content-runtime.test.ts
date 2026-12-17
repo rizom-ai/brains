@@ -142,6 +142,7 @@ async function imported(
       updated: new Date(0).toISOString(),
       contentHash: "",
     },
+    options: { contentForm: "document" },
   });
 }
 

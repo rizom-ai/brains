@@ -265,6 +265,7 @@ describe("FaqReconcileHandler", () => {
               content: faqDocument(frontmatter, `Answer ${request.source.id}.`),
               metadata: faqMetadata(frontmatter),
             },
+            options: { contentForm: "document" },
           });
         }
         return context.entityService.foldEntity(request);

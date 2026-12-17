@@ -114,7 +114,10 @@ export type {
   EntityMutationAdmissionTarget,
 } from "./mutation-admission";
 
-import type { EntityWriteCondition } from "./entity-write-contracts";
+import type {
+  EntityContentForm,
+  EntityWriteCondition,
+} from "./entity-write-contracts";
 import type {
   EntityMutationReceipt,
   EntityMutationReceiptKey,
@@ -149,6 +152,13 @@ export interface EntityJobOptions {
    * create, an outbound directory-export intent.
    */
   persistenceOrigin?: EntityPersistenceOrigin;
+  /**
+   * What the written entity's `content` holds: its `body` (the default),
+   * never read for a header, or the whole `document`, header and body.
+   * A type whose reads hand back its stored document writes that document
+   * either way.
+   */
+  contentForm?: EntityContentForm | undefined;
 }
 
 export {
@@ -372,6 +382,12 @@ export interface CreateInput {
   title?: string;
   visibility?: ContentVisibility;
   content?: string;
+  /**
+   * What `content` holds: the new entity's body (the default), never read
+   * for frontmatter, or a whole document whose frontmatter states its
+   * fields, as a pasted document or an uploaded file is.
+   */
+  contentForm?: EntityContentForm;
   url?: string;
   from?: CreateFromInput;
   transform?: CreateTransform;
@@ -712,6 +728,13 @@ export interface EntityAdapter<
    * social card recorded by id — and the metadata follows it.
    */
   metadataFromFrontmatter?: boolean;
+
+  /**
+   * Optional, with `metadataFromFrontmatter`: reads hand back the stored
+   * document as `content`, its header included, not the body alone. What
+   * such a type is handed to write is that document.
+   */
+  contentIsDocument?: boolean;
 
   /**
    * Optional: the `metadata.status` values that count as published for

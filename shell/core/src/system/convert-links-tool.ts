@@ -13,7 +13,8 @@ import {
   type WikiLinkConversion,
 } from "@brains/utils/wiki-link";
 import { getErrorMessage } from "@brains/utils/error";
-import { readMarkdownFrontmatter } from "@brains/utils/markdown-frontmatter";
+import { headerlessDocument } from "@brains/utils/markdown-frontmatter";
+import { readContentForm } from "./entity-update-operation";
 import { z } from "@brains/utils/zod";
 import type { SystemServices } from "./types";
 import { createConfirmationGate, createSystemTool } from "./tool-helpers";
@@ -95,12 +96,13 @@ function readsBack(
   content: string,
 ): boolean {
   try {
-    const { data } = readMarkdownFrontmatter(content);
-    const hasHeader =
-      data !== null && typeof data === "object" && Object.keys(data).length > 0;
-    const document = hasHeader
-      ? content
-      : services.entityService.serializeEntity({ ...entity, content });
+    const document =
+      readContentForm(entity.entityType, services.entityRegistry) === "document"
+        ? content
+        : services.entityService.serializeEntity({
+            ...entity,
+            content: headerlessDocument(content),
+          });
     services.entityRegistry.validateEntity(entity.entityType, {
       ...services.entityService.deserializeEntity(document, entity.entityType),
       ...entity.metadata,

@@ -167,7 +167,7 @@ describe("changing the text of a declared type that states its title and summary
     const { service: current, update } = await fixture();
 
     const outcome = await update({
-      content:
+      document:
         "---\ntitle: The plan\nsummary: What the plan is now.\n---\n# The plan\n\nNo round is open.\n",
     });
 
@@ -177,6 +177,21 @@ describe("changing the text of a declared type that states its title and summary
     expect(replaced.metadata).toMatchObject({
       title: "The plan",
       summary: "What the plan is now.",
+    });
+  });
+
+  it("keeps a replacement body that opens with a block of fields as body text", async () => {
+    const { service: current, update } = await fixture();
+    const body =
+      "---\ntitle: Not a field\nsummary: Nor this.\n---\n# The round\n\nStill the body.";
+
+    expect(await update({ content: body })).toMatchObject({ success: true });
+
+    const replaced = await stored(current);
+    expect(replaced.content).toBe(body);
+    expect(replaced.metadata).toMatchObject({
+      title: "The round",
+      summary: "What the round asks.",
     });
   });
 });

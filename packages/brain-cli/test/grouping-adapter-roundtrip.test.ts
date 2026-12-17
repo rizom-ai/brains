@@ -228,6 +228,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
           entityType,
           id: "runtime-entry",
         },
+        options: { contentForm: "document" },
       });
       const stored = await service.getEntity({
         source: true,
@@ -324,6 +325,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
           ...stored,
           content: `${stored.content}\nEdited while unclaimed`,
         },
+        options: { contentForm: "document" },
       });
       const updated = await service.getEntity({
         source: true,
@@ -371,6 +373,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
           entityType: "note",
           id: "session-member",
         },
+        options: { contentForm: "document" },
       });
       await service.reprojectRegisteredGroupings();
       const controls: Array<() => Promise<void>> = [];
@@ -432,6 +435,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
           entityType,
           id: "same",
         },
+        options: { contentForm: "document" },
       });
     }
     await service.reprojectRegisteredGroupings();
@@ -648,6 +652,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
       const persistError = await service
         .updateEntity({
           entity: { ...original, content: original.content + "\nChanged" },
+          options: { contentForm: "document" },
         })
         .catch((cause: unknown) => cause);
       expect(persistError).toMatchObject({
@@ -1168,6 +1173,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
           id: "entry",
           content: source,
         },
+        options: { contentForm: "document" },
       });
       const response = await request(
         "GET",
@@ -1559,6 +1565,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
         content,
         metadata: { title: "Imported" },
       },
+      options: { contentForm: "document" },
     });
     const entity = await original.getEntity({
       source: true,
@@ -1716,6 +1723,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
           entityType,
           id: "shared",
         },
+        options: { contentForm: "document" },
       });
     }
     for (const entityType of ["note", "post"]) {
@@ -1754,6 +1762,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
     if (!note) throw new Error("Missing note");
     await original.updateEntity({
       entity: { ...note, content: note.content.replace("Acme", "Gamma") },
+      options: { contentForm: "document" },
     });
     const updated = await original.getEntity({
       source: true,
@@ -1793,6 +1802,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
           id: "legacy:entry",
           content: source,
         },
+        options: { contentForm: "document" },
       });
     }
     expect((await service.queryGroupingCatalog(query)).values).toEqual([
@@ -1807,6 +1817,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
     expect(note.metadata).not.toHaveProperty("clients");
     await service.updateEntity({
       entity: { ...note, content: note.content.replace("Body", "Edited body") },
+      options: { contentForm: "document" },
     });
     const post = await service.getEntity(
       { source: true, entityType: "post", id: "legacy:entry" },
@@ -1832,6 +1843,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
         id: post.id,
         content: exported,
       },
+      options: { contentForm: "document" },
     });
     expect(
       (
@@ -1851,6 +1863,7 @@ describe("Clients through the real Note and BlogPost adapters", () => {
         ...inactive,
         content: inactive.content.replace("Body", "Unrelated body edit"),
       },
+      options: { contentForm: "document" },
     });
     const saved = await service.getEntity({
       source: true,

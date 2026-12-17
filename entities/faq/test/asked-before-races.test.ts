@@ -25,6 +25,7 @@ describe("asked-before eligibility after confirmation (SQLite)", () => {
         content: faqDocument(fields, "Approved answer."),
         metadata: faqMetadata(fields),
       },
+      options: { contentForm: "document" },
     });
   });
   afterEach(async () => {
@@ -92,6 +93,7 @@ describe("asked-before eligibility after confirmation (SQLite)", () => {
                     ),
                     metadata: faqMetadata(next),
                   },
+                  options: { contentForm: "document" },
                 });
               }
               return { object: schema.parse({ same: true }) };

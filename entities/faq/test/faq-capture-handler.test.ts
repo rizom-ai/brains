@@ -152,6 +152,7 @@ describe("FaqCaptureHandler", () => {
         visibility,
         metadata: faqMetadata(frontmatter),
       },
+      options: { contentForm: "document" },
     });
     const faq = (await capturedFaqs()).find((entity) => entity.id === id);
     if (!faq) throw new Error("Expected the seeded FAQ");

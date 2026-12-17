@@ -197,7 +197,9 @@ source:
 ---
 
 A saved research link.`;
-    expect(await intercept({ content: markdown })).toEqual({
+    expect(
+      await intercept({ content: markdown, contentForm: "document" }),
+    ).toEqual({
       kind: "handled",
       result: {
         success: true,

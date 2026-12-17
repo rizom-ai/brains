@@ -65,6 +65,26 @@ describe("WebDAV saves", () => {
     expect((await dav("GET", "/dav/post/first.md", { as })).status).toBe(200);
   });
 
+  it("writes a saved file as the whole document it is, whatever client sent it", async () => {
+    const brain = library();
+    const dav = drive(brain);
+
+    // No header or form of its own: only the file, as any client sends one.
+    await dav("PUT", "/dav/post/first.md", {
+      body: doc("First, edited", "status: draft\n"),
+    });
+    await dav("PUT", "/dav/post/second.md", {
+      body: doc("Second", "status: draft\n"),
+    });
+
+    expect(brain.updates.map((update) => update.contentForm)).toEqual([
+      "document",
+    ]);
+    expect(brain.creates.map((create) => create.contentForm)).toEqual([
+      "document",
+    ]);
+  });
+
   it("saves an existing file as its owner, with the new ETag when stored as sent", async () => {
     const brain = library();
     const dav = drive(brain);
