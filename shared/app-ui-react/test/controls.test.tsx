@@ -261,6 +261,37 @@ describe("app control vocabulary", () => {
     ).toBe(true);
   });
 
+  it("leaves only the return action when a confirmation is spent", async () => {
+    let returned = false;
+    await act(async () =>
+      root.render(
+        <ConfirmDialog
+          mark="!"
+          title="Review"
+          titleId="review"
+          cancelLabel="Return"
+          confirmLabel={null}
+          onCancel={() => {
+            returned = true;
+          }}
+          onConfirm={() => {
+            throw new Error("Already submitted");
+          }}
+        >
+          <p>Check the result.</p>
+        </ConfirmDialog>,
+      ),
+    );
+    const buttons = document.querySelectorAll<HTMLButtonElement>(
+      '[role="alertdialog"] button',
+    );
+    expect([...buttons].map((button) => button.textContent)).toEqual([
+      "Return",
+    ]);
+    await act(async () => buttons[0]?.click());
+    expect(returned).toBe(true);
+  });
+
   it("keeps outside dismissal caller-owned and blocks it while pending", async () => {
     let canceled = 0;
     const render = async (pending: boolean): Promise<void> => {

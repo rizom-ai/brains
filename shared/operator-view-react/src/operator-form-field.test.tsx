@@ -43,6 +43,7 @@ const data: RuntimeStudioWorkspaceData = {
               control: "textarea",
               required: false,
             },
+            { name: "due", label: "Due", control: "date", required: false },
             {
               name: "total",
               label: "Total",
@@ -79,7 +80,7 @@ const data: RuntimeStudioWorkspaceData = {
   },
 };
 
-test("a host can restore text drafts but never secrets or other controls", () => {
+test("a host can restore text, prose, dates and choices, never secrets or unrelated controls", () => {
   const requested: string[] = [];
   const html = renderToStaticMarkup(
     <OperatorViewRenderer
@@ -90,12 +91,26 @@ test("a host can restore text drafts but never secrets or other controls", () =>
         ...CSS_COMPONENTS,
         textDraft: (action, name) => {
           requested.push(`${action.actionId}:${name}`);
-          return { value: "Unfinished record", change: (): void => {} };
+          const values: Record<string, string> = {
+            name: "Unfinished record",
+            details: "Longer text",
+            due: "2027-01-15",
+            role: "reader",
+          };
+          return { value: values[name] ?? "", change: (): void => {} };
         },
       }}
     />,
   );
-  expect(requested).toEqual(["create:name"]);
+  expect(requested).toEqual([
+    "create:name",
+    "create:details",
+    "create:due",
+    "create:role",
+  ]);
+  expect(html).toContain(">Longer text</textarea>");
+  expect(html).toContain('value="2027-01-15"');
+  expect(html).toContain('<option value="reader" selected="">');
   expect(html).toContain('value="Unfinished record"');
   expect(html).not.toContain("DO-NOT-PREFILL");
 });

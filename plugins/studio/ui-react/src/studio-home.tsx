@@ -4,16 +4,17 @@ import type { AuthAccountRole } from "@brains/contracts";
 import type { ChatSession } from "@brains/contracts/chat";
 import { useAppFetch } from "@brains/app-ui-react";
 import type * as stylex from "@stylexjs/stylex";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  useState,
   useSyncExternalStore,
   type KeyboardEvent,
   type MouseEvent,
   type ReactElement,
 } from "react";
 import { STUDIO_CHAT_ROUTE_PATH } from "../../src/chat-workspace";
-import { studioEntityPath } from "../../src/studio-paths";
+import { studioCollectionPath, studioEntityPath } from "../../src/studio-paths";
+import { ApiError } from "./api";
+import { studioKeys } from "./queries";
 import { getStudioRouterBasePath } from "./studio-router";
 import type { StudioHome, StudioHomeAttention } from "../../src/home-contract";
 import { isPlainLinkClick } from "./link-click";
@@ -30,7 +31,7 @@ import { StudioStatus } from "./studio-status";
 import { StudioPhoneIcon } from "./studio-phone-icon";
 import { usePhoneLayout } from "./use-phone-layout";
 import { useNoteDrafts } from "./studio-note-drafts";
-import { formatUpdated } from "./ui-utils";
+import { errorMessage, formatUpdated } from "./ui-utils";
 
 /** How often Home asks again while it stays open. */
 const HOME_REFRESH_MS = 15_000;
@@ -244,26 +245,52 @@ function Composer(props: {
     notes.readHome,
   );
   const { text, visibility } = draft;
-  const [saved, setSaved] = useState<{ href: string; title: string } | null>(
-    null,
+  const receipt = useSyncExternalStore(
+    notes.subscribe,
+    notes.readHomeSave,
+    notes.readHomeSave,
   );
+  const saving = receipt?.kind === "saving";
+  const client = useQueryClient();
   const save = useMutation({
+    retry: false,
     mutationFn: async (submitted: typeof draft) => {
       const note = noteFromText(submitted.text);
       if (!note) throw new Error("Write a few words to save a note.");
-      const result = await api.createEntity({
+      const result: unknown = await api.createEntity({
         entityType: "note",
         idPath: [note.slug],
         frontmatter: { visibility: submitted.visibility },
         body: note.body,
       });
+      if (
+        !result ||
+        typeof result !== "object" ||
+        !("entityId" in result) ||
+        typeof result.entityId !== "string" ||
+        !result.entityId
+      )
+        throw new Error("Could not confirm the save.");
       return { title: note.title, entityId: result.entityId };
     },
-    onSuccess: ({ title, entityId }, submitted) => {
-      notes.savedHome(submitted);
-      setSaved({
-        title,
-        href: studioEntityPath(getStudioRouterBasePath(), "note", entityId),
+    onSuccess: (saved, submitted) => {
+      notes.finishHomeSave(submitted, { kind: "saved", ...saved });
+      void client.invalidateQueries({ queryKey: studioKeys.entities("note") });
+      void client.invalidateQueries({ queryKey: studioKeys.navigation() });
+    },
+    onError: (error, submitted) => {
+      const note = noteFromText(submitted.text);
+      const checkNotes =
+        Boolean(note) &&
+        (!(error instanceof ApiError) ||
+          error.status >= 500 ||
+          error.status === 409);
+      notes.finishHomeSave(submitted, {
+        kind: "error",
+        checkNotes,
+        message: note
+          ? `“${note.title}”: ${errorMessage(error)}`
+          : errorMessage(error),
       });
     },
   });
@@ -297,11 +324,7 @@ function Composer(props: {
             : `${prompt}…`
         }
         className={cx(styles.composerInput)}
-        onChange={(event) => {
-          notes.updateHome({ text: event.target.value });
-          setSaved(null);
-          if (!save.isPending) save.reset();
-        }}
+        onChange={(event) => notes.updateHome({ text: event.target.value })}
         onKeyDown={onKeyDown}
       />
       <div className={cx(styles.composerBar)}>
@@ -316,7 +339,7 @@ function Composer(props: {
             aria-label="Who can read this note"
             xstyle={styles.audience}
             value={visibility}
-            disabled={save.isPending}
+            disabled={saving}
             onChange={(event) =>
               notes.updateHome({ visibility: event.currentTarget.value })
             }
@@ -333,10 +356,13 @@ function Composer(props: {
           type="button"
           variant={trimmed ? "default" : "secondary"}
           size="sm"
-          disabled={!trimmed || save.isPending}
-          onClick={() => save.mutate(draft)}
+          disabled={!trimmed || saving}
+          onClick={() => {
+            const submitted = notes.beginHomeSave();
+            if (submitted) save.mutate(submitted);
+          }}
         >
-          {save.isPending ? "Saving…" : `Save ${visibility} note`}
+          {saving ? "Saving…" : `Save ${visibility} note`}
         </Button>
         {props.canAsk && (
           <Button
@@ -358,21 +384,39 @@ function Composer(props: {
           </span>
         )}
       </div>
-      {(saved ?? save.error) && (
-        <p role="status" className={cx(styles.composerNote)}>
-          {saved ? (
+      {receipt && receipt.kind !== "saving" && (
+        <p
+          role={receipt.kind === "error" ? "alert" : "status"}
+          className={cx(styles.composerNote)}
+        >
+          {receipt.kind === "saved" ? (
             <>
               Saved as a note.{" "}
               <HomeLink
-                href={saved.href}
+                href={studioEntityPath(
+                  getStudioRouterBasePath(),
+                  "note",
+                  receipt.entityId,
+                )}
                 onNavigate={props.onNavigate}
                 className={cx(styles.link)}
               >
-                Open {saved.title}
+                Open {receipt.title}
               </HomeLink>
             </>
           ) : (
-            (save.error?.message ?? "")
+            <>
+              {receipt.message}{" "}
+              {receipt.checkNotes && (
+                <HomeLink
+                  href={studioCollectionPath(getStudioRouterBasePath(), "note")}
+                  onNavigate={props.onNavigate}
+                  className={cx(styles.link)}
+                >
+                  Check Notes before trying again
+                </HomeLink>
+              )}
+            </>
           )}
         </p>
       )}

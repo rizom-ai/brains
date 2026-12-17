@@ -24,6 +24,45 @@ import { StudioPageHead } from "./studio-page-head";
 import type { StudioAppViewProps } from "./app-view-props";
 import type { StudioAppModel } from "./studio-app-model";
 
+const newCardFields = new Set(["title", "text", "dueDate", "assigneeId"]);
+
+/** The Board's create form lives in the page head, outside the list renderer. */
+function NewCardAction(props: {
+  action: Parameters<StudioAppViewProps["performDeclarativeAction"]>[0];
+  onAction: StudioAppViewProps["performDeclarativeAction"];
+  opened: boolean;
+}): ReactElement {
+  const notes = useNoteDrafts();
+  const { fields, saving } = useSyncExternalStore(
+    notes.subscribe,
+    notes.readNewCard,
+    notes.readNewCard,
+  );
+  return (
+    <OperatorActionButton
+      primary
+      opened={props.opened}
+      action={saving ? { ...props.action, disabled: true } : props.action}
+      onAction={(action) => notes.submitNewCard(() => props.onAction(action))}
+      onDiscardDraft={
+        !saving && Object.keys(fields).length
+          ? (): void => notes.discardNewCard()
+          : undefined
+      }
+      components={{
+        ...STUDIO_OPERATOR_COMPONENTS,
+        textDraft: (_, field) =>
+          newCardFields.has(field)
+            ? {
+                value: fields[field] ?? "",
+                change: (value) => notes.updateNewCard(field, value),
+              }
+            : undefined,
+      }}
+    />
+  );
+}
+
 export function StudioWorkspacePane(
   props: StudioAppViewProps & { model: StudioAppModel },
 ): ReactElement | null {
@@ -138,18 +177,26 @@ export function StudioWorkspacePane(
           : {})}
         {...(declarativeHead.primaryAction
           ? {
-              action: (
-                <OperatorActionButton
-                  action={declarativeHead.primaryAction}
-                  primary
-                  opened={
-                    wanted !== "" &&
-                    declarativeHead.primaryAction.actionId === wanted
-                  }
-                  onAction={performDeclarativeAction}
-                  components={STUDIO_OPERATOR_COMPONENTS}
-                />
-              ),
+              action:
+                activeWorkspaceId === "action-board:board" &&
+                declarativeHead.primaryAction.actionId === "create" ? (
+                  <NewCardAction
+                    action={declarativeHead.primaryAction}
+                    opened={wanted === "create"}
+                    onAction={performDeclarativeAction}
+                  />
+                ) : (
+                  <OperatorActionButton
+                    action={declarativeHead.primaryAction}
+                    primary
+                    opened={
+                      wanted !== "" &&
+                      declarativeHead.primaryAction.actionId === wanted
+                    }
+                    onAction={performDeclarativeAction}
+                    components={STUDIO_OPERATOR_COMPONENTS}
+                  />
+                ),
             }
           : {})}
       />

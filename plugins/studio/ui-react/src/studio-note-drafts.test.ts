@@ -11,14 +11,78 @@ test("Home keeps the exact text and audience until that draft is saved", () => {
     text: "  private\nthought  ",
   });
   expect(new StudioNoteDrafts().readHome().text).toBe("");
+  expect(notes.beginHomeSave()).toBe(first);
+  expect(notes.beginHomeSave()).toBeUndefined();
   notes.updateHome({ text: "Another note" });
-  notes.savedHome(first);
+  const receipt = {
+    kind: "saved",
+    title: "private",
+    entityId: "private",
+  } as const;
+  notes.finishHomeSave(first, receipt);
+  expect(notes.readHomeSave()).toEqual(receipt);
   expect(notes.readHome()).toEqual({
     visibility: "restricted",
     text: "Another note",
   });
   expect(notes.hasDrafts()).toBe(true);
-  notes.savedHome(notes.readHome());
+  notes.beginHomeSave();
+  notes.finishHomeSave(notes.readHome(), {
+    ...receipt,
+    title: "Another note",
+    entityId: "another",
+  });
+  expect(notes.hasDrafts()).toBe(false);
+});
+
+test("New card keeps every field after refusal, supports discard, and clears only on success", async () => {
+  const notes = new StudioNoteDrafts();
+  const fields = {
+    title: "Trial",
+    text: "Four weeks",
+    dueDate: "2027-01-15",
+    assigneeId: "mira",
+  };
+  for (const [key, value] of Object.entries(fields))
+    notes.updateNewCard(key, value);
+  expect(notes.hasDrafts()).toBe(true);
+  await notes.submitNewCard(async () => ({ status: "No longer a member" }));
+  expect(notes.readNewCard().fields).toEqual(fields);
+  const failure = await notes
+    .submitNewCard(async () => {
+      throw new Error("Offline");
+    })
+    .catch((error: unknown) => error);
+  expect(failure).toEqual(new Error("Offline"));
+  expect(notes.readNewCard()).toEqual({ fields, saving: false });
+  expect(new StudioNoteDrafts().hasDrafts()).toBe(false);
+  notes.discardNewCard();
+  expect(notes.hasDrafts()).toBe(false);
+  notes.updateNewCard("title", "Next");
+  await notes.submitNewCard(async () => ({}));
+  expect(notes.readNewCard().fields).toEqual({});
+  expect(notes.hasDrafts()).toBe(false);
+});
+
+test("a slow card submission protects later edits and cannot be repeated", async () => {
+  const notes = new StudioNoteDrafts();
+  notes.updateNewCard("title", "Trial");
+  const pending = Promise.withResolvers<unknown>();
+  const request = notes.submitNewCard(() => pending.promise);
+  notes.discardNewCard();
+  expect(notes.readNewCard().fields["title"]).toBe("Trial");
+  const repeat = await notes
+    .submitNewCard(async () => ({}))
+    .catch((error: unknown) => error);
+  expect(repeat).toEqual(new Error("This card is already being added."));
+  notes.updateNewCard("title", "Next");
+  pending.resolve({});
+  await request;
+  expect(notes.readNewCard()).toEqual({
+    fields: { title: "Next" },
+    saving: false,
+  });
+  notes.updateNewCard("title", "");
   expect(notes.hasDrafts()).toBe(false);
 });
 
