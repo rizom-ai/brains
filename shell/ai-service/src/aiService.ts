@@ -1,5 +1,6 @@
 import { generateText, NoObjectGeneratedError, Output } from "ai";
 import { describeModelFailure } from "./failure-log";
+import { ReportedError } from "@brains/utils/error";
 import { AIOutputValidationError } from "./errors";
 import type { GenerationUsageMeter } from "./generation-usage-meter";
 import type { LanguageModel } from "ai";
@@ -24,6 +25,7 @@ import {
   createProviderClients,
   getLanguageModel,
   type ProviderClients,
+  type ProviderFetch,
 } from "./provider-clients";
 import { generateImageResult } from "./image-generation";
 import { canEditImages, editImageResult } from "./image-edit";
@@ -41,6 +43,7 @@ export class AIService implements IAIService {
   private config: AIModelConfig;
   private logger: Logger;
   private readonly usage: GenerationUsageMeter | undefined;
+  private readonly fetchFor: ProviderFetch | undefined;
   private providers: ProviderClients;
   private capabilities: TextModelCapabilities;
   private cachedModel: LanguageModel | null = null;
@@ -51,19 +54,22 @@ export class AIService implements IAIService {
     config: AIModelConfig,
     logger: Logger,
     usage?: GenerationUsageMeter,
+    fetchFor?: ProviderFetch,
   ): AIService {
-    return new AIService(config, logger, usage);
+    return new AIService(config, logger, usage, fetchFor);
   }
 
   private constructor(
     config: AIModelConfig,
     logger: Logger,
     usage?: GenerationUsageMeter,
+    fetchFor?: ProviderFetch,
   ) {
+    this.fetchFor = fetchFor;
     this.usage = usage;
     this.config = withAIModelDefaults(config);
     this.logger = logger.child("AIService");
-    this.providers = createProviderClients(this.config);
+    this.providers = createProviderClients({ ...this.config, fetchFor });
     this.capabilities = resolveTextModelCapabilities(this.config.model);
   }
 
@@ -153,6 +159,7 @@ export class AIService implements IAIService {
       return { text: result.text, usage };
     } catch (error) {
       signal?.throwIfAborted();
+      if (error instanceof ReportedError) throw error;
       this.logger.error("Failed to generate text", describeModelFailure(error));
       throw new Error("AI text generation failed", { cause: error });
     }
@@ -208,6 +215,7 @@ export class AIService implements IAIService {
       return { object: result.output, usage };
     } catch (error) {
       signal?.throwIfAborted();
+      if (error instanceof ReportedError) throw error;
       this.logger.error(
         "Failed to generate object",
         describeModelFailure(error),
@@ -255,7 +263,10 @@ export class AIService implements IAIService {
       config.modelRuntimeUrl !== undefined ||
       modelChanged;
     if (keyFieldsChanged) {
-      this.providers = createProviderClients(this.config);
+      this.providers = createProviderClients({
+        ...this.config,
+        fetchFor: this.fetchFor,
+      });
       this.cachedModel = null;
     }
     // A local model is built with the answer and vision models it relies on.

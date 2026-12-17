@@ -1,5 +1,6 @@
 import { z } from "@brains/utils/zod";
 import type { Logger } from "@brains/utils/logger";
+import { ReportedError } from "@brains/utils/error";
 import type { JobHandler } from "@brains/job-queue";
 import type { Tool } from "@brains/mcp-service";
 import type { ProgressReporter } from "@brains/utils/progress";
@@ -144,6 +145,7 @@ export function firstPartyJobHandlerOf(
     process: (data, jobId, progress, signal): Promise<unknown> =>
       options.run(() => job.process({ input: data, jobId, progress, signal })),
     onError: async (error, data, jobId): Promise<void> => {
+      if (error instanceof ReportedError) return;
       logger.error(`${job.type} job error handler triggered`, {
         jobId,
         errorMessage: error.message,
