@@ -117,22 +117,25 @@ describe("deriveNavigationModel", () => {
     expect(studioTypeGroup(type("site-info", "system"))).toBe("Site");
   });
 
-  it("lists Library's types in one list, collections among them, by recent use", () => {
+  it("keeps topical collections and publishable references in Insights", () => {
     const model = deriveNavigationModel({
       types: [
-        type("post"),
+        { ...type("reference"), publishRequires: [] },
+        type("opportunity"),
         { ...type("topic"), collection: true },
         type("project"),
       ],
-      active: "post",
-      recentTypes: ["project", "topic"],
+      active: "topic",
     });
-    expect(model.libraryTypes.map((info) => info.entityType)).toEqual([
-      "project",
+    const shelves = libraryShelves(model);
+    expect(shelves.insights.map((info) => info.entityType)).toEqual([
       "topic",
-      "post",
+      "opportunity",
+      "reference",
     ]);
-    expect(studioTypeGroup(type("series"))).toBe("Content");
+    expect(shelves.content).toEqual([type("project")]);
+    expect(shelves.collections).toEqual([]);
+    expect(shelves.more).toEqual([]);
   });
 
   it("places each workspace in the section it names", () => {
@@ -257,36 +260,29 @@ describe("deriveNavigationModel", () => {
 });
 
 describe("Library's types", () => {
-  it("keeps empty types under More types, out of the way", () => {
-    const model = deriveNavigationModel({
-      types: [
-        type("post"),
-        { ...type("newsletter"), count: 0 },
-        type("note"),
-        { ...type("faq"), count: 0 },
-      ],
-      active: null,
-    });
-    expect(model.libraryTypes.map((info) => info.entityType)).toEqual([
-      "post",
-      "note",
-    ]);
-    expect(model.emptyLibraryTypes.map((info) => info.entityType)).toEqual([
-      "newsletter",
-      "faq",
-    ]);
-  });
-
-  it("lists an empty type with the others while it is open", () => {
-    const model = deriveNavigationModel({
-      types: [type("post"), { ...type("newsletter"), count: 0 }],
-      active: "newsletter",
-    });
-    expect(model.libraryTypes.map((info) => info.entityType)).toEqual([
-      "post",
-      "newsletter",
-    ]);
-    expect(model.emptyLibraryTypes).toEqual([]);
+  it("keeps Notes first even when empty, regardless of the route or registration order", () => {
+    const types = [
+      type("topic"),
+      type("newsletter"),
+      type("link"),
+      { ...type("essay"), publishRequires: [] },
+      type("post"),
+      type("refined-note"),
+      { ...type("note"), count: 0 },
+      { ...type("faq"), count: 0 },
+    ];
+    for (const active of [null, "topic", "faq", "note"]) {
+      const shelves = libraryShelves(deriveNavigationModel({ types, active }));
+      expect(shelves.content.map((info) => info.entityType)).toEqual([
+        "note",
+        "refined-note",
+        "link",
+        "post",
+        "newsletter",
+        "essay",
+      ]);
+      expect(shelves.more.map((info) => info.entityType)).toEqual(["faq"]);
+    }
   });
 
   it("keeps every top-level type on exactly one shelf, including empty collections", () => {
@@ -302,30 +298,35 @@ describe("Library's types", () => {
       ],
       workspaces: [workspace("extra:tools", "library")],
       active: "chapter",
-      recentTypes: ["link", "note"],
     });
     const shelves = libraryShelves(model);
     expect(model.active).toBe("page");
-    expect(shelves.quick.map((t) => t.entityType)).toEqual(["link", "note"]);
-    expect(shelves.collections.map((t) => t.entityType)).toEqual(["series"]);
-    expect(shelves.more.map((t) => t.entityType)).toEqual([
+    expect(shelves.content.map((t) => t.entityType)).toEqual([
+      "note",
+      "link",
       "post",
-      "page",
       "newsletter",
     ]);
+    expect(shelves.collections.map((t) => t.entityType)).toEqual(["series"]);
+    expect(shelves.more.map((t) => t.entityType)).toEqual(["page"]);
   });
 
-  it("puts the types used most recently first", () => {
+  it("lists only admitted media pages, once, including an empty page", () => {
     const model = deriveNavigationModel({
-      types: [type("post"), type("note"), type("link")],
+      types: [type("document")],
       active: null,
-      recentTypes: ["link", "note"],
+      media: {
+        counts: { documents: 0 },
+        active: "documents",
+        onSelect: () => {},
+      },
     });
-    expect(model.libraryTypes.map((info) => info.entityType)).toEqual([
-      "link",
-      "note",
-      "post",
-    ]);
+    expect(model.mediaPages.map((page) => page.key)).toEqual(["documents"]);
+    expect(model.libraryTypes).toEqual([]);
+    expect(model.currentArea).toBe("library");
+    expect(model.sections.find((s) => s.id === "library")?.available).toBe(
+      true,
+    );
   });
 });
 

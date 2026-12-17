@@ -9,6 +9,7 @@ import {
 import {
   clickSelector,
   clickText,
+  elementBounds,
   evaluatePage,
   ESCAPE_KEY,
   evaluatePageWith,
@@ -31,6 +32,14 @@ export async function exerciseStudioNavigation({
   viewport,
 }: VisualCase): Promise<void> {
   if (viewport.width > 900) {
+    const toggle = await elementBounds(
+      page,
+      ".studio-chrome .studio-navigation-collapse",
+    );
+    if (!toggle || toggle.width < 44 || toggle.height < 44)
+      throw new Error(
+        "Desktop navigation needs a 44px toggle in the existing header",
+      );
     await clickSelector(page, ".studio-navigation-collapse");
     await waitForPage("collapsed shell width", () =>
       page.evaluate<boolean>(

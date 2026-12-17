@@ -144,6 +144,7 @@ const SignOutIcon = (): ReactElement => (
 );
 
 export interface StudioChromeNavigation {
+  toggleRef?: (node: HTMLSpanElement | null) => void;
   groupings?: GroupingNavigation | undefined;
   media?: MediaNavigation | undefined;
   types: EntityTypeInfo[];
@@ -312,6 +313,12 @@ export function StudioChrome(props: {
         )}
         data-studio-phone-bar=""
       >
+        {props.navigation?.toggleRef && (
+          <span
+            ref={props.navigation.toggleRef}
+            className={navClass("", nav.toggleHost)}
+          />
+        )}
         {bar?.back && (
           <button
             type="button"

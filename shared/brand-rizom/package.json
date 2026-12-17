@@ -1,6 +1,6 @@
 {
   "name": "@brains/brand-rizom",
-  "version": "0.2.0-alpha.1069",
+  "version": "0.2.0-alpha.1070",
   "description": "Opt-in Rizom identity assets and semantic tokens — Independent by nature.",
   "license": "Apache-2.0",
   "type": "module",

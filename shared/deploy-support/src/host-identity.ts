@@ -53,6 +53,22 @@ function readBinding(
   return envelope.safeParse(decoded).data?.binding;
 }
 
+/** Only a full fleet binding can identify a retirement target. Never infer an
+ * ID from a commitment, a provider label or an incomplete record. */
+export function boundServerId(
+  raw: unknown,
+  instanceName: string,
+  project: string,
+  state: "active" | "revoked",
+): number | undefined {
+  const pin = readBinding(raw, undefined);
+  return pin?.state === state &&
+    pin.instance === instanceName &&
+    pin.project === project
+    ? pin.serverId
+    : undefined;
+}
+
 const lookup = z.object({
   servers: z.tuple([
     z.object({

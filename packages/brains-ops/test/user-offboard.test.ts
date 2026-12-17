@@ -1,20 +1,61 @@
 import { createTempDir } from "@brains/test-utils";
 import { describe, expect, it } from "bun:test";
+import { execFile } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-
+import { promisify } from "node:util";
 import {
+  createPilotOffboardDriver,
   offboardPilotUsers,
-  type PilotOffboardDnsRecord,
   type PilotOffboardDriver,
-  type PilotOffboardInspection,
   type PilotOffboardServer,
   type PilotOffboardTarget,
 } from "../src/user-offboard";
 
-async function createPilotRepo(): Promise<string> {
+const pin = {
+  instance: "rover-bob",
+  serverId: 42,
+  project: "pilot",
+  state: "revoked",
+  key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcH",
+  method: "verified",
+  approvedBy: "operator",
+};
+const pinPath = "deploy/hosts/rover-bob.json";
+const env = {
+  CF_ZONE_ID: "zone",
+  HCLOUD_PROJECT: "pilot",
+  GH_TOKEN: "fixture",
+  GITHUB_REPOSITORY: "example/pilot",
+  GITHUB_RUN_ID: "7",
+};
+const apply = {
+  handles: ["bob"],
+  dryRun: false,
+  confirmation: "sunset:pilot:bob=42",
+  env,
+  fetchImpl: async (): Promise<Response> =>
+    Response.json({
+      workflow_runs: [{ id: 7, path: ".github/workflows/offboard.yml" }],
+    }),
+  logger: (): void => undefined,
+  sleep: async (): Promise<void> => undefined,
+};
+interface Fixture {
+  root: string;
+  git: (...args: string[]) => Promise<void>;
+  writes: string[];
+  driver: PilotOffboardDriver;
+  stateful: {
+    server: PilotOffboardServer | undefined;
+    records: string[];
+    archived: boolean;
+  };
+}
+async function fixture(state = "revoked"): Promise<Fixture> {
   const root = await createTempDir("brains-ops-user-offboard-");
   const files: Record<string, string> = {
+    [pinPath]: JSON.stringify({ ...pin, state }),
     "pilot.yaml": `brainVersion: 0.2.0-alpha.1
 bundleContract: capability-bundles-v1
 githubOrg: rizom-ai
@@ -33,16 +74,9 @@ members:
   - bob
 brainVersionOverride: 0.2.0-alpha.2
 `,
-    "users/alice.yaml": `handle: alice
-discord:
-  enabled: false
-`,
-    "users/bob.yaml": `handle: bob
-discord:
-  enabled: false
-`,
+    "users/alice.yaml": "handle: alice\ndiscord:\n  enabled: false\n",
+    "users/bob.yaml": "handle: bob\ndiscord:\n  enabled: false\n",
     "users/bob.secrets.yaml.age": "encrypted",
-    "users/bob/.env": "generated",
     "users/bob/brain.yaml": "generated",
     "views/users.md": "stale\n",
   };
@@ -51,170 +85,275 @@ discord:
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, content);
   }
-  return root;
-}
-
-function createDriver(): PilotOffboardDriver & {
-  calls: string[];
-  state: {
-    server?: PilotOffboardServer;
-    dnsRecords: PilotOffboardDnsRecord[];
-    archived: boolean;
+  const git = async (...args: string[]): Promise<void> => {
+    await promisify(execFile)(
+      "git",
+      [
+        "-c",
+        "user.name=Fixture",
+        "-c",
+        "user.email=fixture@example.test",
+        ...args,
+      ],
+      { cwd: root },
+    );
   };
-} {
-  const state: {
-    server?: PilotOffboardServer;
-    dnsRecords: PilotOffboardDnsRecord[];
-    archived: boolean;
-  } = {
+  await git("init", "-b", "main");
+  await git("config", "protocol.allow", "never");
+  await git("config", "protocol.file.allow", "always");
+  await git(
+    "config",
+    `url.${root}/.git.insteadOf`,
+    "https://github.com/example/pilot.git",
+  );
+  await git("remote", "add", "origin", "https://github.com/example/pilot.git");
+  await git("add", ".");
+  await git("commit", "-m", "fixture");
+  const writes: string[] = [];
+  const stateful: Fixture["stateful"] = {
     server: { id: 42, name: "rover-bob", ip: "192.0.2.10" },
-    dnsRecords: [
-      {
-        id: "main",
-        name: "bob.rizom.ai",
-        type: "A",
-        content: "192.0.2.10",
-      },
-      {
-        id: "preview",
-        name: "bob-preview.rizom.ai",
-        type: "A",
-        content: "192.0.2.10",
-      },
-    ],
+    records: ["bob.rizom.ai", "bob-preview.rizom.ai"],
     archived: false,
   };
-  const calls: string[] = [];
-  return {
-    calls,
-    state,
-    async inspect(): Promise<PilotOffboardInspection> {
-      calls.push("inspect");
+  const driver: PilotOffboardDriver = {
+    async inspect() {
       return {
-        ...(state.server ? { server: state.server } : {}),
-        dnsRecords: [...state.dnsRecords],
-        contentRepoArchived: state.archived,
+        server: stateful.server,
+        dnsRecords: stateful.records.map((name) => ({
+          id: name,
+          name,
+          type: "A",
+          content: "192.0.2.10",
+        })),
+        contentRepoArchived: stateful.archived,
       };
     },
-    async archiveContentRepo(target: PilotOffboardTarget): Promise<void> {
-      calls.push(`archive:${target.contentRepo}`);
-      state.archived = true;
+    async archiveContentRepo(target) {
+      writes.push(`archive:${target.contentRepo}`);
+      stateful.archived = true;
     },
-    async deleteDnsRecord(_target, record): Promise<void> {
-      calls.push(`dns:${record.name}`);
-      state.dnsRecords = state.dnsRecords.filter(
-        (candidate) => candidate.id !== record.id,
+    async deleteDnsRecord(_target, record) {
+      writes.push(`dns:${record.name}`);
+      stateful.records = stateful.records.filter(
+        (name) => name !== record.name,
       );
     },
-    async deleteServer(_target, server): Promise<void> {
-      calls.push(`server:${server.name}`);
-      delete state.server;
+    async deleteServer(_target, server) {
+      writes.push(`server:${server.id}`);
+      stateful.server = undefined;
     },
   };
+  return { root, git, writes, driver, stateful };
 }
 
 describe("offboardPilotUsers", () => {
-  it("defaults to a read-only plan", async () => {
-    const root = await createPilotRepo();
-    const driver = createDriver();
-
+  it("previews an active binding without mutating or authorizing it", async () => {
+    const { root, driver, writes } = await fixture("active");
     const result = await offboardPilotUsers(root, {
       handles: ["bob"],
       driver,
-      env: { CF_ZONE_ID: "zone" },
-      logger: () => undefined,
+      env,
+      logger: apply.logger,
     });
-
     expect(result.dryRun).toBe(true);
-    expect(result.confirmation).toBe("sunset:bob");
+    expect(result.confirmation).toBe("sunset:pilot:bob=42");
     expect(result.plans[0]?.target).toMatchObject({
       instanceName: "rover-bob",
+      serverId: 42,
+      project: "pilot",
       domain: "bob.rizom.ai",
       previewDomain: "bob-preview.rizom.ai",
       contentRepo: "rizom-ai/rover-bob-content",
     });
-    expect(driver.calls).toEqual(["inspect"]);
-    expect(await readFile(join(root, "users", "bob.yaml"), "utf8")).toContain(
-      "handle: bob",
+    expect(offboardPilotUsers(root, { ...apply, driver })).rejects.toThrow(
+      "revoked",
     );
+    expect(writes).toEqual([]);
   });
 
-  it("requires the exact sorted batch confirmation", async () => {
-    const root = await createPilotRepo();
-
+  it("requires the exact project, server and confirmation before any mutation", async () => {
+    const { root, driver, writes, stateful } = await fixture();
+    for (const confirmation of [
+      "sunset:bob",
+      "sunset:pilot:alice=42",
+      "sunset:pilot:bob=43",
+    ]) {
+      expect(
+        offboardPilotUsers(root, { ...apply, driver, confirmation }),
+      ).rejects.toThrow("Exact confirmation");
+    }
     expect(
       offboardPilotUsers(root, {
-        handles: ["bob"],
-        dryRun: false,
-        confirmation: "sunset:alice",
-        driver: createDriver(),
-        env: { CF_ZONE_ID: "zone" },
+        ...apply,
+        driver,
+        env: { ...env, HCLOUD_PROJECT: "other" },
       }),
-    ).rejects.toThrow("Exact confirmation required: sunset:bob");
+    ).rejects.toThrow("binding");
+    stateful.server = { id: 43, name: "rover-bob", ip: "192.0.2.10" };
+    expect(offboardPilotUsers(root, { ...apply, driver })).rejects.toThrow(
+      "differs",
+    );
+    stateful.server = undefined;
+    expect(offboardPilotUsers(root, { ...apply, driver })).rejects.toThrow(
+      "missing server",
+    );
+    expect(writes).toEqual([]);
   });
 
-  it("archives content, deletes provider resources, and removes desired state", async () => {
-    const root = await createPilotRepo();
-    const driver = createDriver();
+  it("does not accept uncommitted or stale revocation, active jobs or a failed drain check", async () => {
+    const { root, git, driver, writes } = await fixture();
+    const run = { id: 8, path: ".github/workflows/deploy.yml" };
+    for (const response of [
+      Response.json({ workflow_runs: [run] }),
+      Response.json({}),
+      new Response(null, { status: 403 }),
+    ]) {
+      expect(
+        offboardPilotUsers(root, {
+          ...apply,
+          driver,
+          fetchImpl: async () => response,
+        }),
+      ).rejects.toThrow("workflows");
+    }
+    await writeFile(
+      join(root, pinPath),
+      JSON.stringify({ ...pin, approvedBy: "not reviewed" }),
+    );
+    expect(offboardPilotUsers(root, { ...apply, driver })).rejects.toThrow(
+      "current origin/main",
+    );
+    await git("commit", "-am", "newer decision");
+    await git("checkout", "--detach", "HEAD~");
+    expect(offboardPilotUsers(root, { ...apply, driver })).rejects.toThrow(
+      "current origin/main",
+    );
+    expect(writes).toEqual([]);
+  });
 
-    const result = await offboardPilotUsers(root, {
-      handles: ["bob"],
-      dryRun: false,
-      confirmation: "sunset:bob",
-      driver,
-      env: { CF_ZONE_ID: "zone" },
-      logger: () => undefined,
-      sleep: async () => undefined,
-    });
-
+  it("resumes after a lost delete response without deleting twice or removing the revoked binding", async () => {
+    const { root, driver, writes } = await fixture();
+    const remove = driver.deleteServer;
+    driver.deleteServer = async (target, server): Promise<void> => {
+      await remove(target, server);
+      throw new Error("interrupted");
+    };
+    expect(offboardPilotUsers(root, { ...apply, driver })).rejects.toThrow(
+      "interrupted",
+    );
+    expect(await Bun.file(join(root, "users/bob.yaml")).exists()).toBe(true);
+    const result = await offboardPilotUsers(root, { ...apply, driver });
     expect(result.dryRun).toBe(false);
-    expect(driver.calls).toEqual([
-      "inspect",
+    expect(writes).toEqual([
       "archive:rizom-ai/rover-bob-content",
       "dns:bob.rizom.ai",
       "dns:bob-preview.rizom.ai",
-      "server:rover-bob",
-      "inspect",
+      "server:42",
     ]);
-    expect(Bun.file(join(root, "users", "bob.yaml")).size).toBe(0);
-    expect(Bun.file(join(root, "users", "bob.secrets.yaml.age")).size).toBe(0);
-    expect(Bun.file(join(root, "users", "bob", "brain.yaml")).size).toBe(0);
-    expect(await readFile(join(root, "cohorts", "cohort-1.yaml"), "utf8")).toBe(
-      `# personal users
+    expect(await Bun.file(join(root, pinPath)).json()).toEqual(pin);
+    for (const path of [
+      "users/bob.yaml",
+      "users/bob.secrets.yaml.age",
+      "users/bob/brain.yaml",
+    ])
+      expect(await Bun.file(join(root, path)).exists()).toBe(false);
+    expect(await readFile(join(root, "cohorts/cohort-1.yaml"), "utf8"))
+      .toBe(`# personal users
 members:
   - alice
 brainVersionOverride: 0.2.0-alpha.2
-`,
+`);
+    const view = await readFile(join(root, "views/users.md"), "utf8");
+    expect(view).toContain("| alice |");
+    expect(view).not.toContain("| bob |");
+    expect(offboardPilotUsers(root, { ...apply, driver })).rejects.toThrow(
+      "Missing desired state",
     );
-    const usersView = await readFile(join(root, "views", "users.md"), "utf8");
-    expect(usersView).toContain("| alice |");
-    expect(usersView).not.toContain("| bob |");
+    expect(writes).toHaveLength(4);
   });
 
-  it("is replay-safe after desired state and provider resources are absent", async () => {
-    const root = await createPilotRepo();
-    const driver = createDriver();
-    await offboardPilotUsers(root, {
-      handles: ["bob"],
-      dryRun: false,
-      confirmation: "sunset:bob",
-      driver,
-      env: { CF_ZONE_ID: "zone" },
-      logger: () => undefined,
-      sleep: async () => undefined,
-    });
-    driver.calls.length = 0;
-
-    await offboardPilotUsers(root, {
-      handles: ["bob"],
-      dryRun: false,
-      confirmation: "sunset:bob",
-      driver,
-      env: { CF_ZONE_ID: "zone" },
-      logger: () => undefined,
-      sleep: async () => undefined,
-    });
-
-    expect(driver.calls).toEqual(["inspect", "inspect"]);
+  it("stops before another write when main changes during retirement", async () => {
+    const { root, git, driver, writes } = await fixture();
+    const archive = driver.archiveContentRepo;
+    driver.archiveContentRepo = async (target): Promise<void> => {
+      await archive(target);
+      await writeFile(
+        join(root, pinPath),
+        JSON.stringify({ ...pin, state: "active" }),
+      );
+      await git("commit", "-am", "intervening change");
+    };
+    expect(offboardPilotUsers(root, { ...apply, driver })).rejects.toThrow(
+      "current origin/main",
+    );
+    expect(writes).toEqual(["archive:rizom-ai/rover-bob-content"]);
   });
+
+  it("stops on substitution after archive and before server deletion", async () => {
+    const { root, driver, writes, stateful } = await fixture();
+    const remove = driver.deleteDnsRecord;
+    driver.deleteDnsRecord = async (target, record): Promise<void> => {
+      await remove(target, record);
+      if (!stateful.records.length)
+        stateful.server = { id: 43, name: "rover-bob" };
+    };
+    expect(offboardPilotUsers(root, { ...apply, driver })).rejects.toThrow(
+      "differs",
+    );
+    expect(writes).toHaveLength(3);
+    expect(await Bun.file(join(root, "users/bob.yaml")).exists()).toBe(true);
+  });
+});
+
+it("requires the exact provider label and ID, and direct not_found evidence before treating a server as absent", async () => {
+  const target: PilotOffboardTarget = {
+    handle: "bob",
+    instanceName: "rover-bob",
+    serverId: 42,
+    project: "pilot",
+    domain: "bob.rizom.ai",
+    previewDomain: "bob-preview.rizom.ai",
+    contentRepo: "example/bob",
+    cloudflareZoneId: "zone",
+  };
+  const server = { id: 42, name: "rover-bob", labels: { brain: "rover-bob" } };
+  let servers = [server],
+    missing = false;
+  const driver = createPilotOffboardDriver({
+    env: {
+      ...env,
+      HCLOUD_TOKEN: "mock",
+      CF_API_TOKEN: "mock",
+      CONTENT_REPO_ADMIN_TOKEN: "mock",
+    },
+    contentRepoTokenName: "CONTENT_REPO_ADMIN_TOKEN",
+    fetchImpl: async (input, init) => {
+      const url = new URL(String(input));
+      if (init?.method && init.method !== "GET")
+        throw new Error("unexpected write");
+      if (url.pathname === "/v1/servers") return Response.json({ servers });
+      if (url.pathname === "/v1/servers/42")
+        return missing
+          ? Response.json({ error: { code: "not_found" } }, { status: 404 })
+          : Response.json({ server });
+      if (url.hostname === "api.github.com")
+        return Response.json({ archived: true });
+      if (url.hostname === "api.cloudflare.com")
+        return Response.json({ success: true, result: [] });
+      throw new Error("unexpected URL");
+    },
+  });
+  expect((await driver.inspect(target)).server?.id).toBe(42);
+  for (const rows of [
+    [{ ...server, id: 43 }],
+    [server, server],
+    [{ ...server, labels: { brain: "other" } }],
+  ]) {
+    servers = rows;
+    expect(driver.inspect(target)).rejects.toThrow("bound server");
+  }
+  servers = [];
+  expect(driver.inspect(target)).rejects.toThrow("confirm deletion");
+  missing = true;
+  expect((await driver.inspect(target)).server).toBeUndefined();
 });

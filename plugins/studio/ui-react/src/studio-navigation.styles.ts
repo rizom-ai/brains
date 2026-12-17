@@ -8,7 +8,7 @@ type NavigationStyle =
   | "section"
   | "collapsedLabel"
   | "collapsedLink"
-  | "collapsedTitle"
+  | "toggleHost"
   | "collapseButton"
   | "mobileSummary"
   | "mobileGroupName"
@@ -24,7 +24,6 @@ type NavigationStyle =
   | "rail"
   | "navigation"
   | "areaRail"
-  | "areaTitle"
   | "areaLink"
   | "areaLabel"
   | "areaActive"
@@ -87,25 +86,27 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
       justifyItems: "center",
       paddingInline: "4px",
     },
-    collapsedTitle: { justifyContent: "center", paddingInline: 0 },
+    // Borrow the gap beside the brand, not a row above Home.
+    toggleHost: {
+      display: { default: "flex", "@media (max-width: 900px)": "none" },
+      marginInlineStart: "-16px",
+      marginInlineEnd: "-5px",
+    },
     collapseButton: {
-      width: "28px",
-      minHeight: "28px",
+      display: "grid",
+      placeItems: "center",
+      width: "44px",
+      height: "44px",
       padding: 0,
-      borderWidth: "1px",
-      borderStyle: "solid",
-      borderColor: "var(--console-rule-strong)",
-      borderRadius: "6px",
+      borderWidth: 0,
+      borderRadius: "8px",
       backgroundColor: "transparent",
-      color: "var(--console-text-dim)",
+      color: "var(--console-text-muted)",
       cursor: "pointer",
-      fontFamily: "var(--console-mono)",
-      fontSize: "13px",
       ":hover": {
-        backgroundColor: "var(--console-card)",
+        backgroundColor: "var(--console-card-soft)",
         color: "var(--console-text)",
       },
-      "@media (pointer: coarse)": { width: "44px", minHeight: "44px" },
       ":focus-visible": {
         outlineWidth: 2,
         outlineStyle: "solid",
@@ -236,14 +237,6 @@ export const navigationStyles: Record<NavigationStyle, stylex.StyleXStyles> =
       borderRightStyle: "solid",
       borderRightColor: "var(--console-rule-strong)",
       backgroundColor: "var(--console-card-soft)",
-    },
-    areaTitle: {
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "flex-end",
-      gap: "4px",
-      padding: "7px 0 18px 9px",
-      color: "var(--console-text-muted)",
     },
     areaLink: {
       position: "relative",

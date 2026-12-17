@@ -423,7 +423,7 @@ const userAdd: OpsCommand = defineCommand({
 const userOffboard: OpsCommand = defineCommand({
   name: "user:offboard",
   usage:
-    "<repo> <handle>... [--apply --confirm sunset:<sorted-comma-separated-handles>]",
+    "<repo> <handle>... [--apply --confirm sunset:<project>:<handle>=<server-id>,...]",
   description: "Archive content and remove pilot users, DNS, and servers",
   flags: {
     apply: {

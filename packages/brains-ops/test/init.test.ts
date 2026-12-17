@@ -1033,8 +1033,22 @@ describe("initPilotRepo", () => {
     const stressPath = join(workflowsDir, "directory-sync-stress.yml");
     const divergedStress = `${await readFile(stressPath, "utf8")}\n# operator tuning\n`;
     await writeFile(stressPath, divergedStress);
+    const offboardPath = join(workflowsDir, "offboard.yml");
+    const offboard = await readFile(offboardPath, "utf8");
+    expect(offboard).toContain("HCLOUD_PROJECT: ${{ vars.HCLOUD_PROJECT }}");
+    expect(offboard).toContain("actions: read");
+    expect(offboard).toContain("GH_TOKEN: ${{ github.token }}");
+    expect(offboard).not.toContain("git pull --rebase");
+    const guard = "    if: github.ref == 'refs/heads/main'";
+    expect(offboard).toContain(guard);
+    const disabled = offboard.replace(guard, "    if: ${{ false }}");
+    await writeFile(offboardPath, disabled);
 
     await initPilotRepo(repo);
+    expect(await readFile(offboardPath, "utf8")).toBe(disabled);
+    await writeFile(offboardPath, offboard.replace(`${guard}\n`, ""));
+    await initPilotRepo(repo);
+    expect(await readFile(offboardPath, "utf8")).toBe(offboard);
 
     for (const name of toolingWorkflows) {
       expect(await readFile(join(workflowsDir, name), "utf8")).toBe(

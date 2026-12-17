@@ -13,6 +13,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   type FormEvent,
   type ReactElement,
 } from "react";
@@ -46,6 +47,7 @@ import { useChatThread } from "./use-chat-thread";
 import { useChatViewport } from "./use-chat-viewport";
 import { useChatNavigationState } from "./use-chat-navigation-state";
 import { TypeSwitcher } from "./studio-type-navigation";
+import type { LibraryNavigation } from "./grouping-url-query";
 import { SessionRail } from "./studio-chat-rail";
 
 /** Studio's address for an entry, under its base path. */
@@ -59,6 +61,7 @@ function entryHref(
 }
 
 export interface StudioChatWorkspaceProps {
+  libraryNavigation?: LibraryNavigation;
   apiPath?: string | undefined;
   canSearchEntries?: boolean;
   draftStore?: StudioChatDraftStore | undefined;
@@ -108,6 +111,7 @@ export function StudioChatWorkspace(
     reset: resetUploads,
   } = useChatUploads({ chatClient, draftKey, currentDraftKey, setUploads });
   const navigationCollapsed = useStudioNavigationCollapsed();
+  const [toggleHost, setToggleHost] = useState<HTMLSpanElement | null>(null);
   const chatSessions = useChatSessions({
     chatClient,
     queryClient,
@@ -321,6 +325,8 @@ export function StudioChatWorkspace(
         <StudioChrome
           contextLabel="Chat"
           navigation={{
+            toggleRef: setToggleHost,
+            ...props.libraryNavigation,
             types: props.types,
             workspaces: props.workspaces,
             activeEntityType: null,
@@ -341,6 +347,8 @@ export function StudioChatWorkspace(
           <aside className={navClass("rail studio-chat-studio-rail", nav.rail)}>
             <TypeSwitcher
               renderMode="desktop"
+              toggleHost={toggleHost}
+              {...props.libraryNavigation}
               types={props.types}
               active={null}
               onSelect={props.selectEntityType}
