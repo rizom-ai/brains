@@ -1476,6 +1476,32 @@ describe("studio editor api", () => {
     ]);
   });
 
+  it("starts Team Home and new notes at Shared without changing other entry defaults", async () => {
+    const shell = createEditorTestShell();
+    const cookie = await createSessionCookie(shell);
+    const plugin = studioPlugin({ defaultNoteVisibility: "shared" });
+    await plugin.register(shell);
+    const page = await findRoute(plugin, "/studio/workspaces").handler(
+      apiRequest("/studio/workspaces/studio%3Aoverview", { cookie }),
+    );
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain('data-studio-note-visibility="shared"');
+    for (const [type, audience] of [
+      ["note", "shared"],
+      ["post", "public"],
+    ] as const) {
+      const response = await findRoute(plugin, "/studio/api/schema").handler(
+        apiRequest(`/studio/api/schema?type=${type}`, { cookie }),
+      );
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        fields: expect.arrayContaining([
+          { ...adminVisibilityField, default: audience },
+        ]),
+      });
+    }
+  });
+
   it("treats base notes as raw markdown with no frontmatter form", async () => {
     const shell = createEditorTestShell();
     const cookie = await createSessionCookie(shell);

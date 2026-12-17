@@ -85,6 +85,8 @@ export interface OperatorViewComponents {
   readonly density: "compact" | "comfortable";
   /** A narrow matrix can show one cell at a time, with compact card actions. */
   readonly compactMatrix?: boolean;
+  /** Keep button outcomes at view level when a refresh can replace the button. */
+  readonly persistButtonResults?: boolean;
   /** Fit a readable summary and its action alongside one another on narrow lists. */
   readonly compactRows?: boolean;
   /** Let the whole record open its title destination, except for trailing controls. */

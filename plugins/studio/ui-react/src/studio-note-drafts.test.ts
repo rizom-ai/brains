@@ -1,6 +1,54 @@
 import { expect, test } from "bun:test";
 import { StudioNoteDrafts } from "./studio-note-drafts";
 
+test("a fresh Team tab starts Shared; selecting another audience applies only within that tab", () => {
+  const notes = new StudioNoteDrafts("shared");
+  expect(notes.readHome().visibility).toBe("shared");
+  notes.updateHome({ text: "Outside", visibility: "public" });
+  const draft = notes.beginHomeSave();
+  if (!draft) throw new Error("Missing submission");
+  notes.finishHomeSave(draft, {
+    kind: "saved",
+    title: "Outside",
+    entityId: "outside",
+  });
+  expect(notes.readHome().visibility).toBe("public");
+  expect(new StudioNoteDrafts("shared").readHome().visibility).toBe("shared");
+  expect(new StudioNoteDrafts().readHome().visibility).toBe("public");
+});
+
+test("a note handoff never overwrites or attaches itself to an unfinished card", async () => {
+  const notes = new StudioNoteDrafts();
+  const source = {
+    id: "first",
+    hash: "v1",
+    title: "First",
+    visibility: "shared",
+  } as const;
+  notes.updateNewCard("title", "Existing");
+  notes.openCard(source, "Details");
+  expect(notes.readNewCard()).toEqual({
+    fields: { title: "Existing" },
+    saving: false,
+  });
+  notes.discardNewCard();
+  notes.openCard(source, "Details");
+  expect(notes.cardRequested()).toBe(true);
+  notes.cardOpened();
+  expect(notes.cardRequested()).toBe(false);
+  notes.updateNewCard("title", "Adjusted");
+  notes.openCard({ ...source, id: "second" }, "Wrong");
+  await notes.submitNewCard(async () => ({ status: "Review" }));
+  expect(notes.readNewCard()).toEqual({
+    fields: { title: "Adjusted", text: "Details" },
+    source,
+    saving: false,
+  });
+  await notes.submitNewCard(async () => ({}));
+  expect(notes.readNewCard()).toEqual({ fields: {}, saving: false });
+  expect(notes.hasDrafts()).toBe(false);
+});
+
 test("Home keeps the exact text and audience until that draft is saved", () => {
   const notes = new StudioNoteDrafts();
   notes.updateHome({ visibility: "restricted" });

@@ -3,7 +3,7 @@ id: A3
 theme: Capture and retain what people know
 title: Capture from a conversation
 canDo: Sit with someone, talk through what they know, and have the brain turn that conversation into saved, searchable notes
-feature: Chat + `system_create` (text, URL, upload, prior reply); Studio Home saves a note for the selected audience without sending it to Chat and keeps the save result across navigation. Find it under Library → Your content → Notes.
+feature: Chat + `system_create` (text, URL, upload, prior reply); Studio Home saves a note for the selected audience without sending it to Chat and keeps the save result across navigation. Team Studio starts new notes at Shared. Find them under Library → Your content → Notes.
 packages:
   - "@brains/core"
   - "@brains/chat"
@@ -16,5 +16,5 @@ maturity:
     tag: Production
   - part: several people, with a who-added-what record
     tag: Pilot
-checkedAt: 0.2.0-alpha.1075
+checkedAt: 0.2.0-alpha.1077
 ---

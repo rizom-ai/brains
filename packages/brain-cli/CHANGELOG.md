@@ -1,5 +1,17 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1076
+
+### Patch Changes
+
+- [#1584](https://github.com/rizom-ai/brains/pull/1584) [`499fc1b`](https://github.com/rizom-ai/brains/commit/499fc1ba9d897c356793586666dbf4e0575abbc7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An edited prompt now applies whatever its visibility. A prompt set to Shared or Restricted used to be ignored without a word: the brain treated it as missing and wrote with its built-in default instead, including when a public visitor's request triggered the writing. Visibility now only decides who may read a prompt's text; the brain always uses the prompt it has.
+
+- [#1587](https://github.com/rizom-ai/brains/pull/1587) [`3f10a30`](https://github.com/rizom-ai/brains/commit/3f10a3024d1f7cf1b24226d0da188e153b81440b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Start new Studio notes at Shared on Team brains. Turn a saved note into an editable Board draft linked to its source, find cards assigned to you and keep the explanation when a teammate's change prevents your move.
+
+## 0.2.0-alpha.1075
+
+No changes in this release.
+
 ## 0.2.0-alpha.1074
 
 ### Patch Changes

@@ -11,5 +11,5 @@ bundles: [publishing, web]
 docs: [docs/studio]
 maturity: Shipped
 note: scheduling and retries less exercised than direct publishing
-checkedAt: 0.2.0-alpha.1074
+checkedAt: 0.2.0-alpha.1075
 ---

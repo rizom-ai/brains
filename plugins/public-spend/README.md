@@ -1,6 +1,6 @@
 # @brains/public-spend
 
-One budget for the model calls a brain makes for other people: guests in public Ask, visitors drawing and writing in the Paperstage editor, presenters asking on stage. The owner's own use (Studio chat, MCP, generation jobs) is not counted. The plan is [`docs/plans/public-spend-budget.md`](../../docs/plans/public-spend-budget.md).
+One budget for the model calls a brain makes for other people: guests in public Ask, visitors drawing and writing in the Paperstage editor, presenters asking on stage. The owner's own use (Studio chat, MCP, generation jobs) is not counted.
 
 ## Budget
 

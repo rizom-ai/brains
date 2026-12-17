@@ -60,6 +60,29 @@ const main = z
     ),
   );
 
+/** The captured New card form predates note handoffs. Pin the three new
+ * bindings for a blank draft on this restricted Board; keep all historical
+ * controls, tool responses and stored rows in the comparison. */
+function expectedAnswer(name: string, answer: unknown): unknown {
+  if (!name.startsWith("board")) return answer;
+  const expected = z
+    .looseObject({
+      view: z.looseObject({
+        primaryAction: z.looseObject({
+          actionId: z.literal("create"),
+          input: z.record(z.string(), z.unknown()),
+        }),
+      }),
+    })
+    .parse(answer);
+  Object.assign(expected.view.primaryAction.input, {
+    expectedVisibility: "restricted",
+    sourceNoteId: "",
+    sourceNoteHash: "",
+  });
+  return expected;
+}
+
 const RETIRED = [
   "spaceId",
   "sourceSummaryId",
@@ -135,7 +158,9 @@ describe("the action board on the entity store", () => {
       ),
     );
     for (const [name, answer] of Object.entries(main.answers)) {
-      expect({ [name]: answers[name] }).toEqual({ [name]: answer });
+      expect({ [name]: answers[name] }).toEqual({
+        [name]: expectedAnswer(name, answer),
+      });
     }
     expect(Object.keys(answers)).toEqual(Object.keys(main.answers));
   });
