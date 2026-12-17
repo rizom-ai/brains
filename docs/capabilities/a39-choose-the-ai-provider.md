@@ -15,6 +15,6 @@ maturity:
     note: OpenAI is the exercised path
   - part: local models
     tag: Pilot
-    note: Deployments pull selected models on the verified host; enrollment does not configure model credentials
+    note: Pulling selected models requires an active, verified host; revoking enrollment blocks new connections without changing model credentials
 checkedAt: 0.2.0-alpha.1067
 ---

@@ -16,6 +16,13 @@ Before reusing an existing image, Build verifies its actual installed Brain and 
 
 Explicit builds (`brain_version` and `site_packages` dispatch inputs) build exactly the dispatched version and pins. Published tags are immutable: the gates reject reuse of an image that does not hold what its name says rather than silently rebuilding it. Recovery of an already deployed incomplete image requires a separately reviewed artifact recovery plan.
 
+## Retire an existing pilot
+
+1. Confirm a recoverable backup and the exact content repository, DNS names, provider project and server ID. `user:offboard` **does not back up data**. Preview with `HCLOUD_PROJECT` set to the enrolled project. An active pin permits preview only.
+2. In a separate reviewed change on `main`, change the matching full fleet binding to `revoked`. Keep the ID, key and user configuration. Drain existing deployments and maintenance; never rerun pre-enrollment jobs. A revoked pin is not authorization to delete a server.
+3. From a clean current `main`, preview again. Only after separate destructive approval use the manual Offboard workflow or `--apply --confirm 'sunset:pilot:alice=41,bob=42'` with the **actual** project and sorted handle/ID pairs. Apply requires a GitHub origin and `GH_TOKEN` with Actions read access. It stops if any other workflow is outstanding. The old handles-only confirmation no longer works.
+4. If interrupted, leave trust revoked. Review inventory and retry from a fresh current checkout while desired state still exists. An absent label alone never proves deletion. If the server ID, repo or DNS disagrees, stop and investigate. After confirmed deletion and desired-state removal, mark the retained binding `retired` in a separate reviewed change; never reuse it for another server.
+
 ## Commands
 
 - `brains-ops init <repo>`
@@ -24,6 +31,7 @@ Explicit builds (`brain_version` and `site_packages` dispatch inputs) build exac
 - `brains-ops render <repo>` — regenerates `views/users.md` and fills status columns from built-in live probes (`DNS`, `/health/ready`, unauthenticated `/mcp`)
 - `brains-ops user:add <repo> <handle> --cohort <cohort> [--discord] [--anchor-id <id>]` — scaffolds a Discord-disabled user by default, a per-user secrets template, and cohort membership; `--discord` enables Discord and `--anchor-id` implies it for compatibility
 - `brains-ops onboard <repo> <handle>` — creates/seeds the user's content repo using `CONTENT_REPO_ADMIN_TOKEN` for GitHub repo administration and `GIT_SYNC_TOKEN` for git clone/push
+- `brains-ops user:offboard <repo> <handle>...` — preview retirement; see the required approvals below
 - `brains-ops age-key:bootstrap <repo>`
 - `brains-ops ssh-key:bootstrap <repo>`
 - `brains-ops cert:bootstrap <repo>`
