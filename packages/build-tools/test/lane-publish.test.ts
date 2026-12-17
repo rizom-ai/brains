@@ -15,6 +15,8 @@ const changesetBin = join(repositoryRoot, "node_modules/.bin/changeset");
  * thefourth site and theme, carry the 0.0.0-stage placeholder their
  * trusted-publishing bootstrap left.
  */
+const registryEntrySchema = z.object({ versions: z.array(z.string()) });
+
 const registry: Record<string, unknown> = {
   "@rizom/brain": {
     versions: ["0.1.1-alpha.0", "0.2.0-alpha.649", "0.2.0-alpha.650"],
@@ -34,6 +36,23 @@ const registry: Record<string, unknown> = {
   },
 };
 
+/**
+ * The same registry after a stable 0.2.0 of every package, as it will be once
+ * the prerelease line exits and a later one, such as 0.3.0-alpha, begins.
+ */
+const afterStable: Record<string, unknown> = Object.fromEntries(
+  Object.entries(registry).map(([name, info]) => {
+    const { versions } = registryEntrySchema.parse(info);
+    return [
+      name,
+      {
+        versions: [...versions, "0.2.0"],
+        "dist-tags": { alpha: versions.at(-1), latest: "0.2.0" },
+      },
+    ];
+  }),
+);
+
 const planSchema = z.object({
   version: z.literal(1),
   plan: z.array(
@@ -48,7 +67,7 @@ const planSchema = z.object({
 });
 
 /** A workspace in prerelease mode, as the repository is, with fake npm on PATH. */
-async function createWorkspace(): Promise<{
+async function createWorkspace(fakeRegistry = registry): Promise<{
   root: string;
   packages: WorkspacePackageLike[];
   env: Record<string, string>;
@@ -105,7 +124,7 @@ async function createWorkspace(): Promise<{
 
   const bin = join(root, "bin");
   await mkdir(bin);
-  await writeFile(join(bin, "registry.json"), JSON.stringify(registry));
+  await writeFile(join(bin, "registry.json"), JSON.stringify(fakeRegistry));
   await writeFile(
     join(bin, "npm"),
     [
@@ -155,16 +174,34 @@ async function plannedTags(
   );
 }
 
-async function laneTags(lane: ReleaseLane): Promise<{
+/** What the fake registry has published of a package. */
+function versionsIn(
+  fakeRegistry: Record<string, unknown>,
+): (name: string) => Promise<string[]> {
+  return async (name) =>
+    fakeRegistry[name] === undefined
+      ? []
+      : registryEntrySchema.parse(fakeRegistry[name]).versions;
+}
+
+async function laneTags(
+  lane: ReleaseLane,
+  fakeRegistry = registry,
+): Promise<{
   unwrapped: Record<string, string>;
   published: Record<string, string>;
   preState: string;
 }> {
-  const { root, packages, env } = await createWorkspace();
+  const { root, packages, env } = await createWorkspace(fakeRegistry);
   const preState = await readFile(join(root, ".changeset/pre.json"), "utf8");
   const unwrapped = await plannedTags(root, env);
   const published = await runLanePublish(
-    { repositoryRoot: root, packages, lane },
+    {
+      repositoryRoot: root,
+      packages,
+      lane,
+      publishedVersions: versionsIn(fakeRegistry),
+    },
     () => plannedTags(root, env),
   );
   expect(await readFile(join(root, ".changeset/pre.json"), "utf8")).toBe(
@@ -195,6 +232,18 @@ describe("runLanePublish", () => {
     expect(published).toEqual({ "@rizom/site-thefourth": "latest" });
   }, 60_000);
 
+  test("keeps latest on the stable release once one exists", async () => {
+    // A prerelease line after a stable release must not move what
+    // `npm install` gives everyone onto an alpha.
+    const { published } = await laneTags("core", afterStable);
+
+    expect(published).toEqual({
+      "@rizom/brain": "alpha",
+      "@rizom/brain-ui": "alpha",
+      "@rizom/ops": "alpha",
+    });
+  }, 60_000);
+
   test("refuses to publish when an earlier publish left the prerelease state aside", async () => {
     const { root, packages } = await createWorkspace();
     await writeFile(
@@ -204,7 +253,12 @@ describe("runLanePublish", () => {
     let published = false;
 
     const failure = await runLanePublish(
-      { repositoryRoot: root, packages, lane: "core" },
+      {
+        repositoryRoot: root,
+        packages,
+        lane: "core",
+        publishedVersions: versionsIn(registry),
+      },
       async () => {
         published = true;
       },
@@ -222,7 +276,12 @@ describe("runLanePublish", () => {
     const preState = await readFile(join(root, ".changeset/pre.json"), "utf8");
 
     const failure = await runLanePublish(
-      { repositoryRoot: root, packages, lane: "core" },
+      {
+        repositoryRoot: root,
+        packages,
+        lane: "core",
+        publishedVersions: versionsIn(registry),
+      },
       async () => {
         throw new Error("publish failed");
       },
