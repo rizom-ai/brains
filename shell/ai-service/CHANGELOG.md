@@ -1,5 +1,50 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1071
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1071
+  - @brains/document@0.2.0-alpha.1071
+  - @brains/utils@0.2.0-alpha.1071
+  - @brains/conversation-service@0.2.0-alpha.1071
+  - @brains/entity-service@0.2.0-alpha.1071
+  - @brains/identity-service@0.2.0-alpha.1071
+  - @brains/mcp-service@0.2.0-alpha.1071
+  - @brains/messaging-service@0.2.0-alpha.1071
+  - @brains/templates@0.2.0-alpha.1071
+
+## 0.2.0-alpha.1070
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1070
+  - @brains/document@0.2.0-alpha.1070
+  - @brains/utils@0.2.0-alpha.1070
+  - @brains/conversation-service@0.2.0-alpha.1070
+  - @brains/entity-service@0.2.0-alpha.1070
+  - @brains/identity-service@0.2.0-alpha.1070
+  - @brains/mcp-service@0.2.0-alpha.1070
+  - @brains/messaging-service@0.2.0-alpha.1070
+  - @brains/templates@0.2.0-alpha.1070
+
+## 0.2.0-alpha.1069
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1069
+  - @brains/document@0.2.0-alpha.1069
+  - @brains/utils@0.2.0-alpha.1069
+  - @brains/conversation-service@0.2.0-alpha.1069
+  - @brains/entity-service@0.2.0-alpha.1069
+  - @brains/identity-service@0.2.0-alpha.1069
+  - @brains/mcp-service@0.2.0-alpha.1069
+  - @brains/messaging-service@0.2.0-alpha.1069
+  - @brains/templates@0.2.0-alpha.1069
+
 ## 0.2.0-alpha.1068
 
 ### Patch Changes

@@ -1348,6 +1348,30 @@ describe("studio editor api", () => {
     });
   });
 
+  it("includes installed media without editable frontmatter, but not absent media", async () => {
+    const shell = createEditorTestShell();
+    shell.getEntityRegistry().registerEntityType(
+      "image",
+      baseEntitySchema,
+      new TestAdapter({
+        entityType: "image",
+        frontmatterSchema: z.object({}),
+      }),
+    );
+    const cookie = await createSessionCookie(shell);
+    const plugin = await registerPlugin(shell);
+    const response = await findRoute(plugin, "/studio/api/types").handler(
+      apiRequest("/studio/api/types", { cookie }),
+    );
+    const payload = typeListPayloadSchema
+      .extend({ mediaCounts: z.record(z.string(), z.number()) })
+      .parse(await response.json());
+    expect(payload.mediaCounts).toEqual({ images: 0 });
+    expect(payload.types.some((type) => type.entityType === "image")).toBe(
+      false,
+    );
+  });
+
   it("honours entityDisplay overrides in type labels", async () => {
     const shell = createEditorTestShell();
     const cookie = await createSessionCookie(shell);

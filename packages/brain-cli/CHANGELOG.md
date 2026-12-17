@@ -1,5 +1,19 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1071
+
+No changes in this release.
+
+## 0.2.0-alpha.1070
+
+No changes in this release.
+
+## 0.2.0-alpha.1069
+
+### Patch Changes
+
+- [#1564](https://github.com/rizom-ai/brains/pull/1564) [`3c21835`](https://github.com/rizom-ai/brains/commit/3c2183583b28982c1668883885cfa6923370e9be) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Neovim checks the `brain` version before syncing, reports failed starts and stops trying automatically after repeated failures. Sync and deletion prompts offer No first. If you decline deletions, `brain vault` explains how to restart sync to review them again without running a second copy against the same folder.
+
 ## 0.2.0-alpha.1068
 
 ### Patch Changes

@@ -18,6 +18,7 @@ export const types = [
     classification: "content",
     label: "Field notes",
     singularLabel: "Field note",
+    publishRequires: ["excerpt"],
     isSingleton: false,
     hasBody: true,
     count: 54,
@@ -45,12 +46,13 @@ export const types = [
     capabilities: editCapabilities,
     collection: true,
   },
-  // A type with nothing in it yet waits under More types.
+  // An empty publishing destination stays in Your content.
   {
     entityType: "newsletters",
     classification: "content",
     label: "Newsletters",
     singularLabel: "Newsletter",
+    publishRequires: [],
     isSingleton: false,
     hasBody: true,
     count: 0,

@@ -1,5 +1,47 @@
 # @brains/ai-evaluation
 
+## 0.2.0-alpha.1071
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1071
+  - @brains/contracts@0.2.0-alpha.1071
+  - @brains/utils@0.2.0-alpha.1071
+  - @brains/ai-service@0.2.0-alpha.1071
+  - @brains/app@0.2.0-alpha.1071
+  - @brains/mcp-service@0.2.0-alpha.1071
+  - @brains/plugins@0.2.0-alpha.1071
+  - @brains/templates@0.2.0-alpha.1071
+
+## 0.2.0-alpha.1070
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1070
+  - @brains/contracts@0.2.0-alpha.1070
+  - @brains/utils@0.2.0-alpha.1070
+  - @brains/ai-service@0.2.0-alpha.1070
+  - @brains/app@0.2.0-alpha.1070
+  - @brains/mcp-service@0.2.0-alpha.1070
+  - @brains/plugins@0.2.0-alpha.1070
+  - @brains/templates@0.2.0-alpha.1070
+
+## 0.2.0-alpha.1069
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1069
+  - @brains/contracts@0.2.0-alpha.1069
+  - @brains/utils@0.2.0-alpha.1069
+  - @brains/ai-service@0.2.0-alpha.1069
+  - @brains/app@0.2.0-alpha.1069
+  - @brains/mcp-service@0.2.0-alpha.1069
+  - @brains/plugins@0.2.0-alpha.1069
+  - @brains/templates@0.2.0-alpha.1069
+
 ## 0.2.0-alpha.1068
 
 ### Patch Changes

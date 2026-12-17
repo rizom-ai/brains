@@ -1,5 +1,51 @@
 # @brains/studio
 
+## 0.2.0-alpha.1071
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1071
+  - @brains/app-ui-react@0.2.0-alpha.1071
+  - @brains/brand-rizom@0.2.0-alpha.1071
+  - @brains/console-theme@0.2.0-alpha.1071
+  - @brains/contracts@0.2.0-alpha.1071
+  - @brains/document@0.2.0-alpha.1071
+  - @brains/installable@0.2.0-alpha.1071
+  - @brains/operator-view-react@0.2.0-alpha.1071
+  - @brains/utils@0.2.0-alpha.1071
+
+## 0.2.0-alpha.1070
+
+### Patch Changes
+
+- [#1571](https://github.com/rizom-ai/brains/pull/1571) [`9e7bb91`](https://github.com/rizom-ai/brains/commit/9e7bb91dee33b854b15b57813728184b483050bc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep Notes first in Studio's Library, even when empty. On desktop and phone, find writing under Your content, documents and images under Media, and topics, opportunities and references under Insights. Opening a type no longer changes its place. The desktop sidebar toggle now sits beside the page title instead of taking a row above Home.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1070
+  - @brains/app-ui-react@0.2.0-alpha.1070
+  - @brains/brand-rizom@0.2.0-alpha.1070
+  - @brains/console-theme@0.2.0-alpha.1070
+  - @brains/contracts@0.2.0-alpha.1070
+  - @brains/document@0.2.0-alpha.1070
+  - @brains/installable@0.2.0-alpha.1070
+  - @brains/operator-view-react@0.2.0-alpha.1070
+  - @brains/utils@0.2.0-alpha.1070
+
+## 0.2.0-alpha.1069
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1069
+  - @brains/app-ui-react@0.2.0-alpha.1069
+  - @brains/brand-rizom@0.2.0-alpha.1069
+  - @brains/console-theme@0.2.0-alpha.1069
+  - @brains/contracts@0.2.0-alpha.1069
+  - @brains/document@0.2.0-alpha.1069
+  - @brains/installable@0.2.0-alpha.1069
+  - @brains/operator-view-react@0.2.0-alpha.1069
+  - @brains/utils@0.2.0-alpha.1069
+
 ## 0.2.0-alpha.1068
 
 ### Patch Changes

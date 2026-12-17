@@ -14,7 +14,7 @@ export {
   renderProvisionWorkflow,
   renderPublishImageWorkflow,
 } from "./scaffold";
-export { prepareDeployHost } from "./host-identity";
+export { boundServerId, prepareDeployHost } from "./host-identity";
 
 export function isPriorDeployHook(current: string, template: string): boolean {
   return (
