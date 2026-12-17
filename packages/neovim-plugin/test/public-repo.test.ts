@@ -50,6 +50,16 @@ describe("what is published as the Neovim plugin's repository", () => {
     expect(readme).toContain('"rizom-ai/rizom-brain.nvim"');
   });
 
+  it("checks the brain command against the version its release names", async () => {
+    const release = await releaseOf(root);
+    const files = await publicRepoFiles(root);
+
+    // release.json is not published: the plugin carries the version itself.
+    expect(files["lua/rizom-brain/version.lua"]).toContain(
+      `M.min_brain_cli = "${release.minBrainCli}"`,
+    );
+  });
+
   it("needs a brain command that has what the plugin uses", async () => {
     const release = await releaseOf(root);
     const brainCli = z
