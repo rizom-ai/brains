@@ -3,6 +3,8 @@ import { diffArrays } from "diff";
 import {
   FRONTMATTER_BLOCK,
   generateMarkdown,
+  headerlessDocument,
+  mergeMarkdownFrontmatter,
   parseMarkdown,
   updateFrontmatterField,
 } from "@brains/utils/markdown-frontmatter";
@@ -14,7 +16,7 @@ import {
   updateActionsAt,
   type EntityWriteAction,
 } from "@brains/entity-service";
-import type { BaseEntity } from "@brains/entity-service";
+import type { BaseEntity, EntityContentForm } from "@brains/entity-service";
 import { setCoverImageId, setOgImageId } from "@brains/image";
 import { z } from "@brains/utils/zod";
 import { getErrorMessage } from "@brains/utils/error";
@@ -30,7 +32,35 @@ export type UpdateOperation =
       kind: "fields";
       fields: NonNullable<UpdateOperationInput["fields"]>;
     }
-  | { kind: "content"; content: string };
+  | {
+      kind: "content";
+      content: string;
+      /** What the replacement is: the body, or the whole document. */
+      form: EntityContentForm;
+    };
+
+/**
+ * What a read hands back as an entity's content: the body alone, for a type
+ * whose metadata is its frontmatter and whose codec decodes the body, or the
+ * stored document, for every other type.
+ */
+export function readContentForm(
+  entityType: string,
+  registry: SystemServices["entityRegistry"],
+): EntityContentForm {
+  const adapter = registry.getAdapter(entityType);
+  return adapter.metadataFromFrontmatter === true &&
+    adapter.contentIsDocument !== true
+    ? "body"
+    : "document";
+}
+
+/** An entity as an adapter serializes it: its content a document. */
+function asDocument(entity: BaseEntity, form: EntityContentForm): BaseEntity {
+  return form === "document"
+    ? entity
+    : { ...entity, content: headerlessDocument(entity.content) };
+}
 
 /**
  * Changed lines a replacement preview still lists. Beyond it the preview says
@@ -91,30 +121,39 @@ function currentFieldValue(
  * frontmatter extension sees the value stored and keeps every other field
  * the document carries. Its reads hand back its body alone, and those
  * fields live only in the stored document; an entity plugin class's
- * content is the stored document already.
+ * content is the stored document already. `form` says which of the two
+ * the entity's content is; what is handed back is a document.
  */
 export function withStoredSourceFields(
   entity: BaseEntity,
   stored: string,
+  form: EntityContentForm,
 ): BaseEntity {
   // The document the update replaces, every key in its place
   // (docs/external-plugin-authoring.md, The stored format): the write keeps its order and what it
   // states. The type's own values still come from its metadata, which an
   // encode states over these; visibility is the record's own.
+  const document = parseMarkdown(stored);
   const kept = Object.fromEntries(
-    Object.entries(parseMarkdown(stored).frontmatter).filter(
+    Object.entries(document.frontmatter).filter(
       ([key]) => key !== "visibility",
     ),
   );
-  return Object.keys(kept).length > 0
-    ? { ...entity, content: generateMarkdown(kept, entity.content) }
-    : entity;
+  // A body goes under the header as it is, whatever it opens with; a type
+  // read as its stored document keeps its own header, these fields laid
+  // over it.
+  if (form === "body")
+    return { ...entity, content: generateMarkdown(kept, entity.content) };
+  return Object.keys(kept).length === 0
+    ? entity
+    : { ...entity, content: mergeMarkdownFrontmatter(kept, entity.content) };
 }
 
 export function applyFieldUpdates(
   entity: BaseEntity,
   fields: Record<string, unknown>,
   registry: SystemServices["entityRegistry"],
+  form: EntityContentForm,
 ): BaseEntity {
   const { visibility, coverImageId, ogImageId, ...metadataFields } = fields;
   const nextVisibility =
@@ -126,7 +165,7 @@ export function applyFieldUpdates(
   // a header made of them alone would move them ahead of the stored ones.
   const imagesInContent = !(
     registry.getAdapter(entity.entityType).metadataFromFrontmatter === true &&
-    !FRONTMATTER_BLOCK.test(entity.content)
+    form === "body"
   );
   const withCoverImage =
     imagesInContent && Object.hasOwn(fields, "coverImageId")
@@ -185,7 +224,7 @@ export function applyFieldUpdates(
     ),
   );
   const header =
-    adapter.metadataFromFrontmatter === true
+    adapter.metadataFromFrontmatter === true && form === "document"
       ? parseMarkdown(nextEntity.content).frontmatter
       : {};
   let authored = false;
@@ -220,10 +259,10 @@ export function applyFieldUpdates(
   );
   if (
     adapter.metadataFromFrontmatter === true &&
-    !FRONTMATTER_BLOCK.test(entity.content) &&
+    form === "body" &&
     stated.length > 0
   ) {
-    let document = adapter.toMarkdown(nextEntity);
+    let document = adapter.toMarkdown(asDocument(nextEntity, form));
     for (const key of stated)
       document = updateFrontmatterField(document, key, metadataFields[key]);
     const decoded = adapter.fromMarkdown(document).metadata ?? {};
@@ -252,20 +291,21 @@ export function applyFieldUpdates(
 
 function applyContentUpdate(
   entity: BaseEntity,
-  content: string,
+  { content, form }: Extract<UpdateOperation, { kind: "content" }>,
   registry: SystemServices["entityRegistry"],
+  entityForm: EntityContentForm,
 ): BaseEntity {
   const adapter = registry.getAdapter(entity.entityType);
   // A declared type is read back as its body alone, which states none of the
   // metadata its schema may require, such as a refined note's title and
   // summary: a body is decoded as the file it is stored as, under the stored
   // metadata, so only what the body changes is refreshed.
-  const asStored = (text: string): string =>
-    adapter.metadataFromFrontmatter === true && !FRONTMATTER_BLOCK.test(text)
-      ? adapter.toMarkdown({ ...entity, content: text })
+  const asStored = (text: string, held: EntityContentForm): string =>
+    adapter.metadataFromFrontmatter === true && held === "body"
+      ? adapter.toMarkdown({ ...entity, content: headerlessDocument(text) })
       : text;
-  const previous = adapter.fromMarkdown(asStored(entity.content));
-  const parsed = adapter.fromMarkdown(asStored(content));
+  const previous = adapter.fromMarkdown(asStored(entity.content, entityForm));
+  const parsed = adapter.fromMarkdown(asStored(content, form));
   const metadata = { ...entity.metadata };
   // Refresh changed source-derived values, but keep curated metadata when its
   // source did not change (for example a custom title during a body-only edit).
@@ -288,7 +328,11 @@ function applyContentUpdate(
     contentHash: entity.contentHash,
     content,
     metadata,
-    visibility: extractVisibilityFromMarkdown(content) ?? entity.visibility,
+    // Only a document states visibility; a body's opening lines are text.
+    visibility:
+      (form === "document"
+        ? extractVisibilityFromMarkdown(content)
+        : undefined) ?? entity.visibility,
   };
 }
 
@@ -323,6 +367,7 @@ function validateFieldUpdatePersistence(
   operation: UpdateOperation,
   entityRegistry: SystemServices["entityRegistry"],
   entityService: SystemServices["entityService"],
+  form: EntityContentForm,
 ): UpdateError | undefined {
   if (operation.kind !== "fields") return undefined;
   const fields = operation.fields;
@@ -338,13 +383,15 @@ function validateFieldUpdatePersistence(
   );
   let updated: BaseEntity;
   try {
-    updated = applyFieldUpdates(entity, fields, entityRegistry);
+    updated = applyFieldUpdates(entity, fields, entityRegistry, form);
     if (authoredKeys.length > 0) {
       const validated = entityRegistry.validateEntity(
         entity.entityType,
         updated,
       );
-      const markdown = entityService.serializeEntity(validated);
+      const markdown = entityService.serializeEntity(
+        asDocument(validated, form),
+      );
       const source = parseMarkdown(markdown).frontmatter;
       const metadata =
         entityService.deserializeEntity(markdown, entity.entityType).metadata ??
@@ -415,7 +462,7 @@ function validateFieldUpdatePersistence(
     let persistedFrontmatter: Record<string, unknown> | undefined;
     try {
       persistedFrontmatter = adapter.parseFrontMatter(
-        adapter.toMarkdown(updated),
+        adapter.toMarkdown(asDocument(updated, form)),
         persistedFrontmatterSchema,
       );
     } catch {
@@ -437,35 +484,45 @@ function validateFieldUpdatePersistence(
     error:
       `${entity.entityType} does not persist ${dropped.join(", ")} through 'fields'. ` +
       "The update would report success without changing anything. " +
-      "Provide full markdown with frontmatter via 'content' instead.",
+      "Provide the whole document, frontmatter included, via 'document' instead.",
   };
 }
 
 /**
- * Turns replacement text into the full document it stands for. Text with its
- * own frontmatter replaces the whole document. Body-only text replaces the body
- * under the stored frontmatter, so metadata the caller never saw survives;
- * types without a body have nothing to replace and need full markdown. Blank
- * text stays blank, so empty-replacement validation still rejects it.
+ * Turns replacement text into the content operation it stands for, by what
+ * its writer says it is. A document replaces the whole document. A body
+ * replaces the body: of a type read as its body, it is that content; of a
+ * type read as its stored document, it goes under the stored frontmatter, so
+ * metadata the caller never saw survives. Types without a body have nothing
+ * to replace and need the whole document. Blank text stays blank, so
+ * empty-replacement validation still rejects it.
  */
 export function resolveReplacementContent(
   entity: BaseEntity,
   text: string,
+  form: EntityContentForm,
   registry: SystemServices["entityRegistry"],
-): string | UpdateError {
+): Extract<UpdateOperation, { kind: "content" }> | UpdateError {
+  const held = readContentForm(entity.entityType, registry);
+  if (form === "document" || held === "body" || !text.trim())
+    return { kind: "content", content: text, form };
   const storedFrontmatter = FRONTMATTER_BLOCK.exec(entity.content)?.[0];
-  if (
-    storedFrontmatter === undefined ||
-    !text.trim() ||
-    FRONTMATTER_BLOCK.test(text)
-  )
-    return text;
+  if (storedFrontmatter === undefined)
+    return {
+      kind: "content",
+      content: headerlessDocument(text),
+      form: "document",
+    };
   if (registry.getAdapter(entity.entityType).hasBody === false)
     return {
       success: false,
-      error: `${entity.entityType} has no body. Replace its full markdown, including frontmatter.`,
+      error: `${entity.entityType} has no body. Replace its whole document, frontmatter included, with the document operation.`,
     };
-  return storedFrontmatter + text;
+  return {
+    kind: "content",
+    content: storedFrontmatter + text,
+    form: "document",
+  };
 }
 
 function validateContentReplacement(
@@ -494,7 +551,7 @@ function validateContentReplacement(
   // frontmatter is checked as the file will be stored. Its content is the
   // body, so a body alone keeps the stored metadata.
   const decoded = adapter.metadataFromFrontmatter === true;
-  if (decoded && !FRONTMATTER_BLOCK.test(operation.content)) return undefined;
+  if (decoded && operation.form === "body") return undefined;
   try {
     if (decoded) adapter.fromMarkdown(operation.content);
     else adapter.parseFrontMatter(operation.content, frontmatterSchema);
@@ -504,7 +561,7 @@ function validateContentReplacement(
     return {
       success: false,
       error:
-        "Invalid content replacement for this entity type. Provide full markdown with valid frontmatter, or use 'fields' for partial updates.",
+        "Invalid replacement for this entity type. Provide the whole document with valid frontmatter in 'document', or use 'fields' for partial updates.",
     };
   }
 
@@ -563,7 +620,9 @@ function getUpdatedStatus(
     const frontmatterSchema = entityRegistry.getEffectiveFrontmatterSchema(
       entity.entityType,
     );
-    if (!frontmatterSchema) return entity.metadata["status"];
+    // A body states no field: the status stays the stored one.
+    if (!frontmatterSchema || operation.form === "body")
+      return entity.metadata["status"];
     try {
       return entityRegistry
         .getAdapter(entity.entityType)
@@ -628,6 +687,7 @@ export function validateUpdateOperation(
   operation: UpdateOperation,
   entityRegistry: SystemServices["entityRegistry"],
   entityService: SystemServices["entityService"],
+  form: EntityContentForm,
 ): UpdateError | undefined {
   return (
     validateFieldUpdatePersistence(
@@ -635,6 +695,7 @@ export function validateUpdateOperation(
       operation,
       entityRegistry,
       entityService,
+      form,
     ) ??
     validateContentReplacement(entity.entityType, operation, entityRegistry) ??
     validateCoverImageFieldUpdate(entity.entityType, operation, entityRegistry)
@@ -645,6 +706,7 @@ export function validateUpdateOperation(
 function changesBesideStatusOf(
   entity: BaseEntity,
   operation: UpdateOperation,
+  form: EntityContentForm,
 ): boolean {
   if (operation.kind === "fields") {
     return Object.entries(operation.fields).some(
@@ -654,14 +716,18 @@ function changesBesideStatusOf(
   }
   // A replacement that states no header keeps the stored one, and a stored
   // document without a header states its fields as its metadata.
-  const storedHeader = FRONTMATTER_BLOCK.exec(entity.content)?.[0];
+  const storedHeader =
+    form === "document"
+      ? FRONTMATTER_BLOCK.exec(entity.content)?.[0]
+      : undefined;
   const stored =
     storedHeader === undefined
       ? generateMarkdown(entity.metadata, entity.content)
       : entity.content;
-  const replacement = FRONTMATTER_BLOCK.test(operation.content)
-    ? operation.content
-    : `${FRONTMATTER_BLOCK.exec(stored)?.[0] ?? ""}${operation.content}`;
+  const replacement =
+    operation.form === "document"
+      ? operation.content
+      : `${FRONTMATTER_BLOCK.exec(stored)?.[0] ?? ""}${operation.content}`;
   return changesBesideStatus(
     { content: stored, metadata: {} },
     { content: replacement, metadata: {} },
@@ -678,6 +744,7 @@ export function requiredUpdateActionsOf(
   entity: BaseEntity,
   operation: UpdateOperation,
   entityRegistry: SystemServices["entityRegistry"],
+  form: EntityContentForm,
 ): EntityWriteAction[] {
   const boundary = getPublishBoundaryState(
     entity.entityType,
@@ -686,7 +753,7 @@ export function requiredUpdateActionsOf(
     entityRegistry,
   );
   return updateActionsAt(boundary, () =>
-    changesBesideStatusOf(entity, operation),
+    changesBesideStatusOf(entity, operation, form),
   );
 }
 
@@ -695,10 +762,11 @@ export function applyUpdateOperation(
   entity: BaseEntity,
   operation: UpdateOperation,
   entityRegistry: SystemServices["entityRegistry"],
+  form: EntityContentForm,
 ): BaseEntity {
   return operation.kind === "content"
-    ? applyContentUpdate(entity, operation.content, entityRegistry)
-    : applyFieldUpdates(entity, operation.fields, entityRegistry);
+    ? applyContentUpdate(entity, operation, entityRegistry, form)
+    : applyFieldUpdates(entity, operation.fields, entityRegistry, form);
 }
 
 const storedLinesShown = 5;

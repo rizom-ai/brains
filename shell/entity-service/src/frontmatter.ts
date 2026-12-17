@@ -1,5 +1,7 @@
 import {
   generateMarkdown,
+  headerlessDocument,
+  mergeMarkdownFrontmatter,
   readMarkdownFrontmatter,
 } from "@brains/utils/markdown-frontmatter";
 import { z } from "@brains/utils/zod";
@@ -105,29 +107,52 @@ export function extractMetadata<T extends BaseEntity>(
   return metadata;
 }
 
+// null is dropped alongside undefined. Schemas model an absent value as
+// `.nullable().default(null)` to keep section content JSON-serializable, so
+// parsing a file that simply omits a key yields an explicit null. Writing
+// that back would grow `key: null` lines in hand-authored markdown on every
+// sync, so absence has to round-trip as absence.
+function statedFields(
+  metadata: Record<string, unknown>,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(metadata).filter(([, v]) => v !== undefined && v !== null),
+  );
+}
+
 /**
- * Generate markdown with frontmatter from content and metadata
+ * Generate markdown with frontmatter from a body and metadata. The body is
+ * written as given, never read for a header of its own; a whole document
+ * goes through `layFrontmatterOverDocument`.
  */
 export function generateMarkdownWithFrontmatter(
   content: string,
   metadata: Record<string, unknown>,
 ): string {
-  // null is dropped alongside undefined. Schemas model an absent value as
-  // `.nullable().default(null)` to keep section content JSON-serializable, so
-  // parsing a file that simply omits a key yields an explicit null. Writing
-  // that back would grow `key: null` lines in hand-authored markdown on every
-  // sync, so absence has to round-trip as absence.
-  const cleaned = Object.fromEntries(
-    Object.entries(metadata).filter(([, v]) => v !== undefined && v !== null),
-  );
+  const cleaned = statedFields(metadata);
 
   // Checked after cleaning: metadata consisting only of absent values must
-  // produce bare content, not an empty frontmatter block.
+  // produce bare content, not an empty frontmatter block, unless the body
+  // opens with a rule that would otherwise read as the header's.
   if (Object.keys(cleaned).length === 0) {
-    return content;
+    return headerlessDocument(content);
   }
 
   return generateMarkdown(cleaned, content);
+}
+
+/**
+ * A whole document with the metadata laid over the header it states, above
+ * its own body: the write of a type whose content is its stored document.
+ */
+export function layFrontmatterOverDocument(
+  document: string,
+  metadata: Record<string, unknown>,
+): string {
+  const cleaned = statedFields(metadata);
+  return Object.keys(cleaned).length === 0
+    ? document
+    : mergeMarkdownFrontmatter(cleaned, document);
 }
 
 /**

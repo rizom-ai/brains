@@ -198,8 +198,8 @@ describe("public authoring Phase 3 packed service contract", () => {
           entityType: "bookmark",
           title: "Durable Services",
           source: {
-            kind: "text",
-            content: [
+            kind: "document",
+            document: [
               "---",
               "title: Durable Services",
               "url: https://example.com/durable-services",

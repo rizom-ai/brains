@@ -9,7 +9,10 @@ import { getErrorMessage } from "@brains/utils/error";
 import { PROGRESS_STEPS } from "@brains/contracts";
 import { inlineImageConversionJobSchema } from "../types";
 import type { InlineImageConversionJobData } from "../types";
-import { MarkdownImageConverter } from "../lib/markdown-image-converter";
+import {
+  applyImageReplacements,
+  MarkdownImageConverter,
+} from "../lib/markdown-image-converter";
 import type { ImageFetcher } from "../lib/frontmatter-image-converter";
 
 export interface InlineImageConversionResult {
@@ -27,8 +30,9 @@ export interface InlineImageConversionResult {
  * 1. Re-reads the file (may have changed since job was queued)
  * 2. Detects inline HTTP image URLs (not in code blocks)
  * 3. For each image, fetches and creates entity (or reuses existing)
- * 4. Replaces URLs with entity://image/{id} references
- * 5. Writes updated content back to file
+ * 4. Re-reads the file again: it may have been saved while images were fetched
+ * 5. Replaces the URLs that file still holds with entity://image/{id} references
+ * 6. Writes updated content back to file
  */
 export class InlineImageConversionJobHandler {
   /** The data the queue hands this job, as its schema parses it. */
@@ -126,13 +130,33 @@ export class InlineImageConversionJobHandler {
         message: "Writing updated file",
       });
 
-      // Step 4: Write updated content back to file
+      // Step 4: The fetches took time, and the file may have been saved
+      // since. The references go into the file as it is now, never the text
+      // read before the fetches; an image taken out meanwhile is left out.
+      // What remains is the time the write itself takes, from this read to
+      // the rename that puts the new file in place.
+      let updated: { content: string; applied: number };
       try {
-        await writeFileAtomic(filePath, result.content);
+        const current = await readFile(filePath, "utf-8");
+        updated = applyImageReplacements(current, result.replacements);
+        if (updated.applied > 0) {
+          await writeFileAtomic(filePath, updated.content);
+        }
       } catch (error) {
         const message = getErrorMessage(error);
         this.logger.error("Failed to write file", { filePath, error: message });
         return { success: false, error: message };
+      }
+
+      if (updated.applied === 0) {
+        this.logger.debug("Converted images are no longer in the file", {
+          filePath,
+        });
+        await reportProgress(progressReporter, {
+          progress: PROGRESS_STEPS.COMPLETE,
+          message: "No images converted",
+        });
+        return { success: true, skipped: true, convertedCount: 0 };
       }
 
       await reportProgress(progressReporter, {
@@ -142,10 +166,10 @@ export class InlineImageConversionJobHandler {
 
       this.logger.info("Inline image conversion complete", {
         filePath,
-        convertedCount: result.convertedCount,
+        convertedCount: updated.applied,
       });
 
-      return { success: true, convertedCount: result.convertedCount };
+      return { success: true, convertedCount: updated.applied };
     } catch (error) {
       const message = getErrorMessage(error);
       this.logger.error("Inline image conversion job failed", {

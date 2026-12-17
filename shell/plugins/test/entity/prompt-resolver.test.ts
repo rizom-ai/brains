@@ -150,6 +150,7 @@ describe("resolvePrompt", () => {
             target: "blog:generation",
           }),
         }),
+        options: { contentForm: "document" },
       });
     });
 
@@ -165,6 +166,7 @@ describe("resolvePrompt", () => {
             defaultHash: expect.any(String),
           }),
         }),
+        options: { contentForm: "document" },
       });
     });
 
@@ -220,6 +222,7 @@ describe("resolvePrompt", () => {
             title: "Conversation memory AI response",
           }),
         }),
+        options: { contentForm: "document" },
       });
     });
 
@@ -238,6 +241,7 @@ describe("resolvePrompt", () => {
             title: "Social media LinkedIn",
           }),
         }),
+        options: { contentForm: "document" },
       });
     });
   });

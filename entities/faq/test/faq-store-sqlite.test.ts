@@ -71,6 +71,7 @@ describe("FAQ merge retry eligibility with real SQLite", () => {
         content: faqDocument(fields, "Original answer"),
         metadata: faqMetadata(fields),
       },
+      options: { contentForm: "document" },
     });
     return read();
   }
@@ -88,6 +89,7 @@ describe("FAQ merge retry eligibility with real SQLite", () => {
         content: faqDocument(fields, "Separately reviewed answer"),
         metadata: faqMetadata(fields),
       },
+      options: { contentForm: "document" },
     });
     return read();
   }

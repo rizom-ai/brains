@@ -1,0 +1,193 @@
+import type { ClassRuntimeStateStore } from "@brains/sdk/internal/service-runtime";
+import type { PublishResult } from "@brains/contracts";
+import { z } from "@brains/utils/zod";
+import type { PipelineContext } from "./lib/pipeline-context";
+
+const PUBLISH_ATTEMPT_NAMESPACE = "content-pipeline.publish-attempts.v1";
+
+/** How long a publish under way is held for without a sign of life. */
+const DEFAULT_LEASE_MS = 30_000;
+
+/** What a provider answers a publish with, as `PublishResult`. */
+const publishResultSchema: z.ZodObject<{
+  id: z.ZodString;
+  url: z.ZodOptional<z.ZodString>;
+  metadata: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
+}> = z.object({
+  id: z.string(),
+  url: z.string().optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
+});
+
+const publishAttemptSchema: z.ZodObject<{
+  entityType: z.ZodString;
+  entityId: z.ZodString;
+  startedAt: z.ZodString;
+  owner: z.ZodString;
+  heldUntil: z.ZodString;
+  result: z.ZodOptional<typeof publishResultSchema>;
+  publishResultIdField: z.ZodOptional<z.ZodString>;
+  publishTimestampField: z.ZodOptional<z.ZodString>;
+}> = z.object({
+  entityType: z.string(),
+  entityId: z.string(),
+  startedAt: z.string().datetime(),
+  /** The process publishing it: one executor's own id. */
+  owner: z.string(),
+  /** Until when its owner counts as alive; it moves this on while it is. */
+  heldUntil: z.string().datetime(),
+  /** What the provider answered; none while it has not. */
+  result: publishResultSchema.optional(),
+  /** The fields the entity's type records a publish in. */
+  publishResultIdField: z.string().optional(),
+  publishTimestampField: z.string().optional(),
+});
+
+export type PublishAttempt = z.output<typeof publishAttemptSchema>;
+
+/** What the provider answered an attempt with; none while it has not. */
+export function sentResult(attempt: PublishAttempt): PublishResult | undefined {
+  if (!attempt.result) return undefined;
+  const { id, url, metadata } = attempt.result;
+  return {
+    id,
+    ...(url !== undefined ? { url } : {}),
+    ...(metadata !== undefined ? { metadata } : {}),
+  };
+}
+
+/**
+ * How an attempt is held: for how long without a sign of life, by which
+ * clock, and what gives the sign. A brain runs more than one process at a
+ * time (a redeploy starts the new one beside the old), and the shell offers a
+ * plugin no way to ask whether another process is alive, so an attempt
+ * carries its owner's lease and the owner moves it on while it publishes.
+ */
+export interface PublishAttemptLease {
+  durationMs: number;
+  now(): number;
+  /** Run `beat` every `ms` until the returned stop is called. */
+  every(ms: number, beat: () => Promise<void>): () => void;
+}
+
+const DEFAULT_LEASE: PublishAttemptLease = {
+  durationMs: DEFAULT_LEASE_MS,
+  now: () => Date.now(),
+  every: (ms, beat) => {
+    const timer = setInterval(() => void beat(), ms);
+    // A publish under way does not keep a stopping process alive.
+    timer.unref();
+    return (): void => clearInterval(timer);
+  },
+};
+
+/**
+ * The publishes under way, kept in runtime state so that one the brain could
+ * not finish recording is never sent a second time. A provider call cannot be
+ * taken back, so the attempt is written before it and removed once the entity
+ * says published: an attempt whose owner is gone may have gone out if it has
+ * no result, and did if it has one.
+ */
+export class PublishAttempts {
+  private readonly store: ClassRuntimeStateStore<PublishAttempt>;
+  private readonly lease: PublishAttemptLease;
+  private readonly owner = crypto.randomUUID();
+  /** The attempts this process is working on now, by key. */
+  private readonly underWay = new Set<string>();
+
+  constructor(
+    context: Pick<PipelineContext, "runtimeState">,
+    lease: PublishAttemptLease = DEFAULT_LEASE,
+  ) {
+    this.lease = lease;
+    this.store = context.runtimeState.scoped({
+      namespace: PUBLISH_ATTEMPT_NAMESPACE,
+      schema: publishAttemptSchema,
+    });
+  }
+
+  async get(
+    entityType: string,
+    entityId: string,
+  ): Promise<PublishAttempt | undefined> {
+    return (
+      (await this.store.get(attemptKey(entityType, entityId))) ?? undefined
+    );
+  }
+
+  async list(): Promise<PublishAttempt[]> {
+    return (await this.store.list()).map((record) => record.value);
+  }
+
+  /**
+   * Whether the attempt's owner is still on it. This process knows its own
+   * attempts; another's is alive for as long as it keeps its lease.
+   */
+  isUnderWay(attempt: PublishAttempt): boolean {
+    if (attempt.owner === this.owner) {
+      return this.underWay.has(
+        attemptKey(attempt.entityType, attempt.entityId),
+      );
+    }
+    return Date.parse(attempt.heldUntil) > this.lease.now();
+  }
+
+  /**
+   * Before the provider is called; none when one is on record already. The
+   * attempt is held, and kept alive, until `release` is called.
+   */
+  async begin(
+    attempt: Omit<
+      PublishAttempt,
+      "startedAt" | "result" | "owner" | "heldUntil"
+    >,
+  ): Promise<{ attempt: PublishAttempt; release: () => void } | undefined> {
+    const key = attemptKey(attempt.entityType, attempt.entityId);
+    const started: PublishAttempt = {
+      ...attempt,
+      owner: this.owner,
+      startedAt: new Date(this.lease.now()).toISOString(),
+      heldUntil: this.heldUntil(),
+    };
+    if (!(await this.store.setIfNotExists(key, started))) return undefined;
+    this.underWay.add(key);
+    const stop = this.lease.every(this.lease.durationMs / 3, async () => {
+      const current = await this.store.get(key);
+      if (current?.owner !== this.owner) return;
+      // Only over what was read: the provider's answer may land meanwhile.
+      await this.store.compareAndSet(key, current, {
+        ...current,
+        heldUntil: this.heldUntil(),
+      });
+    });
+    return {
+      attempt: started,
+      release: (): void => {
+        stop();
+        this.underWay.delete(key);
+      },
+    };
+  }
+
+  /** As soon as the provider has answered. */
+  async sent(attempt: PublishAttempt, result: PublishResult): Promise<void> {
+    await this.store.set(attemptKey(attempt.entityType, attempt.entityId), {
+      ...attempt,
+      heldUntil: this.heldUntil(),
+      result,
+    });
+  }
+
+  /** Once the entity says published, or the provider refused. */
+  async clear(entityType: string, entityId: string): Promise<void> {
+    await this.store.delete(attemptKey(entityType, entityId));
+  }
+
+  private heldUntil(): string {
+    return new Date(this.lease.now() + this.lease.durationMs).toISOString();
+  }
+}
+
+function attemptKey(entityType: string, entityId: string): string {
+  return `${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}`;
+}

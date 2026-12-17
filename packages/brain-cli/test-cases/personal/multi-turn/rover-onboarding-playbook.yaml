@@ -35,6 +35,8 @@ turns:
           shouldBeCalled: true
           argsContain:
             entityType: brain-character
+          # A whole document goes through the document operation.
+          argsAbsent: ["operation.content"]
       responseContains:
         - "Confirmation required"
       responseNotContains:
@@ -58,6 +60,7 @@ turns:
           shouldBeCalled: true
           argsContain:
             entityType: anchor-profile
+          argsAbsent: ["operation.content"]
       responseContains:
         - "Confirmation required"
       responseNotContains:

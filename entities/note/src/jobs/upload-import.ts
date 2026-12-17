@@ -146,14 +146,17 @@ export function uploadImportJob(
         if (stub === "changed") return await superseded();
         try {
           if (stub) {
+            // The uploaded file, whole: its own frontmatter is the note's.
             await context.entities.update(note(), stub, {
               content: imported.content,
+              contentForm: "document",
               metadata,
             });
           } else {
             await context.entities.create(note(), {
               id: input.entityId,
               content: imported.content,
+              contentForm: "document",
               metadata,
             });
           }

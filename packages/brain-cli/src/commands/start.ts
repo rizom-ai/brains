@@ -28,6 +28,7 @@ import {
 } from "../lib/git-broker-spec";
 import { withGitBrokerSidecar } from "../lib/git-broker-sidecar";
 import type { GitBrokerChildDependencies } from "../lib/git-broker-child";
+import { servesMcpOverStdio } from "../lib/stdio-protocol";
 
 type StartDependencies = ProcessSupervisorDependencies &
   GitBrokerChildDependencies;
@@ -74,6 +75,11 @@ export async function start(
       message: `${getErrorMessage(error)}\n\nFile: ${join(cwd, "brain.yaml")}`,
     };
   }
+  // Decided here, before anything is spawned or booted, from the one file the
+  // supervisor and each of its children read: they all keep their logs off a
+  // stdout that carries the MCP protocol.
+  const stdioProtocol = servesMcpOverStdio(config);
+  if (stdioProtocol) ConsoleLogger.reserveStdout();
 
   // The broker child must be recognized before monorepo runner selection;
   // otherwise a development sidecar recursively starts another sidecar.
@@ -134,6 +140,7 @@ export async function start(
         const migration = await runMigrationsChild({
           cwd,
           entrypointPath,
+          stdioProtocol,
           ...dependencies,
         });
         if (migration.kind === "failed") {
@@ -144,6 +151,7 @@ export async function start(
         const gitBrokerEntrypoint =
           resolveGitBrokerEntrypointPath(entrypointPath);
         return await superviseRuntimeChildren(cwd, entrypointPath, {
+          stdioProtocol,
           ...dependencies,
           ...(gitBroker
             ? {
@@ -202,6 +210,9 @@ export async function start(
             childRole,
             migrationsCompleted: true,
           }),
+          // The web child hosts the stdio transport: a client that closes
+          // stdin has ended the session the brain was started for.
+          ...(stdioProtocol && childRole === "web" && { stopOnStdinEnd: true }),
         });
         if (flags.mode === "startup-check") {
           await bootedBrain?.stop?.();

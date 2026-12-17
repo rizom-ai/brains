@@ -170,6 +170,7 @@ describe("a frontmatter write on a declared type", () => {
 
     await current.updateEntity({
       entity: setOgImageId(await stored(current, "post"), "og-first"),
+      options: { contentForm: "document" },
     });
     const first = await stored(current, "post");
     expect(frontmatter(current, first)["ogImageId"]).toBe("og-first");
@@ -177,6 +178,7 @@ describe("a frontmatter write on a declared type", () => {
 
     await current.updateEntity({
       entity: setOgImageId(await stored(current, "post"), "og-second"),
+      options: { contentForm: "document" },
     });
     const second = await stored(current, "post");
     expect(frontmatter(current, second)["ogImageId"]).toBe("og-second");

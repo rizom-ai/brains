@@ -42,6 +42,7 @@ export function htmlResponse(body: string, status = 200): Response {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
     },
   });
 }
@@ -179,9 +180,30 @@ export function parseClientAuth(
   }
 }
 
+const RETURN_TO_BASE = "https://brains.invalid";
+// Browsers read a backslash as a slash and drop tabs and newlines, so either
+// can turn a path into another host.
+const RETURN_TO_FORBIDDEN = /[\\\p{Cc}]/u;
+
+/**
+ * Reduce a return target to a path on this origin: the normalized
+ * path, query and hash, or "/" when the value could lead anywhere else.
+ */
 export function safeRelativeReturnTo(value: string | null): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//")) {
+  if (
+    !value ||
+    !value.startsWith("/") ||
+    value.startsWith("//") ||
+    RETURN_TO_FORBIDDEN.test(value)
+  ) {
     return "/";
   }
-  return value;
+
+  const url = URL.canParse(value, RETURN_TO_BASE)
+    ? new URL(value, RETURN_TO_BASE)
+    : undefined;
+  if (url?.origin !== RETURN_TO_BASE || url.pathname.startsWith("//")) {
+    return "/";
+  }
+  return `${url.pathname}${url.search}${url.hash}`;
 }

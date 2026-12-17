@@ -2,6 +2,8 @@
  * HTTP utility functions
  */
 
+import type { FetchLike } from "./fetch-like";
+
 /**
  * Check if string is an HTTP(S) URL
  */
@@ -13,13 +15,15 @@ export function isHttpUrl(str: string): boolean {
  * Fetch a resource from URL and return as base64 data URL
  * @param url - The URL to fetch
  * @param expectedContentType - Optional content type prefix to validate (e.g., "image/")
+ * @param fetchFn - The fetch to use; a guarded one for a URL that is not trusted
  * @returns Base64 data URL string
  */
 export async function fetchAsBase64DataUrl(
   url: string,
   expectedContentType?: string,
+  fetchFn: FetchLike = fetch,
 ): Promise<string> {
-  const response = await fetch(url);
+  const response = await fetchFn(url);
   if (!response.ok) {
     throw new Error(
       `Failed to fetch: ${response.status} ${response.statusText}`,

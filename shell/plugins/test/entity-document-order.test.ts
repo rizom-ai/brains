@@ -182,6 +182,7 @@ describe("a type writes in the document's order", () => {
           source: { ref: "cli:local", label: "CLI" },
         },
       },
+      options: { contentForm: "document" },
     });
     expect(await stored("made")).toBe(
       "---\ntitle: Made\nstatus: draft\nsourceRef: 'cli:local'\nsourceLabel: CLI\n---\nBody\n",

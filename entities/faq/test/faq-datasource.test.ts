@@ -38,6 +38,7 @@ describe("FaqDataSource", () => {
         metadata: faqMetadata(frontmatter),
         ...(created !== undefined && { created }),
       },
+      options: { contentForm: "document" },
     });
   }
 
@@ -174,6 +175,7 @@ describe("FaqDataSource", () => {
           asked: 9,
         },
       },
+      options: { contentForm: "document" },
     });
 
     const section = faqSectionSchema.parse(await fetch(true));
@@ -211,6 +213,7 @@ describe("FaqDataSource", () => {
         visibility: "public",
         metadata: faqMetadata(frontmatter),
       },
+      options: { contentForm: "document" },
     });
     const section = faqSectionSchema.parse(await fetch(true));
     const sourced = section.faqs.find((faq) => faq.id === "sourced");

@@ -45,6 +45,7 @@ describe("FAQ inbox", () => {
         visibility,
         metadata: faqMetadata(frontmatter),
       },
+      options: { contentForm: "document" },
     });
   }
 

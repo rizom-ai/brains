@@ -3,6 +3,7 @@ import { studioTypeGroup, SYSTEM_TYPE_GROUPS } from "./studio-areas";
 import type { EntityTypeInfo, StudioWorkspaceInfo } from "./api";
 import {
   deriveNavigationModel,
+  libraryShelves,
   sectionHasList,
 } from "./studio-navigation-model";
 import { studioTypeHierarchy } from "../../src/config";
@@ -78,6 +79,27 @@ describe("deriveNavigationModel", () => {
     expect(model.currentArea).toBe("library");
   });
 
+  it("distinguishes the public Dashboard from site settings without renaming a standalone page", () => {
+    const appearance = {
+      ...workspace("studio:appearance", "brain"),
+      label: "Appearance",
+    };
+    const model = deriveNavigationModel({
+      types: [type("settings", "system")],
+      workspaces: [appearance],
+      active: null,
+    });
+    expect(model.brainTypeGroups[0]?.workspaces?.[0]?.label).toBe(
+      "Dashboard appearance",
+    );
+    const alone = deriveNavigationModel({
+      types: [],
+      workspaces: [appearance],
+      active: null,
+    });
+    expect(alone.brainTypeGroups[0]?.workspaces?.[0]?.label).toBe("Appearance");
+  });
+
   it("classifies custom systems from metadata, not known names or presentation groups", () => {
     const model = deriveNavigationModel({
       types: [type("prompt"), type("custom-machine", "system"), type("topic")],
@@ -89,7 +111,7 @@ describe("deriveNavigationModel", () => {
       "topic",
     ]);
     expect(model.brainTypeGroups).toEqual([
-      { label: "Other", types: [type("custom-machine", "system")] },
+      { label: "Operations", types: [type("custom-machine", "system")] },
     ]);
     expect(studioTypeGroup(type("site-info"))).toBe("Content");
     expect(studioTypeGroup(type("site-info", "system"))).toBe("Site");
@@ -124,6 +146,7 @@ describe("deriveNavigationModel", () => {
         workspace("linkedin-import:linkedin", "library"),
         workspace("directory-sync:sync", "brain"),
         workspace("admin:administration", "brain"),
+        workspace("web-chat:guest-chat", "brain"),
         workspace("studio:account", "brain"),
       ],
       active: "post",
@@ -139,11 +162,16 @@ describe("deriveNavigationModel", () => {
     ]);
     expect(ids(model.libraryWorkspaces)).toEqual(["linkedin-import:linkedin"]);
     // Account is reached from the account menu, not a section.
-    expect(model.brainTypeGroups[0]?.label).toBe("Settings");
-    expect(ids(model.brainTypeGroups[0]?.workspaces ?? [])).toEqual([
-      "directory-sync:sync",
-      "admin:administration",
+    expect(
+      model.brainTypeGroups.map((group) => [
+        group.label,
+        ids(group.workspaces ?? []),
+      ]),
+    ).toEqual([
+      ["Access & visitors", ["admin:administration", "web-chat:guest-chat"]],
+      ["Operations", ["directory-sync:sync"]],
     ]);
+    expect(model.chatWorkspaces).toEqual([]);
   });
 
   it("has five sections, each available only when it has somewhere to go", () => {
@@ -229,7 +257,7 @@ describe("deriveNavigationModel", () => {
 });
 
 describe("Library's types", () => {
-  it("keeps empty types under All types, out of the way", () => {
+  it("keeps empty types under More types, out of the way", () => {
     const model = deriveNavigationModel({
       types: [
         type("post"),
@@ -261,6 +289,32 @@ describe("Library's types", () => {
     expect(model.emptyLibraryTypes).toEqual([]);
   });
 
+  it("keeps every top-level type on exactly one shelf, including empty collections", () => {
+    const model = deriveNavigationModel({
+      types: [
+        type("post"),
+        type("note"),
+        type("link"),
+        type("page"),
+        { ...type("newsletter"), count: 0 },
+        { ...type("series"), collection: true, count: 0 },
+        { ...type("chapter"), containedIn: "page" },
+      ],
+      workspaces: [workspace("extra:tools", "library")],
+      active: "chapter",
+      recentTypes: ["link", "note"],
+    });
+    const shelves = libraryShelves(model);
+    expect(model.active).toBe("page");
+    expect(shelves.quick.map((t) => t.entityType)).toEqual(["link", "note"]);
+    expect(shelves.collections.map((t) => t.entityType)).toEqual(["series"]);
+    expect(shelves.more.map((t) => t.entityType)).toEqual([
+      "post",
+      "page",
+      "newsletter",
+    ]);
+  });
+
   it("puts the types used most recently first", () => {
     const model = deriveNavigationModel({
       types: [type("post"), type("note"), type("link")],
@@ -277,22 +331,25 @@ describe("Library's types", () => {
 
 describe("sections with pages of their own", () => {
   it("lists Chat's other pages under Chat, and nothing when it has none", () => {
-    const withGuests = deriveNavigationModel({
+    const withExtension = deriveNavigationModel({
       types: [],
       workspaces: [
         workspace("web-chat:chat", "chat"),
-        workspace("web-chat:guest-chat", "chat"),
+        workspace("extension:threads", "chat"),
       ],
       active: null,
     });
-    expect(withGuests.chatWorkspace?.id).toBe("web-chat:chat");
-    expect(withGuests.chatWorkspaces.map((entry) => entry.id)).toEqual([
-      "web-chat:guest-chat",
+    expect(withExtension.chatWorkspace?.id).toBe("web-chat:chat");
+    expect(withExtension.chatWorkspaces.map((entry) => entry.id)).toEqual([
+      "extension:threads",
     ]);
-    expect(sectionHasList(withGuests, "chat")).toBe(true);
+    expect(sectionHasList(withExtension, "chat")).toBe(true);
     const alone = deriveNavigationModel({
       types: [],
-      workspaces: [workspace("web-chat:chat", "chat")],
+      workspaces: [
+        workspace("web-chat:chat", "chat"),
+        workspace("web-chat:guest-chat", "brain"),
+      ],
       active: null,
     });
     expect(sectionHasList(alone, "chat")).toBe(false);

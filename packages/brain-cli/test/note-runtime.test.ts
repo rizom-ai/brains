@@ -141,7 +141,10 @@ describe("the declared notes on the entity store", () => {
       if (!note) throw new Error("Missing note");
       expect(note.visibility).toBe(visibility);
       const content = original.replace("Before", "After");
-      await opened.service.updateEntity({ entity: { ...note, content } });
+      await opened.service.updateEntity({
+        entity: { ...note, content },
+        options: { contentForm: "document" },
+      });
       expect((await opened.stored("note", "tide"))?.content).toBe(content);
     },
   );

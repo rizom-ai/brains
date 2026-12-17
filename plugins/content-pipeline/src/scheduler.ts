@@ -120,6 +120,7 @@ export class ContentScheduler {
   private get publishDeps(): PublishDeps {
     return {
       retryTracker: this.config.retryTracker,
+      logger: this.config.logger,
       messageBus: this.config.messageBus,
       publishExecutor: this.config.publishExecutor,
       onPublish: this.config.onPublish,

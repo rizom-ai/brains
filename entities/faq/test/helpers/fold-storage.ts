@@ -47,6 +47,7 @@ export async function seedFold(service: EntityService): Promise<void> {
         content: faqDocument(fields, `Answer ${id}`),
         metadata: faqMetadata(fields),
       },
+      options: { contentForm: "document" },
     });
   }
 }

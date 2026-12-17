@@ -26,6 +26,12 @@ export interface AppRuntimeOptions {
    * `brain chat`, asks for it here.
    */
   cli?: boolean;
+  /**
+   * Stop gracefully when stdin ends. For a runtime whose stdin is a client's
+   * session, such as MCP over stdio: the client closing it is how it says
+   * the brain it launched is no longer needed.
+   */
+  stopOnStdinEnd?: boolean;
 }
 
 export class App {
@@ -244,7 +250,7 @@ export class App {
     // Before the boot, not after it: the database lease is taken during
     // initialize, so a stop that arrives then has to run stop() rather than
     // end the process with the lease still held.
-    this.setupSignalHandlers();
+    this.setupSignalHandlers(runtimeOptions?.stopOnStdinEnd === true);
     try {
       await this.initialize(undefined, runtimeOptions);
       // A stop during boot owns the process from here; it exits once done.
@@ -274,16 +280,22 @@ export class App {
     await app.run(runtimeOptions);
   }
 
-  private setupSignalHandlers(): void {
+  private setupSignalHandlers(stopOnStdinEnd = false): void {
     if (this.signalScope) return;
 
     const scope = Effect.runSync(Scope.make());
     const sigintHandler = (): void => {
-      this.requestGracefulShutdown("SIGINT");
+      this.requestGracefulShutdown("Received SIGINT");
     };
     const sigtermHandler = (): void => {
-      this.requestGracefulShutdown("SIGTERM");
+      this.requestGracefulShutdown("Received SIGTERM");
     };
+    // Listening for the end does not start reading: whoever owns the session
+    // on stdin reads it, and this only learns that it is over.
+    const stdinEndHandler = (): void => {
+      this.requestGracefulShutdown("Stdin closed");
+    };
+    if (stopOnStdinEnd) process.stdin.once("end", stdinEndHandler);
 
     const removeSigint = addProcessSignalListeners(["SIGINT"], sigintHandler);
     const removeSigterm = addProcessSignalListeners(
@@ -296,17 +308,18 @@ export class App {
         Effect.sync(() => {
           removeSigterm();
           removeSigint();
+          process.stdin.removeListener("end", stdinEndHandler);
         }),
       ),
     );
     this.signalScope = scope;
   }
 
-  private requestGracefulShutdown(signal: "SIGINT" | "SIGTERM"): void {
+  private requestGracefulShutdown(reason: string): void {
     if (this.signalShutdownFiber) return;
 
     const logger = ConsoleLogger.getInstance();
-    logger.info(`\nReceived ${signal}, shutting down gracefully...`);
+    logger.info(`\n${reason}, shutting down gracefully...`);
     const shutdown = Effect.tryPromise({
       try: () => this.stop(),
       catch: (error) => error,

@@ -242,7 +242,7 @@ test.each([null, "Acme", { name: "Acme" }, [3]])(
         entityType: "entry",
         id: "same",
         operation: {
-          content: "---\ntitle: Brief\n---\n\nReplacement",
+          document: "---\ntitle: Brief\n---\n\nReplacement",
         },
       }),
     );

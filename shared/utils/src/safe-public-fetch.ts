@@ -143,7 +143,8 @@ export async function assertSafePublicHttpsUrl(
     );
   }
 
-  const hostname = url.hostname.toLowerCase();
+  // A URL writes an IPv6 literal in brackets; the address is what is inside.
+  const hostname = url.hostname.toLowerCase().replace(/^\[(.*)\]$/, "$1");
   if (hostname === "localhost" || hostname.endsWith(".localhost")) {
     throw new UnsafePublicResourceError(
       `Discovery endpoint is non-public: ${hostname}`,

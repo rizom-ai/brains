@@ -92,6 +92,7 @@ describe("what a declared type writes, apart from what it presents", () => {
         content: "---\ntitle: First\nerror: the model timed out\n---\nBody\n",
         metadata: { title: "First" },
       },
+      options: { contentForm: "document" },
     });
     expect((await opened.stored("article", "a1"))?.content).toBe(
       "---\ntitle: First\n---\nBody\n",

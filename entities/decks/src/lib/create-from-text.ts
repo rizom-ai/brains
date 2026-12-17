@@ -131,7 +131,7 @@ export const deckFromText: EntityCreateRoute<typeof deckMetadataSchema> = {
     });
     return runtime.ordinaryCreate({
       title,
-      content: generateMarkdown(frontmatter, slides),
+      document: generateMarkdown(frontmatter, slides),
     });
   },
 };

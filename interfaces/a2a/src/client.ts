@@ -10,6 +10,7 @@ import {
 } from "@brains/sdk/internal/interface-runtime";
 import { runWithInterruptibleTimeout } from "./client-lifecycle";
 import { getErrorMessage } from "@brains/utils/error";
+import type { ResolveHostname } from "@brains/utils/safe-public-fetch";
 import {
   SourceCitationSchema,
   addressedPeerSource,
@@ -592,6 +593,8 @@ export interface A2ANetworkOptions {
 
 export interface A2AClientDeps extends A2ANetworkOptions {
   fetch?: FetchFn;
+  /** How a signer's host name becomes addresses, in place of DNS. */
+  resolveHostname?: ResolveHostname;
   /** Signs outbound A2A requests. */
   requestSigner?: A2ARequestSigner;
   /**

@@ -174,6 +174,7 @@ describe("the project create routes", () => {
     expect(
       await check({
         entityType: "project",
+        contentForm: "document",
         content:
           "---\ntitle: Done\nstatus: draft\ndescription: Ready.\nyear: 2020\n---\n\nBody",
       }),
@@ -230,6 +231,7 @@ describe("the project create routes", () => {
   it("leaves a complete project document to the direct create", async () => {
     const input: CreateInput = {
       entityType: "project",
+      contentForm: "document",
       content:
         "---\ntitle: Done\nstatus: draft\ndescription: Ready.\nyear: 2020\n---\n\nBody",
     };

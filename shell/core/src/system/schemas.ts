@@ -220,6 +220,10 @@ export const createPreferredSourceInputSchema: z.ZodDiscriminatedUnion<
       kind: z.ZodLiteral<"text">;
       content: z.ZodString;
     }>,
+    StrictObjectSchema<{
+      kind: z.ZodLiteral<"document">;
+      document: z.ZodString;
+    }>,
     typeof userMessageSourceInputSchema,
     StrictObjectSchema<{
       kind: z.ZodLiteral<"url">;
@@ -257,7 +261,22 @@ export const createPreferredSourceInputSchema: z.ZodDiscriminatedUnion<
         .string()
         .min(1)
         .describe(
-          "Literal content for a direct save request without a stored user-message source. For pasted text already in this conversation, prefer source.kind user-message with exact boundaries instead of reproducing the body here.",
+          "Literal body text for a direct save request without a stored user-message source. It is stored as the body and never read for frontmatter: state frontmatter in `fields`, or use source.kind document. For pasted text already in this conversation, prefer source.kind user-message with exact boundaries instead of reproducing the body here.",
+        ),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z
+        .literal("document")
+        .describe(
+          "Store a whole Markdown document you hold: its --- frontmatter block and its body. The frontmatter is read as the entity's fields.",
+        ),
+      document: z
+        .string()
+        .min(1)
+        .describe(
+          "The whole document, opening with its --- frontmatter block. For a pasted document already in this conversation, prefer source.kind user-message with boundaryMode frontmatter.",
         ),
     })
     .strict(),
@@ -619,12 +638,13 @@ export type ContentEdit = z.output<typeof contentEditSchema>;
 type UpdateOperationInputSchema = StrictObjectSchema<{
   fields: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
   content: z.ZodOptional<z.ZodString>;
+  document: z.ZodOptional<z.ZodString>;
   edits: z.ZodOptional<z.ZodArray<typeof contentEditSchema>>;
   source: z.ZodOptional<typeof userMessageSourceInputSchema>;
 }>;
 
 export const exactlyOneUpdateOperation =
-  "An update operation is exactly one of `fields`, `content`, `edits` or `source`.";
+  "An update operation is exactly one of `fields`, `content`, `document`, `edits` or `source`.";
 
 /** Exactly one operation, named by the one field it carries. */
 export const updateOperationInputSchema: UpdateOperationInputSchema = z
@@ -634,13 +654,19 @@ export const updateOperationInputSchema: UpdateOperationInputSchema = z
         .record(z.string(), z.unknown())
         .optional()
         .describe(
-          "Update partial frontmatter or metadata fields. Partial frontmatter fields to update. Use this for status, title, coverImageId, ogImageId, and metadata changes such as approving an agent. To set an existing image as an entity cover, set coverImageId to that image id. To remove or clear a cover image, set coverImageId to null, not an empty string. Do not use fields for anchor-profile; anchor-profile updates require the content operation.",
+          "Update partial frontmatter or metadata fields. Partial frontmatter fields to update. Use this for status, title, coverImageId, ogImageId, and metadata changes such as approving an agent. To set an existing image as an entity cover, set coverImageId to that image id. To remove or clear a cover image, set coverImageId to null, not an empty string. Do not use fields for anchor-profile; anchor-profile updates require the document operation.",
         ),
       content: z
         .string()
         .optional()
         .describe(
-          "Replace the stored Markdown. Full replacement text you wrote yourself, stored literally. Text without frontmatter replaces the body and keeps the stored frontmatter; text with frontmatter replaces the whole document. When the user supplied the replacement text, use the source operation instead of copying it here. For small changes, use the edits operation instead of regenerating the whole document.",
+          "Replace the body. Full replacement body text you wrote yourself, stored literally under the stored frontmatter, which is kept. It is never read for frontmatter: text that opens with a --- block is stored as body text. To change frontmatter, use fields; to replace frontmatter and body together, use document. When the user supplied the replacement text, use the source operation instead of copying it here. For small changes, use the edits operation instead of regenerating the whole body.",
+        ),
+      document: z
+        .string()
+        .optional()
+        .describe(
+          "Replace the whole stored document: its --- frontmatter block and its body, as you wrote them. The frontmatter is read as the entity's fields and replaces the stored frontmatter. Use only when frontmatter and body change together; for a body alone use content, for fields alone use fields.",
         ),
       edits: z
         .array(contentEditSchema)
@@ -653,7 +679,7 @@ export const updateOperationInputSchema: UpdateOperationInputSchema = z
       source: userMessageSourceInputSchema
         .optional()
         .describe(
-          "Replace the stored Markdown with user-supplied text. Full replacement taken verbatim from a user message, for large rewrites the user supplied. Select the text with exact boundaries instead of copying it into content. Text without frontmatter replaces the body and keeps the stored frontmatter; text with frontmatter replaces the whole document.",
+          "Replace the stored Markdown with user-supplied text. Full replacement taken verbatim from a user message, for large rewrites the user supplied. Select the text with exact boundaries instead of copying it into content. The selected text replaces the body and keeps the stored frontmatter; only text selected with boundaryMode frontmatter is a whole document, whose frontmatter replaces the stored one.",
         ),
     },
     {
@@ -672,6 +698,7 @@ export const updateOperationInputSchema: UpdateOperationInputSchema = z
       [
         operation.fields,
         operation.content,
+        operation.document,
         operation.edits,
         operation.source,
       ].filter((field) => field !== undefined).length === 1,

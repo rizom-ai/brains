@@ -190,14 +190,7 @@ describe("the decks data source", () => {
         title: "Deck With Cover",
         status: "published",
         publishedAt: "2025-01-01T10:00:00.000Z",
-        content: `---
-title: Deck With Cover
-slug: deck-with-cover
-status: published
-coverImageId: cover-img-1
----
-
-# Title Slide
+        content: `# Title Slide
 
 ---
 
@@ -252,14 +245,7 @@ coverImageId: cover-img-1
           title: "Deck With Asset Cover",
           status: "published",
           publishedAt: "2025-01-01T10:00:00.000Z",
-          content: `---
-title: Deck With Asset Cover
-slug: deck-with-asset-cover
-status: published
-coverImageId: asset-cover
----
-
-# Title Slide
+          content: `# Title Slide
 
 ---
 

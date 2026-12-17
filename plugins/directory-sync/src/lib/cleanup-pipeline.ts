@@ -25,10 +25,14 @@ export interface CleanupPipelineDeps {
         filter?: { visibilityScope?: ContentVisibility };
       };
     }): Promise<BaseEntity[]>;
+    /** False when the entity is no longer the version expected, and stays. */
     deleteEntity(request: {
       entityType: string;
       id: string;
-      options: { persistenceOrigin: "directory-sync" };
+      options: {
+        persistenceOrigin: "directory-sync";
+        expectedContentHash?: string;
+      };
     }): Promise<boolean>;
   };
   logger: {
@@ -40,7 +44,17 @@ export interface CleanupPipelineDeps {
     assertEntityPlacement(entity: BaseEntity): void;
     getEntityFileCandidates(entity: BaseEntity): string[];
     fileExists(filePath: string): Promise<boolean>;
+    /** Whether export writes no file for the entity as it is now. */
+    hasNoFileToWrite(entity: BaseEntity): boolean;
   };
+  /**
+   * The version of an entity sync recorded when it last wrote or read its
+   * file; undefined for an entity it never did either for. Absent when sync
+   * keeps no such record: a missing file is then all there is to go by.
+   */
+  syncedVersion?:
+    | ((entityType: string, id: string) => Promise<string | undefined>)
+    | undefined;
   deleteOnFileRemoval: boolean;
   entityTypes?: string[] | undefined;
   /** Whether a type is kept out of the content repo: it has no files to miss. */
@@ -53,6 +67,10 @@ export interface CleanupPipelineDeps {
  *
  * Runs after import to catch files deleted via git pull (before the
  * file watcher started). Only deletes when `deleteOnFileRemoval` is true.
+ *
+ * An orphan is an entity whose file was there and is gone. One that never
+ * had a file is none: a placeholder waiting for its bytes, or an entity
+ * created since the exports were settled, whose file is still to be written.
  */
 export async function removeOrphanedEntities(
   deps: CleanupPipelineDeps,
@@ -71,14 +89,19 @@ export async function removeOrphanedEntities(
     // Every page is read before anything is deleted: deleting while paging
     // by offset would shift the later pages and skip entities.
     const orphans = await findOrphans(deps, entityType, 0);
-    for (const entity of orphans) {
+    for (const { entity, syncedVersion } of orphans) {
       try {
+        // An entity that changed since its file was last written stays.
         const deleted = await deps.entityService.deleteEntity({
           entityType: entity.entityType,
           id: entity.id,
-          options: { persistenceOrigin: "directory-sync" },
+          options: {
+            persistenceOrigin: "directory-sync",
+            ...(syncedVersion !== undefined && {
+              expectedContentHash: syncedVersion,
+            }),
+          },
         });
-        // An entity that changed since its file was last written stays.
         if (!deleted) continue;
         deps.onEntityDeleted?.(entity);
         recordCleanupDeleted(deps.logger, result, entity);
@@ -89,6 +112,12 @@ export async function removeOrphanedEntities(
   }
 
   return result;
+}
+
+/** An entity whose file is gone, and the version sync recorded for it. */
+interface Orphan {
+  entity: BaseEntity;
+  syncedVersion: string | undefined;
 }
 
 /** Entities read per page while looking for orphans. */
@@ -102,7 +131,7 @@ async function findOrphans(
   deps: CleanupPipelineDeps,
   entityType: string,
   offset: number,
-): Promise<BaseEntity[]> {
+): Promise<Orphan[]> {
   const page = await deps.entityService.listEntities({
     entityType,
     options: {
@@ -115,12 +144,18 @@ async function findOrphans(
       },
     },
   });
-  const orphans = await page.reduce<Promise<BaseEntity[]>>(
+  const orphans = await page.reduce<Promise<Orphan[]>>(
     async (found, entity) => {
       const kept = await found;
-      return (await isOrphan(deps, entityType, entity))
-        ? [...kept, entity]
-        : kept;
+      if (!(await isMissingItsFile(deps, entityType, entity))) return kept;
+      if (!deps.syncedVersion) {
+        return [...kept, { entity, syncedVersion: undefined }];
+      }
+      const syncedVersion = await deps.syncedVersion(entityType, entity.id);
+      // Never written or read: the file is not gone, it has yet to exist.
+      return syncedVersion === undefined
+        ? kept
+        : [...kept, { entity, syncedVersion }];
     },
     Promise.resolve([]),
   );
@@ -131,7 +166,7 @@ async function findOrphans(
   ];
 }
 
-async function isOrphan(
+async function isMissingItsFile(
   deps: CleanupPipelineDeps,
   entityType: string,
   entity: BaseEntity,
@@ -146,6 +181,8 @@ async function isOrphan(
     });
     return false;
   }
+  // Export writes no file for it, so none is missing.
+  if (deps.fileOperations.hasNoFileToWrite(entity)) return false;
   // The entity's file is any of its candidates: an image may be markdown.
   const filePaths = deps.fileOperations.getEntityFileCandidates(entity);
   if (await anyFileExists(deps, filePaths)) return false;

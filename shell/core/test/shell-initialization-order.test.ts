@@ -1,7 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, spyOn } from "bun:test";
 import { createTestShellConfig } from "./helpers/test-config";
 import { Shell, type ShellDependencies } from "../src/shell";
-import { createSilentLogger, waitUntil } from "@brains/test-utils";
+import {
+  createMockLogger,
+  createSilentLogger,
+  waitUntil,
+} from "@brains/test-utils";
 import { createTestDirectory } from "@brains/test-utils";
 import { deferred } from "@brains/utils/deferred";
 import type { Daemon, Plugin } from "@brains/plugins";
@@ -596,6 +600,59 @@ describe("Shell initialization order", () => {
           error: "content-importer did not start: not a git repository",
         },
       ]);
+    });
+
+    // Plugins start their own work on the settled signal: upkeep that fails
+    // on the way to it must not leave them waiting, with or without an import.
+    function failStoredFormRewrite(): void {
+      spyOn(shell.getEntityService(), "rewriteStoredForms").mockImplementation(
+        async () => {
+          throw new Error("database is locked");
+        },
+      );
+    }
+
+    it("settles with defaults after a pending initial sync when the stored-form rewrite fails", async () => {
+      const config = createTestShellConfig(testDir.dir);
+      config.plugins = [initialSyncPlugin()];
+      const logger = createMockLogger();
+      shell = Shell.createFresh(config, { ...deps, logger });
+      failStoredFormRewrite();
+      const record = recordSettled();
+      await shell.initialize();
+
+      await completeInitialSync(true);
+      await waitUntil(() => record.settled, "startup content to settle");
+
+      expect(record.withDefaults).toBe(true);
+      expect(logger.error).toHaveBeenCalledWith(
+        "Startup content settles without its stored-form rewrite",
+        expect.objectContaining({ message: "database is locked" }),
+      );
+      await waitUntil(
+        () => shell.getEntityService().isIndexReady(),
+        "the knowledge base to open after the import",
+      );
+    });
+
+    it("settles with defaults at boot when the stored-form rewrite fails", async () => {
+      const logger = createMockLogger();
+      shell = Shell.createFresh(createTestShellConfig(testDir.dir), {
+        ...deps,
+        logger,
+      });
+      failStoredFormRewrite();
+      const record = recordSettled();
+
+      await shell.initialize();
+
+      expect(shell.isInitialized()).toBe(true);
+      expect(record.settled).toBe(true);
+      expect(record.withDefaults).toBe(true);
+      expect(logger.error).toHaveBeenCalledWith(
+        "Startup content settles without its stored-form rewrite",
+        expect.objectContaining({ message: "database is locked" }),
+      );
     });
 
     it("creates defaults at boot when no initial sync is pending", async () => {

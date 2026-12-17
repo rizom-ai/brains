@@ -24,6 +24,10 @@ const polishedInput = z.object({
   sourceEntityIds: z.array(z.string()).optional(),
 });
 
+// What happens elsewhere while a polished entry is being written, such as
+// its owner editing a source; set by the test that needs it.
+let whileGenerating: (() => Promise<void>) | undefined;
+
 // Written from scraps, which it uses up.
 const polished = defineEntity({
   type: "polished",
@@ -36,15 +40,17 @@ const polished = defineEntity({
   }),
   generation: {
     input: polishedInput,
-    generate: async ({ input }) =>
-      input.fail
+    generate: async ({ input }) => {
+      await whileGenerating?.();
+      return input.fail
         ? { success: false, error: "Nothing to write" }
         : {
             success: true,
             id: "polished",
             content: "Worked out",
             metadata: { title: "Polished" },
-          },
+          };
+    },
   },
 });
 
@@ -270,6 +276,46 @@ describe("a generation whose type uses up its sources", () => {
     expect(await exists(shell, "polished", "polished")).toBe(false);
     expect(await exists(shell, SCRAP, "first")).toBe(true);
     expect(await exists(shell, SCRAP, "second")).toBe(true);
+  });
+
+  // Its owner edits a source after the generation read it: what was written
+  // stays, and the edited source is kept and named, so the edit is not lost.
+  it("keeps a source edited while it was being written from", async () => {
+    const shell = await install({ usr_admin: "admin" });
+    const service = shell.getEntityService();
+    whileGenerating = async (): Promise<void> => {
+      const held = await service.getEntity({
+        entityType: SCRAP,
+        id: "first",
+        visibilityScope: "restricted",
+      });
+      if (!held) throw new Error("Missing scrap/first");
+      await service.updateEntity({
+        entity: { ...held, content: "Edited by its owner" },
+      });
+    };
+
+    try {
+      const result = await generate(
+        shell,
+        "polished",
+        { sourceEntityType: SCRAP, sourceEntityIds: ["first", "second"] },
+        toolCaller("usr_admin", "admin"),
+      );
+
+      expect(result).toMatchObject({
+        success: false,
+        entityId: "polished",
+        error: expect.stringContaining("scrap/first (changed since"),
+      });
+    } finally {
+      whileGenerating = undefined;
+    }
+    expect(await exists(shell, "polished", "polished")).toBe(true);
+    expect(await contentOf(shell, SCRAP, "first")).toBe("Edited by its owner");
+    expect(await exists(shell, SCRAP, "second")).toBe(false);
+    // A link to the kept source still points at it.
+    expect(await contentOf(shell, "essay", "a-plan")).toBe(LINKING);
   });
 });
 
