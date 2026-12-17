@@ -469,6 +469,7 @@ describe("system_create tool", () => {
     if (input["source"]) return input;
     const {
       content,
+      document,
       prompt,
       url,
       upload,
@@ -477,6 +478,8 @@ describe("system_create tool", () => {
       from,
       ...rest
     } = input;
+    if (typeof document === "string")
+      return { ...rest, source: { kind: "document", document } };
     if (typeof content === "string" && content.trim().length > 0) {
       return transform === undefined || transform === ""
         ? { ...rest, source: { kind: "text", content } }
@@ -966,7 +969,7 @@ status: draft
     const result = await exec({
       entityType: "deck",
       title: "Duplicate Deck",
-      content: markdown,
+      document: markdown,
     });
 
     expect(result).toEqual({
@@ -1676,7 +1679,7 @@ status: draft
     const result = await exec({
       entityType: "deck",
       title: "Approved Deck",
-      content: markdown,
+      document: markdown,
     });
 
     expect(result).toHaveProperty("success", true);
@@ -1732,7 +1735,18 @@ Small teams keep helping each other when everyone can see who needs help.
       });
     });
 
-    it("leaves a title the content's frontmatter already states", async () => {
+    it("stores text that opens with a block of fields as the body it is", async () => {
+      services.registerEntityTypes(["note"], { note: titledFrontmatter });
+      const body = "---\ntitle: Stated In The Text\n---\n\nStill the body.";
+
+      await exec({ entityType: "note", title: "Given Title", content: body });
+
+      expect(services.getLastMarkdownCreate()?.markdown).toBe(
+        `---\ntitle: Given Title\n---\n${body}\n`,
+      );
+    });
+
+    it("leaves a title a whole document's frontmatter already states", async () => {
       services.registerEntityTypes(["note"], { note: titledFrontmatter });
       const markdown = `---
 title: Stated In The File
@@ -1743,7 +1757,7 @@ The file names itself.`;
       await exec({
         entityType: "note",
         title: "Given Title",
-        content: markdown,
+        document: markdown,
       });
 
       expect(services.getLastMarkdownCreate()?.markdown).toBe(markdown);

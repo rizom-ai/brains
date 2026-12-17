@@ -35,7 +35,8 @@ export type ImageFetcher = (url: string) => Promise<string>;
  * 3. Checks for existing image by sourceUrl (deduplication)
  * 4. Fetches image from URL
  * 5. Creates image entity
- * 6. Updates file frontmatter (coverImageUrl → coverImageId)
+ * 6. Re-reads the file again: it may have been saved while the image was fetched
+ * 7. Updates that file's frontmatter (coverImageUrl → coverImageId)
  */
 export class CoverImageConversionJobHandler {
   /** The data the queue hands this job, as its schema parses it. */
@@ -205,21 +206,51 @@ export class CoverImageConversionJobHandler {
         message: "Updating file",
       });
 
-      const newFrontmatter = { ...frontmatter };
-      delete newFrontmatter["coverImageUrl"];
-      delete newFrontmatter["coverImageAlt"];
-      newFrontmatter["coverImageId"] = imageId;
-
-      const updatedContent = generateMarkdown(newFrontmatter, parsed.content);
-
+      // The fetch took time, and the file may have been saved since. The
+      // image goes into the file as it is now, never the text read before
+      // the fetch; a file that no longer names this URL as its cover is
+      // left as it is. What remains is the time the write itself takes,
+      // from this read to the rename that puts the new file in place.
+      let converted: boolean;
       try {
-        await writeFileAtomic(filePath, updatedContent);
+        const current = parseMarkdown(await readFile(filePath, "utf-8"));
+        const currentParsed = frontmatterRecordSchema.safeParse(
+          current.frontmatter,
+        );
+        const currentFrontmatter = currentParsed.success
+          ? currentParsed.data
+          : {};
+        converted =
+          currentFrontmatter["coverImageUrl"] === sourceUrl &&
+          !currentFrontmatter["coverImageId"];
+        if (converted) {
+          const newFrontmatter = { ...currentFrontmatter };
+          delete newFrontmatter["coverImageUrl"];
+          delete newFrontmatter["coverImageAlt"];
+          newFrontmatter["coverImageId"] = imageId;
+          await writeFileAtomic(
+            filePath,
+            generateMarkdown(newFrontmatter, current.content),
+          );
+        }
       } catch (error) {
         this.logger.error("Failed to write file", {
           filePath,
           error: getErrorMessage(error),
         });
         return JobResult.failure(error);
+      }
+
+      if (!converted) {
+        this.logger.debug("File no longer names this cover URL, skipping", {
+          filePath,
+          sourceUrl,
+        });
+        await reportProgress(progressReporter, {
+          progress: PROGRESS_STEPS.COMPLETE,
+          message: "Cover image changed while converting",
+        });
+        return { success: true, skipped: true };
       }
 
       await reportProgress(progressReporter, {

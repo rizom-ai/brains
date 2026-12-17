@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { derivePreviewDomain, loadPilotRegistry } from "@rizom/ops";
 
 import {
+  ghcrImageRepository,
   parseEnvFile,
   requireEnv,
   runtimeImageTag,
@@ -92,7 +93,7 @@ const outputs: Record<string, string> = {
   cloudflare_zone_id: cloudflareZoneId,
   brain_yaml_path: brainYamlPath,
   instance_name: `rover-${handle}`,
-  image_repository: `ghcr.io/${repository}`,
+  image_repository: ghcrImageRepository(repository),
   image_tag: imageTag,
   registry_username: repositoryOwner,
   local_models: localModels,

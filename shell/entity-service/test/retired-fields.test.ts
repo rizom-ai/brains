@@ -3,7 +3,7 @@ import { Database } from "bun:sqlite";
 import { fileURLToPath } from "node:url";
 import { computeContentHash } from "@brains/utils/hash";
 import { z } from "@brains/utils/zod";
-import { createSilentLogger } from "@brains/test-utils";
+import { createMockLogger, createSilentLogger } from "@brains/test-utils";
 import { BaseEntityAdapter } from "../src/adapters/base-entity-adapter";
 import { EntityRegistry } from "../src/entityRegistry";
 import { EntitySerializer } from "../src/entity-serializer";
@@ -181,7 +181,10 @@ describe("rewriting stored entities that still carry retired fields", () => {
     );
     db.close();
 
-    expect(await service.rewriteRetiredFields()).toEqual({ rewritten: 1 });
+    expect(await service.rewriteRetiredFields()).toEqual({
+      rewritten: 1,
+      skipped: 0,
+    });
 
     const rewritten = await service.getEntity({
       entityType: "post",
@@ -189,7 +192,10 @@ describe("rewriting stored entities that still carry retired fields", () => {
     });
     expect(fields(rewritten?.content ?? "")).toEqual({ title: "Hello" });
     expect(rewritten?.metadata).toEqual({ title: "Hello" });
-    expect(await service.rewriteRetiredFields()).toEqual({ rewritten: 0 });
+    expect(await service.rewriteRetiredFields()).toEqual({
+      rewritten: 0,
+      skipped: 0,
+    });
   });
 
   it("validates content without its retired fields", async () => {
@@ -228,7 +234,90 @@ describe("rewriting stored entities that still carry retired fields", () => {
       "hello",
     );
     db.close();
-    expect(await service.rewriteRetiredFields()).toEqual({ rewritten: 1 });
+    expect(await service.rewriteRetiredFields()).toEqual({
+      rewritten: 1,
+      skipped: 0,
+    });
+  });
+
+  it("skips an entity its type refuses, and rewrites the rest", async () => {
+    const logger = createMockLogger();
+    context = await setupEntityService(
+      [
+        {
+          name: "post",
+          schema: postSchema,
+          adapter: new PostAdapter(),
+          config: RETIRED,
+        },
+      ],
+      { embeddingsEnabled: false, logger },
+    );
+    const service = context.entityService;
+    const ids = ["alpha", "refused", "zulu"];
+    await ids.reduce<Promise<void>>(async (previous, id) => {
+      await previous;
+      await service.createEntity({
+        entity: {
+          ...post("---\ntitle: Hello\n---\n\nBody\n", { title: "Hello" }),
+          id,
+        },
+      });
+    }, Promise.resolve());
+    // The rows as an earlier release stored them, hash included.
+    const db = new Database(fileURLToPath(context.dbConfig.url));
+    db.query("UPDATE entities SET content = ?, contentHash = ?").run(
+      storedBeforeRetirement(),
+      computeContentHash(storedBeforeRetirement()),
+    );
+    db.close();
+    // A validator that refuses one entity, as a type's own rule may.
+    context.entityRegistry.registerPersistValidator("post", async (entity) => {
+      if (entity.id === "refused") throw new Error("Refused by its type");
+    });
+
+    expect(await service.rewriteRetiredFields()).toEqual({
+      rewritten: 2,
+      skipped: 1,
+    });
+
+    // Stored: the refused row keeps its bytes, the others lose the fields.
+    const after = new Database(fileURLToPath(context.dbConfig.url), {
+      readonly: true,
+    });
+    const stored = after
+      .query<{ id: string; content: string }, []>(
+        "SELECT id, content FROM entities ORDER BY id",
+      )
+      .all();
+    after.close();
+    expect(
+      Object.fromEntries(stored.map((row) => [row.id, fields(row.content)])),
+    ).toEqual({
+      alpha: { title: "Hello" },
+      refused: {
+        title: "Hello",
+        ogDescription: "Old summary",
+        twitterCard: "summary",
+      },
+      zulu: { title: "Hello" },
+    });
+    // The skipped entity reads as before: past its retired fields.
+    const skipped = await service.getEntity({
+      entityType: "post",
+      id: "refused",
+    });
+    expect(fields(skipped?.content ?? "")).toEqual({ title: "Hello" });
+    expect(skipped?.metadata).toEqual({ title: "Hello" });
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(logger.warn).toHaveBeenCalledWith(
+      "Stored entity keeps its retired fields",
+      { entityType: "post", id: "refused", error: "Refused by its type" },
+    );
+    expect(await service.rewriteRetiredFields()).toEqual({
+      rewritten: 0,
+      skipped: 1,
+    });
   });
 });
 
@@ -371,7 +460,10 @@ describe("translated fields", () => {
     ).run(stored, computeContentHash(stored), "hello");
     db.close();
 
-    expect(await service.rewriteRetiredFields()).toEqual({ rewritten: 1 });
+    expect(await service.rewriteRetiredFields()).toEqual({
+      rewritten: 1,
+      skipped: 0,
+    });
     const rewritten = await service.getEntity({
       entityType: "post",
       id: "hello",

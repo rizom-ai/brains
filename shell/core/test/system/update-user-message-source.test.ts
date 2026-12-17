@@ -115,12 +115,34 @@ describe("system_update user-message source", () => {
     expect(updated?.visibility).toBe("restricted");
   });
 
-  test("replaces the whole document when the selected text has frontmatter", async () => {
+  test("replaces the whole document when the text is selected as one, from its opening fence", async () => {
     const document = "---\ntitle: Renamed plan\n---\n# Renamed plan\n";
     const { services, tool } = fixture([message(pasted(document))]);
+    const whole = {
+      ...input(),
+      operation: {
+        source: {
+          kind: "user-message",
+          boundaryMode: "frontmatter",
+          endBefore: "END EXACT CONTENT",
+        },
+      },
+    };
+    const args = expectConfirmationArgs(await tool.handler(whole, context));
+    expect(await tool.handler(args, context)).toMatchObject({ success: true });
+    const request = services.getLastUpdateRequest();
+    expect(request?.entity.content).toBe(document);
+    expect(request?.options?.contentForm).toBe("document");
+  });
+
+  test("keeps selected text that opens with a block of fields as the body, under the stored frontmatter", async () => {
+    const body = "---\ntitle: Renamed plan\n---\n# Renamed plan\n";
+    const { services, tool } = fixture([message(pasted(body))]);
     const args = expectConfirmationArgs(await tool.handler(input(), context));
     expect(await tool.handler(args, context)).toMatchObject({ success: true });
-    expect(services.getLastUpdateRequest()?.entity.content).toBe(document);
+    const updated = services.getLastUpdateRequest()?.entity;
+    expect(updated?.content).toBe(`${frontmatter}${body}`);
+    expect(updated?.visibility).toBe("restricted");
   });
 
   test("pins the lines mode two whole marker lines imply", async () => {
@@ -253,7 +275,7 @@ describe("system_update user-message source", () => {
     });
   });
 
-  test("selects pasted frontmatter after a literal instruction prefix", async () => {
+  test("selects a pasted document after a literal instruction prefix", async () => {
     const instruction = "Replace note 'working-plan' with this exactly:\n\n";
     const document = "---\ntitle: Renamed plan\n---\n# Renamed plan\n";
     const { services, tool } = fixture([message(`${instruction}${document}`)]);
@@ -261,7 +283,11 @@ describe("system_update user-message source", () => {
       entityType: "note",
       id: "working-plan",
       operation: {
-        source: { kind: "user-message", startAfter: instruction },
+        source: {
+          kind: "user-message",
+          boundaryMode: "frontmatter",
+          startAfter: instruction,
+        },
       },
     };
     const args = expectConfirmationArgs(await tool.handler(prefix, context));

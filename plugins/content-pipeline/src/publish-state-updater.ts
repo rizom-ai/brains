@@ -5,6 +5,7 @@ import type { PublishResult } from "@brains/contracts";
 import { updateFrontmatterField } from "@brains/utils/markdown";
 import { FRONTMATTER_BLOCK } from "@brains/utils/markdown-frontmatter";
 import type { PipelineContext } from "./lib/pipeline-context";
+import type { PublishAttempt } from "./publish-attempts";
 
 export interface MarkPublishedOptions {
   publishedAt?: string;
@@ -76,6 +77,29 @@ export async function markEntityPublished(
       }),
   });
   return written.entity;
+}
+
+/**
+ * Record a publish the provider answered on an attempt that was kept: the
+ * entity is marked published with that answer, and nothing is sent.
+ */
+export async function recordSentPublish(
+  context: Pick<PipelineContext, "entityService">,
+  entity: BaseEntity,
+  attempt: Pick<
+    PublishAttempt,
+    "publishResultIdField" | "publishTimestampField"
+  >,
+  result: PublishResult,
+): Promise<BaseEntity> {
+  return markEntityPublished(context, entity, result, {
+    ...(attempt.publishResultIdField
+      ? { publishResultIdField: attempt.publishResultIdField }
+      : {}),
+    ...(attempt.publishTimestampField
+      ? { publishTimestampField: attempt.publishTimestampField }
+      : {}),
+  });
 }
 
 export function updatePublishFrontmatter(

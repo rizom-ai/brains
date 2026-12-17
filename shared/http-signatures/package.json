@@ -1,7 +1,10 @@
 {
   "name": "@brains/http-signatures",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1060",
+  "version": "0.2.0-alpha.1067",
+  "dependencies": {
+    "@brains/utils": "workspace:*"
+  },
   "devDependencies": {
     "@brains/eslint-config": "workspace:*",
     "@brains/typescript-config": "workspace:*",

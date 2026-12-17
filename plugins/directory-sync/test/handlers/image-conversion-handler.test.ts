@@ -246,6 +246,65 @@ Some content here.
       expect(writtenContent).not.toContain("coverImageUrl:");
     });
 
+    it("keeps what was saved to the file while its cover was fetched", async () => {
+      givenPost(markdownWithCoverImageUrl);
+      mockFetcher.mockImplementation(async () => {
+        givenPost(
+          markdownWithCoverImageUrl
+            .replace("title: Test Post", "title: Retitled Post")
+            .replace(
+              "Some content here.",
+              "Some content here.\n\nA paragraph typed while the cover was on its way.",
+            ),
+        );
+        return VALID_PNG_DATA_URL;
+      });
+
+      const result = await handler.process(
+        createValidJobData(),
+        "job-123",
+        progressReporter,
+      );
+
+      expect(result.success).toBe(true);
+      expect(result.imageId).toBe("test-post-cover");
+      const writtenContent = savedPost();
+      expect(writtenContent).toContain("title: Retitled Post");
+      expect(writtenContent).toContain(
+        "A paragraph typed while the cover was on its way.",
+      );
+      expect(writtenContent).toContain("coverImageId: test-post-cover");
+      expect(writtenContent).not.toContain("coverImageUrl:");
+    });
+
+    it.each([
+      ["taken out of it", "title: Test Post\nslug: test-post\n"],
+      [
+        "changed to another",
+        "title: Test Post\nslug: test-post\ncoverImageUrl: https://example.com/another.jpg\n",
+      ],
+    ])(
+      "leaves a file alone once the cover URL was %s",
+      async (_change, frontmatter) => {
+        givenPost(markdownWithCoverImageUrl);
+        const editedWhileFetching = `---\n${frontmatter}---\nSome content here.\n`;
+        mockFetcher.mockImplementation(async () => {
+          givenPost(editedWhileFetching);
+          return VALID_PNG_DATA_URL;
+        });
+
+        const result = await handler.process(
+          createValidJobData(),
+          "job-123",
+          progressReporter,
+        );
+
+        expect(result.success).toBe(true);
+        expect(result.skipped).toBe(true);
+        expect(savedPost()).toBe(editedWhileFetching);
+      },
+    );
+
     it("should use customAlt when provided", async () => {
       givenPost(markdownWithCoverImageUrl);
 

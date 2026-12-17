@@ -30,6 +30,7 @@ type Contact = z.infer<typeof contactSchema>;
 
 class ContactAdapter extends BaseEntityAdapter<Contact, Contact["metadata"]> {
   public readonly metadataFromFrontmatter = true;
+  public readonly contentIsDocument = true;
 
   constructor() {
     super({

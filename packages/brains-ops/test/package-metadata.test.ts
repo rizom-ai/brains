@@ -9,6 +9,7 @@ import {
   resolveDeployScriptPath,
 } from "@brains/deploy-support";
 import { z } from "@brains/utils/zod";
+import { findInternalDeclarationImports } from "@brains/build-tools";
 
 import packageJson from "../package.json";
 
@@ -128,6 +129,19 @@ describe("@rizom/ops package metadata", () => {
 
     expect(filePaths.has("dist/deploy.js")).toBeTrue();
     expect(filePaths.has("dist/deploy.d.ts")).toBeTrue();
+
+    // A consumer installs from npm, where no @brains/* package exists: a
+    // declaration that imports one leaves its types unresolved.
+    const privateImports = [...filePaths]
+      .filter((path) => path.endsWith(".d.ts"))
+      .sort()
+      .flatMap((path) =>
+        findInternalDeclarationImports(
+          readFileSync(join(packageDir, path), "utf8"),
+          { internalPrefixes: ["@brains/"] },
+        ).map((specifier) => `${path} imports ${specifier}`),
+      );
+    expect(privateImports).toEqual([]);
     expect(
       filePaths.has(
         "templates/rover-pilot/deploy/scripts/verify-runtime-image.ts",
@@ -301,6 +315,8 @@ describe("@rizom/ops package metadata", () => {
       dependencyValues.some((value) => value === "workspace:*"),
     ).toBeFalse();
     expect(Object.hasOwn(dependencies, "@brains/utils")).toBeFalse();
-    expect(Object.hasOwn(dependencies, "zod")).toBeFalse();
+    // The bundle carries its own zod; the dependency is for the published
+    // declarations, whose schema types import "zod/v4".
+    expect(Object.hasOwn(dependencies, "zod")).toBeTrue();
   });
 });

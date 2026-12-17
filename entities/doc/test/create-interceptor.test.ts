@@ -257,6 +257,7 @@ describe("doc create route", () => {
   it("leaves a complete doc to the direct create", async () => {
     const input: CreateInput = {
       entityType: "doc",
+      contentForm: "document",
       content: "---\ntitle: Done\nsection: Ops\norder: 1\n---\n\nBody",
     };
     expect(await intercept(input)).toEqual({ kind: "continue", input });

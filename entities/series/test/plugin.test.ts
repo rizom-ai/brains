@@ -92,3 +92,45 @@ describe("the series package", () => {
     ).toEqual([]);
   });
 });
+
+describe("the series document", () => {
+  function written(content: string): string {
+    return seriesPlugin().adapter.toMarkdown({
+      id: "systems",
+      entityType: "series",
+      content,
+      contentHash: "hash:systems",
+      metadata: { title: "Systems", slug: "systems", coverImageId: null },
+      visibility: "public",
+      created: "2025-01-01T00:00:00.000Z",
+      updated: "2025-01-01T00:00:00.000Z",
+    });
+  }
+
+  it("writes a described series' body in the compact layout", () => {
+    expect(written("# Systems\n\n## Description\nExisting.\n")).toBe(
+      "---\ntitle: Systems\nslug: systems\n---\n## Description\n\nExisting.\n",
+    );
+  });
+
+  it("keeps a body the owner wrote outside the series body's form", () => {
+    expect(written("A hand-written introduction.\n")).toContain(
+      "A hand-written introduction.",
+    );
+  });
+
+  it("keeps an introduction the owner wrote under the title", () => {
+    expect(
+      written("# Systems\n\nAn introduction.\n\n## Description\nExisting.\n"),
+    ).toContain("An introduction.");
+  });
+
+  it("keeps a section the owner added after the description", () => {
+    const document = written(
+      "## Description\n\nMy text.\n\n## Notes\n\nMore owner text.\n",
+    );
+
+    expect(document).toContain("My text.");
+    expect(document).toContain("More owner text.");
+  });
+});

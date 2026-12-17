@@ -56,8 +56,10 @@ export {
 } from "./entity-grouping";
 export type { EntityGroupingMembers } from "./types";
 export {
+  entityContentFormSchema,
   entityWriteConditionSchema,
   EntityWriteConflictError,
+  type EntityContentForm,
   type EntityWriteCondition,
 } from "./entity-write-contracts";
 export type { EntityWriteSnapshot } from "./types";
@@ -298,6 +300,7 @@ export {
   ENTITY_SYSTEM_FIELDS,
   entityTitle,
   generateMarkdownWithFrontmatter,
+  layFrontmatterOverDocument,
   parseMarkdownWithFrontmatter,
   generateFrontmatter,
   extractVisibilityFromMarkdown,
@@ -368,7 +371,11 @@ export {
   type DatabaseLeaseRole,
   type HeldDatabaseLease,
 } from "./database-lease";
-export type { RestatedEntity, StoredFormRewrite } from "./types";
+export type {
+  RestatedEntity,
+  RetiredFieldRewrite,
+  StoredFormRewrite,
+} from "./types";
 export { nestedHeaderKeys, nestedHeaderValueKeys } from "./flat-header";
 
 export { stableJson } from "./entity-revision";

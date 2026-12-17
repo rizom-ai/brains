@@ -62,8 +62,10 @@ import {
   RuntimeSearchAllowance,
   type SearchAllowance,
 } from "./search-allowance";
+import { A2A_MAX_REQUEST_BYTES, readRequestText } from "./request-body";
 import packageJson from "../package.json";
 import { withHeaders } from "@brains/utils/http-response";
+import type { ResolveHostname } from "@brains/utils/safe-public-fetch";
 
 const A2A_CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -83,6 +85,11 @@ const A2A_CORS_HEADERS = {
  */
 export interface A2AInterfaceDeps {
   fetch?: FetchFn | undefined;
+  /**
+   * How a peer's host name becomes addresses before its keys are fetched, in
+   * place of DNS: a test's hosts are in no DNS.
+   */
+  resolveHostname?: ResolveHostname | undefined;
   /**
    * Whether an admin approved contacting a peer, in place of the brain's
    * auth runtime: a test's own answer.
@@ -162,6 +169,7 @@ function createClientDeps(
   return {
     ...(requestSigner ? { requestSigner } : {}),
     ...(deps.fetch ? { fetch: deps.fetch } : {}),
+    ...(deps.resolveHostname ? { resolveHostname: deps.resolveHostname } : {}),
     requestTimeoutMs: config.requestTimeoutMs,
     streamIdleTimeoutMs: config.streamIdleTimeoutMs,
     maxNetworkAttempts: config.maxNetworkAttempts,
@@ -290,10 +298,21 @@ function createApp(
   app.options("/a2a", () => withCors(new Response(null, { status: 204 })));
 
   app.post("/a2a", async (c) => {
-    // A body cut off mid-read, by the client or by a stopping host's forced
-    // close, is the caller's lost request, not a fault here.
-    const bodyText = await c.req.text().catch(() => undefined);
-    if (bodyText === undefined) {
+    // Read before the caller is known, so within a limit: anyone can post.
+    const read = await readRequestText(c.req.raw, A2A_MAX_REQUEST_BYTES);
+    if (read.status === "too-large") {
+      return withCors(
+        c.json(
+          {
+            jsonrpc: "2.0",
+            error: { code: -32600, message: "Request body is too large" },
+            id: null,
+          },
+          413,
+        ),
+      );
+    }
+    if (read.status === "unreadable") {
       return withCors(
         c.json(
           {
@@ -305,6 +324,7 @@ function createApp(
         ),
       );
     }
+    const bodyText = read.text;
     let caller: {
       permissionLevel: UserPermissionLevel;
       isAnchor: boolean;
@@ -426,7 +446,7 @@ function createApp(
         );
       }
 
-      const streamResult = handleStreamMessage(
+      const streamResult = await handleStreamMessage(
         parsed.data.id,
         streamParams.data.message,
         {
@@ -504,9 +524,14 @@ export function createA2AInterface(
         servesHttp,
         taskManager: new TaskManager(),
         turnSupervisor: new A2ATurnSupervisor(),
-        // Inbound signature verification fetches the peer's JWKS through the
-        // same fetch the outbound client uses, so one injected fake covers both.
-        jwksResolver: new JwksResolver(deps.fetch ? { fetch: deps.fetch } : {}),
+        // A signed request names where its key is, and anyone can send one:
+        // the resolver fetches a key set from public addresses only. Its
+        // transport is the fetch the outbound client uses, so one injected
+        // fake covers both.
+        jwksResolver: new JwksResolver({
+          fetch: deps.fetch,
+          resolveHostname: deps.resolveHostname,
+        }),
         clientDeps,
         publicAsks,
         searches: new RuntimeSearchAllowance(

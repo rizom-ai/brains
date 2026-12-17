@@ -4,7 +4,8 @@ import {
   createTestEntity,
 } from "@brains/entity-service/test";
 import { describe, it, expect, beforeEach, afterEach } from "bun:test";
-import { FileOperations } from "../src/lib/file-operations";
+import { createHash } from "node:crypto";
+import { FileOperations, type OwnWrite } from "../src/lib/file-operations";
 import {
   mkdirSync,
   rmSync,
@@ -98,6 +99,75 @@ describe("FileOperations", () => {
       expect(
         readdirSync(testDir).filter((name) => name.startsWith(".")),
       ).toEqual([]);
+    });
+  });
+
+  describe("reporting its own writes", () => {
+    const sha256 = (data: string | Uint8Array): string =>
+      createHash("sha256").update(data).digest("hex");
+    let writes: OwnWrite[];
+
+    beforeEach(() => {
+      writes = [];
+      fileOps.onOwnWrite((write) => writes.push(write));
+    });
+
+    it("reports the bytes it left in a file it wrote", async () => {
+      const note = createTestEntity("note", { id: "a", content: "Body" });
+
+      await fileOps.writeEntity(note);
+
+      const path = fileOps.getFilePath("a", "note");
+      expect(writes).toEqual([{ path, digest: sha256(readFileSync(path)) }]);
+    });
+
+    it("reports nothing for an export that writes nothing", async () => {
+      const note = createTestEntity("note", { id: "a", content: "Body" });
+      await fileOps.writeEntity(note);
+      writes = [];
+      fileOps.onOwnWrite((write) => writes.push(write));
+
+      // The file already holds this version.
+      await fileOps.writeEntity(note);
+      // A placeholder has no bytes to write.
+      await fileOps.writeEntity(
+        createTestEntity("image", { id: "pending", content: "" }),
+      );
+      // Nothing is there to remove.
+      await fileOps.deleteEntityFiles("note", "never-written");
+
+      expect(writes).toEqual([]);
+    });
+
+    it("reports an image's bytes, and the file of another format it replaced", async () => {
+      mkdirSync(join(testDir, "image"), { recursive: true });
+      const stale = join(testDir, "image", "cover.jpg");
+      writeFileSync(stale, "an earlier format");
+
+      await fileOps.writeEntity(
+        createTestEntity("image", { id: "cover", content: TINY_PNG_DATA_URL }),
+      );
+
+      expect(writes).toContainEqual({ path: stale, digest: null });
+      expect(writes).toContainEqual({
+        path: join(testDir, "image", "cover.png"),
+        digest: sha256(TINY_PNG_BYTES),
+      });
+      expect(writes).toHaveLength(2);
+    });
+
+    it("reports a file it removed as gone", async () => {
+      await fileOps.writeEntity(
+        createTestEntity("note", { id: "a", content: "Body" }),
+      );
+      writes = [];
+      fileOps.onOwnWrite((write) => writes.push(write));
+
+      await fileOps.deleteEntityFiles("note", "a");
+
+      expect(writes).toEqual([
+        { path: fileOps.getFilePath("a", "note"), digest: null },
+      ]);
     });
   });
 

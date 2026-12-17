@@ -218,6 +218,7 @@ describe("a project written from the writer's text on the entity store", () => {
       kind: "continue",
       input: {
         entityType: "project",
+        contentForm: "document",
         content:
           "---\ntitle: Pasted Project\nstatus: draft\ndescription: A pasted project.\nyear: 2020\n---\nWe built it in 2020.\n",
         title: "Pasted Project",

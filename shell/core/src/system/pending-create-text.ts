@@ -117,7 +117,8 @@ export class PendingCreateTexts {
     ) {
       return { kind: "as-given" };
     }
-    if (retry.source.kind === "text") return pinned;
+    if (retry.source.kind === "text" || retry.source.kind === "document")
+      return pinned;
     if (
       retry.source.kind === "user-message" &&
       retry.resolvedMessageId !== pinnedId

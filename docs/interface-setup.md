@@ -138,7 +138,14 @@ Claude Desktop-style config:
 }
 ```
 
-Stdio clients should run from the instance directory that contains `brain.yaml`.
+Stdio clients should run from the instance directory that contains `brain.yaml`. `brain` is the globally installed CLI (`bun add -g @rizom/brain`); it hands over to the version the instance pins. If the client cannot find `brain` on its own `PATH`, give `command` the absolute path that `which brain` prints.
+
+With `transport: stdio`:
+
+- stdout carries only MCP messages; every log line, including the one-time `/setup` URL, goes to stderr, which most clients show in their server log;
+- requests sent while the brain is still starting are answered once it is ready;
+- the brain stops when the client closes the connection;
+- the brain still serves its web surface on its HTTP port, so stop any other instance of the same brain first. MCP itself is then not served at `/mcp`.
 
 ### Useful MCP checks
 

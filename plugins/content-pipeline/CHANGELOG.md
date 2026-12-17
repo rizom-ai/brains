@@ -1,5 +1,69 @@
 # @brains/content-pipeline
 
+## 0.2.0-alpha.1067
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1067
+  - @brains/contracts@0.2.0-alpha.1067
+  - @brains/utils@0.2.0-alpha.1067
+
+## 0.2.0-alpha.1066
+
+### Patch Changes
+
+- Updated dependencies [[`f21ca58`](https://github.com/rizom-ai/brains/commit/f21ca589fe5219ef5e0850f33c6175e955716353)]:
+  - @brains/utils@0.2.0-alpha.1066
+  - @brains/sdk@0.2.0-alpha.1066
+  - @brains/contracts@0.2.0-alpha.1066
+
+## 0.2.0-alpha.1065
+
+### Patch Changes
+
+- [#1549](https://github.com/rizom-ai/brains/pull/1549) [`b7713fe`](https://github.com/rizom-ai/brains/commit/b7713feb29e5c935f68da4b3f249eafc071d3f34) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Scheduled publishing no longer loses track of an entry. A publish whose provider throws now lands in Failed, instead of staying queued and publishing unannounced at the next start; what the provider threw goes to the log, not the board. An entry that was sent but could not be marked published is never sent a second time: it is marked published on the next attempt, and a publish whose process stopped mid-send waits in Failed for its owner once that process is known to be gone, so a process starting beside one that is still publishing leaves it alone. An entry set back to draft, or published another way, leaves the queue and is not published when its time comes, and a published entry is never marked failed.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1065
+  - @brains/contracts@0.2.0-alpha.1065
+  - @brains/utils@0.2.0-alpha.1065
+
+## 0.2.0-alpha.1064
+
+### Patch Changes
+
+- Updated dependencies [[`fe26752`](https://github.com/rizom-ai/brains/commit/fe267520aa91cd58c9c52c692aed36bd878e714b)]:
+  - @brains/utils@0.2.0-alpha.1064
+  - @brains/sdk@0.2.0-alpha.1064
+  - @brains/contracts@0.2.0-alpha.1064
+
+## 0.2.0-alpha.1063
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1063
+  - @brains/contracts@0.2.0-alpha.1063
+  - @brains/utils@0.2.0-alpha.1063
+
+## 0.2.0-alpha.1062
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1062
+  - @brains/contracts@0.2.0-alpha.1062
+  - @brains/utils@0.2.0-alpha.1062
+
+## 0.2.0-alpha.1061
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1061
+  - @brains/contracts@0.2.0-alpha.1061
+  - @brains/utils@0.2.0-alpha.1061
+
 ## 0.2.0-alpha.1060
 
 ### Patch Changes

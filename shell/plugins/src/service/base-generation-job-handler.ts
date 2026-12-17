@@ -113,7 +113,10 @@ function normalizeGenericCoverImageRequest(
 export interface GeneratedContent {
   /** Entity ID (often derived from title) */
   id: string;
-  /** Markdown body, optionally with frontmatter */
+  /**
+   * The generated document: its body, under a frontmatter block when the
+   * generation states fields there. It is written as a whole document.
+   */
   content: string;
   /** Entity metadata */
   metadata: Record<string, unknown>;
@@ -440,7 +443,8 @@ export abstract class BaseGenerationJobHandler<
           metadata: generated.metadata,
           ...(generated.visibility && { visibility: generated.visibility }),
         },
-        ...(generated.createOptions && { options: generated.createOptions }),
+        // What a generation hands back is a whole document.
+        options: { ...generated.createOptions, contentForm: "document" },
       },
     });
     if (receipt.operation === "none") {
@@ -545,15 +549,27 @@ export abstract class BaseGenerationJobHandler<
         metadata: merged.metadata,
         ...(generated.visibility && { visibility: generated.visibility }),
       },
+      // The stub's fields and the generated ones, over the generated body.
+      options: { contentForm: "document" },
     });
+  }
+
+  /** Whether a read of this type hands back its stored document. */
+  private readsDocument(): boolean {
+    const adapter = this.context.entities.getAdapter(this.entityType);
+    return !(
+      adapter?.metadataFromFrontmatter === true &&
+      adapter.contentIsDocument !== true
+    );
   }
 
   private mergeStubWithGenerated(
     existing: BaseEntity,
     generated: GeneratedContent,
   ): Pick<BaseEntity, "content" | "metadata"> {
+    // A stub read as its body alone states its fields in its metadata.
     const existingFrontmatter = withoutStubLifecycleFields(
-      parseMarkdown(existing.content).frontmatter,
+      this.readsDocument() ? parseMarkdown(existing.content).frontmatter : {},
     );
     const existingMetadata = withoutStubLifecycleFields(existing.metadata);
     const generatedMetadata = withoutUndefined(generated.metadata);
@@ -621,13 +637,14 @@ export abstract class BaseGenerationJobHandler<
           // A read that carries its document has the failure written there;
           // a declared type's read is its body, and its metadata carries it,
           // so the stored header keeps its order.
-          content: FRONTMATTER_BLOCK.test(existing.content)
-            ? updateFrontmatterField(
-                updateFrontmatterField(existing.content, "status", "failed"),
-                "error",
-                error,
-              )
-            : existing.content,
+          content:
+            this.readsDocument() && FRONTMATTER_BLOCK.test(existing.content)
+              ? updateFrontmatterField(
+                  updateFrontmatterField(existing.content, "status", "failed"),
+                  "error",
+                  error,
+                )
+              : existing.content,
           metadata: {
             ...existing.metadata,
             status: "failed",

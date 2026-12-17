@@ -3,6 +3,7 @@ import {
   FRONTMATTER_BLOCK,
   generateMarkdown,
   markdownBody,
+  mergeMarkdownFrontmatter,
   parseMarkdown,
   readMarkdownFrontmatter,
   updateFrontmatterField,
@@ -78,8 +79,12 @@ describe("frontmatter data languages", () => {
         "Unsupported frontmatter language",
       );
       expect(() =>
-        generateMarkdown({ title: "Test" }, `---${label}\n---`),
+        mergeMarkdownFrontmatter({ title: "Test" }, `---${label}\n---`),
       ).toThrow("Unsupported frontmatter language");
+      // A body is written as text, whatever it opens with.
+      expect(generateMarkdown({ title: "Test" }, `---${label}\n---`)).toBe(
+        `---\ntitle: Test\n---\n---${label}\n---\n`,
+      );
     }
     expect(() =>
       parseMarkdown("---\nv: !!js/function 'not executable data'\n---"),
@@ -116,9 +121,10 @@ describe("frontmatter data languages", () => {
     expect(readMarkdownFrontmatter("---\n# comment\n---\nBody").data).toEqual(
       {},
     );
+    // A rule nothing closes opens a body.
     expect(readMarkdownFrontmatter("---\ntitle: Test")).toMatchObject({
-      data: { title: "Test" },
-      content: "",
+      data: {},
+      content: "---\ntitle: Test",
     });
     expect(readMarkdownFrontmatter("----\nBody").content).toBe("----\nBody");
     expect(
@@ -129,18 +135,25 @@ describe("frontmatter data languages", () => {
     );
   });
 
-  test("keeps scalar validation with the caller and utility field projection", () => {
-    expect(readMarkdownFrontmatter("---\n42\n---").data).toBe(42);
-    expect(readMarkdownFrontmatter("---\nnull\n---").data).toEqual({});
-    expect(readMarkdownFrontmatter("---\nfalse\n---").data).toBe(false);
-    expect(readMarkdownFrontmatter("---\n0\n---").data).toBe(0);
-    expect(readMarkdownFrontmatter("---\n''\n---").data).toBe("");
-    expect(readMarkdownFrontmatter("---\n.nan\n---").data).toBeNaN();
-    expect(parseMarkdown("---\n42\n---").frontmatter).toEqual({});
-    expect(parseMarkdown("---\n[one, two]\n---").frontmatter).toEqual({
-      "0": "one",
-      "1": "two",
+  test("reads a block that states no field as body text", () => {
+    expect(readMarkdownFrontmatter("---\nnull\n---")).toMatchObject({
+      data: {},
+      content: "",
     });
+    for (const text of [
+      "---\n42\n---",
+      "---\nfalse\n---",
+      "---\n0\n---",
+      "---\n''\n---",
+      "---\n.nan\n---",
+      "---\n[one, two]\n---",
+    ]) {
+      expect(readMarkdownFrontmatter(text)).toMatchObject({
+        data: {},
+        content: text,
+      });
+      expect(parseMarkdown(text)).toEqual({ frontmatter: {}, content: text });
+    }
   });
 
   test("retains colon-string quoting required by publishing consumers", () => {
@@ -153,9 +166,9 @@ describe("frontmatter data languages", () => {
     ).toEqual({ url: "https://example.com/a" });
   });
 
-  test("generation merges existing fields and preserves the body/newline", () => {
+  test("a merge lays fields over a document's own and preserves the body/newline", () => {
     expect(
-      generateMarkdown(
+      mergeMarkdownFrontmatter(
         { title: "New" },
         "---\ntitle: Old\ncustom: kept\n---\n  Body  ",
       ),
@@ -163,7 +176,10 @@ describe("frontmatter data languages", () => {
     expect(generateMarkdown({}, "")).toBe("\n");
     expect(generateMarkdown({}, "Body\n")).toBe("Body\n");
     expect(
-      generateMarkdown({ title: "New" }, '---json\n{"custom":1}\n---\nBody'),
+      mergeMarkdownFrontmatter(
+        { title: "New" },
+        '---json\n{"custom":1}\n---\nBody',
+      ),
     ).toBe('---\n{\n  "custom": 1,\n  "title": "New"\n}\n---\nBody\n');
   });
 

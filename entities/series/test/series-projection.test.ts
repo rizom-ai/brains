@@ -226,6 +226,145 @@ describe("series projection rule", () => {
     ]);
     expect(generate).not.toHaveBeenCalled();
   });
+
+  it("keeps a body the owner wrote outside the description section", async () => {
+    const ownerContent =
+      "---\ntitle: Systems\nslug: systems\n---\n\nA hand-written introduction.\n";
+    const rule = createSeriesProjectionRule("series:description");
+    const signal = new AbortController().signal;
+    const selected = await rule.selectInput(
+      { waveId: "wave-1", inputs: [] },
+      inputContext([
+        entity({
+          id: "post-1",
+          entityType: "post",
+          metadata: { title: "Post one", series: ["Systems"] },
+        }),
+        entity({
+          id: "systems",
+          entityType: "series",
+          content: ownerContent,
+          metadata: { title: "Systems", slug: "systems" },
+        }),
+      ]),
+      signal,
+    );
+    const { context, generate } = executionContext();
+
+    const intents = await rule.derive(selected, context, signal);
+
+    expect(intents).toEqual([
+      expect.objectContaining({
+        operation: "upsert",
+        entity: expect.objectContaining({ content: ownerContent }),
+      }),
+    ]);
+    expect(generate).not.toHaveBeenCalled();
+  });
+});
+
+describe("series projection rule on a renamed series", () => {
+  const ownerBody = "## Description\n\nWhat the owner wrote.\n";
+  const stored = `---\ntitle: Systems\nslug: systems\ncoverImageId: systems-cover\n---\n${ownerBody}`;
+
+  function renamedSeries(): BaseEntity {
+    return {
+      ...entity({
+        id: "systems",
+        entityType: "series",
+        content: stored,
+        metadata: {
+          title: "Systems",
+          slug: "systems",
+          coverImageId: "systems-cover",
+        },
+      }),
+      visibility: "shared",
+    };
+  }
+
+  it("carries the old series' body, cover and visibility to its new name before deleting it", async () => {
+    const rule = createSeriesProjectionRule("series:description");
+    const signal = new AbortController().signal;
+    const selected = await rule.selectInput(
+      { waveId: "wave-1", inputs: [] },
+      inputContext([
+        entity({
+          id: "post-1",
+          entityType: "post",
+          metadata: { title: "Post one", series: ["System Notes"] },
+        }),
+        entity({
+          id: "post-2",
+          entityType: "post",
+          metadata: { title: "Post two", series: ["System Notes"] },
+        }),
+        renamedSeries(),
+      ]),
+      signal,
+    );
+    const { context, generate } = executionContext();
+
+    const intents = await rule.derive(selected, context, signal);
+
+    expect(intents).toEqual([
+      {
+        operation: "upsert",
+        entity: {
+          id: "system-notes",
+          entityType: "series",
+          content: `---\ntitle: System Notes\nslug: system-notes\ncoverImageId: systems-cover\n---\n${ownerBody}`,
+          metadata: {
+            title: "System Notes",
+            slug: "system-notes",
+            coverImageId: "systems-cover",
+          },
+          visibility: "shared",
+        },
+      },
+      { operation: "delete", entityType: "series", id: "systems" },
+    ]);
+    expect(generate).not.toHaveBeenCalled();
+  });
+
+  it("carries nothing when it cannot tell which series was renamed to which", async () => {
+    const rule = createSeriesProjectionRule("series:description");
+    const signal = new AbortController().signal;
+    const selected = await rule.selectInput(
+      { waveId: "wave-1", inputs: [] },
+      inputContext([
+        entity({
+          id: "post-1",
+          entityType: "post",
+          metadata: { title: "Post one", series: ["System Notes"] },
+        }),
+        entity({
+          id: "post-2",
+          entityType: "post",
+          metadata: { title: "Post two", series: ["Field Work"] },
+        }),
+        renamedSeries(),
+      ]),
+      signal,
+    );
+    const { context, generate } = executionContext();
+
+    const intents = await rule.derive(selected, context, signal);
+
+    expect(intents).toContainEqual({
+      operation: "delete",
+      entityType: "series",
+      id: "systems",
+    });
+    expect(
+      intents.filter(
+        (intent) =>
+          intent.operation === "upsert" &&
+          intent.entity.content.includes("What the owner wrote."),
+      ),
+    ).toEqual([]);
+    expect(generate).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("series projection rule on declared series reads", () => {

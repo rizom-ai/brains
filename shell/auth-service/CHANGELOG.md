@@ -1,5 +1,83 @@
 # @brains/auth-service
 
+## 0.2.0-alpha.1067
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.1067
+  - @brains/notifications@0.2.0-alpha.1067
+  - @brains/contracts@0.2.0-alpha.1067
+  - @brains/db@0.2.0-alpha.1067
+  - @brains/utils@0.2.0-alpha.1067
+
+## 0.2.0-alpha.1066
+
+### Patch Changes
+
+- Updated dependencies [[`f21ca58`](https://github.com/rizom-ai/brains/commit/f21ca589fe5219ef5e0850f33c6175e955716353)]:
+  - @brains/utils@0.2.0-alpha.1066
+  - @brains/plugins@0.2.0-alpha.1066
+  - @brains/contracts@0.2.0-alpha.1066
+  - @brains/db@0.2.0-alpha.1066
+  - @brains/notifications@0.2.0-alpha.1066
+
+## 0.2.0-alpha.1065
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1065
+  - @brains/contracts@0.2.0-alpha.1065
+  - @brains/db@0.2.0-alpha.1065
+  - @brains/utils@0.2.0-alpha.1065
+  - @brains/plugins@0.2.0-alpha.1065
+
+## 0.2.0-alpha.1064
+
+### Patch Changes
+
+- [#1545](https://github.com/rizom-ai/brains/pull/1545) [`510f89f`](https://github.com/rizom-ai/brains/commit/510f89f7c9552d7a6eaba7ea08d30d777d717a25) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The sign-in and passkey setup pages now encode the values they embed, and the path a brain returns you to after signing in or out is always a path on that brain; anything else falls back to the home page. Auth pages are also served with `X-Content-Type-Options: nosniff`.
+- Updated dependencies [[`fe26752`](https://github.com/rizom-ai/brains/commit/fe267520aa91cd58c9c52c692aed36bd878e714b)]:
+  - @brains/utils@0.2.0-alpha.1064
+  - @brains/contracts@0.2.0-alpha.1064
+  - @brains/db@0.2.0-alpha.1064
+  - @brains/plugins@0.2.0-alpha.1064
+  - @brains/notifications@0.2.0-alpha.1064
+
+## 0.2.0-alpha.1063
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1063
+  - @brains/contracts@0.2.0-alpha.1063
+  - @brains/db@0.2.0-alpha.1063
+  - @brains/utils@0.2.0-alpha.1063
+  - @brains/plugins@0.2.0-alpha.1063
+
+## 0.2.0-alpha.1062
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1062
+  - @brains/contracts@0.2.0-alpha.1062
+  - @brains/db@0.2.0-alpha.1062
+  - @brains/utils@0.2.0-alpha.1062
+  - @brains/plugins@0.2.0-alpha.1062
+
+## 0.2.0-alpha.1061
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1061
+  - @brains/contracts@0.2.0-alpha.1061
+  - @brains/db@0.2.0-alpha.1061
+  - @brains/utils@0.2.0-alpha.1061
+  - @brains/plugins@0.2.0-alpha.1061
+
 ## 0.2.0-alpha.1060
 
 ### Patch Changes

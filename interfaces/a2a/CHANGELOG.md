@@ -1,5 +1,76 @@
 # @brains/a2a
 
+## 0.2.0-alpha.1067
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1067
+  - @brains/contracts@0.2.0-alpha.1067
+  - @brains/http-signatures@0.2.0-alpha.1067
+  - @brains/utils@0.2.0-alpha.1067
+
+## 0.2.0-alpha.1066
+
+### Patch Changes
+
+- [#1550](https://github.com/rizom-ai/brains/pull/1550) [`e3f4ffb`](https://github.com/rizom-ai/brains/commit/e3f4ffb28cf6519f84c0612e46d16377be9c54db) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The A2A endpoint is stricter about what it fetches, holds and reports. A signed request's key set is fetched from public addresses only, with redirects checked again, a time limit and a size limit. A request body over 2 MiB is answered with 413, a public caller over its allowance leaves nothing behind, and the number of tasks held at once is bounded. A turn that ends in an error is now reported as a failed task rather than a completed one, and a public caller is told only that the brain could not answer, not why.
+- Updated dependencies [[`e3f4ffb`](https://github.com/rizom-ai/brains/commit/e3f4ffb28cf6519f84c0612e46d16377be9c54db), [`f21ca58`](https://github.com/rizom-ai/brains/commit/f21ca589fe5219ef5e0850f33c6175e955716353)]:
+  - @brains/http-signatures@0.2.0-alpha.1066
+  - @brains/utils@0.2.0-alpha.1066
+  - @brains/sdk@0.2.0-alpha.1066
+  - @brains/contracts@0.2.0-alpha.1066
+
+## 0.2.0-alpha.1065
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1065
+  - @brains/contracts@0.2.0-alpha.1065
+  - @brains/http-signatures@0.2.0-alpha.1065
+  - @brains/utils@0.2.0-alpha.1065
+
+## 0.2.0-alpha.1064
+
+### Patch Changes
+
+- Updated dependencies [[`fe26752`](https://github.com/rizom-ai/brains/commit/fe267520aa91cd58c9c52c692aed36bd878e714b)]:
+  - @brains/utils@0.2.0-alpha.1064
+  - @brains/sdk@0.2.0-alpha.1064
+  - @brains/contracts@0.2.0-alpha.1064
+  - @brains/http-signatures@0.2.0-alpha.1064
+
+## 0.2.0-alpha.1063
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1063
+  - @brains/contracts@0.2.0-alpha.1063
+  - @brains/http-signatures@0.2.0-alpha.1063
+  - @brains/utils@0.2.0-alpha.1063
+
+## 0.2.0-alpha.1062
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1062
+  - @brains/contracts@0.2.0-alpha.1062
+  - @brains/http-signatures@0.2.0-alpha.1062
+  - @brains/utils@0.2.0-alpha.1062
+
+## 0.2.0-alpha.1061
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1061
+  - @brains/contracts@0.2.0-alpha.1061
+  - @brains/http-signatures@0.2.0-alpha.1061
+  - @brains/utils@0.2.0-alpha.1061
+
 ## 0.2.0-alpha.1060
 
 ### Patch Changes
