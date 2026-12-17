@@ -46,7 +46,7 @@ import {
   buildAgentInstructions,
   conversationMemorySection,
 } from "./brain-instructions";
-import { hasSearchRecords } from "./agent-results";
+import { firstSearchRecord } from "./agent-results";
 import { createMessageBusEmitter } from "./tool-events";
 import { convertToSDKTools } from "./sdk-tools";
 import { retryDeclinedTurnOnce } from "./provider-declined";
@@ -241,7 +241,9 @@ export function createBrainAgentFactory(
             m !== suppliedTextReminder &&
             m !== publicSiteReminder &&
             m !== peerReminder &&
-            m !== recordAnswerReminder,
+            m !== recordAnswerReminder &&
+            m !== scheduleReminder &&
+            m !== dutchScheduleReminder,
         );
         const incoming = runtimeContext["incomingPeer"] === true;
         if (
@@ -249,14 +251,9 @@ export function createBrainAgentFactory(
         ) {
           return { ...answer, messages: [...history, peerReminder] };
         }
-        if (
-          runtimeContext["memberSearch"] === true &&
-          last.toolResults.some(
-            ({ toolName, output }) =>
-              toolName === "system_search" && hasSearchRecords(output),
-          )
-        ) {
-          return { ...answer, messages: [...history, recordAnswerReminder] };
+        if (runtimeContext["memberSearch"] === true) {
+          const reminder = memberReminder(history, last.toolResults);
+          if (reminder) return { ...answer, messages: [...history, reminder] };
         }
         return history.length === messages.length
           ? answer
@@ -486,16 +483,21 @@ function isPeerEvidence(
   return peer.success && peer.data.state === "completed";
 }
 
+function questionText(
+  message: Extract<ModelMessage, { role: "user" }>,
+): string {
+  return typeof message.content === "string"
+    ? message.content
+    : message.content
+        .flatMap((part) => (part.type === "text" ? [part.text] : []))
+        .join("\n");
+}
+
 /** A reminder about supplied text can make a short lookup sound like a
  * closed-book question. Reserve it for a question with multiple statements
  * to distinguish. This never selects a tool or changes the tools available. */
 function hasPassage(message: Extract<ModelMessage, { role: "user" }>): boolean {
-  const text =
-    typeof message.content === "string"
-      ? message.content
-      : message.content
-          .flatMap((part) => (part.type === "text" ? [part.text] : []))
-          .join("\n");
+  const text = questionText(message);
   if (!/[?？؟]/u.test(text)) return false;
   let statements = 0;
   for (const { segment } of sentences.segment(text)) {
@@ -537,6 +539,70 @@ const recordAnswerReminder = {
   content:
     "Give only the requested facts in the user's language. For each part, name the subject and give its exact value or ‘not stated’. A venue’s hours do not say when an event starts. Unless an event time is given for that event, state that it is not specified. Don't substitute the venue’s hours or any other item’s price. Quote the evidence for conditions and decisions. Keep it short. Distinguish missing facts from a failed lookup.",
 } as const;
+
+const scheduleCheck =
+  "Check the saved records for direct evidence. Give only the requested facts in the user's language. An event has NO known start time unless the record states when that event starts. The time a building opens is NOT the time a meeting starts. Never infer a schedule. Omit all times and prices attached to other subjects. For each missing detail, say ‘not stated’.";
+const scheduleExample =
+  "Example: ‘The gym opens at six. Meet the trainer by the pool.’ → ‘The training time is not stated. Meet by the pool.’";
+const scheduleReminder = {
+  role: "system",
+  content: `${scheduleCheck} Quote the directions even if the time is missing. Distinguish missing facts from a failed lookup.\n${scheduleExample}`,
+} as const;
+const dutchScheduleReminder = {
+  role: "system",
+  content: `${scheduleCheck} Quote the evidence for conditions and decisions. Distinguish missing facts from a failed lookup.\nExample: ‘De zaal gaat om 8 uur open. Voor de lezing verzamelen we ons bij de balie.’ → ‘De begintijd van de lezing is niet vermeld. We verzamelen ons bij de balie.’\n${scheduleExample}\nAnswer in the language of the question.`,
+} as const;
+
+/** Only vary the final evidence check, never tool choice or record text.
+ * A model can search separately for the time and place in one step. Use
+ * the specific check only when all those searches lead to the same note. */
+function memberReminder(
+  history: ModelMessage[],
+  results: readonly { toolName: string; output: unknown }[],
+): Extract<ModelMessage, { role: "system" }> | undefined {
+  const hits = results.map(({ toolName, output }) =>
+    toolName === "system_search" ? firstSearchRecord(output) : undefined,
+  );
+  const firstHit = hits.find((hit) => hit !== undefined);
+  if (!firstHit) return undefined;
+  const note = firstHit.content;
+  if (
+    !note ||
+    !hits.every(
+      (hit) =>
+        hit?.entityType === "note" &&
+        hit.id === firstHit.id &&
+        hit.content === note,
+    )
+  )
+    return recordAnswerReminder;
+  // Only a direct question → assistant → tool results, not later steps in a task.
+  let i = history.length - 1;
+  while (history[i]?.role === "tool") i--;
+  const question = history[i - 1];
+  if (question?.role !== "user") return recordAnswerReminder;
+  const text = questionText(question);
+  const dutch =
+    /\bwaar\b/iu.test(text) && /\b(?:wanneer|hoe laat)\b/iu.test(text);
+  if (!dutch && !(/\bwhere\b/iu.test(text) && /\b(?:when|time)\b/iu.test(text)))
+    return recordAnswerReminder;
+  // Only one clock value, in an opening sentence. Leave direct requests
+  // for opening hours and possible links like “starts then” alone.
+  const opening = /\bopen(?:s|t|ing|ingstijd|gaat)?\b/iu;
+  const first = sentences.segment(note).containing(0)?.segment;
+  if (!first || !opening.test(first) || opening.test(text))
+    return recordAnswerReminder;
+  const rest = note.slice(first.length).trim();
+  if (
+    !rest ||
+    opening.test(rest) ||
+    first.match(/\d+(?:[:.]\d+)?/gu)?.length !== 1 ||
+    /\b(?:starts?|begins?|begint|then|dan)\b/iu.test(note) ||
+    /\d|\buur\b/iu.test(rest)
+  )
+    return recordAnswerReminder;
+  return dutch ? dutchScheduleReminder : scheduleReminder;
+}
 
 const publicPeerSearchGuidance = `This is a read-only conversation. Decline requests to save, edit or delete immediately: you cannot make changes. You can search saved records independently of conversation memory. For questions about your public content or requests to cite a post, use system_search first. Search by subject, even if you do not remember a post about it. For example: “What should I bring for the hike? Answer from your own public content.” → search for “hike”. Never assume a post is missing. For general advice or when asked to use only supplied text, answer directly without tools.`;
 

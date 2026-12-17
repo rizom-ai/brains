@@ -56,11 +56,14 @@ const searchToolDataSchema = z.object({
 });
 
 /** Only a successful search that returned records can ground a reply. */
-export function hasSearchRecords(output: unknown): boolean {
+export function firstSearchRecord(
+  output: unknown,
+):
+  { id: string; entityType: string; content?: string | undefined } | undefined {
   const result = toolSuccessSchema.safeParse(output);
-  if (!result.success) return false;
-  const data = searchToolDataSchema.safeParse(result.data.data);
-  return data.success && data.data.results.length > 0;
+  if (!result.success) return undefined;
+  return searchToolDataSchema.safeParse(result.data.data).data?.results[0]
+    ?.entity;
 }
 
 const getToolDataSchema = z.object({
@@ -271,6 +274,7 @@ interface SourceCandidate {
   citation: SourceCitation;
   rank?: number;
   requireCitation?: boolean;
+  namedTopic?: boolean;
 }
 
 const broadScope = z.object({ kind: z.literal("all") });
@@ -353,10 +357,13 @@ function linksTo(answer: string, url: string | undefined): boolean {
  * from its bounded excerpt, ignoring punctuation and Markdown as for titles.
  * A shared topic or a couple of common words shouldn't displace other hits.
  */
-function quotesExcerpt(text: string, excerpt: string | undefined): boolean {
+function quotesExcerpt(
+  text: string,
+  excerpt: string | undefined,
+  length = 6,
+): boolean {
   if (!excerpt || !text) return false;
   const words = comparable(excerpt).trim().split(" ");
-  const length = 6;
   for (let i = 0; i + length <= words.length; i++) {
     if (text.includes(` ${words.slice(i, i + length).join(" ")} `)) return true;
   }
@@ -384,30 +391,40 @@ function narrowSearchFallback(
     return;
   const searched = comparable(query);
   const replied = comparable(answer);
-  const shared = (phrase: string): boolean =>
-    searched.includes(` ${phrase} `) && replied.includes(` ${phrase} `);
-  const subjectOf = (title: string | undefined): string[] => {
+  const subjectOf = (hit: SourceCandidate): string[] => {
+    const { title } = hit.citation;
     if (!title) return [];
+    // Short answers can quote directions instead of naming the event. Five
+    // quoted words only corroborate a topic also found in the search; they
+    // don't count as an explicit citation or override one.
+    const quoted = quotesExcerpt(replied, title, 5);
+    const shared = (phrase: string): boolean =>
+      searched.includes(` ${phrase} `) &&
+      (quoted || replied.includes(` ${phrase} `));
     const words = comparable(title).trim().split(" ");
-    const [first, second] = words;
-    if (
-      first &&
-      second &&
-      first.length >= 4 &&
-      second.length >= 4 &&
-      shared(`${first} ${second}`)
-    )
-      return [first, second];
-    // Prose titles often start with “We chose …”. A single shared word
-    // needs at least as much text as the pair, and must match in full.
-    return words.filter((word) => word.length >= 8 && shared(word));
+    // A title derived from note prose can name the subject mid-sentence.
+    // Keep existing single-word matches as well, so a later pair doesn't
+    // displace another record about that subject.
+    const subject = new Set<string>();
+    for (const [i, word] of words.entries()) {
+      if (word.length < 4) continue;
+      const next = words[i + 1];
+      if (next && next.length >= 4 && shared(`${word} ${next}`)) {
+        subject.add(word);
+        subject.add(next);
+        if (replied.includes(` ${word} ${next} `)) hit.namedTopic = true;
+      } else if (word.length >= 8 && shared(word)) {
+        subject.add(word);
+      }
+    }
+    return [...subject];
   };
-  const subject = subjectOf(first.citation.title);
+  const subject = subjectOf(first);
   if (subject.length === 0) return;
   for (const hit of hits.slice(1, MAX_SEARCH_SOURCES)) {
     const { title, excerpt } = hit.citation;
     // A comparison can name another subject in the same search.
-    if (subjectOf(title).length > 0) continue;
+    if (subjectOf(hit).length > 0) continue;
     const record = comparable(`${title ?? ""} ${excerpt ?? ""}`);
     if (!subject.some((word) => record.includes(` ${word} `)))
       hit.requireCitation = true;
@@ -435,9 +452,17 @@ function selectAnswerSources(
     const title = comparable(cited);
     return title.trim().length >= 4 && text.includes(title);
   });
+  // An answer can cite an update and quote a shorter detail from the old
+  // record. Retain both if it also names the topic in that search.
   const chosen =
     citedResults.length > 0
-      ? citedResults
+      ? searched.filter(
+          (candidate) =>
+            citedResults.includes(candidate) ||
+            (candidate.namedTopic &&
+              !candidate.requireCitation &&
+              quotesExcerpt(text, candidate.citation.excerpt, 5)),
+        )
       : searched.filter(
           (candidate) =>
             !candidate.requireCitation &&

@@ -1157,6 +1157,90 @@ describe("an answer's sources", () => {
     ]);
   });
 
+  it("recognizes an adjacent pair inside a prose title and keeps a second named topic", () => {
+    const call = { toolName: "system_search", toolCallId: "s" };
+    const results = [
+      hit("note-walk", "The guide for the bird walk is at the old hide", 0.61),
+      hit("note-club", "Meet by the flag for the river cleanup", 0.59),
+      hit("note-tour", "The footbridge opens at nine", 0.58),
+    ];
+    const ids = (query: string, answer: string): string[] =>
+      extractToolResults(
+        [
+          {
+            toolCalls: [{ ...call, input: { query, scope: { kind: "all" } } }],
+            toolResults: [
+              { ...call, output: { success: true, data: { results } } },
+            ],
+          },
+        ],
+        answer,
+      ).cards.flatMap((card) =>
+        card.kind === "sources" ? card.sources.map((source) => source.id) : [],
+      );
+    const answer = "The bird walk time is not stated.";
+    expect(ids("bird walk time guide", answer)).toEqual(["note:note-walk"]);
+    // A short quote corroborates the topic without being an explicit citation.
+    const directions = "The guide is at the old hide.";
+    expect(ids("bird walk time guide", directions)).toEqual(["note:note-walk"]);
+    expect(ids("time guide", directions)).toHaveLength(3);
+    expect(ids("bird walk time guide", "At the old hide.")).toHaveLength(3);
+    expect(
+      ids(
+        "bird walk and river cleanup",
+        `${answer} Neither is the river cleanup time.`,
+      ),
+    ).toEqual(["note:note-walk", "note:note-club"]);
+    expect(ids("bird and walk", answer)).toHaveLength(3);
+    expect(
+      ids("bird walk", "Ask the bird watchers before the walk."),
+    ).toHaveLength(3);
+    expect(ids("bird walk", `${answer} The footbridge opens at nine.`)).toEqual(
+      ["note:note-tour"],
+    );
+  });
+
+  it("keeps a short quoted detail about the named topic alongside an explicitly cited update", () => {
+    const call = { toolName: "system_search", toolCallId: "trip" };
+    const detail = "We meet at Gate B before lunch.";
+    const results = [
+      hit("note-old", "Rail excursion plan", 0.69, detail),
+      hit("note-new", "Rail excursion update", 0.67, "Use Gate D instead."),
+      hit("note-other", "Bus excursion plan", 0.65, detail),
+    ];
+    const ids = (answer: string): string[] =>
+      extractToolResults(
+        [
+          {
+            toolCalls: [
+              {
+                ...call,
+                input: {
+                  query: "rail excursion meeting point",
+                  scope: { kind: "all" },
+                },
+              },
+            ],
+            toolResults: [
+              { ...call, output: { success: true, data: { results } } },
+            ],
+          },
+        ],
+        answer,
+      ).cards.flatMap((card) =>
+        card.kind === "sources" ? card.sources.map((source) => source.id) : [],
+      );
+    const update = "The rail excursion update says to use Gate D.";
+    expect(ids(update)).toEqual(["note:note-new"]);
+    expect(ids(`${update} No longer at Gate B before lunch.`)).toEqual([
+      "note:note-old",
+      "note:note-new",
+    ]);
+    expect(ids(`${update} Not Gate B before lunch.`)).toEqual([
+      "note:note-new",
+    ]);
+  });
+
   it("recognizes a whole topic word inside a prose title without matching substrings", () => {
     const call = { toolName: "system_search", toolCallId: "s" };
     const results = [

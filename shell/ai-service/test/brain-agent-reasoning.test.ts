@@ -14,17 +14,21 @@ const usage: ModelResponse["usage"] = {
 };
 
 /** A model that searches first, then answers from the result. */
-function searchingModel(toolName = "system_search"): MockLanguageModelV3 {
+function searchingModel(
+  toolName = "system_search",
+  parallel = false,
+): MockLanguageModelV3 {
   const responses: ModelResponse[] = [
     {
-      content: [
-        {
-          type: "tool-call",
-          toolCallId: "call-1",
-          toolName,
-          input: JSON.stringify({ value: "institutions" }),
-        },
-      ],
+      content: (parallel
+        ? ["institutions", "directions"]
+        : ["institutions"]
+      ).map((value, i) => ({
+        type: "tool-call" as const,
+        toolCallId: `call-${i + 1}`,
+        toolName,
+        input: JSON.stringify({ value }),
+      })),
       finishReason: { unified: "tool-calls", raw: "tool_calls" },
       usage,
       warnings: [],
@@ -105,18 +109,23 @@ describe("answering a peer from a record", () => {
     userPermissionLevel: "public" | "admin" | "trusted" = "public",
     searchResults?: unknown[],
     question = "Find the article",
+    secondResults?: unknown[],
   ): Promise<MockLanguageModelV3["doGenerateCalls"]> {
     const name = peerState ? "agent_call" : "system_search";
-    const inner = searchingModel(name);
+    const inner = searchingModel(name, !!secondResults);
     const record: Tool = {
       ...search,
       name,
-      handler: async () => ({
+      handler: async (args) => ({
         success: true as const,
         data: peerState
           ? { state: peerState, response: "Words from a peer", sources: [] }
           : {
-              results: searchResults ?? [
+              results: (z
+                .object({ value: z.literal("directions") })
+                .safeParse(args).success
+                ? secondResults
+                : searchResults) ?? [
                 {
                   entity: {
                     entityType: "post",
@@ -244,6 +253,64 @@ describe("answering a peer from a record", () => {
       expect(first?.prompt.at(-1)?.role).toBe("user");
       expect(first?.toolChoice?.type).toBe("auto");
     }
+  });
+
+  it("checks opening hours separately from meeting places only after a relevant member search", async () => {
+    const english = "When and where do we meet for the walk?";
+    const dutch = "Hoe laat en waar spreken we af voor de wandeling?";
+    const note = "The reserve opens at 6:15. Find the guide by the willow.";
+    const check = async (
+      question: string,
+      content: string,
+      secondResults?: unknown[],
+    ): Promise<string> => {
+      const [first, next] = await evidenceCall(
+        "local:qwen3:8b",
+        "web-chat",
+        undefined,
+        "trusted",
+        [{ entity: { id: "walk", entityType: "note", content } }],
+        question,
+        secondResults,
+      );
+      expect(first?.prompt.at(-1)?.role).toBe("user");
+      expect(first?.toolChoice?.type).toBe("auto");
+      expect(JSON.stringify(next?.prompt.at(-2))).toContain(content);
+      const reminder = next?.prompt.at(-1);
+      expect(reminder?.role).toBe("system");
+      expect(reminder?.content).not.toContain(content);
+      return String(reminder?.content);
+    };
+    const regular = await check("When does the reserve open?", note);
+    expect(await check("When and where does the reserve open?", note)).toBe(
+      regular,
+    );
+    const separate = await check(english, note);
+    expect(separate).toContain("Never infer a schedule");
+    const again = { entityType: "note", id: "walk", content: note };
+    expect(await check(english, note, [{ entity: again }])).toBe(separate);
+    expect(
+      await check(english, note, [{ entity: { ...again, id: "another" } }]),
+    ).toBe(regular);
+    expect(await check(english, note, [])).toBe(regular);
+    expect(separate).not.toContain("willow");
+    expect(separate).not.toContain("De begintijd");
+    expect(
+      await check(
+        dutch,
+        "Het park gaat om 9 uur open. De gids wacht bij het hek.",
+      ),
+    ).toContain("De begintijd");
+    for (const text of [
+      "Doors open at 8. The walk starts at 9 by the gate.",
+      "Doors open at 8, walk at 9. Meet by the gate.",
+      "The walk begins as the park opens at 8. Meet by the gate.",
+      "Doors open at 8. The walk begins at opening time by the gate.",
+      "Doors open at 8. The walk starts then by the gate.",
+      "De zaal gaat om 9 uur open. De les begint om tien uur in het café.",
+      "Meet by the gate at 8 before the walk.",
+    ])
+      expect(await check(english, text)).toBe(regular);
   });
 
   it("keeps a passage out of instructions and replaces its check with the record reminder", async () => {
