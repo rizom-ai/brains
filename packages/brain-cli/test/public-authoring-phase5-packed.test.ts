@@ -321,8 +321,8 @@ describe("public authoring Phase 5 packed interface contracts", () => {
           entityType: "bookmark",
           title: "Interface Jobs",
           source: {
-            kind: "text",
-            content: [
+            kind: "document",
+            document: [
               "---",
               "title: Interface Jobs",
               "url: https://example.com/interface-jobs",

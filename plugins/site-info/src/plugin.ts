@@ -221,6 +221,8 @@ const siteInfoService = defineServicePlugin(
                 ),
                 metadata: {},
               },
+              // The version's texts are its frontmatter.
+              options: { contentForm: "document" },
             });
         await entities.update(siteInfo, record, { metadata: rest });
         logger.info("Moved site-info's translations to language versions");

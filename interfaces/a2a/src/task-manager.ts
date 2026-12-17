@@ -6,6 +6,9 @@ const DEFAULT_TTL_MS = 60 * 60 * 1000;
 /** Default processing timeout for working tasks: 5 minutes */
 const DEFAULT_PROCESSING_TIMEOUT_MS = 5 * 60 * 1000;
 
+/** Default bound on tasks held at once, whatever their state. */
+const DEFAULT_MAX_TASKS = 1_000;
+
 /** Name of the task artifact that carries an answer's source citations. */
 export const SOURCES_ARTIFACT_NAME = "sources";
 
@@ -15,6 +18,40 @@ export const TERMINAL_STATES: Set<string> = new Set<string>([
   "canceled",
   "rejected",
 ]);
+
+/** No task can be held: every one of the bound is still in flight. */
+export class TaskCapacityError extends Error {
+  constructor() {
+    super("The task store is full");
+    this.name = "TaskCapacityError";
+  }
+}
+
+/**
+ * A failed task that was never accepted: what a refused caller is answered
+ * with. It is built for the answer only and held nowhere.
+ */
+export function refusedTask(reason: string, contextId?: string): Task {
+  const taskId = crypto.randomUUID();
+  const resolvedContextId = contextId ?? crypto.randomUUID();
+  return {
+    id: taskId,
+    contextId: resolvedContextId,
+    kind: "task",
+    status: {
+      state: "failed",
+      timestamp: new Date().toISOString(),
+      message: {
+        kind: "message",
+        messageId: crypto.randomUUID(),
+        role: "agent",
+        parts: [{ kind: "text", text: reason }],
+        contextId: resolvedContextId,
+        taskId,
+      },
+    },
+  };
+}
 
 /**
  * Internal task record — tracks a task's lifecycle and maps to AgentService conversations
@@ -39,19 +76,39 @@ export interface TaskRecord {
  * Tasks move through states: submitted → working → completed/failed/canceled
  *
  * Terminal tasks are evicted after a configurable TTL (default: 1 hour).
+ * The store also holds a bounded number of tasks: past it the oldest finished
+ * tasks go first, and when every task is still in flight no new one is taken.
  */
 export class TaskManager {
   private tasks: Map<string, TaskRecord> = new Map<string, TaskRecord>();
   private clientMessageIndex: Map<string, string> = new Map<string, string>();
   private readonly ttlMs: number;
   private readonly processingTimeoutMs: number;
+  private readonly maxTasks: number;
 
   constructor(
     ttlMs: number = DEFAULT_TTL_MS,
     processingTimeoutMs: number = DEFAULT_PROCESSING_TIMEOUT_MS,
+    maxTasks: number = DEFAULT_MAX_TASKS,
   ) {
     this.ttlMs = ttlMs;
     this.processingTimeoutMs = processingTimeoutMs;
+    this.maxTasks = maxTasks;
+  }
+
+  /**
+   * Whether one more task can be held, after dropping what has expired and,
+   * if the store is still full, the oldest finished tasks.
+   */
+  hasRoom(): boolean {
+    this.evictExpired();
+    const excess = this.tasks.size - this.maxTasks + 1;
+    if (excess <= 0) return true;
+    [...this.tasks]
+      .filter(([, record]) => TERMINAL_STATES.has(record.task.status.state))
+      .slice(0, excess)
+      .forEach(([id]) => this.removeTask(id));
+    return this.tasks.size < this.maxTasks;
   }
 
   /**
@@ -106,14 +163,15 @@ export class TaskManager {
   }
 
   /**
-   * Create a new task from an incoming message
+   * Create a new task from an incoming message. Throws TaskCapacityError
+   * when the store is full of tasks still in flight.
    */
   createTask(
     messageText: string,
     contextId?: string,
     options: { callerDomain?: string | null; messageId?: string } = {},
   ): TaskRecord {
-    this.evictExpired();
+    if (!this.hasRoom()) throw new TaskCapacityError();
     const taskId = crypto.randomUUID();
     const resolvedContextId = contextId ?? crypto.randomUUID();
     const now = new Date().toISOString();

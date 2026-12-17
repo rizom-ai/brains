@@ -1675,6 +1675,7 @@ describe("document-backed runtime definitions with real adapters", () => {
     if (!note) throw new Error("Missing member");
     await writer.service.updateEntity({
       entity: { ...note, content: content(["After"]) },
+      options: { contentForm: "document" },
     });
     const interrupted = spyOn(
       writer.registry,
@@ -1874,6 +1875,7 @@ describe("document-backed runtime definitions with real adapters", () => {
       const failure = await worker.service
         .updateEntity({
           entity: { ...stored, content: `${stored.content}\nChange` },
+          options: { contentForm: "document" },
         })
         .catch((error: unknown) => error);
       expect(failure).toMatchObject({
@@ -1887,6 +1889,7 @@ describe("document-backed runtime definitions with real adapters", () => {
             id: "upserted",
             content: content(["A"], entityType),
           },
+          options: { contentForm: "document" },
         })
         .catch((error: unknown) => error);
       expect(upsert).toMatchObject({
@@ -1896,6 +1899,7 @@ describe("document-backed runtime definitions with real adapters", () => {
       expect((await save(writer, { areas }, "PUT")).status).toBe(200);
       await worker.service.updateEntity({
         entity: { ...stored, content: content(["A", "B"], entityType) },
+        options: { contentForm: "document" },
       });
       expect(
         (

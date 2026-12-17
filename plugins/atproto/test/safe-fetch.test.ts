@@ -31,6 +31,10 @@ describe("ATProto discovery safe egress", () => {
         "64:ff9b::7f00:1",
       ]),
     ).rejects.toThrow(/non-public/);
+    // An IPv6 literal is judged as the address it is, never looked up.
+    expect(
+      assertSafePublicHttpsUrl("https://[::1]/xrpc", resolvePublic),
+    ).rejects.toThrow(/non-public/);
   });
 
   it("revalidates every redirect before following it", async () => {

@@ -285,6 +285,8 @@ async function updateEntityFile(
         // read above: a change made meanwhile is never silently replaced.
         expectedContentHash: existing.contentHash,
         eventContext: eventContext(request.grant),
+        // A saved file is a whole document, whatever client sent it.
+        contentForm: "document",
       },
     }),
   );
@@ -407,6 +409,8 @@ async function createEntityFile(
         // person or not, is never overwritten by a create.
         conditionalWrite: { expectedRevision: null },
         eventContext: eventContext(request.grant),
+        // A saved file is a whole document, whatever client sent it.
+        contentForm: "document",
       },
     }),
   );

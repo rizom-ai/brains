@@ -26,6 +26,7 @@ export {
   withUnpublishedStatuses,
   withUrlRoute,
   storedDocumentCodec,
+  readingStoredDocument,
   slugStatingFrontmatter,
   slugStatingMetadata,
   bodyUnderHeader,

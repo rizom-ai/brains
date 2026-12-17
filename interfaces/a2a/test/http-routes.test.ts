@@ -10,7 +10,8 @@ import { createPluginHarness } from "@brains/plugins/test";
 import { createSilentLogger } from "@brains/test-utils";
 import { PermissionService } from "@brains/templates";
 import type { Plugin } from "@brains/plugins";
-import { createA2APlugin, routeOf } from "./a2a-plugin";
+import { createA2APlugin, resolvePublicHost, routeOf } from "./a2a-plugin";
+import { A2A_MAX_REQUEST_BYTES } from "../src/request-body";
 
 describe("A2A HTTP routes", () => {
   let harness: ReturnType<typeof createPluginHarness>;
@@ -425,7 +426,10 @@ describe("A2A HTTP routes", () => {
 
     const plugin = createA2APlugin(
       {},
-      { fetch: async (): Promise<Response> => Response.json(remoteJwks) },
+      {
+        fetch: async (): Promise<Response> => Response.json(remoteJwks),
+        resolveHostname: resolvePublicHost,
+      },
     );
     await harness.installPlugin(plugin);
     const response = await a2aPostRoute(plugin).handler(
@@ -469,7 +473,10 @@ describe("A2A HTTP routes", () => {
     const remoteJwks = await remoteAuth.getJwks();
     const plugin = createA2APlugin(
       {},
-      { fetch: async (): Promise<Response> => Response.json(remoteJwks) },
+      {
+        fetch: async (): Promise<Response> => Response.json(remoteJwks),
+        resolveHostname: resolvePublicHost,
+      },
     );
     await harness.installPlugin(plugin);
 
@@ -491,6 +498,86 @@ describe("A2A HTTP routes", () => {
     expect(response.status).toBe(401);
     const body = await response.json();
     expect(body).toEqual({ error: "Invalid HTTP signature" });
+  });
+
+  it("refuses a signature whose key is at a non-public address, without fetching it", async () => {
+    serveHttp();
+    const remoteAuth = new AuthService({
+      storageDir: await tempStorageDir(),
+      issuer: "https://10.0.0.5",
+    });
+    const remoteJwks = await remoteAuth.getJwks();
+    let fetched = 0;
+    const plugin = createA2APlugin(
+      {},
+      {
+        fetch: async (): Promise<Response> => {
+          fetched++;
+          return Response.json(remoteJwks);
+        },
+        resolveHostname: resolvePublicHost,
+      },
+    );
+    await harness.installPlugin(plugin);
+
+    const response = await a2aPostRoute(plugin).handler(
+      await signedA2ARequest(
+        { jsonrpc: "2.0", id: 1, method: "message/send", params: {} },
+        remoteAuth,
+      ),
+    );
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: "Invalid HTTP signature" });
+    expect(fetched).toBe(0);
+  });
+
+  it("answers 413 to a body over the request limit, before reading the caller", async () => {
+    serveHttp();
+    let chats = 0;
+    harness.setAgentService({
+      chat: async () => {
+        chats += 1;
+        return {
+          text: "ok",
+          usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+        };
+      },
+      confirmPendingAction: async () => ({
+        text: "ok",
+        usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+      }),
+      invalidateAgent: () => {},
+    });
+    const plugin = createA2APlugin({});
+    await harness.installPlugin(plugin);
+
+    const response = await a2aPostRoute(plugin).handler(
+      new Request("http://brain/a2a", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "message/send",
+          params: {
+            message: {
+              kind: "message",
+              role: "user",
+              parts: [
+                { kind: "text", text: "x".repeat(A2A_MAX_REQUEST_BYTES) },
+              ],
+            },
+          },
+        }),
+      }),
+    );
+
+    expect(response.status).toBe(413);
+    expect(await response.json()).toMatchObject({
+      error: { message: "Request body is too large" },
+    });
+    expect(chats).toBe(0);
   });
 
   it("adds cors headers to the agent card route", async () => {

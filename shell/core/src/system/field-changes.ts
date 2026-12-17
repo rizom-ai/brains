@@ -272,7 +272,7 @@ export function updateModelInput(
   registry: FieldRegistry,
   neverWrites?: NeverWrites,
 ): NonNullable<Tool["modelInput"]> {
-  const { content, edits, source } = updateOperationInputSchema.shape;
+  const { content, document, edits, source } = updateOperationInputSchema.shape;
   return {
     // Grouping fields come from a definitions entity, read when first needed.
     prepare: (): Promise<void> => registry.ensureGroupingsCurrent(),
@@ -285,10 +285,11 @@ export function updateModelInput(
               on: "update",
               ...(neverWrites && { neverWrites }),
             }).describe(
-              "Change frontmatter or metadata fields, one { name, value } per field changed. Use this for status, title, coverImageId, ogImageId, and metadata changes such as approving an agent. To set an existing image as an entity cover, change coverImageId to that image id. To remove a field, such as a cover image, give it the value null, not an empty string. Do not use fields for anchor-profile; anchor-profile updates require the content operation.",
+              "Change frontmatter or metadata fields, one { name, value } per field changed. Use this for status, title, coverImageId, ogImageId, and metadata changes such as approving an agent. To set an existing image as an entity cover, change coverImageId to that image id. To remove a field, such as a cover image, give it the value null, not an empty string. Do not use fields for anchor-profile; anchor-profile updates require the document operation.",
             ),
           }),
           z.strictObject({ content: required(content) }),
+          z.strictObject({ document: required(document) }),
           z.strictObject({ edits: required(edits) }),
           z.strictObject({ source: required(source) }),
         ])

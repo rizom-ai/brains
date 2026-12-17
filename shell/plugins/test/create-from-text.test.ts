@@ -87,6 +87,7 @@ describe("readEntityText", () => {
   it("merges fields the text's frontmatter states with fields the caller states", () => {
     expect(
       read({
+        contentForm: "document",
         content: `---\ndescription: From the text.\nyear: 2019\n---\n\n${text}`,
         fields: { year: 2021 },
       }),
@@ -100,9 +101,28 @@ describe("readEntityText", () => {
     });
   });
 
+  it("reads a body that opens with a block of fields as text, not frontmatter", () => {
+    expect(
+      read({
+        title: "Given",
+        content: "---\ntitle: In the text\n---\n\nBody.",
+      }),
+    ).toEqual({
+      kind: "text",
+      text: {
+        title: "Given",
+        body: "---\ntitle: In the text\n---\n\nBody.",
+        fields: {},
+      },
+    });
+  });
+
   it("titles the text from its frontmatter title", () => {
     expect(
-      read({ content: "---\ntitle: From frontmatter\n---\n\nPlain body." }),
+      read({
+        contentForm: "document",
+        content: "---\ntitle: From frontmatter\n---\n\nPlain body.",
+      }),
     ).toEqual({
       kind: "text",
       text: { title: "From frontmatter", body: "Plain body.", fields: {} },
@@ -124,6 +144,7 @@ describe("readEntityText", () => {
   it("leaves a complete document to the normal create", () => {
     expect(
       read({
+        contentForm: "document",
         content:
           "---\ntitle: Done\nstatus: draft\ndescription: Ready.\n---\n\nBody",
       }),

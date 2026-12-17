@@ -703,7 +703,7 @@ export class EntityService implements IEntityService {
           ? { visibility: input.visibility }
           : {}),
       },
-      ...(options !== undefined && { options }),
+      options: { ...options, contentForm: "document" },
     });
     await this.afterGroupingSourceMutation(input.entityType);
     return result;

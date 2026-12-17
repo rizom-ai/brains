@@ -181,6 +181,7 @@ async function imported(
       content: markdown,
       metadata: parsed.metadata ?? {},
     },
+    options: { contentForm: "document" },
   });
   return stored(opened);
 }
@@ -246,7 +247,10 @@ describe("site-info, in the new form", () => {
       source: true,
     });
     if (!source) throw new Error("No site-info");
-    await opened.service.updateEntity({ entity: source });
+    await opened.service.updateEntity({
+      entity: source,
+      options: { contentForm: "document" },
+    });
     expect(await stored(opened)).toBe(expected);
   });
 

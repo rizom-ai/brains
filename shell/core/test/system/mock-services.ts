@@ -19,6 +19,7 @@ import {
   parseMarkdownWithFrontmatter,
   editableFieldsOf,
   type BaseEntity,
+  type EntityJobOptions,
   type EntitySearchRequest,
   type ListEntitiesRequest,
   type ListOptions,
@@ -90,7 +91,8 @@ export function createMockSystemServices(
   /** Get the last direct create request */
   getLastCreateRequest: () => unknown;
   /** Get the last update request */
-  getLastUpdateRequest: () => { entity: BaseEntity } | undefined;
+  getLastUpdateRequest: () =>
+    { entity: BaseEntity; options?: EntityJobOptions | undefined } | undefined;
   /** Get the last direct markdown create call */
   getLastMarkdownCreate: () =>
     { entityType: string; id: string; markdown: string } | undefined;
@@ -339,7 +341,8 @@ export function createMockSystemServices(
   let lastCreateRequest: unknown;
   // Typed by what updateEntity is actually handed, so callers read the
   // recorded request without asserting a shape onto it.
-  let lastUpdateRequest: { entity: BaseEntity } | undefined;
+  let lastUpdateRequest:
+    { entity: BaseEntity; options?: EntityJobOptions | undefined } | undefined;
 
   // The in-memory behaviour these tests drive. Left unannotated: several of
   // these members stand in for generic ones, and a concrete return can never

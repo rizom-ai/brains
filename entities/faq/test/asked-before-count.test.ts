@@ -32,6 +32,7 @@ it("counts a persisted asked-before reply once across capture replay and SQLite 
         content: faqDocument(fields, "An example service."),
         metadata: faqMetadata(fields),
       },
+      options: { contentForm: "document" },
     });
     const result = await answerAskedBefore(
       {
@@ -105,6 +106,7 @@ it("refuses an ambiguous older fast-path count without claiming or replaying it"
         content: faqDocument(fields, "An example service."),
         metadata: faqMetadata(fields),
       },
+      options: { contentForm: "document" },
     });
     for (let attempt = 0; attempt < 2; attempt++) {
       expect(

@@ -1264,6 +1264,7 @@ export function createPlaybooksPackage(
           await entities.create(playbookEntity, {
             id: request.id,
             content: request.markdown,
+            contentForm: "document",
             metadata: playbookFrontmatterSchema.parse(document.frontmatter),
           });
           return { created: true };

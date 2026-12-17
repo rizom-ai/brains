@@ -2,6 +2,7 @@ import { getErrorMessage } from "@brains/utils/error";
 import {
   FRONTMATTER_BLOCK,
   generateMarkdown,
+  headerlessDocument,
   readMarkdownFrontmatter,
 } from "@brains/utils/markdown-frontmatter";
 import { isPlainRecord } from "@brains/utils/predicates";
@@ -24,6 +25,7 @@ import {
 } from "./frontmatter";
 import type { Logger } from "@brains/utils/logger";
 import type { EntityData } from "./entity-data";
+import type { EntityContentForm } from "./entity-write-contracts";
 import { toEntityValidationError } from "./errors";
 import { stableJson } from "./entity-revision";
 import {
@@ -230,7 +232,7 @@ function withoutUnstatedDefaults(
   if (kept.length === fields.length) return written;
   return kept.length > 0
     ? generateMarkdown(Object.fromEntries(kept), document.content)
-    : document.content;
+    : headerlessDocument(document.content);
 }
 
 const HEADER = /^---[^\n]*\n(?:[\s\S]*?\n)?---(?:\n|$)/u;
@@ -587,11 +589,14 @@ export class EntitySerializer {
    * frontmatter: what it writes there is told from what a read handed back
    * against the stored document.
    */
-  public carriesFrontmatter(entity: BaseEntity): boolean {
+  public carriesFrontmatter(
+    entity: BaseEntity,
+    form: EntityContentForm | undefined,
+  ): boolean {
     return (
       this.entityRegistry.getAdapter(entity.entityType)
         .metadataFromFrontmatter === true &&
-      !this.keepsStoredFrontmatter(entity)
+      !this.keepsStoredFrontmatter(entity, form)
     );
   }
 
@@ -599,20 +604,57 @@ export class EntitySerializer {
    * Whether an update has to keep authored frontmatter from the stored
    * record: a declared type's reads hand back its body alone, so a writer
    * that sends the body back has not seen that frontmatter, and leaving it
-   * out removes nothing. A writer that sends frontmatter sends the whole
-   * document, as a file import or an editor does.
+   * out removes nothing. A writer that sends the whole document, as a file
+   * import or an editor does, states all of it in its header; a document
+   * that states no header, such as a file saved without one, removes
+   * nothing either, so its memberships and extension fields stay.
    */
-  public keepsStoredFrontmatter(entity: BaseEntity): boolean {
+  public keepsStoredFrontmatter(
+    entity: BaseEntity,
+    form: EntityContentForm | undefined,
+  ): boolean {
     if (
       this.entityRegistry.getAdapter(entity.entityType)
         .metadataFromFrontmatter !== true
     ) {
       return false;
     }
+    if (!this.writesDocument(entity.entityType, form)) return true;
     const written = readMarkdownFrontmatter(entity.content);
     return (
       !isPlainRecord(written.data) || Object.keys(written.data).length === 0
     );
+  }
+
+  /**
+   * Whether a write hands in the whole document: its writer says so, or the
+   * type's content is its document, as every type's is but one whose reads
+   * hand back the body alone.
+   */
+  public writesDocument(
+    entityType: string,
+    form: EntityContentForm | undefined,
+  ): boolean {
+    const adapter = this.entityRegistry.getAdapter(entityType);
+    return (
+      form === "document" ||
+      adapter.metadataFromFrontmatter !== true ||
+      adapter.contentIsDocument === true
+    );
+  }
+
+  /**
+   * A written entity with its content as the document every later step
+   * reads: a document is that already; a body becomes one that states no
+   * header, so nothing it opens with is read as one.
+   */
+  public asDocument<T extends { entityType: string; content: string }>(
+    entity: T,
+    form: EntityContentForm | undefined,
+  ): T {
+    return this.writesDocument(entity.entityType, form)
+      ? entity
+      : { ...entity, content: headerlessDocument(entity.content) };
   }
 
   /**
