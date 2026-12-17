@@ -67,7 +67,7 @@ export function filterToolsForCallOptions(
 }
 
 /** The tools that can serve a call now; a tool whose check fails cannot. */
-async function availableTools(
+export async function availableTools(
   tools: Tool[],
   options: { prepareModelInputs: boolean },
 ): Promise<Tool[]> {
@@ -81,6 +81,13 @@ async function availableTools(
     }),
   );
   return tools.filter((_, index) => available[index]);
+}
+
+export function localMemberToolOrder(tools: Tool[]): Tool[] {
+  return [
+    ...tools.filter(({ name }) => name !== "system_search"),
+    ...tools.filter(({ name }) => name === "system_search"),
+  ];
 }
 
 function isPlaybookStartInput(input: unknown): boolean {
@@ -364,10 +371,9 @@ export function createBrainAgentFactory(
           // Keep search next to that cue, not buried before long write schemas.
           // This changes presentation only: the model can still answer directly.
           ...(personalSearch && {
-            toolOrder: [
-              ...allowedToolNames.filter((name) => name !== "system_search"),
-              "system_search",
-            ],
+            toolOrder: localMemberToolOrder(allowedTools).map(
+              ({ name }) => name,
+            ),
           }),
           // Provider options
           ...(temperature !== undefined &&

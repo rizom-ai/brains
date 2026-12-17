@@ -121,7 +121,7 @@ type ModelInputView = Pick<
   shape: ModelVisibleInputSchema;
 };
 
-function toSDKInputSchema(
+export function toSDKInputSchema(
   shape: ModelVisibleInputSchema,
   strictTools: boolean,
   modelInput?: ModelInputView,
