@@ -1,5 +1,66 @@
 # @brains/sdk
 
+## 0.2.0-alpha.1072
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1072
+  - @brains/utils@0.2.0-alpha.1072
+  - @brains/entity-service@0.2.0-alpha.1072
+  - @brains/plugins@0.2.0-alpha.1072
+  - @brains/scheduler@0.2.0-alpha.1072
+  - @brains/templates@0.2.0-alpha.1072
+
+## 0.2.0-alpha.1071
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1071
+  - @brains/utils@0.2.0-alpha.1071
+  - @brains/entity-service@0.2.0-alpha.1071
+  - @brains/plugins@0.2.0-alpha.1071
+  - @brains/scheduler@0.2.0-alpha.1071
+  - @brains/templates@0.2.0-alpha.1071
+
+## 0.2.0-alpha.1070
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1070
+  - @brains/utils@0.2.0-alpha.1070
+  - @brains/entity-service@0.2.0-alpha.1070
+  - @brains/plugins@0.2.0-alpha.1070
+  - @brains/scheduler@0.2.0-alpha.1070
+  - @brains/templates@0.2.0-alpha.1070
+
+## 0.2.0-alpha.1069
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1069
+  - @brains/utils@0.2.0-alpha.1069
+  - @brains/entity-service@0.2.0-alpha.1069
+  - @brains/plugins@0.2.0-alpha.1069
+  - @brains/scheduler@0.2.0-alpha.1069
+  - @brains/templates@0.2.0-alpha.1069
+
+## 0.2.0-alpha.1068
+
+### Patch Changes
+
+- [#1567](https://github.com/rizom-ai/brains/pull/1567) [`ce22989`](https://github.com/rizom-ai/brains/commit/ce22989793927184f25e0b755df7cb52dfb73d7a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio Chat shows the exact message and recipients before asking another Brain. Send approves that message once, Decline sends nothing, and the answer keeps the peer's source links. A changed contact or recipient list requires a fresh review.
+- Updated dependencies [[`ce22989`](https://github.com/rizom-ai/brains/commit/ce22989793927184f25e0b755df7cb52dfb73d7a)]:
+  - @brains/contracts@0.2.0-alpha.1068
+  - @brains/plugins@0.2.0-alpha.1068
+  - @brains/entity-service@0.2.0-alpha.1068
+  - @brains/templates@0.2.0-alpha.1068
+  - @brains/utils@0.2.0-alpha.1068
+  - @brains/scheduler@0.2.0-alpha.1068
+
 ## 0.2.0-alpha.1067
 
 ### Patch Changes

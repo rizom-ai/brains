@@ -1,5 +1,51 @@
 # @brains/email
 
+## 0.2.0-alpha.1072
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1072
+  - @brains/contracts@0.2.0-alpha.1072
+  - @brains/utils@0.2.0-alpha.1072
+
+## 0.2.0-alpha.1071
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1071
+  - @brains/contracts@0.2.0-alpha.1071
+  - @brains/utils@0.2.0-alpha.1071
+
+## 0.2.0-alpha.1070
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1070
+  - @brains/contracts@0.2.0-alpha.1070
+  - @brains/utils@0.2.0-alpha.1070
+
+## 0.2.0-alpha.1069
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1069
+  - @brains/contracts@0.2.0-alpha.1069
+  - @brains/utils@0.2.0-alpha.1069
+
+## 0.2.0-alpha.1068
+
+### Patch Changes
+
+- [#1560](https://github.com/rizom-ai/brains/pull/1560) [`a3a07d7`](https://github.com/rizom-ai/brains/commit/a3a07d7baa5ee3f26e0f32474e1a90b67cd12ae6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An email the brain could not hand to triage is now tried again on its own, within seconds at first and at most five minutes apart, instead of waiting for the next email to arrive in a quiet mailbox. After downtime the brain also starts its other background work straight away rather than after the whole backlog of unread mail has been triaged.
+- Updated dependencies [[`ce22989`](https://github.com/rizom-ai/brains/commit/ce22989793927184f25e0b755df7cb52dfb73d7a)]:
+  - @brains/contracts@0.2.0-alpha.1068
+  - @brains/sdk@0.2.0-alpha.1068
+  - @brains/utils@0.2.0-alpha.1068
+
 ## 0.2.0-alpha.1067
 
 ### Patch Changes

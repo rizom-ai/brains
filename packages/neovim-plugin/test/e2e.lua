@@ -14,7 +14,7 @@ local function fail(why)
 end
 
 vim.ui.select = function(items, _, on_choice)
-  on_choice(items[1])
+  on_choice(vim.tbl_contains(items, "Yes") and "Yes" or items[1])
 end
 
 local brain = require("rizom-brain")

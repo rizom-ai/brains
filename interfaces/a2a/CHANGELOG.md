@@ -1,5 +1,58 @@
 # @brains/a2a
 
+## 0.2.0-alpha.1072
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1072
+  - @brains/contracts@0.2.0-alpha.1072
+  - @brains/http-signatures@0.2.0-alpha.1072
+  - @brains/utils@0.2.0-alpha.1072
+
+## 0.2.0-alpha.1071
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1071
+  - @brains/contracts@0.2.0-alpha.1071
+  - @brains/http-signatures@0.2.0-alpha.1071
+  - @brains/utils@0.2.0-alpha.1071
+
+## 0.2.0-alpha.1070
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1070
+  - @brains/contracts@0.2.0-alpha.1070
+  - @brains/http-signatures@0.2.0-alpha.1070
+  - @brains/utils@0.2.0-alpha.1070
+
+## 0.2.0-alpha.1069
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1069
+  - @brains/contracts@0.2.0-alpha.1069
+  - @brains/http-signatures@0.2.0-alpha.1069
+  - @brains/utils@0.2.0-alpha.1069
+
+## 0.2.0-alpha.1068
+
+### Patch Changes
+
+- [#1567](https://github.com/rizom-ai/brains/pull/1567) [`ce22989`](https://github.com/rizom-ai/brains/commit/ce22989793927184f25e0b755df7cb52dfb73d7a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Show sources when asking a connected Brain from the editor. Keep retries on the original passage and recipient, preserve the next draft and ask for a shorter passage instead of silently truncating one. Report failed or warming peer replies as unavailable rather than offering them as rewrites.
+
+- [#1567](https://github.com/rizom-ai/brains/pull/1567) [`ce22989`](https://github.com/rizom-ai/brains/commit/ce22989793927184f25e0b755df7cb52dfb73d7a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio Chat shows the exact message and recipients before asking another Brain. Send approves that message once, Decline sends nothing, and the answer keeps the peer's source links. A changed contact or recipient list requires a fresh review.
+- Updated dependencies [[`ce22989`](https://github.com/rizom-ai/brains/commit/ce22989793927184f25e0b755df7cb52dfb73d7a)]:
+  - @brains/contracts@0.2.0-alpha.1068
+  - @brains/sdk@0.2.0-alpha.1068
+  - @brains/http-signatures@0.2.0-alpha.1068
+  - @brains/utils@0.2.0-alpha.1068
+
 ## 0.2.0-alpha.1067
 
 ### Patch Changes

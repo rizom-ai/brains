@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { useEffect, useState, type ReactElement } from "react";
+import type { ReactElement } from "react";
 import type { StudioWorkspaceInfo, EntityTypeInfo } from "./api";
 import type { GroupingNavigation, MediaNavigation } from "./grouping-url-query";
 import { SITE_ENTITY_TYPES, SYSTEM_TYPE_GROUPS } from "./studio-areas";
@@ -10,7 +10,6 @@ import {
   sectionHasList,
 } from "./studio-navigation-model";
 import { useNavigationTree } from "./use-navigation-tree";
-import { noteRecentType, readRecentTypes } from "./recent-types";
 
 export type StudioEditorPresentation = "form" | "document" | "split";
 
@@ -42,15 +41,11 @@ export function TypeSwitcher(props: {
   workspaceBadges?: Record<string, number>;
   onSelectWorkspace?: (workspaceId: string) => void;
   renderMode?: "all" | "mobile" | "desktop";
+  toggleHost?: HTMLSpanElement | null;
   /** An entry is open: the desktop rail folds unless an area is being browsed. */
   focus?: boolean;
 }): ReactElement {
-  // Read once: a type opened now moves up next visit, not under the pointer.
-  const [recentTypes] = useState(readRecentTypes);
-  useEffect(() => {
-    if (props.active) noteRecentType(props.active);
-  }, [props.active]);
-  const model = deriveNavigationModel({ ...props, recentTypes });
+  const model = deriveNavigationModel(props);
   const tree = useNavigationTree({
     currentArea: model.currentArea,
     destination: model.destination,
@@ -78,6 +73,7 @@ export function TypeSwitcher(props: {
       ) : null}
       {props.renderMode !== "mobile" ? (
         <DesktopNavigation
+          toggleHost={props.toggleHost}
           model={model}
           tree={tree}
           focus={props.focus}

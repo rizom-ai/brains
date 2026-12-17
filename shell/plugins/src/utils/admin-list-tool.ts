@@ -1,36 +1,15 @@
-import { z } from "@brains/utils/zod";
+import type { z } from "@brains/utils/zod";
 import type { Tool } from "../interfaces";
 
 export type ListToolOutput<Data> =
   { success: true; data: Data } | { success: false; error: string };
-
-export type ListToolOutputSchema<TData extends z.ZodType> =
-  z.ZodDiscriminatedUnion<
-    [
-      z.ZodObject<{ success: z.ZodLiteral<true>; data: TData }, z.core.$strict>,
-      z.ZodObject<
-        { success: z.ZodLiteral<false>; error: z.ZodString },
-        z.core.$strict
-      >,
-    ]
-  >;
-
-/** Standard success/error envelope for read-only list tools. */
-export function createListToolOutputSchema<TData extends z.ZodType>(
-  dataSchema: TData,
-): ListToolOutputSchema<TData> {
-  return z.discriminatedUnion("success", [
-    z.strictObject({ success: z.literal(true), data: dataSchema }),
-    z.strictObject({ success: z.literal(false), error: z.string().min(1) }),
-  ]);
-}
 
 interface AdminListToolOptions<Filter, FilterInput, Data> {
   name: string;
   description: string;
   inputSchema: Tool["inputSchema"];
   filterSchema: z.ZodType<Filter, FilterInput>;
-  outputSchema: z.ZodType<ListToolOutput<Data>, ListToolOutput<Data>>;
+  outputSchema: z.ZodType<Data>;
   errors: { permission: string; invalidFilter: string; failed: string };
   list: (filter: Filter) => Promise<Data>;
 }

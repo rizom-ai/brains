@@ -7,9 +7,12 @@ export interface GuestGate {
   status: string;
   boxState: GuestBoxState;
   boxNotice: string | undefined;
+  /** When a paused box can be asked again, in epoch milliseconds. */
+  boxReopensAt: number | undefined;
   setStatus: (value: string) => void;
   setBoxState: (value: GuestBoxState) => void;
   setBoxNotice: (value: string | undefined) => void;
+  setBoxReopensAt: (value: number | undefined) => void;
   /** False once the component has unmounted; async work must check it. */
   mounted: RefObject<boolean>;
   /**
@@ -58,6 +61,7 @@ export function useGuestGate(): GuestGate {
   const [status, setStatus] = useState("Connecting…");
   const [boxState, setBoxState] = useState<GuestBoxState>("connecting");
   const [boxNotice, setBoxNotice] = useState<string>();
+  const [boxReopensAt, setBoxReopensAt] = useState<number>();
   // Held from mount: the session is not open yet, so nothing may run.
   const lock = useRef(true);
   const mounted = useRef(true);
@@ -103,9 +107,11 @@ export function useGuestGate(): GuestGate {
     status,
     boxState,
     boxNotice,
+    boxReopensAt,
     setStatus,
     setBoxState,
     setBoxNotice,
+    setBoxReopensAt,
     mounted,
     locked,
     run,
