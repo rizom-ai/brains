@@ -1,5 +1,17 @@
 # @brains/dashboard
 
+## 0.2.0-alpha.1076
+
+### Patch Changes
+
+- Updated dependencies [[`3f10a30`](https://github.com/rizom-ai/brains/commit/3f10a3024d1f7cf1b24226d0da188e153b81440b)]:
+  - @brains/operator-view-react@0.2.0-alpha.1076
+  - @brains/sdk@0.2.0-alpha.1076
+  - @brains/brand-rizom@0.2.0-alpha.1076
+  - @brains/console-theme@0.2.0-alpha.1076
+  - @brains/contracts@0.2.0-alpha.1076
+  - @brains/utils@0.2.0-alpha.1076
+
 ## 0.2.0-alpha.1075
 
 ### Patch Changes
