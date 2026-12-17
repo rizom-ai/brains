@@ -5,6 +5,12 @@ import {
   createTestEntity,
 } from "@brains/entity-service/test";
 import { describe, it, expect, beforeEach, mock, spyOn } from "bun:test";
+import { getVisibleContentVisibilities } from "@brains/entity-service";
+import type {
+  BaseEntity,
+  DataSourceGenerationContext,
+  GetEntityRequest,
+} from "@brains/entity-service";
 import { AIContentDataSource } from "../src/datasources/ai-content-datasource";
 import type { IAIService } from "@brains/ai-service";
 import type { IEntityService, SearchResult } from "@brains/plugins";
@@ -624,6 +630,85 @@ describe("AIContentDataSource", () => {
 
       const systemPrompt = getSystemPrompt();
       expect(systemPrompt).toContain("You are a helpful assistant.");
+    });
+  });
+
+  describe("prompt visibility", () => {
+    // A store that reads as the entity service does: an unscoped read fails
+    // closed to public, and a read sees what its scope allows.
+    function storeWithSharedPrompt(): {
+      service: IEntityService;
+      createEntity: ReturnType<typeof spyOn>;
+    } {
+      const prompt = createTestEntity("prompt", {
+        id: "test-template",
+        visibility: "shared",
+        content:
+          "---\ntitle: Test Template\ntarget: test-template\n---\nShared prompt from entity.",
+        metadata: { title: "Test Template", target: "test-template" },
+      });
+      const service = createMockEntityService();
+      spyOn(service, "getEntity").mockImplementation(
+        async ({
+          entityType,
+          id,
+          visibilityScope,
+        }: GetEntityRequest): Promise<BaseEntity | null> =>
+          entityType === "prompt" &&
+          id === prompt.id &&
+          getVisibleContentVisibilities(visibilityScope ?? "public").includes(
+            prompt.visibility,
+          )
+            ? prompt
+            : null,
+      );
+      return { service, createEntity: spyOn(service, "createEntity") };
+    }
+
+    function dataSourceOver(service: IEntityService): AIContentDataSource {
+      return new AIContentDataSource(
+        mockAIService,
+        service,
+        mockTemplateRegistry,
+        mockGetIdentityContent,
+        mockGetProfileContent,
+        entityUrls,
+      );
+    }
+
+    it("uses a Shared prompt for unscoped generation without rewriting its default", async () => {
+      const { service, createEntity } = storeWithSharedPrompt();
+
+      await dataSourceOver(service).generate(
+        { templateName: "test-template", prompt: "Hello" },
+        messageSchema,
+      );
+
+      const systemPrompt = getSystemPrompt();
+      expect(systemPrompt).toContain("Shared prompt from entity.");
+      expect(systemPrompt).not.toContain("You are a helpful assistant.");
+      expect(createEntity).not.toHaveBeenCalled();
+    });
+
+    it("uses a Shared prompt when a public caller's generation is scoped", async () => {
+      const { service, createEntity } = storeWithSharedPrompt();
+      const reads: DataSourceGenerationContext = {
+        visibilityScope: "public",
+        getEntity: (entityType, id) =>
+          service.getEntity({ entityType, id, visibilityScope: "public" }),
+        search: async () => [],
+      };
+
+      await dataSourceOver(service).generateScoped(
+        { templateName: "test-template", prompt: "Hello" },
+        messageSchema,
+        reads,
+      );
+
+      const systemPrompt = getSystemPrompt();
+      expect(systemPrompt).toContain("Shared prompt from entity.");
+      expect(systemPrompt).not.toContain("You are a helpful assistant.");
+      expect(createEntity).not.toHaveBeenCalled();
     });
   });
 });

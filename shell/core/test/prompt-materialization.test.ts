@@ -2,9 +2,14 @@ import { describe, it, expect, spyOn } from "bun:test";
 import { materializePrompts } from "@brains/plugins";
 import {
   generateMarkdownWithFrontmatter,
+  getVisibleContentVisibilities,
   parseMarkdownWithFrontmatter,
 } from "@brains/entity-service";
-import type { BaseEntity, IEntityService } from "@brains/entity-service";
+import type {
+  BaseEntity,
+  GetEntityRequest,
+  IEntityService,
+} from "@brains/entity-service";
 import {
   createMockEntityService,
   createTestEntity,
@@ -40,13 +45,23 @@ function createPromptStore(
 } {
   const { entityTypes = ["prompt"], unreadable } = options;
   const prompts = new Map<string, BaseEntity>();
-  const service = createMockEntityService({
-    entityTypes,
-    getEntityImpl: async ({ id }) => {
+  const service = createMockEntityService({ entityTypes });
+  // Reads as the entity service does: an unscoped read fails closed to public.
+  spyOn(service, "getEntity").mockImplementation(
+    async ({
+      id,
+      visibilityScope,
+    }: GetEntityRequest): Promise<BaseEntity | null> => {
       if (id === unreadable) throw new Error("disk unreadable");
-      return prompts.get(id) ?? null;
+      const entity = prompts.get(id);
+      return entity &&
+        getVisibleContentVisibilities(visibilityScope ?? "public").includes(
+          entity.visibility,
+        )
+        ? entity
+        : null;
     },
-  });
+  );
   spyOn(service, "createEntity").mockImplementation(async ({ entity }) => {
     const id = entity.id ?? "";
     prompts.set(
@@ -93,9 +108,11 @@ function seed(
   id: string,
   frontmatter: Record<string, unknown>,
   body: string,
+  visibility: BaseEntity["visibility"] = "public",
 ): BaseEntity {
   const entity = createTestEntity("prompt", {
     id,
+    visibility,
     content: generateMarkdownWithFrontmatter(body, frontmatter),
     metadata: frontmatter,
   });
@@ -423,5 +440,29 @@ describe("materializePrompts", () => {
 
     expect(prompts.has("about-highlights")).toBe(true);
     expect(service.deleteEntity).not.toHaveBeenCalled();
+  });
+
+  it("keeps a Shared copy in step without writing its default again", async () => {
+    const fresh = createPromptStore();
+    const templates = registry([
+      ["blog:generation", template("blog:generation", "Write.")],
+    ]);
+    await materializePrompts(templates, fresh.service);
+    const { service, prompts } = createPromptStore();
+    const { frontmatter } = stored(fresh.prompts, "blog-generation");
+    const shared = seed(
+      prompts,
+      "blog-generation",
+      frontmatter,
+      "Write.",
+      "shared",
+    );
+
+    const report = await materializePrompts(templates, service);
+
+    expect(report.created).toEqual([]);
+    expect(report.failed).toEqual([]);
+    expect(service.createEntity).not.toHaveBeenCalled();
+    expect(prompts.get("blog-generation")).toBe(shared);
   });
 });
