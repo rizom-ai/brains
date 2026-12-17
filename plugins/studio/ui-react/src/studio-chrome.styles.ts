@@ -220,8 +220,7 @@ export const chromeStyles: Record<ChromeStyle, stylex.StyleXStyles> =
     // and name read from the start as one.
     barFromStart: {
       justifyContent: { default: null, "@media (max-width: 640px)": "start" },
-      alignItems: { default: null, "@media (max-width: 640px)": "center" },
-      gap: { default: null, "@media (max-width: 640px)": 0 },
+      gap: { default: "9px", "@media (max-width: 640px)": 0 },
     },
     back: {
       display: { default: "none", "@media (max-width: 640px)": "inline-grid" },

@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
 import type { ReactElement } from "react";
+import { createPortal } from "react-dom";
 import {
   studioCollectionPath,
   studioGroupingPath,
@@ -8,11 +9,7 @@ import { isPlainLinkClick } from "./link-click";
 import { DestinationGroup } from "./studio-destination-group";
 import { getStudioRouterBasePath, studioWorkspaceHref } from "./studio-router";
 import type { EntityTypeInfo, StudioWorkspaceInfo } from "./api";
-import {
-  STUDIO_MEDIA_PAGES,
-  type GroupingNavigation,
-  type MediaNavigation,
-} from "./grouping-url-query";
+import type { GroupingNavigation, MediaNavigation } from "./grouping-url-query";
 import type { StudioArea } from "./studio-areas";
 import {
   sectionHasList,
@@ -144,6 +141,7 @@ export function DesktopNavigation(props: {
   activeWorkspace?: string | null | undefined;
   workspaceBadges?: Record<string, number> | undefined;
   onSelectWorkspace?: ((workspaceId: string) => void) | undefined;
+  toggleHost?: HTMLSpanElement | null | undefined;
   /** An entry is open: fold to the icons unless a section is being browsed. */
   focus?: boolean | undefined;
 }): ReactElement {
@@ -198,10 +196,18 @@ export function DesktopNavigation(props: {
     if (!links.length) return null;
     if (
       !group.label ||
+      group.label === "Your content" ||
       (links.length === 1 && group.label !== "More types") ||
       (activeArea === "brain" && model.brainTypeGroups.length === 1)
     )
-      return <LeafGroup key={group.label}>{links}</LeafGroup>;
+      return (
+        <LeafGroup
+          key={group.label}
+          label={activeArea === "library" ? group.label : undefined}
+        >
+          {links}
+        </LeafGroup>
+      );
     const current =
       workspaces.some((page) => page.id === props.activeWorkspace) ||
       group.types.some((item) => item.entityType === props.active) ||
@@ -253,17 +259,14 @@ export function DesktopNavigation(props: {
       case "library":
         return (
           <>
-            {typeGroup({ types: shelves.quick })}
-            {typeGroup(
-              { label: "Collections", types: shelves.collections },
-              true,
-            )}
-            {props.media ? (
+            {typeGroup({ label: "Your content", types: shelves.content })}
+            {model.mediaPages.length > 0 ? (
               <LeafGroup label="Media">
-                {STUDIO_MEDIA_PAGES.map((page) => (
+                {model.mediaPages.map((page) => (
                   <LeafLink
                     key={page.key}
                     label={page.label}
+                    count={props.media?.counts[page.key]}
                     active={props.media?.active === page.key}
                     href={page.path(basePath)}
                     onSelect={() => props.media?.onSelect(page.key)}
@@ -271,6 +274,11 @@ export function DesktopNavigation(props: {
                 ))}
               </LeafGroup>
             ) : null}
+            {typeGroup({ label: "Insights", types: shelves.insights })}
+            {typeGroup(
+              { label: "Collections", types: shelves.collections },
+              true,
+            )}
             {typeGroup({
               label: "Library tools",
               types: [],
@@ -288,6 +296,38 @@ export function DesktopNavigation(props: {
     }
   };
 
+  // The header gives the control a place, but the rail owns its browse state.
+  const toggleLabel = collapsed ? "Expand navigation" : "Collapse navigation";
+  const toggle = (
+    <button
+      type="button"
+      className={navClass("studio-navigation-collapse", nav.collapseButton)}
+      aria-label={toggleLabel}
+      title={toggleLabel}
+      aria-expanded={!collapsed}
+      aria-controls={leafOpen && !collapsed ? leafId : undefined}
+      onClick={toggleFold}
+    >
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 20 20"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <rect x="1.75" y="3" width="16.5" height="14" rx="2.5" />
+        <path d="M7.5 3v14" />
+        <path
+          d={collapsed ? "m12 7.5 2.5 2.5-2.5 2.5" : "m14 7.5-2.5 2.5 2.5 2.5"}
+        />
+      </svg>
+    </button>
+  );
   return (
     <nav
       className={navClass(
@@ -299,26 +339,7 @@ export function DesktopNavigation(props: {
       data-collapsed={collapsed}
       aria-label="Studio navigation"
     >
-      <div
-        className={navClass(
-          "studio-area-title",
-          nav.areaTitle,
-          typographyStyles.eyebrow,
-          collapsed && nav.collapsedTitle,
-        )}
-      >
-        <button
-          type="button"
-          className={navClass("studio-navigation-collapse", nav.collapseButton)}
-          aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}
-          title={collapsed ? "Expand navigation" : "Collapse navigation"}
-          aria-expanded={!collapsed}
-          aria-controls={leafOpen && !collapsed ? leafId : undefined}
-          onClick={toggleFold}
-        >
-          {collapsed ? "⇥" : "⇤"}
-        </button>
-      </div>
+      {props.toggleHost ? createPortal(toggle, props.toggleHost) : toggle}
       <div className={navClass("studio-leaf-scroll", nav.leafScroll)}>
         {sections
           .filter((section) => section.available)

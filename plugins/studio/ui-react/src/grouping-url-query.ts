@@ -1,6 +1,13 @@
 import { groupingValueLabel } from "./grouping-value";
 import { isPlainRecord } from "@brains/utils/predicates";
 import type { StudioGrouping } from "../../src/grouping-definitions-contract";
+import type { StudioMediaCounts } from "../../src/editor-contracts";
+
+/** Shared by the main view, Chat and personal settings. */
+export interface LibraryNavigation {
+  groupings: GroupingNavigation;
+  media: MediaNavigation;
+}
 
 export interface GroupingNavigation {
   items: readonly StudioGrouping[];
@@ -9,18 +16,25 @@ export interface GroupingNavigation {
 }
 
 /** A page for one kind of stored file, listed with the Library. */
-export type StudioMediaPage = "images" | "documents";
+export type StudioMediaPage = keyof StudioMediaCounts;
 
 export const STUDIO_MEDIA_PAGES: ReadonlyArray<{
   key: StudioMediaPage;
+  entityType: string;
   label: string;
   path: (basePath: string) => string;
 }> = [
-  { key: "images", label: "Images", path: studioImagesPath },
   {
     key: "documents",
+    entityType: "document",
     label: "Documents",
     path: (basePath) => studioDocumentsPath(basePath),
+  },
+  {
+    key: "images",
+    entityType: "image",
+    label: "Images",
+    path: studioImagesPath,
   },
 ];
 
@@ -28,8 +42,8 @@ export const STUDIO_MEDIA_PAGES: ReadonlyArray<{
 export interface MediaNavigation {
   active: StudioMediaPage | null;
   onSelect: (page: StudioMediaPage) => void;
-  /** How many each page holds, as the Library sheet counts its pages. */
-  counts?: Partial<Record<StudioMediaPage, number | undefined>> | undefined;
+  /** Only admitted pages have a count, including zero. */
+  counts: StudioMediaCounts;
 }
 import {
   studioGroupingQuerySchema,
