@@ -46,7 +46,7 @@ import {
   buildAgentInstructions,
   conversationMemorySection,
 } from "./brain-instructions";
-import { firstSearchRecord } from "./agent-results";
+import { searchRecordForReminder } from "./agent-results";
 import { createMessageBusEmitter } from "./tool-events";
 import { convertToSDKTools } from "./sdk-tools";
 import { retryDeclinedTurnOnce } from "./provider-declined";
@@ -243,7 +243,8 @@ export function createBrainAgentFactory(
             m !== peerReminder &&
             m !== recordAnswerReminder &&
             m !== scheduleReminder &&
-            m !== dutchScheduleReminder,
+            m !== dutchScheduleReminder &&
+            m !== conciseScheduleReminder,
         );
         const incoming = runtimeContext["incomingPeer"] === true;
         if (
@@ -540,6 +541,15 @@ const recordAnswerReminder = {
     "Give only the requested facts in the user's language. For each part, name the subject and give its exact value or ‘not stated’. A venue’s hours do not say when an event starts. Unless an event time is given for that event, state that it is not specified. Don't substitute the venue’s hours or any other item’s price. Quote the evidence for conditions and decisions. Keep it short. Distinguish missing facts from a failed lookup.",
 } as const;
 
+// Asking the model to check for omissions again after it has supplied both
+// answers can produce a second, contradictory sentence. Keep time expressions
+// in the writer's language: converting them can also change their meaning.
+const conciseScheduleReminder = {
+  role: "system",
+  content:
+    "Answer in one sentence in the user's language. Give the activity, its start time and its location. Copy the clock time exactly, in words if written in words. If the note says it begins then or at opening time, give the corresponding clock time. Don't infer a time from opening hours alone. If a detail is missing, say so. No other commentary.",
+} as const;
+
 const scheduleCheck =
   "Check the saved records for direct evidence. Give only the requested facts in the user's language. An event has NO known start time unless the record states when that event starts. The time a building opens is NOT the time a meeting starts. Never infer a schedule. Omit all times and prices attached to other subjects. For each missing detail, say ‘not stated’.";
 const scheduleExample =
@@ -553,6 +563,19 @@ const dutchScheduleReminder = {
   content: `${scheduleCheck} Quote the evidence for conditions and decisions. Distinguish missing facts from a failed lookup.\nExample: ‘De zaal gaat om 8 uur open. Voor de lezing verzamelen we ons bij de balie.’ → ‘De begintijd van de lezing is niet vermeld. We verzamelen ons bij de balie.’\n${scheduleExample}\nAnswer in the language of the question.`,
 } as const;
 
+/** A short answer can fill a missing slot with the venue itself. Reserve it
+ * for a single statement with both a start and a separate place phrase. */
+function hasScheduleAndPlace(text: string, question: string): boolean {
+  if (sentences.segment(text).containing(0)?.segment !== text) return false;
+  const [, subject, start] =
+    /(\p{L}+)\s+(?:starts?|begins?|begint)\s+(.+)/iu.exec(text) ?? [];
+  const words = question.toLowerCase().match(/\p{L}+/gu);
+  if (!subject || !words?.includes(subject.toLowerCase())) return false;
+  if (!start || !/^(?:at\s+(?:\d|opening\b)|om\s+|then\b|dan\b)/iu.test(start))
+    return false;
+  return /\s(?:at|by|in|beside|near|bij|op|naast)\s+\p{L}/iu.test(start);
+}
+
 /** Only vary the final evidence check, never tool choice or record text.
  * A model can search separately for the time and place in one step. Use
  * the specific check only when all those searches lead to the same note. */
@@ -560,13 +583,27 @@ function memberReminder(
   history: ModelMessage[],
   results: readonly { toolName: string; output: unknown }[],
 ): Extract<ModelMessage, { role: "system" }> | undefined {
+  // Only a direct question → assistant → tool results, not later steps in a task.
+  let i = history.length - 1;
+  while (history[i]?.role === "tool") i--;
+  const question = history[i - 1];
+  const text = question?.role === "user" ? questionText(question) : "";
+  const dutch =
+    /\bwaar\b/iu.test(text) && /\b(?:wanneer|hoe laat)\b/iu.test(text);
+  const schedule =
+    dutch || (/\bwhere\b/iu.test(text) && /\b(?:when|time)\b/iu.test(text));
+  // Parallel searches must agree on their leading record without a tie-break.
+  const tieBreak = schedule && results.length === 1 ? text : "";
   const hits = results.map(({ toolName, output }) =>
-    toolName === "system_search" ? firstSearchRecord(output) : undefined,
+    toolName === "system_search"
+      ? searchRecordForReminder(output, tieBreak)
+      : undefined,
   );
   const firstHit = hits.find((hit) => hit !== undefined);
   if (!firstHit) return undefined;
   const note = firstHit.content;
   if (
+    !schedule ||
     !note ||
     !hits.every(
       (hit) =>
@@ -576,29 +613,31 @@ function memberReminder(
     )
   )
     return recordAnswerReminder;
-  // Only a direct question → assistant → tool results, not later steps in a task.
-  let i = history.length - 1;
-  while (history[i]?.role === "tool") i--;
-  const question = history[i - 1];
-  if (question?.role !== "user") return recordAnswerReminder;
-  const text = questionText(question);
-  const dutch =
-    /\bwaar\b/iu.test(text) && /\b(?:wanneer|hoe laat)\b/iu.test(text);
-  if (!dutch && !(/\bwhere\b/iu.test(text) && /\b(?:when|time)\b/iu.test(text)))
-    return recordAnswerReminder;
-  // Only one clock value, in an opening sentence. Leave direct requests
-  // for opening hours and possible links like “starts then” alone.
+  // Leave direct questions about the venue's own hours alone.
   const opening = /\bopen(?:s|t|ing|ingstijd|gaat)?\b/iu;
   const first = sentences.segment(note).containing(0)?.segment;
-  if (!first || !opening.test(first) || opening.test(text))
+  if (
+    !first ||
+    !opening.test(first) ||
+    opening.test(text) ||
+    first.match(/\d+(?:[:.]\d+)?/gu)?.length !== 1
+  )
     return recordAnswerReminder;
   const rest = note.slice(first.length).trim();
+  // An activity may have its own start or refer back to the opening time.
+  // Don't apply the missing-time example to either kind of statement.
+  if (hasScheduleAndPlace(rest, text)) return conciseScheduleReminder;
+  // A standalone closing hour isn't a second event time. Check the original
+  // note for links between events, and leave relative starts alone.
+  const details = rest.replace(
+    /[.!?]\s+The [\p{L} ]+ closes at \d+(?::\d+)?(?: [ap]m)?\.?$/iu,
+    "",
+  );
   if (
     !rest ||
     opening.test(rest) ||
-    first.match(/\d+(?:[:.]\d+)?/gu)?.length !== 1 ||
     /\b(?:starts?|begins?|begint|then|dan)\b/iu.test(note) ||
-    /\d|\buur\b/iu.test(rest)
+    /\d|\buur\b/iu.test(details)
   )
     return recordAnswerReminder;
   return dutch ? dutchScheduleReminder : scheduleReminder;

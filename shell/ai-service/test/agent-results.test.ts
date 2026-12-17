@@ -1200,6 +1200,59 @@ describe("an answer's sources", () => {
     );
   });
 
+  it("can attribute a named note just below a near-tied unrelated note", () => {
+    const call = { toolName: "system_search", toolCallId: "s" };
+    const ids = (
+      score: number,
+      answer: string,
+      extra: unknown[] = [],
+    ): string[] => {
+      const results = [
+        hit("note-a", "The dance class meets on Mondays", 0.61),
+        ...extra,
+        hit("note-b", "The rehearsal is by the stage", score),
+        hit("note-c", "Concert tickets", 0.55),
+      ];
+      return extractToolResults(
+        [
+          {
+            toolCalls: [
+              {
+                ...call,
+                input: { query: "rehearsal time", scope: { kind: "all" } },
+              },
+            ],
+            toolResults: [
+              { ...call, output: { success: true, data: { results } } },
+            ],
+          },
+        ],
+        answer,
+      ).cards.flatMap((card) =>
+        card.kind === "sources" ? card.sources.map((source) => source.id) : [],
+      );
+    };
+    const answer = "No rehearsal time is given.";
+    expect(ids(0.608, answer)).toEqual(["note:note-b"]);
+    const close = [
+      hit("note-d", "Choir performance", 0.609),
+      hit("note-e", "River cleanup", 0.609),
+      hit("note-f", "Reading club", 0.609),
+    ];
+    // The named note can be in the tool result but outside the three chips.
+    expect(ids(0.608, answer, close)).toEqual(["note:note-b"]);
+    expect(ids(0.59, answer, close)).toEqual([
+      "note:note-a",
+      "note:note-d",
+      "note:note-e",
+    ]);
+    expect(ids(0.608, "No time is given.")).toHaveLength(3);
+    expect(ids(0.59, answer)).toHaveLength(3);
+    expect(ids(0.608, `${answer} The dance class meets on Mondays.`)).toEqual([
+      "note:note-a",
+    ]);
+  });
+
   it("keeps a short quoted detail about the named topic alongside an explicitly cited update", () => {
     const call = { toolName: "system_search", toolCallId: "trip" };
     const detail = "We meet at Gate B before lunch.";

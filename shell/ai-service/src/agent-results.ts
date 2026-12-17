@@ -55,15 +55,45 @@ const searchToolDataSchema = z.object({
   results: z.array(entitySearchResultSchema),
 });
 
-/** Only a successful search that returned records can ground a reply. */
-export function firstSearchRecord(
+// A tiny score difference is weak evidence for preferring a different topic.
+function closeScores(a: unknown, b: unknown): boolean {
+  return (
+    typeof a === "number" && typeof b === "number" && Math.abs(a - b) < 0.01
+  );
+}
+
+/** Choose a record for static guidance only. Never reorder the tool output. */
+export function searchRecordForReminder(
   output: unknown,
+  question: string,
 ):
   { id: string; entityType: string; content?: string | undefined } | undefined {
   const result = toolSuccessSchema.safeParse(output);
   if (!result.success) return undefined;
-  return searchToolDataSchema.safeParse(result.data.data).data?.results[0]
-    ?.entity;
+  const hits = searchToolDataSchema.safeParse(result.data.data).data?.results;
+  const first = hits?.[0];
+  if (!hits || first?.entity.entityType !== "note" || !question)
+    return first?.entity;
+  // A search for e.g. a rehearsal may rank a dance lesson just above it.
+  // Only break a near tie for a distinctive whole word in one note.
+  const terms = new Set(
+    comparable(question)
+      .split(" ")
+      .filter((word) => word.length >= 8),
+  );
+  if (!terms.size) return first.entity;
+  const named = hits.filter(({ entity, score }) => {
+    if (
+      entity.entityType !== "note" ||
+      !entity.content ||
+      !closeScores(first.score, score)
+    )
+      return false;
+    return comparable(entity.content)
+      .split(" ")
+      .some((word) => terms.has(word));
+  });
+  return named.length === 1 ? named[0]?.entity : first.entity;
 }
 
 const getToolDataSchema = z.object({
@@ -372,7 +402,7 @@ function quotesExcerpt(
 
 /**
  * A broad search may also find the right kind of detail about a different
- * subject. When the leading title, search and answer all name the same
+ * subject. When a leading title, search and answer all name the same
  * subject, rank alone shouldn't cite a record that mentions none of it.
  * This is local to one search; explicit citations still take precedence.
  */
@@ -419,15 +449,46 @@ function narrowSearchFallback(
     }
     return [...subject];
   };
-  const subject = subjectOf(first);
+  const leading = hits.slice(0, MAX_SEARCH_SOURCES);
+  let subject = subjectOf(first);
+  let preferred: SourceCandidate | undefined;
+  if (!subject.length && first.citation.entityType === "note") {
+    // Only prefer a lower-ranked note when the answer itself repeats a
+    // distinctive search term from its title, not just a short quotation.
+    const named = hits
+      .slice(1)
+      .filter(
+        ({ citation }) =>
+          citation.entityType === "note" &&
+          closeScores(
+            first.citation.provenance?.["score"],
+            citation.provenance?.["score"],
+          ),
+      )
+      .filter((hit) =>
+        subjectOf(hit).some(
+          (word) => word.length >= 8 && replied.includes(` ${word} `),
+        ),
+      );
+    if (named.length === 1 && named[0]) {
+      preferred = named[0];
+      subject = subjectOf(preferred);
+    }
+  }
   if (subject.length === 0) return;
-  for (const hit of hits.slice(1, MAX_SEARCH_SOURCES)) {
+  for (const hit of leading) {
     const { title, excerpt } = hit.citation;
     // A comparison can name another subject in the same search.
     if (subjectOf(hit).length > 0) continue;
     const record = comparable(`${title ?? ""} ${excerpt ?? ""}`);
     if (!subject.some((word) => record.includes(` ${word} `)))
       hit.requireCitation = true;
+  }
+  // Reuse a discarded fallback slot if the named note was below the cutoff.
+  // The search order, scores, explicit citations and chip limit are unchanged.
+  if (preferred && !leading.includes(preferred)) {
+    const slot = leading.find((hit) => hit.requireCitation)?.rank;
+    if (slot !== undefined) preferred.rank = slot;
   }
 }
 

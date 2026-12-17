@@ -301,16 +301,99 @@ describe("answering a peer from a record", () => {
         "Het park gaat om 9 uur open. De gids wacht bij het hek.",
       ),
     ).toContain("De begintijd");
+    // A note can supply both values, including a link to opening time.
+    // Keep the answer brief instead of asking the model to revisit gaps.
+    const stated = "Doors open at 8. The walk starts at 9 by the gate.";
+    const concise = await check(english, stated);
+    expect(concise).toContain("one sentence");
+    expect(concise).toContain("in words");
+    expect(concise).not.toBe(separate);
+    expect(
+      await check(
+        "Hoe laat en waar begint de les?",
+        "De zaal gaat om 9 uur open. De les begint om tien uur in het café.",
+      ),
+    ).toBe(concise);
+    expect(
+      await check(
+        english,
+        "Doors open at 8. The walk begins at opening time by the gate.",
+      ),
+    ).toBe(concise);
+    expect(
+      await check(
+        english,
+        "Doors open at 8. The walk starts then by the gate.",
+      ),
+    ).toBe(concise);
+    expect(await check("When and where do the doors open?", stated)).toBe(
+      regular,
+    );
+    expect(
+      await check(english, stated, [{ entity: { ...again, content: stated } }]),
+    ).toBe(concise);
+    expect(await check(english, stated, [{ entity: again }])).toBe(regular);
+    expect(await check("When and where is the class?", stated)).toBe(regular);
+    expect(await check(english, `${note} The office closes at 4 pm.`)).toBe(
+      separate,
+    );
     for (const text of [
-      "Doors open at 8. The walk starts at 9 by the gate.",
       "Doors open at 8, walk at 9. Meet by the gate.",
+      "Doors open at 8. The walk starts at 9.",
+      "Doors open at 8. The walk starts in the courtyard.",
+      "Doors open at 8. The walk starts in an hour by the gate.",
+      "Doors open at 8. The walk starts in the morning by the gate.",
+      "Doors open at 8. Meet at the gate. The walk begins when the office closes at 4 pm.",
+      "Doors open at 8. The walk starts at the east gate.",
+      "Doors open at 8. The walk starts at 9. The shop is by the gate.",
+      "De zaal gaat om 9 uur open. De les begint om tien uur.",
       "The walk begins as the park opens at 8. Meet by the gate.",
-      "Doors open at 8. The walk begins at opening time by the gate.",
-      "Doors open at 8. The walk starts then by the gate.",
-      "De zaal gaat om 9 uur open. De les begint om tien uur in het café.",
       "Meet by the gate at 8 before the walk.",
     ])
       expect(await check(english, text)).toBe(regular);
+  });
+
+  it("checks the named note when two schedules score almost equally", async () => {
+    const first = {
+      id: "les",
+      entityType: "note",
+      content:
+        "Het atelier opent om 8 uur. De dansles begint om tien uur bij de trap.",
+    };
+    const second = {
+      id: "koor",
+      entityType: "note",
+      content:
+        "Het buurthuis opent om 9 uur. Voor de repetitie verzamelen we bij de deur.",
+    };
+    const check = async (score: number, question: string): Promise<string> => {
+      const [, next] = await evidenceCall(
+        "local:qwen3:8b",
+        "web-chat",
+        undefined,
+        "trusted",
+        [
+          { entity: first, score: 0.62 },
+          { entity: second, score },
+        ],
+        question,
+      );
+      const tool = JSON.stringify(next?.prompt.at(-2));
+      expect(tool.indexOf(first.content)).toBeGreaterThan(-1);
+      expect(tool.indexOf(second.content)).toBeGreaterThan(
+        tool.indexOf(first.content),
+      );
+      return String(next?.prompt.at(-1)?.content);
+    };
+    const question = "Hoe laat en waar begint de repetitie?";
+    expect(await check(0.618, question)).toContain("De begintijd");
+    expect(await check(0.52, question)).not.toContain("De begintijd");
+    expect(await check(0.618, "Hoe laat en waar begint de dansles?")).toContain(
+      "one sentence",
+    );
+    expect(
+      await check(0.618, "Hoe laat en waar begint de repetitieweek?"),
+    ).not.toContain("De begintijd");
   });
 
   it("keeps a passage out of instructions and replaces its check with the record reminder", async () => {
