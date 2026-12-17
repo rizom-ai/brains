@@ -68,12 +68,13 @@ async function normalizeOperation(
   context: ToolContext,
 ): Promise<NormalizedOperation | ToolFailure> {
   if (
-    input.confirmed &&
-    input.contentHash &&
+    input.contentHash !== undefined &&
     entity.contentHash !== input.contentHash
   )
     return failure(
-      "Entity was modified since you reviewed the changes. Please try again.",
+      input.confirmed
+        ? "Entity was modified since you reviewed the changes. Please try again."
+        : "Entity was modified since you read it. Read it again before requesting an update.",
     );
 
   const requested = input.operation;
