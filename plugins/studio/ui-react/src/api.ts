@@ -27,6 +27,8 @@ import type {
 } from "../../src/grouping-definitions-contract";
 import type { FetchLike } from "@brains/utils/fetch-like";
 import {
+  a2aPeerAnswerSchema,
+  type A2APeerAnswer,
   entryLinkResolveContract,
   formTrialResponseSchema,
   type EntryLinkResolution,
@@ -921,14 +923,13 @@ export class StudioApi {
     agent: string;
     instruction: string;
     selection: string;
-  }): Promise<{ agentId: string; response: string }> {
-    return this.requestJson<{ agentId: string; response: string }>(
-      this.path("ask-agent"),
-      {
+  }): Promise<A2APeerAnswer> {
+    return a2aPeerAnswerSchema.parse(
+      await this.requestJson<unknown>(this.path("ask-agent"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(input),
-      },
+      }),
     );
   }
 
@@ -937,6 +938,17 @@ export class StudioApi {
       this.path("members"),
     );
     return members;
+  }
+
+  /** A separate lookup, not a new chat message or a search in the URL. */
+  async fetchRelatedEntries(query: string): Promise<StudioPalette> {
+    if (query.trim().length < 2) return { groups: [] };
+    return studioPaletteSchema.parse(
+      await this.requestJson<unknown>(this.path("related-entries"), {
+        method: "POST",
+        body: JSON.stringify({ query }),
+      }),
+    );
   }
 
   /** ⌘K: the pages and entries this caller may open for a query. */

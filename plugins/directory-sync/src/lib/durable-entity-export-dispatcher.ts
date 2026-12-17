@@ -33,16 +33,11 @@ export interface DurableEntityExportEntityService {
 }
 
 export interface DurableEntityExportDirectory {
-  suppressWatchPaths(paths: string[]): void;
   isPendingDelete(entityType: string, entityId: string): boolean;
   /** Remove the files, and the recorded version, of an entity that is gone. */
   removeEntityFiles(entityType: string, entityId: string): Promise<void>;
   /** Write an entity's file, keeping an edit the file holds as a conflict. */
   writeEntityFile(entity: BaseEntity): Promise<void>;
-  fileOps: {
-    getEntityConvergencePaths(entity: BaseEntity): string[];
-    getEntityDeletePaths(entityType: string, entityId: string): string[];
-  };
 }
 
 export interface DurableEntityExportDispatcherOptions {
@@ -173,9 +168,6 @@ export class DurableEntityExportDispatcher {
           ...request,
         }),
       writeEntity: async (entity: BaseEntity): Promise<void> => {
-        this.directorySync.suppressWatchPaths(
-          this.directorySync.fileOps.getEntityConvergencePaths(entity),
-        );
         try {
           await this.directorySync.writeEntityFile(entity);
         } catch (error) {
@@ -200,9 +192,6 @@ export class DurableEntityExportDispatcher {
         entityType: string,
         entityId: string,
       ): Promise<void> => {
-        this.directorySync.suppressWatchPaths(
-          this.directorySync.fileOps.getEntityDeletePaths(entityType, entityId),
-        );
         await this.directorySync.removeEntityFiles(entityType, entityId);
       },
       isPendingRemoteDelete: (entityType: string, entityId: string): boolean =>

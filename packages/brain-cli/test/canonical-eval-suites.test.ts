@@ -116,13 +116,13 @@ const expectedMembers: Record<SuiteName, string> = {
 };
 const expectedCaseCounts: Record<SuiteName, number> = {
   headless: 31,
-  personal: 32,
+  personal: 35,
   professional: 103,
   paperstage: 2,
   "paperstage-reports": 2,
   providers: 2,
   capabilities: 5,
-  network: 20,
+  network: 21,
   team: 45,
   docs: 8,
 };
@@ -377,7 +377,7 @@ describe("canonical eval recipe ladder", () => {
         ),
       )
     ).flat();
-    expect(testCases.length).toBe(253);
+    expect(testCases.length).toBe(257);
     for (const testCase of testCases) {
       expect(
         testCase.tags?.filter(
@@ -835,7 +835,9 @@ describe("canonical eval recipe ladder", () => {
       const instruction = playbook.content
         .split("\n")
         .find((line) =>
-          line.includes("Use this exact frontmatter shape for anchor-profile"),
+          line.includes(
+            "Use this exact frontmatter shape for the anchor-profile",
+          ),
         );
       if (!instruction) throw new Error("Missing anchor-profile shape");
       const keys = [...instruction.matchAll(/`([a-z]+):(?: [^`]*)?`/g)].map(
@@ -858,8 +860,12 @@ describe("canonical eval recipe ladder", () => {
         visibilityScope: internalFullScope("onboarding playbook shape check"),
       });
       if (!profile) throw new Error("Missing anchor profile");
-      // The same save system_update performs when the operator approves.
-      await service.updateEntity({ entity: { ...profile, content: markdown } });
+      // The same save system_update's document operation performs when the
+      // operator approves.
+      await service.updateEntity({
+        entity: { ...profile, content: markdown },
+        options: { contentForm: "document" },
+      });
     } finally {
       await app.stop();
     }

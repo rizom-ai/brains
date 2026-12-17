@@ -495,6 +495,7 @@ describe("a post written from the writer's text on the entity store", () => {
       await intercept(
         {
           entityType: "post",
+          contentForm: "document",
           content:
             "---\ntitle: Done\nstatus: draft\nexcerpt: E\nauthor: A\n---\nBody",
         },
@@ -504,6 +505,7 @@ describe("a post written from the writer's text on the entity store", () => {
       kind: "continue",
       input: {
         entityType: "post",
+        contentForm: "document",
         content:
           "---\ntitle: Done\nstatus: draft\nexcerpt: E\nauthor: A\n---\nBody",
       },

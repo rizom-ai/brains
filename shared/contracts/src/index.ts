@@ -89,6 +89,7 @@ export {
   type A2AContactApproval,
   a2aAgentsContract,
   a2aAskContract,
+  networkAskMessage,
   a2aCallContract,
   a2aPeerAnswerSchema,
   a2aTurnContract,

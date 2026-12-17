@@ -176,6 +176,7 @@ describe("the post create route", () => {
   it("keeps post fields the text's own frontmatter already states", async () => {
     await intercept({
       entityType: "post",
+      contentForm: "document",
       content: `---\nexcerpt: My own summary.\nauthor: Someone\n---\n\n${essay}`,
     });
     expect(enqueued[0]?.data).toMatchObject({
@@ -231,6 +232,7 @@ describe("the post create route", () => {
   it("leaves a complete post document to the direct create", async () => {
     const input: CreateInput = {
       entityType: "post",
+      contentForm: "document",
       content:
         "---\ntitle: Done\nstatus: draft\nexcerpt: Ready.\nauthor: Me\n---\n\nBody",
     };

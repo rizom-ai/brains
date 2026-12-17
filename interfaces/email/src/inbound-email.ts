@@ -77,7 +77,12 @@ export interface InboundEmailClient {
     maxBytes: number,
     signal: AbortSignal,
   ) => Promise<InboundEmailSourceMessage | undefined>;
-  waitForChanges: (signal: AbortSignal) => Promise<void>;
+  /**
+   * Resolves when the mailbox changes, or when wake aborts: the caller has
+   * stopped waiting and reads the mailbox again on the same connection.
+   * Aborting signal ends the connection.
+   */
+  waitForChanges: (signal: AbortSignal, wake?: AbortSignal) => Promise<void>;
   disconnect: () => Promise<void>;
 }
 
@@ -202,8 +207,12 @@ export function createInboundEmailClient(
         signal.removeEventListener("abort", abort);
       }
     },
-    waitForChanges: (signal: AbortSignal): Promise<void> => {
+    waitForChanges: (
+      signal: AbortSignal,
+      wake?: AbortSignal,
+    ): Promise<void> => {
       if (signal.aborted) return Promise.reject(signal.reason);
+      if (wake?.aborted) return Promise.resolve();
 
       return new Promise((resolve, reject) => {
         let settled = false;
@@ -212,6 +221,7 @@ export function createInboundEmailClient(
           client.off("close", fail);
           client.off("error", fail);
           signal.removeEventListener("abort", abort);
+          wake?.removeEventListener("abort", succeed);
         };
         const succeed = (): void => {
           if (settled) return;
@@ -234,6 +244,9 @@ export function createInboundEmailClient(
         client.on("close", fail);
         client.on("error", fail);
         signal.addEventListener("abort", abort, { once: true });
+        // IDLE itself stays open after a wake; imapflow ends it before the
+        // next command, which the read that follows a wake always sends.
+        wake?.addEventListener("abort", succeed, { once: true });
         void client.idle().then(succeed, fail);
       });
     },

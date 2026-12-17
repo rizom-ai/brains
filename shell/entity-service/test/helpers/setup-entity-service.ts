@@ -3,6 +3,7 @@ import { EntityService } from "../../src/entityService";
 import { EntityRegistry } from "../../src/entityRegistry";
 import { createSilentLogger } from "@brains/test-utils";
 import type { IJobQueueService } from "@brains/job-queue";
+import type { Logger } from "@brains/utils/logger";
 import type { IEmbeddingService } from "../../src/embedding-types";
 import type {
   EntityDbConfig,
@@ -46,10 +47,12 @@ export async function setupEntityService(
     jobQueueService?: IJobQueueService;
     /** An embedding service the test keeps; the mock one otherwise. */
     embeddingService?: IEmbeddingService;
+    /** A logger the test reads; a silent one otherwise. */
+    logger?: Logger;
   },
 ): Promise<EntityServiceTestContext> {
   const testDb = await createTestEntityDatabase();
-  const logger = createSilentLogger();
+  const logger = options?.logger ?? createSilentLogger();
   const entityRegistry = EntityRegistry.createFresh(logger);
   const mockJobQueueService =
     options?.jobQueueService ??

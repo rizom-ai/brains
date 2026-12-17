@@ -1,6 +1,6 @@
 import { type Logger } from "@brains/utils/logger";
 import { isRecord } from "@brains/utils/is-record";
-import { guestInterfaceType } from "@brains/contracts/chat";
+import { guestInterfaceType, isPeerMessageTool } from "@brains/contracts/chat";
 import {
   assertGuestPermission,
   isGuestToolAllowed,
@@ -84,6 +84,7 @@ export class AgentService implements IAgentService {
   private logger: Logger;
   private stepLimit: number;
   private agentFactory: AgentConfig["agentFactory"];
+  private readonly entityLinks: AgentConfig["entityLinks"];
   private agentInstructions: AgentConfig["agentInstructions"];
   private indexReadiness: AgentConfig["indexReadiness"];
   private readonly turnEvents: AgentConfig["turnEvents"];
@@ -160,6 +161,7 @@ export class AgentService implements IAgentService {
     this.logger = logger.child("AgentService");
     this.stepLimit = config.stepLimit ?? DEFAULT_STEP_LIMIT;
     this.agentFactory = config.agentFactory;
+    this.entityLinks = config.entityLinks;
     this.agentInstructions = config.agentInstructions;
     this.indexReadiness = config.indexReadiness;
     this.turnEvents = config.turnEvents;
@@ -226,6 +228,7 @@ export class AgentService implements IAgentService {
       (guest ? this.guestAgent : this.agent) ??
       this.agentFactory({
         ...this.instructionSources(guest),
+        ...(!guest && this.entityLinks && { entityLinks: this.entityLinks }),
         tools: guest
           ? guestTools()
           : this.mcpService
@@ -293,8 +296,12 @@ export class AgentService implements IAgentService {
   ): Promise<AgentResponse> {
     signal?.throwIfAborted();
     if (this.indexReadiness && !this.indexReadiness.isIndexReady()) {
+      const text =
+        "I'm still getting the knowledge base ready. Please try again in a moment.";
+      // A peer must not present this notice as a completed answer or rewrite.
       return {
-        text: "I'm still getting the knowledge base ready. Please try again in a moment.",
+        text,
+        ...(context?.interfaceType === "a2a" && { error: text }),
         usage: emptyUsage,
       };
     }
@@ -388,6 +395,16 @@ export class AgentService implements IAgentService {
               };
             }
 
+            if (
+              parsedConfirmation.confirmed &&
+              isPeerMessageTool(confirmation.toolName)
+            ) {
+              return {
+                text: "Nothing sent. Review the recipient and message, then use the Send button to approve it.",
+                pendingConfirmations,
+                usage: emptyUsage,
+              };
+            }
             return this.confirmations.resolve(
               conversationId,
               actor,
@@ -461,6 +478,21 @@ export class AgentService implements IAgentService {
             text: aiProviderDeclinedMessage,
             error: aiProviderDeclinedMessage,
             usage: emptyUsage,
+          };
+        }
+        if (context?.interfaceType === "a2a" && snapshot.context.error) {
+          // Machine errors may include private diagnostic text in both fields.
+          this.logger.error("Peer turn failed", {
+            conversationId,
+            error: snapshot.context.error,
+          });
+          const text = snapshot.context.providerDeclined
+            ? aiProviderDeclinedMessage
+            : "This Brain could not answer. Please try again later.";
+          return {
+            text,
+            error: text,
+            usage: snapshot.context.response?.usage ?? emptyUsage,
           };
         }
         if (guestExecution && !snapshot.context.response?.text.trim())

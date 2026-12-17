@@ -10,10 +10,13 @@ import {
   withOptionalClock,
 } from "@brains/utils/effect";
 import type { Clock } from "@brains/utils/effect";
+import { isErrnoException } from "@brains/utils/predicates";
+import { fileDigest } from "./fs-utils";
 import { isImageFile } from "./image-file-utils";
 import { resolveInSyncPath, toSyncRelativePath } from "./path-utils";
 
-const WATCH_SUPPRESSION_MS = 10_000;
+/** How long an export's own write is remembered, to tell its echo by. */
+const OWN_WRITE_RETENTION_MS = 10_000;
 /**
  * How long a pull's paths stay ignored. A polling watcher reports a large
  * pull minutes late; matching HEAD, not the clock, decides what is ignored,
@@ -79,7 +82,10 @@ export class FileWatcher {
   private watcher?: FSWatcher | undefined;
   private watchCallback?: ((event: string, path: string) => void) | undefined;
   private pendingChanges = new Map<string, string>();
-  private suppressedPaths = new Map<string, number>();
+  private ownWrites = new Map<
+    string,
+    { digest: string | null; expiresAt: number }
+  >();
   private pulledPaths = new Map<string, number>();
   private matchesHead: MatchesHead | undefined;
   private readonly delayScope: Scope.Closeable;
@@ -171,7 +177,7 @@ export class FileWatcher {
 
     const closeDelay = this.closeDelayScope();
     this.pendingChanges.clear();
-    this.suppressedPaths.clear();
+    this.ownWrites.clear();
     this.pulledPaths.clear();
 
     const cleanup = [
@@ -210,12 +216,61 @@ export class FileWatcher {
     }
   }
 
-  suppressPaths(paths: string[]): void {
-    const expiresAt = Date.now() + WATCH_SUPPRESSION_MS;
-    for (const path of paths) {
-      const relativePath = toSyncRelativePath(this.syncPath, path);
-      this.pendingChanges.delete(relativePath);
-      this.suppressedPaths.set(relativePath, expiresAt);
+  /**
+   * Ignore the echo of a file an export wrote or removed. The echo is told
+   * by content, not by time or by count: a change to the path is dropped
+   * only while the file still holds the bytes the export left (or is still
+   * gone, after a removal). Anything else there is someone's edit, made
+   * since or saved over the export, and is delivered.
+   */
+  ignoreOwnWrite(path: string, digest: string | null): void {
+    this.ownWrites.set(toSyncRelativePath(this.syncPath, path), {
+      digest,
+      expiresAt: Date.now() + OWN_WRITE_RETENTION_MS,
+    });
+  }
+
+  /** Drop the changes that are an export's own, as the files are now. */
+  private async withoutOwnEchoes(
+    changes: Map<string, string>,
+  ): Promise<Map<string, string>> {
+    const now = Date.now();
+    for (const [path, { expiresAt }] of this.ownWrites) {
+      if (expiresAt <= now) this.ownWrites.delete(path);
+    }
+    const echoes = await Promise.all(
+      [...changes.keys()].map(async (path) => {
+        const written = this.ownWrites.get(path);
+        if (!written) return [];
+        if ((await this.digestNow(path)) === written.digest) return [path];
+        // The file moved on from what the export left: that write is past.
+        this.ownWrites.delete(path);
+        return [];
+      }),
+    );
+    const dropped = new Set(echoes.flat());
+    if (dropped.size === 0) return changes;
+    this.logger.debug("Suppressed the echoes of exported files", {
+      paths: [...dropped],
+    });
+    return new Map([...changes].filter(([path]) => !dropped.has(path)));
+  }
+
+  /**
+   * The digest of a file's bytes now, or null when there is no file. A file
+   * that cannot be read matches nothing, so its change is delivered.
+   */
+  private async digestNow(path: string): Promise<string | null | undefined> {
+    try {
+      return await fileDigest(resolveInSyncPath(this.syncPath, path));
+    } catch (error) {
+      if (isErrnoException(error) && error.code === "ENOENT") return null;
+      // Delivering an echo costs a redundant job; dropping an edit loses it.
+      this.logger.warn("Could not read a changed file to tell its echo", {
+        path,
+        error,
+      });
+      return undefined;
     }
   }
 
@@ -223,8 +278,8 @@ export class FileWatcher {
    * Ignore what a pull wrote or removed. Git reconciliation imports a pull's
    * changes from the commits themselves, so the watcher seeing the same files
    * is an echo for as long as each path still matches HEAD; an edit made since
-   * differs from HEAD and is delivered. Unlike suppressPaths, every event for
-   * a path is checked, however many and however late.
+   * differs from HEAD and is delivered. Every event for a path is checked,
+   * however many and however late.
    */
   ignorePulledPaths(paths: string[], matchesHead: MatchesHead): void {
     const expiresAt = Date.now() + PULLED_PATH_RETENTION_MS;
@@ -262,14 +317,6 @@ export class FileWatcher {
     }
 
     const relativePath = toSyncRelativePath(this.syncPath, path);
-    if (this.isSuppressed(relativePath)) {
-      this.logger.debug("Suppressed git-triggered file change", {
-        event,
-        path,
-      });
-      return;
-    }
-
     this.logger.debug("File change detected", { event, path });
     this.pendingChanges.set(relativePath, event);
 
@@ -291,7 +338,9 @@ export class FileWatcher {
 
     const pending = new Map(this.pendingChanges);
     this.pendingChanges.clear();
-    const changes = await this.withoutPulledEchoes(pending);
+    const changes = await this.withoutPulledEchoes(
+      await this.withoutOwnEchoes(pending),
+    );
     if (changes.size === 0) return;
 
     this.logger.debug("Processing batched file changes", {
@@ -328,13 +377,6 @@ export class FileWatcher {
         });
       }
     }
-  }
-
-  private isSuppressed(path: string): boolean {
-    const expiresAt = this.suppressedPaths.get(path);
-    if (expiresAt === undefined) return false;
-    this.suppressedPaths.delete(path);
-    return expiresAt > Date.now();
   }
 
   private startPendingProcessing(): void {

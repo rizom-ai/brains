@@ -56,6 +56,7 @@ describe("FAQ sources when a cited entry is renamed", () => {
         content: faqDocument(fields, "Three minutes.", [], sources),
         metadata: faqMetadata(fields),
       },
+      options: { contentForm: "document" },
     });
   }
 

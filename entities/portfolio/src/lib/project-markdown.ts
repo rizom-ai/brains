@@ -1,8 +1,5 @@
 import type { EntityMarkdownCodec } from "@brains/sdk/entities";
-import {
-  generateMarkdown,
-  parseMarkdown,
-} from "@brains/utils/markdown-frontmatter";
+import { generateMarkdown } from "@brains/utils/markdown-frontmatter";
 import { ProjectBodyFormatter } from "../formatters/project-formatter";
 import {
   projectFrontmatterSchema,
@@ -72,10 +69,11 @@ export const projectMarkdown: EntityMarkdownCodec<
     const parsed = projectFrontmatterSchema.parse(frontmatter);
     return { content, metadata: slugStatingMetadata(parsed, frontmatter) };
   },
-  // A whole document handed in has had its frontmatter decoded into the
-  // metadata already; the body is written as the adapter wrote it.
+  // The body is handed in without its document's header, which was decoded
+  // into the metadata already: it is written as it is, whatever it opens
+  // with, trimmed as the adapter wrote it.
   encode: ({ content, metadata }) => ({
-    content: parseMarkdown(content).content,
+    content: content.trim(),
     frontmatter: projectFrontmatter(metadata),
   }),
 };

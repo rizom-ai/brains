@@ -222,7 +222,13 @@ describe("a link captured from a request on the entity store", () => {
       actor: { kind: "user", userId: "u2" },
       userPermissionLevel: "admin",
     };
-    expect(await intercept(opened, { content: document }, cli)).toEqual({
+    expect(
+      await intercept(
+        opened,
+        { content: document, contentForm: "document" },
+        cli,
+      ),
+    ).toEqual({
       kind: "handled",
       result: {
         success: true,
@@ -236,7 +242,10 @@ describe("a link captured from a request on the entity store", () => {
     expect(
       await intercept(
         opened,
-        { content: document.replace("Direct summary", "Again") },
+        {
+          content: document.replace("Direct summary", "Again"),
+          contentForm: "document",
+        },
         cli,
       ),
     ).toMatchObject({
@@ -256,7 +265,13 @@ describe("a link captured from a request on the entity store", () => {
       actor: { kind: "user", userId: "u2" },
       userPermissionLevel: "admin",
     };
-    expect(await intercept(opened, { content: document }, cli)).toEqual({
+    expect(
+      await intercept(
+        opened,
+        { content: document, contentForm: "document" },
+        cli,
+      ),
+    ).toEqual({
       kind: "handled",
       result: {
         success: true,
@@ -278,6 +293,7 @@ describe("a link captured from a request on the entity store", () => {
     const answer = await intercept(
       opened,
       {
+        contentForm: "document",
         content:
           "---\ntitle: Invalid\nurl: https://example.com/invalid\nstatus: archived\n---\nNot a link's status",
       },

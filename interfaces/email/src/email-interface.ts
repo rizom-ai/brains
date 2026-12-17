@@ -236,6 +236,7 @@ export function createEmailInterface(
           now,
           logger,
         }),
+      isHeld: (): boolean => hold.heldForMs() !== undefined,
       logger,
       ...(inboundSleep ? { sleep: inboundSleep } : {}),
     });

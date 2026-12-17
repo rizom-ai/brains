@@ -1,4 +1,5 @@
 import { describe, it, expect } from "bun:test";
+import { z } from "@brains/utils/zod";
 import { expectDefined } from "@brains/utils/expect-defined";
 import { parseA2AResponse, createAgentCallTool } from "../src/client";
 import { ANCHOR_EXTENSION_URI, parseAgentCard } from "@brains/plugins";
@@ -537,6 +538,97 @@ describe("A2A Client", () => {
       };
     }
 
+    it("reviews the resolved Studio destination before discovery and consumes one exact send", async () => {
+      const requests: string[] = [];
+      const stream = createStreamFetch([
+        { state: "completed", final: true, text: "Final answer" },
+      ]);
+      let approved = true;
+      const tool = createAgentCallTool(() => ({
+        fetch: async (url, init): Promise<Response> => {
+          requests.push(init?.method ?? "GET");
+          return stream(url, init);
+        },
+        entityService: createSavedAgentEntityService(),
+        isContactApproved: async (): Promise<boolean> => approved,
+      }));
+      const context = { ...testToolContext, interfaceType: "web-chat" };
+      const input = {
+        agent: "remote.example.com",
+        message: "One  line.\nSecond line.",
+      };
+      const pending = async (): Promise<Record<string, unknown>> => {
+        const proposal = await tool.handler(input, context);
+        if (!("needsConfirmation" in proposal))
+          throw new Error("Expected a proposal");
+        expect(proposal.preview).toBe(input.message);
+        expect(proposal.summary).toBe("To: remote.example.com");
+        return z.record(z.string(), z.unknown()).parse(proposal.args);
+      };
+      const other = await tool.handler(
+        { ...input, agent: "unknown.example" },
+        context,
+      );
+      expect(other).toMatchObject({
+        needsConfirmation: true,
+        summary: "To: unknown.example",
+      });
+      for (const change of [
+        { agent: "other.example" },
+        { message: "Changed" },
+        { requireSaved: false },
+        { confirmationToken: "fake" },
+      ]) {
+        expect(
+          await tool.handler({ ...(await pending()), ...change }, context),
+        ).toMatchObject({ success: false });
+      }
+      const revoked = await pending();
+      approved = false;
+      expect(await tool.handler(revoked, context)).toMatchObject({
+        success: false,
+        code: "agent_not_approved",
+      });
+      approved = true;
+      const args = await pending();
+      expect(requests).toEqual([]);
+      expect(await tool.handler(args, context)).toMatchObject({
+        success: true,
+        completionDetail: "Final answer",
+      });
+      expect(await tool.handler(args, context)).toMatchObject({
+        success: false,
+      });
+      expect(requests).toEqual(["GET", "POST"]);
+    });
+
+    it("doesn't replay an ambiguous delivery or publish transport diagnostics", async () => {
+      let attempts = 0;
+      const card = createStreamFetch([]);
+      const tool = createAgentCallTool({
+        entityService: createSavedAgentEntityService(),
+        isContactApproved: async () => true,
+        fetch: async (url, init) => {
+          if (init?.method !== "POST") return card(url, init);
+          attempts++;
+          throw new Error("private transport diagnostic");
+        },
+      });
+      const caller = { ...testToolContext, interfaceType: "web-chat" };
+      const pending = await tool.handler(
+        { agent: "remote.example.com", message: "Time?" },
+        caller,
+      );
+      if (!("needsConfirmation" in pending)) throw new Error("Expected review");
+      const outcome = await tool.handler(pending.args, caller);
+      expect(outcome).toMatchObject({
+        success: false,
+        error: expect.stringContaining("couldn't be verified"),
+      });
+      expect(JSON.stringify(outcome)).not.toContain("private transport");
+      expect(attempts).toBe(1);
+    });
+
     it("should read SSE stream and return completed result", async () => {
       const tool = createAgentCallTool({
         fetch: createStreamFetch([
@@ -607,10 +699,39 @@ describe("A2A Client", () => {
       expect(result).toHaveProperty("data.sources", []);
     });
 
+    it("does not substitute a placeholder for a missing or blank completed answer", async () => {
+      for (const text of ["", "  \n"]) {
+        const tool = createAgentCallTool({
+          fetch: createStreamFetch([{ state: "completed", final: true, text }]),
+          entityService: createSavedAgentEntityService(),
+          isContactApproved: async () => true,
+        });
+        const result = await tool.handler(
+          { agent: "remote.example.com", message: "Rewrite this" },
+          testToolContext,
+        );
+        expect(result).toMatchObject({
+          success: false,
+          error: "The other Brain returned no answer text.",
+        });
+      }
+    });
+
     it("should handle failed task via SSE stream", async () => {
       const tool = createAgentCallTool({
         fetch: createStreamFetch([
           { state: "working", final: false },
+          {
+            artifact: {
+              name: "sources",
+              parts: [
+                {
+                  kind: "data",
+                  data: { sources: [{ id: "p", source: "partial" }] },
+                },
+              ],
+            },
+          },
           { state: "failed", final: true, text: "Error: Agent crashed" },
         ]),
         entityService: createSavedAgentEntityService(),
@@ -624,6 +745,8 @@ describe("A2A Client", () => {
 
       expect(result).toHaveProperty("success", true);
       expect(result).toHaveProperty("data.state", "failed");
+      expect(result).toHaveProperty("data.sources", []);
+      expect(result).toHaveProperty("data.response", "Error: Agent crashed");
     });
 
     it("should handle stream that closes without final event", async () => {

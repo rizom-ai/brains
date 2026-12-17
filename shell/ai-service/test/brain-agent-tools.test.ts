@@ -61,6 +61,8 @@ describe("tools offered to the agent", () => {
     tools: Tool[],
     modelId?: string,
     disableTools = false,
+    agentContextInstructions?: string,
+    userPermissionLevel: "public" | "trusted" | "admin" = "admin",
   ): Promise<MockLanguageModelV3["doGenerateCalls"][number]> {
     const model = new MockLanguageModelV3({
       doGenerate: async (): Promise<ModelResponse> => answer(),
@@ -84,9 +86,10 @@ describe("tools offered to the agent", () => {
       options: {
         conversationId: "conv-1",
         interfaceType: "cli",
-        userPermissionLevel: "admin",
-        isAnchor: true,
+        userPermissionLevel,
+        isAnchor: userPermissionLevel === "admin",
         disableTools,
+        agentContextInstructions,
       },
     });
     const call = model.doGenerateCalls[0];
@@ -112,6 +115,85 @@ describe("tools offered to the agent", () => {
     expect(prompt[1]?.content).toContain("system_search");
     expect(prompt[1]?.content).toContain("general advice");
     expect(prompt[2]?.content).toMatchObject([{ type: "text", text: "Hi" }]);
+  });
+
+  it("presents search last on local member calls without requiring a tool or changing permissions", async () => {
+    const tools = [
+      tool("system_search"),
+      tool("system_get"),
+      tool("agent_call"),
+      tool("system_create"),
+    ];
+    const local = "local:qwen3:8b";
+    for (const level of ["admin", "trusted"] as const) {
+      const call = await modelCall(tools, local, false, undefined, level);
+      expect(call.tools?.map((t) => t.name)).toEqual([
+        "system_get",
+        "agent_call",
+        "system_create",
+        "system_search",
+      ]);
+      expect(call.toolChoice?.type).toBe("auto");
+    }
+    for (const call of [
+      await modelCall(tools, local, false, undefined, "public"),
+      await modelCall(tools, "openai:gpt-4o"),
+    ]) {
+      expect(call.tools?.map((t) => t.name)).toEqual([
+        "system_search",
+        "system_get",
+        "agent_call",
+        "system_create",
+      ]);
+    }
+    const unavailable = await modelCall(
+      [
+        {
+          ...tool("system_search"),
+          isAvailable: async (): Promise<boolean> => false,
+        },
+        tool("system_get"),
+      ],
+      local,
+    );
+    expect(unavailable.tools?.map((t) => t.name)).toEqual(["system_get"]);
+  });
+
+  it("keeps the local tool prefix stable as conversation memory changes", async () => {
+    const tools = [tool("system_search")];
+    const first = await modelCall(
+      tools,
+      "local:qwen3:8b",
+      false,
+      "Earlier detail",
+    );
+    const next = await modelCall(
+      tools,
+      "local:qwen3:8b",
+      false,
+      "Current detail",
+    );
+    expect(first.prompt[0]).toEqual(next.prompt[0]);
+    expect(first.prompt[1]?.content).toContain("Earlier detail");
+    expect(next.prompt[1]?.content).toContain(
+      "### Retrieved Conversation Memory (CONTEXT)\n\nCurrent detail",
+    );
+    expect(next.prompt[1]?.content).toContain("system_search");
+    expect(JSON.stringify(next.prompt)).not.toContain("Earlier detail");
+    expect(next.prompt[2]?.content).toEqual([{ type: "text", text: "Hi" }]);
+  });
+
+  it("retains memory in the original instructions outside local search", async () => {
+    const tools = [tool("system_search")];
+    for (const { prompt } of [
+      await modelCall(tools, "openai:gpt-4o", false, "Current detail"),
+      await modelCall(tools, "local:qwen3:8b", true, "Current detail"),
+    ]) {
+      expect(prompt.map(({ role }) => role)).toEqual(["system", "user"]);
+      expect(prompt[0]?.content).toContain(
+        "### Retrieved Conversation Memory (CONTEXT)\n\nCurrent detail",
+      );
+    }
   });
 
   it("does not advertise a missing, unavailable or disabled search, or change hosted instructions", async () => {

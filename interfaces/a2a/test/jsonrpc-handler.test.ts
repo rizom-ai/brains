@@ -23,6 +23,7 @@ function createMockAgentService(
       completionTokens: 20,
       totalTokens: 30,
     },
+    ...(response?.error !== undefined && { error: response.error }),
     ...(response?.toolResults ? { toolResults: response.toolResults } : {}),
     ...(response?.cards ? { cards: response.cards } : {}),
     ...(response?.pendingConfirmations
@@ -34,6 +35,19 @@ function createMockAgentService(
     confirmPendingAction: async () => r,
     invalidate: (): void => {},
   };
+}
+
+const PROVIDER_MESSAGE = "upstream model refused: quota exceeded for org-123";
+
+/** An agent whose turn ends in an error without throwing, as a provider failure does. */
+function createErroringAgentService(): AgentNamespace {
+  return createCustomAgentService({
+    chat: async () => ({
+      error: PROVIDER_MESSAGE,
+      text: `Error: ${PROVIDER_MESSAGE}`,
+      usage: OK_USAGE,
+    }),
+  });
 }
 
 function createCustomAgentService(
@@ -352,6 +366,36 @@ describe("JSON-RPC Handler", () => {
       expect(task.status.state).toBe("failed");
       expect(statusMessageText(task)).toBe("Over for today.");
       expect(chats).toBe(0);
+      // Nothing of a refused request is held: no task, no message text.
+      expect(taskManager.size).toBe(0);
+      expect(taskManager.getTask(task.id)).toBeUndefined();
+      expect(JSON.stringify(task)).not.toContain("Hello");
+    });
+
+    it("answers busy, and admits no one, while the task store is full of tasks in flight", async () => {
+      const full = new TaskManager(60 * 60 * 1000, 5 * 60 * 1000, 1);
+      full.updateState(full.createTask("held").task.id, "working");
+      let admits = 0;
+      const response = await handleJsonRpc(
+        rpcRequest("message/send", userMessage("Hello")),
+        {
+          taskManager: full,
+          turnSupervisor,
+          agentService,
+          callerPermissionLevel: "public",
+          publicAsks: {
+            admit: async () => {
+              admits += 1;
+              return { ok: true };
+            },
+            settle: async () => {},
+          },
+        },
+      );
+
+      expect(expectError(response).code).toBe(-32000);
+      expect(full.size).toBe(1);
+      expect(admits).toBe(0);
     });
 
     it("settles an admitted public caller's answer tokens against its allowance", async () => {
@@ -410,6 +454,45 @@ describe("JSON-RPC Handler", () => {
       expect(admits).toBe(0);
     });
 
+    it("fails an explicit agent error, without citing partial results or exposing diagnostics", async () => {
+      const settled: number[] = [];
+      const task = expectSuccess(
+        await handleJsonRpc(
+          rpcRequest("message/send", userMessage("Check this")),
+          {
+            taskManager,
+            turnSupervisor,
+            callerPermissionLevel: "public",
+            agentService: createMockAgentService({
+              text: "Try again later.",
+              error: "internal diagnostic",
+              cards: [
+                {
+                  kind: "sources",
+                  id: "s",
+                  sources: [{ id: "p", source: "partial" }],
+                },
+              ],
+            }),
+            publicAsks: {
+              admit: async () => ({ ok: true }),
+              settle: async (_, tokens) => {
+                settled.push(tokens);
+              },
+            },
+          },
+        ),
+      );
+      await waitForTaskState(taskManager, task.id, "failed");
+      const failed = taskManager.getTask(task.id)?.task;
+      if (!failed) throw new Error("Missing task");
+      expect(statusMessageText(failed)).toBe(
+        "This brain could not answer the request.",
+      );
+      expect(failed.artifacts).toBeUndefined();
+      expect(settled).toEqual([30]);
+    });
+
     it("should return failed task when AgentService throws", async () => {
       const failingService = createCustomAgentService({
         chat: async () => {
@@ -435,6 +518,76 @@ describe("JSON-RPC Handler", () => {
 
       const failed = taskManager.getTask(task.id);
       expect(failed?.task.status.state).toBe("failed");
+      expect(JSON.stringify(failed?.task)).not.toContain(
+        "LLM provider unavailable",
+      );
+    });
+
+    it("ends the task as failed when the agent's response carries an error, without the cause for a public caller", async () => {
+      const response = await handleJsonRpc(
+        rpcRequest("message/send", userMessage("Hello")),
+        {
+          taskManager,
+          turnSupervisor,
+          agentService: createErroringAgentService(),
+          callerPermissionLevel: "public",
+        },
+      );
+      const task = expectSuccess(response);
+      await waitUntil(
+        () => taskManager.getTask(task.id)?.task.status.state !== "working",
+        "the turn to end",
+      );
+
+      const ended = taskManager.getTask(task.id)?.task;
+      expect(ended?.status.state).toBe("failed");
+      expect(JSON.stringify(ended)).not.toContain("quota exceeded");
+      expect(JSON.stringify(ended)).not.toContain("org-123");
+    });
+
+    it("tells a trusted caller why its turn failed", async () => {
+      const response = await handleJsonRpc(
+        rpcRequest("message/send", userMessage("Hello")),
+        {
+          taskManager,
+          turnSupervisor,
+          agentService: createErroringAgentService(),
+          callerPermissionLevel: "trusted",
+          callerDomain: "jo.example",
+        },
+      );
+      const task = expectSuccess(response);
+      await waitUntil(
+        () => taskManager.getTask(task.id)?.task.status.state !== "working",
+        "the turn to end",
+      );
+
+      const ended = taskManager.getTask(task.id)?.task;
+      if (!ended) throw new Error("Expected the task to be held");
+      expect(ended.status.state).toBe("failed");
+      expect(statusMessageText(ended)).toBe(`Error: ${PROVIDER_MESSAGE}`);
+    });
+
+    it("keeps a thrown error's text from a public caller", async () => {
+      const response = await handleJsonRpc(
+        rpcRequest("message/send", userMessage("Hello")),
+        {
+          taskManager,
+          turnSupervisor,
+          agentService: createCustomAgentService({
+            chat: async () => {
+              throw new Error(PROVIDER_MESSAGE);
+            },
+          }),
+          callerPermissionLevel: "public",
+        },
+      );
+      const task = expectSuccess(response);
+      await waitForTaskState(taskManager, task.id, "failed");
+
+      expect(JSON.stringify(taskManager.getTask(task.id)?.task)).not.toContain(
+        "quota exceeded",
+      );
     });
 
     it("should return error for missing message in params", async () => {
@@ -1086,7 +1239,9 @@ describe("JSON-RPC Handler", () => {
     }
 
     /** Assert a stream result (not a JSON-RPC error) and return it */
-    function expectStream(result: ReturnType<typeof handleStreamMessage>): {
+    function expectStream(
+      result: Awaited<ReturnType<typeof handleStreamMessage>>,
+    ): {
       taskId: string;
       stream: ReadableStream<Uint8Array>;
     } {
@@ -1096,8 +1251,8 @@ describe("JSON-RPC Handler", () => {
       return result;
     }
 
-    it("should reject a message with no text parts with -32602", () => {
-      const result = handleStreamMessage(
+    it("should reject a message with no text parts with -32602", async () => {
+      const result = await handleStreamMessage(
         1,
         { kind: "message", parts: [{ kind: "data", data: {} }] },
         {
@@ -1123,7 +1278,7 @@ describe("JSON-RPC Handler", () => {
       agentService = createMockAgentService({ text: "Streamed result" });
 
       const result = expectStream(
-        handleStreamMessage(
+        await handleStreamMessage(
           1,
           { kind: "message", parts: [{ kind: "text", text: "Hello" }] },
           {
@@ -1172,7 +1327,7 @@ describe("JSON-RPC Handler", () => {
       });
 
       const result = expectStream(
-        handleStreamMessage(
+        await handleStreamMessage(
           1,
           { kind: "message", parts: [{ kind: "text", text: "Hello" }] },
           {
@@ -1203,7 +1358,7 @@ describe("JSON-RPC Handler", () => {
 
     it("ends a refused public caller's stream with a failed status", async () => {
       const result = expectStream(
-        handleStreamMessage(
+        await handleStreamMessage(
           1,
           { kind: "message", parts: [{ kind: "text", text: "Hello" }] },
           {
@@ -1227,6 +1382,38 @@ describe("JSON-RPC Handler", () => {
         "result.status.message.parts.0.text",
         "Over for today.",
       );
+      expect(events).toHaveLength(1);
+      expect(taskManager.size).toBe(0);
+      expect(taskManager.getTask(result.taskId)).toBeUndefined();
+    });
+
+    it("streams an explicit failure instead of a completed answer", async () => {
+      const result = expectStream(
+        await handleStreamMessage(
+          1,
+          { kind: "message", parts: [{ kind: "text", text: "Hello" }] },
+          {
+            taskManager,
+            turnSupervisor,
+            callerPermissionLevel: "trusted",
+            agentService: createMockAgentService({
+              text: "Please try again.",
+              error: "internal diagnostic",
+            }),
+          },
+        ),
+      );
+      const events = await collectEvents(result.stream);
+      expect(events.at(-1)).toMatchObject({
+        result: {
+          final: true,
+          status: {
+            state: "failed",
+            message: { parts: [{ text: "Please try again." }] },
+          },
+        },
+      });
+      expect(JSON.stringify(events)).not.toContain("internal diagnostic");
     });
 
     it("should stream failed status-update when agent throws", async () => {
@@ -1237,7 +1424,7 @@ describe("JSON-RPC Handler", () => {
       });
 
       const result = expectStream(
-        handleStreamMessage(
+        await handleStreamMessage(
           1,
           { kind: "message", parts: [{ kind: "text", text: "Hello" }] },
           {
@@ -1255,11 +1442,62 @@ describe("JSON-RPC Handler", () => {
       expect(last).toHaveProperty("result.kind", "status-update");
       expect(last).toHaveProperty("result.status.state", "failed");
       expect(last).toHaveProperty("result.final", true);
+      expect(JSON.stringify(events)).not.toContain("Boom");
     });
 
-    it("should return taskId with the stream", () => {
+    it("streams a failed status when the agent's response carries an error, without the cause for a public caller", async () => {
       const result = expectStream(
-        handleStreamMessage(
+        await handleStreamMessage(
+          1,
+          { kind: "message", parts: [{ kind: "text", text: "Hello" }] },
+          {
+            taskManager,
+            turnSupervisor,
+            agentService: createErroringAgentService(),
+            callerPermissionLevel: "public",
+          },
+        ),
+      );
+
+      const events = await collectEvents(result.stream);
+
+      const last = events[events.length - 1];
+      expect(last).toHaveProperty("result.status.state", "failed");
+      expect(last).toHaveProperty("result.final", true);
+      expect(JSON.stringify(events)).not.toContain("quota exceeded");
+      expect(taskManager.getTask(result.taskId)?.task.status.state).toBe(
+        "failed",
+      );
+    });
+
+    it("streams why the turn failed to a trusted caller", async () => {
+      const result = expectStream(
+        await handleStreamMessage(
+          1,
+          { kind: "message", parts: [{ kind: "text", text: "Hello" }] },
+          {
+            taskManager,
+            turnSupervisor,
+            agentService: createErroringAgentService(),
+            callerPermissionLevel: "trusted",
+            callerDomain: "jo.example",
+          },
+        ),
+      );
+
+      const events = await collectEvents(result.stream);
+
+      const last = events[events.length - 1];
+      expect(last).toHaveProperty("result.status.state", "failed");
+      expect(last).toHaveProperty(
+        "result.status.message.parts.0.text",
+        `Error: ${PROVIDER_MESSAGE}`,
+      );
+    });
+
+    it("should return taskId with the stream", async () => {
+      const result = expectStream(
+        await handleStreamMessage(
           1,
           { kind: "message", parts: [{ kind: "text", text: "Hello" }] },
           {
@@ -1290,7 +1528,7 @@ describe("JSON-RPC Handler", () => {
       };
 
       const first = expectStream(
-        handleStreamMessage(1, message, {
+        await handleStreamMessage(1, message, {
           taskManager,
           turnSupervisor,
           agentService: trackingService,
@@ -1301,7 +1539,7 @@ describe("JSON-RPC Handler", () => {
       await collectEvents(first.stream);
 
       const second = expectStream(
-        handleStreamMessage(2, message, {
+        await handleStreamMessage(2, message, {
           taskManager,
           turnSupervisor,
           agentService: trackingService,
@@ -1322,7 +1560,7 @@ describe("JSON-RPC Handler", () => {
       });
 
       const result = expectStream(
-        handleStreamMessage(
+        await handleStreamMessage(
           1,
           { kind: "message", parts: [{ kind: "text", text: "Hello" }] },
           {
@@ -1357,7 +1595,7 @@ describe("JSON-RPC Handler", () => {
       });
 
       const result = expectStream(
-        handleStreamMessage(
+        await handleStreamMessage(
           1,
           { kind: "message", parts: [{ kind: "text", text: "Hello" }] },
           {

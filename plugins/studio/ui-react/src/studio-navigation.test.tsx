@@ -667,15 +667,15 @@ describe("area and leaf navigation", () => {
       document.querySelector('.studio-leaf-link[aria-current="page"]')
         ?.textContent,
     ).toBe("Style Guide");
-    const headings = [...document.querySelectorAll(".studio-leaf-label")].map(
-      (element) => element.textContent,
-    );
-    expect(headings).toEqual([
-      "Settings",
-      "Intelligence",
-      "Identity",
-      "Network",
-    ]);
+    // A category with one destination is already a link, never a second click.
+    expect(document.querySelector(".studio-leaf-rail summary")).toBeNull();
+    expect(
+      [
+        ...document.querySelectorAll(
+          ".studio-leaf-text, .studio-leaf-link > span:first-child",
+        ),
+      ].map((element) => element.textContent),
+    ).toEqual(["Style Guide", "Prompts", "Administration", "Agents"]);
   });
 
   it("makes every listed destination a link the browser can open elsewhere", async () => {
@@ -790,7 +790,7 @@ describe("area and leaf navigation", () => {
       document.querySelector(".studio-navigation")?.textContent,
     ).not.toContain("Account");
     await click(".studio-area-link", "Brain");
-    expect(leafText()).toContain("Identity");
+    expect(leafText()).toContain("Style Guide");
     expect(leafText()).toContain("Administration");
     expect(leafText()).not.toContain("Account");
   });
@@ -839,7 +839,7 @@ describe("area and leaf navigation", () => {
     await render();
     expect(selected).toEqual(["web-chat:chat"]);
     expect(currentArea()).toContain("Brain");
-    expect(leafText()).toContain("Identity");
+    expect(leafText()).toContain("Style Guide");
   });
 
   it("restores the owning section when the route changes, including a return to a previous route", async () => {
@@ -847,9 +847,9 @@ describe("area and leaf navigation", () => {
     await click(".studio-area-link", "Publish");
     await render("style-guide");
     expect(currentArea()).toContain("Brain");
-    expect(leafText()).toContain("Identity");
-    expect(leafText()).toContain("Intelligence");
-    expect(leafText()).toContain("Network");
+    expect(leafText()).toContain("Style Guide");
+    expect(leafText()).toContain("Prompts");
+    expect(leafText()).toContain("Agents");
     await render();
     expect(currentArea()).toContain("Library");
   });
@@ -910,7 +910,7 @@ it("lists the brain's images and documents with the Library", async () => {
   ).toBe("Images");
 });
 
-it("keeps Library's empty types under All types, and remembers the types opened", async () => {
+it("keeps Library's empty types under More types, and remembers the types opened", async () => {
   const withEmpty: EntityTypeInfo[] = [
     ...types,
     {
@@ -942,7 +942,7 @@ it("keeps Library's empty types under All types, and remembers the types opened"
   const allTypes = document.querySelector<HTMLDetailsElement>(
     ".studio-leaf-rail details",
   );
-  expect(allTypes?.querySelector("summary")?.textContent).toBe("All types");
+  expect(allTypes?.querySelector("summary")?.textContent).toBe("More types");
   expect(allTypes?.open).toBe(false);
   expect(allTypes?.textContent).toContain("Newsletters");
   expect(
@@ -955,14 +955,14 @@ it("keeps Library's empty types under All types, and remembers the types opened"
   ).toEqual(["note"]);
 });
 
-it("lists Chat's other pages under Chat while you are in it", async () => {
+it("keeps Chat direct and groups visitor questions with administration", async () => {
   await render(null, "web-chat:chat", [
     ...workspaces,
     {
       id: "web-chat:guest-chat",
-      section: "chat",
+      section: "brain",
       pluginId: "web-chat",
-      label: "Guest chat",
+      label: "Visitor questions",
       rendererName: "DeclarativeOperatorWorkspace",
       priority: 80,
       permission: "admin",
@@ -970,9 +970,14 @@ it("lists Chat's other pages under Chat while you are in it", async () => {
     },
   ]);
   expect(
-    document.querySelector('.studio-leaf-rail[aria-label="Chat destinations"]')
-      ?.textContent,
-  ).toContain("Guest chat");
+    document.querySelector('.studio-leaf-rail[aria-label="Chat destinations"]'),
+  ).toBeNull();
+  await click(".studio-area-link", "Brain");
+  const category = document.querySelector(
+    '[data-destination-group="Access & visitors"]',
+  );
+  expect(category?.textContent).toContain("Administration");
+  expect(category?.textContent).toContain("Visitor questions");
 });
 
 it("counts the brain's images and documents in the phone's Library sheet, as it counts its types", async () => {
@@ -1007,7 +1012,7 @@ it("counts the brain's images and documents in the phone's Library sheet, as it 
     [...document.querySelectorAll(".studio-tab-sheet h3")].map(
       (heading) => heading.textContent,
     ),
-  ).toEqual(["Entries", "Media"]);
+  ).toEqual(["Quick access", "Media"]);
 });
 
 it("preserves the Brain's sidebar group headings in its phone picker", async () => {
@@ -1041,15 +1046,15 @@ it("preserves the Brain's sidebar group headings in its phone picker", async () 
       ?.click(),
   );
   expect(
-    [...document.querySelectorAll(".studio-tab-sheet h3")].map(
-      (heading) => heading.textContent,
+    [...document.querySelectorAll(".studio-tab-sheet details")].map((group) =>
+      group.getAttribute("data-destination-group"),
     ),
-  ).toEqual(["Settings", "Intelligence", "Identity", "Network"]);
+  ).toEqual(["Intelligence"]);
   expect(
     document
       .querySelector('[data-studio-tab-option="workspace:studio:models"]')
-      ?.closest("section")
-      ?.querySelector("h3")?.textContent,
+      ?.closest("details")
+      ?.getAttribute("data-destination-group"),
   ).toBe("Intelligence");
   expect(selected).toEqual([]);
 });

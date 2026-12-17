@@ -1,4 +1,5 @@
 import type { StructuredChatCard } from "@brains/contracts";
+import { isPeerMessageTool } from "@brains/contracts/chat";
 import {
   redactUploadRefsInStructuredCard,
   type ResponsePlan,
@@ -80,7 +81,11 @@ export function writePlanCards(writer: StreamWriter, plan: ResponsePlan): void {
       toolName: card.toolName,
       input,
       dynamic: true,
-      title: card.preview ? `${card.summary}\n\n${card.preview}` : card.summary,
+      // A peer message travels intact as input.message, not in the short title.
+      title:
+        card.preview && !isPeerMessageTool(card.toolName)
+          ? `${card.summary}\n\n${card.preview}`
+          : card.summary,
     });
     switch (card.state) {
       case "approval-requested":

@@ -75,7 +75,9 @@ export function StudioPalette(props: {
   const phone = usePhoneLayout(true);
   const field = useRef<HTMLInputElement>(null);
   const [filter, setFilter] = useState<PaletteScope>("All");
-  const scope = phone ? filter : "All";
+  const [related, setRelated] = useState(false);
+  const scope = related ? "Entries" : phone ? filter : "All";
+  const title = related ? "Search saved entries" : "Search or run a command";
   const [attempt, setAttempt] = useState(0);
   const [remote, setRemote] = useState<StudioPaletteResult | "failed" | null>(
     null,
@@ -103,11 +105,20 @@ export function StudioPalette(props: {
       )
         return;
       event.preventDefault();
+      setRelated(false);
       setFilter("All");
       resetSearch("");
       setOpen((current) => !current);
     };
-    const chip = (): void => setOpen(true);
+    const chip = (event: Event): void => {
+      const question =
+        event instanceof CustomEvent && typeof event.detail === "string"
+          ? event.detail
+          : null;
+      setRelated(question !== null);
+      resetSearch(question ?? "");
+      setOpen(true);
+    };
     window.addEventListener("keydown", keydown);
     window.addEventListener(OPEN_STUDIO_PALETTE_EVENT, chip);
     return (): void => {
@@ -120,8 +131,10 @@ export function StudioPalette(props: {
     if (!open) return;
     let current = true;
     const timer = window.setTimeout(() => {
-      api
-        .fetchPalette(query)
+      const request = related
+        ? api.fetchRelatedEntries(query)
+        : api.fetchPalette(query);
+      request
         .then((result) => {
           if (current) setRemote(result);
         })
@@ -133,10 +146,13 @@ export function StudioPalette(props: {
       current = false;
       window.clearTimeout(timer);
     };
-  }, [api, open, query, attempt]);
+  }, [api, open, query, attempt, related]);
 
   // Read each time it opens, so what was opened since is there.
-  const recent = useMemo(() => (open ? readRecentEntries() : []), [open]);
+  const recent = useMemo(
+    () => (open && !related ? readRecentEntries() : []),
+    [open, related],
+  );
   const sections = useMemo(
     () =>
       paletteSections({
@@ -168,6 +184,7 @@ export function StudioPalette(props: {
   };
   const close = (): void => {
     setOpen(false);
+    setRelated(false);
     setFilter("All");
     resetSearch("");
   };
@@ -243,7 +260,7 @@ export function StudioPalette(props: {
       >
         {/* The field says what this is; the title is for assistive tech. */}
         <VisuallyHidden.Root>
-          <DialogTitle>Search or run a command</DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
         </VisuallyHidden.Root>
         <div {...stylex.props(s.field, phone && s.touchField)}>
           {phone && <StudioPhoneIcon name="search" size={20} />}
@@ -257,8 +274,14 @@ export function StudioPalette(props: {
             aria-activedescendant={
               items[activeIndex] ? `${listId}-${activeIndex}` : undefined
             }
-            aria-label="Search or run a command"
-            placeholder={phone ? "Search Studio…" : "Search or do…"}
+            aria-label={title}
+            placeholder={
+              related
+                ? "Search saved entries…"
+                : phone
+                  ? "Search Studio…"
+                  : "Search or do…"
+            }
             value={query}
             autoFocus
             onChange={(event) => resetSearch(event.currentTarget.value)}
@@ -287,7 +310,13 @@ export function StudioPalette(props: {
             </button>
           )}
         </div>
-        {phone && (
+        {related && (
+          <p {...stylex.props(s.empty)}>
+            These matches weren’t cited in the answer. Try a shorter search to
+            see different results.
+          </p>
+        )}
+        {phone && !related && (
           <div role="group" aria-label="Search in" {...stylex.props(s.scopes)}>
             {paletteScopes.map((name) => (
               <button
@@ -318,7 +347,9 @@ export function StudioPalette(props: {
         )}
         {remote === "failed" && (
           <p role="status" {...stylex.props(s.empty)}>
-            Couldn’t search pages and entries.{" "}
+            {related
+              ? "Couldn’t search saved entries."
+              : "Couldn’t search pages and entries."}{" "}
             <button
               type="button"
               {...stylex.props(s.control, s.cancel)}
@@ -341,11 +372,15 @@ export function StudioPalette(props: {
         >
           {items.length === 0 && remote !== null && remote !== "failed" ? (
             <p role="option" aria-disabled="true" {...stylex.props(s.empty)}>
-              {query.trim()
-                ? `Nothing matches “${query.trim()}”.`
-                : scope === "Entries"
-                  ? "Type to find an entry."
-                  : "No results."}
+              {related
+                ? query.trim().length < 2
+                  ? "Type at least two characters to search."
+                  : "No close matches. Try a name or a shorter phrase."
+                : query.trim()
+                  ? `Nothing matches “${query.trim()}”.`
+                  : scope === "Entries"
+                    ? "Type to find an entry."
+                    : "No results."}
             </p>
           ) : (
             sections.map((section) => (

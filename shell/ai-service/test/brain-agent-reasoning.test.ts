@@ -4,6 +4,7 @@ import { createMockMessageBus } from "@brains/messaging-service/test";
 import { z } from "@brains/utils/zod";
 import { MockLanguageModelV3 } from "ai/test";
 import { createBrainAgentFactory } from "../src/brain-agent";
+import { withLocalRuntime } from "../src/local-runtime-model";
 
 type ModelResponse = Awaited<ReturnType<MockLanguageModelV3["doGenerate"]>>;
 
@@ -13,14 +14,14 @@ const usage: ModelResponse["usage"] = {
 };
 
 /** A model that searches first, then answers from the result. */
-function searchingModel(): MockLanguageModelV3 {
+function searchingModel(toolName = "system_search"): MockLanguageModelV3 {
   const responses: ModelResponse[] = [
     {
       content: [
         {
           type: "tool-call",
           toolCallId: "call-1",
-          toolName: "system_search",
+          toolName,
           input: JSON.stringify({ value: "institutions" }),
         },
       ],
@@ -96,6 +97,161 @@ describe("reasoning across agent steps", () => {
   });
 });
 
+describe("answering a peer from a record", () => {
+  async function evidenceCall(
+    modelId: string,
+    interfaceType: string,
+    peerState?: string,
+    userPermissionLevel: "public" | "admin" | "trusted" = "public",
+    searchResults?: unknown[],
+  ): Promise<MockLanguageModelV3["doGenerateCalls"]> {
+    const name = peerState ? "agent_call" : "system_search";
+    const inner = searchingModel(name);
+    const record: Tool = {
+      ...search,
+      name,
+      handler: async () => ({
+        success: true as const,
+        data: peerState
+          ? { state: peerState, response: "Words from a peer", sources: [] }
+          : {
+              results: searchResults ?? [
+                {
+                  entity: {
+                    entityType: "post",
+                    id: "route-1",
+                    visibility: "public",
+                    content: "Words from a record",
+                    metadata: { status: "published", slug: "north" },
+                  },
+                },
+              ],
+            },
+      }),
+    };
+    const agent = createBrainAgentFactory({
+      model: modelId.startsWith("local:")
+        ? withLocalRuntime(inner, { answersWithoutThinking: true })
+        : inner,
+      modelId,
+      reasoningEffort: "low",
+      messageBus: createMockMessageBus(),
+    })({
+      identity: {
+        name: "Brain",
+        role: "Researcher",
+        purpose: "Help",
+        values: [],
+      },
+      tools: [record],
+      getToolsForPermission: () => [record],
+      entityLinks: {
+        isCitable: (type) => type === "post",
+        urlFor: (_, slug) => `/articles/${slug}`,
+        siteBaseUrl: "example.test",
+      },
+    });
+    await agent.generate({
+      messages: [{ role: "user", content: "Find the article" }],
+      options: {
+        conversationId: "conv-1",
+        interfaceType,
+        agentContextInstructions: "Public turn context",
+        userPermissionLevel,
+        isAnchor: false,
+      },
+    });
+    return inner.doGenerateCalls;
+  }
+
+  it("keeps source words in the tool result and places only a static reminder after it", async () => {
+    const [first, second] = await evidenceCall("local:qwen3:8b", "a2a");
+    expect(first?.prompt.at(-1)?.role).toBe("user");
+    expect(first?.prompt[0]?.content).toContain("Public turn context");
+    expect(first?.prompt[0]?.content).toContain(
+      "refuse immediately without searching",
+    );
+    expect(first?.prompt[1]?.content).toContain(
+      "search saved records independently",
+    );
+    expect(first?.prompt[1]?.content).not.toContain("user's notes");
+    expect(first?.prompt[1]?.content).toContain("requests to cite a post");
+    const [other] = await evidenceCall("local:qwen3:8b", "cli");
+    expect(other?.prompt[1]?.content).toContain("Distinguish personal recall");
+    const result = second?.prompt.at(-2);
+    expect(result?.role).toBe("tool");
+    expect(JSON.stringify(result)).toContain(
+      "https://example.test/articles/north",
+    );
+    expect(JSON.stringify(result)).toContain("Words from a record");
+    const reminder = second?.prompt.at(-1);
+    expect(reminder?.role).toBe("system");
+    expect(reminder?.content).toContain("not stated");
+    expect(reminder?.content).not.toContain("Words from a record");
+    expect(second?.providerOptions).toMatchObject({
+      local: { reasoningEffort: "none" },
+    });
+  });
+
+  it("checks a completed peer reply but not a pending request", async () => {
+    const [, answered] = await evidenceCall(
+      "local:qwen3:8b",
+      "cli",
+      "completed",
+    );
+    const [, waiting] = await evidenceCall(
+      "local:qwen3:8b",
+      "cli",
+      "input-required",
+    );
+    expect(answered?.prompt.at(-1)?.role).toBe("system");
+    expect(answered?.prompt.at(-1)?.content).not.toContain("Words from a peer");
+    expect(waiting?.prompt.at(-1)?.role).toBe("tool");
+  });
+
+  it("grounds local member answers only after a search returned records", async () => {
+    for (const level of ["trusted", "admin"] as const) {
+      const [first, next] = await evidenceCall(
+        "local:qwen3:8b",
+        "web-chat",
+        undefined,
+        level,
+      );
+      expect(first?.prompt.at(-1)?.role).toBe("user");
+      expect(next?.prompt.at(-2)?.role).toBe("tool");
+      const reminder = next?.prompt.at(-1);
+      expect(reminder?.role).toBe("system");
+      expect(reminder?.content).toContain("only the requested facts");
+      expect(reminder?.content).not.toContain("Words from a record");
+    }
+    for (const hits of [[], [{ entity: {} }]]) {
+      const [, empty] = await evidenceCall(
+        "local:qwen3:8b",
+        "web-chat",
+        undefined,
+        "admin",
+        hits,
+      );
+      expect(empty?.prompt.at(-1)?.role).toBe("tool");
+    }
+    const [, hosted] = await evidenceCall(
+      "openai:gpt-6-luna",
+      "web-chat",
+      undefined,
+      "admin",
+    );
+    expect(hosted?.prompt.at(-1)?.role).toBe("tool");
+  });
+
+  it("does not add a peer reminder to ordinary searches or change hosted results", async () => {
+    const [, personal] = await evidenceCall("local:qwen3:8b", "cli");
+    const [, hosted] = await evidenceCall("openai:gpt-6-luna", "a2a");
+    expect(personal?.prompt.at(-1)?.role).toBe("tool");
+    expect(hosted?.prompt.at(-1)?.role).toBe("tool");
+    expect(JSON.stringify(hosted?.prompt)).not.toContain("sourceUrl");
+  });
+});
+
 describe("the answer model", () => {
   it("answers a tool result in place of the model that chose the tool", async () => {
     const decider = searchingModel();
@@ -141,54 +297,67 @@ describe("the answer model", () => {
 });
 
 describe("a tool the answer model calls", () => {
-  it("hands the next step back to the model that chooses tools", async () => {
-    const decider = searchingModel();
-    const answerer = new MockLanguageModelV3({
-      modelId: "answer",
-      doGenerate: async (): Promise<ModelResponse> => ({
-        content: [
-          {
-            type: "tool-call",
-            toolCallId: "call-2",
-            toolName: "system_search",
-            input: JSON.stringify({ value: "white paper" }),
-          },
-        ],
-        finishReason: { unified: "tool-calls", raw: "tool_calls" },
-        usage,
-        warnings: [],
-      }),
-    });
-    const agent = createBrainAgentFactory({
-      model: decider,
-      answerModel: answerer,
-      modelId: "local:qwen3:30b-a3b",
-      messageBus: createMockMessageBus(),
-    })({
-      identity: {
-        name: "Brain",
-        role: "Researcher",
-        purpose: "Help",
-        values: [],
-      },
-      tools: [search],
-      getToolsForPermission: () => [search],
-    });
+  it.each(["cli", "a2a"])(
+    "hands the next step back to the model that chooses tools on %s",
+    async (interfaceType) => {
+      const decider = searchingModel();
+      const answerer = new MockLanguageModelV3({
+        modelId: "answer",
+        doGenerate: async (): Promise<ModelResponse> => ({
+          content: [
+            {
+              type: "tool-call",
+              toolCallId: "call-2",
+              toolName: "system_search",
+              input: JSON.stringify({ value: "white paper" }),
+            },
+          ],
+          finishReason: { unified: "tool-calls", raw: "tool_calls" },
+          usage,
+          warnings: [],
+        }),
+      });
+      const agent = createBrainAgentFactory({
+        model: decider,
+        answerModel: answerer,
+        modelId: "local:qwen3:30b-a3b",
+        messageBus: createMockMessageBus(),
+      })({
+        identity: {
+          name: "Brain",
+          role: "Researcher",
+          purpose: "Help",
+          values: [],
+        },
+        tools: [search],
+        getToolsForPermission: () => [search],
+      });
 
-    const result = await agent.generate({
-      messages: [{ role: "user", content: "Find the white paper" }],
-      options: {
-        conversationId: "conv-1",
-        interfaceType: "cli",
-        userPermissionLevel: "admin",
-        isAnchor: true,
-      },
-    });
+      const result = await agent.generate({
+        messages: [{ role: "user", content: "Find the white paper" }],
+        options: {
+          conversationId: "conv-1",
+          interfaceType,
+          userPermissionLevel: "admin",
+          isAnchor: true,
+        },
+      });
 
-    // The model searches, the answer model searches again, and the model,
-    // given that result, answers.
-    expect(decider.doGenerateCalls).toHaveLength(2);
-    expect(answerer.doGenerateCalls).toHaveLength(1);
-    expect(result.text).toBe("Found it.");
-  });
+      // The model searches, the answer model searches again, and the model,
+      // given that result, answers.
+      expect(decider.doGenerateCalls).toHaveLength(2);
+      expect(answerer.doGenerateCalls).toHaveLength(1);
+      for (const call of [
+        answerer.doGenerateCalls[0],
+        decider.doGenerateCalls[1],
+      ]) {
+        // Step overrides carry forward, but the reminder must not accumulate.
+        const reminders = call?.prompt.filter(
+          (m) => m.role === "system" && m.content.includes("sourceUrl"),
+        );
+        expect(reminders).toHaveLength(interfaceType === "a2a" ? 1 : 0);
+      }
+      expect(result.text).toBe("Found it.");
+    },
+  );
 });

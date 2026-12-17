@@ -409,9 +409,8 @@ export async function exerciseStudioPublishing(
 }
 
 /**
- * The account page is one page: its index (pills below 1200px) fits without
- * scrolling sideways or cutting a label, and each link brings its section to
- * the top and marks it.
+ * Account's four choices fit without horizontal scrolling. Check that
+ * switching panels reveals the requested form without losing other edits.
  */
 export async function exerciseStudioAccount({
   page,
@@ -424,7 +423,10 @@ export async function exerciseStudioAccount({
     const titles = [
       ...document.querySelectorAll("section[data-account-section] > h2"),
     ].map((heading) => heading.textContent.trim());
-    if (titles.join("/") !== "Profile/Sign-in/Linked identities/Mailbox")
+    if (
+      titles.join("/") !==
+      "Profile/Sign-in/Linked identities/Mailbox/Preferences"
+    )
       throw new Error(`Account sections out of order: ${titles.join("/")}`);
     const index = document.querySelector<HTMLElement>("[data-account-index]");
     const pills = document.querySelector<HTMLElement>("[data-account-pills]");
@@ -434,7 +436,7 @@ export async function exerciseStudioAccount({
       );
       if (
         !jump?.parentElement ||
-        jump.options.length !== titles.length ||
+        jump.options.length !== 4 ||
         jump.getBoundingClientRect().height < 44 ||
         getComputedStyle(jump.parentElement).position !== "sticky"
       )
@@ -468,9 +470,9 @@ export async function exerciseStudioAccount({
     }
   });
   for (const [anchor, name] of [
-    ["account-sign-in", "sign-in"],
+    ["account-preferences", "preferences"],
     ["account-identities", "identities"],
-    ["account-settings-mailbox", "mailbox"],
+    ["account-sign-in", "sign-in"],
     ["account-profile", null],
   ] as const) {
     await evaluatePageWith(
@@ -490,7 +492,7 @@ export async function exerciseStudioAccount({
           ),
         ].find(
           (candidate) =>
-            candidate.getAttribute("href") === `#${id}` &&
+            candidate.getAttribute("aria-controls") === id &&
             candidate.offsetParent !== null,
         );
         if (!link) throw new Error(`No visible index link to ${id}`);
@@ -516,9 +518,17 @@ export async function exerciseStudioAccount({
             ? jump.value === id &&
               box &&
               box.top >= jump.getBoundingClientRect().bottom - 1
-            : document.querySelector(`[aria-current="true"][href="#${id}"]`);
+            : document.querySelector(
+                `[aria-current="true"][aria-controls="${id}"]`,
+              );
           return Boolean(
-            box && marked && box.top >= floor - 1 && box.top < innerHeight / 2,
+            box &&
+            box.height > 0 &&
+            marked &&
+            box.top >= floor - 1 &&
+            box.top < innerHeight / 2 &&
+            document.querySelectorAll(".account-sections > div:not([hidden])")
+              .length === 1,
           );
         },
         anchor,
@@ -531,15 +541,30 @@ export async function exerciseStudioAccount({
         await screenshot(page),
       );
     }
+    if (anchor === "account-identities") {
+      await evaluatePage(page, () =>
+        document
+          .getElementById("account-settings-mailbox")
+          ?.scrollIntoView({ block: "start" }),
+      );
+      await settleVisualCapture(page);
+      await recordVisualCapture(
+        `studio-account-mailbox-${viewport.width}x${viewport.height}-${climate}.png`,
+        await screenshot(page),
+      );
+      await clickText(page, "button", "Disconnect mailbox");
+      await waitForText(page, "Disconnect your mailbox?");
+      await clickText(page, '[role="alertdialog"] button', "Cancel");
+      await waitForPage("disconnect confirmation closed", () =>
+        evaluatePage(
+          page,
+          () => !document.querySelector('[role="alertdialog"]'),
+        ),
+      );
+    }
+    if (anchor === "account-sign-in")
+      await exercisePasskeyRename(page, viewport, climate);
   }
-  // Disconnect asks before it acts, and Cancel leaves the mailbox as it was.
-  await clickText(page, "button", "Disconnect mailbox");
-  await waitForText(page, "Disconnect your mailbox?");
-  await clickText(page, '[role="alertdialog"] button', "Cancel");
-  await waitForPage("disconnect confirmation closed", () =>
-    evaluatePage(page, () => !document.querySelector('[role="alertdialog"]')),
-  );
-  await exercisePasskeyRename(page, viewport, climate);
 }
 
 /**

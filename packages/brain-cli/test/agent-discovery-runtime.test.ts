@@ -288,6 +288,7 @@ describe("the declared agent and skill types on the entity store", () => {
         metadata: created.metadata,
         visibility: "public",
       },
+      options: { contentForm: "document" },
     });
     expect(await rowOf(opened, "agent", main.agentCreated.id)).toEqual(
       rowWithoutCardState(asMain(main.agentCreated, "document")),
@@ -303,6 +304,7 @@ describe("the declared agent and skill types on the entity store", () => {
         content: main.agentApproved.written,
         metadata: main.agentApproved.read.metadata,
       },
+      options: { contentForm: "document" },
     });
     expect(await rowOf(opened, "agent", main.agentCreated.id)).toEqual(
       rowWithoutCardState(asMain(main.agentApproved, "document")),
@@ -327,6 +329,7 @@ describe("the declared agent and skill types on the entity store", () => {
         metadata: main.skillCreated.read.metadata,
         visibility: "public",
       },
+      options: { contentForm: "document" },
     });
     expect(await rowOf(opened, "skill", main.skillCreated.id)).toEqual(
       skillInNextForm(asMain(main.skillCreated, "body")),
@@ -402,6 +405,7 @@ describe("the declared agent and skill types on the entity store", () => {
           metadata: agentFromMarkdown(markdown).metadata,
           visibility,
         },
+        options: { contentForm: "document" },
       });
     }
     const queries: Record<string, unknown> = {

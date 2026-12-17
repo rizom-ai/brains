@@ -1,6 +1,5 @@
 import type { EntityMarkdownCodec } from "@brains/sdk/entities";
 import { storedFormCodec } from "@brains/sdk/internal/entity-runtime";
-import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
 import { z } from "@brains/utils/zod";
 import {
   linkFrontmatterSchema,
@@ -78,10 +77,11 @@ export const linkMarkdown: EntityMarkdownCodec<typeof linkMetadataSchema> =
     header: linkNextHeaderSchema,
     oldHeader: linkFrontmatterSchema,
     places: [["source", "sourceRef", "sourceLabel"]],
-    // A whole document handed in has had its frontmatter decoded into the
-    // metadata already; the body is written as the adapter wrote it.
+    // The body is handed in without its document's header, which was decoded
+    // into the metadata already: it is written as it is, whatever it opens
+    // with, trimmed as the adapter wrote it.
     encode: ({ content, metadata }) => ({
-      content: parseMarkdown(content).content,
+      content: content.trim(),
       frontmatter: linkNextFrontmatter(metadata),
     }),
   });

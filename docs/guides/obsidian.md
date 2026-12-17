@@ -45,15 +45,15 @@ Folders of your own, canvases, and PDFs outside `document/` stay in the vault. N
 
 ## Install the plugin
 
-You need a Trusted or Admin account, **Account → Drive** enabled and a Brain at version 0.2.0-alpha.769 or later. Check that you're in the **new vault**. In **Settings → Community plugins**, enable community plugins if prompted, choose **Browse**, search for **Rizom Brain**, then **Install** and **Enable**.
+You need a Trusted or Admin account, **Account → Connected accounts → Drive** enabled and a Brain at version 0.2.0-alpha.769 or later. Check that you're in the **new vault**. In **Settings → Community plugins**, enable community plugins if prompted, choose **Browse**, search for **Rizom Brain**, then **Install** and **Enable**.
 
 ## Connect
 
 1. Open **Settings → Rizom Brain** and enter your brain's address in **Brain address**, for example `yourname.rizom.ai`.
-2. Choose **Connect**. Your brain opens in the browser on **Account → Drive**. Sign in if it asks.
+2. Choose **Connect**. Your brain opens in the browser on **Account → Connected accounts → Drive**. Sign in if it asks.
 3. Choose **Connect Obsidian** on that page and confirm. Back in Obsidian, a notice says **Connected to your brain.**
 
-The vault now has an app password of its own, kept in Obsidian's secret storage on this device. You can see it, and revoke it if you lose the device, in your brain under **Account → Drive**.
+The vault now has an app password of its own, kept in Obsidian's secret storage on this device. You can see it, and revoke it if you lose the device, in your brain under **Account → Connected accounts → Drive**.
 
 If **Connect Obsidian** is missing, check the address, account and Drive access first. Ask the operator to verify the running version. **Check the connection** in the plugin's settings tells you what it sees.
 

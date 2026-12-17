@@ -1,4 +1,5 @@
 import type { SourceCitation } from "@brains/contracts";
+import { z } from "@brains/utils/zod";
 
 /** Where the site shows an entity, read from its display config. */
 export interface EntityLinks {
@@ -27,20 +28,59 @@ export function metadataString(
     : undefined;
 }
 
+function siteBase(links: EntityLinks): string | undefined {
+  const domain = links.siteBaseUrl
+    ?.replace(/^https?:\/\//, "")
+    .replace(/\/+$/, "");
+  return domain ? `https://${domain}` : undefined;
+}
+
 /** The address of an entity's page, when the site cites its type. */
 function pageUrl(
   entity: CitableEntity,
   links: EntityLinks | undefined,
 ): string | undefined {
   if (!links?.isCitable(entity.entityType)) return undefined;
-  // The deployment's domain, with or without a scheme; the site is served over https.
-  const domain = links.siteBaseUrl
-    ?.replace(/^https?:\/\//, "")
-    .replace(/\/+$/, "");
-  if (!domain) return undefined;
+  const base = siteBase(links);
+  if (!base) return undefined;
   const slug = metadataString(entity.metadata, "slug") ?? entity.id;
-  return new URL(links.urlFor(entity.entityType, slug), `https://${domain}`)
-    .href;
+  const path = links.urlFor(entity.entityType, slug);
+  return URL.canParse(path, base) ? new URL(path, base).href : undefined;
+}
+
+const publishedEntity = z.object({
+  id: z.string().min(1),
+  entityType: z.string().min(1),
+  visibility: z.literal("public"),
+  metadata: z.looseObject({ status: z.literal("published") }),
+});
+
+/** Give the model the same address as the source card, not a guessed slug.
+ * Only a published entry on this site's own citable routes gets a hint. */
+export function publishedSourceUrl(
+  value: unknown,
+  links: EntityLinks,
+): string | undefined {
+  const parsed = publishedEntity.safeParse(value);
+  const base = siteBase(links);
+  if (!parsed.success || !base || !URL.canParse(base)) return undefined;
+  const entity = parsed.data;
+  const url = pageUrl(entity, links);
+  if (!url || (recordedUrl(entity) ?? url) !== url) return undefined;
+  const page = new URL(url);
+  return page.origin === new URL(base).origin &&
+    !page.username &&
+    !page.password
+    ? url
+    : undefined;
+}
+
+function recordedUrl(entity: CitableEntity): string | undefined {
+  return (
+    metadataString(entity.metadata, "url") ??
+    metadataString(entity.metadata, "permalink") ??
+    metadataString(entity.metadata, "canonicalUrl")
+  );
 }
 
 /** An entity's name as its page carries it, as a section by its siglum. */
@@ -64,11 +104,7 @@ export function entitySourceCitation(
   links: EntityLinks | undefined,
 ): SourceCitation {
   const title = entityTitle(entity);
-  const url =
-    metadataString(entity.metadata, "url") ??
-    metadataString(entity.metadata, "permalink") ??
-    metadataString(entity.metadata, "canonicalUrl") ??
-    pageUrl(entity, links);
+  const url = recordedUrl(entity) ?? pageUrl(entity, links);
   return {
     id: `${entity.entityType}:${entity.id}`,
     title,

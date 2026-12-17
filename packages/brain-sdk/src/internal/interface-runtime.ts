@@ -153,6 +153,7 @@ export {
 // daemons and channel delivery.
 export {
   FatalPluginConfigurationError,
+  createConfirmationGate,
   ToolVisibilitySchema,
   jobProgressChannel,
   permissionToVisibilityScope,

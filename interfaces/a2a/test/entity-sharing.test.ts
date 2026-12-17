@@ -24,7 +24,7 @@ import {
 import { z } from "@brains/utils/zod";
 import { createPluginHarness } from "@brains/plugins/test";
 import { createSilentLogger, waitUntil } from "@brains/test-utils";
-import { createA2APlugin, routeOf } from "./a2a-plugin";
+import { createA2APlugin, resolvePublicHost, routeOf } from "./a2a-plugin";
 import type { A2AConfigInput } from "../src/config";
 
 /**
@@ -137,6 +137,7 @@ describe("the entity-sharing extension", () => {
     }
     const plugin = createA2APlugin(options.config ?? {}, {
       fetch: async (): Promise<Response> => Response.json(peerJwks),
+      resolveHostname: resolvePublicHost,
       ...(options.now && { now: options.now }),
     });
     await harness.installPlugin(plugin);
@@ -250,6 +251,7 @@ describe("the entity-sharing extension", () => {
         served.attestation.keyId,
         new JwksResolver({
           fetch: async (): Promise<Response> => Response.json(localJwks),
+          resolveHostname: resolvePublicHost,
         }),
       ),
     ).toMatchObject({ domain: "local.example" });

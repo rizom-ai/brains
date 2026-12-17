@@ -166,9 +166,9 @@ export async function persistImportEntity(
       ...parsedEntity,
       id: parsedEntity.id ?? rawEntity.id,
       entityType: parsedEntity.entityType ?? rawEntity.entityType,
-      // The file itself, as createEntityFromMarkdown imports one: a declared
-      // type decodes it into its body, and the store keeps the frontmatter
-      // the type does not write only from the whole document.
+      // The file itself, written as the whole document it is (the upsert
+      // below says so): a declared type decodes it into its body, and the
+      // store keeps the frontmatter the type does not write only from it.
       content: rawEntity.content,
       visibility,
       metadata: { ...adapterMetadata, ...sidecarMetadata },
@@ -268,6 +268,8 @@ export async function persistImportEntity(
         ? ("ordinary" as const)
         : ("directory-sync" as const),
       conditionalWrite: { expectedRevision: snapshot?.revision ?? null },
+      // A file is a whole document: its header is the entity's fields.
+      contentForm: "document" as const,
     };
     // The upsert publishes the staged bytes or discards them itself.
     unpublished = undefined;

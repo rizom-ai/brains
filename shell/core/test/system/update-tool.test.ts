@@ -326,7 +326,10 @@ describe("system_update tool", () => {
   it.each([
     {
       operation: { edit: [{ oldText: "Woodchucks", newText: "Groundhogs" }] },
-      says: ["edit", "exactly one of `fields`, `content`, `edits` or `source`"],
+      says: [
+        "edit",
+        "exactly one of `fields`, `content`, `document`, `edits` or `source`",
+      ],
     },
     {
       operation: {
@@ -349,7 +352,9 @@ describe("system_update tool", () => {
     },
     {
       operation: { fields: { title: "New" }, content: "replacement" },
-      says: ["exactly one of `fields`, `content`, `edits` or `source`"],
+      says: [
+        "exactly one of `fields`, `content`, `document`, `edits` or `source`",
+      ],
     },
   ])(
     "says what an update operation should be: %j",
@@ -367,7 +372,8 @@ describe("system_update tool", () => {
 
   it.each([
     ["fields", "Update partial frontmatter or metadata fields."],
-    ["content", "Replace the stored Markdown."],
+    ["content", "Replace the body."],
+    ["document", "Replace the whole stored document:"],
     ["edits", "Apply exact text replacements to the stored Markdown."],
     ["source", "Replace the stored Markdown with user-supplied text."],
   ] as const)("describes the %s operation as itself", (field, purpose) => {
@@ -1203,7 +1209,7 @@ describe("system_update tool", () => {
     const result = await execConfirmed({
       entityType: "agent",
       id: "old-agent.io",
-      operation: { content: newMarkdown },
+      operation: { document: newMarkdown },
     });
 
     expect(result).toEqual({
@@ -1242,7 +1248,7 @@ describe("system_update tool", () => {
     const result = await execConfirmed({
       entityType: "agent",
       id: "old-agent.io",
-      operation: { content: newMarkdown },
+      operation: { document: newMarkdown },
     });
 
     expect(result).toEqual({
@@ -1647,7 +1653,7 @@ describe("system_update tool", () => {
         entityType: "social-post",
         id: "linkedin-update",
         operation: {
-          content:
+          document:
             "---\ntitle: LinkedIn Update\nstatus: queued\n---\n\nPost body.",
         },
       },
@@ -1687,7 +1693,7 @@ describe("system_update tool", () => {
       });
       expect(
         await published({
-          content:
+          document:
             "---\ntitle: LinkedIn Update\nstatus: queued\n---\n\nPost body.",
         }),
       ).toMatchObject({ needsConfirmation: true });
@@ -1696,7 +1702,7 @@ describe("system_update tool", () => {
     it("refuses a write that publishes it and changes its body", async () => {
       expect(
         await published({
-          content:
+          document:
             "---\ntitle: LinkedIn Update\nstatus: queued\n---\n\nAnother body.",
         }),
       ).toEqual(refused);
@@ -1883,7 +1889,7 @@ describe("system_update tool", () => {
       error:
         "brain-character does not persist role through 'fields'. " +
         "The update would report success without changing anything. " +
-        "Provide full markdown with frontmatter via 'content' instead.",
+        "Provide the whole document, frontmatter included, via 'document' instead.",
     });
     expect(services.getLastUpdateRequest()).toBeUndefined();
   });
@@ -1937,7 +1943,7 @@ describe("system_update tool", () => {
       error:
         "source-owned-test does not persist title through 'fields'. " +
         "The update would report success without changing anything. " +
-        "Provide full markdown with frontmatter via 'content' instead.",
+        "Provide the whole document, frontmatter included, via 'document' instead.",
     });
     expect(services.getLastUpdateRequest()).toBeUndefined();
   });
@@ -1949,7 +1955,7 @@ describe("system_update tool", () => {
         entityType: "metadata-backed-test",
         id: "metadata-backed-1",
         operation: {
-          content: "---\ntitle: New title\n---\n\nNew body.",
+          document: "---\ntitle: New title\n---\n\nNew body.",
         },
       }),
     ).toMatchObject({ success: true });
@@ -2034,7 +2040,7 @@ describe("system_update tool", () => {
     ).toEqual({
       success: false,
       error:
-        "source-owned-test has no body. Replace its full markdown, including frontmatter.",
+        "source-owned-test has no body. Replace its whole document, frontmatter included, with the document operation.",
     });
     expect(services.getLastUpdateRequest()).toBeUndefined();
   });
@@ -2143,7 +2149,7 @@ describe("system_update tool", () => {
       entityType: "anchor-profile",
       id: "anchor-profile",
       operation: {
-        content:
+        document:
           "---\nname: Yeehaa\nkind: person\nrole: \naudience: \nexpertise:\n  - \navailability: \n---\n",
       },
     });
@@ -2151,7 +2157,7 @@ describe("system_update tool", () => {
     expect(result).toEqual({
       success: false,
       error:
-        "Invalid content replacement for this entity type. Provide full markdown with valid frontmatter, or use 'fields' for partial updates.",
+        "Invalid replacement for this entity type. Provide the whole document with valid frontmatter in 'document', or use 'fields' for partial updates.",
     });
     expect(services.getLastUpdateRequest()).toBeUndefined();
   });
@@ -2230,7 +2236,7 @@ describe("system_update tool", () => {
         entityType: "social-post",
         id: "policy-draft",
         operation: {
-          content:
+          document:
             "---\ntitle: Policy Draft\nplatform: linkedin\n---\nNew copy.\n",
         },
       });
@@ -2257,7 +2263,7 @@ describe("system_update tool", () => {
         entityType: "social-post",
         id: "policy-draft",
         operation: {
-          content:
+          document:
             "---\ntitle: Policy Draft\nplatform: myspace\n---\nNew copy.\n",
         },
       });
@@ -2265,7 +2271,7 @@ describe("system_update tool", () => {
       expect(result).toEqual({
         success: false,
         error:
-          "Invalid content replacement for this entity type. Provide full markdown with valid frontmatter, or use 'fields' for partial updates.",
+          "Invalid replacement for this entity type. Provide the whole document with valid frontmatter in 'document', or use 'fields' for partial updates.",
       });
     });
   });

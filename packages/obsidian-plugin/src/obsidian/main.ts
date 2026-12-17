@@ -7,6 +7,7 @@ import {
   requestUrl,
   type App,
   type ObsidianProtocolData,
+  type TAbstractFile,
 } from "obsidian";
 import {
   ChangeFollower,
@@ -55,6 +56,8 @@ import {
   SharedEntryModal,
 } from "./modals";
 import { BUSY_MS, ObsidianVault } from "./obsidian-vault";
+import { PersonDeletes } from "./person-deletes";
+import { Soon } from "./soon";
 import { obsidianFiles } from "../vault-files/vault-files";
 import {
   addressKey,
@@ -71,6 +74,9 @@ import {
 
 /** The `obsidian://` action the brain hands a new app password back to. */
 const PROTOCOL_ACTION = "rizom-brain";
+
+/** How long after a delete or a rename the brain is told: a run of them makes one sync. */
+const SYNC_SOON_MS = 1_000;
 
 /** Requests through Obsidian, on desktop and mobile, without CORS. */
 const obsidianFetch: HttpFetch = async (request) => {
@@ -135,6 +141,17 @@ export default class RizomBrainPlugin extends Plugin {
   private conflicts = 0;
   private status: SyncReport["status"] | "not-connected" = "not-connected";
   private saveTimers = new Map<string, number>();
+  /** The deletes Obsidian was asked to make: the person's own. */
+  private readonly personDeletes = new PersonDeletes();
+  /** A sync a moment after a delete or a rename, so the brain follows now. */
+  private readonly syncSoon = new Soon(
+    () => void this.syncNow(),
+    SYNC_SOON_MS,
+    {
+      set: (run, ms): number => window.setTimeout(run, ms),
+      clear: (id): void => window.clearTimeout(id),
+    },
+  );
   private interval: number | undefined;
   /** Waits on the brain for changes, so they arrive as they happen. */
   private readonly follower = new ChangeFollower({
@@ -322,6 +339,7 @@ export default class RizomBrainPlugin extends Plugin {
   override onunload(): void {
     for (const timer of this.saveTimers.values()) window.clearTimeout(timer);
     if (this.marksTimer !== undefined) window.clearTimeout(this.marksTimer);
+    this.syncSoon.stop();
     this.fileListMarks?.clear();
     this.follower.stop();
   }
@@ -437,9 +455,43 @@ export default class RizomBrainPlugin extends Plugin {
     );
   }
 
+  /**
+   * Note each delete Obsidian is asked to make. Its delete event tells of a
+   * file that left the vault, not of who removed it; every delete made in
+   * Obsidian goes through one of these two calls, and a file removed from
+   * outside (a git branch switch, another sync tool) through neither.
+   */
+  private watchPersonDeletes(): void {
+    const vault = this.app.vault;
+    const noting =
+      <Rest extends unknown[]>(
+        make: (file: TAbstractFile, ...rest: Rest) => Promise<void>,
+      ) =>
+      async (file: TAbstractFile, ...rest: Rest): Promise<void> => {
+        const done = this.personDeletes.asked(file.path);
+        try {
+          await make(file, ...rest);
+        } finally {
+          done();
+        }
+      };
+    const trash = vault.trash.bind(vault);
+    const remove = vault.delete.bind(vault);
+    const notingTrash = noting(trash);
+    const notingRemove = noting(remove);
+    vault.trash = notingTrash;
+    vault.delete = notingRemove;
+    this.register(() => {
+      // Wrapped again by another plugin since: theirs stays, around ours.
+      if (vault.trash === notingTrash) vault.trash = trash;
+      if (vault.delete === notingRemove) vault.delete = remove;
+    });
+  }
+
   private registerVaultEvents(): void {
     const vault = this.vault;
     if (!vault) return;
+    this.watchPersonDeletes();
     // Whatever changed, by whom: the marks follow.
     const changed = (): void => this.markFilesSoon();
     this.registerEvent(this.app.vault.on("create", changed));
@@ -463,8 +515,13 @@ export default class RizomBrainPlugin extends Plugin {
     this.registerEvent(
       this.app.vault.on("delete", (file) => {
         if (!(file instanceof TFile) || vault.isOwnEvent(file.path)) return;
+        // A file that went missing some other way is not deleted in the
+        // brain on its own: the next sync asks about it.
+        if (!this.personDeletes.covers(file.path)) return;
         const engine = this.getEngine();
-        if (engine) void this.serially(() => engine.noteDeleted(file.path));
+        if (!engine) return;
+        void this.serially(() => engine.noteDeleted(file.path));
+        this.syncSoon.ask();
       }),
     );
     this.registerEvent(
@@ -474,6 +531,7 @@ export default class RizomBrainPlugin extends Plugin {
         const engine = this.getEngine();
         if (engine) {
           void this.serially(() => engine.noteRenamed(oldPath, file.path));
+          this.syncSoon.ask();
         }
       }),
     );

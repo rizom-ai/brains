@@ -149,6 +149,27 @@ describe("a required tool call on the local runtime", () => {
     expect(requests[0]?.["response_format"]).toBeUndefined();
   });
 
+  it("keeps automatic retries native even when the reply looks like a serialized call", async () => {
+    const example = '{"tool":"system_create","input":{"title":"Plan"}}';
+    const { fetch, requests } = runtime([
+      { content: "" },
+      { content: example },
+    ]);
+
+    const result = await generate(fetch, "auto");
+
+    expect(requests).toHaveLength(2);
+    // Local servers may reject native tools and a JSON response schema together.
+    const [first, retry] = requests;
+    expect(retry?.["tool_choice"]).toBe("auto");
+    expect(retry?.["tools"]).toEqual(first?.["tools"]);
+    expect(retry?.["messages"]).toEqual(first?.["messages"]);
+    expect(retry?.["response_format"]).toBeUndefined();
+    expect(result.text).toBe(example);
+    expect(result.toolCalls).toEqual([]);
+    expect(result.inputTokens).toBe(200);
+  });
+
   it("is still missing when the schema answer is not a call", async () => {
     const { fetch } = runtime([{ content: "not json" }]);
 

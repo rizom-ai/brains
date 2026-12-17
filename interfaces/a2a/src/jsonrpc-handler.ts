@@ -6,6 +6,8 @@ import type { Artifact, Task } from "@a2a-js/sdk";
 import {
   SOURCES_ARTIFACT_NAME,
   TERMINAL_STATES,
+  TaskCapacityError,
+  refusedTask,
   type TaskManager,
   type TaskRecord,
 } from "./task-manager";
@@ -33,6 +35,51 @@ function attachSourcesArtifact(
     { kind: "data", data: { sources } },
   ]);
   return record?.task.artifacts?.at(-1);
+}
+
+const PUBLIC_FAILURE_MESSAGE = "This brain could not answer the request.";
+
+/**
+ * What a caller is told of a failed turn: the cause for a caller this brain
+ * trusts, and never for a public one, since a provider's error text is the
+ * brain's own business.
+ */
+function failureText(
+  callerPermissionLevel: UserPermissionLevel,
+  cause: string,
+): string {
+  return callerPermissionLevel === "public"
+    ? PUBLIC_FAILURE_MESSAGE
+    : `Error: ${cause}`;
+}
+
+/**
+ * End a task as its turn ended. A response that carries an error is a failed
+ * task, not an answer. Returns the sources artifact of a completed one.
+ */
+function endTask(
+  taskId: string,
+  agentResponse: AgentResponse,
+  context: Pick<JsonRpcHandlerContext, "taskManager" | "callerPermissionLevel">,
+): Artifact | undefined {
+  if (agentResponse.error !== undefined || !agentResponse.text.trim()) {
+    // Even a trusted caller gets only the agent's reply, not diagnostics.
+    context.taskManager.updateState(
+      taskId,
+      "failed",
+      context.callerPermissionLevel === "public"
+        ? PUBLIC_FAILURE_MESSAGE
+        : agentResponse.text.trim() || PUBLIC_FAILURE_MESSAGE,
+    );
+    return undefined;
+  }
+  const artifact = attachSourcesArtifact(
+    taskId,
+    agentResponse,
+    context.taskManager,
+  );
+  context.taskManager.updateState(taskId, "completed", agentResponse.text);
+  return artifact;
 }
 
 // -- Zod schemas for request validation --
@@ -153,6 +200,30 @@ async function settlePublicCaller(
   );
 }
 
+const BUSY_MESSAGE =
+  "This brain is handling as many tasks as it holds; try again later.";
+
+/**
+ * Hold a new task for an admitted message. Undefined when the store is full
+ * of tasks still in flight, which the caller is told as busy.
+ */
+function openTask(
+  context: JsonRpcHandlerContext,
+  messageText: string,
+  contextId: string | undefined,
+  messageId: string | undefined,
+): TaskRecord | undefined {
+  try {
+    return context.taskManager.createTask(messageText, contextId, {
+      callerDomain: context.callerDomain ?? null,
+      ...(messageId ? { messageId } : {}),
+    });
+  } catch (error) {
+    if (error instanceof TaskCapacityError) return undefined;
+    throw error;
+  }
+}
+
 // -- Main handler --
 
 /**
@@ -215,22 +286,22 @@ async function handleSendMessage(
     return successResponse(id, existing.task);
   }
 
-  // Create task and move to working
-  const record = context.taskManager.createTask(messageText, contextId, {
-    callerDomain,
-    ...(messageId ? { messageId } : {}),
-  });
-  const taskId = record.task.id;
-  context.taskManager.updateState(taskId, "working");
+  if (!context.taskManager.hasRoom()) {
+    return errorResponse(id, -32000, BUSY_MESSAGE);
+  }
 
+  // Admission comes before anything of the message is held: a refused
+  // caller is answered with a task that is kept nowhere.
   const admission = await admitPublicCaller(context);
   if (!admission.ok) {
-    context.taskManager.updateState(taskId, "failed", admission.reason);
-    const refused = context.taskManager.getTask(taskId);
-    return refused
-      ? successResponse(id, refused.task)
-      : errorResponse(id, -32603, "Internal error: task disappeared");
+    return successResponse(id, refusedTask(admission.reason, contextId));
   }
+
+  // Create task and move to working
+  const record = openTask(context, messageText, contextId, messageId);
+  if (!record) return errorResponse(id, -32000, BUSY_MESSAGE);
+  const taskId = record.task.id;
+  context.taskManager.updateState(taskId, "working");
 
   // Fire agent processing in background, return "working" immediately.
   // Caller polls tasks/get until completion.
@@ -268,20 +339,17 @@ function processInBackground(
         if (signal.aborted || isTaskCanceled(taskId, context.taskManager)) {
           return;
         }
-        attachSourcesArtifact(taskId, agentResponse, context.taskManager);
-        context.taskManager.updateState(
-          taskId,
-          "completed",
-          agentResponse.text,
-        );
+        endTask(taskId, agentResponse, context);
         await settlePublicCaller(context, agentResponse);
       } catch (error) {
         if (signal.aborted) return;
-        const errorMessage = getErrorMessage(error, "Unknown error");
         context.taskManager.updateState(
           taskId,
           "failed",
-          `Error: ${errorMessage}`,
+          failureText(
+            context.callerPermissionLevel,
+            getErrorMessage(error, "Unknown error"),
+          ),
         );
       }
     },
@@ -339,15 +407,17 @@ interface StreamOptions {
 
 /**
  * Handle message/stream — returns an SSE stream of task status updates.
- * Creates a task, starts processing, and streams events until terminal state.
+ * Admits the caller, creates a task, starts processing, and streams events
+ * until terminal state. A refused caller's stream is its one failed status,
+ * of a task held nowhere.
  * Each SSE event is wrapped in a JSON-RPC 2.0 response envelope.
  */
-export function handleStreamMessage(
+export async function handleStreamMessage(
   requestId: string | number,
   message: StreamParams["message"],
   context: JsonRpcHandlerContext,
   options: StreamOptions = {},
-): StreamResult | JsonRpcError {
+): Promise<StreamResult | JsonRpcError> {
   const textParts = message.parts.filter(
     (p): p is { kind: "text"; text: string } =>
       p.kind === "text" && typeof p.text === "string",
@@ -376,14 +446,21 @@ export function handleStreamMessage(
     };
   }
 
-  const record = context.taskManager.createTask(
-    messageText,
-    message.contextId,
-    {
-      callerDomain,
-      ...(messageId ? { messageId } : {}),
-    },
-  );
+  if (!context.taskManager.hasRoom()) {
+    return errorResponse(requestId, -32000, BUSY_MESSAGE);
+  }
+
+  const admission = await admitPublicCaller(context);
+  if (!admission.ok) {
+    const refused = refusedTask(admission.reason, message.contextId);
+    return {
+      taskId: refused.id,
+      stream: taskSnapshotStream(requestId, refused),
+    };
+  }
+
+  const record = openTask(context, messageText, message.contextId, messageId);
+  if (!record) return errorResponse(requestId, -32000, BUSY_MESSAGE);
   const taskId = record.task.id;
 
   context.taskManager.updateState(taskId, "working");
@@ -465,17 +542,6 @@ export function handleStreamMessage(
         taskId,
         async (signal) => {
           try {
-            const admission = await admitPublicCaller(context);
-            if (!admission.ok) {
-              context.taskManager.updateState(
-                taskId,
-                "failed",
-                admission.reason,
-              );
-              const refused = context.taskManager.getTask(taskId);
-              if (refused) send(statusEvent(refused.task, true));
-              return;
-            }
             const agentResponse = await context.agentService.chat(
               messageText,
               record.conversationId,
@@ -489,31 +555,24 @@ export function handleStreamMessage(
             if (signal.aborted || isTaskCanceled(taskId, context.taskManager)) {
               return;
             }
-            const artifact = attachSourcesArtifact(
-              taskId,
-              agentResponse,
-              context.taskManager,
-            );
-            context.taskManager.updateState(
-              taskId,
-              "completed",
-              agentResponse.text,
-            );
-            const completed = context.taskManager.getTask(taskId);
-            if (completed) {
+            const artifact = endTask(taskId, agentResponse, context);
+            const ended = context.taskManager.getTask(taskId);
+            if (ended) {
               if (artifact) {
-                send(artifactEvent(completed.task, artifact));
+                send(artifactEvent(ended.task, artifact));
               }
-              send(statusEvent(completed.task, true));
+              send(statusEvent(ended.task, true));
             }
             await settlePublicCaller(context, agentResponse);
           } catch (error) {
             if (signal.aborted) return;
-            const errorMessage = getErrorMessage(error, "Unknown error");
             context.taskManager.updateState(
               taskId,
               "failed",
-              `Error: ${errorMessage}`,
+              failureText(
+                context.callerPermissionLevel,
+                getErrorMessage(error, "Unknown error"),
+              ),
             );
             const failed = context.taskManager.getTask(taskId);
             if (failed) {

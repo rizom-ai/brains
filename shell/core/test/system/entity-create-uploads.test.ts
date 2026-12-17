@@ -359,6 +359,7 @@ describe("system_create uploads as another type's text", () => {
         entityType: "post",
         title: "On Slowness",
         content: slownessUpload.content,
+        contentForm: "document",
         fields: { status: "published", publishedAt: "2025-03-12" },
       },
     ]);
@@ -424,6 +425,7 @@ describe("system_create uploads as another type's text", () => {
         entityType: "post",
         title: "On Slowness",
         content: slownessUpload.content,
+        contentForm: "document",
         fields: {
           status: "published",
           publishedAt: "2025-03-12",
@@ -434,6 +436,7 @@ describe("system_create uploads as another type's text", () => {
         entityType: "post",
         title: "Quiet Tools",
         content: quietUpload.content,
+        contentForm: "document",
         fields: {
           status: "published",
           publishedAt: "2025-06-04",

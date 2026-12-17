@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "bun:test";
+import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, rm, unlink, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import { join } from "path";
@@ -69,6 +70,44 @@ describe("FileWatcher on a real filesystem", () => {
         "the delete to arrive",
         { timeoutMs: 10_000 },
       );
+    },
+    { timeout: 30_000 },
+  );
+
+  it(
+    "drops an export's echo and delivers an edit saved over an export",
+    async () => {
+      root = await mkdtemp(join(tmpdir(), "file-watcher-real-fs-"));
+      const syncPath = join(root, "brain-data");
+      await mkdir(syncPath, { recursive: true });
+      const delivered = new Set<string>();
+      watcher = new FileWatcher({
+        syncPath,
+        watchInterval: 100,
+        logger: createSilentLogger("file-watcher-real-fs"),
+        onFileChanges: async (changes): Promise<void> => {
+          [...changes.keys()].forEach((path) => delivered.add(path));
+        },
+      });
+      await watcher.start();
+      const sha256 = (text: string): string =>
+        createHash("sha256").update(text).digest("hex");
+      const exported = "As exported\n";
+      const echoPath = join(syncPath, "echo.md");
+      const editedPath = join(syncPath, "edited.md");
+
+      // Two exports, each reported; one file is then saved over in an
+      // editor before the watcher's wait for a finished write is out.
+      await writeFile(echoPath, exported);
+      watcher.ignoreOwnWrite(echoPath, sha256(exported));
+      await writeFile(editedPath, exported);
+      watcher.ignoreOwnWrite(editedPath, sha256(exported));
+      await writeFile(editedPath, `${exported}And a line typed in an editor\n`);
+
+      await waitUntil(() => delivered.has(editedPath), "the edit to arrive", {
+        timeoutMs: 10_000,
+      });
+      expect([...delivered]).toEqual([editedPath]);
     },
     { timeout: 30_000 },
   );

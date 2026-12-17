@@ -155,7 +155,7 @@ export const projectFromText: EntityCreateRoute<typeof projectMetadataSchema> =
       });
       return runtime.ordinaryCreate({
         title,
-        content: generateMarkdown(frontmatter, body),
+        document: generateMarkdown(frontmatter, body),
       });
     },
   };

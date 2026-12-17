@@ -108,6 +108,10 @@ export class DirectorySync implements IDirectorySync {
       this.deleteOnFileRemoval,
     );
     this.fileOperations = dependencies.fileOperations;
+    // The watcher tells an export's echo by the bytes the export left.
+    this.fileOperations.onOwnWrite(({ path, digest }) =>
+      this.fileWatcher?.ignoreOwnWrite(path, digest),
+    );
     this.batchQueue = dependencies.batchQueue;
     this.progressOperations = dependencies.progressOperations;
     this.guard = new SyncGuard({
@@ -398,10 +402,6 @@ export class DirectorySync implements IDirectorySync {
     const fileWatcher = this.fileWatcher;
     this.fileWatcher = undefined;
     await stopDirectoryWatcher(fileWatcher);
-  }
-
-  suppressWatchPaths(paths: string[]): void {
-    this.fileWatcher?.suppressPaths(paths);
   }
 
   ignorePulledWatchPaths(paths: string[], matchesHead: MatchesHead): void {

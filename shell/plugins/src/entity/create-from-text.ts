@@ -123,7 +123,11 @@ export function readEntityText<TSchema extends z.ZodObject>(
 
   let parsed: { frontmatter: Record<string, unknown>; content: string };
   try {
-    parsed = parseMarkdown(input.content);
+    // Only a whole document states frontmatter; a body is text throughout.
+    parsed =
+      input.contentForm === "document"
+        ? parseMarkdown(input.content)
+        : { frontmatter: {}, content: input.content };
   } catch (error) {
     return {
       kind: "error",
