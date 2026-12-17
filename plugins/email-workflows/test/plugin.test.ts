@@ -10,6 +10,7 @@ import { inboundEmailContract, type InboundEmail } from "@brains/contracts";
 import {
   createMockShell,
   createPluginHarness,
+  expectSuccess,
   recordStudioWorkspaces,
 } from "@brains/plugins/test";
 import { createMockLogger } from "@brains/test-utils";
@@ -251,6 +252,11 @@ Prioritize collaboration connected to Project Aurora.`,
         items: [{ title: "Possible collaboration" }],
       },
     });
+
+    expectSuccess(listed);
+    expect(
+      capabilities.tools[0]?.outputSchema?.safeParse(listed.data).success,
+    ).toBe(true);
 
     expect(workspaces).toEqual([]);
     expect(

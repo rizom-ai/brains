@@ -64,7 +64,11 @@ describe("guest admission", () => {
     expect(results.filter((entry) => entry.kind === "reserved")).toHaveLength(
       1,
     );
-    expect(results).toContainEqual({ kind: "denied", reason: "visitor-busy" });
+    expect(results).toContainEqual({
+      kind: "denied",
+      reason: "visitor-busy",
+      retryAfterSeconds: testGuestPolicy.limits.requestTimeoutSeconds,
+    });
   });
 
   it("deduplicates concurrent retries without returning another execution lease", async () => {
@@ -243,6 +247,7 @@ describe("guest admission", () => {
     expect(await admission.reserve(owner, chat, "two", "hello")).toEqual({
       kind: "denied",
       reason: "visitor-rate-limit",
+      retryAfterSeconds: 60,
     });
     now += 60_000;
     const second = await admission.reserve(owner, chat, "two", "hello");
@@ -252,6 +257,7 @@ describe("guest admission", () => {
     expect(await admission.reserve(owner, chat, "three", "hello")).toEqual({
       kind: "denied",
       reason: "visitor-rate-limit",
+      retryAfterSeconds: 86_400 - 120,
     });
     const fresh = visitor(now);
     const third = await admission.reserve(
@@ -270,7 +276,11 @@ describe("guest admission", () => {
         "four",
         "hello",
       ),
-    ).toEqual({ kind: "denied", reason: "deployment-rate-limit" });
+    ).toEqual({
+      kind: "denied",
+      reason: "deployment-rate-limit",
+      retryAfterSeconds: 86_400 - 120,
+    });
   });
 
   it("enforces the global rolling-minute limit against fresh cookies and reopens at its exact boundary", async () => {
@@ -299,6 +309,7 @@ describe("guest admission", () => {
     expect(await admission.reserve(fresh, chat, "two", "hello")).toEqual({
       kind: "denied",
       reason: "deployment-rate-limit",
+      retryAfterSeconds: 1,
     });
     now++;
     expect((await admission.reserve(fresh, chat, "two", "hello")).kind).toBe(
@@ -729,6 +740,197 @@ describe("guest admission", () => {
     expect(await restarted.reserve(owner, chat, "two", "hello")).toEqual({
       kind: "denied",
       reason: "visitor-busy",
+    });
+  });
+});
+
+describe("guest admission: when a refusal ends", () => {
+  it("says how long a visitor's running answer can still hold their place", async () => {
+    let now = start;
+    const admission = new GuestAdmission(
+      createMemoryRuntimeStateNamespace(),
+      testGuestPolicy,
+      { now: (): number => now },
+    );
+    const owner = visitor();
+    const chat = conversation(owner);
+    expect((await admission.reserve(owner, chat, "one", "hello")).kind).toBe(
+      "reserved",
+    );
+    now += 30_500;
+    // The answer's deadline is its request timeout: 90 seconds from the start.
+    expect(await admission.reserve(owner, chat, "two", "hello")).toEqual({
+      kind: "denied",
+      reason: "visitor-busy",
+      retryAfterSeconds: 60,
+    });
+  });
+
+  it("does not reopen at the running answer's deadline if the daily limit will still apply", async () => {
+    const admission = new GuestAdmission(
+      createMemoryRuntimeStateNamespace(),
+      {
+        ...testGuestPolicy,
+        limits: {
+          ...testGuestPolicy.limits,
+          requestsPerMinute: 1,
+          requestsPerDay: 1,
+        },
+      },
+      { now: (): number => start },
+    );
+    const owner = visitor();
+    const chat = conversation(owner);
+    await admission.reserve(owner, chat, "one", "hello");
+    expect(await admission.reserve(owner, chat, "two", "hello")).toEqual({
+      kind: "denied",
+      reason: "visitor-busy",
+      retryAfterSeconds: 86_400,
+    });
+  });
+
+  it("says nothing about a running answer already past its deadline", async () => {
+    let now = start;
+    const admission = new GuestAdmission(
+      createMemoryRuntimeStateNamespace(),
+      testGuestPolicy,
+      { now: (): number => now },
+    );
+    const owner = visitor();
+    const chat = conversation(owner);
+    await admission.reserve(owner, chat, "one", "hello");
+    now += 100_000;
+    expect(await admission.reserve(owner, chat, "two", "hello")).toEqual({
+      kind: "denied",
+      reason: "visitor-busy",
+    });
+  });
+
+  it("says when the first running answer must have ended, once every place is taken", async () => {
+    let now = start;
+    const policy = {
+      ...testGuestPolicy,
+      limits: { ...testGuestPolicy.limits, globalConcurrency: 2 },
+    };
+    const admission = new GuestAdmission(
+      createMemoryRuntimeStateNamespace(),
+      policy,
+      { now: (): number => now },
+    );
+    const ask = async (): Promise<unknown> => {
+      const owner = visitor(now);
+      return admission.reserve(
+        owner,
+        conversation(owner, now),
+        randomUUID(),
+        "hello",
+      );
+    };
+    await ask();
+    now += 20_000;
+    await ask();
+    now += 10_000;
+    expect(await ask()).toEqual({
+      kind: "denied",
+      reason: "deployment-busy",
+      retryAfterSeconds: 60,
+    });
+  });
+
+  it("says when a visitor's rolling minute and day reopen", async () => {
+    let now = start;
+    const policy = {
+      ...testGuestPolicy,
+      limits: {
+        ...testGuestPolicy.limits,
+        requestsPerMinute: 2,
+        requestsPerDay: 3,
+      },
+    };
+    const admission = new GuestAdmission(
+      createMemoryRuntimeStateNamespace(),
+      policy,
+      { now: (): number => now },
+    );
+    const owner = visitor();
+    const chat = conversation(owner);
+    const answer = async (id: string): Promise<void> => {
+      const result = await admission.reserve(owner, chat, id, "hello");
+      if (result.kind !== "reserved") throw new Error("Expected lease");
+      await admission.settle(result.lease, "completed");
+    };
+    await answer("one");
+    now += 10_000;
+    await answer("two");
+    now += 5_000;
+    // Two in the last minute: the first leaves it 45 seconds from now.
+    expect(await admission.reserve(owner, chat, "three", "hello")).toEqual({
+      kind: "denied",
+      reason: "visitor-rate-limit",
+      retryAfterSeconds: 45,
+    });
+    now += 45_000;
+    await answer("three");
+    now += 60_000;
+    // Three in the last day: the first leaves it a day after it was asked.
+    expect(await admission.reserve(owner, chat, "four", "hello")).toEqual({
+      kind: "denied",
+      reason: "visitor-rate-limit",
+      retryAfterSeconds: 86_400 - 120,
+    });
+  });
+
+  it("says when the deployment's rolling minute reopens", async () => {
+    let now = start;
+    const policy = {
+      ...testGuestPolicy,
+      limits: { ...testGuestPolicy.limits, globalRequestsPerMinute: 1 },
+    };
+    const admission = new GuestAdmission(
+      createMemoryRuntimeStateNamespace(),
+      policy,
+      { now: (): number => now },
+    );
+    const owner = visitor();
+    const first = await admission.reserve(
+      owner,
+      conversation(owner),
+      "one",
+      "hello",
+    );
+    if (first.kind !== "reserved") throw new Error("Expected lease");
+    await admission.settle(first.lease, "completed");
+    now += 59_001;
+    const fresh = visitor();
+    expect(
+      await admission.reserve(fresh, conversation(fresh), "two", "hello"),
+    ).toEqual({
+      kind: "denied",
+      reason: "deployment-rate-limit",
+      retryAfterSeconds: 1,
+    });
+  });
+
+  it("gives no time for a conversation that has reached its length", async () => {
+    const policy = {
+      ...testGuestPolicy,
+      limits: { ...testGuestPolicy.limits, userTurns: 1 },
+    };
+    let now = start;
+    const admission = new GuestAdmission(
+      createMemoryRuntimeStateNamespace(),
+      policy,
+      { now: (): number => now },
+    );
+    const owner = visitor();
+    const chat = conversation(owner);
+    const first = await admission.reserve(owner, chat, "one", "hello");
+    if (first.kind !== "reserved") throw new Error("Expected lease");
+    await admission.settle(first.lease, "completed");
+    now += 60_000;
+    expect(await admission.reserve(owner, chat, "two", "hello")).toEqual({
+      kind: "denied",
+      reason: "conversation-limit",
     });
   });
 });

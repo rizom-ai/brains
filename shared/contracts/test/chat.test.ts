@@ -429,6 +429,59 @@ describe("public headless Chat contract", () => {
     });
   });
 
+  it("carries why a guest question was turned away, and when that ends", async () => {
+    const client = createChatClient({
+      fetch: async (): Promise<Response> =>
+        Response.json(
+          { error: "visitor-busy", retryAfterSeconds: 42 },
+          { status: 429 },
+        ),
+    });
+    const error = await client
+      .streamMessages({ messages: [{ role: "user", content: "Hello" }] })
+      .catch((failure: unknown): unknown => failure);
+    if (!(error instanceof ChatApiError))
+      throw new Error("Expected HTTP error");
+    expect(error.status).toBe(429);
+    expect(error.guestRefusal).toEqual({
+      error: "visitor-busy",
+      retryAfterSeconds: 42,
+    });
+  });
+
+  it("carries a refusal of a question the brain could not take at all", async () => {
+    const client = createChatClient({
+      fetch: async (): Promise<Response> =>
+        Response.json({ error: "unavailable" }, { status: 503 }),
+    });
+    const error = await client
+      .streamMessages({ messages: [{ role: "user", content: "Hello" }] })
+      .catch((failure: unknown): unknown => failure);
+    if (!(error instanceof ChatApiError))
+      throw new Error("Expected HTTP error");
+    expect(error.status).toBe(503);
+    expect(error.guestRefusal).toEqual({ error: "unavailable" });
+  });
+
+  it.each([
+    "private diagnostic",
+    JSON.stringify({ error: "private diagnostic" }),
+    JSON.stringify({ error: "visitor-busy", retryAfterSeconds: -1 }),
+    JSON.stringify({ error: "visitor-busy", detail: "private diagnostic" }),
+  ])("does not expose unvalidated refusal bodies: %s", async (body) => {
+    const client = createChatClient({
+      fetch: async (): Promise<Response> => new Response(body, { status: 429 }),
+    });
+    const error = await client
+      .streamMessages({ messages: [{ role: "user", content: "Hello" }] })
+      .catch((failure: unknown): unknown => failure);
+    if (!(error instanceof ChatApiError))
+      throw new Error("Expected HTTP error");
+    expect(error.status).toBe(429);
+    expect(error.guestRefusal).toBeUndefined();
+    expect(String(error)).not.toContain("private diagnostic");
+  });
+
   it.each([
     "private diagnostic",
     JSON.stringify({ state: "invalid", conversationId: "private diagnostic" }),

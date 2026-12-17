@@ -1,5 +1,44 @@
 # @brains/directory-sync
 
+## 0.2.0-alpha.1073
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1073
+  - @brains/content-formatters@0.2.0-alpha.1073
+  - @brains/contracts@0.2.0-alpha.1073
+  - @brains/document@0.2.0-alpha.1073
+  - @brains/entity-placement@0.2.0-alpha.1073
+  - @brains/image@0.2.0-alpha.1073
+  - @brains/utils@0.2.0-alpha.1073
+
+## 0.2.0-alpha.1072
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1072
+  - @brains/content-formatters@0.2.0-alpha.1072
+  - @brains/contracts@0.2.0-alpha.1072
+  - @brains/document@0.2.0-alpha.1072
+  - @brains/entity-placement@0.2.0-alpha.1072
+  - @brains/image@0.2.0-alpha.1072
+  - @brains/utils@0.2.0-alpha.1072
+
+## 0.2.0-alpha.1071
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1071
+  - @brains/content-formatters@0.2.0-alpha.1071
+  - @brains/contracts@0.2.0-alpha.1071
+  - @brains/document@0.2.0-alpha.1071
+  - @brains/entity-placement@0.2.0-alpha.1071
+  - @brains/image@0.2.0-alpha.1071
+  - @brains/utils@0.2.0-alpha.1071
+
 ## 0.2.0-alpha.1070
 
 ### Patch Changes
