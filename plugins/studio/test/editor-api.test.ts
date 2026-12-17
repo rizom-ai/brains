@@ -1077,6 +1077,14 @@ describe("studio editor api", () => {
     const cookie = await createSessionCookie(shell);
     await seedPost(shell, { id: "hello-world", body: "The original body." });
     const calls: unknown[] = [];
+    const sources = [
+      {
+        id: "@docs.example/post/guide",
+        source: "entity",
+        address: "@docs.example/post/guide",
+        url: "https://docs.example/articles/guide",
+      },
+    ];
     shell.getMessageBus().subscribe(a2aCallContract.name, async (message) => {
       calls.push(message.payload);
       return {
@@ -1084,7 +1092,7 @@ describe("studio editor api", () => {
         data: {
           state: "completed",
           response: "The claim is accurate.",
-          sources: [],
+          sources,
         },
       };
     });
@@ -1111,7 +1119,9 @@ describe("studio editor api", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       agentId: "docs.example",
+      state: "completed",
       response: "The claim is accurate.",
+      sources,
     });
     expect(calls).toEqual([
       expect.objectContaining({
@@ -1336,6 +1346,30 @@ describe("studio editor api", () => {
       collection: false,
       hierarchy: { kind: "folder", nested: true },
     });
+  });
+
+  it("includes installed media without editable frontmatter, but not absent media", async () => {
+    const shell = createEditorTestShell();
+    shell.getEntityRegistry().registerEntityType(
+      "image",
+      baseEntitySchema,
+      new TestAdapter({
+        entityType: "image",
+        frontmatterSchema: z.object({}),
+      }),
+    );
+    const cookie = await createSessionCookie(shell);
+    const plugin = await registerPlugin(shell);
+    const response = await findRoute(plugin, "/studio/api/types").handler(
+      apiRequest("/studio/api/types", { cookie }),
+    );
+    const payload = typeListPayloadSchema
+      .extend({ mediaCounts: z.record(z.string(), z.number()) })
+      .parse(await response.json());
+    expect(payload.mediaCounts).toEqual({ images: 0 });
+    expect(payload.types.some((type) => type.entityType === "image")).toBe(
+      false,
+    );
   });
 
   it("honours entityDisplay overrides in type labels", async () => {

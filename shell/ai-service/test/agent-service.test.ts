@@ -6,6 +6,7 @@ import { setImmediate as nextTurn } from "node:timers/promises";
 import { AgentService } from "../src/agent-service";
 import { AIProviderDeclinedError } from "../src/errors";
 import type { AgentResponse } from "../src";
+import type { ChatContext } from "../src/agent-types";
 import { createSilentLogger, waitUntil } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 import { MCPService, type IMCPService, type Tool } from "@brains/mcp-service";
@@ -525,7 +526,16 @@ describe("AgentService", () => {
       );
 
       expect(response.text).toContain("knowledge base ready");
+      expect(response.error).toBeUndefined();
       expect(response.usage.totalTokens).toBe(0);
+      const peer = await service.chat("Check this claim", "peer-conversation", {
+        interfaceType: "a2a",
+      });
+      expect(peer).toMatchObject({
+        text: response.text,
+        error: response.text,
+        usage: { totalTokens: 0 },
+      });
       expect(mockGenerate).not.toHaveBeenCalled();
     });
 
@@ -2302,6 +2312,26 @@ describe("AgentService", () => {
       });
     });
 
+    it("keeps agent diagnostics out of both fields of a failed peer turn", async () => {
+      mockGenerate.mockImplementation(async () => {
+        throw new Error("private runtime details");
+      });
+      const service = AgentService.createFresh(
+        mockMCPService,
+        mockConversationService,
+        mockCharacterService,
+        mockProfileService,
+        logger,
+        { agentFactory: mockAgentFactory },
+      );
+      const response = await service.chat("hello", "peer-failure", {
+        interfaceType: "a2a",
+      });
+      expect(response.text).toContain("could not answer");
+      expect(response.error).toBe(response.text);
+      expect(JSON.stringify(response)).not.toContain("private runtime details");
+    });
+
     it("tells the user plainly when the AI provider declined the turn", async () => {
       mockGenerate.mockImplementation(async () => {
         throw new AIProviderDeclinedError(new Error("flagged"));
@@ -2454,6 +2484,122 @@ describe("AgentService", () => {
         usage: { inputTokens: 50, outputTokens: 100, totalTokens: 150 },
       };
     };
+
+    it("requires a separate Studio decision by the requester per peer message, even if the model repeats ids", async () => {
+      const toolName = "agent_call";
+      const messages = ["First?", "Second?"];
+      const agent = "partner.example";
+      const handler = mock(async (_input: unknown) => ({
+        success: true as const,
+        data: {
+          state: "completed",
+          response: "Saturday.",
+          sources: [
+            {
+              id: "post:rota",
+              title: "Rota",
+              source: "post",
+              url: "https://partner.example/rota",
+            },
+          ],
+        },
+        completionDetail: "Saturday.",
+      }));
+      const tool: Tool = {
+        name: toolName,
+        description: "Ask",
+        inputSchema: { agent: z.string(), message: z.string() },
+        visibility: "trusted",
+        handler,
+      };
+      mockMCPService.listAgentToolsForPermissionLevel = mock(() => [
+        { pluginId: "test", tool },
+      ]);
+      const calls = messages.map((message, i) => ({
+        toolName,
+        toolCallId: `call-${i}`,
+        input: { agent, message },
+      }));
+      mockAgentGenerateResult = {
+        text: "Sent!",
+        steps: [
+          {
+            toolCalls: calls,
+            toolResults: calls.map(({ toolName, toolCallId, input }) => ({
+              toolName,
+              toolCallId,
+              output: {
+                needsConfirmation: true,
+                toolName,
+                summary: `Send this message to ${agent}?`,
+                preview: input.message,
+                completionSummary: `Reply from ${agent}`,
+                args: {
+                  ...input,
+                  confirmed: true,
+                  confirmationToken: "private",
+                },
+              },
+            })),
+          },
+        ],
+        usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+      };
+      const service = AgentService.createFresh(
+        mockMCPService,
+        mockConversationService,
+        mockCharacterService,
+        mockProfileService,
+        logger,
+        { agentFactory: mockAgentFactory },
+      );
+      const user = (
+        userId: string,
+        interfaceType = "web-chat",
+      ): ChatContext => ({
+        interfaceType,
+        userPermissionLevel: "admin" as const,
+        actor: {
+          identity: { kind: "user" as const, userId, canonicalId: userId },
+          interfaceType,
+          role: "user" as const,
+        },
+      });
+      const owner = user("alice");
+      const room = "test-conversation";
+      const first = await service.chat("Ask twice", room, owner);
+      expect(first.text).toContain("Nothing sent");
+      expect(first.pendingConfirmations).toHaveLength(2);
+      expect(JSON.stringify(first.cards)).not.toContain("private");
+      const [one, two] = first.pendingConfirmations ?? [];
+      if (!one || !two) throw new Error("Missing reviews");
+      const decide = (
+        id: string,
+        yes = true,
+        caller = owner,
+      ): Promise<AgentResponse> =>
+        service.confirmPendingAction(room, yes, id, caller);
+      await decide(one.id, false);
+      await service.chat("yes", room, owner);
+      await decide(two.id, true, user("bob"));
+      await decide(two.id, true, user("alice", "cli"));
+      expect(handler).not.toHaveBeenCalled();
+      const [sent] = await Promise.all([decide(two.id), decide(two.id)]);
+      expect(sent.text).toBe("Reply from partner.example\n\nSaturday.");
+      expect(sent.cards).toContainEqual(
+        expect.objectContaining({
+          kind: "sources",
+          sources: [expect.objectContaining({ title: "Rota" })],
+        }),
+      );
+      expect(handler).toHaveBeenCalledTimes(1);
+      expect(handler.mock.calls[0]?.[0]).toEqual(two.args);
+      expect(mockGenerate).toHaveBeenCalledTimes(1);
+      const fresh = await service.chat("Ask again", room, owner);
+      expect(fresh.pendingConfirmations?.[1]?.id).not.toBe(two.id);
+      await decide(two.id);
+      expect(handler).toHaveBeenCalledTimes(1);
+    });
 
     it("implicitly declines an authorized pending confirmation before processing a topic change", async () => {
       setupConfirmationResponse("Please confirm deleting the note.");

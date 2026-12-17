@@ -60,13 +60,13 @@ describe("brains-ops parseArgs", () => {
       "alice",
       "--apply",
       "--confirm",
-      "sunset:alice,bob",
+      "sunset:pilot:alice=41,bob=42",
     ]);
     expect(result.command).toBe("user:offboard");
     expect(result.args).toEqual(["/tmp/rover-pilot", "bob", "alice"]);
     expect(result.flags).toMatchObject({
       apply: true,
-      confirm: "sunset:alice,bob",
+      confirm: "sunset:pilot:alice=41,bob=42",
     });
   });
 

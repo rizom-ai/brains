@@ -7,12 +7,13 @@ import type {
   StudioChatDraftStore,
   StudioChatNavigationState,
 } from "./studio-chat-drafts";
-import { createChatClient } from "@brains/contracts/chat";
+import { createChatClient, isPeerMessageTool } from "@brains/contracts/chat";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useEffect,
   useMemo,
   useRef,
+  useState,
   type FormEvent,
   type ReactElement,
 } from "react";
@@ -28,6 +29,7 @@ import {
 import { workspaceRailBadges } from "./studio-app-model";
 import { ChatEmptyState, ChatTurn, ApprovalCard } from "./studio-chat-thread";
 import { chatStarters } from "./chat-mentions";
+import { searchSavedEntries } from "./palette-events";
 import { StudioLinkNavigationProvider } from "./studio-markdown";
 import { Composer } from "./studio-chat-composer";
 import { StudioChatInterruption } from "./studio-chat-interruption";
@@ -45,6 +47,7 @@ import { useChatThread } from "./use-chat-thread";
 import { useChatViewport } from "./use-chat-viewport";
 import { useChatNavigationState } from "./use-chat-navigation-state";
 import { TypeSwitcher } from "./studio-type-navigation";
+import type { LibraryNavigation } from "./grouping-url-query";
 import { SessionRail } from "./studio-chat-rail";
 
 /** Studio's address for an entry, under its base path. */
@@ -58,7 +61,9 @@ function entryHref(
 }
 
 export interface StudioChatWorkspaceProps {
+  libraryNavigation?: LibraryNavigation;
   apiPath?: string | undefined;
+  canSearchEntries?: boolean;
   draftStore?: StudioChatDraftStore | undefined;
   onNavigationStateChange?:
     ((state: StudioChatNavigationState) => void) | undefined;
@@ -106,6 +111,7 @@ export function StudioChatWorkspace(
     reset: resetUploads,
   } = useChatUploads({ chatClient, draftKey, currentDraftKey, setUploads });
   const navigationCollapsed = useStudioNavigationCollapsed();
+  const [toggleHost, setToggleHost] = useState<HTMLSpanElement | null>(null);
   const chatSessions = useChatSessions({
     chatClient,
     queryClient,
@@ -233,6 +239,36 @@ export function StudioChatWorkspace(
     pendingMessages,
     stream,
   });
+  // A missing citation is not proof that no search was made. Offer a
+  // separate lookup of the person's own words, never the model's reply.
+  const resolvedApprovals = new Set(
+    visibleMessages.flatMap((message) =>
+      (message.cards ?? []).flatMap((card) =>
+        card.kind === "tool-approval" &&
+        isPeerMessageTool(card.toolName) &&
+        card.state.startsWith("output-")
+          ? [card.id]
+          : [],
+      ),
+    ),
+  );
+  const reply = visibleMessages.at(-1);
+  const previous = visibleMessages.at(-2);
+  const lookup =
+    props.canSearchEntries &&
+    !sending &&
+    !historyFailed &&
+    !interrupted &&
+    !error &&
+    reply?.role === "assistant" &&
+    reply.content.trim() &&
+    !reply.cards?.length &&
+    !reply.askedBefore &&
+    !reply.attachments?.length &&
+    previous?.role === "user" &&
+    !previous.attachments?.length
+      ? previous.content.trim()
+      : "";
   const {
     ref: threadScrollRef,
     onScroll: onThreadScroll,
@@ -240,7 +276,7 @@ export function StudioChatWorkspace(
     jumpToLatest,
   } = useFollowTail({
     resetKey: props.sessionId,
-    contentKey: `${visibleMessages.length}:${stream?.text.length ?? -1}`,
+    contentKey: `${visibleMessages.length}:${stream?.text.length ?? -1}:${lookup.length}`,
   });
 
   useEffect(() => {
@@ -289,6 +325,8 @@ export function StudioChatWorkspace(
         <StudioChrome
           contextLabel="Chat"
           navigation={{
+            toggleRef: setToggleHost,
+            ...props.libraryNavigation,
             types: props.types,
             workspaces: props.workspaces,
             activeEntityType: null,
@@ -309,6 +347,8 @@ export function StudioChatWorkspace(
           <aside className={navClass("rail studio-chat-studio-rail", nav.rail)}>
             <TypeSwitcher
               renderMode="desktop"
+              toggleHost={toggleHost}
+              {...props.libraryNavigation}
               types={props.types}
               active={null}
               onSelect={props.selectEntityType}
@@ -413,6 +453,7 @@ export function StudioChatWorkspace(
                     ) : null}
                     {visibleMessages.map((message) => (
                       <ChatTurn
+                        resolvedApprovals={resolvedApprovals}
                         key={message.id}
                         message={message}
                         client={chatClient}
@@ -423,6 +464,21 @@ export function StudioChatWorkspace(
                         onApproval={respondToApproval}
                       />
                     ))}
+                    {lookup.length >= 2 && lookup.length <= 12_000 && (
+                      <div className={chatClass("", chatLayout.actions)}>
+                        <span className={chatClass("", chatLayout.kicker)}>
+                          No sources cited
+                        </span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => searchSavedEntries(lookup)}
+                        >
+                          Search saved entries
+                        </Button>
+                      </div>
+                    )}
                     {stream?.approvals.map((approval) => (
                       <ApprovalCard
                         key={approval.approvalId}

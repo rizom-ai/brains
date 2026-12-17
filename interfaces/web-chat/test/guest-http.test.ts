@@ -108,6 +108,8 @@ async function setup(
     managed?: boolean;
     peerAddress?: string | null;
     usageRecord?: GuestUsageBounds;
+    /** Admission limits that differ from the test policy's. */
+    limits?: Partial<typeof testGuestPolicy.limits>;
     /** Whether the brain has the note type a question can be saved as. */
     notes?: boolean;
     /** The brain's public topic titles, as its topics plugin answers. */
@@ -308,6 +310,7 @@ async function setup(
                 : {
                     ...testGuestPolicy,
                     origin: deploymentOrigin,
+                    limits: { ...testGuestPolicy.limits, ...options.limits },
                     usageRecord:
                       options.usageRecord ?? testGuestPolicy.usageRecord,
                   },
@@ -1599,6 +1602,61 @@ describe("guest usage record over HTTP", () => {
     expect(JSON.stringify(await state.denials())).not.toContain("Another turn");
   });
 
+  it("tells a refused visitor when the refusal ends, in the header and the body", async () => {
+    const state = await setup();
+    const browser = state.browser();
+    await browser.client.openGuestSession();
+    // An answer still running holds the visitor's place until its deadline.
+    const running = deferred<string>();
+    state.reply = (): Promise<string> => running.promise;
+    const first = await post(browser, message());
+    state.now += 30_000;
+    const refused = await post(browser, message("Another turn"));
+    const wait = testGuestPolicy.limits.requestTimeoutSeconds - 30;
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get("Retry-After")).toBe(String(wait));
+    expect(await refused.json()).toEqual({
+      error: "visitor-busy",
+      retryAfterSeconds: wait,
+    });
+    running.resolve("Answer");
+    await events(first);
+  });
+
+  it("waits out both a visitor's minute limit and the site's longer daily limit", async () => {
+    const state = await setup({
+      limits: {
+        requestsPerMinute: 1,
+        globalRequestsPerMinute: 1,
+        globalRequestsPerDay: 1,
+      },
+    });
+    const browser = state.browser();
+    await browser.client.openGuestSession();
+    await events(await browser.client.streamMessages(message()));
+    state.now += 1500;
+    const refused = await post(browser, message("Another question"));
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get("Retry-After")).toBe("86399");
+    expect(await refused.json()).toEqual({
+      error: "visitor-rate-limit",
+      retryAfterSeconds: 86399,
+    });
+  });
+
+  it("names no time for a refusal that does not end by itself", async () => {
+    const state = await setup({ limits: { userTurns: 1 } });
+    const browser = state.browser();
+    await browser.client.openGuestSession();
+    const first = await browser.client.streamMessages(message());
+    const id = conversationId(first);
+    await events(first);
+    const refused = await post(browser, message("A follow-up", id));
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get("Retry-After")).toBeNull();
+    expect(await refused.json()).toEqual({ error: "conversation-limit" });
+  });
+
   it("records a refused request's category without its body or a visitor", async () => {
     const state = await setup();
     const browser = state.browser();
@@ -1703,6 +1761,58 @@ describe("guest usage record over HTTP", () => {
     expect(await refused.json()).toEqual({ error: "unavailable" });
     expect(state.calls).toHaveLength(1);
     expect(await state.records()).toHaveLength(1);
+  });
+
+  it("reports asking unavailable while the record is full, and issues no new visitor a credential", async () => {
+    const state = await setup({
+      usageRecord: { ...testGuestPolicy.usageRecord, maxRecords: 1 },
+    });
+    const browser = state.browser();
+    expect((await browser.client.openGuestSession()).canSend).toBe(true);
+    await events(await browser.client.streamMessages(message()));
+    // The box asks here before offering itself: it is told it cannot send.
+    expect((await browser.client.openGuestSession()).canSend).toBe(false);
+    const newcomer = state.browser();
+    const refused = await newcomer.fetch(`${base}/session`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    expect(refused.status).toBe(503);
+    expect(newcomer.cookie()).toBe("");
+    expect(state.calls).toHaveLength(1);
+  });
+
+  it("tells a visitor refused by a full record that asking is unavailable, not that the connection was lost", async () => {
+    const state = await setup({
+      usageRecord: { ...testGuestPolicy.usageRecord, maxRecords: 1 },
+    });
+    const browser = state.browser();
+    await browser.client.openGuestSession();
+    await events(await browser.client.streamMessages(message()));
+    const error = await browser.client
+      .streamMessages(message("Another question"))
+      .catch((failure: unknown): unknown => failure);
+    if (!(error instanceof ChatApiError)) throw new Error("Expected a refusal");
+    expect(error.status).toBe(503);
+    expect(error.guestRefusal).toEqual({ error: "unavailable" });
+  });
+
+  it("tells a visitor asking is unavailable once the brain stops answering guests mid-session", async () => {
+    const state = await setup();
+    const browser = state.browser();
+    await browser.client.openGuestSession();
+    state.ready = false;
+    const error = await browser.client
+      .streamMessages(message())
+      .catch((failure: unknown): unknown => failure);
+    if (!(error instanceof ChatApiError)) throw new Error("Expected a refusal");
+    expect(error.status).toBe(503);
+    expect(error.guestRefusal).toEqual({ error: "unavailable" });
+    expect(state.calls).toHaveLength(0);
+    expect((await state.denials()).map((denial) => denial.reason)).toEqual([
+      "closed",
+    ]);
   });
 
   it("adds no record for a retried submission", async () => {

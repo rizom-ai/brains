@@ -1,3 +1,5 @@
+import type { A2APeerAnswer } from "@brains/contracts";
+import type { ChatHistoryMessage } from "@brains/contracts/chat";
 import type { ProposalField } from "./chat-proposals";
 
 /** A passage selected in the body when the question was asked. */
@@ -89,12 +91,42 @@ export function askFields(
   ];
 }
 
-/** What a connected brain is sent: the selection, or the post itself. */
+/** Never offer a rewrite of a prefix as a replacement for the whole passage. */
 export function peerPassage(
   body: string,
   selection: AskSelection | null,
-): string {
-  return (selection?.text ?? body).slice(0, MAX_PEER_PASSAGE);
+): string | null {
+  const passage = selection?.text ?? body;
+  return passage.length <= MAX_PEER_PASSAGE ? passage : null;
+}
+
+/** Task status is authoritative. A failure may have text, even Markdown. */
+export function peerAnswerError(answer: A2APeerAnswer): string | null {
+  const text = answer.response.trim();
+  if (answer.state === "completed" && text) return null;
+  return text || "No completed answer was received.";
+}
+
+/** A peer's sources belong to this answer, never to the proposed replacement.
+ * Even an unaddressed citation must not open a same-named local entry. */
+export function peerAnswerCards(
+  answer: A2APeerAnswer,
+  agent: string,
+): NonNullable<ChatHistoryMessage["cards"]> {
+  if (!answer.sources.length) return [];
+  const sources = answer.sources.map((source) => {
+    const url =
+      source.url && URL.canParse(source.url) ? new URL(source.url) : null;
+    return {
+      ...source,
+      ...(!source.address && !source.brain && { brain: { name: agent } }),
+      url:
+        url?.protocol === "https:" && !url.username && !url.password
+          ? url.href
+          : undefined,
+    };
+  });
+  return [{ kind: "sources", id: "sources:peer", sources }];
 }
 
 /** The composer's prompt: who is asked, and about what. */

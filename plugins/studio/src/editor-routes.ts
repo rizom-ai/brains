@@ -98,6 +98,7 @@ import {
 } from "./editor-access";
 import type {
   StudioEntityTypeInfo,
+  StudioMediaCounts,
   StudioRequestAccess,
   StudioRequestAccessResolution,
   EditorRouteOptions,
@@ -444,19 +445,52 @@ export function createEditorRoutes(
           hasChat: resolveStudioChatApiPath(context) !== undefined,
           entityDisplay,
         });
+        // Commands and pages remain available even while the index warms.
         const entries = await paletteEntries({
           context,
           routePath,
           query,
           visibilityScope: access.visibilityScope,
           entityDisplay,
-        });
+        }).catch(() => []);
         const actions = await workspaceRegistry.listPaletteActions(
           toStudioWorkspaceActor(access),
         );
         return jsonResponse(
           paletteGroups({ query, destinations, entries, actions, routePath }),
         );
+      },
+    },
+    {
+      // Keep the person's question out of URLs. No commands, chat turn or peer call.
+      path: apiPath("related-entries"),
+      method: "POST",
+      public: true,
+      handler: async (request): Promise<Response> => {
+        const access = await requireTrustedAccess(request);
+        if (access instanceof Response) return access;
+        const input = z
+          .strictObject({ query: z.string().trim().min(2).max(12_000) })
+          .safeParse(await request.json().catch(() => null));
+        if (!input.success)
+          return jsonResponse({ error: "Invalid search query" }, 400);
+        const query = input.data.query;
+        try {
+          const entries = await paletteEntries({
+            context: getContext(),
+            routePath,
+            query,
+            related: true,
+            visibilityScope: access.visibilityScope,
+            entityDisplay: getEntityDisplay(),
+          });
+          return jsonResponse(
+            paletteGroups({ query, entries, destinations: [] }),
+          );
+        } catch {
+          // The caller can retry a failed search; a successful empty one is different.
+          return jsonResponse({ error: "Entry search is unavailable" }, 503);
+        }
       },
     },
     {
@@ -978,6 +1012,7 @@ async function handleListTypes(
   getDefinitions: EditorRouteOptions["getGroupingDefinitions"],
 ): Promise<Response> {
   const types: StudioEntityTypeInfo[] = [];
+  const mediaCounts: StudioMediaCounts = {};
   if (access.permissionLevel !== "public") {
     await context.entities.ensureGroupingsCurrent();
     const counts = new Map(
@@ -997,8 +1032,10 @@ async function handleListTypes(
     for (const entityType of registered) {
       // Language versions are reached from the entry they translate.
       if (entityType === TRANSLATION_TYPE) continue;
+      // Stored files have dedicated pages even without editable frontmatter.
+      const media = entityType === "image" || entityType === "document";
       const schema = context.entities.getEffectiveFrontmatterSchema(entityType);
-      if (!schema) continue;
+      if (!schema && !media) continue;
       const count = counts.get(entityType) ?? 0;
       const capabilities = deriveTypeCapabilities(
         context,
@@ -1007,6 +1044,9 @@ async function handleListTypes(
         access,
       );
       if (!capabilities) continue;
+      if (entityType === "image") mediaCounts.images = count;
+      if (entityType === "document") mediaCounts.documents = count;
+      if (!schema) continue;
       const { containedIn, publish } =
         context.entityService.getEntityTypeConfig(entityType);
       const labels = entityTypeLabels(entityType, entityDisplay?.[entityType]);
@@ -1075,7 +1115,7 @@ async function handleListTypes(
         .filter((type) => isGroupingContributorType(context, type)),
     ),
   );
-  return jsonResponse({ types, workspaces, groupings });
+  return jsonResponse({ types, workspaces, groupings, mediaCounts });
 }
 
 async function handleGetWorkspace(

@@ -19,6 +19,7 @@ import {
   groupingQuery,
   groupingSearch,
   groupingReturnTarget,
+  type LibraryNavigation,
 } from "./grouping-url-query";
 import {
   loadStudioWorkspace,
@@ -614,6 +615,27 @@ export function App(): ReactElement {
       onCommand={runPaletteCommand}
     />
   );
+  const libraryNavigation: LibraryNavigation = {
+    groupings: {
+      items: groupings,
+      active: activeGrouping?.key ?? groupReturn?.grouping ?? null,
+      onSelect: (key) =>
+        router.history.push(studioGroupingPath(studioBasePath, key)),
+    },
+    media: {
+      counts: navigationQuery.data?.mediaCounts ?? {},
+      active:
+        routeTarget.kind === "images" || routeTarget.kind === "documents"
+          ? routeTarget.kind
+          : null,
+      onSelect: (page) =>
+        router.history.push(
+          page === "images"
+            ? studioImagesPath(studioBasePath)
+            : studioDocumentsPath(studioBasePath),
+        ),
+    },
+  };
   const connections =
     activeWorkspace?.rendererName === STUDIO_CONNECTIONS_RENDERER;
   const capabilities =
@@ -633,6 +655,7 @@ export function App(): ReactElement {
       <>
         {palette}
         <StudioPrivateWorkspaceView
+          libraryNavigation={libraryNavigation}
           label={activeAccount ? "Your account" : activeWorkspace.label}
           types={types}
           workspaces={workspaces}
@@ -677,7 +700,9 @@ export function App(): ReactElement {
         {palette}
         <Suspense fallback={<StudioAppStatus message="Opening Chat…" />}>
           <LazyStudioChatWorkspace
+            libraryNavigation={libraryNavigation}
             apiPath={activeWorkspace.chatApiPath}
+            canSearchEntries={principalRole() !== "public"}
             draftStore={chatDraftStore}
             onNavigationStateChange={setChatNavigation}
             studioBasePath={studioBasePath}
@@ -759,29 +784,7 @@ export function App(): ReactElement {
     <NoteDraftContext.Provider value={notes}>
       {palette}
       <StudioAppView
-        groupings={{
-          items: groupings,
-          active: activeGrouping?.key ?? groupReturn?.grouping ?? null,
-          onSelect: (key) =>
-            router.history.push(studioGroupingPath(studioBasePath, key)),
-        }}
-        media={{
-          counts: {
-            images: types.find((type) => type.entityType === "image")?.count,
-            documents: types.find((type) => type.entityType === "document")
-              ?.count,
-          },
-          active:
-            routeTarget.kind === "images" || routeTarget.kind === "documents"
-              ? routeTarget.kind
-              : null,
-          onSelect: (page) =>
-            router.history.push(
-              page === "images"
-                ? studioImagesPath(studioBasePath)
-                : studioDocumentsPath(studioBasePath),
-            ),
-        }}
+        {...libraryNavigation}
         mediaView={
           routeTarget.kind === "images" ? (
             <StudioImagesView onOpen={openEntry} />

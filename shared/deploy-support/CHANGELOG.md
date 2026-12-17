@@ -1,5 +1,34 @@
 # @brains/deploy-support
 
+## 0.2.0-alpha.1071
+
+### Patch Changes
+
+- [#1570](https://github.com/rizom-ai/brains/pull/1570) [`383c139`](https://github.com/rizom-ai/brains/commit/383c13992f9f4207a440d0834b2174ab3cd44af1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Require a reviewed revocation on current main, drained workflows and explicit project and server IDs before retiring pilot users. Verify deletion by ID and retain the revoked record across retries. Replace handles-only confirmations with the exact confirmation printed by preview.
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1071
+
+## 0.2.0-alpha.1070
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1070
+
+## 0.2.0-alpha.1069
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1069
+
+## 0.2.0-alpha.1068
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1068
+
 ## 0.2.0-alpha.1067
 
 ### Patch Changes

@@ -1,5 +1,9 @@
 import type { EntityTypeInfo, StudioWorkspaceInfo } from "./api";
-import type { GroupingNavigation } from "./grouping-url-query";
+import {
+  STUDIO_MEDIA_PAGES,
+  type GroupingNavigation,
+  type MediaNavigation,
+} from "./grouping-url-query";
 import {
   studioArea,
   studioTypeGroup,
@@ -46,8 +50,7 @@ export interface NavigationModelInput {
   groupings?: GroupingNavigation | undefined;
   active: string | null;
   activeWorkspace?: string | null | undefined;
-  /** Types this person opened, most recent first, as this browser recalls. */
-  recentTypes?: readonly string[] | undefined;
+  media?: MediaNavigation | undefined;
 }
 
 /** Everything Studio's navigation shows, as both the sidebar and the phone sheet read it. */
@@ -63,10 +66,9 @@ export interface NavigationModel {
   homeWorkspaces: StudioWorkspaceInfo[];
   /** Additional conversation destinations contributed by plugins. */
   chatWorkspaces: StudioWorkspaceInfo[];
-  /** The content types in use, collections among them, most recently opened first. */
+  /** All admitted content types, including empty ones. */
   libraryTypes: EntityTypeInfo[];
-  /** Library types with no entries yet, still available under their shelf. */
-  emptyLibraryTypes: EntityTypeInfo[];
+  mediaPages: typeof STUDIO_MEDIA_PAGES;
   libraryWorkspaces: StudioWorkspaceInfo[];
   publishWorkspaces: StudioWorkspaceInfo[];
   /** The brain's own machinery, and pages plugins place in Brain. */
@@ -138,21 +140,54 @@ function brainTypeGroup(id: string): BrainGroup {
     : "Operations";
 }
 
-/** One destination per type. Keep the most recently used entries at hand and
- * put the rest behind a disclosure, never behind a second navigation. */
+const CONTENT_ORDER = [
+  "note",
+  "refined-note",
+  "link",
+  "post",
+  "newsletter",
+  "social-post",
+  "deck",
+  "pamphlet",
+  "project",
+  "book",
+  "guide",
+  "doc",
+];
+const INSIGHT_ORDER = ["topic", "opportunity", "reference"];
+
+/** Place each type once, independently of activity or count. A topic can
+ * collect entries and a reference can publish, but both belong in Insights. */
 export function libraryShelves(model: NavigationModel): {
-  quick: EntityTypeInfo[];
+  content: EntityTypeInfo[];
+  insights: EntityTypeInfo[];
   collections: EntityTypeInfo[];
   more: EntityTypeInfo[];
 } {
-  const types = [...model.libraryTypes, ...model.emptyLibraryTypes];
-  const entries = model.libraryTypes.filter((info) => !info.collection);
-  const quick = entries.slice(0, model.libraryWorkspaces.length ? 2 : 3);
-  return {
-    quick,
-    collections: types.filter((info) => info.collection),
-    more: types.filter((info) => !info.collection && !quick.includes(info)),
+  const content: EntityTypeInfo[] = [];
+  const insights: EntityTypeInfo[] = [];
+  const collections: EntityTypeInfo[] = [];
+  const more: EntityTypeInfo[] = [];
+  for (const info of model.libraryTypes) {
+    if (INSIGHT_ORDER.includes(info.entityType)) insights.push(info);
+    else if (info.collection) collections.push(info);
+    else if (
+      CONTENT_ORDER.includes(info.entityType) ||
+      info.publishRequires !== undefined
+    )
+      content.push(info);
+    else more.push(info);
+  }
+  const rank = (info: EntityTypeInfo): number => {
+    const index = CONTENT_ORDER.indexOf(info.entityType);
+    return index < 0 ? CONTENT_ORDER.length : index;
   };
+  content.sort((a, b) => rank(a) - rank(b));
+  insights.sort(
+    (a, b) =>
+      INSIGHT_ORDER.indexOf(a.entityType) - INSIGHT_ORDER.indexOf(b.entityType),
+  );
+  return { content, insights, collections, more };
 }
 
 export function deriveNavigationModel(
@@ -181,25 +216,14 @@ export function deriveNavigationModel(
   const publishWorkspaces = inSection("publish");
   const brain = inSection("brain");
   const system = types.filter((info) => info.classification === "system");
-  // Library lists the types in use, most recently opened first; a type with
-  // no entries waits under More types or Collections unless it is open.
-  const recent = input.recentTypes ?? [];
-  const recency = (info: EntityTypeInfo): number => {
-    const at = recent.indexOf(info.entityType);
-    return at < 0 ? recent.length : at;
-  };
-  const inUse = (info: EntityTypeInfo): boolean =>
-    info.count > 0 || info.isSingleton || info.entityType === active;
-  // Rank once, before splitting into shelves for both navigation layouts.
-  const contentTypes = types.filter(
-    (info) => studioTypeGroup(info) === "Content",
+  const mediaPages = STUDIO_MEDIA_PAGES.filter(
+    (page) => input.media?.counts[page.key] !== undefined,
   );
-  const libraryTypes = contentTypes
-    .filter(inUse)
-    .map((info, index) => ({ info, index }))
-    .sort((a, b) => recency(a.info) - recency(b.info) || a.index - b.index)
-    .map(({ info }) => info);
-  const emptyLibraryTypes = contentTypes.filter((info) => !inUse(info));
+  const libraryTypes = types.filter(
+    (info) =>
+      studioTypeGroup(info) === "Content" &&
+      !mediaPages.some((page) => page.entityType === info.entityType),
+  );
   const brainTypeGroups = BRAIN_GROUPS.map((label) => {
     const groupTypes = system.filter(
       (type) => brainTypeGroup(type.entityType) === label,
@@ -221,17 +245,20 @@ export function deriveNavigationModel(
   const openWorkspace = workspaces.find(
     (workspace) => workspace.id === input.activeWorkspace,
   );
-  const currentArea = input.groupings?.active
-    ? "library"
-    : openWorkspace
-      ? studioArea(null, openWorkspace)
-      : studioArea(
-          types.find((type) => type.entityType === active) ?? null,
-          null,
-        );
-  const destination = input.groupings?.active
-    ? `${MOBILE_GROUPING_PREFIX}${input.groupings.active}`
-    : (input.activeWorkspace ?? active);
+  const currentArea =
+    input.groupings?.active || input.media?.active
+      ? "library"
+      : openWorkspace
+        ? studioArea(null, openWorkspace)
+        : studioArea(
+            types.find((type) => type.entityType === active) ?? null,
+            null,
+          );
+  const destination = input.media?.active
+    ? `page:${input.media.active}`
+    : input.groupings?.active
+      ? `${MOBILE_GROUPING_PREFIX}${input.groupings.active}`
+      : (input.activeWorkspace ?? active);
   const badges = input.workspaceBadges;
   const withBadge = (
     section: NavigationSection,
@@ -257,7 +284,7 @@ export function deriveNavigationModel(
         label: "Library",
         available:
           libraryTypes.length > 0 ||
-          emptyLibraryTypes.length > 0 ||
+          mediaPages.length > 0 ||
           libraryWorkspaces.length > 0 ||
           (input.groupings?.items.length ?? 0) > 0,
       },
@@ -296,7 +323,7 @@ export function deriveNavigationModel(
     homeWorkspaces,
     chatWorkspaces,
     libraryTypes,
-    emptyLibraryTypes,
+    mediaPages,
     libraryWorkspaces,
     publishWorkspaces,
     brainTypeGroups,

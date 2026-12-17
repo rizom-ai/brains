@@ -103,6 +103,16 @@ function apiRouteRequests(): RouteRequest[] {
       request: (cookie) => request("/studio/api/palette?q=", { cookie }),
     },
     {
+      routePath: "/studio/api/related-entries",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/related-entries", {
+          cookie,
+          method: "POST",
+          body: { query: "meeting" },
+        }),
+    },
+    {
       routePath: "/studio/api/entry-link",
       request: (cookie) =>
         request("/studio/api/entry-link?address=@yeehaa.io/post/tea", {
@@ -439,6 +449,7 @@ describe("Studio active-session gate inversion", () => {
       if (routeCase.routePath === "/studio/api/types") {
         expect(publicResponse.status).toBe(200);
         expect(await publicResponse.json()).toEqual({
+          mediaCounts: {},
           groupings: [],
           types: [],
           workspaces: [

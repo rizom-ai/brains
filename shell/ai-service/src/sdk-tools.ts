@@ -2,7 +2,7 @@ import { dynamicTool, jsonSchema, type Schema } from "ai";
 
 /** The tools the agent runs: each takes the input its schema parsed. */
 export type SDKToolSet = Record<string, ReturnType<typeof dynamicTool>>;
-import { guestInterfaceType } from "@brains/contracts/chat";
+import { guestInterfaceType, isPeerMessageTool } from "@brains/contracts/chat";
 import { assertGuestPermission, isGuestToolAllowed } from "./guest-execution";
 import {
   jsonValueSchema,
@@ -16,6 +16,7 @@ import type { UserPermissionLevel } from "@brains/templates";
 import { createToolExecuteWrapper, type ToolEventEmitter } from "./tool-events";
 import { definedFields } from "@brains/utils/strip-undefined";
 import { dropModelNulls, toStrictModelSchema } from "./strict-model-schema";
+import { publishedSourceUrl, type EntityLinks } from "./entity-citation";
 
 const GUEST_RETRIEVAL_UNAVAILABLE = {
   success: false,
@@ -241,6 +242,22 @@ export function toModelToolOutput(output: unknown): {
   type: "json";
   value: JsonValue;
 } {
+  if (
+    isPlainRecord(output) &&
+    output["needsConfirmation"] === true &&
+    typeof output["toolName"] === "string" &&
+    isPeerMessageTool(output["toolName"])
+  ) {
+    // Replay arguments (including the token) belong to the server alone.
+    return {
+      type: "json",
+      value: toJsonValue({
+        needsConfirmation: true,
+        summary: output["summary"],
+        preview: output["preview"],
+      }),
+    };
+  }
   const parsed = attachmentToolOutputSchema.safeParse(output);
   if (!parsed.success) {
     return { type: "json", value: toJsonValue(output) };
@@ -286,11 +303,34 @@ function toJsonValue(value: unknown): JsonValue {
   return jsonValueSchema.parse(JSON.parse(JSON.stringify(value)));
 }
 
+/** Enrich only the model's view. The tool result, cache and saved turn keep
+ * the original records, and cards still use the normal citation path. */
+function withSourceUrls(
+  name: string,
+  output: unknown,
+  links: EntityLinks,
+): unknown {
+  if (name !== "system_search" && name !== "system_get") return output;
+  if (!isPlainRecord(output) || output["success"] !== true) return output;
+  const data = output["data"];
+  if (!isPlainRecord(data)) return output;
+  const withUrl = (hit: unknown): unknown => {
+    if (!isPlainRecord(hit)) return hit;
+    const sourceUrl = publishedSourceUrl(hit["entity"], links);
+    return sourceUrl ? { ...hit, sourceUrl } : hit;
+  };
+  if (name === "system_get") return { ...output, data: withUrl(data) };
+  const results = data["results"];
+  return Array.isArray(results)
+    ? { ...output, data: { ...data, results: results.map(withUrl) } }
+    : output;
+}
+
 export function convertToSDKTools(
   pluginTools: Tool[],
   contextInfo: ToolContextInfo,
   emitter: ToolEventEmitter,
-  options: { strictTools?: boolean } = {},
+  options: { strictTools?: boolean; entityLinks?: EntityLinks } = {},
 ): SDKToolSet {
   assertGuestPermission(contextInfo);
   const guest = contextInfo.interfaceType === guestInterfaceType;
@@ -319,6 +359,19 @@ export function convertToSDKTools(
       ) => {
         if (guest && !isGuestToolAllowed(t))
           throw new Error("Guest execution denied");
+        // Approval replay runs outside the model loop. Never accept approval
+        // fields from a model, even one that ignores its input schema.
+        if (
+          contextInfo.interfaceType === "web-chat" &&
+          isPeerMessageTool(t.name) &&
+          isPlainRecord(args) &&
+          ("confirmed" in args || "confirmationToken" in args)
+        ) {
+          return {
+            success: false,
+            error: "Review the message in Chat before sending.",
+          };
+        }
         const signal = options?.abortSignal;
         const context: ToolContext = {
           interfaceType: contextInfo.interfaceType,
@@ -347,7 +400,11 @@ export function convertToSDKTools(
           }),
           ...(guest && { userPermissionLevel: "public", isAnchor: false }),
         };
-        if (t.sideEffects !== "none") {
+        if (
+          t.sideEffects !== "none" ||
+          (contextInfo.interfaceType === "web-chat" &&
+            isPeerMessageTool(t.name))
+        ) {
           if (t.sideEffects === "writes" || t.sideEffects === "external") {
             readCache.clear();
           }
@@ -398,7 +455,12 @@ export function convertToSDKTools(
       inputSchema,
       ...(strict && { strict: true }),
       execute: wrappedExecute,
-      toModelOutput: ({ output }) => toModelToolOutput(output),
+      toModelOutput: ({ output }) =>
+        toModelToolOutput(
+          !guest && options.entityLinks
+            ? withSourceUrls(t.name, output, options.entityLinks)
+            : output,
+        ),
     });
   }
 

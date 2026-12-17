@@ -18,6 +18,7 @@ import {
   SdkError,
   a2aAgentsContract,
   a2aAskContract,
+  networkAskMessage,
   a2aCallContract,
   a2aPeerAnswerSchema,
   a2aTurnContract,
@@ -50,15 +51,6 @@ function callRefusal(
       : "handler_failed";
   const message = "error" in result ? result.error : fallback;
   return new SdkError(code, { publicMessage: clipPublicMessage(message) });
-}
-
-/** How a peer is asked: the question, then what kind of answer serves a visitor. */
-export function networkAskMessage(question: string): string {
-  return [
-    question,
-    "",
-    "Asked on behalf of a visitor to another brain's site. Answer briefly, from your own public content, and cite what you draw on.",
-  ].join("\n");
 }
 
 export interface A2AMessageHandlerOptions {

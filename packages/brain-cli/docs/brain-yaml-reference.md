@@ -236,6 +236,8 @@ ollama pull qwen3:14b
 OLLAMA_CONTEXT_LENGTH=32768 ollama serve
 ```
 
+**If two Brains sharing a local model are slow when they ask each other:** compare the first exchange with a repeat. If the runtime processes the entire prompt again whenever it switches Brains, check whether its prompt cache can hold both sets of instructions and tools. This is separate from the context length of a single request. On one single-slot `llama-server` running Qwen3 8B, `--cache-ram 8192` kept both prompts where `4096` did not. These are MiB of host RAM, not `brain.yaml` settings or Ollama flags. Check the runtime version and available memory before increasing the limit. A larger cache won't speed up the first reading of a new prompt.
+
 Vectors from different models cannot be compared, so changing `embeddingModel` drops the index at the next start and re-embeds every entity. Chat waits for the index to be ready; switching back is the same config change and rebuilds again.
 
 ### `answerModel`

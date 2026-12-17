@@ -3,6 +3,8 @@ import {
   ASK_STARTERS,
   askFields,
   askPlaceholder,
+  peerAnswerCards,
+  peerAnswerError,
   peerPassage,
   replaceSelection,
 } from "./ask-panel-model";
@@ -58,7 +60,76 @@ describe("asking a connected brain", () => {
   it("sends the selection, or the post when nothing is selected", () => {
     expect(peerPassage(body, selection)).toBe(selection.text);
     expect(peerPassage(body, null)).toBe(body);
-    expect(peerPassage("x".repeat(9_000), null)).toHaveLength(8_000);
+    expect(peerPassage("x".repeat(8_000), null)).toHaveLength(8_000);
+  });
+
+  it("never sends a truncated selection or body", () => {
+    const text = "x".repeat(8_001);
+    expect(peerPassage(text, null)).toBeNull();
+    expect(peerPassage(text, { from: 0, to: text.length, text })).toBeNull();
+    expect(peerPassage(text, selection)).toBe(selection.text);
+  });
+
+  it("only accepts nonempty, completed answers as proposed text", () => {
+    const reply = { response: "Please try again.", sources: [] };
+    for (const state of [
+      "failed",
+      "input-required",
+      "canceled",
+      "working",
+      "unknown",
+    ]) {
+      expect(peerAnswerError({ ...reply, state })).toBe(reply.response);
+    }
+    expect(peerAnswerError({ ...reply, state: "completed" })).toBeNull();
+    expect(
+      peerAnswerError({ ...reply, state: "completed", response: "  \n" }),
+    ).toBe("No completed answer was received.");
+  });
+
+  it("keeps the peer's sources attached without mistaking a remote ID for a local one", () => {
+    const answer = {
+      state: "completed",
+      response: "See the guide.",
+      sources: [],
+    };
+    expect(peerAnswerCards(answer, "Docs")).toEqual([]);
+    const source = {
+      id: "post:guide",
+      source: "entity",
+      entityType: "post",
+      entityId: "guide",
+    };
+    const linked = {
+      ...source,
+      address: "@docs.example/post/guide",
+      url: "https://docs.example/articles/guide",
+    };
+    const cards = peerAnswerCards(
+      { ...answer, sources: [linked, source] },
+      "Docs",
+    );
+    expect(cards).toMatchObject([
+      {
+        kind: "sources",
+        sources: [linked, { ...source, brain: { name: "Docs" } }],
+      },
+    ]);
+    for (const url of [
+      "/studio/entities/post/guide",
+      "http://docs.example/guide",
+      "https://secret@docs.example/guide",
+      "javascript:alert(1)",
+    ]) {
+      const [card] = peerAnswerCards(
+        { ...answer, sources: [{ ...linked, url }] },
+        "Docs",
+      );
+      expect(card).toMatchObject({
+        kind: "sources",
+        sources: [{ address: linked.address, url: undefined }],
+      });
+    }
   });
 });
 

@@ -68,6 +68,12 @@ export interface StudioEntityTypeInfo {
   starters?: EntityStarter[] | undefined;
 }
 
+/** Counts at the caller's visibility. An absent key means no Library page. */
+export interface StudioMediaCounts {
+  documents?: number;
+  images?: number;
+}
+
 export interface EditorRouteOptions {
   /** Base route the editor is served from, e.g. "/studio". */
   routePath: string;

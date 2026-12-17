@@ -342,6 +342,26 @@ describe("brain vault <folder> --once", () => {
     expect(await brain.get("note", "a")).toBeNull();
   });
 
+  it("after a no, says the deletions are asked again at the next start", async () => {
+    const ids = ["a", "b", "c", "d", "e", "f"];
+    for (const id of ids) await brain.write("note", id, `# ${id}\n`);
+    await vault({ address: ADDRESS, yes: true });
+    for (const id of ids) rmSync(join(folder, `${id}.md`));
+
+    // Answered where it runs, an editor or a terminal: a second brain vault
+    // on a terminal could not sync the folder this one holds.
+    const declined = await vault({}, terminal([false]));
+    expect(declined.exitCode).toBe(2);
+    expect(declined.message).toContain("asked again");
+    expect(declined.message).toContain(":Brain stop, then :Brain start");
+    expect(declined.message).not.toContain("on a terminal to decide");
+    expect(await brain.get("note", "a")).not.toBeNull();
+
+    const result = await vault({}, terminal([true]));
+    expect(result.success).toBe(true);
+    expect(await brain.get("note", "a")).toBeNull();
+  });
+
   it("ties the folder to a brain only once a sync with it worked", async () => {
     const typo = await vault({ address: "https://brian.example" });
     expect(typo.success).toBe(false);
@@ -605,6 +625,26 @@ describe("brain vault <folder>, following through trouble", () => {
     expect(result.success).toBe(true);
     expect(printed()).toContain("A sync failed");
     expect(existsSync(join(folder, ".rizom-brain", "lock"))).toBe(false);
+  }, 30_000);
+
+  it("explains how to ask again while the current sync holds the lock", async () => {
+    await brain.write("note", "tea", "# Tea\n");
+    await vault({ address: ADDRESS, yes: true });
+    rmSync(join(folder, "tea.md"));
+    const stop = new AbortController();
+    const running = following(stop, terminal([false]));
+    try {
+      await until(() => printed().includes("Nothing was deleted"));
+      expect(printed()).toContain(":Brain stop, then :Brain start");
+      expect(printed()).not.toContain("on a terminal to decide");
+      expect(existsSync(join(folder, ".rizom-brain", "lock"))).toBe(true);
+      expect(await brain.get("note", "tea")).not.toBeNull();
+    } finally {
+      stop.abort();
+      await running;
+    }
+    expect((await vault({}, terminal([true]))).success).toBe(true);
+    expect(await brain.get("note", "tea")).toBeNull();
   }, 30_000);
 
   it("stops at once while a deletion question is open", async () => {

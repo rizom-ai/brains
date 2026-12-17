@@ -199,7 +199,11 @@ describe("guest chat on the brain's one budget", () => {
       randomUUID(),
       "another",
     );
-    expect(again).toEqual({ kind: "denied", reason: "visitor-busy" });
+    expect(again).toEqual({
+      kind: "denied",
+      reason: "visitor-busy",
+      retryAfterSeconds: policy.limits.requestTimeoutSeconds,
+    });
     expect(spend.leases.size).toBe(1);
     expect(spend.chargedMicroUsd).toBe(0);
   });
@@ -233,6 +237,7 @@ describe("guest chat on the brain's one budget", () => {
     expect(await ask(admission, policy, clock.now)).toEqual({
       kind: "denied",
       reason: "deployment-busy",
+      retryAfterSeconds: policy.limits.requestTimeoutSeconds,
     });
     clock.now += policy.limits.requestTimeoutSeconds * 1000;
     spend.expireAll();

@@ -17,8 +17,9 @@ Discovering a Brain is not approving it. Neither the relationship nor a successf
 1. Agree on a harmless question with the other operator. For example, ask a supplier's Brain about published support hours. Check the exact domain together.
 2. In Studio Chat, ask your Brain to connect to that domain as a contact, leaving inbound access Public. Read the proposed change. Confirm only the intended contact. If the action isn't available, ask the operator to check [peer setup](./interface-setup.md#a2a).
 3. Ask for that Brain by name: “Ask the supplier's Brain whether a person answers support requests on Saturdays. Ask for the public policy link.” The question goes to another service. Leave out private context and don't send the handover note.
-4. Check which Brain replied. Open the cited policy and compare the wording. A portal accepting tickets is different from a person replying. If there's no verifiable source, ask the supplier before relying on the answer.
-5. Keep your own decision in a separate note, with the source, date and reason. [Choose the audience](./visibility.md) before saving.
+4. In Studio Chat, check the exact message and every recipient. **Send** shares that message once. Approving a contact or typing “yes” doesn't send it. If anything looks wrong, choose **Decline** and ask again.
+5. Check which Brain replied. Open the cited policy and compare the wording. A portal accepting tickets is different from a person replying. If there's no verifiable source, ask the supplier before relying on the answer.
+6. Keep your own decision in a separate note, with the source, date and reason. [Choose the audience](./visibility.md) before saving.
 
 ## <a name="stop-sharing"></a>Review or stop sharing
 

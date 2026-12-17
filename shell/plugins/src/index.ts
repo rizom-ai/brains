@@ -173,8 +173,6 @@ export {
 export { defineChannel, type Channel } from "@brains/contracts";
 export {
   createAdminListTool,
-  createListToolOutputSchema,
-  type ListToolOutputSchema,
   type ListToolOutput,
 } from "./utils/admin-list-tool";
 

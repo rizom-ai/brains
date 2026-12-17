@@ -120,6 +120,7 @@
 + studio|handler|POST|/studio/api/form-trial|exact|true
 + studio|handler|POST|/studio/api/push|exact|true
 + studio|handler|POST|/studio/api/refine|exact|true
++ studio|handler|POST|/studio/api/related-entries|exact|true
 + studio|handler|POST|/studio/api/upload|exact|true
 + studio|handler|POST|/studio/api/workspace|exact|true
 + studio|handler|PUT|/studio/api/document-details|exact|true
