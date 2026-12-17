@@ -90,7 +90,7 @@ export interface OperatorViewComponents {
   /** Let the whole record open its title destination, except for trailing controls. */
   readonly stretchRows?: boolean;
   readonly Button: ComponentType<OperatorControlButtonProps>;
-  /** A host may keep an individual non-secret text field across form mounts. */
+  /** Host-controlled drafts for non-secret text, textarea, date and select fields. */
   readonly textDraft?: (
     action: RuntimeOperatorActionControl,
     field: string,

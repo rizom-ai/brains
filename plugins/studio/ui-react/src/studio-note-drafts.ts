@@ -5,11 +5,24 @@ interface HomeDraft {
   readonly visibility: string;
 }
 
+type HomeSave =
+  | { kind: "saving" }
+  | { kind: "saved"; title: string; entityId: string }
+  | { kind: "error"; message: string; checkNotes: boolean };
+
+interface NewCardDraft {
+  readonly fields: Readonly<Record<string, string>>;
+  readonly saving: boolean;
+}
+
+const emptyCard: NewCardDraft = { fields: {}, saving: false };
 const empty: HomeDraft = { text: "", visibility: "public" };
 
 /** Lives only as long as the signed-in Studio app, including while away in Chat. */
 export class StudioNoteDrafts {
   private home: HomeDraft = empty;
+  private homeSave: HomeSave | null = null;
+  private newCard = emptyCard;
   private cards = new Map<string, string>();
   private readonly listeners = new Set<() => void>();
 
@@ -20,15 +33,75 @@ export class StudioNoteDrafts {
   private notify(): void {
     for (const listener of this.listeners) listener();
   }
-  hasDrafts = (): boolean => Boolean(this.home.text) || this.cards.size > 0;
+  hasDrafts = (): boolean =>
+    Boolean(this.home.text) ||
+    this.homeSave?.kind === "saving" ||
+    this.cards.size > 0 ||
+    this.newCard !== emptyCard;
+
   readHome = (): HomeDraft => this.home;
+  readHomeSave = (): HomeSave | null => this.homeSave;
   updateHome(patch: Partial<HomeDraft>): void {
     this.home = { ...this.home, ...patch };
+    if (this.homeSave?.kind !== "saving") this.homeSave = null;
     this.notify();
   }
-  savedHome(submitted: HomeDraft): void {
+  beginHomeSave(): HomeDraft | undefined {
+    if (this.homeSave?.kind === "saving") return undefined;
+    this.homeSave = { kind: "saving" };
+    this.notify();
+    return this.home;
+  }
+  finishHomeSave(
+    submitted: HomeDraft,
+    result: Exclude<HomeSave, { kind: "saving" }>,
+  ): void {
     // The author may have moved on, even to another note with the same text.
-    if (this.home === submitted) this.updateHome({ text: "" });
+    if (result.kind === "saved" && this.home === submitted)
+      this.home = { ...submitted, text: "" };
+    this.homeSave = result;
+    this.notify();
+  }
+
+  readNewCard = (): NewCardDraft => this.newCard;
+  updateNewCard(field: string, value: string): void {
+    const fields = { ...this.newCard.fields };
+    if (value) fields[field] = value;
+    else delete fields[field];
+    this.newCard =
+      !this.newCard.saving && !Object.keys(fields).length
+        ? emptyCard
+        : { ...this.newCard, fields };
+    this.notify();
+  }
+  discardNewCard(): void {
+    if (this.newCard.saving) return;
+    this.newCard = emptyCard;
+    this.notify();
+  }
+  async submitNewCard(create: () => Promise<unknown>): Promise<unknown> {
+    if (this.newCard.saving)
+      throw new Error("This card is already being added.");
+    const { fields } = this.newCard;
+    this.newCard = { fields, saving: true };
+    this.notify();
+    let saved = false;
+    try {
+      const result = await create();
+      // The board returns {} on success and a status on refusal.
+      saved =
+        result !== null &&
+        typeof result === "object" &&
+        Object.keys(result).length === 0;
+      return result;
+    } finally {
+      const current = this.newCard.fields;
+      this.newCard =
+        (saved && current === fields) || !Object.keys(current).length
+          ? emptyCard
+          : { fields: current, saving: false };
+      this.notify();
+    }
   }
   readCards = (): ReadonlyMap<string, string> => this.cards;
   updateCard(id: string, text: string): void {

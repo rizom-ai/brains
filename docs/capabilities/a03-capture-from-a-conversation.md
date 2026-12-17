@@ -3,7 +3,7 @@ id: A3
 theme: Capture and retain what people know
 title: Capture from a conversation
 canDo: Sit with someone, talk through what they know, and have the brain turn that conversation into saved, searchable notes
-feature: Chat + `system_create` (text, URL, upload, prior reply); Studio Home saves a note for the selected audience without sending it to Chat. Find it under Library → Your content → Notes.
+feature: Chat + `system_create` (text, URL, upload, prior reply); Studio Home saves a note for the selected audience without sending it to Chat and keeps the save result across navigation. Find it under Library → Your content → Notes.
 packages:
   - "@brains/core"
   - "@brains/chat"
