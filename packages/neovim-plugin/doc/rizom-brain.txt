@@ -56,6 +56,15 @@ with several set, it asks which one.
 :Brain keep mine      Keep your version of the conflict shown.
 :Brain keep brain     Keep the brain's version of the conflict shown.
 
+Before syncing each folder, the plugin checks `brain --version`. If the
+command is missing or too old, Neovim explains how to update it. If
+`brain vault` fails, check |:messages| for the exit code and recent errors.
+After three failed starts in a row, opening another file no longer starts
+sync automatically. Run |:Brain| start to try again.
+
+The first sync and deletion prompts offer No first. If you decline deletions,
+nothing is deleted. Run |:Brain| stop then |:Brain| start to review them again.
+
 ==============================================================================
 3. STATUSLINE                                          *rizom-brain-statusline*
 

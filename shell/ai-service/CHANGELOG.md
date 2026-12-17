@@ -1,5 +1,31 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1068
+
+### Patch Changes
+
+- [#1567](https://github.com/rizom-ai/brains/pull/1567) [`ce22989`](https://github.com/rizom-ai/brains/commit/ce22989793927184f25e0b755df7cb52dfb73d7a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Place changing conversation memory after the stable instructions on admin and trusted local search turns so compatible runtimes can reuse the tool prompt. Guide local models to check saved details and distinguish what a source states from what it leaves out. Give local models the site’s own citation URLs for public, published entries and ask them to distinguish missing details when exchanging answers with another Brain. Stop treating incidental profile and character matches in broad searches as sources solely because of their rank. Open typed inline references in Studio when their type and ID match a unique source on that answer.
+
+- [#1567](https://github.com/rizom-ai/brains/pull/1567) [`ce22989`](https://github.com/rizom-ai/brains/commit/ce22989793927184f25e0b755df7cb52dfb73d7a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep search near the question for local Admin and Trusted calls, without requiring a lookup. If the local model stops without text or a tool call, let it retry once with the same choice of answering or using a tool. Keep provider declines separate from empty replies.
+
+  Narrow fallback citations when a broad search and the answer both name the subject of the leading result. Keep explicitly cited sources, direct reads and separate searches.
+
+- [#1567](https://github.com/rizom-ai/brains/pull/1567) [`ce22989`](https://github.com/rizom-ai/brains/commit/ce22989793927184f25e0b755df7cb52dfb73d7a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Give local models clearer examples of when to look up a saved detail in the user's language and when to draft a message in chat without taking action. After a search returns records, remind the model to distinguish saved facts from plausible alternatives. Reduce unrelated fallback citations when the search, answer and leading result share a distinctive word partway through a title. Explicitly linked, named and quoted sources still take precedence.
+
+- [#1567](https://github.com/rizom-ai/brains/pull/1567) [`ce22989`](https://github.com/rizom-ai/brains/commit/ce22989793927184f25e0b755df7cb52dfb73d7a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Show sources when asking a connected Brain from the editor. Keep retries on the original passage and recipient, preserve the next draft and ask for a shorter passage instead of silently truncating one. Report failed or warming peer replies as unavailable rather than offering them as rewrites.
+
+- [#1567](https://github.com/rizom-ai/brains/pull/1567) [`ce22989`](https://github.com/rizom-ai/brains/commit/ce22989793927184f25e0b755df7cb52dfb73d7a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio Chat shows the exact message and recipients before asking another Brain. Send approves that message once, Decline sends nothing, and the answer keeps the peer's source links. A changed contact or recipient list requires a fresh review.
+- Updated dependencies [[`ce22989`](https://github.com/rizom-ai/brains/commit/ce22989793927184f25e0b755df7cb52dfb73d7a)]:
+  - @brains/contracts@0.2.0-alpha.1068
+  - @brains/conversation-service@0.2.0-alpha.1068
+  - @brains/entity-service@0.2.0-alpha.1068
+  - @brains/identity-service@0.2.0-alpha.1068
+  - @brains/mcp-service@0.2.0-alpha.1068
+  - @brains/messaging-service@0.2.0-alpha.1068
+  - @brains/templates@0.2.0-alpha.1068
+  - @brains/document@0.2.0-alpha.1068
+  - @brains/utils@0.2.0-alpha.1068
+
 ## 0.2.0-alpha.1067
 
 ### Patch Changes
