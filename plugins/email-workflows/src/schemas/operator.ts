@@ -1,7 +1,3 @@
-import {
-  createListToolOutputSchema,
-  type ListToolOutputSchema,
-} from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
 import {
   mailCategorySchema,
@@ -92,10 +88,6 @@ export type MailTriageFilterInput = z.input<typeof mailTriageFilterSchema>;
 export type MailTriageListItem = z.output<typeof mailTriageListItemSchema>;
 export type MailTriageListResult = z.output<typeof mailTriageListResultSchema>;
 
-export const mailTriageListToolOutputSchema: ListToolOutputSchema<
-  typeof mailTriageListResultSchema
-> = createListToolOutputSchema(mailTriageListResultSchema);
-
 type MailTriageStatusActionSchema = z.ZodDiscriminatedUnion<
   [
     z.ZodObject<
@@ -131,9 +123,6 @@ export const mailTriageStatusActionResultSchema: MailTriageStatusActionResultSch
     status: mailStatusSchema,
   });
 
-export type MailTriageListToolOutput = z.output<
-  typeof mailTriageListToolOutputSchema
->;
 export type MailTriageStatusAction = z.output<
   typeof mailTriageStatusActionSchema
 >;

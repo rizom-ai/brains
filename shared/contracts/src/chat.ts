@@ -114,6 +114,35 @@ export type GuestChatSubmissionStatus = z.output<
   typeof guestChatSubmissionStatusSchema
 >;
 
+/**
+ * A guest question turned away before anything ran. `retryAfterSeconds` is
+ * present only where the refusal ends by itself and the brain knows when.
+ */
+export const guestChatRefusalSchema: Strict<{
+  error: z.ZodEnum<{
+    unavailable: "unavailable";
+    "visitor-busy": "visitor-busy";
+    "deployment-busy": "deployment-busy";
+    "visitor-rate-limit": "visitor-rate-limit";
+    "deployment-rate-limit": "deployment-rate-limit";
+    "conversation-limit": "conversation-limit";
+    "budget-exhausted": "budget-exhausted";
+  }>;
+  retryAfterSeconds: z.ZodOptional<z.ZodNumber>;
+}> = z.strictObject({
+  error: z.enum([
+    "unavailable",
+    "visitor-busy",
+    "deployment-busy",
+    "visitor-rate-limit",
+    "deployment-rate-limit",
+    "conversation-limit",
+    "budget-exhausted",
+  ]),
+  retryAfterSeconds: z.number().int().positive().optional(),
+});
+export type GuestChatRefusal = z.output<typeof guestChatRefusalSchema>;
+
 const chatUploadIdSchema: z.ZodString = z
   .string()
   .regex(
@@ -1342,18 +1371,22 @@ export class ChatApiError extends Error {
   public readonly kind: ChatApiErrorKind;
   /** Validated duplicate-send status, so a lost first response can recover its locator. */
   public readonly guestSubmission: GuestChatSubmissionStatus | undefined;
+  /** Validated reason a guest question was turned away, and when that ends if the brain said. */
+  public readonly guestRefusal: GuestChatRefusal | undefined;
 
   public constructor(
     operation: string,
     status: number,
     kind: ChatApiErrorKind = "http",
     guestSubmission?: GuestChatSubmissionStatus,
+    guestRefusal?: GuestChatRefusal,
   ) {
     super(`Chat API could not ${operation} (${status})`);
     this.name = "ChatApiError";
     this.operation = operation;
     this.status = status;
     this.kind = kind;
+    this.guestRefusal = guestRefusal;
     // Recovery data is not routine error telemetry; keep its locator out of
     // ordinary error serialization while allowing explicit client recovery.
     Object.defineProperty(this, "guestSubmission", {
@@ -1493,14 +1526,18 @@ export function createChatClient(options: ChatClientOptions = {}): ChatClient {
       });
       if (!response.ok) {
         let submission: GuestChatSubmissionStatus | undefined;
-        if (response.status === 409) {
+        let refusal: GuestChatRefusal | undefined;
+        if ([409, 429, 503].includes(response.status)) {
           try {
-            const status = guestChatSubmissionStatusSchema.safeParse(
-              await response.json(),
-            );
-            if (status.success) submission = status.data;
+            const body: unknown = await response.json();
+            const status = guestChatSubmissionStatusSchema.safeParse(body);
+            const refused = guestChatRefusalSchema.safeParse(body);
+            if (response.status === 409 && status.success)
+              submission = status.data;
+            if (response.status !== 409 && refused.success)
+              refusal = refused.data;
           } catch {
-            // Non-JSON conflicts remain ordinary HTTP errors; never expose raw bodies.
+            // Non-JSON refusals remain ordinary HTTP errors; never expose raw bodies.
           }
         }
         throw new ChatApiError(
@@ -1508,6 +1545,7 @@ export function createChatClient(options: ChatClientOptions = {}): ChatClient {
           response.status,
           "http",
           submission,
+          refusal,
         );
       }
       return response;

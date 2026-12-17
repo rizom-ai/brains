@@ -422,6 +422,7 @@ export function createFixtureRoutes(
     const administration = await context.administration.badge();
     return json({
       types: typeList,
+      mediaCounts: { documents: 0, images: 3 },
       workspaces: studioWorkspaces({
         overview,
         administration,

@@ -1,5 +1,27 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1072
+
+### Patch Changes
+
+- [#1559](https://github.com/rizom-ai/brains/pull/1559) [`435e04c`](https://github.com/rizom-ai/brains/commit/435e04cb60356ef9b385f4e06b71d404e0f67861) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The Ask box now offers a new conversation at the question limit, tells visitors when they can ask again after a temporary limit, and explains when the site's budget is spent. When the guest usage record fills up, the site stops offering the box, visitors already using it see that Ask is unavailable instead of “Connection lost,” and the brain's health report explains when space will be freed.
+
+- [#1574](https://github.com/rizom-ai/brains/pull/1574) [`9caa3f5`](https://github.com/rizom-ai/brains/commit/9caa3f5781779a20bd3cab431682dc9eb8ed6a8a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - MCP clients can read the email triage list again. The tool now describes its results correctly, so clients no longer reject the list when they check the response.
+
+## 0.2.0-alpha.1071
+
+No changes in this release.
+
+## 0.2.0-alpha.1070
+
+No changes in this release.
+
+## 0.2.0-alpha.1069
+
+### Patch Changes
+
+- [#1564](https://github.com/rizom-ai/brains/pull/1564) [`3c21835`](https://github.com/rizom-ai/brains/commit/3c2183583b28982c1668883885cfa6923370e9be) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Neovim checks the `brain` version before syncing, reports failed starts and stops trying automatically after repeated failures. Sync and deletion prompts offer No first. If you decline deletions, `brain vault` explains how to restart sync to review them again without running a second copy against the same folder.
+
 ## 0.2.0-alpha.1068
 
 ### Patch Changes

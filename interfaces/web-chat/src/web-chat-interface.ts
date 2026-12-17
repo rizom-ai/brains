@@ -304,8 +304,8 @@ class WebChatHost {
         // Neither sweep may starve the other.
         const results = await Promise.allSettled([
           maintenance.run(),
-          this.guestHttp?.maintainUsage(),
-          this.followGuestDoor(),
+          // Read capacity after cleanup, so newly freed places count this cycle.
+          this.guestHttp?.maintainUsage().finally(() => this.followGuestDoor()),
         ]);
         if (results.some((result) => result.status === "rejected"))
           throw new Error("Guest maintenance unavailable");
@@ -314,11 +314,11 @@ class WebChatHost {
   }
 
   /**
-   * Whether the Ask box is offered: always for a configured guest policy;
-   * for managed guest chat, while the brain's budget has money left.
-   * Undefined while that budget cannot be read.
+   * Offer the box only with room to record a question. Managed guest chat
+   * also needs funding; leave its state unchanged if the budget is unreadable.
    */
   private async askBoxServed(): Promise<boolean | undefined> {
+    if (!(await this.guestHttp?.usageRecord?.record.hasRoom())) return false;
     if (this.guestPolicy.enabled) return true;
     if (!this.guestControl?.policy) return false;
     return this.guestControl.isFunded();
@@ -327,7 +327,7 @@ class WebChatHost {
   /**
    * Where the Ask box is offered: on the site and its preview, or nowhere.
    * Written at startup, before the guest profile is ready, so it follows the
-   * budget alone; the box itself says when chat cannot answer yet.
+   * budget and recording capacity; the box says when chat cannot answer yet.
    * The public Ask door follows it: open while the box is served, off
    * otherwise. Registering it again replaces it. Returns whether the shared
    * record changed.

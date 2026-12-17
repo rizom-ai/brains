@@ -14,6 +14,7 @@ import { TypeSwitcher } from "./studio-type-navigation";
 let restoreGlobals: RestoreGlobals;
 let browser: Window;
 let root: Root;
+let toggleHost: HTMLSpanElement;
 let selected: string[];
 const capabilities: EntityTypeInfo["capabilities"] = {
   canRead: true,
@@ -149,7 +150,8 @@ beforeEach(() => {
     getComputedStyle: browser.getComputedStyle.bind(browser),
   });
   const container = document.createElement("div");
-  document.body.append(container);
+  toggleHost = document.createElement("span");
+  document.body.append(toggleHost, container);
   root = createRoot(container);
   selected = [];
 });
@@ -169,6 +171,7 @@ async function render(
     root.render(
       <TypeSwitcher
         renderMode="desktop"
+        toggleHost={toggleHost}
         focus={focus}
         types={types}
         active={active}
@@ -570,12 +573,18 @@ describe("area and leaf navigation", () => {
 
   it("collapses only on request and preserves that choice through destinations and remounts", async () => {
     await render();
-    await click(".studio-navigation-collapse", "⇤");
+    const button = toggleHost.querySelector<HTMLButtonElement>(
+      '[aria-label="Collapse navigation"]',
+    );
+    expect(button?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     expect(
-      document
-        .querySelector(".studio-navigation-collapse")
-        ?.getAttribute("aria-expanded"),
-    ).toBe("false");
+      document.querySelector(".studio-navigation .studio-navigation-collapse"),
+    ).toBeNull();
+    button?.focus();
+    await act(async () => button?.click());
+    expect(button?.getAttribute("aria-expanded")).toBe("false");
+    expect(button?.getAttribute("aria-label")).toBe("Expand navigation");
+    expect(document.activeElement).toBe(button);
     expect(window.localStorage.getItem("studio.navigation.collapsed")).toBe(
       "true",
     );
@@ -609,13 +618,13 @@ describe("area and leaf navigation", () => {
       },
     });
     await render();
-    await click(".studio-navigation-collapse", "⇤");
+    await click('[aria-label="Collapse navigation"]', "");
     expect(
       document
         .querySelector(".studio-navigation-collapse")
         ?.getAttribute("aria-expanded"),
     ).toBe("false");
-    await click(".studio-navigation-collapse", "⇥");
+    await click('[aria-label="Expand navigation"]', "");
     expect(
       document
         .querySelector(".studio-navigation-collapse")
@@ -624,7 +633,7 @@ describe("area and leaf navigation", () => {
   });
   it("gives each section a distinct decorative mark without losing names or routing", async () => {
     await render("style-guide");
-    await click(".studio-navigation-collapse", "⇤");
+    await click('[aria-label="Collapse navigation"]', "");
     const sections = [...document.querySelectorAll(".studio-area-link")];
     expect(sections).toHaveLength(5);
     const paths = new Set<string>();
@@ -640,9 +649,8 @@ describe("area and leaf navigation", () => {
     }
     expect(paths.size).toBe(5);
     await click('.studio-area-link[aria-label="Library"]', "");
-    // Library lists its types as one list, without headings over them.
     expect(leafText()).toContain("Notes");
-    expect(leafText()).not.toContain("Content");
+    expect(leafText()).toContain("Your content");
     expect(leafText()).not.toContain("Collections");
   });
 
@@ -733,7 +741,7 @@ describe("area and leaf navigation", () => {
 
   it("opens Chat directly, without a list under it or losing collapse", async () => {
     await render();
-    await click(".studio-navigation-collapse", "⇤");
+    await click('[aria-label="Collapse navigation"]', "");
     await click(".studio-area-link", "Chat");
     expect(selected).toEqual(["web-chat:chat"]);
     await render(null, "web-chat:chat");
@@ -828,7 +836,7 @@ describe("area and leaf navigation", () => {
     );
     expect(brain?.querySelector("small")?.textContent).toBe("2");
     expect(brain?.getAttribute("aria-description")).toBe("2 need attention");
-    await click(".studio-navigation-collapse", "⇤");
+    await click('[aria-label="Collapse navigation"]', "");
     expect(brain?.getAttribute("aria-description")).toBe("2 need attention");
   });
 
@@ -883,6 +891,7 @@ it("lists the brain's images and documents with the Library", async () => {
           activeWorkspace={null}
           media={{
             active: active ? "images" : null,
+            counts: { documents: 0, images: 2 },
             onSelect: (page) => opened.push(page),
           }}
           onSelect={(id) => selected.push(id)}
@@ -893,13 +902,13 @@ it("lists the brain's images and documents with the Library", async () => {
   await renderImages(false);
   const link = [
     ...document.querySelectorAll<HTMLAnchorElement>(".studio-leaf-rail a"),
-  ].find((node) => node.textContent === "Images");
+  ].find((node) => node.textContent === "Images2");
   expect(link?.getAttribute("href")).toBe("/studio/images");
   expect(leafText()).toContain("Media");
   await act(async () => link?.click());
   const documents = [
     ...document.querySelectorAll<HTMLAnchorElement>(".studio-leaf-rail a"),
-  ].find((node) => node.textContent === "Documents");
+  ].find((node) => node.textContent === "Documents0");
   expect(documents?.getAttribute("href")).toBe("/studio/documents");
   await act(async () => documents?.click());
   expect(opened).toEqual(["images", "documents"]);
@@ -907,52 +916,81 @@ it("lists the brain's images and documents with the Library", async () => {
   expect(
     document.querySelector('.studio-leaf-rail a[aria-current="page"]')
       ?.textContent,
-  ).toBe("Images");
+  ).toBe("Images2");
 });
 
-it("keeps Library's empty types under More types, and remembers the types opened", async () => {
-  const withEmpty: EntityTypeInfo[] = [
-    ...types,
-    {
-      entityType: "newsletter",
-      classification: "content",
-      label: "Newsletters",
-      singularLabel: "Newsletter",
-      isSingleton: false,
-      hasBody: true,
-      count: 0,
-      hierarchy: studioTypeHierarchy("newsletter"),
-      capabilities,
-    },
-  ];
+it("keeps empty Notes first and the current Insight open in both layouts", async () => {
+  const content = (
+    entityType: string,
+    label: string,
+    count = 1,
+  ): EntityTypeInfo => ({
+    entityType,
+    classification: "content",
+    label,
+    singularLabel: label,
+    isSingleton: false,
+    hasBody: true,
+    count,
+    hierarchy: studioTypeHierarchy(entityType),
+    capabilities,
+  });
+  window.localStorage.setItem(
+    "studio.recent-types",
+    JSON.stringify(["reference", "topic", "opportunity"]),
+  );
   await act(async () =>
     root.render(
       <TypeSwitcher
-        renderMode="desktop"
-        types={withEmpty}
-        active="note"
+        types={[
+          content("reference", "References"),
+          content("opportunity", "Opportunities"),
+          { ...content("topic", "Topics"), collection: true },
+          content("link", "Links"),
+          content("newsletter", "Newsletters", 0),
+          content("note", "Notes", 0),
+          content("refined-note", "Refined notes"),
+          content("faq", "FAQs", 0),
+        ]}
+        active="topic"
         workspaces={workspaces}
-        workspaceBadges={{}}
-        activeWorkspace={null}
         onSelect={(id) => selected.push(id)}
-        onSelectWorkspace={(id) => selected.push(id)}
       />,
     ),
   );
-  const allTypes = document.querySelector<HTMLDetailsElement>(
-    ".studio-leaf-rail details",
+  const library = document.querySelector<HTMLButtonElement>(
+    '[data-studio-tab="library"]',
   );
-  expect(allTypes?.querySelector("summary")?.textContent).toBe("More types");
-  expect(allTypes?.open).toBe(false);
-  expect(allTypes?.textContent).toContain("Newsletters");
-  expect(
-    [...document.querySelectorAll(".studio-leaf-rail a")]
-      .filter((link) => !allTypes?.contains(link))
-      .map((link) => link.textContent),
-  ).not.toContain("Newsletters");
-  expect(
-    JSON.parse(window.localStorage.getItem("studio.recent-types") ?? "[]"),
-  ).toEqual(["note"]);
+  await act(async () => library?.click());
+  for (const selector of [".studio-leaf-rail", ".studio-tab-sheet"]) {
+    const panel = document.querySelector(selector);
+    if (!panel) throw new Error(`Missing Library panel: ${selector}`);
+    const links = [...panel.querySelectorAll("a")];
+    expect(links.map((link) => link.textContent)).toEqual([
+      "Notes0",
+      "Refined notes1",
+      "Links1",
+      "Newsletters0",
+      "Topics1",
+      "Opportunities1",
+      "References1",
+      "FAQs0",
+    ]);
+    expect(links[0]?.closest("details")).toBeNull();
+    expect(
+      panel.querySelector(
+        '[data-destination-group="Insights"][open] [aria-current="page"]',
+      )?.textContent,
+    ).toBe("Topics1");
+    expect(
+      panel.querySelector('[data-destination-group="More types"]:not([open])')
+        ?.textContent,
+    ).toContain("FAQs");
+    expect(panel.querySelector(".studio-leaf-label, h3")?.textContent).toBe(
+      "Your content",
+    );
+    expect(panel.textContent).not.toContain("Quick access");
+  }
 });
 
 it("keeps Chat direct and groups visitor questions with administration", async () => {
@@ -1012,7 +1050,7 @@ it("counts the brain's images and documents in the phone's Library sheet, as it 
     [...document.querySelectorAll(".studio-tab-sheet h3")].map(
       (heading) => heading.textContent,
     ),
-  ).toEqual(["Quick access", "Media"]);
+  ).toEqual(["Your content", "Media"]);
 });
 
 it("preserves the Brain's sidebar group headings in its phone picker", async () => {

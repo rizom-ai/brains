@@ -52,6 +52,15 @@ const storedBytes = (ledger: Ledger | null): number =>
     0,
   );
 
+/** How long a record is kept, in the owner's words. */
+function retention(seconds: number): string {
+  if (seconds % 86_400 === 0)
+    return seconds === 86_400 ? "1 day" : `${seconds / 86_400} days`;
+  if (seconds % 3600 === 0)
+    return seconds === 3600 ? "1 hour" : `${seconds / 3600} hours`;
+  return seconds === 1 ? "1 second" : `${seconds} seconds`;
+}
+
 export interface GuestUsageHealth {
   status: "healthy" | "degraded" | "unhealthy";
   message: string;
@@ -351,6 +360,20 @@ export class GuestUsageRecord {
       // event was never written.
       this.failing = true;
       return "unavailable";
+    }
+  }
+
+  /**
+   * Whether a new request would get a place. Reads only: it takes none, and
+   * an unreadable record has no room, as it admits nothing.
+   */
+  async hasRoom(): Promise<boolean> {
+    try {
+      const ledger = await this.ledger().get(LEDGER_KEY);
+      return !ledger || !this.isFull(ledger);
+    } catch {
+      // Storage errors can carry recorded values; the answer is only "no".
+      return false;
     }
   }
 
@@ -744,8 +767,7 @@ export class GuestUsageRecord {
       if (ledger && this.isFull(ledger))
         return {
           status: "degraded",
-          message:
-            "Guest usage record is full; new guest questions are refused until retention frees room.",
+          message: `Guest usage record is full. Ask is unavailable to visitors until cleanup removes expired records. Each question is kept for ${retention(this.bounds.retentionSeconds)}.`,
           details,
         };
       return {

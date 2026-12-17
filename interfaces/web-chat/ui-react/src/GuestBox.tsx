@@ -40,6 +40,8 @@ export interface GuestBoxProps {
   onContinue: () => void;
   onStopWaiting: () => void;
   actionNotice: string | undefined;
+  /** When a paused box can be asked again, in epoch milliseconds. */
+  reopensAt?: number | undefined;
   /** How long an answer may take before the box offers to stop waiting. */
   stopWaitingAfterMs?: number;
 }
@@ -182,6 +184,7 @@ export function GuestBox(props: GuestBoxProps): ReactElement {
           state={state}
           busy={busy}
           canCheck={props.canCheck}
+          reopensAt={props.reopensAt}
           freshButtonRef={freshButton}
           onCheck={(): void => {
             void props.onCheck();

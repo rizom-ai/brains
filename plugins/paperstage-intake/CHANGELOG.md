@@ -1,5 +1,61 @@
 # @brains/storyfold-intake
 
+## 0.2.0-alpha.1072
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1072
+  - @rizom/brain-ui@0.2.0-alpha.1072
+  - @brains/assets@0.2.0-alpha.1072
+  - @brains/contracts@0.2.0-alpha.1072
+  - @brains/forms@0.2.0-alpha.1072
+  - @brains/paperstage-format@0.2.0-alpha.1072
+  - @brains/site-composition@0.2.0-alpha.1072
+  - @brains/utils@0.2.0-alpha.1072
+
+## 0.2.0-alpha.1071
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1071
+  - @rizom/brain-ui@0.2.0-alpha.1071
+  - @brains/assets@0.2.0-alpha.1071
+  - @brains/contracts@0.2.0-alpha.1071
+  - @brains/forms@0.2.0-alpha.1071
+  - @brains/paperstage-format@0.2.0-alpha.1071
+  - @brains/site-composition@0.2.0-alpha.1071
+  - @brains/utils@0.2.0-alpha.1071
+
+## 0.2.0-alpha.1070
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1070
+  - @rizom/brain-ui@0.2.0-alpha.1070
+  - @brains/assets@0.2.0-alpha.1070
+  - @brains/contracts@0.2.0-alpha.1070
+  - @brains/forms@0.2.0-alpha.1070
+  - @brains/paperstage-format@0.2.0-alpha.1070
+  - @brains/site-composition@0.2.0-alpha.1070
+  - @brains/utils@0.2.0-alpha.1070
+
+## 0.2.0-alpha.1069
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1069
+  - @rizom/brain-ui@0.2.0-alpha.1069
+  - @brains/assets@0.2.0-alpha.1069
+  - @brains/contracts@0.2.0-alpha.1069
+  - @brains/forms@0.2.0-alpha.1069
+  - @brains/paperstage-format@0.2.0-alpha.1069
+  - @brains/site-composition@0.2.0-alpha.1069
+  - @brains/utils@0.2.0-alpha.1069
+
 ## 0.2.0-alpha.1068
 
 ### Patch Changes
