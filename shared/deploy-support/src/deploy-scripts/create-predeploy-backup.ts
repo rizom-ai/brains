@@ -1,6 +1,6 @@
 import { Database } from "bun:sqlite";
 import { Buffer } from "node:buffer";
-import { appendFileSync } from "node:fs";
+import { appendFileSync, lstatSync } from "node:fs";
 
 const getPrototypeOf: (value: object) => object | null = Object.getPrototypeOf;
 
@@ -709,19 +709,54 @@ async function captureGitCheckout(
   };
 }
 
+async function captureContent({
+  contentRoot,
+  backupDir,
+}: PredeployCaptureConfig): Promise<
+  { git: GitCaptureRecord } | { git: null; contentArchive: string }
+> {
+  // Never fall back to a plain archive if verification of a checkout fails.
+  if (lstatSync(`${contentRoot}/.git`, { throwIfNoEntry: false })) {
+    return { git: await captureGitCheckout(contentRoot, backupDir) };
+  }
+
+  // Inspect the running brain's configuration copied into this snapshot, not
+  // the incoming deploy or the presence of a Git credential.
+  const brain: unknown = Bun.YAML.parse(
+    await Bun.file(`${backupDir}/brain.yaml`).text(),
+  );
+  if (!isPlainRecord(brain)) throw new Error("Invalid brain.yaml");
+  const plugins = brain["plugins"];
+  const sync = isPlainRecord(plugins) ? plugins["directory-sync"] : undefined;
+  if (isPlainRecord(sync) && sync["git"] !== undefined) {
+    throw new Error("Content checkout missing for configured Git sync");
+  }
+
+  const contentArchive = "content.tar";
+  const archive = `${backupDir}/${contentArchive}`;
+  await runCommand("tar", ["-C", contentRoot, "-cf", archive, "."]);
+  await runCommand("tar", [
+    "--compare",
+    `--file=${archive}`,
+    "-C",
+    contentRoot,
+  ]);
+  return { git: null, contentArchive };
+}
+
 export async function capturePredeployBackup(
   config: PredeployCaptureConfig,
   output: PredeployCaptureOutput = consoleOutput,
 ): Promise<void> {
   const databases = await captureDatabases(config, output);
-  const git = await captureGitCheckout(config.contentRoot, config.backupDir);
+  const content = await captureContent(config);
   const manifest = {
     schemaVersion: 1,
     outcome: "verified",
     ...config.metadata,
     completedAt: new Date().toISOString(),
     databases,
-    git,
+    ...content,
   };
   await Bun.write(
     `${config.backupDir}/manifest.json`,
@@ -1018,8 +1053,8 @@ for database in "\${required_databases[@]}"; do
     exit 1
   fi
 done
-if [ ! -d "$content_root/.git" ]; then
-  echo "pre-deploy snapshot: content checkout missing" >&2
+if [ ! -d "$content_root" ]; then
+  echo "pre-deploy snapshot: content directory missing" >&2
   exit 1
 fi
 

@@ -417,7 +417,9 @@ The workflow updates DNS before Kamal deploys, because `kamal-proxy` healthcheck
 
 ### <a name="pre-deploy-rollback-snapshot"></a>Pre-deploy rollback snapshot
 
-Existing stateful targets are captured under `/opt/brain-state/backups/` before replacement. The snapshot contains online, internally consistent SQLite captures; checksums and `quick_check` results; exact Git refs plus staged, unstaged, untracked, and ignored state; deployed configuration; and sanitized container metadata. It is finalized atomically only after every verification passes. A new server with no persistent state is explicitly not applicable, while ambiguous state fails closed.
+Existing stateful targets are captured under `/opt/brain-state/backups/` before replacement. The snapshot contains online, internally consistent SQLite captures, checksums and `quick_check` results, deployed configuration, and sanitized container metadata. It is finalized atomically only after every verification passes. A new server with no persistent state is explicitly not applicable, while ambiguous state fails closed.
+
+With a content repository, the snapshot preserves exact Git refs plus staged, unstaged, untracked, and ignored state. Without one, it archives the local `brain-data` directory in `content.tar` and compares the archive with the original files. A missing configured checkout still stops deployment.
 
 The default retention is five verified snapshots per target. Snapshot files are private (`0600`) and completed directories use `0700`; `.incomplete` directories are never rollback points. These snapshots remain on the same server and therefore do not replace encrypted off-host disaster recovery. Restore is deliberately manual and requires separate approval.
 
