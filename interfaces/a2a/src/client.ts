@@ -4,6 +4,7 @@ import {
   type ContentVisibility,
   type Tool,
   type ToolResponse,
+  createConfirmationGate,
   fetchVerifiedAgentCard,
   isEndpointRefusal,
   permissionToVisibilityScope,
@@ -13,6 +14,7 @@ import { getErrorMessage } from "@brains/utils/error";
 import type { ResolveHostname } from "@brains/utils/safe-public-fetch";
 import {
   SourceCitationSchema,
+  a2aPeerAnswerSchema,
   addressedPeerSource,
   type SourceCitation,
 } from "@brains/contracts";
@@ -466,21 +468,27 @@ async function readStreamToCompletion(
 
       const state = status?.state ?? "unknown";
       const responseParts = status?.message?.parts ?? [];
-      const responseText =
-        responseParts
-          .filter(
-            (p): p is { kind: "text"; text: string } =>
-              p.kind === "text" && typeof p.text === "string",
-          )
-          .map((p) => p.text)
-          .join("\n") || "No response text";
+      const responseText = responseParts
+        .filter(
+          (p): p is { kind: "text"; text: string } =>
+            p.kind === "text" && typeof p.text === "string",
+        )
+        .map((p) => p.text)
+        .join("\n");
+      // A placeholder would become a peer's answer or even a proposed edit.
+      if (state === "completed" && !responseText.trim()) {
+        return {
+          success: false,
+          error: "The other Brain returned no answer text.",
+        };
+      }
 
       return {
         success: true,
         data: {
           state,
           response: responseText,
-          sources: extractSources(artifacts),
+          sources: state === "completed" ? extractSources(artifacts) : [],
         },
       };
     }
@@ -622,6 +630,8 @@ export interface A2AClientDeps extends A2ANetworkOptions {
 }
 
 export interface ExecuteAgentCallOptions {
+  /** Stop at the resolved destination before even fetching its Agent Card. */
+  review?: (domain: string, saved: boolean) => ToolResponse;
   /** Refuse unknown domains instead of allowing the tool's one-shot mode. */
   requireSaved?: boolean;
   /**
@@ -737,6 +747,7 @@ export async function executeAgentCall(
       };
     }
 
+    if (options.review) return options.review(agentId, false);
     const verified = await fetchVerifiedAgentCard(agentId, {
       fetch: fetchFn,
       timeoutMs: networkOptions.requestTimeoutMs,
@@ -805,6 +816,7 @@ export async function executeAgentCall(
     };
   }
 
+  if (options.review) return options.review(agentId, true);
   const verified = await fetchVerifiedAgentCard(agentId, {
     fetch: fetchFn,
     timeoutMs: networkOptions.requestTimeoutMs,
@@ -834,7 +846,20 @@ export async function executeAgentCall(
 }
 
 /** Create the agent_call tool for calling remote A2A agents. */
-export function createAgentCallTool(deps: A2AClientDeps = {}): Tool {
+export function createAgentCallTool(
+  deps: A2AClientDeps | (() => A2AClientDeps) = {},
+): Tool {
+  const gate = createConfirmationGate({
+    label: "message",
+    requestNoun: "the message",
+  });
+  const reviewed = a2aCallInputParserSchema
+    .extend({
+      confirmed: z.literal(true),
+      confirmationToken: z.string(),
+      requireSaved: z.boolean(),
+    })
+    .strict();
   return {
     name: "agent_call",
     description:
@@ -850,9 +875,79 @@ export function createAgentCallTool(deps: A2AClientDeps = {}): Tool {
           error: `Invalid input: ${parsed.error.message}`,
         };
       }
-      return executeAgentCall(parsed.data, deps, {
+      const client = typeof deps === "function" ? deps() : deps;
+      const options = {
         userPermissionLevel: context.userPermissionLevel,
         ...(context.signal ? { signal: context.signal } : {}),
+      };
+      if (context.interfaceType !== "web-chat")
+        return executeAgentCall(parsed.data, client, options);
+
+      const approved = reviewed.safeParse(input);
+      if (approved.success) {
+        const refusal = gate.validateConfirmed(
+          approved.data.confirmationToken,
+          approved.data,
+        );
+        if (refusal) return refusal;
+        // One approval authorizes one delivery attempt. Don't fall back to
+        // one-shot delivery if a saved contact has since been removed.
+        const result = await executeAgentCall(
+          parsed.data,
+          { ...client, maxNetworkAttempts: 1 },
+          { ...options, requireSaved: approved.data.requireSaved },
+        );
+        if (!("success" in result) || !result.success) {
+          // Directory refusals are local. Do not surface transport diagnostics
+          // or error text from an untrusted endpoint in the conversation.
+          if ("code" in result && result.code) return result;
+          return {
+            success: false,
+            error: `No reply received from ${approved.data.agent}. Delivery couldn't be verified.`,
+          };
+        }
+        const peer = a2aPeerAnswerSchema.safeParse(result.data);
+        if (
+          !peer.success ||
+          peer.data.state !== "completed" ||
+          !peer.data.response.trim()
+        ) {
+          return {
+            success: false,
+            error: "The other Brain did not return a completed answer.",
+          };
+        }
+        return { ...result, completionDetail: peer.data.response };
+      }
+      const { message } = parsed.data;
+      if (!message.trim())
+        return { success: false, error: "Write a message to send." };
+      return executeAgentCall(parsed.data, client, {
+        ...options,
+        review: (agent, requireSaved) => {
+          if (
+            !z.hostname().safeParse(agent).success ||
+            !isExactDomainLikeAgentId(agent)
+          )
+            return {
+              success: false,
+              error: "Choose a Brain by its exact domain.",
+            };
+          return {
+            needsConfirmation: true,
+            toolName: "agent_call",
+            summary: `To: ${agent}`,
+            completionSummary: `Reply from ${agent}`,
+            preview: message,
+            args: gate.buildArgs((confirmationToken) => ({
+              agent,
+              message,
+              requireSaved,
+              confirmed: true,
+              confirmationToken,
+            })),
+          };
+        },
       });
     },
   };

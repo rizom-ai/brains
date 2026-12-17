@@ -115,26 +115,42 @@ export function paletteGroups(input: {
 }
 
 /**
- * The entries a palette query finds, read at the caller's scope. A search
- * that fails, as while the index warms, finds none rather than failing the
- * palette.
+ * The entries a palette query finds, read at the caller's scope. Chat asks
+ * for related reading, not incidental matches on the Brain's own identity.
  */
 export async function paletteEntries(input: {
   context: StudioContext;
   routePath: string;
   query: string;
+  related?: boolean;
   visibilityScope: StudioRequestAccess["visibilityScope"];
   entityDisplay: Partial<Record<string, EntityDisplayLabel>> | undefined;
 }): Promise<StudioPaletteItem[]> {
   const query = input.query.trim();
   if (query.length < MIN_SEARCH) return [];
-  const results = await input.context.entityService
-    .search({
-      query,
-      options: { limit: MAX_ENTRIES, visibilityScope: input.visibilityScope },
-    })
-    .catch(() => []);
-  return results.map(({ entity }) => ({
+  const results = await input.context.entityService.search({
+    query,
+    options: {
+      limit: MAX_ENTRIES,
+      visibilityScope: input.visibilityScope,
+      ...(input.related && { minScore: 0.5 }),
+    },
+  });
+  const entries = input.related
+    ? results.filter(
+        ({ entity }) =>
+          entity.entityType !== "anchor-profile" &&
+          entity.entityType !== "brain-character",
+      )
+    : results;
+  // A small library may return nearly everything. Keep close alternatives
+  // together, without filling a question's results with much weaker hits.
+  const best = entries[0]?.score;
+  const matches =
+    input.related && best !== undefined
+      ? entries.filter(({ score }) => score >= best - 0.03)
+      : entries;
+  return matches.map(({ entity }) => ({
     id: `${entity.entityType}:${entity.id}`,
     title: input.context.shapes.displayTitle(entity) ?? entity.id,
     sub: entityTypeLabels(

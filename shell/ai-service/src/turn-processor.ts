@@ -20,6 +20,7 @@ import type {
 } from "@brains/contracts";
 import {
   guestInterfaceType,
+  isPeerMessageTool,
   getGuestSourceCards,
   type GuestExecutionPolicy,
   type GuestTurnSettlement,
@@ -680,7 +681,7 @@ export class TurnProcessor {
     const responseCards = sourcesCard ? [...cards, sourcesCard] : cards;
 
     const responseText = awaitingConfirmation
-      ? composeConfirmationReply(result.text)
+      ? composeConfirmationReply(result.text, pendingConfirmations)
       : result.text.trim().length > 0
         ? result.text
         : (buildToolResultPromptFallback(toolResults) ??
@@ -785,6 +786,7 @@ export class TurnProcessor {
       (t) => t.tool.name === pendingConfirmation.toolName,
     );
 
+    const peer = isPeerMessageTool(pendingConfirmation.toolName);
     let result: unknown;
     if (!tool) {
       result = {
@@ -812,7 +814,12 @@ export class TurnProcessor {
         result = await tool.tool.handler(pendingConfirmation.args, context);
       } catch (error) {
         signal?.throwIfAborted();
-        result = { success: false, error: getErrorMessage(error) };
+        result = {
+          success: false,
+          error: peer
+            ? "No reply received. Delivery couldn't be verified."
+            : getErrorMessage(error),
+        };
       }
     }
     signal?.throwIfAborted();
@@ -820,19 +827,22 @@ export class TurnProcessor {
     const failed = outcome.cards.some(
       (card) => card.kind === "tool-approval" && card.state === "output-error",
     );
-    const response = failed
-      ? undefined
-      : await this.followUpAfterConfirmedAction({
-          conversationId,
-          toolName: pendingConfirmation.toolName,
-          resultText: outcome.resultText,
-          interfaceType,
-          channelId,
-          channelName,
-          userPermissionLevel,
-          isAnchor,
-          signal,
-        });
+    // A peer reply is already an answer. Don't interpolate it into a
+    // follow-up prompt or invite the model to send a second message.
+    const response =
+      failed || peer
+        ? undefined
+        : await this.followUpAfterConfirmedAction({
+            conversationId,
+            toolName: pendingConfirmation.toolName,
+            resultText: outcome.resultText,
+            interfaceType,
+            channelId,
+            channelName,
+            userPermissionLevel,
+            isAnchor,
+            signal,
+          });
     const fallbackText = buildAsyncGenerationFallback(
       pendingConfirmation.toolName,
       result,
@@ -861,6 +871,10 @@ export class TurnProcessor {
       userPermissionLevel,
       cards,
       entityMemoryRefs,
+      ...(peer &&
+        !failed && {
+          agentContactCandidates: buildAgentContactCandidates(toolResults),
+        }),
     });
 
     return {
@@ -986,7 +1000,7 @@ export class TurnProcessor {
     return {
       text:
         pendingConfirmations.length > 0
-          ? composeConfirmationReply(result.text)
+          ? composeConfirmationReply(result.text, pendingConfirmations)
           : result.text,
       toolResults,
       ...(cards.length > 0 ? { cards } : {}),

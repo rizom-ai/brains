@@ -3,6 +3,7 @@ import { Button } from "@brains/app-ui-react";
 import { StudioChatAttachment } from "./studio-chat-attachment";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import {
+  isPeerMessageTool,
   type ChatCard,
   type ChatClient,
   type ChatHistoryMessage,
@@ -87,6 +88,7 @@ export function ChatTurn(props: {
    * card that applies it to the draft, instead of a code block.
    */
   proposals?: ChatTurnProposals | undefined;
+  resolvedApprovals?: ReadonlySet<string>;
 }): ReactElement {
   const sources = citedSources(props.message.cards);
   const split =
@@ -184,16 +186,25 @@ export function ChatTurn(props: {
         ))}
         {props.message.cards?.length ? (
           <div className={chatClass("studio-chat-cards", chatLayout.cards)}>
-            {props.message.cards.map((card) => (
-              <MessageCard
-                card={card}
-                client={props.client}
-                disabled={props.disabled}
-                key={`${card.kind}-${card.id}`}
-                onAction={props.onAction}
-                onApproval={props.onApproval}
-              />
-            ))}
+            {props.message.cards
+              .filter(
+                (card) =>
+                  !(
+                    card.kind === "tool-approval" &&
+                    card.state === "approval-requested" &&
+                    props.resolvedApprovals?.has(card.id)
+                  ),
+              )
+              .map((card) => (
+                <MessageCard
+                  card={card}
+                  client={props.client}
+                  disabled={props.disabled}
+                  key={`${card.kind}-${card.id}`}
+                  onAction={props.onAction}
+                  onApproval={props.onApproval}
+                />
+              ))}
           </div>
         ) : null}
       </div>
@@ -248,7 +259,10 @@ function MessageCard(props: {
         className={chatClass("studio-chat-sources", chatLayout.card)}
         aria-label={card.title ?? "Sources"}
       >
-        <ul data-studio-chat-source-chips="">
+        <ul
+          className={chatClass("", chatLayout.sourceList)}
+          data-studio-chat-source-chips=""
+        >
           {card.sources.map((source) => {
             const href = sourceHref(source, getStudioRouterBasePath());
             const label = source.title ?? source.source;
@@ -256,7 +270,10 @@ function MessageCard(props: {
               ? parseEntryAddress(source.address)?.brain
               : undefined;
             return (
-              <li key={source.id}>
+              <li
+                key={source.id}
+                className={chatClass("", chatLayout.sourceRow)}
+              >
                 {href ? (
                   <SourceLink href={href}>{label}</SourceLink>
                 ) : source.address ? (
@@ -290,6 +307,37 @@ function MessageCard(props: {
     ...(card.input ? { input: card.input } : {}),
     ...(card.summary ? { title: card.summary } : {}),
   };
+  if (isPeerMessageTool(card.toolName)) {
+    if (!pending)
+      return (
+        <details className={chatClass("studio-chat-card", chatLayout.card)}>
+          <summary>
+            {card.state === "output-denied"
+              ? "Declined"
+              : card.state === "output-available"
+                ? "Sent"
+                : "Message review"}{" "}
+            · {card.summary}
+          </summary>
+          <pre
+            className={chatClass(
+              "studio-chat-card-preview",
+              chatLayout.outgoing,
+            )}
+            dir="auto"
+          >
+            {card.preview}
+          </pre>
+        </details>
+      );
+    return (
+      <ApprovalCard
+        approval={approval}
+        disabled={props.disabled}
+        onDecision={props.onApproval}
+      />
+    );
+  }
   return (
     <section className={chatClass("studio-chat-card", chatLayout.card)}>
       <span className={chatClass("studio-chat-card-kicker", chatLayout.kicker)}>
@@ -384,20 +432,43 @@ export function ApprovalCard(props: {
     approved: boolean,
   ) => Promise<void>;
 }): ReactElement {
+  const peer = isPeerMessageTool(props.approval.toolName);
+  const message = props.approval.input?.["message"];
+  const canReview = Boolean(
+    props.approval.title && typeof message === "string" && message.trim(),
+  );
   return (
     <section className={chatClass("studio-chat-approval", chatLayout.card)}>
       <span className={chatClass("studio-chat-card-kicker", chatLayout.kicker)}>
         Approval required
       </span>
       <strong>{props.approval.title ?? props.approval.toolName}</strong>
-      {props.approval.input !== undefined && (
-        <details>
-          <summary>Review exact action</summary>
-          <pre className={chatClass("", chatLayout.source)}>
-            {JSON.stringify(props.approval.input, null, 2)}
+      {peer ? (
+        canReview && typeof message === "string" ? (
+          <pre
+            className={chatClass(
+              "studio-chat-card-preview",
+              chatLayout.outgoing,
+            )}
+            dir="auto"
+          >
+            {message}
           </pre>
-          <p>Tool: {props.approval.toolName}</p>
-        </details>
+        ) : (
+          <p role="alert">
+            Cannot show the full message. Decline and ask again.
+          </p>
+        )
+      ) : (
+        props.approval.input !== undefined && (
+          <details>
+            <summary>Review exact action</summary>
+            <pre className={chatClass("", chatLayout.source)}>
+              {JSON.stringify(props.approval.input, null, 2)}
+            </pre>
+            <p>Tool: {props.approval.toolName}</p>
+          </details>
+        )
       )}
       <div
         className={chatClass(
@@ -424,10 +495,10 @@ export function ApprovalCard(props: {
           )}
           data-primary="true"
           type="button"
-          disabled={props.disabled}
+          disabled={props.disabled || (peer && !canReview)}
           onClick={() => void props.onDecision(props.approval, true)}
         >
-          Approve
+          {peer ? "Send" : "Approve"}
         </button>
       </div>
     </section>
@@ -478,6 +549,7 @@ function SourceLink(props: { href: string; children: string }): ReactElement {
   return (
     <a
       href={props.href}
+      className={chatClass("", chatLayout.sourceAddress)}
       {...(internal ? {} : { target: "_blank", rel: "noopener noreferrer" })}
       onClick={(event) => {
         if (!internal || !navigate || !isPlainLinkClick(event)) return;
