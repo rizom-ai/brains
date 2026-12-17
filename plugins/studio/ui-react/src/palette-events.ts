@@ -6,6 +6,13 @@ export function openStudioPalette(): void {
   window.dispatchEvent(new Event(OPEN_STUDIO_PALETTE_EVENT));
 }
 
+/** A deliberate lookup from Chat, scoped to entries rather than commands. */
+export function searchSavedEntries(question: string): void {
+  window.dispatchEvent(
+    new CustomEvent(OPEN_STUDIO_PALETTE_EVENT, { detail: question }),
+  );
+}
+
 /** The event the chrome's Ask sends: about the open entry, or a new question. */
 export const OPEN_STUDIO_ASK_EVENT = "studio:open-ask";
 

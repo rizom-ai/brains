@@ -23,6 +23,7 @@ function createMockAgentService(
       completionTokens: 20,
       totalTokens: 30,
     },
+    ...(response?.error !== undefined && { error: response.error }),
     ...(response?.toolResults ? { toolResults: response.toolResults } : {}),
     ...(response?.cards ? { cards: response.cards } : {}),
     ...(response?.pendingConfirmations
@@ -453,6 +454,45 @@ describe("JSON-RPC Handler", () => {
       expect(admits).toBe(0);
     });
 
+    it("fails an explicit agent error, without citing partial results or exposing diagnostics", async () => {
+      const settled: number[] = [];
+      const task = expectSuccess(
+        await handleJsonRpc(
+          rpcRequest("message/send", userMessage("Check this")),
+          {
+            taskManager,
+            turnSupervisor,
+            callerPermissionLevel: "public",
+            agentService: createMockAgentService({
+              text: "Try again later.",
+              error: "internal diagnostic",
+              cards: [
+                {
+                  kind: "sources",
+                  id: "s",
+                  sources: [{ id: "p", source: "partial" }],
+                },
+              ],
+            }),
+            publicAsks: {
+              admit: async () => ({ ok: true }),
+              settle: async (_, tokens) => {
+                settled.push(tokens);
+              },
+            },
+          },
+        ),
+      );
+      await waitForTaskState(taskManager, task.id, "failed");
+      const failed = taskManager.getTask(task.id)?.task;
+      if (!failed) throw new Error("Missing task");
+      expect(statusMessageText(failed)).toBe(
+        "This brain could not answer the request.",
+      );
+      expect(failed.artifacts).toBeUndefined();
+      expect(settled).toEqual([30]);
+    });
+
     it("should return failed task when AgentService throws", async () => {
       const failingService = createCustomAgentService({
         chat: async () => {
@@ -478,6 +518,9 @@ describe("JSON-RPC Handler", () => {
 
       const failed = taskManager.getTask(task.id);
       expect(failed?.task.status.state).toBe("failed");
+      expect(JSON.stringify(failed?.task)).not.toContain(
+        "LLM provider unavailable",
+      );
     });
 
     it("ends the task as failed when the agent's response carries an error, without the cause for a public caller", async () => {
@@ -1344,6 +1387,35 @@ describe("JSON-RPC Handler", () => {
       expect(taskManager.getTask(result.taskId)).toBeUndefined();
     });
 
+    it("streams an explicit failure instead of a completed answer", async () => {
+      const result = expectStream(
+        await handleStreamMessage(
+          1,
+          { kind: "message", parts: [{ kind: "text", text: "Hello" }] },
+          {
+            taskManager,
+            turnSupervisor,
+            callerPermissionLevel: "trusted",
+            agentService: createMockAgentService({
+              text: "Please try again.",
+              error: "internal diagnostic",
+            }),
+          },
+        ),
+      );
+      const events = await collectEvents(result.stream);
+      expect(events.at(-1)).toMatchObject({
+        result: {
+          final: true,
+          status: {
+            state: "failed",
+            message: { parts: [{ text: "Please try again." }] },
+          },
+        },
+      });
+      expect(JSON.stringify(events)).not.toContain("internal diagnostic");
+    });
+
     it("should stream failed status-update when agent throws", async () => {
       const failingAgent = createCustomAgentService({
         chat: async () => {
@@ -1370,6 +1442,7 @@ describe("JSON-RPC Handler", () => {
       expect(last).toHaveProperty("result.kind", "status-update");
       expect(last).toHaveProperty("result.status.state", "failed");
       expect(last).toHaveProperty("result.final", true);
+      expect(JSON.stringify(events)).not.toContain("Boom");
     });
 
     it("streams a failed status when the agent's response carries an error, without the cause for a public caller", async () => {

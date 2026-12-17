@@ -3,7 +3,7 @@ id: A10
 theme: Find answers and ask questions
 title: Natural-language search
 canDo: Ask in plain language about a decision or plan, including across languages, and check the answer against the sources you can read
-feature: SQLite index + embeddings + semantic search (`system_search`)
+feature: SQLite index + embeddings + semantic search (`system_search`), with a separate saved-entry search for uncited Studio Chat replies
 packages:
   - "@brains/entity-service"
   - "@brains/ai-service"

@@ -24,11 +24,14 @@ export function citationTargets(
 ): Record<string, Target | null> {
   const matches = new Map<string, Target | null>();
   for (const source of sources) {
-    // Only match bare slugs and their fragments, not arbitrary card IDs,
+    // Match only exact shorthand for this record, not arbitrary card IDs,
     // paths, queries or other Markdown links.
     const id = source.entityId;
     if (!source.entityType || !id || !/^[\w-]+$/.test(id)) continue;
     const aliases = [id, `#${id}`];
+    if (/^[\w-]+$/.test(source.entityType)) {
+      aliases.push(`entityType:${source.entityType},id:${id}`);
+    }
     const remote = source.brain ?? source.address;
     let href = sourceHref(source, basePath);
     if (remote) {

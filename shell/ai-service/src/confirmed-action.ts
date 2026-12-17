@@ -1,4 +1,5 @@
 import { toolSuccessSchema } from "@brains/mcp-service";
+import { isPeerMessageTool } from "@brains/contracts/chat";
 import { z } from "@brains/utils/zod";
 import type {
   PendingConfirmation,
@@ -10,6 +11,7 @@ import {
   buildEntityMemoryRefs,
   savedItems,
   toolResultFrom,
+  withAnswerSources,
   type EntityMemoryRef,
 } from "./agent-results";
 import { asRecord, readString } from "@brains/utils/record-fields";
@@ -32,7 +34,7 @@ const INTERNAL_CONFIRMATION_FIELDS = new Set([
   "contentHash",
 ]);
 
-function toApprovalCardInput(
+export function toApprovalCardInput(
   args: unknown,
 ): Record<string, unknown> | undefined {
   const parsedArgs = asRecord(args);
@@ -73,13 +75,19 @@ export function buildConfirmedActionResult(
   const successResult = toolSuccessSchema.safeParse(result);
   // What the action verified, such as what storage now holds after a write.
   const detail = errorMessage ?? successResult.data?.completionDetail;
-  const resultText = detail
-    ? `${prefix}: ${actionLabel}\n\n${detail}`
-    : `${prefix}: ${actionLabel}`;
-  const pendingArgs = asRecord(pendingConfirmation.args);
+  const peer = isPeerMessageTool(pendingConfirmation.toolName);
+  const resultText = peer
+    ? failed
+      ? (errorMessage ?? "No reply received.")
+      : `${actionLabel}\n\n${detail ?? ""}`
+    : detail
+      ? `${prefix}: ${actionLabel}\n\n${detail}`
+      : `${prefix}: ${actionLabel}`;
+  const approvalInput = toApprovalCardInput(pendingConfirmation.args);
+  const pendingArgs = peer ? approvalInput : asRecord(pendingConfirmation.args);
   // Recorded the way any turn records a tool's result, so a confirmed write
   // reads like one the agent made without asking.
-  const toolResult: ToolResultData = toolResultFrom({
+  const outcome = toolResultFrom({
     toolResult: {
       toolCallId: pendingConfirmation.toolCallId ?? pendingConfirmation.id,
       toolName: pendingConfirmation.toolName,
@@ -87,8 +95,10 @@ export function buildConfirmedActionResult(
     },
     args: pendingArgs,
     links: undefined,
-  })?.result ?? { toolName: pendingConfirmation.toolName };
-  const approvalInput = toApprovalCardInput(pendingConfirmation.args);
+  });
+  const toolResult = outcome?.result ?? {
+    toolName: pendingConfirmation.toolName,
+  };
   const approvalCard: StructuredChatCard = {
     kind: "tool-approval",
     id: pendingConfirmation.id,
@@ -98,6 +108,10 @@ export function buildConfirmedActionResult(
     toolName: pendingConfirmation.toolName,
     ...(approvalInput ? { input: approvalInput } : {}),
     summary: pendingConfirmation.summary,
+    ...(peer &&
+      pendingConfirmation.preview !== undefined && {
+        preview: pendingConfirmation.preview,
+      }),
     ...(pendingConfirmation.completionSummary !== undefined
       ? { completionSummary: pendingConfirmation.completionSummary }
       : {}),
@@ -118,5 +132,16 @@ export function buildConfirmedActionResult(
     ? buildEntityMemoryRefs([toolResult])
     : [];
 
-  return { resultText, toolResult, cards, entityMemoryRefs };
+  return {
+    resultText,
+    toolResult,
+    cards:
+      peer && !failed && outcome
+        ? withAnswerSources(
+            cards,
+            outcome.sources.map(({ citation }) => citation),
+          )
+        : cards,
+    entityMemoryRefs,
+  };
 }

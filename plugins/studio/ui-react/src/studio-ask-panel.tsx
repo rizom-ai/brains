@@ -6,6 +6,7 @@ import {
   useAppFetch,
   useFollowTail,
 } from "@brains/app-ui-react";
+import type { A2APeerAnswer } from "@brains/contracts";
 import {
   createChatClient,
   type ChatHistoryMessage,
@@ -30,6 +31,8 @@ import {
   ASK_STARTERS,
   askPlaceholder,
   asksRewrite,
+  peerAnswerCards,
+  peerAnswerError,
   peerPassage,
   type AskSelection,
 } from "./ask-panel-model";
@@ -60,7 +63,8 @@ interface PeerTurn {
   agent: AgentTarget;
   rewrite: boolean;
   selection: AskSelection | null;
-  answer?: string;
+  passage: string;
+  answer?: A2APeerAnswer;
   error?: string;
 }
 
@@ -270,16 +274,19 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
     setUploads,
   ]);
 
+  // Repeat a question with its original recipient and passage. A retry must
+  // not send the current selection, a newly saved body or the next draft.
   const askPeer = useCallback(
-    (agent: AgentTarget, question: string): void => {
-      const selection = props.selection;
-      const passage = peerPassage(props.savedBody, selection);
-      if (!passage.trim()) {
-        setNotice(
-          `There is nothing in this ${props.typeLabel} to ask about yet.`,
-        );
-        return;
-      }
+    (
+      {
+        agent,
+        question,
+        selection,
+        passage,
+      }: Pick<PeerTurn, "agent" | "question" | "selection" | "passage">,
+      retryId?: string,
+    ): void => {
+      setNotice(null);
       const turn: PeerTurn = {
         id: crypto.randomUUID(),
         at: new Date().toISOString(),
@@ -287,9 +294,13 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
         agent,
         rewrite: asksRewrite(question) && selection !== null,
         selection,
+        passage,
       };
-      setPeerTurns((current) => [...current, turn]);
-      setDraft("");
+      setPeerTurns((current) =>
+        retryId
+          ? current.map((t) => (t.id === retryId ? turn : t))
+          : [...current, turn],
+      );
       api
         .requestAgentAnswer({
           entityType: props.entityType,
@@ -298,13 +309,13 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
           instruction: question,
           selection: passage,
         })
-        .then(({ response }) =>
+        .then((answer) => {
+          const failure = peerAnswerError(answer);
+          const result = failure ? { error: failure } : { answer };
           setPeerTurns((current) =>
-            current.map((t) =>
-              t.id === turn.id ? { ...t, answer: response } : t,
-            ),
-          ),
-        )
+            current.map((t) => (t.id === turn.id ? { ...t, ...result } : t)),
+          );
+        })
         .catch((failure: unknown) => {
           // A connected brain reads the saved entry, as this one does.
           const message = errorMessage(failure);
@@ -316,35 +327,34 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
           );
         });
     },
-    [
-      api,
-      props.savedBody,
-      props.entityId,
-      props.entityType,
-      props.selection,
-      props.typeLabel,
-      setDraft,
-    ],
-  );
-
-  const ask = useCallback(
-    (question: string): void => {
-      const text = question.trim();
-      if (!text) return;
-      setNotice(null);
-      askedSelectionRef.current = props.selection;
-      if (who) {
-        askPeer(who, text);
-        return;
-      }
-      void submitPrompt(text);
-    },
-    [askPeer, props.selection, submitPrompt, who],
+    [api, props.entityId, props.entityType],
   );
 
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
-    ask(draft);
+    const question = draft.trim();
+    if (!question) return;
+    setNotice(null);
+    if (!who) {
+      askedSelectionRef.current = props.selection;
+      void submitPrompt(question);
+      return;
+    }
+    const passage = peerPassage(props.savedBody, props.selection);
+    if (passage === null) {
+      setNotice(
+        `Select a passage of 8,000 characters or fewer to ask ${who.label}.`,
+      );
+      return;
+    }
+    if (!passage.trim()) {
+      setNotice(
+        `There is nothing in this ${props.typeLabel} to ask about yet.`,
+      );
+      return;
+    }
+    askPeer({ agent: who, question, selection: props.selection, passage });
+    setDraft("");
   };
 
   const apply = (proposal: Proposal, selection: AskSelection | null): void => {
@@ -357,11 +367,26 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
     );
   };
 
-  const proposalsFor = (selection: AskSelection | null): ChatTurnProposals => ({
+  const proposalsFor = (
+    selection: AskSelection | null,
+    peer?: PeerTurn,
+  ): ChatTurnProposals => ({
     fields: props.fields,
     onApply: (proposal: Proposal): void => apply(proposal, selection),
-    onTryAnother: (proposal: Proposal): void =>
-      ask(`Try another ${proposal.label.toLowerCase()}.`),
+    onTryAnother: (proposal: Proposal): void => {
+      if (peer) {
+        askPeer(peer);
+        return;
+      }
+      if (draft.trim()) {
+        setNotice(
+          "Send or clear your draft before asking for another version.",
+        );
+        return;
+      }
+      setNotice(null);
+      void submitPrompt(`Try another ${proposal.label.toLowerCase()}.`);
+    },
   });
 
   // Chat's turns and the connected brains' answers, in the order they came.
@@ -390,8 +415,8 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
           key={turn.id}
           turn={turn}
           client={chatClient}
-          proposals={proposalsFor(turn.selection)}
-          onRetry={() => askPeer(turn.agent, turn.question)}
+          proposals={proposalsFor(turn.selection, turn)}
+          onRetry={() => askPeer(turn, turn.id)}
         />
       ),
     })),
@@ -570,13 +595,14 @@ function PeerExchange(props: {
     turn.answer === undefined
       ? ""
       : turn.rewrite
-        ? `\`\`\`proposal selection\n${turn.answer.trim()}\n\`\`\``
-        : turn.answer;
+        ? `\`\`\`proposal selection\n${turn.answer.response.trim()}\n\`\`\``
+        : turn.answer.response;
   const answer: ChatHistoryMessage = {
     id: `${turn.id}-answer`,
     role: "assistant",
     content,
     timestamp: turn.at,
+    cards: turn.answer ? peerAnswerCards(turn.answer, turn.agent.label) : [],
   };
   const noAction = async (): Promise<void> => {};
   return (

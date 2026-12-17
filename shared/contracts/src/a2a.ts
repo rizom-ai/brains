@@ -19,6 +19,15 @@ export const a2aPeerAnswerSchema: A2APeerAnswerSchema = z.object({
 
 export type A2APeerAnswer = z.output<typeof a2aPeerAnswerSchema>;
 
+/** The exact text a network question sends, including its public-answer request. */
+export function networkAskMessage(question: string): string {
+  return [
+    question,
+    "",
+    "Asked on behalf of a visitor to another brain's site. Answer briefly, from your own public content, and cite what you draw on.",
+  ].join("\n");
+}
+
 type A2AAskRequestSchema = z.ZodObject<{
   agent: z.ZodString;
   question: z.ZodString;

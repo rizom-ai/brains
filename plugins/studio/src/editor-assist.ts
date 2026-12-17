@@ -305,7 +305,9 @@ export async function handleAskAgent(
 
   return jsonResponse({
     agentId: payload.agent,
+    state: result.data.state,
     response: result.data.response,
+    sources: result.data.sources,
   });
 }
 
