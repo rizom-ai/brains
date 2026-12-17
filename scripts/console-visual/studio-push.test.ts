@@ -79,6 +79,10 @@ test.skipIf(!chrome || !built)(
       });
       await page.goto(`${server.origin}/studio/workspaces/studio%3Aaccount`);
       const button = page.getByRole("button", { name: "Studio notifications" });
+      const sections = page.getByLabel("Account section", { exact: true });
+      await sections.waitFor({ timeout: 8000 });
+      expect(await button.isVisible()).toBe(false);
+      await sections.selectOption("account-preferences");
       await button.waitFor({ timeout: 8000 });
       expect(actions).toEqual([{ action: "status", endpoint: null }]);
       expect(

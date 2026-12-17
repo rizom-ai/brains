@@ -60,7 +60,7 @@ Your content lives in `brain-data/`. A Markdown file at the top becomes a note. 
 
 The brain keeps the folder and itself in step while it runs: add or edit a file and the brain updates; change something in chat or Studio and the file changes.
 
-To open a hosted brain's files on your computer, mount its drive: in Studio under **Account → Drive**, create an app password, allowing saving changes if you want to edit, and follow the steps for macOS Finder, Windows, GNOME Files or rclone.
+To open a hosted brain's files on your computer, mount its drive: in Studio under **Account → Connected accounts → Drive**, create an app password, allowing saving changes if you want to edit, and follow the steps for macOS Finder, Windows, GNOME Files or rclone.
 
 To work in Obsidian, [create a separate empty vault](./obsidian.md#start-with-a-new-vault) before enabling the plugin. Don't connect your private archive to try it out.
 

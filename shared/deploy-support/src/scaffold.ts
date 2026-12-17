@@ -71,18 +71,30 @@ raise "Missing GITHUB_REPOSITORY" if repository.nil? || repository.empty?
 repository_name = repository.split("/", 2).last
 raise "Missing repository name" if repository_name.nil? || repository_name.empty?
 
+# GHCR names are lowercase only; the publish workflow pushes this same name.
+image_repository = "ghcr.io/#{registry_username}/#{repository_name}".downcase
+
 File.open(github_env, "a") do |file|
   file.puts("INSTANCE_NAME=#{instance_name}")
   file.puts("BRAIN_MODEL=#{brain_model}")
   file.puts("BRAIN_DOMAIN=#{brain_domain}")
   file.puts("PREVIEW_DOMAIN=#{preview_domain}")
   file.puts("WWW_DOMAIN=#{www_domain}")
-  file.puts("IMAGE_REPOSITORY=ghcr.io/#{registry_username}/#{repository_name}")
+  file.puts("IMAGE_REPOSITORY=#{image_repository}")
   file.puts("REGISTRY_USERNAME=#{registry_username}")
   file.puts("LOCAL_MODELS=#{local_models}")
   file.puts("MATRIX_ENABLED=#{matrix_enabled}")
 end
 `;
+}
+
+/**
+ * The GHCR image for a GitHub `owner/name` repository. GHCR accepts only
+ * lowercase names, and docker/metadata-action lowercases the image it pushes,
+ * so every script that pulls or probes the image must lowercase it too.
+ */
+export function ghcrImageRepository(githubRepository: string): string {
+  return `ghcr.io/${githubRepository.toLowerCase()}`;
 }
 
 export function renderPublishImageWorkflow(): string {

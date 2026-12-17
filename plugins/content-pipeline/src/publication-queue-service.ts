@@ -237,6 +237,33 @@ export class PublicationQueueService {
     });
   }
 
+  /**
+   * Take an entry out of the queue once its entity is no longer queued:
+   * set back to draft, published or failed by any route, or gone.
+   */
+  async releaseIfNotQueued(
+    entityType: string,
+    entityId: string,
+  ): Promise<void> {
+    // Takes its turn at once, so whatever is asked of the queue after the
+    // change sees the entry released.
+    await this.runExclusive(async () => {
+      const waiting = (await this.queueManager.list(entityType)).some(
+        (entry) => entry.entityId === entityId,
+      );
+      if (!waiting) return;
+      const entity = await this.context.entityService.getEntity({
+        entityType,
+        id: entityId,
+        visibilityScope: internalFullScope("publication queue bookkeeping"),
+      });
+      if (entity?.metadata["status"] === "queued") return;
+      await this.queueManager.remove(entityType, entityId);
+      await this.store.delete(recordKey(entityType, entityId));
+      await this.persistCurrentOrder(entityType);
+    });
+  }
+
   async fail(
     entityType: string,
     entityId: string,
@@ -248,7 +275,11 @@ export class PublicationQueueService {
         id: entityId,
         visibilityScope: internalFullScope("publish failure bookkeeping"),
       });
-      if (entity) await this.persistStatus(entity, "failed", { error });
+      // What is out is out: a failure reported for a published entity,
+      // as a stale queue entry's is, does not take that back.
+      if (entity && entity.metadata["status"] !== "published") {
+        await this.persistStatus(entity, "failed", { error });
+      }
       await this.queueManager.remove(entityType, entityId);
       await this.store.delete(recordKey(entityType, entityId));
       await this.persistCurrentOrder(entityType);

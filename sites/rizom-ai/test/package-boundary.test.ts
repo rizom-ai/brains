@@ -10,6 +10,7 @@ import {
   runCommand,
   workspaceCopy,
 } from "@brains/build-tools";
+import { z } from "@brains/utils/zod";
 
 const packageDir = join(import.meta.dir, "..");
 const sdkPackageDir = join(packageDir, "../../packages/site");
@@ -24,6 +25,10 @@ async function readSourceManifest(dir: string): Promise<{
 }> {
   return JSON.parse(await readFile(join(dir, "package.json"), "utf8"));
 }
+
+const packedTarballsSchema = z.tuple([
+  z.looseObject({ files: z.array(z.looseObject({ path: z.string() })) }),
+]);
 
 describe("@rizom/site-rizom-ai package boundary", () => {
   test("owns its Rizom implementation without a second public site package", async () => {
@@ -68,6 +73,30 @@ describe("@rizom/site-rizom-ai package boundary", () => {
     expect(JSON.stringify(published["exports"])).not.toContain("src/");
     expect(published).not.toHaveProperty("publishExports");
   });
+
+  test("packs only what the published exports resolve to", async () => {
+    await runCommand(["bun", "run", "build"], packageDir);
+    // --ignore-scripts: prepack would rewrite the manifest for a dry run.
+    const [tarball] = packedTarballsSchema.parse(
+      JSON.parse(
+        await runCommand(
+          ["npm", "pack", "--dry-run", "--json", "--ignore-scripts"],
+          packageDir,
+        ),
+      ),
+    );
+
+    // The exports resolve to dist alone. The sources import private
+    // @brains/* packages, so a consumer cannot use them, and a source map
+    // twice the bundle's size serves nobody who installs it.
+    expect(tarball.files.map((file) => file.path).sort()).toEqual([
+      "LICENSE",
+      "README.md",
+      "dist/index.d.ts",
+      "dist/index.js",
+      "package.json",
+    ]);
+  }, 60_000);
 
   // Installs real tarballs, so it runs in the packed site evidence step
   // (bun run test:packed:sites), not in every workspace test run.

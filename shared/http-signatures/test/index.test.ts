@@ -42,8 +42,12 @@ function request(
   };
 }
 
+/** Test hosts are not in DNS; each resolves to a public address. */
+const publicHost = async (): Promise<string[]> => ["93.184.216.34"];
+
 function resolverFor(publicJwk: JsonWebKey): JwksResolver {
   return new JwksResolver({
+    resolveHostname: publicHost,
     fetch: async (): Promise<Response> =>
       new Response(JSON.stringify({ keys: [publicJwk] }), {
         status: 200,
@@ -137,6 +141,7 @@ describe("HTTP message signatures", () => {
     const req = request();
     let calls = 0;
     const resolver = new JwksResolver({
+      resolveHostname: publicHost,
       fetch: async (): Promise<Response> => {
         calls++;
         return new Response(
@@ -161,6 +166,7 @@ describe("HTTP message signatures", () => {
 describe("a signed statement", () => {
   const resolverFor = (publicJwk: JsonWebKey): JwksResolver =>
     new JwksResolver({
+      resolveHostname: publicHost,
       fetch: async (): Promise<Response> =>
         Response.json({ keys: [publicJwk] }),
     });
@@ -210,5 +216,137 @@ describe("a signed statement", () => {
         resolverFor(other.publicJwk),
       ),
     ).rejects.toThrow(HttpSignatureVerificationError);
+  });
+});
+
+describe("JWKS resolution", () => {
+  const PUBLIC_ADDRESS = "93.184.216.34";
+  const jwksUrl = (host: string): string =>
+    `https://${host}/.well-known/jwks.json#test-key`;
+
+  it("refuses a key id on a non-public host without a request", async () => {
+    let calls = 0;
+    const resolver = new JwksResolver({
+      fetch: async (): Promise<Response> => {
+        calls++;
+        return Response.json({ keys: [] });
+      },
+      resolveHostname: async (hostname): Promise<string[]> =>
+        hostname === "internal.example" ? ["10.0.0.5"] : [PUBLIC_ADDRESS],
+    });
+
+    const refused = await Promise.all(
+      [
+        "127.0.0.1",
+        "localhost",
+        "10.0.0.5",
+        "192.168.1.10",
+        "169.254.169.254",
+        "[::1]",
+        "internal.example",
+      ].map((host) =>
+        resolver.resolveKey(jwksUrl(host)).then(
+          () => false,
+          () => true,
+        ),
+      ),
+    );
+
+    expect(refused).toEqual(refused.map(() => true));
+    expect(calls).toBe(0);
+  });
+
+  it("refuses a public key id that redirects to a non-public address", async () => {
+    const requested: { url: string; redirect: unknown }[] = [];
+    const resolver = new JwksResolver({
+      fetch: async (input, init): Promise<Response> => {
+        requested.push({ url: String(input), redirect: init?.redirect });
+        return new Response(null, {
+          status: 302,
+          headers: {
+            location: "https://169.254.169.254/.well-known/jwks.json",
+          },
+        });
+      },
+      resolveHostname: publicHost,
+    });
+
+    await expectVerificationError(
+      resolver.resolveKey(jwksUrl("peer.example")),
+      "non-public address",
+    );
+    expect(requested).toEqual([
+      {
+        url: "https://peer.example/.well-known/jwks.json",
+        redirect: "manual",
+      },
+    ]);
+  });
+
+  it("refuses a JWKS larger than its size cap", async () => {
+    const { publicJwk, keyId } = createKeys();
+    const resolver = new JwksResolver({
+      fetch: async (): Promise<Response> =>
+        Response.json({ keys: [publicJwk], padding: "x".repeat(2_000) }),
+      resolveHostname: publicHost,
+      maxResponseBytes: 1_000,
+    });
+
+    await expectVerificationError(resolver.resolveKey(keyId), "exceeds");
+  });
+
+  it("gives up on an endpoint that does not answer in time", async () => {
+    const { keyId } = createKeys();
+    const resolver = new JwksResolver({
+      // Answers only once it is aborted, as a hung server would.
+      fetch: (_input, init): Promise<Response> =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            reject(new Error("aborted"));
+          });
+        }),
+      resolveHostname: publicHost,
+      timeoutMs: 20,
+    });
+
+    const outcome = await Promise.race([
+      resolver.resolveKey(keyId).then(
+        () => "resolved",
+        () => "refused",
+      ),
+      new Promise((resolve) => setTimeout(() => resolve("still waiting"), 500)),
+    ]);
+
+    expect(outcome).toBe("refused");
+  });
+
+  it("keeps no more key sets than its bound, dropping the oldest", async () => {
+    const { publicJwk } = createKeys();
+    const fetched: string[] = [];
+    const resolver = new JwksResolver({
+      fetch: async (input): Promise<Response> => {
+        fetched.push(new URL(String(input)).hostname);
+        return Response.json({ keys: [publicJwk] });
+      },
+      resolveHostname: publicHost,
+      maxEntries: 2,
+    });
+
+    await resolver.resolveKey(jwksUrl("one.example"));
+    await resolver.resolveKey(jwksUrl("two.example"));
+    await resolver.resolveKey(jwksUrl("three.example"));
+    expect(resolver.cachedKeySets).toBe(2);
+
+    // The newest two are still held; the oldest is fetched again.
+    await resolver.resolveKey(jwksUrl("three.example"));
+    await resolver.resolveKey(jwksUrl("two.example"));
+    expect(fetched).toEqual(["one.example", "two.example", "three.example"]);
+    await resolver.resolveKey(jwksUrl("one.example"));
+    expect(fetched).toEqual([
+      "one.example",
+      "two.example",
+      "three.example",
+      "one.example",
+    ]);
   });
 });

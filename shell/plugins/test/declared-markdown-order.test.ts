@@ -138,6 +138,7 @@ describe("a declared type handed a whole document", () => {
         ...read,
         content: "---\nstatus: queued\ntitle: Memo\n---\nRetold\n",
       },
+      options: { contentForm: "document" },
     });
     expect(await stored("memo-1")).toBe(
       "---\nstatus: queued\ntitle: Memo\n---\nRetold\n",

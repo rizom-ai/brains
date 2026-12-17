@@ -81,6 +81,12 @@ export interface StoredFormRewrite {
   restated: RestatedEntity[];
 }
 
+/** What the retired-field rewrite did: the rows it rewrote, and those it could not. */
+export interface RetiredFieldRewrite {
+  rewritten: number;
+  skipped: number;
+}
+
 /**
  * Embedding job data - minimal data for job queue
  * Content is NOT stored to avoid large base64 data in job queue
@@ -114,7 +120,10 @@ export type {
   EntityMutationAdmissionTarget,
 } from "./mutation-admission";
 
-import type { EntityWriteCondition } from "./entity-write-contracts";
+import type {
+  EntityContentForm,
+  EntityWriteCondition,
+} from "./entity-write-contracts";
 import type {
   EntityMutationReceipt,
   EntityMutationReceiptKey,
@@ -149,6 +158,13 @@ export interface EntityJobOptions {
    * create, an outbound directory-export intent.
    */
   persistenceOrigin?: EntityPersistenceOrigin;
+  /**
+   * What the written entity's `content` holds: its `body` (the default),
+   * never read for a header, or the whole `document`, header and body.
+   * A type whose reads hand back its stored document writes that document
+   * either way.
+   */
+  contentForm?: EntityContentForm | undefined;
 }
 
 export {
@@ -372,6 +388,12 @@ export interface CreateInput {
   title?: string;
   visibility?: ContentVisibility;
   content?: string;
+  /**
+   * What `content` holds: the new entity's body (the default), never read
+   * for frontmatter, or a whole document whose frontmatter states its
+   * fields, as a pasted document or an uploaded file is.
+   */
+  contentForm?: EntityContentForm;
   url?: string;
   from?: CreateFromInput;
   transform?: CreateTransform;
@@ -712,6 +734,13 @@ export interface EntityAdapter<
    * social card recorded by id — and the metadata follows it.
    */
   metadataFromFrontmatter?: boolean;
+
+  /**
+   * Optional, with `metadataFromFrontmatter`: reads hand back the stored
+   * document as `content`, its header included, not the body alone. What
+   * such a type is handed to write is that document.
+   */
+  contentIsDocument?: boolean;
 
   /**
    * Optional: the `metadata.status` values that count as published for
@@ -1680,7 +1709,7 @@ export interface EntityServiceClient extends ICoreEntityService {
    */
   searchTextOf(entity: BaseEntity): Promise<string | undefined>;
   /** Rewrite stored entities whose content still carries a retired frontmatter field. */
-  rewriteRetiredFields(): Promise<{ rewritten: number }>;
+  rewriteRetiredFields(): Promise<RetiredFieldRewrite>;
   /** Re-derive declared types' stored metadata from their stored markdown, the metadata column alone. */
   reconcileDeclaredMetadata(): Promise<{ reconciled: number }>;
   /**

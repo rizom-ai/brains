@@ -103,6 +103,37 @@ export function createSeriesBodyFormatter(
 }
 
 /**
+ * The writing in a series' body: its lines that are neither blank nor a
+ * heading. A body without any holds nothing its owner wrote.
+ */
+export function seriesBodyText(body: string): string[] {
+  return body
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "" && !line.startsWith("#"));
+}
+
+/**
+ * A series' body as the series writes it: in the compact layout when it
+ * reads as a series body without losing any of its writing, and as written
+ * otherwise, so what its owner wrote is never replaced by less.
+ */
+export function writeSeriesBody(title: string, body: string): string {
+  const formatter = createSeriesBodyFormatter(title, "compact");
+  const written = ((): string | null => {
+    try {
+      return formatter.format(formatter.parse(body));
+    } catch {
+      return null;
+    }
+  })();
+  return written !== null &&
+    seriesBodyText(written).join("\n") === seriesBodyText(body).join("\n")
+    ? written
+    : body;
+}
+
+/**
  * A series' body, read under its title. A body that does not read as one
  * answers empty, as the series adapter's did.
  */

@@ -829,6 +829,7 @@ describe("a declared type's authored source", () => {
         ...read,
         content: "---\nheading: Tide\ntone: warm\n---\nA card about tides.\n",
       },
+      options: { contentForm: "document" },
     });
 
     expect(parseMarkdown((await source(service)).content).frontmatter).toEqual({

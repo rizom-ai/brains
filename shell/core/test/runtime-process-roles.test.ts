@@ -31,7 +31,11 @@ import {
   withTools,
 } from "@brains/plugins";
 import { migrateRuntimeState } from "@brains/runtime-state/migrate";
-import { createSilentLogger, waitUntil } from "@brains/test-utils";
+import {
+  createMockLogger,
+  createSilentLogger,
+  waitUntil,
+} from "@brains/test-utils";
 import { internalFullScope } from "@brains/entity-service";
 import { BrainCharacterAdapter } from "@brains/identity-service";
 import { z } from "@brains/utils/zod";
@@ -312,7 +316,7 @@ describe("supervised runtime process roles", () => {
     spyOn(shell.getEntityService(), "rewriteRetiredFields").mockImplementation(
       async () => {
         order.push("retired fields");
-        return { rewritten: 0 };
+        return { rewritten: 0, skipped: 0 };
       },
     );
     spyOn(
@@ -372,6 +376,38 @@ describe("supervised runtime process roles", () => {
       },
     });
     expect(jobId).toBeString();
+  });
+
+  // One stored entity its type will not take back must not stop the brain.
+  it("warns of entities the retired-field rewrite skipped, and boots", async () => {
+    const testDirectory = await createTestDirectory();
+    cleanups.push(testDirectory.cleanup);
+    await Promise.all([
+      migrateEntities({ url: `file:${testDirectory.dir}/test.db` }),
+      migrateJobQueue({ url: `file:${testDirectory.dir}/test-jobs.db` }),
+      migrateConversations({ url: `file:${testDirectory.dir}/test-conv.db` }),
+      migrateRuntimeState({
+        url: `file:${testDirectory.dir}/test-runtime-state.db`,
+      }),
+    ]);
+    const logger = createMockLogger();
+    const shell = Shell.createFresh(
+      createTestShellConfig(testDirectory.dir, { plugins: [] }),
+      { logger, jobQueueWorker: createTrackingWorker(() => {}) },
+      { processRole: "web" },
+    );
+    shells.push(shell);
+    spyOn(shell.getEntityService(), "rewriteRetiredFields").mockImplementation(
+      async () => ({ rewritten: 3, skipped: 2 }),
+    );
+
+    await shell.initialize();
+
+    expect(shell.isInitialized()).toBe(true);
+    expect(logger.warn).toHaveBeenCalledWith(
+      "Entities keep retired fields their types would not rewrite",
+      { skipped: 2 },
+    );
   });
 
   // What derives from a restated row's meaning, keyed by its content hash,

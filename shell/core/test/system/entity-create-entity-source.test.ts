@@ -227,8 +227,8 @@ describe("system_create fields", () => {
           entityType: "base",
           title: "Kept",
           source: {
-            kind: "text",
-            content: "---\ntitle: Kept\n---\n\nExact body",
+            kind: "document",
+            document: "---\ntitle: Kept\n---\n\nExact body",
           },
           fields: { status: "done" },
         },

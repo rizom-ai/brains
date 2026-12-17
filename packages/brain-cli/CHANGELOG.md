@@ -1,5 +1,72 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1067
+
+### Patch Changes
+
+- [#1543](https://github.com/rizom-ai/brains/pull/1543) [`09dfc66`](https://github.com/rizom-ai/brains/commit/09dfc66a3d460d4b3f63595ba8aa53ad40a44edc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain now starts even when one stored entity cannot be rewritten without its retired fields. That entity is skipped and named in the log, keeps reading as before, and the rest are rewritten; the brain logs how many were skipped. A failure while bringing stored entities to their current form after startup content is in place is also logged without holding the brain back: its defaults are still created and the site, onboarding and other plugins that wait for startup content start as usual.
+
+## 0.2.0-alpha.1066
+
+### Patch Changes
+
+- [#1550](https://github.com/rizom-ai/brains/pull/1550) [`e3f4ffb`](https://github.com/rizom-ai/brains/commit/e3f4ffb28cf6519f84c0612e46d16377be9c54db) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The A2A endpoint is stricter about what it fetches, holds and reports. A signed request's key set is fetched from public addresses only, with redirects checked again, a time limit and a size limit. A request body over 2 MiB is answered with 413, a public caller over its allowance leaves nothing behind, and the number of tasks held at once is bounded. A turn that ends in an error is now reported as a failed task rather than a completed one, and a public caller is told only that the brain could not answer, not why.
+
+- [#1547](https://github.com/rizom-ai/brains/pull/1547) [`f21ca58`](https://github.com/rizom-ai/brains/commit/f21ca589fe5219ef5e0850f33c6175e955716353) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A note, post, link, project, deck or any other entry whose text opens with a horizontal rule (`---`) is now saved exactly as written, including text that opens with a block of `key: value` lines between two rules. Before, that opening block was read as the entry's frontmatter: it disappeared from the body, turned into stray header fields, could change the entry's status or visibility, and a lone opening rule could make the save fail.
+
+  **Breaking for anyone driving a brain through MCP or the tool API:** a whole file (frontmatter and body) sent as `content` to `system_update`, or as a `text` source to `system_create`, is now stored as body text, its frontmatter included. Send it with the document form instead: the `document` operation on `system_update`, or `source.kind: "document"` on `system_create`.
+
+  This changes what a write means. Every write now says whether it hands in a body or a whole document, and the brain no longer guesses from the text:
+
+  - `system_create` with `source.kind: "text"` and `system_update` with the `content` operation take a body. It is stored under the entry's own header and is never read for frontmatter.
+  - To write a complete markdown document, frontmatter included, use `source.kind: "document"` on `system_create` or the new `document` operation on `system_update`. An assistant or script that sent a full document as `content` or as `text` must switch to these, or its frontmatter is stored as body text. A pasted message is read as a document only when it is selected with `boundaryMode: "frontmatter"`.
+  - Plugin code that writes a complete file passes `contentForm: "document"`: in the options of `createEntity`, `updateEntity` and `upsertEntity`, beside `content` in `entities.create` and `entities.update`, and in a create route's `create` answer. Content written without it is a body. A read with `source: true` returns a whole document, so writing it back needs `contentForm: "document"` too.
+  - Files are always whole documents: directory sync, `brain vault`, the Obsidian and Neovim plugins and every other WebDAV client keep working unchanged, because the brain treats what they save as a document on its side. Studio's editor does the same.
+
+  An entry that states no fields and opens with a rule is stored under an empty header (`---`, `{}`, `---`), so a file synced to disk gains those three lines; an entry with no fields and an ordinary body is still stored with no header at all. In a stored file, a leading block that holds prose, a list or a single value rather than fields, or that no second rule closes, is read as body text instead of as a malformed header.
+
+## 0.2.0-alpha.1065
+
+### Patch Changes
+
+- [#1549](https://github.com/rizom-ai/brains/pull/1549) [`b7713fe`](https://github.com/rizom-ai/brains/commit/b7713feb29e5c935f68da4b3f249eafc071d3f34) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Scheduled publishing no longer loses track of an entry. A publish whose provider throws now lands in Failed, instead of staying queued and publishing unannounced at the next start; what the provider threw goes to the log, not the board. An entry that was sent but could not be marked published is never sent a second time: it is marked published on the next attempt, and a publish whose process stopped mid-send waits in Failed for its owner once that process is known to be gone, so a process starting beside one that is still publishing leaves it alone. An entry set back to draft, or published another way, leaves the queue and is not published when its time comes, and a published entry is never marked failed.
+
+## 0.2.0-alpha.1064
+
+### Patch Changes
+
+- [#1545](https://github.com/rizom-ai/brains/pull/1545) [`510f89f`](https://github.com/rizom-ai/brains/commit/510f89f7c9552d7a6eaba7ea08d30d777d717a25) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The sign-in and passkey setup pages now encode the values they embed, and the path a brain returns you to after signing in or out is always a path on that brain; anything else falls back to the home page. Auth pages are also served with `X-Content-Type-Options: nosniff`.
+
+- [#1565](https://github.com/rizom-ai/brains/pull/1565) [`fe26752`](https://github.com/rizom-ai/brains/commit/fe267520aa91cd58c9c52c692aed36bd878e714b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain set to `plugins.mcp.transport: stdio` now works as a stdio MCP server when a client launches `brain start`. Its stdout carries only MCP messages: the startup banner, the `/setup` URL, the ready lines and every other log line of the supervisor, the migration step, the web process and the worker go to stderr. Requests are answered whenever they are sent, including after the worker has started, where they used to be lost. The brain stops when the client closes its end of the connection.
+
+- [#1554](https://github.com/rizom-ai/brains/pull/1554) [`327d98e`](https://github.com/rizom-ai/brains/commit/327d98e51605929fa2816e26185dad1093b9ad4b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Three ways the content folder could lose or drop your work are closed. Pasting an image URL or a `coverImageUrl` into a file and continuing to type no longer costs you what you saved while the image was being fetched: the image reference is put into the file as it is then, and a URL you took out again is left alone. Image URLs are now fetched as untrusted addresses: HTTPS only, never a loopback or private host, and no larger than an image may be. A full sync no longer deletes entries that never had a file, such as an image or document still waiting for its bytes (or one whose generation failed) and an entry created in Studio or chat a moment before the scan. And an edit you save right after the brain writes the same file is no longer mistaken for the brain's own write and skipped: the brain recognizes its own write by its content, so anything else in the file is imported.
+
+## 0.2.0-alpha.1063
+
+No changes in this release.
+
+## 0.2.0-alpha.1062
+
+### Patch Changes
+
+- [#1561](https://github.com/rizom-ai/brains/pull/1561) [`700dc7d`](https://github.com/rizom-ai/brains/commit/700dc7da1c657cbb8e4aa9efd7c40d635b81cd6c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A series keeps what its owner wrote in it. A series body that is not just the generated description section (free prose, an introduction under the title, or an extra section) is now saved as written instead of being replaced by an empty body, and the series projection no longer replaces it with a freshly generated description. Renaming a series by moving all of its members to a new series name now carries the old series' body, cover image and visibility over to the new series before the old one is removed, instead of deleting them and generating a new description.
+
+## 0.2.0-alpha.1061
+
+### Patch Changes
+
+- [#1558](https://github.com/rizom-ai/brains/pull/1558) [`5cc8283`](https://github.com/rizom-ai/brains/commit/5cc8283f646a4898a8c19b895a20e2f4474aeab5) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain deployed from a GitHub repository whose owner or name has capitals (such as `MyOrg/Brain`) now deploys. The image was pushed to GHCR under its lowercase name, but the deploy asked for the capitalized one, which GHCR refuses. The scaffolded deploy config and the fleet's image scripts now always name the image in lowercase; existing projects pick this up by running `brain init <dir> --deploy --regen`.
+
+  `brain pin` now pins the version of the CLI you ran it with. The published CLI looked its version up at a path that existed only on the machine that built it, so it wrote `"@rizom/brain": "0.1.0"` and the install that followed failed.
+
+## 0.2.0-alpha.1060
+
+### Patch Changes
+
+- [#1556](https://github.com/rizom-ai/brains/pull/1556) [`7446283`](https://github.com/rizom-ai/brains/commit/7446283604d68949ed18624a16e83eb2176b7295) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Refining notes no longer loses an edit made while the refinement runs. A note changed after the refinement read it is kept beside the new refined note, and the job reports it by name instead of deleting it; unchanged notes are removed as before.
+
+- [#1552](https://github.com/rizom-ai/brains/pull/1552) [`bb7d400`](https://github.com/rizom-ai/brains/commit/bb7d400dfc394585e9c451c7132b40a5282a003d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A file uploaded to a chat is now handed back by the brain only as what it was accepted as. A text upload is recorded as text whatever type came with it, and opens in the browser as plain text; images, PDFs and MP4s open as before; any other recorded type is offered as a download instead of being shown. Upload and site image responses also tell the browser not to guess a type, and an SVG image opened by its address no longer runs scripts.
+
 ## 0.2.0-alpha.1059
 
 ### Patch Changes

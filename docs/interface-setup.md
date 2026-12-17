@@ -17,7 +17,7 @@ Interfaces are selected by the active capability bundles, then refined with `add
 
 ## Shared setup
 
-**Connecting your own assistant?** Start with [Account → AI tools](./studio.md#connect-an-assistant). You don't need to start a second Brain.
+**Connecting your own assistant?** Start with [Account → Connected accounts → AI tools](./studio.md#connect-an-assistant). You don't need to start a second Brain.
 
 **Running the Brain?** Follow [local setup](../packages/brain-cli/docs/getting-started.md#prerequisites) once. Interactive setup saves the provider key. Don't copy a template over an existing secrets file. For a non-interactive install, follow [Model keys](../packages/brain-cli/docs/getting-started.md#model-keys).
 
@@ -138,7 +138,14 @@ Claude Desktop-style config:
 }
 ```
 
-Stdio clients should run from the instance directory that contains `brain.yaml`.
+Stdio clients should run from the instance directory that contains `brain.yaml`. `brain` is the globally installed CLI (`bun add -g @rizom/brain`); it hands over to the version the instance pins. If the client cannot find `brain` on its own `PATH`, give `command` the absolute path that `which brain` prints.
+
+With `transport: stdio`:
+
+- stdout carries only MCP messages; every log line, including the one-time `/setup` URL, goes to stderr, which most clients show in their server log;
+- requests sent while the brain is still starting are answered once it is ready;
+- the brain stops when the client closes the connection;
+- the brain still serves its web surface on its HTTP port, so stop any other instance of the same brain first. MCP itself is then not served at `/mcp`.
 
 ### Useful MCP checks
 
@@ -163,7 +170,7 @@ The `web-chat` interface serves guest chat at `/ask`: site visitors ask question
 
 1. **Operator:** check the HTTPS site address, the chat bundle and whether `plugins.web-chat.guest` is blocked. To keep guest chat off even with a budget, configure `guest: false` under `plugins.web-chat` and apply the configuration. Don't change a shared budget just to block one feature.
 2. **Admin:** inspect **Brain → Spending**. Only with authorization, use **Set budget** to review and confirm a monthly amount and an optional daily ceiling in USD. A daily ceiling of zero means **no daily cap**, not zero spending. The site and preview draw on the same budget.
-3. **Verify:** check **Chat → Guest chat** for readiness and activity. While the index loads, the Brain may not be ready to answer. Open `/ask` signed out without sending a question. With no budget the normal guest route redirects to Studio Chat or returns `404` without Studio. With an exhausted budget the page can still load. A page load does not prove a paid answer works.
+3. **Verify:** check **Brain → Access & visitors → Visitor questions** for readiness and activity. While the index loads, the Brain may not be ready to answer. Open `/ask` signed out without sending a question. With no budget the normal guest route redirects to Studio Chat or returns `404` without Studio. With an exhausted budget the page can still load. A page load does not prove a paid answer works.
 
 Each answer holds a fixed cap on the brain's budget while it runs, and is charged what it measurably cost, or the cap when the cost cannot be measured. Once the brain's budget for the month (or its daily ceiling) is used, guest questions are refused until it starts over or the budget is raised. Per-visitor and site-wide rate limits apply as well.
 
@@ -183,7 +190,7 @@ The `guest: local-test` preset is for loopback testing only, never a deployed si
 
 ### The guest monitor
 
-**Chat → Guest chat** in Studio is also the monitor: whether guest chat is on, the brain's budget and what it has spent this month, questions and measured cost today, questions screened out by reason, answers given unscreened because screening failed, and the recent questions. An Admin can save a recent question as a note.
+**Brain → Access & visitors → Visitor questions** in Studio is also the monitor: whether guest chat is on, the brain's budget and what it has spent this month, questions and measured cost today, questions screened out by reason, answers given unscreened because screening failed, and the recent questions. An Admin can save a recent question as a note.
 
 See the [web chat README](../interfaces/web-chat/README.md) for the guest API, origins, and page composition.
 

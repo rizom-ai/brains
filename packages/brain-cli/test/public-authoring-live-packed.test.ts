@@ -361,7 +361,7 @@ async function createBookmark(
     {
       entityType: "bookmark",
       title: input.title,
-      source: { kind: "text", content: bookmarkMarkdown(input) },
+      source: { kind: "document", document: bookmarkMarkdown(input) },
     },
     true,
   );

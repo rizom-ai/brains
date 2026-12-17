@@ -72,6 +72,7 @@ async function createFromMarkdown(
       content: input.markdown,
       metadata: parsed.metadata ?? {},
     },
+    options: { contentForm: "document" },
   });
 }
 

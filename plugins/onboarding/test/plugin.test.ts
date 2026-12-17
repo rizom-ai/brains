@@ -128,7 +128,7 @@ describe("onboarding", () => {
       lifecycle: "onboarding",
     });
     expect(
-      setup?.content.match(/operation: \{ content: <full markdown> \}/g),
+      setup?.content.match(/operation: \{ document: <full markdown> \}/g),
     ).toHaveLength(2);
     expect(setup?.content).not.toContain("the `content` argument");
     expect(firstLoop?.metadata).toMatchObject({

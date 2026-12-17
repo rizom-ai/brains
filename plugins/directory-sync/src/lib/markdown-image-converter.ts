@@ -34,6 +34,34 @@ export interface InlineConversionResult {
   converted: boolean;
   /** Number of images converted */
   convertedCount: number;
+  /** What each converted image was written as, and what replaced it */
+  replacements: ImageReplacement[];
+}
+
+/** One image in the markdown, and the entity reference that takes its place. */
+export interface ImageReplacement {
+  from: string;
+  to: string;
+}
+
+/**
+ * Put each reference in place of its image, one occurrence per replacement.
+ * An image the content no longer holds is left out, and not counted.
+ */
+export function applyImageReplacements(
+  content: string,
+  replacements: readonly ImageReplacement[],
+): { content: string; applied: number } {
+  return replacements.reduce(
+    (result, { from, to }) =>
+      result.content.includes(from)
+        ? {
+            content: result.content.replace(from, () => to),
+            applied: result.applied + 1,
+          }
+        : result,
+    { content, applied: 0 },
+  );
 }
 
 /**
@@ -126,11 +154,10 @@ export class MarkdownImageConverter {
     const detections = this.detectInlineImages(content, postSlug);
 
     if (detections.length === 0) {
-      return { content, converted: false, convertedCount: 0 };
+      return { content, converted: false, convertedCount: 0, replacements: [] };
     }
 
-    let modifiedContent = content;
-    let convertedCount = 0;
+    const replacements: ImageReplacement[] = [];
     let imageIndex = 0;
 
     for (const detection of detections) {
@@ -139,12 +166,10 @@ export class MarkdownImageConverter {
 
         // Replace the original markdown with entity reference
         // Preserve the alt text
-        const entityReference = `![${detection.alt}](entity://image/${imageId})`;
-        modifiedContent = modifiedContent.replace(
-          detection.originalMarkdown,
-          entityReference,
-        );
-        convertedCount++;
+        replacements.push({
+          from: detection.originalMarkdown,
+          to: `![${detection.alt}](entity://image/${imageId})`,
+        });
 
         this.logger.debug("Converted inline image", {
           sourceUrl: detection.sourceUrl,
@@ -159,10 +184,15 @@ export class MarkdownImageConverter {
       }
     }
 
+    const { content: modifiedContent, applied } = applyImageReplacements(
+      content,
+      replacements,
+    );
     return {
       content: modifiedContent,
-      converted: convertedCount > 0,
-      convertedCount,
+      converted: applied > 0,
+      convertedCount: applied,
+      replacements,
     };
   }
 

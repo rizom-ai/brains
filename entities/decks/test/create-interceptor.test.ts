@@ -279,6 +279,7 @@ describe("the deck create route", () => {
   it("leaves a complete deck document to the direct create", async () => {
     const input: CreateInput = {
       entityType: "deck",
+      contentForm: "document",
       content: `---\ntitle: Done\nstatus: draft\n---\n\n${talkAsSlides}`,
     };
     expect(await intercept(input)).toEqual({ kind: "continue", input });

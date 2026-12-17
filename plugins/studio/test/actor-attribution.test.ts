@@ -170,19 +170,27 @@ describe("Studio mutation actor attribution", () => {
     expect(created.status).toBe(201);
     expect(updated.status).toBe(200);
     expect(deleted.status).toBe(200);
-    for (const mutationSpy of [createSpy, deleteSpy]) {
-      expect(mutationSpy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          options: { eventContext: expectedEventContext },
-        }),
-      );
-    }
+    expect(deleteSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        options: { eventContext: expectedEventContext },
+      }),
+    );
+    // The editor saves whole documents, and says so.
+    expect(createSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        options: {
+          eventContext: expectedEventContext,
+          contentForm: "document",
+        },
+      }),
+    );
     // An update also names the version it replaces.
     expect(updateSpy).toHaveBeenCalledWith(
       expect.objectContaining({
         options: {
           eventContext: expectedEventContext,
           expectedContentHash: stored.contentHash,
+          contentForm: "document",
         },
       }),
     );

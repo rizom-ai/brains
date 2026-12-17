@@ -21,6 +21,7 @@ async function seedTarget(fixture: CaptureFixture): Promise<void> {
       content: faqDocument(fields, "Original answer."),
       metadata: faqMetadata(fields),
     },
+    options: { contentForm: "document" },
   });
 }
 async function counts(fixture: CaptureFixture): Promise<number[]> {
@@ -200,6 +201,7 @@ for (const change of ["restricted", "shared", "question"] as const) {
             content: faqDocument(fields, "Changed target answer."),
             metadata: faqMetadata(fields),
           },
+          options: { contentForm: "document" },
         });
       }
       return apply(input);

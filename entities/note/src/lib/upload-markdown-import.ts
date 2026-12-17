@@ -5,7 +5,7 @@ import {
   type ResolvedRuntimeUpload,
 } from "@brains/sdk/internal/entity-runtime";
 import { bufferView } from "@brains/utils/bytes";
-import { generateMarkdown } from "@brains/utils/markdown";
+import { mergeMarkdownFrontmatter } from "@brains/utils/markdown-frontmatter";
 import { slugify } from "@brains/utils/string-utils";
 
 export function isSupportedMarkdownUploadMediaType(mediaType: string): boolean {
@@ -86,7 +86,7 @@ async function readUploadMarkdown(
 function withTitleFrontmatter(title: string, markdown: string): string {
   const trimmed = markdown.trim();
   try {
-    return generateMarkdown({ title }, trimmed);
+    return mergeMarkdownFrontmatter({ title }, trimmed);
   } catch {
     // Frontmatter that does not parse stays in the body as text.
     return `---\ntitle: ${JSON.stringify(title)}\n---\n\n${trimmed}\n`;

@@ -327,6 +327,7 @@ describe("system_update's model operation", () => {
     expect(shapes.map((shape) => shape.required)).toEqual([
       ["fields"],
       ["content"],
+      ["document"],
       ["edits"],
       ["source"],
     ]);

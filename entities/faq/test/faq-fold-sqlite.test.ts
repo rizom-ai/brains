@@ -43,6 +43,7 @@ describe("FAQ reconciliation with atomic SQLite folding", () => {
             content: faqDocument(fields, parsed.answer, parsed.alternatives),
             metadata: faqMetadata(fields),
           },
+          options: { contentForm: "document" },
         });
         return fold(request);
       });
@@ -124,6 +125,7 @@ describe("FAQ reconciliation with atomic SQLite folding", () => {
               content: faqDocument(fields, "Different answer"),
               metadata: faqMetadata(fields),
             },
+            options: { contentForm: "document" },
           });
         }
         return getSnapshot(request);
@@ -148,6 +150,7 @@ describe("FAQ reconciliation with atomic SQLite folding", () => {
           content: faqDocument(fields, "Edited answer"),
           metadata: faqMetadata(fields),
         },
+        options: { contentForm: "document" },
       });
       return fold(request);
     });
@@ -177,6 +180,7 @@ describe("FAQ reconciliation with atomic SQLite folding", () => {
             content: faqDocument(fields, "Concurrent answer"),
             metadata: faqMetadata(fields),
           },
+          options: { contentForm: "document" },
         });
         return fold(request);
       },
