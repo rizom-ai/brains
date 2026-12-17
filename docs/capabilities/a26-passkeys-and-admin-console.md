@@ -12,5 +12,5 @@ bundles: [web]
 docs: [docs/studio]
 maturity: Shipped
 note: For manual delivery, copy the single-use setup link before closing, send it privately, then confirm delivery.
-checkedAt: 0.2.0-alpha.1071
+checkedAt: 0.2.0-alpha.1072
 ---
