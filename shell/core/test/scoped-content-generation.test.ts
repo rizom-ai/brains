@@ -285,7 +285,9 @@ describe("scoped durable content generation", () => {
     ).toBeNull();
   });
 
-  test("ignores an ambient prompt cache after its entity becomes restricted", async () => {
+  // A prompt's visibility says who may read its text, never whether the brain
+  // follows it: a public caller's generation still uses a Restricted prompt.
+  test("follows a prompt that became restricted, for a public caller too", async () => {
     await entities.createEntity({
       entity: {
         id: "books-chapter",
@@ -308,7 +310,7 @@ describe("scoped durable content generation", () => {
     ambientIdentity.mockClear();
     ambientProfile.mockClear();
     await generate("public");
-    expect(provider.mock.calls[0]?.[0]).not.toContain("PRIVATE_PROMPT");
+    expect(provider.mock.calls[0]?.[0]).toContain("PRIVATE_PROMPT");
     expect(provider.mock.calls[0]?.[1]).not.toContain("PRIVATE_PROMPT");
     expect(ambientIdentity).not.toHaveBeenCalled();
     expect(ambientProfile).not.toHaveBeenCalled();

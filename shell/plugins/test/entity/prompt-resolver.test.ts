@@ -1,6 +1,12 @@
 import { describe, it, expect, beforeEach, mock } from "bun:test";
 import { resolvePrompt } from "../../src/entity/prompt-resolver";
-import type { IEntityService } from "@brains/entity-service";
+import type {
+  BaseEntity,
+  ContentVisibility,
+  IEntityService,
+} from "@brains/entity-service";
+import { getVisibleContentVisibilities } from "@brains/entity-service";
+import { createTestEntity } from "@brains/entity-service/test";
 
 describe("resolvePrompt", () => {
   let mockGetEntity: ReturnType<typeof mock>;
@@ -54,6 +60,7 @@ describe("resolvePrompt", () => {
     expect(mockGetEntity).toHaveBeenCalledWith({
       entityType: "prompt",
       id: "blog-generation",
+      visibilityScope: "restricted",
     });
   });
 
@@ -127,7 +134,38 @@ describe("resolvePrompt", () => {
     expect(mockGetEntity).toHaveBeenCalledWith({
       entityType: "prompt",
       id: "social-media-linkedin",
+      visibilityScope: "restricted",
     });
+  });
+
+  it("uses a Shared prompt and leaves its default unwritten", async () => {
+    // Reads as the entity service does: an unscoped read fails closed to public.
+    mockGetEntity.mockImplementation(
+      async ({
+        visibilityScope,
+      }: {
+        visibilityScope?: ContentVisibility;
+      }): Promise<BaseEntity | null> =>
+        getVisibleContentVisibilities(visibilityScope ?? "public").includes(
+          "shared",
+        )
+          ? createTestEntity("prompt", {
+              id: "blog-generation",
+              visibility: "shared",
+              content:
+                "---\ntitle: Blog\ntarget: blog:generation\n---\nShared prompt.",
+            })
+          : null,
+    );
+
+    const result = await resolvePrompt(
+      mockEntityService,
+      "blog:generation",
+      "fallback",
+    );
+
+    expect(result).toBe("Shared prompt.");
+    expect(mockCreateEntity).not.toHaveBeenCalled();
   });
 
   describe("auto-materialization", () => {
