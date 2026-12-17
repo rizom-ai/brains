@@ -361,6 +361,7 @@ export class ChatTurnController {
     body: () => Promise<void>;
   }): Promise<void> {
     this.deps.host.startProcessingInput(input.channelId);
+    const endTurn = this.deps.threadRegistry.beginTurn(input.channelId);
     try {
       if (this.getPlatformConfig(input.thread)?.showTypingIndicator) {
         await input.thread.startTyping().catch((error: unknown) =>
@@ -378,6 +379,7 @@ export class ChatTurnController {
       });
       await this.postTurnError(input.thread, input.channelId, error);
     } finally {
+      endTurn();
       this.deps.host.endProcessingInput();
     }
   }

@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1073
+
+### Patch Changes
+
+- [#1562](https://github.com/rizom-ai/brains/pull/1562) [`1fca557`](https://github.com/rizom-ai/brains/commit/1fca5579090aafb8dad7f62910dcad458ee54a6c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Follow-up messages in Discord, Slack and Matrix can now wait in the five-message queue for up to thirty minutes instead of ninety seconds. If a chat platform is unreachable at startup, the brain retries with increasing delays and reports the connection problem in health checks.
+
 ## 0.2.0-alpha.1072
 
 ### Patch Changes

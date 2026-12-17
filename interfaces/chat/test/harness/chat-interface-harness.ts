@@ -10,6 +10,7 @@ import {
   type ToolActivityEvent,
   type WebRouteDefinition,
 } from "@brains/plugins";
+import type { Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
 import type {
   ChatConfigInput,
@@ -17,7 +18,6 @@ import type {
   MatrixChatAdapterConfig,
   SlackChatAdapterConfig,
 } from "../../src/config";
-import type { ChatFetch } from "../../src/chat-input-builder";
 import type {
   ChatAdapterMap,
   DiscordChatAdapter,
@@ -25,6 +25,7 @@ import type {
 } from "../../src/types";
 import type { Mock } from "bun:test";
 import type { ActionEvent, CardElement, StateAdapter } from "chat";
+import type { ChatInterfaceDeps } from "../../src/chat-interface";
 import type { ChatIdentityAccess } from "../../src/chat-identity";
 
 export const discordExternalIdentity: {
@@ -143,8 +144,18 @@ interface HarnessState {
   matrixAdapter: MockMatrixAdapter | undefined;
   resolveIdentityAccess: ResolveIdentityAccessMock | undefined;
   sdkInstances: MockChatSdk[];
+  /** What the next Chat SDK apps to initialize fail with, one each. */
+  initializeFailures: unknown[];
   /** What the interface's attachment downloader reaches. Swap it per test. */
   fetch: HarnessFetch;
+}
+
+/**
+ * Make the next Chat SDK apps fail to initialize, one error each, whichever
+ * app is asked: a start that is tried again builds a new app.
+ */
+export function failNextInitializations(...errors: unknown[]): void {
+  state().initializeFailures.push(...errors);
 }
 
 /**
@@ -327,7 +338,11 @@ export class MockChatSdk {
     discord?: Mock<(request: Request) => Promise<Response>>;
     slack?: Mock<(request: Request) => Promise<Response>>;
   };
-  initialize: Mock<() => Promise<void>> = mock(() => Promise.resolve());
+  initialize: Mock<() => Promise<void>> = mock(() => {
+    const failures = state().initializeFailures;
+    if (failures.length === 0) return Promise.resolve();
+    return Promise.reject(failures.shift());
+  });
   shutdown: Mock<() => Promise<void>> = mock(() => Promise.resolve());
 
   constructor(config: MockChatSdkConfig) {
@@ -562,7 +577,7 @@ function isChatInterfaceInstance(
 export function createChatPlugin(
   config: ChatConfigInput = {},
   identityAccess?: () => ChatIdentityAccess | undefined,
-  deps: { fetch?: ChatFetch | undefined } = {},
+  deps: Omit<ChatInterfaceDeps, "identityAccess"> = {},
 ): ChatInterfaceInstance {
   const [plugin] = instantiatePluginPackageDefinition(
     createChatInterface({
@@ -970,7 +985,7 @@ function expectNoNetwork(): void {
  * `context.harness` inside their tests rather than destructuring it.
  */
 export function setupChatInterfaceTest(
-  options: { encryptionKey?: string } = {},
+  options: { encryptionKey?: string; logger?: Logger } = {},
 ): ChatInterfaceTestContext {
   const context: ChatInterfaceTestContext = {
     harness: createPluginHarness<ChatInterfaceInstance>(),
@@ -986,6 +1001,7 @@ export function setupChatInterfaceTest(
       matrixAdapter: undefined,
       resolveIdentityAccess: undefined,
       sdkInstances: [],
+      initializeFailures: [],
       fetch: (): Promise<Response> => Promise.resolve(new Response("{}")),
     };
     createDiscordAdapterMock.mockClear();
