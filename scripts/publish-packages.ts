@@ -8,9 +8,9 @@ const packages = await getPackages(rootDir);
 
 const exitCode = await runLanePublish(
   { repositoryRoot: rootDir, packages: packages.packages, lane },
-  async () => {
+  async (tag) => {
     const child = Bun.spawn(
-      [process.execPath, "run", "changeset:publish:raw"],
+      [process.execPath, "run", "changeset:publish:raw", "--tag", tag],
       {
         cwd: rootDir,
         env: process.env,

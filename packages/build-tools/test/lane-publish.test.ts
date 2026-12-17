@@ -1,4 +1,4 @@
-import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 import { createTempDir } from "@brains/test-utils";
@@ -48,7 +48,7 @@ const planSchema = z.object({
 });
 
 /** A workspace in prerelease mode, as the repository is, with fake npm on PATH. */
-async function createWorkspace(): Promise<{
+async function createWorkspace(version = "0.2.0-alpha.651"): Promise<{
   root: string;
   packages: WorkspacePackageLike[];
   env: Record<string, string>;
@@ -93,7 +93,7 @@ async function createWorkspace(): Promise<{
   const packages = await Promise.all(
     Object.keys(registry).map(async (name) => {
       const dir = join(root, "packages", name.replace("@rizom/", ""));
-      const packageJson = { name, version: "0.2.0-alpha.651" };
+      const packageJson = { name, version };
       await mkdir(dir, { recursive: true });
       await writeFile(
         join(dir, "package.json"),
@@ -157,43 +157,84 @@ async function plannedTags(
 
 async function laneTags(lane: ReleaseLane): Promise<{
   unwrapped: Record<string, string>;
-  published: Record<string, string>;
-  preState: string;
+  selected: string[];
+  tag: string;
 }> {
   const { root, packages, env } = await createWorkspace();
   const preState = await readFile(join(root, ".changeset/pre.json"), "utf8");
   const unwrapped = await plannedTags(root, env);
+  // publish-plan has no --tag flag. Check its lane selection and the
+  // explicit tag passed to the real publish command independently.
   const published = await runLanePublish(
     { repositoryRoot: root, packages, lane },
-    () => plannedTags(root, env),
+    async (tag) => {
+      expect(await Bun.file(join(root, ".changeset/pre.json")).exists()).toBe(
+        false,
+      );
+      return {
+        tag,
+        selected: Object.keys(await plannedTags(root, env)).sort(),
+      };
+    },
   );
   expect(await readFile(join(root, ".changeset/pre.json"), "utf8")).toBe(
     preState,
   );
-  return { unwrapped, published, preState };
+  return { unwrapped, ...published };
 }
 
 describe("runLanePublish", () => {
-  test("publishes every core package to latest, whatever the registry history", async () => {
-    const { unwrapped, published } = await laneTags("core");
+  test("explicitly selects alpha for core, whatever the registry history", async () => {
+    const { unwrapped, selected, tag } = await laneTags("core");
 
     // Changesets alone splits the core group by registry history.
     expect(unwrapped["@rizom/brain"]).toBe("latest");
     expect(unwrapped["@rizom/brain-ui"]).toBe("alpha");
 
-    expect(published).toEqual({
-      "@rizom/brain": "latest",
-      "@rizom/brain-ui": "latest",
-      "@rizom/ops": "latest",
-    });
+    expect(selected).toEqual(["@rizom/brain", "@rizom/brain-ui", "@rizom/ops"]);
+    expect(tag).toBe("alpha");
   }, 60_000);
 
-  test("publishes every site package to latest too", async () => {
-    const { unwrapped, published } = await laneTags("site");
-
-    expect(unwrapped["@rizom/site-thefourth"]).toBe("alpha");
-    expect(published).toEqual({ "@rizom/site-thefourth": "latest" });
+  test("selects alpha for the site lane too", async () => {
+    const { selected, tag } = await laneTags("site");
+    expect(selected).toEqual(["@rizom/site-thefourth"]);
+    expect(tag).toBe("alpha");
   }, 60_000);
+
+  test("publishes stable versions to latest after prerelease exit", async () => {
+    const { root, packages } = await createWorkspace("0.2.0");
+    await unlink(join(root, ".changeset/pre.json"));
+    const tag = await runLanePublish(
+      { repositoryRoot: root, packages, lane: "core" },
+      async (selected) => selected,
+    );
+    expect(tag).toBe("latest");
+  });
+
+  test("never falls back to latest for a prerelease without its state", async () => {
+    const { root, packages } = await createWorkspace();
+    await unlink(join(root, ".changeset/pre.json"));
+    expect(
+      runLanePublish(
+        { repositoryRoot: root, packages, lane: "core" },
+        async () => "published",
+      ),
+    ).rejects.toThrow("@rizom/brain");
+  });
+
+  test("refuses a prerelease state that names latest", async () => {
+    const { root, packages } = await createWorkspace();
+    await writeFile(
+      join(root, ".changeset/pre.json"),
+      JSON.stringify({ mode: "pre", tag: "latest" }),
+    );
+    expect(
+      runLanePublish(
+        { repositoryRoot: root, packages, lane: "site" },
+        async () => "published",
+      ),
+    ).rejects.toThrow("latest");
+  });
 
   test("refuses to publish when an earlier publish left the prerelease state aside", async () => {
     const { root, packages } = await createWorkspace();

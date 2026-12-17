@@ -1,14 +1,20 @@
 name: Site Release
+# A dispatch's head SHA is the branch tip, not necessarily the version commit.
+run-name: ${{ inputs.stable_version_sha && format('Stable Site {0}', inputs.stable_version_sha) || 'Site Release' }}
 
 on:
-  # Site/theme publishing has an independent CI gate and trigger. Core Release
-  # can dispatch Site CI for stable graduation, but only this workflow publishes
-  # the site lane.
+  # Ordinary publication follows Site CI. Coordinated stable publication
+  # calls those checks on the exact version commit before publishing.
   workflow_run:
     workflows: [Site CI]
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      stable_version_sha:
+        description: "Global version commit selected by Core Release for stable publication"
+        type: string
+        required: false
 
 jobs:
   # Mode must be known before assigning release concurrency. Standard site
@@ -20,12 +26,13 @@ jobs:
     # Site CI also runs for pull requests, and a pull request from a fork whose
     # branch is named main raises this same event. Release only for a Site CI
     # run that main itself started in this repository: a push to main, or the
-    # dispatch on main that Core Release sends for stable graduation. Every job
+    # dispatch on main. Core Release also dispatches this workflow on main. Every job
     # repeats the guard so none depends on another job's condition.
     if: >
       github.repository == 'rizom-ai/brains' &&
-      (github.event_name == 'workflow_dispatch' ||
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
        (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_sha != '' &&
         (github.event.workflow_run.event == 'push' ||
          github.event.workflow_run.event == 'workflow_dispatch') &&
         github.event.workflow_run.head_repository.full_name == github.repository &&
@@ -35,17 +42,19 @@ jobs:
       contents: read
     outputs:
       mode: ${{ steps.release_mode.outputs.mode }}
+      revision: ${{ steps.release_mode.outputs.revision }}
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.workflow_run.head_sha || 'main' }}
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0
-      # The checked-out revision is about to run with release rights. Fail
-      # before any of its code runs unless main already contains it.
       - name: Verify release revision is on main
+        env:
+          STABLE_VERSION_SHA: ${{ inputs.stable_version_sha }}
         run: |
           git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
           git merge-base --is-ancestor HEAD origin/main
+          bash scripts/checkout-stable-version.sh
       - uses: actions/setup-node@v5
         with:
           node-version-file: .node-version
@@ -55,23 +64,52 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Detect release mode
         id: release_mode
+        env:
+          STABLE_VERSION_SHA: ${{ inputs.stable_version_sha }}
         run: |
           mode="$(bun scripts/release-lane.ts mode)"
+          if { [ -n "$STABLE_VERSION_SHA" ] && [ "$mode" != "stable-version" ]; } ||
+             { [ -z "$STABLE_VERSION_SHA" ] && [ "$mode" = "stable-version" ]; }; then
+            echo "Stable site publication requires the version commit selected by Core Release." >&2
+            exit 1
+          fi
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
           echo "Release mode: $mode"
 
-  release:
-    name: Site and Theme Release
+  stable-ci:
     needs: classify
     if: >
       github.repository == 'rizom-ai/brains' &&
-      (github.event_name == 'workflow_dispatch' ||
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
        (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_sha != '' &&
         (github.event.workflow_run.event == 'push' ||
          github.event.workflow_run.event == 'workflow_dispatch') &&
         github.event.workflow_run.head_repository.full_name == github.repository &&
         github.event.workflow_run.head_branch == 'main')) &&
-      needs.classify.outputs.mode != 'stable-exit'
+      needs.classify.outputs.mode == 'stable-version'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/site-ci.yml
+    with:
+      stable_version_sha: ${{ needs.classify.outputs.revision }}
+
+  release:
+    name: Site and Theme Release
+    needs: [classify, stable-ci]
+    if: >
+      github.repository == 'rizom-ai/brains' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_sha != '' &&
+        (github.event.workflow_run.event == 'push' ||
+         github.event.workflow_run.event == 'workflow_dispatch') &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main')) &&
+      !cancelled() && needs.classify.result == 'success' &&
+      ((needs.classify.outputs.mode == 'standard' && needs.stable-ci.result == 'skipped') ||
+       (needs.classify.outputs.mode == 'stable-version' && needs.stable-ci.result == 'success'))
     concurrency:
       group: ${{ needs.classify.outputs.mode == 'stable-version' && 'npm-stable-site-release' || 'npm-release-main' }}
       cancel-in-progress: false
@@ -80,12 +118,10 @@ jobs:
       contents: write
       id-token: write
     steps:
-      # Standard releases use the branch tip so two lane-specific version
-      # commits cannot diverge. Coordinated stable publication stays pinned to
-      # the generated version commit that passed Site CI.
+      # Publish the revision classified above, even if main moved meanwhile.
       - uses: actions/checkout@v5
         with:
-          ref: ${{ needs.classify.outputs.mode == 'stable-version' && github.event.workflow_run.head_sha || 'main' }}
+          ref: ${{ needs.classify.outputs.revision }}
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
       # The checked-out revision is about to run with release rights. Fail
@@ -178,6 +214,10 @@ jobs:
       - name: Publish site and theme packages to npm
         run: bun run changeset:publish:site
 
+      - name: Verify published dist-tags
+        timeout-minutes: 40
+        run: bun scripts/verify-release-tags.ts site
+
       - name: Deprecate retired alpha-only site packages
         env:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
@@ -199,8 +239,9 @@ jobs:
     needs: classify
     if: >
       github.repository == 'rizom-ai/brains' &&
-      (github.event_name == 'workflow_dispatch' ||
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
        (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_sha != '' &&
         (github.event.workflow_run.event == 'push' ||
          github.event.workflow_run.event == 'workflow_dispatch') &&
         github.event.workflow_run.head_repository.full_name == github.repository &&

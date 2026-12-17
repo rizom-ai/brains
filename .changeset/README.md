@@ -27,7 +27,10 @@ The workflows use lane-scoped commands:
 - `bun run changeset:version:core` / `bun run changeset:publish:core`
 - `bun run changeset:version:site` / `bun run changeset:publish:site`
 
-Every package either lane publishes lands on the `latest` npm dist-tag, prerelease or not: the wrapper sets `.changeset/pre.json` aside for `changeset publish`, which otherwise picks `latest` or `alpha` per package from its registry history. CI publishes through trusted publishing, which covers `npm publish` only, so it cannot move a dist-tag afterwards.
+Both lanes publish prereleases with `--tag alpha` and stable versions with
+`--tag latest`. The wrapper validates the selected versions before setting
+`.changeset/pre.json` aside for Changesets. CI verifies the selected tags after
+publication. A mismatch fails the release; the workflows never repair tags.
 
 Unscoped publish commands are intentionally not exposed. The site pipeline also
 verifies prepared package metadata before npm publish and registry metadata
@@ -38,19 +41,17 @@ after publish.
 Changesets prerelease state spans the whole repository, so `pre exit` cannot be
 versioned independently by lane. Commit the reviewed `.changeset/pre.json` exit
 state to `main`; Core CI and Core Release own the single global version pass.
-That commit includes both lanes but each release workflow still publishes only
-its own packages under the shared `npm-release-main` concurrency lock.
+Site Release defers while the exit state is present. Core Release keeps the
+versioning lock and dispatches Site Release with the generated commit's full
+SHA. Site CI runs on that commit, not a later tip of `main`. Site Release
+checks the final Brain alpha and publishes the stable site lane under its own
+publish-only lock. Core Release then verifies that run, the site tags and the
+exact registry pairing before publishing stable Brain.
 
-Site Release defers while the exit state is present. After core publication,
-Core Release explicitly dispatches Site CI because version commits pushed with
-`GITHUB_TOKEN` do not trigger push workflows. Site Release then resumes from the
-global version commit only after Site CI passes and the exact stable
-`@rizom/brain` version is available on npm. Do not run raw `changeset version`
-or bypass the lane-scoped publish commands.
-
-If Core Release fails after pushing the global version commit and further
-commits land before the retry, mode detection reports `standard` and the
-automatic Site CI dispatch is skipped. Re-run Core Release (publishing is
-idempotent), then dispatch Site CI manually. This is safe in any mode: Site
-Release always verifies the checked-out core version is on npm before
-publishing site packages.
+If publication stops between lanes, stable Site can be on `latest` while Brain
+is still alpha. Do not run raw `changeset version` or publish either lane by
+hand. Dispatch **Release** on `main` with `stable_version_sha` set to the full
+SHA of the global version commit (the commit removing `.changeset/pre.json`).
+This resumes without versioning again, even after `main` moves. A published
+SDK alone does not count as a completed Site Release. Later commits cannot
+resume normal releases until both stable packages are verified on `latest`.

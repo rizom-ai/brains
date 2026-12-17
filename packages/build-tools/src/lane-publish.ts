@@ -1,8 +1,10 @@
 import { existsSync } from "node:fs";
-import { rename } from "node:fs/promises";
+import { readFile, rename } from "node:fs/promises";
 import { join } from "node:path";
+import { parsePrereleaseState } from "./prerelease-history";
 import { runWithPreparedPublishManifests } from "./publish-workspace";
 import {
+  packageMatchesReleaseLane,
   preparedManifestPackageDirs,
   runWithScopedReleasePackages,
   type ReleaseLane,
@@ -15,57 +17,58 @@ export interface LanePublishOptions {
   lane: ReleaseLane;
 }
 
-/** Where the prerelease state waits while a lane publishes. */
-const PUBLISHING_PRE_STATE = "pre.json.publishing";
-
-/**
- * Publish to `latest`, the tag third parties install, for every package.
- *
- * In prerelease mode changesets chooses each package's dist-tag from its
- * registry history: `latest` when every published version is a prerelease
- * of the pre tag, the pre tag (`alpha`) otherwise. One non-alpha version,
- * such as the `0.0.0-stage` placeholder a trusted-publishing bootstrap
- * leaves, sent `@rizom/brain-ui` to `alpha` while the rest of its fixed group
- * went to `latest`. `changeset publish --tag` is refused in prerelease mode,
- * and the prerelease state feeds only that choice once versions are written,
- * so the state waits aside for the publish and every package lands on
- * `latest`. Restored on success or failure; a state already set aside means a
- * publish died mid-run, and this refuses rather than guessing which is current.
- */
-async function runWithLatestDistTag<T>(
-  repositoryRoot: string,
-  publish: () => Promise<T>,
+/** Changesets takes one explicit tag for the whole publish invocation. */
+async function runWithPublishTag<T>(
+  { repositoryRoot, packages, lane }: LanePublishOptions,
+  publish: (tag: string) => Promise<T>,
 ): Promise<T> {
   const preState = join(repositoryRoot, ".changeset", "pre.json");
-  const aside = join(repositoryRoot, ".changeset", PUBLISHING_PRE_STATE);
+  const aside = `${preState}.publishing`;
   if (existsSync(aside)) {
     throw new Error(
       `${aside} exists: an earlier publish did not restore the prerelease state. Restore it to .changeset/pre.json before publishing.`,
     );
   }
-  if (!existsSync(preState)) return publish();
+  const state = parsePrereleaseState(
+    existsSync(preState) ? await readFile(preState, "utf8") : undefined,
+  );
+  if (state && (state.mode !== "pre" || state.tag !== "alpha")) {
+    throw new Error(
+      `Cannot publish from prerelease state ${state.mode}:${state.tag}`,
+    );
+  }
+  const tag = state?.tag ?? "latest";
+  const allowed = state ? /^\d+\.\d+\.\d+-alpha\.\d+$/u : /^\d+\.\d+\.\d+$/u;
+  for (const { packageJson } of packages) {
+    const { name, version } = packageJson;
+    if (packageJson.private || !packageMatchesReleaseLane(name, lane)) continue;
+    if (!version || !allowed.test(version)) {
+      throw new Error(`Refusing to publish ${name}@${version} to ${tag}`);
+    }
+  }
+  if (!state) return publish(tag);
 
+  // Changesets rejects --tag in pre mode, but its default can send an
+  // alpha-only package to latest. Set the state aside only after validating
+  // the versions, and always pass the explicit prerelease tag.
   await rename(preState, aside);
   try {
-    return await publish();
+    return await publish(tag);
   } finally {
     await rename(aside, preState);
   }
 }
 
-/**
- * Run one lane's publish the way a release does: the other lane's packages
- * hidden, this lane's publish manifests prepared, and every package
- * published to `latest`.
- */
+/** Hide the other lane and prepare this lane's manifests for publication. */
 export async function runLanePublish<T>(
-  { repositoryRoot, packages, lane }: LanePublishOptions,
-  publish: () => Promise<T>,
+  options: LanePublishOptions,
+  publish: (tag: string) => Promise<T>,
 ): Promise<T> {
+  const { packages, lane } = options;
   return runWithScopedReleasePackages(packages, lane, () =>
     runWithPreparedPublishManifests(
       preparedManifestPackageDirs(packages, lane),
-      () => runWithLatestDistTag(repositoryRoot, publish),
+      () => runWithPublishTag(options, publish),
     ),
   );
 }
