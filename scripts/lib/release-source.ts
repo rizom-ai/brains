@@ -110,6 +110,56 @@ export async function releaseSource(options: {
   return { release: true, sha: tip, verified };
 }
 
+const PRE_STATE = ".changeset/pre.json";
+const BRAIN_MANIFEST = "packages/brain-cli/package.json";
+
+/**
+ * The stable version commit of a graduation that has not finished, if any.
+ *
+ * Stable graduation versions every package in one commit, which deletes the
+ * prerelease state its parent left in `exit` mode, and then publishes site
+ * before core. A run that fails after pushing that commit leaves core
+ * unpublished. A release of any later commit would see a plain stable line
+ * and publish core without the site-first order, so the core release
+ * resumes at that commit until its Brain version is on npm.
+ */
+export async function unfinishedGraduation(options: {
+  git: Git;
+  main: string;
+  isPublished: (brainVersion: string) => Promise<boolean>;
+}): Promise<string | undefined> {
+  const { git, main } = options;
+  // In prerelease mode there is nothing to graduate; npm is never asked.
+  if ((await git(["cat-file", "-e", `${main}:${PRE_STATE}`])).exitCode === 0)
+    return undefined;
+  const removal = await succeed(git, [
+    "log",
+    "-1",
+    "--format=%H",
+    "--diff-filter=D",
+    main,
+    "--",
+    PRE_STATE,
+  ]);
+  if (removal === "") return undefined;
+  const parentState = await git(["show", `${removal}^:${PRE_STATE}`]);
+  if (
+    parentState.exitCode !== 0 ||
+    !/"mode":\s*"exit"/u.test(parentState.stdout)
+  )
+    return undefined;
+  const manifest: unknown = JSON.parse(
+    await succeed(git, ["show", `${removal}:${BRAIN_MANIFEST}`]),
+  );
+  const version =
+    typeof manifest === "object" && manifest !== null && "version" in manifest
+      ? manifest.version
+      : undefined;
+  if (typeof version !== "string")
+    throw new Error(`${BRAIN_MANIFEST} has no version at ${removal}.`);
+  return (await options.isPublished(version)) ? undefined : removal;
+}
+
 async function commits(
   git: Git,
   range: readonly string[],
