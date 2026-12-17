@@ -1299,7 +1299,8 @@ async function handleGetSchema(
         });
   // A publishable type starts as a draft, and what it needs to publish waits
   // until then: the publishing plugin refuses to queue it while it is empty.
-  const publish = context.entityService.getEntityTypeConfig(entityType).publish;
+  const typeConfig = context.entityService.getEntityTypeConfig(entityType);
+  const publish = typeConfig.publish;
   const neededToPublish = new Set(publish?.requiredFields ?? []);
   const draftedFields = publish
     ? domainFields.map((field) =>
@@ -1327,13 +1328,12 @@ async function handleGetSchema(
       canWriteVisibility(access.permissionLevel, visibility),
     ),
   };
-  // Definitions have exactly one workable visibility: the editors they
-  // constrain must be able to read them. Offering a choice invites a list
-  // that silently refuses saves nobody can explain.
+  // A type with a fixed visibility has exactly one workable value. Offering
+  // a choice invites saves that are refused for a reason nobody can see.
   const fields =
-    entityType === GROUPING_DEFINITIONS_TYPE
-      ? draftedFields
-      : [...draftedFields, visibilityField];
+    typeConfig.fixedVisibility === undefined
+      ? [...draftedFields, visibilityField]
+      : draftedFields;
 
   const contributorTypes: Array<{ entityType: string; label: string }> = [];
   // Preserve authored exclusions, but never render registered system types as
