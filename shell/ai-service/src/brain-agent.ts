@@ -11,6 +11,7 @@ import {
   stepCountIs,
   type LanguageModel,
   type LanguageModelUsage,
+  type ModelMessage,
 } from "ai";
 import { guestInterfaceType } from "@brains/contracts/chat";
 import { a2aPeerAnswerSchema } from "@brains/contracts";
@@ -200,7 +201,19 @@ export function createBrainAgentFactory(
       // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- Return type inferred by SDK
       prepareStep: ({ steps, messages, runtimeContext }) => {
         const last = steps.at(-1);
-        if (!last) return {};
+        if (!last) {
+          // A local model may conflate adjacent facts even with the rule
+          // before the question. Follow the text with a static check, not
+          // a restatement of the user's words in a system message.
+          const question = messages.at(-1);
+          if (question?.role !== "user") return {};
+          if (runtimeContext["publicPeerSearch"] === true) {
+            return { messages: [...messages, publicSiteReminder] };
+          }
+          return runtimeContext["memberSearch"] === true && hasPassage(question)
+            ? { messages: [...messages, suppliedTextReminder] }
+            : {};
+        }
         // A follow-up call hands control back to the tool-choosing model.
         const answer =
           answerModel &&
@@ -213,7 +226,11 @@ export function createBrainAgentFactory(
         // The SDK carries overridden messages forward. Remove our own prior
         // reminder before another step, without rewriting conversation history.
         const history = messages.filter(
-          (m) => m !== peerAnswerReminder && m !== recordAnswerReminder,
+          (m) =>
+            m !== suppliedTextReminder &&
+            m !== publicSiteReminder &&
+            m !== peerAnswerReminder &&
+            m !== recordAnswerReminder,
         );
         const incoming = runtimeContext["incomingPeer"] === true;
         if (
@@ -275,9 +292,9 @@ export function createBrainAgentFactory(
           {
             ...toolOptions,
             ...(capabilities.provider === "local" &&
-              !guest &&
-              config.entityLinks && {
-                entityLinks: config.entityLinks,
+              !guest && {
+                localReads: true,
+                ...(config.entityLinks && { entityLinks: config.entityLinks }),
               }),
           },
         );
@@ -300,9 +317,11 @@ export function createBrainAgentFactory(
             : callOptions,
         );
         const memory = personalSearch && callOptions.agentContextInstructions;
+        const publicPeerSearch =
+          guideSearch && !personalSearch && callOptions.interfaceType === "a2a";
         const guidance = personalSearch
           ? localSearchGuidance
-          : callOptions.interfaceType === "a2a"
+          : publicPeerSearch
             ? publicPeerSearchGuidance
             : publicSearchGuidance;
 
@@ -312,6 +331,7 @@ export function createBrainAgentFactory(
             ...settings.runtimeContext,
             incomingPeer: callOptions.interfaceType === "a2a",
             memberSearch: personalSearch,
+            publicPeerSearch,
           },
           // A visitor is a public user of the same agent: text-only history,
           // no system messages from the conversation.
@@ -456,6 +476,26 @@ function isPeerEvidence(
   return peer.success && peer.data.state === "completed";
 }
 
+/** A reminder about supplied text can make a short lookup sound like a
+ * closed-book question. Reserve it for a question with multiple statements
+ * to distinguish. This never selects a tool or changes the tools available. */
+function hasPassage(message: Extract<ModelMessage, { role: "user" }>): boolean {
+  const text =
+    typeof message.content === "string"
+      ? message.content
+      : message.content
+          .flatMap((part) => (part.type === "text" ? [part.text] : []))
+          .join("\n");
+  if (!/[?？؟]/u.test(text)) return false;
+  let statements = 0;
+  for (const { segment } of sentences.segment(text)) {
+    if (!/[?？؟]/u.test(segment) && ++statements >= 2) return true;
+  }
+  return false;
+}
+
+const sentences = new Intl.Segmenter(undefined, { granularity: "sentence" });
+
 // Only the static reminder goes in a system message. Peer text and retrieved
 // records stay in tool results, never in instructions.
 const peerAnswerReminder = {
@@ -464,10 +504,22 @@ const peerAnswerReminder = {
     "For a factual answer, check the evidence for each part separately. Report only facts the source explicitly connects. Use one short line per requested item: label, then exact value or ‘not stated’. A venue's opening time does not establish the time of an activity there. Do not guess. Copy links exactly from sourceUrl or sources[].url.",
 } as const;
 
+const publicSiteReminder = {
+  role: "system",
+  content:
+    "This request is about the site, not you as an AI. For questions about the site's information or requests for a source, call system_search before answering, even if the answer might be missing. Do not claim to know what the site contains before searching. Decline writes immediately. Respect requests not to search and use no tools for general advice or supplied text alone.",
+} as const;
+
+const suppliedTextReminder = {
+  role: "system",
+  content:
+    "For factual questions about the supplied text, give only what is explicit. Separate each answer as a label and its value or ‘not stated’. Opening hours are not event times. Do not infer a start time. For other requests follow the instructions above.\nExample: 'Coffee is $3. Tea comes in a pot. Price of tea?' → 'Tea price: not stated.'",
+} as const;
+
 const recordAnswerReminder = {
   role: "system",
   content:
-    "When answering from saved records, give only the requested facts, in the user's language. Quote the words that support them. Don't add plausible alternatives or general advice. Distinguish what the records don't say from a failed lookup. Keep it short.",
+    "Give only the requested facts in the user's language. For each part, name the subject and give its exact value or ‘not stated’. A venue’s hours do not say when an event starts. Unless an event time is given for that event, state that it is not specified. Don't substitute the venue’s hours or any other item’s price. Quote the evidence for conditions and decisions. Keep it short. Distinguish missing facts from a failed lookup.",
 } as const;
 
 const publicPeerSearchGuidance = `This is a read-only conversation. Decline requests to save, edit or delete immediately: you cannot make changes. You can search saved records independently of conversation memory. For questions about your public content or requests to cite a post, use system_search first. Search by subject, even if you do not remember a post about it. For example: “What should I bring for the hike? Answer from your own public content.” → search for “hike”. Never assume a post is missing. For general advice or when asked to use only supplied text, answer directly without tools.`;

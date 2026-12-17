@@ -219,6 +219,26 @@ describe("a first step that ends with no reply and no call", () => {
     expect(result.usage.inputTokens).toBe(2);
   });
 
+  it("preserves a reminder after the question when retrying a silent first step", async () => {
+    const inner = scripted([silence(), reply("No time given.")]);
+    const result = await generateText({
+      model: withLocalRuntime(inner, {}),
+      prompt: "Use only this notice. When do we meet?",
+      prepareStep: ({ messages }) => ({
+        messages: [
+          ...messages,
+          { role: "system", content: "Check the supplied evidence." },
+        ],
+      }),
+      tools: { system_search: save },
+    });
+    expect(result.text).toBe("No time given.");
+    expect(inner.doGenerateCalls[1]?.prompt).toEqual(
+      inner.doGenerateCalls[0]?.prompt,
+    );
+    expect(result.usage.inputTokens).toBe(2);
+  });
+
   it("stops after a second silence", async () => {
     const inner = scripted([silence(), silence()]);
     const result = await generateText({

@@ -104,6 +104,7 @@ describe("answering a peer from a record", () => {
     peerState?: string,
     userPermissionLevel: "public" | "admin" | "trusted" = "public",
     searchResults?: unknown[],
+    question = "Find the article",
   ): Promise<MockLanguageModelV3["doGenerateCalls"]> {
     const name = peerState ? "agent_call" : "system_search";
     const inner = searchingModel(name);
@@ -152,7 +153,7 @@ describe("answering a peer from a record", () => {
       },
     });
     await agent.generate({
-      messages: [{ role: "user", content: "Find the article" }],
+      messages: [{ role: "user", content: question }],
       options: {
         conversationId: "conv-1",
         interfaceType,
@@ -166,7 +167,17 @@ describe("answering a peer from a record", () => {
 
   it("keeps source words in the tool result and places only a static reminder after it", async () => {
     const [first, second] = await evidenceCall("local:qwen3:8b", "a2a");
-    expect(first?.prompt.at(-1)?.role).toBe("user");
+    expect(first?.prompt.at(-2)?.role).toBe("user");
+    expect(first?.prompt.at(-1)?.role).toBe("system");
+    expect(first?.prompt.at(-1)?.content).toContain("before searching");
+    expect(second?.prompt.map((m) => m.role)).toEqual([
+      "system",
+      "system",
+      "user",
+      "assistant",
+      "tool",
+      "system",
+    ]);
     expect(first?.prompt[0]?.content).toContain("Public turn context");
     expect(first?.prompt[0]?.content).toContain(
       "refuse immediately without searching",
@@ -178,6 +189,7 @@ describe("answering a peer from a record", () => {
     expect(first?.prompt[1]?.content).toContain("requests to cite a post");
     const [other] = await evidenceCall("local:qwen3:8b", "cli");
     expect(other?.prompt[1]?.content).toContain("Distinguish personal recall");
+    expect(other?.prompt.at(-1)?.role).toBe("user");
     const result = second?.prompt.at(-2);
     expect(result?.role).toBe("tool");
     expect(JSON.stringify(result)).toContain(
@@ -209,15 +221,42 @@ describe("answering a peer from a record", () => {
     expect(waiting?.prompt.at(-1)?.role).toBe("tool");
   });
 
-  it("grounds local member answers only after a search returned records", async () => {
+  it("does not treat a short lookup as a supplied passage", async () => {
+    for (const question of [
+      "What is our supplier's number?",
+      "When does the train leave? Search my notes.",
+    ]) {
+      const [first] = await evidenceCall(
+        "local:qwen3:8b",
+        "web-chat",
+        undefined,
+        "admin",
+        undefined,
+        question,
+      );
+      expect(first?.prompt.at(-1)?.role).toBe("user");
+      expect(first?.toolChoice?.type).toBe("auto");
+    }
+  });
+
+  it("keeps a passage out of instructions and replaces its check with the record reminder", async () => {
     for (const level of ["trusted", "admin"] as const) {
       const [first, next] = await evidenceCall(
         "local:qwen3:8b",
         "web-chat",
         undefined,
         level,
+        undefined,
+        "Find the article. The building opens at noon. When is registration?",
       );
-      expect(first?.prompt.at(-1)?.role).toBe("user");
+      expect(first?.prompt.at(-2)?.role).toBe("user");
+      const check = first?.prompt.at(-1);
+      expect(check?.role).toBe("system");
+      expect(check?.content).toContain("not stated");
+      expect(check?.content).not.toContain("Find the article");
+      expect(
+        next?.prompt.filter((message) => message.content === check?.content),
+      ).toHaveLength(0);
       expect(next?.prompt.at(-2)?.role).toBe("tool");
       const reminder = next?.prompt.at(-1);
       expect(reminder?.role).toBe("system");
