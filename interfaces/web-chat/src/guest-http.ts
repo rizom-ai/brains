@@ -329,7 +329,9 @@ export class GuestHttpHandlers {
       // A budgeted door opens a session only while the brain's budget has
       // money left.
       (!policy.budgeted ||
-        (await this.admission?.accessStatus())?.enabled === true);
+        (await this.admission?.accessStatus())?.enabled === true) &&
+      // A full usage record refuses every question, so none is offered.
+      (await this.usage?.hasRoom()) === true;
     let visitor = await this.visitors.resolve(request);
     let cookie: string | undefined;
     if (!visitor) {
@@ -382,8 +384,12 @@ export class GuestHttpHandlers {
     request: Request,
     policy: EnabledGuestPolicy,
   ): Promise<Response> {
-    if (!this.ready() || !this.admission || !this.usage)
-      throw new GuestHttpError(503, "Guest access unavailable");
+    if (!this.ready() || !this.admission || !this.usage) {
+      // Turned away before anything runs, and worded as every such refusal
+      // is: the box says asking is unavailable, not that a connection dropped.
+      await this.usage?.deny("closed", undefined);
+      return Response.json({ error: "unavailable" }, { status: 503 });
+    }
     const visitor = await this.owner(request);
     const { id, explicitId, messageId, text } = await this.parseSend(
       request,
@@ -432,9 +438,19 @@ export class GuestHttpHandlers {
       await usage.withdraw(usageId);
     if (reservation.kind === "denied") {
       await usage.deny(reservation.reason, visitor.id);
+      // A refusal that ends by itself says when, in the header and the body.
+      const retryAfterSeconds = reservation.retryAfterSeconds;
       return Response.json(
-        { error: reservation.reason },
-        { status: GUEST_DENIAL_STATUS[reservation.reason] },
+        {
+          error: reservation.reason,
+          ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
+        },
+        {
+          status: GUEST_DENIAL_STATUS[reservation.reason],
+          ...(retryAfterSeconds !== undefined
+            ? { headers: { "Retry-After": String(retryAfterSeconds) } }
+            : {}),
+        },
       );
     }
     if (reservation.kind === "duplicate")

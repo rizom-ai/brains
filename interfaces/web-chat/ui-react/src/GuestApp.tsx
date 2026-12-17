@@ -15,6 +15,7 @@ import { useGuestSession } from "./use-guest-session";
 import { useGuestTranscript } from "./use-guest-transcript";
 import { useGuestSend } from "./use-guest-send";
 import { useGuestHistoryCheck } from "./use-guest-history-check";
+import { useGuestBoxReopen } from "./use-guest-box-reopen";
 
 const incompleteHistoryNotice =
   "History loaded. The previous answer may still be running or incomplete. Nothing has been replayed; you can reload history later.";
@@ -76,6 +77,7 @@ export function GuestApp({
     status,
     boxState,
     boxNotice,
+    boxReopensAt,
     setStatus,
     setBoxState,
     setBoxNotice,
@@ -117,6 +119,14 @@ export function GuestApp({
     clearPending: (): void => setPending(undefined),
     showHistory,
     restoredQuestion,
+  });
+
+  // A refusal that ends by itself reopens the box when it has: the question
+  // it turned away never ran, so it no longer stands in the way of a new one.
+  useGuestBoxReopen({
+    gate,
+    enabled: !!box,
+    onReopen: (): void => setPending(undefined),
   });
 
   const restoreFocus = useRef(!!box);
@@ -296,9 +306,10 @@ export function GuestApp({
         canSend={
           canSend &&
           !pending &&
-          ["ready", "complete", "ended"].includes(boxState)
+          ["ready", "complete", "ended", "reopened"].includes(boxState)
         }
         canCheck={!!id && ["incomplete", "limit"].includes(boxState)}
+        reopensAt={boxReopensAt}
         canContinue={
           !busy && !!id && isSavedConversation(id) && boxState !== "expired"
         }

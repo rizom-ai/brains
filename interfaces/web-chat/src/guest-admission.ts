@@ -30,8 +30,32 @@ const microUsd = 1_000_000;
 /** How long past an answer's timeout the brain's budget holds its cap. */
 const holdGraceMs = minuteMs;
 
-function denied(reason: GuestAdmissionDenial): GuestAdmissionResult {
-  return { kind: "denied", reason };
+function denied(
+  reason: GuestAdmissionDenial,
+  /** When the refusal ends by itself, in epoch milliseconds, if known. */
+  until?: { at: number; now: number },
+): GuestAdmissionResult {
+  return {
+    kind: "denied",
+    reason,
+    // A time already past says nothing about when the refusal ends.
+    ...(until && until.at > until.now
+      ? { retryAfterSeconds: Math.ceil((until.at - until.now) / 1000) }
+      : {}),
+  };
+}
+
+/**
+ * When enough requests leave a full window or release a concurrency slot.
+ * Zero while there is room. A policy change can leave more than `limit`.
+ */
+function reopensAt(
+  requests: GuestAdmissionReceipt[],
+  limit: number,
+  end: (receipt: GuestAdmissionReceipt) => number,
+): number {
+  if (requests.length < limit) return 0;
+  return requests.map(end).sort((a, b) => a - b)[requests.length - limit] ?? 0;
 }
 
 /** The UTC calendar month a budget covers, as `YYYY-MM`. */
@@ -280,29 +304,42 @@ export class GuestAdmission {
         return { result: denied("unavailable") };
       const receipts = Object.values(state.receipts);
       const active = receipts.filter((receipt) => receipt.state === "active");
-      if (active.some((receipt) => receipt.visitor === visitorKey))
-        return { result: denied("visitor-busy") };
-      if (active.length >= this.policy.limits.globalConcurrency)
-        return { result: denied("deployment-busy") };
+      const own = active.filter((receipt) => receipt.visitor === visitorKey);
       const day = receipts.filter((receipt) => now - receipt.createdAt < dayMs);
       const minute = day.filter(
         (receipt) => now - receipt.createdAt < minuteMs,
       );
       const limits = this.policy.limits;
-      if (
-        day.filter((receipt) => receipt.visitor === visitorKey).length >=
-          limits.requestsPerDay ||
-        minute.filter((receipt) => receipt.visitor === visitorKey).length >=
-          limits.requestsPerMinute
-      ) {
-        return { result: denied("visitor-rate-limit") };
-      }
-      if (
-        day.length >= limits.globalRequestsPerDay ||
-        minute.length >= limits.globalRequestsPerMinute
-      ) {
-        return { result: denied("deployment-rate-limit") };
-      }
+      const ownDay = day.filter((receipt) => receipt.visitor === visitorKey);
+      const ownMinute = minute.filter(
+        (receipt) => receipt.visitor === visitorKey,
+      );
+      // Preserve the first refusal reason, but wait out all known limits.
+      const dayEnd = (r: GuestAdmissionReceipt): number => r.createdAt + dayMs;
+      const minuteEnd = (r: GuestAdmissionReceipt): number =>
+        r.createdAt + minuteMs;
+      const deadline = (r: GuestAdmissionReceipt): number => r.deadline;
+      const visitorAt = Math.max(
+        reopensAt(ownDay, limits.requestsPerDay, dayEnd),
+        reopensAt(ownMinute, limits.requestsPerMinute, minuteEnd),
+      );
+      const until = {
+        now,
+        at: Math.max(
+          visitorAt,
+          reopensAt(day, limits.globalRequestsPerDay, dayEnd),
+          reopensAt(minute, limits.globalRequestsPerMinute, minuteEnd),
+          reopensAt(own, 1, deadline),
+          reopensAt(active, limits.globalConcurrency, deadline),
+        ),
+      };
+      if (own.length > 0) return { result: denied("visitor-busy", until) };
+      if (active.length >= limits.globalConcurrency)
+        return { result: denied("deployment-busy", until) };
+      if (visitorAt > now)
+        return { result: denied("visitor-rate-limit", until) };
+      if (until.at > now)
+        return { result: denied("deployment-rate-limit", until) };
       if (
         receipts.filter((receipt) => receipt.conversation === conversationKey)
           .length >= limits.userTurns
