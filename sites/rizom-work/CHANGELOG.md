@@ -1,5 +1,13 @@
 # @rizom/site-rizom-work
 
+## 0.2.0-alpha.268
+
+### Patch Changes
+
+- [#1553](https://github.com/rizom-ai/brains/pull/1553) [`b103b32`](https://github.com/rizom-ai/brains/commit/b103b3258057e3268fba0579438e7d142a25b359) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Each of these packages from npm carries its license text in a `LICENSE` file: AGPL-3.0 for the site packages, Apache-2.0 for the themes. `@rizom/site-rizom-ai` is also a third of its former download size: it ships the built `dist` its exports resolve to, without the source map and without the `src` files that import packages npm does not have.
+- Updated dependencies [[`b103b32`](https://github.com/rizom-ai/brains/commit/b103b3258057e3268fba0579438e7d142a25b359)]:
+  - @rizom/site-rizom-ai@0.2.0-alpha.326
+
 ## 0.2.0-alpha.267
 
 ### Patch Changes

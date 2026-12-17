@@ -21,8 +21,13 @@ on:
 concurrency: npm-release-main
 
 jobs:
-  release:
-    name: Core Release
+  # Chooses what this run publishes: the commit Core CI passed, or main when
+  # everything after it is version commits (the other lane versioned first) or
+  # changes Core CI never runs for. When a newer commit Core CI does run for has
+  # landed, this run skips: that commit's own CI run releases both, and only
+  # if it passes. Main's tip is never released on trust.
+  source:
+    name: Choose Release Commit
     # Fork-safety: only run on the canonical repo. Forks shouldn't
     # attempt to publish releases for the upstream packages.
     # For workflow_run events, also gate on the upstream CI run having
@@ -40,6 +45,53 @@ jobs:
         github.event.workflow_run.head_repository.full_name == github.repository &&
         github.event.workflow_run.head_branch == 'main'))
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      release: ${{ steps.source.outputs.release }}
+      sha: ${{ steps.source.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile
+      - name: Choose the commit Core CI verified
+        id: source
+        env:
+          VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: bun scripts/release-source.ts ci.yml --resume-graduation
+      - name: Require a passing Core CI run for a manual release
+        if: github.event_name == 'workflow_dispatch' && steps.source.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERIFIED: ${{ steps.source.outputs.verified }}
+        run: |
+          set -euo pipefail
+          passed="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=${VERIFIED}&status=success&per_page=1" --jq '.total_count')"
+          if [ "$passed" -eq 0 ]; then
+            echo "::error title=No passing Core CI::Core CI has not passed on ${VERIFIED}, the newest commit it runs for. Dispatch Core CI on main instead; its release follows when it passes." >&2
+            exit 1
+          fi
+
+  release:
+    name: Core Release
+    needs: source
+    # The same guard as source, so no job depends on another's condition.
+    if: >
+      github.repository == 'rizom-ai/brains' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        (github.event.workflow_run.event == 'push' ||
+         github.event.workflow_run.event == 'workflow_dispatch') &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main')) &&
+      needs.source.outputs.release == 'true'
+    runs-on: ubuntu-latest
     env:
       DOCS_CONTENT_SYNC_TOKEN: ${{ secrets.DOCS_CONTENT_SYNC_TOKEN }}
     permissions:
@@ -47,13 +99,12 @@ jobs:
       contents: write
       id-token: write
     steps:
-      # Check out the branch tip, not the trigger-time SHA. When one push has
-      # pending changesets in both lanes, the release that loses the shared
-      # concurrency lock would otherwise version a base that is one version
-      # commit behind main and fail its push as non-fast-forward.
+      # The commit source chose, never main's tip. If main moves while this
+      # run versions it, the version push merges into main and this run still
+      # publishes the commit CI verified.
       - uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ needs.source.outputs.sha }}
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
       # Changesets' GitHub changelog lookup currently uses node-fetch@2,

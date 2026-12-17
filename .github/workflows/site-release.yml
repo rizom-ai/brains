@@ -32,9 +32,12 @@ jobs:
         github.event.workflow_run.head_branch == 'main'))
     runs-on: ubuntu-latest
     permissions:
+      actions: read
       contents: read
     outputs:
       mode: ${{ steps.release_mode.outputs.mode }}
+      release: ${{ steps.source.outputs.release }}
+      sha: ${{ steps.source.outputs.sha }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -59,6 +62,27 @@ jobs:
           mode="$(bun scripts/release-lane.ts mode)"
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
           echo "Release mode: $mode"
+      # What a standard release publishes: the commit Site CI passed, or main
+      # when everything after it is version commits or changes Site CI never
+      # runs for. A newer commit Site CI does run for releases both from its
+      # own run, once it passes. Stable publication stays on its version commit.
+      - name: Choose the commit Site CI verified
+        id: source
+        env:
+          VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: bun scripts/release-source.ts site-ci.yml
+      - name: Require a passing Site CI run for a manual release
+        if: github.event_name == 'workflow_dispatch' && steps.source.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERIFIED: ${{ steps.source.outputs.verified }}
+        run: |
+          set -euo pipefail
+          passed="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/site-ci.yml/runs?head_sha=${VERIFIED}&status=success&per_page=1" --jq '.total_count')"
+          if [ "$passed" -eq 0 ]; then
+            echo "::error title=No passing Site CI::Site CI has not passed on ${VERIFIED}, the newest commit it runs for. Dispatch Site CI on main instead; its release follows when it passes." >&2
+            exit 1
+          fi
 
   release:
     name: Site and Theme Release
@@ -71,7 +95,9 @@ jobs:
          github.event.workflow_run.event == 'workflow_dispatch') &&
         github.event.workflow_run.head_repository.full_name == github.repository &&
         github.event.workflow_run.head_branch == 'main')) &&
-      needs.classify.outputs.mode != 'stable-exit'
+      needs.classify.outputs.mode != 'stable-exit' &&
+      (needs.classify.outputs.mode == 'stable-version' ||
+       needs.classify.outputs.release == 'true')
     concurrency:
       group: ${{ needs.classify.outputs.mode == 'stable-version' && 'npm-stable-site-release' || 'npm-release-main' }}
       cancel-in-progress: false
@@ -80,12 +106,13 @@ jobs:
       contents: write
       id-token: write
     steps:
-      # Standard releases use the branch tip so two lane-specific version
-      # commits cannot diverge. Coordinated stable publication stays pinned to
-      # the generated version commit that passed Site CI.
+      # Standard releases publish the commit classify chose, never main's tip;
+      # if main moves meanwhile, the version push merges into it. Coordinated
+      # stable publication stays pinned to the generated version commit that
+      # passed Site CI.
       - uses: actions/checkout@v5
         with:
-          ref: ${{ needs.classify.outputs.mode == 'stable-version' && github.event.workflow_run.head_sha || 'main' }}
+          ref: ${{ needs.classify.outputs.mode == 'stable-version' && github.event.workflow_run.head_sha || needs.classify.outputs.sha }}
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
       # The checked-out revision is about to run with release rights. Fail
