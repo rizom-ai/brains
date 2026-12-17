@@ -26,6 +26,11 @@ export const DEFAULT_CHAT_API_PATH = "/api/chat" as const;
 /** Server-owned conversation scope; never derive it from browser role claims. */
 export const guestInterfaceType = "web-chat-guest";
 
+/** Model-selected messages that leave the member's Studio conversation. */
+export function isPeerMessageTool(name: string): boolean {
+  return name === "agent_call" || name === "network_ask";
+}
+
 type Loose<Shape extends z.ZodRawShape> = z.ZodObject<Shape, z.core.$loose>;
 type Strict<Shape extends z.ZodRawShape> = z.ZodObject<Shape, z.core.$strict>;
 

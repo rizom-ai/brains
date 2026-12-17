@@ -169,10 +169,17 @@ describe("uploads for a local model that reads only text", () => {
 });
 
 describe("a first step that ends with no reply and no call", () => {
-  it("is asked again, constrained to a call of one of its tools, counting both", async () => {
+  it("can still choose a tool on the retry, counting both attempts", async () => {
     const inner = scripted([
       silence(),
-      reply('{"tool":"system_create","input":{"title":"Harbor"}}'),
+      respond([
+        {
+          type: "tool-call",
+          toolCallId: "call-1",
+          toolName: "system_create",
+          input: JSON.stringify({ title: "Harbor" }),
+        },
+      ]),
     ]);
 
     const result = await generateText({
@@ -186,24 +193,64 @@ describe("a first step that ends with no reply and no call", () => {
     ]);
     // Both attempts count toward the turn.
     expect(result.usage.inputTokens).toBe(2);
-    expect(
-      inner.doGenerateCalls.map((call) => call.responseFormat?.type),
-    ).toEqual([undefined, "json"]);
+    expect(result.usage.outputTokens).toBe(2);
+    expect(inner.doGenerateCalls.map((call) => call.toolChoice?.type)).toEqual([
+      "auto",
+      "auto",
+    ]);
   });
 
-  it("is kept when the constrained answer is still no call", async () => {
-    const inner = scripted([silence(), reply("not a call")]);
+  it("can answer directly without being forced to search or contact a peer", async () => {
+    const inner = scripted([silence(), reply("Draft: When do you open?")]);
+    const result = await generateText({
+      model: withLocalRuntime(inner, {}),
+      prompt: "Draft a question. Do not send it or search.",
+      tools: { agent_call: save, system_search: save },
+      providerOptions: { local: { reasoningEffort: "low" } },
+    });
+    expect(result.text).toBe("Draft: When do you open?");
+    expect(result.toolCalls).toEqual([]);
+    const [first, retry] = inner.doGenerateCalls;
+    expect(retry?.prompt).toEqual(first?.prompt);
+    expect(retry?.tools).toEqual(first?.tools);
+    expect(retry?.responseFormat).toBeUndefined();
+    expect(retry?.toolChoice?.type).toBe("auto");
+    expect(retry?.providerOptions?.["local"]?.["reasoningEffort"]).toBe("none");
+    expect(result.usage.inputTokens).toBe(2);
+  });
 
+  it("stops after a second silence", async () => {
+    const inner = scripted([silence(), silence()]);
     const result = await generateText({
       model: withLocalRuntime(inner, {}),
       prompt: "Keep these files.",
       tools: { system_create: save },
     });
-
     expect(result.text).toBe("");
     expect(result.toolCalls).toEqual([]);
     expect(inner.doGenerateCalls).toHaveLength(2);
+    expect(result.usage.inputTokens).toBe(2);
   });
+
+  for (const afterSilence of [false, true]) {
+    it(`preserves a provider decline ${afterSilence ? "on retry" : "on the first attempt"}`, async () => {
+      const inner = scripted([
+        ...(afterSilence ? [silence()] : []),
+        {
+          ...respond([]),
+          finishReason: { unified: "content-filter", raw: "content_filter" },
+        },
+      ]);
+      const result = await generateText({
+        model: withLocalRuntime(inner, {}),
+        prompt: "Keep these files.",
+        tools: { system_create: save },
+      });
+      expect(result.finishReason).toBe("content-filter");
+      expect(result.toolCalls).toEqual([]);
+      expect(inner.doGenerateCalls).toHaveLength(afterSilence ? 2 : 1);
+    });
+  }
 
   it("is kept when it has no tools to call", async () => {
     const inner = scripted([silence()]);

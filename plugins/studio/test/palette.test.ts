@@ -1,4 +1,4 @@
-import { describe, expect, spyOn, test } from "bun:test";
+import { describe, expect, spyOn, test, type Mock } from "bun:test";
 import {
   BaseEntityAdapter,
   baseEntitySchema,
@@ -225,9 +225,14 @@ describe("the palette's groups", () => {
 
 // The route answers any signed-in member, not only admins, as they may read.
 describe("the palette route", () => {
-  async function route(query: string): Promise<{
-    body: StudioPalette;
-    searched: unknown[];
+  type EntityService = ReturnType<
+    ReturnType<typeof createMockShell>["getEntityService"]
+  >;
+  async function fixture(): Promise<{
+    routes: ReturnType<typeof createEditorRoutes>;
+    search: Mock<EntityService["search"]>;
+    lookup: (body: unknown) => Promise<Response>;
+    found: BaseEntity;
   }> {
     const shell = createMockShell();
     shell
@@ -262,6 +267,82 @@ describe("the palette route", () => {
         isAnchor: false,
       }),
     });
+    const related = routes.find(
+      (candidate) =>
+        candidate.path === "/studio/api/related-entries" &&
+        candidate.method === "POST",
+    );
+    if (!related) throw new Error("Missing related entries route");
+    const lookup = (body: unknown): Promise<Response> =>
+      Promise.resolve(
+        related.handler(
+          new Request("https://example.com/studio/api/related-entries", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Origin: "https://example.com",
+            },
+            body: JSON.stringify(body),
+          }),
+        ),
+      );
+    return { routes, search, lookup, found };
+  }
+
+  test("searches as the member, showing close entries but never commands, profiles or raw content", async () => {
+    const { lookup, search, found } = await fixture();
+    search.mockResolvedValue([
+      {
+        entity: { ...found, entityType: "anchor-profile" },
+        score: 0.95,
+        excerpt: "",
+      },
+      { entity: found, score: 0.68, excerpt: "private excerpt" },
+      { entity: { ...found, id: "alternative" }, score: 0.66, excerpt: "" },
+      { entity: { ...found, id: "unrelated" }, score: 0.52, excerpt: "" },
+    ]);
+    const response = await lookup({ query: "Where is the commons?" });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(search.mock.calls[0]?.[0]).toEqual({
+      query: "Where is the commons?",
+      options: { limit: 6, visibilityScope: "shared", minScore: 0.5 },
+    });
+    const text = await response.text();
+    expect(text).not.toContain("private excerpt");
+    expect(text).not.toContain("# The Commons");
+    const body = studioPaletteSchema.parse(JSON.parse(text));
+    expect(body.groups.map((g) => g.id)).toEqual(["entries"]);
+    expect(body.groups[0]?.items.map((item) => item.href)).toEqual([
+      "/studio/entities/post/commons",
+      "/studio/entities/post/alternative",
+    ]);
+  });
+
+  test("distinguishes an unavailable search from no matches and rejects a caller-supplied scope", async () => {
+    const { lookup, search } = await fixture();
+    for (const body of [
+      { query: " " },
+      { query: "a".repeat(12001) },
+      { query: "abc", visibilityScope: "restricted" },
+    ])
+      expect((await lookup(body)).status).toBe(400);
+    expect(search).not.toHaveBeenCalled();
+    search.mockResolvedValueOnce([]);
+    expect(await (await lookup({ query: "abc" })).json()).toEqual({
+      groups: [],
+    });
+    search.mockRejectedValueOnce(new Error("private diagnostic"));
+    const failed = await lookup({ query: "abc" });
+    expect(failed.status).toBe(503);
+    expect(await failed.text()).not.toContain("private diagnostic");
+  });
+
+  async function route(query: string): Promise<{
+    body: StudioPalette;
+    searched: unknown[];
+  }> {
+    const { routes, search } = await fixture();
     const palette = routes.find(
       (candidate) =>
         candidate.path === "/studio/api/palette" && candidate.method === "GET",

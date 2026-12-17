@@ -10,6 +10,9 @@ export const chatLayout: Record<
   | "jumpLabel"
   | "userTurn"
   | "source"
+  | "outgoing"
+  | "sourceList"
+  | "sourceRow"
   | "sourceType"
   | "sourceAddress"
   | "uploadStrip"
@@ -157,18 +160,47 @@ export const chatLayout: Record<
     lineHeight: 1.6,
     backgroundColor: "var(--console-card-soft)",
   },
+  outgoing: {
+    padding: 12,
+    margin: 0,
+    whiteSpace: "pre-wrap",
+    overflowWrap: "anywhere",
+    fontFamily: "var(--console-ui)",
+    fontSize: 16,
+    lineHeight: 1.5,
+    backgroundColor: "var(--console-card-soft)",
+  },
+  sourceList: {
+    listStyleType: "none",
+    margin: 0,
+    padding: 0,
+  },
+  sourceRow: {
+    display: "flex",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 10,
+    justifyContent: "space-between",
+    fontSize: 14,
+  },
   /** A retrieved source's kind, beside its linked name. */
   sourceType: {
     fontFamily: "var(--console-mono)",
     fontSize: 12,
     color: "var(--console-text-muted)",
   },
-  /** Another brain's entry without a page here: opened by its address. */
+  /** Same target size for a direct link and an address resolved on demand. */
   sourceAddress: {
+    display: "inline-flex",
+    alignItems: "center",
+    minHeight: 44,
+    minWidth: 0,
     padding: 0,
     border: 0,
+    textAlign: "start",
+    overflowWrap: "anywhere",
     font: "inherit",
-    color: "inherit",
+    color: "var(--console-accent-text)",
     textDecoration: "underline",
     backgroundColor: "transparent",
     cursor: "pointer",

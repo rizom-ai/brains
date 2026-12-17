@@ -135,17 +135,19 @@ export const paletteStyles: Record<
     overflowWrap: "anywhere",
   },
   active: { backgroundColor: "var(--console-accent-soft)" },
-  title: { fontSize: 14 },
+  title: { fontSize: 14, minWidth: 0, overflowWrap: "anywhere" },
   touchTitle: { fontSize: 16 },
   // Muted text falls short of contrast at this size on the dialog; the
   // smaller size alone marks it as secondary.
   sub: {
+    flexShrink: 0,
+    maxWidth: "40%",
+    overflowWrap: "anywhere",
     fontSize: 12,
     color: "var(--console-text)",
   },
   touchSub: {
     marginInlineStart: "auto",
-    maxWidth: "40%",
     fontSize: 13,
   },
   kbd: {

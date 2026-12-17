@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1068
+
+### Patch Changes
+
+- [#1560](https://github.com/rizom-ai/brains/pull/1560) [`a3a07d7`](https://github.com/rizom-ai/brains/commit/a3a07d7baa5ee3f26e0f32474e1a90b67cd12ae6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An email the brain could not hand to triage is now tried again on its own, within seconds at first and at most five minutes apart, instead of waiting for the next email to arrive in a quiet mailbox. After downtime the brain also starts its other background work straight away rather than after the whole backlog of unread mail has been triaged.
+
 ## 0.2.0-alpha.1067
 
 ### Patch Changes
