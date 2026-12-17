@@ -9,7 +9,15 @@ import emailWorkflowsPackage, {
   mailItemAdapter,
   withMailThreadOrdinal,
 } from "@brains/email-workflows";
-import { defineEntityPackage } from "@brains/plugins";
+import { MCPService } from "@brains/mcp-service";
+import {
+  defineEntityPackage,
+  instantiatePluginPackageDefinition,
+} from "@brains/plugins";
+import { createPluginHarness } from "@brains/plugins/test";
+import { createSilentLogger } from "@brains/test-utils";
+import { Client } from "@modelcontextprotocol/client";
+import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { z } from "@brains/utils/zod";
 import {
   declaredEntityStore,
@@ -144,6 +152,57 @@ function declared(record: MainRecord): MainRecord {
     },
   };
 }
+
+test("an admin can read email_triage_list over MCP with a single result envelope", async () => {
+  const harness = createPluginHarness();
+  const [mail, workflows] = instantiatePluginPackageDefinition(
+    emailWorkflowsPackage,
+    {},
+    { name: "@brains/email-workflows", version: "0.0.0-test" },
+    { pluginId: "email-workflows" },
+  );
+  if (!mail || !workflows) throw new Error("Missing email workflow plugins");
+  await harness.installPlugin(mail);
+  const { tools } = await harness.installPlugin(workflows);
+  const tool = tools.find(({ name }) => name === "email_triage_list");
+  if (!tool) throw new Error("Missing email_triage_list");
+  const projection = createMailItemProjection(email, classification);
+  await harness.getEntityService().createEntity({ entity: projection });
+
+  const mcp = MCPService.createFresh(
+    harness.getMockShell().getMessageBus(),
+    createSilentLogger(),
+  );
+  mcp.setProtocolMode("debug");
+  mcp.registerTool(workflows.id, tool);
+  const server = mcp.createMcpServer("admin");
+  const client = new Client({ name: "triage-test", version: "1.0.0" });
+  const [local, remote] = InMemoryTransport.createLinkedPair();
+  await server.connect(remote);
+  await client.connect(local);
+  try {
+    // Listing caches the advertised output schema for client-side validation.
+    await client.listTools();
+    const answer = await client.callTool({ name: tool.name, arguments: {} });
+    expect(answer.isError).not.toBe(true);
+    expect(answer.structuredContent).toEqual({
+      success: true,
+      data: {
+        items: [
+          expect.objectContaining({
+            id: projection.id,
+            title: classification.title,
+          }),
+        ],
+        total: 1,
+      },
+    });
+  } finally {
+    await client.close();
+    await server.close();
+    await harness.reset();
+  }
+});
 
 describe("the declared mail item on the entity store", () => {
   test("stores triage, a status change and a thread ordinal as the class did, its source flat", async () => {

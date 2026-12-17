@@ -119,11 +119,7 @@ export {
   type InboxSource,
   type InboxSourceMetadata,
 } from "@brains/plugins";
-export {
-  createListToolOutputSchema,
-  normalizeSameOriginPath,
-  type ListToolOutputSchema,
-} from "@brains/plugins";
+export { normalizeSameOriginPath } from "@brains/plugins";
 export {
   DECLARATIVE_STUDIO_WORKSPACE_RENDERER,
   type RuntimeOperatorActionControl,
@@ -264,6 +260,7 @@ export {
   SerialQueue,
   SerializedStatusStore,
   createAdminListTool,
+  type ListToolOutput,
   hasPermission,
 } from "@brains/plugins";
 // The runtime state a shared library's own stores are kept in.
