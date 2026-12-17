@@ -3,6 +3,8 @@
 -- editor knows: the files saved, and the ones with unsaved changes. Files the
 -- brain changed are read again when their buffer holds no changes of its own.
 
+local version = require("rizom-brain.version")
+
 local M = {}
 
 local defaults = {
@@ -30,6 +32,17 @@ local vaults = {}
 
 -- Whether the nvim-cmp source for links is registered, once.
 local cmp_registered = false
+
+-- How many starts in a row may fail before a folder is no longer started on
+-- its own when a file in it is opened.
+local MAX_FAILED_STARTS = 3
+
+-- How much of what brain wrote as errors is kept, and how many lines are told.
+local ERRORS_KEPT = 4000
+local ERROR_LINES = 8
+
+-- How long `brain --version` is waited for.
+local VERSION_WAIT_MS = 30000
 
 local function notify(text, level, vault)
   local title = (vault and #vaults > 1) and ("Brain " .. vault.name) or "Brain"
@@ -77,6 +90,14 @@ local function new_vault(spec)
     last_unsaved = nil,
     -- The run, so an earlier one's exit, heard late, leaves it alone.
     this = nil,
+    -- While the brain command is asked its version, before the run.
+    checking = false,
+    -- A project in the folder can pin its own version of the command.
+    checked_folder = nil,
+    -- A run normally ends with a final JSON event.
+    done = nil,
+    -- The starts that failed, in a row.
+    failed_starts = 0,
   }
   find_names(vault)
   return vault
@@ -332,6 +353,10 @@ local not_settled = {
 local handlers = {
   state = function(vault, event)
     vault.state = event.state
+    -- A start that worked: the ones that failed before it count no more.
+    if event.state == "in-step" then
+      vault.failed_starts = 0
+    end
     vim.cmd("redrawstatus!")
   end,
   message = function(vault, event)
@@ -347,7 +372,9 @@ local handlers = {
     local prompt = asker .. event.question .. plan_summary(vault.plan)
     vault.plan = nil
     local job = vault.job
-    vim.ui.select({ "Yes", "No" }, { prompt = prompt }, function(choice)
+    -- No first: it comes up while you write, and what a key pressed in
+    -- passing picks changes nothing.
+    vim.ui.select({ "No", "Yes" }, { prompt = prompt }, function(choice)
       -- A picker left open from a run that ended answers nothing.
       if vault.job ~= job then
         return
@@ -381,11 +408,8 @@ local handlers = {
     end
   end,
   done = function(vault, event)
-    vault.state = event.exitCode == 0 and "stopped" or "failed"
-    if event.message then
-      notify(event.message, event.exitCode == 0 and vim.log.levels.INFO or vim.log.levels.WARN, vault)
-    end
-    vim.cmd("redrawstatus!")
+    -- Wait for exit so the message and any stderr make one notification.
+    vault.done = event
   end,
   conflicts = function(vault, event)
     vault.conflicts = event.conflicts or {}
@@ -518,12 +542,121 @@ local function stop_timer(vault)
   end
 end
 
---- Start following a vault's brain, once. With `connect`, a new app password
---- is fetched first, by confirming in the brain, in the browser.
-local function start(vault, options)
-  if vault.job then
-    return
+--- Where a vault's brain command runs: from the folder, not from where
+--- Neovim was started, where inside a project with an @rizom/brain of its
+--- own `brain` would run that project's copy.
+local function run_folder(vault)
+  return vim.fn.isdirectory(vault.folder) == 1 and vault.folder or vim.uv.os_homedir()
+end
+
+--- Bound the output retained from each pipe, including during the version check.
+local function capture()
+  local tail = ""
+  local function receive(_, data)
+    if data then
+      tail = (tail .. data):sub(-ERRORS_KEPT)
+    end
   end
+  return receive, function()
+    return tail
+  end
+end
+
+--- The last lines of what a command wrote as errors.
+local function last_lines(written)
+  local lines = vim.tbl_filter(function(line)
+    return line:match("%S") ~= nil
+  end, vim.split(written or "", "\n", { plain = true }))
+  return table.concat(vim.list_slice(lines, math.max(1, #lines - ERROR_LINES + 1)), "\n")
+end
+
+--- After repeated failures, or one that needs an update (`final`),
+--- only an explicit start tries again.
+local function failed_start(vault, why, final)
+  vault.state = "failed"
+  local gave_up = vault.failed_starts >= MAX_FAILED_STARTS
+  vault.failed_starts = final and MAX_FAILED_STARTS or vault.failed_starts + 1
+  local lines = { why }
+  if config.autostart and not gave_up and vault.failed_starts >= MAX_FAILED_STARTS then
+    table.insert(lines, "It is not started again on its own when a file is opened: :Brain start tries again.")
+  end
+  notify(table.concat(lines, "\n"), vim.log.levels.ERROR, vault)
+  vim.cmd("redrawstatus!")
+end
+
+local function ended(result, errors, done)
+  local code = result.code ~= 0 and result.code or (done and done.exitCode or 0)
+  local how = result.signal ~= 0 and ("was ended by signal " .. result.signal)
+    or ("ended with exit code " .. code)
+  local lines = { "brain vault " .. how .. ". Saves do not reach the brain until it runs." }
+  local said = last_lines(errors)
+  if done and done.message and done.message ~= said then
+    table.insert(lines, done.message)
+  end
+  if said ~= "" then
+    table.insert(lines, said)
+  end
+  return table.concat(lines, "\n")
+end
+
+--- Ask the brain command its version: `tell` gets nil when it can do what
+--- the plugin needs, or why it cannot.
+local function check_cli(folder, tell)
+  local named = table.concat(config.cmd, " ")
+  local install = "Install or update it with: bun add -g @rizom/brain"
+  local cmd = vim.deepcopy(config.cmd)
+  table.insert(cmd, "--version")
+  local stdout, output = capture()
+  local stderr, errors = capture()
+  local ok, err = pcall(
+    vim.system,
+    cmd,
+    { cwd = folder, text = true, timeout = VERSION_WAIT_MS, stdout = stdout, stderr = stderr },
+    function(result)
+      vim.schedule(function()
+        if result.code ~= 0 or result.signal ~= 0 then
+          local said = last_lines(errors())
+          tell(
+            "`"
+              .. named
+              .. " --version` ended with exit code "
+              .. result.code
+              .. ", so brain vault was not started."
+              .. (said ~= "" and (" It said:\n" .. said) or "")
+              .. "\n"
+              .. install
+          )
+          return
+        end
+        local found = version.of(output())
+        if not found then
+          tell("Could not read `" .. named .. " --version`. This plugin needs @rizom/brain "
+            .. version.min_brain_cli .. " or later.\n" .. install)
+          return
+        end
+        if vim.version.lt(found, version.min_brain_cli) then
+          tell(
+            "The brain command is @rizom/brain "
+              .. found
+              .. "; this plugin needs "
+              .. version.min_brain_cli
+              .. " or later, so brain vault was not started.\n"
+              .. install
+          )
+          return
+        end
+        tell(nil)
+      end)
+    end
+  )
+  if not ok then
+    tell("The brain command could not be run (" .. named .. "): " .. tostring(err) .. "\n" .. install)
+  end
+end
+
+--- Run a vault's brain vault. With `connect`, a new app password is fetched
+--- first, by confirming in the brain, in the browser.
+local function run(vault, options)
   find_names(vault)
   local cmd = vim.deepcopy(config.cmd)
   vim.list_extend(cmd, { "vault", vault.folder, "--json" })
@@ -540,21 +673,21 @@ local function start(vault, options)
   vault.pick_id = nil
   vault.shown = nil
   vault.last_unsaved = nil
+  vault.done = nil
+  local stderr, errors = capture()
   local this = {}
   vault.this = this
   local ok, job = pcall(vim.system, cmd, {
-    -- From the folder, not from where Neovim was started: inside a project
-    -- with an @rizom/brain of its own, `brain` would run that project's copy.
-    cwd = vim.fn.isdirectory(vault.folder) == 1 and vault.folder or vim.uv.os_homedir(),
+    cwd = run_folder(vault),
     stdin = true,
     stdout = function(_, data)
       if vault.this == this then
         on_stdout(vault, this, data)
       end
     end,
-    stderr = function() end,
+    stderr = stderr,
     text = true,
-  }, function()
+  }, function(result)
     vim.schedule(function()
       if vault.this ~= this then
         return
@@ -562,15 +695,20 @@ local function start(vault, options)
       vault.job = nil
       drop_waiting(vault)
       stop_timer(vault)
-      if vault.state ~= "failed" then
-        vault.state = "stopped"
+      local done = vault.done
+      if not done or done.exitCode ~= 0 or result.code ~= 0 or result.signal ~= 0 then
+        failed_start(vault, ended(result, errors(), done))
+        return
+      end
+      vault.state = "stopped"
+      if done.message then
+        notify(done.message, vim.log.levels.INFO, vault)
       end
       vim.cmd("redrawstatus!")
     end)
   end)
   if not ok then
-    vault.state = "failed"
-    notify("brain could not be started: " .. tostring(job), vim.log.levels.ERROR, vault)
+    failed_start(vault, "brain could not be started: " .. tostring(job))
     return
   end
   vault.job = job
@@ -586,8 +724,50 @@ local function start(vault, options)
   )
 end
 
+--- Start following a vault's brain, once. The brain command is asked its
+--- version first, until one was found new enough: one too old, or none, is
+--- told and not started.
+local function start(vault, options)
+  if vault.job or vault.checking then
+    return
+  end
+  local folder = run_folder(vault)
+  if vault.checked_folder == folder then
+    run(vault, options)
+    return
+  end
+  vault.state = "starting"
+  vault.checking = true
+  local this = {}
+  vault.this = this
+  check_cli(folder, function(problem)
+    if vault.this ~= this then
+      return
+    end
+    vault.checking = false
+    if problem then
+      failed_start(vault, problem, true)
+      return
+    end
+    vault.checked_folder = folder
+    run(vault, options)
+  end)
+end
+
+--- Start it because the person said so: the starts that failed count no more.
+local function start_by_hand(vault, options)
+  vault.failed_starts = 0
+  start(vault, options)
+end
+
 --- Ask a vault's job to stop; its job, to wait for, or nil when none ran.
 local function ask_to_stop(vault)
+  -- Still asking the brain command its version: nothing runs yet.
+  if vault.checking then
+    vault.checking = false
+    vault.this = nil
+    vault.state = "stopped"
+  end
   local job = vault.job
   if job then
     send(vault, { type = "stop" })
@@ -676,7 +856,7 @@ end
 
 --- Start following the brain of the folder meant here.
 function M.start()
-  with_vault(start)
+  with_vault(start_by_hand)
 end
 
 --- Stop following the brain of the folder meant here, waiting a moment for it to finish.
@@ -688,7 +868,7 @@ end
 function M.connect()
   with_vault(function(vault)
     stop(vault)
-    start(vault, { connect = true })
+    start_by_hand(vault, { connect = true })
   end)
 end
 
@@ -716,14 +896,14 @@ function M.conflicts()
 end
 
 local acts = {
-  start = start,
+  start = start_by_hand,
   stop = stop,
   sync = function(vault)
     send(vault, { type = "sync" })
   end,
   connect = function(vault)
     stop(vault)
-    start(vault, { connect = true })
+    start_by_hand(vault, { connect = true })
   end,
   conflicts = ask_conflicts,
 }
@@ -1343,7 +1523,8 @@ function M.setup(options)
       group = group,
       callback = function(args)
         local vault = vault_of(args.file)
-        if vault then
+        -- One whose starts keep failing is started by hand, with :Brain start.
+        if vault and vault.failed_starts < MAX_FAILED_STARTS then
           start(vault)
         end
       end,

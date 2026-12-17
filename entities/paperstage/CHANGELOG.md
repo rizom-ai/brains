@@ -1,5 +1,29 @@
 # @brains/storyfold
 
+## 0.2.0-alpha.1069
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1069
+  - @rizom/brain-ui@0.2.0-alpha.1069
+  - @brains/contracts@0.2.0-alpha.1069
+  - @brains/image@0.2.0-alpha.1069
+  - @brains/media-page-composer@0.2.0-alpha.1069
+  - @brains/paperstage-format@0.2.0-alpha.1069
+
+## 0.2.0-alpha.1068
+
+### Patch Changes
+
+- Updated dependencies [[`ce22989`](https://github.com/rizom-ai/brains/commit/ce22989793927184f25e0b755df7cb52dfb73d7a)]:
+  - @brains/contracts@0.2.0-alpha.1068
+  - @brains/sdk@0.2.0-alpha.1068
+  - @rizom/brain-ui@0.2.0-alpha.1068
+  - @brains/media-page-composer@0.2.0-alpha.1068
+  - @brains/paperstage-format@0.2.0-alpha.1068
+  - @brains/image@0.2.0-alpha.1068
+
 ## 0.2.0-alpha.1067
 
 ### Patch Changes

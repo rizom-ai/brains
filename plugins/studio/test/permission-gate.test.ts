@@ -449,6 +449,7 @@ describe("Studio active-session gate inversion", () => {
       if (routeCase.routePath === "/studio/api/types") {
         expect(publicResponse.status).toBe(200);
         expect(await publicResponse.json()).toEqual({
+          mediaCounts: {},
           groupings: [],
           types: [],
           workspaces: [

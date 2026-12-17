@@ -37,7 +37,8 @@ Then, in a file of each folder, run `:Brain connect`. Your brain opens in the br
 - `:w` sends the file up at once. A file with unsaved changes is left alone: a change from your brain to it waits.
 - A file your brain changed is read again in its buffer when the buffer holds no changes of its own. A file your brain moved takes its buffer along.
 - A note renamed in the folder is renamed in your brain, which keeps the entry.
-- A note deleted in the folder is deleted in your brain. Files that went missing while nothing ran, and more than five at once, wait for your yes.
+- A note deleted in the folder is deleted in your brain. Deleting more than five files at once, or deleting files while sync was off, requires confirmation. The prompt offers No first. Run `:Brain stop` then `:Brain start` to review declined deletions again.
+- If `brain` is missing or too old, Neovim explains how to update it. If `brain vault` fails, Neovim shows its exit code and recent errors. After three failed starts in a row, run `:Brain start` to try again.
 - When a note changed in both places, your brain's version goes into the file and yours into `Conflicts/`. `:Brain conflicts` shows them side by side in a tab, yours on the left; `:Brain keep mine` or `:Brain keep brain` settles it.
 - `:Brain status`, `:Brain sync`, `:Brain stop`, `:Brain start` act on the folder of the file you are in; outside the folders they ask which, and `:Brain status` lists them all. For the statusline: `require("rizom-brain").status()`, which names the folder when there are several, as in "Brain team: in step". `:help rizom-brain` has the rest.
 - `:Brain create [type]` makes a new entry from your brain's template for its type, titled as you say, and opens it.

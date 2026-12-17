@@ -1,5 +1,17 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1069
+
+### Patch Changes
+
+- [#1564](https://github.com/rizom-ai/brains/pull/1564) [`3c21835`](https://github.com/rizom-ai/brains/commit/3c2183583b28982c1668883885cfa6923370e9be) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Neovim checks the `brain` version before syncing, reports failed starts and stops trying automatically after repeated failures. Sync and deletion prompts offer No first. If you decline deletions, `brain vault` explains how to restart sync to review them again without running a second copy against the same folder.
+
+## 0.2.0-alpha.1068
+
+### Patch Changes
+
+- [#1560](https://github.com/rizom-ai/brains/pull/1560) [`a3a07d7`](https://github.com/rizom-ai/brains/commit/a3a07d7baa5ee3f26e0f32474e1a90b67cd12ae6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An email the brain could not hand to triage is now tried again on its own, within seconds at first and at most five minutes apart, instead of waiting for the next email to arrive in a quiet mailbox. After downtime the brain also starts its other background work straight away rather than after the whole backlog of unread mail has been triaged.
+
 ## 0.2.0-alpha.1067
 
 ### Patch Changes

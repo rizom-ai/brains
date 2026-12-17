@@ -685,6 +685,10 @@ function deleteAll(
 const DELETIONS_WAIT =
   "These deletions wait for a yes: run brain vault on a terminal to decide. Nothing was deleted.";
 
+// A second run is refused while the first still holds the folder lock.
+const DELETIONS_DECLINED =
+  "Nothing was deleted. You'll be asked again when you restart brain vault. In Neovim, run :Brain stop, then :Brain start. On a terminal, stop the current sync before starting another.";
+
 const DELETE_QUESTION = "Delete these in the other place as well?";
 
 function showDecision(io: VaultIo, decision: DeleteDecision): void {
@@ -712,7 +716,9 @@ async function decide(
   showDecision(io, decision);
   const yes =
     io.interactive && (await io.confirm(DELETE_QUESTION, deps.signal));
-  if (!yes) return needs(DELETIONS_WAIT);
+  if (!yes) {
+    return needs(io.interactive ? DELETIONS_DECLINED : DELETIONS_WAIT);
+  }
   const resolved = await engine.resolveDeletes(deleteAll(decision));
   const failedResolve = stopped(resolved, brain);
   if (failedResolve) return failedResolve;
@@ -918,7 +924,7 @@ async function follow(
       for (const line of held.splice(0)) deps.io.out(line);
       if (ended.result) return;
       if (!yes) {
-        io.out(DELETIONS_WAIT);
+        io.out(DELETIONS_DECLINED);
         return;
       }
       void run(async () => {

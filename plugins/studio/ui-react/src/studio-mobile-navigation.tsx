@@ -1,11 +1,7 @@
 /** @jsxImportSource react */
 import type { ReactElement } from "react";
 import type { EntityTypeInfo, StudioWorkspaceInfo } from "./api";
-import {
-  STUDIO_MEDIA_PAGES,
-  type GroupingNavigation,
-  type MediaNavigation,
-} from "./grouping-url-query";
+import type { GroupingNavigation, MediaNavigation } from "./grouping-url-query";
 import {
   phoneTabs,
   type PhoneTabGroup,
@@ -62,10 +58,11 @@ export function MobileNavigation(props: MobileNavigationProps): ReactElement {
     homeWorkspaces,
     chatWorkspaces,
     libraryWorkspaces,
+    mediaPages,
     publishWorkspaces,
     brainTypeGroups,
   } = props.model;
-  const { quick, collections, more } = libraryShelves(props.model);
+  const { content, insights, collections, more } = libraryShelves(props.model);
   const basePath = getStudioRouterBasePath();
   const mobileTypeOption = (
     info: EntityTypeInfo,
@@ -105,7 +102,15 @@ export function MobileNavigation(props: MobileNavigationProps): ReactElement {
       area: "library" as const,
       label: "Library",
       options: [
-        ...quick.map((info) => mobileTypeOption(info, "Quick access")),
+        ...content.map((info) => mobileTypeOption(info, "Your content")),
+        ...mediaPages.map((page) => ({
+          value: `${MOBILE_MEDIA_PREFIX}${page.key}`,
+          href: page.path(basePath),
+          label: page.label,
+          group: "Media",
+          tally: props.media?.counts[page.key],
+        })),
+        ...insights.map((info) => mobileTypeOption(info, "Insights")),
         ...collections.map((info) => mobileTypeOption(info, "Collections")),
         ...(props.groupings?.items ?? []).map((grouping) => ({
           value: `${MOBILE_GROUPING_PREFIX}${grouping.key}`,
@@ -113,17 +118,6 @@ export function MobileNavigation(props: MobileNavigationProps): ReactElement {
           label: grouping.label,
           group: "Collections",
         })),
-        ...(props.media
-          ? STUDIO_MEDIA_PAGES.map((page) => ({
-              value: `${MOBILE_MEDIA_PREFIX}${page.key}`,
-              href: page.path(basePath),
-              label: page.label,
-              group: "Media",
-              ...(props.media?.counts?.[page.key] !== undefined
-                ? { tally: props.media.counts[page.key] }
-                : {}),
-            }))
-          : []),
         ...libraryWorkspaces.map((workspace) => ({
           ...mobileWorkspaceOption(workspace),
           group: "Library tools",
@@ -168,7 +162,7 @@ export function MobileNavigation(props: MobileNavigationProps): ReactElement {
           ? `${MOBILE_WORKSPACE_PREFIX}${props.activeWorkspace}`
           : "";
   const selectMobileView = (value: string): void => {
-    const mediaPage = STUDIO_MEDIA_PAGES.find(
+    const mediaPage = mediaPages.find(
       (page) => value === `${MOBILE_MEDIA_PREFIX}${page.key}`,
     );
     if (mediaPage) {
