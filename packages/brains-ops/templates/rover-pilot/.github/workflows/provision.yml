@@ -3,11 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       handle:
-        description: Existing pilot handle without a server
+        description: New pilot handle with no prior enrollment
         type: string
         required: true
       confirmation:
-        description: Type create:rover-<handle> to create a new billable server
+        description: Type create:rover-<handle> to create a billable server under the first-use policy
         type: string
         required: true
 permissions:
@@ -15,23 +15,82 @@ permissions:
 concurrency: deploy-${{ inputs.handle }}
 jobs:
   provision:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && github.event.repository.private && github.run_attempt == '1'
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: provisioning
+    env:
+      HANDLE: ${{ inputs.handle }}
+      PROVISION_FIRST_USE: ${{ vars.PROVISION_FIRST_USE }}
+      REQUIRED_CHECKS: ${{ vars.PROVISION_REQUIRED_CHECKS }}
     steps:
+      - name: Require operator policy and pin PR checks before creation
+        env:
+          CONFIRM_PROVISION: ${{ inputs.confirmation }}
+        run: |
+          [[ "$PROVISION_FIRST_USE" == allow-fresh-tofu-v1 ]]
+          [[ "$HANDLE" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ && "$CONFIRM_PROVISION" == "create:rover-$HANDLE" ]]
+          jq -en --argjson checks "$REQUIRED_CHECKS" '$checks | type == "array" and length > 0 and all(type == "string" and length > 0)'
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile --ignore-scripts
-      - name: Check registry entry
+      - name: Create repository-scoped enrollment token
+        id: enrollment
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.PROVISION_APP_ID }}
+          private-key: ${{ secrets.PROVISION_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-checks: read
+          permission-statuses: read
+      - name: Create one isolated server and prove its first key
         env:
-          HANDLE: ${{ inputs.handle }}
-        run: |
-          [[ "$HANDLE" =~ ^[a-z0-9][a-z0-9-]*$ && -f "users/$HANDLE.yaml" ]]
-      - name: Load provider credentials
-        uses: ./.github/actions/varlock-env
-        env:
-          BWS_ACCESS_TOKEN: ${{ secrets.BWS_ACCESS_TOKEN }}
-      - name: Create an untrusted server without deploying
-        env:
-          INSTANCE_NAME: rover-${{ inputs.handle }}
           CONFIRM_PROVISION: ${{ inputs.confirmation }}
-        run: bun deploy/scripts/provision-server.ts
+          GH_TOKEN: ${{ github.token }}
+          HCLOUD_PROJECT: ${{ vars.HCLOUD_PROJECT }}
+          HCLOUD_LOCATION: ${{ vars.HCLOUD_LOCATION }}
+          HCLOUD_SERVER_TYPE: ${{ vars.HCLOUD_SERVER_TYPE }}
+          HCLOUD_SSH_KEY_NAME: ${{ vars.HCLOUD_SSH_KEY_NAME }}
+          HCLOUD_TOKEN: ${{ secrets.PROVISION_HCLOUD_TOKEN }}
+          KAMAL_SSH_PRIVATE_KEY: ${{ secrets.KAMAL_SSH_PRIVATE_KEY }}
+        run: bun node_modules/@rizom/ops/dist/brains-ops.js user:provision . "$HANDLE"
+      - name: Publish only the proved binding through a checked PR
+        env:
+          GH_TOKEN: ${{ steps.enrollment.outputs.token }}
+        run: |
+          set -euo pipefail
+          branch="ops/first-use-$GITHUB_RUN_ID"
+          pin="deploy/hosts/rover-$HANDLE.json"
+          git switch -c "$branch"
+          git add -- "$pin"
+          [[ "$(git diff --cached --name-status)" == $'A\t'"$pin" ]]
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -s -m "chore(ops): enroll new server for $HANDLE"
+          head=$(git rev-parse HEAD)
+          [[ "$(git diff --name-status "$GITHUB_SHA" "$head")" == $'A\t'"$pin" ]]
+          git -c credential.helper='!gh auth git-credential' push origin "$branch"
+          pr=$(gh pr create --base main --head "$branch" --title "Enroll new server for $HANDLE" \
+            --body "Provisioning run $GITHUB_RUN_ID. Automatic first use, not independent key authentication. No deployment or replacement.")
+          for _ in {1..90}; do
+            state=$(gh pr view "$pr" --json baseRefOid,headRefOid,state,mergeStateStatus,statusCheckRollup)
+            jq -e --arg head "$head" --arg base "$GITHUB_SHA" \
+              '.state == "OPEN" and .headRefOid == $head and .baseRefOid == $base' <<<"$state" >/dev/null
+            if jq -e --argjson required "$REQUIRED_CHECKS" '
+              .mergeStateStatus == "CLEAN" and
+              (.statusCheckRollup | length > 0 and all(.conclusion == "SUCCESS" or .state == "SUCCESS") and
+              ($required - map(.name // .context) | length == 0))' <<<"$state" >/dev/null; then
+              [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" == "$GITHUB_SHA" ]]
+              gh pr merge "$pr" --merge --match-head-commit "$head"
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
+      - name: Stop for operator inspection
+        if: failure() || cancelled()
+        run: echo 'Check creation receipts, provider inventory and any enrollment PR before further action. Do not retry creation or delete resources automatically.' >&2
