@@ -19,6 +19,7 @@ import {
 } from "@brains/sdk/internal/service-runtime";
 import type { BoardContext } from "./board-context";
 import { z } from "@brains/utils/zod";
+import { contentVisibilitySchema } from "@brains/sdk/internal/presentation";
 import { ACTION_ITEM_ENTITY_TYPE } from "@brains/action-items";
 import {
   addActionItemNote,
@@ -231,6 +232,8 @@ const dataSchema = z.object({
   members: z.array(memberSchema),
   /** The caller's own member id, when they are a member, for a card that is theirs. */
   you: z.string().optional(),
+  mine: z.boolean(),
+  cardVisibility: contentVisibilitySchema,
   open: openCardSchema.optional(),
   track: trackSchema.optional(),
   /** Present when the brain defines a project grouping over action items. */
@@ -239,6 +242,7 @@ const dataSchema = z.object({
 
 /** The open card lives in the URL, so a reload reopens it. */
 const boardQuerySchema = z.object({
+  assigned: z.string().optional(),
   card: z.string().optional(),
   project: z.string().optional(),
   trackSource: z.string().optional(),
@@ -386,11 +390,17 @@ export const boardTrack: ActionDefinition<
 });
 
 const createInput: z.ZodObject<{
+  sourceNoteId: z.ZodOptional<z.ZodString>;
+  sourceNoteHash: z.ZodOptional<z.ZodString>;
+  expectedVisibility: z.ZodOptional<typeof contentVisibilitySchema>;
   title: z.ZodString;
   text: z.ZodOptional<z.ZodString>;
   assigneeId: z.ZodOptional<z.ZodString>;
   dueDate: z.ZodOptional<z.ZodISODate>;
 }> = z.object({
+  sourceNoteId: z.string().max(LINKABLE_ID_LENGTH).optional(),
+  sourceNoteHash: z.string().max(256).optional(),
+  expectedVisibility: contentVisibilitySchema.optional(),
   title: z.string().trim().min(1).max(500),
   text: z.string().max(4_000).optional(),
   /** The member who should do it. */
@@ -644,11 +654,28 @@ const boardWorkspace = defineStudioWorkspace({
   view: ({ data }) => ({
     title: "Board",
     description: "Action items from the team's conversations.",
+    ...(data.you
+      ? {
+          headQuery: {
+            key: "assigned",
+            label: "Assignment",
+            allLabel: "Everyone",
+            allFirst: true,
+            ...(data.mine ? { value: "me" } : {}),
+            options: [{ value: "me", label: "Assigned to me" }],
+          },
+        }
+      : {}),
     // The board's one primary action, in the head as every page has it.
     primaryAction: {
       action: createAction,
       label: "New card",
-      input: unassignable(data.members),
+      input: {
+        ...unassignable(data.members),
+        expectedVisibility: data.cardVisibility,
+        sourceNoteId: "",
+        sourceNoteHash: "",
+      },
       form: {
         presentation: "disclosure" as const,
         submitLabel: "Add to To do",
@@ -955,6 +982,44 @@ function toOpenCard(entity: ActionItemEntity): OpenCard {
   };
 }
 
+function assignedTo(
+  entity: ActionItemEntity,
+  assignee: string | undefined,
+): boolean {
+  return (
+    !assignee ||
+    entity.metadata.assignedTo?.some(({ id }) => id === assignee) === true
+  );
+}
+
+/** Match the member id before the display limit, even on a busy team’s Board. */
+async function boardColumn(
+  context: BoardContext,
+  status: ActionItemStatus,
+  visibilityScope: ContentVisibility,
+  assignee: string | undefined,
+): Promise<ActionItemEntity[]> {
+  const column: ActionItemEntity[] = [];
+  const limit = status === "done" ? DONE_LIMIT : COLUMN_LIMIT;
+  for (let offset = 0; column.length < limit; offset += COLUMN_LIMIT) {
+    const page = await context.entityService.listEntities(
+      {
+        entityType: ACTION_ITEM_ENTITY_TYPE,
+        options: {
+          filter: { metadata: { status }, visibilityScope },
+          sortFields: [{ field: "updated", direction: "desc" }],
+          limit: COLUMN_LIMIT,
+          offset,
+        },
+      },
+      actionItemSchema,
+    );
+    column.push(...page.filter((entity) => assignedTo(entity, assignee)));
+    if (page.length < COLUMN_LIMIT) break;
+  }
+  return column.slice(0, limit);
+}
+
 /** A project's members, split into the board's columns in their stored order. */
 function byStatus(entities: ActionItemEntity[]): ActionItemEntity[][] {
   return COLUMNS.map(({ status }) =>
@@ -1103,6 +1168,37 @@ export function createBoardHandlers(
     },
     async create(caller, input): Promise<MoveOutcome> {
       if (!caller) throw new Error("Adding a card requires a signed-in member");
+      if (
+        input.expectedVisibility &&
+        input.expectedVisibility !== deps.visibility
+      )
+        return {
+          status:
+            "The card audience changed. Review the card before adding it.",
+        };
+      if (input.sourceNoteId || input.sourceNoteHash) {
+        // Never widen the note’s audience, even if it changed after the handoff.
+        const note =
+          input.sourceNoteId &&
+          (await context.entityService.getEntity({
+            entityType: "note",
+            id: input.sourceNoteId,
+            visibilityScope: permissionToVisibilityScope(caller.permission),
+          }));
+        if (
+          !note ||
+          !input.sourceNoteHash ||
+          note.contentHash !== input.sourceNoteHash ||
+          !input.expectedVisibility ||
+          (note.visibility !== "public" && note.visibility !== "shared") ||
+          (deps.visibility === "public" && note.visibility !== "public") ||
+          (deps.visibility === "restricted" && caller.permission !== "admin")
+        )
+          return {
+            status:
+              "The source note changed or cannot be shared with this audience. Review the note before creating a new card.",
+          };
+      }
       const assignee = await assigneeFor(input.assigneeId);
       if (assignee === false) return { status: NOT_A_MEMBER };
       await createActionItem(
@@ -1120,9 +1216,18 @@ export function createBoardHandlers(
           actorName: caller.actor.displayName,
           // Asked for in a conversation, the card names it, as one the
           // brain found there does.
-          origin: caller.conversation
-            ? { kind: "conversation", ...caller.conversation }
-            : { kind: "board" },
+          origin: input.sourceNoteId
+            ? {
+                kind: "board",
+                sourceRef: {
+                  sourceId: "note",
+                  entityType: "note",
+                  entityId: input.sourceNoteId,
+                },
+              }
+            : caller.conversation
+              ? { kind: "conversation", ...caller.conversation }
+              : { kind: "board" },
         },
       );
       return {};
@@ -1224,30 +1329,26 @@ export async function registerBoardWorkspace(
             const project = options.find(
               (option) => option.value === asked.project,
             )?.value;
+            const everyone = await members();
+            const you = everyone.find(
+              (member) => member.id === caller.actor.id,
+            )?.id;
+            const mine = Boolean(you && asked.assigned === "me");
+            const assignee = mine ? `user:${you}` : undefined;
             const columns =
               grouping && project
                 ? byStatus(
-                    await projectMembers(context, {
-                      grouping,
-                      value: project,
-                      visibilityScope,
-                    }),
+                    (
+                      await projectMembers(context, {
+                        grouping,
+                        value: project,
+                        visibilityScope,
+                      })
+                    ).filter((entity) => assignedTo(entity, assignee)),
                   )
                 : await Promise.all(
                     COLUMNS.map(({ status }) =>
-                      context.entityService.listEntities(
-                        {
-                          entityType: ACTION_ITEM_ENTITY_TYPE,
-                          options: {
-                            filter: { metadata: { status }, visibilityScope },
-                            sortFields: [
-                              { field: "updated", direction: "desc" },
-                            ],
-                            limit: COLUMN_LIMIT,
-                          },
-                        },
-                        actionItemSchema,
-                      ),
+                      boardColumn(context, status, visibilityScope, assignee),
                     ),
                   );
             const [open = [], doing = [], blocked = [], done = []] = columns;
@@ -1285,12 +1386,11 @@ export async function registerBoardWorkspace(
                   actionItemSchema,
                 )
               : null;
-            const everyone = await members();
             return {
               members: everyone,
-              ...(everyone.some((member) => member.id === caller.actor.id)
-                ? { you: caller.actor.id }
-                : {}),
+              mine,
+              cardVisibility: deps.visibility,
+              ...(you ? { you } : {}),
               cards: shown
                 .flatMap((cards) => cards.slice(0, COLUMN_LIMIT))
                 .map((entity) => toCard(entity, at)),

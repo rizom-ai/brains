@@ -13,14 +13,24 @@ type HomeSave =
 interface NewCardDraft {
   readonly fields: Readonly<Record<string, string>>;
   readonly saving: boolean;
+  readonly source?: {
+    id: string;
+    hash: string;
+    title: string;
+    visibility: "public" | "shared";
+  };
 }
 
 const emptyCard: NewCardDraft = { fields: {}, saving: false };
-const empty: HomeDraft = { text: "", visibility: "public" };
 
 /** Lives only as long as the signed-in Studio app, including while away in Chat. */
 export class StudioNoteDrafts {
-  private home: HomeDraft = empty;
+  private home: HomeDraft;
+  private showCard = false;
+
+  constructor(visibility: "public" | "shared" = "public") {
+    this.home = { text: "", visibility };
+  }
   private homeSave: HomeSave | null = null;
   private newCard = emptyCard;
   private cards = new Map<string, string>();
@@ -64,18 +74,39 @@ export class StudioNoteDrafts {
   }
 
   readNewCard = (): NewCardDraft => this.newCard;
+  /** A one-use request to open the Board form. Never put note text in history. */
+  openCard(source: NonNullable<NewCardDraft["source"]>, text: string): void {
+    if (this.newCard === emptyCard) {
+      this.newCard = {
+        fields: { title: source.title.slice(0, 80), text: text.slice(0, 4000) },
+        source,
+        saving: false,
+      };
+    }
+    this.showCard = true;
+    this.notify();
+  }
+  cardRequested(): boolean {
+    return this.showCard;
+  }
+  cardOpened(): void {
+    this.showCard = false;
+  }
   updateNewCard(field: string, value: string): void {
     const fields = { ...this.newCard.fields };
     if (value) fields[field] = value;
     else delete fields[field];
     this.newCard =
-      !this.newCard.saving && !Object.keys(fields).length
+      !this.newCard.saving &&
+      !this.newCard.source &&
+      !Object.keys(fields).length
         ? emptyCard
         : { ...this.newCard, fields };
     this.notify();
   }
   discardNewCard(): void {
     if (this.newCard.saving) return;
+    this.showCard = false;
     this.newCard = emptyCard;
     this.notify();
   }
@@ -83,7 +114,7 @@ export class StudioNoteDrafts {
     if (this.newCard.saving)
       throw new Error("This card is already being added.");
     const { fields } = this.newCard;
-    this.newCard = { fields, saving: true };
+    this.newCard = { ...this.newCard, saving: true };
     this.notify();
     let saved = false;
     try {
@@ -97,9 +128,10 @@ export class StudioNoteDrafts {
     } finally {
       const current = this.newCard.fields;
       this.newCard =
-        (saved && current === fields) || !Object.keys(current).length
+        (saved && current === fields) ||
+        (!this.newCard.source && !Object.keys(current).length)
           ? emptyCard
-          : { fields: current, saving: false };
+          : { ...this.newCard, saving: false };
       this.notify();
     }
   }

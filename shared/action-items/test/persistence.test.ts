@@ -816,6 +816,39 @@ describe("creating a card on the board", () => {
     expect(actionItemSource(card)).toEqual({ place: "Board" });
   });
 
+  it("keeps a Board card's note source in the stored document", async () => {
+    const service = await brain();
+    const sourceRef = {
+      sourceId: "note",
+      entityType: "note",
+      entityId: "quiet-friday",
+    };
+    const { id } = await createActionItem(
+      { entityService: service, now: at, visibility: "shared" },
+      {
+        title: "Follow up",
+        text: "Survey",
+        actor: niels,
+        origin: { kind: "board", sourceRef },
+      },
+    );
+    const card = await service.getEntity(
+      { entityType: "action-item", id, visibilityScope: "shared" },
+      actionItemSchema,
+    );
+    if (!card) throw new Error("Missing card");
+    expect(card.metadata).toMatchObject({ origin: "board", sourceRef });
+    expect(card.content).toContain("entityId: quiet-friday");
+    expect(actionItemSource(card)).toEqual({
+      place: "Note",
+      link: {
+        label: "Open source note",
+        entityType: "note",
+        entityId: "quiet-friday",
+      },
+    });
+  });
+
   it("uses the title as the text when no details are given", async () => {
     const service = await brain();
 

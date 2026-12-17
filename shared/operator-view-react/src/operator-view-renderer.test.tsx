@@ -16,7 +16,10 @@ import {
   presentedActionResult,
 } from "./operator-action-result";
 import { OperatorActionButton } from "./operator-view-actions";
-import type { OperatorViewComponents } from "./operator-view-host";
+import {
+  CSS_COMPONENTS,
+  type OperatorViewComponents,
+} from "./operator-view-host";
 
 const data: RuntimeStudioWorkspaceData = {
   view: {
@@ -1306,6 +1309,43 @@ describe("OperatorViewRenderer confirmations", () => {
     ]);
     // Done, the form folds away again.
     expect(menu.querySelector("textarea")).toBeNull();
+  });
+
+  it("keeps a single opted-in refusal after a refreshed view removes its button", async () => {
+    const action: RuntimeOperatorActionControl = {
+      actionId: "advance",
+      label: "Advance",
+      input: {},
+      result: {
+        title: "Outcome",
+        fields: [{ name: "status", label: "Status" }],
+      },
+    };
+    const render = async (available: boolean): Promise<void> => {
+      await act(async () => {
+        root.render(
+          createElement(OperatorViewRenderer, {
+            data: {
+              view: {
+                blocks: available ? [{ type: "action", ...action }] : [],
+              },
+            },
+            components: { ...CSS_COMPONENTS, persistButtonResults: true },
+            onAction: async () => ({ status: "Changed elsewhere" }),
+            onOpenEntity: () => {},
+          }),
+        );
+      });
+    };
+    await render(true);
+    await clickButton("Advance");
+    expect(container.querySelectorAll("[data-action-result]")).toHaveLength(1);
+    await render(false);
+    expect(container.querySelector('[role="status"]')?.textContent).toContain(
+      "Changed elsewhere",
+    );
+    await clickButton("Dismiss");
+    expect(container.querySelectorAll("[data-action-result]")).toHaveLength(0);
   });
 
   it("keeps a sensitive action receipt when refreshed data removes its control", async () => {

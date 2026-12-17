@@ -402,7 +402,7 @@ Measured 2026-12-10 from real calls with the brain's own prompts and settings, a
 | Write an outline | gpt-6-luna, structured         | 1,815 in, 3,411 out (2,100 reasoning), 25 s | $0.002 a try, at most two | $0.005  |
 | Answer on stage  | gpt-6-luna, structured         | 1,061 in, 198 out                           | $0.0002                   | $0.001  |
 
-Paid calls count against the brain's one budget for calls made for other people, set in Studio under Brain → Spending ([public-spend-budget.md](public-spend-budget.md)): each call reserves its quote before it is made and is refused, as spent ("Drawing is paused for now" in the editor), when the budget has no room or none is set. The quotes live in `plugins/paperstage-intake/src/paid-calls.ts`.
+Paid calls count against the brain's one budget for calls made for other people, set in Studio under Brain → Spending ([public-spend](../../plugins/public-spend/README.md)): each call reserves its quote before it is made and is refused, as spent ("Drawing is paused for now" in the editor), when the budget has no room or none is set. The quotes live in `plugins/paperstage-intake/src/paid-calls.ts`.
 
 ## Open questions
 
@@ -416,7 +416,7 @@ Paid calls count against the brain's one budget for calls made for other people,
 8. **Cut-outs on the try-it page.** Settled 2026-12-06: none for now; a pasted paperstage is text only. Uploads or a starter set stay possible later.
 9. **Actor src in the public package.** Decided in Phase 2; see Images. Inline data URLs make a page with many large cut-outs heavy; optimized, cached cut-outs need the site's image pipeline to accept image ids a package names, which the public API cannot do today.
 10. **Generation and the social card leave the public API.** The social card uses the shared `@brains/media-page-composer`, and answering on stage uses the first-party service runtime (session, search, model): both are internal, so releasing `@brains/paperstage` outside this monorepo needs public equivalents or drops them.
-11. **Answer cost bound across processes.** Settled 2026-12-10: every paid call (drawing, writing, answering) is counted in the brain's runtime state, which a restart keeps and every process shares, and is charged to the brain's one budget for calls made for others (see Cost; superseded by [public-spend-budget.md](public-spend-budget.md)).
+11. **Answer cost bound across processes.** Settled 2026-12-10: every paid call (drawing, writing, answering) is counted in the brain's runtime state, which a restart keeps and every process shares, and is charged to the brain's one budget for calls made for others (see Cost; superseded by [public-spend](../../plugins/public-spend/README.md)).
 12. **Authoring API gaps found in Phase 2.** `layout.fullscreen`, `runtimeScripts` and `staticAssets` are in the public template type but not in the stable ledger (`docs/public-release/AUTHORING_API_0.2.md`), and `@rizom/brain/entities` exports no `Template` type, so the templates are declared inline in `defineEntity`. Both belong in the authoring API plan before the package leaves this monorepo.
 
 ## Verification

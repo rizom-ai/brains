@@ -8,7 +8,7 @@ import type {
   RuntimeOperatorLinkTarget,
   RuntimeStudioWorkspaceData,
 } from "@brains/sdk/internal/service-runtime";
-import { useState, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import {
   CSS_COMPONENTS,
   ChangeQueryContext,
@@ -68,6 +68,11 @@ export function OperatorViewRenderer(
       : null;
   const bodyBlocks = totals ? blocks.slice(1) : blocks;
   const components = props.components ?? CSS_COMPONENTS;
+  const receipt = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (actionReceipt && components.persistButtonResults)
+      receipt.current?.scrollIntoView({ block: "nearest" });
+  }, [actionReceipt, components.persistButtonResults]);
   const frame = stylex.props(
     workspace.frame,
     props.renderHead === false && workspace.embedded,
@@ -159,7 +164,9 @@ export function OperatorViewRenderer(
             {actionReceipt && (
               <section
                 {...stylex.props(workspace.section, workspace.wide)}
+                ref={receipt}
                 data-block="action"
+                role={components.persistButtonResults ? "status" : undefined}
                 data-span="wide"
               >
                 <ActionResult
