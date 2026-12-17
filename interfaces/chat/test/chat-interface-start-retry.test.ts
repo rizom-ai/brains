@@ -47,16 +47,19 @@ const RUNNING = { status: "healthy", message: "Chat SDK app running" };
 
 describe("ChatInterface start retry", () => {
   const warnings: string[] = [];
+  const warningContexts: Array<Record<string, unknown> | undefined> = [];
   const logger = {
     ...createMockLogger(),
-    warn: (message: string): void => {
+    warn: (message: string, context?: Record<string, unknown>): void => {
       warnings.push(message);
+      warningContexts.push(context);
     },
   };
   logger.child = (): typeof logger => logger;
   const suite = setupChatInterfaceTest({ logger });
   beforeEach(() => {
     warnings.length = 0;
+    warningContexts.length = 0;
   });
 
   async function install(plugin: ChatInterfaceInstance): Promise<{
@@ -125,6 +128,15 @@ describe("ChatInterface start retry", () => {
         (message) => message === "Chat could not start yet; trying again",
       ),
     ).toHaveLength(2);
+    // Each warning says why the start failed, so an operator can act on it.
+    expect(
+      warningContexts
+        .filter((context) => context?.["retryInMs"] !== undefined)
+        .map((context) => context?.["error"]),
+    ).toEqual([
+      expect.objectContaining({ message: "socket hang up" }),
+      expect.objectContaining({ message: "socket hang up" }),
+    ]);
     // The Chat SDK keeps a failed initialization, so each try got a new app
     // and the failed ones were shut down.
     expect(MockChatSdk.instances).toHaveLength(3);

@@ -494,9 +494,12 @@ export function createChatInterface(
           baseDelayMs: Math.max(1, config.gatewayRestartDelayMs),
           maxDelayMs: CHAT_START_RETRY_MAX_MS,
           isPermanent: isChatConfigurationError,
-          onFailure: (_error, retryInMs): void => {
+          onFailure: (error, retryInMs): void => {
             if (retryInMs === undefined) return;
+            // The app's own settings: its cause is safe to log and says
+            // what to fix. Delegated connections keep theirs out.
             logger.warn("Chat could not start yet; trying again", {
+              error,
               retryInMs,
             });
           },
