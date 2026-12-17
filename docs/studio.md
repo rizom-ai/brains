@@ -59,7 +59,9 @@ Home is the page Studio opens on (Trusted and Admin). It shows what needs you an
 
 On phones, tap an item under **Needs you** to open it. To change who can read a note, tap the audience beside Save. The menu explains each option.
 
-While you move around Studio, this tab keeps your Home text with its selected audience and each unfinished Board note with its card. Reloading or closing the tab clears these drafts.
+While you move around Studio, this tab keeps your Home text and audience, unfinished Board notes and one **New card** draft. Reloading or closing the tab clears these drafts.
+
+If you leave Home while saving, return to see **Saving…**, a link to the saved note or an error. You can keep writing while you wait. If the save couldn’t be confirmed, check **Notes** before trying again.
 
 Choose who can read the note before saving. **Public** (the default) includes public callers. **Shared** includes trusted users and admins. [Trusted Brains](./connect-brains.md) can also read eligible Shared entries. **Restricted** is for admins only. You can only select levels you can read. Enter and Shift+Enter both start a new line. Use the save button to create the note. [File sync and backups](./guides/self-hosting.md#back-up-and-recover-a-local-brain) are separate from saving in Studio.
 
@@ -74,7 +76,7 @@ The brain's health is one line at the bottom, linking to History.
 Other pages in Home:
 
 - **Inbox** (Admin): see [The Inbox](#the-inbox).
-- **Board** (Trusted, with the `action-board` add-on): the team's action items from conversations, by where they stand. A new card can carry a due date. On phones, tap a column name to see just those cards, or **All** to see every column. Tap a card to add a note, or use **Move** to change its status without dragging.
+- **Board** (Trusted, with the `action-board` add-on): the team's action items from conversations, by where they stand. Reopen **New card** to resume the title, details, assignee and due date. Adding the card or confirming **Discard draft** clears that draft. On phones, tap a column name to see just those cards, or **All** to see every column. Tap a card to add a note, or use **Move** to change its status without dragging.
 - **Opportunities** (Admin, with the `opportunity` add-on): an agenda of the open opportunities. **Act now** lists missed deadlines, deadlines within 14 days and overdue decisions, each led by its next step; **Next steps** lists what you are pursuing, soonest deadline first, and **Done…** asks what comes next; **Decide** lists the leads to judge, newest first, with **Go for it**, **Pass…** (which asks why) and **Start triage**, a walk through them one at a time; **Waiting on others** lists submissions, earliest decision first, flagging those with no decision date. A side overview counts records per status, sums what is in play per currency, notes records without an amount or deadline and lists the latest reasons for passing. A lens narrows it all to investments, grants and calls, or partners and clients.
 - **Memory** (Trusted, from `conversation-memory`): the decisions and insights picked up from chat, newest first, with who decided or stated each, where it came from, whether it still holds, and what it replaced. Entries recorded since a member last looked are marked New.
 
@@ -105,14 +107,14 @@ In a collection whose entries can be combined (notes into a refined note), pick 
 
 Publish holds the pages that get content out. Which ones appear depends on the bundles and add-ons installed.
 
-**Publishing** (Trusted, with `content-pipeline`) groups entries into **Drafts**, **Queued**, **Scheduled**, **Published** and **Failed**. Open a card by its title. Only public entries can be published. Changing visibility to Public makes an entry readable by everyone; don’t change it just to clear a warning.
+**Publishing** (Trusted, with `content-pipeline`) groups entries into **Drafts**, **Queued**, **Scheduled**, **Published** and **Failed**. When deliveries fail, the header shows the count and **Failed** comes first, with the reason and **Retry publication** when available. Open a card by its title. Only public entries can be published. Changing visibility to Public makes an entry readable by everyone; don’t change it just to clear a warning.
 
 On a ready draft, choose **Schedule or queue**:
 
 - For a specific time, enter the date and time in your local time zone and choose **Schedule**. Check **Scheduled** or the calendar. **Schedule options** lets you change the time or return the entry to drafts.
 - **Queue for next run** (or dragging to **Queued**) allows automatic publication, potentially immediately. Don’t queue first if you need a specific time. Queue positions exclude scheduled entries.
 
-In the editor, **Publish now** asks for confirmation. **This Brain** marks the entry published here. That doesn’t publish the website. If the Brain has a site, choose **Open Site** on the published post to check what’s live. **Publish site** is a separate action. Other destinations use their registered provider. For failures, review the reason and fix the entry before retrying.
+In the editor, **Publish now** asks for confirmation. **This Brain** marks the entry published here. That doesn’t publish the website. If the Brain has a site, choose **Open Site** on the published post to check what’s live. **Publish site** is a separate action. Other destinations use their registered provider. If confirmation fails, the dialog shows the error instead of offering the same confirmation again. Choose **Review again** and check the current publication status before retrying.
 
 A new entry of a publishable type starts as a draft. Studio asks only for what the entry needs to exist (for a post, its title and body); fields needed to publish are left empty until you fill them. A type can name the fields it needs before it publishes. Posts need an excerpt and an author, and the pipeline refuses to queue or publish a post without them, saying what to add ("Add excerpt and author before publishing."). For types the board handles, the status field in the editor is read-only: the board moves it.
 

@@ -125,6 +125,14 @@ export function ActionFormFields(props: {
             </label>
           );
         }
+        const draft =
+          !field.secret &&
+          (field.control === "text" ||
+            field.control === "textarea" ||
+            field.control === "date" ||
+            field.control === "select")
+            ? textDraft?.(props.action, field.name)
+            : undefined;
         if (field.control === "select") {
           return (
             <label key={field.name} {...stylex.props(fieldStyles.label)}>
@@ -133,20 +141,25 @@ export function ActionFormFields(props: {
                 {...controlStyles}
                 {...hinted(field)}
                 name={field.name}
-                defaultValue={
-                  typeof value === "string"
-                    ? value
-                    : field.required
-                      ? undefined
-                      : ""
-                }
+                {...(draft
+                  ? { value: draft.value }
+                  : {
+                      defaultValue:
+                        typeof value === "string"
+                          ? value
+                          : field.required
+                            ? undefined
+                            : "",
+                    })}
                 required={field.required}
-                onChange={(event) =>
+                onChange={(event) => {
+                  const next = event.currentTarget.value;
+                  draft?.change(next);
                   setSelected((current) => ({
                     ...current,
-                    [field.name]: event.target.value,
-                  }))
-                }
+                    [field.name]: next,
+                  }));
+                }}
               >
                 {!field.required && <option value="">None</option>}
                 {field.options?.map((option) => (
@@ -174,7 +187,13 @@ export function ActionFormFields(props: {
                   ]
                 }
                 name={field.name}
-                defaultValue={typeof value === "string" ? value : ""}
+                {...(draft
+                  ? {
+                      value: draft.value,
+                      onChange: (event) =>
+                        draft.change(event.currentTarget.value),
+                    }
+                  : { defaultValue: typeof value === "string" ? value : "" })}
                 required={field.required}
                 rows={4}
                 {...hinted(field)}
@@ -183,10 +202,6 @@ export function ActionFormFields(props: {
             </label>
           );
         }
-        const draft =
-          !field.secret && field.control === "text"
-            ? textDraft?.(props.action, field.name)
-            : undefined;
         const defaultValue =
           !field.secret &&
           (typeof value === "string" || typeof value === "number")

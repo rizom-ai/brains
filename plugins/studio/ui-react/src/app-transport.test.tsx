@@ -14,6 +14,8 @@ import { applyFieldChange } from "./editor-workflow";
 import { Field } from "./entity-fields";
 import { BodyEditor } from "./body-editor";
 import { StudioHomeView } from "./studio-home";
+import { LifecycleActions, TAKE_PRIMARY_STEP_EVENT } from "./lifecycle-actions";
+import { NoteDraftContext, StudioNoteDrafts } from "./studio-note-drafts";
 import { SaveStateNotice } from "./editor-status";
 import { createStudioQueryClient } from "./query-client";
 import {
@@ -305,7 +307,7 @@ describe("System grouped field editing", () => {
 });
 
 describe("Studio App transport", () => {
-  it("keeps the next thought and avoids a second request while Home saves a note", async () => {
+  it("keeps a pending save, the next thought and the receipt across Home remounts", async () => {
     const pending = Promise.withResolvers<Response>();
     const home = {
       role: "trusted",
@@ -332,15 +334,21 @@ describe("Studio App transport", () => {
         });
       },
     });
-    await act(async () =>
-      root.render(
-        <QueryClientProvider client={createStudioQueryClient()}>
-          <StudioApiProvider api={api}>
-            <StudioHomeView {...home} />
-          </StudioApiProvider>
-        </QueryClientProvider>,
-      ),
-    );
+    const client = createStudioQueryClient();
+    const drafts = new StudioNoteDrafts();
+    const showHome = async (visible: boolean): Promise<void> =>
+      act(async () => {
+        root.render(
+          <QueryClientProvider client={client}>
+            <StudioApiProvider api={api}>
+              <NoteDraftContext.Provider value={drafts}>
+                {visible && <StudioHomeView {...home} />}
+              </NoteDraftContext.Provider>
+            </StudioApiProvider>
+          </QueryClientProvider>,
+        );
+      });
+    await showHome(true);
     await waitFor(
       () => document.querySelector("[data-home-composer] textarea") !== null,
     );
@@ -378,17 +386,100 @@ describe("Studio App transport", () => {
     await act(async () => save.click());
     await waitFor(() => save.textContent === "Saving…");
     await type("Ask about opening times");
-    await act(async () => save.click());
+    await showHome(false);
+    await showHome(true);
+    const returned = document.querySelector<HTMLButtonElement>(
+      "[data-home-composer] button",
+    );
+    if (!returned) throw new Error("Home save button missing after navigation");
+    expect(returned.textContent).toBe("Saving…");
+    expect(returned.disabled).toBe(true);
+    await act(async () => returned.click());
     expect(requests).toHaveLength(1);
+    await showHome(false);
     pending.resolve(
       Response.json({ entityId: "saturday-cover", jobId: "saved" }),
     );
+    await waitFor(() => drafts.readHomeSave()?.kind === "saved");
+    await showHome(true);
     await waitFor(
       () =>
         document.querySelector("[data-home-composer] a")?.textContent ===
         "Open Saturday cover",
     );
-    expect(field.value).toBe("Ask about opening times");
+    expect(
+      document.querySelector<HTMLTextAreaElement>(
+        "[data-home-composer] textarea",
+      )?.value,
+    ).toBe("Ask about opening times");
+  });
+
+  it("retires a failed publish token until the author reviews a fresh confirmation", async () => {
+    const requests: string[] = [];
+    await act(async () =>
+      root.render(
+        <LifecycleActions
+          entityType="post"
+          entityId="quiet"
+          title="Quiet Fridays"
+          state="draft"
+          unsaved={false}
+          lifecycle={{
+            field: "status",
+            initial: "draft",
+            states: [{ id: "draft", label: "Draft" }],
+            steps: [
+              {
+                action: "publish",
+                label: "Publish now",
+                from: ["draft"],
+                to: "published",
+                primary: true,
+                confirms: true,
+              },
+            ],
+          }}
+          onStep={async (request) => {
+            requests.push(request.confirmationToken ?? "prepare");
+            if (request.confirmed) throw new Error("The entry changed.");
+            return {
+              needsConfirmation: true,
+              summary: `Review ${requests.length}`,
+              token: `token-${requests.length}`,
+            };
+          }}
+        />,
+      ),
+    );
+    const click = async (label: string): Promise<void> => {
+      const button = [...document.querySelectorAll("button")].find(
+        (node) => node.textContent === label,
+      );
+      if (!button) throw new Error(`Missing action: ${label}`);
+      await act(async () => button.click());
+    };
+    await click("Publish now");
+    await click("Confirm");
+    const dialog = document.querySelector('[role="alertdialog"]');
+    if (!dialog) throw new Error("Publication failure lost the dialog");
+    expect(dialog.querySelector('[role="alert"]')?.textContent).toContain(
+      "The entry changed.",
+    );
+    expect(
+      [...dialog.querySelectorAll("button")].map(
+        (button) => button.textContent,
+      ),
+    ).toEqual(["Review again"]);
+    await act(async () => {
+      window.dispatchEvent(new Event(TAKE_PRIMARY_STEP_EVENT));
+    });
+    expect(requests).toEqual(["prepare", "token-1"]);
+    await click("Review again");
+    await click("Publish now");
+    expect(
+      document.querySelector('[role="alertdialog"]')?.textContent,
+    ).toContain("Review 3");
+    expect(requests).toEqual(["prepare", "token-1", "prepare"]);
   });
 
   it("does not inherit a historical folder from a note creation URL", async () => {

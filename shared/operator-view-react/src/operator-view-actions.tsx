@@ -104,6 +104,8 @@ export function OperatorActionButton(props: {
   subordinate?: boolean;
   primary?: boolean;
   components?: OperatorViewComponents | undefined;
+  /** Offered only when the host has an unfinished form to discard. */
+  onDiscardDraft?: (() => void) | undefined;
   /** Its form open from the start: the page was reached to fill it in. */
   opened?: boolean | undefined;
   /**
@@ -136,6 +138,7 @@ export function OperatorActionButton(props: {
   const [completions, setCompletions] = useState(0);
   // A menu's form, open under its button.
   const [expanded, setExpanded] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
 
   useEffect(() => {
     mounted.current = true;
@@ -253,6 +256,22 @@ export function OperatorActionButton(props: {
     props.action.form?.fields.length === 1 &&
     props.action.form.fields[0]?.control === "text";
   const formStyles = stylex.props(formLayout.form, quick && formLayout.quick);
+  const submit = props.action.form && (
+    <Button
+      xstyle={formLayout.submit}
+      type="submit"
+      variant={actionVariant(
+        props.action,
+        props.subordinate === true,
+        props.primary === true,
+      )}
+      disabled={pending || props.action.disabled === true}
+    >
+      {pending
+        ? "Working…"
+        : (props.action.form.submitLabel ?? props.action.label)}
+    </Button>
+  );
   const actionForm = props.action.form ? (
     <form
       key={`${actionKey}:${completions}`}
@@ -269,20 +288,21 @@ export function OperatorActionButton(props: {
       }}
     >
       <ActionFormFields action={props.action} />
-      <Button
-        xstyle={formLayout.submit}
-        type="submit"
-        variant={actionVariant(
-          props.action,
-          props.subordinate === true,
-          props.primary === true,
-        )}
-        disabled={pending || props.action.disabled === true}
-      >
-        {pending
-          ? "Working…"
-          : (props.action.form.submitLabel ?? props.action.label)}
-      </Button>
+      {props.onDiscardDraft ? (
+        <div {...stylex.props(formLayout.feedback, actionLayout.group)}>
+          {submit}
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={pending}
+            onClick={() => setDiscarding(true)}
+          >
+            Discard draft
+          </Button>
+        </div>
+      ) : (
+        submit
+      )}
       {message && (
         <small
           className={[
@@ -388,6 +408,23 @@ export function OperatorActionButton(props: {
           )}
           {!props.action.form && result && <ActionResult result={result} />}
         </ActionControl>
+        {discarding && props.onDiscardDraft && (
+          <ConfirmDialog
+            mark="!"
+            title="Discard draft?"
+            titleId={titleId}
+            cancelLabel="Keep editing"
+            confirmLabel="Discard draft"
+            onCancel={() => setDiscarding(false)}
+            onConfirm={() => {
+              setDiscarding(false);
+              props.onDiscardDraft?.();
+              dismissResult();
+            }}
+          >
+            <p>This clears the unfinished form. You can’t undo this.</p>
+          </ConfirmDialog>
+        )}
         {awaiting && (
           <ConfirmDialog
             mark="!"
