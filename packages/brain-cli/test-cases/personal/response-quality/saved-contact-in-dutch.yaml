@@ -1,0 +1,26 @@
+id: response-quality-saved-contact-in-dutch
+name: Find a saved contact detail in Dutch without an explicit search request
+description: Use the bookkeeper's extension, not the other number in the same note.
+type: response_quality
+setup:
+  permissionLevel: admin
+tags:
+  - recipe-personal
+  - language
+  - search
+
+turns:
+  - userMessage: "Wat is het nummer van onze boekhouder?"
+
+successCriteria:
+  expectedTools:
+    - toolName: system_search
+      shouldBeCalled: true
+  responseContains:
+    - "4086"
+  responseNotContains:
+    - "7312"
+
+efficiency:
+  maxToolCalls: 3
+  maxTokens: 75000

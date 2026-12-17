@@ -12,6 +12,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { AppFetchProvider, type AppFetch } from "@brains/app-ui-react";
 import { StudioChatWorkspace } from "./studio-chat-workspace";
+import { OPEN_STUDIO_PALETTE_EVENT } from "./palette-events";
 import type { ChatCard } from "@brains/contracts/chat";
 import { StudioChatDraftStore } from "./studio-chat-drafts";
 import { studioChatDraftKey } from "./studio-chat-draft-key";
@@ -134,6 +135,7 @@ async function mountChat(
   sessionId: string | null = "conversation-1",
   apiPath = "/api/chat",
   question: string | null = null,
+  canSearchEntries = false,
 ): Promise<void> {
   await act(async () =>
     root.render(
@@ -145,6 +147,7 @@ async function mountChat(
           { client: queryClient },
           createElement(StudioChatWorkspace, {
             draftStore: store,
+            canSearchEntries,
             apiPath,
             question,
             studioBasePath: "/studio",
@@ -162,6 +165,78 @@ async function mountChat(
   );
   await settle();
 }
+
+describe("checking an uncited answer", () => {
+  for (const scenario of [
+    "uncited",
+    "cited",
+    "unavailable",
+    "attachment",
+  ] as const) {
+    it(`offers a separate lookup only on request: ${scenario}`, async () => {
+      const events: unknown[] = [];
+      window.addEventListener(OPEN_STUDIO_PALETTE_EVENT, (event) => {
+        if (event instanceof CustomEvent) events.push(event.detail);
+      });
+      const previous = chatFetch;
+      chatFetch = async (input, init): Promise<Response> => {
+        if (!String(input).startsWith("/api/chat/messages?id="))
+          return previous(input, init);
+        return Response.json({
+          messages: [
+            { id: "q", role: "user", content: "Where did we meet?" },
+            {
+              id: "r",
+              role: "assistant",
+              content: "I don't know.",
+              ...(scenario === "cited" && {
+                cards: [
+                  {
+                    kind: "sources",
+                    id: "s",
+                    sources: [{ id: "p", source: "note" }],
+                  },
+                ],
+              }),
+              ...(scenario === "attachment" && {
+                cards: [
+                  {
+                    kind: "attachment",
+                    id: "file",
+                    title: "Landscape",
+                    attachment: {
+                      mediaType: "image/png",
+                      url: "/images/landscape.png",
+                    },
+                  },
+                ],
+              }),
+            },
+          ],
+        });
+      };
+      await mountChat(
+        new StudioChatDraftStore(),
+        "conversation-1",
+        "/api/chat",
+        null,
+        scenario !== "unavailable",
+      );
+      await settle();
+      expect(
+        document.querySelector('[data-role="assistant"]')?.textContent,
+      ).toContain("I don't know.");
+      expect(events).toEqual([]);
+      const button = [...document.querySelectorAll("button")].find(
+        (element) => element.textContent === "Search saved entries",
+      );
+      if (scenario === "uncited") {
+        click(button, "lookup");
+        expect(events).toEqual(["Where did we meet?"]);
+      } else expect(button).toBeUndefined();
+    });
+  }
+});
 
 describe("rich dialogue in Studio Chat", () => {
   async function waitForAttachmentStatus(label: string): Promise<void> {

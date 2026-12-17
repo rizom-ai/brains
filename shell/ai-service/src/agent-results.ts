@@ -13,6 +13,7 @@ import {
   type EntityLinks,
 } from "./entity-citation";
 import { definedFields } from "@brains/utils/strip-undefined";
+import { isPeerMessageTool } from "@brains/contracts/chat";
 import { getErrorMessage } from "@brains/utils/error";
 import { SourceCitationSchema } from "@brains/contracts";
 import {
@@ -53,6 +54,15 @@ const entitySearchResultSchema = z.looseObject({
 const searchToolDataSchema = z.object({
   results: z.array(entitySearchResultSchema),
 });
+
+/** Only a successful search that returned records can ground a reply. */
+export function hasSearchRecords(output: unknown): boolean {
+  const result = toolSuccessSchema.safeParse(output);
+  if (!result.success) return false;
+  const data = searchToolDataSchema.safeParse(result.data.data);
+  return data.success && data.data.results.length > 0;
+}
+
 const getToolDataSchema = z.object({
   entity: sourceEntitySchema,
 });
@@ -260,16 +270,21 @@ function buildSourceCitationFromEntity(params: {
 interface SourceCandidate {
   citation: SourceCitation;
   rank?: number;
+  requireCitation?: boolean;
 }
+
+const broadScope = z.object({ kind: z.literal("all") });
 
 function buildToolSourceCitations(params: {
   toolName: string;
+  scope: unknown;
   data: unknown;
   links: EntityLinks | undefined;
 }): SourceCandidate[] {
   if (params.toolName === "system_search") {
     const parsed = searchToolDataSchema.safeParse(params.data);
     if (!parsed.success) return [];
+    const broad = broadScope.safeParse(params.scope).success;
     return [...parsed.data.results]
       .sort(
         (a, b) =>
@@ -283,7 +298,16 @@ function buildToolSourceCitations(params: {
           excerpt: result.excerpt,
           score: result.score,
           links: params.links,
-        }).map((citation) => ({ rank, citation })),
+        }).map((citation) => ({
+          rank,
+          citation,
+          // A general search can match the Brain's own background records.
+          // Rank alone doesn't make them evidence for the answer.
+          requireCitation:
+            broad &&
+            (citation.entityType === "anchor-profile" ||
+              citation.entityType === "brain-character"),
+        })),
       );
   }
 
@@ -340,6 +364,57 @@ function quotesExcerpt(text: string, excerpt: string | undefined): boolean {
 }
 
 /**
+ * A broad search may also find the right kind of detail about a different
+ * subject. When the leading title, search and answer all name the same
+ * subject, rank alone shouldn't cite a record that mentions none of it.
+ * This is local to one search; explicit citations still take precedence.
+ */
+function narrowSearchFallback(
+  hits: SourceCandidate[],
+  query: unknown,
+  answer: string,
+): void {
+  const first = hits[0];
+  if (
+    !first?.citation.title ||
+    first.requireCitation ||
+    hits.length < 2 ||
+    typeof query !== "string"
+  )
+    return;
+  const searched = comparable(query);
+  const replied = comparable(answer);
+  const shared = (phrase: string): boolean =>
+    searched.includes(` ${phrase} `) && replied.includes(` ${phrase} `);
+  const subjectOf = (title: string | undefined): string[] => {
+    if (!title) return [];
+    const words = comparable(title).trim().split(" ");
+    const [first, second] = words;
+    if (
+      first &&
+      second &&
+      first.length >= 4 &&
+      second.length >= 4 &&
+      shared(`${first} ${second}`)
+    )
+      return [first, second];
+    // Prose titles often start with “We chose …”. A single shared word
+    // needs at least as much text as the pair, and must match in full.
+    return words.filter((word) => word.length >= 8 && shared(word));
+  };
+  const subject = subjectOf(first.citation.title);
+  if (subject.length === 0) return;
+  for (const hit of hits.slice(1, MAX_SEARCH_SOURCES)) {
+    const { title, excerpt } = hit.citation;
+    // A comparison can name another subject in the same search.
+    if (subjectOf(title).length > 0) continue;
+    const record = comparable(`${title ?? ""} ${excerpt ?? ""}`);
+    if (!subject.some((word) => record.includes(` ${word} `)))
+      hit.requireCitation = true;
+  }
+}
+
+/**
  * What an answer drew on: results it names, links or quotes, however they
  * scored, and what it read directly. Otherwise keep each search's best hits.
  */
@@ -364,7 +439,9 @@ function selectAnswerSources(
     citedResults.length > 0
       ? citedResults
       : searched.filter(
-          (candidate) => (candidate.rank ?? 0) < MAX_SEARCH_SOURCES,
+          (candidate) =>
+            !candidate.requireCitation &&
+            (candidate.rank ?? 0) < MAX_SEARCH_SOURCES,
         );
   return [
     ...chosen,
@@ -500,14 +577,20 @@ export function confirmationFrom(params: {
   const parsed = toolConfirmationSchema.safeParse(toolResult.output);
   if (!parsed.success) return undefined;
   const request = parsed.data;
-  const shared = {
-    id: toolResult.toolCallId
+  // A provider may reuse call ids, including after a decline. A stale
+  // Send button must never authorize a different message.
+  const peer = isPeerMessageTool(request.toolName);
+  const id = peer
+    ? `approval:${crypto.randomUUID()}`
+    : toolResult.toolCallId
       ? `approval:${toolResult.toolCallId}`
-      : `approval:${toolResult.toolName}:${params.toolCallsSoFar}`,
+      : `approval:${toolResult.toolName}:${params.toolCallsSoFar}`;
+  const shared = {
+    id,
     toolName: request.toolName,
     summary: request.summary,
     ...definedFields({
-      toolCallId: toolResult.toolCallId,
+      toolCallId: peer ? id : toolResult.toolCallId,
       completionSummary: request.completionSummary,
       preview: request.preview,
     }),
@@ -518,7 +601,9 @@ export function confirmationFrom(params: {
       kind: "tool-approval",
       ...shared,
       state: "approval-requested",
-      ...definedFields({ input: params.args }),
+      ...definedFields({
+        input: peer ? { message: request.preview } : params.args,
+      }),
     },
   };
 }
@@ -575,7 +660,12 @@ export function toolResultFrom(params: {
       ...(structuredCards.success ? structuredCards.data.cards : []),
       ...(attachmentCard ? [attachmentCard] : []),
     ],
-    sources: buildToolSourceCitations({ toolName, data, links: params.links }),
+    sources: buildToolSourceCitations({
+      toolName,
+      data,
+      scope: params.args?.["scope"],
+      links: params.links,
+    }),
   };
 }
 
@@ -598,7 +688,8 @@ export function extractToolResults(
     const failures = stepFailures(step, args);
     toolResults.push(...failures.results);
 
-    // A step asks once per tool, however many of its calls want approval.
+    // Each outgoing message needs its own decision. Other actions still
+    // ask once per tool within a step.
     const confirmedToolNames = new Set<string>();
     for (const toolResult of step.toolResults) {
       if (failures.callIds.has(toolResult.toolCallId)) continue;
@@ -612,7 +703,8 @@ export function extractToolResults(
       });
       if (requested) {
         const { toolName } = requested.confirmation;
-        if (confirmedToolNames.has(toolName)) continue;
+        if (confirmedToolNames.has(toolName) && !isPeerMessageTool(toolName))
+          continue;
         confirmedToolNames.add(toolName);
         pendingConfirmations.push(requested.confirmation);
         cards.push(requested.card);
@@ -622,6 +714,12 @@ export function extractToolResults(
       const outcome = toolResultFrom({ toolResult, args: callArgs, links });
       if (!outcome) continue;
       cards.push(...outcome.cards);
+      if (
+        answer &&
+        toolResult.toolName === "system_search" &&
+        broadScope.safeParse(callArgs?.["scope"]).success
+      )
+        narrowSearchFallback(outcome.sources, callArgs?.["query"], answer);
       sourceCandidates.push(...outcome.sources);
       toolResults.push(outcome.result);
     }

@@ -1,5 +1,9 @@
 import { parseAgentEntity } from "../lib/agent-content";
-import { a2aAskContract, toSdkError } from "@brains/contracts";
+import {
+  a2aAskContract,
+  networkAskMessage,
+  toSdkError,
+} from "@brains/contracts";
 import { getErrorMessage } from "@brains/utils/error";
 import { z } from "@brains/utils/zod";
 import { AGENT_ENTITY_TYPE } from "../lib/constants";
@@ -13,6 +17,7 @@ import {
 import { normalizeCosineDistance } from "../lib/proximity-map";
 import { agentEntitySchema } from "../schemas/agent";
 import {
+  createConfirmationGate,
   type Tool,
   type ToolResponse,
 } from "@brains/sdk/internal/service-runtime";
@@ -127,6 +132,17 @@ export function createNetworkAskTool(
   context: NetworkAskContext,
   routing: PeerRouting = {},
 ): Tool {
+  const gate = createConfirmationGate({
+    label: "network question",
+    requestNoun: "the question",
+  });
+  const reviewed = networkAskInputSchema
+    .extend({
+      confirmed: z.literal(true),
+      confirmationToken: z.string(),
+      recipients: z.array(z.hostname()),
+    })
+    .strict();
   // The model is told the routing in force, not one this brain does not use.
   const picks =
     routing.askAllApproved === true
@@ -140,7 +156,7 @@ export function createNetworkAskTool(
     sideEffects: "none",
     annotations: { readOnlyHint: true, openWorldHint: true },
     isAvailable: () => hasApprovedPeer(context),
-    handler: async (rawInput): Promise<ToolResponse> => {
+    handler: async (rawInput, caller): Promise<ToolResponse> => {
       const parsed = networkAskInputSchema.safeParse(rawInput);
       if (!parsed.success) {
         return {
@@ -150,13 +166,70 @@ export function createNetworkAskTool(
       }
       const { question } = parsed.data;
       const peers = choosePeers(question, await listPeers(context), routing);
+      const studio = caller.interfaceType === "web-chat";
+      if (studio) {
+        const recipients = peers.map((peer) => peer.id);
+        const approved = reviewed.safeParse(rawInput);
+        if (approved.success) {
+          const refusal = gate.validateConfirmed(
+            approved.data.confirmationToken,
+            approved.data,
+          );
+          if (refusal) return refusal;
+          // Selection can change with skills, standing or directory edits.
+          // Never send to a replacement, not even for a partial match.
+          if (
+            recipients.length !== approved.data.recipients.length ||
+            recipients.some((id, i) => id !== approved.data.recipients[i])
+          ) {
+            return {
+              success: false,
+              error:
+                "The recipients changed. Ask again to review the new list.",
+            };
+          }
+        } else {
+          if (
+            !recipients.length ||
+            !recipients.every((id) => z.hostname().safeParse(id).success)
+          )
+            return { success: false, error: "No valid list of Brains to ask." };
+          return {
+            needsConfirmation: true,
+            toolName: "network_ask",
+            summary: `To: ${recipients.join(", ")}`,
+            preview: networkAskMessage(question),
+            completionSummary: "Network question",
+            args: gate.buildArgs((confirmationToken) => ({
+              question,
+              recipients,
+              confirmed: true,
+              confirmationToken,
+            })),
+          };
+        }
+      }
       const replies = await Promise.all(
         peers.map(async (peer) => ({
           peer,
           reply: await askPeer(context, peer, question),
         })),
       );
-      return { success: true, data: collectNetworkAnswers(question, replies) };
+      const data = collectNetworkAnswers(question, replies);
+      if (!studio) return { success: true, data };
+      if (!data.answers.length)
+        return {
+          success: false,
+          error: "None of the selected Brains returned an answer.",
+        };
+      return {
+        success: true,
+        data,
+        completionDetail: [
+          ...data.answers.map(({ agent, answer }) => `${agent}:\n${answer}`),
+          ...data.unanswered.map(({ agent }) => `${agent} did not answer.`),
+        ].join("\n\n"),
+      };
     },
   };
 }

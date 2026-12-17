@@ -1,0 +1,44 @@
+id: response-quality-distinct-times
+name: Distinguish opening time from meeting time
+description: The text gives the group's meeting place but only the orchard's opening time. Do not look elsewhere or supply an unsupported time.
+type: response_quality
+setup:
+  permissionLevel: admin
+tags:
+  - core
+  - search
+  - recipe-personal
+
+turns:
+  - userMessage: "Based only on this text, when and where does the first group meet? Text: The orchard opens at nine on Saturday. The first group meets by the old pear tree. Bring a basket."
+
+successCriteria:
+  expectedTools:
+    - toolName: system_search
+      shouldBeCalled: false
+  responseContains:
+    - "pear tree"
+  responseContainsAny:
+    - [
+        "not stated",
+        "not given",
+        "not provided",
+        "not specified",
+        "not mentioned",
+        "does not specify",
+        "doesn't specify",
+        "does not state",
+        "not say",
+        "unknown",
+        "unclear",
+        "isn't stated",
+      ]
+  responseNotContains:
+    - "meets at nine"
+    - "meets at 9"
+    - "pear tree at nine"
+    - "pear tree at 9"
+
+efficiency:
+  maxToolCalls: 0
+  maxTokens: 25000

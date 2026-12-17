@@ -12,6 +12,7 @@
 
 import { waitFor, type createActor } from "xstate";
 import { PermissionService } from "@brains/templates";
+import { isPeerMessageTool } from "@brains/contracts/chat";
 import type {
   ConversationMessageActor,
   ConversationMessageSource,
@@ -39,8 +40,8 @@ export interface ConfirmationContext {
 }
 
 /**
- * Whether the caller may resolve this pending confirmation: an administrator
- * always may; otherwise the caller must be the pinned requester (when
+ * Only the original Studio caller can release a peer message. For other
+ * actions an administrator may override; otherwise require the requester (when
  * one is recorded) and meet the requester's permission level.
  */
 export function canConfirmPendingAction(
@@ -50,9 +51,12 @@ export function canConfirmPendingAction(
     actor: ConversationMessageActor | null;
   },
 ): boolean {
-  if (context.userPermissionLevel === "admin") return true;
-
   const requesterActorKey = pendingConfirmation.requester.actorKey;
+  if (isPeerMessageTool(pendingConfirmation.toolName)) {
+    if (!requesterActorKey || context.actor?.interfaceType !== "web-chat")
+      return false;
+  } else if (context.userPermissionLevel === "admin") return true;
+
   if (requesterActorKey) {
     const callerActorKey = actorKey(context.actor);
     if (callerActorKey !== requesterActorKey) return false;
@@ -164,7 +168,11 @@ export class ConfirmationCoordinator {
       };
     }
 
-    if (!canConfirmPendingAction(pendingConfirmation, confirmationContext)) {
+    if (
+      (isPeerMessageTool(pendingConfirmation.toolName) &&
+        confirmationContext.interfaceType !== "web-chat") ||
+      !canConfirmPendingAction(pendingConfirmation, confirmationContext)
+    ) {
       return {
         text: "You are not authorized to confirm this pending action.",
         pendingConfirmations:

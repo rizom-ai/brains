@@ -26,7 +26,8 @@ import type {
 } from "./agent-types";
 import { getErrorMessage } from "@brains/utils/error";
 import { AIProviderDeclinedError } from "./errors";
-import { asRecord } from "@brains/utils/record-fields";
+import { toApprovalCardInput } from "./confirmed-action";
+import { isPeerMessageTool } from "@brains/contracts/chat";
 
 export interface PendingConfirmationRequester {
   actorKey?: string;
@@ -210,9 +211,12 @@ function buildCancelledResponse(
   confirmation: PendingConfirmation | null,
 ): AgentResponse {
   const summary = confirmation?.summary ?? "unknown action";
-  const input = asRecord(confirmation?.args);
+  const input = toApprovalCardInput(confirmation?.args);
   return {
-    text: `Action cancelled: ${summary}`,
+    text:
+      confirmation && isPeerMessageTool(confirmation.toolName)
+        ? "Message declined. Nothing sent."
+        : `Action cancelled: ${summary}`,
     ...(confirmation
       ? {
           cards: [
@@ -225,6 +229,9 @@ function buildCancelledResponse(
               toolName: confirmation.toolName,
               ...(input ? { input } : {}),
               summary,
+              ...(confirmation.preview !== undefined && {
+                preview: confirmation.preview,
+              }),
               state: "output-denied",
             },
           ],

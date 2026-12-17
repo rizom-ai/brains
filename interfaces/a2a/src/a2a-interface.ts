@@ -644,13 +644,8 @@ export function createA2AInterface(
   return withTools(withLifecycle, (context: A2ASlotContext) => {
     const { config } = context;
     const runtime = interfaceRuntime(context);
-    const current = (): ReturnType<typeof createAgentCallTool> =>
-      createAgentCallTool(createClientDeps(runtime, config, deps));
-    return [
-      {
-        ...current(),
-        handler: (input, toolContext) => current().handler(input, toolContext),
-      },
-    ];
+    // Keep the approval gate for the lifetime of the tool, but always use
+    // the current signer and directory when an approved message is sent.
+    return [createAgentCallTool(() => createClientDeps(runtime, config, deps))];
   });
 }

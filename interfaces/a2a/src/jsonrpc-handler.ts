@@ -62,11 +62,14 @@ function endTask(
   agentResponse: AgentResponse,
   context: Pick<JsonRpcHandlerContext, "taskManager" | "callerPermissionLevel">,
 ): Artifact | undefined {
-  if (agentResponse.error !== undefined) {
+  if (agentResponse.error !== undefined || !agentResponse.text.trim()) {
+    // Even a trusted caller gets only the agent's reply, not diagnostics.
     context.taskManager.updateState(
       taskId,
       "failed",
-      failureText(context.callerPermissionLevel, agentResponse.error),
+      context.callerPermissionLevel === "public"
+        ? PUBLIC_FAILURE_MESSAGE
+        : agentResponse.text.trim() || PUBLIC_FAILURE_MESSAGE,
     );
     return undefined;
   }

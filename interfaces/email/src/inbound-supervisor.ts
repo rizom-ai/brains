@@ -8,6 +8,13 @@ import type {
 
 const BASE_BACKOFF_MS = 1_000;
 const MAX_BACKOFF_MS = 60_000;
+/**
+ * IMAP IDLE ends only when an email arrives, so a held email would wait for
+ * the next one. While one is held the wait also ends on a timer: soon at
+ * first, for the publish that failed in passing, then backing off to this cap.
+ */
+const HELD_RETRY_BASE_MS = 5_000;
+const HELD_RETRY_MAX_MS = 5 * 60_000;
 
 export type InboundEmailSleep = (
   milliseconds: number,
@@ -21,6 +28,8 @@ export interface InboundEmailSupervisorOptions {
     client: InboundEmailClient,
     selection: InboundEmailSelectedMailbox,
   ) => Promise<number>;
+  /** Whether the last intake stopped at an email it could not hand over. */
+  isHeld?: (() => boolean) | undefined;
   logger: Logger;
   sleep?: InboundEmailSleep | undefined;
 }
@@ -59,14 +68,16 @@ export class InboundEmailSupervisor {
     let client: InboundEmailClient | undefined;
     try {
       client = this.options.createClient(this.options.config);
-      const selection = await this.connectAndIntake(client);
+      const selection = await this.connect(client);
       if (isAborted(controller.signal)) {
         await disconnectWithoutThrow(client);
         return;
       }
       this.client = client;
+      // The loop reads the backlog: after downtime that is every email since,
+      // each one triaged, and nothing that starts after this daemon waits.
       this.loop = this.observeLoop(
-        this.run({ client, selection }, controller.signal),
+        this.run({ client, selection }, controller.signal, true),
         controller.signal,
       );
     } catch {
@@ -124,15 +135,30 @@ export class InboundEmailSupervisor {
   private async run(
     initialConnection: InboundEmailConnection,
     signal: AbortSignal,
+    backlogUnread = false,
   ): Promise<void> {
     let connection = initialConnection;
     let mode = this.options.config.pollMode;
     let reconnectAttempt = 0;
+    let heldAttempt = 0;
+    let intakeDue = backlogUnread;
 
     while (!isAborted(signal)) {
-      if (mode === "idle") {
+      if (intakeDue) {
+        intakeDue = false;
+      } else if (mode === "idle") {
         try {
-          await connection.client.waitForChanges(signal);
+          if (this.options.isHeld?.()) {
+            await this.waitForChangesOrRetry(
+              connection.client,
+              inboundEmailHeldRetryMs(heldAttempt),
+              signal,
+            );
+            heldAttempt += 1;
+          } else {
+            heldAttempt = 0;
+            await connection.client.waitForChanges(signal);
+          }
         } catch {
           if (isAborted(signal)) return;
           mode = "interval";
@@ -162,8 +188,13 @@ export class InboundEmailSupervisor {
 
       if (isAborted(signal)) return;
       try {
-        await this.options.intake(connection.client, connection.selection);
+        const processed = await this.options.intake(
+          connection.client,
+          connection.selection,
+        );
         reconnectAttempt = 0;
+        // An email got through, so what is held now is a new failure.
+        if (processed > 0) heldAttempt = 0;
       } catch {
         if (isAborted(signal)) return;
         this.options.logger.warn("Inbound email polling failed; reconnecting");
@@ -217,13 +248,44 @@ export class InboundEmailSupervisor {
     throw new Error("Inbound email reconnect aborted");
   }
 
-  private async connectAndIntake(
+  /**
+   * Waits for a new email, but no longer than retryInMs: a held email is
+   * read again from the cursor even when the mailbox stays quiet.
+   */
+  private async waitForChangesOrRetry(
+    client: InboundEmailClient,
+    retryInMs: number,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const settled = new AbortController();
+    const changes = client.waitForChanges(signal, settled.signal);
+    const timer = this.sleep(
+      retryInMs,
+      AbortSignal.any([signal, settled.signal]),
+    );
+    // Whichever loses is ended below and has nobody left to tell.
+    changes.catch(() => undefined);
+    timer.catch(() => undefined);
+    try {
+      await Promise.race([changes, timer]);
+    } finally {
+      settled.abort();
+    }
+  }
+
+  private async connect(
     client: InboundEmailClient,
   ): Promise<InboundEmailSelectedMailbox> {
     await client.connect();
     const mailbox = this.options.config.mailbox;
     const status = await client.selectMailbox(mailbox);
-    const selection = { mailbox, ...status };
+    return { mailbox, ...status };
+  }
+
+  private async connectAndIntake(
+    client: InboundEmailClient,
+  ): Promise<InboundEmailSelectedMailbox> {
+    const selection = await this.connect(client);
     await this.options.intake(client, selection);
     return selection;
   }
@@ -243,6 +305,12 @@ function isAborted(signal: AbortSignal): boolean {
 export function inboundEmailBackoffMs(attempt: number): number {
   const exponent = Math.min(Math.max(0, Math.floor(attempt)), 6);
   return Math.min(MAX_BACKOFF_MS, BASE_BACKOFF_MS * 2 ** exponent);
+}
+
+/** How long a held email waits for its next try, absent new mail. */
+export function inboundEmailHeldRetryMs(attempt: number): number {
+  const exponent = Math.min(Math.max(0, Math.floor(attempt)), 6);
+  return Math.min(HELD_RETRY_MAX_MS, HELD_RETRY_BASE_MS * 2 ** exponent);
 }
 
 async function disconnectWithoutThrow(

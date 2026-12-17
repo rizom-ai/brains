@@ -4,6 +4,44 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createChatClient } from "@brains/contracts/chat";
 import { ChatEmptyState, ChatTurn } from "./studio-chat-thread";
 
+describe("peer message review", () => {
+  test("shows unformatted text and recipient before Send and removes resolved controls", () => {
+    const render = (resolvedApprovals: Set<string>, message?: string): string =>
+      renderToStaticMarkup(
+        <ChatTurn
+          resolvedApprovals={resolvedApprovals}
+          disabled={false}
+          client={createChatClient()}
+          onAction={async () => {}}
+          onApproval={async () => {}}
+          message={{
+            id: "m",
+            role: "assistant",
+            timestamp: "2026-10-12T00:00:00.000Z",
+            content: "Review",
+            cards: [
+              {
+                kind: "tool-approval",
+                id: "review",
+                toolName: "network_ask",
+                summary: "Send to a.example, b.example?",
+                state: "approval-requested",
+                input: { message },
+              },
+            ],
+          }}
+        />,
+      );
+    const html = render(new Set(), "**Hello**\n<em>there</em>");
+    expect(html).toContain("a.example, b.example");
+    expect(html).toContain("**Hello**\n&lt;em&gt;there&lt;/em&gt;");
+    expect(html).not.toContain("<details");
+    expect(html).toContain(">Send</button>");
+    expect(render(new Set())).toContain("Cannot show the full message");
+    expect(render(new Set(["review"]), "Old")).not.toContain(">Send</button>");
+  });
+});
+
 describe("a turn's sources", () => {
   test("name each source and link it to its entry, without its raw record or excerpt", () => {
     const html = renderToStaticMarkup(
@@ -114,6 +152,17 @@ describe("inline citations", () => {
     expect(html.match(/href="[^"]*\/entities\/note\/rota"/g)).toHaveLength(3);
     expect(html).not.toContain("[blocked]");
     expect(html).not.toContain('href="#rota"');
+  });
+
+  test("resolves a typed record reference only for the cited type and ID", () => {
+    const html = render("[Saturday hours](entityType:note,id:rota)", true);
+    expect(html.match(/href="[^"]*\/entities\/note\/rota"/g)).toHaveLength(2);
+    expect(html).not.toContain("[blocked]");
+    const other = render(
+      "[wrong type](entityType:post,id:rota) and [wrong ID](entityType:note,id:other)",
+    );
+    expect(other.match(/href="[^"]*\/entities\/note\/rota"/g)).toHaveLength(1);
+    expect(other).not.toContain('href="entityType:');
   });
 
   test("corrects peer URL text and destination but not code or unrelated sites", () => {

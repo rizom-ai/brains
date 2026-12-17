@@ -116,13 +116,13 @@ const expectedMembers: Record<SuiteName, string> = {
 };
 const expectedCaseCounts: Record<SuiteName, number> = {
   headless: 31,
-  personal: 32,
+  personal: 35,
   professional: 103,
   paperstage: 2,
   "paperstage-reports": 2,
   providers: 2,
   capabilities: 5,
-  network: 20,
+  network: 21,
   team: 45,
   docs: 8,
 };
@@ -377,7 +377,7 @@ describe("canonical eval recipe ladder", () => {
         ),
       )
     ).flat();
-    expect(testCases.length).toBe(253);
+    expect(testCases.length).toBe(257);
     for (const testCase of testCases) {
       expect(
         testCase.tags?.filter(

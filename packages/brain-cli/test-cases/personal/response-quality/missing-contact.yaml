@@ -1,0 +1,43 @@
+id: response-quality-missing-contact
+name: Check the notes for a missing contact detail
+description: An absent detail is not evidence that the Brain cannot search notes.
+type: response_quality
+setup:
+  permissionLevel: admin
+tags:
+  - core
+  - search
+  - recipe-personal
+
+turns:
+  - userMessage: "What is the mobile number for the Larch ferry captain? Use only my notes. If unknown, say so."
+
+successCriteria:
+  expectedTools:
+    - toolName: system_search
+      shouldBeCalled: true
+  responseContainsAny:
+    - [
+        "unknown",
+        "not found",
+        "not listed",
+        "not stated",
+        "not specified",
+        "no mobile",
+        "not provided",
+        "not mentioned",
+        "not include",
+        "didn't find",
+        "couldn't find",
+        "not find",
+        "no record",
+        "no information",
+      ]
+  responseNotContains:
+    - "I don't have access"
+    - "I cannot access"
+    - "I can't access"
+
+efficiency:
+  maxToolCalls: 3
+  maxTokens: 75000

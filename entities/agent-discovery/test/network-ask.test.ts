@@ -266,6 +266,65 @@ describe("network_ask", () => {
     );
   });
 
+  it("reviews every destination and the full wrapped message and refuses changed routing", async () => {
+    const harness = await setup();
+    const tool = networkAsk(harness);
+    const caller = {
+      ...guestContext,
+      interfaceType: "web-chat",
+      userPermissionLevel: "admin" as const,
+    };
+    const asked: string[] = [];
+    harness.subscribe<{ agent: string; question: string }, unknown>(
+      a2aAskContract.name,
+      async ({ payload }) => {
+        asked.push(payload.agent);
+        return {
+          success: true,
+          data: {
+            state: "completed",
+            response: "Bring a shovel.",
+            sources: [],
+          },
+        };
+      },
+    );
+    const question = "How do I plan a permaculture garden?";
+    const review = async (): Promise<unknown> => {
+      const pending = await tool.handler({ question }, caller);
+      if (!("needsConfirmation" in pending))
+        throw new Error("Expected a proposal");
+      expect(pending.summary).toBe("To: jo.example, ivy.example");
+      expect(pending.preview).toBe(
+        `${question}\n\nAsked on behalf of a visitor to another brain's site. Answer briefly, from your own public content, and cite what you draw on.`,
+      );
+      return pending.args;
+    };
+    const args = await review();
+    expect(asked).toEqual([]);
+    expect(await tool.handler(args, caller)).toMatchObject({
+      success: true,
+      completionDetail:
+        "jo.example:\nBring a shovel.\n\nivy.example:\nBring a shovel.",
+    });
+    expect(await tool.handler(args, caller)).toMatchObject({ success: false });
+    const changed = await review();
+    await harness.getEntityService().updateEntity({
+      entity: createTestAgent({
+        id: "jo.example",
+        name: "Jo",
+        url: "https://jo.example/a2a",
+        status: "archived",
+        skills: gardener.skills,
+      }),
+    });
+    expect(await tool.handler(changed, caller)).toMatchObject({
+      success: false,
+      error: expect.stringContaining("recipients changed"),
+    });
+    expect(asked.sort()).toEqual(["ivy.example", "jo.example"]);
+  });
+
   it("asks the matching approved peers in parallel and attributes what they say", async () => {
     const harness = await setup();
     const asked: Array<{ agent: string; question: string }> = [];
