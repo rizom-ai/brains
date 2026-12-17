@@ -53,9 +53,15 @@ type Exchange =
       status: "answered";
       agentId: string;
       data: unknown[];
-      fetchFn: NonNullable<A2AClientDeps["fetch"]>;
-      timeoutMs: number;
+      /** How the signer's keys are fetched, to check what was served. */
+      keys: KeyFetching;
     };
+
+interface KeyFetching {
+  fetchFn: NonNullable<A2AClientDeps["fetch"]>;
+  resolveHostname: A2AClientDeps["resolveHostname"];
+  timeoutMs: number;
+}
 
 /**
  * Send one entity-sharing request to a saved, approved peer. A peer that is
@@ -188,8 +194,7 @@ async function send(
           .filter((part) => part.kind === "data")
           .map((part) => part.data)
       : [],
-    fetchFn,
-    timeoutMs,
+    keys: { fetchFn, resolveHostname: deps.resolveHostname, timeoutMs },
   };
 }
 
@@ -226,7 +231,7 @@ export async function fetchSharedEntity(
     deps,
   );
   if (answered.status !== "answered") return answered;
-  const { agentId, fetchFn, timeoutMs } = answered;
+  const { agentId, keys } = answered;
   const entity = answered.data
     .map((data) => sharedEntitySchema.safeParse(data))
     .find((parsed) => parsed.success)?.data;
@@ -236,7 +241,7 @@ export async function fetchSharedEntity(
       `${agentId} did not answer with the entity asked for.`,
     );
   }
-  return (await signedBy(agentId, entity, fetchFn, timeoutMs))
+  return (await signedBy(agentId, entity, keys))
     ? { status: "found", entity }
     : unverified(agentId);
 }
@@ -255,8 +260,7 @@ function unverified(agentId: string): Refused {
 async function signedBy(
   agentId: string,
   entity: SharedEntity,
-  fetchFn: NonNullable<A2AClientDeps["fetch"]>,
-  timeoutMs: number,
+  keys: KeyFetching,
 ): Promise<boolean> {
   if (entity.contentHash !== computeContentHash(entity.markdown)) return false;
   try {
@@ -264,9 +268,12 @@ async function signedBy(
       sharedEntityStatement(entity),
       entity.attestation.signature,
       entity.attestation.keyId,
+      // The key id is the peer's to choose: its keys are fetched from
+      // public addresses only.
       new JwksResolver({
-        fetch: (url): Promise<Response> =>
-          fetchFn(url, { signal: AbortSignal.timeout(timeoutMs) }),
+        fetch: keys.fetchFn,
+        resolveHostname: keys.resolveHostname,
+        timeoutMs: keys.timeoutMs,
       }),
     );
     return signer.domain === agentId;
@@ -306,7 +313,7 @@ export async function fetchResolvedEntry(
     deps,
   );
   if (answered.status !== "answered") return answered;
-  const { agentId, data, fetchFn, timeoutMs } = answered;
+  const { agentId, data, keys } = answered;
   const asked = (found: { entityType: string; id: string }): boolean =>
     found.entityType === wanted.entityType && found.id === wanted.id;
   const entry = data
@@ -324,7 +331,7 @@ export async function fetchResolvedEntry(
       `${agentId} did not answer with the entry asked for.`,
     );
   }
-  return (await signedBy(agentId, entity, fetchFn, timeoutMs))
+  return (await signedBy(agentId, entity, keys))
     ? { status: "shared", entity }
     : unverified(agentId);
 }

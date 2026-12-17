@@ -7,6 +7,12 @@ import {
   type JsonWebKey,
   type KeyObject,
 } from "node:crypto";
+import { getErrorMessage } from "@brains/utils/error";
+import type { FetchLike } from "@brains/utils/fetch-like";
+import {
+  createSafePublicFetch,
+  type ResolveHostname,
+} from "@brains/utils/safe-public-fetch";
 
 const SIGNATURE_LABEL = "sig1";
 const COVERED_COMPONENTS = [
@@ -18,6 +24,11 @@ const COVERED_COMPONENTS = [
 ] as const;
 const DEFAULT_FRESHNESS_WINDOW_MS = 60_000;
 const DEFAULT_JWKS_TTL_MS = 60 * 60 * 1000;
+const DEFAULT_JWKS_TIMEOUT_MS = 5_000;
+/** A key set is a few hundred bytes per key; this leaves room for rotation. */
+const DEFAULT_JWKS_MAX_BYTES = 64 * 1024;
+const DEFAULT_JWKS_MAX_ENTRIES = 256;
+const JWKS_MAX_REDIRECTS = 3;
 
 export type HeaderBag = Headers | Record<string, string>;
 export type BodyBytes = string | Uint8Array | ArrayBuffer | null | undefined;
@@ -45,11 +56,21 @@ export interface VerifiedSignature {
   keyFingerprint: string;
 }
 
-export type JwksFetch = (url: string) => Promise<Response>;
-
+/**
+ * A key id names a URL its sender chose, so the key set is only ever fetched
+ * from a public address: each hop is checked before it is requested, and the
+ * wait and the answer's size are both capped.
+ */
 export interface JwksResolverOptions {
-  fetch?: JwksFetch;
-  ttlMs?: number;
+  /** The transport under those checks; the global fetch when unset. */
+  fetch?: FetchLike | undefined;
+  /** How a host name becomes addresses; DNS when unset. */
+  resolveHostname?: ResolveHostname | undefined;
+  ttlMs?: number | undefined;
+  timeoutMs?: number | undefined;
+  maxResponseBytes?: number | undefined;
+  /** How many key sets are kept; the oldest is dropped past it. */
+  maxEntries?: number | undefined;
 }
 
 interface JwksDocument {
@@ -103,13 +124,26 @@ export class HttpSignatureVerificationError extends Error {
 }
 
 export class JwksResolver {
-  private readonly fetchFn: JwksFetch;
+  private readonly fetchFn: FetchLike;
   private readonly ttlMs: number;
+  private readonly maxEntries: number;
   private readonly cache = new Map<string, CachedJwks>();
 
   constructor(options: JwksResolverOptions = {}) {
-    this.fetchFn = options.fetch ?? fetch;
+    this.fetchFn = createSafePublicFetch({
+      fetchFn: options.fetch,
+      resolveHostname: options.resolveHostname,
+      timeoutMs: options.timeoutMs ?? DEFAULT_JWKS_TIMEOUT_MS,
+      maxResponseBytes: options.maxResponseBytes ?? DEFAULT_JWKS_MAX_BYTES,
+      maxRedirects: JWKS_MAX_REDIRECTS,
+    });
     this.ttlMs = options.ttlMs ?? DEFAULT_JWKS_TTL_MS;
+    this.maxEntries = options.maxEntries ?? DEFAULT_JWKS_MAX_ENTRIES;
+  }
+
+  /** How many key sets are held now. */
+  get cachedKeySets(): number {
+    return this.cache.size;
   }
 
   async resolveKey(keyId: string): Promise<JsonWebKey> {
@@ -135,7 +169,11 @@ export class JwksResolver {
       return cached.jwks;
     }
 
-    const response = await this.fetchFn(jwksUrl);
+    const response = await this.fetchFn(jwksUrl).catch((error: unknown) => {
+      throw new HttpSignatureVerificationError(
+        `Could not fetch JWKS from ${jwksUrl}: ${getErrorMessage(error, "request failed")}`,
+      );
+    });
     if (!response.ok) {
       throw new HttpSignatureVerificationError(
         `Could not fetch JWKS from ${jwksUrl}: HTTP ${response.status}`,
@@ -145,8 +183,18 @@ export class JwksResolver {
     const jwks = parseJwksDocument(await response.json(), jwksUrl);
     const ttlMs =
       cacheTtlMs(response.headers.get("cache-control")) ?? this.ttlMs;
-    this.cache.set(jwksUrl, { jwks, expiresAt: now + ttlMs });
+    this.remember(jwksUrl, { jwks, expiresAt: now + ttlMs });
     return jwks;
+  }
+
+  /** Newest last, so the first key is always the oldest one to drop. */
+  private remember(jwksUrl: string, entry: CachedJwks): void {
+    this.cache.delete(jwksUrl);
+    this.cache.set(jwksUrl, entry);
+    const oldest = this.cache.keys().next();
+    if (this.cache.size > this.maxEntries && !oldest.done) {
+      this.cache.delete(oldest.value);
+    }
   }
 }
 
