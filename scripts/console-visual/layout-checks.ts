@@ -474,7 +474,7 @@ function studioTypeRoles(): void {
     },
     {
       selector:
-        '.studio-area-title, .studio-leaf-label, [data-studio-editor] aside > div > h2, button[aria-label="Editor view"], [aria-label="Publication actions"] header, [aria-label="Publication actions"] b, [data-studio-shell] th',
+        '.studio-leaf-label, [data-studio-editor] aside > div > h2, button[aria-label="Editor view"], [aria-label="Publication actions"] header, [aria-label="Publication actions"] b, [data-studio-shell] th',
       size: "10px",
       weight: "600",
       tracking: 1.2,

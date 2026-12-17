@@ -225,6 +225,7 @@ export function StudioTabBar(props: {
               );
               const category =
                 sheet?.area === "brain" ||
+                label === "Insights" ||
                 label === "Collections" ||
                 label === "More types" ||
                 label === "Library tools";
@@ -260,7 +261,7 @@ export function StudioTabBar(props: {
                   </DestinationGroup>
                 );
               }
-              const heading = category ? undefined : label;
+              const heading = sheet?.area === "brain" ? undefined : label;
               return (
                 <section
                   key={label ?? "destinations"}

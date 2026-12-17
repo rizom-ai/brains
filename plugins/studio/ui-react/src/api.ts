@@ -51,7 +51,10 @@ import {
  * an authenticated browser session.
  */
 
-import type { StudioEntityTypeInfo } from "../../src/editor-contracts";
+import type {
+  StudioEntityTypeInfo,
+  StudioMediaCounts,
+} from "../../src/editor-contracts";
 import type { PageTexts, SectionReference } from "../../src/section-fields";
 import type {
   STUDIO_ACCOUNT_WORKSPACE_RENDERER,
@@ -91,6 +94,7 @@ export interface StudioWorkspaceInfo extends Omit<
 }
 
 export interface StudioNavigation {
+  mediaCounts: StudioMediaCounts;
   groupings: StudioGrouping[];
   types: EntityTypeInfo[];
   workspaces: StudioWorkspaceInfo[];
@@ -508,8 +512,10 @@ export class StudioApi {
       types: EntityTypeInfo[];
       workspaces?: StudioWorkspaceInfo[];
       groupings?: StudioGrouping[];
+      mediaCounts: StudioMediaCounts;
     }>(this.path("types"));
     return {
+      mediaCounts: response.mediaCounts,
       types: response.types,
       workspaces: response.workspaces ?? [],
       // An older server has no groupings; that is no reason to fail navigation.

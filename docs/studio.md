@@ -39,7 +39,7 @@ Notifications stay on in this browser for up to a year, even when your session e
 
 ## <a name="the-five-sections"></a>The five sections
 
-Studio's sidebar has five fixed sections: **Home**, **Library**, **Publish**, **Chat** and **Brain**. A section appears only when an installed plugin puts something in it, and a section's count is the number of things in it that wait for you. Select Library, Publish or Brain to show or hide its list without leaving the current page.
+Studio's sidebar has five fixed sections: **Home**, **Library**, **Publish**, **Chat** and **Brain**. A section appears only when an installed plugin puts something in it, and a section's count is the number of things in it that wait for you. Select Library, Publish or Brain to show or hide its list without leaving the current page. On desktop, use the sidebar icon beside the page title to collapse or expand the whole sidebar.
 
 On a phone, the sections appear along the bottom. Tap a section with a chevron to see its pages, then tap the one you want. A checkmark shows the current page. Browser Back closes the picker before going back a page. Sections with just one page open directly. While you edit an entry, the back button at the top replaces the bottom tabs.
 
@@ -80,7 +80,9 @@ Other pages in Home:
 
 ### <a name="library"></a>Library
 
-Library holds the brain's content: notes, links, posts, decks, documents and every other content type a plugin installs. Your most recently opened types come first. Expand **More types** for the rest, including types with no entries yet. **Collections** includes series and groups, **Media** links to images and documents, and **Library tools** holds additional pages supplied by plugins. A single collection or tool appears as a direct link.
+Library keeps the same order on desktop and phone. **Your content** starts with Notes, Refined notes and Links, followed by writing such as Posts and Newsletters. Notes stays first even before you save your first note. Opening another type never moves it up the list.
+
+**Media** holds Documents and Images. Open **Insights** for Topics, Opportunities and References, and **Collections** for series and custom groups. **Library tools** contains pages supplied by plugins. Expand **More types** for other entries. Only destinations available to your account on this brain appear. For recent work, use **Continue** on Home or open Search.
 
 - Search within a collection by title or content. Use **Filters** on a phone to change visibility or sort order. In a flat list, the count and page controls sit together. **Compact** hides excerpts and covers where available.
 - A collection type, such as a series or a topic, lists its members when opened, and its row says how many it holds ("12 posts").

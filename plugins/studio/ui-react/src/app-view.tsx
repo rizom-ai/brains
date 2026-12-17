@@ -9,7 +9,13 @@ import {
 } from "./ask-panel-model";
 import type { Proposal } from "./chat-proposals";
 import { Button, ConfirmDialog } from "@brains/app-ui-react";
-import { lazy, Suspense, type ReactElement, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { typographyStyles } from "./studio-typography.styles";
 import { libraryStyles as library } from "./studio-library.styles";
 import { StudioStatus } from "./studio-status";
@@ -30,7 +36,10 @@ import {
 } from "./studio-navigation.styles";
 
 import type { MobileEditorPane, StudioAppViewProps } from "./app-view-props";
-import { STUDIO_MEDIA_PAGES } from "./grouping-url-query";
+import {
+  STUDIO_MEDIA_PAGES,
+  type LibraryNavigation,
+} from "./grouping-url-query";
 import { deriveStudioAppModel, workspaceRailBadges } from "./studio-app-model";
 
 import { StudioEditorPane } from "./studio-editor-pane";
@@ -97,6 +106,7 @@ export function StudioAppStatus(props: {
 }
 
 export function StudioPrivateWorkspaceView(props: {
+  libraryNavigation: LibraryNavigation;
   label: string;
   types: EntityTypeInfo[];
   workspaces: StudioWorkspaceInfo[];
@@ -106,6 +116,7 @@ export function StudioPrivateWorkspaceView(props: {
   children: ReactNode;
 }): ReactElement {
   const navigationCollapsed = useStudioNavigationCollapsed();
+  const [toggleHost, setToggleHost] = useState<HTMLSpanElement | null>(null);
   return (
     <div
       className={editorClass(
@@ -120,6 +131,8 @@ export function StudioPrivateWorkspaceView(props: {
       <StudioChrome
         contextLabel={props.label}
         navigation={{
+          toggleRef: setToggleHost,
+          ...props.libraryNavigation,
           types: props.types,
           workspaces: props.workspaces,
           activeEntityType: null,
@@ -141,6 +154,8 @@ export function StudioPrivateWorkspaceView(props: {
         <aside className={navClass("rail", nav.rail)}>
           <TypeSwitcher
             renderMode="desktop"
+            toggleHost={toggleHost}
+            {...props.libraryNavigation}
             types={props.types}
             active={null}
             onSelect={props.selectEntityType}
@@ -162,6 +177,7 @@ export function StudioPrivateWorkspaceView(props: {
 
 export function StudioAppView(props: StudioAppViewProps): ReactElement {
   const navigationCollapsed = useStudioNavigationCollapsed();
+  const [toggleHost, setToggleHost] = useState<HTMLSpanElement | null>(null);
   const {
     activeWorkspaceId,
     types,
@@ -214,6 +230,7 @@ export function StudioAppView(props: StudioAppViewProps): ReactElement {
           collectionLabel
         }
         navigation={{
+          toggleRef: setToggleHost,
           groupings: props.groupings,
           media: props.media,
           types,
@@ -242,6 +259,7 @@ export function StudioAppView(props: StudioAppViewProps): ReactElement {
         <aside className={navClass("rail", nav.rail)}>
           <TypeSwitcher
             renderMode="desktop"
+            toggleHost={toggleHost}
             focus={editing}
             groupings={props.groupings}
             media={props.media}

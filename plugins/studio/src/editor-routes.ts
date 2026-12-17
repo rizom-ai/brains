@@ -98,6 +98,7 @@ import {
 } from "./editor-access";
 import type {
   StudioEntityTypeInfo,
+  StudioMediaCounts,
   StudioRequestAccess,
   StudioRequestAccessResolution,
   EditorRouteOptions,
@@ -1011,6 +1012,7 @@ async function handleListTypes(
   getDefinitions: EditorRouteOptions["getGroupingDefinitions"],
 ): Promise<Response> {
   const types: StudioEntityTypeInfo[] = [];
+  const mediaCounts: StudioMediaCounts = {};
   if (access.permissionLevel !== "public") {
     await context.entities.ensureGroupingsCurrent();
     const counts = new Map(
@@ -1030,8 +1032,10 @@ async function handleListTypes(
     for (const entityType of registered) {
       // Language versions are reached from the entry they translate.
       if (entityType === TRANSLATION_TYPE) continue;
+      // Stored files have dedicated pages even without editable frontmatter.
+      const media = entityType === "image" || entityType === "document";
       const schema = context.entities.getEffectiveFrontmatterSchema(entityType);
-      if (!schema) continue;
+      if (!schema && !media) continue;
       const count = counts.get(entityType) ?? 0;
       const capabilities = deriveTypeCapabilities(
         context,
@@ -1040,6 +1044,9 @@ async function handleListTypes(
         access,
       );
       if (!capabilities) continue;
+      if (entityType === "image") mediaCounts.images = count;
+      if (entityType === "document") mediaCounts.documents = count;
+      if (!schema) continue;
       const { containedIn, publish } =
         context.entityService.getEntityTypeConfig(entityType);
       const labels = entityTypeLabels(entityType, entityDisplay?.[entityType]);
@@ -1108,7 +1115,7 @@ async function handleListTypes(
         .filter((type) => isGroupingContributorType(context, type)),
     ),
   );
-  return jsonResponse({ types, workspaces, groupings });
+  return jsonResponse({ types, workspaces, groupings, mediaCounts });
 }
 
 async function handleGetWorkspace(
