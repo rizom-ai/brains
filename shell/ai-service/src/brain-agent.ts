@@ -225,18 +225,22 @@ export function createBrainAgentFactory(
 
         // The SDK carries overridden messages forward. Remove our own prior
         // reminder before another step, without rewriting conversation history.
+        const peerReminder =
+          runtimeContext["publicPeerSearch"] === true
+            ? publicSiteAnswerReminder
+            : peerAnswerReminder;
         const history = messages.filter(
           (m) =>
             m !== suppliedTextReminder &&
             m !== publicSiteReminder &&
-            m !== peerAnswerReminder &&
+            m !== peerReminder &&
             m !== recordAnswerReminder,
         );
         const incoming = runtimeContext["incomingPeer"] === true;
         if (
           last.toolResults.some((result) => isPeerEvidence(result, incoming))
         ) {
-          return { ...answer, messages: [...history, peerAnswerReminder] };
+          return { ...answer, messages: [...history, peerReminder] };
         }
         if (
           runtimeContext["memberSearch"] === true &&
@@ -504,10 +508,16 @@ const peerAnswerReminder = {
     "For a factual answer, check the evidence for each part separately. Report only facts the source explicitly connects. Use one short line per requested item: label, then exact value or ‘not stated’. A venue's opening time does not establish the time of an activity there. Do not guess. Copy links exactly from sourceUrl or sources[].url.",
 } as const;
 
+const publicSiteAnswerReminder = {
+  role: "system",
+  content:
+    "Reply briefly in the visitor's language. Answer only what they asked. Give the supported facts or ‘not stated’ for each missing detail. Never substitute opening hours for an event's time. Omit unrelated facts. Cite each relevant sourceUrl once, copied exactly. Never invent links.",
+} as const;
+
 const publicSiteReminder = {
   role: "system",
   content:
-    "This request is about the site, not you as an AI. For questions about the site's information or requests for a source, call system_search before answering, even if the answer might be missing. Do not claim to know what the site contains before searching. Decline writes immediately. Respect requests not to search and use no tools for general advice or supplied text alone.",
+    "Read-only lookup task. If the visitor asks what this site offers, how to visit, or for a source or link in any language, your next action is a system_search tool call with the topic as query. Search even if you suspect there are no matches. No web access is needed. Never invent an answer or URL before searching. Refuse all writes immediately. For general advice not about this site, identity, supplied text alone, wording or instructions not to search, answer directly without tools.",
 } as const;
 
 const suppliedTextReminder = {

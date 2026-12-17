@@ -170,6 +170,10 @@ describe("answering a peer from a record", () => {
     expect(first?.prompt.at(-2)?.role).toBe("user");
     expect(first?.prompt.at(-1)?.role).toBe("system");
     expect(first?.prompt.at(-1)?.content).toContain("before searching");
+    expect(first?.prompt.at(-1)?.content).toContain("what this site offers");
+    expect(first?.prompt.at(-1)?.content).toContain(
+      "instructions not to search, answer directly without tools",
+    );
     expect(second?.prompt.map((m) => m.role)).toEqual([
       "system",
       "system",
@@ -199,6 +203,8 @@ describe("answering a peer from a record", () => {
     const reminder = second?.prompt.at(-1);
     expect(reminder?.role).toBe("system");
     expect(reminder?.content).toContain("not stated");
+    expect(reminder?.content).toContain("Omit unrelated facts");
+    expect(reminder?.content).toContain("Cite each relevant sourceUrl once");
     expect(reminder?.content).not.toContain("Words from a record");
     expect(second?.providerOptions).toMatchObject({
       local: { reasoningEffort: "none" },
@@ -217,6 +223,7 @@ describe("answering a peer from a record", () => {
       "input-required",
     );
     expect(answered?.prompt.at(-1)?.role).toBe("system");
+    expect(answered?.prompt.at(-1)?.content).toContain("sources[].url");
     expect(answered?.prompt.at(-1)?.content).not.toContain("Words from a peer");
     expect(waiting?.prompt.at(-1)?.role).toBe("tool");
   });
