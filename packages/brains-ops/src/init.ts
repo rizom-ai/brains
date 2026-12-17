@@ -251,7 +251,12 @@ const stalenessChecks: Partial<Record<StarterFilePath, StalenessCheck>> = {
   ".github/workflows/deploy.yml": hasOpsScriptFingerprint(
     "install-health-watchdog.ts",
   ),
-  ".github/workflows/offboard.yml": hasOpsScriptFingerprint("user:offboard"),
+  // Upgrade the original ungated workflow, but never erase an operator's
+  // job-level interlock (including a disabled retirement workflow).
+  ".github/workflows/offboard.yml": (current) =>
+    current.includes("user:offboard") &&
+    current.includes("\n  offboard:\n    runs-on:") &&
+    !/^ {4}if:/m.test(current),
   ".github/workflows/provision.yml":
     hasOpsScriptFingerprint("CONFIRM_PROVISION"),
   ".kamal/hooks/pre-deploy": isPriorDeployHook,
