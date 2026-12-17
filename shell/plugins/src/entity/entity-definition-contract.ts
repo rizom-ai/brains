@@ -19,6 +19,7 @@ import type {
   CreateCheckResult,
   CreateInput,
   CreateResultAttachment,
+  EntityContentForm,
   EntitySchema,
   EntityTypeClassification,
   FileText,
@@ -639,6 +640,12 @@ export interface OwnedEntityWriter<TOwned extends AnyEntityDefinition> {
       /** Omitted, the runtime picks one. */
       readonly id?: string | undefined;
       readonly content: string;
+      /**
+       * What `content` is: the record's body, which is never read for
+       * frontmatter, unless this says it is the whole `document`, whose
+       * frontmatter is stored as written.
+       */
+      readonly contentForm?: EntityContentForm | undefined;
       readonly metadata: EntityMetadataInput<TDefinition["metadata"]>;
       readonly visibility?: EntityVisibility | undefined;
     }>,
@@ -649,6 +656,8 @@ export interface OwnedEntityWriter<TOwned extends AnyEntityDefinition> {
     record: NoInfer<EntityOf<TDefinition>>,
     change: NoInfer<{
       readonly content?: string | undefined;
+      /** The body unless this says `content` is the whole `document`. */
+      readonly contentForm?: EntityContentForm | undefined;
       readonly metadata?:
         EntityMetadataInput<TDefinition["metadata"]> | undefined;
     }>,
@@ -1034,6 +1043,8 @@ export type EntityCreateResolution<
       readonly create: {
         readonly id: string;
         readonly content: string;
+        /** The body unless this says `content` is the whole `document`. */
+        readonly contentForm?: EntityContentForm | undefined;
         readonly metadata: EntityMetadataInput<TMetadataSchema>;
       };
       readonly attachment?: EntityCreateAttachment | undefined;

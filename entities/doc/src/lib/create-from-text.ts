@@ -123,7 +123,7 @@ export function docFromText(
       });
       return runtime.ordinaryCreate({
         title,
-        content: generateMarkdown(frontmatter, body),
+        document: generateMarkdown(frontmatter, body),
       });
     },
   };

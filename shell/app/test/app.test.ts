@@ -373,6 +373,60 @@ describe("App", () => {
       }
     });
 
+    it("stops when stdin ends, for a runtime asked to", async () => {
+      const mockShell = createMockShell();
+      const app = App.create({ logLevel: "error" }, mockShell);
+      const existing = new Set(process.stdin.listeners("end"));
+      const originalExit = process.exit;
+      const exit = mock((code?: number): never => {
+        throw new ProcessExited(code);
+      });
+      const resume = spyOn(process.stdin, "resume").mockImplementation(
+        () => process.stdin,
+      );
+
+      try {
+        process.exit = exit;
+        await app.run({ stopOnStdinEnd: true });
+        const stdinEnded = process.stdin
+          .listeners("end")
+          .find((listener) => !existing.has(listener));
+        expect(stdinEnded).toBeDefined();
+        expect(mockShell.shutdown).not.toHaveBeenCalled();
+
+        stdinEnded?.();
+        await app.stop();
+        await Bun.sleep(0);
+
+        expect(mockShell.shutdown).toHaveBeenCalledTimes(1);
+        expect(exit).toHaveBeenCalledWith(0);
+        expect(
+          process.stdin.listeners("end").filter((l) => !existing.has(l)),
+        ).toEqual([]);
+      } finally {
+        process.exit = originalExit;
+        resume.mockRestore();
+        await app.stop();
+      }
+    });
+
+    it("leaves stdin's end alone for a runtime not asked to stop on it", async () => {
+      const mockShell = createMockShell();
+      const app = App.create({ logLevel: "error" }, mockShell);
+      const before = process.stdin.listeners("end").length;
+      const resume = spyOn(process.stdin, "resume").mockImplementation(
+        () => process.stdin,
+      );
+
+      try {
+        await app.run();
+        expect(process.stdin.listeners("end")).toHaveLength(before);
+      } finally {
+        resume.mockRestore();
+        await app.stop();
+      }
+    });
+
     it("waits out a migration it was stopped during and starts no shell", async () => {
       const migration = deferred();
       const entered = deferred();

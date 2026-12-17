@@ -63,8 +63,8 @@ export {
   imageMediaType,
   isValidDataUrl,
   isHttpUrl,
-  fetchImageAsBase64,
 } from "./lib/image-utils";
+export { fetchImageAsBase64 } from "./lib/fetch-image";
 export type {
   ImageByteDescription,
   ImageByteReader,

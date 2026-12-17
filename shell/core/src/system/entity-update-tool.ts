@@ -3,7 +3,7 @@ import {
   permissionToVisibilityScope,
   resolveEntityOrError,
 } from "@brains/entity-service";
-import type { BaseEntity } from "@brains/entity-service";
+import type { BaseEntity, EntityContentForm } from "@brains/entity-service";
 import type { Tool, ToolContext, ToolResponse } from "@brains/mcp-service";
 import { z } from "@brains/utils/zod";
 import { getErrorMessage } from "@brains/utils/error";
@@ -16,6 +16,7 @@ import {
 } from "./entity-action-policy";
 import {
   applyUpdateOperation,
+  readContentForm,
   buildUpdateDiff,
   describeStoredChange,
   requiredUpdateActionsOf,
@@ -78,15 +79,24 @@ async function normalizeOperation(
   const requested = input.operation;
   if (requested.fields !== undefined)
     return { operation: { kind: "fields", fields: requested.fields } };
+  // Edits patch the content as it was read, which stays what it was.
   if (requested.edits !== undefined)
     return {
       operation: {
         kind: "content",
         content: applyContentEdits(entity.content, requested.edits),
+        form: readContentForm(entity.entityType, services.entityRegistry),
       },
     };
   if (requested.content !== undefined)
-    return withReplacementContent(services, entity, requested.content);
+    return withReplacementContent(services, entity, requested.content, "body");
+  if (requested.document !== undefined)
+    return withReplacementContent(
+      services,
+      entity,
+      requested.document,
+      "document",
+    );
   if (requested.source === undefined) return failure(exactlyOneUpdateOperation);
   const resolved = await resolveConversationMessageContent(
     services,
@@ -95,11 +105,15 @@ async function normalizeOperation(
     { confirmed: input.confirmed === true },
   );
   if (!resolved.success) return resolved;
+  const source = freezeUserMessageSource(requested.source, resolved);
+  // Text selected from its opening --- fence is a whole document; any other
+  // selection is a body.
   return withReplacementContent(
     services,
     entity,
     resolved.content,
-    freezeUserMessageSource(requested.source, resolved),
+    source.boundaryMode === "frontmatter" ? "document" : "body",
+    source,
   );
 }
 
@@ -107,18 +121,23 @@ function withReplacementContent(
   services: SystemServices,
   entity: BaseEntity,
   text: string,
+  form: EntityContentForm,
   source?: UserMessageSource,
 ): NormalizedOperation | ToolFailure {
-  const content = resolveReplacementContent(
+  const operation = resolveReplacementContent(
     entity,
     text,
+    form,
     services.entityRegistry,
   );
-  if (typeof content !== "string") return content;
-  return {
-    operation: { kind: "content", content },
-    ...(source ? { source } : {}),
-  };
+  if ("success" in operation) return operation;
+  return { operation, ...(source ? { source } : {}) };
+}
+
+/** The entity an operation applies to, and what its content holds. */
+interface UpdateTarget {
+  entity: BaseEntity;
+  form: EntityContentForm;
 }
 
 export function createEntityUpdateTool(services: SystemServices): Tool {
@@ -130,7 +149,7 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
 
   const commitUpdate = async (
     input: UpdateInput,
-    entity: BaseEntity,
+    { entity, form }: UpdateTarget,
     operation: UpdateOperation,
     context: ToolContext,
   ): Promise<ToolResponse> => {
@@ -139,7 +158,12 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
       input,
     );
     if (gateError) return gateError;
-    const updated = applyUpdateOperation(entity, operation, entityRegistry);
+    const updated = applyUpdateOperation(
+      entity,
+      operation,
+      entityRegistry,
+      form,
+    );
     if (
       updated.visibility !== entity.visibility &&
       !canWriteVisibility(context.userPermissionLevel, updated.visibility)
@@ -154,6 +178,7 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
         entity: updated,
         options: {
           expectedContentHash: entity.contentHash,
+          contentForm: operation.kind === "content" ? operation.form : form,
           ...(eventContext ? { eventContext } : {}),
         },
       });
@@ -189,17 +214,18 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
     entity: BaseEntity,
     operation: UpdateOperation,
     visibilityScope: ReturnType<typeof permissionToVisibilityScope>,
-  ): Promise<BaseEntity> => {
-    if (operation.kind !== "fields") return entity;
+  ): Promise<UpdateTarget> => {
+    const form = readContentForm(entity.entityType, entityRegistry);
+    if (operation.kind !== "fields") return { entity, form };
     if (
       entityRegistry.getAdapter(entity.entityType).metadataFromFrontmatter !==
       true
     ) {
-      return entity;
+      return { entity, form };
     }
     const sourceFields = sourceFieldKeys(entity.entityType, entityRegistry);
     if (!Object.keys(operation.fields).some((key) => sourceFields.has(key))) {
-      return entity;
+      return { entity, form };
     }
     const stored = await entityService.getEntity({
       entityType: entity.entityType,
@@ -207,7 +233,12 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
       visibilityScope,
       source: true,
     });
-    return stored ? withStoredSourceFields(entity, stored.content) : entity;
+    return stored
+      ? {
+          entity: withStoredSourceFields(entity, stored.content, form),
+          form: "document",
+        }
+      : { entity, form };
   };
 
   const proposeUpdate = (
@@ -237,7 +268,7 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
 
   const tool = createSystemTool(
     "update",
-    "Update an entity with exactly one typed operation: fields for partial frontmatter/metadata changes, content for full replacement text you wrote, edits for exact text patches, or source for replacement text the user supplied. For a fields change to an entity the user names, call this tool directly without reading the entity first. For small content changes, fetch the entity (an upload ref marked saved already holds its text, so edit that note without fetching it) and use the edits operation with exact oldText/newText pairs, several non-overlapping edits in one call, instead of regenerating the whole document. Never replace unchanged content with placeholders or ellipses. For a large rewrite whose text the user supplied, use the source operation with exact user-message boundaries instead of copying it into content. Requires confirmation; call this tool without confirmed to request that confirmation instead of asking for plain-text approval. For direct requests that provide exact IDs to set an existing image as an entity cover, call this tool on the target entity with the fields operation setting coverImageId to the image ID, even when ogImageId already points at that image; do not stop after lookup. Cover images use coverImageId and OG/social previews ogImageId; they are not interchangeable. To generate a new cover, use system_generate cover-image. For explicit publish requests, use the publishing tool if available instead of changing status here; a follow-up like 'publish it' targets the entity just read or updated.",
+    "Update an entity with exactly one typed operation: fields for partial frontmatter/metadata changes, content for a full replacement body you wrote, document for a whole replacement document (frontmatter and body) you wrote, edits for exact text patches, or source for replacement text the user supplied. Content is always a body: it is stored under the kept frontmatter and never read for frontmatter, so send frontmatter only in document or fields. For a fields change to an entity the user names, call this tool directly without reading the entity first. For small content changes, fetch the entity (an upload ref marked saved already holds its text, so edit that note without fetching it) and use the edits operation with exact oldText/newText pairs, several non-overlapping edits in one call, instead of regenerating the whole text. Never replace unchanged content with placeholders or ellipses. For a large rewrite whose text the user supplied, use the source operation with exact user-message boundaries instead of copying it into content. Requires confirmation; call this tool without confirmed to request that confirmation instead of asking for plain-text approval. For direct requests that provide exact IDs to set an existing image as an entity cover, call this tool on the target entity with the fields operation setting coverImageId to the image ID, even when ogImageId already points at that image; do not stop after lookup. Cover images use coverImageId and OG/social previews ogImageId; they are not interchangeable. To generate a new cover, use system_generate cover-image. For explicit publish requests, use the publishing tool if available instead of changing status here; a follow-up like 'publish it' targets the entity just read or updated.",
     updateInputSchema,
     async (input, context) => {
       // Grouping fields come from a definitions entity, read when first
@@ -272,17 +303,19 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
       );
       if ("success" in normalized) return normalized;
       const { operation } = normalized;
-      const entity = await withSourceFieldsRead(
+      const target = await withSourceFieldsRead(
         resolved.entity,
         operation,
         permissionToVisibilityScope(context.userPermissionLevel),
       );
 
+      const { entity, form } = target;
       const invalid = validateUpdateOperation(
         entity,
         operation,
         entityRegistry,
         entityService,
+        form,
       );
       if (invalid) return invalid;
 
@@ -291,6 +324,7 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
         entity,
         operation,
         entityRegistry,
+        form,
       )
         .map((action) =>
           entityActionRefusal(services, input.entityType, action, context),
@@ -299,7 +333,7 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
       if (policyError) return policyError;
 
       return input.confirmed
-        ? commitUpdate(input, entity, operation, context)
+        ? commitUpdate(input, target, operation, context)
         : proposeUpdate(input, entity, normalized);
     },
     {

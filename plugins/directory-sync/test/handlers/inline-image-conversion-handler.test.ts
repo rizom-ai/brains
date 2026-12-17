@@ -147,6 +147,72 @@ Here is an image: ![Alt text](https://example.com/image.png)`;
       expect(writtenContent).not.toContain("https://example.com/image.png");
     });
 
+    it("keeps what was saved to the file while its image was fetched", async () => {
+      givenPost(`---
+title: Test Post
+---
+
+Here is an image: ![Alt text](https://example.com/image.png)
+`);
+      const editedWhileFetching = `---
+title: Test Post, retitled
+---
+
+Here is an image: ![Alt text](https://example.com/image.png)
+
+A paragraph typed while the image was on its way.
+`;
+      mockFetcher.mockImplementation(async () => {
+        givenPost(editedWhileFetching);
+        return VALID_PNG_DATA_URL;
+      });
+
+      const result = await handler.process(
+        { filePath: postPath, postSlug: "test-post" },
+        "job-123",
+        progressReporter,
+      );
+
+      expect(result.success).toBe(true);
+      expect(result.convertedCount).toBe(1);
+      expect(savedPost()).toBe(
+        editedWhileFetching.replace(
+          "https://example.com/image.png",
+          "entity://image/test-image-id",
+        ),
+      );
+    });
+
+    it("leaves a file alone once the image was taken out of it", async () => {
+      givenPost(`---
+title: Test Post
+---
+
+Here is an image: ![Alt text](https://example.com/image.png)
+`);
+      const editedWhileFetching = `---
+title: Test Post
+---
+
+No image after all.
+`;
+      mockFetcher.mockImplementation(async () => {
+        givenPost(editedWhileFetching);
+        return VALID_PNG_DATA_URL;
+      });
+
+      const result = await handler.process(
+        { filePath: postPath, postSlug: "test-post" },
+        "job-123",
+        progressReporter,
+      );
+
+      expect(result.success).toBe(true);
+      expect(result.skipped).toBe(true);
+      expect(result.convertedCount).toBe(0);
+      expect(savedPost()).toBe(editedWhileFetching);
+    });
+
     it("should handle file read errors gracefully", async () => {
       const result = await handler.process(
         { filePath: join(dir, "missing.md"), postSlug: "test-post" },

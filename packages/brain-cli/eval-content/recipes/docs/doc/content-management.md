@@ -75,7 +75,7 @@ Common tools:
 | Tool               | Purpose                                                                                                                                  |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `system_create`    | Create an entity from existing material. `source.kind` selects the source, and `visibility` sets access (see [Visibility](#visibility)). |
-| `system_update`    | Update fields, apply exact text edits, or replace full content. Requires confirmation for writes.                                        |
+| `system_update`    | Update fields, apply exact text edits, or replace the body or the whole document. Requires confirmation for writes.                      |
 | `system_delete`    | Delete an entity. Requires confirmation.                                                                                                 |
 | `system_get`       | Fetch one entity by id, slug, or title.                                                                                                  |
 | `system_list`      | List entities by type, optionally filtered by status.                                                                                    |
@@ -86,7 +86,8 @@ Common tools:
 
 | `source.kind`    | What it saves                                                                                                                |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `text`           | Literal content given in the call.                                                                                           |
+| `text`           | The entry's body, given in the call. It is never read for frontmatter, whatever it opens with.                               |
+| `document`       | A whole markdown document given in the call: its frontmatter, read as the entry's fields, and its body.                      |
 | `user-message`   | Text the user already pasted in this conversation, read from the stored message between exact boundaries.                    |
 | `url`            | A URL or domain, for URL-backed types such as links and agents.                                                              |
 | `upload`         | One file attached in chat, by upload `id`, with `transform: "extract-markdown"` (import its text) or `"preserve"` (keep it). |
@@ -103,7 +104,7 @@ brain tool system_search '{"query":"recent published posts","scope":{"kind":"typ
 brain tool system_list '{"entityType":"post","status":"draft"}'
 ```
 
-`system_update` takes exactly one typed `operation`: `fields`, `edits`, `content`, or `source`. Use the `fields` operation for frontmatter/metadata changes:
+`system_update` takes exactly one typed `operation`: `fields`, `edits`, `content`, `document`, or `source`. `content` replaces the body and is never read for frontmatter, so text that opens with `---` stays body text. `document` replaces the whole stored document, frontmatter included. Use the `fields` operation for frontmatter/metadata changes:
 
 ```bash
 brain tool system_update '{
@@ -111,6 +112,17 @@ brain tool system_update '{
   "id":"my-first-post",
   "operation":{"fields":{"title":"A revised title"}}
 }'
+```
+
+**Breaking change:** a whole file (frontmatter and body) sent as `content` to `system_update`, or as a `text` source to `system_create`, is stored as body text, its frontmatter included. Send a whole file with the document form:
+
+```bash
+brain tool system_update '{
+  "entityType":"note",
+  "id":"working-plan",
+  "operation":{"document":"---\ntitle: Working plan\n---\n\nReview cadence: weekly."}
+}'
+brain tool system_create '{"entityType":"note","source":{"kind":"document","document":"---\ntitle: Idea\n---\n\nA short note."}}'
 ```
 
 For small content changes, fetch the entity first and use the `edits` operation rather than regenerating the whole Markdown document:

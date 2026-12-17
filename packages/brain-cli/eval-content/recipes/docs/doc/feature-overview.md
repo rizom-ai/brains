@@ -37,7 +37,7 @@ Keeping a PDF and making its text searchable are different tasks. [Compare a quo
 
 ## Web and chat surfaces
 
-Use [Studio](/docs/studio) in a browser or edit a synced folder with [Obsidian](/guides/obsidian) or [Neovim](/guides/neovim). To use an existing assistant, start in [Account → AI tools](/docs/studio#connect-an-assistant). For a shared channel, ask the operator about [Slack, Discord or Matrix](/docs/interface-setup#multi-platform-chat).
+Use [Studio](/docs/studio) in a browser or edit a synced folder with [Obsidian](/guides/obsidian) or [Neovim](/guides/neovim). To use an existing assistant, start in [Account → Connected accounts → AI tools](/docs/studio#connect-an-assistant). For a shared channel, ask the operator about [Slack, Discord or Matrix](/docs/interface-setup#multi-platform-chat).
 
 ### Public Ask
 

@@ -10,7 +10,7 @@ import {
   readMarkdownFrontmatter,
 } from "@brains/utils/markdown-frontmatter";
 import { slugify } from "@brains/utils/string-utils";
-import { createSeriesBodyFormatter } from "../schemas/series";
+import { createSeriesBodyFormatter, seriesBodyText } from "../schemas/series";
 import { getSeriesName } from "./series-metadata";
 
 const seriesMemberSchema = z.object({
@@ -54,8 +54,12 @@ function memberInput(entity: {
   };
 }
 
+/**
+ * Whether a stored series holds writing, its own or its owner's: one that
+ * does is kept as written, and only one without any is described.
+ */
 function hasSeriesDescription(content: string): boolean {
-  return /^## Description\s*\n\s*\S/m.test(content);
+  return seriesBodyText(readMarkdownFrontmatter(content).content).length > 0;
 }
 
 async function selectSeriesInput(
@@ -126,6 +130,29 @@ function storedCoverImageId(content: string | undefined): string | null {
   return cover.success ? (cover.data.coverImageId ?? null) : null;
 }
 
+/**
+ * The series a new name renames: when one stored series has lost every
+ * member and one name has no series yet, the members moved from the one to
+ * the other, and the new series carries what was written in the old before
+ * the old is deleted. More of either cannot be paired, so none are.
+ */
+function renamedSeries(
+  existingSeries: SeriesProjectionInput["existingSeries"],
+  activeIds: ReadonlySet<string>,
+): ReadonlyMap<string, SeriesProjectionInput["existingSeries"][number]> {
+  const existingIds = new Set(existingSeries.map((series) => series.id));
+  const orphans = existingSeries.filter((series) => !activeIds.has(series.id));
+  const unstored = [...activeIds].filter((id) => !existingIds.has(id));
+  const [orphan] = orphans;
+  const [newId] = unstored;
+  return orphans.length === 1 &&
+    unstored.length === 1 &&
+    orphan !== undefined &&
+    newId !== undefined
+    ? new Map([[newId, orphan]])
+    : new Map();
+}
+
 async function deriveSeries(
   descriptionTemplate: string,
   input: SeriesProjectionInput,
@@ -142,7 +169,10 @@ async function deriveSeries(
   const existingById = new Map(
     input.existingSeries.map((series) => [series.id, series]),
   );
-  const activeIds = new Set<string>();
+  const activeIds = new Set(
+    [...membersBySeries.keys()].map((seriesName) => slugify(seriesName)),
+  );
+  const renamedFrom = renamedSeries(input.existingSeries, activeIds);
   const intents: ProjectionWriteIntent[] = [];
 
   for (const [seriesName, members] of [...membersBySeries.entries()].sort(
@@ -150,9 +180,20 @@ async function deriveSeries(
   )) {
     if (signal.aborted) throw signal.reason;
     const id = slugify(seriesName);
-    activeIds.add(id);
-    const existing = existingById.get(id);
-    let content = existing?.content;
+    const renamed = renamedFrom.get(id);
+    const existing = existingById.get(id) ?? renamed;
+    const coverImageId = storedCoverImageId(existing?.content);
+    let content =
+      renamed?.hasDescription === true
+        ? generateMarkdown(
+            {
+              title: seriesName,
+              slug: id,
+              ...(coverImageId !== null && { coverImageId }),
+            },
+            readMarkdownFrontmatter(renamed.content).content,
+          )
+        : existing?.content;
 
     if (!content || !existing?.hasDescription) {
       const memberSummaries = members.map(
@@ -180,7 +221,6 @@ async function deriveSeries(
       content = generateMarkdown({ title: seriesName, slug: id }, body);
     }
 
-    const coverImageId = storedCoverImageId(existing?.content);
     intents.push({
       operation: "upsert",
       entity: {

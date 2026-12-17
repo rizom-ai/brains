@@ -99,6 +99,7 @@ import { EntityMutations, validatePersist } from "./entity-mutations";
 import type {
   EntityReadText,
   RestatedEntity,
+  RetiredFieldRewrite,
   StoredFormRewrite,
 } from "./types";
 import { storedFileExtension } from "./yaml-storage";
@@ -702,7 +703,7 @@ export class EntityService implements IEntityService {
           ? { visibility: input.visibility }
           : {}),
       },
-      ...(options !== undefined && { options }),
+      options: { ...options, contentForm: "document" },
     });
     await this.afterGroupingSourceMutation(input.entityType);
     return result;
@@ -869,7 +870,7 @@ export class EntityService implements IEntityService {
     return fileText?.status === "read" ? fileText.text : undefined;
   }
 
-  public async rewriteRetiredFields(): Promise<{ rewritten: number }> {
+  public async rewriteRetiredFields(): Promise<RetiredFieldRewrite> {
     await this.initialize();
     const types = this.entityRegistry
       .getAllEntityTypes()
@@ -878,11 +879,17 @@ export class EntityService implements IEntityService {
           unwrittenFields(this.entityRegistry.getEntityTypeConfig(type))
             .length > 0,
       );
-    const rewritten = await types.reduce<Promise<number>>(
-      async (total, type) => (await total) + (await this.rewriteType(type)),
-      Promise.resolve(0),
+    return types.reduce<Promise<RetiredFieldRewrite>>(
+      async (total, type) => {
+        const sum = await total;
+        const one = await this.rewriteType(type);
+        return {
+          rewritten: sum.rewritten + one.rewritten,
+          skipped: sum.skipped + one.skipped,
+        };
+      },
+      Promise.resolve<RetiredFieldRewrite>({ rewritten: 0, skipped: 0 }),
     );
-    return { rewritten };
   }
 
   /**
@@ -936,24 +943,37 @@ export class EntityService implements IEntityService {
   }
 
   /** Entities of one type still carrying a retired field, rewritten one by one. */
-  private async rewriteType(type: string): Promise<number> {
+  private async rewriteType(type: string): Promise<RetiredFieldRewrite> {
     const ids = await this.entityQueries.idsCarryingFrontmatterFields(
       type,
       unwrittenFields(this.entityRegistry.getEntityTypeConfig(type)),
     );
-    await ids.reduce<Promise<void>>(async (previous, id) => {
-      await previous;
-      const entity = await this.getEntity({
-        entityType: type,
-        id,
-        visibilityScope: internalFullScope(
-          "retired frontmatter field rewrite migration",
-        ),
-      });
-      // Reads already parse past retired fields; writing re-serializes without them.
-      if (entity) await this.updateEntity({ entity });
-    }, Promise.resolve());
-    return ids.length;
+    const skipped = await ids.reduce<Promise<number>>(async (previous, id) => {
+      const count = await previous;
+      try {
+        const entity = await this.getEntity({
+          entityType: type,
+          id,
+          visibilityScope: internalFullScope(
+            "retired frontmatter field rewrite migration",
+          ),
+        });
+        // Reads already parse past retired fields; writing re-serializes without them.
+        if (entity) await this.updateEntity({ entity });
+        return count;
+      } catch (error) {
+        // An entity its type will not take back keeps its stored content:
+        // reads already parse past the retired fields, and an edit that the
+        // type accepts writes it without them. Logged so it can be found.
+        this.logger.warn("Stored entity keeps its retired fields", {
+          entityType: type,
+          id,
+          error: getErrorMessage(error),
+        });
+        return count + 1;
+      }
+    }, Promise.resolve(0));
+    return { rewritten: ids.length - skipped, skipped };
   }
 
   public isIndexReady(): boolean {

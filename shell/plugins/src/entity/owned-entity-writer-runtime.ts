@@ -195,6 +195,9 @@ export function createOwnedEntityWriter<TCall extends OwnedWriteCall>(
             conditionalWrite: { expectedRevision: null },
           }),
           eventContext: call.eventContext,
+          ...(input.contentForm !== undefined && {
+            contentForm: input.contentForm,
+          }),
         },
       });
       return { id: written.entityId };
@@ -216,6 +219,10 @@ export function createOwnedEntityWriter<TCall extends OwnedWriteCall>(
         options: {
           expectedContentHash: record.contentHash,
           eventContext: call.eventContext,
+          ...(change.content !== undefined &&
+            change.contentForm !== undefined && {
+              contentForm: change.contentForm,
+            }),
         },
       });
       if (written.skipReason === "content-conflict") {

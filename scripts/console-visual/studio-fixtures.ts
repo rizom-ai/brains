@@ -45,7 +45,7 @@ export const types = [
     capabilities: editCapabilities,
     collection: true,
   },
-  // A type with nothing in it yet waits under All types.
+  // A type with nothing in it yet waits under More types.
   {
     entityType: "newsletters",
     classification: "content",

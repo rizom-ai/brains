@@ -4,10 +4,7 @@ import {
   slugStatingMetadata,
 } from "@brains/sdk/internal/entity-runtime";
 import type { EntityMarkdownCodec } from "@brains/sdk/entities";
-import {
-  generateMarkdown,
-  parseMarkdown,
-} from "@brains/utils/markdown-frontmatter";
+import { generateMarkdown } from "@brains/utils/markdown-frontmatter";
 import {
   assertPublishedDeckHasPublishedAt,
   deckFrontmatterSchema,
@@ -85,11 +82,11 @@ export const deckMarkdown: EntityMarkdownCodec<typeof deckMetadataSchema> = {
     assertSlides(content);
     return { content, metadata: slugStatingMetadata(parsed, frontmatter) };
   },
-  // A whole document handed in, as an import or an editor writes it, has
-  // had its frontmatter decoded into the metadata already: its slides are
-  // written under the frontmatter in the deck's own order.
+  // The slides are handed in without their document's header, which was
+  // decoded into the metadata already: they are written under the
+  // frontmatter in the deck's own order, whatever the first slide opens with.
   encode: ({ content, metadata }) => {
-    const slides = parseMarkdown(content).content;
+    const slides = content.trim();
     assertSlides(slides);
     assertPublishedDeckHasPublishedAt(metadata);
     return { content: slides, frontmatter: deckFrontmatter(metadata) };

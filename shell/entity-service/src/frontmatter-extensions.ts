@@ -1,5 +1,6 @@
 import {
   generateMarkdown,
+  headerlessDocument,
   readMarkdownFrontmatter,
 } from "@brains/utils/markdown-frontmatter";
 import { isRecord } from "@brains/utils/is-record";
@@ -118,7 +119,7 @@ export function preserveSourceFrontmatter(
   // Unlike the domain formatter, preserve explicit null in unclaimed fields.
   return Object.keys(result).length > 0
     ? generateMarkdown(result, serialized.content)
-    : serialized.content;
+    : headerlessDocument(serialized.content);
 }
 
 /**
@@ -178,5 +179,5 @@ export function withoutFrontmatterFields(
   if (!kept) return content;
   return Object.keys(kept).length > 0
     ? generateMarkdown(kept, parsed.content)
-    : parsed.content;
+    : headerlessDocument(parsed.content);
 }

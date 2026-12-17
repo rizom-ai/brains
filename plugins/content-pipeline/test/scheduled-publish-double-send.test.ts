@@ -1,0 +1,259 @@
+import { describe, expect, it } from "bun:test";
+import { waitUntil } from "@brains/test-utils";
+import type { PublishResult } from "@brains/contracts";
+import {
+  LEASE_MS,
+  POST_TYPE,
+  addDraft,
+  scheduledPublishPipeline,
+  type ScheduledPublishPipeline,
+} from "./scheduled-publish-fixture";
+
+async function pipelineCounting(): Promise<{
+  pipeline: ScheduledPublishPipeline;
+  sent: string[];
+}> {
+  const sent: string[] = [];
+  const pipeline = await scheduledPublishPipeline({
+    name: "linkedin",
+    publish: async (content) => {
+      sent.push(content);
+      return { id: `remote-${sent.length}`, url: "https://example.com/1" };
+    },
+  });
+  await addDraft(pipeline, "first");
+  return { pipeline, sent };
+}
+
+/** A provider whose first call answers only when the test says, if ever. */
+async function pipelineHeldMidSend(): Promise<{
+  pipeline: ScheduledPublishPipeline;
+  sent: string[];
+  answer: (result: PublishResult) => void;
+}> {
+  const sent: string[] = [];
+  const held: { answer: (result: PublishResult) => void } = {
+    answer: () => undefined,
+  };
+  const pipeline = await scheduledPublishPipeline({
+    name: "linkedin",
+    publish: (content) => {
+      sent.push(content);
+      return sent.length === 1
+        ? new Promise((resolve) => {
+            held.answer = resolve;
+          })
+        : Promise.resolve({ id: `remote-${sent.length}` });
+    },
+  });
+  await addDraft(pipeline, "first");
+  return { pipeline, sent, answer: (result) => held.answer(result) };
+}
+
+/** Writes of the entry are refused while `broken()` says so. */
+function breakWrites(
+  pipeline: ScheduledPublishPipeline,
+  broken: (status: unknown) => boolean,
+): void {
+  const service = pipeline.context.entityService;
+  const update = service.updateEntity.bind(service);
+  service.updateEntity = async (request): ReturnType<typeof update> => {
+    if (broken(request.entity.metadata["status"])) {
+      throw new Error("The database at 10.0.0.7 is locked");
+    }
+    return update(request);
+  };
+}
+
+describe("a publish the provider sent but the brain could not record", () => {
+  it("is not sent again when the owner retries it, and is recorded then", async () => {
+    const { pipeline, sent } = await pipelineCounting();
+    const refused = { published: true };
+    breakWrites(
+      pipeline,
+      (status) => refused.published && status === "published",
+    );
+    await pipeline.queue.enqueue(POST_TYPE, "first");
+    await pipeline.boot();
+
+    await pipeline.backend.tickIntervals();
+
+    expect(sent).toHaveLength(1);
+    const failed = await pipeline.post("first");
+    // The owner reads that it went out; why it could not be recorded is
+    // for the log.
+    expect(failed.metadata).toMatchObject({
+      status: "failed",
+      error:
+        "It was sent, but could not be marked published. Retry it to mark it published; it will not be sent again.",
+    });
+    expect(pipeline.logger.error).toHaveBeenCalledWith(
+      "A sent publish could not be recorded",
+      expect.objectContaining({ error: "The database at 10.0.0.7 is locked" }),
+    );
+
+    refused.published = false;
+    await pipeline.queue.enqueue(POST_TYPE, "first");
+    await pipeline.backend.tickIntervals();
+
+    expect(sent).toHaveLength(1);
+    expect((await pipeline.post("first")).metadata).toMatchObject({
+      status: "published",
+      platformId: "remote-1",
+    });
+    await pipeline.scheduler.stop();
+  });
+
+  it("is not sent again by a later tick or a restart while it is still queued", async () => {
+    const { pipeline, sent } = await pipelineCounting();
+    const storage = { broken: true };
+    await pipeline.queue.enqueue(POST_TYPE, "first");
+    await pipeline.boot();
+    // Neither the publish nor the failure can be written.
+    breakWrites(pipeline, () => storage.broken);
+
+    await pipeline.backend.tickIntervals();
+    await pipeline.backend.tickIntervals();
+
+    expect(sent).toHaveLength(1);
+    expect((await pipeline.post("first")).metadata).toMatchObject({
+      status: "queued",
+    });
+
+    // The brain restarts over working storage, at once.
+    storage.broken = false;
+    await pipeline.scheduler.stop();
+    const restarted = pipeline.startProcess();
+    await restarted.boot();
+    await restarted.backend.tickIntervals();
+    // Its old process is known gone once it shows no sign of life.
+    pipeline.advance(LEASE_MS + 1);
+    await restarted.backend.tickIntervals();
+
+    expect(sent).toHaveLength(1);
+    expect((await pipeline.post("first")).metadata).toMatchObject({
+      status: "published",
+      platformId: "remote-1",
+    });
+    expect(await restarted.queueManager.list(POST_TYPE)).toEqual([]);
+    await restarted.scheduler.stop();
+  });
+});
+
+describe("a publish the brain stopped in the middle of", () => {
+  it("is not sent again after a restart, and waits for its owner as failed", async () => {
+    const { pipeline, sent } = await pipelineHeldMidSend();
+    await pipeline.queue.enqueue(POST_TYPE, "first");
+    void pipeline.executor.publish({ entityType: POST_TYPE, id: "first" });
+    await waitUntil(() => sent.length === 1, "the provider is called");
+
+    // The process dies there. The brain starts again at once: the publish
+    // may still be alive for all it can tell, so it is left alone.
+    const restarted = pipeline.startProcess();
+    await restarted.boot();
+    await restarted.backend.tickIntervals();
+    expect(sent).toHaveLength(1);
+    expect((await pipeline.post("first")).metadata).toMatchObject({
+      status: "queued",
+    });
+
+    // No sign of life for longer than a publish under way is held for.
+    pipeline.advance(LEASE_MS + 1);
+    await restarted.backend.tickIntervals();
+
+    expect(sent).toHaveLength(1);
+    expect((await pipeline.post("first")).metadata).toMatchObject({
+      status: "failed",
+      error:
+        "Publishing this was interrupted, so it may already have gone out. Check where it publishes before you retry it.",
+    });
+    expect(await restarted.queueManager.list(POST_TYPE)).toEqual([]);
+
+    // Its owner decides to send it after all, without another restart.
+    await restarted.queue.enqueue(POST_TYPE, "first");
+    await restarted.backend.tickIntervals();
+    expect(sent).toHaveLength(2);
+    expect((await pipeline.post("first")).metadata).toMatchObject({
+      status: "published",
+    });
+    await restarted.scheduler.stop();
+  });
+
+  it("tells its owner on the next publish when nothing settled it first", async () => {
+    const { pipeline, sent } = await pipelineHeldMidSend();
+    void pipeline.executor.publish({ entityType: POST_TYPE, id: "first" });
+    await waitUntil(() => sent.length === 1, "the provider is called");
+    const restarted = pipeline.startProcess();
+    pipeline.advance(LEASE_MS + 1);
+
+    const refused = await restarted.executor.publish({
+      entityType: POST_TYPE,
+      id: "first",
+    });
+    const again = await restarted.executor.publish({
+      entityType: POST_TYPE,
+      id: "first",
+    });
+
+    expect(refused).toEqual({
+      error:
+        "Publishing this was interrupted, so it may already have gone out. Check where it publishes before you retry it.",
+    });
+    expect(again).toMatchObject({ result: { id: "remote-2" } });
+  });
+});
+
+describe("a publish under way in another process of the brain", () => {
+  it("is left alone by a process that starts beside it, and completes", async () => {
+    const { pipeline, sent, answer } = await pipelineHeldMidSend();
+    await pipeline.queue.enqueue(POST_TYPE, "first");
+    const publishing = pipeline.executor.publish({
+      entityType: POST_TYPE,
+      id: "first",
+    });
+    await waitUntil(() => sent.length === 1, "the provider is called");
+
+    // A redeploy starts the new process while the old one still publishes.
+    const beside = pipeline.startProcess();
+    await beside.boot();
+    await beside.backend.tickIntervals();
+    // The provider is slow, and the old process keeps showing it is alive.
+    pipeline.advance(LEASE_MS - 1);
+    await pipeline.beat();
+    pipeline.advance(LEASE_MS - 1);
+    await beside.backend.tickIntervals();
+
+    expect(sent).toHaveLength(1);
+    expect((await pipeline.post("first")).metadata).toMatchObject({
+      status: "queued",
+    });
+    expect((await pipeline.post("first")).metadata).not.toHaveProperty("error");
+
+    answer({ id: "remote-1" });
+    expect(await publishing).toMatchObject({ result: { id: "remote-1" } });
+    await beside.backend.tickIntervals();
+
+    expect(sent).toHaveLength(1);
+    expect((await pipeline.post("first")).metadata).toMatchObject({
+      status: "published",
+      platformId: "remote-1",
+    });
+    await beside.scheduler.stop();
+  });
+
+  it("is refused a second publish, in its own process and in another", async () => {
+    const { pipeline, sent } = await pipelineHeldMidSend();
+    void pipeline.executor.publish({ entityType: POST_TYPE, id: "first" });
+    await waitUntil(() => sent.length === 1, "the provider is called");
+    const beside = pipeline.startProcess();
+
+    const underWay = { error: "A publish of this entry is already under way." };
+    expect(
+      await pipeline.executor.publish({ entityType: POST_TYPE, id: "first" }),
+    ).toEqual(underWay);
+    expect(
+      await beside.executor.publish({ entityType: POST_TYPE, id: "first" }),
+    ).toEqual(underWay);
+    expect(sent).toHaveLength(1);
+  });
+});

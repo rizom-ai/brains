@@ -947,7 +947,8 @@ describe("public authoring 0.2 export ledger", () => {
  * a change to a golden file is a change of format, which needs a read of
  * the old form and a quiet rewrite. The ledger records each golden file's
  * hash, so such a change is made on purpose: in the golden file, the
- * type's codec, and this ledger together.
+ * type's codec, and this ledger together. A post's rule-opening-body.md
+ * fixes a body that opens with a horizontal rule the same way.
  */
 describe("the stored form's golden files", () => {
   const storedFormRoot = join(import.meta.dir, "fixtures", "stored-form");
@@ -960,7 +961,9 @@ describe("the stored form's golden files", () => {
         .sort()
         .flatMap((type) =>
           readdirSync(join(storedFormRoot, type))
-            .filter((file) => /^(current|previous)\.(md|yaml)$/.test(file))
+            .filter((file) =>
+              /^(current|previous|rule-opening-body)\.(md|yaml)$/.test(file),
+            )
             .sort()
             .map((file): [string, string] => [
               `${type}/${file}`,

@@ -36,7 +36,7 @@ describe("A2A lifecycle characterization", () => {
     const started = deferred();
     const release = deferred();
     let receivedSignal: AbortSignal | undefined;
-    const result = handleStreamMessage(
+    const result = await handleStreamMessage(
       1,
       { kind: "message", parts: [{ kind: "text", text: "Hello" }] },
       {
@@ -73,7 +73,7 @@ describe("A2A lifecycle characterization", () => {
     const turnSupervisor = new A2ATurnSupervisor();
     const started = deferred();
     const release = deferred();
-    const result = handleStreamMessage(
+    const result = await handleStreamMessage(
       1,
       { kind: "message", parts: [{ kind: "text", text: "Hello" }] },
       {

@@ -88,6 +88,7 @@ async function edit(
     .join("\n");
   await service.updateEntity({
     entity: { ...entity, content: `---\n${fields}\n---\n${body}\n` },
+    options: { contentForm: "document" },
   });
 }
 
@@ -231,6 +232,7 @@ describe("prompt materialization on the declared prompt type", () => {
           "---\ntitle: About Highlights\ntarget: about-highlights\n---\nHighlights.\n",
         metadata: { title: "About Highlights", target: "about-highlights" },
       },
+      options: { contentForm: "document" },
     });
 
     await materializePrompts(

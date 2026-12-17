@@ -73,8 +73,8 @@ test("packed Studio definitions and field tools preserve multiple runtime groupi
         // The create tool derives an ID from title; this singleton fixes it.
         title: "Grouping definitions",
         source: {
-          kind: "text",
-          content:
+          kind: "document",
+          document:
             "---\nvisibility: shared\ngroupings:\n  clients:\n    label: Clients\n    multiple: true\n  projects:\n    label: Projects\n    multiple: true\n---\n",
         },
       },
@@ -86,8 +86,8 @@ test("packed Studio definitions and field tools preserve multiple runtime groupi
         entityType: "note",
         title: "Packed Member",
         source: {
-          kind: "text",
-          content:
+          kind: "document",
+          document:
             "---\nclients: [Acme]\nprojects: [Launch]\nunclaimed: null\n---\n\n# Packed Member\n\nBody",
         },
       },
@@ -182,7 +182,7 @@ test("packed Studio definitions and field tools preserve multiple runtime groupi
         entityType: "grouping-definitions",
         id: "grouping-definitions",
         operation: {
-          content:
+          document:
             "---\nvisibility: shared\ngroupings:\n  clients:\n    label: Clients\n    multiple: false\n    values: [Acme, Beta]\n  projects:\n    label: Projects\n    multiple: true\n---\n",
         },
       },
@@ -200,8 +200,8 @@ test("packed Studio definitions and field tools preserve multiple runtime groupi
         entityType: "prompt",
         title: "Packed Instructions",
         source: {
-          kind: "text",
-          content:
+          kind: "document",
+          document:
             '---\ntitle: Packed Instructions\ntarget: note:test\nclients: [" Ka21, exact ", " Ka21, exact ", Stray]\n---\n\nInstructions.',
         },
       },

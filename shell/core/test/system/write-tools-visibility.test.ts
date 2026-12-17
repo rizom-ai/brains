@@ -91,11 +91,13 @@ describe("write tools cap visibility by caller permission", () => {
     input: Record<string, unknown>,
     level: ToolContext["userPermissionLevel"],
   ): Promise<unknown> {
-    const { content, ...rest } = input;
+    const { content, document, ...rest } = input;
     const createInput =
-      typeof content === "string"
-        ? { ...rest, source: { kind: "text", content } }
-        : input;
+      typeof document === "string"
+        ? { ...rest, source: { kind: "document", document } }
+        : typeof content === "string"
+          ? { ...rest, source: { kind: "text", content } }
+          : input;
     const result = await getTool("system_create").handler(
       createInput,
       baseContext(level),
@@ -185,7 +187,7 @@ describe("write tools cap visibility by caller permission", () => {
         {
           entityType: "doc",
           title: "Legacy Shared Note",
-          content:
+          document:
             "---\ntitle: Legacy Shared Note\nvisibility: shared\n---\nBody",
         },
         "trusted",
@@ -202,7 +204,7 @@ describe("write tools cap visibility by caller permission", () => {
           entityType: "doc",
           title: "Conflicted note",
           visibility: "shared",
-          content:
+          document:
             "---\ntitle: Conflicted note\nvisibility: restricted\n---\nBody",
         },
         "admin",
@@ -324,7 +326,7 @@ describe("write tools cap visibility by caller permission", () => {
             entityType: "doc",
             id: "doc-shared",
             operation: {
-              content:
+              document:
                 "---\ntitle: Promoted\nvisibility: restricted\n---\nNew body",
             },
           },
@@ -348,7 +350,7 @@ describe("write tools cap visibility by caller permission", () => {
             entityType: "doc",
             id: "doc-restricted",
             operation: {
-              content: "---\ntitle: Edited\n---\nNew body",
+              document: "---\ntitle: Edited\n---\nNew body",
             },
           },
           "admin",
@@ -369,7 +371,7 @@ describe("write tools cap visibility by caller permission", () => {
             entityType: "doc",
             id: "doc-restricted",
             operation: {
-              content: "---\ntitle: Edited\nvisibility: public\n---\nNew body",
+              document: "---\ntitle: Edited\nvisibility: public\n---\nNew body",
             },
           },
           "admin",
@@ -390,7 +392,8 @@ describe("write tools cap visibility by caller permission", () => {
             entityType: "doc",
             id: "doc-shared",
             operation: {
-              content: "---\ntitle: Demoted\nvisibility: public\n---\nNew body",
+              document:
+                "---\ntitle: Demoted\nvisibility: public\n---\nNew body",
             },
           },
           "trusted",

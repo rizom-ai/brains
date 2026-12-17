@@ -99,7 +99,6 @@ export interface IDirectorySync {
   } | null>;
   startWatching(): Promise<void>;
   stopWatching(): Promise<void>;
-  suppressWatchPaths(paths: string[]): void;
   /** Ignore the watcher's echoes of a pull while each path matches HEAD. */
   ignorePulledWatchPaths(paths: string[], matchesHead: MatchesHead): void;
   /** The paths whose files are not already their stored entity's export. */

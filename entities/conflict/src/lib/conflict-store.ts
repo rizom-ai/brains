@@ -282,6 +282,8 @@ export class ConflictStore {
       options: {
         expectedContentHash: target.contentHash,
         eventContext: { interfaceType: "inbox" },
+        // The losing text is a whole file, as the sync that lost it held it.
+        contentForm: "document",
       },
     });
     if (result.skipReason === "content-conflict") {

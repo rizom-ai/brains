@@ -232,9 +232,10 @@ describe("the declared mail item on the entity store", () => {
     expect(await reads(opened, "mail-item", "mail-old")).toEqual(
       declared(main.retired),
     );
-    expect(await opened.service.rewriteRetiredFields()).toEqual(
-      main.retiredRewrite,
-    );
+    expect(await opened.service.rewriteRetiredFields()).toEqual({
+      ...main.retiredRewrite,
+      skipped: 0,
+    });
     expect(await reads(opened, "mail-item", "mail-old")).toEqual(
       declared(main.afterRetire),
     );

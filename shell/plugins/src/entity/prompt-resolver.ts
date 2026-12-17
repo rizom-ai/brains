@@ -9,6 +9,9 @@ import { computeContentHash } from "@brains/utils/hash";
 import { formatLabel } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
 
+/** A prompt copy is written as its whole document: its fields above its body. */
+const asDocument = { contentForm: "document" } as const;
+
 function targetToEntityId(target: string): string {
   return target.replace(/:/g, "-");
 }
@@ -149,7 +152,7 @@ export async function resolvePrompt(
   // and swallowing a fault there would seed the fallback forever without ever
   // saying why.
   try {
-    await entityService.createEntity({ entity: prompt });
+    await entityService.createEntity({ entity: prompt, options: asDocument });
   } catch {
     // Entity type not registered yet — the fallback below still answers.
   }
@@ -205,6 +208,7 @@ async function writeDefaultHash(
       }),
       metadata: { ...entity.metadata, defaultHash },
     },
+    options: asDocument,
   });
 }
 
@@ -225,6 +229,7 @@ async function syncPromptDefault(
   if (!entity) {
     await entityService.createEntity({
       entity: defaultPromptEntity(target, fallback),
+      options: asDocument,
     });
     materializedIn(entityService).add(target);
     return "created";
@@ -286,6 +291,7 @@ async function correctGeneratedTitle(
       content: generateMarkdownWithFrontmatter(body, { ...frontmatter, title }),
       metadata: { ...entity.metadata, title },
     },
+    options: asDocument,
   });
   return true;
 }

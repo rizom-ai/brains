@@ -58,6 +58,8 @@ export interface RecordedUpdate {
   expectedContentHash: string | undefined;
   interfaceType: string | undefined;
   actorUserId: string | undefined;
+  /** What the save said its content is; a file is a whole document. */
+  contentForm?: "body" | "document" | undefined;
 }
 
 export interface FakeBrain {
@@ -369,6 +371,7 @@ export function fakeBrain(
           brain.updates.push({
             entity: request.entity,
             expectedContentHash: expected,
+            contentForm: request.options?.contentForm,
             interfaceType: request.options?.eventContext?.interfaceType,
             actorUserId:
               request.options?.eventContext?.actor?.kind === "user"
@@ -422,6 +425,7 @@ export function fakeBrain(
           brain.creates.push({
             entity,
             expectedContentHash: undefined,
+            contentForm: request.options.contentForm,
             interfaceType: request.options.eventContext?.interfaceType,
             actorUserId:
               request.options.eventContext?.actor?.kind === "user"
