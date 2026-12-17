@@ -57,6 +57,12 @@ function rulesFor(cloudflare: string[]): FirewallRule[] {
   ];
 }
 
+export async function originFirewallRules(
+  fetchImpl: FetchJson,
+): Promise<FirewallRule[]> {
+  return rulesFor(await cloudflareRanges(fetchImpl));
+}
+
 interface ExistingFirewall {
   id: number;
   appliedToServer: (serverId: number) => boolean;
@@ -104,7 +110,7 @@ export async function ensureOriginFirewall(
 ): Promise<void> {
   const fetchImpl: FetchJson =
     options.fetch ?? ((url, init): Promise<Response> => fetch(url, init));
-  const rules = rulesFor(await cloudflareRanges(fetchImpl));
+  const rules = await originFirewallRules(fetchImpl);
   const headers = {
     Authorization: `Bearer ${options.token}`,
     "Content-Type": "application/json",
