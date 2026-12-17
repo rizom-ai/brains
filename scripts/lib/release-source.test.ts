@@ -3,10 +3,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gitIn } from "./version-commit";
+import { rm as remove } from "node:fs/promises";
 import {
   RELEASE_BOT_EMAIL,
   pushPathFilter,
   releaseSource,
+  unfinishedGraduation,
 } from "./release-source";
 
 // Real repositories, isolated from the machine's git configuration.
@@ -204,5 +206,85 @@ describe("releaseSource for a manual run", () => {
       sha: tip,
       verified: tip,
     });
+  });
+});
+
+/** Commits exact file contents; null deletes the file. */
+async function commitFiles(
+  env: Record<string, string | undefined>,
+  subject: string,
+  files: Record<string, string | null>,
+): Promise<string> {
+  await Promise.all(
+    Object.entries(files).map(([file, text]) =>
+      text === null
+        ? remove(join(repo, file))
+        : Bun.write(join(repo, file), text),
+    ),
+  );
+  await git(env, "add", "-A");
+  await git(env, "commit", "--quiet", "-m", subject);
+  return git(env, "rev-parse", "HEAD");
+}
+
+const PRE = ".changeset/pre.json";
+const BRAIN = "packages/brain-cli/package.json";
+const preState = (mode: string): string =>
+  JSON.stringify({ mode, tag: "alpha" });
+const brain = (version: string): string =>
+  JSON.stringify({ name: "@rizom/brain", version });
+
+describe("unfinishedGraduation", () => {
+  /** The stable exit as it lands: an exit commit, then the version commit. */
+  async function graduate(): Promise<string> {
+    await commitFiles(developerEnv, "chore: start", {
+      [PRE]: preState("pre"),
+      [BRAIN]: brain("0.2.0-alpha.5"),
+    });
+    await commitFiles(developerEnv, "chore: exit prerelease", {
+      [PRE]: preState("exit"),
+    });
+    return commitFiles(botEnv, "chore(release): version packages", {
+      [PRE]: null,
+      [BRAIN]: brain("0.2.0"),
+    });
+  }
+
+  const finding = (
+    published: readonly string[],
+    asked: string[] = [],
+  ): ReturnType<typeof unfinishedGraduation> =>
+    unfinishedGraduation({
+      git: gitIn(repo, developerEnv),
+      main: "main",
+      isPublished: async (version) => {
+        asked.push(version);
+        return published.includes(version);
+      },
+    });
+
+  test("finds nothing while the prerelease line runs, without asking npm", async () => {
+    await commitFiles(developerEnv, "chore: start", {
+      [PRE]: preState("pre"),
+      [BRAIN]: brain("0.2.0-alpha.5"),
+    });
+    const asked: string[] = [];
+    expect(await finding([], asked)).toBeUndefined();
+    expect(asked).toEqual([]);
+  });
+
+  test("resumes at the stable version commit whose Brain is not on npm", async () => {
+    // A run failed after pushing the version commit, and a pull request
+    // landed before the rerun: releasing that pull request's commit would
+    // publish core stable without the site-first order.
+    const version = await graduate();
+    await land("feat: landed meanwhile");
+    expect(await finding([])).toBe(version);
+  });
+
+  test("finds nothing once the stable Brain is published", async () => {
+    await graduate();
+    await land("feat: after the release");
+    expect(await finding(["0.2.0"])).toBeUndefined();
   });
 });

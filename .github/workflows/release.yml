@@ -64,7 +64,7 @@ jobs:
         id: source
         env:
           VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: bun scripts/release-source.ts ci.yml
+        run: bun scripts/release-source.ts ci.yml --resume-graduation
       - name: Require a passing Core CI run for a manual release
         if: github.event_name == 'workflow_dispatch' && steps.source.outputs.release == 'true'
         env:

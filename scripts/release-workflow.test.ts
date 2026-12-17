@@ -149,7 +149,8 @@ describe("releases publish the commit CI verified", () => {
   test("core release chooses its commit before checking it out", () => {
     const workflow = parseWorkflow("release.yml");
     const choose = workflow.jobs["source"]?.steps.find(
-      (step) => step.run === "bun scripts/release-source.ts ci.yml",
+      (step) =>
+        step.run === "bun scripts/release-source.ts ci.yml --resume-graduation",
     );
     expect(choose?.env?.["VERIFIED_SHA"]).toBe(
       "${{ github.event.workflow_run.head_sha }}",
