@@ -38,6 +38,8 @@ import type {
 export interface AuthBackend {
   getIssuer(): string;
   resolveSession(request: Request): Promise<AuthPrincipal | undefined>;
+  /** Only null admits the request to the private preview. */
+  authorizePreview(request: Request): Promise<Response | null>;
   /** A device can receive reminders but can never authorize a request. */
   notificationDevice(
     request: Request,

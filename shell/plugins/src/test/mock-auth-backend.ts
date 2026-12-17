@@ -12,6 +12,7 @@ export function createMockAuthBackend(
   return {
     getIssuer: () => "https://brain.example",
     resolveSession: unstubbed("resolveSession"),
+    authorizePreview: unstubbed("authorizePreview"),
     notificationDevice: unstubbed("notificationDevice"),
     resolveNotificationOwner: unstubbed("resolveNotificationOwner"),
     createAuthLoginResponse: () =>

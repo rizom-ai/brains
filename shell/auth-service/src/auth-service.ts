@@ -80,6 +80,7 @@ import type {
   CreateAuthSessionResult,
 } from "./session-store";
 import { absoluteUrl } from "./issuer";
+import { PreviewLogin } from "./preview-login";
 import { unauthorizedHtmlResponse } from "./pages";
 import type { PasskeySetupRequired } from "./setup-flow";
 import type {
@@ -109,6 +110,8 @@ export interface AuthServiceOptions {
   ) => Promise<string | undefined>;
   /** Public issuer origin, for example https://brain.example.com. */
   issuer?: string;
+  /** The site's preview origin. It does not become an OAuth issuer. */
+  previewUrl?: string;
   /** Additional trusted issuer origins, for example a preview host. */
   trustedIssuers?: string[];
   /** Allow localhost/127.0.0.1 request issuers. Defaults to true only for localhost issuers. */
@@ -154,6 +157,7 @@ export class AuthService implements AuthBackend {
   private readonly runtime: AuthRuntime;
   private readonly operations = new AuthOperationScope();
   private readonly requestRouter: AuthRequestRouter;
+  private readonly previewLogin: PreviewLogin;
   private readonly getInvitationDeliveryProvider:
     ((channelType: string) => ChannelDeliveryProvider | undefined) | undefined;
   private readonly getChannelDescriptor:
@@ -256,7 +260,20 @@ export class AuthService implements AuthBackend {
         : {}),
       ...(options.logger ? { logger: options.logger } : {}),
     });
+    this.previewLogin = new PreviewLogin({
+      issuer: this.issuer,
+      previewUrl: options.previewUrl,
+      activeSession: async (request): Promise<AuthSessionRecord | undefined> =>
+        (await this.runtime.resolveActiveSession(request))?.session,
+      isActive: async (id): Promise<boolean> => {
+        const session = await this.runtime.sessionStore.getSessionById(id);
+        return Boolean(
+          await this.runtime.getPrincipalService().activeSession(session),
+        );
+      },
+    });
     this.requestRouter = new AuthRequestRouter({
+      previewLogin: this.previewLogin,
       setupFlow: this.runtime.setupFlow,
       oauthEndpoints: this.runtime.oauthEndpoints,
       webauthnEndpoints: this.runtime.webauthnEndpoints,
@@ -880,6 +897,13 @@ export class AuthService implements AuthBackend {
     return this.operations.run(async () => {
       await this.runtime.ensureStarted();
       return this.runtime.getPrincipalService().resolveSession(request);
+    });
+  }
+
+  authorizePreview(request: Request): Promise<Response | null> {
+    return this.operations.run(async () => {
+      await this.runtime.ensureStarted();
+      return this.previewLogin.authorize(request);
     });
   }
 
