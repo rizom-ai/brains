@@ -1,5 +1,24 @@
 # @brains/core
 
+## 0.2.0-alpha.1067
+
+### Patch Changes
+
+- [#1543](https://github.com/rizom-ai/brains/pull/1543) [`09dfc66`](https://github.com/rizom-ai/brains/commit/09dfc66a3d460d4b3f63595ba8aa53ad40a44edc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain now starts even when one stored entity cannot be rewritten without its retired fields. That entity is skipped and named in the log, keeps reading as before, and the rest are rewritten; the brain logs how many were skipped. A failure while bringing stored entities to their current form after startup content is in place is also logged without holding the brain back: its defaults are still created and the site, onboarding and other plugins that wait for startup content start as usual.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1067
+  - @brains/image@0.2.0-alpha.1067
+  - @brains/plugins@0.2.0-alpha.1067
+  - @brains/http-host@0.2.0-alpha.1067
+  - @brains/contracts@0.2.0-alpha.1067
+  - @brains/operation-context@0.2.0-alpha.1067
+  - @brains/site-composition@0.2.0-alpha.1067
+  - @brains/utils@0.2.0-alpha.1067
+  - @brains/recurring-checks@0.2.0-alpha.1067
+  - @brains/runtime-state@0.2.0-alpha.1067
+  - @brains/scheduler@0.2.0-alpha.1067
+  - @brains/templates@0.2.0-alpha.1067
+
 ## 0.2.0-alpha.1066
 
 ### Patch Changes
