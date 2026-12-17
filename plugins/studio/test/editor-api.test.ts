@@ -2403,6 +2403,80 @@ describe("studio editor api", () => {
     expect(stored?.content).toContain("First draft.");
   });
 
+  describe("a type with a fixed visibility", () => {
+    function withFixedType(
+      visibility: "public" | "shared",
+    ): ReturnType<typeof createEditorTestShell> {
+      const shell = createEditorTestShell();
+      const registry = shell.getEntityRegistry();
+      const skillSchema = z.object({ name: z.string() });
+      const schemaOf = registry.getEffectiveFrontmatterSchema;
+      registry.getEffectiveFrontmatterSchema = (
+        type: string,
+      ): z.ZodObject<z.ZodRawShape> | undefined =>
+        type === "skill" ? skillSchema : schemaOf(type);
+      registry.registerEntityType(
+        "skill",
+        baseEntitySchema,
+        new TestAdapter({
+          entityType: "skill",
+          frontmatterSchema: skillSchema,
+          isSingleton: false,
+          hasBody: true,
+        }),
+        { fixedVisibility: visibility },
+      );
+      return shell;
+    }
+
+    it("offers no visibility choice", async () => {
+      const shell = withFixedType("public");
+      const cookie = await createSessionCookie(shell);
+      const plugin = await registerPlugin(shell);
+
+      const response = await findRoute(plugin, "/studio/api/schema").handler(
+        apiRequest("/studio/api/schema?type=skill", { cookie }),
+      );
+      const payload = z
+        .object({ fields: z.array(z.object({ name: z.string() })) })
+        .parse(await response.json());
+
+      expect(response.status).toBe(200);
+      expect(payload.fields.map((field) => field.name)).toEqual(["name"]);
+    });
+
+    it("creates a record at its visibility when the form states none", async () => {
+      const shell = withFixedType("shared");
+      const cookie = await createSessionCookie(shell);
+      const plugin = await registerPlugin(shell);
+
+      const response = await findRoute(
+        plugin,
+        "/studio/api/entities",
+        "POST",
+      ).handler(
+        apiRequest("/studio/api/entities", {
+          cookie,
+          method: "POST",
+          body: {
+            entityType: "skill",
+            frontmatter: { name: "Plan a workshop" },
+            body: "Design and run a workshop.",
+          },
+        }),
+      );
+      const payload = entityIdPayloadSchema.parse(await response.json());
+
+      expect(response.status).toBe(201);
+      const stored = await shell.getEntityService().getEntity({
+        entityType: "skill",
+        id: payload.entityId,
+        visibilityScope: "shared",
+      });
+      expect(stored?.visibility).toBe("shared");
+    });
+  });
+
   it("rejects creates that fail schema validation before writing", async () => {
     const shell = createEditorTestShell();
     const cookie = await createSessionCookie(shell);
