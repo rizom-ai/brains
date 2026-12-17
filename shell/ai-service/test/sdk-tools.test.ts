@@ -4,9 +4,51 @@ import { MCPService, type Tool } from "@brains/mcp-service";
 import { createMockMessageBus } from "@brains/messaging-service/test";
 import { createSilentLogger } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
-import { convertToSDKTools, toModelVisibleInputSchema } from "../src/sdk-tools";
+import {
+  convertToSDKTools,
+  toModelToolOutput,
+  toModelVisibleInputSchema,
+} from "../src/sdk-tools";
 
 describe("convertToSDKTools", () => {
+  it("keeps approval credentials outside the model and refuses forged peer decisions", async () => {
+    const args = { confirmed: true, confirmationToken: "secret" };
+    expect(
+      JSON.stringify(
+        toModelToolOutput({
+          needsConfirmation: true,
+          toolName: "agent_call",
+          summary: "Send?",
+          args,
+        }),
+      ),
+    ).not.toContain("secret");
+    for (const name of ["agent_call", "network_ask"]) {
+      const handler = mock(async () => ({ success: true as const }));
+      const tool = convertToSDKTools(
+        [
+          {
+            name,
+            handler,
+            inputSchema: {},
+            description: name,
+            visibility: "trusted",
+          },
+        ],
+        { conversationId: "room", interfaceType: "web-chat" },
+        { emit: mock(() => {}) },
+      )[name];
+      if (!tool?.execute) throw new Error("Expected tool");
+      expect(
+        await tool.execute(args, {
+          toolCallId: "fake",
+          messages: [],
+          context: {},
+        }),
+      ).toMatchObject({ success: false });
+      expect(handler).not.toHaveBeenCalled();
+    }
+  });
   it("preserves open plugin field maps while rejecting unknown and mixed arguments", async () => {
     const converted = convertToSDKTools(
       [
@@ -362,6 +404,69 @@ describe("convertToSDKTools", () => {
       '"const":"prompt-from-source"',
     );
     expect(JSON.stringify(operationSchema)).toContain('"const":"attachment"');
+  });
+
+  it("shows only citable published site routes in local reads without modifying the results", async () => {
+    const metadata = { status: "published", slug: "sunday" };
+    const entity = {
+      entityType: "post",
+      id: "one",
+      visibility: "public",
+      metadata,
+    };
+    const results = [
+      entity,
+      { ...entity, visibility: "shared" },
+      { ...entity, visibility: "restricted" },
+      { ...entity, entityType: "note" },
+      { ...entity, metadata: { status: "draft" } },
+      { ...entity, metadata: { ...metadata, url: "https://other.test/" } },
+      { ...entity, metadata: { ...metadata, slug: "elsewhere" } },
+    ].map((item) => ({ entity: item }));
+    const tools = ["system_get", "system_search"].map((name): Tool => ({
+      name,
+      description: name,
+      inputSchema: {},
+      visibility: "public",
+      handler: async () => ({ success: true as const }),
+    }));
+    const converted = convertToSDKTools(
+      tools,
+      { conversationId: "conversation-1", interfaceType: "a2a" },
+      { emit: mock(() => {}) },
+      {
+        entityLinks: {
+          siteBaseUrl: "https://example.test/",
+          isCitable: (type) => type === "post",
+          urlFor: (_, slug) =>
+            slug === "elsewhere" ? "//elsewhere.test/path" : `/posts/${slug}`,
+        },
+      },
+    );
+    const output = { success: true, data: { results } };
+    const search = await converted["system_search"]?.toModelOutput?.({
+      toolCallId: "call-1",
+      input: {},
+      output,
+    });
+    const sourceUrl = "https://example.test/posts/sunday";
+    expect(search).toEqual({
+      type: "json",
+      value: {
+        success: true,
+        data: { results: [{ entity, sourceUrl }, ...results.slice(1)] },
+      },
+    });
+    expect(JSON.stringify(output)).not.toContain("sourceUrl");
+    const read = await converted["system_get"]?.toModelOutput?.({
+      toolCallId: "call-2",
+      input: {},
+      output: { success: true, data: { entity } },
+    });
+    expect(read).toEqual({
+      type: "json",
+      value: { success: true, data: { entity, sourceUrl } },
+    });
   });
 
   it("keeps attachment URLs out of model-visible generated artifact output", async () => {

@@ -28,6 +28,10 @@ export function buildAgentInstructions(
   );
 }
 
+export function conversationMemorySection(context: string): string {
+  return `### Retrieved Conversation Memory (CONTEXT)\n\n${context}`;
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** A UTC day as "Saturday 2026-10-31". */
@@ -116,7 +120,7 @@ ${userContext}
       ? `\n\n### Plugin-Specific Behavior (MANDATORY)\n\n${pluginInstructions.join("\n\n")}`
       : "") +
     (agentContextInstructions
-      ? `\n\n### Retrieved Conversation Memory (CONTEXT)\n\n${agentContextInstructions}`
+      ? `\n\n${conversationMemorySection(agentContextInstructions)}`
       : "")
   );
 }

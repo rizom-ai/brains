@@ -1086,6 +1086,159 @@ describe("an answer's sources", () => {
     expect(sourceIds()).toEqual(sourceIds("A general answer."));
   });
 
+  it("keeps broad fallback hits about the named subject, not a similar detail about someone else", () => {
+    const call = { toolName: "system_search", toolCallId: "first" };
+    const other = { ...call, toolCallId: "second" };
+    const ids = (
+      answer: string,
+      query = "Beacon gallery opening hours",
+      kind = "all",
+    ): string[] => {
+      const results = [
+        hit("note-one", "Beacon Gallery — summer", 0.66),
+        hit(
+          "note-two",
+          "Holiday schedule",
+          0.64,
+          "The gallery closes for holidays.",
+        ),
+        hit(
+          "note-three",
+          "Museum annex hours",
+          0.63,
+          "Admission starts at ten on weekdays.",
+        ),
+      ];
+      return extractToolResults(
+        [
+          {
+            toolCalls: [
+              { ...call, input: { query, scope: { kind } } },
+              { ...other, input: { query: "parking", scope: { kind: "all" } } },
+            ],
+            toolResults: [
+              { ...call, output: { success: true, data: { results } } },
+              {
+                ...other,
+                output: {
+                  success: true,
+                  data: { results: [hit("note-four", "Parking", 0.62)] },
+                },
+              },
+            ],
+          },
+        ],
+        answer,
+      ).cards.flatMap((card) =>
+        card.kind === "sources" ? card.sources.map((source) => source.id) : [],
+      );
+    };
+    const reply = "The **Beacon Gallery** opening time isn't stated.";
+    expect(ids(reply)).toEqual([
+      "note:note-one",
+      "note:note-two",
+      "note:note-four",
+    ]);
+    const all = ids("No hours are given.");
+    expect(all).toHaveLength(4);
+    expect(ids(reply, "opening times")).toEqual(all);
+    expect(ids(reply, "Beacon Gallery", "type")).toEqual(all);
+    expect(
+      ids(
+        `${reply} Neither is the Museum annex time.`,
+        "Beacon Gallery and Museum annex",
+      ),
+    ).toEqual(all);
+    expect(ids(`${reply} See Museum annex hours.`)).toEqual([
+      "note:note-three",
+    ]);
+    expect(ids(`${reply} Admission starts at ten on weekdays.`)).toEqual([
+      "note:note-three",
+    ]);
+  });
+
+  it("recognizes a whole topic word inside a prose title without matching substrings", () => {
+    const call = { toolName: "system_search", toolCallId: "s" };
+    const results = [
+      hit("note-a", "Notre comptable répond le vendredi", 0.86),
+      hit("note-b", "Téléphone", 0.63, "Appelez la comptable au bureau."),
+      hit(
+        "note-c",
+        "Contacts du théâtre",
+        0.62,
+        "Liste des cabinets comptables de la région.",
+      ),
+    ];
+    const ids = (query: string, answer: string): string[] =>
+      extractToolResults(
+        [
+          {
+            toolCalls: [{ ...call, input: { query, scope: { kind: "all" } } }],
+            toolResults: [
+              { ...call, output: { success: true, data: { results } } },
+            ],
+          },
+        ],
+        answer,
+      ).cards.flatMap((card) =>
+        card.kind === "sources" ? card.sources.map((source) => source.id) : [],
+      );
+    const answer = "Le numéro de la **comptable** est indiqué.";
+    expect(ids("comptable", answer)).toEqual(["note:note-a", "note:note-b"]);
+    expect(ids("comptables", answer)).toHaveLength(3);
+    expect(ids("comptable", "Le numéro est indiqué.")).toHaveLength(3);
+    expect(ids("comptable", `${answer} Voir Contacts du théâtre.`)).toEqual([
+      "note:note-c",
+    ]);
+  });
+
+  it("does not cite incidental identity matches by rank alone in a broad search", () => {
+    const profile = {
+      entity: {
+        entityType: "anchor-profile",
+        id: "owner",
+        metadata: { title: "Owner profile" },
+      },
+      score: 0.9,
+    };
+    const character = {
+      entity: {
+        entityType: "brain-character",
+        id: "voice",
+        metadata: { title: "Brain voice" },
+      },
+      score: 0.7,
+    };
+    const ids = (answer: string, typed = false): string[] => {
+      const scope = typed
+        ? { kind: "type", entityType: "anchor-profile" }
+        : { kind: "all" };
+      const results = typed
+        ? [profile]
+        : [profile, hit("note-b", "Order terms", 0.8), character];
+      const call = { toolName: "system_search", toolCallId: "s" };
+      return extractToolResults(
+        [
+          {
+            toolCalls: [{ ...call, input: { scope } }],
+            toolResults: [
+              { ...call, output: { success: true, data: { results } } },
+            ],
+          },
+        ],
+        answer,
+      ).cards.flatMap((card) =>
+        card.kind === "sources" ? card.sources.map((source) => source.id) : [],
+      );
+    };
+    expect(ids("The deposit isn't recorded.")).toEqual(["note:note-b"]);
+    expect(ids("See Owner profile and Brain voice.")).toEqual([
+      "anchor-profile:owner",
+      "brain-character:voice",
+    ]);
+    expect(ids("I found one entry.", true)).toEqual(["anchor-profile:owner"]);
+  });
+
   it("keep the sources a tool attributes itself, with their brains", () => {
     const cards = extractToolResults(
       [

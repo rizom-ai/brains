@@ -97,6 +97,7 @@ export interface BrainAgentConfig {
   identity: BrainCharacter;
   profile?: AnchorProfile;
   tools: Tool[];
+  entityLinks?: EntityLinks;
   pluginInstructions?: string[];
   agentInstructions?: string[];
   stepLimit?: number;

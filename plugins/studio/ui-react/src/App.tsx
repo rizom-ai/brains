@@ -678,6 +678,7 @@ export function App(): ReactElement {
         <Suspense fallback={<StudioAppStatus message="Opening Chat…" />}>
           <LazyStudioChatWorkspace
             apiPath={activeWorkspace.chatApiPath}
+            canSearchEntries={principalRole() !== "public"}
             draftStore={chatDraftStore}
             onNavigationStateChange={setChatNavigation}
             studioBasePath={studioBasePath}

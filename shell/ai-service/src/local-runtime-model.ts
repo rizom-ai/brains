@@ -26,9 +26,8 @@ export interface LocalRuntimeOptions {
 /**
  * A model on the model runtime, with what the runtime does not do for it:
  * uploads reach the model as text, but for the images a model that reads
- * images sees itself; a first step that
- * ends with no reply and no call, as a thinking model's does when it settles
- * on a call in its reasoning, is asked again for that call; a step that may
+ * images sees itself; a first step that ends with no reply and no call
+ * gets one more chance to answer or call a tool; a step that may
  * call tools and thinks past a limit is answered without thinking; a required
  * call is constrained to one, since the runtime ignores the tool choice; and
  * a tool result can be answered without thinking, which costs most of a turn
@@ -44,7 +43,7 @@ export function withLocalRuntime(
       textOnlyFiles(options),
       ...(options.answersWithoutThinking ? [answerWithoutThinking] : []),
       withoutStoredQuotes,
-      callAfterSilence,
+      retryAfterSilence,
       boundedThinking,
       requiredToolChoice,
     ],
@@ -88,7 +87,10 @@ const answerWithoutThinking: LanguageModelMiddleware = {
   // Only an effort the brain asked for is turned off: without one, the
   // runtime's default stands.
   transformParams: async ({ params }) =>
-    params.prompt.at(-1)?.role === "tool" &&
+    // A trailing evidence reminder does not start a new user turn.
+    (params.prompt.at(-1)?.role === "tool" ||
+      (params.prompt.at(-1)?.role === "system" &&
+        params.prompt.at(-2)?.role === "tool")) &&
     params.providerOptions?.["local"]?.["reasoningEffort"] !== undefined
       ? withoutThinking(params)
       : params,
@@ -221,7 +223,7 @@ const withoutStoredQuotes: LanguageModelMiddleware = {
   }),
 };
 
-const callAfterSilence: LanguageModelMiddleware = {
+const retryAfterSilence: LanguageModelMiddleware = {
   specificationVersion: "v3",
   wrapGenerate: async ({ doGenerate, params, model }) => {
     const result = await doGenerate();
@@ -229,16 +231,18 @@ const callAfterSilence: LanguageModelMiddleware = {
     const canCall =
       (params.tools?.length ?? 0) > 0 &&
       (params.toolChoice === undefined || params.toolChoice.type === "auto");
-    if (!firstStep || !canCall || !silent(result)) return result;
-    const retry = await model.doGenerate({
-      ...params,
-      toolChoice: { type: "required" },
-    });
-    const usage = addUsage(result.usage, retry.usage);
-    // A retry that still makes no call keeps the silent step.
-    return retry.content.some((part) => part.type === "tool-call")
-      ? { ...retry, usage }
-      : { ...result, usage };
+    const finished = result.finishReason.unified;
+    if (
+      !firstStep ||
+      !canCall ||
+      (finished !== "stop" && finished !== "length") ||
+      !silent(result)
+    )
+      return result;
+    // Silence is not a request to act. A forced choice could turn a draft
+    // into an outbound message, or a text-only question into a lookup.
+    const retry = await model.doGenerate(withoutThinking(params));
+    return { ...retry, usage: addUsage(result.usage, retry.usage) };
   },
 };
 
