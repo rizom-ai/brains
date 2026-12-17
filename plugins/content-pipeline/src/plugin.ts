@@ -71,6 +71,7 @@ function pipelineContextOf(runtime: ServiceRuntime): PipelineContext {
       readAsset: runtime.entityReads.readAsset,
       openAsset: runtime.entityReads.openAsset,
       getEntityTypeConfig: runtime.entityReads.getEntityTypeConfig,
+      getEntityReadForm: runtime.entityReads.getEntityReadForm,
       updateEntity: runtime.entityWrites.updateEntity,
     },
     permissions: runtime.permissions,

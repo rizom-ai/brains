@@ -922,6 +922,8 @@ export interface ServiceEntityReads {
   queryEntityHierarchy: IEntityService["queryEntityHierarchy"];
   /** A registered type's config. */
   getEntityTypeConfig: IEntityService["getEntityTypeConfig"];
+  /** The content form of an ordinary read, independent of its opening text. */
+  getEntityReadForm: IEntityService["getEntityReadForm"];
   /** The extension a text type's files take in the form the store writes. */
   fileExtension: IEntityService["fileExtension"];
   /** A document parsed as its type's adapter reads it, written nowhere. */

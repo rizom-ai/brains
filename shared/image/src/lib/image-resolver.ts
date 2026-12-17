@@ -1,4 +1,8 @@
-import type { ICoreEntityService, BaseEntity } from "@brains/entity-service";
+import type {
+  ICoreEntityService,
+  BaseEntity,
+  EntityContentForm,
+} from "@brains/entity-service";
 import { updateFrontmatterField } from "@brains/utils/markdown";
 import { FRONTMATTER_BLOCK } from "@brains/utils/markdown-frontmatter";
 import { fromYaml } from "@brains/utils/yaml";
@@ -87,24 +91,40 @@ export function extractOgImageId(entity: {
   return extractFrontmatterStringField(entity, "ogImageId");
 }
 
-export function setCoverImageId<T extends { content: string }>(
+type ImageTarget = Pick<BaseEntity, "content" | "metadata">;
+
+/** A body has no header to edit, even if its opening text looks like one. */
+function setImageId<T extends ImageTarget>(
   entity: T,
+  key: "coverImageId" | "ogImageId",
   imageId: string | null,
+  form: EntityContentForm,
 ): T {
-  return {
-    ...entity,
-    content: updateFrontmatterField(entity.content, "coverImageId", imageId),
-  };
+  if (form === "document")
+    return {
+      ...entity,
+      content: updateFrontmatterField(entity.content, key, imageId),
+    };
+  const metadata = { ...entity.metadata };
+  if (imageId === null) delete metadata[key];
+  else metadata[key] = imageId;
+  return { ...entity, metadata };
 }
 
-export function setOgImageId<T extends { content: string }>(
+export function setCoverImageId<T extends ImageTarget>(
   entity: T,
   imageId: string | null,
+  form: EntityContentForm,
 ): T {
-  return {
-    ...entity,
-    content: updateFrontmatterField(entity.content, "ogImageId", imageId),
-  };
+  return setImageId(entity, "coverImageId", imageId, form);
+}
+
+export function setOgImageId<T extends ImageTarget>(
+  entity: T,
+  imageId: string | null,
+  form: EntityContentForm,
+): T {
+  return setImageId(entity, "ogImageId", imageId, form);
 }
 
 /**

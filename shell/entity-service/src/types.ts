@@ -1632,6 +1632,8 @@ export interface IndexReadinessStatus extends EmbeddingIndexStats {
  * methods (like the schema-taking reads) down to one signature.
  */
 export interface EntityServiceClient extends ICoreEntityService {
+  /** What an ordinary read returns in content. A source read always returns a document. */
+  getEntityReadForm(type: string): EntityContentForm;
   /** Durably stage bytes for one later create, update or upsert to publish. */
   stageAsset(
     source: AssetSource,

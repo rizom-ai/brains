@@ -374,6 +374,7 @@ function entityReadsOf(context: ServicePluginContext): ServiceEntityReads {
     queryEntityHierarchy: (request) =>
       entityService.queryEntityHierarchy(request),
     getEntityTypeConfig: (type) => entityService.getEntityTypeConfig(type),
+    getEntityReadForm: (type) => entityService.getEntityReadForm(type),
     fileExtension: (type) => entityService.fileExtension(type),
     deserializeEntity: (markdown, entityType) =>
       entityService.deserializeEntity(markdown, entityType),

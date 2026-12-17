@@ -218,6 +218,7 @@ export function createMockEntityService(
     hasPendingEntityExports: mock(() => Promise.resolve(false)),
     acknowledgeEntityExports: mock(() => Promise.resolve(0)),
     getEntityTypeConfig: mock(() => ({})),
+    getEntityReadForm: mock((): "document" => "document"),
     fileExtension: mock((): ".md" | ".yaml" => ".md"),
     getWeightMap: mock(() => ({})),
     serializeEntity: mock(() => ""),

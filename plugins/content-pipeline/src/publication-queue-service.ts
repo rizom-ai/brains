@@ -417,6 +417,9 @@ export class PublicationQueueService {
       schedulingDraft,
     }: { error?: string; schedulingDraft?: boolean } = {},
   ): Promise<void> {
+    const contentForm = this.context.entityService.getEntityReadForm(
+      entity.entityType,
+    );
     // The status is set on the current version: an edit made since the
     // entity was read keeps its text.
     const outcome = await writeOnCurrent({
@@ -442,15 +445,16 @@ export class PublicationQueueService {
         };
         if (error) metadata["error"] = error;
         else delete metadata["error"];
-        const content = FRONTMATTER_BLOCK.test(current.content)
-          ? updateFrontmatterField(current.content, "status", status)
-          : current.content;
+        const content =
+          contentForm === "document" && FRONTMATTER_BLOCK.test(current.content)
+            ? updateFrontmatterField(current.content, "status", status)
+            : current.content;
         return { ...current, metadata, content };
       },
       write: (changed, expectedContentHash) =>
         this.context.entityService.updateEntity({
           entity: changed,
-          options: { expectedContentHash },
+          options: { expectedContentHash, contentForm },
         }),
     });
     if (schedulingDraft && outcome !== "written")
