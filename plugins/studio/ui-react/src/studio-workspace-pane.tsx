@@ -13,6 +13,8 @@ import {
   type ReactElement,
 } from "react";
 import { useNoteDrafts } from "./studio-note-drafts";
+import { isRecord } from "@brains/utils/is-record";
+import { noteAudienceLabel } from "./studio-home-model";
 import { usePhoneLayout } from "./use-phone-layout";
 import { phoneInbox } from "./studio-inbox";
 import { workspaceClassName } from "./studio-workspace.styles";
@@ -33,19 +35,54 @@ function NewCardAction(props: {
   opened: boolean;
 }): ReactElement {
   const notes = useNoteDrafts();
-  const { fields, saving } = useSyncExternalStore(
+  const { fields, saving, source } = useSyncExternalStore(
     notes.subscribe,
     notes.readNewCard,
     notes.readNewCard,
   );
+  const [requested] = useState(() => notes.cardRequested());
+  useEffect(() => {
+    notes.cardOpened();
+  }, [notes]);
+  const input = props.action.input;
+  const visibility = isRecord(input) ? input["expectedVisibility"] : undefined;
+  const audience = noteAudienceLabel(visibility);
+  const unsafe =
+    source &&
+    (!audience || (source.visibility === "shared" && visibility === "public"));
   return (
     <OperatorActionButton
       primary
-      opened={props.opened}
-      action={saving ? { ...props.action, disabled: true } : props.action}
-      onAction={(action) => notes.submitNewCard(() => props.onAction(action))}
+      opened={props.opened || requested}
+      formHint={
+        source
+          ? unsafe
+            ? "This card would reach a wider audience than the source note. It cannot be added."
+            : `From “${source.title}” · ${audience}`
+          : undefined
+      }
+      action={
+        saving || unsafe ? { ...props.action, disabled: true } : props.action
+      }
+      onAction={(action) =>
+        notes.submitNewCard(async () => {
+          if (!source) return props.onAction(action);
+          if (unsafe || !isRecord(action.input))
+            throw new Error(
+              "Check the card audience before sharing this note.",
+            );
+          return props.onAction({
+            ...action,
+            input: {
+              ...action.input,
+              sourceNoteId: source.id,
+              sourceNoteHash: source.hash,
+            },
+          });
+        })
+      }
       onDiscardDraft={
-        !saving && Object.keys(fields).length
+        !saving && (source || Object.keys(fields).length)
           ? (): void => notes.discardNewCard()
           : undefined
       }
@@ -169,7 +206,11 @@ export function StudioWorkspacePane(
                   control={declarativeWorkspaceData.view.headQuery}
                   query={workspaceQuery}
                   onQueryChange={(query) =>
-                    onWorkspaceQueryChange(activeWorkspaceId, query, query)
+                    changeQuery(
+                      activeWorkspaceId === "action-board:board"
+                        ? { ...query, card: undefined }
+                        : query,
+                    )
                   }
                 />
               ),
@@ -207,6 +248,7 @@ export function StudioWorkspacePane(
         components={{
           ...STUDIO_OPERATOR_COMPONENTS,
           compactMatrix: compactBoard,
+          persistButtonResults: activeWorkspaceId === "action-board:board",
           compactRows,
           stretchRows: phone,
           textDraft: (action, field) => {

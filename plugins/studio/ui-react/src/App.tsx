@@ -225,7 +225,17 @@ export function App(): ReactElement {
   );
   const { mode } = editor;
   const hasUnsavedChanges = hasUnsavedEditorChanges(editor);
-  const [notes] = useState(() => new StudioNoteDrafts());
+  const [notes] = useState(
+    () =>
+      new StudioNoteDrafts(
+        typeof document !== "undefined" &&
+          document.querySelector(
+            '[data-studio-root][data-studio-note-visibility="shared"]',
+          )
+          ? "shared"
+          : "public",
+      ),
+  );
   const hasNotes = useSyncExternalStore(
     notes.subscribe,
     notes.hasDrafts,
