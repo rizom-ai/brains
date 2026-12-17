@@ -1,4 +1,6 @@
 import * as p from "@clack/prompts";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import {
   DEFAULT_EMBEDDING_MODEL,
   findEmbeddingProfile,
@@ -28,7 +30,7 @@ export function isInteractive(): boolean {
  * Walk the user through the questions needed to scaffold a runnable brain.
  *
  * Each question is skipped when the corresponding flag was already supplied,
- * so `brain init mybrain --openai-api-key=sk-... --content-repo=user/data` runs
+ * so `brain init mybrain --domain brain.example.com --openai-api-key=sk-... --content-repo=user/data` runs
  * end-to-end without any prompts even in interactive mode.
  *
  * Cancellation (Ctrl+C) at any prompt exits the process cleanly via clack's
@@ -37,10 +39,22 @@ export function isInteractive(): boolean {
 export async function promptInitOptions(
   initial: ScaffoldOptions,
   targetDir: string,
+  askDomain: () => Promise<string> = async () =>
+    unwrap(
+      await p.text({
+        message: "Production domain (leave blank for local use)",
+        placeholder: "brain.example.com",
+      }),
+    ),
 ): Promise<ScaffoldOptions> {
   p.intro(`Setting up brain in ${targetDir}`);
 
   const result: ScaffoldOptions = { ...initial };
+
+  // Re-running init never rewrites an existing brain.yaml.
+  if (!result.domain && !existsSync(join(targetDir, "brain.yaml"))) {
+    result.domain = (await askDomain()).trim() || undefined;
+  }
 
   // 1. AI models and provider keys — written to brain.yaml and .env so the
   //    brain can boot. One key per distinct provider.

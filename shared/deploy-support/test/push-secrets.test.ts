@@ -40,6 +40,19 @@ describe("logMissingSecrets", () => {
     ]);
   });
 
+  it("says what a missing Git sync token must be able to do", () => {
+    const lines: string[] = [];
+    logMissingSecrets(
+      (message) => lines.push(message),
+      ["GIT_SYNC_TOKEN"],
+      () => true,
+    );
+    expect(lines.join("\n")).toContain("GIT_SYNC_TOKEN");
+    expect(lines.join("\n")).toContain(
+      "write access to the content repository",
+    );
+  });
+
   it("logs nothing when no keys were skipped", () => {
     const lines: string[] = [];
     logMissingSecrets(
