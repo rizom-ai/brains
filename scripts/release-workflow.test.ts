@@ -37,11 +37,15 @@ const workflowSchema = z.looseObject({
     z.string(),
     z.looseObject({
       if: z.string().optional(),
+      needs: z.union([z.string(), z.array(z.string())]).optional(),
       steps: z.array(
         z.looseObject({
           name: z.string().optional(),
           uses: z.string().optional(),
           run: z.string().optional(),
+          if: z.string().optional(),
+          with: z.record(z.string(), z.unknown()).optional(),
+          env: z.record(z.string(), z.unknown()).optional(),
         }),
       ),
     }),
@@ -127,6 +131,75 @@ describe("workflows chained off another workflow's completion", () => {
       })
       .map(([jobName]) => jobName);
     expect(unverified).toEqual([]);
+  });
+});
+
+/** The ref a job's first checkout step checks out. */
+function checkoutRef(workflow: Workflow, jobName: string): unknown {
+  return workflow.jobs[jobName]?.steps.find((step) =>
+    step.uses?.startsWith("actions/checkout@"),
+  )?.with?.["ref"];
+}
+
+// A release publishes the commit its CI run passed, or main when all that
+// follows that commit is version commits or changes CI never runs for. When a
+// newer commit CI does run for landed, the run skips: that commit's own run
+// releases both, once it passes. Never main's tip on trust.
+describe("releases publish the commit CI verified", () => {
+  test("core release chooses its commit before checking it out", () => {
+    const workflow = parseWorkflow("release.yml");
+    const choose = workflow.jobs["source"]?.steps.find(
+      (step) => step.run === "bun scripts/release-source.ts ci.yml",
+    );
+    expect(choose?.env?.["VERIFIED_SHA"]).toBe(
+      "${{ github.event.workflow_run.head_sha }}",
+    );
+    expect(workflow.jobs["release"]?.needs).toBe("source");
+    expect(
+      jobCondition(workflow, "release").endsWith(
+        "&& needs.source.outputs.release == 'true'",
+      ),
+    ).toBe(true);
+    expect(checkoutRef(workflow, "release")).toBe(
+      "${{ needs.source.outputs.sha }}",
+    );
+  });
+
+  test("a manual core release needs a passing Core CI run on what it names", () => {
+    const step = workflowStep(
+      "release.yml",
+      "Require a passing Core CI run for a manual release",
+    );
+    expect(step).toContain("github.event_name == 'workflow_dispatch'");
+    expect(step).toContain("actions/workflows/ci.yml/runs?head_sha=");
+    expect(step).toContain("status=success");
+  });
+
+  test("site release chooses its commit in classify and publishes it", () => {
+    const workflow = parseWorkflow("site-release.yml");
+    const choose = workflow.jobs["classify"]?.steps.find(
+      (step) => step.run === "bun scripts/release-source.ts site-ci.yml",
+    );
+    expect(choose?.env?.["VERIFIED_SHA"]).toBe(
+      "${{ github.event.workflow_run.head_sha }}",
+    );
+    expect(jobCondition(workflow, "release")).toContain(
+      "needs.classify.outputs.release == 'true'",
+    );
+    // Stable publication stays pinned to the generated version commit.
+    expect(checkoutRef(workflow, "release")).toBe(
+      "${{ needs.classify.outputs.mode == 'stable-version' && github.event.workflow_run.head_sha || needs.classify.outputs.sha }}",
+    );
+  });
+
+  test("a manual site release needs a passing Site CI run on what it names", () => {
+    const step = workflowStep(
+      "site-release.yml",
+      "Require a passing Site CI run for a manual release",
+    );
+    expect(step).toContain("github.event_name == 'workflow_dispatch'");
+    expect(step).toContain("actions/workflows/site-ci.yml/runs?head_sha=");
+    expect(step).toContain("status=success");
   });
 });
 
@@ -295,7 +368,7 @@ describe("site release workflow", () => {
     );
     expect(
       jobCondition(parseWorkflow("site-release.yml"), "release"),
-    ).toEndWith(" && needs.classify.outputs.mode != 'stable-exit'");
+    ).toContain(" && needs.classify.outputs.mode != 'stable-exit' && ");
 
     const versionStep = workflowStep(
       "site-release.yml",
