@@ -208,9 +208,10 @@ describe("the declared newsletter on the entity store", () => {
       declared(main.imported.retired),
     );
     expect(await reads(opened, "loose")).toEqual(declared(main.imported.loose));
-    expect(await opened.service.rewriteRetiredFields()).toEqual(
-      main.retiredRewrite,
-    );
+    expect(await opened.service.rewriteRetiredFields()).toEqual({
+      ...main.retiredRewrite,
+      skipped: 0,
+    });
     expect(await reads(opened, "sent-issue")).toEqual(
       declared(main.afterRetire),
     );

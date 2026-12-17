@@ -174,9 +174,10 @@ describe("the declared site-content on the entity store", () => {
     expect(await reads(opened, "about:main")).toEqual(
       declared(main.imported.loose),
     );
-    expect(await opened.service.rewriteRetiredFields()).toEqual(
-      main.retiredRewrite,
-    );
+    expect(await opened.service.rewriteRetiredFields()).toEqual({
+      ...main.retiredRewrite,
+      skipped: 0,
+    });
     expect(await reads(opened, "home:intro")).toEqual(
       declared(main.afterRetire),
     );
