@@ -15,6 +15,11 @@ on:
   # pushing a commit — handy for re-running a failed publish against
   # an already-bumped main, or for running a release out of band.
   workflow_dispatch:
+    inputs:
+      stable_version_sha:
+        description: "Recovery only: full SHA of the global stable version commit if main has moved"
+        type: string
+        required: false
 
 # Shared with standard Site Release runs so two version commits cannot race on
 # main. Coordinated stable site publication uses a separate publish-only lock.
@@ -33,8 +38,9 @@ jobs:
     # main (the docs-only escape hatch in ci.yml) in this repository.
     if: >
       github.repository == 'rizom-ai/brains' &&
-      (github.event_name == 'workflow_dispatch' ||
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
        (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_sha != '' &&
         (github.event.workflow_run.event == 'push' ||
          github.event.workflow_run.event == 'workflow_dispatch') &&
         github.event.workflow_run.head_repository.full_name == github.repository &&
@@ -47,15 +53,21 @@ jobs:
       contents: write
       id-token: write
     steps:
-      # Check out the branch tip, not the trigger-time SHA. When one push has
-      # pending changesets in both lanes, the release that loses the shared
-      # concurrency lock would otherwise version a base that is one version
-      # commit behind main and fail its push as non-fast-forward.
+      # Waiting for the shared lock must not advance the source approved by CI
+      # or selected at dispatch. The version push handles a moving main.
       - uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify release revision is on main
+        env:
+          STABLE_VERSION_SHA: ${{ inputs.stable_version_sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          git merge-base --is-ancestor HEAD origin/main
+          bash scripts/checkout-stable-version.sh
       # Changesets' GitHub changelog lookup currently uses node-fetch@2,
       # which can fail with ERR_STREAM_PREMATURE_CLOSE on the Node versions
       # bundled in the ubuntu-24.04 runner image. Pin the repository's Node
@@ -95,9 +107,15 @@ jobs:
 
       - name: Detect release mode
         id: release_mode
+        env:
+          STABLE_VERSION_SHA: ${{ inputs.stable_version_sha }}
         run: |
           set -euo pipefail
           mode="$(bun scripts/release-lane.ts mode)"
+          if [ -n "$STABLE_VERSION_SHA" ] && [ "$mode" != "stable-version" ]; then
+            echo "Recovery requires the global stable version commit." >&2
+            exit 1
+          fi
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
           echo "Release mode: $mode"
 
@@ -117,6 +135,7 @@ jobs:
       # prerelease exit is global, so core owns that one version pass while Site
       # Release waits for the generated version commit.
       - name: Version core packages or coordinated stable plan
+        if: steps.release_mode.outputs.mode != 'stable-version'
         env:
           # @changesets/changelog-github hits the GitHub API to resolve
           # PR numbers, commit authors, and link URLs for the generated
@@ -129,6 +148,7 @@ jobs:
       # plain push. Standard releases merge the version commit into the moved
       # main and still publish the version commit, exactly what CI verified.
       - name: Commit and push version bump
+        if: steps.release_mode.outputs.mode != 'stable-version'
         env:
           HUSKY: "0"
           RELEASE_MODE: ${{ steps.release_mode.outputs.mode }}
@@ -138,8 +158,8 @@ jobs:
       # Stable graduation is deliberately site-first. Site Release classifies
       # this generated revision as stable-version and uses a distinct publish
       # concurrency group, so it can run while this core workflow retains the
-      # shared version-commit lock. Retries skip dispatch when the exact stable
-      # site version is already present on npm.
+      # shared version-commit lock. The SDK alone does not prove the whole
+      # site lane finished: a retry also needs a successful release run.
       - name: Coordinate stable site publication
         if: steps.release_mode.outputs.mode != 'standard'
         env:
@@ -150,49 +170,40 @@ jobs:
           expected_site="$(bun -e 'console.log((await Bun.file("packages/site/package.json").json()).version)')"
           actual_site="$(npm view "@rizom/site@${expected_site}" version 2>/dev/null || true)"
 
-          if [ "$actual_site" = "$expected_site" ]; then
-            echo "Stable @rizom/site@${expected_site} is already published."
+          # A dispatch runs the workflow definition on main. Match its validated
+          # version input, not the (possibly newer) dispatch head SHA.
+          latest_site_release() {
+            gh run list --workflow site-release.yml --branch main \
+              --event workflow_dispatch --limit 50 --json databaseId,displayTitle \
+              --jq "map(select(.displayTitle == \"Stable Site ${release_sha}\"))[0].databaseId // empty"
+          }
+
+          site_release_passed() {
+            test "$(gh run view "$1" --json conclusion,jobs --jq '
+              .conclusion == "success" and any(.jobs[]; .name == "Site and Theme Release" and .conclusion == "success")')" = true
+          }
+
+          previous_site_release="$(latest_site_release)"
+          if [ "$actual_site" = "$expected_site" ] && [ -n "$previous_site_release" ] &&
+             site_release_passed "$previous_site_release"; then
+            echo "Stable Site Release already passed for ${release_sha}."
             exit 0
           fi
 
-          latest_run_id() {
-            gh run list \
-              --workflow "$1" \
-              --branch main \
-              --commit "$release_sha" \
-              --limit 1 \
-              --json databaseId \
-              --jq '.[0].databaseId // empty'
-          }
-
-          wait_for_new_run() {
-            local workflow="$1"
-            local previous="$2"
-            local label="$3"
-            local run_id
-            for attempt in {1..60}; do
-              run_id="$(latest_run_id "$workflow")"
-              if [ -n "$run_id" ] && [ "$run_id" != "$previous" ]; then
-                echo "$run_id"
-                return 0
-              fi
-              sleep 5
-            done
-            echo "Timed out waiting for ${label} at ${release_sha}." >&2
-            return 1
-          }
-
-          previous_site_ci="$(latest_run_id site-ci.yml)"
-          previous_site_release="$(latest_run_id site-release.yml)"
-          gh workflow run site-ci.yml --ref main
-
-          site_ci_run="$(wait_for_new_run site-ci.yml "$previous_site_ci" "Site CI")"
-          echo "Waiting for Site CI run ${site_ci_run}."
-          gh run watch "$site_ci_run" --exit-status
-
-          site_release_run="$(wait_for_new_run site-release.yml "$previous_site_release" "Site Release")"
-          echo "Waiting for Site Release run ${site_release_run}."
+          gh workflow run site-release.yml --ref main -f stable_version_sha="$release_sha"
+          deadline=$((SECONDS + 300))
+          site_release_run="$(latest_site_release)"
+          while [ -z "$site_release_run" ] || [ "$site_release_run" = "$previous_site_release" ]; do
+            if (( SECONDS >= deadline )); then
+              echo "Timed out waiting for Site Release at ${release_sha}." >&2
+              exit 1
+            fi
+            sleep 5
+            site_release_run="$(latest_site_release)"
+          done
+          echo "Waiting for Site CI and publication in Site Release run ${site_release_run}."
           gh run watch "$site_release_run" --exit-status
+          site_release_passed "$site_release_run"
 
           for attempt in {1..12}; do
             actual_site="$(npm view "@rizom/site@${expected_site}" version 2>/dev/null || true)"
@@ -216,6 +227,7 @@ jobs:
           RIZOM_PUBLIC_API_BRAIN_VERSION: ${{ steps.release_mode.outputs.brain_candidate_version }}
         run: |
           set -euo pipefail
+          bun scripts/verify-release-tags.ts site
           site_version="$(bun -e 'console.log((await Bun.file("packages/site/package.json").json()).version)')"
           if [[ ! "$RIZOM_PUBLIC_API_BRAIN_VERSION" =~ ^0\.2\.0-alpha\.[0-9]+$ ]]; then
             echo "Stable graduation requires an exact final Brain alpha, received: $RIZOM_PUBLIC_API_BRAIN_VERSION" >&2
@@ -241,6 +253,10 @@ jobs:
 
       - name: Publish to npm
         run: bun run changeset:publish:core
+
+      - name: Verify published dist-tags
+        timeout-minutes: 40
+        run: bun scripts/verify-release-tags.ts core
 
       # Publishing acknowledgement is not proof that consumers can fetch the release.
       - name: Verify published core artifacts

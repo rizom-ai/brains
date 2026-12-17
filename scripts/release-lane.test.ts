@@ -25,7 +25,7 @@ afterEach(async () => {
   );
 });
 
-async function fixture(): Promise<string> {
+async function fixture(peerVersion = "1.0.0"): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "release-lane-cli-test-"));
   fixtures.push(root);
   await mkdir(join(root, ".changeset"));
@@ -57,11 +57,11 @@ async function fixture(): Promise<string> {
     { dir: "brain", name: "@rizom/brain", version: "0.2.0-alpha.7" },
     { dir: "ops", name: "@rizom/ops", version: "0.2.0-alpha.7" },
     { dir: "site", name: "@rizom/site-fixture", version: "0.2.0-alpha.7" },
-    { dir: "lib", name: "peer-lib", version: "1.0.0" },
+    { dir: "lib", name: "peer-lib", version: peerVersion },
     {
       dir: "client",
       name: "peer-client",
-      version: "1.0.0",
+      version: peerVersion,
       peerDependencies: { "peer-lib": "^1.0.0" },
     },
   ];
@@ -270,10 +270,18 @@ test("failed raw version restores the opposite queue and retains exact migrated 
   ).toEqual([]);
 });
 
+test("refuses a mixed stable and alpha lane before invoking the publisher", async () => {
+  const root = await fixture();
+  const result = await run(root, "publish-packages.ts", "core");
+  expect(result.exit).not.toBe(0);
+  expect(result.output).toContain("Refusing to publish peer-");
+  expect(result.output).toContain("@1.0.0 to alpha");
+});
+
 test.each(["core", "site"])(
   "%s publication callback scopes packages and restores all manifests (no publisher invoked)",
   async (lane) => {
-    const root = await fixture();
+    const root = await fixture("1.0.0-alpha.7");
     const originals = await Promise.all(
       ["brain", "ops", "site", "core", "lib", "client"].map((name) =>
         readFile(join(root, "packages", name, "package.json"), "utf8"),
@@ -281,9 +289,18 @@ test.each(["core", "site"])(
     );
     await writeFile(
       join(root, "record-scope.ts"),
-      `import { getPackages } from "@manypkg/get-packages"; const p = await getPackages(process.cwd()); await Bun.write("scope.json", JSON.stringify(p.packages.filter(x => !x.packageJson.private).map(x => x.packageJson.name).sort()));\n`,
+      `import { getPackages } from "@manypkg/get-packages";
+const p = await getPackages(process.cwd());
+const names = p.packages.filter(x => !x.packageJson.private).map(x => x.packageJson.name).sort();
+await Bun.write("scope.json", JSON.stringify(names));
+await Bun.write("args.json", JSON.stringify(process.argv.slice(2)));
+`,
     );
     expect((await run(root, "publish-packages.ts", lane)).exit).toBe(0);
+    expect(await Bun.file(join(root, "args.json")).json()).toEqual([
+      "--tag",
+      "alpha",
+    ]);
     const selected: string[] = JSON.parse(
       await readFile(join(root, "scope.json"), "utf8"),
     );

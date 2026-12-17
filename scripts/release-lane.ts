@@ -27,6 +27,9 @@ import {
   rmdir,
 } from "node:fs/promises";
 import { join } from "node:path";
+import { readRegistryTags } from "./lib/registry-propagation";
+import { verifyStableGraduation } from "./lib/stable-graduation";
+import { gitIn } from "./lib/version-commit";
 
 const repositoryRoot = process.cwd();
 const changesetDir = join(repositoryRoot, ".changeset");
@@ -64,9 +67,19 @@ if (command === "add") {
   await versionLane(parseLane(requestedLane));
 } else if (command === "mode") {
   const currentPreState = await readPreState();
-  const previousPreState = await readPreviousPreState();
+  const previousPreState = currentPreState
+    ? undefined
+    : await readPreviousPreState();
+  const verified =
+    !currentPreState &&
+    !previousPreState &&
+    (await verifyStableGraduation(gitIn(repositoryRoot), readRegistryTags));
   console.log(
-    resolveReleaseWorkflowMode(currentPreState?.mode, previousPreState?.mode),
+    resolveReleaseWorkflowMode(
+      currentPreState?.mode,
+      previousPreState?.mode,
+      verified,
+    ),
   );
 } else {
   throw new Error(

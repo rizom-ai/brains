@@ -10,6 +10,20 @@ const MAX_RETRY_MS = 60_000;
 /** The registry does not serve the version yet; worth checking again. */
 export class RegistryNotReady extends Error {}
 
+/** Read only; a bad tag needs a release decision, never automatic repair. */
+export async function readRegistryTags(name: string): Promise<unknown> {
+  const response = await fetch(
+    `https://registry.npmjs.org/-/package/${encodeURIComponent(name)}/dist-tags`,
+    { signal: AbortSignal.timeout(15_000) },
+  );
+  if (!response.ok) {
+    throw new RegistryNotReady(
+      `Registry returned ${response.status} for ${name}`,
+    );
+  }
+  return response.json();
+}
+
 export interface RegistryWaitOptions {
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;

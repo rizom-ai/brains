@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getErrorMessage } from "@brains/utils/error";
 import { gitIn, pushVersionCommit, type Git } from "./version-commit";
+import { historicalVersion } from "../verify-release-tags";
 
 // Real repositories, isolated from the machine's git configuration.
 const env = {
@@ -153,6 +154,58 @@ describe("pushing the release version commit", () => {
       };
 
     expect(await refusal(release(true, busy))).toContain("kept moving");
+  });
+
+  test("an alpha remains subject to tag checks even after another commit lands", async () => {
+    await write(
+      runner,
+      "package.json",
+      '{"name":"fixture","version":"0.2.0-alpha.1"}',
+    );
+    await git(runner, "commit", "-qam", "legacy alpha");
+    await write(runner, "scripts/verify-release-tags.ts", "// tag checks");
+    await git(runner, "add", "-A");
+    await git(runner, "commit", "-qm", "start tag checks");
+    await write(
+      runner,
+      "package.json",
+      '{"name":"fixture","version":"0.2.0-alpha.2"}',
+    );
+    await git(runner, "commit", "-qam", "new alpha");
+    await git(runner, "commit", "--allow-empty", "-qm", "unrelated change");
+    const beforeTagChecks = await historicalVersion(runner, gitIn(runner, env));
+    expect(await beforeTagChecks(runner)).toBe("0.2.0-alpha.1");
+    expect(await beforeTagChecks(join(runner, "new-package"))).toBeUndefined();
+  });
+
+  test("recovery after main moves selects only the original global stable version commit", async () => {
+    await write(runner, ".changeset/pre.json", '{"mode":"exit","tag":"alpha"}');
+    await git(runner, "add", "-A");
+    await git(runner, "commit", "-qm", "exit");
+    await git(runner, "rm", "-q", ".changeset/pre.json");
+    await git(runner, "commit", "-qm", "chore(release): version packages");
+    const version = await git(runner, "rev-parse", "HEAD");
+    await git(runner, "commit", "--allow-empty", "-qm", "another change");
+    const later = await git(runner, "rev-parse", "HEAD");
+    const recover = (
+      sha: string,
+      event = "workflow_dispatch",
+    ): Promise<number> =>
+      Bun.spawn(
+        ["bash", join(import.meta.dir, "../checkout-stable-version.sh")],
+        {
+          cwd: runner,
+          env: { ...env, GITHUB_EVENT_NAME: event, STABLE_VERSION_SHA: sha },
+          stderr: "ignore",
+        },
+      ).exited;
+    expect(await recover("")).toBe(0);
+    expect(await recover(later)).toBe(1);
+    expect(await recover(version.slice(0, 8))).toBe(1);
+    expect(await recover(version, "workflow_run")).toBe(1);
+    expect(await git(runner, "rev-parse", "HEAD")).toBe(later);
+    expect(await recover(version)).toBe(0);
+    expect(await git(runner, "rev-parse", "HEAD")).toBe(version);
   });
 
   test("never merges during stable graduation", async () => {

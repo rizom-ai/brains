@@ -37,13 +37,19 @@ const workflowSchema = z.looseObject({
     z.string(),
     z.looseObject({
       if: z.string().optional(),
-      steps: z.array(
-        z.looseObject({
-          name: z.string().optional(),
-          uses: z.string().optional(),
-          run: z.string().optional(),
-        }),
-      ),
+      uses: z.string().optional(),
+      needs: z.union([z.string(), z.array(z.string())]).optional(),
+      with: z.record(z.string(), z.unknown()).optional(),
+      steps: z
+        .array(
+          z.looseObject({
+            name: z.string().optional(),
+            uses: z.string().optional(),
+            with: z.looseObject({ ref: z.string().optional() }).optional(),
+            run: z.string().optional(),
+          }),
+        )
+        .default([]),
     }),
   ),
 });
@@ -71,8 +77,9 @@ function jobCondition(workflow: Workflow, jobName: string): string {
 // request from a fork whose branch is named main raises the same event.
 const trustedTriggerGuard = [
   "github.repository == 'rizom-ai/brains' &&",
-  "(github.event_name == 'workflow_dispatch' ||",
+  "((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||",
   "(github.event.workflow_run.conclusion == 'success' &&",
+  "github.event.workflow_run.head_sha != '' &&",
   "(github.event.workflow_run.event == 'push' ||",
   "github.event.workflow_run.event == 'workflow_dispatch') &&",
   "github.event.workflow_run.head_repository.full_name == github.repository &&",
@@ -107,27 +114,48 @@ describe("workflows chained off another workflow's completion", () => {
     },
   );
 
-  test("site-release.yml proves the revision is on main before running its code", () => {
-    const workflow = parseWorkflow("site-release.yml");
-    const unverified = Object.entries(workflow.jobs)
-      .filter(([, job]) =>
-        job.steps.some((step) => step.uses?.startsWith("actions/checkout@")),
-      )
-      .filter(([, job]) => {
-        const next =
-          job.steps[
-            job.steps.findIndex((step) =>
-              step.uses?.startsWith("actions/checkout@"),
-            ) + 1
-          ];
-        return !(
-          next?.name === "Verify release revision is on main" &&
-          next.run?.includes("git merge-base --is-ancestor HEAD origin/main")
+  test.each(chained)(
+    "%s pins every checkout to the CI or dispatch revision",
+    (fileName) => {
+      const workflow = parseWorkflow(fileName);
+      for (const [name, job] of Object.entries(workflow.jobs)) {
+        if (job.uses || name === "defer-stable-exit") continue;
+        const checkout = job.steps.find((step) =>
+          step.uses?.startsWith("actions/checkout@"),
         );
-      })
-      .map(([jobName]) => jobName);
-    expect(unverified).toEqual([]);
-  });
+        expect(checkout?.with?.ref).toBe(
+          fileName === "site-release.yml" && name === "release"
+            ? "${{ needs.classify.outputs.revision }}"
+            : "${{ github.event.workflow_run.head_sha || github.sha }}",
+        );
+      }
+    },
+  );
+
+  test.each(chained)(
+    "%s proves the revision is on main before running its code",
+    (fileName) => {
+      const workflow = parseWorkflow(fileName);
+      const unverified = Object.entries(workflow.jobs)
+        .filter(([, job]) =>
+          job.steps.some((step) => step.uses?.startsWith("actions/checkout@")),
+        )
+        .filter(([, job]) => {
+          const next =
+            job.steps[
+              job.steps.findIndex((step) =>
+                step.uses?.startsWith("actions/checkout@"),
+              ) + 1
+            ];
+          return !(
+            next?.name === "Verify release revision is on main" &&
+            next.run?.includes("git merge-base --is-ancestor HEAD origin/main")
+          );
+        })
+        .map(([jobName]) => jobName);
+      expect(unverified).toEqual([]);
+    },
+  );
 });
 
 describe("check workflows that also run for pull requests", () => {
@@ -161,6 +189,25 @@ describe("packed and publication gates", () => {
     expect(step).not.toContain("continue-on-error");
     expect(step).not.toContain("if:");
   });
+});
+
+describe("release dist-tags", () => {
+  test.each([
+    ["release.yml", "Publish to npm", "core"],
+    ["site-release.yml", "Publish site and theme packages to npm", "site"],
+  ])(
+    "%s checks the published lane's tags before reporting success",
+    (file, publish, lane) => {
+      const workflow = readWorkflow(file);
+      const step = workflowStep(file, "Verify published dist-tags");
+      expect(workflow.indexOf(step)).toBeGreaterThan(
+        workflow.indexOf(`- name: ${publish}`),
+      );
+      expect(step).toContain(`bun scripts/verify-release-tags.ts ${lane}`);
+      expect(step).not.toContain("continue-on-error");
+      expect(step).not.toContain("if:");
+    },
+  );
 });
 
 describe("release verification waits out registry propagation", () => {
@@ -210,6 +257,48 @@ describe("core release workflow", () => {
     expect(publishStep).not.toContain("_authToken");
   });
 
+  test.each(["release.yml", "site-release.yml"])(
+    "%s allows recovery only from the generated stable version commit on main",
+    (file) => {
+      const step = workflowStep(file, "Verify release revision is on main");
+      expect(step).toContain(
+        "STABLE_VERSION_SHA: ${{ inputs.stable_version_sha }}",
+      );
+      expect(step).toContain("bash scripts/checkout-stable-version.sh");
+      expect(
+        step.indexOf("git merge-base --is-ancestor HEAD origin/main"),
+      ).toBeLessThan(step.indexOf("bash scripts/checkout-stable-version.sh"));
+      expect(workflowStep(file, "Detect release mode")).toContain(
+        '"$mode" != "stable-version"',
+      );
+    },
+  );
+
+  test("a stable retry neither versions a second time nor trusts the SDK alone", () => {
+    for (const step of [
+      "Version core packages or coordinated stable plan",
+      "Commit and push version bump",
+    ]) {
+      expect(workflowStep("release.yml", step)).toContain(
+        "if: steps.release_mode.outputs.mode != 'stable-version'",
+      );
+    }
+    const step = workflowStep(
+      "release.yml",
+      "Coordinate stable site publication",
+    );
+    expect(step).toContain('site_release_passed "$previous_site_release"');
+    expect(step).toContain("--event workflow_dispatch");
+    expect(step).toContain("Stable Site ${release_sha}");
+    expect(step).not.toContain("--commit");
+    expect(step).not.toContain("git rev-parse origin/main");
+    const evidence = workflowStep(
+      "release.yml",
+      "Run exact stable-site registry matrix",
+    );
+    expect(evidence).toContain("bun scripts/verify-release-tags.ts site");
+  });
+
   test("publishes the stable site and proves its exact registry pairing before core", () => {
     const workflow = readWorkflow("release.yml");
     const versionIndex = workflow.indexOf(
@@ -235,8 +324,8 @@ describe("core release workflow", () => {
     expect(siteStep).toContain(
       "if: steps.release_mode.outputs.mode != 'standard'",
     );
-    expect(siteStep).toContain("gh workflow run site-ci.yml --ref main");
-    expect(siteStep).toContain('gh run watch "$site_ci_run" --exit-status');
+    expect(siteStep).toContain("gh workflow run site-release.yml --ref main");
+    expect(siteStep).toContain('-f stable_version_sha="$release_sha"');
     expect(siteStep).toContain(
       'gh run watch "$site_release_run" --exit-status',
     );
@@ -286,6 +375,33 @@ describe("site release workflow", () => {
     );
   });
 
+  test("after main moves, Site CI and publication use the same validated version commit", () => {
+    const workflow = parseWorkflow("site-release.yml");
+    expect(readWorkflow("site-release.yml")).toContain(
+      "format('Stable Site {0}', inputs.stable_version_sha)",
+    );
+    expect(workflowStep("site-release.yml", "Detect release mode")).toContain(
+      "revision=$(git rev-parse HEAD)",
+    );
+    const checks = workflow.jobs["stable-ci"];
+    expect(checks?.needs).toBe("classify");
+    expect(checks?.uses).toBe("./.github/workflows/site-ci.yml");
+    expect(checks?.with?.["stable_version_sha"]).toBe(
+      "${{ needs.classify.outputs.revision }}",
+    );
+    expect(jobCondition(workflow, "stable-ci")).toEndWith(
+      " && needs.classify.outputs.mode == 'stable-version'",
+    );
+    const checkout = workflowStep("site-ci.yml", "Check out code");
+    expect(checkout).toContain(
+      "ref: ${{ inputs.stable_version_sha || github.sha }}",
+    );
+    expect(workflow.jobs["release"]?.needs).toEqual(["classify", "stable-ci"]);
+    expect(jobCondition(workflow, "release")).toContain(
+      "needs.classify.outputs.mode == 'stable-version' && needs.stable-ci.result == 'success'",
+    );
+  });
+
   test("keeps standard versioning serialized while stable publication bypasses the core wait lock", () => {
     const workflow = readWorkflow("site-release.yml");
 
@@ -295,7 +411,9 @@ describe("site release workflow", () => {
     );
     expect(
       jobCondition(parseWorkflow("site-release.yml"), "release"),
-    ).toEndWith(" && needs.classify.outputs.mode != 'stable-exit'");
+    ).toContain(
+      "needs.classify.outputs.mode == 'standard' && needs.stable-ci.result == 'skipped'",
+    );
 
     const versionStep = workflowStep(
       "site-release.yml",

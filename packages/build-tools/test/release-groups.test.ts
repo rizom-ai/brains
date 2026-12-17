@@ -371,7 +371,15 @@ test("stable prerelease exit is versioned globally by the core lane", () => {
   expect(resolveReleaseWorkflowMode("exit", "pre")).toBe("stable-exit");
   expect(resolveReleaseWorkflowMode(undefined, "exit")).toBe("stable-version");
   expect(resolveReleaseWorkflowMode("pre", "pre")).toBe("standard");
-  expect(resolveReleaseWorkflowMode(undefined, undefined)).toBe("standard");
+  // Once a later commit hides the exit from HEAD^, ordinary core-first
+  // releases remain blocked until the stable pair has been verified.
+  expect(() => resolveReleaseWorkflowMode(undefined, undefined)).toThrow(
+    "stable",
+  );
+  expect(() => resolveReleaseWorkflowMode(undefined, "pre")).toThrow("stable");
+  expect(resolveReleaseWorkflowMode(undefined, undefined, true)).toBe(
+    "standard",
+  );
 });
 
 test("coordinated stable plan accepts both lanes but only stable versions", () => {

@@ -17,6 +17,7 @@ export interface WorkspacePackageLike {
   dir: string;
   packageJson: {
     name: string;
+    version?: string;
     private?: boolean;
   };
 }
@@ -33,16 +34,22 @@ export function packageMatchesReleaseLane(
   return isSiteReleasePackage(name) === (lane === "site");
 }
 
-/** Classify the checked-out release revision from current and parent pre state. */
+/** A later commit must not turn an unfinished graduation into a normal release. */
 export function resolveReleaseWorkflowMode(
   currentPreMode: string | undefined,
   previousPreMode: string | undefined,
+  stablePairVerified = false,
 ): ReleaseWorkflowMode {
   if (currentPreMode === "exit") {
     return "stable-exit";
   }
-  if (currentPreMode === undefined && previousPreMode === "exit") {
-    return "stable-version";
+  if (currentPreMode === undefined) {
+    if (previousPreMode === "exit") return "stable-version";
+    if (previousPreMode !== undefined || !stablePairVerified) {
+      throw new Error(
+        "Cannot resume standard releases without a verified stable pair",
+      );
+    }
   }
   return "standard";
 }
