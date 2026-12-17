@@ -2,6 +2,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { verifyDistTags } from "./lib/dist-tags";
 import {
   downloadPublishedArtifact,
   packageIdentitySchema,
@@ -23,6 +24,8 @@ try {
     console.log(
       `Verified registry identity, SHA512 and archive identity: ${target.name}@${target.version}`,
     );
+    await verifyDistTags(target);
+    console.log(`Verified dist-tags: ${target.name}@${target.version}`);
   }
 
   await run(
