@@ -1,5 +1,13 @@
 # @brains/image
 
+## 0.2.0-alpha.1068
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/entity-service@0.2.0-alpha.1068
+  - @brains/utils@0.2.0-alpha.1068
+
 ## 0.2.0-alpha.1067
 
 ### Patch Changes

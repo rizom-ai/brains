@@ -1,5 +1,20 @@
 # @brains/agent-discovery
 
+## 0.2.0-alpha.1068
+
+### Patch Changes
+
+- [#1567](https://github.com/rizom-ai/brains/pull/1567) [`ce22989`](https://github.com/rizom-ai/brains/commit/ce22989793927184f25e0b755df7cb52dfb73d7a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio Chat shows the exact message and recipients before asking another Brain. Send approves that message once, Decline sends nothing, and the answer keeps the peer's source links. A changed contact or recipient list requires a fresh review.
+- Updated dependencies [[`ce22989`](https://github.com/rizom-ai/brains/commit/ce22989793927184f25e0b755df7cb52dfb73d7a)]:
+  - @brains/contracts@0.2.0-alpha.1068
+  - @brains/sdk@0.2.0-alpha.1068
+  - @rizom/brain-ui@0.2.0-alpha.1068
+  - @brains/dashboard@0.2.0-alpha.1068
+  - @brains/atproto-contracts@0.2.0-alpha.1068
+  - @brains/content-formatters@0.2.0-alpha.1068
+  - @brains/http-signatures@0.2.0-alpha.1068
+  - @brains/utils@0.2.0-alpha.1068
+
 ## 0.2.0-alpha.1067
 
 ### Patch Changes
