@@ -1,4 +1,5 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
+import { createTestEntity } from "@brains/entity-service/test";
 import type { SiteBuilderServices } from "../../src/lib/site-builder-services";
 import { resolveSiteSectionContent } from "../../src/lib/content-resolver";
 import { createTestPipelineContext } from "../pipeline-context";
@@ -41,6 +42,44 @@ describe("a section's text in a build", () => {
       text: "Ours",
     });
     expect(await resolved({ started: false })).toEqual(section.content);
+  });
+
+  it("scopes saved copy without a datasource before preparing its images on demand", async () => {
+    const { pipeline } = createTestPipelineContext();
+    pipeline.services.resolveTemplateContent = async (
+      _name,
+      options,
+    ): Promise<unknown> =>
+      options?.publishedOnly ? null : { photo: "entity://image/draft" };
+    const prepared: string[] = [];
+    await resolveSiteSectionContent(section, { id: "home" }, true, "public", {
+      pipelineContext: pipeline,
+      imageBuildService: {
+        get: () => undefined,
+        resolve: async (id) => {
+          prepared.push(id);
+          return undefined;
+        },
+      },
+    });
+    expect(prepared).toEqual([]);
+  });
+
+  it("leaves a draft out rather than treating its hidden image section as malformed", async () => {
+    const { pipeline } = createTestPipelineContext();
+    pipeline.services.isCopyStarted = async (): Promise<boolean> => true;
+    pipeline.services.resolveTemplateContent = async (): Promise<null> => null;
+    spyOn(pipeline.services.entityService, "getEntity").mockImplementation(
+      async (request) =>
+        request.publishedOnly
+          ? null
+          : createTestEntity("site-content", { metadata: { status: "draft" } }),
+    );
+    expect(
+      await resolveSiteSectionContent(section, { id: "home" }, true, "public", {
+        pipelineContext: pipeline,
+      }),
+    ).toBeNull();
   });
 
   it("is left out when the owner deleted it, not the default again", async () => {

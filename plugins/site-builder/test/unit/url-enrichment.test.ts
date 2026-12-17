@@ -66,7 +66,9 @@ describe("SiteBuilder - URL Enrichment", () => {
       }),
     ]);
     expect(
-      (await collectAllImageIds(mockContext.entityService, logger)).sort(),
+      (
+        await collectAllImageIds(mockContext.entityService, logger, true)
+      ).sort(),
     ).toEqual(["cover", "inline", "og"]);
     expect(mockContext.entityService.listEntities).toHaveBeenCalledTimes(1);
     expect(mockContext.entityService.getEntity).not.toHaveBeenCalled();
@@ -90,9 +92,9 @@ describe("SiteBuilder - URL Enrichment", () => {
       ],
     );
 
-    expect(await collectAllImageIds(mockContext.entityService, logger)).toEqual(
-      ["systems-cover"],
-    );
+    expect(
+      await collectAllImageIds(mockContext.entityService, logger, true),
+    ).toEqual(["systems-cover"]);
   });
 
   it("prepares the image an anchor profile's photo names", async () => {
@@ -106,9 +108,9 @@ describe("SiteBuilder - URL Enrichment", () => {
           "---\nname: The Fourth\nphoto: '![Sam and Becca among books](entity://image/sam-x-becca)'\n---\n",
       }),
     ]);
-    expect(await collectAllImageIds(mockContext.entityService, logger)).toEqual(
-      ["sam-x-becca"],
-    );
+    expect(
+      await collectAllImageIds(mockContext.entityService, logger, true),
+    ).toEqual(["sam-x-becca"]);
   });
 
   it("prepares the images a section's fallback copy names, before the brain saves its own", () => {
@@ -160,8 +162,17 @@ describe("SiteBuilder - URL Enrichment", () => {
       return posts.slice(offset, offset + limit);
     });
 
-    const ids = await collectAllImageIds(mockContext.entityService, logger);
-
+    const ids = await collectAllImageIds(
+      mockContext.entityService,
+      logger,
+      true,
+    );
+    for (const [request] of listEntities.mock.calls) {
+      expect(request.options).toMatchObject({
+        publishedOnly: true,
+        filter: { visibilityScope: "public" },
+      });
+    }
     expect(ids).toHaveLength(2500);
     expect(ids).toContain("cover-2499");
     const limits = listEntities.mock.calls.map(
@@ -194,7 +205,9 @@ describe("SiteBuilder - URL Enrichment", () => {
       createTestEntity("post", { content }),
     ]);
     expect(
-      (await collectAllImageIds(mockContext.entityService, logger)).sort(),
+      (
+        await collectAllImageIds(mockContext.entityService, logger, false)
+      ).sort(),
     ).toEqual(["collapsed", "full", "shortcut"]);
     expect(mockContext.entityService.getEntity).not.toHaveBeenCalled();
   });
@@ -209,7 +222,11 @@ describe("SiteBuilder - URL Enrichment", () => {
     spyOn(mockContext.entityService, "listEntities").mockResolvedValue([
       entity,
     ]);
-    const ids = await collectAllImageIds(mockContext.entityService, logger);
+    const ids = await collectAllImageIds(
+      mockContext.entityService,
+      logger,
+      true,
+    );
     // Substitute prepared metadata, not a controller-side image loader.
     const prepared: Parameters<typeof createSiteImageRenderer>[0] = {};
     for (const id of ids)

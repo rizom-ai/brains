@@ -386,12 +386,51 @@ describe("ServerManager (in-process)", () => {
     expect(page.headers.get("cdn-cache-control")).toBeNull();
   });
 
+  it("never serves preview originals or variants on production, even at a formerly shared URL", async () => {
+    const m = setup({ preview: true });
+    const preview = join(testDir, "dist", "images");
+    const production = join(testDir, "dist", "production", "images");
+    mkdirSync(production);
+    writeFileSync(join(production, "shared.png"), "published");
+    writeFileSync(join(preview, "shared.png"), "replacement");
+    const draftFiles = ["draft.png", "0123456789abcdef-480w.webp"];
+    for (const name of draftFiles) writeFileSync(join(preview, name), "draft");
+    await m.start();
+    const base = `${m.getStatus().productionUrl}/images`;
+    const headers = { host: "preview.localhost" };
+    for (const name of draftFiles) {
+      const url = `${base}/${name}`;
+      expect(await (await fetch(url, { headers })).text()).toBe("draft");
+      const response = await fetch(url);
+      expect(response.status).toBe(404);
+      expect(response.headers.get("cache-control")).toBe("no-cache");
+    }
+    expect(await (await fetch(`${base}/shared.png`)).text()).toBe("published");
+    expect(await (await fetch(`${base}/shared.png`, { headers })).text()).toBe(
+      "replacement",
+    );
+  });
+
+  it("does not treat a preview-shaped host as preview when preview is off", async () => {
+    const m = setup();
+    writeFileSync(join(testDir, "dist", "images", "draft.png"), "draft");
+    await m.start();
+    const result = await fetch(
+      `${m.getStatus().productionUrl}/images/draft.png`,
+      {
+        headers: { host: "preview.localhost" },
+      },
+    );
+    expect(result.status).toBe(404);
+  });
+
   it("keeps an image for good only when its name holds its content's hash", async () => {
     // An image's original is written at /images/<id>.<format>, where pages
     // name it: replaced in the brain, it changes at that URL. The resized
     // variants are named by their bytes' hash and never change.
     const m = setup();
-    const imagesDir = join(testDir, "dist", "images");
+    const imagesDir = join(testDir, "dist", "production", "images");
+    mkdirSync(imagesDir);
     writeFileSync(join(imagesDir, "les-sun.png"), "png");
     writeFileSync(join(imagesDir, "0123456789abcdef-480w.webp"), "webp");
     await m.start();
@@ -414,7 +453,8 @@ describe("ServerManager (in-process)", () => {
     // An image is a brain's own content, so its original may be an SVG: shown
     // in a page it is a picture, opened by its address it is a document.
     const m = setup();
-    const imagesDir = join(testDir, "dist", "images");
+    const imagesDir = join(testDir, "dist", "production", "images");
+    mkdirSync(imagesDir);
     writeFileSync(join(imagesDir, "photo.png"), "png");
     writeFileSync(join(imagesDir, "mark.svg"), "<svg/>");
     await m.start();
