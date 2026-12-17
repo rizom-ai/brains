@@ -491,7 +491,18 @@ describe("initPilotRepo", () => {
       join(repo, ".github/workflows/provision.yml"),
       "utf8",
     );
-    expect(provision).toContain("bun deploy/scripts/provision-server.ts");
+    expect(provision).toContain('user:provision . "$HANDLE"');
+    expect(provision).toContain("allow-fresh-tofu-v1");
+    expect(provision).toContain("github.event.repository.private");
+    expect(provision).toContain("github.run_attempt == '1'");
+    expect(provision).toContain("fetch-depth: 0");
+    expect(provision).toContain("persist-credentials: false");
+    expect(provision).toContain("PROVISION_REQUIRED_CHECKS");
+    expect(provision).toContain('--match-head-commit "$head"');
+    expect(provision).toContain("git diff --cached --name-status");
+    expect(provision).not.toMatch(
+      /provision-server\.ts|--force|--admin|BWS_ACCESS_TOKEN|update-dns|kamal setup/,
+    );
     expect(provision).toContain("workflow_dispatch:");
     expect(provision).not.toContain("workflow_run:");
     expect(deployWorkflow).toContain(
@@ -1043,9 +1054,17 @@ describe("initPilotRepo", () => {
     expect(offboard).toContain(guard);
     const disabled = offboard.replace(guard, "    if: ${{ false }}");
     await writeFile(offboardPath, disabled);
+    const provisionPath = join(workflowsDir, "provision.yml");
+    const held = (await readFile(provisionPath, "utf8")).replace(
+      /^ {4}if: github\.ref.*$/m,
+      "    if: ${{ false }}",
+    );
+    expect(held).toContain("if: ${{ false }}");
+    await writeFile(provisionPath, held);
 
     await initPilotRepo(repo);
     expect(await readFile(offboardPath, "utf8")).toBe(disabled);
+    expect(await readFile(provisionPath, "utf8")).toBe(held);
     await writeFile(offboardPath, offboard.replace(`${guard}\n`, ""));
     await initPilotRepo(repo);
     expect(await readFile(offboardPath, "utf8")).toBe(offboard);

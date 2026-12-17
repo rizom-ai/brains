@@ -15,6 +15,7 @@ export {
   renderPublishImageWorkflow,
 } from "./scaffold";
 export { boundServerId, prepareDeployHost } from "./host-identity";
+export { originFirewallRules } from "./deploy-scripts/origin-firewall";
 
 export function isPriorDeployHook(current: string, template: string): boolean {
   return (

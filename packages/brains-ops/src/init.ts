@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -257,8 +258,11 @@ const stalenessChecks: Partial<Record<StarterFilePath, StalenessCheck>> = {
     current.includes("user:offboard") &&
     current.includes("\n  offboard:\n    runs-on:") &&
     !/^ {4}if:/m.test(current),
-  ".github/workflows/provision.yml":
-    hasOpsScriptFingerprint("CONFIRM_PROVISION"),
+  // Only upgrade the exact original manual template. An operator's disabled
+  // or otherwise restricted provisioning job must never be re-enabled by init.
+  ".github/workflows/provision.yml": (current) =>
+    createHash("sha256").update(current).digest("hex") ===
+    "e1b7c25ab5a2804b02cbf58b2ed46dafad6e3a40eeb868e4852f801d4dddd482",
   ".kamal/hooks/pre-deploy": isPriorDeployHook,
   ".github/workflows/reconcile.yml": hasOpsScriptFingerprint(
     "brains-ops reconcile",
