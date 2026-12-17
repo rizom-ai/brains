@@ -48,6 +48,7 @@ export const publishingAgentInstructions: string[] = [
 ];
 
 export const teamBundleConfig: BundleConfigContribution[] = [
+  { member: "studio", value: { defaultNoteVisibility: "shared" } },
   {
     member: "topics",
     value: { extractableStatuses: ["published", "draft"] },

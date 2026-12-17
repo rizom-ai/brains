@@ -491,6 +491,163 @@ describe("the Board workspace", () => {
     expect(view).toContain('{"value":"u-sam","label":"Sam Rivera"}');
   });
 
+  it("filters by the caller's member id, not display name, before the column limit", async () => {
+    const context = await brain([]);
+    const registration = await registered(context);
+    if (!registration.actionHandler) throw new Error("Board has no actions");
+    const sam: StudioWorkspaceActor = {
+      ...niels,
+      userId: "u-sam",
+      actor: { kind: "user", userId: "u-sam" },
+      displayName: "Sam Rivera",
+    };
+    for (const [title, assigneeId] of [
+      ["Mine", "u-sam"],
+      ["Theirs", "u-alex"],
+    ] as const) {
+      await registration.actionHandler(
+        { actionId: "create", input: { title, assigneeId } },
+        niels,
+      );
+    }
+    for (let i = 0; i < 101; i++) {
+      const metadata: ActionItemMetadata = {
+        origin: "board",
+        capturedAt: daysAgo(0),
+        status: "open",
+        assignedTo: [{ name: "Sam Rivera", id: "user:other" }],
+      };
+      await context.entityService.createEntity({
+        entity: {
+          id: `other-${i}`,
+          entityType: "action-item",
+          visibility: "shared",
+          metadata,
+          content: adapter.composeContent(
+            "Action item: Other",
+            "Not mine",
+            metadata,
+          ),
+        },
+      });
+    }
+    const data = await registration.dataProvider(sam, { assigned: "me" });
+    expect(data).toMatchObject({
+      view: {
+        headQuery: {
+          key: "assigned",
+          value: "me",
+          options: [{ value: "me", label: "Assigned to me" }],
+        },
+      },
+    });
+    const { view } = z
+      .object({ view: z.object({ blocks: z.array(detailSchema) }) })
+      .parse(data);
+    const detail = view.blocks[0];
+    if (!detail) throw new Error("Missing board");
+    expect(column(detail.master, "open").map((card) => card.title)).toEqual([
+      "Mine",
+    ]);
+    expect(column(await board(registration), "open")).toHaveLength(100);
+    expect(await registration.dataProvider(niels)).not.toHaveProperty(
+      "view.headQuery",
+    );
+  });
+
+  it("checks source access, audience and the saved revision before linking a note", async () => {
+    const context = await brain([]);
+    const registration = await registered(context);
+    const run = registration.actionHandler;
+    if (!run) throw new Error("Board has no actions");
+    for (const visibility of ["restricted", "shared"] as const) {
+      await context.entityService.createEntity({
+        entity: {
+          entityType: "note",
+          id: visibility,
+          content: "# Friday",
+          metadata: {},
+          visibility,
+        },
+      });
+    }
+    const source = await context.entityService.getEntity({
+      entityType: "note",
+      id: "shared",
+      visibilityScope: "shared",
+    });
+    if (!source) throw new Error("No note");
+    const input = {
+      title: "Follow up",
+      sourceNoteId: "shared",
+      sourceNoteHash: source.contentHash,
+      expectedVisibility: "shared",
+    };
+    for (const patch of [
+      { sourceNoteId: "restricted" },
+      { sourceNoteId: "gone" },
+      { sourceNoteHash: "stale" },
+      { expectedVisibility: "public" },
+    ]) {
+      expect(
+        await run({ actionId: "create", input: { ...input, ...patch } }, niels),
+      ).toHaveProperty("status");
+    }
+    expect(column(await board(registration), "open")).toHaveLength(0);
+    expect(await run({ actionId: "create", input }, niels)).toEqual({});
+    const [card] = column(await board(registration), "open");
+    expect(card?.links).toContainEqual(
+      expect.objectContaining({ label: "Open source note" }),
+    );
+    expect(
+      await context.entityService.getEntity({
+        entityType: "note",
+        id: "shared",
+        visibilityScope: "shared",
+      }),
+    ).toEqual(source);
+  });
+
+  it("cannot copy a Shared note onto a public Board, even as an admin", async () => {
+    const context = await brain([]);
+    await context.entityService.createEntity({
+      entity: {
+        entityType: "note",
+        id: "team",
+        content: "Internal",
+        metadata: {},
+        visibility: "shared",
+      },
+    });
+    const note = await context.entityService.getEntity({
+      entityType: "note",
+      id: "team",
+      visibilityScope: "shared",
+    });
+    if (!note) throw new Error("Missing note");
+    await registerBoardWorkspace(boardContextFor(context), {
+      visibility: "public",
+    });
+    const registration = studios.get(context)?.registered.at(-1);
+    if (!registration?.actionHandler) throw new Error("No board");
+    const result = await registration.actionHandler(
+      {
+        actionId: "create",
+        input: {
+          title: "Internal",
+          sourceNoteId: note.id,
+          sourceNoteHash: note.contentHash,
+          expectedVisibility: "public",
+        },
+      },
+      { ...niels, userPermissionLevel: "admin", visibilityScope: "restricted" },
+    );
+    expect(result).toEqual({
+      status: expect.stringContaining("cannot be shared"),
+    });
+    expect(column(await board(registration), "open")).toHaveLength(0);
+  });
+
   it("assigns a new card to the member chosen, by id", async () => {
     const context = await brain([]);
     const registration = await registered(context);

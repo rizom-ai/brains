@@ -13,5 +13,5 @@ packages:
 bundles: [team]
 docs: [docs/brain-model]
 maturity: Pilot
-checkedAt: 0.2.0-alpha.1076
+checkedAt: 0.2.0-alpha.1077
 ---

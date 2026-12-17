@@ -179,6 +179,8 @@ describe("the agents capability's registered surface", () => {
       classification: "system",
       projectionSource: false,
       projectionSourceRole: "excluded",
+      // Skills are the brain's public identity: its agent card lists them.
+      fixedVisibility: "public",
     });
     // Neither type adds a rule to the brain's action policy.
     expect(

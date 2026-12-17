@@ -1476,6 +1476,32 @@ describe("studio editor api", () => {
     ]);
   });
 
+  it("starts Team Home and new notes at Shared without changing other entry defaults", async () => {
+    const shell = createEditorTestShell();
+    const cookie = await createSessionCookie(shell);
+    const plugin = studioPlugin({ defaultNoteVisibility: "shared" });
+    await plugin.register(shell);
+    const page = await findRoute(plugin, "/studio/workspaces").handler(
+      apiRequest("/studio/workspaces/studio%3Aoverview", { cookie }),
+    );
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain('data-studio-note-visibility="shared"');
+    for (const [type, audience] of [
+      ["note", "shared"],
+      ["post", "public"],
+    ] as const) {
+      const response = await findRoute(plugin, "/studio/api/schema").handler(
+        apiRequest(`/studio/api/schema?type=${type}`, { cookie }),
+      );
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        fields: expect.arrayContaining([
+          { ...adminVisibilityField, default: audience },
+        ]),
+      });
+    }
+  });
+
   it("treats base notes as raw markdown with no frontmatter form", async () => {
     const shell = createEditorTestShell();
     const cookie = await createSessionCookie(shell);
@@ -2401,6 +2427,80 @@ describe("studio editor api", () => {
     });
     expect(stored?.content).toContain("title: Fresh Post");
     expect(stored?.content).toContain("First draft.");
+  });
+
+  describe("a type with a fixed visibility", () => {
+    function withFixedType(
+      visibility: "public" | "shared",
+    ): ReturnType<typeof createEditorTestShell> {
+      const shell = createEditorTestShell();
+      const registry = shell.getEntityRegistry();
+      const skillSchema = z.object({ name: z.string() });
+      const schemaOf = registry.getEffectiveFrontmatterSchema;
+      registry.getEffectiveFrontmatterSchema = (
+        type: string,
+      ): z.ZodObject<z.ZodRawShape> | undefined =>
+        type === "skill" ? skillSchema : schemaOf(type);
+      registry.registerEntityType(
+        "skill",
+        baseEntitySchema,
+        new TestAdapter({
+          entityType: "skill",
+          frontmatterSchema: skillSchema,
+          isSingleton: false,
+          hasBody: true,
+        }),
+        { fixedVisibility: visibility },
+      );
+      return shell;
+    }
+
+    it("offers no visibility choice", async () => {
+      const shell = withFixedType("public");
+      const cookie = await createSessionCookie(shell);
+      const plugin = await registerPlugin(shell);
+
+      const response = await findRoute(plugin, "/studio/api/schema").handler(
+        apiRequest("/studio/api/schema?type=skill", { cookie }),
+      );
+      const payload = z
+        .object({ fields: z.array(z.object({ name: z.string() })) })
+        .parse(await response.json());
+
+      expect(response.status).toBe(200);
+      expect(payload.fields.map((field) => field.name)).toEqual(["name"]);
+    });
+
+    it("creates a record at its visibility when the form states none", async () => {
+      const shell = withFixedType("shared");
+      const cookie = await createSessionCookie(shell);
+      const plugin = await registerPlugin(shell);
+
+      const response = await findRoute(
+        plugin,
+        "/studio/api/entities",
+        "POST",
+      ).handler(
+        apiRequest("/studio/api/entities", {
+          cookie,
+          method: "POST",
+          body: {
+            entityType: "skill",
+            frontmatter: { name: "Plan a workshop" },
+            body: "Design and run a workshop.",
+          },
+        }),
+      );
+      const payload = entityIdPayloadSchema.parse(await response.json());
+
+      expect(response.status).toBe(201);
+      const stored = await shell.getEntityService().getEntity({
+        entityType: "skill",
+        id: payload.entityId,
+        visibilityScope: "shared",
+      });
+      expect(stored?.visibility).toBe("shared");
+    });
   });
 
   it("rejects creates that fail schema validation before writing", async () => {

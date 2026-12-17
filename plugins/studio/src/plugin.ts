@@ -78,14 +78,19 @@ const entityDisplaySchema: z.ZodRecord<
   typeof entityDisplayEntrySchema
 > = z.record(z.string(), entityDisplayEntrySchema);
 
+const noteVisibilitySchema: z.ZodEnum<{ public: "public"; shared: "shared" }> =
+  z.enum(["public", "shared"]);
+
 export const studioPluginConfigSchema: z.ZodObject<
   {
     entityDisplay: z.ZodOptional<typeof entityDisplaySchema>;
+    defaultNoteVisibility: z.ZodOptional<typeof noteVisibilitySchema>;
     routePath: z.ZodDefault<z.ZodString>;
   },
   z.core.$strict
 > = z.strictObject({
   entityDisplay: entityDisplaySchema.optional(),
+  defaultNoteVisibility: noteVisibilitySchema.optional(),
   routePath: z.string().default("/studio"),
 });
 
@@ -404,6 +409,7 @@ export function createStudioPackage(): ServicePackageDefinition<
     ({ config, state }) =>
       createEditorRoutes({
         routePath: config.routePath,
+        defaultNoteVisibility: config.defaultNoteVisibility,
         getContext: () => state.context,
         push: async (request, principal) =>
           state.push?.handle(request, principal) ??
