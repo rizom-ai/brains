@@ -1,5 +1,26 @@
 # @brains/app
 
+## 0.2.0-alpha.1069
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/chat-repl@0.2.0-alpha.1069
+  - @brains/sdk@0.2.0-alpha.1069
+  - @brains/contracts@0.2.0-alpha.1069
+  - @brains/site-composition@0.2.0-alpha.1069
+  - @brains/theme-base@0.2.0-alpha.1069
+  - @brains/utils@0.2.0-alpha.1069
+  - @brains/conversation-service@0.2.0-alpha.1069
+  - @brains/core@0.2.0-alpha.1069
+  - @brains/entity-service@0.2.0-alpha.1069
+  - @brains/job-queue@0.2.0-alpha.1069
+  - @brains/mcp-service@0.2.0-alpha.1069
+  - @brains/messaging-service@0.2.0-alpha.1069
+  - @brains/plugins@0.2.0-alpha.1069
+  - @brains/runtime-state@0.2.0-alpha.1069
+  - @brains/templates@0.2.0-alpha.1069
+
 ## 0.2.0-alpha.1068
 
 ### Patch Changes
