@@ -83,6 +83,12 @@ import {
 } from "./chat-turn-controller";
 import { clearDiscordMessageComponents } from "./discord-message-components";
 import { retiredChatUploadNamespaces } from "./upload-store";
+import { RetryingStart, type RetrySchedule } from "./retrying-start";
+import {
+  CHAT_START_RETRY_MAX_MS,
+  ChatConfigurationError,
+  isChatConfigurationError,
+} from "./chat-start-errors";
 
 /** Cap on retained prompt-action tokens; oldest never-clicked ones evict. */
 const MAX_PROMPT_ACTIONS = 1000;
@@ -111,8 +117,12 @@ async function homeserverBotCredentials(
     matrixBotCredentialsContract,
     purpose ? { purpose } : {},
   );
-  if (answer.status !== "answered") {
-    throw new Error(
+  if (answer.status === "failed") {
+    // A registered homeserver can still be starting up.
+    throw new Error("Matrix bot credentials are not available yet");
+  }
+  if (answer.status === "unavailable") {
+    throw new ChatConfigurationError(
       "No Matrix password: set adapters.matrix.password, or add the matrix bundle so the brain's homeserver provides it",
     );
   }
@@ -155,6 +165,8 @@ export interface ChatInterfaceDeps {
    * backend, per call, because auth-service binds it after registration.
    */
   identityAccess?: (() => ChatIdentityAccess | undefined) | undefined;
+  /** The timer a failed start is tried again on; a test hands a fake clock. */
+  scheduleRetry?: RetrySchedule | undefined;
 }
 
 /** What a running chat interface keeps: the Chat SDK app and what drives it. */
@@ -174,11 +186,8 @@ interface ChatState {
   readonly matrixCredentials: MatrixCredentials;
   /** Fills in the Matrix bot's password before the app logs in. */
   readonly prepareMatrix: () => Promise<void>;
-  readonly logger: {
-    warn: (message: string, context?: Record<string, unknown>) => void;
-  };
-  /** The next try at starting while the homeserver is not up yet. */
-  startRetry: ReturnType<typeof setTimeout> | undefined;
+  /** Starts the configured app, and tries again while a platform is unreachable. */
+  readonly appStart: RetryingStart;
   chatAppRunning: boolean;
 }
 
@@ -340,6 +349,7 @@ export function createChatInterface(
         deps.fetch ?? fetch,
         slack,
         matrixSlot,
+        deps.scheduleRetry,
       );
       const effective: ChatConfig = {
         ...config,
@@ -454,8 +464,47 @@ export function createChatInterface(
             fetch: deps.fetch,
           });
         },
-        logger,
-        startRetry: undefined,
+        appStart: new RetryingStart({
+          attempt: async (signal): Promise<void> => {
+            // Read through a function: the interface may stop during any
+            // of the waits below.
+            const stopped = (): boolean => signal.aborted;
+            await state.prepareMatrix();
+            if (stopped()) return;
+            try {
+              await state.chatApp.initialize();
+            } catch (error) {
+              // The Chat SDK keeps a failed initialization, and an adapter
+              // that got halfway is not one to start again: the next try
+              // gets a new app.
+              await state.chatApp.shutdown().catch((): undefined => undefined);
+              if (!stopped()) {
+                turnController.registerHandlers(
+                  state.chatApp.build(runtime.classRuntimeState),
+                );
+              }
+              throw error;
+            }
+            if (stopped()) return;
+            state.chatAppRunning = true;
+            if (config.adapters.discord) state.gatewayLoop.start();
+            if (config.adapters.slack?.mode === "socket")
+              state.slackSocketLoop.start();
+          },
+          baseDelayMs: Math.max(1, config.gatewayRestartDelayMs),
+          maxDelayMs: CHAT_START_RETRY_MAX_MS,
+          isPermanent: isChatConfigurationError,
+          onFailure: (error, retryInMs): void => {
+            if (retryInMs === undefined) return;
+            // The app's own settings: its cause is safe to log and says
+            // what to fix. Delegated connections keep theirs out.
+            logger.warn("Chat could not start yet; trying again", {
+              error,
+              retryInMs,
+            });
+          },
+          schedule: deps.scheduleRetry,
+        }),
         chatAppRunning: false,
       };
 
@@ -680,38 +729,22 @@ export function createChatInterface(
           await state.discord.start();
           await state.connections.start();
           if (!hasStaticApp) return;
-          const startApp = async (): Promise<void> => {
-            await state.prepareMatrix();
-            await state.chatApp.initialize();
-            state.chatAppRunning = true;
-            if (discordEnabled) state.gatewayLoop.start();
-            if (slackSocketEnabled) state.slackSocketLoop.start();
-          };
-          if (!config.adapters.matrix) return startApp();
-          // A homeserver started beside the brain may come up after it, as
-          // on a first deploy, so the app keeps trying instead of failing
-          // for good; health reports it stopped until it connects.
-          const attempt = async (delayMs: number): Promise<void> => {
-            try {
-              await startApp();
-            } catch (error) {
-              state.logger.warn("Chat could not start yet; trying again", {
-                error,
-                retryInMs: delayMs,
-              });
-              state.startRetry = setTimeout(
-                () => void attempt(Math.min(delayMs * 2, 30_000)),
-                delayMs,
-              );
-            }
-          };
-          await attempt(config.gatewayRestartDelayMs);
+          // A platform may be unreachable when the brain starts: a network
+          // failure, or a homeserver started beside the brain that comes up
+          // after it, as on a first deploy. The app keeps trying instead of
+          // staying silent until a restart; health says so meanwhile.
+          await state.appStart.start();
+          if (state.appStart.status === "failed") {
+            throw new Error(
+              "Chat cannot start with its current settings; check the platform credentials",
+            );
+          }
         },
         stop: async (): Promise<void> => {
-          clearTimeout(state.startRetry);
+          state.appStart.stop();
+          await state.appStart.settled();
           await state.connections.stop();
           await state.discord.stop();
-          state.startRetry = undefined;
           await state.gatewayLoop.stop();
           await state.slackSocketLoop.stop();
           state.threadRegistry.clear();
@@ -728,10 +761,15 @@ export function createChatInterface(
             (!hasStaticApp || state.chatAppRunning) &&
             (!discordEnabled || state.gatewayLoop.isRunning()) &&
             (!slackSocketEnabled || state.slackSocketLoop.isRunning());
+          const retrying =
+            state.appStart.status === "retrying" ||
+            state.connections.retrying();
           return {
             status: healthy ? "healthy" : "error",
             message: !healthy
-              ? "Chat SDK app stopped"
+              ? retrying
+                ? "Chat not connected; retrying"
+                : "Chat SDK app stopped"
               : hasStaticApp ||
                   state.discord.active ||
                   state.effective.adapters.slack ||

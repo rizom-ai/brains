@@ -21,6 +21,13 @@ import type {
 import type { ChatSdkApp } from "./chat-sdk-app";
 import type { MatrixInvite } from "./matrix-invites";
 
+/**
+ * Ordinary turns have a step limit, not a wall-clock deadline. Allow three
+ * minutes per step at the default ten steps, instead of the SDK's 90 seconds
+ * for the whole turn. The SDK has no eviction or expiry callback.
+ */
+export const QUEUED_MESSAGE_TTL_MS: number = 10 * 3 * 60_000;
+
 /** The Matrix bot's credentials, filled in before the chat starts. */
 export interface MatrixCredentials {
   password: string | undefined;
@@ -196,6 +203,7 @@ export function createChatSdkApp(options: CreateChatSdkAppOptions): ChatSdkApp {
             strategy: "queue" as const,
             maxQueueSize: 5,
             onQueueFull: "drop-oldest" as const,
+            queueEntryTtlMs: QUEUED_MESSAGE_TTL_MS,
           },
         }
       : {}),
