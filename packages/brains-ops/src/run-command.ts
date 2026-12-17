@@ -420,6 +420,25 @@ const userAdd: OpsCommand = defineCommand({
   },
 });
 
+const userProvision: OpsCommand = defineCommand({
+  name: "user:provision",
+  usage: "<repo> <handle>",
+  description:
+    "Create and pin a new pilot server in the private provisioning workflow",
+  run: async ({ args }, dependencies): Promise<CommandResult> => {
+    const [repo, handle] = args;
+    if (!repo || !handle || args.length !== 2)
+      return usageFailure(userProvision);
+    const { provisionPilot } = await import("./provision-pilot");
+    await provisionPilot(repo, handle, dependencies.env ?? process.env);
+    return {
+      success: true,
+      message:
+        "First-use proof complete. Publish only the new binding before deploying.",
+    };
+  },
+});
+
 const userOffboard: OpsCommand = defineCommand({
   name: "user:offboard",
   usage:
@@ -1101,6 +1120,7 @@ export const commands: readonly CommandDefinition<
   migrateProviderKeys,
   render,
   userAdd,
+  userProvision,
   userOffboard,
   onboard,
   ageKeyBootstrap,

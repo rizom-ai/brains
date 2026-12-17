@@ -10,18 +10,39 @@ const publicKey = z
   .string()
   .regex(/^ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43}$/);
 const instance = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}$/);
-const binding = z.strictObject({
+const fields = z.strictObject({
   instance,
   project: z.string().trim().min(1),
   serverId: z.number().int().positive(),
   state: z.enum(["pending", "active", "revoked", "retired"]),
-  method: z.enum(["verified", "operator-tofu"]),
   approvedBy: z.string().trim().min(1),
   key: publicKey,
   previous: z
     .strictObject({ key: publicKey, expiresAt: z.iso.datetime() })
     .optional(),
 });
+// A policy decision about first use, never an operator's key approval or
+// independent authentication. Keep the private creation evidence on revocation.
+const provisioned = fields
+  .extend({
+    method: z.literal("provision-tofu"),
+    approvedBy: z.literal("policy:allow-fresh-tofu-v1"),
+    receipt: z.strictObject({
+      runId: z.string().regex(/^[1-9]\d*$/),
+      creationAction: z.number().int().positive(),
+      firewallId: z.number().int().positive(),
+      created: z.iso.datetime(),
+      proved: z.iso.datetime(),
+    }),
+  })
+  .refine(({ receipt }) => {
+    const elapsed = Date.parse(receipt.proved) - Date.parse(receipt.created);
+    return elapsed >= 0 && elapsed < 300_000;
+  });
+const binding = z.union([
+  fields.extend({ method: z.enum(["verified", "operator-tofu"]) }),
+  provisioned,
+]);
 const commitment = z.strictObject({
   sha256: z.string().regex(/^[a-f0-9]{64}$/),
 });

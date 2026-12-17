@@ -5,6 +5,7 @@ import {
   type PublishedPackageManifest,
 } from "@brains/build-tools";
 import { getPackages } from "@manypkg/get-packages";
+import { verifyDistTags } from "./lib/dist-tags";
 import { readPackageManifestFromTarball } from "./lib/package-tarball";
 import { findSitePublishTargets } from "./lib/site-publish-targets";
 import { RegistryNotReady, untilPublished } from "./lib/registry-propagation";
@@ -23,6 +24,8 @@ await Promise.all(targets.map((target) => verifyWithRetries(target)));
 console.log(
   `Verified published peer metadata for ${targets.length} site/theme packages.`,
 );
+await Promise.all(targets.map((target) => verifyDistTags(target)));
+console.log(`Verified dist-tags for ${targets.length} site/theme packages.`);
 
 /**
  * Only propagation/fetch failures are retried, within the registry deadline. A

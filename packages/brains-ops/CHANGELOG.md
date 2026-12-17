@@ -1,5 +1,11 @@
 # @brains/ops
 
+## 0.2.0-alpha.1074
+
+### Patch Changes
+
+- [#1577](https://github.com/rizom-ai/brains/pull/1577) [`2a72d31`](https://github.com/rizom-ai/brains/commit/2a72d311f541f4614d86b02c11ce9fb907903631) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Let private pilot operators opt into automatic first-use SSH enrollment for a newly created server. Require a creation-time firewall, a five-minute proof and a checked pin-only PR. Existing servers, replacements and ordinary deploys cannot enroll. The pilot provisioning workflow now requires explicit policy configuration; upgrade verifiers before using the new binding method.
+
 ## 0.2.0-alpha.1073
 
 No changes in this release.
