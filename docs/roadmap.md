@@ -68,6 +68,7 @@ Professional publishing remains the public reference. Prioritize the most freque
 Plans:
 
 - [web-search-tool.md](./plans/web-search-tool.md) — provider-neutral, permission-gated, audited web search.
+- [outbound-mcp-tools.md](./plans/outbound-mcp-tools.md) — parked proposal for a Brain’s agent to call selected tools on an external MCP server, starting with one approved read.
 - [books.md](./plans/books.md) — a `book` plugin whose id paths carry book structure, an importer, and three read-only book brains (Friedrich, Karl, Sigmund) holding the authors' works from openly licensed sources; all three are live, and reseeding Friedrich with the Philologica and Homer remains.
 - [seminar-proposals.md](./plans/seminar-proposals.md) — while public Ask is open, a visitor proposes the question just asked as a seminar with one button; it lands in the owner's Inbox, and only the owner holds it.
 - [linkedin-import.md](./plans/linkedin-import.md) — an opt-in plugin that imports the owner's LinkedIn profile, skills and history into `anchor-profile` from Studio, through LinkedIn's DMA portability API (EEA) or an uploaded data export, merging without overwriting what the owner wrote; the profile basics are built, skills, history and the export upload remain.
