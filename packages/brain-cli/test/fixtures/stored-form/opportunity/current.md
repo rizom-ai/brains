@@ -1,18 +1,18 @@
 ---
-title: NLnet Restack
+title: Juniper Cartography Fund
 kind: grant
 status: submitted
-applicant: foundation
-organization: NLnet
-url: 'https://nlnet.nl/restack/'
-amount: €5k–50k first grant
-deadline: '2026-11-03'
-decisionBy: '2027-04-03'
-submittedAt: '2026-11-03'
-nextStep: Answer second-round questions
+applicant: cooperative
+organization: Juniper Maps
+url: 'https://maps.example.org/fund/'
+amount: €3k–20k pilot grant
+deadline: '2027-06-12'
+decisionBy: '2027-09-15'
+submittedAt: '2027-06-10'
+nextStep: Send a sample map to the panel
 applications:
-  - note/nlnet-restack-application-submitted
+  - note/juniper-cartography-fund-submission
 sources:
-  - '@board.rizom.ai/note/foundation-funding-pipeline'
+  - '@atlas.example.org/note/community-map-calls'
 ---
-An open specification for five jobs between independently hosted brains.
+A field guide to the footpaths between three fictional island villages.

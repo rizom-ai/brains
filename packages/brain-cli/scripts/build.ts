@@ -22,6 +22,7 @@ import {
 import { join } from "path";
 import { tmpdir } from "os";
 import { copyDeployScripts } from "@brains/deploy-support";
+import { thirdPartyNotices } from "./third-party-notices";
 import {
   assertProductionReactBundle,
   copyMigrations,
@@ -181,6 +182,7 @@ const sharedExternals = [
 // what it publishes: @rizom/brain-ui/internal, which the entity templates
 // import, would not resolve (the alpha.649 failure).
 const sourcePlugins = [workspaceSourceExports({ root: monorepoRoot })];
+const metafiles: Array<Bun.BuildMetafile | undefined> = [];
 
 async function bundle(opts: {
   name: string;
@@ -189,6 +191,7 @@ async function bundle(opts: {
 }): Promise<void> {
   const result = await Bun.build({
     entrypoints: [opts.source],
+    metafile: true,
     outdir,
     target: "bun",
     format: "esm",
@@ -206,6 +209,7 @@ async function bundle(opts: {
     }
     process.exit(1);
   }
+  metafiles.push(result.metafile);
   for (const output of result.outputs) {
     if (output.path.endsWith(".js")) {
       assertProductionReactBundle(await output.text(), output.path);
@@ -261,6 +265,7 @@ async function bundleLibraries(): Promise<void> {
     target: "bun",
     format: "esm",
     minify: true,
+    metafile: true,
     splitting: true,
     sourcemap: "none",
     jsx: productionReactJsx,
@@ -287,6 +292,7 @@ async function bundleLibraries(): Promise<void> {
     target: "browser",
     format: "esm",
     minify: true,
+    metafile: true,
     splitting: false,
     sourcemap: "none",
     external: sharedExternals,
@@ -298,6 +304,7 @@ async function bundleLibraries(): Promise<void> {
     for (const log of browserResult.logs) console.error(log);
     process.exit(1);
   }
+  metafiles.push(result.metafile, browserResult.metafile);
   for (const output of [...result.outputs, ...browserResult.outputs]) {
     if (output.path.endsWith(".js")) {
       assertProductionReactBundle(await output.text(), output.path);
@@ -407,6 +414,14 @@ await Promise.all([
   libraryBuild,
   emitLibraryDeclarations(),
 ]);
+writeFileSync(
+  join(outdir, "THIRD-PARTY-NOTICES.txt"),
+  thirdPartyNotices(metafiles, [
+    webChatPackageDir,
+    studioPackageDir,
+    join(monorepoRoot, "shared/operator-view-react"),
+  ]),
+);
 
 // ─── Copy package-owned onboarding assets ────────────────────────────────
 

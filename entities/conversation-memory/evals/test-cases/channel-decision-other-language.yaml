@@ -15,8 +15,8 @@ input:
     - speaker: Jo
       userId: usr_jo
       content: De wekelijkse nieuwsbrief kost me elke week een hele dag.
-    - speaker: Niels
-      userId: usr_niels
+    - speaker: Oren
+      userId: usr_oren
       content: Dan versturen we de nieuwsbrief vanaf december om de twee weken.
     - speaker: Jo
       userId: usr_jo

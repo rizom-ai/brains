@@ -13,13 +13,13 @@ handler: extractChannelActionItems
 input:
   members:
     - Jo
-    - Niels
+    - Oren
   messages:
     - speaker: Jo
       userId: usr_jo
       content: I'll update the pitch deck with the new numbers before the board meeting.
-    - speaker: Niels
-      userId: usr_niels
+    - speaker: Oren
+      userId: usr_oren
       content: Great, the board meets on Thursday.
     - speaker: Jo
       userId: usr_jo
