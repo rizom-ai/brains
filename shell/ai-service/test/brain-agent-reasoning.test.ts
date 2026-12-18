@@ -310,6 +310,12 @@ describe("answering a peer from a record", () => {
     expect(concise).not.toBe(separate);
     expect(
       await check(
+        english,
+        "Doors open at 8. The walk begins at 10 next to the pier.",
+      ),
+    ).toBe(concise);
+    expect(
+      await check(
         "Hoe laat en waar begint de les?",
         "De zaal gaat om 9 uur open. De les begint om tien uur in het café.",
       ),
@@ -337,14 +343,60 @@ describe("answering a peer from a record", () => {
     expect(await check(english, `${note} The office closes at 4 pm.`)).toBe(
       separate,
     );
-    for (const text of [
-      "Doors open at 8, walk at 9. Meet by the gate.",
-      "Doors open at 8. The walk starts at 9.",
+    // “Starts” can introduce a place, a time, or a relative time. Do not
+    // require both values or imply that the activity has no known time.
+    const partial = await check(
+      english,
       "Doors open at 8. The walk starts in the courtyard.",
+    );
+    expect(partial).toContain("a place without a time");
+    expect(partial).toContain("a time without a place");
+    expect(partial).not.toContain("courtyard");
+    const relative = await check(
+      english,
+      "Doors open at 8. The walk starts an hour later by the gate.",
+    );
+    expect(relative).toContain("relative time");
+    expect(relative).not.toBe(partial);
+    expect(
+      await check(
+        english,
+        "Doors open at 8. The walk starts when the doors open. Meet by the gate.",
+      ),
+    ).toBe(relative);
+    expect(
+      await check(
+        "Wanneer en waar begint de les?",
+        "De zaal opent om 8 uur. De les begint een halfuur later in de tuin.",
+      ),
+    ).toBe(relative);
+    for (const text of [
+      "Doors open at 8. The walk starts at 9.",
+      "Doors open at 8. The walk starts at the east gate.",
       "Doors open at 8. The walk starts in an hour by the gate.",
       "Doors open at 8. The walk starts in the morning by the gate.",
+    ])
+      expect(await check(english, text)).toBe(partial);
+    expect(
+      await check(
+        "Hoe laat en waar begint de les?",
+        "De zaal opent om 8 uur. De les begint in de tuin.",
+      ),
+    ).toBe(partial);
+    const mixed = await check(
+      "When do the doors open and where is the walk?",
+      stated,
+    );
+    expect(mixed).toContain("each question about its own subject");
+    expect(
+      await check(
+        "Hoe laat gaat de zaal open en waar is de les?",
+        "De zaal opent om 8 uur. De les begint om 9 uur in de tuin.",
+      ),
+    ).toBe(mixed);
+    for (const text of [
+      "Doors open at 8, walk at 9. Meet by the gate.",
       "Doors open at 8. Meet at the gate. The walk begins when the office closes at 4 pm.",
-      "Doors open at 8. The walk starts at the east gate.",
       "Doors open at 8. The walk starts at 9. The shop is by the gate.",
       "De zaal gaat om 9 uur open. De les begint om tien uur.",
       "The walk begins as the park opens at 8. Meet by the gate.",

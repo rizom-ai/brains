@@ -241,10 +241,7 @@ export function createBrainAgentFactory(
             m !== suppliedTextReminder &&
             m !== publicSiteReminder &&
             m !== peerReminder &&
-            m !== recordAnswerReminder &&
-            m !== scheduleReminder &&
-            m !== dutchScheduleReminder &&
-            m !== conciseScheduleReminder,
+            !memberReminders.has(m),
         );
         const incoming = runtimeContext["incomingPeer"] === true;
         if (
@@ -563,17 +560,44 @@ const dutchScheduleReminder = {
   content: `${scheduleCheck} Quote the evidence for conditions and decisions. Distinguish missing facts from a failed lookup.\nExample: ‘De zaal gaat om 8 uur open. Voor de lezing verzamelen we ons bij de balie.’ → ‘De begintijd van de lezing is niet vermeld. We verzamelen ons bij de balie.’\n${scheduleExample}\nAnswer in the language of the question.`,
 } as const;
 
-/** A short answer can fill a missing slot with the venue itself. Reserve it
- * for a single statement with both a start and a separate place phrase. */
-function hasScheduleAndPlace(text: string, question: string): boolean {
-  if (sentences.segment(text).containing(0)?.segment !== text) return false;
+const partialScheduleReminder = {
+  role: "system",
+  content: `Read each question separately. Answer only the requested facts in the user's language. Use the sentence naming the activity to check what is known. A start can have a place without a time, or a time without a place. Give the known detail and explicitly identify the missing one. Opening hours alone are not evidence for either. Keep a relative time exactly as written with its reference time.
+Example: “The theatre opens at six. The play starts in the garden.” → “The play starts in the garden. Its time is not stated.”`,
+} as const;
+
+const mixedScheduleReminder = {
+  role: "system",
+  content:
+    "Answer each question about its own subject in the user's language. Give only the requested facts, once each. For example, if asked when a venue opens and where a class meets, give the venue's opening time and the class location, not the class time. Use the note's wording. If a requested fact is missing, say so.",
+} as const;
+
+const relativeScheduleReminder = {
+  role: "system",
+  content:
+    "Use the saved note's own wording to answer in the user's language. For a relative time, give the anchor first and the event second. Example: “The hall opens at 5. The lesson begins two hours later in room A.” → “The hall opens at 5. The lesson begins two hours later in room A.” Don't add a calculated time or change units. A location alone is not a time. Identify any missing detail separately.",
+} as const;
+
+const memberReminders = new Set<ModelMessage>([
+  recordAnswerReminder,
+  scheduleReminder,
+  dutchScheduleReminder,
+  conciseScheduleReminder,
+  partialScheduleReminder,
+  mixedScheduleReminder,
+  relativeScheduleReminder,
+]);
+
+/** “Starts” introduces a statement about an activity, not necessarily a
+ * clock time. Only use it when the question names that activity. */
+function namedActivityStart(
+  text: string,
+  question: string,
+): string | undefined {
   const [, subject, start] =
     /(\p{L}+)\s+(?:starts?|begins?|begint)\s+(.+)/iu.exec(text) ?? [];
   const words = question.toLowerCase().match(/\p{L}+/gu);
-  if (!subject || !words?.includes(subject.toLowerCase())) return false;
-  if (!start || !/^(?:at\s+(?:\d|opening\b)|om\s+|then\b|dan\b)/iu.test(start))
-    return false;
-  return /\s(?:at|by|in|beside|near|bij|op|naast)\s+\p{L}/iu.test(start);
+  return subject && words?.includes(subject.toLowerCase()) ? start : undefined;
 }
 
 /** Only vary the final evidence check, never tool choice or record text.
@@ -613,20 +637,35 @@ function memberReminder(
     )
   )
     return recordAnswerReminder;
-  // Leave direct questions about the venue's own hours alone.
   const opening = /\bopen(?:s|t|ing|ingstijd|gaat)?\b/iu;
   const first = sentences.segment(note).containing(0)?.segment;
   if (
     !first ||
     !opening.test(first) ||
-    opening.test(text) ||
     first.match(/\d+(?:[:.]\d+)?/gu)?.length !== 1
   )
     return recordAnswerReminder;
   const rest = note.slice(first.length).trim();
-  // An activity may have its own start or refer back to the opening time.
-  // Don't apply the missing-time example to either kind of statement.
-  if (hasScheduleAndPlace(rest, text)) return conciseScheduleReminder;
+  const activity = sentences.segment(rest).containing(0)?.segment ?? "";
+  const start = namedActivityStart(activity, text);
+  // A mixed question can ask when the venue opens but where the activity
+  // takes place. Do not answer it with just the activity's schedule.
+  if (opening.test(text))
+    return start ? mixedScheduleReminder : recordAnswerReminder;
+  if (start) {
+    // Preserve both parts of a relative time, even if directions follow in a
+    // separate sentence. Don't combine unrelated statements into one answer.
+    const relative = /\blater\b/iu.test(start) || opening.test(activity);
+    if (activity !== rest)
+      return relative ? relativeScheduleReminder : recordAnswerReminder;
+    // Asking for a single combined answer can fill a missing slot with the
+    // venue itself. Reserve it for a start and a separate place phrase.
+    const timed = /^(?:at\s+(?:\d|opening\b)|om\s+|then\b|dan\b)/iu.test(start);
+    const located =
+      /\s(?:at|by|in|beside|next to|near|bij|op|naast)\s+\p{L}/iu.test(start);
+    if (timed && located) return conciseScheduleReminder;
+    return relative ? relativeScheduleReminder : partialScheduleReminder;
+  }
   // A standalone closing hour isn't a second event time. Check the original
   // note for links between events, and leave relative starts alone.
   const details = rest.replace(
