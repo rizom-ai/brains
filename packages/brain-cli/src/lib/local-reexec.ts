@@ -1,6 +1,7 @@
 import { existsSync, realpathSync } from "fs";
 import { join } from "path";
 import { printCommandResult } from "./print-command-result";
+import { onRecoveryHold } from "./recovery-hold";
 import {
   runtimeSignalProcess,
   spawnBunRunner,
@@ -56,7 +57,7 @@ export function localBrainToReexec(
 ): string | undefined {
   if (env[SKIP_LOCAL_REEXEC_ENV]) return undefined;
   const localBrain = findLocalBrain(cwd);
-  if (!localBrain) return undefined;
+  if (!localBrain || onRecoveryHold(cwd)) return undefined;
   return resolvedPath(localBrain) === resolvedPath(self)
     ? undefined
     : localBrain;

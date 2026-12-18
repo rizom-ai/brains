@@ -392,7 +392,10 @@ export class AuthInvitationService {
       }
       await tx.insert(setupTokenDeliveries).values({
         tokenHash: attempt.setupTokenHash,
-        recipientHash: setupDeliveryRecipientHash(claim.deliverySubject),
+        recipientHash: setupDeliveryRecipientHash(
+          claim.deliverySubject,
+          claim.type,
+        ),
         deliveredAt: nowSeconds,
         deliveryId: null,
       });
@@ -906,7 +909,10 @@ export class AuthInvitationService {
         if (sentInvitation) {
           await tx.insert(setupTokenDeliveries).values({
             tokenHash: created.attempt.setupTokenHash,
-            recipientHash: setupDeliveryRecipientHash(created.recipient),
+            recipientHash: setupDeliveryRecipientHash(
+              created.recipient,
+              created.attempt.providerId,
+            ),
             deliveredAt: Math.floor(completedAt / 1000),
             deliveryId: result.providerDeliveryId ?? null,
           });

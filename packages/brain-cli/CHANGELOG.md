@@ -1,5 +1,27 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1087
+
+### Patch Changes
+
+- [#1611](https://github.com/rizom-ai/brains/pull/1611) [`e0a6a45`](https://github.com/rizom-ai/brains/commit/e0a6a45cdc499460e994d69f6a722ceb2b542814) Thanks [@yeehaa123](https://github.com/yeehaa123)! - After a local restore, approving startup no longer restarts queued publications or unfinished invitation emails. Saved publication receipts are recorded without resending. Check the provider before retrying a failed publication or resending an invitation individually.
+
+## 0.2.0-alpha.1086
+
+### Patch Changes
+
+- [#1610](https://github.com/rizom-ai/brains/pull/1610) [`ca09f6b`](https://github.com/rizom-ai/brains/commit/ca09f6b504fa5588eb8d0daf919b0129ef7e27c4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain restore` now blocks startup, workers, tools and Git transfers in the new copy. After isolating the original and reconciling access, deletions, deliveries and Git changes, run `brain recovery approve <snapshot-id> --domain <domain> --reconciled` in the restored directory. Approval does not start the brain.
+
+## 0.2.0-alpha.1085
+
+No changes in this release.
+
+## 0.2.0-alpha.1084
+
+### Patch Changes
+
+- [#1607](https://github.com/rizom-ai/brains/pull/1607) [`c1c60bc`](https://github.com/rizom-ai/brains/commit/c1c60bc22b8615add5486534f3c74ec547ad28ee) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On publishing-enabled Brains, create an editable post draft from a saved note. Choose its audience, keep the original intact and return to the source from Studio without adding a link to the article.
+
 ## 0.2.0-alpha.1083
 
 ### Patch Changes

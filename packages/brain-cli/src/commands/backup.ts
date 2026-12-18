@@ -1,10 +1,13 @@
 import {
   lstat,
   mkdtemp,
+  readFile,
   readdir,
   realpath,
   rename,
   rm,
+  unlink,
+  writeFile,
 } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { invalidateRestoredAccess } from "@brains/auth-service/restore";
@@ -22,8 +25,18 @@ import {
   unpackSnapshot,
   type RecoveryKeys,
 } from "../lib/backup-archive";
-import { stageOfflineBrain, verifyInventory } from "../lib/backup-inventory";
-import { rebuildInstruction, RecoveryError } from "../lib/backup-manifest";
+import {
+  holdPublicationQueue,
+  stageOfflineBrain,
+  verifyConfig,
+  verifyInventory,
+} from "../lib/backup-inventory";
+import {
+  rebuildInstruction,
+  RecoveryError,
+  recoveryHold,
+} from "../lib/backup-manifest";
+import { holdFile } from "../lib/recovery-hold";
 import {
   defaultOfflineDatabaseDeps,
   type OfflineDatabaseDeps,
@@ -135,9 +148,63 @@ async function restore(
     // Only the verified private copy may be changed. Never expose a directory
     // in which sessions from the snapshot can still authenticate.
     await invalidateRestoredAccess(join(stage, "data/auth"));
+    await holdPublicationQueue(stage);
+    const hold = recoveryHold.parse({
+      snapshotId: id,
+      domain,
+      brainVersion: pkg.version,
+    });
+    await writeFile(join(stage, "data", holdFile), JSON.stringify(hold), {
+      flag: "wx",
+      mode: 0o600,
+    });
     await rename(stage, target);
-    return `Restored ${id} (${manifest.capturedAt}) offline. After review, sign in again, reconnect OAuth clients and create new Drive passwords. Keep workers, traffic and Git disabled until access and pending actions are reconciled. ${manifest.rebuild}.`;
+    return `Restored ${id} (${manifest.capturedAt}) offline on recovery hold. See brain recovery approve --help. After review, sign in again, reconnect OAuth clients and create new Drive passwords. Keep workers, traffic and Git disabled until access and pending actions are reconciled. ${manifest.rebuild}.`;
   });
+}
+
+export async function approveRestore(
+  cwd: string,
+  args: string[],
+  flags: CliFlags,
+): Promise<CommandResult> {
+  const domain = getStringFlag(flags, "domain");
+  if (!domain || args.length !== 1 || !getBooleanFlag(flags, "reconciled"))
+    return {
+      success: false,
+      message:
+        "Usage: brain recovery approve <snapshot-id> --domain <domain> --reconciled",
+    };
+  const data = join(cwd, "data");
+  const path = join(data, holdFile);
+  try {
+    if (!(await lstat(data)).isDirectory() || !(await lstat(path)).isFile())
+      throw new RecoveryError("Expected a local recovery hold.");
+    const held = recoveryHold.parse(JSON.parse(await readFile(path, "utf8")));
+    if (
+      held.snapshotId !== args[0] ||
+      held.domain !== domain ||
+      held.brainVersion !== pkg.version
+    )
+      throw new RecoveryError(
+        "Recovery hold does not match this snapshot, domain or CLI version.",
+      );
+    await verifyConfig(cwd, domain);
+    await unlink(path);
+    return {
+      success: true,
+      message: "Recovery hold released. Nothing was started.",
+    };
+  } catch (error) {
+    // Neither configuration nor damaged marker contents belong in diagnostics.
+    return {
+      success: false,
+      message:
+        error instanceof RecoveryError
+          ? error.message
+          : "Cannot release recovery hold. Check the restored directory and configuration.",
+    };
+  }
 }
 
 export async function runRecovery(
