@@ -1,7 +1,7 @@
 {
   "name": "@brains/directory-sync",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1086",
+  "version": "0.2.0-alpha.1088",
   "description": "Directory-based entity synchronization plugin for Brains",
   "dependencies": {
     "@brains/content-formatters": "workspace:*",
@@ -30,6 +30,7 @@
       "types": "./src/index.ts",
       "import": "./src/index.ts"
     },
+    "./restore-review": "./src/restore-review.ts",
     "./broker-paths": "./src/broker-paths.ts",
     "./owner-git-policy": "./src/lib/owner-git-policy.ts",
     "./broker-runtime": "./src/broker-runtime.ts",
