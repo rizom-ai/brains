@@ -8,7 +8,7 @@ import type { TopicsContext } from "./topics-context";
 import type { Logger } from "@brains/utils/logger";
 import { generateIdFromText } from "@brains/utils/string-utils";
 import { computeContentHash } from "@brains/utils/hash";
-import { getErrorMessage } from "@brains/utils/error";
+import { getErrorMessage, ReportedError } from "@brains/utils/error";
 import { z } from "@brains/utils/zod";
 import type { TopicsPluginConfig } from "../schemas/config";
 import {
@@ -631,10 +631,12 @@ export class TopicExtractionRun {
     } catch (error) {
       this.signal.throwIfAborted();
       this.calls++;
-      logger.warn("Topic vote call failed", {
-        sources: batch.map(sourceKey),
-        error: getErrorMessage(error),
-      });
+      if (!(error instanceof ReportedError)) {
+        logger.warn("Topic vote call failed", {
+          sources: batch.map(sourceKey),
+          error: getErrorMessage(error),
+        });
+      }
       return { answered: false, unanswered: batch, error };
     }
     this.calls++;
