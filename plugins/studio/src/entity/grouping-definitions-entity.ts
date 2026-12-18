@@ -41,6 +41,8 @@ export const groupingDefinitionsEntity: EntityDefinition<
       storage: "yaml",
       embeddable: false,
       projectionSource: false,
+      // The editors they constrain must be able to read them.
+      fixedVisibility: "shared",
       actionPolicy: {
         create: "admin",
         update: "admin",

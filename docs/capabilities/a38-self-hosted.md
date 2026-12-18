@@ -9,5 +9,5 @@ packages:
 bundles: [built-in]
 docs: [docs/deployment-guide, guides/self-hosting]
 maturity: Production
-checkedAt: 0.2.0-alpha.1076
+checkedAt: 0.2.0-alpha.1078
 ---

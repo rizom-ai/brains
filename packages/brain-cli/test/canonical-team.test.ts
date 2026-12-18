@@ -139,6 +139,9 @@ describe("canonical team bundle", () => {
     expect(pluginConfig(resolved, "topics")).toMatchObject({
       extractableStatuses: ["published", "draft"],
     });
+    expect(pluginConfig(resolved, "studio")).toMatchObject({
+      defaultNoteVisibility: "shared",
+    });
     expect(pluginConfig(resolved, "conversation-memory")).toMatchObject({
       memoryVisibility: "shared",
     });

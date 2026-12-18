@@ -1,5 +1,31 @@
 # @brains/content-service
 
+## 0.2.0-alpha.1077
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1077
+  - @brains/contracts@0.2.0-alpha.1077
+  - @brains/utils@0.2.0-alpha.1077
+  - @brains/ai-service@0.2.0-alpha.1077
+  - @brains/entity-service@0.2.0-alpha.1077
+  - @brains/job-queue@0.2.0-alpha.1077
+  - @brains/templates@0.2.0-alpha.1077
+
+## 0.2.0-alpha.1076
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1076
+  - @brains/contracts@0.2.0-alpha.1076
+  - @brains/utils@0.2.0-alpha.1076
+  - @brains/ai-service@0.2.0-alpha.1076
+  - @brains/entity-service@0.2.0-alpha.1076
+  - @brains/job-queue@0.2.0-alpha.1076
+  - @brains/templates@0.2.0-alpha.1076
+
 ## 0.2.0-alpha.1075
 
 ### Patch Changes

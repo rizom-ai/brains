@@ -326,6 +326,7 @@ describe("Studio grouping definition surface", () => {
         "grouping-definitions",
         baseEntitySchema,
         new Adapter("grouping-definitions"),
+        { fixedVisibility: "shared" },
       );
     const response = await get(routes, "schema?type=grouping-definitions");
     expect(response.status).toBe(200);

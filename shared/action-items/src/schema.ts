@@ -90,7 +90,7 @@ type ActionItemSourceRefSchema = z.ZodObject<{
   entityId: z.ZodString;
 }>;
 
-/** The Inbox item a tracked action item came from. */
+/** The source entry behind a tracked item or a manually added board card. */
 export const actionItemSourceRefSchema: ActionItemSourceRefSchema = z.object({
   sourceId: z.string().min(1),
   entityType: z.string().min(1),
@@ -248,7 +248,7 @@ export type ActionItemOrigin =
     }
   | { kind: "inbox"; sourceRef: ActionItemSourceRef; capturedAt: string }
   /** Added on the board by hand; `capturedAt` is when. */
-  | { kind: "board"; capturedAt: string };
+  | { kind: "board"; capturedAt: string; sourceRef?: ActionItemSourceRef };
 
 /** Where an action item came from; the schema guarantees one complete answer. */
 export function actionItemOrigin(
@@ -264,7 +264,11 @@ export function actionItemOrigin(
   >,
 ): ActionItemOrigin {
   if (metadata.origin === "board") {
-    return { kind: "board", capturedAt: metadata.capturedAt };
+    return {
+      kind: "board",
+      capturedAt: metadata.capturedAt,
+      ...(metadata.sourceRef ? { sourceRef: metadata.sourceRef } : {}),
+    };
   }
   if (metadata.origin === "inbox" && metadata.sourceRef) {
     return {
