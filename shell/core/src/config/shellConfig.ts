@@ -84,6 +84,7 @@ export const shellConfigSchema: z.ZodObject<{
     model: z.ZodString;
     embeddingModel: z.ZodDefault<z.ZodString>;
     modelRuntimeUrl: z.ZodOptional<z.ZodString>;
+    prepareAnchorChat: z.ZodOptional<z.ZodBoolean>;
     answerModel: z.ZodOptional<z.ZodString>;
     visionModel: z.ZodOptional<z.ZodString>;
     imageModel: z.ZodOptional<z.ZodString>;
@@ -155,6 +156,7 @@ export const shellConfigSchema: z.ZodObject<{
         .default(DEFAULT_EMBEDDING_MODEL),
       /** The model runtime serving `local:` models (brain.yaml `modelRuntime.url`). */
       modelRuntimeUrl: z.string().url().optional(),
+      prepareAnchorChat: z.boolean().optional(),
       /** A `local:` model that answers tool results in place of `model`. */
       answerModel: z.string().optional(),
       /** A `local:` model that describes images for a model reading only text. */

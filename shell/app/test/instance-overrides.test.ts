@@ -168,6 +168,13 @@ describe("parseInstanceOverrides", () => {
       'brain: "brain"\nmodelRuntime:\n  url: http://models:11434',
     );
     expect(result.modelRuntime?.url).toBe("http://models:11434");
+    expect(result.modelRuntime?.prepareAnchorChat).toBeUndefined();
+    const yaml =
+      'brain: "brain"\nmodelRuntime:\n  url: http://127.0.0.1:8080\n  prepareAnchorChat: ';
+    expect(
+      parseInstanceOverrides(yaml + "true").modelRuntime?.prepareAnchorChat,
+    ).toBe(true);
+    expect(() => parseInstanceOverrides(yaml + '"false"')).toThrow();
   });
 
   test("should parse port as number", () => {

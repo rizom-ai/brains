@@ -22,6 +22,7 @@ describe("buildAgentFromCard", () => {
       description: "A trusted contact.",
     },
     extensions: [],
+    offersExtendedCard: false,
   };
 
   it("can mark explicitly saved agents as approved", () => {

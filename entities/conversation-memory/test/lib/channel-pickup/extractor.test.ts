@@ -176,6 +176,24 @@ describe("ChannelActionItemExtractor", () => {
     });
   });
 
+  it("does not assign a card to a signed-in speaker outside the collaborator roster", async () => {
+    const { extractor } = extractorReturning([
+      {
+        title: "Book the venue",
+        text: "Jo books it.",
+        message: 12,
+        owner: "p1",
+      },
+    ]);
+    const { items } = await extractor.extract({
+      context,
+      fresh,
+      cards: [],
+      members: [],
+    });
+    expect(items[0]?.owner).toEqual({ name: "Jo" });
+  });
+
   it("names a speaker without an account as owner, without assigning the card", async () => {
     const { extractor } = extractorReturning([
       {

@@ -58,6 +58,7 @@ type EntitiesTable = SQLiteTableWithColumns<{
     entityType: EntityTextColumn<"entityType", true>;
     content: EntityTextColumn<"content", true>;
     contentHash: EntityTextColumn<"contentHash", true>;
+    sharingKey: EntityTextColumn<"sharing_key", false>;
     visibility: EntityTextColumn<
       "visibility",
       true,
@@ -95,6 +96,9 @@ export const entities: EntitiesTable = sqliteTable(
     // Content hash for change detection (SHA256 hex)
     // Used by plugins to detect if content has changed without comparing full text
     contentHash: text("contentHash").notNull(),
+
+    // Private grant binding. NULL until sharing is prepared; not part of EntityData.
+    sharingKey: text("sharing_key"),
 
     // Visibility boundary for read/search/derivation policies
     visibility: text("visibility", {
