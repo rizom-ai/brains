@@ -86,13 +86,17 @@ beforeEach(async () => {
     JSON.stringify({ dependencies: { "@rizom/brain": pkg.version } }),
   );
   await writeFile(join(source, "bun.lock"), "lockfile");
+  // Migration clients can retain file descriptors after setup. Give every
+  // drill the same stopped databases that a separate CLI process requires.
+  const fixture = join(root, "fixture");
+  const storageDir = join(fixture, "data/auth");
+  await mkdir(storageDir, { recursive: true });
   await new MigrationManager(createSilentLogger()).runAllMigrations({
-    database: `file:${database(source, "brain")}`,
-    jobQueueDatabase: `file:${database(source, "brain-jobs")}`,
-    conversationDatabase: `file:${database(source, "conversations")}`,
-    runtimeStateDatabase: `file:${database(source, "runtime-state")}`,
+    database: `file:${database(fixture, "brain")}`,
+    jobQueueDatabase: `file:${database(fixture, "brain-jobs")}`,
+    conversationDatabase: `file:${database(fixture, "conversations")}`,
+    runtimeStateDatabase: `file:${database(fixture, "runtime-state")}`,
   });
-  const storageDir = join(source, "data/auth");
   const auth = new AuthService({ storageDir, issuer: `https://${domain}` });
   const user = await auth.createUser({
     displayName: "Operator",
@@ -109,6 +113,21 @@ beforeEach(async () => {
     credentialBackedUp: false,
   });
   await db.stop();
+  for (const name of [
+    "brain",
+    "brain-jobs",
+    "runtime-state",
+    "conversations",
+    "auth/auth",
+  ]) {
+    const reader = new Database(database(fixture, name), { readonly: true });
+    try {
+      reader.run("VACUUM INTO ?", [database(source, name)]);
+    } finally {
+      reader.close();
+    }
+  }
+  await rm(fixture, { recursive: true });
 });
 afterEach(async () => rm(root, { recursive: true, force: true }));
 
@@ -410,27 +429,7 @@ test("the operator CLI captures and restores without booting the application", a
       ],
       { cwd, env: { PATH: process.env["PATH"], INIT_CWD: cwd, ...env } },
     );
-  // The fixture's libSQL migration clients can still hold file descriptors in
-  // the test runner. Give the separate CLI process genuinely closed databases.
-  const stopped = join(root, "stopped");
-  await mkdir(join(stopped, "data/auth"), { recursive: true });
-  await mkdir(join(stopped, "brain-data"));
-  for (const file of ["brain.yaml", "package.json", "bun.lock"]) {
-    await writeFile(join(stopped, file), await readFile(join(source, file)));
-  }
-  for (const name of [
-    "brain",
-    "brain-jobs",
-    "runtime-state",
-    "conversations",
-    "auth/auth",
-  ]) {
-    const db = new Database(database(source, name), { readonly: true });
-    db.run("VACUUM INTO ?", [database(stopped, name)]);
-    db.close();
-  }
-  const output = await cli(stopped, "backup", "--stopped");
-  await rm(stopped, { recursive: true });
+  const output = await cli(source, "backup", "--stopped");
   const [id] = await readdir(store);
   if (!id) throw new Error("No CLI snapshot");
   expect(output).toContain(id);
