@@ -132,7 +132,9 @@ Use `discord:*` and `slack:*` permission rules for their respective adapters. Op
 - `allowDMs: false` unless direct operator DMs are intentionally supported.
 - `trusted` or `admin` only for users/channels that may upload source files or resolve prior upload context.
 
-Upload handling is permission-gated before download: public users can still chat, but their Discord or Slack attachments are not fetched or passed to the agent. Confirmation safety is enforced by the agent permission layer and explicit approval-id selection when multiple approvals are pending.
+Public agent turns require [available public spending credit](../../docs/interface-setup.md#switching-guest-chat-on), including DMs, suggested prompts, paid follow-ups and background link capture. The shared ledger reserves $0.05 and counts the full reservation when the agent reports no measured cost. Owners and granted roles bypass this check.
+
+Upload handling is permission-gated before download: public users' Discord or Slack attachments are not fetched or passed to the agent. Confirmation safety is enforced by the agent permission layer and explicit approval-id selection when multiple approvals are pending.
 
 ## Stored uploads
 

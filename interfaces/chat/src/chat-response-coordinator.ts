@@ -17,6 +17,7 @@ import {
 } from "@brains/sdk/internal/interface-runtime";
 import type { FileUpload, SentMessage } from "chat";
 import { ApprovalCardTracker } from "./approval-card-tracker";
+import { postBudgetRefusal, withPublicChatBudget } from "./public-chat-budget";
 import { ArtifactDeliveryResolver } from "./artifact-delivery";
 import { ChatCardBuilder } from "./chat-cards";
 import { chunkForChannel, toPlatformText } from "./chat-platform";
@@ -192,19 +193,35 @@ export class ChatResponseCoordinator {
       this.activeSlackConfirmationConversations.add(input.conversationId);
     }
     try {
-      const response = await this.deps.host.agent.confirmPendingAction(
-        input.conversationId,
-        input.confirmed,
-        input.approvalId,
-        {
-          userPermissionLevel: input.userPermissionLevel,
-          isAnchor: input.isAnchor,
-          interfaceType: platform,
-          channelId: input.thread.id,
-          channelName: input.thread.isDM ? "DM" : input.thread.channelId,
-          ...input.metadata,
-        },
-      );
+      const resolve = (): Promise<AgentResponse> =>
+        this.deps.host.agent.confirmPendingAction(
+          input.conversationId,
+          input.confirmed,
+          input.approvalId,
+          {
+            userPermissionLevel: input.userPermissionLevel,
+            isAnchor: input.isAnchor,
+            interfaceType: platform,
+            channelId: input.thread.id,
+            channelName: input.thread.isDM ? "DM" : input.thread.channelId,
+            ...input.metadata,
+          },
+        );
+      // A confirmed action may generate a follow-up. Declining never does.
+      const response = input.confirmed
+        ? await withPublicChatBudget(
+            this.deps.host,
+            {
+              permissionLevel: input.userPermissionLevel,
+              isAnchor: input.isAnchor,
+            },
+            resolve,
+          )
+        : await resolve();
+      if (!response) {
+        await postBudgetRefusal(input.thread);
+        return;
+      }
       this.pendingApprovals.removeApproval(
         input.conversationId,
         input.approvalId,

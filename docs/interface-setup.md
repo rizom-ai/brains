@@ -415,7 +415,11 @@ Recommended production settings:
 - disable `allowDMs` unless direct messages are intentional;
 - grant `trusted` or `admin` only to users who may supply reusable uploads or perform writes.
 
-Public users can chat, but their platform attachments are not downloaded or passed to the agent. Discord and Slack keep subscriptions and uploads in separate runtime namespaces.
+Public senders on Discord, Slack and Matrix share the [public Ask budget](#switching-guest-chat-on). The `web` bundle includes `public-spend`; the `chat` bundle alone does not. Set the budget in **Studio → Brain → Spending**. Review guest access first: setting a budget can also open the site's Ask box.
+
+Each public agent turn reserves $0.05, including suggested prompts, confirmed actions that can generate a reply, and each automatically captured link. The brain counts the measured cost when available and the full $0.05 otherwise. Without available credit, it replies “This brain cannot answer right now.” and skips background link capture silently. Cancelling an action needs no credit. Owners and senders with a trusted or admin role do not use this budget.
+
+Public users' platform attachments are not downloaded or passed to the agent. Discord and Slack keep subscriptions and uploads in separate runtime namespaces.
 
 ## Email
 
