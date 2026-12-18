@@ -1,5 +1,13 @@
 # @brains/atproto-client
 
+## 0.2.0-alpha.1082
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1082
+  - @brains/utils@0.2.0-alpha.1082
+
 ## 0.2.0-alpha.1081
 
 ### Patch Changes
