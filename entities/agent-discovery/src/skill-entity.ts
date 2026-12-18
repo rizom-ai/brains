@@ -31,12 +31,7 @@ function skillDefinition(options: {
     purpose: "A capability advertised by a remote agent.",
     metadata: skillMetadataSchema,
     markdown: skillMarkdown,
-    config: {
-      projectionSource: false,
-      projectionSourceRole: "excluded",
-      // The brain's public identity: its agent card and dashboard list them.
-      fixedVisibility: "public",
-    },
+    config: { projectionSource: false, projectionSourceRole: "excluded" },
     ...(options.derived && {
       projectionRules: [createSkillProjectionRule()],
     }),
