@@ -179,9 +179,12 @@ describe("the agents capability's registered surface", () => {
       classification: "system",
       projectionSource: false,
       projectionSourceRole: "excluded",
-      // Skills are the brain's public identity: its agent card lists them.
-      fixedVisibility: "public",
     });
+    // A skill takes the visibility of what it was built from: one built from
+    // shared content is shared, so skills have no pinned visibility.
+    expect(registry.getEntityTypeConfig("skill").fixedVisibility).toBe(
+      undefined,
+    );
     // Neither type adds a rule to the brain's action policy.
     expect(
       plugins.flatMap((plugin) =>

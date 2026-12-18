@@ -197,6 +197,18 @@ describe("WebAuthnEndpoints", () => {
         recordAuditEvent: async (): Promise<void> => {},
       });
 
+      const options = await endpoints.handleRegistrationOptions(
+        new Request(
+          "https://brain.example.com/webauthn/register/options?setup_token=setup-token",
+          { method: "POST" },
+        ),
+      );
+      expect(options.status).toBe(400);
+      expect(await options.json()).toEqual({
+        error: "access_denied",
+        error_description: description,
+      });
+
       const response = await endpoints.handleRegistrationVerify(
         new Request(
           "https://brain.example.com/webauthn/register/verify?setup_token=setup-token",

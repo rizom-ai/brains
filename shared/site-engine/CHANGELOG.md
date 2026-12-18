@@ -1,5 +1,17 @@
 # @brains/site-engine
 
+## 0.2.0-alpha.1080
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.1080
+  - @brains/contracts@0.2.0-alpha.1080
+  - @brains/image@0.2.0-alpha.1080
+  - @brains/site-composition@0.2.0-alpha.1080
+  - @brains/utils@0.2.0-alpha.1080
+  - @brains/entity-service@0.2.0-alpha.1080
+
 ## 0.2.0-alpha.1079
 
 ### Patch Changes

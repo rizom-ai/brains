@@ -333,6 +333,19 @@ describe("resolve", () => {
       resolve(def, {}, { modelRuntime: { url: "http://models:11434" } }).ai
         ?.modelRuntimeUrl,
     ).toBe("http://models:11434");
+    expect(resolve(def, {}, {}).ai?.prepareAnchorChat).toBeUndefined();
+    expect(
+      resolve(
+        def,
+        {},
+        {
+          modelRuntime: {
+            url: "http://127.0.0.1:8080",
+            prepareAnchorChat: true,
+          },
+        },
+      ).ai?.prepareAnchorChat,
+    ).toBe(true);
   });
 
   test("should resolve and override reasoning effort", () => {
