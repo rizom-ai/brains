@@ -1,6 +1,6 @@
-import type { PostOrigins } from "./post-draft";
 import { isGroupingContributor } from "@brains/sdk/internal/entity-runtime";
 import type {
+  IRuntimeStateStore,
   ServiceAI,
   ServiceClassMessaging,
   ServiceEntityReads,
@@ -57,6 +57,15 @@ export interface StudioEntities extends Pick<
   isGroupingContributor: ServiceEntityShapes["isGroupingContributor"];
   getUploadSaveHandler: ServiceRuntime["uploadSaveHandler"];
 }
+
+/** Studio-only provenance, never part of the published article. */
+export interface PostOrigin {
+  postCreated: string;
+  noteCreated: string;
+  noteId: string;
+  noteHash: string;
+}
+type PostOrigins = Pick<IRuntimeStateStore<PostOrigin>, "get" | "set">;
 
 /**
  * What Studio's editor, workspaces and jump destinations read, write and

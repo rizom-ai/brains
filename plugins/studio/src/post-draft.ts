@@ -1,4 +1,3 @@
-import type { IRuntimeStateStore } from "@brains/sdk/internal/service-runtime";
 import {
   canWriteVisibility,
   type BaseEntity,
@@ -13,28 +12,18 @@ import type {
   StudioRequestAccess,
   StudioTypeCapabilities,
 } from "./editor-contracts";
-import type { StudioContext } from "./studio-context";
+import type { PostOrigin, StudioContext } from "./studio-context";
 import { jsonResponse } from "./editor-response";
 import { noteDraftVisibilities, type SourceNote } from "./note-draft-contract";
 
 // A Studio-only link, never an article field. Bind both ends to the original
 // creation so deleting and reusing a path cannot adopt another entry's link.
-interface PostOrigin {
-  postCreated: string;
-  noteCreated: string;
-  noteId: string;
-  noteHash: string;
-}
 export const postOriginSchema: z.ZodType<PostOrigin, PostOrigin> = z.object({
   postCreated: z.string(),
   noteCreated: z.string(),
   noteId: z.string(),
   noteHash: z.string(),
 });
-export type PostOrigins = Pick<
-  IRuntimeStateStore<z.output<typeof postOriginSchema>>,
-  "get" | "set"
->;
 
 export function postDraftAudiences(
   context: StudioContext,
