@@ -12,5 +12,5 @@ bundles: [web]
 docs: [docs/studio]
 maturity: Shipped
 note: A Public invitation sets up an account, not access to an item. For manual delivery, copy the single-use setup link before closing and send it privately. The recipient can register only after you confirm delivery.
-checkedAt: 0.2.0-alpha.1079
+checkedAt: 0.2.0-alpha.1081
 ---

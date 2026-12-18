@@ -7,6 +7,7 @@ import {
   rm,
 } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
+import { invalidateRestoredAccess } from "@brains/auth-service/restore";
 import {
   getBooleanFlag,
   getStringFlag,
@@ -131,8 +132,11 @@ async function restore(
       )
     )
       throw new RecoveryError("Snapshot schema mismatch.");
+    // Only the verified private copy may be changed. Never expose a directory
+    // in which sessions from the snapshot can still authenticate.
+    await invalidateRestoredAccess(join(stage, "data/auth"));
     await rename(stage, target);
-    return `Restored ${id} (${manifest.capturedAt}) offline. Keep workers, traffic and Git disabled until access and pending actions are reconciled. ${manifest.rebuild}.`;
+    return `Restored ${id} (${manifest.capturedAt}) offline. After review, sign in again, reconnect OAuth clients and create new Drive passwords. Keep workers, traffic and Git disabled until access and pending actions are reconciled. ${manifest.rebuild}.`;
   });
 }
 

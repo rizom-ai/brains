@@ -13,29 +13,54 @@ import type { SkillFrontmatter } from "../src/schemas/skill";
 
 const now = "2026-04-30T00:00:00.000Z";
 
+type Visibility = BaseEntity["visibility"];
+
 function entity(input: {
   id: string;
   entityType: string;
   content: string;
   metadata: Record<string, unknown>;
+  visibility?: Visibility;
 }): BaseEntity {
   return {
     ...input,
     contentHash: `hash:${input.id}`,
-    visibility: "public",
+    visibility: input.visibility ?? "public",
     created: now,
     updated: now,
   };
 }
 
-function skill(id: string, metadata: SkillFrontmatter): BaseEntity {
+function skill(
+  id: string,
+  metadata: SkillFrontmatter,
+  visibility: Visibility = "public",
+): BaseEntity {
   return entity({
     id,
     entityType: "skill",
     content: createSkillContent(metadata),
     metadata,
+    visibility,
   });
 }
+
+function topic(name: string, visibility: Visibility = "public"): BaseEntity {
+  return entity({
+    id: name.toLowerCase().replace(/\s+/g, "-"),
+    entityType: "topic",
+    content: `---\nname: ${name}\n---`,
+    metadata: { name },
+    visibility,
+  });
+}
+
+// What each read scope sees, as the entity service enforces it.
+const visibleIn: Record<Visibility, readonly Visibility[]> = {
+  public: ["public"],
+  shared: ["public", "shared"],
+  restricted: ["public", "shared", "restricted"],
+};
 
 function inputContext(
   entities: BaseEntity[],
@@ -43,8 +68,15 @@ function inputContext(
 ): ProjectionInputContext {
   const service = createMockEntityService({
     entityTypes: ["topic", "agent", "skill"],
-    listEntitiesImpl: async ({ entityType }) =>
-      entities.filter((candidate) => candidate.entityType === entityType),
+    listEntitiesImpl: async ({ entityType, options }) => {
+      const scope = options?.filter?.visibilityScope;
+      return entities.filter(
+        (candidate) =>
+          candidate.entityType === entityType &&
+          (typeof scope !== "string" ||
+            visibleIn[scope].includes(candidate.visibility)),
+      );
+    },
   });
   service.isProjectionOwnedEntity = async ({
     entityType,
@@ -213,6 +245,126 @@ describe("skill projection rule", () => {
       signal,
     );
     const { context, generate } = executionContext([]);
+
+    expect(await rule.derive(selected, context, signal)).toEqual([]);
+    expect(generate).not.toHaveBeenCalled();
+  });
+
+  it("leaves shared topics out of the public skills", async () => {
+    const rule = createSkillProjectionRule();
+    const selected = await rule.selectInput(
+      { waveId: "wave-1", inputs: [] },
+      inputContext([topic("Architecture"), topic("Partner Finance", "shared")]),
+      new AbortController().signal,
+    );
+
+    expect(selected["prompt"]).toContain("- Architecture");
+    expect(selected["prompt"]).not.toContain("Partner Finance");
+  });
+});
+
+describe("shared skill projection rule", () => {
+  const publicSkill = {
+    name: "Systems Design",
+    description: "Design resilient systems",
+    tags: ["systems", "design"],
+    examples: ["Design this system"],
+  };
+  const sharedSkill = {
+    name: "Mission-Aligned Finance",
+    description: "Build finance models that fit a mission",
+    tags: ["finance", "mission"],
+    examples: ["Model our funding mix"],
+  };
+
+  it("has its own rule id beside the public one", () => {
+    expect(createSkillProjectionRule().id).toBe("skill-derivation");
+    expect(createSkillProjectionRule("shared").id).toBe(
+      "skill-derivation-shared",
+    );
+  });
+
+  it("adds shared skills for what the public skills do not cover, and never repeats one", async () => {
+    const rule = createSkillProjectionRule("shared");
+    const signal = new AbortController().signal;
+    const selected = await rule.selectInput(
+      { waveId: "wave-1", inputs: [] },
+      inputContext(
+        [
+          topic("Architecture"),
+          topic("Partner Finance", "shared"),
+          skill("systems-design", publicSkill),
+        ],
+        new Set(["systems-design"]),
+      ),
+      signal,
+    );
+    // The model sees every domain it may describe, and the public skills as
+    // already covered.
+    expect(selected["prompt"]).toContain("- Architecture");
+    expect(selected["prompt"]).toContain("- Partner Finance");
+    expect(selected["prompt"]).toContain("already advertised publicly");
+    expect(selected["prompt"]).toContain("- Systems Design");
+    const { context } = executionContext([publicSkill, sharedSkill]);
+
+    expect(await rule.derive(selected, context, signal)).toEqual([
+      {
+        operation: "upsert",
+        entity: {
+          id: "mission-aligned-finance-shared",
+          entityType: "skill",
+          content: createSkillContent(sharedSkill),
+          metadata: sharedSkill,
+          visibility: "shared",
+        },
+      },
+    ]);
+  });
+
+  it("deletes only its own stale shared skills, never public ones", async () => {
+    const stale = {
+      name: "Old Partner Work",
+      description: "No longer supported",
+      tags: ["old"],
+      examples: ["Old example"],
+    };
+    const rule = createSkillProjectionRule("shared");
+    const signal = new AbortController().signal;
+    const selected = await rule.selectInput(
+      { waveId: "wave-1", inputs: [] },
+      inputContext(
+        [
+          topic("Partner Finance", "shared"),
+          skill("systems-design", publicSkill),
+          skill("old-partner-work-shared", stale, "shared"),
+        ],
+        new Set(["systems-design", "old-partner-work-shared"]),
+      ),
+      signal,
+    );
+    const { context } = executionContext([sharedSkill]);
+
+    const intents = await rule.derive(selected, context, signal);
+
+    expect(intents).toContainEqual({
+      operation: "delete",
+      entityType: "skill",
+      id: "old-partner-work-shared",
+    });
+    expect(intents).not.toContainEqual(
+      expect.objectContaining({ id: "systems-design" }),
+    );
+  });
+
+  it("does not call the model when no topic is shared", async () => {
+    const rule = createSkillProjectionRule("shared");
+    const signal = new AbortController().signal;
+    const selected = await rule.selectInput(
+      { waveId: "wave-1", inputs: [] },
+      inputContext([topic("Architecture")]),
+      signal,
+    );
+    const { context, generate } = executionContext([sharedSkill]);
 
     expect(await rule.derive(selected, context, signal)).toEqual([]);
     expect(generate).not.toHaveBeenCalled();
