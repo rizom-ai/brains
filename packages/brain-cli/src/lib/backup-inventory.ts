@@ -45,7 +45,10 @@ const instance = z.object({
     .optional(),
 });
 
-async function verifyConfig(root: string, domain: string): Promise<void> {
+export async function verifyConfig(
+  root: string,
+  domain: string,
+): Promise<void> {
   const config = instance.safeParse(parseBrainYaml(root));
   if (
     !config.success ||
