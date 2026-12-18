@@ -7,6 +7,7 @@ import { migrateEntities } from "@brains/entity-service/migrate";
 import { type ToolContext, type ToolResponse } from "@brains/plugins";
 import {
   confirmationArgs,
+  createMemoryRuntimeStateNamespace,
   createMockEntityPluginContext,
   createMockShell,
   expectConfirmation,
@@ -144,7 +145,17 @@ async function connect(
   userPermissionLevel: "admin" | "trusted",
 ): Promise<ToolResponse> {
   const tool = createAgentConnectTool(
-    { entityService: service, permissions: allowAll },
+    {
+      entityService: service,
+      permissions: allowAll,
+      logger: createSilentLogger("agent-connect-visibility"),
+      // No A2A answers here: the peer is not asked what it shares.
+      messaging: {
+        request: async () => ({ status: "unavailable" }),
+        broadcast: async () => {},
+      },
+      runtimeState: createMemoryRuntimeStateNamespace(),
+    },
     noApprovals,
     fetchFn,
   );
