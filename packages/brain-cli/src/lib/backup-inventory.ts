@@ -1,6 +1,13 @@
 import { Database } from "bun:sqlite";
+import {
+  reviewRestoredExports,
+  type ExportReview,
+} from "@brains/directory-sync/restore-review";
 import { copyFile, lstat, mkdir, readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { holdRestoredPublications } from "@brains/content-pipeline/restore";
+import { RuntimeStateService } from "@brains/runtime-state";
 import { captureDatabases } from "@brains/deploy-support/database-snapshot";
 import { createSealing } from "@brains/plugins/internal/sealing";
 import { runProcess } from "@brains/utils/run-process";
@@ -45,7 +52,10 @@ const instance = z.object({
     .optional(),
 });
 
-async function verifyConfig(root: string, domain: string): Promise<void> {
+export async function verifyConfig(
+  root: string,
+  domain: string,
+): Promise<void> {
   const config = instance.safeParse(parseBrainYaml(root));
   if (
     !config.success ||
@@ -92,6 +102,10 @@ async function verifyGit(
     );
   }
   if (!directories.includes(git)) return;
+  await offlineGit(root, ["fsck", "--full", "--no-dangling"]);
+}
+
+async function offlineGit(root: string, args: string[]): Promise<string> {
   const result = await runProcess(
     [
       "git",
@@ -100,9 +114,9 @@ async function verifyGit(
       "core.fsmonitor=false",
       "-c",
       "core.hooksPath=/dev/null",
-      "fsck",
-      "--full",
-      "--no-dangling",
+      "--no-optional-locks",
+      "--no-replace-objects",
+      ...args,
     ],
     {
       cwd: join(root, "brain-data"),
@@ -117,6 +131,7 @@ async function verifyGit(
   );
   if (result.exitCode !== 0)
     throw new RecoveryError("Local Git history failed verification.");
+  return result.stdout;
 }
 
 function checkOwnerKeys(db: Database, secret: string | undefined): void {
@@ -171,6 +186,26 @@ export async function verifyInventory(
   return migrations;
 }
 
+/** Read queue membership without booting the application or rewriting entities. */
+export async function holdPublicationQueue(root: string): Promise<void> {
+  const state = RuntimeStateService.createFresh({
+    url: pathToFileURL(join(root, "data/runtime-state.db")).href,
+  });
+  try {
+    const db = new Database(join(root, "data/brain.db"), { readonly: true });
+    try {
+      const queued = db.query<{ entityType: string; entityId: string }, []>(
+        `SELECT entityType, id AS entityId FROM entities WHERE json_extract(metadata,'$.status')='queued'`,
+      );
+      await holdRestoredPublications(state, queued.iterate());
+    } finally {
+      db.close();
+    }
+  } finally {
+    state.close();
+  }
+}
+
 interface Inventory {
   files: string[];
   directories: string[];
@@ -211,6 +246,74 @@ async function inventory(
       await visit(path);
   }
   return result;
+}
+
+/** Review only the isolated copy, never a configured remote or a live app. */
+export async function reviewExportQueue(
+  root: string,
+  snapshotId: string,
+): Promise<ExportReview> {
+  const { files, directories } = await inventory(root);
+  await verifyGit(root, files, directories);
+  if (
+    [...files, ...directories].some((path) =>
+      /^brain-data\/\.git\/(MERGE_HEAD|CHERRY_PICK_HEAD|REVERT_HEAD|rebase-apply|rebase-merge|sequencer)$/.test(
+        path,
+      ),
+    )
+  )
+    throw new RecoveryError(
+      "Finish reviewing the interrupted local Git operation before approval.",
+    );
+  const data = join(root, "data");
+  for (const file of ["brain.db", "runtime-state.db"]) {
+    if (!(await lstat(join(data, file))).isFile())
+      throw new RecoveryError("Expected local recovery databases.");
+  }
+  const db = new Database(join(data, "brain.db"), { readonly: true });
+  try {
+    const hashes = new Map<string, string>();
+    if (db.query("SELECT 1 FROM entity_export_intents LIMIT 1").get()) {
+      for (const path of files) {
+        if (
+          !path.startsWith("brain-data/") ||
+          path.startsWith("brain-data/.git/objects/")
+        )
+          continue;
+        const hash = new Bun.CryptoHasher("sha256");
+        for await (const chunk of Bun.file(join(root, path)).stream())
+          hash.update(chunk);
+        hashes.set(path.slice("brain-data/".length), hash.digest("hex"));
+      }
+    }
+    const state = RuntimeStateService.createFresh({
+      url: pathToFileURL(join(data, "runtime-state.db")).href,
+    });
+    try {
+      const rows =
+        db.query(`SELECT i.entity_type AS entityType, i.entity_id AS entityId, i.operation, i.revision,
+        e.contentHash, e.content, e.metadata FROM entity_export_intents i
+        LEFT JOIN entities e ON e.entityType=i.entity_type AND e.id=i.entity_id
+        ORDER BY i.entity_type, i.entity_id`);
+      return await reviewRestoredExports({
+        snapshotId,
+        configHash: Bun.SHA256.hash(
+          await Bun.file(join(root, "brain.yaml")).bytes(),
+          "hex",
+        ),
+        state,
+        files: hashes,
+        pending: rows.iterate(),
+        git: directories.includes("brain-data/.git")
+          ? (args): Promise<string> => offlineGit(root, args)
+          : undefined,
+      });
+    } finally {
+      state.close();
+    }
+  } finally {
+    db.close();
+  }
 }
 
 async function checkStorage(

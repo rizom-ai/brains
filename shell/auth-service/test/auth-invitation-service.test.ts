@@ -9,8 +9,15 @@ import type {
   ChannelDescriptor,
 } from "@brains/plugins";
 import { getErrorMessage } from "@brains/utils/error";
+import { eq } from "drizzle-orm";
+import {
+  authInvitationDeliveryAttempts,
+  authInvitations,
+} from "../src/invitation-schema";
+import { invalidateRestoredAccess } from "../src/restore";
 import { AuthAuditStore } from "../src/audit-store";
 import { AuthService } from "../src/auth-service";
+import { AuthIdentityStore } from "../src/identity-store";
 import {
   AuthInvitationService,
   type OnboardingContext,
@@ -18,6 +25,11 @@ import {
 import type { OnboardingDetails } from "../src/onboarding-emails";
 import { setupTokenDeliveries, setupTokens } from "../src/runtime-schema";
 import { AuthRuntimeDatabase } from "../src/runtime-db";
+import {
+  setupDeliveryRecipientHash,
+  setupTokenId,
+} from "../src/setup-state-store";
+import { TargetedSetupService } from "../src/targeted-setup-service";
 import { AuthUserStore } from "../src/user-store";
 
 const tempDirs: string[] = [];
@@ -119,6 +131,89 @@ describe("AuthInvitationService", () => {
     ]);
     await database.stop();
   });
+
+  for (const role of ["public", "trusted"] as const) {
+    const peerId = role === "trusted" ? "did:web:reader.example" : undefined;
+    it(`claims a Matrix ${peerId ? "peer" : "reader"} invitation only while registered`, async () => {
+      const { admin, database, users } = await createFixture();
+      try {
+        const channel = {
+          type: "matrix",
+          displayName: "Matrix",
+          subjectLabel: "Matrix user ID",
+        };
+        let installed = true;
+        const registered = (type: string): boolean =>
+          installed && type === channel.type;
+        const invitations = new AuthInvitationService({
+          db: database.db,
+          issuer: "https://brain.example.com",
+          setupTokenTtlSeconds: 86_400,
+          audit: new AuthAuditStore(database.db),
+          getChannelDescriptor: (type): ChannelDescriptor | undefined =>
+            registered(type) ? channel : undefined,
+          getDeliveryProvider: (channelType): ChannelDeliveryProvider => ({
+            channelType,
+            isAvailable: async (): Promise<boolean> => true,
+            send: async (): Promise<ChannelDeliveryResult> => ({
+              status: "sent",
+            }),
+          }),
+        });
+        const { user, registration, peer } = await invitations.create({
+          actorUserId: admin.id,
+          idempotencyKey: "invite-matrix-reader",
+          displayName: "Reader",
+          role,
+          ...(peerId ? { peerId } : {}),
+          delivery: { type: channel.type, subject: "@reader:Example.com" },
+        });
+        expect(peer?.peerId).toBe(peerId);
+        const token =
+          registration &&
+          new URL(registration.setupUrl).searchParams.get("token");
+        if (!token) throw new Error("Expected a targeted setup link");
+        const identities = new AuthIdentityStore(database.db, {
+          isChannelTypeRegistered: registered,
+          hasDeliveryProvider: (): boolean => true,
+        });
+        const setup = new TargetedSetupService(database.db, identities);
+        const input = { userId: user.id, setupTokenId: setupTokenId(token) };
+        const [receipt] = await database.db.select().from(setupTokenDeliveries);
+        if (!receipt) throw new Error("Expected confirmed Matrix delivery");
+        await database.db.update(setupTokenDeliveries).set({
+          recipientHash: setupDeliveryRecipientHash(
+            "@reader:example.com",
+            "matrix",
+          ),
+        });
+        expect(await rejectionMessage(setup.validate(input))).toBe(
+          "Setup delivery was not confirmed",
+        );
+        await database.db
+          .update(setupTokenDeliveries)
+          .set({ recipientHash: receipt.recipientHash });
+        await setup.validate(input);
+        installed = false;
+        for (const action of ["validate", "complete"] as const) {
+          expect(await rejectionMessage(setup[action](input))).toBe(
+            "Setup delivery identity is unavailable",
+          );
+        }
+        expect((await users.getUser(user.id))?.status).toBe("invited");
+        expect(
+          (await identities.listIdentities(user.id))[0]?.verifiedAt,
+        ).toBeNull();
+        installed = true;
+        expect(await setup.complete(input)).toMatchObject({
+          user: { status: "active", role },
+          boundIdentity: { type: "matrix", verifiedAt: expect.any(Number) },
+        });
+      } finally {
+        await database.stop();
+      }
+    });
+  }
 
   it("rejects unavailable email delivery before creating durable state", async () => {
     const { admin, database, users } = await createFixture();
@@ -433,6 +528,94 @@ describe("AuthInvitationService", () => {
     await database.stop();
   });
 
+  it("holds only unfinished invitation emails after restore until an Admin resends one", async () => {
+    const { admin, database, storageDir } = await createFixture();
+    let sends = 0;
+    const invitations = (db: AuthRuntimeDatabase): AuthInvitationService =>
+      new AuthInvitationService({
+        db: db.db,
+        issuer: "https://brain.example.com",
+        setupTokenTtlSeconds: 86_400,
+        deliveryRecoveryStaleMs: 1,
+        audit: new AuthAuditStore(db.db),
+        getDeliveryProvider: getEmailDeliveryProvider(async () => ({
+          status: "sent",
+          providerDeliveryId: `receipt-${++sends}`,
+        })),
+      });
+    const original = invitations(database);
+    const create = async (name: string): Promise<string> =>
+      (
+        await original.create({
+          idempotencyKey: `invite-${name}`,
+          displayName: name,
+          role: "trusted",
+          delivery: { type: "email", subject: `${name}@example.org` },
+          actorUserId: admin.id,
+        })
+      ).invitation.id;
+    const waiting = await create("waiting");
+    const sending = await create("sending");
+    const sent = await create("sent");
+    // The provider delivered all three. The snapshot predates two receipts.
+    for (const id of [waiting, sending]) {
+      await database.db
+        .update(authInvitations)
+        .set({ state: id === waiting ? "pending" : "sending", sentAt: null })
+        .where(eq(authInvitations.id, id));
+      await database.db
+        .update(authInvitationDeliveryAttempts)
+        .set({
+          state: id === waiting ? "queued" : "sending",
+          startedAt: id === waiting ? null : 1,
+          completedAt: null,
+          providerDeliveryId: null,
+        })
+        .where(eq(authInvitationDeliveryAttempts.invitationId, id));
+    }
+    await database.stop();
+    await invalidateRestoredAccess(storageDir);
+    const copy = new AuthRuntimeDatabase({ storageDir });
+    await copy.start();
+    try {
+      const restored = invitations(copy);
+      expect(
+        await restored.recoverInterruptedDeliveries(Date.now() + 60_000),
+      ).toBe(0);
+      expect(sends).toBe(3);
+      for (const id of [waiting, sending]) {
+        expect(
+          (await restored.list()).find((item) => item.id === id),
+        ).toMatchObject({
+          state: "failed",
+          failureCode: "delivery_unconfirmed_after_restore",
+        });
+        expect(await restored.listDeliveryAttempts(id)).toEqual([
+          expect.objectContaining({
+            state: "failed",
+            failureCode: "delivery_unconfirmed_after_restore",
+          }),
+        ]);
+      }
+      expect(await restored.listDeliveryAttempts(sent)).toEqual([
+        expect.objectContaining({
+          state: "sent",
+          providerDeliveryId: "receipt-3",
+        }),
+      ]);
+      await restored.resend(waiting, admin.id);
+      expect(sends).toBe(4);
+      expect(
+        await restored.recoverInterruptedDeliveries(Date.now() + 120_000),
+      ).toBe(0);
+      expect(
+        (await restored.list()).find((item) => item.id === sending)?.state,
+      ).toBe("failed");
+    } finally {
+      await copy.stop();
+    }
+  });
+
   it("recovers interrupted deliveries through the AuthService lifecycle", async () => {
     const { admin, database, storageDir } = await createFixture();
     let markDispatchStarted: (() => void) | undefined;
@@ -642,7 +825,7 @@ describe("AuthInvitationService", () => {
     });
     await service.initialize();
 
-    await service.createInvitation(
+    const { registration } = await service.createInvitation(
       {
         idempotencyKey: "onboarding-details-request-1",
         displayName: "Mira Reyes",
@@ -652,6 +835,17 @@ describe("AuthInvitationService", () => {
       { actorUserId: admin.id },
     );
 
+    // Embedded callers can supply just a provider, without a descriptor registry.
+    const token =
+      registration && new URL(registration.setupUrl).searchParams.get("token");
+    if (!token) throw new Error("Expected provider-only email invitation");
+    const options = await service.handleRequest(
+      new Request(
+        `https://brain.example.com/webauthn/register/options?setup_token=${encodeURIComponent(token)}`,
+        { method: "POST" },
+      ),
+    );
+    expect(options.status).toBe(200);
     expect(sent[0]?.text).toContain("What it’s for: Plan the garden.");
     expect(sent[0]?.text).toContain(
       "Studio (https://brain.example.com/studio)",

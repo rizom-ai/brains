@@ -29,13 +29,19 @@ describe("AuthIdentityStore", () => {
       });
       const user = await users.createUser({ displayName: "Identity Owner" });
 
+      const slack = await identities.attachIdentity({
+        userId: user.id,
+        type: "slack",
+        subject: "U123ABC",
+      });
+      expect(slack).toMatchObject({ type: "slack" });
+      expect(identities.isDeliveryClaim(slack)).toBe(false);
       expect(
-        await identities.attachIdentity({
-          userId: user.id,
-          type: "slack",
-          subject: "U123ABC",
-        }),
-      ).toMatchObject({ type: "slack" });
+        identities.isDeliveryClaim({ ...slack, deliverySubject: "U123ABC" }),
+      ).toBe(true);
+      expect(
+        identities.isDeliveryClaim({ ...slack, deliverySubject: "U123abc" }),
+      ).toBe(false);
       let unsupportedError: unknown;
       try {
         await identities.attachIdentity({
@@ -50,13 +56,21 @@ describe("AuthIdentityStore", () => {
       expect(getErrorMessage(unsupportedError, "")).toBe(
         'Unsupported auth identity type: "unknown-channel"',
       );
+      const passkey = await identities.attachIdentity({
+        userId: user.id,
+        type: "passkey",
+        subject: "credential-1",
+      });
+      expect(passkey).toMatchObject({ type: "passkey" });
+      const permissive = new AuthIdentityStore(database.db, {
+        isChannelTypeRegistered: (): boolean => true,
+      });
       expect(
-        await identities.attachIdentity({
-          userId: user.id,
-          type: "passkey",
-          subject: "credential-1",
+        permissive.isDeliveryClaim({
+          ...passkey,
+          deliverySubject: "credential-1",
         }),
-      ).toMatchObject({ type: "passkey" });
+      ).toBe(false);
     } finally {
       await database.stop();
     }
