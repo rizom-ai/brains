@@ -1,5 +1,31 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1080
+
+### Patch Changes
+
+- [#1600](https://github.com/rizom-ai/brains/pull/1600) [`245d428`](https://github.com/rizom-ai/brains/commit/245d428c781d0c63c91b73a27a33b888d3fad417) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Operators can rehearse recovery of a stopped, standard local brain with `brain backup` and `brain restore`. The encrypted point includes five durable databases, local files, configuration and any self-contained Git history. Restore checks the domain, software version, keys and file integrity before publishing a new directory. It never starts the brain. This local drill does not replace off-server backups or change deployment policy.
+
+- [#1601](https://github.com/rizom-ai/brains/pull/1601) [`ff6e05a`](https://github.com/rizom-ai/brains/commit/ff6e05a358759a501a7cce6510e9bcc777f75e22) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Skills can be shared or restricted again. Only the brain character is always public. A skill takes the visibility of the content it describes: shared skills are left off the public dashboard and agent card, and Studio offers the visibility choice for skills once more.
+
+## 0.2.0-alpha.1079
+
+### Patch Changes
+
+- [#1598](https://github.com/rizom-ai/brains/pull/1598) [`5a625dc`](https://github.com/rizom-ai/brains/commit/5a625dcce7fe6b486ce3ccba3c3b43bd1be859eb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep New card beside the assignment filter on wider Studio Boards instead of wrapping the button onto a second line.
+
+## 0.2.0-alpha.1078
+
+### Patch Changes
+
+- [#1585](https://github.com/rizom-ai/brains/pull/1585) [`c53253a`](https://github.com/rizom-ai/brains/commit/c53253a7383761cbee96e4ce7a800897d22090c2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An admin sets where the brain's notifications go in Studio, under Brain → Notifications: an email address, or a Matrix user when the brain has Matrix. The address set there wins over `notifications.defaultRecipient` until it is removed, and is kept in runtime state, so a restart keeps it. The page also sends a test alert and says when no address is set or nothing can deliver to it. The agent reaches the same page through its workspace tools.
+
+## 0.2.0-alpha.1077
+
+### Patch Changes
+
+- [#1583](https://github.com/rizom-ai/brains/pull/1583) [`566a7c5`](https://github.com/rizom-ai/brains/commit/566a7c5f5b2ffae38b08d9903d3b645e72b3cc7b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain character and skills are now always public. They are the brain's public identity: the public dashboard and the agent card are built from them. Studio no longer offers a visibility choice for them, and a write that would store one as shared or restricted is refused. Entity types can pin their visibility with the new `fixedVisibility` setting; Studio's grouping definitions use it to stay shared.
+
 ## 0.2.0-alpha.1076
 
 ### Patch Changes

@@ -1,6 +1,7 @@
-import type {
-  EntityTypeClassification,
-  EntityTypeConfig,
+import {
+  canonicalContentVisibilitySchema,
+  type EntityTypeClassification,
+  type EntityTypeConfig,
 } from "@brains/entity-service";
 import { entityActionPolicyRuleSchema } from "@brains/templates";
 import { definedFields } from "@brains/utils/strip-undefined";
@@ -81,6 +82,7 @@ export const entityDefinitionConfigSchema: z.ZodObject<
     >;
     consumesSources: FieldNamesSchema;
     requiresGroupingMembership: z.ZodOptional<z.ZodBoolean>;
+    fixedVisibility: z.ZodOptional<typeof canonicalContentVisibilitySchema>;
     publish: z.ZodOptional<
       z.ZodObject<
         {
@@ -124,6 +126,7 @@ export const entityDefinitionConfigSchema: z.ZodObject<
     .optional(),
   consumesSources: fieldNamesSchema,
   requiresGroupingMembership: z.boolean().optional(),
+  fixedVisibility: canonicalContentVisibilitySchema.optional(),
   publish: z
     .strictObject({
       publishStatuses: z.array(z.string().min(1)),

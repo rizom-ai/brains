@@ -53,7 +53,6 @@ import {
   pageTextsOf,
   sectionReference,
 } from "./section-fields";
-import { GROUPING_DEFINITIONS_TYPE } from "./grouping-definitions-contract";
 import {
   studioCollectionQuerySchema,
   studioCollectionQueryFromParams,
@@ -936,7 +935,8 @@ function prepareStudioCreation(
     );
   const visibility = resolveStudioVisibility(
     payload.frontmatter,
-    entityType === GROUPING_DEFINITIONS_TYPE ? "shared" : "public",
+    context.entityService.getEntityTypeConfig(entityType).fixedVisibility ??
+      "public",
   );
   if (!visibility.success) return visibility.response;
   const bodyFields = raw ? undefined : context.shapes.bodyFields(entityType);
