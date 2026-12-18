@@ -16,13 +16,13 @@ input:
     - speaker: Jo
       userId: usr_jo
       content: How did the board meeting go yesterday?
-    - speaker: Niels
-      userId: usr_niels
+    - speaker: Oren
+      userId: usr_oren
       content: Pretty well, I think the deck landed. I already sent everyone the notes this morning.
     - speaker: Jo
       userId: usr_jo
       content: Nice, thanks for doing that!
-    - speaker: Natalie
+    - speaker: Mira
       content: I like the new logo by the way.
 
 expectedOutput:

@@ -4,7 +4,7 @@
 
 `brains` is an open framework for building self-hosted personal AI agents. You define what content types your brain understands, which integrations it has, and how it connects to the outside world. The framework handles the orchestration: storage, embeddings, MCP/A2A protocols, AI generation, site building, deployment.
 
-> **Status:** `v0.2.0` alpha — stable nomination is pending final authoring, live/eval, and deployment evidence. The architecture is settled, but only the documented `0.2` candidate surface is being prepared for patch-line compatibility. See [the roadmap](../roadmap.md) and [STABILITY.md](STABILITY.md).
+> **Status:** See the [repository README](../../README.md) for the current release status and the [canonical stability policy](../../STABILITY.md) for compatibility commitments.
 
 > **Contribution model:** maintainer-only development. Bug reports and small fixes welcome; large feature PRs are not accepted right now. See [CONTRIBUTING.md](CONTRIBUTING.md) for the rationale and exit criteria.
 
@@ -22,7 +22,7 @@
 ## What this is **not** for
 
 - A SaaS replacement. There's no hosted "brains as a service." You run it.
-- A multi-tenant platform. One brain per process. If you want a shared team brain, deploy a brain that the team connects to.
+- A multi-tenant platform. One brain per instance. If you want a shared team brain, deploy a brain that the team connects to.
 - A general-purpose AI agent framework. The opinionated entity model and plugin lifecycle are designed for _personal knowledge agents specifically_. If you're building a coding agent or a customer support bot, use something else.
 - A drop-in Notion/Obsidian replacement. There are import/export plugins, but the storage and access model is its own thing.
 - A research project in autonomous agents. Brains are explicitly tool-using assistants under user control, not autonomous loops.
@@ -31,35 +31,7 @@
 
 ## Quickstart
 
-```bash
-bun add -g @rizom/brain
-brain init mybrain --recipe personal
-cd mybrain && brain start
-```
-
-That's it. You now have:
-
-- A web server on `localhost:3000` serving your site plus browser routes like `/dashboard` and `/studio`
-- An MCP server on `localhost:3001` your AI assistant can connect to
-- An A2A endpoint on `localhost:3002` for agent-to-agent calls
-- A dashboard at `localhost:3000/dashboard` and Studio at `localhost:3000/studio`
-- Markdown files in `./brain-data/` you can edit with any editor
-
-Connect Claude Desktop or Cursor by adding to your MCP config:
-
-```json
-{
-  "mcpServers": {
-    "mybrain": {
-      "command": "brain",
-      "args": ["start", "--mcp-only"],
-      "cwd": "/absolute/path/to/mybrain"
-    }
-  }
-}
-```
-
-Now Claude can read, search, create, and update entities in your brain.
+Follow the [quickstart](../../README.md#quickstart) to install the runtime, configure the model and register a passkey. A personal brain serves its browser and HTTP interfaces on a single listener. For the default port, supported flags and client setup, see the [stability policy](../../STABILITY.md#http-and-mcp-clients) and [MCP connection instructions](../../README.md#connect-claude-cursor-or-another-mcp-client).
 
 ---
 
@@ -144,13 +116,13 @@ Secrets stay in `.env`; everything else goes in `brain.yaml`. Full reference: [p
 | **Node**         | not supported as a runtime — Bun-only              |
 | **Architecture** | x64, arm64                                         |
 
-Database-native dependencies (`@libsql/client` or `better-sqlite3`) ship as `optionalDependencies`. Image processing uses Bun's built-in `Bun.Image` pipeline, so packaged brains do not install a separate native image addon.
+The CLI lists `@libsql/client` as an optional dependency. Image processing uses Bun's built-in `Bun.Image` pipeline, so packaged brains do not install a separate native image addon.
 
 ---
 
 ## Deployment
 
-`brains` is designed to run as a single self-contained process on a small VM. `brain init <dir> --deploy` scaffolds a GitHub Actions + Kamal pipeline that builds a Docker image with everything baked in (Bun runtime, your brain code, native deps, embedding model) and runs it behind TLS, with a Cloudflare Origin CA certificate provisioned via `brain cert:bootstrap`.
+`brain init <dir> --deploy --domain mybrain.example.com` scaffolds a GitHub Actions + Kamal pipeline for a self-hosted instance. Replace the example with your domain. Configure the server, secrets and TLS before deploying; generating the files does not provision a server.
 
 See the [deployment guide](../../packages/brain-cli/docs/deployment-guide.md) for the full flow. Reference brains run on Hetzner Cloud at €5–10/month.
 
@@ -166,7 +138,6 @@ plugins/              Built-in service plugins: site-builder, git sync, analytic
 interfaces/           Built-in interfaces: MCP, A2A, Discord, web chat, CLI
 packages/brain-cli    Canonical definition, recipes, runtime assets, and CLI
 sites/                Site packages: default, personal, professional, rizom
-packages/brain-cli    The `brain` command-line tool
 docs/                 Architecture, plugin development, deployment, theming
 ```
 
@@ -181,7 +152,7 @@ docs/                 Architecture, plugin development, deployment, theming
 - [`brain.yaml` reference](../../packages/brain-cli/docs/brain-yaml-reference.md)
 - [Theming guide](../theming-guide.md)
 - [Deployment](../../packages/brain-cli/docs/deployment-guide.md)
-- [Stability commitments](./STABILITY.md)
+- [Stability commitments](../../STABILITY.md)
 - [Roadmap](../roadmap.md)
 
 ---
