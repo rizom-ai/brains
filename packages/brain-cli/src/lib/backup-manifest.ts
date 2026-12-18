@@ -103,3 +103,12 @@ export const backupManifest: z.ZodObject<
     );
   });
 export type BackupManifest = z.output<typeof backupManifest>;
+
+/** Local interlock, not part of the archive or a credential. */
+export const recoveryHold: z.ZodType<
+  Pick<BackupManifest, "snapshotId" | "domain" | "brainVersion">
+> = z.strictObject({
+  snapshotId: backupManifest.shape.snapshotId,
+  domain: backupManifest.shape.domain,
+  brainVersion: backupManifest.shape.brainVersion,
+});

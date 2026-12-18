@@ -23,6 +23,7 @@ import pkg from "../package.json" with { type: "json" };
 // process runs one command, and most of them load the brain's module graph.
 import type { ScaffoldOptions } from "./commands/init";
 import { sourceRunner } from "./lib/runner-type";
+import { holdMessage, onRecoveryHold } from "./lib/recovery-hold";
 import { operateRemote } from "./commands/operate-remote";
 import { runEval } from "./commands/eval";
 import { pin } from "./commands/pin";
@@ -377,7 +378,7 @@ const STALE_HEARTBEAT_FLAG = {
     "Continue past leases a crash left (a fresh lease still refuses)",
 } as const;
 
-const recoveryFlags: FlagDefinitions = {
+const recoveryFlags = {
   domain: {
     type: "string",
     placeholder: "<domain>",
@@ -388,7 +389,7 @@ const recoveryFlags: FlagDefinitions = {
     placeholder: "<dir>",
     description: "Existing encrypted snapshot store outside the instance",
   },
-};
+} satisfies FlagDefinitions;
 
 const backupCommand: BrainCommand = defineCommand({
   name: "backup",
@@ -424,6 +425,23 @@ const restoreCommand: BrainCommand = defineCommand({
       args,
       flags,
     ),
+});
+
+const approveRecovery: BrainCommand = defineCommand({
+  name: "recovery:approve",
+  usage: "<snapshot-id> --domain <domain> --reconciled",
+  description:
+    "Release the restored instance's startup hold without starting it",
+  flags: {
+    domain: recoveryFlags["domain"],
+    reconciled: {
+      type: "boolean",
+      description:
+        "Confirm the original is isolated and access, deletions, pending deliveries and Git changes are reconciled",
+    },
+  },
+  run: async ({ args, flags }, dir) =>
+    (await import("./commands/backup")).approveRestore(dir, args, flags),
 });
 
 const assetsMigrate: BrainCommand = defineCommand({
@@ -735,6 +753,7 @@ export const commands: readonly CommandDefinition<string, CommandResult>[] = [
   configMigrate,
   backupCommand,
   restoreCommand,
+  approveRecovery,
   assetsMigrate,
   assetsVerify,
   assetsReconcile,
@@ -808,6 +827,17 @@ export async function runCommand(
   const resolved = resolveSubcommand(registry, parsed.command, parsed.args);
   const command = registry.get(resolved.name);
   const remote = getStringFlag(parsed.flags, "remote");
+  // Default deny: dynamic tools and even command discovery can boot a brain.
+  if (
+    onRecoveryHold(dir) &&
+    (remote ||
+      !command ||
+      ![approveRecovery, helpCommand, versionCommand, assetsVerify].includes(
+        command,
+      ))
+  ) {
+    return { success: false, message: holdMessage };
+  }
   if (command && !(remote && parsed.command === "help")) {
     // Built-in commands run in this process. Ignoring --remote would boot a
     // second brain against the same data as the one the user meant to reach.
@@ -909,7 +939,9 @@ async function runHelp(dir: string, args: string[]): Promise<CommandResult> {
   // If brain.yaml exists, discover CLI-enabled tools
   const hasBrainYaml = existsSync(join(dir, "brain.yaml"));
 
-  if (hasBrainYaml) {
+  if (onRecoveryHold(dir)) {
+    lines.push("", holdMessage);
+  } else if (hasBrainYaml) {
     const runner = sourceRunner(dir);
     if (runner) {
       try {

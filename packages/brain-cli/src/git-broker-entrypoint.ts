@@ -7,6 +7,7 @@ import { fromYaml } from "@brains/utils/yaml";
 import { z } from "@brains/utils/zod";
 import type { CommandResult } from "./lib/command-result";
 import { runGitBrokerChild } from "./lib/git-broker-child";
+import { holdMessage, onRecoveryHold } from "./lib/recovery-hold";
 
 // This bundle is only ever the broker, and it gets no `--child=` argument to
 // say so: name the role before anything can be written.
@@ -18,6 +19,10 @@ const brokerConfigSchema = z.object({
 });
 
 const cwd = process.cwd();
+if (onRecoveryHold(cwd)) {
+  logger.error(holdMessage);
+  process.exit(1);
+}
 const result = await Promise.resolve()
   .then(() =>
     runGitBrokerChild(
