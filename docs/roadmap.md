@@ -91,6 +91,10 @@ Plans:
 
 The runtime identity boundary is shipped: private auth storage, distinct people, roles, per-user state, attribution, cross-interface identities, passkeys, invitations, signed A2A peer requests, and the brain as an OpenID Connect provider. The frontier is real-world trust calibration and completing operator-managed channel attachment without turning the runtime into a multi-tenant SaaS account system. The model is in [identity-and-trust.md](./architecture/identity-and-trust.md).
 
+Plans:
+
+- [entity-sharing.md](./plans/entity-sharing.md) — implemented in Studio: share a note or document with a named reader, search shared items and ask privately about them without changing roles or visibility.
+
 ### 4. Hosting and operations
 
 Brains should be installable, maintainable, observable, and recoverable by an operator. Current work is driven by the hosted personal-brain fleet but must remain posture-neutral.

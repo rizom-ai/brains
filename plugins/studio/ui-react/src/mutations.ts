@@ -27,6 +27,7 @@ export type SaveEntityInput =
       frontmatter: Record<string, unknown>;
       body?: string;
       baseContentHash: string;
+      audience?: string;
       /** The language versions that changed, written after the entry. */
       versions?: VersionInput[];
       /** The entry itself is unchanged: only its versions are written. */
@@ -102,6 +103,7 @@ export const DOCUMENT_UPLOAD_ACCEPT: string = [
 export async function uploadDocument(
   api: StudioApi,
   file: File,
+  visibility: string,
 ): Promise<UploadFileResult> {
   const named =
     DOCUMENT_UPLOAD_TYPES[
@@ -116,6 +118,7 @@ export async function uploadDocument(
     throw new Error("Documents takes PDF and EPUB files.");
   return api.uploadFile(
     type === file.type ? file : new File([file], file.name, { type }),
+    visibility,
   );
 }
 
@@ -148,6 +151,7 @@ export function saveEntity(
         id: input.id,
         frontmatter: input.frontmatter,
         baseContentHash: input.baseContentHash,
+        ...(input.audience && { audience: input.audience }),
         ...body,
       });
   return entry.then((result) => saveVersions(api, input, result));

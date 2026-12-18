@@ -429,6 +429,69 @@ describe("auth admin API", () => {
     });
   });
 
+  it("invites and resends to Public readers without sharing or permitting either peer path", async () => {
+    const deliveries: ChannelDeliveryInput[] = [];
+    const service = await createService({
+      getInvitationDeliveryProvider: getEmailDeliveryProvider(async (input) => {
+        deliveries.push(input);
+        return { status: "sent" };
+      }),
+    });
+    const admin = await service.createUser({
+      displayName: "Admin",
+      role: "admin",
+    });
+    const { cookie } = await service.createAuthSession(admin.userId);
+    const invite = {
+      displayName: "Reader",
+      role: "public",
+      delivery: { type: "email", subject: "reader@example.test" },
+    };
+    const mutate = (
+      action: string,
+      body: Record<string, unknown>,
+    ): Promise<Response> =>
+      service.handleRequest(
+        adminRequest("/auth/admin/mutations", cookie, {
+          action,
+          confirmation: action,
+          ...body,
+        }),
+      );
+    const peer = { ...invite, peerId: "peer:reader" };
+    expect((await mutate("inviteExternalPeerPerson", peer)).status).toBe(400);
+    expect(
+      (await mutate("createInvitation", { ...peer, idempotencyKey: "peer" }))
+        .status,
+    ).toBe(400);
+    expect(deliveries).toHaveLength(0);
+    const response = await mutate("createInvitation", {
+      ...invite,
+      idempotencyKey: "reader",
+    });
+    expect(response.status).toBe(200);
+    const { invitation, user } = invitationCreatedSchema
+      .extend({
+        user: z.looseObject({
+          personId: z.string(),
+          status: z.literal("invited"),
+          role: z.literal("public"),
+        }),
+      })
+      .parse(await response.json());
+    expect(
+      (await mutate("resendInvitation", { invitationId: invitation.id }))
+        .status,
+    ).toBe(200);
+    expect(deliveries).toHaveLength(2);
+    for (const { text } of deliveries)
+      expect(text).toContain("Nothing has been shared with you yet");
+    expect(await service.entityReadGrants.forPerson(user.personId)).toEqual([]);
+    expect(
+      (await service.listUsers()).filter((person) => person.role === "public"),
+    ).toHaveLength(1);
+  });
+
   it("creates one invitation for concurrent requests with one idempotency key", async () => {
     const deliveries: string[] = [];
     const service = await createService({

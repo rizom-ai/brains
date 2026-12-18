@@ -10,6 +10,8 @@ import {
   studioApprovalRequested,
 } from "@brains/contracts";
 import { StudioPush } from "./studio-push";
+import { createSharedChat } from "./shared-chat";
+import type { SharedChatHandler } from "./editor-contracts";
 import { jsonResponse } from "./editor-response";
 import { studioEntryContext } from "./entry-context";
 import type { UserPermissionLevel } from "@brains/sdk/interfaces";
@@ -146,6 +148,7 @@ function entityBacklink(entityType: string, entityId: string): string {
 interface StudioState {
   readonly context: StudioContext;
   readonly push: StudioPush | undefined;
+  readonly sharedChat: SharedChatHandler | undefined;
   readonly workspaceRegistry: StudioWorkspaceRegistry;
   /** The activity feed and the re-homed widgets Home and History read. */
   readonly overviewRegistry: StudioOverviewRegistry;
@@ -169,6 +172,14 @@ const studioService = defineServicePlugin({
     const runtime = serviceRuntime(slot);
     const context = studioContextOf(runtime);
     const { routePath } = slot.config;
+    const chatSealer = runtime.sealer("studio-shared-chat");
+    const sharedChat = chatSealer
+      ? createSharedChat(
+          context,
+          slot.runtimeState({ namespace: "shared-chat", schema: z.string() }),
+          chatSealer,
+        )
+      : undefined;
     const sealer = runtime.sealer("studio-push");
     const push =
       sealer && normalizeStudioBasePath(routePath)
@@ -386,6 +397,7 @@ const studioService = defineServicePlugin({
     return {
       context,
       push,
+      sharedChat,
       workspaceRegistry,
       overviewRegistry,
       entityDisplay,
@@ -411,6 +423,7 @@ export function createStudioPackage(): ServicePackageDefinition<
         routePath: config.routePath,
         defaultNoteVisibility: config.defaultNoteVisibility,
         getContext: () => state.context,
+        sharedChat: state.sharedChat,
         push: async (request, principal) =>
           state.push?.handle(request, principal) ??
           jsonResponse({ available: false }),

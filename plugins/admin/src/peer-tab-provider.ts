@@ -242,7 +242,7 @@ const peerTabProvider = defineStudioWorkspace({
               fields: {
                 peerId: { label: "External peer ID", control: "text" },
                 displayName: { label: "Display name", control: "text" },
-                role: invitationRoleField("Local role"),
+                role: invitationRoleField("peer"),
                 ...invitationDeliveryFields(data.channels, deliveryModes),
               },
             },

@@ -334,6 +334,38 @@ describe("useEditorActions", () => {
     expect(harness.deletes).toEqual([{ entityType: "note", id: "n1" }]);
     expect(harness.history.location.href).toBe(groupReturnPath);
   });
+  it("keeps the draft on an audience change and submits the review only on confirmation", async () => {
+    const harness = await renderActions({
+      editor: {
+        ...editing({ ...openNote, audience: "previous" }),
+        body: "Unsent draft",
+      },
+    });
+    harness.saveError = new ApiError(412, "Review access", [], {
+      code: "sharing-audience",
+      acknowledgement: "reviewed",
+    });
+    await act(async () => harness.actions().save());
+    await settle();
+    expect(harness.opened).toEqual([]);
+    expect(harness.saves[0]).toMatchObject({
+      audience: "previous",
+      body: "Unsent draft",
+    });
+    expect(harness.dispatches.at(-1)).toMatchObject({
+      type: "saveFailed",
+      save: { kind: "error", acknowledgement: "reviewed" },
+    });
+    harness.saveError = null;
+    await act(async () => harness.actions().save("reviewed"));
+    await settle();
+    expect(harness.saves[1]).toMatchObject({
+      audience: "reviewed",
+      body: "Unsent draft",
+    });
+    expect(harness.opened).toHaveLength(1);
+  });
+
   it("saves an open entity as an update against its content hash and reopens it", async () => {
     const harness = await renderActions();
 

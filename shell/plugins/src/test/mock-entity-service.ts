@@ -563,6 +563,9 @@ export function createMockEntityService(
     // The fake stores serialized entities directly, so there is no separate
     // unresolved form to return.
     getEntityRaw: getEntityFake,
+    sharingTarget: async () => null,
+    readGrantedEntity: async () => null,
+    textSimilarity: async () => undefined,
     getEntityWriteSnapshot: async (
       request,
     ): ReturnType<IEntityService["getEntityWriteSnapshot"]> => {

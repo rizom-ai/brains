@@ -246,7 +246,8 @@ describe("Administration Invitations tab", () => {
         label: "Role",
         control: "select",
         required: true,
-        options: roleOptions,
+        hint: "For a reader, choose Public. Share individual items after they set up a passkey.",
+        options: [{ value: "public", label: "Public" }, ...roleOptions],
       },
       ...deliveryFields,
     ]);
@@ -355,7 +356,7 @@ describe("Administration Invitations tab", () => {
           "idempotencyKey",
         ),
         displayName: "Failed Delivery",
-        role: "trusted",
+        role: "public",
         deliveryType: "failing-auto",
         deliverySubject: "failed@example.test",
         deliveryMode: "automatic",
