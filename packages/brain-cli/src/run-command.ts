@@ -427,6 +427,14 @@ const restoreCommand: BrainCommand = defineCommand({
     ),
 });
 
+const reviewExports: BrainCommand = defineCommand({
+  name: "recovery:exports",
+  description:
+    "Compare pending exports with restored files and local Git without syncing",
+  run: async ({ args }, dir) =>
+    (await import("./commands/backup")).reviewExports(dir, args),
+});
+
 const approveRecovery: BrainCommand = defineCommand({
   name: "recovery:approve",
   usage: "<snapshot-id> --domain <domain> --reconciled",
@@ -434,6 +442,12 @@ const approveRecovery: BrainCommand = defineCommand({
     "Release the restored instance's startup hold without starting it",
   flags: {
     domain: recoveryFlags["domain"],
+    "reviewed-exports": {
+      type: "string",
+      placeholder: "<fingerprint>",
+      description:
+        "Confirm the current pending exports reviewed with brain recovery exports",
+    },
     reconciled: {
       type: "boolean",
       description:
@@ -753,6 +767,7 @@ export const commands: readonly CommandDefinition<string, CommandResult>[] = [
   configMigrate,
   backupCommand,
   restoreCommand,
+  reviewExports,
   approveRecovery,
   assetsMigrate,
   assetsVerify,
@@ -832,9 +847,13 @@ export async function runCommand(
     onRecoveryHold(dir) &&
     (remote ||
       !command ||
-      ![approveRecovery, helpCommand, versionCommand, assetsVerify].includes(
-        command,
-      ))
+      ![
+        reviewExports,
+        approveRecovery,
+        helpCommand,
+        versionCommand,
+        assetsVerify,
+      ].includes(command))
   ) {
     return { success: false, message: holdMessage };
   }
