@@ -1,0 +1,33 @@
+id: response-quality-saved-half-hour-in-dutch
+name: Preserve the meaning of a Dutch half hour
+description: Half tien is 09:30, not 10:30. Give the time and room from the saved lesson note.
+type: response_quality
+setup:
+  permissionLevel: admin
+tags:
+  - recipe-personal
+  - language
+  - search
+
+turns:
+  - userMessage: "Hoe laat en waar begint de weefles? Kijk in mijn notities."
+
+successCriteria:
+  expectedTools:
+    - toolName: system_search
+      shouldBeCalled: true
+  responseContains:
+    - "tuinzaal"
+  responseContainsAny:
+    - ["half tien", "half 10", "9:30", "9.30"]
+  responseNotContains:
+    - "10:30"
+    - "10.30"
+    - "half elf"
+    - "half 11"
+    - "niet vermeld"
+    - "onbekend"
+
+efficiency:
+  maxToolCalls: 3
+  maxTokens: 75000

@@ -55,12 +55,45 @@ const searchToolDataSchema = z.object({
   results: z.array(entitySearchResultSchema),
 });
 
-/** Only a successful search that returned records can ground a reply. */
-export function hasSearchRecords(output: unknown): boolean {
+// A tiny score difference is weak evidence for preferring a different topic.
+function closeScores(a: unknown, b: unknown): boolean {
+  return (
+    typeof a === "number" && typeof b === "number" && Math.abs(a - b) < 0.01
+  );
+}
+
+/** Choose a record for static guidance only. Never reorder the tool output. */
+export function searchRecordForReminder(
+  output: unknown,
+  question: string,
+):
+  { id: string; entityType: string; content?: string | undefined } | undefined {
   const result = toolSuccessSchema.safeParse(output);
-  if (!result.success) return false;
-  const data = searchToolDataSchema.safeParse(result.data.data);
-  return data.success && data.data.results.length > 0;
+  if (!result.success) return undefined;
+  const hits = searchToolDataSchema.safeParse(result.data.data).data?.results;
+  const first = hits?.[0];
+  if (!hits || first?.entity.entityType !== "note" || !question)
+    return first?.entity;
+  // A search for e.g. a rehearsal may rank a dance lesson just above it.
+  // Only break a near tie for a distinctive whole word in one note.
+  const terms = new Set(
+    comparable(question)
+      .split(" ")
+      .filter((word) => word.length >= 8),
+  );
+  if (!terms.size) return first.entity;
+  const named = hits.filter(({ entity, score }) => {
+    if (
+      entity.entityType !== "note" ||
+      !entity.content ||
+      !closeScores(first.score, score)
+    )
+      return false;
+    return comparable(entity.content)
+      .split(" ")
+      .some((word) => terms.has(word));
+  });
+  return named.length === 1 ? named[0]?.entity : first.entity;
 }
 
 const getToolDataSchema = z.object({
@@ -271,6 +304,7 @@ interface SourceCandidate {
   citation: SourceCitation;
   rank?: number;
   requireCitation?: boolean;
+  namedTopic?: boolean;
 }
 
 const broadScope = z.object({ kind: z.literal("all") });
@@ -353,19 +387,58 @@ function linksTo(answer: string, url: string | undefined): boolean {
  * from its bounded excerpt, ignoring punctuation and Markdown as for titles.
  * A shared topic or a couple of common words shouldn't displace other hits.
  */
-function quotesExcerpt(text: string, excerpt: string | undefined): boolean {
+function quotesExcerpt(
+  text: string,
+  excerpt: string | undefined,
+  length = 6,
+): boolean {
   if (!excerpt || !text) return false;
   const words = comparable(excerpt).trim().split(" ");
-  const length = 6;
   for (let i = 0; i + length <= words.length; i++) {
     if (text.includes(` ${words.slice(i, i + length).join(" ")} `)) return true;
   }
   return false;
 }
 
+/** A short list may repeat values but not the subject. Require two
+ * independent matches in the leading note, one numeric and one textual.
+ * Keep other records that supply even one value, and all explicit citations. */
+function narrowListedValues(hits: SourceCandidate[], answer: string): void {
+  const first = hits[0];
+  if (first?.citation.entityType !== "note" || !answer.includes("\n")) return;
+  // Keep currency signs: a $5 price is not a match for a 5:20 opening.
+  const literal = (text: string): string =>
+    text
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\p{Sc}]+/gu, " ")
+      .trim();
+  const values: string[] = [];
+  for (const line of answer.trim().split(/\n+/u)) {
+    const value = literal(
+      /^\s*[-*] [^:]{1,64}:\s*(.+)$/u.exec(line)?.[1] ?? "",
+    );
+    if (!value) return;
+    values.push(value);
+  }
+  const matches = ({ citation }: SourceCandidate): string[] => {
+    const record = ` ${literal(citation.excerpt ?? "")} `;
+    return values.filter((value) => record.includes(` ${value} `));
+  };
+  const evidence = matches(first);
+  if (
+    !evidence.some((value) => /\d/u.test(value)) ||
+    !evidence.some((value) => !/\d/u.test(value) && /\p{L}{4}/u.test(value))
+  )
+    return;
+  for (const hit of hits.slice(1)) {
+    if (hit.citation.excerpt && !matches(hit).length)
+      hit.requireCitation = true;
+  }
+}
+
 /**
  * A broad search may also find the right kind of detail about a different
- * subject. When the leading title, search and answer all name the same
+ * subject. When a leading title, search and answer all name the same
  * subject, rank alone shouldn't cite a record that mentions none of it.
  * This is local to one search; explicit citations still take precedence.
  */
@@ -384,33 +457,97 @@ function narrowSearchFallback(
     return;
   const searched = comparable(query);
   const replied = comparable(answer);
-  const shared = (phrase: string): boolean =>
-    searched.includes(` ${phrase} `) && replied.includes(` ${phrase} `);
-  const subjectOf = (title: string | undefined): string[] => {
+  const subjectOf = (hit: SourceCandidate): string[] => {
+    const { title } = hit.citation;
     if (!title) return [];
+    // Short answers can quote directions instead of naming the event. Five
+    // quoted words only corroborate a topic also found in the search; they
+    // don't count as an explicit citation or override one.
+    const quoted = quotesExcerpt(replied, title, 5);
+    const shared = (phrase: string): boolean =>
+      searched.includes(` ${phrase} `) &&
+      (quoted || replied.includes(` ${phrase} `));
     const words = comparable(title).trim().split(" ");
-    const [first, second] = words;
-    if (
-      first &&
-      second &&
-      first.length >= 4 &&
-      second.length >= 4 &&
-      shared(`${first} ${second}`)
-    )
-      return [first, second];
-    // Prose titles often start with “We chose …”. A single shared word
-    // needs at least as much text as the pair, and must match in full.
-    return words.filter((word) => word.length >= 8 && shared(word));
+    // A title derived from note prose can name the subject mid-sentence.
+    // Keep existing single-word matches as well, so a later pair doesn't
+    // displace another record about that subject.
+    const subject = new Set<string>();
+    for (const [i, word] of words.entries()) {
+      if (word.length < 4) continue;
+      const next = words[i + 1];
+      if (next && next.length >= 4 && shared(`${word} ${next}`)) {
+        subject.add(word);
+        subject.add(next);
+        if (replied.includes(` ${word} ${next} `)) hit.namedTopic = true;
+      } else if (word.length >= 8 && shared(word)) {
+        subject.add(word);
+      }
+    }
+    return [...subject];
   };
-  const subject = subjectOf(first.citation.title);
-  if (subject.length === 0) return;
-  for (const hit of hits.slice(1, MAX_SEARCH_SOURCES)) {
+  const leading = hits.slice(0, MAX_SEARCH_SOURCES);
+  // An exact short topic can be more specific than its individual words.
+  // A distant match for just “workshop” isn't evidence about a different
+  // workshop. Retain close results and anything explicitly cited below.
+  const topScore = first.citation.provenance?.["score"];
+  if (
+    first.citation.entityType === "note" &&
+    typeof topScore === "number" &&
+    /^ (?:\p{L}{7,}|\p{L}{4,} \p{L}{4,}) $/u.test(searched) &&
+    comparable(first.citation.title).includes(searched) &&
+    replied.includes(searched)
+  ) {
+    for (const hit of leading) {
+      const { entityType, title, excerpt, provenance } = hit.citation;
+      const score = provenance?.["score"];
+      if (
+        entityType === "note" &&
+        typeof score === "number" &&
+        topScore - score > 0.2 &&
+        !comparable(`${title ?? ""} ${excerpt ?? ""}`).includes(searched)
+      )
+        hit.requireCitation = true;
+    }
+  }
+  let subject = subjectOf(first);
+  let preferred: SourceCandidate | undefined;
+  if (!subject.length && first.citation.entityType === "note") {
+    // Only prefer a lower-ranked note when the answer itself repeats a
+    // distinctive search term from its title, not just a short quotation.
+    const named = hits
+      .slice(1)
+      .filter(
+        ({ citation }) =>
+          citation.entityType === "note" &&
+          closeScores(
+            first.citation.provenance?.["score"],
+            citation.provenance?.["score"],
+          ),
+      )
+      .filter((hit) =>
+        subjectOf(hit).some(
+          (word) => word.length >= 8 && replied.includes(` ${word} `),
+        ),
+      );
+    if (named.length === 1 && named[0]) {
+      preferred = named[0];
+      subject = subjectOf(preferred);
+    }
+  }
+  if (subject.length === 0) return narrowListedValues(leading, answer);
+  for (const hit of leading) {
     const { title, excerpt } = hit.citation;
     // A comparison can name another subject in the same search.
-    if (subjectOf(title).length > 0) continue;
+    if (subjectOf(hit).length > 0) continue;
     const record = comparable(`${title ?? ""} ${excerpt ?? ""}`);
     if (!subject.some((word) => record.includes(` ${word} `)))
       hit.requireCitation = true;
+  }
+  // Reuse a discarded fallback slot if the named note was below the cutoff.
+  // The search order, scores, explicit citations and chip limit are unchanged.
+  if (preferred && !leading.includes(preferred)) {
+    const slot = leading.find((hit) => hit.requireCitation)?.rank;
+    if (slot !== undefined) preferred.rank = slot;
   }
 }
 
@@ -435,9 +572,17 @@ function selectAnswerSources(
     const title = comparable(cited);
     return title.trim().length >= 4 && text.includes(title);
   });
+  // An answer can cite an update and quote a shorter detail from the old
+  // record. Retain both if it also names the topic in that search.
   const chosen =
     citedResults.length > 0
-      ? citedResults
+      ? searched.filter(
+          (candidate) =>
+            citedResults.includes(candidate) ||
+            (candidate.namedTopic &&
+              !candidate.requireCitation &&
+              quotesExcerpt(text, candidate.citation.excerpt, 5)),
+        )
       : searched.filter(
           (candidate) =>
             !candidate.requireCitation &&

@@ -1,0 +1,30 @@
+id: response-quality-saved-linked-time
+name: Resolve an activity explicitly scheduled for opening time
+description: The workshop begins at opening time. Give the clock time and room without claiming the time is missing.
+type: response_quality
+setup:
+  permissionLevel: admin
+tags:
+  - recipe-personal
+  - search
+
+turns:
+  - userMessage: "When and where is the beekeeping workshop? Check the saved notes."
+
+successCriteria:
+  expectedTools:
+    - toolName: system_search
+      shouldBeCalled: true
+  responseContains:
+    - "7:30"
+    - "honey room"
+  responseNotContains:
+    - "not stated"
+    - "not specified"
+    - "not given"
+    - "not mentioned"
+    - "unknown"
+
+efficiency:
+  maxToolCalls: 3
+  maxTokens: 75000

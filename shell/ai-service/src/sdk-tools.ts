@@ -121,7 +121,7 @@ type ModelInputView = Pick<
   shape: ModelVisibleInputSchema;
 };
 
-function toSDKInputSchema(
+export function toSDKInputSchema(
   shape: ModelVisibleInputSchema,
   strictTools: boolean,
   modelInput?: ModelInputView,
@@ -303,12 +303,34 @@ function toJsonValue(value: unknown): JsonValue {
   return jsonValueSchema.parse(JSON.parse(JSON.stringify(value)));
 }
 
-/** Enrich only the model's view. The tool result, cache and saved turn keep
- * the original records, and cards still use the normal citation path. */
-function withSourceUrls(
+/** Search hashes are for concurrency checks, not evidence. Keep each hit,
+ * including dates and scores, but don't repeat text already in the body.
+ * A file or a long document may have only an excerpt: keep that intact. */
+function compactSearchHit(
+  hit: Record<string, unknown>,
+): Record<string, unknown> {
+  if (!isPlainRecord(hit["entity"])) return hit;
+  const { contentHash: _hash, ...entity } = hit["entity"];
+  const { excerpt, ...rest } = hit;
+  const content = entity["content"];
+  if (
+    !hit["excerpted"] &&
+    typeof content === "string" &&
+    content &&
+    typeof excerpt === "string" &&
+    content.includes(excerpt.replace(/(?:\.\.\.|…)$/u, ""))
+  ) {
+    return { ...rest, entity };
+  }
+  return { ...hit, entity };
+}
+
+/** Change only the model's view. Tool results, cache and citations keep
+ * the original records. */
+function localReadOutput(
   name: string,
   output: unknown,
-  links: EntityLinks,
+  links?: EntityLinks,
 ): unknown {
   if (name !== "system_search" && name !== "system_get") return output;
   if (!isPlainRecord(output) || output["success"] !== true) return output;
@@ -316,8 +338,9 @@ function withSourceUrls(
   if (!isPlainRecord(data)) return output;
   const withUrl = (hit: unknown): unknown => {
     if (!isPlainRecord(hit)) return hit;
-    const sourceUrl = publishedSourceUrl(hit["entity"], links);
-    return sourceUrl ? { ...hit, sourceUrl } : hit;
+    const sourceUrl = links && publishedSourceUrl(hit["entity"], links);
+    const visible = name === "system_search" ? compactSearchHit(hit) : hit;
+    return sourceUrl ? { ...visible, sourceUrl } : visible;
   };
   if (name === "system_get") return { ...output, data: withUrl(data) };
   const results = data["results"];
@@ -330,7 +353,11 @@ export function convertToSDKTools(
   pluginTools: Tool[],
   contextInfo: ToolContextInfo,
   emitter: ToolEventEmitter,
-  options: { strictTools?: boolean; entityLinks?: EntityLinks } = {},
+  options: {
+    strictTools?: boolean;
+    localReads?: boolean;
+    entityLinks?: EntityLinks;
+  } = {},
 ): SDKToolSet {
   assertGuestPermission(contextInfo);
   const guest = contextInfo.interfaceType === guestInterfaceType;
@@ -457,8 +484,8 @@ export function convertToSDKTools(
       execute: wrappedExecute,
       toModelOutput: ({ output }) =>
         toModelToolOutput(
-          !guest && options.entityLinks
-            ? withSourceUrls(t.name, output, options.entityLinks)
+          !guest && options.localReads
+            ? localReadOutput(t.name, output, options.entityLinks)
             : output,
         ),
     });
