@@ -1008,6 +1008,14 @@ export interface EntityTypeConfig {
    * or failed, is exempt. Absent, a record may float free.
    */
   requiresGroupingMembership?: boolean;
+  /**
+   * The one visibility every record of this type has, for a type whose
+   * readers are part of what it is: the brain's public identity is always
+   * public, the grouping definitions always shared. A create or update at
+   * any other is refused, and Studio offers no visibility choice for it.
+   * Absent, each record has its own.
+   */
+  fixedVisibility?: ContentVisibility;
   /** Publish semantics for status-bearing entity types. Statuses listed here
    *  represent publication commitment/execution states and require the
    *  `publish` entity action when entered or modified. */
