@@ -1,5 +1,6 @@
 import { isGroupingContributor } from "@brains/sdk/internal/entity-runtime";
 import type {
+  IRuntimeStateStore,
   ServiceAI,
   ServiceClassMessaging,
   ServiceEntityReads,
@@ -57,12 +58,22 @@ export interface StudioEntities extends Pick<
   getUploadSaveHandler: ServiceRuntime["uploadSaveHandler"];
 }
 
+/** Studio-only provenance, never part of the published article. */
+export interface PostOrigin {
+  postCreated: string;
+  noteCreated: string;
+  noteId: string;
+  noteHash: string;
+}
+type PostOrigins = Pick<IRuntimeStateStore<PostOrigin>, "get" | "set">;
+
 /**
  * What Studio's editor, workspaces and jump destinations read, write and
  * ask through, as its class did through its context, built from its
  * service runtime.
  */
 export interface StudioContext {
+  readonly postOrigins?: PostOrigins | undefined;
   readonly entityService: StudioEntityService;
   readonly entities: StudioEntities;
   /** How each type's records are shaped, as the class read its adapter. */
@@ -100,10 +111,14 @@ export interface StudioContext {
 }
 
 /** Studio's context, from its service runtime. */
-export function studioContextOf(runtime: ServiceRuntime): StudioContext {
+export function studioContextOf(
+  runtime: ServiceRuntime,
+  postOrigins?: PostOrigins,
+): StudioContext {
   const { entityReads, entityWrites, entityShapes } = runtime;
   const groupings = runtime.groupings();
   return Object.freeze({
+    postOrigins,
     entityService: Object.freeze({
       getEntityTypes: () => entityReads.getEntityTypes(),
       // The palette finds entries at the caller's scope.

@@ -42,6 +42,7 @@ import type { GroupingDefinitionSource } from "./grouping-definition-source";
 import type { GroupingDefinitionsSnapshot } from "./grouping-definitions-contract";
 import { groupingDefinitionsEntity } from "./entity/grouping-definitions-entity";
 import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
+import { postOriginSchema } from "./post-draft";
 import { studioContextOf, type StudioContext } from "./studio-context";
 
 import {
@@ -170,7 +171,13 @@ const studioService = defineServicePlugin({
   entities: [groupingDefinitionsEntity],
   setup: (slot): StudioState => {
     const runtime = serviceRuntime(slot);
-    const context = studioContextOf(runtime);
+    const context = studioContextOf(
+      runtime,
+      slot.runtimeState({
+        namespace: "post-origins",
+        schema: postOriginSchema,
+      }),
+    );
     const { routePath } = slot.config;
     const chatSealer = runtime.sealer("studio-shared-chat");
     const sharedChat = chatSealer
