@@ -316,6 +316,53 @@ test("preserves a local Git index, history, empty directories and multi-block un
   expect((await readFile(join(dir, "asset"))).equals(data)).toBe(true);
 });
 
+test("restoring revokes copied sessions without changing the original or sharing OAuth keys between restores", async () => {
+  const issuer = `https://${domain}`;
+  const storage = (dir: string): AuthService =>
+    new AuthService({ storageDir: join(dir, "data/auth"), issuer });
+  const original = storage(source);
+  const { cookie } = await original.createAuthSession();
+  const request = new Request(issuer, { headers: { cookie } });
+  const session = await original.getAuthSession(request);
+  expect(session).toBeDefined();
+  const before = await original.getJwks();
+  await original.close();
+  const id = await capture();
+  const keys = [before];
+  for (const name of ["replacement", "another"]) {
+    target = join(root, name);
+    const result = await restore(id);
+    expect(result.success, result.message).toBe(true);
+    const restored = storage(target);
+    try {
+      expect(await restored.getAuthSession(request)).toBeUndefined();
+      const current = await restored.getJwks();
+      expect(keys).not.toContainEqual(current);
+      keys.push(current);
+    } finally {
+      await restored.close();
+    }
+  }
+  const untouched = storage(source);
+  try {
+    expect(await untouched.getAuthSession(request)).toEqual(session);
+    expect(await untouched.getJwks()).toEqual(before);
+  } finally {
+    await untouched.close();
+  }
+});
+
+test("an auth invalidation failure never publishes a restored directory", async () => {
+  const db = new Database(database(source, "auth/auth"));
+  db.run(`CREATE TRIGGER prevent_new_oauth_key BEFORE INSERT ON oauth_signing_keys
+    WHEN NEW.purpose='oauth' BEGIN SELECT RAISE(ABORT, 'private auth error'); END`);
+  db.close();
+  const result = await restore(await capture());
+  expect(result.success).toBe(false);
+  expect(result.message).not.toContain("private auth error");
+  expect((await readdir(root)).sort()).toEqual(["original", "store"]);
+});
+
 test("refuses wrong identity, keys, altered ciphertext and existing destinations", async () => {
   const id = await capture();
   expect((await restore(id, "other.example.org")).success).toBe(false);
