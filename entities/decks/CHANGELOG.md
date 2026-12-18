@@ -1,5 +1,50 @@
 # @brains/decks
 
+## 0.2.0-alpha.1077
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1077
+  - @rizom/brain-ui@0.2.0-alpha.1077
+  - @brains/atproto-contracts@0.2.0-alpha.1077
+  - @brains/content-formatters@0.2.0-alpha.1077
+  - @brains/contracts@0.2.0-alpha.1077
+  - @brains/image@0.2.0-alpha.1077
+  - @brains/media-page-composer@0.2.0-alpha.1077
+  - @brains/site-composition@0.2.0-alpha.1077
+  - @brains/utils@0.2.0-alpha.1077
+
+## 0.2.0-alpha.1076
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.1076
+  - @brains/sdk@0.2.0-alpha.1076
+  - @brains/atproto-contracts@0.2.0-alpha.1076
+  - @brains/content-formatters@0.2.0-alpha.1076
+  - @brains/contracts@0.2.0-alpha.1076
+  - @brains/image@0.2.0-alpha.1076
+  - @brains/media-page-composer@0.2.0-alpha.1076
+  - @brains/site-composition@0.2.0-alpha.1076
+  - @brains/utils@0.2.0-alpha.1076
+
+## 0.2.0-alpha.1075
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @rizom/brain-ui@0.2.0-alpha.1075
+  - @brains/sdk@0.2.0-alpha.1075
+  - @brains/atproto-contracts@0.2.0-alpha.1075
+  - @brains/content-formatters@0.2.0-alpha.1075
+  - @brains/contracts@0.2.0-alpha.1075
+  - @brains/image@0.2.0-alpha.1075
+  - @brains/media-page-composer@0.2.0-alpha.1075
+  - @brains/site-composition@0.2.0-alpha.1075
+  - @brains/utils@0.2.0-alpha.1075
+
 ## 0.2.0-alpha.1074
 
 ### Patch Changes

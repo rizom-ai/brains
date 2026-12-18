@@ -1,8 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import { Compartment, EditorState } from "@codemirror/state";
+import { StudioNoteDrafts } from "./studio-note-drafts";
 import { history, undo } from "@codemirror/commands";
 import {
   foldNoteHeader,
+  noteCardAction,
   noteHeader,
   noteSelection,
   opensWithTitle,
@@ -13,6 +15,49 @@ const header =
 const body = "# Harbor\n\nMeet at noon.";
 
 describe("raw note writing", () => {
+  it("only hands a saved note to the Board on request, without metadata or a repeated heading", () => {
+    const drafts = new StudioNoteDrafts();
+    const note = {
+      id: "harbor",
+      contentHash: "abc",
+      body: "---\nprivateKey: not-card-text\n---\n" + body,
+      frontmatter: { visibility: "shared" },
+    };
+    let visits = 0;
+    const action = (
+      visibility: string,
+      dirty = false,
+    ): ReturnType<typeof noteCardAction> =>
+      noteCardAction(
+        { ...note, frontmatter: { visibility } },
+        "Harbor",
+        dirty,
+        drafts,
+        () => {
+          visits++;
+        },
+      );
+    expect(action("restricted")).toBeUndefined();
+    expect(action("unknown")).toBeUndefined();
+    expect(action("shared", true)).toEqual({
+      label: "Save note before creating a card",
+    });
+    const menu = action("shared");
+    expect(menu?.label).toBe("Create card from note");
+    expect(drafts.hasDrafts()).toBe(false);
+    menu?.open?.();
+    expect(visits).toBe(1);
+    expect(drafts.readNewCard().fields).toEqual({
+      title: "Harbor",
+      text: "Meet at noon.",
+    });
+    expect(drafts.readNewCard().source).toMatchObject({
+      id: "harbor",
+      hash: "abc",
+      visibility: "shared",
+    });
+    expect(action("public")?.label).toBe("Resume unfinished card");
+  });
   it("identifies the exact original header without serializing it", () => {
     for (const end of ["\n", "\r\n"]) {
       const prefix = header.replaceAll("\n", end);

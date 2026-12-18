@@ -216,7 +216,7 @@ Create and generate requests use the standard confirmation flow before anything 
 
 ## <a name="visibility"></a>Visibility
 
-A new note defaults to **Public**. [Check the audience in Studio](./visibility.md#check-a-note) or [prepare files before sync](./visibility.md#before-sync). Some entry types have fixed visibility, such as Restricted quiz results.
+New Studio notes default to **Shared** on Team brains and **Public** elsewhere. New files without an explicit audience still default to **Public**. [Check the audience in Studio](./visibility.md#check-a-note) or [prepare files before sync](./visibility.md#before-sync). Some entry types have fixed visibility, such as Restricted quiz results.
 
 | Visibility   | Who can read it                                                                                                                                              |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |

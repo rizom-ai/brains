@@ -1,5 +1,41 @@
 # @brains/dashboard
 
+## 0.2.0-alpha.1077
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1077
+  - @brains/brand-rizom@0.2.0-alpha.1077
+  - @brains/console-theme@0.2.0-alpha.1077
+  - @brains/contracts@0.2.0-alpha.1077
+  - @brains/operator-view-react@0.2.0-alpha.1077
+  - @brains/utils@0.2.0-alpha.1077
+
+## 0.2.0-alpha.1076
+
+### Patch Changes
+
+- Updated dependencies [[`3f10a30`](https://github.com/rizom-ai/brains/commit/3f10a3024d1f7cf1b24226d0da188e153b81440b)]:
+  - @brains/operator-view-react@0.2.0-alpha.1076
+  - @brains/sdk@0.2.0-alpha.1076
+  - @brains/brand-rizom@0.2.0-alpha.1076
+  - @brains/console-theme@0.2.0-alpha.1076
+  - @brains/contracts@0.2.0-alpha.1076
+  - @brains/utils@0.2.0-alpha.1076
+
+## 0.2.0-alpha.1075
+
+### Patch Changes
+
+- Updated dependencies [[`5530236`](https://github.com/rizom-ai/brains/commit/5530236eb8245ffe55c2ed1e5bae9fc8daaa96e0)]:
+  - @brains/operator-view-react@0.2.0-alpha.1075
+  - @brains/sdk@0.2.0-alpha.1075
+  - @brains/brand-rizom@0.2.0-alpha.1075
+  - @brains/console-theme@0.2.0-alpha.1075
+  - @brains/contracts@0.2.0-alpha.1075
+  - @brains/utils@0.2.0-alpha.1075
+
 ## 0.2.0-alpha.1074
 
 ### Patch Changes

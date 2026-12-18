@@ -23,6 +23,16 @@ describe("shell entity registration", () => {
       projectionSourceRole: "excluded",
     });
   });
+
+  it("registers brain-character as always public, the brain's public identity", () => {
+    const registry = EntityRegistry.createFresh(createSilentLogger());
+
+    registerBrainCharacterSupport(registry, createSilentLogger());
+
+    expect(
+      registry.getEntityTypeConfig("brain-character").fixedVisibility,
+    ).toBe("public");
+  });
 });
 
 describe("configured plugin initialization", () => {

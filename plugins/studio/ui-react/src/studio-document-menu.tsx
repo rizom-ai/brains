@@ -21,26 +21,51 @@ export function StudioDocumentMenu(props: {
   /** The quiet way to the plain Markdown, and back; where there is a body. */
   view?: { label: string; onToggle: () => void } | undefined;
   onDelete?: (() => void) | undefined;
+  card?: { label: string; open?: () => void } | undefined;
   /** The phone bar makes room for the title by moving global actions here. */
   onAccount?: () => void;
 }): ReactElement {
   return (
-    <DropdownMenu>
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button
           type="button"
           variant="ghost"
           size="icon"
           aria-label="More document actions"
+          data-document-menu-trigger=""
           xstyle={props.onAccount && chromeStyles.phoneTool}
         >
           {props.onAccount ? <StudioPhoneIcon name="more" /> : "•••"}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent
+        align="end"
+        onFocusOutside={(event) => {
+          // Touch WebKit focuses the trigger after opening on pointerdown.
+          // That focus belongs to this menu, not a request to dismiss it.
+          const trigger = event.target;
+          if (
+            trigger instanceof Element &&
+            trigger.hasAttribute("data-document-menu-trigger")
+          ) {
+            event.preventDefault();
+            const menu = trigger.getAttribute("aria-controls");
+            if (menu) document.getElementById(menu)?.focus();
+          }
+        }}
+      >
         {props.view && (
           <DropdownMenuItem onSelect={props.view.onToggle}>
             {props.view.label}
+          </DropdownMenuItem>
+        )}
+        {props.card && (
+          <DropdownMenuItem
+            disabled={!props.card.open}
+            onSelect={() => props.card?.open?.()}
+          >
+            {props.card.label}
           </DropdownMenuItem>
         )}
         {props.onAccount && (
