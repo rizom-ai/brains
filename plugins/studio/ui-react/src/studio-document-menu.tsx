@@ -22,6 +22,8 @@ export function StudioDocumentMenu(props: {
   view?: { label: string; onToggle: () => void } | undefined;
   onDelete?: (() => void) | undefined;
   card?: { label: string; open?: () => void } | undefined;
+  draft?: { label: string; open?: () => void } | undefined;
+  openSource?: (() => void) | undefined;
   /** The phone bar makes room for the title by moving global actions here. */
   onAccount?: () => void;
 }): ReactElement {
@@ -66,6 +68,19 @@ export function StudioDocumentMenu(props: {
             onSelect={() => props.card?.open?.()}
           >
             {props.card.label}
+          </DropdownMenuItem>
+        )}
+        {props.draft && (
+          <DropdownMenuItem
+            disabled={!props.draft.open}
+            onSelect={() => props.draft?.open?.()}
+          >
+            {props.draft.label}
+          </DropdownMenuItem>
+        )}
+        {props.openSource && (
+          <DropdownMenuItem onSelect={props.openSource}>
+            Open source note
           </DropdownMenuItem>
         )}
         {props.onAccount && (
