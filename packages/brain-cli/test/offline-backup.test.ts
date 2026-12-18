@@ -447,6 +447,210 @@ test("a restore holds workers, tools and Git until local approval of this snapsh
   );
 });
 
+const recovery = (...args: string[]): ReturnType<typeof runCommand> =>
+  runCommand(parseArgs(["recovery", ...args]), target);
+
+function approval(id: string, review?: string): ReturnType<typeof runCommand> {
+  return recovery(
+    "approve",
+    id,
+    "--domain",
+    domain,
+    "--reconciled",
+    ...(review ? ["--reviewed-exports", review] : []),
+  );
+}
+
+async function reviewExports(): Promise<{
+  summary: string;
+  fingerprint: string;
+}> {
+  const result = await recovery("exports");
+  expect(result.success, result.message).toBe(true);
+  const summary = result.message ?? "";
+  const fingerprint = /--reviewed-exports ([a-f0-9]{64})/.exec(summary)?.[1];
+  if (!fingerprint) throw new Error("Missing review fingerprint");
+  return { summary, fingerprint };
+}
+
+function pendingExports(): void {
+  seed();
+  const db = new Database(database(source, "brain"));
+  db.run(`INSERT INTO entity_export_intents (entity_type,entity_id,operation,revision,marked_at) VALUES
+    ('note','guide','upsert','rev-a',1),('note','private-deletion','delete','rev-b',2)`);
+  db.close();
+  const state = new Database(database(source, "runtime-state"));
+  for (const name of ["guide", "private-deletion"]) {
+    state.run(
+      `INSERT INTO runtime_state_records (namespace,key,value,created_at,updated_at) VALUES ('directory-sync.base',?,?,1,1)`,
+      [
+        "note:" + name,
+        JSON.stringify({
+          hash: "prior",
+          fileBytes: Bun.SHA256.hash("base", "hex"),
+        }),
+      ],
+    );
+  }
+  state.close();
+}
+
+test("offline review compares pending writes and deletes, binds approval to the reviewed copy and never acknowledges them", async () => {
+  pendingExports();
+  await writeFile(join(source, "brain-data/guide.md"), "base");
+  await writeFile(
+    join(source, "brain-data/private-deletion.md"),
+    "private content",
+  );
+  const id = await capture();
+  expect((await restore(id)).success).toBe(true);
+  expect((await approval(id)).message).toContain("brain recovery exports");
+  const first = await reviewExports();
+  expect(first.summary).toContain("upsert: matches last synced file");
+  expect(first.summary).toContain("entity changed since sync");
+  expect(first.summary).toContain("delete: differs from last synced file");
+  expect(first.summary).not.toContain("private");
+  expect(first.summary).not.toContain("Lighthouse");
+  expect((await reviewExports()).fingerprint).toBe(first.fingerprint);
+  await writeFile(join(target, "brain-data/guide.md"), "edited after review");
+  expect((await approval(id, first.fingerprint)).success).toBe(false);
+  const second = await reviewExports();
+  const db = new Database(database(target, "brain"));
+  db.run(
+    "UPDATE entity_export_intents SET revision='rev-new' WHERE entity_id='guide'",
+  );
+  db.close();
+  expect((await approval(id, second.fingerprint)).success).toBe(false);
+  expect(
+    (await approval(id, (await reviewExports()).fingerprint)).success,
+  ).toBe(true);
+  expect(
+    await readFile(join(target, "brain-data/private-deletion.md"), "utf8"),
+  ).toBe("private content");
+  expect(await readFile(join(target, "brain-data/guide.md"), "utf8")).toBe(
+    "edited after review",
+  );
+  const check = new Database(database(target, "brain"), { readonly: true });
+  expect(
+    check.query("SELECT count(*) AS n FROM entity_export_intents").get(),
+  ).toEqual({ n: 2 });
+  check.close();
+  expect((await recovery("exports")).success).toBe(false);
+});
+
+test("a staged version and changes to local Git history invalidate export review without fetching or touching the index", async () => {
+  pendingExports();
+  const git = (dir: string, ...args: string[]): Promise<string> =>
+    runProcessOrThrow(
+      [
+        "git",
+        "-c",
+        "user.email=drill@example.org",
+        "-c",
+        "user.name=Drill",
+        "-c",
+        "commit.gpgsign=false",
+        ...args,
+      ],
+      { cwd: join(dir, "brain-data") },
+    );
+  await git(source, "init", "-q");
+  await git(
+    source,
+    "remote",
+    "add",
+    "origin",
+    "https://unreachable.invalid/private.git",
+  );
+  await writeFile(join(source, "brain-data/guide.md"), "base");
+  await git(source, "add", "guide.md");
+  await git(source, "commit", "-qm", "initial");
+  const head = (await git(source, "rev-parse", "HEAD")).trim();
+  const state = new Database(database(source, "runtime-state"));
+  state.run(
+    `INSERT INTO runtime_state_records (namespace,key,value,created_at,updated_at) VALUES ('directory-sync.git-reconciliation','current',?,1,1)`,
+    [
+      JSON.stringify({
+        checkpoint: {
+          remoteFingerprint: "0".repeat(64),
+          branch: (await git(source, "branch", "--show-current")).trim(),
+          lastReconciledGitHead: head,
+        },
+      }),
+    ],
+  );
+  state.close();
+  await writeFile(join(source, "brain-data/guide.md"), "staged");
+  await git(source, "add", "guide.md");
+  await writeFile(join(source, "brain-data/guide.md"), "working");
+  const id = await capture();
+  expect((await restore(id)).success).toBe(true);
+  const before = await readFile(join(target, "brain-data/.git/index"));
+  const first = await reviewExports();
+  expect(first.summary).toContain("HEAD matches checkpoint");
+  expect(first.summary).toContain("staged changes");
+  expect(first.summary).toContain("staged Markdown change");
+  expect(first.summary).not.toContain("unreachable.invalid");
+  expect(await readFile(join(target, "brain-data/.git/index"))).toEqual(before);
+  expect(await git(target, "show", ":guide.md")).toBe("staged");
+  await git(target, "add", "guide.md");
+  expect((await approval(id, first.fingerprint)).success).toBe(false);
+  const second = await reviewExports();
+  await git(target, "commit", "-qm", "local");
+  expect((await approval(id, second.fingerprint)).success).toBe(false);
+  expect((await reviewExports()).summary).toContain(
+    "HEAD differs from checkpoint",
+  );
+  expect((await recovery("exports", "--remote", domain)).success).toBe(false);
+}, 15000);
+
+test("supports an unborn branch but refuses unresolved index entries even with a previous review", async () => {
+  pendingExports();
+  await runProcessOrThrow(["git", "init", "-q"], {
+    cwd: join(source, "brain-data"),
+  });
+  const id = await capture();
+  expect((await restore(id)).success).toBe(true);
+  const review = await reviewExports();
+  expect(review.summary).toContain("No first commit");
+  const cwd = join(target, "brain-data");
+  const hash = (
+    await runProcessOrThrow(["git", "hash-object", "-w", "--stdin"], {
+      cwd,
+      stdin: "unmerged",
+    })
+  ).trim();
+  await runProcessOrThrow(["git", "update-index", "--index-info"], {
+    cwd,
+    stdin: `100644 ${hash} 2\tguide.md\n`,
+  });
+  expect((await recovery("exports")).success).toBe(false);
+  expect((await approval(id, review.fingerprint)).success).toBe(false);
+  expect(await runProcessOrThrow(["git", "ls-files", "-u"], { cwd })).toContain(
+    hash,
+  );
+}, 15000);
+
+test("missing export targets and symlinks fail closed without naming private files", async () => {
+  pendingExports();
+  const id = await capture();
+  expect((await restore(id)).success).toBe(true);
+  const { fingerprint } = await reviewExports();
+  const path = join(target, "brain-data/private-deletion.md");
+  await symlink(join(source, "brain.yaml"), path);
+  expect((await recovery("exports")).success).toBe(false);
+  expect((await approval(id, fingerprint)).success).toBe(false);
+  await rm(path);
+  const db = new Database(database(target, "brain"));
+  db.run("DELETE FROM entities WHERE id='guide'");
+  db.close();
+  const broken = await recovery("exports");
+  expect(broken.success).toBe(false);
+  expect(broken.message).not.toContain("guide");
+  expect((await approval(id, fingerprint)).success).toBe(false);
+  expect(await readdir(join(target, "data"))).toContain("restore-hold.json");
+});
+
 test("startup approval does not release publications that were queued at capture", async () => {
   seed();
   const brain = new Database(database(source, "brain"));
