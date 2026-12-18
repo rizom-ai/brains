@@ -1,4 +1,5 @@
 import { broadcastChannel, collectContract } from "@brains/messaging-service";
+import { prepareAnchorChat } from "@brains/ai-service";
 import {
   projectionWaveReadyContract,
   storedContentRestateContract,
@@ -258,6 +259,7 @@ export class ShellBootloader {
     // knowledge base stays gated, since an empty index reads as ready.
     let pendingStartupContent: Promise<void> | undefined;
     let startupContentClosed = false;
+    let imported = false;
     if (options?.mode !== "startup-check") {
       await this.startHttpHost();
 
@@ -343,7 +345,11 @@ export class ShellBootloader {
             // After a failed import, content it never imported may still be
             // on disk; a default would be exported over it. The next start
             // imports again.
-            if (succeeded) return this.settleStartupContent();
+            if (succeeded) {
+              await this.settleStartupContent();
+              imported = true;
+              return;
+            }
             this.services.logger.warn(
               "Startup content was not imported; ready-state defaults are not created",
             );
@@ -372,16 +378,17 @@ export class ShellBootloader {
     if (pendingStartupContent) {
       pendingStartupContent = pendingStartupContent
         .then(async () => {
-          if (!startupContentClosed) await this.startIndexReadinessMonitor();
+          if (startupContentClosed) return;
+          await this.startIndexReadinessMonitor();
+          // A failed import must not prepare a stale identity.
+          if (imported) await this.startChatPreparation();
         })
         .catch((error: unknown) => {
-          this.services.logger.warn(
-            "Semantic index readiness monitor did not start",
-            error,
-          );
+          this.services.logger.warn("Background tasks did not start", error);
         });
     } else {
       await this.startIndexReadinessMonitor();
+      await this.startChatPreparation();
     }
 
     this.services.logger.debug("Shell boot complete");
@@ -565,6 +572,22 @@ export class ShellBootloader {
     }
     this.services.jobProgressMonitor.start();
     await this.services.batchJobManager.start();
+  }
+
+  /** Only serving boots reach this point. The scoped request never gates readiness. */
+  private async startChatPreparation(): Promise<void> {
+    if (!this.config.ai.prepareAnchorChat) return;
+    await this.lifecycle.fork(
+      Effect.tryPromise({
+        try: (signal) =>
+          prepareAnchorChat(this.config.ai, this.services, signal),
+        catch: () => "Local chat preparation failed",
+      }).pipe(
+        Effect.catch((message) =>
+          Effect.sync(() => this.services.logger.debug(message)),
+        ),
+      ),
+    );
   }
 
   private async startIndexReadinessMonitor(): Promise<void> {

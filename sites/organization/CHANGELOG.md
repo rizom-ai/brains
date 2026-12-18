@@ -1,5 +1,35 @@
 # @brains/site-organization
 
+## 0.2.0-alpha.1081
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/agent-discovery@0.2.0-alpha.1081
+  - @brains/faq@0.2.0-alpha.1081
+  - @brains/sdk@0.2.0-alpha.1081
+  - @brains/profile@0.2.0-alpha.1081
+  - @brains/site-atlas@0.2.0-alpha.1081
+  - @rizom/brain-ui@0.2.0-alpha.1081
+  - @brains/contracts@0.2.0-alpha.1081
+  - @brains/site-composition@0.2.0-alpha.1081
+  - @brains/utils@0.2.0-alpha.1081
+
+## 0.2.0-alpha.1080
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/agent-discovery@0.2.0-alpha.1080
+  - @brains/faq@0.2.0-alpha.1080
+  - @brains/sdk@0.2.0-alpha.1080
+  - @rizom/brain-ui@0.2.0-alpha.1080
+  - @brains/profile@0.2.0-alpha.1080
+  - @brains/contracts@0.2.0-alpha.1080
+  - @brains/site-atlas@0.2.0-alpha.1080
+  - @brains/site-composition@0.2.0-alpha.1080
+  - @brains/utils@0.2.0-alpha.1080
+
 ## 0.2.0-alpha.1079
 
 ### Patch Changes

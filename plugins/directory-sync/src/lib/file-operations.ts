@@ -352,18 +352,13 @@ export class FileOperations {
       return described(defaults);
     }
 
-    try {
-      const raw = await readFile(sidecarPath, "utf-8");
-      const parsed = sidecarMetadataSchema.safeParse(JSON.parse(raw));
-      return described({
-        ...defaults,
-        ...(parsed.success ? parsed.data : {}),
-      });
-    } catch {
-      // Corrupt sidecar shouldn't block import; the schema will still pass
-      // because filename + mimeType come from defaults.
-      return described(defaults);
-    }
+    // An existing sidecar can carry non-public visibility. Do not treat an
+    // unreadable one like a new file dropped into the folder without one.
+    const raw = await readFile(sidecarPath, "utf-8");
+    return described({
+      ...defaults,
+      ...sidecarMetadataSchema.parse(JSON.parse(raw)),
+    });
   }
 
   /** Shared pure admission for automatic/manual exports and orphan cleanup. */
@@ -473,6 +468,9 @@ export class FileOperations {
       }
     }
 
+    // A fresh mirror must see the policy before it can see non-public bytes.
+    const protectedDocument = isDocument && entity.visibility !== "public";
+    if (protectedDocument) await this.writeDocumentSidecar(entity, filePath);
     const assetRef = assetRefSchema.safeParse(entity.content);
     if (assetRef.success) {
       // Stored assets stream to the file; an identical file is left alone,
@@ -481,7 +479,8 @@ export class FileOperations {
         (await pathExists(filePath)) &&
         (await fileDigest(filePath)) === getAssetDigest(assetRef.data)
       ) {
-        if (isDocument) await this.writeDocumentSidecar(entity, filePath);
+        if (isDocument && !protectedDocument)
+          await this.writeDocumentSidecar(entity, filePath);
         return;
       }
       await this.ensureEntityDirectory(filePath);
@@ -490,7 +489,7 @@ export class FileOperations {
         await this.entityService.openAsset(assetRef.data),
       );
       this.reportOwnWrite(filePath, getAssetDigest(assetRef.data));
-      if (isDocument) {
+      if (isDocument && !protectedDocument) {
         await this.writeDocumentSidecar(entity, filePath);
       }
     } else if (isImage || isDocument) {
@@ -526,7 +525,7 @@ export class FileOperations {
         await this.writeOwnFile(filePath, contentToWrite);
       }
 
-      if (isDocument) {
+      if (isDocument && !protectedDocument) {
         await this.writeDocumentSidecar(entity, filePath);
       }
 
@@ -623,8 +622,12 @@ export class FileOperations {
   ): Promise<void> {
     const metadata = entity.metadata;
     const persistable: Record<string, unknown> = {};
+    // Like Markdown frontmatter, only the record's visibility travels with it.
+    if (entity.visibility !== "public")
+      persistable["visibility"] = entity.visibility;
     for (const [key, value] of Object.entries(metadata)) {
-      if (key === "mimeType" || key === "sizeBytes") continue;
+      if (key === "mimeType" || key === "sizeBytes" || key === "visibility")
+        continue;
       if (value === undefined) continue;
       persistable[key] = value;
     }

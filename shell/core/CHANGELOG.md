@@ -1,5 +1,44 @@
 # @brains/core
 
+## 0.2.0-alpha.1081
+
+### Patch Changes
+
+- [#1602](https://github.com/rizom-ai/brains/pull/1602) [`98248cc`](https://github.com/rizom-ai/brains/commit/98248cc2f61c2c4ed6834b41e5f6782547d004f6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When a search finds a long note or file, show the passage around matching words even if it appears late in a section. Keep the same excerpt limits and mark skipped text.
+
+- [#1602](https://github.com/rizom-ai/brains/pull/1602) [`9b34189`](https://github.com/rizom-ai/brains/commit/9b34189703b4c75e7a147fe1ce4468276a26cd8f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add `modelRuntime.prepareAnchorChat` for dedicated loopback models with prompt caching. When enabled, the Brain prepares the Admin Anchor’s Chat instructions and tool definitions in the background at startup without submitting a question or running any tool. Off by default.
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.1081
+  - @brains/image@0.2.0-alpha.1081
+  - @brains/http-host@0.2.0-alpha.1081
+  - @brains/atproto-contracts@0.2.0-alpha.1081
+  - @brains/contracts@0.2.0-alpha.1081
+  - @brains/operation-context@0.2.0-alpha.1081
+  - @brains/site-composition@0.2.0-alpha.1081
+  - @brains/utils@0.2.0-alpha.1081
+  - @brains/recurring-checks@0.2.0-alpha.1081
+  - @brains/runtime-state@0.2.0-alpha.1081
+  - @brains/scheduler@0.2.0-alpha.1081
+  - @brains/templates@0.2.0-alpha.1081
+
+## 0.2.0-alpha.1080
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1080
+  - @brains/contracts@0.2.0-alpha.1080
+  - @brains/image@0.2.0-alpha.1080
+  - @brains/operation-context@0.2.0-alpha.1080
+  - @brains/site-composition@0.2.0-alpha.1080
+  - @brains/utils@0.2.0-alpha.1080
+  - @brains/http-host@0.2.0-alpha.1080
+  - @brains/plugins@0.2.0-alpha.1080
+  - @brains/recurring-checks@0.2.0-alpha.1080
+  - @brains/runtime-state@0.2.0-alpha.1080
+  - @brains/scheduler@0.2.0-alpha.1080
+  - @brains/templates@0.2.0-alpha.1080
+
 ## 0.2.0-alpha.1079
 
 ### Patch Changes

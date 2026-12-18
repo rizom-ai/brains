@@ -31,6 +31,7 @@ import {
   type A2APeerAnswer,
   entryLinkResolveContract,
   formTrialResponseSchema,
+  studioSharedHref,
   type EntryLinkResolution,
   type FormTrialRequest,
   type FormTrialResponse,
@@ -168,6 +169,14 @@ export interface FieldDescriptor {
 }
 
 export type { StudioMember } from "../../src/editor-contracts";
+import type {
+  RecordSharingRequest,
+  RecordSharingPanel,
+  SharedRecord,
+  SharedDetail,
+} from "../../src/record-sharing";
+import type { SharedSearch, SharedHit } from "../../src/shared-search";
+import type { SharedChatRequest, SharedChatView } from "../../src/shared-chat";
 
 export interface TypeSchema {
   groupingDefinitions?: {
@@ -259,7 +268,13 @@ export interface EntryVersion {
   contentHash: string;
 }
 
-export interface EntityDetail extends EntitySummary {
+interface SharingDisclosure {
+  canShare?: boolean;
+  audience?: string;
+  audienceUnknown?: boolean;
+}
+
+export interface EntityDetail extends EntitySummary, SharingDisclosure {
   body: string;
   contentHash: string;
   created: string;
@@ -311,6 +326,7 @@ export class ApiError extends Error {
   readonly status: number;
   readonly issues: ValidationIssue[];
   readonly code: string | undefined;
+  readonly acknowledgement: string | undefined;
   readonly retryAfterMs: number | undefined;
   /** The conflict that holds a save refused over a newer version. */
   readonly conflictId: string | undefined;
@@ -321,6 +337,7 @@ export class ApiError extends Error {
     issues: ValidationIssue[] = [],
     details: {
       code?: string | undefined;
+      acknowledgement?: string | undefined;
       retryAfterMs?: number | undefined;
       conflictId?: string | undefined;
     } = {},
@@ -329,6 +346,7 @@ export class ApiError extends Error {
     this.status = status;
     this.issues = issues;
     this.code = details.code;
+    this.acknowledgement = details.acknowledgement;
     this.retryAfterMs = details.retryAfterMs;
     this.conflictId = details.conflictId;
   }
@@ -341,6 +359,7 @@ export function studioApiPath(suffix: string, routePath: string): string {
 }
 
 function apiErrorPayload(payload: unknown): {
+  acknowledgement?: string;
   error: string | undefined;
   issues: ValidationIssue[];
   code: string | undefined;
@@ -371,6 +390,10 @@ function apiErrorPayload(payload: unknown): {
   return {
     error,
     issues,
+    ...("acknowledgement" in payload &&
+      typeof payload.acknowledgement === "string" && {
+        acknowledgement: payload.acknowledgement,
+      }),
     code:
       "code" in payload && typeof payload.code === "string"
         ? payload.code
@@ -435,7 +458,9 @@ export interface DocumentLibraryEntry {
 }
 
 /** A document opened: its facts, what attaches it and what it was made from. */
-export interface DocumentDetails extends DocumentLibraryEntry {
+export interface DocumentDetails
+  extends DocumentLibraryEntry, SharingDisclosure {
+  visibility: string;
   /** The title a person gave; empty when there is none. */
   title: string;
   /** Who wrote the description: the brain, from the text, or a person. */
@@ -494,6 +519,7 @@ export class StudioApi {
       details.issues,
       {
         code: details.code,
+        acknowledgement: details.acknowledgement,
         conflictId: details.conflictId,
         retryAfterMs: response.headers.has("Retry-After")
           ? Number(response.headers.get("Retry-After")) * 1000
@@ -724,6 +750,7 @@ export class StudioApi {
     title: string;
     description: string;
     baseContentHash: string;
+    audience?: string;
   }): Promise<{ entityId: string; skipped: boolean }> {
     return this.requestJson<{ entityId: string; skipped: boolean }>(
       this.path("document-details"),
@@ -790,7 +817,76 @@ export class StudioApi {
     });
   }
 
+  sharedWithMeHref(): string {
+    return studioSharedHref(this.basePath);
+  }
+
+  async manageRecordSharing(
+    input: RecordSharingRequest,
+  ): Promise<RecordSharingPanel> {
+    return this.requestJson(this.path("record-sharing"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
+  }
+
+  sharedFilePath(grantId: string, download = false): string {
+    return this.path(
+      `shared-file?grant=${encodeURIComponent(grantId)}${download ? "&download=1" : ""}`,
+    );
+  }
+
+  async sharedRecords(
+    signal: AbortSignal,
+  ): Promise<{ userId: string; records: SharedRecord[]; canChat?: boolean }> {
+    return this.requestJson(this.path("shared-records"), {
+      signal,
+      cache: "no-store",
+    });
+  }
+
+  async sharedChat(
+    input: SharedChatRequest,
+    signal: AbortSignal,
+  ): Promise<SharedChatView | { userId: string; text: string }> {
+    return this.requestJson(this.path("shared-chat"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+      signal,
+      cache: "no-store",
+    });
+  }
+
+  async searchSharedRecords(
+    input: SharedSearch,
+    signal: AbortSignal,
+  ): Promise<{ userId: string; records: SharedHit[] }> {
+    return this.requestJson(this.path("shared-search"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+      signal,
+      cache: "no-store",
+    });
+  }
+
+  async sharedRecord(
+    grantId: string,
+    signal: AbortSignal,
+    section?: number,
+  ): Promise<{ userId: string; record: SharedDetail }> {
+    const query = new URLSearchParams({ grant: grantId });
+    if (section !== undefined) query.set("section", String(section));
+    return this.requestJson(this.path(`shared-records?${query}`), {
+      signal,
+      cache: "no-store",
+    });
+  }
+
   async updateEntity(input: {
+    audience?: string;
     entityType: string;
     id: string;
     frontmatter: Record<string, unknown>;
@@ -886,9 +982,13 @@ export class StudioApi {
     );
   }
 
-  async uploadFile(file: File): Promise<{ entityId: string; jobId?: string }> {
+  async uploadFile(
+    file: File,
+    visibility?: string,
+  ): Promise<{ entityId: string; jobId?: string }> {
     const form = new FormData();
     form.set("file", file);
+    if (visibility !== undefined) form.set("visibility", visibility);
     return this.requestJson<{ entityId: string; jobId?: string }>(
       this.path("upload"),
       {
