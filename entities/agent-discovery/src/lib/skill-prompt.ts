@@ -9,6 +9,11 @@ export interface SkillDeriverInput {
   tagVocabulary: TagVocabularyEntry[];
   /** Names of the skills derived last time, offered for keeping. */
   currentSkills?: string[] | undefined;
+  /**
+   * Names of the skills the brain already advertises publicly. Given, the
+   * prompt asks only for what they do not cover: the brain's shared skills.
+   */
+  coveredSkills?: string[] | undefined;
 }
 
 export function buildSkillPrompt(input: SkillDeriverInput): string {
@@ -35,6 +40,17 @@ export function buildSkillPrompt(input: SkillDeriverInput): string {
     );
   }
 
+  const covered = input.coveredSkills ?? [];
+  if (covered.length > 0) {
+    sections.push(
+      `These skills are already advertised publicly. Do not repeat or rephrase them:\n${covered.map((name) => `- ${name}`).join("\n")}`,
+    );
+  }
+  const count =
+    covered.length > 0
+      ? "Return at most 8 consolidated skills that the public skills above do not cover, and none when they cover everything."
+      : "Return 4-8 consolidated skills. Never return as many skills as there are knowledge domains.";
+
   return `You are analyzing a brain's content to identify its high-level capabilities.
 
 ${sections.join("\n\n")}
@@ -55,7 +71,7 @@ For each skill, write an action-oriented description of what the brain
 can DO (not just what it knows). Use verbs: "Create...", "Analyze...",
 "Design...", "Write about...".
 
-Return 4-8 consolidated skills. Never return as many skills as there are knowledge domains. Each skill needs:
+${count} Each skill needs:
 - name: broad capability (max 50 chars, NOT a topic title copy)
 - description: one action-oriented sentence
 - tags: 3-5 keywords spanning multiple topics
