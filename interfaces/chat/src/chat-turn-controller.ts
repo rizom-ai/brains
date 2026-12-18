@@ -1,8 +1,8 @@
 import type { ChatHost } from "./chat-host";
 import { spaceNoticeActionContract } from "@brains/contracts";
 import {
+  captureUrlViaAgent,
   matchSpaceSelector,
-  type PermissionLookupContext,
 } from "@brains/sdk/internal/interface-runtime";
 import type { ActionEvent, Message, MessageContext } from "chat";
 import type {
@@ -13,7 +13,11 @@ import type {
 } from "./config";
 import type { ChatInputBuilder } from "./chat-input-builder";
 import { resolveChatIdentity } from "./chat-identity";
-import type { ChatIdentityAccess } from "./chat-identity";
+import type {
+  ChatIdentityAccess,
+  ChatIdentityResolution,
+} from "./chat-identity";
+import { postBudgetRefusal, withPublicChatBudget } from "./public-chat-budget";
 import {
   APPROVAL_CANCEL_ACTION,
   APPROVAL_CONFIRM_ACTION,
@@ -67,13 +71,6 @@ interface ChatTurnHost {
     content: string,
     blockedDomains: string[],
   ) => string[];
-  captureUrlViaAgent: (
-    url: string,
-    channelId: string,
-    authorId: string,
-    interfaceType: string,
-    permissionContext?: PermissionLookupContext,
-  ) => Promise<void>;
 }
 
 interface ChatTurnControllerDeps {
@@ -249,7 +246,6 @@ export class ChatTurnController {
       channelId,
       logLabel: "Error handling chat prompt action",
       body: async () => {
-        const currentContext = this.deps.host.context;
         const attachments =
           await this.deps.uploadCoordinator.selectPriorUploads({
             platform,
@@ -259,33 +255,43 @@ export class ChatTurnController {
               userPermissionLevel === "admin" ||
               userPermissionLevel === "trusted",
           });
-        const response = await currentContext.agent.chat(
-          action.prompt,
-          conversationId,
-          {
-            userPermissionLevel,
-            isAnchor,
-            interfaceType: platform,
-            channelId,
-            channelName,
-            ...buildChatActionEventMetadata(
-              platform,
-              thread,
-              channelName,
-              event,
-              identity.principal,
-            ),
-            ...(attachments.length > 0 ? { attachments } : {}),
-          },
-        );
-        await this.deps.responseCoordinator.renderAgentResponse({
-          thread,
-          channelId,
-          conversationId,
-          response,
+        await this.answer(thread, identity, action.prompt, conversationId, {
           userPermissionLevel,
+          isAnchor,
+          interfaceType: platform,
+          channelId,
+          channelName,
+          ...buildChatActionEventMetadata(
+            platform,
+            thread,
+            channelName,
+            event,
+            identity.principal,
+          ),
+          ...(attachments.length > 0 ? { attachments } : {}),
         });
       },
+    });
+  }
+
+  private async answer(
+    thread: ChatThread,
+    identity: ChatIdentityResolution,
+    message: string,
+    conversationId: string,
+    context: Parameters<ChatHost["agent"]["chat"]>[2],
+  ): Promise<void> {
+    const host = this.deps.host.context;
+    const response = await withPublicChatBudget(host, identity, () =>
+      host.agent.chat(message, conversationId, context),
+    );
+    if (!response) return postBudgetRefusal(thread);
+    await this.deps.responseCoordinator.renderAgentResponse({
+      thread,
+      channelId: thread.id,
+      conversationId,
+      response,
+      userPermissionLevel: identity.permissionLevel,
     });
   }
 
@@ -448,8 +454,6 @@ export class ChatTurnController {
       channelId,
       logLabel: "Error handling chat message",
       body: async () => {
-        const currentContext = this.deps.host.context;
-
         const pendingApprovalIds =
           await this.deps.responseCoordinator.getPendingApprovalIds(
             conversationId,
@@ -479,7 +483,9 @@ export class ChatTurnController {
           agentInput.message,
           context,
         );
-        const response = await currentContext.agent.chat(
+        await this.answer(
+          thread,
+          identity,
           coalescedInput.message,
           conversationId,
           {
@@ -501,14 +507,6 @@ export class ChatTurnController {
               : {}),
           },
         );
-
-        await this.deps.responseCoordinator.renderAgentResponse({
-          thread,
-          channelId,
-          conversationId,
-          response,
-          userPermissionLevel,
-        });
       },
     });
   }
@@ -604,19 +602,34 @@ export class ChatTurnController {
     if (urls.length === 0) return;
 
     this.deps.threadRegistry.set(thread, this.deps.owner);
-    const permissionContext = getPermissionContext(thread, message);
+    const host = this.deps.host.context;
+    const identity = await resolveChatIdentity(
+      host.permissions,
+      platform,
+      message.author.userId,
+      getPermissionContext(thread, message),
+      this.deps.identityAccess(),
+    );
+    // Passive capture is silent, but each link still starts a paid agent turn.
     for (const url of urls) {
-      await this.deps.host
-        .captureUrlViaAgent(
+      const result = await withPublicChatBudget(host, identity, () =>
+        captureUrlViaAgent(
+          {
+            agent: host.agent,
+            permissions: {
+              getUserLevel: (): ChatIdentityResolution["permissionLevel"] =>
+                identity.permissionLevel,
+            },
+          },
           url,
           thread.id,
           message.author.userId,
           platform,
-          permissionContext,
-        )
-        .catch((error: unknown) =>
-          this.deps.logger.error("URL capture failed", { error, url }),
-        );
+        ),
+      ).catch((error: unknown) =>
+        this.deps.logger.error("URL capture failed", { error, url }),
+      );
+      if (result === null) return;
     }
   }
 
