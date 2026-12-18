@@ -18,7 +18,7 @@ globalThis.fetch = async (url, init = {}) => {
    if (spec.labels.brain !== 'example' || spec.user_data) throw Error('unexpected spec');
    return Response.json({server});
  }
- if (path === '/client/v4/ips') return Response.json({result:{ipv4_cidrs:['192.0.2.0/24'],ipv6_cidrs:['2001:db8::/32']}});
+ if (path === '/client/v4/ips') return Response.json({success:true,result:{ipv4_cidrs:['192.0.2.0/24'],ipv6_cidrs:['2001:db8::/32']}});
  if (method === 'GET' && path === '/v1/firewalls') return Response.json({firewalls:[]});
  if (method === 'POST' && path === '/v1/firewalls' && JSON.parse(init.body).apply_to[0].server.id === server.id) return Response.json({});
  throw new Error('unexpected provider call');

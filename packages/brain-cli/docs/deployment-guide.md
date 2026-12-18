@@ -120,7 +120,9 @@ Instead of publishing the record above, store a compact JSON envelope `{"nonce":
 
 A missing or mismatched secret stops verification. The current main branch commitment is checked again at each new connection. Preserve the independent fingerprint file. To revoke, remove the commitment on main and stop active jobs; removing only the secret does not revoke a running job. A reviewed change to the binding needs a fresh envelope and commitment. Repository writers who can change privileged workflows are still trusted.
 
-The standard deployment verifies the Kamal files and refreshes the origin firewall with `--refresh-firewall`. Operators managing the firewall separately can use `--check-kamal` to require the same transport checks without changing network rules.
+The standard deployment verifies the Kamal files and refreshes the origin firewall with `--refresh-firewall`. If infrastructure automation already maintains the dedicated Hetzner firewall, use `bun deploy/scripts/verify-host.ts --check-firewall` instead, with a read-only Hetzner token. After SSH authentication this checks both sides of the attachment and the exact inbound rules, including the current Cloudflare ranges. A detached, extra, pending or stale firewall blocks deployment. Repair it through infrastructure automation, not by giving the deploy job write access. This option does not install a scheduler or change existing workflow permissions.
+
+`--check-kamal` checks the transport only, without inspecting or changing firewall rules. Use one mode at a time.
 
 ## Instance repo structure
 

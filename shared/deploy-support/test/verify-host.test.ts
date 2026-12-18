@@ -36,7 +36,7 @@ it("checks upgraded Kamal files and verifies SSH before publishing the IP or tou
       const path = new URL(url).pathname;
       appendFileSync('events', (init.method ?? 'GET')+' '+path+'\\n');
       if (path === '/v1/servers') return Response.json({servers:[{id:7,status:'running',labels:{brain:'example'},public_net:{ipv4:{ip:'203.0.113.1'}}}]});
-      if (path === '/client/v4/ips') return Response.json({result:{ipv4_cidrs:['192.0.2.0/24'],ipv6_cidrs:['2001:db8::/32']}});
+      if (path === '/client/v4/ips') return Response.json({success:true,result:{ipv4_cidrs:['192.0.2.0/24'],ipv6_cidrs:['2001:db8::/32']}});
       if (path === '/v1/firewalls') return Response.json({firewalls:[]});
       throw Error('unexpected request');
     };`,
@@ -52,14 +52,19 @@ if [ "$VERIFY" != yes ]; then echo 'Host key verification failed. private-diagno
 `,
     { mode: 0o700 },
   );
-  const run = (verify: boolean, privateRecord?: string): string => {
+  const run = (
+    verify: boolean,
+    privateRecord?: string,
+    args = [privateRecord ? "--check-kamal" : "--refresh-firewall"],
+    expectedExit = verify ? 0 : 1,
+  ): string => {
     const result = Bun.spawnSync(
       [
         process.execPath,
         "--preload",
         join(cwd, "provider.ts"),
         resolveDeployScriptPath("verify-host.ts"),
-        privateRecord ? "--check-kamal" : "--refresh-firewall",
+        ...args,
       ],
       {
         cwd,
@@ -79,7 +84,7 @@ if [ "$VERIFY" != yes ]; then echo 'Host key verification failed. private-diagno
         },
       },
     );
-    expect(result.exitCode).toBe(verify ? 0 : 1);
+    expect(result.exitCode).toBe(expectedExit);
     if (privateRecord && verify) {
       expect(result.stdout.toString()).toContain("::add-mask::203.0.113.1");
       expect(result.stdout.toString()).toContain("::add-mask::7");
@@ -100,6 +105,18 @@ if [ "$VERIFY" != yes ]; then echo 'Host key verification failed. private-diagno
   expect(refusal).not.toContain("private-diagnostic");
   expect(await Bun.file(output).exists()).toBe(false);
   expect(await readFile(events, "utf8")).toBe("GET /v1/servers\nssh\n");
+  await writeFile(events, "");
+  expect(
+    run(true, undefined, ["--check-firewall", "--refresh-firewall"], 1),
+  ).toContain("single deployment verification mode");
+  expect(await readFile(events, "utf8")).toBe("");
+  expect(run(true, undefined, ["--check-firewall"], 1)).toContain(
+    "dedicated origin firewall",
+  );
+  expect(await readFile(events, "utf8")).toBe(
+    "GET /v1/servers\nssh\nGET /client/v4/ips\nGET /v1/firewalls\n",
+  );
+  expect(await Bun.file(output).exists()).toBe(false);
   await writeFile(events, "");
   run(true);
   expect(await readFile(events, "utf8")).toBe(
