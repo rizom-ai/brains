@@ -255,6 +255,36 @@ describe("answering a peer from a record", () => {
     }
   });
 
+  it("checks a condition attached to the requested action, not an unrelated if clause", async () => {
+    const question = "What would make us move the rehearsal?";
+    const check = async (content: string): Promise<string> => {
+      const [first, next] = await evidenceCall(
+        "local:qwen3:8b",
+        "web-chat",
+        undefined,
+        "trusted",
+        [{ entity: { id: "hall", entityType: "note", content } }],
+        question,
+      );
+      expect(first?.toolChoice?.type).toBe("auto");
+      expect(JSON.stringify(next?.prompt.at(-2))).toContain(content);
+      return String(next?.prompt.at(-1)?.content);
+    };
+    const reason = "We chose the east hall for its acoustics.";
+    const missing = await check(reason);
+    const unrelated = await check(
+      `${reason} If the windows are open, the music carries outside.`,
+    );
+    expect(unrelated).toContain("DIFFERENT action");
+    expect(unrelated).not.toContain("windows");
+    const condition = await check(
+      `${reason} Move to the barn if more than 32 people register.`,
+    );
+    expect(condition).toBe(unrelated);
+    expect(condition).not.toContain("barn");
+    expect(condition).not.toBe(missing);
+  });
+
   it("checks opening hours separately from meeting places only after a relevant member search", async () => {
     const english = "When and where do we meet for the walk?";
     const dutch = "Hoe laat en waar spreken we af voor de wandeling?";
@@ -329,6 +359,38 @@ describe("answering a peer from a record", () => {
     );
     expect(directions).toContain("a place without a time");
     expect(directions).toContain("every other requested fact");
+    const dutchDirections = await check(
+      "Hoe laat en waar is de fluitles en hoeveel kost de les?",
+      "De winkel gaat om 10 uur open. De fluitles begint bij de piano. De les kost €28.",
+    );
+    expect(dutchDirections).toContain("De begintijd is niet vermeld");
+    expect(dutchDirections).toContain("alle andere gevraagde feiten");
+    expect(dutchDirections).not.toContain("piano");
+    const laterTime = await check(
+      "Hoe laat en waar begint de lasles en wat kost die?",
+      "De werkplaats opent om 7 uur. De lasles begint bij de zijdeur. De begintijd is 11:20. De les kost €38.",
+    );
+    expect(laterTime).toContain("verschillende zinnen");
+    expect(laterTime).not.toContain("11:20");
+    const writtenTime = await check(
+      "Waar en hoe laat begint de kleicursus, wat kost het en wat moet ik meenemen?",
+      "Het buurthuis opent om 9 uur. De kleicursus begint om half elf bij het raam. Neem een schort mee. Deelname kost €17.",
+    );
+    expect(writtenTime).toContain("tijd in woorden");
+    expect(writtenTime).not.toContain("half elf");
+    for (const noteText of [
+      "De les begint bij de balie om half tien.",
+      "De les begint naast het raam. De les is om half tien.",
+      "De les begint bij de balie. We beginnen bij opening.",
+      "De les begint over een uur.",
+    ]) {
+      expect(
+        await check(
+          "Hoe laat en waar is de les en wat kost die?",
+          `Het gebouw opent om 8 uur. ${noteText}`,
+        ),
+      ).not.toBe(dutchDirections);
+    }
     expect(
       await check("Who leads the walk? When and where is it?", stated),
     ).toBe(more);
@@ -482,6 +544,18 @@ describe("answering a peer from a record", () => {
     expect(
       await check(0.618, "Hoe laat en waar begint de repetitieweek?"),
     ).not.toContain("De begintijd");
+    second.content =
+      "De boerderij opent om 8 uur. De spinles begint naast het hek. De les kost €19.";
+    const shorter = "Hoe laat en waar begint de spinles en wat kost die?";
+    expect(await check(0.618, shorter)).toContain(
+      "De begintijd is niet vermeld",
+    );
+    expect(await check(0.52, shorter)).not.toContain(
+      "De begintijd is niet vermeld",
+    );
+    second.content =
+      "De boerderij opent om 8 uur. We bespreken de spinles naast het hek.";
+    expect(await check(0.618, shorter)).toBe(await check(0.52, shorter));
   });
 
   it("keeps a passage out of instructions and replaces its check with the record reminder", async () => {

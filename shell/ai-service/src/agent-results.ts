@@ -62,6 +62,14 @@ function closeScores(a: unknown, b: unknown): boolean {
   );
 }
 
+const startVerb = /^(?:starts?|begins?|begint)$/u;
+
+/** Shorter words only identify an activity when they are the subject of
+ * its start statement. A passing mention is not enough to break a tie. */
+function distinctive(word: string, next: string | undefined): boolean {
+  return word.length >= 8 || (word.length >= 6 && startVerb.test(next ?? ""));
+}
+
 /** Choose a record for static guidance only. Never reorder the tool output. */
 export function searchRecordForReminder(
   output: unknown,
@@ -79,7 +87,7 @@ export function searchRecordForReminder(
   const terms = new Set(
     comparable(question)
       .split(" ")
-      .filter((word) => word.length >= 8),
+      .filter((word) => word.length >= 6),
   );
   if (!terms.size) return first.entity;
   const named = hits.filter(({ entity, score }) => {
@@ -89,9 +97,10 @@ export function searchRecordForReminder(
       !closeScores(first.score, score)
     )
       return false;
-    return comparable(entity.content)
-      .split(" ")
-      .some((word) => terms.has(word));
+    const words = comparable(entity.content).split(" ");
+    return words.some(
+      (word, i) => terms.has(word) && distinctive(word, words[i + 1]),
+    );
   });
   return named.length === 1 ? named[0]?.entity : first.entity;
 }
@@ -305,6 +314,8 @@ interface SourceCandidate {
   rank?: number;
   requireCitation?: boolean;
   namedTopic?: boolean;
+  /** Short note text seen by the model, before search-preview truncation. */
+  noteText?: string | undefined;
 }
 
 const broadScope = z.object({ kind: z.literal("all") });
@@ -335,6 +346,14 @@ function buildToolSourceCitations(params: {
         }).map((citation) => ({
           rank,
           citation,
+          noteText:
+            citation.entityType === "note" &&
+            result.entity.content &&
+            result.entity.content.length <= MAX_SOURCE_EXCERPT_LENGTH &&
+            result.excerpt?.endsWith("...") &&
+            result.entity.content.includes(result.excerpt.slice(0, -3))
+              ? markdownBody(result.entity.content, { trim: true })
+              : undefined,
           // A general search can match the Brain's own background records.
           // Rank alone doesn't make them evidence for the answer.
           requireCitation:
@@ -401,9 +420,14 @@ function quotesExcerpt(
 }
 
 /** A short list may repeat values but not the subject. Require two
- * independent matches in the leading note, one numeric and one textual.
- * Keep other records that supply even one value, and all explicit citations. */
-function narrowListedValues(hits: SourceCandidate[], answer: string): void {
+ * independent matches in the leading note: a number and text, or a
+ * clock time and price (even if the answer translates the place).
+ * Keep independent evidence and all explicit citations. */
+function narrowListedValues(
+  hits: SourceCandidate[],
+  answer: string,
+  searched: string,
+): void {
   const first = hits[0];
   if (first?.citation.entityType !== "note" || !answer.includes("\n")) return;
   // Keep currency signs: a $5 price is not a match for a 5:20 opening.
@@ -413,26 +437,62 @@ function narrowListedValues(hits: SourceCandidate[], answer: string): void {
       .replace(/[^\p{L}\p{N}\p{Sc}]+/gu, " ")
       .trim();
   const values: string[] = [];
+  const labels = new Set<string>();
+  let clock = false;
+  let price = false;
+  const primaryText = first.noteText ?? first.citation.excerpt ?? "";
   for (const line of answer.trim().split(/\n+/u)) {
-    const value = literal(
-      /^\s*[-*] [^:]{1,64}:\s*(.+)$/u.exec(line)?.[1] ?? "",
-    );
+    const match = /^\s*[-*] ([^:]{1,64}):\s*(.+)$/u.exec(line);
+    const value = literal(match?.[2] ?? "");
     if (!value) return;
     values.push(value);
+    const raw = match?.[2]?.replaceAll("*", "").trim() ?? "";
+    if (/^\d{1,2}:\d{2}$/u.test(raw))
+      clock ||=
+        primaryText.match(/\b\d{1,2}:\d{2}\b/gu)?.includes(raw) ?? false;
+    if (/^\p{Sc}\d+(?:[.,]\d+)?$/u.test(raw))
+      price ||=
+        primaryText.match(/\p{Sc}\d+(?:[.,]\d+)?/gu)?.includes(raw) ?? false;
+    if (/^\d{1,2}$/u.test(value)) {
+      for (const word of literal(match?.[1] ?? "").split(" "))
+        if (word.length >= 3) labels.add(word);
+    }
   }
-  const matches = ({ citation }: SourceCandidate): string[] => {
-    const record = ` ${literal(citation.excerpt ?? "")} `;
+  const matches = ({ citation, noteText }: SourceCandidate): string[] => {
+    const record = ` ${literal(noteText ?? citation.excerpt ?? "")} `;
     return values.filter((value) => record.includes(` ${value} `));
   };
   const evidence = matches(first);
   if (
-    !evidence.some((value) => /\d/u.test(value)) ||
-    !evidence.some((value) => !/\d/u.test(value) && /\p{L}{4}/u.test(value))
+    !(clock && price) &&
+    (!evidence.some((value) => /\d/u.test(value)) ||
+      !evidence.some((value) => !/\d/u.test(value) && /\p{L}{4}/u.test(value)))
   )
     return;
+  // A lone number already explained by the leading record is weak
+  // corroboration: two unrelated venues can both open at 8. Don't discount
+  // a second subject in the query or confuse a clock component with a fact.
+  const topics = searched
+    .trim()
+    .split(" ")
+    .filter((word) => word.length >= 4);
+  const primary = comparable(`${first.citation.title ?? ""} ${primaryText}`);
+  const named = topics.some((word) => primary.includes(` ${word} `));
+  const numbers = new Set(
+    primaryText.match(
+      /(?<![\p{L}\p{N}\p{Sc}]|\d[:.,])\d{1,2}(?![\p{L}\p{N}]|[:.,]\d)/gu,
+    ),
+  );
   for (const hit of hits.slice(1)) {
-    if (hit.citation.excerpt && !matches(hit).length)
-      hit.requireCitation = true;
+    const { excerpt, title } = hit.citation;
+    if (!excerpt) continue;
+    const shared = matches(hit);
+    if (!shared.length) hit.requireCitation = true;
+    else if (named && shared.every((value) => numbers.has(value))) {
+      const record = comparable(`${title ?? ""} ${excerpt}`);
+      if (![...topics, ...labels].some((word) => record.includes(` ${word} `)))
+        hit.requireCitation = true;
+    }
   }
 }
 
@@ -457,7 +517,10 @@ function narrowSearchFallback(
     return;
   const searched = comparable(query);
   const replied = comparable(answer);
-  const subjectOf = (hit: SourceCandidate): string[] => {
+  const subjectOf = (
+    hit: SourceCandidate,
+    distinctiveOnly = false,
+  ): string[] => {
     const { title } = hit.citation;
     if (!title) return [];
     // Short answers can quote directions instead of naming the event. Five
@@ -475,11 +538,16 @@ function narrowSearchFallback(
     for (const [i, word] of words.entries()) {
       if (word.length < 4) continue;
       const next = words[i + 1];
-      if (next && next.length >= 4 && shared(`${word} ${next}`)) {
+      if (
+        !distinctiveOnly &&
+        next &&
+        next.length >= 4 &&
+        shared(`${word} ${next}`)
+      ) {
         subject.add(word);
-        subject.add(next);
+        if (!startVerb.test(next)) subject.add(next);
         if (replied.includes(` ${word} ${next} `)) hit.namedTopic = true;
-      } else if (word.length >= 8 && shared(word)) {
+      } else if (distinctive(word, next) && shared(word)) {
         subject.add(word);
       }
     }
@@ -525,16 +593,15 @@ function narrowSearchFallback(
           ),
       )
       .filter((hit) =>
-        subjectOf(hit).some(
-          (word) => word.length >= 8 && replied.includes(` ${word} `),
-        ),
+        subjectOf(hit, true).some((word) => replied.includes(` ${word} `)),
       );
     if (named.length === 1 && named[0]) {
       preferred = named[0];
       subject = subjectOf(preferred);
     }
   }
-  if (subject.length === 0) return narrowListedValues(leading, answer);
+  if (subject.length === 0)
+    return narrowListedValues(leading, answer, searched);
   for (const hit of leading) {
     const { title, excerpt } = hit.citation;
     // A comparison can name another subject in the same search.

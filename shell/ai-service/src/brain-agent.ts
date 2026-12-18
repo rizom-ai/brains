@@ -83,11 +83,17 @@ export async function availableTools(
   return tools.filter((_, index) => available[index]);
 }
 
-export function localMemberToolOrder(tools: Tool[]): Tool[] {
+/** Keep preparation and actual calls on the same prefix. Only the prose
+ * and presentation order change, never schemas, handlers or access. */
+export function localMemberTools(tools: Tool[]): Tool[] {
   return [
     ...tools.filter(({ name }) => name !== "system_search"),
     ...tools.filter(({ name }) => name === "system_search"),
-  ];
+  ].map((tool) =>
+    tool.localDescription
+      ? { ...tool, description: tool.localDescription }
+      : tool,
+  );
 }
 
 function isPlaybookStartInput(input: unknown): boolean {
@@ -278,9 +284,18 @@ export function createBrainAgentFactory(
             );
         const allowedToolNames = allowedTools.map((t) => t.name);
 
+        const guideSearch =
+          capabilities.provider === "local" &&
+          !guest &&
+          allowedToolNames.includes("system_search");
+        const personalSearch =
+          guideSearch && callOptions.userPermissionLevel !== "public";
+        const presented = personalSearch
+          ? localMemberTools(allowedTools)
+          : allowedTools;
         // Convert tools with proper context from call options
         const toolsWithContext = convertToSDKTools(
-          allowedTools,
+          presented,
           {
             conversationId: callOptions.conversationId,
             channelId: callOptions.channelId,
@@ -308,14 +323,6 @@ export function createBrainAgentFactory(
         // Local templates can insert thousands of tool tokens after the first
         // system message. Put changing memory with the retrieval cue so the
         // runtime can reuse that prefix without reusing a previous turn's facts.
-        const guideSearch =
-          capabilities.provider === "local" &&
-          !guest &&
-          allowedToolNames.includes("system_search");
-        // Public callers (including public peers) are not asking about
-        // their own notes. Keep their existing lookup prompt and permissions.
-        const personalSearch =
-          guideSearch && callOptions.userPermissionLevel !== "public";
         const instructions = buildAgentInstructions(
           config,
           personalSearch
@@ -366,9 +373,7 @@ export function createBrainAgentFactory(
           // Keep search next to that cue, not buried before long write schemas.
           // This changes presentation only: the model can still answer directly.
           ...(personalSearch && {
-            toolOrder: localMemberToolOrder(allowedTools).map(
-              ({ name }) => name,
-            ),
+            toolOrder: presented.map(({ name }) => name),
           }),
           // Provider options
           ...(temperature !== undefined &&
@@ -532,6 +537,12 @@ const suppliedTextReminder = {
     "For factual questions about the supplied text, give only what is explicit. Separate each answer as a label and its value or ‘not stated’. Opening hours are not event times. Do not infer a start time. For other requests follow the instructions above.\nExample: 'Coffee is $3. Tea comes in a pot. Price of tea?' → 'Tea price: not stated.'",
 } as const;
 
+const decisionReminder = {
+  role: "system",
+  content:
+    "Check what action the user asked about and what action the note actually specifies. Quote the exact if-statement first. If it gives a condition for a DIFFERENT action, say the requested condition is not stated. Never turn a fallback plan into a reason to change the decision. Keep the answer brief and in the user’s language.",
+} as const;
+
 const recordAnswerReminder = {
   role: "system",
   content:
@@ -589,6 +600,24 @@ const checkTimeReminder = {
   content: `${partialScheduleReminder.content}\nThen answer every other requested fact about the activity. Omit other items' prices.`,
 } as const;
 
+const dutchCheckTimeReminder = {
+  role: "system",
+  content:
+    "Controleer de zin over de activiteit zelf. Als die alleen vermeldt waar de activiteit begint, schrijf dan eerst “De begintijd is niet vermeld.” Neem de openingstijd van het gebouw niet over. Noem vervolgens de precieze plek en alle andere gevraagde feiten. Antwoord kort in het Nederlands, zonder de vragen te herhalen.",
+} as const;
+
+const dutchMultiSentenceReminder = {
+  role: "system",
+  content:
+    "Lees alleen de notitie over de gevraagde activiteit. De begintijd en de plek kunnen in verschillende zinnen staan. Noem de activiteit en geef elk gevraagd gegeven één keer, kort en in het Nederlands. Neem de tijd letterlijk over, in woorden als die in woorden staat. Reken niets om. Neem geen openingstijd over als begintijd zonder uitdrukkelijk verband.",
+} as const;
+
+const dutchWrittenTimeReminder = {
+  role: "system",
+  content:
+    "Geef alleen de gevraagde feiten uit de notitie over de genoemde activiteit. Begin met de zin waarin staat waar en wanneer die activiteit begint. Neem die zin letterlijk over, ook de tijd in woorden. Geef daarna kort de overige gevraagde feiten. Voeg geen openingstijden, gebouwen of andere toelichting toe.",
+} as const;
+
 const checkPlaceReminder = {
   role: "system",
   content:
@@ -597,8 +626,12 @@ const checkPlaceReminder = {
 
 const memberReminders = new Set<ModelMessage>([
   recordAnswerReminder,
+  decisionReminder,
   multiPartScheduleReminder,
   checkTimeReminder,
+  dutchCheckTimeReminder,
+  dutchMultiSentenceReminder,
+  dutchWrittenTimeReminder,
   checkPlaceReminder,
   scheduleReminder,
   dutchScheduleReminder,
@@ -647,7 +680,6 @@ function memberReminder(
   if (!firstHit) return undefined;
   const note = firstHit.content;
   if (
-    !schedule ||
     !note ||
     !hits.every(
       (hit) =>
@@ -657,6 +689,15 @@ function memberReminder(
     )
   )
     return recordAnswerReminder;
+  if (!schedule) {
+    // An if-clause can describe an entirely different action. Ask the
+    // model to check that relationship, never assume it from the match.
+    return /\b(?:what would make (?:us|me)|when would (?:we|I))\b/iu.test(
+      text,
+    ) && /\bif\b/iu.test(note)
+      ? decisionReminder
+      : recordAnswerReminder;
+  }
   // Do not constrain an answer to a time and place if the user asked for
   // more. “What time” and “hoe laat” already belong to the schedule.
   const additional = dutch
@@ -688,8 +729,25 @@ function memberReminder(
     const located =
       /\s(?:at|by|in|beside|next to|near|bij|op|naast)\s+\p{L}/iu.test(start);
     if (fallback === multiPartScheduleReminder) {
-      if (relative || (timed && located)) return fallback;
-      return timed ? checkPlaceReminder : checkTimeReminder;
+      if (relative) return fallback;
+      if (timed && located)
+        return dutch && /^om\s+\p{L}/iu.test(start)
+          ? dutchWrittenTimeReminder
+          : fallback;
+      if (timed) return checkPlaceReminder;
+      // Only use the place-first check for a location followed by nothing
+      // or a separate price. A later sentence may supply the actual time.
+      const after = rest.slice(activity.length).trim();
+      if (
+        dutch &&
+        /^(?:bij|naast)\s+(?:de|het)\s+[\p{L}-]+[.!?]?$/iu.test(start.trim()) &&
+        (!after ||
+          /^(?:[\p{L}-]+\s+){1,5}kost\s+\p{Sc}\s*\d+(?:[.,]\d+)?\.?$/iu.test(
+            after,
+          ))
+      )
+        return dutchCheckTimeReminder;
+      return dutch ? dutchMultiSentenceReminder : checkTimeReminder;
     }
     // Preserve both parts of a relative time, even if directions follow in a
     // separate sentence. Don't combine unrelated statements into one answer.
