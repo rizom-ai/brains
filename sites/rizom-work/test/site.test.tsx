@@ -62,6 +62,25 @@ describe("rizom.work", () => {
     }
   });
 
+  test("offers a hosting inquiry, not a booking or an account", () => {
+    const html = renderHome();
+    expect(html).toContain('href="#contact">Setup and hosting</a>');
+    const contact = html.slice(html.indexOf('<section id="contact"'));
+    expect(contact).toContain("reply by email");
+    expect(contact).toContain("doesn’t book an audit");
+    expect(contact).toContain(
+      'href="https://docs.rizom.ai/docs/getting-started"',
+    );
+    const href = contact.match(
+      /href="(\/contact\?topic=[^"]+)">Ask about hosting/,
+    )?.[1];
+    if (!href) throw new Error("No hosting inquiry");
+    const topic = new URL(href, "https://rizom.work").searchParams.get("topic");
+    expect(topic).toContain("monthly hosting");
+    expect(topic).toContain("people");
+    expect(topic?.length).toBeLessThanOrEqual(200);
+  });
+
   test("each dimension of the science reads as a whole sentence", () => {
     const html = renderHome();
     expect(html).toContain(
@@ -86,7 +105,7 @@ describe("rizom.work", () => {
     expect(html).toContain("whether or not you go further");
     expect(html).toContain("the fee counts in full toward a Brain");
     expect(html).toMatch(
-      /<a class="cta" href="\/contact\?topic=The%20Knowledge%20Audit[^"]*">Book an audit<\/a>/,
+      /<a class="cta" href="\/contact\?topic=The%20Knowledge%20Audit[^"]*">Ask about the audit<\/a>/,
     );
   });
 

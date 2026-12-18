@@ -321,6 +321,12 @@ describe("Administration Invitations tab", () => {
     if (typeof setupUrl !== "string") throw new Error("Expected setup URL");
     expect(setupUrl).toContain("token=");
     expect(resultField(created, "status")).toContain("Manual delivery");
+    expect(resultField(created, "status")).toContain(
+      "Review → Confirm delivered",
+    );
+    expect(resultField(created, "status")).toContain(
+      "can’t register until you confirm",
+    );
 
     const expiresAt = resultField(created, "expiresAt");
     if (typeof expiresAt !== "string") {
@@ -365,6 +371,9 @@ describe("Administration Invitations tab", () => {
 
     const pending = await reviewPerson("Grace Hopper");
     expect(JSON.stringify(pending)).not.toContain(setupUrl);
+    expect(JSON.stringify(pending)).toContain(
+      "Confirm delivered so they can register",
+    );
     expect(findById(pending, "invitations")).toMatchObject({
       type: "detail",
       open: { title: "Grace Hopper" },
