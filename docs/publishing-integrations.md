@@ -81,7 +81,7 @@ plugins:
 With a provider:
 
 - Newsletters publish through the content pipeline, so they appear on the Publishing board. A sent issue records `sentAt`.
-- The site gets a signup form in its footer. Visitors subscribe through the public `newsletter_signup` tool behind it; `newsletter_subscribers` lists, adds and removes subscribers.
+- The footer signup form gives new and existing subscribers the same response. The public signup endpoint accepts up to 100 attempts per hour across all visitors, including malformed submissions. Further attempts get HTTP 429 until the window resets. Admins can still list, add and remove subscribers with `newsletter_subscribers`.
 - `autoSendOnPublish: true` creates and sends a newsletter each time a blog post is published.
 
 The `publishing` bundle schedules a weekly newsletter draft (Mondays), skipped while a draft exists or when there is no post to draw from. Without a provider, newsletter entries are still kept and drafted, but not sent.

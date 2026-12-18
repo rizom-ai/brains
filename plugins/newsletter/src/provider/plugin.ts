@@ -7,11 +7,15 @@ import {
   serviceRuntime,
   withApiRoutes,
   withTools,
-  type ApiRouteDefinition,
 } from "@brains/sdk/internal/service-runtime";
 import { ButtondownNewsletterProvider } from "./buttondown-provider";
 import type { ButtondownClientDeps } from "./lib/buttondown-client";
 import { registerNewsletterProvider } from "./register-provider";
+import {
+  signupAdmission,
+  subscribeRoute,
+  type SignupState,
+} from "./subscribe-route";
 import { createNewsletterSubscriberTools } from "./tools";
 
 type ButtondownPluginConfigSchema = z.ZodObject<{
@@ -37,18 +41,8 @@ export type ButtondownPluginConfigInput = z.input<
   typeof buttondownConfigSchema
 >;
 
-/** The signup form's route, public and backed by newsletter_signup. */
-export const subscribeRoute: ApiRouteDefinition = {
-  path: "/subscribe",
-  method: "POST",
-  tool: "newsletter_signup",
-  public: true,
-  successRedirect: "/subscribe/thanks",
-  errorRedirect: "/subscribe/error",
-};
-
 /** What the service holds once set up: no provider without an API key. */
-interface ButtondownState {
+interface ButtondownState extends SignupState {
   readonly provider: ButtondownNewsletterProvider | undefined;
 }
 
@@ -81,15 +75,15 @@ export function createButtondownPackage(
           : "You are subscribed.",
         autoSendOnPublish: config.autoSendOnPublish,
       });
-      return { provider };
+      return { provider, admission: signupAdmission(runtime) };
     },
   });
-  return withApiRoutes(
+  return withApiRoutes<typeof buttondownConfigSchema, ButtondownState>(
     withTools<typeof buttondownConfigSchema, ButtondownState>(
       service,
       ({ state }) =>
         state.provider ? createNewsletterSubscriberTools(state.provider) : [],
     ),
-    ({ config }) => (config.apiKey ? [subscribeRoute] : []),
+    ({ config, state }) => (config.apiKey ? [subscribeRoute(state)] : []),
   );
 }
