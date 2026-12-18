@@ -51,6 +51,48 @@ export interface AuthAppPasswordGrant {
   appPasswordId: string;
 }
 
+/** Internal only: neither the binding nor a grant is a bearer credential. */
+export interface EntitySharingTarget {
+  entityType: string;
+  entityId: string;
+  sharingKey: string;
+}
+
+export type EntityReadGrantOperation =
+  | (EntitySharingTarget & {
+      action: "grant";
+      operationId: string;
+      personId: string;
+    })
+  | { action: "revoke"; operationId: string; grantId: string };
+
+export interface EntityReadGrantAccess {
+  forPerson(
+    personId: string,
+  ): Promise<(EntitySharingTarget & { grantId: string })[]>;
+  readers(
+    actorUserId: string,
+    target: EntitySharingTarget,
+  ): Promise<{ id: string; personId: string }[]>;
+  /** An opaque change detector for an editor, never a list or count. */
+  audience(
+    target: EntitySharingTarget,
+    visibility: "shared" | "restricted",
+  ): Promise<string | null>;
+  apply(
+    actorUserId: string,
+    operation: EntityReadGrantOperation,
+    /** Recheck the entity instance after any wait for private delivery. */
+    stillCurrent?: () => Promise<boolean>,
+  ): Promise<{
+    grantId: string;
+    changed: boolean;
+    replayed: boolean;
+    /** Only a newly committed grant attempts delivery. */
+    notified?: boolean;
+  }>;
+}
+
 export interface AuthMutationContext {
   /** Authenticated user performing the mutation, for audit attribution. */
   actorUserId?: string;
@@ -145,7 +187,7 @@ export interface AttachAuthIdentityInput {
 export interface CreateInvitationRequest {
   idempotencyKey: string;
   displayName: string;
-  role: "admin" | "trusted";
+  role: AuthAdminRole;
   delivery: AuthSetupDeliveryInput;
   peerId?: string;
 }
@@ -200,12 +242,19 @@ export interface AssignableMember {
   name: string;
 }
 
-/** Who work can be assigned to: everyone but suspended people, by name. */
+/** An invited or active collaborator, never a read-only Public account. */
 export function assignableMembers(
-  people: readonly Pick<AuthPrincipal, "userId" | "displayName" | "status">[],
+  people: readonly Pick<
+    AuthPrincipal,
+    "userId" | "displayName" | "status" | "role"
+  >[],
 ): AssignableMember[] {
   return people
-    .filter((person) => person.status !== "suspended")
+    .filter(
+      (person) =>
+        person.status !== "suspended" &&
+        (person.role === "admin" || person.role === "trusted"),
+    )
     .map((person) => ({ id: person.userId, name: person.displayName }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }

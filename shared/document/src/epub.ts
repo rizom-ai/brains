@@ -156,17 +156,18 @@ function spinePaths({ opf, packagePath }: OpenedEpub): string[] {
 }
 
 /**
- * An EPUB's sections as plain text, in reading order, the first
- * `maxSections` of them; a section that cannot be read reads as "".
+ * An EPUB's sections as plain text, in reading order. Skip to a zero-based
+ * offset without inflating earlier chapters; an unreadable section reads as "".
  */
 export function readEpubSections(
   bytes: Uint8Array,
-  options: { readonly maxSections: number },
+  options: { readonly maxSections: number; readonly offset?: number },
 ): { sections: string[]; total: number } {
   const epub = openEpub(bytes, MAX_SECTION_FILE_BYTES);
   const paths = spinePaths(epub);
+  const offset = options.offset ?? 0;
   return {
-    sections: paths.slice(0, options.maxSections).map((path) => {
+    sections: paths.slice(offset, offset + options.maxSections).map((path) => {
       const markup = epub.read(path) ?? "";
       const body =
         /<body\b[^>]*>([\s\S]*?)<\/body>/i.exec(markup)?.[1] ?? markup;

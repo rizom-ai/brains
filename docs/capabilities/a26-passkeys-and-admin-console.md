@@ -11,6 +11,6 @@ packages:
 bundles: [web]
 docs: [docs/studio]
 maturity: Shipped
-note: For manual delivery, copy the single-use setup link before closing, send it privately, then confirm delivery.
-checkedAt: 0.2.0-alpha.1077
+note: A Public invitation sets up an account, not access to an item. For manual delivery, copy the single-use setup link before closing, send it privately, then confirm delivery.
+checkedAt: 0.2.0-alpha.1079
 ---

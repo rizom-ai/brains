@@ -21,6 +21,7 @@ import {
 } from "./account-sections";
 import { AccountAiToolsSection } from "./account-ai-tools";
 import { AccountDriveSection } from "./account-drive";
+import { SharedRecords } from "./shared-records";
 import type { DriveConnect } from "./drive-connect";
 import { useAccountActions } from "./use-account-actions";
 import { useStudioApi } from "../studio-api-context";
@@ -41,6 +42,7 @@ export interface AccountBootstrap {
 
 const panels = [
   { id: "account-profile", query: "profile", label: "My profile" },
+  { id: "account-shared", query: "shared", label: "Shared with me" },
   { id: "account-sign-in", query: "security", label: "Security" },
   {
     id: "account-identities",
@@ -228,6 +230,7 @@ export function AccountApp({
                   studioPath={bootstrap.studioPath}
                 />
               </div>
+              {selected === "account-shared" && <SharedRecords />}
               <div hidden={selected !== "account-sign-in"}>
                 <AccountSignInSection account={current} actions={actions} />
               </div>

@@ -137,7 +137,7 @@ function sectionHtml(html: string, id: string): string {
 }
 
 describe("Account page", () => {
-  it("keeps all forms mounted behind a four-part index", () => {
+  it("keeps all forms mounted behind the account index", () => {
     const html = render({ ...account, pluginSettings: [mailbox] });
 
     expect(html).not.toContain('role="tab"');
@@ -172,6 +172,7 @@ describe("Account page", () => {
 
     expect(indexLinks(html)).toEqual([
       ["My profile", "?section=profile"],
+      ["Shared with me", "?section=shared"],
       ["Security", "?section=security"],
       ["Connected accounts", "?section=identities"],
       ["Preferences", "?section=preferences"],
@@ -549,7 +550,7 @@ describe("Account page", () => {
         "Drive",
         "Preferences",
       ]);
-      expect(indexLinks(html)).toHaveLength(4);
+      expect(indexLinks(html)).toHaveLength(5);
     });
 
     it("has no Drive section without a drive address", () => {
