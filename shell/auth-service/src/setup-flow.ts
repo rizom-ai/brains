@@ -6,7 +6,7 @@ import {
   type TargetedSetupStatePersistence,
 } from "./setup-state-store";
 import { absoluteUrl } from "./issuer";
-import { htmlResponse } from "./http-responses";
+import { passkeyPageResponse } from "./http-responses";
 import {
   renderInactiveSetupPage,
   renderSetupPage,
@@ -227,20 +227,23 @@ export class SetupFlow {
       (await this.passkeyService.hasCredentials()) &&
       setup?.targetUserId == null
     ) {
-      return htmlResponse(renderInactiveSetupPage(), 404);
+      return passkeyPageResponse(renderInactiveSetupPage, 404);
     }
     if (!setup) {
       return new Response("Not Found", { status: 404 });
     }
     if (await this.hasConflictingAccountSession(request, setup)) {
       const url = new URL(request.url);
-      return htmlResponse(
-        renderSetupSessionConflictPage(`${url.pathname}${url.search}`),
+      return passkeyPageResponse(
+        (nonce) =>
+          renderSetupSessionConflictPage(`${url.pathname}${url.search}`, nonce),
         409,
       );
     }
 
-    return htmlResponse(renderSetupPage(setup.token, this.resolveHomePath()));
+    return passkeyPageResponse((nonce) =>
+      renderSetupPage(setup.token, nonce, this.resolveHomePath()),
+    );
   }
 
   async hasSetupDelivery(

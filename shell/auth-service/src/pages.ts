@@ -1,5 +1,5 @@
 import { escapeHtml } from "@brains/utils/string-utils";
-import { htmlResponse, safeRelativeReturnTo } from "./http-responses";
+import { passkeyPageResponse, safeRelativeReturnTo } from "./http-responses";
 import type { ValidAuthorizationRequest } from "./types";
 
 const INLINE_SCRIPT_UNSAFE = /[<>&\u2028\u2029]/g;
@@ -20,14 +20,14 @@ export function inlineScriptValue(value: string): string {
 const AUTH_FONTS_URL =
   "https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..900,30..100;1,9..144,300..900,30..100&family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500;600&display=swap";
 
-export function renderInactiveSetupPage(): string {
+export function renderInactiveSetupPage(nonce: string): string {
   return `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Setup link inactive</title>
-    ${authPageHeadAssets()}
+    ${authPageHeadAssets(nonce)}
   </head>
   <body>
     <main class="card">
@@ -40,7 +40,10 @@ export function renderInactiveSetupPage(): string {
 </html>`;
 }
 
-export function renderSetupSessionConflictPage(returnTo: string): string {
+export function renderSetupSessionConflictPage(
+  returnTo: string,
+  nonce: string,
+): string {
   const continueHref = `/logout?return_to=${encodeURIComponent(returnTo)}`;
   return `<!doctype html>
 <html lang="en">
@@ -48,27 +51,31 @@ export function renderSetupSessionConflictPage(returnTo: string): string {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Different account signed in</title>
-    ${authPageHeadAssets()}
+    ${authPageHeadAssets(nonce)}
   </head>
   <body>
     <main class="card">
       <h1>Another account is already signed in</h1>
       <p>This setup link belongs to a different account. Registration has not started, so your current session is still protected.</p>
       <p>Open the setup link in a private window on the intended person’s device. If this is their device, sign out the current account first.</p>
-      <a class="button-link" href="${escapeHtml(continueHref)}">Sign out and continue</a>
+      <form method="post" action="${escapeHtml(continueHref)}"><button type="submit">Sign out and continue</button></form>
     </main>
   </body>
 </html>`;
 }
 
-export function renderSetupPage(setupToken: string, homePath = "/"): string {
+export function renderSetupPage(
+  setupToken: string,
+  nonce: string,
+  homePath = "/",
+): string {
   return `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Set up passkey</title>
-    ${authPageHeadAssets()}
+    ${authPageHeadAssets(nonce)}
   </head>
   <body>
     <main class="card">
@@ -77,7 +84,7 @@ export function renderSetupPage(setupToken: string, homePath = "/"): string {
       <button type="button" id="register">Register passkey</button>
       <p id="status" role="status"></p>
     </main>
-    <script>${webauthnBrowserHelpers()}
+    <script nonce="${nonce}">${webauthnBrowserHelpers()}
     document.getElementById('register').addEventListener('click', async () => {
       const status = document.getElementById('status');
       try {
@@ -102,6 +109,7 @@ export function renderSetupPage(setupToken: string, homePath = "/"): string {
 
 export function renderLoginPage(
   returnTo: string,
+  nonce: string,
   title = "Passkey login",
 ): string {
   return `<!doctype html>
@@ -110,7 +118,7 @@ export function renderLoginPage(
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${escapeHtml(title)}</title>
-    ${authPageHeadAssets()}
+    ${authPageHeadAssets(nonce)}
   </head>
   <body>
     <main class="card">
@@ -120,7 +128,7 @@ export function renderLoginPage(
       <p id="status" role="status"></p>
       <p>Can’t access your passkey? Ask your brain administrator for a replacement setup link.</p>
     </main>
-    <script>${webauthnBrowserHelpers()}
+    <script nonce="${nonce}">${webauthnBrowserHelpers()}
     document.getElementById('login').addEventListener('click', async () => {
       const status = document.getElementById('status');
       try {
@@ -141,11 +149,11 @@ export function renderLoginPage(
 </html>`;
 }
 
-function authPageHeadAssets(): string {
+function authPageHeadAssets(nonce?: string): string {
   return `<link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="${AUTH_FONTS_URL}" rel="stylesheet" />
-    <style>
+    <style${nonce ? ` nonce="${nonce}"` : ""}>
       :root {
         --ink: #0a0819;
         --ink-raised: #14112b;
@@ -458,5 +466,8 @@ export function renderAuthorizePage(
 export function unauthorizedHtmlResponse(request: Request): Response {
   const url = new URL(request.url);
   const returnTo = safeRelativeReturnTo(`${url.pathname}${url.search}`);
-  return htmlResponse(renderLoginPage(returnTo, "Passkey login required"), 401);
+  return passkeyPageResponse(
+    (nonce) => renderLoginPage(returnTo, nonce, "Passkey login required"),
+    401,
+  );
 }

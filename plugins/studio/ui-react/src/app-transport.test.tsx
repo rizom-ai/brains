@@ -1419,7 +1419,7 @@ describe("Studio App transport", () => {
       await waitFor(() => document.querySelector("input")?.value === "first");
       await act(async () => {
         document
-          .querySelector("form")
+          .querySelector("form[data-studio-editor]")
           ?.dispatchEvent(
             new Event("submit", { bubbles: true, cancelable: true }),
           );

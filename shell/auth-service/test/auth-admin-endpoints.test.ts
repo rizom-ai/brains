@@ -1195,7 +1195,7 @@ describe("auth admin API", () => {
     expect(setupPageHtml).toContain("Another account is already signed in");
     expect(setupPageHtml).toContain("private window");
     expect(setupPageHtml).toContain(
-      `/logout?return_to=${encodeURIComponent(`/setup?token=${token}`)}`,
+      `<form method="post" action="/logout?return_to=${encodeURIComponent(`/setup?token=${token}`)}">`,
     );
 
     for (const path of ["options", "verify"]) {

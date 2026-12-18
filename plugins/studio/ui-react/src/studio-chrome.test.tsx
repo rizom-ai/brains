@@ -107,6 +107,17 @@ describe("Studio's top bar", () => {
     expect(dark?.getAttribute("aria-pressed")).toBe("true");
   });
 
+  it("signs out by POST to the session route with its return path", async () => {
+    const action = "/logout?return_to=%2Fstudio%2Fentries";
+    document
+      .querySelector("[data-studio-root]")
+      ?.setAttribute("data-studio-session-href", action);
+    await chrome({ contextLabel: "Field notes" });
+    const form = document.querySelector<HTMLFormElement>("header form");
+    expect(form?.method).toBe("post");
+    expect(form?.getAttribute("action")).toBe(action);
+  });
+
   it("names the account by the person, with their initial", async () => {
     await chrome({ contextLabel: "Field notes" });
     const account = document.querySelector(".studio-chrome-identity");

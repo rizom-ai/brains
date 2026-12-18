@@ -36,8 +36,8 @@ describe("inlineScriptValue", () => {
 
 describe("auth page inline scripts", () => {
   it("keeps the login page to its own script element", () => {
-    const baseline = renderLoginPage("/");
-    const html = renderLoginPage(MARKUP);
+    const baseline = renderLoginPage("/", "nonce");
+    const html = renderLoginPage(MARKUP, "nonce");
 
     expect(scriptOpenings(baseline)).toBe(1);
     expect(scriptOpenings(html)).toBe(1);
@@ -47,7 +47,7 @@ describe("auth page inline scripts", () => {
   });
 
   it("keeps the setup page to its own script element", () => {
-    const html = renderSetupPage(MARKUP, MARKUP);
+    const html = renderSetupPage(MARKUP, "nonce", MARKUP);
 
     expect(scriptOpenings(html)).toBe(1);
     expect(scriptClosings(html)).toBe(1);

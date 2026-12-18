@@ -89,7 +89,9 @@ Deployed URL:
 https://your-domain.com/mcp
 ```
 
-When `auth-service` is enabled, HTTP MCP is protected by the brain's built-in OAuth provider:
+HTTP MCP requires authentication. Without `auth-service` or a development token, the brain refuses to start unless you explicitly bind the shared listener to `http.hostname: 127.0.0.1` or `http.hostname: "::1"`. This limits the entire web surface to loopback. Unauthenticated MCP then accepts only direct local clients, not forwarded requests or other browser origins. Use stdio if you only need MCP for one local client.
+
+With `auth-service`, HTTP MCP uses the brain's built-in OAuth provider:
 
 1. First boot prints a one-shot `/setup` URL.
 2. The first Admin opens that URL locally and registers a passkey; on a personal brain, that person's subject becomes the Anchor.

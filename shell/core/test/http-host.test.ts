@@ -170,6 +170,23 @@ describe("the shell's HTTP host", () => {
     );
   });
 
+  it.each([
+    ["127.0.0.1", true],
+    ["::1", true],
+    ["0.0.0.0", false],
+    ["::", false],
+    ["127.example.com", false],
+  ] as const)(
+    "reports whether the HTTP listener is bound only to loopback: %s",
+    (hostname, local) => {
+      shell = Shell.createFresh(
+        config({ enabled: true, hostname }),
+        dependencies,
+      );
+      expect(shell.servesHttpOnLoopbackOnly()).toBe(local);
+    },
+  );
+
   it("reports its daemon as the webserver, right after the shell's own", async () => {
     shell = Shell.createFresh(config({ enabled: true }), dependencies);
     await shell.initialize();

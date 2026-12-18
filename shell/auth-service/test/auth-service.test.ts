@@ -1962,7 +1962,11 @@ describe("AuthService", () => {
 
     const response = await service.handleRequest(
       new Request("https://brain.example.com/logout?return_to=/dashboard", {
-        headers: { cookie: `${session.cookie}; ${binding.cookie}` },
+        method: "POST",
+        headers: {
+          origin: "https://brain.example.com",
+          cookie: `${session.cookie}; ${binding.cookie}`,
+        },
       }),
     );
 
@@ -2034,7 +2038,8 @@ describe("AuthService", () => {
 
     const response = await service.handleRequest(
       new Request("http://localhost:8080/logout", {
-        headers: { cookie: session.cookie },
+        method: "POST",
+        headers: { origin: "http://localhost:8080", cookie: session.cookie },
       }),
     );
 
@@ -2052,6 +2057,7 @@ describe("AuthService", () => {
     const response = await service.handleRequest(
       new Request(
         "https://brain.example.com/logout?return_to=https://evil.example",
+        { method: "POST", headers: { origin: "https://brain.example.com" } },
       ),
     );
 

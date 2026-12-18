@@ -251,6 +251,8 @@ export interface IShell {
   isProduction(): boolean;
   /** Whether this process serves the brain's HTTP surface. */
   servesHttp(): boolean;
+  /** Whether the listener explicitly binds a loopback address, not a public interface. */
+  servesHttpOnLoopbackOnly(): boolean;
   getThemeCSS(): string;
 
   // Shared conversation spaces for this brain/team

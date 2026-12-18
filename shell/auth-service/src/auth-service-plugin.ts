@@ -502,12 +502,6 @@ export const authServicePackage: ServicePackageDefinition<
       },
       {
         path: "/logout",
-        method: "GET",
-        public: true,
-        handler,
-      },
-      {
-        path: "/logout",
         method: "POST",
         public: true,
         handler,
