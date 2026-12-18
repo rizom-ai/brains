@@ -75,6 +75,7 @@ export interface StudioMediaCounts {
 }
 
 export interface EditorRouteOptions {
+  defaultNoteVisibility?: "public" | "shared" | undefined;
   /** Base route the editor is served from, e.g. "/studio". */
   routePath: string;
   getContext: () => StudioContext;

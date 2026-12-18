@@ -16,7 +16,7 @@ Each brain keeps its own passkeys. A person in three brains has three passkeys, 
 
 So one change, a second way to start a session, covers all three.
 
-The same principle as [matrix-identity.md](./matrix-identity.md) applies. One rizom.ai sign-in server would give everyone one identity, but whoever runs it could act as everyone. Instead a person signs in through:
+The same principle as Matrix identity in [matrix-server](../../plugins/matrix-server/README.md) applies. One rizom.ai sign-in server would give everyone one identity, but whoever runs it could act as everyone. Instead a person signs in through:
 
 - **their own brain**, when they have one;
 - **their first team brain**, the default for people without a personal brain; or
@@ -70,7 +70,7 @@ Whoever runs brain A can sign in to brain B as every person on A who linked A to
 
 ## Relation to Matrix identity
 
-The linked brain and a Matrix account are separate claims on the same person, each verified by its own sign-in. A person whose Matrix account lives on A links both to B: A's sign-in here, their Matrix id through [matrix-identity.md](./matrix-identity.md) phase 4. Both trust the same party, the brain the person chose, so the impersonation statement is the same for both: A's operator can act as the person in B's chat and in B's Studio.
+The linked brain and a Matrix account are separate claims on the same person, each verified by its own sign-in. A person whose Matrix account lives on A links both to B: A's sign-in here, their Matrix id through the one-time link Matrix sends from the Account page. Both trust the same party, the brain the person chose, so the impersonation statement is the same for both: A's operator can act as the person in B's chat and in B's Studio.
 
 ## What already works
 
@@ -109,11 +109,11 @@ Moving to a personal brain is phases 1 and 2 on each brain: link the personal br
 - **A remembers an approval** per person and client after the first one, listed and removable on A's Account page. Later sign-ins through A need no approval while the person has a session on A.
 - **Removing a linked brain revokes app passwords** with the sessions and Claude connections, so nothing created by whoever held A outlives the link.
 - **B accepts sign-ins through any brain**, not only its peers. The person chose A; B's admin sees each linked brain on the People page and can remove it. Matrix linking accepts any homeserver on the same grounds.
-- **Signing in through A also links the person's Matrix account on A**, as a follow-up to this plan. It replaces the one-time link of matrix-identity phase 4 for accounts on the signing brain.
+- **Signing in through A also links the person's Matrix account on A**, as a follow-up to this plan. It replaces Matrix's one-time link for accounts on the signing brain.
 
 ## Not in this plan
 
-- **A personal brain vouching for its owner** without the person signing in. It needs the peer to sign a statement about its owner, as in matrix-identity.md.
+- **A personal brain vouching for its owner** without the person signing in. It needs the peer to sign a statement about its owner.
 - **Drive sign-in without an app password.** Mount clients speak HTTP Basic only.
 - **Sign-in through providers that are not brains**, such as Google or GitHub. The flow would fit, but no brain needs it yet.
 - **One session across brains.** Each brain issues and ends its own sessions; a sign-out on one does not sign out the others.

@@ -401,6 +401,7 @@ describe("canonical bundle taxonomy", () => {
       dashboard: { routePath: "/dashboard" },
       "conversation-memory": { memoryVisibility: "shared" },
       "action-board": { cardVisibility: "shared" },
+      studio: { defaultNoteVisibility: "shared" },
     });
     expect(resolution.permissionContributions).toEqual(teamPermissions);
     expect(resolution.agentInstructions).toEqual(teamAgentInstructions);

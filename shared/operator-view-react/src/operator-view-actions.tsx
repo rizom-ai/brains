@@ -106,6 +106,7 @@ export function OperatorActionButton(props: {
   components?: OperatorViewComponents | undefined;
   /** Offered only when the host has an unfinished form to discard. */
   onDiscardDraft?: (() => void) | undefined;
+  formHint?: string | undefined;
   /** Its form open from the start: the page was reached to fill it in. */
   opened?: boolean | undefined;
   /**
@@ -171,7 +172,16 @@ export function OperatorActionButton(props: {
         return;
       }
       const presented = presentedActionResult(invocation, output);
-      if (mounted.current) {
+      if (
+        presented &&
+        !invocation.form &&
+        components.persistButtonResults &&
+        host.onDetachedActionResult
+      ) {
+        // Query invalidation can remove the initiating button either side of
+        // this promise resolving. Use the same receipt in both cases.
+        host.onDetachedActionResult(presented);
+      } else if (mounted.current) {
         setResult(presented);
         if (presented || !invocation.form) {
           const accepted =
@@ -287,6 +297,9 @@ export function OperatorActionButton(props: {
         void start({ ...props.action, input });
       }}
     >
+      {props.formHint && (
+        <p {...stylex.props(formLayout.feedback)}>{props.formHint}</p>
+      )}
       <ActionFormFields action={props.action} />
       {props.onDiscardDraft ? (
         <div {...stylex.props(formLayout.feedback, actionLayout.group)}>

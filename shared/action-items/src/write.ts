@@ -243,7 +243,7 @@ export async function trackInboxItem(
  * item, or asked for or found in a conversation, which it then names.
  */
 export type CreateActionItemOrigin =
-  | { kind: "board" }
+  | { kind: "board"; sourceRef?: ActionItemSourceRef }
   | { kind: "inbox"; sourceRef: ActionItemSourceRef }
   | {
       kind: "conversation";
@@ -289,7 +289,11 @@ function originMetadata(
   | "channelName"
   | "sourceRef"
 > {
-  if (origin.kind === "board") return { origin: "board" };
+  if (origin.kind === "board")
+    return {
+      origin: "board",
+      ...(origin.sourceRef ? { sourceRef: origin.sourceRef } : {}),
+    };
   if (origin.kind === "inbox") {
     return { origin: "inbox", sourceRef: origin.sourceRef };
   }

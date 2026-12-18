@@ -75,9 +75,7 @@ Plans:
 - [linkedin-video.md](./plans/linkedin-video.md) — a social post carries a short MP4 video, held in the brain as a `video` entity, and the brain publishes it to LinkedIn with the post.
 - [linkedin-publishing-connection.md](./plans/linkedin-publishing-connection.md) — the Anchor connects LinkedIn for publishing from Studio instead of a 60-day token in Bitwarden; the brain uses the stored token without a restart, warns before it expires, and renews in one click.
 - [paperstage.md](./plans/paperstage.md) — presentations in layers: a `paperstage` entity in markdown whose screens keep their place, turn over and hold detail behind them, shown in presenting or reading mode; anyone can paste markdown on a brain's site and get a link to a paperstage, and a brain owner's paperstages are written from their own notes.
-- [public-spend-budget.md](./plans/public-spend-budget.md) — one budget for every model call a brain makes for other people (public Ask, Paperstage drawing, writing and answers), set and watched in Studio instead of in `brain.yaml`.
 - [domain-actions.md](./plans/domain-actions.md) — the agent works through each plugin's own reads and actions, as typed tools named for the plugin, instead of reading Studio's pages through `workspace_read` and `workspace_run`; the Inbox moves first.
-- [agent-tool-exposure.md](./plans/agent-tool-exposure.md) — plugins declare what the brain can do and the shell decides how the agent discovers and invokes it: an operation extends an existing capability, joins a shared one, or stays a dedicated typed tool.
 - [discussions.md](./plans/discussions.md) — the brain notices when its work is discussed elsewhere and lists the thread in the Inbox; the `discussions` and `hacker-news` plugins are built, Reddit, LinkedIn comments and reply drafts are not started.
 
 ### 2. The collective posture
@@ -101,6 +99,7 @@ Brains should be installable, maintainable, observable, and recoverable by an op
 Plans:
 
 - [deploy-host-identity.md](./plans/deploy-host-identity.md) — verify each server before unattended deployments, separate provisioning from releases, and limit credentials to one brain.
+- [brain-backup-and-recovery.md](./plans/brain-backup-and-recovery.md) — restore a whole brain on a new server from one verified, encrypted off-server backup, without relying on Git or the original disk.
 - [bootstrap-secrets-bitwarden.md](./plans/bootstrap-secrets-bitwarden.md) — make `--push-to bitwarden` on the bootstrap commands store the secret in Bitwarden and map it in `.env.schema`, instead of pushing to GitHub.
 - [artifacts-content-repos.md](./plans/artifacts-content-repos.md) — move pilot content repositories from GitHub to Cloudflare Artifacts, with a repo-scoped token per brain and Studio clone access for each user.
 - [operational-alert-delivery.md](./plans/operational-alert-delivery.md) — deliver sustained operational degradation to a human over a path that survives a dead worker.
@@ -116,7 +115,6 @@ Discord, Slack, Matrix, standalone `/ask`, native Studio Chat, the WebDAV drive,
 Plans:
 
 - [email-reply-drafts.md](./plans/email-reply-drafts.md) — a reply the brain writes on request is saved into the mailbox's Drafts folder and sent from the mail program; the brain never sends a reply, and the dormant send backend is removed.
-- [matrix-identity.md](./plans/matrix-identity.md) — one Matrix account per person across brains, with encryption on and no key to manage: the hosting brain holds the keys and approves new devices.
 - [cross-brain-sign-in.md](./plans/cross-brain-sign-in.md) — one sign-in across brains: a person signs in to Studio, the drive and Claude on any brain through their account on a brain they chose, with no passkey per brain.
 - [whatsapp-interface.md](./plans/whatsapp-interface.md) — WhatsApp direct messages and groups through our own Baileys adapter in `@brains/chat`: unofficial, on a dedicated number.
 - [brain-web-chat-sdk-adapter.md](./plans/brain-web-chat-sdk-adapter.md) — parked strategy for deeper Chat SDK semantic alignment.

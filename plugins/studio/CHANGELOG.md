@@ -1,5 +1,36 @@
 # @brains/studio
 
+## 0.2.0-alpha.1077
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1077
+  - @brains/app-ui-react@0.2.0-alpha.1077
+  - @brains/brand-rizom@0.2.0-alpha.1077
+  - @brains/console-theme@0.2.0-alpha.1077
+  - @brains/contracts@0.2.0-alpha.1077
+  - @brains/document@0.2.0-alpha.1077
+  - @brains/installable@0.2.0-alpha.1077
+  - @brains/operator-view-react@0.2.0-alpha.1077
+  - @brains/utils@0.2.0-alpha.1077
+
+## 0.2.0-alpha.1076
+
+### Patch Changes
+
+- [#1587](https://github.com/rizom-ai/brains/pull/1587) [`3f10a30`](https://github.com/rizom-ai/brains/commit/3f10a3024d1f7cf1b24226d0da188e153b81440b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Start new Studio notes at Shared on Team brains. Turn a saved note into an editable Board draft linked to its source, find cards assigned to you and keep the explanation when a teammate's change prevents your move.
+- Updated dependencies [[`3f10a30`](https://github.com/rizom-ai/brains/commit/3f10a3024d1f7cf1b24226d0da188e153b81440b)]:
+  - @brains/operator-view-react@0.2.0-alpha.1076
+  - @brains/sdk@0.2.0-alpha.1076
+  - @brains/app-ui-react@0.2.0-alpha.1076
+  - @brains/brand-rizom@0.2.0-alpha.1076
+  - @brains/console-theme@0.2.0-alpha.1076
+  - @brains/contracts@0.2.0-alpha.1076
+  - @brains/document@0.2.0-alpha.1076
+  - @brains/installable@0.2.0-alpha.1076
+  - @brains/utils@0.2.0-alpha.1076
+
 ## 0.2.0-alpha.1075
 
 ### Patch Changes

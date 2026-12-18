@@ -1,4 +1,6 @@
 import { isRecord } from "@brains/utils/is-record";
+import type { EntityDetail } from "./api";
+import type { StudioNoteDrafts } from "./studio-note-drafts";
 import {
   FRONTMATTER_BLOCK,
   readMarkdownFrontmatter,
@@ -29,6 +31,40 @@ export function noteHeader(source: string): string {
 export function opensWithTitle(body: string, title: string): boolean {
   const heading = /^(?:[ \t]*\r?\n)*#[ \t]+([^\r\n]+)/.exec(body)?.[1];
   return !!heading && heading.trim() === title.trim();
+}
+
+/** Start from a saved, shareable note. Never send its metadata to the card body. */
+export function noteCardAction(
+  note: Pick<EntityDetail, "id" | "body" | "frontmatter" | "contentHash">,
+  title: string,
+  unsaved: boolean,
+  drafts: StudioNoteDrafts,
+  showBoard: () => void,
+): { label: string; open?: () => void } | undefined {
+  const visibility = note.frontmatter["visibility"];
+  if (visibility !== "public" && visibility !== "shared") return undefined;
+  if (unsaved) return { label: "Save note before creating a card" };
+  // The Board can only link back to ids within its link target limit.
+  if (note.id.length > 120)
+    return { label: "Note ID too long for a card link" };
+  const existing = drafts.readNewCard();
+  return {
+    label:
+      existing.source || Object.keys(existing.fields).length
+        ? "Resume unfinished card"
+        : "Create card from note",
+    open: (): void => {
+      const content = note.body.slice(noteHeader(note.body).length).trim();
+      const text = opensWithTitle(content, title)
+        ? content.replace(/^#[^\n]*(?:\n|$)/, "").trim()
+        : content;
+      drafts.openCard(
+        { id: note.id, hash: note.contentHash, title, visibility },
+        text,
+      );
+      showBoard();
+    },
+  };
 }
 
 /** CodeMirror counts a line break as one character. Ask edits the original file. */
