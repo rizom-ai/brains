@@ -52,6 +52,8 @@ export interface StudioEntityTypeInfo {
   fieldsPerEntry?: boolean;
   /** Fields an entry must fill before it can be queued or published. */
   publishRequires?: string[] | undefined;
+  /** Draft destinations before narrowing to the source note's audience. */
+  noteDraftAudiences?: string[];
   /** Whether its entries collect others, such as a series or a topic; Studio lists their members. */
   collection?: boolean;
   /** The type this one lives in; Studio shows it inside that type, not on its own. */

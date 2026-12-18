@@ -1,3 +1,4 @@
+import type { PostOrigins } from "./post-draft";
 import { isGroupingContributor } from "@brains/sdk/internal/entity-runtime";
 import type {
   ServiceAI,
@@ -63,6 +64,7 @@ export interface StudioEntities extends Pick<
  * service runtime.
  */
 export interface StudioContext {
+  readonly postOrigins?: PostOrigins | undefined;
   readonly entityService: StudioEntityService;
   readonly entities: StudioEntities;
   /** How each type's records are shaped, as the class read its adapter. */
@@ -100,10 +102,14 @@ export interface StudioContext {
 }
 
 /** Studio's context, from its service runtime. */
-export function studioContextOf(runtime: ServiceRuntime): StudioContext {
+export function studioContextOf(
+  runtime: ServiceRuntime,
+  postOrigins?: PostOrigins,
+): StudioContext {
   const { entityReads, entityWrites, entityShapes } = runtime;
   const groupings = runtime.groupings();
   return Object.freeze({
+    postOrigins,
     entityService: Object.freeze({
       getEntityTypes: () => entityReads.getEntityTypes(),
       // The palette finds entries at the caller's scope.

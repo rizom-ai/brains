@@ -110,6 +110,10 @@ Opening an entry shows it as a document with its properties beside it:
 
 In a collection whose entries can be combined (notes into a refined note), pick rows by their number and choose **Refine**. Studio asks the brain to write one refined entry from them and says when it is written; the picked entries are removed.
 
+**Create a post without replacing the note.** If you can create, edit and publish posts, open a saved note and choose **More document actions → Create draft from note**. Review the title, choose the same or a narrower audience, then choose **Create draft**. A Public draft is readable by everyone in the Brain even before publication. An existing post is never overwritten. If Studio can’t confirm the save, check Posts before trying again.
+
+Edit the new post directly or use **Ask** to suggest a rewrite. Review suggestions before applying them. **More document actions → Open source note** returns to the original while you have access. Studio keeps that link outside the article. Review the copied text and links before sharing. To change the draft audience, use **Details → Visibility** and explicitly **Save**. Publishing is a separate confirmation.
+
 ### <a name="publish"></a>Publish
 
 Publish holds the pages that get content out. Which ones appear depends on the bundles and add-ons installed.
