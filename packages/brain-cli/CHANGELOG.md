@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1077
+
+### Patch Changes
+
+- [#1583](https://github.com/rizom-ai/brains/pull/1583) [`566a7c5`](https://github.com/rizom-ai/brains/commit/566a7c5f5b2ffae38b08d9903d3b645e72b3cc7b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The brain character and skills are now always public. They are the brain's public identity: the public dashboard and the agent card are built from them. Studio no longer offers a visibility choice for them, and a write that would store one as shared or restricted is refused. Entity types can pin their visibility with the new `fixedVisibility` setting; Studio's grouping definitions use it to stay shared.
+
 ## 0.2.0-alpha.1076
 
 ### Patch Changes
