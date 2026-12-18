@@ -4,6 +4,9 @@ const HUB_TOPIC =
   "/contact?topic=A%20Brain%20for%20a%20hub.%20Which%20hub%2C%20and%20how%20many%20members%3A";
 const AUDIT_TOPIC =
   "/contact?topic=The%20Knowledge%20Audit.%20Team%20size%2C%20and%20what%20you'd%20like%20mapped%3A";
+const HOSTING_TOPIC = `/contact?topic=${encodeURIComponent(
+  "What would setup and monthly hosting cost? What’s included?\n\nNumber of people:\nOne question we’d like our Brain to answer:",
+)}`;
 const TEAM_TOPIC =
   "/contact?topic=A%20team%20Brain.%20Team%20size%2C%20and%20what%20you'd%20like%20mapped%3A";
 
@@ -15,10 +18,11 @@ export const homeCopy: Record<string, JsonObject> = {
   hero: {
     eyebrow: "Rizom Work",
     headline: "Heroics are not *infrastructure.*",
-    lede: "Most organizations run on what a few people know. It sits in their heads, their inboxes and their habits, and it leaks every time a project closes, a team changes or someone leaves.",
+    lede: "When the person who chose the supplier leaves, who remembers why? We set up and host Brains for hubs and teams so the decisions, the reasons and the people to ask are easy to find.",
     doors: [
       { label: "For hubs →", href: "#hubs" },
       { label: "For teams and organizations", href: "#teams" },
+      { label: "Setup and hosting", href: "#contact" },
       {
         label: "The essay behind it",
         href: "https://yeehaa.io/essays/heroics-are-not-infrastructure",
@@ -93,7 +97,7 @@ export const homeCopy: Record<string, JsonObject> = {
         text: "A team Brain seeded from what the audit found, on a monthly fee for hosting and upkeep; run the Brain yourself; or stop and keep the map.",
       },
     ],
-    cta: { label: "Book an audit", href: AUDIT_TOPIC },
+    cta: { label: "Ask about the audit", href: AUDIT_TOPIC },
   },
   public: {
     cap: "Public bodies",
@@ -120,10 +124,19 @@ export const homeCopy: Record<string, JsonObject> = {
     ],
   },
   contact: {
-    headline: "Start with what your hub or team *already knows.*",
+    headline: "What would you like *your Brain to answer?*",
+    body: [
+      "Share one example question and the number of people who’ll use the Brain. Leave out confidential details.",
+      "We can reply by email with setup and monthly hosting costs. Asking doesn’t book an audit or commit you to paying.",
+    ],
     doors: [
-      { label: "Talk to us about a hub →", href: HUB_TOPIC },
+      { label: "Ask about hosting →", href: HOSTING_TOPIC },
+      { label: "Talk to us about a hub", href: HUB_TOPIC },
       { label: "Talk to us about a team Brain", href: TEAM_TOPIC },
+      {
+        label: "Run a Brain yourself",
+        href: "https://docs.rizom.ai/docs/getting-started",
+      },
       {
         label: "Events, at the Foundation",
         href: "https://rizom.ai/foundation#events",
