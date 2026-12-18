@@ -36,7 +36,7 @@ Rebuild `embeddings.db` from entities using the recorded model identity, as supp
 
 ## 2. Register runtime state → preserve what matters
 
-1. Inventory each namespace with its owning package, schema, sensitivity, retention and restore action. Start with `shell/runtime-state/src/types.ts` and its `scoped` consumers. The store validates JSON values; it does not automatically encrypt every value.
+1. Check the [runtime-state recovery inventory](../../shell/runtime-state/README.md) against the installed namespaces and their owning packages, schemas, sensitivity, retention and restore actions. Treat unrecognized stores as private and hold affected automation. The store validates JSON values; it does not automatically encrypt every value.
 2. Back up the **whole database**. Keep permissions private. Use the existing purpose-bound `Sealer` for secret values before persistence, following `shell/plugins/src/internal/owner-setting.ts`. Check existing values and migrate any unsealed secrets through their owner, not a blanket rewrite. Keep secrets out of namespace names, keys, reports and logs.
 3. Restore settings and cursors; validate sealed values only after the restored `BRAIN_ENCRYPTION_KEY` matches the manifest's key fingerprint. Hold approvals and external connections for revalidation. Reconcile publication receipts and spending limits before sending or spending. Expire dead process leases only after excluding the old writers.
 4. Move genuinely disposable caches out only when their owner proves they can be rebuilt. Treat unknown namespaces as private and durable; preserve them and block affected automation until reviewed.
