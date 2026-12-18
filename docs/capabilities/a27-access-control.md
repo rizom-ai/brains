@@ -2,13 +2,20 @@
 id: A27
 theme: Multiple people on one brain
 title: Access control per item and per action
-canDo: Decide what is public, what is for trusted collaborators, and what is admin-only (separately for reading, creating, updating, deleting, extracting and publishing)
-feature: Visibility model (`public` / `shared` / `restricted`) + caller levels (Public / Trusted / Admin / Anchor)
+canDo: Control who can read, create, update, delete, extract and publish. Give one person read-only access to a note, reference page, PDF or EPUB without changing their role or the item’s visibility.
+feature: Built-in visibility (`public` / `shared` / `restricted`) and roles (Public / Trusted / Admin), plus Studio read grants for active accounts
 packages:
   - "@brains/entity-service"
   - "@brains/core"
-bundles: [built-in]
-docs: [docs/feature-overview]
-maturity: Production
-checkedAt: 0.2.0-alpha.1078
+  - "@brains/auth-service"
+  - "@brains/studio"
+bundles: [web]
+docs: [docs/feature-overview, docs/studio]
+maturity:
+  - part: role and visibility checks
+    tag: Production
+  - part: individual read access in Studio
+    tag: Pilot
+    note: Readers search under Account → Shared with me. Private chat also requires existing Chat access and an encryption key.
+checkedAt: 0.2.0-alpha.1083
 ---

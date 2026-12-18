@@ -132,7 +132,11 @@ function Harness(props: { api: StudioApi; initial?: string }): ReactElement {
   return (
     <QueryClientProvider client={createStudioQueryClient()}>
       <StudioApiProvider api={props.api}>
-        <StudioDocumentsView documentId={picked} onPick={setPicked} />
+        <StudioDocumentsView
+          role="admin"
+          documentId={picked}
+          onPick={setPicked}
+        />
       </StudioApiProvider>
     </QueryClientProvider>
   );
@@ -372,12 +376,23 @@ it("uploads an EPUB the browser gave no type, as the type its name says", async 
     fetch: async (input, init): Promise<Response> => {
       const file =
         init?.body instanceof FormData ? init.body.get("file") : null;
-      if (file instanceof File) sent.push(`${file.name}:${file.type}`);
+      if (file instanceof File && init?.body instanceof FormData)
+        sent.push(
+          `${file.name}:${file.type}:${String(init.body.get("visibility"))}`,
+        );
       return send(input, init);
     },
   });
   await act(async () => root.render(<Harness api={recording} />));
   await settle(() => document.body.textContent.includes("0 documents"));
+  const audience = document.querySelector<HTMLSelectElement>(
+    'select[aria-label="Who can read the uploaded document"]',
+  );
+  if (!audience) throw new Error("Missing audience");
+  await act(async () => {
+    audience.value = "restricted";
+    audience.dispatchEvent(new Event("change", { bubbles: true }));
+  });
   const input = document.querySelector<HTMLInputElement>(
     'input[type="file"][aria-label="Upload document"]',
   );
@@ -391,7 +406,7 @@ it("uploads an EPUB the browser gave no type, as the type its name says", async 
   });
 
   await settle(() => sent.length === 1);
-  expect(sent).toEqual(["Harbor.EPUB:application/epub+zip"]);
+  expect(sent).toEqual(["Harbor.EPUB:application/epub+zip:restricted"]);
 });
 
 it("refuses a file that is not a PDF without sending it", async () => {

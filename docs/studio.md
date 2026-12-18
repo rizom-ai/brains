@@ -17,11 +17,17 @@ Any signed-in person can open Studio, but what they see depends on their role:
 
 | Role    | What Studio shows                                                                                                                                        |
 | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public  | Only **Account**: profile, sign-in and sessions, linked identities.                                                                                      |
+| Public  | Only **Account**: profile, sign-in and sessions, linked identities and items shared with you.                                                            |
 | Trusted | Home, Library, Publish, Chat and Brain, with the pages Trusted people may use, and Account. Entries are shown at Trusted visibility (public and shared). |
 | Admin   | Everything, including restricted entries and the Admin-only pages: Inbox, Visitor questions, Traffic, Content sync and Administration.                   |
 
 On a personal brain the owner is also the **Anchor**, the person the brain speaks for. A few pages, such as **LinkedIn** in Library, appear only to the Anchor.
+
+### Shared with me
+
+An Admin can open a note, reference page, PDF or EPUB, choose **Share** and give an active account read access. An invitation alone does not share anything. Open **Account → Shared with me** to read and search items shared with you individually. They do not become editable or appear in your Library just because someone shared them.
+
+If you already have Chat access and the brain supports encrypted conversations, choose **Private chat** here to ask about up to four items at a time. The brain’s AI provider receives your question, selected text and up to eight prior exchanges. Leave items unchecked to ask a follow-up. Choose **Text summary** for a downloadable answer. These exchanges stay separate from regular Chat. When access ends, replies and summaries based on the item disappear, including follow-ups. Copies already downloaded stay on your device.
 
 ## Install Studio as an app
 
@@ -103,6 +109,10 @@ Opening an entry shows it as a document with its properties beside it:
 - A save made over a version that changed in the meantime does not overwrite it. The edit is kept as a conflict, which you can apply or dismiss from the editor and which Admins also see in the Inbox.
 
 In a collection whose entries can be combined (notes into a refined note), pick rows by their number and choose **Refine**. Studio asks the brain to write one refined entry from them and says when it is written; the picked entries are removed.
+
+**Create a post without replacing the note.** If you can create, edit and publish posts, open a saved note and choose **More document actions → Create draft from note**. Review the title, choose the same or a narrower audience, then choose **Create draft**. A Public draft is readable by everyone in the Brain even before publication. An existing post is never overwritten. If Studio can’t confirm the save, check Posts before trying again.
+
+Edit the new post directly or use **Ask** to suggest a rewrite. Review suggestions before applying them. **More document actions → Open source note** returns to the original while you have access. Studio keeps that link outside the article. Review the copied text and links before sharing. To change the draft audience, use **Details → Visibility** and explicitly **Save**. Publishing is a separate confirmation.
 
 ### <a name="publish"></a>Publish
 

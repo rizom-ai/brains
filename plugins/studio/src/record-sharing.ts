@@ -1,0 +1,342 @@
+import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
+import { z } from "@brains/utils/zod";
+import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
+import { KeyedSerialQueue } from "@brains/utils/serial-queue";
+import {
+  bookPreview,
+  documentFile,
+  storedFormat,
+  type BookPreview,
+} from "./document-file";
+import { jsonResponse } from "./editor-response";
+import type { StudioContext } from "./studio-context";
+import type { StudioRequestAccess } from "./editor-contracts";
+
+export const shareableTypes = ["note", "doc", "document"] as const;
+// A grant and a Studio save use different databases. Serialize the read,
+// audience/confirmation check and write per record in this Studio runtime.
+// Revocations must never queue behind a grant's private notification.
+const writes = new WeakMap<StudioContext, KeyedSerialQueue>();
+export function withSharingWrite(
+  context: StudioContext,
+  { entityType, id }: Pick<BaseEntity, "entityType" | "id">,
+  write: () => Promise<Response>,
+): Promise<Response> {
+  if (!shareableTypes.some((type) => type === entityType)) return write();
+  let queue = writes.get(context);
+  if (!queue) {
+    queue = new KeyedSerialQueue();
+    writes.set(context, queue);
+  }
+  return queue.run(JSON.stringify([entityType, id]), write);
+}
+
+const target = z.strictObject({
+  entityType: z.enum(shareableTypes),
+  id: z.string().min(1),
+  contentHash: z.string().min(1),
+});
+const confirmed = target.extend({
+  confirmation: z.string().length(64),
+  operationId: z.uuid(),
+});
+type SharingBridge = ReturnType<StudioContext["entitySharing"]>;
+export type RecordSharingRequest = {
+  entityType: string;
+  id: string;
+  contentHash: string;
+} & Parameters<SharingBridge["manage"]>[2];
+const requestSchema: z.ZodType<RecordSharingRequest> = z.discriminatedUnion(
+  "action",
+  [
+    target.extend({ action: z.literal("prepare") }),
+    confirmed.extend({
+      action: z.literal("grant"),
+      personId: z.string().min(1),
+    }),
+    confirmed.extend({
+      action: z.literal("revoke"),
+      grantId: z.string().min(1),
+    }),
+  ],
+);
+export type RecordSharingPanel = NonNullable<
+  Awaited<ReturnType<SharingBridge["manage"]>>
+> & { title: string; visibility: BaseEntity["visibility"] };
+export interface SharedRecord {
+  grantId: string;
+  kind: "note" | "doc" | "pdf" | "epub";
+  title: string;
+  updated: string;
+}
+export type SharedDetail = SharedRecord & { body?: string; book?: BookPreview };
+
+function kindOf(entity: BaseEntity): SharedRecord["kind"] | undefined {
+  switch (entity.entityType) {
+    case "note":
+    case "doc":
+      return entity.entityType;
+    case "document":
+      return storedFormat(entity);
+    default:
+      return undefined;
+  }
+}
+
+const missing = (): Response =>
+  jsonResponse({ error: "Record not found" }, 404);
+const unavailable = (): Response =>
+  jsonResponse({ error: "Sharing is unavailable. Try again." }, 503);
+
+/** Admin and same-origin checks run in the route before parsing. A confirmed
+ * operation cannot mint a new key or follow a record to a new instance. */
+export async function manageRecordSharing(
+  context: StudioContext,
+  request: Request,
+  access: StudioRequestAccess,
+): Promise<Response> {
+  const input = requestSchema.safeParse(await request.json().catch(() => null));
+  if (!input.success)
+    return jsonResponse({ error: "Invalid sharing request" }, 400);
+  const stale = (): Response =>
+    jsonResponse(
+      { error: "Sharing has changed. Reopen the item and review access." },
+      409,
+    );
+  const manage = async (): Promise<Response> => {
+    const { entityType, id, contentHash } = input.data;
+    if (!context.entityService.getEntityTypes().includes(entityType))
+      return missing();
+    const record = await context.entityService.getEntityRaw({
+      entityType,
+      id,
+      visibilityScope: access.visibilityScope,
+      source: true,
+    });
+    if (!record) return missing();
+    const kind = kindOf(record);
+    if (!kind) return missing();
+    if (record.contentHash !== contentHash) return stale();
+    const panel = await context
+      .entitySharing()
+      .manage(access.principal, record, input.data);
+    if (!panel) return stale();
+    // Show exactly what was prepared, even if a file was retitled since
+    // the Admin opened its details (the bytes still have the same hash).
+    return jsonResponse({
+      ...panel,
+      title: sharedTitle(context, record, kind),
+      visibility: record.visibility,
+    } satisfies RecordSharingPanel);
+  };
+  try {
+    return input.data.action === "grant"
+      ? await withSharingWrite(context, input.data, manage)
+      : await manage();
+  } catch {
+    // A grant may have committed before the panel refresh failed. Let the
+    // caller retry the same operation rather than claim it was rolled back.
+    return unavailable();
+  }
+}
+
+const selector = z.strictObject({ grant: z.string().min(1) });
+const detailQuery = selector.extend({
+  section: z
+    .string()
+    .regex(/^[1-9]\d{0,8}$/)
+    .transform(Number)
+    .optional(),
+});
+const fileQuery = selector.extend({ download: z.literal("1").optional() });
+function params(request: Request): Record<string, string> | null {
+  const query = new URL(request.url).searchParams;
+  const fields = Object.fromEntries(query);
+  return Object.keys(fields).length === query.size ? fields : null;
+}
+
+export function sharedBody(entity: BaseEntity): string {
+  return parseMarkdown(entity.content, { cache: false }).content;
+}
+
+/** The same projection for search and private chat. No file references,
+ * descriptions, linked content or metadata from the generating entry. */
+export async function sharedText(
+  context: StudioContext,
+  entity: BaseEntity,
+): Promise<string> {
+  if (entity.entityType !== "document") return sharedBody(entity);
+  const reading = await context.entityService.fileTextOf(entity);
+  return reading?.status === "read" ? reading.text : "";
+}
+
+function sharedTitle(
+  context: StudioContext,
+  entity: BaseEntity,
+  kind: SharedRecord["kind"],
+): string {
+  const name = (key: string): string | undefined => {
+    const value = entity.metadata[key];
+    return typeof value === "string" ? value.trim() || undefined : undefined;
+  };
+  return entity.entityType === "document"
+    ? (name("title") ?? name("filename") ?? "Untitled document")
+    : (context.shapes.displayTitle(entity) ??
+        name("title") ??
+        (kind === "doc" ? "Untitled page" : "Untitled note"));
+}
+
+export function sharedSummary(
+  context: StudioContext,
+  entity: BaseEntity,
+  grantId: string,
+): SharedRecord | undefined {
+  const kind = kindOf(entity);
+  if (!kind) return undefined;
+  return {
+    grantId,
+    kind,
+    title: sharedTitle(context, entity, kind),
+    updated: entity.updated,
+  };
+}
+
+/** Only the record's own text or book contents. Never serialize metadata,
+ * resolved references, backlinks, the generating entry or sibling pages. */
+export async function sharedRecords(
+  context: StudioContext,
+  request: Request,
+  access: StudioRequestAccess,
+  canChat: boolean,
+): Promise<Response> {
+  const query = params(request);
+  if (!query) return missing();
+  const input = Object.keys(query).length
+    ? detailQuery.safeParse(query)
+    : undefined;
+  if (input && !input.success) return missing();
+  const { grant, section } = input?.data ?? {};
+  const userId = access.principal.userId;
+  try {
+    const received = await context
+      .entitySharing()
+      .received(access.principal, shareableTypes, grant);
+    if (grant === undefined) {
+      const records = received
+        .flatMap(
+          ({ entity, grantId }) =>
+            sharedSummary(context, entity, grantId) ?? [],
+        )
+        .sort((a, b) => b.updated.localeCompare(a.updated));
+      return jsonResponse({
+        userId,
+        records,
+        ...(canChat && { canChat: true }),
+      });
+    }
+    const entity = received[0]?.entity;
+    if (!entity) return missing();
+    const record = sharedSummary(context, entity, grant);
+    if (!record || (section !== undefined && record.kind !== "epub"))
+      return missing();
+    const detail: SharedDetail = record;
+    if (record.kind === "note" || record.kind === "doc") {
+      detail.body = sharedBody(entity);
+    } else if (record.kind === "epub") {
+      const book = await bookPreview(context, entity, section);
+      if (book) detail.book = book;
+      else if (section !== undefined) return missing();
+    }
+    return jsonResponse({ userId, record: detail });
+  } catch {
+    // Grant and preview failures can include private paths or source text.
+    return unavailable();
+  }
+}
+
+/** A fresh session and parent grant for every preview, range and download.
+ * There is no endpoint taking a digest or an ordinary document id here. */
+export async function sharedFile(
+  context: StudioContext,
+  request: Request,
+  access: StudioRequestAccess,
+): Promise<Response> {
+  const query = fileQuery.safeParse(params(request));
+  if (!query.success) return missing();
+  try {
+    const [match] = await context
+      .entitySharing()
+      .received(access.principal, ["document"], query.data.grant);
+    if (!match) return missing();
+    const format = storedFormat(match.entity);
+    if (!format) return missing();
+    const download = format === "epub" || query.data.download === "1";
+    return (
+      (await documentFile(context, match.entity, download, {
+        sharedRange: request.headers.get("Range"),
+      })) ?? missing()
+    );
+  } catch {
+    // Do not expose storage details or fall back to an unchecked file read.
+    return unavailable();
+  }
+}
+
+/** Never include names or counts on an editor's ordinary read. */
+export async function sharingDisclosure(
+  context: StudioContext,
+  access: StudioRequestAccess,
+  record: BaseEntity,
+): Promise<{ canShare?: true; audience?: string; audienceUnknown?: true }> {
+  if (!kindOf(record)) return {};
+  const admin = access.permissionLevel === "admin";
+  try {
+    const audience = await context
+      .entitySharing()
+      .audience(access.principal, record);
+    return {
+      ...(admin && { canShare: true }),
+      ...(audience && { audience: audience.acknowledgement }),
+    };
+  } catch {
+    // The editor may read the record, but a failed lookup cannot rule out readers.
+    return { audienceUnknown: true };
+  }
+}
+
+export async function checkAudience(
+  context: StudioContext,
+  access: StudioRequestAccess,
+  record: BaseEntity,
+  next: BaseEntity["visibility"],
+  acknowledged?: string,
+): Promise<Response | null> {
+  if (!kindOf(record)) return null;
+  try {
+    const audience = await context
+      .entitySharing()
+      .audience(access.principal, record, next);
+    if (!audience || audience.acknowledgement === acknowledged) return null;
+    return jsonResponse(
+      {
+        error: audience.ending
+          ? `Changing visibility ends individual access for ${audience.ending.join(", ")}. Save and end sharing?`
+          : record.entityType === "document"
+            ? "Additional readers can now see the document title and download the file. Save anyway?"
+            : "Additional readers will now see your edits. Save anyway?",
+        code: "sharing-audience",
+        acknowledgement: audience.acknowledgement,
+      },
+      412,
+    );
+  } catch {
+    // Block the save if we cannot verify the audience or its acknowledgement.
+    return jsonResponse(
+      {
+        error:
+          "Could not verify who will see your edits. Your draft is not saved. Try again.",
+      },
+      503,
+    );
+  }
+}

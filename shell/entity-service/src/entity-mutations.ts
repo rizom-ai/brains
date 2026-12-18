@@ -68,6 +68,7 @@ import { computeContentHash } from "@brains/utils/hash";
 import { indexedText, readTextOf } from "./entity-read-text";
 import { FileTextIndex } from "./file-text-index";
 import { entities } from "./schema/entities";
+import { sharingKeyForUpdate } from "./entity-sharing";
 import type { ProjectionChangedTarget } from "./schema/projection-state";
 import {
   EmbeddingIndexCoordinator,
@@ -778,6 +779,7 @@ export class EntityMutations {
         stagedUpload,
         previousMetadata: existingEntity.metadata,
         unchanged:
+          !options?.replaceInstance &&
           !precondition &&
           !receipt &&
           existingEntity.contentHash === contentHash &&
@@ -889,6 +891,15 @@ export class EntityMutations {
           const updateResult = await transaction
             .update(entities)
             .set({
+              sharingKey: sharingKeyForUpdate({
+                visibility: entity.visibility,
+                replaceInstance: options?.replaceInstance,
+                fileHash:
+                  this.entityRegistry.getEntityTypeConfig(entity.entityType)
+                    .binaryStorage === "asset"
+                    ? contentHash
+                    : undefined,
+              }),
               content: markdown,
               contentHash,
               visibility: entity.visibility,
@@ -1881,7 +1892,9 @@ export class EntityMutations {
               and(eq(entities.entityType, entityType), eq(entities.id, newId)),
             );
           if (taken) throw new EntityWriteConflictError(entityType, newId);
-          await transaction.insert(entities).values({ ...row, id: newId });
+          await transaction
+            .insert(entities)
+            .values({ ...row, id: newId, sharingKey: null });
           await transaction
             .delete(entities)
             .where(
