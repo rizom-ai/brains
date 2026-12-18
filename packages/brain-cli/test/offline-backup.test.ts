@@ -447,6 +447,60 @@ test("a restore holds workers, tools and Git until local approval of this snapsh
   );
 });
 
+test("startup approval does not release publications that were queued at capture", async () => {
+  seed();
+  const brain = new Database(database(source, "brain"));
+  brain.run(
+    `INSERT INTO entities (id,entityType,content,contentHash,metadata,created,updated) VALUES ('queued','newsletter','body','hash','{"status":"queued"}',1,1)`,
+  );
+  brain.close();
+  const id = await capture();
+  expect((await restore(id)).success).toBe(true);
+  expect(
+    (
+      await runCommand(
+        parseArgs([
+          "recovery",
+          "approve",
+          id,
+          "--domain",
+          domain,
+          "--reconciled",
+        ]),
+        target,
+      )
+    ).success,
+  ).toBe(true);
+  const holds = (dir: string): unknown[] => {
+    const state = new Database(database(dir, "runtime-state"), {
+      readonly: true,
+    });
+    try {
+      return state
+        .query(
+          "SELECT key FROM runtime_state_records WHERE namespace='content-pipeline.restore-holds.v1'",
+        )
+        .all();
+    } finally {
+      state.close();
+    }
+  };
+  expect(holds(source)).toEqual([]);
+  expect(holds(target)).toEqual([{ key: "newsletter/queued" }]);
+});
+
+test("unreadable publication evidence prevents a restore without exposing its contents", async () => {
+  const db = new Database(database(source, "runtime-state"));
+  db.run(
+    `INSERT INTO runtime_state_records (namespace,key,value,created_at,updated_at) VALUES ('content-pipeline.publish-attempts.v1','newsletter/private','{"owner":"private-attempt-details"}',1,1)`,
+  );
+  db.close();
+  const result = await restore(await capture());
+  expect(result.success).toBe(false);
+  expect(result.message).not.toContain("private-attempt-details");
+  expect((await readdir(root)).sort()).toEqual(["original", "store"]);
+});
+
 test("damaged holds cannot be approved or bypassed by local handoff or the standalone broker", async () => {
   const id = await capture();
   expect((await restore(id)).success).toBe(true);
