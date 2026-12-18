@@ -17,25 +17,28 @@ import {
   type BoardContext,
 } from "@brains/action-board";
 
+const mira = { id: "visual-admin", name: "Mira Reyes" };
+const sam = { id: "visual-sam", name: "Sam Rivera" };
+
 /** Long and short titles in every column: narrow columns must still read. */
 const CARDS: ReadonlyArray<{
   id: string;
   text: string;
   status: ActionItemStatus;
-  assignee?: string;
+  assignee?: { id: string; name: string };
 }> = [
   {
     id: "partner-update",
     text: "Draft the Q4 partner update for the Foundation board and circulate before Friday",
     status: "open",
-    assignee: "Mira Reyes",
+    assignee: mira,
   },
   { id: "fix-rss", text: "Fix RSS", status: "open" },
   {
     id: "guest-refusals",
     text: "Review guest chat refusals",
     status: "doing",
-    assignee: "Sam Rivera",
+    assignee: sam,
   },
   {
     id: "newsletter-archive",
@@ -90,7 +93,11 @@ export async function createBoardFixture(
       interfaceType: "studio",
       capturedAt: new Date(now - 2 * 86_400_000).toISOString(),
       status: card.status,
-      ...(card.assignee ? { assignedTo: [{ name: card.assignee }] } : {}),
+      ...(card.assignee && {
+        assignedTo: [
+          { name: card.assignee.name, id: `user:${card.assignee.id}` },
+        ],
+      }),
     };
     await context.entityService.createEntity({
       entity: {
@@ -109,13 +116,15 @@ export async function createBoardFixture(
   await registerBoardWorkspace(boardContextFor(context), {
     now: () => new Date(now),
     visibility: "shared",
+    // Render the assignment filter alongside New card, as on a team's Board.
+    members: async () => [mira, sam],
   });
   const workspace = registered.find(({ id }) => id === BOARD_WORKSPACE_ID);
   if (!workspace) throw new Error("Board fixture did not register");
   const actor: StudioWorkspaceActor = {
     interfaceType: "studio",
-    userId: "visual-admin",
-    actor: { kind: "user", userId: "visual-admin" },
+    userId: mira.id,
+    actor: { kind: "user", userId: mira.id },
     userPermissionLevel: "admin",
     visibilityScope: "restricted",
     isAnchor: false,
