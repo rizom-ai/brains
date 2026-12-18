@@ -5,6 +5,7 @@ A2A (Agent-to-Agent) interface plugin. Enables brain instances to discover and c
 ## What it does
 
 - Serves an **Agent Card** at `/.well-known/agent-card.json` for discovery
+- Serves a peer it trusts a fuller card, with its shared skills, on a signed `agent/getAuthenticatedExtendedCard` request; any other caller gets the public card
 - Accepts **JSON-RPC 2.0** requests at `/a2a` (message/send, tasks/get, tasks/cancel)
 - Routes tasks through AgentService for AI-powered responses
 - Provides an **agent_call** tool for calling remote A2A agents

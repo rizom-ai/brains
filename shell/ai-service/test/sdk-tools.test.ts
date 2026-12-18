@@ -406,6 +406,67 @@ describe("convertToSDKTools", () => {
     expect(JSON.stringify(operationSchema)).toContain('"const":"attachment"');
   });
 
+  it("keeps every search hit but avoids sending duplicate evidence to a local model", async () => {
+    const tool: Tool = {
+      name: "system_search",
+      description: "Search",
+      inputSchema: {},
+      visibility: "public",
+      handler: async () => ({ success: true as const }),
+    };
+    const note = {
+      id: "notice",
+      entityType: "note",
+      content: "Departure is at noon.",
+      updated: "2026-12-01",
+      visibility: "shared",
+    };
+    const entity = { ...note, contentHash: "internal" };
+    const file = {
+      entity: { id: "map", entityType: "file" },
+      excerpt: "Use the red gate.",
+    };
+    const results = [
+      { entity, score: 0.91, excerpt: note.content },
+      { entity, excerpt: "Departure..." },
+      { entity, excerpt: "Other evidence" },
+      { entity, excerpt: note.content, excerpted: true },
+      file,
+    ];
+    const output = { success: true, data: { results }, cached: true };
+    const original = structuredClone(output);
+    const render = async (localReads: boolean): Promise<unknown> => {
+      const tools = convertToSDKTools(
+        [tool],
+        { conversationId: "one", interfaceType: "web-chat" },
+        { emit: mock(() => {}) },
+        { localReads },
+      );
+      return tools["system_search"]?.toModelOutput?.({
+        toolCallId: "lookup",
+        input: {},
+        output,
+      });
+    };
+    expect(await render(true)).toEqual({
+      type: "json",
+      value: {
+        ...output,
+        data: {
+          results: [
+            { entity: note, score: 0.91 },
+            { entity: note },
+            { entity: note, excerpt: "Other evidence" },
+            { entity: note, excerpt: note.content, excerpted: true },
+            file,
+          ],
+        },
+      },
+    });
+    expect(output).toEqual(original);
+    expect(await render(false)).toEqual({ type: "json", value: original });
+  });
+
   it("shows only citable published site routes in local reads without modifying the results", async () => {
     const metadata = { status: "published", slug: "sunday" };
     const entity = {
@@ -435,6 +496,7 @@ describe("convertToSDKTools", () => {
       { conversationId: "conversation-1", interfaceType: "a2a" },
       { emit: mock(() => {}) },
       {
+        localReads: true,
         entityLinks: {
           siteBaseUrl: "https://example.test/",
           isCitable: (type) => type === "post",

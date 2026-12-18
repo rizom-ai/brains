@@ -33,7 +33,10 @@ function skillDefinition(options: {
     markdown: skillMarkdown,
     config: { projectionSource: false, projectionSourceRole: "excluded" },
     ...(options.derived && {
-      projectionRules: [createSkillProjectionRule()],
+      projectionRules: [
+        createSkillProjectionRule("public"),
+        createSkillProjectionRule("shared"),
+      ],
     }),
   });
 }

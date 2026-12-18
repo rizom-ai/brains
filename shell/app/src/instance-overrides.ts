@@ -102,7 +102,10 @@ type InstanceOverridesSchema = z.ZodObject<
     visionModel: z.ZodOptional<z.ZodString>;
     imageModel: z.ZodOptional<z.ZodString>;
     modelRuntime: z.ZodOptional<
-      z.ZodObject<{ url: z.ZodString }, z.core.$strict>
+      z.ZodObject<
+        { url: z.ZodString; prepareAnchorChat: z.ZodOptional<z.ZodBoolean> },
+        z.core.$strict
+      >
     >;
     reasoningEffort: z.ZodOptional<typeof reasoningEffortSchema>;
     bundles: z.ZodOptional<z.ZodArray<z.ZodString>>;
@@ -233,7 +236,12 @@ const instanceOverridesSchema: InstanceOverridesSchema = z.strictObject({
   imageModel: z.string().optional(),
 
   /** The model runtime serving `local:` models: an OpenAI-compatible API. */
-  modelRuntime: z.strictObject({ url: z.string() }).optional(),
+  modelRuntime: z
+    .strictObject({
+      url: z.string(),
+      prepareAnchorChat: z.boolean().optional(),
+    })
+    .optional(),
 
   /** OpenAI reasoning effort. Ignored by providers that do not support it. */
   reasoningEffort: reasoningEffortSchema.optional(),

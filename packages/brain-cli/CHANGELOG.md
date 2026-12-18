@@ -1,5 +1,17 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1081
+
+No changes in this release.
+
+## 0.2.0-alpha.1080
+
+### Patch Changes
+
+- [#1600](https://github.com/rizom-ai/brains/pull/1600) [`245d428`](https://github.com/rizom-ai/brains/commit/245d428c781d0c63c91b73a27a33b888d3fad417) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Operators can rehearse recovery of a stopped, standard local brain with `brain backup` and `brain restore`. The encrypted point includes five durable databases, local files, configuration and any self-contained Git history. Restore checks the domain, software version, keys and file integrity before publishing a new directory. It never starts the brain. This local drill does not replace off-server backups or change deployment policy.
+
+- [#1601](https://github.com/rizom-ai/brains/pull/1601) [`ff6e05a`](https://github.com/rizom-ai/brains/commit/ff6e05a358759a501a7cce6510e9bcc777f75e22) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Skills can be shared or restricted again. Only the brain character is always public. A skill takes the visibility of the content it describes: shared skills are left off the public dashboard and agent card, and Studio offers the visibility choice for skills once more.
+
 ## 0.2.0-alpha.1079
 
 ### Patch Changes

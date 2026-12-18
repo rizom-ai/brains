@@ -267,6 +267,13 @@ export async function persistImportEntity(
       persistenceOrigin: writeBack
         ? ("ordinary" as const)
         : ("directory-sync" as const),
+      // An offline replacement can look like an edit at the same path. Even
+      // a file we must write back is an import, not proof of continuity.
+      ...(existing &&
+        (existing.contentHash !== entity.contentHash ||
+          !Bun.deepEquals(existing.metadata, entity.metadata)) && {
+          replaceInstance: true,
+        }),
       conditionalWrite: { expectedRevision: snapshot?.revision ?? null },
       // A file is a whole document: its header is the entity's fields.
       contentForm: "document" as const,

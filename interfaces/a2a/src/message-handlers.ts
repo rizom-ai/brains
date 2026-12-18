@@ -3,6 +3,7 @@ import {
   a2aEntrySearchContract,
   a2aSharedEntityContract,
   a2aSharedEntityListContract,
+  a2aTrustedSkillsContract,
 } from "@brains/contracts";
 import {
   fetchEntrySearch,
@@ -10,6 +11,7 @@ import {
   fetchSharedEntity,
   fetchSharedEntityListing,
 } from "./shared-entity-client";
+import { fetchTrustedSkills } from "./trusted-skills-client";
 import {
   type InterfaceRuntime,
   permissionToVisibilityScope,
@@ -167,6 +169,13 @@ export function registerA2ACallMessageHandlers(
   runtime.answer(
     a2aSharedEntityListContract,
     ({ request }) => fetchSharedEntityListing(request, deps),
+    PEER_ASKS,
+  );
+  // The skills a peer shows only the brains it trusts: its fuller card,
+  // asked with this brain's signature.
+  runtime.answer(
+    a2aTrustedSkillsContract,
+    ({ request }) => fetchTrustedSkills(request, deps),
     PEER_ASKS,
   );
   // Where any brain's public entry is, for a link to it: no model, and no

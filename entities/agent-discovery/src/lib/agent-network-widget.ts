@@ -1,5 +1,5 @@
 import { parseAgentEntity } from "./agent-content";
-import { agentEntitySchema } from "../schemas/agent";
+import { agentEntitySchema, type AgentSkill } from "../schemas/agent";
 import { skillEntitySchema } from "../schemas/skill";
 import { AGENT_ENTITY_TYPE, SKILL_ENTITY_TYPE } from "./constants";
 import type {
@@ -15,6 +15,7 @@ import {
 } from "./agent-network-rows";
 import { type ContentVisibility } from "@brains/sdk/internal/service-runtime";
 import type { AgentContext } from "./agent-context";
+import { trustedSkillsByAgent } from "./trusted-skills";
 
 export {
   AGENT_NETWORK_KINDS,
@@ -32,10 +33,10 @@ export type {
 } from "./agent-network-schema";
 
 export async function buildAgentNetworkWidgetData(
-  context: Pick<AgentContext, "entityService">,
+  context: Pick<AgentContext, "entityService" | "runtimeState">,
   visibilityScope: ContentVisibility,
 ): Promise<AgentNetworkWidgetData> {
-  const [agents, skills] = await Promise.all([
+  const [agents, skills, trusted] = await Promise.all([
     context.entityService.listEntities(
       {
         entityType: AGENT_ENTITY_TYPE,
@@ -50,12 +51,22 @@ export async function buildAgentNetworkWidgetData(
       },
       skillEntitySchema,
     ),
+    // What a peer shows only this brain is for those who may read what it
+    // keeps shared, as its own shared skills are.
+    visibilityScope === "public"
+      ? new Map<string, AgentSkill[]>()
+      : trustedSkillsByAgent(context),
   ]);
 
-  const parsedAgents: ParsedAgentForNetwork[] = agents.map((entity) => ({
-    entity,
-    ...parseAgentEntity(entity),
-  }));
+  const parsedAgents: ParsedAgentForNetwork[] = agents.map((entity) => {
+    const parsed = parseAgentEntity(entity);
+    const shown = trusted.get(entity.id) ?? [];
+    return {
+      entity,
+      ...parsed,
+      body: { ...parsed.body, skills: [...parsed.body.skills, ...shown] },
+    };
+  });
   const agentRows: AgentNetworkAgentRow[] = buildAgentRows(parsedAgents);
   const skillRows: AgentNetworkSkillRow[] = buildSkillRows(
     skills,

@@ -246,7 +246,8 @@ describe("Administration Invitations tab", () => {
         label: "Role",
         control: "select",
         required: true,
-        options: roleOptions,
+        hint: "For a reader, choose Public. Share individual items after they set up a passkey.",
+        options: [{ value: "public", label: "Public" }, ...roleOptions],
       },
       ...deliveryFields,
     ]);
@@ -320,6 +321,12 @@ describe("Administration Invitations tab", () => {
     if (typeof setupUrl !== "string") throw new Error("Expected setup URL");
     expect(setupUrl).toContain("token=");
     expect(resultField(created, "status")).toContain("Manual delivery");
+    expect(resultField(created, "status")).toContain(
+      "Review → Confirm delivered",
+    );
+    expect(resultField(created, "status")).toContain(
+      "can’t register until you confirm",
+    );
 
     const expiresAt = resultField(created, "expiresAt");
     if (typeof expiresAt !== "string") {
@@ -349,7 +356,7 @@ describe("Administration Invitations tab", () => {
           "idempotencyKey",
         ),
         displayName: "Failed Delivery",
-        role: "trusted",
+        role: "public",
         deliveryType: "failing-auto",
         deliverySubject: "failed@example.test",
         deliveryMode: "automatic",
@@ -364,6 +371,9 @@ describe("Administration Invitations tab", () => {
 
     const pending = await reviewPerson("Grace Hopper");
     expect(JSON.stringify(pending)).not.toContain(setupUrl);
+    expect(JSON.stringify(pending)).toContain(
+      "Confirm delivered so they can register",
+    );
     expect(findById(pending, "invitations")).toMatchObject({
       type: "detail",
       open: { title: "Grace Hopper" },

@@ -222,7 +222,7 @@ describe("the agents capability's registered surface", () => {
       (await installed()).capabilities.flatMap(({ projectionRules }) =>
         (projectionRules ?? []).map(({ id }) => id),
       ),
-    ).toEqual(["skill-derivation"]);
+    ).toEqual(["skill-derivation", "skill-derivation-shared"]);
     expect(
       (await installed({ enableSkillDerivation: false })).capabilities.flatMap(
         ({ projectionRules }) => (projectionRules ?? []).map(({ id }) => id),

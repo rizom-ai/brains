@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { isEpubBytes } from "../src";
-import { readEpub } from "../src/epub";
+import { readEpub, readEpubSections } from "../src/epub";
 import { readZip } from "../src/lib/unzip";
 import { testEpub, testZip } from "./support/zip";
 
@@ -77,6 +77,15 @@ describe("reading an EPUB", () => {
         { title: "Afterword", depth: 0 },
       ],
     });
+  });
+
+  it("opens a single section by position without returning the rest of the book", () => {
+    expect(readEpubSections(testEpub(), { offset: 1, maxSections: 1 })).toEqual(
+      { sections: ["Chapter 2"], total: 3 },
+    );
+    expect(
+      readEpubSections(testEpub(), { offset: 3, maxSections: 1 }).sections,
+    ).toEqual([]);
   });
 
   it("counts the spine of a book with no table of contents", () => {
