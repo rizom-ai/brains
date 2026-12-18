@@ -1,0 +1,254 @@
+import {
+  lstat,
+  mkdtemp,
+  readFile,
+  readdir,
+  realpath,
+  rename,
+  rm,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
+import { basename, dirname, join, resolve, sep } from "node:path";
+import { invalidateRestoredAccess } from "@brains/auth-service/restore";
+import {
+  getBooleanFlag,
+  getStringFlag,
+  type CliFlags,
+} from "@brains/deploy-support/cli-kit";
+import { z } from "@brains/utils/zod";
+import pkg from "../../package.json" with { type: "json" };
+import {
+  readManifest,
+  recoveryKeys,
+  sealSnapshot,
+  unpackSnapshot,
+  type RecoveryKeys,
+} from "../lib/backup-archive";
+import {
+  stageOfflineBrain,
+  verifyConfig,
+  verifyInventory,
+} from "../lib/backup-inventory";
+import {
+  rebuildInstruction,
+  RecoveryError,
+  recoveryHold,
+} from "../lib/backup-manifest";
+import { holdFile } from "../lib/recovery-hold";
+import {
+  defaultOfflineDatabaseDeps,
+  type OfflineDatabaseDeps,
+} from "../lib/offline-database";
+import type { CommandResult } from "../lib/command-result";
+
+type RecoveryDeps = OfflineDatabaseDeps & { env: NodeJS.ProcessEnv };
+
+async function temporary(
+  parent: string,
+  run: (stage: string) => Promise<string>,
+): Promise<string> {
+  const stage = await mkdtemp(join(parent, ".brain-stage-"));
+  try {
+    return await run(stage);
+  } finally {
+    await rm(stage, { recursive: true, force: true });
+  }
+}
+
+async function capture(
+  root: string,
+  store: string,
+  domain: string,
+  keys: RecoveryKeys,
+  deps: RecoveryDeps,
+): Promise<string> {
+  if (store === root || store.startsWith(root + sep))
+    throw new RecoveryError("Choose a backup store outside the instance.");
+  const id = crypto.randomUUID();
+  // Plaintext never enters the backup store. Only a fully written point is
+  // published, by renaming within the store's own filesystem.
+  return temporary(root, async (stage) => {
+    const capturedAt = new Date().toISOString();
+    const { files, directories } = await stageOfflineBrain(
+      root,
+      stage,
+      domain,
+      deps,
+    );
+    const migrations = await verifyInventory(
+      stage,
+      domain,
+      deps.env["BRAIN_ENCRYPTION_KEY"],
+      files,
+      directories,
+    );
+    return temporary(store, async (point) => {
+      await sealSnapshot(
+        stage,
+        point,
+        keys,
+        {
+          version: 1,
+          snapshotId: id,
+          domain,
+          capturedAt,
+          brainVersion: pkg.version,
+          backupKeyHash: keys.backupKeyHash,
+          brainKeyHash: keys.brainKeyHash,
+          migrations,
+          directories,
+          rebuild: rebuildInstruction,
+        },
+        files,
+      );
+      await readManifest(point, id, keys);
+      await rename(point, join(store, id));
+      return `Encrypted local snapshot ${id} for ${domain}. No off-server copy was made. The brain was not restarted.`;
+    });
+  });
+}
+
+async function restore(
+  store: string,
+  id: string,
+  destination: string,
+  domain: string,
+  keys: RecoveryKeys,
+  deps: RecoveryDeps,
+): Promise<string> {
+  const point = join(store, z.uuid().parse(id));
+  if (!(await lstat(point)).isDirectory())
+    throw new RecoveryError("Expected a local snapshot directory.");
+  const manifest = await readManifest(point, id, keys);
+  if (manifest.domain !== domain || manifest.brainVersion !== pkg.version)
+    throw new RecoveryError("Snapshot domain or software version mismatch.");
+  const parent = await realpath(dirname(destination));
+  const target = join(parent, basename(destination));
+  if (target === store || target.startsWith(store + sep))
+    throw new RecoveryError("Restore outside the backup store.");
+  if ((await readdir(parent)).includes(basename(target)))
+    throw new RecoveryError("Restore needs a new directory.");
+  return temporary(parent, async (stage) => {
+    await unpackSnapshot(point, stage, keys, manifest);
+    const versions = await verifyInventory(
+      stage,
+      domain,
+      deps.env["BRAIN_ENCRYPTION_KEY"],
+      manifest.files.map(({ path }) => path),
+      manifest.directories,
+    );
+    if (
+      Object.entries(versions).some(
+        ([path, version]) => version !== manifest.migrations[path],
+      )
+    )
+      throw new RecoveryError("Snapshot schema mismatch.");
+    // Only the verified private copy may be changed. Never expose a directory
+    // in which sessions from the snapshot can still authenticate.
+    await invalidateRestoredAccess(join(stage, "data/auth"));
+    const hold = recoveryHold.parse({
+      snapshotId: id,
+      domain,
+      brainVersion: pkg.version,
+    });
+    await writeFile(join(stage, "data", holdFile), JSON.stringify(hold), {
+      flag: "wx",
+      mode: 0o600,
+    });
+    await rename(stage, target);
+    return `Restored ${id} (${manifest.capturedAt}) offline on recovery hold. See brain recovery approve --help. After review, sign in again, reconnect OAuth clients and create new Drive passwords. Keep workers, traffic and Git disabled until access and pending actions are reconciled. ${manifest.rebuild}.`;
+  });
+}
+
+export async function approveRestore(
+  cwd: string,
+  args: string[],
+  flags: CliFlags,
+): Promise<CommandResult> {
+  const domain = getStringFlag(flags, "domain");
+  if (!domain || args.length !== 1 || !getBooleanFlag(flags, "reconciled"))
+    return {
+      success: false,
+      message:
+        "Usage: brain recovery approve <snapshot-id> --domain <domain> --reconciled",
+    };
+  const data = join(cwd, "data");
+  const path = join(data, holdFile);
+  try {
+    if (!(await lstat(data)).isDirectory() || !(await lstat(path)).isFile())
+      throw new RecoveryError("Expected a local recovery hold.");
+    const held = recoveryHold.parse(JSON.parse(await readFile(path, "utf8")));
+    if (
+      held.snapshotId !== args[0] ||
+      held.domain !== domain ||
+      held.brainVersion !== pkg.version
+    )
+      throw new RecoveryError(
+        "Recovery hold does not match this snapshot, domain or CLI version.",
+      );
+    await verifyConfig(cwd, domain);
+    await unlink(path);
+    return {
+      success: true,
+      message: "Recovery hold released. Nothing was started.",
+    };
+  } catch (error) {
+    // Neither configuration nor damaged marker contents belong in diagnostics.
+    return {
+      success: false,
+      message:
+        error instanceof RecoveryError
+          ? error.message
+          : "Cannot release recovery hold. Check the restored directory and configuration.",
+    };
+  }
+}
+
+export async function runRecovery(
+  command: "backup" | "restore",
+  cwd: string,
+  args: string[],
+  flags: CliFlags,
+  deps: RecoveryDeps = { ...defaultOfflineDatabaseDeps, env: process.env },
+): Promise<CommandResult> {
+  const domain = getStringFlag(flags, "domain");
+  const directory = getStringFlag(flags, "store");
+  const to = getStringFlag(flags, "to");
+  const id = args[0];
+  if (
+    command === "backup" &&
+    (!getBooleanFlag(flags, "stopped") || args.length || !domain || !directory)
+  )
+    return {
+      success: false,
+      message:
+        "Stop all writers and automatic restarts. Usage: brain backup --stopped --domain <domain> --store <directory>",
+    };
+  if (
+    !domain ||
+    !directory ||
+    (command === "restore" && (!to || !id || args.length !== 1))
+  )
+    return {
+      success: false,
+      message:
+        "Usage: brain restore <snapshot-id> --domain <domain> --store <directory> --to <new-directory>",
+    };
+  try {
+    const keys = recoveryKeys(deps.env);
+    const store = await realpath(resolve(cwd, directory));
+    const message =
+      command === "restore" && id && to
+        ? await restore(store, id, resolve(cwd, to), domain, keys, deps)
+        : await capture(await realpath(cwd), store, domain, keys, deps);
+    return { success: true, message };
+  } catch (error) {
+    // Parser and crypto errors may contain configuration or sealed data.
+    const reason =
+      error instanceof RecoveryError
+        ? error.message
+        : "Check the inventory, keys, snapshot integrity and available space.";
+    return { success: false, message: `Offline ${command} failed. ${reason}` };
+  }
+}

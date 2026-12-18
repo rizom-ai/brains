@@ -117,18 +117,13 @@ function memberOwner(member: BrainMember): FoundOwner {
   };
 }
 
-/**
- * Who a speaker is as an owner: a member under the member's name, someone
- * else with an account under their own, anyone else by name alone.
- */
+/** A speaker can be named without being an assignable collaborator. */
 function speakerOwner(message: Message, members: BrainMember[]): FoundOwner {
   const identity = actorOf(message)?.identity;
   const label = labelOf(message);
   if (identity?.kind !== "user") return { name: label };
   const member = members.find((candidate) => candidate.id === identity.userId);
-  return member
-    ? memberOwner(member)
-    : { name: label, assignee: { name: label, id: `user:${identity.userId}` } };
+  return member ? memberOwner(member) : { name: label };
 }
 
 /** Each distinct speaker, numbered p1, p2… in order of first appearance. */

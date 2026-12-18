@@ -1,5 +1,93 @@
 # @brains/job-queue
 
+## 0.2.0-alpha.1085
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1085
+  - @brains/db@0.2.0-alpha.1085
+  - @brains/operation-context@0.2.0-alpha.1085
+  - @brains/utils@0.2.0-alpha.1085
+  - @brains/mcp-service@0.2.0-alpha.1085
+
+## 0.2.0-alpha.1084
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1084
+  - @brains/db@0.2.0-alpha.1084
+  - @brains/operation-context@0.2.0-alpha.1084
+  - @brains/utils@0.2.0-alpha.1084
+  - @brains/mcp-service@0.2.0-alpha.1084
+
+## 0.2.0-alpha.1083
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1083
+  - @brains/db@0.2.0-alpha.1083
+  - @brains/operation-context@0.2.0-alpha.1083
+  - @brains/utils@0.2.0-alpha.1083
+  - @brains/mcp-service@0.2.0-alpha.1083
+
+## 0.2.0-alpha.1082
+
+### Patch Changes
+
+- Updated dependencies [[`1f17b89`](https://github.com/rizom-ai/brains/commit/1f17b8915c79a253386e1b5e748605dcf6c07117)]:
+  - @brains/contracts@0.2.0-alpha.1082
+  - @brains/operation-context@0.2.0-alpha.1082
+  - @brains/mcp-service@0.2.0-alpha.1082
+  - @brains/db@0.2.0-alpha.1082
+  - @brains/utils@0.2.0-alpha.1082
+
+## 0.2.0-alpha.1081
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1081
+  - @brains/db@0.2.0-alpha.1081
+  - @brains/operation-context@0.2.0-alpha.1081
+  - @brains/utils@0.2.0-alpha.1081
+  - @brains/mcp-service@0.2.0-alpha.1081
+
+## 0.2.0-alpha.1080
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1080
+  - @brains/db@0.2.0-alpha.1080
+  - @brains/operation-context@0.2.0-alpha.1080
+  - @brains/utils@0.2.0-alpha.1080
+  - @brains/mcp-service@0.2.0-alpha.1080
+
+## 0.2.0-alpha.1079
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1079
+  - @brains/db@0.2.0-alpha.1079
+  - @brains/operation-context@0.2.0-alpha.1079
+  - @brains/utils@0.2.0-alpha.1079
+  - @brains/mcp-service@0.2.0-alpha.1079
+
+## 0.2.0-alpha.1078
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1078
+  - @brains/db@0.2.0-alpha.1078
+  - @brains/operation-context@0.2.0-alpha.1078
+  - @brains/utils@0.2.0-alpha.1078
+  - @brains/mcp-service@0.2.0-alpha.1078
+
 ## 0.2.0-alpha.1077
 
 ### Patch Changes

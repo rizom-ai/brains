@@ -52,6 +52,10 @@ export {
   sharedEntityListingSchema,
   sharedEntityListAskResponseSchema,
   a2aSharedEntityListContract,
+  a2aTrustedSkillsContract,
+  trustedSkillsAskResponseSchema,
+  type TrustedSkill,
+  type TrustedSkillsAskResponse,
   a2aEntryResolveContract,
   a2aEntrySearchContract,
   entrySearchAcrossBrainsContract,
@@ -212,6 +216,9 @@ export {
   type AuthInvitationAccess,
   type AuthMutationContext,
   type AuthPrincipal,
+  type EntitySharingTarget,
+  type EntityReadGrantOperation,
+  type EntityReadGrantAccess,
   type CreateInvitationRequest,
   type GrantA2APeerTrustInput,
   type InviteExternalPeerPersonRequest,
@@ -644,6 +651,7 @@ export {
   STUDIO_DRIVE_SECTION,
   STUDIO_INTERACTION_ID,
   studioAiToolsHref,
+  studioSharedHref,
 } from "./studio-links";
 
 export {

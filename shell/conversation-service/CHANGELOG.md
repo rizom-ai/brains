@@ -1,5 +1,85 @@
 # @brains/conversation-service
 
+## 0.2.0-alpha.1085
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1085
+  - @brains/db@0.2.0-alpha.1085
+  - @brains/utils@0.2.0-alpha.1085
+  - @brains/messaging-service@0.2.0-alpha.1085
+
+## 0.2.0-alpha.1084
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1084
+  - @brains/db@0.2.0-alpha.1084
+  - @brains/utils@0.2.0-alpha.1084
+  - @brains/messaging-service@0.2.0-alpha.1084
+
+## 0.2.0-alpha.1083
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1083
+  - @brains/db@0.2.0-alpha.1083
+  - @brains/utils@0.2.0-alpha.1083
+  - @brains/messaging-service@0.2.0-alpha.1083
+
+## 0.2.0-alpha.1082
+
+### Patch Changes
+
+- Updated dependencies [[`1f17b89`](https://github.com/rizom-ai/brains/commit/1f17b8915c79a253386e1b5e748605dcf6c07117)]:
+  - @brains/contracts@0.2.0-alpha.1082
+  - @brains/messaging-service@0.2.0-alpha.1082
+  - @brains/db@0.2.0-alpha.1082
+  - @brains/utils@0.2.0-alpha.1082
+
+## 0.2.0-alpha.1081
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1081
+  - @brains/db@0.2.0-alpha.1081
+  - @brains/utils@0.2.0-alpha.1081
+  - @brains/messaging-service@0.2.0-alpha.1081
+
+## 0.2.0-alpha.1080
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1080
+  - @brains/db@0.2.0-alpha.1080
+  - @brains/utils@0.2.0-alpha.1080
+  - @brains/messaging-service@0.2.0-alpha.1080
+
+## 0.2.0-alpha.1079
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1079
+  - @brains/db@0.2.0-alpha.1079
+  - @brains/utils@0.2.0-alpha.1079
+  - @brains/messaging-service@0.2.0-alpha.1079
+
+## 0.2.0-alpha.1078
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1078
+  - @brains/db@0.2.0-alpha.1078
+  - @brains/utils@0.2.0-alpha.1078
+  - @brains/messaging-service@0.2.0-alpha.1078
+
 ## 0.2.0-alpha.1077
 
 ### Patch Changes

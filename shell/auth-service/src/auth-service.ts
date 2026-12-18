@@ -12,6 +12,7 @@ import type {
   AuthIdentityAccessResolution,
   AuthMutationContext,
   AuthPrincipal,
+  EntityReadGrantAccess,
   CreateInvitationRequest,
   GrantA2APeerTrustInput,
   InviteExternalPeerPersonRequest,
@@ -598,6 +599,37 @@ export class AuthService implements AuthBackend {
       return this.runtime.getAdministrationService().getBrainAnchor();
     });
   }
+
+  private withReadGrants<T>(
+    run: (store: EntityReadGrantAccess) => Promise<T>,
+  ): Promise<T> {
+    return this.operations.run(async () => {
+      await this.runtime.ensureStarted();
+      return run(this.runtime.getEntityReadGrants());
+    });
+  }
+
+  readonly entityReadGrants: EntityReadGrantAccess = {
+    forPerson: (id) => this.withReadGrants((store) => store.forPerson(id)),
+    readers: (actor, target) =>
+      this.withReadGrants((store) => store.readers(actor, target)),
+    audience: (target, visibility) =>
+      this.withReadGrants((store) => store.audience(target, visibility)),
+    apply: (actor, input, stillCurrent) =>
+      this.withReadGrants(async (store) => {
+        const outcome = await store.apply(actor, input);
+        if (input.action !== "grant" || !outcome.changed || outcome.replayed)
+          return outcome;
+        // Delivery is best effort, outside the grant transaction. Without an
+        // instance check we cannot safely notify about a delayed grant.
+        const notified = stillCurrent
+          ? await this.runtime
+              .notifyReader(outcome.grantId, stillCurrent)
+              .catch(() => false)
+          : false;
+        return { ...outcome, notified };
+      }),
+  };
 
   async listUsers(): Promise<AuthPrincipal[]> {
     return this.operations.run(async () => {

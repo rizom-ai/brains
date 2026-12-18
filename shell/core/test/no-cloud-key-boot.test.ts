@@ -1,27 +1,48 @@
 import { afterEach, expect, it, spyOn } from "bun:test";
+import { prepareAnchorChat } from "@brains/ai-service";
 import { migrateConversations } from "@brains/conversation-service/migrate";
 import { migrateEntities } from "@brains/entity-service/migrate";
 import { migrateJobQueue } from "@brains/job-queue/migrate";
 import { migrateRuntimeState } from "@brains/runtime-state/migrate";
-import { createSilentLogger, createTestDirectory } from "@brains/test-utils";
+import {
+  createSilentLogger,
+  createTestDirectory,
+  waitUntil,
+} from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 import { Shell } from "../src/shell";
 import { createTestShellConfig } from "./helpers/test-config";
 
 const embeddingsRequest = z.object({ input: z.array(z.string()) });
 const chatRequest = z.object({
+  model: z.string(),
+  messages: z.array(z.object({ role: z.string(), content: z.string() })),
+  tools: z.array(
+    z.object({
+      type: z.string(),
+      function: z.object({
+        name: z.string(),
+        description: z.string(),
+        parameters: z.unknown(),
+      }),
+    }),
+  ),
+  max_tokens: z.number().optional(),
   stream: z.boolean().optional(),
   reasoning_effort: z.string().optional(),
 });
 
 /** An OpenAI-compatible model runtime: embeddings and one-line chat replies. */
-function startFakeRuntime(): {
+function startFakeRuntime(
+  onPrepare?: (request: Request) => Promise<Response>,
+): {
   url: string;
-  efforts: Array<string | undefined>;
+  calls: Array<z.infer<typeof chatRequest>>;
   stop: () => void;
 } {
-  const efforts: Array<string | undefined> = [];
+  const calls: Array<z.infer<typeof chatRequest>> = [];
   const server = Bun.serve({
+    hostname: "127.0.0.1",
     port: 0,
     async fetch(request) {
       const path = new URL(request.url).pathname;
@@ -39,10 +60,10 @@ function startFakeRuntime(): {
         });
       }
       if (path === "/v1/chat/completions") {
-        const { stream, reasoning_effort } = chatRequest.parse(
-          await request.json(),
-        );
-        efforts.push(reasoning_effort);
+        const call = chatRequest.parse(await request.json());
+        calls.push(call);
+        if (onPrepare && call.max_tokens === 1) return onPrepare(request);
+        const { stream } = call;
         const reply = "Hello from the local runtime.";
         if (stream) {
           const chunks = [
@@ -78,7 +99,7 @@ function startFakeRuntime(): {
   });
   return {
     url: server.url.origin,
-    efforts,
+    calls,
     stop: () => server.stop(true),
   };
 }
@@ -106,6 +127,19 @@ it("boots, indexes and answers a chat turn with no cloud provider configured", a
   );
   cleanups.push(() => network.mockRestore());
 
+  const shell = await localShell(runtime.url);
+  await shell.initialize();
+  await checkLocalChat(shell);
+  expect(outside).toEqual([]);
+  expect(runtime.calls.map((call) => call.reasoning_effort)).toEqual(["none"]);
+  expect(runtime.calls.some((call) => call.max_tokens === 1)).toBe(false);
+}, 30_000);
+
+async function localShell(
+  url: string,
+  prepareAnchorChat = false,
+  role?: "worker" | "web",
+): Promise<Shell> {
   const testDirectory = await createTestDirectory();
   cleanups.push(testDirectory.cleanup);
   const dir = testDirectory.dir;
@@ -121,16 +155,20 @@ it("boots, indexes and answers a chat turn with no cloud provider configured", a
       ai: {
         model: "local:qwen3:8b",
         embeddingModel: "local:embeddinggemma-2:270m",
-        modelRuntimeUrl: runtime.url,
+        modelRuntimeUrl: url,
+        ...(prepareAnchorChat && { prepareAnchorChat }),
         // Thinking off, as the proof of concept runs.
         reasoningEffort: "none",
       },
     }),
     { logger: createSilentLogger("no-cloud-key-boot") },
+    role && { processRole: role },
   );
   cleanups.push(() => shell.shutdown());
-  await shell.initialize();
+  return shell;
+}
 
+async function checkLocalChat(shell: Shell): Promise<void> {
   await shell.getEntityService().createEntity({
     entity: {
       id: "local-note",
@@ -150,7 +188,118 @@ it("boots, indexes and answers a chat turn with no cloud provider configured", a
     userPermissionLevel: "admin",
   });
   expect(reply.text).toContain("Hello from the local runtime.");
-  expect(outside).toEqual([]);
-  expect(runtime.efforts.length).toBeGreaterThan(0);
-  expect(runtime.efforts.every((effort) => effort === "none")).toBe(true);
-}, 30_000);
+}
+
+it("prepares only the Anchor prefix, without following a redirect or changing the real turn", async () => {
+  const runtime = startFakeRuntime(async (req) =>
+    Response.redirect(req.url, 307),
+  );
+  cleanups.push(runtime.stop);
+  const shell = await localShell(runtime.url, true);
+  await shell.initialize();
+  await shell.getEntityService().awaitIndexReady({ timeoutMs: 3000 });
+  await waitUntil(() => runtime.calls.length > 0, "the Anchor prefix");
+  const reply = await shell.getAgentService().chat("Only in chat", "anchor", {
+    interfaceType: "web-chat",
+    userPermissionLevel: "admin",
+    isAnchor: true,
+  });
+  expect(reply.text).toContain("Hello from the local runtime.");
+  expect(runtime.calls).toHaveLength(2);
+  const [prefix, turn] = runtime.calls;
+  expect(prefix?.model).toBe("qwen3:8b");
+  expect(prefix?.max_tokens).toBe(1);
+  expect(prefix?.messages).toEqual(turn?.messages.slice(0, 1));
+  expect(prefix?.messages[0]?.role).toBe("system");
+  expect(prefix?.messages[0]?.content).not.toContain("Only in chat");
+  expect(prefix?.tools).toEqual(turn?.tools);
+  expect(prefix?.tools.at(-1)?.function.name).toBe("system_search");
+  expect(JSON.stringify(prefix?.tools)).not.toContain("confirmationToken");
+
+  await shell.getAgentService().chat("Public turn", "public", {
+    interfaceType: "a2a",
+    userPermissionLevel: "public",
+  });
+  const visitor = runtime.calls[2];
+  expect(prefix?.messages[0]?.content).toContain(
+    "permission level is **Admin**",
+  );
+  expect(visitor?.messages[0]?.content).toContain(
+    "permission level is **Public**",
+  );
+  expect(visitor?.tools.map((tool) => tool.function.name)).not.toContain(
+    "system_create",
+  );
+});
+
+it("skips hosted models and non-loopback or credentialed runtimes before reading tools", async () => {
+  const runtime = startFakeRuntime();
+  cleanups.push(runtime.stop);
+  const shell = await localShell(runtime.url);
+  const services = {
+    agentService: shell.getAgentService(),
+    mcpService: shell.getMCPService(),
+  };
+  const list = spyOn(services.mcpService, "listAgentToolsForPermissionLevel");
+  cleanups.push(() => list.mockRestore());
+  const signal = new AbortController().signal;
+  await prepareAnchorChat(
+    { model: "openai:gpt-4o", modelRuntimeUrl: runtime.url },
+    services,
+    signal,
+  );
+  for (const url of [
+    "http://models.invalid:8080",
+    runtime.url + "/other",
+    runtime.url.replace("://", "://user@"),
+  ]) {
+    await prepareAnchorChat(
+      { model: "local:qwen3:8b", modelRuntimeUrl: url },
+      services,
+      signal,
+    );
+  }
+  expect(list).not.toHaveBeenCalled();
+  expect(runtime.calls).toEqual([]);
+});
+
+it("serves while preparation is pending and interrupts it at shutdown", async () => {
+  let aborted = false;
+  const runtime = startFakeRuntime(
+    (req) =>
+      new Promise((resolve) => {
+        req.signal.addEventListener(
+          "abort",
+          () => {
+            aborted = true;
+            resolve(new Response(null, { status: 503 }));
+          },
+          { once: true },
+        );
+      }),
+  );
+  cleanups.push(runtime.stop);
+  const shell = await localShell(runtime.url, true, "web");
+  await shell.initialize();
+  await waitUntil(() => runtime.calls.length === 1, "preparation to start");
+  expect(aborted).toBe(false);
+  await shell.shutdown();
+  await waitUntil(() => aborted, "the runtime request to be cancelled");
+  expect(runtime.calls).toHaveLength(1);
+});
+
+it.each(["worker", "register-only", "startup-check"] as const)(
+  "skips preparation for %s",
+  async (mode) => {
+    const runtime = startFakeRuntime();
+    cleanups.push(runtime.stop);
+    const shell = await localShell(
+      runtime.url,
+      true,
+      mode === "worker" ? mode : undefined,
+    );
+    await shell.initialize(mode === "worker" ? undefined : { mode });
+    await shell.shutdown();
+    expect(runtime.calls).toEqual([]);
+  },
+);

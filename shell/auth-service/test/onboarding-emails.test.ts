@@ -77,6 +77,34 @@ describe("renderOnboardingEmail", () => {
       ).toContain("as an admin.");
     });
 
+    it("explains Public setup without offering team surfaces or record access", () => {
+      const { text, html } = renderOnboardingEmail(
+        invitation({
+          role: "public",
+          links: { ...links, studio: "/tools/studio/" },
+        }),
+      );
+      for (const body of [text, html]) {
+        expect(body).toContain("Public reader");
+        expect(body).toContain("Set up your passkey to accept.");
+        expect(body).toContain("Nothing has been shared with you yet");
+        expect(body).toContain(
+          "https://team.brain.test/tools/studio/workspaces/studio%3Aaccount?section=shared",
+        );
+        expect(body).not.toMatch(
+          /\/chat|AI tools|ai-tools|Library|browse and edit|team’s decisions/,
+        );
+      }
+      expect(
+        renderOnboardingEmail(
+          invitation({
+            role: "public",
+            links: { studio: "//elsewhere.test/studio" },
+          }),
+        ).text,
+      ).not.toContain("elsewhere.test");
+    });
+
     it("says what the brain is for", () => {
       const { text, html } = renderOnboardingEmail(invitation());
 

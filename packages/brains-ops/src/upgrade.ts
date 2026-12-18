@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "@brains/utils/zod";
+import { assertRefreshableScaffold } from "./init";
 
 export type UpgradeExec = (command: string[], cwd: string) => Promise<void>;
 
@@ -48,6 +49,8 @@ export async function upgradePilotRepo(
   rootDir: string,
   options: UpgradeOptions = {},
 ): Promise<UpgradeResult> {
+  // Refuse before modifying dependencies or invoking a different Ops version.
+  await assertRefreshableScaffold(rootDir);
   const exec = options.exec ?? defaultExec;
   const from = await readOpsPin(rootDir);
   const target = options.version ?? "latest";

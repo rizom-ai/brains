@@ -1,7 +1,8 @@
 /** @jsxImportSource react */
 import { propertiesSummary } from "./properties-summary";
 import * as stylex from "@stylexjs/stylex";
-import { Button } from "@brains/app-ui-react";
+import { Button, ConfirmDialog } from "@brains/app-ui-react";
+import { RecordSharing } from "./record-sharing";
 import {
   useEffect,
   useId,
@@ -72,6 +73,8 @@ import { HeadingTitle, headingTitleField } from "./heading-title";
 import { noteHeader, opensWithTitle, noteCardAction } from "./note-writing";
 import { useNoteDrafts } from "./studio-note-drafts";
 import { noteAudienceLabel } from "./studio-home-model";
+import { NotePostDraft } from "./note-post-draft";
+import { draftAudiences } from "../../src/note-draft-contract";
 import {
   AUTOSAVE_DELAY_MS,
   autosaveAllowed,
@@ -95,6 +98,15 @@ export function StudioEditorPane(
     save,
   } = props;
   const { mode, body, save: saveState } = editor;
+  const [sharing, setSharing] = useState<{
+    entity: object;
+    additional: boolean;
+  }>();
+  const additional =
+    mode.kind === "edit" &&
+    (sharing?.entity === mode.entity
+      ? sharing.additional
+      : Boolean(mode.entity.audience));
   const {
     entitySchema,
     presentation,
@@ -211,15 +223,23 @@ export function StudioEditorPane(
   const editable = canEdit || presentation === "split";
   // A draft saves as it is typed; a published entry changes on the site
   // only through Publish changes.
-  const autosaving = savesAsYouType({
-    modeKind: mode.kind,
-    publicationState,
-    canEdit,
-  });
+  // A change to who can read a note-derived draft waits for an explicit Save.
+  const changingAudience =
+    mode.kind === "edit" &&
+    mode.entity.sourceNoteId !== undefined &&
+    editor.draft["visibility"] !== mode.entity.frontmatter["visibility"];
+  const autosaving =
+    !changingAudience &&
+    savesAsYouType({
+      modeKind: mode.kind,
+      publicationState,
+      canEdit,
+    });
   const publishing = mode.kind === "edit" && publicationState === "published";
   const lastTried = useRef<{ draft: unknown; body: string } | null>(null);
   useEffect(() => {
     if (
+      changingAudience ||
       !autosaveAllowed() ||
       !shouldAutosave({
         modeKind: mode.kind,
@@ -389,17 +409,34 @@ export function StudioEditorPane(
   const board = "action-board:board";
   const note =
     selectedEntityType === "note" && mode.kind === "edit" ? mode.entity : null;
+  const [draftSource, setDraftSource] = useState<typeof note>(null);
+  const audiences = draftAudiences(
+    note?.frontmatter["visibility"],
+    props.types.find((type) => type.entityType === "post")?.noteDraftAudiences,
+  );
+  const unsavedNote =
+    hasUnsavedChanges ||
+    saveState.kind === "saving" ||
+    saveState.kind === "conflict";
+  const sourceNoteId =
+    mode.kind === "edit" ? mode.entity.sourceNoteId : undefined;
   const documentActions = {
+    draft:
+      note && audiences.length
+        ? unsavedNote
+          ? { label: "Save note before creating a draft" }
+          : {
+              label: "Create draft from note",
+              open: (): void => setDraftSource(note),
+            }
+        : undefined,
+    openSource: sourceNoteId
+      ? (): void => openEntity(sourceNoteId, "note")
+      : undefined,
     card:
       note && props.workspaces.some(({ id }) => id === board)
-        ? noteCardAction(
-            note,
-            editorHead.title,
-            hasUnsavedChanges ||
-              saveState.kind === "saving" ||
-              saveState.kind === "conflict",
-            notes,
-            () => props.selectWorkspace(board),
+        ? noteCardAction(note, editorHead.title, unsavedNote, notes, () =>
+            props.selectWorkspace(board),
           )
         : undefined,
     view:
@@ -521,6 +558,18 @@ export function StudioEditorPane(
       id={formId}
       ref={formRef}
     >
+      {note && draftSource === note && !unsavedNote && audiences.length > 0 && (
+        <NotePostDraft
+          note={note}
+          title={editorHead.title}
+          audiences={audiences}
+          cancel={() => setDraftSource(null)}
+          open={(id) => {
+            setDraftSource(null);
+            openEntity(id, "post");
+          }}
+        />
+      )}
       <FieldIssueSource value={saveState.kind === "error" ? "save" : "check"}>
         <StudioPageHead
           model={editorHead}
@@ -543,6 +592,16 @@ export function StudioEditorPane(
           action={
             editable ? (
               <>
+                {mode.kind === "edit" && mode.entity.canShare && (
+                  <RecordSharing
+                    key={`${mode.entity.entityType}:${mode.entity.id}:${mode.entity.contentHash}`}
+                    entity={mode.entity}
+                    dirty={hasUnsavedChanges}
+                    onChange={(additional) =>
+                      setSharing({ entity: mode.entity, additional })
+                    }
+                  />
+                )}
                 {props.ask && mode.kind === "edit" && canAssist && (
                   <StudioAskToggle ask={props.ask} placement="head" />
                 )}
@@ -568,6 +627,37 @@ export function StudioEditorPane(
             ) : undefined
           }
         />
+        {mode.kind === "edit" &&
+          (mode.entity.audienceUnknown === true || additional) && (
+            <StudioStatus className={editorClass("", headStyles.inset)}>
+              {mode.entity.audienceUnknown
+                ? "Could not verify who else can read this item."
+                : "Shared with additional readers · They will see your edits."}
+            </StudioStatus>
+          )}
+        {saveState.kind === "error" && saveState.acknowledgement && (
+          <ConfirmDialog
+            title="Review access before saving"
+            titleId="record-sharing-confirm"
+            mark="!"
+            cancelLabel="Keep editing"
+            confirmLabel="Save changes"
+            confirmVariant="danger"
+            pending={false}
+            onCancel={() =>
+              dispatchEditor({
+                type: "saveFailed",
+                save: {
+                  kind: "error",
+                  message: "Not saved. Review access before saving.",
+                },
+              })
+            }
+            onConfirm={() => save(saveState.acknowledgement)}
+          >
+            {saveState.message}
+          </ConfirmDialog>
+        )}
         {!docked && draftOffer}
         <StudioCreationLayout active={namedCreate}>
           {mode.kind === "create" && namedCreate && (
