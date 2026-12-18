@@ -27,6 +27,7 @@ import {
 } from "../lib/backup-archive";
 import {
   holdPublicationQueue,
+  reviewExportQueue,
   stageOfflineBrain,
   verifyConfig,
   verifyInventory,
@@ -163,6 +164,45 @@ async function restore(
   });
 }
 
+async function readHold(cwd: string): Promise<z.output<typeof recoveryHold>> {
+  const data = join(cwd, "data");
+  const path = join(data, holdFile);
+  if (!(await lstat(data)).isDirectory() || !(await lstat(path)).isFile())
+    throw new RecoveryError("Expected a local recovery hold.");
+  const held = recoveryHold.parse(JSON.parse(await readFile(path, "utf8")));
+  if (held.brainVersion !== pkg.version)
+    throw new RecoveryError("Use the CLI version that restored this snapshot.");
+  return held;
+}
+
+export async function reviewExports(
+  cwd: string,
+  args: string[],
+): Promise<CommandResult> {
+  if (args.length)
+    return { success: false, message: "Usage: brain recovery exports" };
+  try {
+    const held = await readHold(cwd);
+    await verifyConfig(cwd, held.domain);
+    const review = await reviewExportQueue(cwd, held.snapshotId);
+    return {
+      success: true,
+      message: review.fingerprint
+        ? `${review.summary}\nPreserve any conflicting edits before approval. After review add --reviewed-exports ${review.fingerprint}`
+        : review.summary,
+    };
+  } catch (error) {
+    // Git errors, private content and untrusted configuration must stay local.
+    return {
+      success: false,
+      message:
+        error instanceof RecoveryError
+          ? error.message
+          : "Cannot review restored exports. Check the hold, databases, content directory and Git index.",
+    };
+  }
+}
+
 export async function approveRestore(
   cwd: string,
   args: string[],
@@ -175,22 +215,19 @@ export async function approveRestore(
       message:
         "Usage: brain recovery approve <snapshot-id> --domain <domain> --reconciled",
     };
-  const data = join(cwd, "data");
-  const path = join(data, holdFile);
   try {
-    if (!(await lstat(data)).isDirectory() || !(await lstat(path)).isFile())
-      throw new RecoveryError("Expected a local recovery hold.");
-    const held = recoveryHold.parse(JSON.parse(await readFile(path, "utf8")));
-    if (
-      held.snapshotId !== args[0] ||
-      held.domain !== domain ||
-      held.brainVersion !== pkg.version
-    )
+    const held = await readHold(cwd);
+    if (held.snapshotId !== args[0] || held.domain !== domain)
       throw new RecoveryError(
         "Recovery hold does not match this snapshot, domain or CLI version.",
       );
     await verifyConfig(cwd, domain);
-    await unlink(path);
+    const review = await reviewExportQueue(cwd, held.snapshotId);
+    if (review.fingerprint !== getStringFlag(flags, "reviewed-exports"))
+      throw new RecoveryError(
+        "Pending exports need a current review. Run brain recovery exports and preserve conflicting edits before approval.",
+      );
+    await unlink(join(cwd, "data", holdFile));
     return {
       success: true,
       message: "Recovery hold released. Nothing was started.",
