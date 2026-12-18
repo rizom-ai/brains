@@ -1,5 +1,132 @@
 # @brains/app
 
+## 0.2.0-alpha.1083
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/chat-repl@0.2.0-alpha.1083
+  - @brains/sdk@0.2.0-alpha.1083
+  - @brains/contracts@0.2.0-alpha.1083
+  - @brains/site-composition@0.2.0-alpha.1083
+  - @brains/theme-base@0.2.0-alpha.1083
+  - @brains/utils@0.2.0-alpha.1083
+  - @brains/conversation-service@0.2.0-alpha.1083
+  - @brains/core@0.2.0-alpha.1083
+  - @brains/entity-service@0.2.0-alpha.1083
+  - @brains/job-queue@0.2.0-alpha.1083
+  - @brains/mcp-service@0.2.0-alpha.1083
+  - @brains/messaging-service@0.2.0-alpha.1083
+  - @brains/plugins@0.2.0-alpha.1083
+  - @brains/runtime-state@0.2.0-alpha.1083
+  - @brains/templates@0.2.0-alpha.1083
+
+## 0.2.0-alpha.1082
+
+### Patch Changes
+
+- Updated dependencies [[`1f17b89`](https://github.com/rizom-ai/brains/commit/1f17b8915c79a253386e1b5e748605dcf6c07117)]:
+  - @brains/contracts@0.2.0-alpha.1082
+  - @brains/entity-service@0.2.0-alpha.1082
+  - @brains/plugins@0.2.0-alpha.1082
+  - @brains/chat-repl@0.2.0-alpha.1082
+  - @brains/sdk@0.2.0-alpha.1082
+  - @brains/site-composition@0.2.0-alpha.1082
+  - @brains/conversation-service@0.2.0-alpha.1082
+  - @brains/core@0.2.0-alpha.1082
+  - @brains/job-queue@0.2.0-alpha.1082
+  - @brains/mcp-service@0.2.0-alpha.1082
+  - @brains/messaging-service@0.2.0-alpha.1082
+  - @brains/templates@0.2.0-alpha.1082
+  - @brains/theme-base@0.2.0-alpha.1082
+  - @brains/utils@0.2.0-alpha.1082
+  - @brains/runtime-state@0.2.0-alpha.1082
+
+## 0.2.0-alpha.1081
+
+### Patch Changes
+
+- [#1602](https://github.com/rizom-ai/brains/pull/1602) [`9b34189`](https://github.com/rizom-ai/brains/commit/9b34189703b4c75e7a147fe1ce4468276a26cd8f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add `modelRuntime.prepareAnchorChat` for dedicated loopback models with prompt caching. When enabled, the Brain prepares the Admin Anchor’s Chat instructions and tool definitions in the background at startup without submitting a question or running any tool. Off by default.
+- Updated dependencies [[`98248cc`](https://github.com/rizom-ai/brains/commit/98248cc2f61c2c4ed6834b41e5f6782547d004f6), [`9b34189`](https://github.com/rizom-ai/brains/commit/9b34189703b4c75e7a147fe1ce4468276a26cd8f)]:
+  - @brains/core@0.2.0-alpha.1081
+  - @brains/plugins@0.2.0-alpha.1081
+  - @brains/chat-repl@0.2.0-alpha.1081
+  - @brains/sdk@0.2.0-alpha.1081
+  - @brains/contracts@0.2.0-alpha.1081
+  - @brains/site-composition@0.2.0-alpha.1081
+  - @brains/theme-base@0.2.0-alpha.1081
+  - @brains/utils@0.2.0-alpha.1081
+  - @brains/conversation-service@0.2.0-alpha.1081
+  - @brains/entity-service@0.2.0-alpha.1081
+  - @brains/job-queue@0.2.0-alpha.1081
+  - @brains/mcp-service@0.2.0-alpha.1081
+  - @brains/messaging-service@0.2.0-alpha.1081
+  - @brains/runtime-state@0.2.0-alpha.1081
+  - @brains/templates@0.2.0-alpha.1081
+
+## 0.2.0-alpha.1080
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/chat-repl@0.2.0-alpha.1080
+  - @brains/sdk@0.2.0-alpha.1080
+  - @brains/contracts@0.2.0-alpha.1080
+  - @brains/site-composition@0.2.0-alpha.1080
+  - @brains/theme-base@0.2.0-alpha.1080
+  - @brains/utils@0.2.0-alpha.1080
+  - @brains/conversation-service@0.2.0-alpha.1080
+  - @brains/core@0.2.0-alpha.1080
+  - @brains/entity-service@0.2.0-alpha.1080
+  - @brains/job-queue@0.2.0-alpha.1080
+  - @brains/mcp-service@0.2.0-alpha.1080
+  - @brains/messaging-service@0.2.0-alpha.1080
+  - @brains/plugins@0.2.0-alpha.1080
+  - @brains/runtime-state@0.2.0-alpha.1080
+  - @brains/templates@0.2.0-alpha.1080
+
+## 0.2.0-alpha.1079
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/chat-repl@0.2.0-alpha.1079
+  - @brains/sdk@0.2.0-alpha.1079
+  - @brains/contracts@0.2.0-alpha.1079
+  - @brains/site-composition@0.2.0-alpha.1079
+  - @brains/theme-base@0.2.0-alpha.1079
+  - @brains/utils@0.2.0-alpha.1079
+  - @brains/conversation-service@0.2.0-alpha.1079
+  - @brains/core@0.2.0-alpha.1079
+  - @brains/entity-service@0.2.0-alpha.1079
+  - @brains/job-queue@0.2.0-alpha.1079
+  - @brains/mcp-service@0.2.0-alpha.1079
+  - @brains/messaging-service@0.2.0-alpha.1079
+  - @brains/plugins@0.2.0-alpha.1079
+  - @brains/runtime-state@0.2.0-alpha.1079
+  - @brains/templates@0.2.0-alpha.1079
+
+## 0.2.0-alpha.1078
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/chat-repl@0.2.0-alpha.1078
+  - @brains/sdk@0.2.0-alpha.1078
+  - @brains/contracts@0.2.0-alpha.1078
+  - @brains/site-composition@0.2.0-alpha.1078
+  - @brains/theme-base@0.2.0-alpha.1078
+  - @brains/utils@0.2.0-alpha.1078
+  - @brains/conversation-service@0.2.0-alpha.1078
+  - @brains/core@0.2.0-alpha.1078
+  - @brains/entity-service@0.2.0-alpha.1078
+  - @brains/job-queue@0.2.0-alpha.1078
+  - @brains/mcp-service@0.2.0-alpha.1078
+  - @brains/messaging-service@0.2.0-alpha.1078
+  - @brains/plugins@0.2.0-alpha.1078
+  - @brains/runtime-state@0.2.0-alpha.1078
+  - @brains/templates@0.2.0-alpha.1078
+
 ## 0.2.0-alpha.1077
 
 ### Patch Changes

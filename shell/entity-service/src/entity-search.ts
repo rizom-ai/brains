@@ -38,7 +38,7 @@ import {
 export type QueryEmbedder = Pick<IEmbeddingService, "embedQuery" | "identity">;
 
 export const MAX_SEARCH_QUERY_CHARS = 12_000;
-const MAX_VECTOR_DISTANCE = 0.82;
+export const MAX_VECTOR_DISTANCE = 0.82;
 
 /**
  * Results that rank equal list by id, then type, so an offset page never

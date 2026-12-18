@@ -1,5 +1,74 @@
 # @brains/auth-service
 
+## 0.2.0-alpha.1083
+
+### Patch Changes
+
+- [#1604](https://github.com/rizom-ai/brains/pull/1604) [`f6f4f56`](https://github.com/rizom-ai/brains/commit/f6f4f56769204125190504dbff97c5a004db7435) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain restore` invalidates old sessions, setup links, Drive app passwords and OAuth tokens before publishing the restored directory. Sign in again after reviewing access, reconnect OAuth clients and create new Drive passwords. Passkeys, accounts and the A2A peer identity are preserved. The original brain and its encrypted backup are not changed.
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1083
+  - @brains/contracts@0.2.0-alpha.1083
+  - @brains/db@0.2.0-alpha.1083
+  - @brains/utils@0.2.0-alpha.1083
+  - @brains/plugins@0.2.0-alpha.1083
+
+## 0.2.0-alpha.1082
+
+### Patch Changes
+
+- [#1605](https://github.com/rizom-ai/brains/pull/1605) [`1f17b89`](https://github.com/rizom-ai/brains/commit/1f17b8915c79a253386e1b5e748605dcf6c07117) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Admins can share a note, reference page, PDF or EPUB with an individual reader without changing the reader’s role or the item’s visibility. Readers can open and search those items in **Account → Shared with me**. Readers who already have Chat access can ask about selected items in a separate private conversation when encryption is configured. Revoking access also hides replies and summaries that depended on it.
+- Updated dependencies [[`1f17b89`](https://github.com/rizom-ai/brains/commit/1f17b8915c79a253386e1b5e748605dcf6c07117)]:
+  - @brains/contracts@0.2.0-alpha.1082
+  - @brains/plugins@0.2.0-alpha.1082
+  - @brains/notifications@0.2.0-alpha.1082
+  - @brains/db@0.2.0-alpha.1082
+  - @brains/utils@0.2.0-alpha.1082
+
+## 0.2.0-alpha.1081
+
+### Patch Changes
+
+- [#1602](https://github.com/rizom-ai/brains/pull/1602) [`5c03105`](https://github.com/rizom-ai/brains/commit/5c0310522449834525e5f81b8610f9d232a26757) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Explain that a manually sent invitation only works after the administrator confirms delivery. Show the next step on the invitation receipt and when reviewing a pending invitation. Check delivery before asking the browser to save a passkey and again at registration.
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.1081
+  - @brains/notifications@0.2.0-alpha.1081
+  - @brains/contracts@0.2.0-alpha.1081
+  - @brains/db@0.2.0-alpha.1081
+  - @brains/utils@0.2.0-alpha.1081
+
+## 0.2.0-alpha.1080
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1080
+  - @brains/contracts@0.2.0-alpha.1080
+  - @brains/db@0.2.0-alpha.1080
+  - @brains/utils@0.2.0-alpha.1080
+  - @brains/plugins@0.2.0-alpha.1080
+
+## 0.2.0-alpha.1079
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/notifications@0.2.0-alpha.1079
+  - @brains/contracts@0.2.0-alpha.1079
+  - @brains/db@0.2.0-alpha.1079
+  - @brains/utils@0.2.0-alpha.1079
+  - @brains/plugins@0.2.0-alpha.1079
+
+## 0.2.0-alpha.1078
+
+### Patch Changes
+
+- Updated dependencies [[`c53253a`](https://github.com/rizom-ai/brains/commit/c53253a7383761cbee96e4ce7a800897d22090c2)]:
+  - @brains/notifications@0.2.0-alpha.1078
+  - @brains/contracts@0.2.0-alpha.1078
+  - @brains/db@0.2.0-alpha.1078
+  - @brains/utils@0.2.0-alpha.1078
+  - @brains/plugins@0.2.0-alpha.1078
+
 ## 0.2.0-alpha.1077
 
 ### Patch Changes

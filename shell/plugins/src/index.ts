@@ -1352,7 +1352,11 @@ export {
   type AgentBody,
   type AgentBodySkill,
 } from "./a2a/agent-body";
-export type { IPublicSkillsNamespace, PublicSkill } from "./a2a/public-skills";
+export {
+  listSharedCardSkills,
+  type IPublicSkillsNamespace,
+  type PublicSkill,
+} from "./a2a/public-skills";
 
 // ============================================================================
 // System Integration (Daemons, Interface Plugins)

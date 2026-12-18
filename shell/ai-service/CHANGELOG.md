@@ -1,5 +1,106 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1083
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1083
+  - @brains/document@0.2.0-alpha.1083
+  - @brains/utils@0.2.0-alpha.1083
+  - @brains/conversation-service@0.2.0-alpha.1083
+  - @brains/entity-service@0.2.0-alpha.1083
+  - @brains/identity-service@0.2.0-alpha.1083
+  - @brains/mcp-service@0.2.0-alpha.1083
+  - @brains/messaging-service@0.2.0-alpha.1083
+  - @brains/templates@0.2.0-alpha.1083
+
+## 0.2.0-alpha.1082
+
+### Patch Changes
+
+- Updated dependencies [[`1f17b89`](https://github.com/rizom-ai/brains/commit/1f17b8915c79a253386e1b5e748605dcf6c07117)]:
+  - @brains/contracts@0.2.0-alpha.1082
+  - @brains/document@0.2.0-alpha.1082
+  - @brains/entity-service@0.2.0-alpha.1082
+  - @brains/conversation-service@0.2.0-alpha.1082
+  - @brains/identity-service@0.2.0-alpha.1082
+  - @brains/mcp-service@0.2.0-alpha.1082
+  - @brains/messaging-service@0.2.0-alpha.1082
+  - @brains/templates@0.2.0-alpha.1082
+  - @brains/utils@0.2.0-alpha.1082
+
+## 0.2.0-alpha.1081
+
+### Patch Changes
+
+- [#1602](https://github.com/rizom-ai/brains/pull/1602) [`e766eb5`](https://github.com/rizom-ai/brains/commit/e766eb50a42a513add92e2bd386764f78c38ac2f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep additional questions about an activity alongside its time and place in local note answers. Avoid attaching weak matches for different activities to an answer about a specific saved note.
+
+- [#1602](https://github.com/rizom-ai/brains/pull/1602) [`5d24b39`](https://github.com/rizom-ai/brains/commit/5d24b394b22eb8ccd6b8e1e97367f42273d19543) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Help local Chat answer time-and-place questions about saved notes without contradicting an explicit schedule. Keep times written in words, and distinguish an activity that starts at opening time from a venue's hours alone. When note search scores nearly tie, use the topic named in the question and answer to reduce unrelated source links.
+
+- [#1602](https://github.com/rizom-ai/brains/pull/1602) [`d232f85`](https://github.com/rizom-ai/brains/commit/d232f85844f74035dd8620038609514bab570c81) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Reduce repeated text in local search results and help local models distinguish missing details from facts about a different subject. Guide local models to search the site's public records for incoming peer questions and keep replies focused on the requested facts and sources.
+
+- [#1602](https://github.com/rizom-ai/brains/pull/1602) [`eea60ef`](https://github.com/rizom-ai/brains/commit/eea60ef5d3a06bac5c51d9693374ad64bd5f9fcc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Help local Chat distinguish opening hours from meeting times when a saved note gives directions and someone asks when and where to meet in English or Dutch. Reduce unrelated fallback sources when the search topic appears partway through a note title.
+
+- [#1602](https://github.com/rizom-ai/brains/pull/1602) [`9b34189`](https://github.com/rizom-ai/brains/commit/9b34189703b4c75e7a147fe1ce4468276a26cd8f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add `modelRuntime.prepareAnchorChat` for dedicated loopback models with prompt caching. When enabled, the Brain prepares the Admin Anchor’s Chat instructions and tool definitions in the background at startup without submitting a question or running any tool. Off by default.
+
+- [#1602](https://github.com/rizom-ai/brains/pull/1602) [`cddd596`](https://github.com/rizom-ai/brains/commit/cddd596738562aa7e8382cdb233ee15606b3bb34) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Help local Chat distinguish a missing time from a missing place in English and Dutch notes. Preserve the reference for relative start times and answer separate questions about venue hours and event locations.
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1081
+  - @brains/document@0.2.0-alpha.1081
+  - @brains/utils@0.2.0-alpha.1081
+  - @brains/conversation-service@0.2.0-alpha.1081
+  - @brains/entity-service@0.2.0-alpha.1081
+  - @brains/identity-service@0.2.0-alpha.1081
+  - @brains/mcp-service@0.2.0-alpha.1081
+  - @brains/messaging-service@0.2.0-alpha.1081
+  - @brains/templates@0.2.0-alpha.1081
+
+## 0.2.0-alpha.1080
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1080
+  - @brains/document@0.2.0-alpha.1080
+  - @brains/utils@0.2.0-alpha.1080
+  - @brains/conversation-service@0.2.0-alpha.1080
+  - @brains/entity-service@0.2.0-alpha.1080
+  - @brains/identity-service@0.2.0-alpha.1080
+  - @brains/mcp-service@0.2.0-alpha.1080
+  - @brains/messaging-service@0.2.0-alpha.1080
+  - @brains/templates@0.2.0-alpha.1080
+
+## 0.2.0-alpha.1079
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1079
+  - @brains/document@0.2.0-alpha.1079
+  - @brains/utils@0.2.0-alpha.1079
+  - @brains/conversation-service@0.2.0-alpha.1079
+  - @brains/entity-service@0.2.0-alpha.1079
+  - @brains/identity-service@0.2.0-alpha.1079
+  - @brains/mcp-service@0.2.0-alpha.1079
+  - @brains/messaging-service@0.2.0-alpha.1079
+  - @brains/templates@0.2.0-alpha.1079
+
+## 0.2.0-alpha.1078
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1078
+  - @brains/document@0.2.0-alpha.1078
+  - @brains/utils@0.2.0-alpha.1078
+  - @brains/conversation-service@0.2.0-alpha.1078
+  - @brains/entity-service@0.2.0-alpha.1078
+  - @brains/identity-service@0.2.0-alpha.1078
+  - @brains/mcp-service@0.2.0-alpha.1078
+  - @brains/messaging-service@0.2.0-alpha.1078
+  - @brains/templates@0.2.0-alpha.1078
+
 ## 0.2.0-alpha.1077
 
 ### Patch Changes

@@ -455,6 +455,9 @@ function resolveRuntimeDefinition(
       }),
       ...(overrides?.modelRuntime && {
         modelRuntimeUrl: overrides.modelRuntime.url,
+        ...(overrides.modelRuntime.prepareAnchorChat && {
+          prepareAnchorChat: true,
+        }),
       }),
       ...(overrides?.answerModel && { answerModel: overrides.answerModel }),
       ...(overrides?.visionModel && { visionModel: overrides.visionModel }),

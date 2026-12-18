@@ -2,6 +2,7 @@ import { createMockShell } from "../src/test/mock-shell";
 import { describe, expect, it } from "bun:test";
 
 import { createBasePluginContext } from "../src/base/context";
+import { listSharedCardSkills } from "../src/a2a/public-skills";
 
 const publicTools = [
   {
@@ -131,5 +132,60 @@ describe("public card skills", () => {
       );
 
     expect(outcome).toBe("propagated");
+  });
+});
+
+describe("shared card skills", () => {
+  const skill = (
+    id: string,
+    visibility: "public" | "shared" | "restricted",
+  ): Parameters<
+    ReturnType<typeof createMockShell>["addEntities"]
+  >[0][number] => ({
+    id,
+    entityType: "skill",
+    content: "",
+    metadata: {
+      name: `${id} skill`,
+      description: `What ${id} can do`,
+      tags: [visibility],
+      examples: [],
+    },
+    visibility,
+    contentHash: `${id}-hash`,
+    created: "2026-12-18T00:00:00.000Z",
+    updated: "2026-12-18T00:00:00.000Z",
+  });
+
+  it("lists the shared skills alone, never public or restricted ones", async () => {
+    const shell = createMockShell();
+    shell.addEntities([
+      skill("open", "public"),
+      skill("partner", "shared"),
+      skill("internal", "restricted"),
+    ]);
+
+    expect(await listSharedCardSkills(shell.getEntityService())).toEqual([
+      {
+        id: "partner-skill",
+        name: "partner skill",
+        description: "What partner can do",
+        tags: ["shared"],
+        examples: [],
+      },
+    ]);
+  });
+
+  it("throws when the skills cannot be read, so no partial card is served", async () => {
+    const shell = createMockShell();
+    shell.addEntities([skill("partner", "shared")]);
+    const entityService = shell.getEntityService();
+    entityService.listEntities = (): never => {
+      throw new Error("the skill store is unavailable");
+    };
+
+    expect(listSharedCardSkills(entityService)).rejects.toThrow(
+      "the skill store is unavailable",
+    );
   });
 });

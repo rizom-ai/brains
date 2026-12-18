@@ -1,6 +1,6 @@
 # Paperstage prototype
 
-Phase 1 of [`docs/plans/paperstage.md`](../../docs/plans/paperstage.md): one page that renders a paperstage from markdown. Plain DOM, CSS 3D transforms and the Web Animations API; no framework, no build.
+The first Paperstage prototype: one page that renders a paperstage from markdown. Plain DOM, CSS 3D transforms and the Web Animations API; no framework, no build.
 
 ```sh
 bun prototypes/paperstage/serve.js   # http://localhost:4321

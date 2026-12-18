@@ -431,6 +431,7 @@
           "examples": []
         }
       ],
+      "supportsAuthenticatedExtendedCard": true,
       "defaultInputModes": ["text/plain"],
       "defaultOutputModes": ["text/plain"]
     }

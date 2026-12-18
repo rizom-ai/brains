@@ -10,11 +10,14 @@ import { isPlainRecord } from "@brains/utils/predicates";
 import type { AuthRuntimeDB } from "./runtime-db";
 import { authAuditEvents } from "./runtime-schema";
 
+/** A database or the transaction owning the change being audited. */
+type AuditDatabase = Pick<AuthRuntimeDB, "insert" | "select">;
+
 export class AuthAuditStore {
-  private readonly db: AuthRuntimeDB;
+  private readonly db: AuditDatabase;
   private lastCreatedAt = 0;
 
-  constructor(db: AuthRuntimeDB) {
+  constructor(db: AuditDatabase) {
     this.db = db;
   }
 

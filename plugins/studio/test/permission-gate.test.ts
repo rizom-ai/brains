@@ -95,6 +95,45 @@ function apiRouteRequests(): RouteRequest[] {
         }),
     },
     {
+      routePath: "/studio/api/shared-records",
+      request: (cookie) => request("/studio/api/shared-records", { cookie }),
+    },
+    {
+      routePath: "/studio/api/shared-search",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/shared-search", {
+          cookie,
+          method: "POST",
+          body: { mode: "keyword", query: "forecast" },
+        }),
+    },
+    {
+      routePath: "/studio/api/shared-chat",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/shared-chat", {
+          cookie,
+          method: "POST",
+          body: { action: "history" },
+        }),
+    },
+    {
+      routePath: "/studio/api/shared-file",
+      request: (cookie) =>
+        request("/studio/api/shared-file?grant=missing", { cookie }),
+    },
+    {
+      routePath: "/studio/api/record-sharing",
+      method: "POST",
+      request: (cookie) =>
+        request("/studio/api/record-sharing", {
+          cookie,
+          method: "POST",
+          body: {},
+        }),
+    },
+    {
       routePath: "/studio/api/types",
       request: (cookie) => request("/studio/api/types", { cookie }),
     },
@@ -408,6 +447,26 @@ describe("Studio active-session gate inversion", () => {
     );
   });
 
+  it("requires encrypted storage even for a Trusted reader with Chat", async () => {
+    const { shell, plugin, sessions } = await setup();
+    enableChatCapability(shell);
+    const path = "/studio/api/shared-chat";
+    const result = await findRoute(plugin, path, "POST").handler(
+      request(path, {
+        cookie: sessions.trusted,
+        method: "POST",
+        body: { action: "history" },
+      }),
+    );
+    expect(result.status).toBe(404);
+    const list = "/studio/api/shared-records";
+    const response = await findRoute(plugin, list).handler(
+      request(list, { cookie: sessions.trusted }),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.text()).not.toContain("canChat");
+  });
+
   it("inventories every API route under its exact capability floor", async () => {
     const { plugin, sessions } = await setup();
     const apiRoutes = apiRouteRequests();
@@ -436,7 +495,10 @@ describe("Studio active-session gate inversion", () => {
         routeCase.request(sessions.trusted),
       );
       expect(trustedResponse.status).not.toBe(401);
-      if (routeCase.routePath === "/studio/api/sync-status") {
+      const adminOnly =
+        routeCase.routePath === "/studio/api/sync-status" ||
+        routeCase.routePath === "/studio/api/record-sharing";
+      if (adminOnly) {
         expect(trustedResponse.status).toBe(403);
         expect(await trustedResponse.json()).toEqual({
           error: "Admin Studio capability required",
@@ -465,6 +527,14 @@ describe("Studio active-session gate inversion", () => {
             },
           ],
         });
+      } else if (
+        routeCase.routePath === "/studio/api/shared-records" ||
+        routeCase.routePath === "/studio/api/shared-search"
+      ) {
+        expect(publicResponse.status).toBe(200);
+        expect(await publicResponse.json()).toMatchObject({ records: [] });
+      } else if (routeCase.routePath === "/studio/api/shared-file") {
+        expect(publicResponse.status).toBe(404);
       } else if (routeCase.routePath === "/studio/api/workspace") {
         // Workspace discovery and execution pass the active-session perimeter;
         // the registry applies each workspace's own floor before providers.
@@ -472,10 +542,9 @@ describe("Studio active-session gate inversion", () => {
       } else {
         expect(publicResponse.status).toBe(403);
         expect(await publicResponse.json()).toEqual({
-          error:
-            routeCase.routePath === "/studio/api/sync-status"
-              ? "Admin Studio capability required"
-              : "Trusted Studio capability required",
+          error: adminOnly
+            ? "Admin Studio capability required"
+            : "Trusted Studio capability required",
         });
       }
 

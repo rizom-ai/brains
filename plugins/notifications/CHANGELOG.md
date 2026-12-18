@@ -1,5 +1,54 @@
 # @brains/notifications
 
+## 0.2.0-alpha.1083
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1083
+  - @brains/contracts@0.2.0-alpha.1083
+
+## 0.2.0-alpha.1082
+
+### Patch Changes
+
+- Updated dependencies [[`1f17b89`](https://github.com/rizom-ai/brains/commit/1f17b8915c79a253386e1b5e748605dcf6c07117)]:
+  - @brains/contracts@0.2.0-alpha.1082
+  - @brains/sdk@0.2.0-alpha.1082
+
+## 0.2.0-alpha.1081
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1081
+  - @brains/contracts@0.2.0-alpha.1081
+
+## 0.2.0-alpha.1080
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1080
+  - @brains/contracts@0.2.0-alpha.1080
+
+## 0.2.0-alpha.1079
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1079
+  - @brains/contracts@0.2.0-alpha.1079
+
+## 0.2.0-alpha.1078
+
+### Patch Changes
+
+- [#1585](https://github.com/rizom-ai/brains/pull/1585) [`c53253a`](https://github.com/rizom-ai/brains/commit/c53253a7383761cbee96e4ce7a800897d22090c2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An admin sets where the brain's notifications go in Studio, under Brain → Notifications: an email address, or a Matrix user when the brain has Matrix. The address set there wins over `notifications.defaultRecipient` until it is removed, and is kept in runtime state, so a restart keeps it. The page also sends a test alert and says when no address is set or nothing can deliver to it. The agent reaches the same page through its workspace tools.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1078
+  - @brains/contracts@0.2.0-alpha.1078
+
 ## 0.2.0-alpha.1077
 
 ### Patch Changes

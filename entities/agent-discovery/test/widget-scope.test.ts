@@ -1,4 +1,7 @@
-import { createMockEntityPluginContext } from "@brains/plugins/test";
+import {
+  createMemoryRuntimeStateNamespace,
+  createMockEntityPluginContext,
+} from "@brains/plugins/test";
 import { describe, expect, it } from "bun:test";
 import { buildAgentNetworkWidgetData } from "../src/lib/agent-network-widget";
 import { buildSkillsWidgetData } from "../src/lib/skill-dashboard";
@@ -28,7 +31,10 @@ describe("agent discovery widgets read at the caller's scope", () => {
 
   it("agent network", async () => {
     const { context, requests } = recordingContext();
-    await buildAgentNetworkWidgetData(context, "restricted");
+    await buildAgentNetworkWidgetData(
+      { ...context, runtimeState: createMemoryRuntimeStateNamespace() },
+      "restricted",
+    );
     expect(requests).toEqual([scoped, scoped]);
   });
 
