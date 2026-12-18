@@ -47,6 +47,30 @@ export function htmlResponse(body: string, status = 200): Response {
   });
 }
 
+/** Only the passkey page's own script and stylesheet receive the nonce. */
+export function passkeyPageResponse(
+  render: (nonce: string) => string,
+  status = 200,
+): Response {
+  const nonce = crypto.randomUUID();
+  const response = htmlResponse(render(nonce), status);
+  response.headers.set(
+    "Content-Security-Policy",
+    [
+      "default-src 'none'",
+      "base-uri 'none'",
+      "frame-ancestors 'none'",
+      "form-action 'self'",
+      "connect-src 'self'",
+      `script-src 'nonce-${nonce}'`,
+      `style-src 'nonce-${nonce}' https://fonts.googleapis.com`,
+      "font-src https://fonts.gstatic.com",
+      "img-src data:",
+    ].join("; "),
+  );
+  return response;
+}
+
 const CORS_MACHINE_ENDPOINTS = new Set([
   "/.well-known/oauth-authorization-server",
   "/.well-known/jwks.json",

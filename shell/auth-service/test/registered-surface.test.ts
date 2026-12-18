@@ -76,7 +76,6 @@ describe("the auth service's registered surface", () => {
         "OPTIONS /.well-known/oauth-protected-resource",
         "GET /setup",
         "GET /login",
-        "GET /logout",
         "POST /logout",
         "GET /authorize",
         "POST /authorize",

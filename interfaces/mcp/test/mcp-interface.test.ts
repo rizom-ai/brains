@@ -52,6 +52,14 @@ describe("MCPInterface", () => {
     harness.getMockShell().serveHttp();
   }
 
+  function serveWithOAuth(): void {
+    serveHttp();
+    harness
+      .getMockShell()
+      .getAuthRegistry()
+      .bindBackend(createMockAuthBackend());
+  }
+
   beforeEach(() => {
     harness = createPluginHarness({
       logger: createSilentLogger("mcp-test"),
@@ -107,6 +115,10 @@ describe("MCPInterface", () => {
           logger: createSilentLogger("mcp-test"),
         });
         hostHarness.getMockShell().serveHttp();
+        hostHarness
+          .getMockShell()
+          .getAuthRegistry()
+          .bindBackend(createMockAuthBackend());
         await hostHarness.installPlugin(hosted);
         expect(routesOf(hosted)).toHaveLength(transport === "http" ? 5 : 0);
       },
@@ -128,7 +140,7 @@ describe("MCPInterface", () => {
 
   describe("shared web routes", () => {
     it("should expose shared-host routes for HTTP transport", async () => {
-      serveHttp();
+      serveWithOAuth();
       const plugin = createMcpPlugin({ transport: "http" });
       await harness.installPlugin(plugin);
 
@@ -195,7 +207,7 @@ describe("MCPInterface", () => {
     });
 
     it("should register with http transport and admin permissions", async () => {
-      serveHttp();
+      serveWithOAuth();
       const plugin = createMcpPlugin({ transport: "http" });
 
       const capabilities = await harness.installPlugin(plugin);
@@ -227,7 +239,7 @@ describe("MCPInterface", () => {
     });
 
     it("advertises the /mcp endpoint on http transport", async () => {
-      serveHttp();
+      serveWithOAuth();
       const plugin = createMcpPlugin({ transport: "http" });
 
       await harness.installPlugin(plugin);
@@ -267,9 +279,68 @@ describe("MCPInterface", () => {
       expect(calls.permissionLevels).toEqual(["admin"]);
     });
 
+    it("refuses HTTP without authentication before exposing shared-host routes", async () => {
+      installMockHttpTransport();
+      serveHttp();
+      const plugin = createMcpPlugin({ transport: "http" });
+      const result = await harness
+        .installPlugin(plugin)
+        .then(() =>
+          harness.getMockShell().getDaemonRegistry().startPlugin("mcp"),
+        )
+        .catch((error: unknown) => error);
+      expect(result).toBeInstanceOf(FatalPluginConfigurationError);
+      expect(result).toHaveProperty(
+        "message",
+        expect.stringContaining("auth-service"),
+      );
+      expect(result).toHaveProperty(
+        "message",
+        expect.stringContaining("http.hostname"),
+      );
+      expect(routesOf(plugin)).toEqual([]);
+    });
+
+    it("accepts only direct loopback calls on an explicitly loopback-only listener", async () => {
+      installMockHttpTransport();
+      serveHttp();
+      harness.getMockShell().servesHttpOnLoopbackOnly = (): boolean => true;
+      const plugin = createMcpPlugin({ transport: "http" });
+      await harness.installPlugin(plugin);
+      await harness.getMockShell().getDaemonRegistry().startPlugin("mcp");
+      const status = routesOf(plugin).find((route) => route.path === "/status");
+      if (!status) throw new Error("Missing status route");
+      const local = new Request("http://127.0.0.1:8080/status");
+      const peer = { remoteAddress: "127.0.0.1" };
+      expect((await status.handler(local, peer)).status).toBe(200);
+      expect((await status.handler(local)).status).toBe(403);
+      expect(
+        (await status.handler(local, { remoteAddress: "192.0.2.1" })).status,
+      ).toBe(403);
+      expect(
+        (
+          await status.handler(
+            new Request("https://brain.example/status"),
+            peer,
+          )
+        ).status,
+      ).toBe(403);
+      for (const headers of [
+        new Headers({ origin: "https://brain.example" }),
+        new Headers({ "x-forwarded-for": "192.0.2.1" }),
+        new Headers({ forwarded: "for=192.0.2.1" }),
+      ]) {
+        expect(
+          (await status.handler(new Request(local.url, { headers }), peer))
+            .status,
+        ).toBe(403);
+      }
+    });
+
     it("should reject debug mode for unauthenticated HTTP transport", async () => {
       installMockHttpTransport();
       serveHttp();
+      harness.getMockShell().servesHttpOnLoopbackOnly = (): boolean => true;
       const plugin = createMcpPlugin({
         transport: "http",
         mode: "debug",

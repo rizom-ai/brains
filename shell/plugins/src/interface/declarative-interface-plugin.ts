@@ -347,6 +347,7 @@ class InterfaceDeclaration<
       production: context.production,
       domain: context.domain,
       servesHttp: context.servesHttp,
+      httpLoopbackOnly: context.httpLoopbackOnly,
       auth: () => context.auth.get(),
       mcpTransport: context.mcpTransport,
       endpoints: context.endpoints,

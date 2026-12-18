@@ -133,6 +133,37 @@ describe("AuthService routing", () => {
 });
 
 describe("login page", () => {
+  it("authorizes only the markup's own script and style with a fresh nonce per response", async () => {
+    const service = await makeService();
+    await service.initialize();
+    const setupUrl = service.getSetupUrl();
+    if (!setupUrl) throw new Error("Expected an active setup URL");
+    const nonces = new Set<string>();
+    const login = new Request(`${ISSUER}/login`);
+    for (const response of [
+      await service.handleRequest(login),
+      await service.handleRequest(login),
+      service.createAuthLoginResponse(new Request(`${ISSUER}/studio`)),
+      await service.handleRequest(new Request(setupUrl)),
+    ]) {
+      const policy = response.headers.get("content-security-policy");
+      expect(policy).toContain("default-src 'none'");
+      expect(policy).toContain("frame-ancestors 'none'");
+      expect(policy).toContain("form-action 'self'");
+      expect(policy).toContain("connect-src 'self'");
+      expect(policy).not.toContain("'unsafe-inline'");
+      const html = await response.text();
+      const nonce = /<script nonce="([\w+/=-]{22,})">/.exec(html)?.[1];
+      if (!nonce)
+        throw new Error("Expected the passkey script to carry a nonce");
+      expect(policy).toContain(`script-src 'nonce-${nonce}';`);
+      expect(html).toContain(`<style nonce="${nonce}">`);
+      expect(policy).toContain(`style-src 'nonce-${nonce}'`);
+      nonces.add(nonce);
+    }
+    expect(nonces.size).toBe(4);
+  });
+
   it("explains passkey-only login and account recovery", async () => {
     const service = await makeService();
 
@@ -204,12 +235,42 @@ describe("login page", () => {
 });
 
 describe("logout redirect", () => {
+  it("only revokes sessions on same-origin POST, never on navigation or a foreign form", async () => {
+    const service = await makeService();
+    const { cookie } = await service.createAuthSession();
+    const get = new Request(`${ISSUER}/logout`, { headers: { cookie } });
+    expect(await service.getAuthSession(get)).toBeDefined();
+    const navigation = await service.handleRequest(get);
+    expect(navigation.status).toBe(404);
+    expect(navigation.headers.has("set-cookie")).toBe(false);
+    for (const origin of ["https://other.example", ""]) {
+      const denied = await service.handleRequest(
+        new Request(get.url, {
+          method: "POST",
+          headers: { cookie, ...(origin ? { origin } : {}) },
+        }),
+      );
+      expect(denied.status).toBe(403);
+      expect(denied.headers.has("set-cookie")).toBe(false);
+    }
+    expect(await service.getAuthSession(get)).toBeDefined();
+    const signedOut = await service.handleRequest(
+      new Request(get.url, {
+        method: "POST",
+        headers: { cookie, origin: ISSUER },
+      }),
+    );
+    expect(signedOut.status).toBe(302);
+    expect(await service.getAuthSession(get)).toBeUndefined();
+  });
+
   it("keeps an ordinary return_to", async () => {
     const service = await makeService();
 
     const response = await service.handleRequest(
       new Request(
         `${ISSUER}/logout?return_to=${encodeURIComponent("/studio?x=1#y")}`,
+        { method: "POST", headers: { origin: ISSUER } },
       ),
     );
 
@@ -227,7 +288,10 @@ describe("logout redirect", () => {
       "/%0D%0A/evil.example",
     ]) {
       const response = await service.handleRequest(
-        new Request(`${ISSUER}/logout?return_to=${returnTo}`),
+        new Request(`${ISSUER}/logout?return_to=${returnTo}`, {
+          method: "POST",
+          headers: { origin: ISSUER },
+        }),
       );
 
       expect(response.status).toBe(302);

@@ -268,7 +268,8 @@ describe("studio plugin", () => {
       if (state === "revoked") {
         const logout = await auth.handleRequest(
           new Request("https://yeehaa.io/logout?return_to=%2Fstudio", {
-            headers: { Cookie: session.cookie },
+            method: "POST",
+            headers: { Origin: "https://yeehaa.io", Cookie: session.cookie },
           }),
         );
         expect(logout.headers.get("Location")).toBe("/studio");

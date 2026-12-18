@@ -696,6 +696,16 @@ describe("Studio sharing with real auth and entity databases", () => {
     expect((await history()).turns).toEqual([]);
   });
 
+  const logoutAlice = async (): Promise<void> => {
+    const response = await auth.handleRequest(
+      new Request("https://brain.test/logout", {
+        method: "POST",
+        headers: { Origin: "https://brain.test", Cookie: alice },
+      }),
+    );
+    expect(response.status).toBe(302);
+  };
+
   it("does not deliver a delayed reply across a clear or logout", async () => {
     const note = await give(personId);
     const { revision } = await history();
@@ -706,13 +716,7 @@ describe("Studio sharing with real auth and entity databases", () => {
     };
     expect((await ask(revision, [note.grantId])).status).toBe(409);
     expect((await history()).turns).toEqual([]);
-    duringGeneration = async (): Promise<void> => {
-      await auth.handleRequest(
-        new Request("https://brain.test/logout", {
-          headers: { Cookie: alice },
-        }),
-      );
-    };
+    duringGeneration = logoutAlice;
     const result = await ask(revision, [note.grantId]);
     expect(result.status).toBe(401);
     expect(await result.text()).not.toContain("Derived wording");
@@ -851,11 +855,7 @@ describe("Studio sharing with real auth and entity databases", () => {
   it("returns no search results when the session ends while comparing text", async () => {
     await give(personId);
     spyOn(service, "textSimilarity").mockImplementationOnce(async () => {
-      await auth.handleRequest(
-        new Request("https://brain.test/logout", {
-          headers: { Cookie: alice },
-        }),
-      );
+      await logoutAlice();
       return [1];
     });
     const result = await search(alice, "prediction", "semantic");
