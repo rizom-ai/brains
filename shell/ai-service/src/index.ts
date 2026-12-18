@@ -71,6 +71,7 @@ export {
 } from "./entity-citation";
 export { buildAssistantActor, createBrainAgentId } from "./assistant-actor";
 export { createBrainAgentFactory } from "./brain-agent";
+export { prepareAnchorChat } from "./prepare-anchor-chat";
 export { openAiGuestPricing } from "./openai-guest-pricing";
 export type { GuestPricing } from "./openai-guest-pricing";
 export { aiServiceEnvSchema } from "./env-schema";
