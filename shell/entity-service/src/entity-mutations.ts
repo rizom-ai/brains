@@ -192,7 +192,6 @@ type PreparedEntityUpdate =
 interface EntityDeletePlan extends DeleteEntityRequest {
   stored: EntityData;
   prior: BaseEntity | undefined;
-  expectedContentHash: string | undefined;
 }
 
 /** What a lifecycle event reports about one changed entity. */
@@ -227,6 +226,7 @@ export interface EntityMutationDeps {
   projectionNow: () => number;
   /** Embedding DB for writes (separate from entity DB). */
   embeddingDb: EmbeddingDB;
+  embeddingDbPath: string;
   embeddingsEnabled: boolean;
   /** Retries refused embedding enqueues; see EmbeddingIndexCoordinator. */
   embeddingRetries?: ConstructorParameters<
@@ -270,6 +270,7 @@ export class EntityMutations {
     this.embeddingIndex = new EmbeddingIndexCoordinator({
       entityDb: deps.db,
       embeddingDb: deps.embeddingDb,
+      embeddingDbPath: deps.embeddingDbPath,
       entityRegistry: deps.entityRegistry,
       jobQueueService: deps.jobQueueService,
       logger: this.logger,
@@ -1027,6 +1028,7 @@ export class EntityMutations {
   private async versionsOf(
     entityType: string,
     entityId: string,
+    db: Pick<EntityDB, "select"> = this.db,
   ): Promise<Array<{ id: string; visibility: string }>> {
     if (
       entityType === TRANSLATION_TYPE ||
@@ -1034,7 +1036,7 @@ export class EntityMutations {
     )
       return [];
     const prefix = `${entityType}:${entityId}:`;
-    return this.db
+    return db
       .select({ id: entities.id, visibility: entities.visibility })
       .from(entities)
       .where(
@@ -1044,25 +1046,6 @@ export class EntityMutations {
           sql`instr(substr(${entities.id}, ${prefix.length + 1}), ':') = 0`,
         ),
       );
-  }
-
-  /** Delete an entry's language versions with it, one by one. */
-  private async deleteVersions(
-    entityType: string,
-    entityId: string,
-    persistenceOrigin: EntityJobOptions["persistenceOrigin"],
-  ): Promise<void> {
-    const versions = await this.versionsOf(entityType, entityId);
-    await versions.reduce<Promise<void>>(async (previous, { id }) => {
-      await previous;
-      await this.deleteEntity({
-        entityType: TRANSLATION_TYPE,
-        id,
-        ...(persistenceOrigin !== undefined && {
-          options: { persistenceOrigin },
-        }),
-      });
-    }, Promise.resolve());
   }
 
   /** Bring an entry's language versions to its visibility. */
@@ -1087,12 +1070,11 @@ export class EntityMutations {
     }, Promise.resolve());
   }
 
-  /** Delete the entities contained in a container, one by one. */
-  private async deleteContents(
-    containerType: string,
-    containerId: string,
-    persistenceOrigin: EntityJobOptions["persistenceOrigin"],
-  ): Promise<void> {
+  /** Direct dependents only: each contained entry may have its own versions. */
+  private async dependentsOf(
+    { entityType: containerType, id: containerId }: DeleteEntityRequest,
+    db: Pick<EntityDB, "select"> = this.db,
+  ): Promise<DeleteEntityRequest[]> {
     const prefix = `${containerId}:`;
     const containedTypes = [...this.entityRegistry.getContainment()]
       .filter(([, container]) => container === containerType)
@@ -1100,7 +1082,7 @@ export class EntityMutations {
     const contents = await Promise.all(
       containedTypes.map(async (type) =>
         (
-          await this.db
+          await db
             .select({ id: entities.id })
             .from(entities)
             .where(
@@ -1112,36 +1094,51 @@ export class EntityMutations {
         ).map(({ id }) => ({ entityType: type, id })),
       ),
     );
-    await contents.flat().reduce<Promise<void>>(async (previous, content) => {
-      await previous;
-      await this.deleteEntity({
-        ...content,
-        ...(persistenceOrigin !== undefined && {
-          options: { persistenceOrigin },
-        }),
-      });
-    }, Promise.resolve());
+    const versions = await this.versionsOf(containerType, containerId, db);
+    return [
+      ...contents.flat(),
+      ...versions.map(({ id }) => ({ entityType: TRANSLATION_TYPE, id })),
+    ];
+  }
+
+  /** Admit and snapshot the whole cascade before opening the write transaction. */
+  private async planDeletes(
+    request: DeleteEntityRequest,
+    plans: EntityDeletePlan[],
+  ): Promise<void> {
+    const plan = await this.prepareDelete(request);
+    if (!plan) return;
+    const persistenceOrigin = plan.options?.persistenceOrigin;
+    for (const dependent of await this.dependentsOf(plan)) {
+      await this.planDeletes(
+        {
+          ...dependent,
+          ...(persistenceOrigin !== undefined && {
+            options: { persistenceOrigin },
+          }),
+        },
+        plans,
+      );
+    }
+    plans.push(plan);
   }
 
   public async deleteEntity(request: DeleteEntityRequest): Promise<boolean> {
-    const plan = await this.prepareDelete(request);
-    if (!plan) return false;
-    const { entityType, id, options } = plan;
+    const plans: EntityDeletePlan[] = [];
+    await this.planDeletes(request, plans);
+    if (!plans.length || !(await this.commitDelete(plans))) return false;
 
-    // Dependents go first: a failure part way leaves their container in place.
-    await this.deleteContents(entityType, id, options?.persistenceOrigin);
-    await this.deleteVersions(entityType, id, options?.persistenceOrigin);
-    // Embeddings are in a separate database and recoverable by backfill.
-    await this.embeddingIndex.deleteEmbedding(entityType, id);
-    if (!(await this.commitDelete(plan))) return false;
-
+    for (const { entityType, id } of plans)
+      this.embeddingIndex.cancelRetry(entityType, id);
     await this.notifyProjectionScheduler();
-    await this.emitEntityEvent(entityDeletedChannel, {
-      entityType,
-      entityId: id,
-      entity: plan.prior,
-      eventContext: options?.eventContext,
-    });
+    for (const { entityType, id, prior, options } of plans) {
+      await this.emitEntityEvent(entityDeletedChannel, {
+        entityType,
+        entityId: id,
+        entity: prior,
+        eventContext: options?.eventContext,
+      });
+    }
     return true;
   }
 
@@ -1185,53 +1182,54 @@ export class EntityMutations {
       options,
       stored: priorData,
       prior,
-      expectedContentHash,
     };
   }
 
-  /** Delete the row and FTS entry and journal the change in one transaction. */
-  private async commitDelete({
-    entityType,
-    id,
-    options,
-    stored,
-    expectedContentHash,
-  }: EntityDeletePlan): Promise<boolean> {
+  /** Check each admitted hash at the write, including the caller's reviewed
+   * version. A new dependent or a changed row rolls the whole cascade back. */
+  private async commitDelete(
+    plans: readonly EntityDeletePlan[],
+  ): Promise<boolean> {
     try {
-      await this.projectionStore.withDirtyInput(
-        this.dirtyDelete({ entityType, entityId: id }, entityRevision(stored)),
-        async (transaction) => {
-          const deleteResult = await transaction
-            .delete(entities)
-            .where(
-              and(
-                eq(entities.entityType, entityType),
-                eq(entities.id, id),
-                expectedContentHash !== undefined
-                  ? eq(entities.contentHash, expectedContentHash)
-                  : undefined,
-              ),
-            );
-          if (
-            expectedContentHash !== undefined &&
-            Number(deleteResult.rowsAffected) === 0
-          ) {
-            throw new StaleEntityUpdateError();
-          }
-          await this.recordEntityRemoval(
-            transaction,
+      await this.projectionStore.withDirtyInputs(
+        plans.map(({ entityType, id, stored }) =>
+          this.dirtyDelete(
             { entityType, entityId: id },
-            options?.persistenceOrigin,
-          );
+            entityRevision(stored),
+          ),
+        ),
+        async (transaction) => {
+          for (const plan of plans) {
+            const { entityType, id, stored, options } = plan;
+            // Children were scheduled before their parents, so anything
+            // still here was not part of the admitted deletion.
+            if ((await this.dependentsOf(plan, transaction)).length > 0)
+              throw new StaleEntityUpdateError();
+            const result = await transaction
+              .delete(entities)
+              .where(
+                and(
+                  eq(entities.entityType, entityType),
+                  eq(entities.id, id),
+                  eq(entities.contentHash, stored.contentHash),
+                ),
+              );
+            if (Number(result.rowsAffected) === 0)
+              throw new StaleEntityUpdateError();
+            await this.recordEntityRemoval(
+              transaction,
+              { entityType, entityId: id },
+              options?.persistenceOrigin,
+            );
+          }
+          await this.embeddingIndex.deleteInTransaction(transaction, plans);
         },
       );
     } catch (error) {
       if (!(error instanceof StaleEntityUpdateError)) throw error;
-      // Changed between the check and the write: nothing was deleted. Its
-      // embedding comes back through backfill.
-      this.logger.debug(
-        `Skipping concurrently stale delete for ${entityType}:${id}`,
-      );
+      this.logger.debug("Skipping concurrently stale delete", {
+        count: plans.length,
+      });
       return false;
     }
     return true;

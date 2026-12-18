@@ -407,6 +407,7 @@ export class EntityService implements IEntityService {
         entityExportStore: this.entityExportStore,
         projectionNow: options.projectionNow ?? Date.now,
         embeddingDb: this.embeddingDb,
+        embeddingDbPath: dbUrlToPath(options.embeddingDbConfig.url),
         embeddingsEnabled,
         embeddingRetries: this.embeddingRetries,
       });
