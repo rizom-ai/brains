@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import { createPrefixedId } from "@brains/utils/id";
-import type { AuthSetupDeliveryInput } from "@brains/contracts";
+import type { CreateInvitationRequest } from "@brains/contracts";
 import { hashIdentityKey, normalizeIdentityKey } from "./identity-store";
 import {
   authInvitationDeliveryAttempts,
@@ -25,13 +25,8 @@ import { setupTokenId } from "./setup-state-store";
 /** Provider id recorded for a delivery an Admin confirms by hand. */
 export const MANUAL_DELIVERY_PROVIDER_ID = "manual://admin-confirmation";
 
-export interface CreateInvitationInput {
-  idempotencyKey: string;
-  displayName: string;
-  role: "admin" | "trusted";
-  delivery: AuthSetupDeliveryInput;
+export interface CreateInvitationInput extends CreateInvitationRequest {
   actorUserId: string;
-  peerId?: string;
 }
 
 export interface CreateInvitationResult {
@@ -255,7 +250,9 @@ export async function findByIdempotencyKey(
   return { invitation, user, ...(peer ? { peer } : {}) };
 }
 
-function normalizeDeliverySubject(delivery: AuthSetupDeliveryInput): string {
+function normalizeDeliverySubject(
+  delivery: CreateInvitationRequest["delivery"],
+): string {
   const subject = delivery.subject.trim();
   if (!subject) throw new Error("Invitation delivery subject is required");
   return subject;

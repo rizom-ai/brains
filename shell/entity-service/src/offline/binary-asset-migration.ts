@@ -111,6 +111,7 @@ export class OfflineBinaryMigrator {
         .set({
           content: staged.ref,
           contentHash,
+          sharingKey: null,
           metadata: { ...current.metadata, ...input.metadata },
         })
         .where(this.row(entityType, input.id));
@@ -195,6 +196,7 @@ export class OfflineBinaryMigrator {
         .set({
           content: "",
           contentHash: computeContentHash(""),
+          sharingKey: null,
           metadata: Object.fromEntries(
             Object.entries(current.metadata).filter(
               ([key]) => !BYTE_FACTS.includes(key),

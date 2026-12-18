@@ -82,7 +82,7 @@ export interface EditorActionsInput {
 export interface EditorActions {
   runFieldAssist: (variant: FieldAssistVariant, field: string) => void;
   applyFieldAssist: (field: string, suggestion: string | string[]) => void;
-  save: () => void;
+  save: (acknowledgement?: string) => void;
   remove: () => void;
   /** The git commit the pipeline strip measures a save against. */
   baselineCommit: string | null;
@@ -186,7 +186,7 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
     [],
   );
 
-  const save = useCallback((): void => {
+  function saveDocument(ack?: string): void {
     if (
       !entityType ||
       mode.kind === "browse" ||
@@ -251,6 +251,9 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
             id: mode.entity.id,
             frontmatter,
             baseContentHash: mode.entity.contentHash,
+            ...((ack ?? mode.entity.audience) && {
+              audience: ack ?? mode.entity.audience,
+            }),
             ...bodyPayload,
             ...versionsToSave,
           };
@@ -260,8 +263,12 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
         await Promise.all([
           // A workspace can list any entry. Returning to Publishing right
           // after a save must not reuse its pre-edit draft list or audience.
-          queryClient.invalidateQueries({ queryKey: ["studio", "workspace"] }),
-          queryClient.invalidateQueries({ queryKey: ["studio", "groupings"] }),
+          queryClient.invalidateQueries({
+            queryKey: ["studio", "workspace"],
+          }),
+          queryClient.invalidateQueries({
+            queryKey: ["studio", "groupings"],
+          }),
           queryClient.invalidateQueries({
             queryKey: studioKeys.entities(entityType),
           }),
@@ -365,6 +372,11 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
                     error instanceof ApiError && error.issues.length > 0
                       ? error.message || "Validation failed"
                       : errorMessage(error),
+                  ...(error instanceof ApiError &&
+                    error.code === "sharing-audience" &&
+                    error.acknowledgement && {
+                      acknowledgement: error.acknowledgement,
+                    }),
                   ...(error instanceof ApiError
                     ? { issues: error.issues }
                     : {}),
@@ -372,7 +384,9 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
         });
       },
     });
-  }, [
+  }
+
+  const save = useCallback(saveDocument, [
     activeCapabilities,
     entityType,
     collectionType,

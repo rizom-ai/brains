@@ -90,6 +90,7 @@ export interface StudioContext {
   readonly ownerSurfaces: ServiceRuntime["ownerSurfaces"];
   readonly sharedUploads: ServiceRuntime["sharedUploads"];
   readonly auth: ServiceRuntime["auth"];
+  readonly entitySharing: ServiceRuntime["entitySharing"];
   readonly assignableMembers: ServiceRuntime["assignableMembers"];
   readonly hasPlugin: ServiceRuntime["hasPlugin"];
   /** A template's content as fields, for a site text's section. */
@@ -152,6 +153,7 @@ export function studioContextOf(runtime: ServiceRuntime): StudioContext {
     ownerSurfaces: () => runtime.ownerSurfaces(),
     sharedUploads: (options) => runtime.sharedUploads(options),
     auth: () => runtime.auth(),
+    entitySharing: () => runtime.entitySharing(),
     assignableMembers: () => runtime.assignableMembers(),
     hasPlugin: (pluginId) => runtime.hasPlugin(pluginId),
     templateFields: (templateName) => runtime.templateFields(templateName),

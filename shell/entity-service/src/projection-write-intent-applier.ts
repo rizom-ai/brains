@@ -9,6 +9,7 @@ import type {
   ProjectionWriteIntent,
 } from "./projection-contracts";
 import { entities } from "./schema/entities";
+import { sharingKeyForUpdate } from "./entity-sharing";
 import {
   projectionEntityOwners,
   type ProjectionChangedTarget,
@@ -203,6 +204,12 @@ export class ProjectionWriteIntentApplier {
       await transaction
         .update(entities)
         .set({
+          sharingKey: sharingKeyForUpdate({
+            visibility: entity.visibility,
+            fileHash: this.storagePolicy?.isAssetBacked(entityType)
+              ? contentHash
+              : undefined,
+          }),
           content: entity.content,
           contentHash,
           metadata: entity.metadata,

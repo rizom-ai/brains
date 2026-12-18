@@ -1,3 +1,5 @@
+import { canWriteVisibility } from "@brains/sdk/internal/entity-runtime";
+import { contentVisibilitySchema } from "@brains/sdk/internal/presentation";
 import {
   recordStudioMutationAudit,
   requireEntityAction,
@@ -86,6 +88,21 @@ export async function handleUpload(
     return actionError;
   }
 
+  // Set the audience on creation, never by narrowing an already public file.
+  const requested = form.getAll("visibility");
+  const visibility = contentVisibilitySchema.optional().safeParse(requested[0]);
+  if (
+    !visibility.success ||
+    requested.length > 1 ||
+    (requested.length && registration.entityType !== "document")
+  )
+    return jsonResponse({ error: "Invalid upload visibility" }, 400);
+  if (
+    visibility.data &&
+    !canWriteVisibility(access.permissionLevel, visibility.data)
+  )
+    return jsonResponse({ error: "Cannot create at this visibility" }, 403);
+
   const store = context.sharedUploads({ routePath });
   const record = await store.save({
     filename: file.name,
@@ -96,7 +113,10 @@ export async function handleUpload(
   let result: Awaited<ReturnType<typeof registration.handler>>;
   try {
     result = await registration.handler(
-      { upload: { kind: "upload", id: record.id } },
+      {
+        upload: { kind: "upload", id: record.id },
+        ...(visibility.data && { visibility: visibility.data }),
+      },
       {
         interfaceType: "studio",
         actor: access.actor,

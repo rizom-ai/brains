@@ -121,6 +121,51 @@ describe("importing a PDF file of an asset-backed document type", () => {
     expect(Symbol.asyncIterator in Object(source)).toBe(true);
   });
 
+  it("restores a non-public file's visibility on a fresh import, separate from metadata", async () => {
+    await dirSync.writeEntityFile({
+      entityType: "document",
+      id: "carousel",
+      content: TINY_PDF_DATA_URL,
+      visibility: "restricted",
+      contentHash: "stored",
+      created: "2026-01-01T00:00:00.000Z",
+      updated: "2026-01-01T00:00:00.000Z",
+      metadata: {
+        filename: "carousel.pdf",
+        mimeType: "application/pdf",
+        visibility: "public",
+      },
+    });
+    const upserts = captureUpserts();
+    const result = await dirSync.importEntities();
+    expect(result.imported).toBe(1);
+    expect(upserts[0]?.entity.visibility).toBe("restricted");
+    expect(upserts[0]?.entity.metadata).not.toHaveProperty("visibility");
+  });
+
+  it("applies a visibility-only change without restaging the file", async () => {
+    writePdf({ visibility: "restricted" });
+    store(ref, {
+      mimeType: "application/pdf",
+      filename: "carousel.pdf",
+      sizeBytes: TINY_PDF_BYTES.byteLength,
+    });
+    const upserts = captureUpserts();
+    const result = await dirSync.importEntities();
+    expect(result.imported).toBe(1);
+    expect(upserts[0]?.entity.visibility).toBe("restricted");
+    expect(upserts[0]?.stagedAsset).toBeUndefined();
+  });
+
+  it("does not restore a malformed sidecar as a public document", async () => {
+    const upserts = captureUpserts();
+    writePdf({ visibility: "invalid" });
+    expect((await dirSync.importEntities()).failed).toBe(1);
+    writeFileSync(join(testDir, "document", "carousel.pdf.meta.json"), "{");
+    expect((await dirSync.importEntities()).failed).toBe(1);
+    expect(upserts).toHaveLength(0);
+  });
+
   it("imports a file whose sidecar names its source entry as rendered", async () => {
     writePdf({
       filename: "carousel.pdf",

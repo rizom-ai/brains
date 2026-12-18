@@ -68,14 +68,18 @@ export function invitationDeliveryModes(
   );
 }
 
-/** The roles an invitation can grant; public people need no invitation. */
+/** A Public invitation establishes an account, not a peer relationship. */
 export function invitationRoleField(
-  label: string,
+  kind: "person" | "peer",
 ): WorkspaceActionFormFieldDefinition {
   return {
-    label,
+    label: kind === "person" ? "Role" : "Local role",
     control: "select",
+    ...(kind === "person" && {
+      hint: "For a reader, choose Public. Share individual items after they set up a passkey.",
+    }),
     options: [
+      ...(kind === "person" ? [{ value: "public", label: "Public" }] : []),
       { value: "trusted", label: "Trusted" },
       { value: "admin", label: "Admin" },
     ],
