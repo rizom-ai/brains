@@ -152,6 +152,7 @@ describe("private sharing notices", () => {
       },
     ]);
     await service.entityReadGrants.apply(admin.userId, {
+      ...target,
       action: "revoke",
       operationId: "remove",
       grantId: first.grantId,
@@ -222,6 +223,7 @@ describe("private sharing notices", () => {
         if (!live) throw new Error("Grant not committed");
         if (change === "revoke")
           await service.entityReadGrants.apply(admin.userId, {
+            ...target,
             action: "revoke",
             operationId: "remove",
             grantId: live.grantId,

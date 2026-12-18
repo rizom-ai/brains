@@ -1,6 +1,6 @@
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import { bookPreview, documentFile } from "./document-file";
-import { sharingDisclosure } from "./record-sharing";
+import { sharingDisclosure, withSharingWrite } from "./record-sharing";
 import {
   DOCUMENT_FORMATS,
   DOCUMENT_MEDIA_TYPES,
@@ -247,23 +247,30 @@ export async function handleUpdateDocumentDetails(
   if (!payload.success)
     return jsonResponse({ error: "Invalid document details" }, 400);
   const { id, title, description, baseContentHash } = payload.data;
-  const stored = await readMedia(context, DOCUMENT, id, access);
-  if (!stored) return mediaUnavailable(DOCUMENT);
-  const before = storedMetadataSchema.parse(stored.metadata).description ?? "";
-  const rewritten = description !== undefined && description !== before;
-  return saveMediaMetadata(
+  return withSharingWrite(
     context,
-    DOCUMENT,
-    {
-      id,
-      baseContentHash,
-      audience: payload.data.audience,
-      metadata: {
-        title,
-        ...(rewritten && { description, descriptionSource: "owner" }),
-      },
+    { entityType: DOCUMENT.entityType, id },
+    async () => {
+      const stored = await readMedia(context, DOCUMENT, id, access);
+      if (!stored) return mediaUnavailable(DOCUMENT);
+      const before =
+        storedMetadataSchema.parse(stored.metadata).description ?? "";
+      const rewritten = description !== undefined && description !== before;
+      return saveMediaMetadata(
+        context,
+        DOCUMENT,
+        {
+          id,
+          baseContentHash,
+          audience: payload.data.audience,
+          metadata: {
+            title,
+            ...(rewritten && { description, descriptionSource: "owner" }),
+          },
+        },
+        access,
+        recordAuditEvent,
+      );
     },
-    access,
-    recordAuditEvent,
   );
 }

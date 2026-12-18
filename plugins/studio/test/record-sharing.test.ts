@@ -283,6 +283,53 @@ describe("Studio sharing with real auth and entity databases", () => {
     });
   });
 
+  it("does not return a later edit to a reader revoked during the entity lookup", async () => {
+    const grant = await give(personId);
+    const read = service.readGrantedEntity.bind(service);
+    spyOn(service, "readGrantedEntity").mockImplementationOnce(async (key) => {
+      await revoke(grant);
+      await service.updateEntity({
+        entity: { ...original, content: "After revocation" },
+      });
+      return read(key);
+    });
+    const response = await api(`shared-records?grant=${grant.grantId}`, alice);
+    expect(response.status).toBe(404);
+    expect(await response.text()).not.toContain("After revocation");
+    expect((await stored()).content).toContain("After revocation");
+  });
+
+  it("does not grant an unreviewed edit when sharing starts between audience check and save", async () => {
+    const { confirmation } = await prepare();
+    const update = service.updateEntity.bind(service);
+    let grant: Promise<Response> | undefined;
+    spyOn(service, "updateEntity").mockImplementationOnce(async (input) => {
+      grant = api("record-sharing", admin, {
+        ...target,
+        action: "grant",
+        confirmation,
+        personId,
+        operationId: randomUUID(),
+      });
+      // Let unrelated reads complete while the write is still pending.
+      await prepare();
+      await prepare();
+      return update(input);
+    });
+    const saved = await api("entities", admin, {
+      ...address,
+      baseContentHash: target.contentHash,
+      frontmatter: { visibility: "restricted" },
+      body: "Unreviewed edit",
+    });
+    expect(saved.status).toBe(200);
+    expect((await grant)?.status).toBe(409);
+    expect((await stored()).content).toContain("Unreviewed edit");
+    expect(await (await api("shared-records", alice)).json()).toMatchObject({
+      records: [],
+    });
+  });
+
   const pdf = Buffer.from("%PDF-1.4\nprivate contents\n%%EOF");
   async function storeFile(bytes: Uint8Array, replace = false): Promise<void> {
     const { entity, stagedAsset } = await stageDocumentEntity(service, bytes, {
@@ -605,6 +652,50 @@ describe("Studio sharing with real auth and entity databases", () => {
     );
   });
 
+  it("does not send cleared history to the model or deliver a summary after a concurrent clear", async () => {
+    const note = await give(personId);
+    await storeFile(pdf);
+    const file = await give(personId);
+    const summary = async (): Promise<z.output<typeof chatView>> =>
+      chatView.parse(
+        await (
+          await ask((await history()).revision, [note.grantId], "summary")
+        ).json(),
+      );
+    const clear = async (revision: string): Promise<void> => {
+      expect(
+        (await api("shared-chat", alice, { action: "clear", revision })).status,
+      ).toBe(200);
+    };
+    const first = await summary();
+    spyOn(service, "fileTextOf").mockImplementationOnce(async () => {
+      await clear(first.revision);
+      return {
+        status: "read",
+        unit: "page",
+        read: 1,
+        total: 1,
+        text: "New information",
+      };
+    });
+    expect((await ask(first.revision, [file.grantId])).status).toBe(409);
+    expect(prompts).toHaveLength(1);
+    const next = await summary();
+    const read = service.readGrantedEntity.bind(service);
+    spyOn(service, "readGrantedEntity").mockImplementationOnce(async (key) => {
+      await clear(next.revision);
+      return read(key);
+    });
+    const result = await api("shared-chat", alice, {
+      action: "download",
+      revision: next.revision,
+      id: next.turns[0]?.id,
+    });
+    expect(result.status).toBe(409);
+    expect(await result.text()).not.toContain("Derived wording");
+    expect((await history()).turns).toEqual([]);
+  });
+
   it("does not deliver a delayed reply across a clear or logout", async () => {
     const note = await give(personId);
     const { revision } = await history();
@@ -716,6 +807,45 @@ describe("Studio sharing with real auth and entity databases", () => {
     expect(
       await (await search(guest, "prediction", "semantic")).json(),
     ).toMatchObject({ records: [] });
+  });
+
+  it("excludes text revoked during extraction before contacting the embedding provider", async () => {
+    await storeFile(pdf);
+    const grant = await give(personId);
+    const compare = spyOn(service, "textSimilarity").mockResolvedValue([1]);
+    spyOn(service, "fileTextOf").mockImplementationOnce(async () => {
+      await revoke(grant);
+      await give(personId);
+      return {
+        status: "read",
+        unit: "page",
+        read: 1,
+        total: 1,
+        text: "Revoked text",
+      };
+    });
+    expect(
+      await (await search(alice, "prediction", "semantic")).json(),
+    ).toMatchObject({ records: [] });
+    expect(compare).not.toHaveBeenCalled();
+  });
+
+  it("withdraws permission for later embedding batches when a grant is reissued", async () => {
+    const grant = await give(personId);
+    const decisions: boolean[] = [];
+    spyOn(service, "textSimilarity").mockImplementationOnce(
+      async (_query, _documents, _signal, allowBatch) => {
+        decisions.push(await allowBatch());
+        await revoke(grant);
+        await give(personId);
+        decisions.push(await allowBatch());
+        return [];
+      },
+    );
+    expect(
+      await (await search(alice, "forecast", "semantic")).json(),
+    ).toMatchObject({ records: [] });
+    expect(decisions).toEqual([true, false]);
   });
 
   it("returns no search results when the session ends while comparing text", async () => {
@@ -863,6 +993,24 @@ describe("Studio sharing with real auth and entity databases", () => {
       audience: acknowledgement,
     });
     expect(saved.status).toBe(200);
+    const stale = await api("record-sharing", admin, {
+      ...target,
+      action: "grant",
+      confirmation: grant.confirmation,
+      personId,
+      operationId: randomUUID(),
+    });
+    expect(stale.status).toBe(409);
+    // The original file hash can still open Share after an intervening
+    // title save. The dialog must present the newly prepared title.
+    const refreshed = await api("record-sharing", admin, {
+      ...target,
+      action: "prepare",
+    });
+    expect(await refreshed.json()).toMatchObject({
+      title: "Revised report",
+      visibility: "restricted",
+    });
     const detail = `shared-records?grant=${grant.grantId}`;
     const result = await (await api(detail, guest)).text();
     expect(result).toContain("Revised report");

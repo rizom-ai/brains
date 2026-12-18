@@ -20,6 +20,7 @@ export class TextSimilarity {
     query: string,
     documents: readonly EmbeddingDocument[],
     signal?: AbortSignal,
+    authorizeBatch?: () => Promise<boolean>,
   ): Promise<number[]> {
     if (!documents.length) return [];
     signal?.throwIfAborted();
@@ -34,6 +35,11 @@ export class TextSimilarity {
       );
       const known = keys.map((key) => this.vectors.get(key));
       const missing = batch.filter((_, index) => !known[index]);
+      // A query or earlier batch can outlive a grant. Never send the next
+      // batch or return a partial ranking if its authorization has changed.
+      if (missing.length && authorizeBatch && !(await authorizeBatch()))
+        return [];
+      signal?.throwIfAborted();
       const fresh = missing.length
         ? (await this.provider.embedDocuments(missing, signal)).embeddings
         : [];

@@ -70,6 +70,7 @@ describe("individual read grant storage", () => {
     expect(await store.forPerson(reader.personId)).toEqual([]);
     expect(await store.readers(admin.id, target)).toHaveLength(1);
     const revoked = await store.apply(admin.id, {
+      ...target,
       action: "revoke",
       grantId: result.grantId,
       operationId: "remove",
@@ -86,6 +87,7 @@ describe("individual read grant storage", () => {
     expect(first.grantId).toBe(second.grantId);
     expect(grants.filter((result) => result.changed)).toHaveLength(1);
     const revoke = {
+      ...target,
       action: "revoke" as const,
       grantId: first.grantId,
       operationId: "revoke",
@@ -126,6 +128,28 @@ describe("individual read grant storage", () => {
       "auth.entity_read.granted",
     ]);
     expect(JSON.stringify(audit)).not.toContain(target.sharingKey);
+  });
+
+  test("binds even a no-op revoke to its confirmed record and grant", async () => {
+    const { grantId } = await store.apply(admin.id, grant("grant"));
+    const wrong = {
+      ...target,
+      action: "revoke" as const,
+      operationId: "stale",
+      sharingKey: randomUUID(),
+      grantId,
+    };
+    expect(await store.apply(admin.id, wrong)).toMatchObject({
+      changed: false,
+      replayed: false,
+    });
+    expect((await store.apply(admin.id, wrong)).replayed).toBe(true);
+    expect(store.apply(admin.id, { ...wrong, ...target })).rejects.toThrow(
+      "another request",
+    );
+    expect(await store.forPerson(reader.personId)).toEqual([
+      { ...target, grantId },
+    ]);
   });
 
   test("an audit failure rolls back the grant and its retry receipt", async () => {

@@ -27,7 +27,7 @@ const operationSchema: z.ZodType<Operation> = z.discriminatedUnion("action", [
     operationId: z.string().min(1),
     personId: z.string().min(1),
   }),
-  z.strictObject({
+  targetSchema.extend({
     action: z.literal("revoke"),
     operationId: z.string().min(1),
     grantId: z.string().min(1),
@@ -196,7 +196,9 @@ export class EntityReadGrantStore {
         grantId = operation.grantId;
         const deleted = await tx
           .delete(entityReadGrants)
-          .where(eq(entityReadGrants.id, grantId))
+          .where(
+            and(eq(entityReadGrants.id, grantId), matchingTarget(operation)),
+          )
           .returning({ id: entityReadGrants.id });
         changed = deleted.length > 0;
       }

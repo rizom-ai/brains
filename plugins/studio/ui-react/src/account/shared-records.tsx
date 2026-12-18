@@ -35,27 +35,34 @@ type Reading =
   | { record: SharedDetail }
   | { error: string };
 
+/** Keep the index's aria-controls target, never the reader's private state. */
+export function SharedRecords({ hidden }: { hidden?: boolean }): ReactElement {
+  return (
+    <div hidden={hidden}>
+      <AccountSection
+        id="account-shared"
+        title="Shared with me"
+        intro="Notes, documents and reference pages shared with you individually. Only you see this list."
+      >
+        {!hidden && <SharedContent />}
+      </AccountSection>
+    </div>
+  );
+}
+
 /** No query cache, local storage, Markdown embeds or background prefetch. */
-export function SharedRecords(): ReactElement {
+function SharedContent(): ReactElement {
   const [selected, select] = useState<Selection>();
   const [chat, setChat] = useState(false);
-  return (
-    <AccountSection
-      id="account-shared"
-      title="Shared with me"
-      intro="Notes, documents and reference pages shared with you individually. Only you see this list."
-    >
-      {chat ? (
-        <PrivateChat close={() => setChat(false)} />
-      ) : (
-        <ReadingPane
-          key={JSON.stringify(selected)}
-          selected={selected}
-          select={select}
-          openChat={() => setChat(true)}
-        />
-      )}
-    </AccountSection>
+  return chat ? (
+    <PrivateChat close={() => setChat(false)} />
+  ) : (
+    <ReadingPane
+      key={JSON.stringify(selected)}
+      selected={selected}
+      select={select}
+      openChat={() => setChat(true)}
+    />
   );
 }
 

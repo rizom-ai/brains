@@ -1655,7 +1655,8 @@ export interface EntityServiceClient extends ICoreEntityService {
   textSimilarity(
     query: string,
     documents: readonly EmbeddingDocument[],
-    signal?: AbortSignal,
+    signal: AbortSignal,
+    authorizeBatch: () => Promise<boolean>,
   ): Promise<number[] | undefined>;
   /** Durably stage bytes for one later create, update or upsert to publish. */
   stageAsset(

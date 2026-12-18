@@ -64,7 +64,11 @@ export type EntityReadGrantOperation =
       operationId: string;
       personId: string;
     })
-  | { action: "revoke"; operationId: string; grantId: string };
+  | (EntitySharingTarget & {
+      action: "revoke";
+      operationId: string;
+      grantId: string;
+    });
 
 export interface EntityReadGrantAccess {
   forPerson(

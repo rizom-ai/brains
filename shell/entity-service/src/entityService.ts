@@ -1175,10 +1175,11 @@ export class EntityService implements IEntityService {
   public async textSimilarity(
     query: string,
     documents: readonly EmbeddingDocument[],
-    signal?: AbortSignal,
+    signal: AbortSignal,
+    authorizeBatch: () => Promise<boolean>,
   ): Promise<number[] | undefined> {
     await this.initialize();
-    return this.similarity?.scores(query, documents, signal);
+    return this.similarity?.scores(query, documents, signal, authorizeBatch);
   }
 
   /** Return source only. Never follow references using the recipient's grant. */

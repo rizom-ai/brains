@@ -49,7 +49,8 @@ export function RecordSharing({
     : entity.entityType === "doc"
       ? "page"
       : "note";
-  const isPublic = entity.frontmatter["visibility"] === "public";
+  const isPublic =
+    (panel?.visibility ?? entity.frontmatter["visibility"]) === "public";
   async function send(input: RecordSharingRequest): Promise<void> {
     setBusy(true);
     setError(undefined);
@@ -109,7 +110,9 @@ export function RecordSharing({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Share “{entityTitle(entity)}”</DialogTitle>
+            <DialogTitle>
+              Share “{panel?.title ?? entityTitle(entity)}”
+            </DialogTitle>
             <DialogDescription>
               {isPublic
                 ? `Anyone can read this ${noun}. Removing individual access does not make it private.`

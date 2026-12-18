@@ -230,7 +230,7 @@ export function AccountApp({
                   studioPath={bootstrap.studioPath}
                 />
               </div>
-              {selected === "account-shared" && <SharedRecords />}
+              <SharedRecords hidden={selected !== "account-shared"} />
               <div hidden={selected !== "account-sign-in"}>
                 <AccountSignInSection account={current} actions={actions} />
               </div>

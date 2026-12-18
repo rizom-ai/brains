@@ -133,14 +133,25 @@ export function createSharedChat(
           return changed();
         return fresh;
       };
-      const check: Recheck = async (expected) => {
+      // Clearing even an empty thread writes fresh ciphertext. Check that
+      // generation at disclosure boundaries, not just at the final CAS.
+      const check = async (
+        expected: Turn[],
+        generation = stored,
+      ): Promise<Snapshot | Response> => {
         const fresh = await session();
         if (fresh instanceof Response) return fresh;
         const latest = await snapshot(context, fresh, expected);
-        return latest.turns.length === expected.length ? latest : changed();
+        if (
+          latest.turns.length !== expected.length ||
+          (await store.get(key)) !== generation
+        )
+          return changed();
+        return latest;
       };
       const reader = await session();
       if (reader instanceof Response) return reader;
+      if ((await store.get(key)) !== stored) return changed();
       if (input.action === "history") return jsonResponse(current.view);
       if (input.revision !== current.view.revision) return changed();
       if (input.action === "download") {
@@ -174,7 +185,7 @@ export function createSharedChat(
           ? await store.setIfNotExists(key, sealed)
           : await store.compareAndSet(key, stored, sealed);
       if (!saved) return changed();
-      const result = await check(next);
+      const result = await check(next, sealed);
       return result instanceof Response ? result : jsonResponse(result.view);
     } catch {
       // Provider and thread validation errors can contain prompts or private replies.

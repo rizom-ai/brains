@@ -74,19 +74,52 @@ export async function searchSharedRecords(
   try {
     const sharing = context.entitySharing();
     const granted = await sharing.received(access.principal, shareableTypes);
-    const candidates: Candidate[] = [];
+    const extracted: Candidate[] = [];
     for (const { entity, grantId } of granted) {
       request.signal.throwIfAborted();
       const record = sharedSummary(context, entity, grantId);
       if (!record) continue;
       const body = await sharedText(context, entity);
-      candidates.push({
+      extracted.push({
         record,
         contentHash: entity.contentHash,
         text: body.replace(/\s+/g, " ").trim(),
       });
     }
-    if (!candidates.length) return jsonResponse({ userId, records: [] });
+    if (!extracted.length) return jsonResponse({ userId, records: [] });
+    // Extraction and scoring can each outlive the session, the original
+    // grant or the file. Check before provider input and before disclosure.
+    const recheck = async (): Promise<
+      ((value: Candidate) => boolean) | Response
+    > => {
+      request.signal.throwIfAborted();
+      const fresh = await requireAccess(request);
+      if (fresh instanceof Response) return fresh;
+      if (
+        fresh.principal.userId !== userId ||
+        fresh.principal.personId !== access.principal.personId
+      )
+        return jsonResponse({ error: "Session changed" }, 401);
+      const current = new Map(
+        (await sharing.received(fresh.principal, shareableTypes)).map(
+          ({ grantId, entity }) => [grantId, entity],
+        ),
+      );
+      return ({ record, contentHash }) => {
+        const entity = current.get(record.grantId);
+        return (
+          entity?.contentHash === contentHash &&
+          entity.updated === record.updated
+        );
+      };
+    };
+    let candidates = extracted;
+    if (mode === "semantic") {
+      const authorized = await recheck();
+      if (authorized instanceof Response) return authorized;
+      candidates = extracted.filter(authorized);
+      if (!candidates.length) return jsonResponse({ userId, records: [] });
+    }
     const scores =
       mode === "keyword"
         ? candidates.map((candidate) => keywordScore(candidate, needle))
@@ -98,6 +131,12 @@ export async function searchSharedRecords(
                 : { content: record.title },
             ),
             request.signal,
+            async () => {
+              const current = await recheck();
+              return (
+                !(current instanceof Response) && candidates.every(current)
+              );
+            },
           );
     if (!scores)
       return jsonResponse(
@@ -105,31 +144,13 @@ export async function searchSharedRecords(
         503,
       );
 
-    // A slow query can outlive a session, a grant or even a file. Re-read
-    // both databases before ranking and making excerpts from the snapshot.
-    const fresh = await requireAccess(request);
-    if (fresh instanceof Response) return fresh;
-    if (
-      fresh.principal.userId !== userId ||
-      fresh.principal.personId !== access.principal.personId
-    )
-      return jsonResponse({ error: "Session changed" }, 401);
-    const current = new Map(
-      (await sharing.received(fresh.principal, shareableTypes)).map(
-        ({ grantId, entity }) => [grantId, entity],
-      ),
-    );
+    const authorized = await recheck();
+    if (authorized instanceof Response) return authorized;
     const records = candidates
-      .flatMap(({ record, contentHash, text }, index) => {
-        const entity = current.get(record.grantId);
+      .flatMap((candidate, index) => {
         const score = scores[index] ?? 0;
-        if (
-          !(score > 0) ||
-          entity?.contentHash !== contentHash ||
-          entity.updated !== record.updated
-        )
-          return [];
-        return [{ record, text, score }];
+        if (!(score > 0) || !authorized(candidate)) return [];
+        return [{ ...candidate, score }];
       })
       .sort(
         (a, b) =>

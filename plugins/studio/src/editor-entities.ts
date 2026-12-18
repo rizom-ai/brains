@@ -37,7 +37,11 @@ import {
   type EditorRouteOptions,
 } from "./editor-contracts";
 import { jsonResponse } from "./editor-response";
-import { checkAudience, sharingDisclosure } from "./record-sharing";
+import {
+  checkAudience,
+  sharingDisclosure,
+  withSharingWrite,
+} from "./record-sharing";
 import {
   containedTypeOf,
   containerPage,
@@ -606,6 +610,17 @@ export async function handleUpdateEntity(
     return jsonResponse({ error: "Invalid update payload" }, 400);
   }
 
+  return withSharingWrite(context, payload, () =>
+    saveStudioEntity(context, payload, access, recordAuditEvent),
+  );
+}
+
+async function saveStudioEntity(
+  context: StudioContext,
+  payload: z.infer<typeof updateEntityPayloadSchema>,
+  access: StudioRequestAccess,
+  recordAuditEvent: EditorRouteOptions["recordAuditEvent"],
+): Promise<Response> {
   const { entityType, id } = payload;
   const schema = context.entities.getEffectiveFrontmatterSchema(entityType);
   if (!schema) {

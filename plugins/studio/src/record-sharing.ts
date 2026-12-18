@@ -1,6 +1,7 @@
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import { z } from "@brains/utils/zod";
 import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
+import { KeyedSerialQueue } from "@brains/utils/serial-queue";
 import {
   bookPreview,
   documentFile,
@@ -12,6 +13,24 @@ import type { StudioContext } from "./studio-context";
 import type { StudioRequestAccess } from "./editor-contracts";
 
 export const shareableTypes = ["note", "doc", "document"] as const;
+// A grant and a Studio save use different databases. Serialize the read,
+// audience/confirmation check and write per record in this Studio runtime.
+// Revocations must never queue behind a grant's private notification.
+const writes = new WeakMap<StudioContext, KeyedSerialQueue>();
+export function withSharingWrite(
+  context: StudioContext,
+  { entityType, id }: Pick<BaseEntity, "entityType" | "id">,
+  write: () => Promise<Response>,
+): Promise<Response> {
+  if (!shareableTypes.some((type) => type === entityType)) return write();
+  let queue = writes.get(context);
+  if (!queue) {
+    queue = new KeyedSerialQueue();
+    writes.set(context, queue);
+  }
+  return queue.run(JSON.stringify([entityType, id]), write);
+}
+
 const target = z.strictObject({
   entityType: z.enum(shareableTypes),
   id: z.string().min(1),
@@ -43,7 +62,7 @@ const requestSchema: z.ZodType<RecordSharingRequest> = z.discriminatedUnion(
 );
 export type RecordSharingPanel = NonNullable<
   Awaited<ReturnType<SharingBridge["manage"]>>
->;
+> & { title: string; visibility: BaseEntity["visibility"] };
 export interface SharedRecord {
   grantId: string;
   kind: "note" | "doc" | "pdf" | "epub";
@@ -84,7 +103,7 @@ export async function manageRecordSharing(
       { error: "Sharing has changed. Reopen the item and review access." },
       409,
     );
-  try {
+  const manage = async (): Promise<Response> => {
     const { entityType, id, contentHash } = input.data;
     if (!context.entityService.getEntityTypes().includes(entityType))
       return missing();
@@ -94,12 +113,26 @@ export async function manageRecordSharing(
       visibilityScope: access.visibilityScope,
       source: true,
     });
-    if (!record || !kindOf(record)) return missing();
+    if (!record) return missing();
+    const kind = kindOf(record);
+    if (!kind) return missing();
     if (record.contentHash !== contentHash) return stale();
     const panel = await context
       .entitySharing()
       .manage(access.principal, record, input.data);
-    return panel ? jsonResponse(panel) : stale();
+    if (!panel) return stale();
+    // Show exactly what was prepared, even if a file was retitled since
+    // the Admin opened its details (the bytes still have the same hash).
+    return jsonResponse({
+      ...panel,
+      title: sharedTitle(context, record, kind),
+      visibility: record.visibility,
+    } satisfies RecordSharingPanel);
+  };
+  try {
+    return input.data.action === "grant"
+      ? await withSharingWrite(context, input.data, manage)
+      : await manage();
   } catch {
     // A grant may have committed before the panel refresh failed. Let the
     // caller retry the same operation rather than claim it was rolled back.
@@ -137,6 +170,22 @@ export async function sharedText(
   return reading?.status === "read" ? reading.text : "";
 }
 
+function sharedTitle(
+  context: StudioContext,
+  entity: BaseEntity,
+  kind: SharedRecord["kind"],
+): string {
+  const name = (key: string): string | undefined => {
+    const value = entity.metadata[key];
+    return typeof value === "string" ? value.trim() || undefined : undefined;
+  };
+  return entity.entityType === "document"
+    ? (name("title") ?? name("filename") ?? "Untitled document")
+    : (context.shapes.displayTitle(entity) ??
+        name("title") ??
+        (kind === "doc" ? "Untitled page" : "Untitled note"));
+}
+
 export function sharedSummary(
   context: StudioContext,
   entity: BaseEntity,
@@ -144,17 +193,12 @@ export function sharedSummary(
 ): SharedRecord | undefined {
   const kind = kindOf(entity);
   if (!kind) return undefined;
-  const name = (key: string): string | undefined => {
-    const value = entity.metadata[key];
-    return typeof value === "string" ? value.trim() || undefined : undefined;
+  return {
+    grantId,
+    kind,
+    title: sharedTitle(context, entity, kind),
+    updated: entity.updated,
   };
-  const title =
-    entity.entityType === "document"
-      ? (name("title") ?? name("filename") ?? "Untitled document")
-      : (context.shapes.displayTitle(entity) ??
-        name("title") ??
-        (kind === "doc" ? "Untitled page" : "Untitled note"));
-  return { grantId, kind, title, updated: entity.updated };
 }
 
 /** Only the record's own text or book contents. Never serialize metadata,

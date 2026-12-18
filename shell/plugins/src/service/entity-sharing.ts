@@ -85,16 +85,14 @@ export function entitySharingOf(
     return auth;
   }
   return {
-    textSimilarity: (query, documents, signal) =>
-      entityService.textSimilarity(query, documents, signal),
+    textSimilarity: (...args) => entityService.textSimilarity(...args),
     async received(
       principal,
       types,
       grantId,
     ): Promise<{ grantId: string; entity: BaseEntity }[]> {
-      const grants = await authority(principal).entityReadGrants.forPerson(
-        principal.personId,
-      );
+      const store = authority(principal).entityReadGrants;
+      const grants = await store.forPerson(principal.personId);
       const installed = entityService.getEntityTypes();
       const result = [];
       for (const grant of grants) {
@@ -107,7 +105,15 @@ export function entitySharingOf(
         const entity = await entityService.readGrantedEntity(grant);
         if (entity) result.push({ grantId: grant.grantId, entity });
       }
-      return result;
+      if (!result.length) return result;
+      // An ordinary edit preserves the sharing key. If revocation preceded
+      // that edit, the first lookup alone could disclose the newer version.
+      const live = new Set(
+        (await store.forPerson(principal.personId)).map(
+          ({ grantId }) => grantId,
+        ),
+      );
+      return result.filter(({ grantId }) => live.has(grantId));
     },
     async manage(principal, record, action): Promise<Panel | null> {
       const auth = authority(principal);
@@ -122,7 +128,14 @@ export function entitySharingOf(
           : null;
       const actor = principal.userId;
       const confirmation = sha256Hex(
-        JSON.stringify([actor, target, record.contentHash, record.visibility]),
+        // A stored file's content hash does not cover a title change.
+        JSON.stringify([
+          actor,
+          target,
+          record.contentHash,
+          record.visibility,
+          record.metadata,
+        ]),
       );
       if (action.action !== "prepare" && action.confirmation !== confirmation)
         return null;
@@ -136,7 +149,6 @@ export function entitySharingOf(
           ),
       );
       const store = auth.entityReadGrants;
-      let grants = await store.readers(actor, target);
       let changedGrantId: string | undefined;
       let notified: boolean | undefined;
       const stillCurrent = async (): Promise<boolean> =>
@@ -158,15 +170,16 @@ export function entitySharingOf(
           );
           changedGrantId = outcome.grantId;
           notified = outcome.notified;
-        } else if (grants.some((grant) => grant.id === action.grantId)) {
+        } else {
           await store.apply(actor, {
+            ...target,
             action: "revoke",
             grantId: action.grantId,
             operationId: action.operationId,
           });
         }
-        grants = await store.readers(actor, target);
       }
+      const grants = await store.readers(actor, target);
       // An entity replacement concurrent with auth.db never inherits access.
       if (!(await stillCurrent())) return null;
       const names = readerNames(people);

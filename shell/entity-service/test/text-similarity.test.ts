@@ -35,6 +35,39 @@ it("compares only supplied projections, memoizing vectors by visible content, no
   expect(query).toHaveBeenCalledTimes(3);
 });
 
+it.each(["query", "first batch"])(
+  "stops sending documents when access ends during the %s",
+  async (phase) => {
+    const provider = createMockEmbeddingService();
+    let live = true;
+    const vector = new Float32Array([1, 0]);
+    spyOn(provider, "embedQuery").mockImplementation(async () => {
+      if (phase === "query") live = false;
+      return { embedding: vector, usage: { tokens: 1 } };
+    });
+    const embed = spyOn(provider, "embedDocuments").mockImplementation(
+      async (inputs) => {
+        live = false;
+        return { embeddings: inputs.map(() => vector), usage: { tokens: 1 } };
+      },
+    );
+    const documents = Array.from({ length: 9 }, (_, i) => ({
+      content: `Record ${i}`,
+    }));
+    const scores = await new TextSimilarity(provider).scores(
+      "forecast",
+      documents,
+      undefined,
+      async () => live,
+    );
+    expect(scores).toEqual([]);
+    expect(embed).toHaveBeenCalledTimes(phase === "query" ? 0 : 1);
+    expect(embed.mock.calls.flatMap(([batch]) => batch)).not.toContainEqual(
+      documents[8],
+    );
+  },
+);
+
 it("stops an abandoned search before sending the documents", async () => {
   const provider = createMockEmbeddingService();
   const stop = new AbortController();

@@ -105,6 +105,8 @@ it("confirms a named reader and reuses the operation ID after a lost reply", asy
       if (attempts.length === 1)
         return Response.json({
           confirmation,
+          title: "Title confirmed by the server",
+          visibility: "restricted",
           readers: [],
           candidates: [{ personId: "aid", name: "Alice", role: "public" }],
         });
@@ -139,6 +141,9 @@ it("confirms a named reader and reuses the operation ID after a lost reply", asy
     ),
   );
   await act(async () => buttonNamed("Share").click());
+  expect(document.body.textContent).toContain(
+    "Share “Title confirmed by the server”",
+  );
   const picker = document.querySelector<HTMLSelectElement>(
     'select[aria-label="Reader"]',
   );
