@@ -48,6 +48,7 @@ const starterFilePaths = [
   "deploy/scripts/origin-firewall.ts",
   "deploy/scripts/provision-server.ts",
   "deploy/scripts/verify-host.ts",
+  "deploy/scripts/verify-origin.ts",
   "deploy/scripts/pull-local-models.ts",
   "deploy/scripts/reload-homeserver.ts",
   "deploy/scripts/update-dns.ts",
