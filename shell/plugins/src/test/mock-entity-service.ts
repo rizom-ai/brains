@@ -6,6 +6,7 @@ import {
   storedFileExtension,
   type BaseEntity,
   type CreateEntityRequest,
+  type EntityContentForm,
   type EntityMutationResult,
   type EntitySchema,
   type GetEntityRequest,
@@ -521,6 +522,13 @@ export function createMockEntityService(
       };
     },
     getEntityTypeConfig: store.typeConfig,
+    getEntityReadForm: (type): EntityContentForm => {
+      const adapter = store.adapters.get(type);
+      return adapter?.metadataFromFrontmatter === true &&
+        adapter.contentIsDocument !== true
+        ? "body"
+        : "document";
+    },
     fileExtension: (type: string) =>
       storedFileExtension(store.typeConfig(type).storage),
     isProjectionOwnedEntity: async () => false,

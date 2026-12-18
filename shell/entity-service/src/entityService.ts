@@ -115,6 +115,7 @@ import type {
   StoredFormRewrite,
 } from "./types";
 import { storedFileExtension } from "./yaml-storage";
+import type { EntityContentForm } from "./entity-write-contracts";
 import {
   entityMutationReceiptKeySchema,
   type EntityMutationReceipt,
@@ -1517,6 +1518,12 @@ export class EntityService implements IEntityService {
     return storedFileExtension(
       this.entityRegistry.getEntityTypeConfig(type).storage,
     );
+  }
+
+  public getEntityReadForm(type: string): EntityContentForm {
+    return this.entitySerializer.writesDocument(type, undefined)
+      ? "document"
+      : "body";
   }
 
   public getEntityTypeConfig(type: string): EntityTypeConfig {

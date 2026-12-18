@@ -65,7 +65,7 @@ function register(
   }
 }
 
-async function fixture(): Promise<{
+async function fixture(content = "Body text"): Promise<{
   service: EntityService;
   update: (fields: Record<string, unknown>) => Promise<unknown>;
 }> {
@@ -92,9 +92,10 @@ async function fixture(): Promise<{
       entity: {
         id: "tide",
         entityType,
-        content: "Body text",
+        content,
         metadata: { title: "Tide" },
       },
+      options: { contentForm: "body" },
     });
   }
   const tool = createEntityUpdateTool(
@@ -128,8 +129,9 @@ async function fixture(): Promise<{
 async function stored(
   current: EntityService,
   entityType: string,
+  source = false,
 ): Promise<BaseEntity> {
-  const entity = await current.getEntity({ entityType, id: "tide" });
+  const entity = await current.getEntity({ entityType, id: "tide", source });
   if (!entity) throw new Error(`The ${entityType} is gone`);
   return entity;
 }
@@ -165,11 +167,28 @@ describe("a frontmatter write on a declared type", () => {
     expect(second.metadata["coverImageId"]).toBe("second");
   });
 
+  it("writes the cover above the body, not into a field block the author wrote", async () => {
+    const body = "---\ncoverImageId: example\n---\n\nBody text";
+    const { service: current, update } = await fixture(body);
+    expect(current.getEntityReadForm("card")).toBe("body");
+    expect(await update({ coverImageId: "actual" })).toMatchObject({
+      success: true,
+    });
+    const card = await stored(current, "card");
+    expect(card.content).toBe(body);
+    expect(card.metadata["coverImageId"]).toBe("actual");
+    expect(frontmatter(current, card)["coverImageId"]).toBe("actual");
+  });
+
   it("moves the social card the image job records into metadata at once", async () => {
     const { service: current } = await fixture();
 
     await current.updateEntity({
-      entity: setOgImageId(await stored(current, "post"), "og-first"),
+      entity: setOgImageId(
+        await stored(current, "post", true),
+        "og-first",
+        "document",
+      ),
       options: { contentForm: "document" },
     });
     const first = await stored(current, "post");
@@ -177,7 +196,11 @@ describe("a frontmatter write on a declared type", () => {
     expect(first.metadata["ogImageId"]).toBe("og-first");
 
     await current.updateEntity({
-      entity: setOgImageId(await stored(current, "post"), "og-second"),
+      entity: setOgImageId(
+        await stored(current, "post", true),
+        "og-second",
+        "document",
+      ),
       options: { contentForm: "document" },
     });
     const second = await stored(current, "post");
