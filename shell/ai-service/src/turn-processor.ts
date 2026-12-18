@@ -810,10 +810,12 @@ export class TurnProcessor {
         ...(signal ? { signal } : {}),
       };
 
+      // A disconnect may prevent dispatch. Once dispatched, the outcome must
+      // reach conversation history even if nobody is waiting for the reply.
+      signal?.throwIfAborted();
       try {
         result = await tool.tool.handler(pendingConfirmation.args, context);
       } catch (error) {
-        signal?.throwIfAborted();
         result = {
           success: false,
           error: peer
@@ -822,7 +824,6 @@ export class TurnProcessor {
         };
       }
     }
-    signal?.throwIfAborted();
     const outcome = buildConfirmedActionResult(pendingConfirmation, result);
     const failed = outcome.cards.some(
       (card) => card.kind === "tool-approval" && card.state === "output-error",
@@ -830,7 +831,7 @@ export class TurnProcessor {
     // A peer reply is already an answer. Don't interpolate it into a
     // follow-up prompt or invite the model to send a second message.
     const response =
-      failed || peer
+      failed || peer || signal?.aborted
         ? undefined
         : await this.followUpAfterConfirmedAction({
             conversationId,
@@ -861,7 +862,6 @@ export class TurnProcessor {
       ...outcome.entityMemoryRefs,
       ...followUpEntityMemoryRefs,
     ];
-    signal?.throwIfAborted();
 
     await this.saveAssistantMessage({
       conversationId,
@@ -929,7 +929,8 @@ export class TurnProcessor {
   /**
    * The follow-up reply to an action that already ran and succeeded. A reply
    * that fails leaves the turn with the action's own success result instead
-   * of reporting the action as failed; a stopped turn still stops.
+   * of reporting the action as failed. The caller can stop this reply, not
+   * the recording of the action that already finished.
    */
   private async followUpAfterConfirmedAction(
     params: PostConfirmationFollowUpParams & { toolName: string },
@@ -937,7 +938,7 @@ export class TurnProcessor {
     try {
       return await this.generatePostConfirmationFollowUp(params);
     } catch (error) {
-      params.signal?.throwIfAborted();
+      if (params.signal?.aborted) return undefined;
       this.deps.logger.warn("Follow-up reply after confirmed action failed", {
         conversationId: params.conversationId,
         toolName: params.toolName,
