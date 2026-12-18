@@ -99,6 +99,7 @@ export async function validatePersist(
   operation: "create" | "update",
 ): Promise<void> {
   try {
+    assertFixedVisibility(registry, entity);
     await registry.getPersistValidator(entity.entityType)?.(entity, {
       operation,
     });
@@ -109,6 +110,23 @@ export async function validatePersist(
     if (isSchemaPhaseValidationError(error)) throw error;
     throw toEntityValidationError(entity.entityType, error, "persist") ?? error;
   }
+}
+
+/** A type with a fixed visibility stores its records at that one only. */
+function assertFixedVisibility(
+  registry: EntityRegistry,
+  entity: BaseEntity,
+): void {
+  const fixed = registry.getEntityTypeConfig(entity.entityType).fixedVisibility;
+  if (fixed === undefined || entity.visibility === fixed) return;
+  throw new z.ZodError([
+    {
+      code: "custom",
+      path: ["visibility"],
+      input: entity.visibility,
+      message: `A ${entity.entityType} is always ${fixed}; it cannot be stored as ${entity.visibility}.`,
+    },
+  ]);
 }
 
 function isUniqueConstraintError(error: unknown): boolean {

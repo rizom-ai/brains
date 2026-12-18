@@ -1,6 +1,6 @@
 # @brains/paperstage
 
-Presentations in layers. A paperstage is a markdown outline whose screens keep their place, turn over and hold detail behind them, with cut-outs that move on beats. The format and its decisions are in [`docs/plans/paperstage.md`](../../docs/plans/paperstage.md).
+Presentations in layers. A paperstage is a markdown outline whose screens keep their place, turn over and hold detail behind them, with cut-outs that move on beats. The format is the [`paperstage`](https://github.com/yeehaa123/paperstage) library.
 
 A brain adds it as the `paperstage` capability (`add: [paperstage]` in `brain.yaml`). Each paperstage gets a full-screen page at `/paperstages/<slug>`, listed at `/paperstages`.
 

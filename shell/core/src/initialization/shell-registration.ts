@@ -80,6 +80,8 @@ export function registerBrainCharacterSupport(
       classification: "system",
       projectionSource: false,
       projectionSourceRole: "excluded",
+      // The brain's public identity: its dashboard and agent card show it.
+      fixedVisibility: "public",
     },
   );
   logger.debug("Brain character entity support registered");

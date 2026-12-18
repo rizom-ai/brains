@@ -83,13 +83,6 @@ export function registerGroupingDefinitions(
       const issues: z.core.$ZodIssue[] = source
         .validateDefinitions(definitions)
         .issues.map((issue) => ({ code: "custom", ...issue }));
-      if (entity.visibility !== "shared")
-        issues.push({
-          code: "custom",
-          path: ["visibility"],
-          message:
-            "Grouping definitions are always shared, so the editors they constrain can read them.",
-        });
       if (issues.length) throw new z.ZodError(issues);
     },
   );
