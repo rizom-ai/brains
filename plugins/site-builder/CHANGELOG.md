@@ -1,5 +1,50 @@
 # @brains/site-builder-plugin
 
+## 0.2.0-alpha.1079
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1079
+  - @rizom/brain-ui@0.2.0-alpha.1079
+  - @brains/contracts@0.2.0-alpha.1079
+  - @brains/image@0.2.0-alpha.1079
+  - @brains/installable@0.2.0-alpha.1079
+  - @brains/site-composition@0.2.0-alpha.1079
+  - @brains/site-engine@0.2.0-alpha.1079
+  - @brains/utils@0.2.0-alpha.1079
+  - @brains/webfonts@0.2.0-alpha.1079
+
+## 0.2.0-alpha.1078
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1078
+  - @rizom/brain-ui@0.2.0-alpha.1078
+  - @brains/contracts@0.2.0-alpha.1078
+  - @brains/image@0.2.0-alpha.1078
+  - @brains/installable@0.2.0-alpha.1078
+  - @brains/site-composition@0.2.0-alpha.1078
+  - @brains/site-engine@0.2.0-alpha.1078
+  - @brains/utils@0.2.0-alpha.1078
+  - @brains/webfonts@0.2.0-alpha.1078
+
+## 0.2.0-alpha.1077
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1077
+  - @rizom/brain-ui@0.2.0-alpha.1077
+  - @brains/contracts@0.2.0-alpha.1077
+  - @brains/image@0.2.0-alpha.1077
+  - @brains/installable@0.2.0-alpha.1077
+  - @brains/site-composition@0.2.0-alpha.1077
+  - @brains/site-engine@0.2.0-alpha.1077
+  - @brains/utils@0.2.0-alpha.1077
+  - @brains/webfonts@0.2.0-alpha.1077
+
 ## 0.2.0-alpha.1076
 
 ### Patch Changes
