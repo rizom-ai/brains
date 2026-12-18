@@ -1,3 +1,4 @@
+import type { BaseEntity } from "@brains/entity-service";
 import { createTestEntity } from "@brains/entity-service/test";
 import { createPluginHarness } from "@brains/plugins/test";
 import { describe, it, expect, beforeEach, spyOn } from "bun:test";
@@ -143,6 +144,53 @@ describe("the note generation", () => {
       expect(saved?.content).not.toContain("Draft the agenda");
       expect(saved?.content).not.toContain("status: generating");
       expect(saved?.metadata["status"]).toBeUndefined();
+    });
+
+    it("retries the queued request without renaming the note after its own stub failed", async () => {
+      const id = "project-plan";
+      const title = "Project Plan";
+      const prompt = "Write a launch schedule for a book club in April.";
+      const job = JSON.stringify(asPackage({ prompt, title }, id));
+      const service = harness.getEntityService();
+      await service.createEntity({
+        entity: createTestEntity<Note>("note", {
+          id,
+          content: "",
+          metadata: { title, status: "generating", titleStated: true },
+        }),
+      });
+      const stored = (): Promise<BaseEntity | null> =>
+        service.getEntity({
+          entityType: "note",
+          id,
+          visibilityScope: "restricted",
+        });
+      const shell = harness.getMockShell();
+      const generate = shell.generateContent;
+      shell.generateContent = async (config): Promise<unknown> => {
+        shell.generateContent = generate;
+        configs.push(config);
+        throw new Error("Temporarily unavailable");
+      };
+      shell.generateObject = async <T>(
+        _prompt: string,
+        schema: { parse(value: unknown): T },
+      ): Promise<{ object: T }> => ({
+        object: schema.parse({ title: "Unrequested new title" }),
+      });
+      const rename = spyOn(shell, "generateObject");
+      expect(await run(JSON.parse(job))).toMatchObject({ success: false });
+      expect((await stored())?.metadata["status"]).toBe("failed");
+      expect(await run(JSON.parse(job))).toMatchObject({
+        success: true,
+        entityId: id,
+      });
+      expect(configs.map((config) => config.prompt)).toEqual([prompt, prompt]);
+      expect(rename).not.toHaveBeenCalled();
+      const saved = await stored();
+      expect(saved?.metadata["title"]).toBe(title);
+      expect(saved?.metadata["status"]).toBeUndefined();
+      expect(saved?.content).toContain("Body text");
     });
 
     it("should slugify the title for the entity id and dedupe", async () => {
