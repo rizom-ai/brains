@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1083
+
+### Patch Changes
+
+- [#1604](https://github.com/rizom-ai/brains/pull/1604) [`f6f4f56`](https://github.com/rizom-ai/brains/commit/f6f4f56769204125190504dbff97c5a004db7435) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain restore` invalidates old sessions, setup links, Drive app passwords and OAuth tokens before publishing the restored directory. Sign in again after reviewing access, reconnect OAuth clients and create new Drive passwords. Passkeys, accounts and the A2A peer identity are preserved. The original brain and its encrypted backup are not changed.
+
 ## 0.2.0-alpha.1082
 
 ### Patch Changes
