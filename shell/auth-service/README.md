@@ -82,6 +82,8 @@ Two destructive or deliberate local recovery commands operate directly on `auth.
 - `brain auth reset-passkeys --yes` clears passkeys and active authentication/setup state while preserving users, non-passkey identities, OAuth clients, and signing keys;
 - `brain auth reinitialize-access --yes` reapplies exact bootstrap grants and Anchor bindings from configuration.
 
+`brain restore` instead calls `@brains/auth-service/restore` on the verified private copy, without starting the runtime. A single transaction revokes sessions, browser notification bindings, Drive app passwords and refresh tokens, invalidates setup links, challenges and authorization codes, and retires the OAuth signing key in favor of a new one. It keeps the separate A2A identity, people, passkeys and client registrations. This does not reconcile changes to durable trust since capture.
+
 See the [CLI reference](../../packages/brain-cli/docs/cli-reference.md) for flags and operational cautions.
 
 ## Implementation map

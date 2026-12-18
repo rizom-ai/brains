@@ -70,7 +70,7 @@ function publicFromA2APrivate(privateJwk: A2APrivateJwk): A2APublicJwk {
   };
 }
 
-async function generateOAuthPrivateJwk(): Promise<OAuthPrivateJwk> {
+export async function generateOAuthPrivateJwk(): Promise<OAuthPrivateJwk> {
   const keyPair = await crypto.subtle.generateKey(
     {
       name: "ECDSA",
