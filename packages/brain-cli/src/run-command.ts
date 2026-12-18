@@ -377,6 +377,55 @@ const STALE_HEARTBEAT_FLAG = {
     "Continue past leases a crash left (a fresh lease still refuses)",
 } as const;
 
+const recoveryFlags: FlagDefinitions = {
+  domain: {
+    type: "string",
+    placeholder: "<domain>",
+    description: "Expected instance domain from brain.yaml",
+  },
+  store: {
+    type: "string",
+    placeholder: "<dir>",
+    description: "Existing encrypted snapshot store outside the instance",
+  },
+};
+
+const backupCommand: BrainCommand = defineCommand({
+  name: "backup",
+  description:
+    "Capture a stopped standard local instance for an offline recovery drill",
+  flags: {
+    ...recoveryFlags,
+    stopped: {
+      type: "boolean",
+      description: "Confirm all writers and automatic restarts are stopped",
+    },
+  },
+  run: async ({ args, flags }, cwd) =>
+    (await import("./commands/backup")).runRecovery("backup", cwd, args, flags),
+});
+
+const restoreCommand: BrainCommand = defineCommand({
+  name: "restore",
+  usage: "<snapshot-id>",
+  description: "Restore a local recovery point without starting a brain",
+  flags: {
+    ...recoveryFlags,
+    to: {
+      type: "string",
+      placeholder: "<dir>",
+      description: "New isolated destination directory",
+    },
+  },
+  run: async ({ args, flags }, cwd) =>
+    (await import("./commands/backup")).runRecovery(
+      "restore",
+      cwd,
+      args,
+      flags,
+    ),
+});
+
 const assetsMigrate: BrainCommand = defineCommand({
   name: "assets:migrate",
   usage:
@@ -684,6 +733,8 @@ export const commands: readonly CommandDefinition<string, CommandResult>[] = [
   authResetPasskeys,
   authReinitializeAccess,
   configMigrate,
+  backupCommand,
+  restoreCommand,
   assetsMigrate,
   assetsVerify,
   assetsReconcile,

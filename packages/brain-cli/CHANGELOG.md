@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1079
+
+### Patch Changes
+
+- [#1598](https://github.com/rizom-ai/brains/pull/1598) [`5a625dc`](https://github.com/rizom-ai/brains/commit/5a625dcce7fe6b486ce3ccba3c3b43bd1be859eb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep New card beside the assignment filter on wider Studio Boards instead of wrapping the button onto a second line.
+
 ## 0.2.0-alpha.1078
 
 ### Patch Changes

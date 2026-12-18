@@ -168,8 +168,9 @@ A type registered with `fixedVisibility: <visibility>` stores every record at
 that visibility: a create or update at any other is refused with a
 `phase: "persist"` validation error, which sync retries rather than
 quarantines. Studio offers no visibility choice for such a type and creates its
-records at it. The brain character and skills are always `public`, as the
-brain's public identity; the grouping definitions are always `shared`.
+records at it. The brain character is always `public`, as the brain's public
+identity; the grouping definitions are always `shared`. Skills are not pinned:
+a skill takes the visibility of the content it was built from.
 
 ## Generations that use up their sources
 
