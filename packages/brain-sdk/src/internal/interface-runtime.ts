@@ -141,6 +141,7 @@ export {
   SitePageResponse,
   fetchVerifiedAgentCard,
   isEndpointRefusal,
+  parseAgentCard,
   isLoopbackIssuer,
   issuerFromRequest,
   jsonResponse,
