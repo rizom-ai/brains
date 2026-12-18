@@ -1,5 +1,53 @@
 # @brains/series
 
+## 0.2.0-alpha.1087
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1087
+  - @rizom/brain-ui@0.2.0-alpha.1087
+  - @brains/atproto-contracts@0.2.0-alpha.1087
+  - @brains/content-formatters@0.2.0-alpha.1087
+  - @brains/contracts@0.2.0-alpha.1087
+  - @brains/utils@0.2.0-alpha.1087
+
+## 0.2.0-alpha.1086
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1086
+  - @rizom/brain-ui@0.2.0-alpha.1086
+  - @brains/atproto-contracts@0.2.0-alpha.1086
+  - @brains/content-formatters@0.2.0-alpha.1086
+  - @brains/contracts@0.2.0-alpha.1086
+  - @brains/utils@0.2.0-alpha.1086
+
+## 0.2.0-alpha.1085
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1085
+  - @rizom/brain-ui@0.2.0-alpha.1085
+  - @brains/atproto-contracts@0.2.0-alpha.1085
+  - @brains/content-formatters@0.2.0-alpha.1085
+  - @brains/contracts@0.2.0-alpha.1085
+  - @brains/utils@0.2.0-alpha.1085
+
+## 0.2.0-alpha.1084
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1084
+  - @rizom/brain-ui@0.2.0-alpha.1084
+  - @brains/atproto-contracts@0.2.0-alpha.1084
+  - @brains/content-formatters@0.2.0-alpha.1084
+  - @brains/contracts@0.2.0-alpha.1084
+  - @brains/utils@0.2.0-alpha.1084
+
 ## 0.2.0-alpha.1083
 
 ### Patch Changes

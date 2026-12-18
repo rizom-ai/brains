@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { waitUntil } from "@brains/test-utils";
+import { holdRestoredPublications } from "../src/restore";
 import type { PublishResult } from "@brains/contracts";
 import {
   LEASE_MS,
@@ -64,6 +65,91 @@ function breakWrites(
     return update(request);
   };
 }
+
+describe("a restored publishing queue", () => {
+  it("holds even a queue entry with no attempt, without blocking new work or an individual retry", async () => {
+    const { pipeline, sent } = await pipelineCounting();
+    await addDraft(pipeline, "later");
+    await pipeline.queue.enqueue(POST_TYPE, "first");
+    await pipeline.queue.schedule(
+      POST_TYPE,
+      "later",
+      "2026-01-01T00:00:00.000Z",
+    );
+    // First has only its entity; later has a due runtime-state schedule.
+    await pipeline.queue.deleteStored(POST_TYPE, "first");
+    await holdRestoredPublications(pipeline.context.runtimeState, [
+      { entityType: POST_TYPE, entityId: "first" },
+    ]);
+    await addDraft(pipeline, "new");
+    await pipeline.queue.enqueue(POST_TYPE, "new");
+    await pipeline.boot();
+    await pipeline.backend.tickIntervals();
+    expect(sent).toHaveLength(1);
+    expect((await pipeline.post("new")).metadata["status"]).toBe("published");
+    for (const id of ["first", "later"])
+      expect((await pipeline.post(id)).metadata).toMatchObject({
+        status: "failed",
+        error: expect.stringContaining("restore"),
+      });
+    await pipeline.scheduler.stop();
+    // A stale file import must not resurrect the held schedule.
+    await pipeline.setStatus("later", "queued");
+    const restarted = pipeline.startProcess();
+    await restarted.boot();
+    await restarted.backend.tickIntervals();
+    expect(sent).toHaveLength(1);
+    await restarted.queue.enqueue(POST_TYPE, "first");
+    await restarted.backend.tickIntervals();
+    expect(sent).toHaveLength(2);
+    expect((await pipeline.post("first")).metadata["status"]).toBe("published");
+    expect((await pipeline.post("later")).metadata["status"]).toBe("failed");
+    await restarted.scheduler.stop();
+  });
+});
+
+it("settles a restored provider receipt without a second call or an unconfirmed failure", async () => {
+  const { pipeline, sent } = await pipelineCounting();
+  await pipeline.queue.enqueue(POST_TYPE, "first");
+  const blocked = { value: true };
+  breakWrites(pipeline, () => blocked.value);
+  await pipeline.executor.publish({ entityType: POST_TYPE, id: "first" });
+  expect(sent).toHaveLength(1);
+  blocked.value = false;
+  await holdRestoredPublications(pipeline.context.runtimeState, [
+    { entityType: POST_TYPE, entityId: "first" },
+  ]);
+  const restored = pipeline.startProcess();
+  await restored.boot();
+  expect(await restored.queueManager.list(POST_TYPE)).toEqual([]);
+  expect((await pipeline.post("first")).metadata["status"]).toBe("queued");
+  pipeline.advance(LEASE_MS + 1);
+  await restored.backend.tickIntervals();
+  expect((await pipeline.post("first")).metadata).toMatchObject({
+    status: "published",
+    platformId: "remote-1",
+  });
+  expect(sent).toHaveLength(1);
+  await restored.scheduler.stop();
+});
+
+it("keeps an unacknowledged provider call suspended after the copied lease expires", async () => {
+  const { pipeline, sent } = await pipelineHeldMidSend();
+  await pipeline.queue.enqueue(POST_TYPE, "first");
+  void pipeline.executor.publish({ entityType: POST_TYPE, id: "first" });
+  await waitUntil(() => sent.length === 1, "provider received the publication");
+  await pipeline.queue.deleteStored(POST_TYPE, "first");
+  await holdRestoredPublications(pipeline.context.runtimeState, []);
+  const restored = pipeline.startProcess();
+  await restored.boot();
+  expect((await pipeline.post("first")).metadata["status"]).toBe("failed");
+  pipeline.advance(LEASE_MS + 1);
+  await restored.backend.tickIntervals();
+  await restored.backend.tickIntervals();
+  expect(sent).toHaveLength(1);
+  expect((await pipeline.post("first")).metadata["status"]).toBe("failed");
+  await restored.scheduler.stop();
+});
 
 describe("a publish the provider sent but the brain could not record", () => {
   it("is not sent again when the owner retries it, and is recorded then", async () => {
