@@ -111,6 +111,25 @@ describe("system_search on long content", () => {
     );
   });
 
+  it("includes the matching evidence deep inside one long section", async () => {
+    const body = [
+      "# Workshop handover",
+      filler("cleaning", 50),
+      "The projector lamp order reference is VEL-7319-Q.",
+      filler("repairs", 50),
+    ].join("\n\n");
+    const [result] = await search([doc("workshop", body)], "projector lamp");
+    expect(result?.excerpted).toBe(true);
+    expect(result?.entity.content).toBeUndefined();
+    expect(result?.excerpt).toContain("# Workshop handover");
+    expect(result?.excerpt).toContain(
+      "The projector lamp order reference is VEL-7319-Q.",
+    );
+    expect(result?.excerpt.length).toBeLessThanOrEqual(
+      MAX_SEARCH_CONTENT_CHARS,
+    );
+  });
+
   it("keeps a short entity's whole content", async () => {
     const body = "# Short\n\nA short doc about MCP tool modes.";
     const [result] = await search([doc("short", body)], "MCP tool modes");
@@ -167,6 +186,55 @@ describe("matchingSections", () => {
     expect(excerpt.length).toBeLessThanOrEqual(300);
   });
 
+  it("keeps a heading and a late detail together within a local model's budget", () => {
+    const body = `## Windmolen\n\n${filler("Windmolen", 30)}\n\nDe reservesleutel hangt onder de trap.`;
+    const excerpt = matchingSections(body, "Windmolen reservesleutel", 800);
+    expect(excerpt.startsWith("## Windmolen\n\n…\n\n")).toBe(true);
+    expect(excerpt.endsWith("De reservesleutel hangt onder de trap.")).toBe(
+      true,
+    );
+    expect(excerpt.length).toBeLessThanOrEqual(800);
+  });
+
+  it("prefers nearby distinct terms to a single repeated one, without losing the next sentence", () => {
+    const body = [
+      "Batteries for other equipment. ".repeat(45),
+      "The hydrophone needs spare batteries. Do not use the old ones. Collect them from locker D-42.",
+      "The charger is under repair. ".repeat(55),
+    ].join(" ");
+    const excerpt = matchingSections(body, "hydrophone batteries", 400);
+    expect(excerpt).toContain(
+      "The hydrophone needs spare batteries. Do not use the old ones. Collect them from locker D-42.",
+    );
+    expect(excerpt.startsWith("…")).toBe(true);
+    expect(excerpt.endsWith("…")).toBe(true);
+    expect(excerpt.length).toBeLessThanOrEqual(400);
+  });
+
+  it("breaks a heading-score tie in favor of the section matching both terms", () => {
+    const body = [
+      "# Juniper recordings",
+      "Send the log to the archivist.",
+      "## Field equipment",
+      filler("cables", 40),
+      "Juniper hydrophone: collect it from locker D-42.",
+    ].join("\n\n");
+    const excerpt = matchingSections(body, "Juniper hydrophone", 800);
+    expect(excerpt).toContain("## Field equipment");
+    expect(excerpt).toContain(
+      "Juniper hydrophone: collect it from locker D-42.",
+    );
+    expect(excerpt.length).toBeLessThanOrEqual(800);
+  });
+
+  it("keeps a late match in a list without spaces and never splits a surrogate pair", () => {
+    const body = "🌿".repeat(800) + "\nFährhafen\n" + "🌲".repeat(800);
+    const excerpt = matchingSections(body, "Fährhafen", 801);
+    expect(excerpt).toContain("Fährhafen");
+    expect(excerpt).not.toMatch(/[\uD800-\uDFFF]/u);
+    expect(excerpt.length).toBeLessThanOrEqual(801);
+  });
+
   it("cuts a matching section longer than the bound", () => {
     const body = `## Modes\n\n${filler("modes", 60)}`;
     const excerpt = matchingSections(body, "modes", 500);
@@ -191,6 +259,30 @@ describe("matching passages of plain text", () => {
 
     expect(excerpt.length).toBeLessThanOrEqual(1_000);
     expect(excerpt).toContain("pilot station keeps the soundings log");
+  });
+
+  it("finds the matching words in a single long sentence without punctuation", () => {
+    const text =
+      "standard items ".repeat(160) +
+      "cañón del río: sector azul " +
+      "more items ".repeat(140);
+    const excerpt = matchingPassages(text, "CAÑÓN río", 800);
+    expect(excerpt).toContain("cañón del río: sector azul");
+    expect(excerpt.length).toBeLessThanOrEqual(800);
+  });
+
+  it("keeps an answer just past an artificial passage break with its subject", () => {
+    for (const repeats of [55, 90]) {
+      const text =
+        "background ".repeat(repeats) +
+        "Replacement lamp. Its code is TUL-82. " +
+        "unrelated ".repeat(150) +
+        "\n\nLamp maintenance: " +
+        "background ".repeat(60);
+      const excerpt = matchingPassages(text, "replacement lamp", 800);
+      expect(excerpt).toContain("Replacement lamp. Its code is TUL-82.");
+      expect(excerpt.length).toBeLessThanOrEqual(800);
+    }
   });
 
   it("is the text's start when nothing matches", () => {

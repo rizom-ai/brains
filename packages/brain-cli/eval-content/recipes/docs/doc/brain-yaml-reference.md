@@ -244,6 +244,19 @@ ollama pull qwen3:14b
 OLLAMA_CONTEXT_LENGTH=32768 ollama serve
 ```
 
+**If the first Chat question is slow:** a local runtime with prompt caching can read the Admin Anchor’s instructions and tool definitions while you get started. To opt in on a dedicated machine:
+
+```yaml
+model: local:qwen3:8b
+modelRuntime:
+  url: http://127.0.0.1:8080
+  prepareAnchorChat: true
+```
+
+This is off by default. It runs only for a `local:` chat model at an HTTP loopback address (`127.0.0.1` or `[::1]`, with an optional port and no path). At startup the serving process requests one output token and discards it. The request includes the Brain’s identity, Anchor profile, instructions and available Admin tool definitions, not a question, conversation history or search results. It cannot execute tools. Chat still checks each caller’s permissions.
+
+This moves work earlier, not out of the runtime. Startup doesn’t wait for it, but a question can queue behind it. It uses compute even if nobody opens Chat. Leave it off on shared or metered runtimes. It helps only if the runtime keeps the same prompt prefix for the next turn. Other callers, a new UTC day, changed instructions or tools, or cache eviction can mean a fresh read.
+
 **If two Brains sharing a local model are slow when they ask each other:** compare the first exchange with a repeat. If the runtime processes the entire prompt again whenever it switches Brains, check whether its prompt cache can hold both sets of instructions and tools. This is separate from the context length of a single request. On one single-slot `llama-server` running Qwen3 8B, `--cache-ram 8192` kept both prompts where `4096` did not. These are MiB of host RAM, not `brain.yaml` settings or Ollama flags. Check the runtime version and available memory before increasing the limit. A larger cache won't speed up the first reading of a new prompt.
 
 Vectors from different models cannot be compared, so changing `embeddingModel` drops the index at the next start and re-embeds every entity. Chat waits for the index to be ready; switching back is the same config change and rebuilds again.
