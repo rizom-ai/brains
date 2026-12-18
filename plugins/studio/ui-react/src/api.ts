@@ -57,6 +57,7 @@ import type {
   StudioMediaCounts,
 } from "../../src/editor-contracts";
 import type { PageTexts, SectionReference } from "../../src/section-fields";
+import type { SourceNote } from "../../src/note-draft-contract";
 import type {
   STUDIO_ACCOUNT_WORKSPACE_RENDERER,
   STUDIO_CONNECTIONS_RENDERER,
@@ -275,6 +276,7 @@ interface SharingDisclosure {
 }
 
 export interface EntityDetail extends EntitySummary, SharingDisclosure {
+  sourceNoteId?: string;
   body: string;
   contentHash: string;
   created: string;
@@ -968,18 +970,20 @@ export class StudioApi {
 
   async createEntity(input: {
     entityType: string;
+    fromNote?: SourceNote;
     idPath?: EntityIdPathInput;
     frontmatter: Record<string, unknown>;
     body?: string;
-  }): Promise<{ entityId: string; jobId: string }> {
-    return this.requestJson<{ entityId: string; jobId: string }>(
-      this.path("entities"),
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
-      },
-    );
+  }): Promise<{ entityId: string; jobId: string; sourceLinkFailed?: boolean }> {
+    return this.requestJson<{
+      entityId: string;
+      jobId: string;
+      sourceLinkFailed?: boolean;
+    }>(this.path("entities"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    });
   }
 
   async uploadFile(
