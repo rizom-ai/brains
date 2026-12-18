@@ -42,9 +42,9 @@ Explicit builds (`brain_version` and `site_packages` dispatch inputs) build exac
 - `brains-ops user:offboard <repo> <handle>...` — preview retirement; see the required approvals below
 - `brains-ops age-key:bootstrap <repo>`
 - `brains-ops ssh-key:bootstrap <repo>`
-- `brains-ops cert:bootstrap <repo>`
+- `brains-ops cert:bootstrap <repo>` — the shared bootstrap. With `--handle <handle>`, keep the result local; it must not be pushed to fleet secrets. The `shared` directory is reserved. This command still requests a wildcard, not a dedicated exact-name certificate.
 - `brains-ops secrets:push <repo>`
-- `brains-ops secrets:encrypt <repo> <handle>`
+- `brains-ops secrets:encrypt <repo> <handle>` — for a TLS override, stage both `certificatePem` and `privateKeyPem` in the ignored `users/<handle>.secrets.yaml`. Other edits keep the existing pair. `CERTIFICATE_PEM`, `PRIVATE_KEY_PEM` and their `_FILE` variants are no longer per-user inputs. If no user pair is present, clear these variables in the shell and local environment file before encrypting. This does not change which certificate a deployment uses when no override is set.
 - `brains-ops secrets:ensure-keys <repo>`: gives every brain without one its own encryption key; the Reconcile workflow runs it
 - `brains-ops verify-user <repo> <handle>` — checks `/health/operate`, unauthenticated `/mcp`, and site-enabled browser/Studio routes
 - `brains-ops recover:retire-legacy-projection-job <database> <job-id> --type <legacy-type> --dry-run` — verifies that one exact pre-scheduler projection job has no owner or partial progress; replace `--dry-run` with `--confirm retire:<job-id>` only after reviewing the result

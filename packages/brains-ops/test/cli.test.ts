@@ -1130,6 +1130,16 @@ members:
     expect(result.message).toContain("Usage: brains-ops cert:bootstrap <repo>");
   });
 
+  it("never interprets an empty certificate handle as a fleet bootstrap", async () => {
+    const result = await runCommand({
+      command: "cert:bootstrap",
+      args: ["./pilot"],
+      flags: { handle: "", "push-to": "gh" },
+    });
+    expect(result.success).toBe(false);
+    expect(result.message).toContain("Usage: brains-ops cert:bootstrap <repo>");
+  });
+
   it("uses the default runner for onboard", async () => {
     const root = await createPilotRepo(baseFiles);
 

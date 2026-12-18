@@ -57,6 +57,19 @@ export async function bootstrapPilotOriginCertificate(
   rootDir: string,
   options: CertBootstrapOptions = {},
 ): Promise<CertBootstrapResult> {
+  const pushTarget = normalizePushTarget(options.pushTo);
+  if (options.handle !== undefined) {
+    if (!options.handle || options.handle === "shared") {
+      throw new Error(
+        "Expected a nonempty --handle distinct from the shared certificate directory",
+      );
+    }
+    if (pushTarget) {
+      throw new Error(
+        "Do not combine --handle and --push-to. Encrypt the certificate and key for that user only.",
+      );
+    }
+  }
   const registry = await loadPilotRegistry(rootDir);
   const target = resolveCertificateTarget(registry, options.handle);
   const domain = target.domain;
@@ -95,12 +108,11 @@ export async function bootstrapPilotOriginCertificate(
   await writeFile(
     secretsSnippetPath,
     formatSecretsSnippet(certResult.certificatePem, certResult.privateKeyPem),
-    "utf-8",
+    { mode: 0o600 },
   );
 
   await setCloudflareZoneSslStrict(fetchImpl, cfApiToken, cfZoneId);
 
-  const pushTarget = normalizePushTarget(options.pushTo);
   if (pushTarget) {
     await pushSecretsToGitHub(
       [

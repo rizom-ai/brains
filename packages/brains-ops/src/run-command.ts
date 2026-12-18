@@ -558,7 +558,8 @@ const certBootstrap: OpsCommand = defineCommand({
     handle: {
       type: "string",
       placeholder: "<handle>",
-      description: "Only issue the certificate for this user handle",
+      description:
+        "Write local files for one user only; cannot be combined with --push-to",
     },
     "push-to": pushToFlag,
   },
@@ -569,6 +570,7 @@ const certBootstrap: OpsCommand = defineCommand({
     }
 
     const handle = getStringFlag(flags, "handle");
+    if ("handle" in flags && !handle) return usageFailure(certBootstrap);
     const pushTo = getStringFlag(flags, "push-to");
     return runPilotCertBootstrap(repo, {
       ...(dependencies.env ? { env: dependencies.env } : {}),
