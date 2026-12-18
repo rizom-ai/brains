@@ -21,6 +21,10 @@
       "types": "./src/cli-kit.ts",
       "default": "./src/cli-kit.ts"
     },
+    "./database-snapshot": {
+      "types": "./src/deploy-scripts/create-predeploy-backup.ts",
+      "default": "./src/deploy-scripts/create-predeploy-backup.ts"
+    },
     "./deploy-scripts/*": {
       "types": "./src/deploy-scripts/*",
       "default": "./src/deploy-scripts/*"
