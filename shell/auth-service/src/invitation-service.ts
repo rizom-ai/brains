@@ -115,6 +115,11 @@ export class AuthInvitationService {
   }
 
   create(input: CreateInvitationInput): Promise<CreateInvitationResult> {
+    if (input.role === "public" && input.peerId !== undefined) {
+      return Promise.reject(
+        new Error("A peer invitation requires Trusted or Admin"),
+      );
+    }
     const keyHash = invitationIdempotencyKeyHash(input.idempotencyKey);
     return this.creations.run(keyHash, () =>
       this.createOrReplay(input, keyHash),
@@ -780,15 +785,12 @@ export class AuthInvitationService {
    */
   private async invitationNames(created: CreatedInvitation): Promise<{
     brainName: string;
-    role: "admin" | "trusted";
+    role: CreateInvitationInput["role"];
     inviterName?: string;
     purpose?: OnboardingDetails["purpose"];
     links?: OnboardingDetails["links"];
   }> {
     const role = created.user.role;
-    if (role === "public") {
-      throw new Error("An invitation cannot grant the public role");
-    }
     const onboarding = await this.getOnboardingContext?.();
     const brainName = onboarding?.brainName ?? new URL(this.issuer).hostname;
     const inviterId = created.invitation.createdByUserId;

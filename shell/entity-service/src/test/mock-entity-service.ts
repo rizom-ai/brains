@@ -141,6 +141,9 @@ export function createMockEntityService(
 
   const assetStore = createMockAssetStore();
   const service: IEntityService = {
+    sharingTarget: mock(async () => null),
+    readGrantedEntity: mock(async () => null),
+    textSimilarity: mock(async () => undefined),
     stageAsset: mock(assetStore.stageAsset),
     discardStagedAsset: mock(assetStore.discardStagedAsset),
     openAsset: mock(assetStore.openAsset),

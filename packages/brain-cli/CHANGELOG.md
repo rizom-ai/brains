@@ -1,5 +1,23 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1083
+
+### Patch Changes
+
+- [#1604](https://github.com/rizom-ai/brains/pull/1604) [`f6f4f56`](https://github.com/rizom-ai/brains/commit/f6f4f56769204125190504dbff97c5a004db7435) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain restore` invalidates old sessions, setup links, Drive app passwords and OAuth tokens before publishing the restored directory. Sign in again after reviewing access, reconnect OAuth clients and create new Drive passwords. Passkeys, accounts and the A2A peer identity are preserved. The original brain and its encrypted backup are not changed.
+
+## 0.2.0-alpha.1082
+
+### Patch Changes
+
+- [#1605](https://github.com/rizom-ai/brains/pull/1605) [`1f17b89`](https://github.com/rizom-ai/brains/commit/1f17b8915c79a253386e1b5e748605dcf6c07117) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Admins can share a note, reference page, PDF or EPUB with an individual reader without changing the reader’s role or the item’s visibility. Readers can open and search those items in **Account → Shared with me**. Readers who already have Chat access can ask about selected items in a separate private conversation when encryption is configured. Revoking access also hides replies and summaries that depended on it.
+
+- [#1606](https://github.com/rizom-ai/brains/pull/1606) [`2af4e0d`](https://github.com/rizom-ai/brains/commit/2af4e0d5a5188059d2148d732477deaf73eda85e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain describes itself more fully to the brains it trusts. Besides its public skills, it derives shared skills from its shared topics, and serves them to trusted peers on a fuller Agent Card (`agent/getAuthenticatedExtendedCard`); everyone else gets the public card. It also asks the peers it approved for their fuller cards and keeps what they show it as runtime state, never in the agent file: `network_ask` uses those skills to pick peers for trusted and admin askers, and the agent network widget lists them for the same people.
+
+## 0.2.0-alpha.1081
+
+No changes in this release.
+
 ## 0.2.0-alpha.1080
 
 ### Patch Changes

@@ -13,6 +13,11 @@ import type { Clock } from "@brains/utils/effect";
 import { isErrnoException } from "@brains/utils/predicates";
 import { fileDigest } from "./fs-utils";
 import { isImageFile } from "./image-file-utils";
+import {
+  DOCUMENT_SIDECAR_SUFFIX,
+  isDocumentFile,
+  isDocumentSidecarFile,
+} from "./document-file-utils";
 import { resolveInSyncPath, toSyncRelativePath } from "./path-utils";
 
 /** How long an export's own write is remembered, to tell its echo by. */
@@ -27,16 +32,16 @@ const PULLED_PATH_RETENTION_MS = 30 * 60_000;
 /** The given paths, relative to the sync path, that match HEAD. */
 export type MatchesHead = (paths: string[]) => Promise<string[]>;
 
-function isImageInImageDir(path: string, syncPath: string): boolean {
-  const relativePath = toSyncRelativePath(syncPath, path);
-  if (!relativePath.startsWith("image/")) return false;
-  return isImageFile(path);
+function documentPath(path: string): string {
+  return isDocumentSidecarFile(path)
+    ? path.slice(0, -DOCUMENT_SIDECAR_SUFFIX.length)
+    : path;
 }
 
 /**
  * Determine whether a file change should be processed by directory sync.
  * Rejects files in underscore-prefixed directories (e.g., _obsidian/)
- * and non-entity files (non-.md, non-image).
+ * and binary files outside their entity directories.
  */
 export function shouldProcessPath(path: string, syncPath: string): boolean {
   const relativePath = toSyncRelativePath(syncPath, path);
@@ -50,7 +55,9 @@ export function shouldProcessPath(path: string, syncPath: string): boolean {
     relativePath.includes("/")
   )
     return true;
-  return isImageInImageDir(path, syncPath);
+  if (relativePath.startsWith("document/"))
+    return isDocumentFile(documentPath(relativePath));
+  return relativePath.startsWith("image/") && isImageFile(path);
 }
 
 /**
@@ -341,6 +348,14 @@ export class FileWatcher {
     const changes = await this.withoutPulledEchoes(
       await this.withoutOwnEchoes(pending),
     );
+    // Compare echoes at their actual paths first. Then import an edited
+    // sidecar through its file, once. Only removing the file deletes a record.
+    for (const [path, event] of changes) {
+      if (!isDocumentSidecarFile(path)) continue;
+      changes.delete(path);
+      const file = documentPath(path);
+      if (event !== "delete" && !changes.has(file)) changes.set(file, "change");
+    }
     if (changes.size === 0) return;
 
     this.logger.debug("Processing batched file changes", {

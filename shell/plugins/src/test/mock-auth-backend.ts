@@ -20,6 +20,12 @@ export function createMockAuthBackend(
     resolveBearerGrant: unstubbed("resolveBearerGrant"),
     resolveAppPassword: unstubbed("resolveAppPassword"),
     resolveIdentityAccess: unstubbed("resolveIdentityAccess"),
+    entityReadGrants: {
+      forPerson: unstubbed("forPerson"),
+      readers: unstubbed("readers"),
+      audience: unstubbed("audience"),
+      apply: unstubbed("apply"),
+    },
     listUsers: unstubbed("listUsers"),
     listAdminUsers: unstubbed("listAdminUsers"),
     getBrainAnchor: unstubbed("getBrainAnchor"),

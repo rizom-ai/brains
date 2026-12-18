@@ -37,11 +37,14 @@ const answerSchema = z.looseObject({
   }),
 });
 
-function refused(code: string, error: string): Refused {
+export function refused(code: string, error: string): Refused {
   return { status: "refused", code, error };
 }
 
-type Refused = Extract<SharedEntityAskResponse, { status: "refused" }> & {
+export type Refused = Extract<
+  SharedEntityAskResponse,
+  { status: "refused" }
+> & {
   retryAfterSeconds?: number;
 };
 
@@ -69,11 +72,15 @@ interface KeyFetching {
  * contact, and so is a brain that cannot sign: a peer serves only callers
  * it can verify. The peer's 404 is "not found", whatever its reason.
  */
-async function exchange(
+/**
+ * Whether this brain may put a signed question to a peer: one it saved, did
+ * not archive, approved, and can sign for. The peer's id when it may, or
+ * why not, before any network contact.
+ */
+export async function askablePeer(
   agent: string,
-  request: EntitySharingRequest,
   deps: A2AClientDeps,
-): Promise<Exchange> {
+): Promise<{ agentId: string } | Refused> {
   const agentId = agent.trim().toLowerCase();
   const saved = await deps.entityService?.getEntity({
     entityType: "agent",
@@ -99,7 +106,17 @@ async function exchange(
       "This brain cannot sign A2A requests, and a peer shares only with callers it can verify.",
     );
   }
-  return send(agentId, request, deps);
+  return { agentId };
+}
+
+async function exchange(
+  agent: string,
+  request: EntitySharingRequest,
+  deps: A2AClientDeps,
+): Promise<Exchange> {
+  const askable = await askablePeer(agent, deps);
+  if (!("agentId" in askable)) return askable;
+  return send(askable.agentId, request, deps);
 }
 
 /**

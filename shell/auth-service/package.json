@@ -1,7 +1,7 @@
 {
   "name": "@brains/auth-service",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1080",
+  "version": "0.2.0-alpha.1083",
   "description": "Embedded OAuth/OIDC authentication service for brain users",
   "dependencies": {
     "@brains/contracts": "workspace:*",
@@ -26,7 +26,8 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./admin-contracts": "./src/admin-contracts.ts"
+    "./admin-contracts": "./src/admin-contracts.ts",
+    "./restore": "./src/restore.ts"
   },
   "files": [
     "src"

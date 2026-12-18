@@ -51,6 +51,12 @@ import {
 } from "./chat-workspace";
 import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { jsonResponse } from "./editor-response";
+import {
+  manageRecordSharing,
+  sharedRecords,
+  sharedFile,
+} from "./record-sharing";
+import { searchSharedRecords } from "./shared-search";
 import { handleFormFile } from "./form-file";
 import { handleFormTrial } from "./form-trial";
 import {
@@ -409,6 +415,82 @@ export function createEditorRoutes(
           options.push?.(request, access.principal) ??
           jsonResponse({ available: false })
         );
+      },
+    },
+    {
+      path: apiPath("shared-records"),
+      method: "GET",
+      public: true,
+      handler: async (request): Promise<Response> => {
+        const access = await requireAccess(request);
+        if (access instanceof Response) return access;
+        const context = getContext();
+        return sharedRecords(
+          context,
+          request,
+          access,
+          Boolean(
+            options.sharedChat &&
+            access.permissionLevel !== "public" &&
+            resolveStudioChatApiPath(context),
+          ),
+        );
+      },
+    },
+    {
+      // Keep search terms out of URLs, access logs and browser history.
+      path: apiPath("shared-search"),
+      method: "POST",
+      public: true,
+      handler: async (request): Promise<Response> => {
+        const access = await requireAccess(request);
+        if (access instanceof Response) return access;
+        const denied = requireSameOriginJson(request);
+        if (denied) return denied;
+        return searchSharedRecords(
+          getContext(),
+          request,
+          access,
+          requireAccess,
+        );
+      },
+    },
+    {
+      path: apiPath("shared-chat"),
+      method: "POST",
+      public: true,
+      handler: async (request): Promise<Response> => {
+        const access = await requireTrustedAccess(request);
+        if (access instanceof Response) return access;
+        const denied = requireSameOriginJson(request);
+        if (denied) return denied;
+        const context = getContext();
+        if (!options.sharedChat || !resolveStudioChatApiPath(context))
+          return jsonResponse({ error: "Private chat is not configured" }, 404);
+        return options.sharedChat(request, access, requireTrustedAccess);
+      },
+    },
+    {
+      path: apiPath("shared-file"),
+      method: "GET",
+      public: true,
+      handler: async (request): Promise<Response> => {
+        const access = await requireAccess(request);
+        if (access instanceof Response) return access;
+        return sharedFile(getContext(), request, access);
+      },
+    },
+    {
+      path: apiPath("record-sharing"),
+      method: "POST",
+      public: true,
+      handler: async (request): Promise<Response> => {
+        const access = await requireAccess(request);
+        if (access instanceof Response) return access;
+        const denied =
+          requireAdminCapability(access) ?? requireSameOriginJson(request);
+        if (denied) return denied;
+        return manageRecordSharing(getContext(), request, access);
       },
     },
     {

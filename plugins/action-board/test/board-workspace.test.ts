@@ -874,8 +874,17 @@ async function boardTools(
   if (!shell) throw new Error("No brain");
   shell.getAuthRegistry().bindBackend(
     createMockAuthBackend({
-      listUsers: async () =>
-        MEMBERS.map((member) => ({
+      listUsers: async () => [
+        {
+          userId: "u-guest",
+          personId: "p-guest",
+          displayName: "Reader",
+          role: "public",
+          status: "active",
+          permissionLevel: "public",
+          isAnchor: false,
+        },
+        ...MEMBERS.map((member) => ({
           userId: member.id,
           personId: member.id,
           displayName: member.name,
@@ -884,6 +893,7 @@ async function boardTools(
           permissionLevel: "trusted" as const,
           isAnchor: false,
         })),
+      ],
     }),
   );
   const capabilities = await registerAll(
@@ -948,6 +958,21 @@ describe("the agent's Board tools", () => {
         { ...alexInMatrix, actor: { kind: "user", userId: "u-guest" } },
       ),
     ).not.toMatchObject({ data: { you: expect.anything() } });
+  });
+
+  it("refuses a Public reader's id submitted directly to the Board", async () => {
+    const context = await brain([]);
+    const { act } = await boardTools(context);
+    await act.handler(
+      { action: "create", items: [{ title: "Book", assigneeId: "u-guest" }] },
+      alexInMatrix,
+    );
+    expect(
+      await context.entityService.listEntities({
+        entityType: "action-item",
+        options: { filter: { visibilityScope: "shared" } },
+      }),
+    ).toEqual([]);
   });
 
   it("adds one card at once, naming the conversation it was asked in", async () => {
