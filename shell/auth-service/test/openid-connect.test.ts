@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { createLocalJWKSet, decodeJwt, jwtVerify } from "jose";
 import { z } from "@brains/utils/zod";
 import { AuthService } from "../src";
+import { invalidateRestoredAccess } from "../src/restore";
 import type { RegisteredOAuthClient } from "../src";
 
 const ISSUER = "https://brain.example.com";
@@ -271,6 +272,55 @@ describe("ID tokens", () => {
     );
     expect(claims["nonce"]).toBeUndefined();
     expect(claims["preferred_username"]).toBeDefined();
+  });
+});
+
+describe("offline recovery", () => {
+  it("rejects tokens signed before recovery, retains the peer key and allows a fresh sign-in", async () => {
+    const storageDir = await mkdtemp(join(tmpdir(), "brains-recovered-auth-"));
+    tempDirs.push(storageDir);
+    const original = new AuthService({ storageDir, issuer: ISSUER });
+    const client = await registerClient(original);
+    const user = await original.createUser({
+      displayName: "Recovery operator",
+    });
+    const login = { userId: user.userId, scope: "openid" };
+    const tokens = await signIn(original, client, login);
+    const peerKeyId = (await original.getA2ASigningKey()).keyId;
+    expect((await userinfo(original, tokens.access_token)).sub).toBe(
+      user.userId,
+    );
+    await original.close();
+
+    await invalidateRestoredAccess(storageDir);
+    const restored = new AuthService({ storageDir, issuer: ISSUER });
+    try {
+      const denied = await restored.handleRequest(
+        userinfoRequest(tokens.access_token),
+      );
+      expect(denied.status).toBe(401);
+      const refresh = await restored.handleRequest(
+        new Request(`${ISSUER}/token`, {
+          method: "POST",
+          headers: { "content-type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({
+            grant_type: "refresh_token",
+            client_id: client.client_id,
+            client_secret: client.client_secret ?? "",
+            refresh_token: tokens.refresh_token,
+          }),
+        }),
+      );
+      expect(refresh.status).toBe(400);
+      expect(await refresh.json()).toMatchObject({ error: "invalid_grant" });
+      expect((await restored.getA2ASigningKey()).keyId).toBe(peerKeyId);
+      const fresh = await signIn(restored, client, login);
+      expect((await userinfo(restored, fresh.access_token)).sub).toBe(
+        user.userId,
+      );
+    } finally {
+      await restored.close();
+    }
   });
 });
 

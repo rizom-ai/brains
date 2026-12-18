@@ -82,6 +82,16 @@ Exact steps: [Directory sync and git](../directory-sync-git.md).
 2. Copy the stopped instance to protected storage, including `data/` (databases and passkeys), `brain-data/`, `brain.yaml`, package manifest, `bun.lock`, local source and any custom storage paths. Secure secrets separately. Keep the backup out of Git.
 3. To rehearse recovery, restore to a **new** directory with the original instance stopped. Restore the matching secrets and storage, isolate external integrations, run `bun install --frozen-lockfile` and `bunx brain start`, then check sign-in, recent notes and visibility before reconnecting. Keep the original until the checks pass.
 
+### Rehearse an encrypted local restore
+
+For a standard, stopped local instance with auth enabled, [the offline CLI](../../packages/brain-cli/docs/cli-reference.md#brain-backup) can capture the five durable databases and local files together. No Git remote is needed. This is a recovery drill, not scheduled or off-server protection. Keep using the full procedure above for custom storage, replicas, Matrix or other state outside the listed paths.
+
+1. Stop the brain, Git broker, external writers and automatic restarts. Create a private store outside the instance. Keep the original `BRAIN_ENCRYPTION_KEY` and an independent `BRAIN_BACKUP_KEY` (32 random bytes encoded as unpadded base64url) in a password manager, separate from the store. Supply both through the operator process environment only. Do not put the backup key in the instance or pass it on the command line.
+2. From the instance directory, run `brain backup --stopped --domain example.org --store /private/points` with the domain from `brain.yaml`. Record the snapshot ID and exact CLI version separately. Copy the entire snapshot directory to protected storage.
+3. On an isolated machine with the matching CLI, both keys and the copied store, run `brain restore <snapshot-id> --domain example.org --store /private/points --to /private/rehearsal`. The destination must not exist. A failed check leaves it unpublished. The command does not start the app.
+4. Unset the backup key. The restored copy keeps accounts and passkeys but rejects old sessions, setup links, Drive passwords and OAuth tokens. Check for passkeys, accounts and grants revoked since capture. After review, people must sign in again, reconnect OAuth clients and issue new Drive passwords as needed.
+5. Inspect the restored configuration, content and pending work offline. Before any startup, isolate network access and prevent duplicate delivery, stale access and deleted content from returning. Reconcile those changes against trusted records; do not start a second live copy. Restore deployment secrets separately and use the pinned dependencies. Semantic search needs the original embedding model to rebuild.
+
 For a deployed brain, use the [deployment backup procedure](../../packages/brain-cli/docs/deployment-guide.md) instead.
 
 ## Put it online

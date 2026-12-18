@@ -1,7 +1,7 @@
 {
   "name": "@brains/deploy-support",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1076",
+  "version": "0.2.0-alpha.1083",
   "dependencies": {
     "@brains/utils": "workspace:*"
   },
@@ -20,6 +20,10 @@
     "./cli-kit": {
       "types": "./src/cli-kit.ts",
       "default": "./src/cli-kit.ts"
+    },
+    "./database-snapshot": {
+      "types": "./src/deploy-scripts/create-predeploy-backup.ts",
+      "default": "./src/deploy-scripts/create-predeploy-backup.ts"
     },
     "./deploy-scripts/*": {
       "types": "./src/deploy-scripts/*",

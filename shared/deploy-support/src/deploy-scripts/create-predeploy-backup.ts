@@ -454,8 +454,9 @@ function vectorDigest(path: string): {
   }
 }
 
-async function captureDatabases(
-  config: PredeployCaptureConfig,
+/** Also used by offline recovery, which preserves the complete local tree instead of contacting origin. */
+export async function captureDatabases(
+  config: Pick<PredeployCaptureConfig, "databases" | "backupDir">,
   output: PredeployCaptureOutput,
 ): Promise<DatabaseCaptureRecord[]> {
   const captures: DatabaseCaptureRecord[] = [];
@@ -473,18 +474,20 @@ async function captureDatabases(
     const database = openSnapshotReader(source.source);
     let originalVectorDigest:
       { counts: Record<string, number>; sha256: string } | undefined;
-    if (source.method === "serialize") {
-      if (source.logicalVector) {
-        database.run("BEGIN");
-        originalVectorDigest = vectorDigestDatabase(database);
+    try {
+      if (source.method === "serialize") {
+        if (source.logicalVector) {
+          database.run("BEGIN");
+          originalVectorDigest = vectorDigestDatabase(database);
+        }
+        const bytes = database.serialize();
+        if (source.logicalVector) database.run("COMMIT");
+        await Bun.write(destination, bytes);
+      } else {
+        const escapedDestination = destination.replaceAll("'", "''");
+        database.run(`VACUUM INTO '${escapedDestination}'`);
       }
-      const bytes = database.serialize();
-      if (source.logicalVector) database.run("COMMIT");
-      database.close(false);
-      await Bun.write(destination, bytes);
-    } else {
-      const escapedDestination = destination.replaceAll("'", "''");
-      database.run(`VACUUM INTO '${escapedDestination}'`);
+    } finally {
       database.close(false);
     }
 

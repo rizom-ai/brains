@@ -17,7 +17,9 @@ import type {
   QueryGroupingUsageRequest,
 } from "./entity-grouping";
 import type { EntityIdPath, EntityIdPathInput } from "./entity-id-path";
-import type { ActorRef } from "@brains/contracts";
+import type { ActorRef, EntitySharingTarget } from "@brains/contracts";
+import type { SharingRecord } from "./entity-sharing";
+import type { EmbeddingDocument } from "./embedding-types";
 import type { EnqueueJobRouting } from "@brains/job-queue";
 import type { BroadcastBus } from "@brains/messaging-service";
 import type { ProjectionStore } from "./projection-store";
@@ -193,6 +195,8 @@ export interface CreateEntityOptions extends EntityJobOptions {
 
 /** Options for updating an existing entity. */
 export interface UpdateEntityOptions extends EntityJobOptions {
+  /** An import replaced the record at this address, not an in-place edit. */
+  replaceInstance?: boolean;
   /** Cancel before the atomic write boundary, not after a mutation commits. */
   signal?: AbortSignal;
   /** Runtime-only guard over the final persisted fields, immediately before writing. */
@@ -1008,6 +1012,14 @@ export interface EntityTypeConfig {
    * or failed, is exempt. Absent, a record may float free.
    */
   requiresGroupingMembership?: boolean;
+  /**
+   * The one visibility every record of this type has, for a type whose
+   * readers are part of what it is: the brain's public identity is always
+   * public, the grouping definitions always shared. A create or update at
+   * any other is refused, and Studio offers no visibility choice for it.
+   * Absent, each record has its own.
+   */
+  fixedVisibility?: ContentVisibility;
   /** Publish semantics for status-bearing entity types. Statuses listed here
    *  represent publication commitment/execution states and require the
    *  `publish` entity action when entered or modified. */
@@ -1162,7 +1174,8 @@ export interface UpsertEntityRequest<T extends BaseEntity> {
   stagedAsset?: StagedAsset | undefined;
   /** Conditional upserts never fall through from a raced create to update. */
   options?:
-    | (EntityJobOptions & { conditionalWrite?: EntityWriteCondition })
+    | (EntityJobOptions &
+        Pick<UpdateEntityOptions, "conditionalWrite" | "replaceInstance">)
     | undefined;
 }
 
@@ -1632,6 +1645,19 @@ export interface IndexReadinessStatus extends EmbeddingIndexStats {
  * methods (like the schema-taking reads) down to one signature.
  */
 export interface EntityServiceClient extends ICoreEntityService {
+  /** Internal sharing bridge; ordinary entity reads never accept grants. */
+  sharingTarget(
+    record: SharingRecord,
+    prepare?: boolean,
+  ): Promise<EntitySharingTarget | null>;
+  readGrantedEntity(grant: EntitySharingTarget): Promise<BaseEntity | null>;
+  /** Compare just the supplied reader-visible projections, not the source index. */
+  textSimilarity(
+    query: string,
+    documents: readonly EmbeddingDocument[],
+    signal: AbortSignal,
+    authorizeBatch: () => Promise<boolean>,
+  ): Promise<number[] | undefined>;
   /** Durably stage bytes for one later create, update or upsert to publish. */
   stageAsset(
     source: AssetSource,

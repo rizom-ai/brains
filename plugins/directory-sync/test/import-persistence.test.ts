@@ -131,6 +131,7 @@ describe("persistImportEntity authority", () => {
       expect.objectContaining({
         options: {
           persistenceOrigin: "directory-sync",
+          replaceInstance: true,
           conditionalWrite: { expectedRevision: "observed-revision" },
           contentForm: "document",
         },
@@ -169,6 +170,10 @@ describe("persistImportEntity visibility", () => {
     const f = setup(makeExistingEntity());
     await f.importFile();
     expect(f.entity().visibility).toBe("restricted");
+    expect(f.upsert.mock.calls[0]?.[0].options).toMatchObject({
+      persistenceOrigin: "ordinary",
+      replaceInstance: true,
+    });
   });
   it("allows explicit visibility frontmatter to change existing visibility", async () => {
     const f = setup(makeExistingEntity());
@@ -442,6 +447,9 @@ describe("persistImportEntity with a retained visibility", () => {
     });
     await f.importFile(undefined, content);
     expect(origin(f)).toBe("ordinary");
+    expect(
+      f.upsert.mock.calls[0]?.[0].options?.replaceInstance,
+    ).toBeUndefined();
     expect(f.result.imported).toBe(1);
   });
 

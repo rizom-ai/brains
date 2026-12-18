@@ -51,6 +51,12 @@ import {
 } from "./chat-workspace";
 import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { jsonResponse } from "./editor-response";
+import {
+  manageRecordSharing,
+  sharedRecords,
+  sharedFile,
+} from "./record-sharing";
+import { searchSharedRecords } from "./shared-search";
 import { handleFormFile } from "./form-file";
 import { handleFormTrial } from "./form-trial";
 import {
@@ -104,6 +110,7 @@ import type {
   EditorRouteOptions,
 } from "./editor-contracts";
 import type { StudioContext } from "./studio-context";
+import { postDraftAudiences } from "./post-draft";
 
 export type {
   StudioRequestAccess,
@@ -409,6 +416,82 @@ export function createEditorRoutes(
           options.push?.(request, access.principal) ??
           jsonResponse({ available: false })
         );
+      },
+    },
+    {
+      path: apiPath("shared-records"),
+      method: "GET",
+      public: true,
+      handler: async (request): Promise<Response> => {
+        const access = await requireAccess(request);
+        if (access instanceof Response) return access;
+        const context = getContext();
+        return sharedRecords(
+          context,
+          request,
+          access,
+          Boolean(
+            options.sharedChat &&
+            access.permissionLevel !== "public" &&
+            resolveStudioChatApiPath(context),
+          ),
+        );
+      },
+    },
+    {
+      // Keep search terms out of URLs, access logs and browser history.
+      path: apiPath("shared-search"),
+      method: "POST",
+      public: true,
+      handler: async (request): Promise<Response> => {
+        const access = await requireAccess(request);
+        if (access instanceof Response) return access;
+        const denied = requireSameOriginJson(request);
+        if (denied) return denied;
+        return searchSharedRecords(
+          getContext(),
+          request,
+          access,
+          requireAccess,
+        );
+      },
+    },
+    {
+      path: apiPath("shared-chat"),
+      method: "POST",
+      public: true,
+      handler: async (request): Promise<Response> => {
+        const access = await requireTrustedAccess(request);
+        if (access instanceof Response) return access;
+        const denied = requireSameOriginJson(request);
+        if (denied) return denied;
+        const context = getContext();
+        if (!options.sharedChat || !resolveStudioChatApiPath(context))
+          return jsonResponse({ error: "Private chat is not configured" }, 404);
+        return options.sharedChat(request, access, requireTrustedAccess);
+      },
+    },
+    {
+      path: apiPath("shared-file"),
+      method: "GET",
+      public: true,
+      handler: async (request): Promise<Response> => {
+        const access = await requireAccess(request);
+        if (access instanceof Response) return access;
+        return sharedFile(getContext(), request, access);
+      },
+    },
+    {
+      path: apiPath("record-sharing"),
+      method: "POST",
+      public: true,
+      handler: async (request): Promise<Response> => {
+        const access = await requireAccess(request);
+        if (access instanceof Response) return access;
+        const denied =
+          requireAdminCapability(access) ?? requireSameOriginJson(request);
+        if (denied) return denied;
+        return manageRecordSharing(getContext(), request, access);
       },
     },
     {
@@ -853,6 +936,7 @@ export function createEditorRoutes(
           request,
           access,
           options.recordAuditEvent,
+          workspaceRegistry,
         );
       },
     },
@@ -1110,6 +1194,16 @@ async function handleListTypes(
       left.priority - right.priority || left.id.localeCompare(right.id),
   );
 
+  const post = types.find((type) => type.entityType === "post");
+  if (post) {
+    const audiences = postDraftAudiences(
+      context,
+      access,
+      post.capabilities,
+      workspaces,
+    );
+    if (audiences) post.noteDraftAudiences = audiences;
+  }
   const groupings = studioGroupDescriptors(
     getDefinitions?.().groupings ?? {},
     new Set(
@@ -1299,7 +1393,8 @@ async function handleGetSchema(
         });
   // A publishable type starts as a draft, and what it needs to publish waits
   // until then: the publishing plugin refuses to queue it while it is empty.
-  const publish = context.entityService.getEntityTypeConfig(entityType).publish;
+  const typeConfig = context.entityService.getEntityTypeConfig(entityType);
+  const publish = typeConfig.publish;
   const neededToPublish = new Set(publish?.requiredFields ?? []);
   const draftedFields = publish
     ? domainFields.map((field) =>
@@ -1327,13 +1422,12 @@ async function handleGetSchema(
       canWriteVisibility(access.permissionLevel, visibility),
     ),
   };
-  // Definitions have exactly one workable visibility: the editors they
-  // constrain must be able to read them. Offering a choice invites a list
-  // that silently refuses saves nobody can explain.
+  // A type with a fixed visibility has exactly one workable value. Offering
+  // a choice invites saves that are refused for a reason nobody can see.
   const fields =
-    entityType === GROUPING_DEFINITIONS_TYPE
-      ? draftedFields
-      : [...draftedFields, visibilityField];
+    typeConfig.fixedVisibility === undefined
+      ? [...draftedFields, visibilityField]
+      : draftedFields;
 
   const contributorTypes: Array<{ entityType: string; label: string }> = [];
   // Preserve authored exclusions, but never render registered system types as

@@ -180,6 +180,11 @@ describe("the agents capability's registered surface", () => {
       projectionSource: false,
       projectionSourceRole: "excluded",
     });
+    // A skill takes the visibility of what it was built from: one built from
+    // shared content is shared, so skills have no pinned visibility.
+    expect(registry.getEntityTypeConfig("skill").fixedVisibility).toBe(
+      undefined,
+    );
     // Neither type adds a rule to the brain's action policy.
     expect(
       plugins.flatMap((plugin) =>
@@ -217,7 +222,7 @@ describe("the agents capability's registered surface", () => {
       (await installed()).capabilities.flatMap(({ projectionRules }) =>
         (projectionRules ?? []).map(({ id }) => id),
       ),
-    ).toEqual(["skill-derivation"]);
+    ).toEqual(["skill-derivation", "skill-derivation-shared"]);
     expect(
       (await installed({ enableSkillDerivation: false })).capabilities.flatMap(
         ({ projectionRules }) => (projectionRules ?? []).map(({ id }) => id),

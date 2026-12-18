@@ -2,6 +2,8 @@ import * as stylex from "@stylexjs/stylex";
 
 type EditorStyle =
   | "status"
+  | "draftControl"
+  | "audienceHint"
   | "listingRow"
   | "publication"
   | "propertiesHead"
@@ -18,6 +20,8 @@ export const editorStyles: Record<EditorStyle, stylex.StyleXStyles> =
       fontSize: "12px",
       color: "var(--console-text-muted)",
     },
+    draftControl: { minHeight: 44 },
+    audienceHint: { marginTop: 8, color: "var(--console-text-dim)" },
     listingRow: {
       gridTemplateColumns: "36px minmax(0, 1fr) auto",
       // A phone gives the title the width; the date goes under it.

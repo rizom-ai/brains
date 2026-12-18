@@ -166,6 +166,25 @@ brain secrets:push --push-to bitwarden
 
 Generated deploy workflows resolve `.env.schema` with Varlock, retry compact resolution, mask resolved non-bootstrap values before exporting them to `$GITHUB_ENV`, and use multiline-safe `$GITHUB_ENV` entries. In Bitwarden mode, GitHub Actions should keep only the `BWS_ACCESS_TOKEN` bootstrap secret.
 
+### <a name="brain-backup"></a>`brain backup` and `brain restore`
+
+Local operator commands for a [stopped-instance recovery drill](/guides/self-hosting#rehearse-an-encrypted-local-restore). Not available over `--remote`. Set the original `BRAIN_ENCRYPTION_KEY` and a separate `BRAIN_BACKUP_KEY` (32 random bytes, unpadded base64url) for these commands only.
+
+```bash
+# From the stopped instance; /private/points must already exist outside it.
+brain backup --stopped --domain example.org --store /private/points
+# From a clean directory with the same CLI release and both keys.
+brain restore <snapshot-id> --domain example.org --store /private/points --to /private/rehearsal
+```
+
+`--stopped` confirms you stopped every writer and disabled restarts. The command checks open databases and takes a maintenance lease; it cannot stop external file writers for you. Allow disk space for a private plaintext staging copy and a separate encrypted point. If the process is killed, protect and remove abandoned `.brain-stage-*` directories after checking that no capture or restore is running.
+
+The supported inventory is `brain.yaml`, `package.json` with a matching exact `@rizom/brain` pin, `bun.lock`, `brain-data/` (including a self-contained `.git/` if present), optional `src/`, `seed-content/`, `tsconfig.json` and `.env.schema`, plus `data/{brain,brain-jobs,conversations,runtime-state}.db` and `data/auth/auth.db`. The administrator must confirm there is no other durable state. This does not cover custom storage, remote primaries, replicas, linked Git worktrees, symlinks, Matrix, deployment secrets, software artifacts or additional services. `embeddings.db` is rebuilt rather than copied.
+
+The printed ID names one encrypted directory. Keep the whole directory together. Restoration requires the original keys, expected domain, exact version and an unused destination outside the store. No service, job, Git transfer or automatic cutover is started.
+
+Before the new directory becomes visible, `restore` invalidates browser sessions, notification bindings, pending WebAuthn challenges, setup links, Drive app passwords, authorization codes and refresh tokens in the verified copy. It replaces the active OAuth signing key so the restored brain rejects old access tokens. External verifiers may still cache the original public key. The source, encrypted point, users, passkeys, OAuth client registrations and A2A peer key are unchanged. If any step fails, no destination is published. Review account suspensions, passkeys, grants and integrations against current records before enabling access.
+
 ### <a name="brain-auth-reset-passkeys"></a>`brain auth reset-passkeys`
 
 **Last resort, not a single-user reset.** Try [account recovery](/docs/access) first. Stop the instance and back up its full state before using one of the alternatives below.

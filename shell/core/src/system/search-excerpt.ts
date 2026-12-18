@@ -64,23 +64,29 @@ const STOP_WORDS = new Set([
   "your",
 ]);
 
-/** The words that carry a text: lowercase, three letters or more, singular. */
+const WORD = /[\p{L}\p{N}]+/gu;
+
+/** Use the same terms for ranking a section and locating the match inside it. */
+function term(token: string): string | undefined {
+  const word = token.toLowerCase();
+  if (word.length < 3 || STOP_WORDS.has(word)) return undefined;
+  return word.length > 3 && word.endsWith("s") ? word.slice(0, -1) : word;
+}
+
 function words(text: string): Set<string> {
-  return new Set(
-    text
-      .toLowerCase()
-      .split(/[^\p{L}\p{N}]+/u)
-      .filter((word) => word.length >= 3 && !STOP_WORDS.has(word))
-      .map((word) =>
-        word.length > 3 && word.endsWith("s") ? word.slice(0, -1) : word,
-      ),
-  );
+  const result = new Set<string>();
+  for (const [token] of text.matchAll(WORD)) {
+    const word = term(token);
+    if (word) result.add(word);
+  }
+  return result;
 }
 
 interface Section {
   index: number;
   heading: string;
   text: string;
+  paragraph?: string;
 }
 
 const HEADING = /^#{1,6}\s/;
@@ -117,23 +123,36 @@ function sections(body: string): Section[] {
     }));
 }
 
-/** How much of the query a section answers; its heading counts twice. */
-function relevance(query: Set<string>, section: Section): number {
+/** A heading counts twice. Break ties by distinct terms: a title with
+ * one matching word shouldn't hide a passage containing both. */
+function relevance(
+  query: Set<string>,
+  section: Section,
+): { score: number; coverage: number } {
   const heading = words(section.heading);
   const text = words(section.text);
-  return Array.from(query).reduce(
-    (score, word) =>
-      score + (text.has(word) ? 1 : 0) + (heading.has(word) ? 1 : 0),
-    0,
-  );
+  let coverage = 0;
+  let bonus = 0;
+  for (const word of query) {
+    if (text.has(word)) coverage++;
+    if (heading.has(word)) bonus++;
+  }
+  return { score: coverage + bonus, coverage };
 }
 
 /** The start of a text within `maxChars`, cut at a word and marked. */
 function cut(text: string, maxChars: number): string {
   if (text.length <= maxChars) return text;
+  if (maxChars <= 0) return "";
   const head = text.slice(0, maxChars - 1);
-  const atWord = head.slice(0, Math.max(head.lastIndexOf(" "), 1)).trimEnd();
-  return `${atWord}…`;
+  // Lists and transcripts need not have spaces. Don't lose the entire
+  // passage to a long final token, or split a surrogate pair at the cut.
+  const boundary = Math.max(head.lastIndexOf(" "), head.lastIndexOf("\n"));
+  const end = boundary >= head.length * 0.75 ? boundary : head.length;
+  return `${head
+    .slice(0, end)
+    .replace(/[\uD800-\uDBFF]$/u, "")
+    .trimEnd()}…`;
 }
 
 /**
@@ -157,19 +176,26 @@ const PASSAGE_CHARS = 600;
  * as a PDF page read as one line, at sentence ends near the passage length.
  */
 function passages(text: string): Section[] {
-  return text
-    .split(/\n\s*\n/)
-    .map((paragraph) => paragraph.trim())
-    .filter((paragraph) => paragraph.length > 0)
-    .flatMap((paragraph) =>
-      paragraph.split(/(?<=[.!?])\s+/).reduce<string[]>((pieces, sentence) => {
-        const last = pieces[pieces.length - 1];
-        return last !== undefined && last.length < PASSAGE_CHARS
-          ? [...pieces.slice(0, -1), `${last} ${sentence}`]
-          : [...pieces, sentence];
-      }, []),
-    )
-    .map((passage, index) => ({ index, heading: "", text: passage }));
+  const parts: Section[] = [];
+  for (const chunk of text.split(/\n\s*\n/)) {
+    const paragraph = chunk.trim();
+    if (!paragraph) continue;
+    let passage = "";
+    for (const sentence of paragraph.split(/(?<=[.!?])\s+/)) {
+      if (passage.length >= PASSAGE_CHARS) {
+        parts.push({
+          index: parts.length,
+          heading: "",
+          text: passage,
+          paragraph,
+        });
+        passage = "";
+      }
+      passage = passage ? `${passage} ${sentence}` : sentence;
+    }
+    parts.push({ index: parts.length, heading: "", text: passage, paragraph });
+  }
+  return parts;
 }
 
 /**
@@ -185,6 +211,58 @@ export function matchingPassages(
   return bestOf(text, passages(text), query, maxChars);
 }
 
+/** A single section can be an entire note. Find the cluster with the most
+ * distinct query terms, reserving half the window for surrounding context.
+ * The heading identifies the section, not the location of the answer. */
+function matchingWindow(
+  section: Section,
+  asked: Set<string>,
+  maxChars: number,
+): string {
+  const { heading } = section;
+  // A synthetic passage break can separate a question from its answer.
+  // Use the original paragraph for context when only one passage fits.
+  const text = section.paragraph ?? section.text;
+  if (text.length <= maxChars) return text;
+  const label = heading.length + GAP.length < maxChars / 4 ? heading : "";
+  const prefix = label ? label + GAP : "… ";
+  const room = maxChars - prefix.length;
+  const body = text.slice(label.length);
+  const recent = new Map<string, number>();
+  let count = 0;
+  let center = 0;
+  for (const match of body.matchAll(WORD)) {
+    const word = term(match[0]);
+    if (!word || !asked.has(word)) continue;
+    const end = match.index + match[0].length;
+    // Keep only the last occurrence per word, ordered by position.
+    recent.delete(word);
+    recent.set(word, match.index);
+    for (const [key, start] of recent) {
+      if (end - start <= room / 2) break;
+      recent.delete(key);
+    }
+    if (recent.size > count) {
+      count = recent.size;
+      center = Math.floor(
+        ((recent.values().next().value ?? match.index) + end) / 2,
+      );
+    }
+  }
+  const from = center - Math.floor(room / 2);
+  if (from <= 0 || !count) return cut(text, maxChars);
+  // Prefer a complete sentence or line, without skipping the match itself.
+  const margin = body.slice(from, from + Math.floor(room / 4));
+  const boundary = margin.search(/\n|(?<=[.!?])\s/u);
+  const space = boundary >= 0 ? boundary : margin.search(/\s/u);
+  const start = from + Math.max(0, space);
+  const rest = body
+    .slice(start)
+    .replace(/^[\uDC00-\uDFFF]/u, "")
+    .trimStart();
+  return prefix + cut(rest, room);
+}
+
 /** The parts of a text that best match a query, within `maxChars`. */
 function bestOf(
   body: string,
@@ -195,13 +273,18 @@ function bestOf(
   if (body.length <= maxChars) return body;
   const asked = words(query);
   const ranked = parts
-    .map((section) => ({ section, score: relevance(asked, section) }))
+    .map((section) => ({ section, ...relevance(asked, section) }))
     .filter(({ score }) => score > 0)
-    .sort((a, b) => b.score - a.score || a.section.index - b.section.index)
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        b.coverage - a.coverage ||
+        a.section.index - b.section.index,
+    )
     .map(({ section }) => section);
   const [best] = ranked;
   if (!best) return cut(body.trim(), maxChars);
-  if (best.text.length > maxChars) return cut(best.text, maxChars);
+  if (best.text.length > maxChars) return matchingWindow(best, asked, maxChars);
 
   // Each kept section costs its text and, at most, the gap before it.
   const { kept } = ranked.reduce<{ used: number; kept: Section[] }>(
@@ -214,6 +297,9 @@ function bestOf(
     },
     { used: 0, kept: [] },
   );
+  if (kept.length === 1 && best.paragraph) {
+    return matchingWindow(best, asked, maxChars);
+  }
   return kept
     .sort((a, b) => a.index - b.index)
     .map((section, position, ordered) => {

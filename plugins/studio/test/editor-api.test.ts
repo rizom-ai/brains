@@ -334,10 +334,11 @@ function apiRequest(
 }
 
 function uploadRequest(
-  options: { cookie?: string; file?: File } = {},
+  options: { cookie?: string; file?: File; visibility?: string } = {},
 ): Request {
   const form = new FormData();
   if (options.file) form.set("file", options.file);
+  if (options.visibility) form.set("visibility", options.visibility);
   return new Request("https://yeehaa.io/studio/api/upload", {
     method: "POST",
     headers: options.cookie
@@ -396,6 +397,45 @@ describe("studio editor uploads", () => {
     expect(seen).toHaveLength(1);
     expect(seen[0]?.kind).toBe("upload");
     expect(seen[0]?.id.length).toBeGreaterThan(0);
+  });
+
+  it("checks the document audience before promotion and sets it on the initial write", async () => {
+    const shell = createEditorTestShell();
+    const admin = await createSessionCookie(shell);
+    const auth = authServiceOf(shell.getAuthRegistry());
+    const member = await auth.createUser({
+      displayName: "Alice",
+      role: "trusted",
+      status: "active",
+    });
+    const trusted = (await auth.createAuthSession(member.userId)).cookie;
+    const seen: (string | undefined)[] = [];
+    shell.getEntityRegistry().registerUploadSaveHandler({
+      entityType: "document",
+      mediaTypes: ["application/pdf"],
+      handler: async (input) => {
+        seen.push(input.visibility);
+        return {
+          success: true,
+          data: { entityId: "report", status: "created" },
+        };
+      },
+    });
+    const plugin = await registerPlugin(shell);
+    const route = findRoute(plugin, "/studio/api/upload", "POST");
+    const file = new File(["%PDF-1.4"], "report.pdf", {
+      type: "application/pdf",
+    });
+    const upload = async (
+      cookie: string,
+      visibility: string,
+    ): Promise<Response> =>
+      route.handler(uploadRequest({ cookie, file, visibility }));
+    expect((await upload(admin, "unknown")).status).toBe(400);
+    expect((await upload(trusted, "restricted")).status).toBe(403);
+    expect((await upload(admin, "restricted")).status).toBe(201);
+    expect((await upload(trusted, "shared")).status).toBe(201);
+    expect(seen).toEqual(["restricted", "shared"]);
   });
 
   it("answers a file its type refuses with 422 and the reason, keeping nothing", async () => {
@@ -797,6 +837,67 @@ describe("studio editor shell", () => {
 });
 
 describe("studio editor api", () => {
+  it("checks member assignments submitted directly on create and update against the picker roster", async () => {
+    const shell = createEditorTestShell();
+    const cookie = await createSessionCookie(shell);
+    const auth = authServiceOf(shell.getAuthRegistry());
+    const reader = await auth.createUser({
+      displayName: "Reader",
+      role: "public",
+    });
+    const invited = await auth.createUser({
+      displayName: "Member",
+      role: "trusted",
+      status: "invited",
+    });
+    const plugin = await registerPlugin(shell);
+    const people = await findRoute(plugin, "/studio/api/members").handler(
+      apiRequest("/studio/api/members", { cookie }),
+    );
+    const roster = await people.text();
+    expect(roster).toContain(invited.userId);
+    expect(roster).not.toContain(reader.userId);
+    const id = await seedPost(shell);
+    const schema = postFrontmatterSchema.extend({
+      owners: z
+        .array(z.union([z.string(), z.object({ id: z.string() })]))
+        .optional()
+        .meta({ studioWidget: "members" }),
+    });
+    shell.getEntityRegistry().getEffectiveFrontmatterSchema =
+      (): typeof schema => schema;
+    const path = "/studio/api/entities";
+    const save = async (
+      method: "POST" | "PUT",
+      owner: unknown,
+    ): Promise<Response> =>
+      findRoute(plugin, path, method).handler(
+        apiRequest(path, {
+          cookie,
+          method,
+          body: {
+            entityType: "post",
+            id,
+            baseContentHash: await versionOf(shell, "post", id),
+            frontmatter: { title: "Post", owners: [owner] },
+          },
+        }),
+      );
+    const ref = `user:${reader.userId}`;
+    for (const response of [
+      await save("POST", ref),
+      await save("PUT", { id: ref }),
+    ]) {
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: "Choose an assignable member.",
+      });
+    }
+    expect((await save("PUT", { id: `user:${invited.userId}` })).status).toBe(
+      200,
+    );
+  });
+
   it("rejects every api route without an auth session", async () => {
     const shell = createEditorTestShell();
     await seedPost(shell);
@@ -2427,6 +2528,80 @@ describe("studio editor api", () => {
     });
     expect(stored?.content).toContain("title: Fresh Post");
     expect(stored?.content).toContain("First draft.");
+  });
+
+  describe("a type with a fixed visibility", () => {
+    function withFixedType(
+      visibility: "public" | "shared",
+    ): ReturnType<typeof createEditorTestShell> {
+      const shell = createEditorTestShell();
+      const registry = shell.getEntityRegistry();
+      const skillSchema = z.object({ name: z.string() });
+      const schemaOf = registry.getEffectiveFrontmatterSchema;
+      registry.getEffectiveFrontmatterSchema = (
+        type: string,
+      ): z.ZodObject<z.ZodRawShape> | undefined =>
+        type === "skill" ? skillSchema : schemaOf(type);
+      registry.registerEntityType(
+        "skill",
+        baseEntitySchema,
+        new TestAdapter({
+          entityType: "skill",
+          frontmatterSchema: skillSchema,
+          isSingleton: false,
+          hasBody: true,
+        }),
+        { fixedVisibility: visibility },
+      );
+      return shell;
+    }
+
+    it("offers no visibility choice", async () => {
+      const shell = withFixedType("public");
+      const cookie = await createSessionCookie(shell);
+      const plugin = await registerPlugin(shell);
+
+      const response = await findRoute(plugin, "/studio/api/schema").handler(
+        apiRequest("/studio/api/schema?type=skill", { cookie }),
+      );
+      const payload = z
+        .object({ fields: z.array(z.object({ name: z.string() })) })
+        .parse(await response.json());
+
+      expect(response.status).toBe(200);
+      expect(payload.fields.map((field) => field.name)).toEqual(["name"]);
+    });
+
+    it("creates a record at its visibility when the form states none", async () => {
+      const shell = withFixedType("shared");
+      const cookie = await createSessionCookie(shell);
+      const plugin = await registerPlugin(shell);
+
+      const response = await findRoute(
+        plugin,
+        "/studio/api/entities",
+        "POST",
+      ).handler(
+        apiRequest("/studio/api/entities", {
+          cookie,
+          method: "POST",
+          body: {
+            entityType: "skill",
+            frontmatter: { name: "Plan a workshop" },
+            body: "Design and run a workshop.",
+          },
+        }),
+      );
+      const payload = entityIdPayloadSchema.parse(await response.json());
+
+      expect(response.status).toBe(201);
+      const stored = await shell.getEntityService().getEntity({
+        entityType: "skill",
+        id: payload.entityId,
+        visibilityScope: "shared",
+      });
+      expect(stored?.visibility).toBe("shared");
+    });
   });
 
   it("rejects creates that fail schema validation before writing", async () => {

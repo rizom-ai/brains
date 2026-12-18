@@ -115,6 +115,32 @@ accepts the card only when its endpoint is HTTPS on the same host, so neither a
 call nor a saved contact can be redirected elsewhere. An optional anchor-profile extension
 (`https://rizom.ai/ext/anchor-profile/v1`) carries operator identity.
 
+### Skills at each visibility
+
+A brain derives its skills twice: from public topics for everyone, and from
+shared topics for the brains it trusts. The shared run
+(`skill-derivation-shared`, `entities/agent-discovery/src/lib/skill-projection.ts`)
+is told which public skills exist, adds only what they do not cover, and makes
+no model call while no topic is shared. Its skills are `shared`, so the public
+card, the public dashboard and the ATProto card never list them.
+
+The public card sets `supportsAuthenticatedExtendedCard`, whether or not the
+brain has shared skills. A peer asks for the fuller card with a signed
+`agent/getAuthenticatedExtendedCard` request to `/a2a`. A peer this brain
+trusts gets the shared skills beside the public ones. Every other caller, and
+a trusted one when the shared skills cannot be read, gets exactly the public
+card.
+
+The other way round, `agent_connect` and the daily `agent-card-refresh` check
+ask each approved peer for its fuller card over `a2a:trusted-skills:get`. The
+skills it lists beyond its public card are kept in the
+`agent-discovery.trusted-skills` runtime state, never in the agent's file: the
+peer showed them to this brain, not to the readers of its content repo.
+`network_ask` uses them to pick peers only for a trusted or admin asker, and
+the agent network widget lists them only for the same people. A peer that
+stops trusting this brain, or that this brain stops approving, loses them at
+the next refresh. A peer that cannot be reached keeps them.
+
 ### <a name="the-discovered--approved--callable-lifecycle"></a>The discovered → approved → callable lifecycle
 
 This is the heart of cross-brain discovery: **discovery never implies access.**

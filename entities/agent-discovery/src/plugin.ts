@@ -1,3 +1,4 @@
+import { refreshAllTrustedSkills } from "./lib/trusted-skills";
 import {
   atprotoBrainCardConflictChannel,
   atprotoBrainDiscoveredChannel,
@@ -156,6 +157,9 @@ export function createAgentDiscoveryPackages(
               new Date().toISOString(),
               network.resolveHostname,
             );
+            // What each peer shows only this brain, asked again daily: a
+            // peer that came to trust it is heard within a day.
+            await refreshAllTrustedSkills(context);
             return {};
           },
         });

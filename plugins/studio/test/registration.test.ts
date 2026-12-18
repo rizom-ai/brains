@@ -102,6 +102,11 @@ describe("the Studio package's registered surface", () => {
       "GET /studio/icons/icon-512.png exact",
       "GET /studio/sw.js exact",
       "POST /studio/api/push exact",
+      "GET /studio/api/shared-records exact",
+      "POST /studio/api/shared-search exact",
+      "POST /studio/api/shared-chat exact",
+      "GET /studio/api/shared-file exact",
+      "POST /studio/api/record-sharing exact",
       "GET /studio/api/types exact",
       "GET /studio/api/palette exact",
       "POST /studio/api/related-entries exact",
@@ -225,6 +230,8 @@ describe("the Studio package's registered surface", () => {
       classification: "system",
       embeddable: false,
       projectionSource: false,
+      // The editors the definitions constrain must be able to read them.
+      fixedVisibility: "shared",
       actionPolicy: {
         create: "admin",
         update: "admin",

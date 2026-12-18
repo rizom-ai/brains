@@ -1,5 +1,112 @@
 # @brains/studio
 
+## 0.2.0-alpha.1083
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1083
+  - @brains/app-ui-react@0.2.0-alpha.1083
+  - @brains/brand-rizom@0.2.0-alpha.1083
+  - @brains/console-theme@0.2.0-alpha.1083
+  - @brains/contracts@0.2.0-alpha.1083
+  - @brains/document@0.2.0-alpha.1083
+  - @brains/installable@0.2.0-alpha.1083
+  - @brains/operator-view-react@0.2.0-alpha.1083
+  - @brains/utils@0.2.0-alpha.1083
+
+## 0.2.0-alpha.1082
+
+### Patch Changes
+
+- [#1605](https://github.com/rizom-ai/brains/pull/1605) [`1f17b89`](https://github.com/rizom-ai/brains/commit/1f17b8915c79a253386e1b5e748605dcf6c07117) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Admins can share a note, reference page, PDF or EPUB with an individual reader without changing the reader’s role or the item’s visibility. Readers can open and search those items in **Account → Shared with me**. Readers who already have Chat access can ask about selected items in a separate private conversation when encryption is configured. Revoking access also hides replies and summaries that depended on it.
+- Updated dependencies [[`1f17b89`](https://github.com/rizom-ai/brains/commit/1f17b8915c79a253386e1b5e748605dcf6c07117)]:
+  - @brains/contracts@0.2.0-alpha.1082
+  - @brains/document@0.2.0-alpha.1082
+  - @brains/sdk@0.2.0-alpha.1082
+  - @brains/operator-view-react@0.2.0-alpha.1082
+  - @brains/app-ui-react@0.2.0-alpha.1082
+  - @brains/brand-rizom@0.2.0-alpha.1082
+  - @brains/console-theme@0.2.0-alpha.1082
+  - @brains/installable@0.2.0-alpha.1082
+  - @brains/utils@0.2.0-alpha.1082
+
+## 0.2.0-alpha.1081
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1081
+  - @brains/operator-view-react@0.2.0-alpha.1081
+  - @brains/app-ui-react@0.2.0-alpha.1081
+  - @brains/brand-rizom@0.2.0-alpha.1081
+  - @brains/console-theme@0.2.0-alpha.1081
+  - @brains/contracts@0.2.0-alpha.1081
+  - @brains/document@0.2.0-alpha.1081
+  - @brains/installable@0.2.0-alpha.1081
+  - @brains/utils@0.2.0-alpha.1081
+
+## 0.2.0-alpha.1080
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1080
+  - @brains/app-ui-react@0.2.0-alpha.1080
+  - @brains/brand-rizom@0.2.0-alpha.1080
+  - @brains/console-theme@0.2.0-alpha.1080
+  - @brains/contracts@0.2.0-alpha.1080
+  - @brains/document@0.2.0-alpha.1080
+  - @brains/installable@0.2.0-alpha.1080
+  - @brains/operator-view-react@0.2.0-alpha.1080
+  - @brains/utils@0.2.0-alpha.1080
+
+## 0.2.0-alpha.1079
+
+### Patch Changes
+
+- [#1598](https://github.com/rizom-ai/brains/pull/1598) [`5a625dc`](https://github.com/rizom-ai/brains/commit/5a625dcce7fe6b486ce3ccba3c3b43bd1be859eb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep New card beside the assignment filter on wider Studio Boards instead of wrapping the button onto a second line.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1079
+  - @brains/app-ui-react@0.2.0-alpha.1079
+  - @brains/brand-rizom@0.2.0-alpha.1079
+  - @brains/console-theme@0.2.0-alpha.1079
+  - @brains/contracts@0.2.0-alpha.1079
+  - @brains/document@0.2.0-alpha.1079
+  - @brains/installable@0.2.0-alpha.1079
+  - @brains/operator-view-react@0.2.0-alpha.1079
+  - @brains/utils@0.2.0-alpha.1079
+
+## 0.2.0-alpha.1078
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1078
+  - @brains/app-ui-react@0.2.0-alpha.1078
+  - @brains/brand-rizom@0.2.0-alpha.1078
+  - @brains/console-theme@0.2.0-alpha.1078
+  - @brains/contracts@0.2.0-alpha.1078
+  - @brains/document@0.2.0-alpha.1078
+  - @brains/installable@0.2.0-alpha.1078
+  - @brains/operator-view-react@0.2.0-alpha.1078
+  - @brains/utils@0.2.0-alpha.1078
+
+## 0.2.0-alpha.1077
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1077
+  - @brains/app-ui-react@0.2.0-alpha.1077
+  - @brains/brand-rizom@0.2.0-alpha.1077
+  - @brains/console-theme@0.2.0-alpha.1077
+  - @brains/contracts@0.2.0-alpha.1077
+  - @brains/document@0.2.0-alpha.1077
+  - @brains/installable@0.2.0-alpha.1077
+  - @brains/operator-view-react@0.2.0-alpha.1077
+  - @brains/utils@0.2.0-alpha.1077
+
 ## 0.2.0-alpha.1076
 
 ### Patch Changes
