@@ -144,6 +144,7 @@ export {
   isLoopbackIssuer,
   issuerFromRequest,
   jsonResponse,
+  listSharedCardSkills,
   requireSameOriginJson,
   requireSameOriginRequest,
   type PublicSkill,
