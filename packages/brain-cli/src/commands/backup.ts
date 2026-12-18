@@ -26,6 +26,7 @@ import {
   type RecoveryKeys,
 } from "../lib/backup-archive";
 import {
+  holdPublicationQueue,
   stageOfflineBrain,
   verifyConfig,
   verifyInventory,
@@ -147,6 +148,7 @@ async function restore(
     // Only the verified private copy may be changed. Never expose a directory
     // in which sessions from the snapshot can still authenticate.
     await invalidateRestoredAccess(join(stage, "data/auth"));
+    await holdPublicationQueue(stage);
     const hold = recoveryHold.parse({
       snapshotId: id,
       domain,
