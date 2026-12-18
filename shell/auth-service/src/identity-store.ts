@@ -30,6 +30,8 @@ export const AUTH_RESERVED_IDENTITY_TYPES = [
 
 export interface AuthIdentityStoreOptions {
   isChannelTypeRegistered?: (type: string) => boolean;
+  /** Embedded invitation senders can register a provider without a descriptor. */
+  hasDeliveryProvider?: (type: string) => boolean;
 }
 
 export interface AuthIdentityRecord extends AuthIdentity {
@@ -47,9 +49,32 @@ export class AuthIdentityStore {
   private readonly isChannelTypeRegistered:
     ((type: string) => boolean) | undefined;
 
+  private readonly isDeliveryChannel: ((type: string) => boolean) | undefined;
+
   constructor(db: AuthRuntimeDB, options: AuthIdentityStoreOptions = {}) {
     this.db = db;
     this.isChannelTypeRegistered = options.isChannelTypeRegistered;
+    // A provider alone is evidence for delivery, never general identity writes.
+    this.isDeliveryChannel =
+      options.isChannelTypeRegistered ?? options.hasDeliveryProvider;
+  }
+
+  /** Only an installed channel can prove its own delivery address. */
+  isDeliveryClaim(
+    claim: AuthIdentity,
+  ): claim is AuthIdentity & { deliverySubject: string } {
+    const { type, deliverySubject } = claim;
+    if (
+      !deliverySubject?.trim() ||
+      AUTH_RESERVED_IDENTITY_TYPES.some((reserved) => reserved === type) ||
+      !this.isDeliveryChannel?.(type)
+    ) {
+      return false;
+    }
+    return (
+      claim.identityKeyHash ===
+      hashIdentityKey(normalizeIdentityKey({ type, subject: deliverySubject }))
+    );
   }
 
   async ensureIdentity(
