@@ -74,12 +74,19 @@ export interface StudioMediaCounts {
   images?: number;
 }
 
+export type SharedChatHandler = (
+  request: Request,
+  access: StudioRequestAccess,
+  requireAccess: (request: Request) => Promise<StudioRequestAccess | Response>,
+) => Promise<Response>;
+
 export interface EditorRouteOptions {
   defaultNoteVisibility?: "public" | "shared" | undefined;
   /** Base route the editor is served from, e.g. "/studio". */
   routePath: string;
   getContext: () => StudioContext;
   push?: (request: Request, principal: AuthPrincipal) => Promise<Response>;
+  sharedChat?: SharedChatHandler | undefined;
   resolveAuthPrincipal: (
     request: Request,
   ) => Promise<AuthPrincipal | undefined>;

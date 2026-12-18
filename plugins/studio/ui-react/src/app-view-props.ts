@@ -112,7 +112,7 @@ export interface StudioAppViewProps {
   openEntity: (entityId: string, entityType: string) => void;
   runFieldAssist: (variant: FieldAssistVariant, field: string) => void;
   applyFieldAssist: (field: string, suggestion: string | string[]) => void;
-  save: () => void;
+  save: (acknowledgement?: string) => void;
   remove: () => void;
   onNavigationReset: () => void;
   onNavigationProceed: () => void;

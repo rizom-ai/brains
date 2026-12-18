@@ -86,13 +86,25 @@ import type { ProjectionChangedTarget } from "./schema/projection-state";
 import { sql } from "drizzle-orm";
 import { ConsoleLogger, type Logger } from "@brains/utils/logger";
 import { RetryScope } from "@brains/utils/retry-backoff";
-import type { EmbeddingIdentity, IEmbeddingService } from "./embedding-types";
+import type {
+  EmbeddingDocument,
+  EmbeddingIdentity,
+  IEmbeddingService,
+} from "./embedding-types";
 import type { IJobQueueService } from "@brains/job-queue";
 import { EmbeddingJobHandler } from "./handlers/embeddingJobHandler";
 import { ReadTextJobHandler } from "./handlers/readTextJobHandler";
 import { readTextsOf } from "./entity-read-text";
 import { EntitySearch } from "./entity-search";
+import { TextSimilarity } from "./text-similarity";
 import { EntitySerializer, framedDocument } from "./entity-serializer";
+import {
+  currentSharingTarget,
+  prepareSharingTarget,
+  readGrantedEntityData,
+  type SharingRecord,
+  type SharingTarget,
+} from "./entity-sharing";
 import { unwrittenFields } from "./frontmatter-extensions";
 import { EntityQueries } from "./entity-queries";
 import { EntityMutations, validatePersist } from "./entity-mutations";
@@ -165,6 +177,7 @@ export class EntityService implements IEntityService {
   private jobQueueService: IJobQueueService;
 
   private entitySearch: EntitySearch;
+  private readonly similarity?: TextSimilarity;
   private entitySerializer: EntitySerializer;
   private entityQueries: EntityQueries;
   private entityMutations: EntityMutations;
@@ -356,6 +369,8 @@ export class EntityService implements IEntityService {
         embeddingDb: this.embeddingDb,
       });
       const embeddingsEnabled = options.embeddingsEnabled ?? true;
+      if (embeddingsEnabled)
+        this.similarity = new TextSimilarity(options.embeddingService);
       this.entitySearch = new EntitySearch(
         search.db,
         options.embeddingService,
@@ -1142,6 +1157,40 @@ export class EntityService implements IEntityService {
       }
     }
     return entity;
+  }
+
+  public async sharingTarget(
+    record: SharingRecord,
+    prepare = false,
+  ): Promise<SharingTarget | null> {
+    await this.initialize();
+    return prepare && record.visibility !== "public"
+      ? prepareSharingTarget(
+          this.db,
+          { entityType: record.entityType, entityId: record.id },
+          record,
+        )
+      : currentSharingTarget(this.db, record);
+  }
+
+  public async textSimilarity(
+    query: string,
+    documents: readonly EmbeddingDocument[],
+    signal: AbortSignal,
+    authorizeBatch: () => Promise<boolean>,
+  ): Promise<number[] | undefined> {
+    await this.initialize();
+    return this.similarity?.scores(query, documents, signal, authorizeBatch);
+  }
+
+  /** Return source only. Never follow references using the recipient's grant. */
+  public async readGrantedEntity(
+    grant: SharingTarget,
+  ): Promise<BaseEntity | null> {
+    await this.initialize();
+    await this.entityRegistry.ensureGroupingsCurrent(grant.entityType);
+    const data = await readGrantedEntityData(this.db, grant);
+    return data ? this.entitySerializer.convertToEntity(data, true) : null;
   }
 
   public async getEntityRaw(
