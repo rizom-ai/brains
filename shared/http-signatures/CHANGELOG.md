@@ -1,5 +1,12 @@
 # @brains/http-signatures
 
+## 0.2.0-alpha.1086
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1086
+
 ## 0.2.0-alpha.1085
 
 ### Patch Changes

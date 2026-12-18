@@ -1,5 +1,11 @@
 # @brains/ops
 
+## 0.2.0-alpha.1086
+
+### Patch Changes
+
+- [#1609](https://github.com/rizom-ai/brains/pull/1609) [`dbc5892`](https://github.com/rizom-ai/brains/commit/dbc589220047208d3b11af8ae8dcc27d68177d2f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Refuse in-place `init` and `upgrade` when the pilot Deploy workflow references `snapshot_id`. Compare a separate starter instead of replacing operator-owned backup gates and companion scripts.
+
 ## 0.2.0-alpha.1085
 
 ### Patch Changes
