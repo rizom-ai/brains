@@ -220,16 +220,21 @@ function Partners({
 
 const contactSchema = z.object({
   headline: z.string(),
+  body: z.array(z.string()).default([]),
   doors: z.array(doorSchema).min(1),
 });
 
 function Contact({
   headline,
+  body,
   doors,
 }: z.infer<typeof contactSchema>): JSX.Element {
   return (
     <section id="contact" className="chapter" data-title="Talk to us">
       <h2>{emphasize(headline)}</h2>
+      {body.map((paragraph) => (
+        <p key={paragraph}>{paragraph}</p>
+      ))}
       <Doors doors={doors} />
     </section>
   );

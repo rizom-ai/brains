@@ -34,6 +34,7 @@ type AppAIConfigSchema = z.ZodObject<{
   model: z.ZodOptional<z.ZodString>;
   embeddingModel: z.ZodOptional<z.ZodString>;
   modelRuntimeUrl: z.ZodOptional<z.ZodString>;
+  prepareAnchorChat: z.ZodOptional<z.ZodBoolean>;
   answerModel: z.ZodOptional<z.ZodString>;
   visionModel: z.ZodOptional<z.ZodString>;
   imageModel: z.ZodOptional<z.ZodString>;
@@ -51,6 +52,7 @@ export const appAIConfigSchema: AppAIConfigSchema = z.object({
   embeddingModel: z.string().optional(),
   // The model runtime serving local: models.
   modelRuntimeUrl: z.string().optional(),
+  prepareAnchorChat: z.boolean().optional(),
   // Local models answering tool results and describing images.
   answerModel: z.string().optional(),
   visionModel: z.string().optional(),
