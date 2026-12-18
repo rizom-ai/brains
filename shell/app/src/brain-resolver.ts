@@ -18,6 +18,7 @@ import {
 } from "./instance-overrides";
 import type { SitePackage } from "./site-package";
 import { resolveAIConfig } from "./ai-config";
+import { resolveHostDefaults } from "./host-defaults";
 import { defineConfig } from "./config";
 import { logLevelSchema } from "./types";
 import {
@@ -59,19 +60,16 @@ export { isScopedPackageRef };
 function applyPluginDefaults(
   pluginOverrides: PluginOverrides,
   options: {
-    httpEnabled: boolean;
+    mcpTransport: "http" | "stdio";
     site: SitePackage | undefined;
     theme: string | undefined;
     anchor: NonNullable<BrainDefinition["anchor"]>;
   },
 ): void {
-  const { httpEnabled, site, theme, anchor } = options;
+  const { mcpTransport, site, theme, anchor } = options;
 
   const mcpExplicit = pluginOverrides["mcp"] ?? {};
-  pluginOverrides["mcp"] = deepMerge(
-    { transport: httpEnabled ? "http" : "stdio" },
-    mcpExplicit,
-  );
+  pluginOverrides["mcp"] = deepMerge({ transport: mcpTransport }, mcpExplicit);
 
   if (site || theme !== undefined) {
     const siteBuilderExplicit = pluginOverrides["site-builder"] ?? {};
@@ -98,23 +96,6 @@ function applyPluginDefaults(
     ...authServiceExplicit,
     anchor,
   };
-}
-
-/**
- * Whether the runtime hosts HTTP for this brain: where its definition says
- * so, or where a selected bundle does outside an eval run.
- */
-function hostsHttp(
-  definition: BrainDefinition,
-  selection: ResolvedBrainSelection,
-  overrides: Omit<InstanceOverrides, "brain"> | undefined,
-): boolean {
-  if (definition.http === true) return true;
-  if (overrides?.mode === "eval") return false;
-  const active = new Set(selection.activeBundles);
-  return selection.bundleDefinitions.some(
-    (bundle) => bundle.http === true && active.has(bundle.id),
-  );
 }
 
 function instantiateCapabilities(
@@ -404,8 +385,10 @@ function resolveRuntimeDefinition(
     overrides?.reasoningEffort ?? definition.reasoningEffort;
   const effectiveAnchor = overrides?.anchor ?? definition.anchor ?? "person";
   const effectiveProfileKind = overrides?.kind ?? definition.kind;
-  const httpEnabled =
-    overrides?.http?.enabled ?? hostsHttp(definition, selection, overrides);
+  const { httpEnabled, mcpTransport } = resolveHostDefaults(
+    definition,
+    overrides,
+  );
   const siteBuilderEnabled = hasActiveCapability(
     definition,
     activeIds,
@@ -419,7 +402,7 @@ function resolveRuntimeDefinition(
   const theme = resolveTheme(definition, overrides, site);
 
   applyPluginDefaults(pluginOverrides, {
-    httpEnabled,
+    mcpTransport,
     site,
     theme,
     anchor: effectiveAnchor,

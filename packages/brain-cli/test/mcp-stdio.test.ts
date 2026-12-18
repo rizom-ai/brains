@@ -38,7 +38,7 @@ function freePort(): number {
   return port;
 }
 
-function writeStdioBrain(instanceDir: string, port: number): void {
+function writeStdioBrain(instanceDir: string, port?: number): void {
   writeFileSync(
     join(instanceDir, "brain.yaml"),
     [
@@ -53,11 +53,9 @@ function writeStdioBrain(instanceDir: string, port: number): void {
       "  url: http://127.0.0.1:9",
       "bundles:",
       "  - core",
-      "  - web",
-      `port: ${port}`,
+      ...(port === undefined ? [] : ["  - web", `port: ${port}`]),
       "plugins:",
-      "  mcp:",
-      "    transport: stdio",
+      ...(port === undefined ? [] : ["  mcp:", "    transport: stdio"]),
       "  onboarding:",
       "    enabled: false",
       "",
@@ -258,27 +256,34 @@ describe("built binary as a stdio MCP server", () => {
     }
   }, 240_000);
 
-  it("answers a session sent after every process is up, and stops when the client closes stdin", async () => {
-    const instanceDir = mkdtempSync(join(tmpdir(), "brain-mcp-stdio-"));
-    writeStdioBrain(instanceDir, freePort());
-    const brain = startStdioBrain(instanceDir);
-    try {
-      // The worker is the last process to start; a request sent now reaches a
-      // runtime in which every process that could read stdin is running.
-      await within(brain.ready, 90_000, "the worker was ready");
-      // Past the instant of readiness, as a client that connects later is.
-      await Bun.sleep(1_000);
-      for (const message of [initialize, initialized, listTools, ping]) {
-        brain.send(message);
-      }
-      await expectSessionAnswered(brain);
+  it.each(["explicit", "core only"] as const)(
+    "answers a late session and stops on stdin close (%s)",
+    async (mode) => {
+      const instanceDir = mkdtempSync(join(tmpdir(), "brain-mcp-stdio-"));
+      writeStdioBrain(
+        instanceDir,
+        mode === "explicit" ? freePort() : undefined,
+      );
+      const brain = startStdioBrain(instanceDir);
+      try {
+        // The worker is the last process to start; a request sent now reaches a
+        // runtime in which every process that could read stdin is running.
+        await within(brain.ready, 90_000, "the worker was ready");
+        // Past the instant of readiness, as a client that connects later is.
+        await Bun.sleep(1_000);
+        for (const message of [initialize, initialized, listTools, ping]) {
+          brain.send(message);
+        }
+        await expectSessionAnswered(brain);
 
-      expect(await brain.closeStdin()).toBe(0);
-      expectOnlyProtocolOnStdout(brain);
-      expect(brain.stdoutLines()).toHaveLength(3);
-    } finally {
-      await brain.stop();
-      rmSync(instanceDir, { recursive: true, force: true });
-    }
-  }, 240_000);
+        expect(await brain.closeStdin()).toBe(0);
+        expectOnlyProtocolOnStdout(brain);
+        expect(brain.stdoutLines()).toHaveLength(3);
+      } finally {
+        await brain.stop();
+        rmSync(instanceDir, { recursive: true, force: true });
+      }
+    },
+    240_000,
+  );
 });

@@ -57,7 +57,8 @@ function createTestDir(): string {
   mkdirSync(dir, { recursive: true });
   writeFileSync(
     join(dir, "brain.yaml"),
-    "brain: brain\nbundleContract: capability-bundles-v1\nbundles: [core]\n",
+    // A web brain shares stdout for logs; a core-only brain reserves it for MCP.
+    "brain: brain\nbundleContract: capability-bundles-v1\nbundles: [core, web]\n",
   );
   return dir;
 }

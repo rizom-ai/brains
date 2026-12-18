@@ -116,7 +116,7 @@ plugins:
 
 ### Stdio MCP
 
-Some clients prefer stdio. Configure MCP for stdio when the client launches the brain process directly:
+When an MCP client launches a brain that does not host HTTP (for example, `bundles: [core]`), MCP uses stdio by default. Only protocol messages go to stdout; logs go to stderr. To use stdio even when the brain hosts HTTP, set:
 
 ```yaml
 plugins:

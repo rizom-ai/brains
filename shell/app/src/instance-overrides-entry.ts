@@ -6,3 +6,9 @@ export {
   type InstanceOverrides,
 } from "./instance-overrides";
 export { resolveBrainPackageName } from "./brain-package";
+export {
+  defineBundle,
+  type CapabilityBundleDefinition,
+} from "./bundle-definition";
+export { resolveBundleMembers } from "./bundle-resolution";
+export { resolveHostDefaults } from "./host-defaults";
