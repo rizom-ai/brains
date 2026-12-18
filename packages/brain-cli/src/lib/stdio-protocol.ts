@@ -1,17 +1,36 @@
-import type { InstanceOverrides } from "@brains/app/instance-overrides";
+import {
+  resolveBrainPackageName,
+  resolveBundleMembers,
+  resolveHostDefaults,
+  type InstanceOverrides,
+} from "@brains/app/instance-overrides";
+import { canonicalBundles } from "../model/canonical-bundles";
 
 /**
- * Whether `brain.yaml` asks for MCP over stdio. The client that launches such
- * a brain parses the launched process's stdout as the protocol and writes
- * requests to its stdin, so those two streams belong to the one process that
- * hosts the transport.
- *
- * Read from `brain.yaml` alone: the supervisor decides how to start its
- * children before any of them exists and without loading the brain, and each
- * child reads the same file through the same function.
+ * The supervisor must reserve the client's streams before starting children.
+ * It can read the canonical bundle data, but not load an external definition
+ * to guess which interfaces it provides or whether it hosts HTTP.
  */
-export function servesMcpOverStdio(
-  config: Pick<InstanceOverrides, "plugins">,
-): boolean {
-  return config.plugins?.["mcp"]?.["transport"] === "stdio";
+export function servesMcpOverStdio(config: InstanceOverrides): boolean {
+  const explicit = config.plugins?.["mcp"]?.["transport"];
+  if (
+    !config.bundles ||
+    resolveBrainPackageName(config.brain) !== "@rizom/brain/model"
+  ) {
+    return explicit === "stdio";
+  }
+
+  const { mcpTransport, activeBundles } = resolveHostDefaults(
+    { bundles: canonicalBundles },
+    config,
+  );
+  const { activeMembers } = resolveBundleMembers(activeBundles, {
+    catalogIds: ["mcp"],
+    mode: config.mode,
+    add: config.add,
+    remove: config.remove,
+  });
+  return (
+    activeMembers.includes("mcp") && (explicit ?? mcpTransport) === "stdio"
+  );
 }

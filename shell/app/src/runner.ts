@@ -77,6 +77,10 @@ async function loadBrainDefinition(
  * Reads brain.yaml → validates env → imports brain definition → resolves with overrides → runs.
  */
 async function main(): Promise<void> {
+  // The source CLI decided this before spawning us. Its logger reservation
+  // is process-local, so the runner hosting the transport needs its own.
+  const stdioProtocol = process.argv.includes("--mcp-stdio");
+  if (stdioProtocol) ConsoleLogger.reserveStdout();
   const overrides = loadBrainYaml();
   let brainPackage: string;
   try {
@@ -123,7 +127,7 @@ async function main(): Promise<void> {
 
   const logger = ConsoleLogger.getInstance();
   const config = resolve(definition, process.env, effectiveOverrides, logger);
-  await handleCLI(config);
+  await handleCLI(config, stdioProtocol ? { stopOnStdinEnd: true } : undefined);
 }
 
 await main();
