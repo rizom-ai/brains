@@ -1,5 +1,71 @@
 # @brains/directory-sync
 
+## 0.2.0-alpha.1085
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1085
+  - @brains/content-formatters@0.2.0-alpha.1085
+  - @brains/contracts@0.2.0-alpha.1085
+  - @brains/document@0.2.0-alpha.1085
+  - @brains/entity-placement@0.2.0-alpha.1085
+  - @brains/image@0.2.0-alpha.1085
+  - @brains/utils@0.2.0-alpha.1085
+
+## 0.2.0-alpha.1084
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1084
+  - @brains/content-formatters@0.2.0-alpha.1084
+  - @brains/contracts@0.2.0-alpha.1084
+  - @brains/document@0.2.0-alpha.1084
+  - @brains/entity-placement@0.2.0-alpha.1084
+  - @brains/image@0.2.0-alpha.1084
+  - @brains/utils@0.2.0-alpha.1084
+
+## 0.2.0-alpha.1083
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1083
+  - @brains/content-formatters@0.2.0-alpha.1083
+  - @brains/contracts@0.2.0-alpha.1083
+  - @brains/document@0.2.0-alpha.1083
+  - @brains/entity-placement@0.2.0-alpha.1083
+  - @brains/image@0.2.0-alpha.1083
+  - @brains/utils@0.2.0-alpha.1083
+
+## 0.2.0-alpha.1082
+
+### Patch Changes
+
+- [#1605](https://github.com/rizom-ai/brains/pull/1605) [`1f17b89`](https://github.com/rizom-ai/brains/commit/1f17b8915c79a253386e1b5e748605dcf6c07117) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Admins can share a note, reference page, PDF or EPUB with an individual reader without changing the reader’s role or the item’s visibility. Readers can open and search those items in **Account → Shared with me**. Readers who already have Chat access can ask about selected items in a separate private conversation when encryption is configured. Revoking access also hides replies and summaries that depended on it.
+- Updated dependencies [[`1f17b89`](https://github.com/rizom-ai/brains/commit/1f17b8915c79a253386e1b5e748605dcf6c07117)]:
+  - @brains/contracts@0.2.0-alpha.1082
+  - @brains/document@0.2.0-alpha.1082
+  - @brains/sdk@0.2.0-alpha.1082
+  - @brains/content-formatters@0.2.0-alpha.1082
+  - @brains/entity-placement@0.2.0-alpha.1082
+  - @brains/image@0.2.0-alpha.1082
+  - @brains/utils@0.2.0-alpha.1082
+
+## 0.2.0-alpha.1081
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1081
+  - @brains/image@0.2.0-alpha.1081
+  - @brains/content-formatters@0.2.0-alpha.1081
+  - @brains/contracts@0.2.0-alpha.1081
+  - @brains/document@0.2.0-alpha.1081
+  - @brains/entity-placement@0.2.0-alpha.1081
+  - @brains/utils@0.2.0-alpha.1081
+
 ## 0.2.0-alpha.1080
 
 ### Patch Changes

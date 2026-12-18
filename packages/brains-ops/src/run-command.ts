@@ -231,7 +231,7 @@ const bump: OpsCommand = defineCommand({
   usage:
     "<repo> <cohort|handle> (--brain <version> | --site <version>) [--contains <sha>] [--brains <dir>]",
   description:
-    "Pin a cohort's brain or a user's site, lock images, merge the PR, and watch the deploy",
+    "Propose a cohort Brain or user site pin and runtime locks in a PR; never merge or deploy",
   flags: {
     brain: {
       type: "string",
@@ -271,9 +271,6 @@ const bump: OpsCommand = defineCommand({
             { ...options, env: { ...options?.env, ...env } },
           ),
         ),
-      fetchImpl: dependencies.fetchImpl ?? fetch,
-      sleep: dependencies.sleep ?? ((ms): Promise<void> => Bun.sleep(ms)),
-      now: (): Date => new Date(),
       makeTempDir: (prefix) => mkdtemp(join(tmpdir(), prefix)),
       log: (line) => console.info(line),
       ...dependencies.fleetBump,

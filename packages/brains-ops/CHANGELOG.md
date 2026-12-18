@@ -1,5 +1,27 @@
 # @brains/ops
 
+## 0.2.0-alpha.1085
+
+### Patch Changes
+
+- [#1608](https://github.com/rizom-ai/brains/pull/1608) [`73d2216`](https://github.com/rizom-ai/brains/commit/73d2216777eb2513394662772ab992d42e8f5a13) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Stop `brains-ops bump` at a scoped pull request. It no longer merges its own dependency changes, deletes branches or reports deployment success from unrelated workflow runs. A successful command means the proposal is ready for independent review. Approved merges still use the fleet's automatic deployment workflows.
+
+## 0.2.0-alpha.1084
+
+No changes in this release.
+
+## 0.2.0-alpha.1083
+
+No changes in this release.
+
+## 0.2.0-alpha.1082
+
+No changes in this release.
+
+## 0.2.0-alpha.1081
+
+No changes in this release.
+
 ## 0.2.0-alpha.1080
 
 ### Patch Changes

@@ -183,6 +183,20 @@ The supported inventory is `brain.yaml`, `package.json` with a matching exact `@
 
 The printed ID names one encrypted directory. Keep the whole directory together. Restoration requires the original keys, expected domain, exact version and an unused destination outside the store. No service, job, Git transfer or automatic cutover is started.
 
+Before the new directory becomes visible, `restore` invalidates browser sessions, notification bindings, pending WebAuthn challenges, setup links, Drive app passwords, authorization codes and refresh tokens in the verified copy. It replaces the active OAuth signing key so the restored brain rejects old access tokens. External verifiers may still cache the original public key. The source, encrypted point, users, passkeys, OAuth client registrations and A2A peer key are unchanged. If any step fails, no destination is published. Review account suspensions, passkeys, grants and integrations against current records before enabling access.
+
+### <a name="brain-recovery-approve"></a>`brain recovery approve`
+
+`brain restore` places the new copy on **recovery hold** before publishing it. The matching CLI blocks startup, workers, chat, tools and the Git broker. Static help, version and `brain assets verify` remain available. Inspect the files and databases offline. Keep the old host isolated and automatic restarts disabled. A job marked pending at capture may already have been delivered; check provider records, not just expired leases. If any result, revocation, deletion or pending Git export is unresolved, leave the hold in place.
+
+For an approved replacement only, run this from the restored directory with the same CLI version:
+
+```bash
+brain recovery approve <snapshot-id> --domain example.org --reconciled
+```
+
+`--reconciled` is your confirmation, not an automated check. The command checks the snapshot ID, domain, configuration and version, then removes the local hold without starting anything. The next normal start may run jobs and transfer Git changes. Keep network controls in place until cutover. Do not delete `data/restore-hold.json` by hand or run other software against the copy: this CLI guard does not stop external programs. If the hold is damaged, restore again to a new directory.
+
 ### <a name="brain-auth-reset-passkeys"></a>`brain auth reset-passkeys`
 
 **Last resort, not a single-user reset.** Try [account recovery](/docs/access) first. Stop the instance and back up its full state before using one of the alternatives below.

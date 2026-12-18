@@ -1,5 +1,98 @@
 # @brains/core
 
+## 0.2.0-alpha.1085
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1085
+  - @brains/contracts@0.2.0-alpha.1085
+  - @brains/image@0.2.0-alpha.1085
+  - @brains/operation-context@0.2.0-alpha.1085
+  - @brains/site-composition@0.2.0-alpha.1085
+  - @brains/utils@0.2.0-alpha.1085
+  - @brains/http-host@0.2.0-alpha.1085
+  - @brains/plugins@0.2.0-alpha.1085
+  - @brains/recurring-checks@0.2.0-alpha.1085
+  - @brains/runtime-state@0.2.0-alpha.1085
+  - @brains/scheduler@0.2.0-alpha.1085
+  - @brains/templates@0.2.0-alpha.1085
+
+## 0.2.0-alpha.1084
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1084
+  - @brains/contracts@0.2.0-alpha.1084
+  - @brains/image@0.2.0-alpha.1084
+  - @brains/operation-context@0.2.0-alpha.1084
+  - @brains/site-composition@0.2.0-alpha.1084
+  - @brains/utils@0.2.0-alpha.1084
+  - @brains/http-host@0.2.0-alpha.1084
+  - @brains/plugins@0.2.0-alpha.1084
+  - @brains/recurring-checks@0.2.0-alpha.1084
+  - @brains/runtime-state@0.2.0-alpha.1084
+  - @brains/scheduler@0.2.0-alpha.1084
+  - @brains/templates@0.2.0-alpha.1084
+
+## 0.2.0-alpha.1083
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1083
+  - @brains/contracts@0.2.0-alpha.1083
+  - @brains/image@0.2.0-alpha.1083
+  - @brains/operation-context@0.2.0-alpha.1083
+  - @brains/site-composition@0.2.0-alpha.1083
+  - @brains/utils@0.2.0-alpha.1083
+  - @brains/http-host@0.2.0-alpha.1083
+  - @brains/plugins@0.2.0-alpha.1083
+  - @brains/recurring-checks@0.2.0-alpha.1083
+  - @brains/runtime-state@0.2.0-alpha.1083
+  - @brains/scheduler@0.2.0-alpha.1083
+  - @brains/templates@0.2.0-alpha.1083
+
+## 0.2.0-alpha.1082
+
+### Patch Changes
+
+- Updated dependencies [[`1f17b89`](https://github.com/rizom-ai/brains/commit/1f17b8915c79a253386e1b5e748605dcf6c07117)]:
+  - @brains/contracts@0.2.0-alpha.1082
+  - @brains/plugins@0.2.0-alpha.1082
+  - @brains/atproto-contracts@0.2.0-alpha.1082
+  - @brains/operation-context@0.2.0-alpha.1082
+  - @brains/site-composition@0.2.0-alpha.1082
+  - @brains/http-host@0.2.0-alpha.1082
+  - @brains/templates@0.2.0-alpha.1082
+  - @brains/image@0.2.0-alpha.1082
+  - @brains/recurring-checks@0.2.0-alpha.1082
+  - @brains/utils@0.2.0-alpha.1082
+  - @brains/runtime-state@0.2.0-alpha.1082
+  - @brains/scheduler@0.2.0-alpha.1082
+
+## 0.2.0-alpha.1081
+
+### Patch Changes
+
+- [#1602](https://github.com/rizom-ai/brains/pull/1602) [`98248cc`](https://github.com/rizom-ai/brains/commit/98248cc2f61c2c4ed6834b41e5f6782547d004f6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When a search finds a long note or file, show the passage around matching words even if it appears late in a section. Keep the same excerpt limits and mark skipped text.
+
+- [#1602](https://github.com/rizom-ai/brains/pull/1602) [`9b34189`](https://github.com/rizom-ai/brains/commit/9b34189703b4c75e7a147fe1ce4468276a26cd8f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add `modelRuntime.prepareAnchorChat` for dedicated loopback models with prompt caching. When enabled, the Brain prepares the Admin Anchor’s Chat instructions and tool definitions in the background at startup without submitting a question or running any tool. Off by default.
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.1081
+  - @brains/image@0.2.0-alpha.1081
+  - @brains/http-host@0.2.0-alpha.1081
+  - @brains/atproto-contracts@0.2.0-alpha.1081
+  - @brains/contracts@0.2.0-alpha.1081
+  - @brains/operation-context@0.2.0-alpha.1081
+  - @brains/site-composition@0.2.0-alpha.1081
+  - @brains/utils@0.2.0-alpha.1081
+  - @brains/recurring-checks@0.2.0-alpha.1081
+  - @brains/runtime-state@0.2.0-alpha.1081
+  - @brains/scheduler@0.2.0-alpha.1081
+  - @brains/templates@0.2.0-alpha.1081
+
 ## 0.2.0-alpha.1080
 
 ### Patch Changes

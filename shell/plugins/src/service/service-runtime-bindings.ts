@@ -19,6 +19,7 @@ import { ownerSettingsFor } from "../internal/owner-setting";
 import { firstPartyStudioOf } from "../operator/studio-workspace-runtime";
 import type { ServicePluginContext } from "./context";
 import { entityMirrorOf } from "./entity-mirror";
+import { entitySharingOf } from "./entity-sharing";
 import {
   withServiceRuntime,
   type ServiceAI,
@@ -73,6 +74,11 @@ export function bindServiceSlot<TContext extends object>(
     ...owner,
     ...brainFactsOf(context),
     ...identityBindingOf(context, hooks),
+    entitySharing: () => {
+      if (owner.pluginId !== "studio")
+        throw new Error("Only Studio hosts record sharing");
+      return entitySharingOf(context);
+    },
     ...busBindingOf(context),
     ...recordsBindingOf(context, hooks),
     ...storesBindingOf(context),
