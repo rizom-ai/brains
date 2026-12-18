@@ -1,3 +1,4 @@
+import { refreshTrustedSkills } from "../lib/trusted-skills";
 import { authenticatedUserId } from "@brains/contracts";
 import {
   agentFromMarkdown,
@@ -40,7 +41,10 @@ const agentConnectInputSchema = z.object({
 
 type AgentConnectInput = z.infer<typeof agentConnectInputSchema>;
 
-type AgentConnectContext = Pick<AgentContext, "entityService" | "permissions">;
+type AgentConnectContext = Pick<
+  AgentContext,
+  "entityService" | "permissions" | "logger" | "messaging" | "runtimeState"
+>;
 
 /**
  * The host an agent is connected under: the one its card is fetched from,
@@ -261,6 +265,9 @@ export function createAgentConnectTool(
           existing,
           card,
         });
+        // What the peer shows only the brains it trusts, should it already
+        // trust this one; the daily refresh hears it once it does.
+        await refreshTrustedSkills(context, entity.id);
 
         return {
           success: true,

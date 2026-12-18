@@ -30,7 +30,7 @@ describe("Skill projection registration", () => {
     expect(await rulesOf(createPluginHarness({}), false)).toEqual([]);
   });
 
-  it("registers one scheduler-owned rule and no event-owned job", async () => {
+  it("registers a scheduler-owned rule per visibility and no event-owned job", async () => {
     const harness = createPluginHarness({});
     const enqueue = mock(async () => "job-1");
     const registerHandler = mock(() => {});
@@ -48,16 +48,18 @@ describe("Skill projection registration", () => {
       "directory-sync",
     );
 
-    expect(rules).toHaveLength(1);
-    expect(rules?.[0]).toMatchObject({
-      id: "skill-derivation",
+    const shape = {
       version: "2",
       sources: [
         { kind: "entity", types: ["topic"] },
         { kind: "entity", types: ["agent"] },
       ],
       targetType: "skill",
-    });
+    };
+    expect(rules).toEqual([
+      expect.objectContaining({ id: "skill-derivation", ...shape }),
+      expect.objectContaining({ id: "skill-derivation-shared", ...shape }),
+    ]);
     expect(registerHandler).not.toHaveBeenCalled();
     expect(enqueue).not.toHaveBeenCalled();
   });
