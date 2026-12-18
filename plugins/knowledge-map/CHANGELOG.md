@@ -1,5 +1,16 @@
 # @brains/knowledge-map
 
+## 0.2.0-alpha.1090
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1090
+  - @rizom/brain-ui@0.2.0-alpha.1090
+  - @brains/content-formatters@0.2.0-alpha.1090
+  - @brains/contracts@0.2.0-alpha.1090
+  - @brains/utils@0.2.0-alpha.1090
+
 ## 0.2.0-alpha.1089
 
 ### Patch Changes

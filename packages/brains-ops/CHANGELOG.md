@@ -1,5 +1,11 @@
 # @brains/ops
 
+## 0.2.0-alpha.1090
+
+### Patch Changes
+
+- [#1617](https://github.com/rizom-ai/brains/pull/1617) [`8e2dffe`](https://github.com/rizom-ai/brains/commit/8e2dffedf8a9e06d7141e85a97ffcb8b2caf22e2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep pilot TLS overrides scoped to one user. Stage `certificatePem` and `privateKeyPem` together in the user's local secrets file instead of using fleet environment variables or `_FILE` inputs. Unrelated edits preserve an existing pair. `cert:bootstrap --handle` cannot publish to fleet secrets.
+
 ## 0.2.0-alpha.1089
 
 ### Patch Changes
