@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1084
+
+### Patch Changes
+
+- [#1607](https://github.com/rizom-ai/brains/pull/1607) [`c1c60bc`](https://github.com/rizom-ai/brains/commit/c1c60bc22b8615add5486534f3c74ec547ad28ee) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On publishing-enabled Brains, create an editable post draft from a saved note. Choose its audience, keep the original intact and return to the source from Studio without adding a link to the article.
+
 ## 0.2.0-alpha.1083
 
 ### Patch Changes

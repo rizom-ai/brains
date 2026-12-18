@@ -1,5 +1,17 @@
 # @brains/atproto
 
+## 0.2.0-alpha.1084
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1084
+  - @brains/atproto-client@0.2.0-alpha.1084
+  - @brains/atproto-contracts@0.2.0-alpha.1084
+  - @brains/contracts@0.2.0-alpha.1084
+  - @brains/site-composition@0.2.0-alpha.1084
+  - @brains/utils@0.2.0-alpha.1084
+
 ## 0.2.0-alpha.1083
 
 ### Patch Changes
