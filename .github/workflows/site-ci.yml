@@ -105,12 +105,14 @@ jobs:
       - name: Install dependencies
         run: bun install
 
-      - name: Cache Turbo
-        uses: actions/cache@v5
+      - name: Restore Turbo
+        id: turbo
+        uses: actions/cache/restore@v5
         with:
           path: .turbo
-          key: turbo-site-${{ runner.os }}-${{ github.sha }}
+          key: turbo-site-${{ runner.os }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
+            turbo-site-${{ runner.os }}-${{ github.sha }}-
             turbo-site-${{ runner.os }}-
             turbo-${{ runner.os }}-
 
@@ -124,6 +126,8 @@ jobs:
         run: bun scripts/lint.mjs --filter='@rizom/site*' --filter='@rizom/theme*'
 
       - name: Format site and theme files
+        env:
+          FORMAT_BASE: ${{ github.event.pull_request.base.sha }}
         run: bun run format:check:site
 
       - name: Type check site and theme packages
@@ -143,3 +147,10 @@ jobs:
 
       - name: Run packed compatibility matrix
         run: bun run test:packed:compat
+
+      - name: Save Turbo
+        if: always() && steps.turbo.outcome == 'success'
+        uses: actions/cache/save@v5
+        with:
+          path: .turbo
+          key: ${{ steps.turbo.outputs.cache-primary-key }}
