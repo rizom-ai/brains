@@ -39,6 +39,7 @@ export class ImageBuildService {
   private entityService: ImageEntityReader;
   private logger: Logger;
   private imageMap: BuildImageMap = {};
+  private readonly sourceHashes: Record<string, string> = {};
   private imagesDir: string;
   private optimizer: ImageOptimizer;
   /** Images being prepared on demand, so two pages asking prepare one once. */
@@ -48,11 +49,16 @@ export class ImageBuildService {
     entityService: ImageEntityReader,
     logger: Logger,
     imagesDir: string,
+    previousImagesDir?: string,
   ) {
     this.entityService = entityService;
     this.logger = logger.child("ImageBuildService");
     this.imagesDir = imagesDir;
-    this.optimizer = new ImageOptimizer(this.imagesDir, this.logger);
+    this.optimizer = new ImageOptimizer(
+      this.imagesDir,
+      this.logger,
+      previousImagesDir,
+    );
   }
 
   /**
@@ -119,10 +125,14 @@ export class ImageBuildService {
       read.mediaType.split("/")[1]?.split("+")[0] ??
       "png";
     const originalFileName = `${imageId}.${format}`;
+    // References and stored formats are data, never paths into the site.
+    if (/[/\\]/.test(originalFileName))
+      throw new Error("Invalid image file name");
     const originalFilePath = join(this.imagesDir, originalFileName);
     await fs.writeFile(originalFilePath, buffer, { signal });
     signal.throwIfAborted();
 
+    this.sourceHashes[originalFileName] = image.contentHash;
     const originalUrl = `/images/${originalFileName}`;
     const variants = await this.optimizer.optimize(buffer, originalUrl);
     signal.throwIfAborted();
@@ -183,6 +193,11 @@ export class ImageBuildService {
 
   get(imageId: string): ResolvedBuildImage | undefined {
     return this.imageMap[imageId];
+  }
+
+  /** Original URLs can stay the same when their bytes change. */
+  getSourceHashes(): Readonly<Record<string, string>> {
+    return this.sourceHashes;
   }
 
   getMap(): BuildImageMap {

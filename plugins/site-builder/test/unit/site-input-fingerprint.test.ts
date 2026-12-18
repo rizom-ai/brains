@@ -55,6 +55,7 @@ function fingerprint(rendererIdentity: string): string {
   return computeSiteInputFingerprint({
     envelope,
     routeDigests: [fingerprintPreparedRoute(docsPage)],
+    imageHashes: {},
     templates: ["docs:doc-list"],
     layouts: {},
     getViewTemplate: () => template,
@@ -79,6 +80,7 @@ describe("fingerprintPreparedRoute", () => {
     return computeSiteInputFingerprint({
       envelope,
       routeDigests: routes.map(fingerprintPreparedRoute),
+      imageHashes: {},
       templates: ["docs:doc-list"],
       layouts: {},
       getViewTemplate: () => undefined,
