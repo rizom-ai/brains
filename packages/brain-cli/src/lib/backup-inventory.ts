@@ -1,6 +1,9 @@
 import { Database } from "bun:sqlite";
 import { copyFile, lstat, mkdir, readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { holdRestoredPublications } from "@brains/content-pipeline/restore";
+import { RuntimeStateService } from "@brains/runtime-state";
 import { captureDatabases } from "@brains/deploy-support/database-snapshot";
 import { createSealing } from "@brains/plugins/internal/sealing";
 import { runProcess } from "@brains/utils/run-process";
@@ -172,6 +175,26 @@ export async function verifyInventory(
     }
   }
   return migrations;
+}
+
+/** Read queue membership without booting the application or rewriting entities. */
+export async function holdPublicationQueue(root: string): Promise<void> {
+  const state = RuntimeStateService.createFresh({
+    url: pathToFileURL(join(root, "data/runtime-state.db")).href,
+  });
+  try {
+    const db = new Database(join(root, "data/brain.db"), { readonly: true });
+    try {
+      const queued = db.query<{ entityType: string; entityId: string }, []>(
+        `SELECT entityType, id AS entityId FROM entities WHERE json_extract(metadata,'$.status')='queued'`,
+      );
+      await holdRestoredPublications(state, queued.iterate());
+    } finally {
+      db.close();
+    }
+  } finally {
+    state.close();
+  }
 }
 
 interface Inventory {
