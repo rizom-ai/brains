@@ -1,7 +1,10 @@
 /** @jsxImportSource react */
 import * as stylex from "@stylexjs/stylex";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
+import { NativeSelect } from "@brains/app-ui-react";
+import type { AuthAccountRole } from "@brains/contracts";
+import { noteAudiences } from "./studio-home-model";
 import { useStudioApi } from "./studio-api-context";
 import {
   StudioDocumentDetails,
@@ -25,6 +28,7 @@ const PAGE = { offset: 0, limit: 96 };
  * list, with its title, its facts and the entries that attach it.
  */
 export function StudioDocumentsView(props: {
+  role: AuthAccountRole;
   /** The open document; the host keeps it in the address. */
   documentId: string | null;
   onPick: (id: string | null) => void;
@@ -38,9 +42,10 @@ export function StudioDocumentsView(props: {
     queryFn: () => api.fetchDocumentLibrary(PAGE),
   });
   const queryClient = useQueryClient();
+  const [visibility, setVisibility] = useState("public");
   // A new document opens at once, so it can be titled while it is in mind.
   const upload = useMutation({
-    mutationFn: (file: File) => uploadDocument(api, file),
+    mutationFn: (file: File) => uploadDocument(api, file, visibility),
     onSuccess: async (result) => {
       await Promise.all([
         invalidateAfterUpload(queryClient),
@@ -73,6 +78,21 @@ export function StudioDocumentsView(props: {
         }}
       />
       <div {...stylex.props(media.uploadRow)}>
+        <label {...stylex.props(styles.actions)}>
+          Upload as
+          <NativeSelect
+            aria-label="Who can read the uploaded document"
+            value={visibility}
+            disabled={upload.isPending}
+            onChange={(event) => setVisibility(event.currentTarget.value)}
+          >
+            {noteAudiences(props.role).map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </NativeSelect>
+        </label>
         <label {...stylex.props(media.upload)}>
           Upload document
           <input
@@ -157,6 +177,7 @@ export function StudioDocumentsView(props: {
               </button>
             </header>
             <StudioDocumentDetails
+              key={picked}
               documentId={picked}
               {...(props.onOpen && { onOpen: props.onOpen })}
             />

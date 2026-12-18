@@ -30,6 +30,20 @@ describe("shouldProcessPath", () => {
     );
   });
 
+  it("watches PDFs, EPUBs and their sidecars only under document", () => {
+    for (const name of ["report.pdf", "book.epub", "book.epub.meta.json"]) {
+      expect(shouldProcessPath(`${syncPath}/document/${name}`, syncPath)).toBe(
+        true,
+      );
+      expect(shouldProcessPath(`${syncPath}/post/${name}`, syncPath)).toBe(
+        false,
+      );
+    }
+    expect(
+      shouldProcessPath(`${syncPath}/document/other.meta.json`, syncPath),
+    ).toBe(false);
+  });
+
   it("should reject files in underscore-prefixed directories", () => {
     expect(
       shouldProcessPath(`${syncPath}/_obsidian/templates/post.md`, syncPath),
@@ -228,6 +242,11 @@ describe("FileWatcher lifecycle characterization", () => {
         yield* Effect.promise(() => startWatcher(watcher, fakeWatcher));
         fakeWatcher.emit("change", `${syncPath}/one.md`);
         fakeWatcher.emit("add", `${syncPath}/two.md`);
+        fakeWatcher.emit("change", `${syncPath}/document/report.pdf`);
+        fakeWatcher.emit("change", `${syncPath}/document/report.pdf.meta.json`);
+        fakeWatcher.emit("change", `${syncPath}/document/book.epub.meta.json`);
+        fakeWatcher.emit("unlink", `${syncPath}/document/kept.pdf.meta.json`);
+        fakeWatcher.emit("unlink", `${syncPath}/document/gone.pdf`);
         yield* TestClock.adjust(500);
         yield* Effect.yieldNow;
 
@@ -236,6 +255,9 @@ describe("FileWatcher lifecycle characterization", () => {
           new Map([
             [`${syncPath}/one.md`, "change"],
             [`${syncPath}/two.md`, "add"],
+            [`${syncPath}/document/report.pdf`, "change"],
+            [`${syncPath}/document/gone.pdf`, "delete"],
+            [`${syncPath}/document/book.epub`, "change"],
           ]),
         );
         yield* Effect.promise(() => watcher.stop());

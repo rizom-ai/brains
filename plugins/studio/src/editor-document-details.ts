@@ -1,12 +1,11 @@
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
-import { createArtifactResponse } from "@brains/sdk/internal/interface-runtime";
+import { bookPreview, documentFile } from "./document-file";
+import { sharingDisclosure, withSharingWrite } from "./record-sharing";
 import {
   DOCUMENT_FORMATS,
   DOCUMENT_MEDIA_TYPES,
-  EPUB_MEDIA_TYPE,
   documentOrigin,
 } from "@brains/document";
-import { readEpub, type EpubContentsEntry } from "@brains/document/epub";
 import { z } from "@brains/utils/zod";
 import type {
   EditorRouteOptions,
@@ -40,6 +39,7 @@ const detailsPayloadSchema = z.object({
   description: z.string().trim().optional(),
   /** Content hash the edit was based on; stale writes are rejected. */
   baseContentHash: z.string().optional(),
+  audience: z.string().length(64).optional(),
 });
 
 const storedMetadataSchema = z.looseObject({
@@ -128,18 +128,11 @@ export async function handleGetDocumentFile(
   if (!query.success)
     return jsonResponse({ error: "Document id is required" }, 400);
   const document = await readMedia(context, DOCUMENT, query.data.id, access);
-  const response =
-    document &&
-    (await createArtifactResponse(context.entityService, {
-      entityType: "document",
-      id: document.id,
-      entity: document,
-      disposition: query.data.download ? "attachment" : "inline",
-    }));
-  if (!response) return mediaUnavailable(DOCUMENT);
-  // Studio API responses are never cached, files included.
-  response.headers.set("Cache-Control", "no-store");
-  return response;
+  if (!document) return mediaUnavailable(DOCUMENT);
+  return (
+    (await documentFile(context, document, query.data.download === "1")) ??
+    mediaUnavailable(DOCUMENT)
+  );
 }
 
 /** The entry a rendered document is a view of, when the reader can see it. */
@@ -168,11 +161,6 @@ async function madeFrom(
 }
 
 /**
- * An EPUB's table of contents, read from its file: a browser has no viewer
- * for one, so the panel shows what is in it. Undefined for any other format,
- * and for a book whose file cannot be read.
- */
-/**
  * How far an uploaded document's text was read, for search and Chat: read
  * to some or all of its pages, no text in it, a failed reading, or none yet.
  * A rendered document is not read, and has none.
@@ -198,27 +186,6 @@ async function readingOf(
     : { status: fileText.status };
 }
 
-async function tableOfContents(
-  context: StudioContext,
-  document: BaseEntity,
-): Promise<EpubContentsEntry[] | undefined> {
-  const { mimeType } = storedMetadataSchema.parse(document.metadata);
-  if (mimeType !== EPUB_MEDIA_TYPE) return undefined;
-  const file = await createArtifactResponse(context.entityService, {
-    entityType: "document",
-    id: document.id,
-    entity: document,
-    disposition: "inline",
-  });
-  if (!file) return undefined;
-  try {
-    return readEpub(new Uint8Array(await file.arrayBuffer())).contents;
-  } catch {
-    // The file is still there to download; only its contents go unlisted.
-    return undefined;
-  }
-}
-
 /** A document's title, facts and version, what attaches it and its source. */
 export async function handleGetDocumentDetails(
   context: StudioContext,
@@ -233,15 +200,16 @@ export async function handleGetDocumentDetails(
   const document = await readMedia(context, DOCUMENT, query.data.id, access);
   if (!document) return mediaUnavailable(DOCUMENT);
   const metadata = storedMetadataSchema.parse(document.metadata);
-  const [usedIn, source, contents, reading] = await Promise.all([
+  const [usedIn, source, book, reading, sharing] = await Promise.all([
     // Only an entry that attaches the document counts, not a mention of it.
     mediaUses(context, DOCUMENT, document.id, access, ({ frontmatter }) => {
       const attached = frontmatter["documentIds"];
       return Array.isArray(attached) && attached.includes(document.id);
     }),
     madeFrom(context, document, access),
-    tableOfContents(context, document),
+    bookPreview(context, document),
     readingOf(context, document),
+    sharingDisclosure(context, access, document),
   ]);
   return jsonResponse({
     ...documentFacts(document),
@@ -253,9 +221,11 @@ export async function handleGetDocumentDetails(
       descriptionSource: metadata.descriptionSource,
     }),
     contentHash: document.contentHash,
+    visibility: document.visibility,
+    ...sharing,
     usedIn,
     ...(source && { madeFrom: source }),
-    ...(contents && { contents }),
+    ...(book && { contents: book.contents }),
     ...(reading && { reading }),
   });
 }
@@ -277,22 +247,30 @@ export async function handleUpdateDocumentDetails(
   if (!payload.success)
     return jsonResponse({ error: "Invalid document details" }, 400);
   const { id, title, description, baseContentHash } = payload.data;
-  const stored = await readMedia(context, DOCUMENT, id, access);
-  if (!stored) return mediaUnavailable(DOCUMENT);
-  const before = storedMetadataSchema.parse(stored.metadata).description ?? "";
-  const rewritten = description !== undefined && description !== before;
-  return saveMediaMetadata(
+  return withSharingWrite(
     context,
-    DOCUMENT,
-    {
-      id,
-      baseContentHash,
-      metadata: {
-        title,
-        ...(rewritten && { description, descriptionSource: "owner" }),
-      },
+    { entityType: DOCUMENT.entityType, id },
+    async () => {
+      const stored = await readMedia(context, DOCUMENT, id, access);
+      if (!stored) return mediaUnavailable(DOCUMENT);
+      const before =
+        storedMetadataSchema.parse(stored.metadata).description ?? "";
+      const rewritten = description !== undefined && description !== before;
+      return saveMediaMetadata(
+        context,
+        DOCUMENT,
+        {
+          id,
+          baseContentHash,
+          audience: payload.data.audience,
+          metadata: {
+            title,
+            ...(rewritten && { description, descriptionSource: "owner" }),
+          },
+        },
+        access,
+        recordAuditEvent,
+      );
     },
-    access,
-    recordAuditEvent,
   );
 }

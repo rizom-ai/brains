@@ -17,6 +17,9 @@ function fakeHomeserver(
     expireFirstToken?: boolean;
     refuseLogin?: boolean;
     direct?: Record<string, string[]>;
+    joinRule?: string;
+    history?: string;
+    extraMember?: string;
   } = {},
 ): {
   fetch: (
@@ -81,6 +84,40 @@ function fakeHomeserver(
     if (path === "/_matrix/client/v3/createRoom" && method === "POST") {
       createdRooms.push(body);
       return json({ room_id: `!dm${createdRooms.length}:brain.example.com` });
+    }
+
+    if (path.endsWith("/state") && method === "GET") {
+      return json([
+        {
+          type: "m.room.join_rules",
+          state_key: "",
+          content: { join_rule: options.joinRule ?? "invite" },
+        },
+        {
+          type: "m.room.history_visibility",
+          state_key: "",
+          content: { history_visibility: options.history ?? "shared" },
+        },
+        {
+          type: "m.room.member",
+          state_key: BOT,
+          content: { membership: "join" },
+        },
+        {
+          type: "m.room.member",
+          state_key: "@alice:other.example",
+          content: { membership: "join" },
+        },
+        ...(options.extraMember
+          ? [
+              {
+                type: "m.room.member",
+                state_key: "@other:example.com",
+                content: { membership: options.extraMember },
+              },
+            ]
+          : []),
+      ]);
     }
 
     const send = path.match(
@@ -190,6 +227,26 @@ describe("MatrixDelivery", () => {
     expect(server.createdRooms).toHaveLength(0);
     expect(server.sent[0]?.roomId).toBe("!new:brain.example.com");
   });
+
+  it.each([
+    { extraMember: "join" },
+    { extraMember: "invite" },
+    { joinRule: "public" },
+    { history: "world_readable" },
+  ])(
+    "refuses secrets when a recorded DM no longer has a private audience: %j",
+    async (options) => {
+      const server = fakeHomeserver({
+        direct: { [INPUT.recipient]: ["!dm:brain.example.com"] },
+        ...options,
+      });
+      expect(await delivery(server).send(INPUT)).toEqual({
+        status: "failed",
+        failureCode: "matrix:unverified-audience",
+      });
+      expect(server.sent).toEqual([]);
+    },
+  );
 
   it("appends a new direct room after the ones already recorded", async () => {
     const server = fakeHomeserver({

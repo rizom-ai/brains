@@ -81,7 +81,7 @@ const setupResultSchema: Strict<{
 const createInvitationInputSchema: Strict<{
   idempotencyKey: z.ZodString;
   displayName: z.ZodString;
-  role: z.ZodEnum<{ admin: "admin"; trusted: "trusted" }>;
+  role: z.ZodEnum<{ admin: "admin"; trusted: "trusted"; public: "public" }>;
   deliveryType: z.ZodString;
   deliverySubject: z.ZodString;
   deliveryLabel: z.ZodOptional<z.ZodString>;
@@ -89,7 +89,7 @@ const createInvitationInputSchema: Strict<{
 }> = z.strictObject({
   idempotencyKey: z.string().min(1),
   displayName: z.string().trim().min(1).max(200),
-  role: z.enum(["admin", "trusted"]),
+  role: z.enum(["admin", "trusted", "public"]),
   deliveryType: z.string().trim().min(1).max(100),
   deliverySubject: z.string().trim().min(1).max(500),
   deliveryLabel: z.string().trim().max(200).optional(),
@@ -436,7 +436,7 @@ const studioInvitationsWorkspace = defineStudioWorkspace({
           submitLabel: "Create invitation",
           fields: {
             displayName: { label: "Display name", control: "text" },
-            role: invitationRoleField("Role"),
+            role: invitationRoleField("person"),
             ...invitationDeliveryFields(data.channels, deliveryModes),
           },
         },

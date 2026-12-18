@@ -429,7 +429,7 @@ export async function exerciseStudioPublishing(
 }
 
 /**
- * Account's four choices fit without horizontal scrolling. Check that
+ * Account's five choices fit without horizontal scrolling. Check that
  * switching panels reveals the requested form without losing other edits.
  */
 export async function exerciseStudioAccount({
@@ -445,7 +445,7 @@ export async function exerciseStudioAccount({
     ].map((heading) => heading.textContent.trim());
     if (
       titles.join("/") !==
-      "Profile/Sign-in/Linked identities/Mailbox/Preferences"
+      "Profile/Shared with me/Sign-in/Linked identities/Mailbox/Preferences"
     )
       throw new Error(`Account sections out of order: ${titles.join("/")}`);
     const index = document.querySelector<HTMLElement>("[data-account-index]");
@@ -456,7 +456,8 @@ export async function exerciseStudioAccount({
       );
       if (
         !jump?.parentElement ||
-        jump.options.length !== 4 ||
+        jump.options.length !== 5 ||
+        jump.options[1]?.text !== "Shared with me" ||
         jump.getBoundingClientRect().height < 44 ||
         getComputedStyle(jump.parentElement).position !== "sticky"
       )
@@ -493,6 +494,7 @@ export async function exerciseStudioAccount({
     ["account-preferences", "preferences"],
     ["account-identities", "identities"],
     ["account-sign-in", "sign-in"],
+    ["account-shared", "shared"],
     ["account-profile", null],
   ] as const) {
     await evaluatePageWith(
@@ -554,6 +556,8 @@ export async function exerciseStudioAccount({
         anchor,
       ),
     );
+    if (anchor === "account-shared")
+      await waitForText(page, "Nothing has been shared with you yet.");
     if (name) {
       await settleVisualCapture(page);
       await recordVisualCapture(
