@@ -14,6 +14,8 @@ import { applyFieldChange } from "./editor-workflow";
 import { Field } from "./entity-fields";
 import { BodyEditor } from "./body-editor";
 import { StudioHomeView } from "./studio-home";
+import { NotePostDraft } from "./note-post-draft";
+import { draftAudiences } from "../../src/note-draft-contract";
 import { LifecycleActions, TAKE_PRIMARY_STEP_EVENT } from "./lifecycle-actions";
 import { NoteDraftContext, StudioNoteDrafts } from "./studio-note-drafts";
 import { SaveStateNotice } from "./editor-status";
@@ -307,6 +309,80 @@ describe("System grouped field editing", () => {
 });
 
 describe("Studio App transport", () => {
+  it("requires an audience, sends no note text, and never retries an unconfirmed draft", async () => {
+    const allowed = ["public", "shared", "restricted"];
+    expect(draftAudiences("restricted", allowed)).toEqual(["restricted"]);
+    expect(draftAudiences(undefined, allowed)).toEqual([]);
+    expect(draftAudiences("public", undefined)).toEqual([]);
+    const api = new StudioApi({
+      basePath: "/studio",
+      fetch: async (_input, init): Promise<Response> => {
+        requests.push(String(init?.body));
+        return Response.json({});
+      },
+    });
+    const opened: string[] = [];
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={createStudioQueryClient()}>
+          <StudioApiProvider api={api}>
+            <NotePostDraft
+              title="Friday"
+              note={{
+                id: "secret-plan",
+                entityType: "note",
+                frontmatter: { visibility: "shared" },
+                contentHash: "saved",
+                body: "Not for history",
+                created: "today",
+                updated: "today",
+              }}
+              audiences={draftAudiences("shared", allowed)}
+              cancel={() => {}}
+              open={(id) => opened.push(id)}
+            />
+          </StudioApiProvider>
+        </QueryClientProvider>,
+      ),
+    );
+    const confirm = Array.from(document.querySelectorAll("button")).find(
+      (button) => button.textContent === "Create draft",
+    );
+    const select = document.querySelector("select");
+    if (!confirm || !select) throw new Error("Draft controls missing");
+    expect(Array.from(select.options, (option) => option.value)).toEqual([
+      "",
+      "shared",
+      "restricted",
+    ]);
+    await act(async () => confirm.click());
+    expect(requests).toHaveLength(0);
+    expect(document.body.textContent).toContain(
+      "Choose who can read the draft",
+    );
+    await act(async () => {
+      select.value = "shared";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await act(async () => confirm.click());
+    await waitFor(() =>
+      document.body.textContent.includes("Check Posts before trying again"),
+    );
+    expect(requests.map((body): unknown => JSON.parse(body))).toEqual([
+      {
+        entityType: "post",
+        idPath: ["friday"],
+        frontmatter: { title: "Friday", visibility: "shared" },
+        fromNote: {
+          id: "secret-plan",
+          contentHash: "saved",
+          visibility: "shared",
+        },
+      },
+    ]);
+    expect(opened).toEqual([]);
+    expect(document.body.contains(confirm)).toBe(false);
+  });
   it("keeps a pending save, the next thought and the receipt across Home remounts", async () => {
     const pending = Promise.withResolvers<Response>();
     const home = {
