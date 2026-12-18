@@ -2,7 +2,7 @@
 
 ## Status
 
-**Proposed — for owner review before implementation.** If the server and its disks disappear, an operator can restore the same brain on a clean server without a Git remote or help from the old machine. The operator selects **one recovery point**, not a timestamp for each database.
+**Approved for the local recovery drill.** Off-server protection and the fleet release gate remain open. If the server and its disks disappear, an operator can restore the same brain on a clean server without a Git remote or help from the old machine. The operator selects **one recovery point**, not a timestamp for each database.
 
 Keep the existing SQLite/libSQL files. Treat `runtime-state.db` as durable, private state. Git remains optional content sync. No database consolidation, engine change or fleet repository migration is required.
 
@@ -36,7 +36,7 @@ Rebuild `embeddings.db` from entities using the recorded model identity, as supp
 
 ## 2. Register runtime state → preserve what matters
 
-1. Inventory each namespace with its owning package, schema, sensitivity, retention and restore action. Start with `shell/runtime-state/src/types.ts` and its `scoped` consumers. The store validates JSON values; it does not automatically encrypt every value.
+1. Check the [runtime-state recovery inventory](../../shell/runtime-state/README.md) against the installed namespaces and their owning packages, schemas, sensitivity, retention and restore actions. Treat unrecognized stores as private and hold affected automation. The store validates JSON values; it does not automatically encrypt every value.
 2. Back up the **whole database**. Keep permissions private. Use the existing purpose-bound `Sealer` for secret values before persistence, following `shell/plugins/src/internal/owner-setting.ts`. Check existing values and migrate any unsealed secrets through their owner, not a blanket rewrite. Keep secrets out of namespace names, keys, reports and logs.
 3. Restore settings and cursors; validate sealed values only after the restored `BRAIN_ENCRYPTION_KEY` matches the manifest's key fingerprint. Hold approvals and external connections for revalidation. Reconcile publication receipts and spending limits before sending or spending. Expire dead process leases only after excluding the old writers.
 4. Move genuinely disposable caches out only when their owner proves they can be rebuilt. Treat unknown namespaces as private and durable; preserve them and block affected automation until reviewed.
@@ -45,7 +45,7 @@ Rebuild `embeddings.db` from entities using the recorded model identity, as supp
 
 ## 3. Capture → make one consistent local copy
 
-Proposed operator commands: `brain backup`, `brain backup list` and `brain restore <snapshot-id>`. These are not available today. Keep recovery outside chat and the agent tool surface. Use the same snapshot format for the [self-hosted procedure](../guides/self-hosting.md#back-up-and-recover-a-local-brain) and fleet automation.
+The [local drill](../guides/self-hosting.md#rehearse-an-encrypted-local-restore) uses `brain backup` and `brain restore <snapshot-id>` on a stopped, standard local instance. It checks the expected domain and key fingerprints, not fleet enrollment. `brain backup list`, immutable fleet identity, automatic writer coordination and off-server storage remain future work. Keep recovery outside chat and the agent tool surface.
 
 1. Take an exclusive per-brain maintenance lock shared with deploy and restore. Check disk space, key availability, target identity and the inventory. Create a private staging directory outside all captured paths.
 2. **First release: stop writers.** Block incoming changes and new job claims. Drain in-flight work, settle exports and Git operations, then stop all writing roles, including overlapping containers, schedulers, the Git broker and external file writers. Coordinate enabled accessories. Prevent automatic restarts during capture. Pending jobs may remain recorded.

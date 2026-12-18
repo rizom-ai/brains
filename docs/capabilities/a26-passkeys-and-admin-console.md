@@ -11,6 +11,6 @@ packages:
 bundles: [web]
 docs: [docs/studio]
 maturity: Shipped
-note: For manual delivery, copy the single-use setup link before closing, send it privately, then confirm delivery.
-checkedAt: 0.2.0-alpha.1080
+note: For manual delivery, copy the single-use setup link before closing and send it privately. The recipient can register only after you confirm delivery.
+checkedAt: 0.2.0-alpha.1081
 ---

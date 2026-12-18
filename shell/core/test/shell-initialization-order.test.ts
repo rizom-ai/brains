@@ -381,6 +381,39 @@ describe("Shell initialization order", () => {
       expect(record.withDefaults).toBe(true);
     });
 
+    it.each([true, false])(
+      "only prepares local Chat after a successful import (success: %s)",
+      async (success) => {
+        const config = createTestShellConfig(testDir.dir, {
+          plugins: [initialSyncPlugin()],
+          ai: {
+            model: "local:qwen3:8b",
+            modelRuntimeUrl: "http://127.0.0.1:1",
+            prepareAnchorChat: true,
+          },
+        });
+        shell = Shell.createFresh(config, deps);
+        // No search tool: stop before any request to a runtime.
+        const tools = spyOn(
+          shell.getMCPService(),
+          "listAgentToolsForPermissionLevel",
+        ).mockReturnValue([]);
+        await shell.initialize();
+        expect(tools).not.toHaveBeenCalled();
+        await completeInitialSync(success);
+        await waitUntil(
+          () => shell.getEntityService().isIndexReady(),
+          "the index monitor to run",
+        );
+        if (success)
+          await waitUntil(
+            () => tools.mock.calls.length > 0,
+            "Chat preparation",
+          );
+        expect(tools).toHaveBeenCalledTimes(success ? 1 : 0);
+      },
+    );
+
     it("stops listening without waiting for an import that never completes", async () => {
       const config = createTestShellConfig(testDir.dir);
       config.plugins = [initialSyncPlugin()];
