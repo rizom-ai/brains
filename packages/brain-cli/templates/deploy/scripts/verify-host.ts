@@ -7,14 +7,19 @@ import {
   writeGitHubEnv,
   writeGitHubOutput,
 } from "./helpers";
-import { ensureOriginFirewall } from "./origin-firewall";
+import { checkOriginFirewall, ensureOriginFirewall } from "./origin-firewall";
+
+const [mode, ...extra] = process.argv.slice(2);
+if (
+  extra.length ||
+  (mode !== undefined &&
+    !["--refresh-firewall", "--check-firewall", "--check-kamal"].includes(mode))
+)
+  throw new Error("Expected a single deployment verification mode");
 
 // An upgrade can preserve operator-customized files. Never let Kamal or its
 // upload hook silently fall back to the runner's default trust store.
-if (
-  process.argv.includes("--refresh-firewall") ||
-  process.argv.includes("--check-kamal")
-) {
+if (mode) {
   const config: unknown = Bun.YAML.parse(
     await Bun.file(requireEnv("KAMAL_DEPLOY_FILE")).text(),
   );
@@ -94,12 +99,11 @@ for (let attempt = 1; ; attempt++) {
     `SSH verification failed for server ${target.serverId}${offered ? ` (${offered})` : ""}. Check enrollment and connectivity.`,
   );
 }
-if (process.argv.includes("--refresh-firewall")) {
-  await ensureOriginFirewall({
-    token,
-    instanceName,
-    serverId: target.serverId,
-  });
+const firewall = { token, instanceName, serverId: target.serverId };
+if (mode === "--check-firewall") {
+  await checkOriginFirewall({ ...firewall, serverIp: target.serverIp });
+} else if (mode === "--refresh-firewall") {
+  await ensureOriginFirewall(firewall);
 }
 writeGitHubEnv("BRAIN_SSH_CONFIG", target.configPath);
 writeGitHubEnv("SERVER_IP", target.serverIp);

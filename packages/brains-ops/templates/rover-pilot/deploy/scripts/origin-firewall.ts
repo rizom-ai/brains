@@ -6,6 +6,8 @@
  * deploys. Copied verbatim into generated projects, so dependency-free.
  */
 
+import { isIP } from "node:net";
+
 const HETZNER_API = "https://api.hetzner.cloud/v1";
 const CLOUDFLARE_IPS = "https://api.cloudflare.com/client/v4/ips";
 const ANYWHERE = ["0.0.0.0/0", "::/0"];
@@ -36,14 +38,42 @@ const isStrings = (value: unknown): value is string[] =>
   value.length > 0 &&
   value.every((item) => typeof item === "string");
 
+function validRanges(value: unknown, family: 4 | 6): value is string[] {
+  return (
+    isStrings(value) &&
+    new Set(value).size === value.length &&
+    value.every((cidr) => {
+      const [ip, prefix, ...extra] = cidr.split("/");
+      return (
+        !!ip &&
+        !ip.includes("%") &&
+        isIP(ip) === family &&
+        !!prefix &&
+        /^[1-9]\d{0,2}$/.test(prefix) &&
+        Number(prefix) <= (family === 4 ? 32 : 128) &&
+        !extra.length
+      );
+    })
+  );
+}
+
 async function cloudflareRanges(fetchImpl: FetchJson): Promise<string[]> {
-  const response = await fetchImpl(CLOUDFLARE_IPS);
+  const response = await fetchImpl(CLOUDFLARE_IPS, {
+    redirect: "error",
+    signal: AbortSignal.timeout(10000),
+  });
   const payload: unknown = await response.json().catch(() => undefined);
   const result = isRecord(payload) ? payload["result"] : undefined;
   const v4 = isRecord(result) ? result["ipv4_cidrs"] : undefined;
   const v6 = isRecord(result) ? result["ipv6_cidrs"] : undefined;
   // Without the ranges, any rule written would lock visitors out.
-  if (!response.ok || !isStrings(v4) || !isStrings(v6))
+  if (
+    response.status !== 200 ||
+    !isRecord(payload) ||
+    payload["success"] !== true ||
+    !validRanges(v4, 4) ||
+    !validRanges(v6, 6)
+  )
     throw new Error("Could not read Cloudflare's address ranges");
   return [...v4, ...v6];
 }
@@ -65,6 +95,7 @@ export async function originFirewallRules(
 
 interface ExistingFirewall {
   id: number;
+  record: Record<string, unknown>;
   appliedToServer: (serverId: number) => boolean;
 }
 
@@ -81,12 +112,14 @@ function readFirewalls(payload: unknown): ExistingFirewall[] {
       !Number.isSafeInteger(id) ||
       id <= 0 ||
       !Array.isArray(appliedTo) ||
+      appliedTo.length > 1 ||
       !appliedTo.every(isRecord)
     )
       throw new Error("Invalid origin firewall");
     return [
       {
         id,
+        record: firewall,
         appliedToServer: (serverId: number): boolean => {
           if (
             appliedTo.some(
@@ -102,6 +135,92 @@ function readFirewalls(payload: unknown): ExistingFirewall[] {
       },
     ];
   });
+}
+
+function matchesRule(value: unknown, expected: FirewallRule): boolean {
+  if (!isRecord(value)) return false;
+  const sources = value["source_ips"];
+  const destinations = value["destination_ips"];
+  return (
+    value["direction"] === expected.direction &&
+    value["protocol"] === expected.protocol &&
+    (value["port"] ?? null) === (expected.port ?? null) &&
+    (destinations === undefined ||
+      (Array.isArray(destinations) && destinations.length === 0)) &&
+    isStrings(sources) &&
+    sources.length === expected.source_ips.length &&
+    expected.source_ips.every((source) => sources.includes(source))
+  );
+}
+
+/** Read-only admission after SSH authentication. The server view matters too:
+ * another attached firewall could allow direct web access past the proxy. */
+export async function checkOriginFirewall(
+  options: OriginFirewallOptions & { serverIp: string },
+): Promise<void> {
+  const { token, instanceName, serverId, serverIp } = options;
+  const request: FetchJson = options.fetch ?? fetch;
+  const expected = await originFirewallRules(request);
+  const get = async (path: string): Promise<Record<string, unknown>> => {
+    const response = await request(`${HETZNER_API}/${path}`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token}` },
+      redirect: "error",
+      signal: AbortSignal.timeout(10000),
+    });
+    const data: unknown = await response.json().catch(() => undefined);
+    if (response.status !== 200 || !isRecord(data))
+      throw new Error("Could not verify the origin firewall");
+    return data;
+  };
+  const page = await get(
+    `firewalls?label_selector=${encodeURIComponent(`brain=${instanceName}`)}`,
+  );
+  const meta = page["meta"];
+  const pagination = isRecord(meta) ? meta["pagination"] : undefined;
+  const [firewall] = readFirewalls(page);
+  if (
+    !isRecord(pagination) ||
+    pagination["next_page"] !== null ||
+    firewall?.record["name"] !== `${instanceName}-origin` ||
+    !isRecord(firewall.record["labels"]) ||
+    firewall.record["labels"]["brain"] !== instanceName ||
+    !firewall.appliedToServer(serverId)
+  )
+    throw new Error(
+      "Expected one dedicated origin firewall attached to the enrolled server",
+    );
+  const rules = firewall.record["rules"];
+  if (
+    !Array.isArray(rules) ||
+    rules.length !== expected.length ||
+    !expected.every((rule) =>
+      rules.some((value: unknown) => matchesRule(value, rule)),
+    )
+  )
+    throw new Error(
+      "Origin firewall rules differ from the current Cloudflare policy",
+    );
+
+  const server = (await get(`servers/${serverId}`))["server"];
+  const net = isRecord(server) ? server["public_net"] : undefined;
+  const attached = isRecord(net) ? net["firewalls"] : undefined;
+  if (
+    !isRecord(server) ||
+    server["id"] !== serverId ||
+    server["status"] !== "running" ||
+    !isRecord(server["labels"]) ||
+    server["labels"]["brain"] !== instanceName ||
+    !isRecord(net) ||
+    !isRecord(net["ipv4"]) ||
+    net["ipv4"]["ip"] !== serverIp ||
+    !Array.isArray(attached) ||
+    attached.length !== 1 ||
+    !isRecord(attached[0]) ||
+    attached[0]["id"] !== firewall.id ||
+    attached[0]["status"] !== "applied"
+  )
+    throw new Error("Server assignment or active firewall attachment changed");
 }
 
 /** Creates or refreshes `<instance>-origin` and applies it to the server. */
