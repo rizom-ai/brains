@@ -7,6 +7,7 @@ import {
   ServerManager,
 } from "@brains/http-host";
 import type {
+  AuthBackend,
   Daemon,
   DaemonHealth,
   EndpointInfoInput,
@@ -132,6 +133,7 @@ export interface HttpHostDaemonOptions {
   domain: string | undefined;
   logger: Logger;
   messageBus: Pick<IMessageBus, "send">;
+  auth: () => AuthBackend | undefined;
   /** The finalized route table; read once when the host starts. */
   getRoutes: () => readonly RegisteredHttpRoute[];
   /** The plugins registered by the time the host starts. */
@@ -178,6 +180,11 @@ export function createHttpHostDaemon(options: HttpHostDaemonOptions): Daemon {
           ? { edgeCacheSeconds: config.edgeCacheSeconds }
           : {}),
         ...(config.preview && { previewDistDir: directories.previewDistDir }),
+        previewRequiresLogin: config.previewRequiresLogin,
+        authorizePreview: async (
+          request,
+        ): Promise<Response | null | undefined> =>
+          options.auth()?.authorizePreview(request),
         getOperationalInfo: options.getOperationalInfo,
         getReadinessData: options.getReadinessData,
         getRoutes: options.getRoutes,
@@ -262,7 +269,9 @@ export function httpHostAdvertisements(
               pluginId: HTTP_HOST_ID,
               id: "preview",
               label: "Preview site",
-              description: "Open the private preview build.",
+              description: config.previewRequiresLogin
+                ? "Open the private preview build."
+                : "Open the publicly shared preview build.",
               href: preview,
               kind: "admin" as const,
               priority: 20,

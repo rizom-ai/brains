@@ -171,6 +171,16 @@ describe("the runtime's HTTP host configuration", () => {
     ).toBe(false);
   });
 
+  test("an owner can explicitly share the preview without a login in brain.yaml", () => {
+    const overrides = parseInstanceOverrides(
+      "brain: test\nbundles: [web, site]\nhttp:\n  previewRequiresLogin: false\n",
+    );
+    expect(shellHttp(resolve(brain, {}, overrides))).toMatchObject({
+      preview: true,
+      previewRequiresLogin: false,
+    });
+  });
+
   test("a deployed brain without a port listens on 8080 and links to it", () => {
     const shellConfig = buildShellConfig(
       resolve(brain, {}, { bundles: ["web"], domain: "brain.example.test" }),
