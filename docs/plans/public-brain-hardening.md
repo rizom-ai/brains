@@ -2,13 +2,13 @@
 
 ## Status
 
-In progress. Four of the seven changes are built, three of them with a remainder; three are open.
+In progress. Four of the seven changes are built, two of them with a remainder; three are open.
 
 | Change                      | State                                                                                             |
 | --------------------------- | ------------------------------------------------------------------------------------------------- |
 | Visitor address             | Built.                                                                                            |
 | Edge caching                | Built in the brain. Open: paperstage.tech still runs its own dashboard Cache Rule.                |
-| Fleet version bump          | Built as `brains-ops bump`. Open: rover-pilot still carries `pin:site`.                           |
+| Fleet version bump          | Built as `brains-ops bump`. The duplicate `pin:site` helper is retired.                           |
 | Capacity report             | Built as a contract, the `capacity` tool and a Studio panel. Open: the `/health/operate` section. |
 | Admission as rows           | Open.                                                                                             |
 | Change notices with entries | Open.                                                                                             |
@@ -21,7 +21,7 @@ A brain that opens to the public should be safe and observable by default. The o
 1. The brain knows the visitor's real address behind its proxy.
 2. Admission limits are configuration without a hard ceiling.
 3. The brain owns its edge caching.
-4. Moving a fleet brain to a release is one command.
+4. Proposing a fleet release is one command. An approved merge starts deployment automatically.
 5. Browser code is built from modules and tested against a DOM.
 6. A running brain reports its own capacity.
 7. Change notices say which entries changed.
@@ -30,7 +30,7 @@ A brain that opens to the public should be safe and observable by default. The o
 
 - **Visitor address.** The HTTP host resolves the visitor's address once (`visitorAddress` in `shared/utils/src/network.ts`) and passes it in the transport context beside the socket peer. Behind a private peer it is `cf-connecting-ip`, else the last `x-forwarded-for` entry, else the peer; a public peer's headers are not read. Forms, paperstage-intake and auth-service read it. The generated deploy scripts restrict a server's web ports to Cloudflare's address ranges (`origin-firewall.ts`).
 - **Edge caching.** With `http.edgeCacheSeconds` set, production pages send `CDN-Cache-Control: max-age=<seconds>` and `Cache-Control: public, max-age=60`. A route's own response does not carry the edge header. After a production build, site-builder sends `siteEdgePurgeContract`; the `cloudflare-cache` plugin answers it by emptying the zone.
-- **Fleet version bump.** `brains-ops bump <repo> <cohort|handle> (--brain <version> | --site <version>) [--contains <sha>]` works in a temporary worktree: it sets the pin, locks images with a throwaway Bun cache, opens and merges a PR, watches Build, Reconcile and Deploy, and reads each instance's `/health/ready`.
+- **Fleet version bump.** `brains-ops bump <repo> <cohort|handle> (--brain <version> | --site <version>) [--contains <sha>]` sets the pin and locks images in a temporary worktree, then opens a scoped PR. The proposer never approves its own inputs. Approved merges start Build, Reconcile and Deploy; the deployment workflow verifies operational health.
 - **Capacity report.** `capacityReportContract` collects limits from the shell (job slots, HTTP host), forms and public-spend. The `capacity` tool and a Studio panel show them.
 
 ## Today
@@ -38,10 +38,6 @@ A brain that opens to the public should be safe and observable by default. The o
 ### Edge caching
 
 - paperstage.tech has a dashboard Cache Rule that ignores the origin's headers, caches for 5 minutes at the edge, and excludes a hand-kept path list.
-
-### Fleet version bump
-
-- rover-pilot's `scripts/pin-site.ts` duplicates `brains-ops bump --site`.
 
 ### Capacity
 
@@ -75,7 +71,7 @@ A brain that opens to the public should be safe and observable by default. The o
 
 ### Fleet version bump
 
-- rover-pilot's `pin:site` script is removed; `brains-ops bump --site` replaces it.
+- Use `brains-ops bump --site` from a trusted operator checkout. Keep the preparation of executable inputs separate from their approval under the [deployment trust plan](./deploy-host-identity.md).
 
 ### Capacity
 

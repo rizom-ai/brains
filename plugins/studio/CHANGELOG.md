@@ -1,5 +1,51 @@
 # @brains/studio
 
+## 0.2.0-alpha.1086
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1086
+  - @brains/app-ui-react@0.2.0-alpha.1086
+  - @brains/brand-rizom@0.2.0-alpha.1086
+  - @brains/console-theme@0.2.0-alpha.1086
+  - @brains/contracts@0.2.0-alpha.1086
+  - @brains/document@0.2.0-alpha.1086
+  - @brains/installable@0.2.0-alpha.1086
+  - @brains/operator-view-react@0.2.0-alpha.1086
+  - @brains/utils@0.2.0-alpha.1086
+
+## 0.2.0-alpha.1085
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1085
+  - @brains/app-ui-react@0.2.0-alpha.1085
+  - @brains/brand-rizom@0.2.0-alpha.1085
+  - @brains/console-theme@0.2.0-alpha.1085
+  - @brains/contracts@0.2.0-alpha.1085
+  - @brains/document@0.2.0-alpha.1085
+  - @brains/installable@0.2.0-alpha.1085
+  - @brains/operator-view-react@0.2.0-alpha.1085
+  - @brains/utils@0.2.0-alpha.1085
+
+## 0.2.0-alpha.1084
+
+### Patch Changes
+
+- [#1607](https://github.com/rizom-ai/brains/pull/1607) [`c1c60bc`](https://github.com/rizom-ai/brains/commit/c1c60bc22b8615add5486534f3c74ec547ad28ee) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On publishing-enabled Brains, create an editable post draft from a saved note. Choose its audience, keep the original intact and return to the source from Studio without adding a link to the article.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1084
+  - @brains/app-ui-react@0.2.0-alpha.1084
+  - @brains/brand-rizom@0.2.0-alpha.1084
+  - @brains/console-theme@0.2.0-alpha.1084
+  - @brains/contracts@0.2.0-alpha.1084
+  - @brains/document@0.2.0-alpha.1084
+  - @brains/installable@0.2.0-alpha.1084
+  - @brains/operator-view-react@0.2.0-alpha.1084
+  - @brains/utils@0.2.0-alpha.1084
+
 ## 0.2.0-alpha.1083
 
 ### Patch Changes

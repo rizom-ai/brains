@@ -1,5 +1,68 @@
 # @brains/app
 
+## 0.2.0-alpha.1086
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/chat-repl@0.2.0-alpha.1086
+  - @brains/sdk@0.2.0-alpha.1086
+  - @brains/contracts@0.2.0-alpha.1086
+  - @brains/site-composition@0.2.0-alpha.1086
+  - @brains/theme-base@0.2.0-alpha.1086
+  - @brains/utils@0.2.0-alpha.1086
+  - @brains/conversation-service@0.2.0-alpha.1086
+  - @brains/core@0.2.0-alpha.1086
+  - @brains/entity-service@0.2.0-alpha.1086
+  - @brains/job-queue@0.2.0-alpha.1086
+  - @brains/mcp-service@0.2.0-alpha.1086
+  - @brains/messaging-service@0.2.0-alpha.1086
+  - @brains/plugins@0.2.0-alpha.1086
+  - @brains/runtime-state@0.2.0-alpha.1086
+  - @brains/templates@0.2.0-alpha.1086
+
+## 0.2.0-alpha.1085
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/chat-repl@0.2.0-alpha.1085
+  - @brains/sdk@0.2.0-alpha.1085
+  - @brains/contracts@0.2.0-alpha.1085
+  - @brains/site-composition@0.2.0-alpha.1085
+  - @brains/theme-base@0.2.0-alpha.1085
+  - @brains/utils@0.2.0-alpha.1085
+  - @brains/conversation-service@0.2.0-alpha.1085
+  - @brains/core@0.2.0-alpha.1085
+  - @brains/entity-service@0.2.0-alpha.1085
+  - @brains/job-queue@0.2.0-alpha.1085
+  - @brains/mcp-service@0.2.0-alpha.1085
+  - @brains/messaging-service@0.2.0-alpha.1085
+  - @brains/plugins@0.2.0-alpha.1085
+  - @brains/runtime-state@0.2.0-alpha.1085
+  - @brains/templates@0.2.0-alpha.1085
+
+## 0.2.0-alpha.1084
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/chat-repl@0.2.0-alpha.1084
+  - @brains/sdk@0.2.0-alpha.1084
+  - @brains/contracts@0.2.0-alpha.1084
+  - @brains/site-composition@0.2.0-alpha.1084
+  - @brains/theme-base@0.2.0-alpha.1084
+  - @brains/utils@0.2.0-alpha.1084
+  - @brains/conversation-service@0.2.0-alpha.1084
+  - @brains/core@0.2.0-alpha.1084
+  - @brains/entity-service@0.2.0-alpha.1084
+  - @brains/job-queue@0.2.0-alpha.1084
+  - @brains/mcp-service@0.2.0-alpha.1084
+  - @brains/messaging-service@0.2.0-alpha.1084
+  - @brains/plugins@0.2.0-alpha.1084
+  - @brains/runtime-state@0.2.0-alpha.1084
+  - @brains/templates@0.2.0-alpha.1084
+
 ## 0.2.0-alpha.1083
 
 ### Patch Changes
