@@ -1,5 +1,55 @@
 # @brains/messaging-service
 
+## 0.2.0-alpha.1088
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1088
+  - @brains/operation-context@0.2.0-alpha.1088
+  - @brains/utils@0.2.0-alpha.1088
+  - @brains/templates@0.2.0-alpha.1088
+
+## 0.2.0-alpha.1087
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1087
+  - @brains/operation-context@0.2.0-alpha.1087
+  - @brains/utils@0.2.0-alpha.1087
+  - @brains/templates@0.2.0-alpha.1087
+
+## 0.2.0-alpha.1086
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1086
+  - @brains/operation-context@0.2.0-alpha.1086
+  - @brains/utils@0.2.0-alpha.1086
+  - @brains/templates@0.2.0-alpha.1086
+
+## 0.2.0-alpha.1085
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1085
+  - @brains/operation-context@0.2.0-alpha.1085
+  - @brains/utils@0.2.0-alpha.1085
+  - @brains/templates@0.2.0-alpha.1085
+
+## 0.2.0-alpha.1084
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1084
+  - @brains/operation-context@0.2.0-alpha.1084
+  - @brains/utils@0.2.0-alpha.1084
+  - @brains/templates@0.2.0-alpha.1084
+
 ## 0.2.0-alpha.1083
 
 ### Patch Changes
