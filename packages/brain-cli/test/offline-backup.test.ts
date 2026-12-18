@@ -1,0 +1,451 @@
+import { Database } from "bun:sqlite";
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { MigrationManager } from "@brains/app";
+import {
+  AuthCredentialStore,
+  AuthRuntimeDatabase,
+  AuthService,
+} from "@brains/auth-service";
+import {
+  EmbeddingJobHandler,
+  EntityRegistry,
+  EntityService,
+  migrateEmbeddingDatabase,
+} from "@brains/entity-service";
+import notePackage from "@brains/note";
+import { createSealing } from "@brains/plugins/internal/sealing";
+import { createMockShell } from "@brains/plugins/test";
+import {
+  createMockProgressReporter,
+  createSilentLogger,
+} from "@brains/test-utils";
+import { runProcessOrThrow } from "@brains/utils/run-process";
+import { createClient } from "@libsql/client";
+import pkg from "../package.json" with { type: "json" };
+import { runRecovery } from "../src/commands/backup";
+import { parseArgs } from "../src/parse-args";
+import { runCommand } from "../src/run-command";
+import { PNG, leaseFrom } from "./helpers/binary-asset-fixture";
+import { declaredType } from "./helpers/declared-type";
+import {
+  MockLoadEmbeddingService,
+  MockLoadTracker,
+} from "./helpers/mocked-ai-load-services";
+
+const domain = "drill.example.org";
+const yaml = `brain: brain\nbundleContract: capability-bundles-v1\ndomain: ${domain}\nbundles: [core]\n`;
+const env = {
+  BRAIN_BACKUP_KEY: Buffer.alloc(32, 2).toString("base64url"),
+  BRAIN_ENCRYPTION_KEY: "x".repeat(32),
+};
+const deps = { env, findHolders: async (): Promise<number[]> => [] };
+let root: string;
+let source: string;
+let store: string;
+let target: string;
+const database = (dir: string, name: string): string =>
+  join(dir, "data", `${name}.db`);
+const backup = (): ReturnType<typeof runRecovery> =>
+  runRecovery("backup", source, [], { store, domain, stopped: true }, deps);
+const restore = (
+  id: string,
+  expected = domain,
+  keys = env,
+): ReturnType<typeof runRecovery> =>
+  runRecovery(
+    "restore",
+    root,
+    [id],
+    { store, domain: expected, to: target },
+    { ...deps, env: keys },
+  );
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), "brain-drill-"));
+  source = join(root, "original");
+  store = join(root, "store");
+  target = join(root, "replacement");
+  await mkdir(store);
+  await mkdir(join(source, "data/auth"), { recursive: true });
+  await mkdir(join(source, "brain-data"));
+  await writeFile(join(source, "brain.yaml"), yaml);
+  await writeFile(
+    join(source, "package.json"),
+    JSON.stringify({ dependencies: { "@rizom/brain": pkg.version } }),
+  );
+  await writeFile(join(source, "bun.lock"), "lockfile");
+  await new MigrationManager(createSilentLogger()).runAllMigrations({
+    database: `file:${database(source, "brain")}`,
+    jobQueueDatabase: `file:${database(source, "brain-jobs")}`,
+    conversationDatabase: `file:${database(source, "conversations")}`,
+    runtimeStateDatabase: `file:${database(source, "runtime-state")}`,
+  });
+  const storageDir = join(source, "data/auth");
+  const auth = new AuthService({ storageDir, issuer: `https://${domain}` });
+  const user = await auth.createUser({
+    displayName: "Operator",
+    role: "admin",
+  });
+  await auth.close();
+  const db = new AuthRuntimeDatabase({ storageDir });
+  await db.start();
+  await new AuthCredentialStore(db.db).addPasskey({
+    id: "p1",
+    userId: user.userId,
+    publicKey: "public-key",
+    counter: 42,
+    credentialBackedUp: false,
+  });
+  await db.stop();
+});
+afterEach(async () => rm(root, { recursive: true, force: true }));
+
+function seed(): void {
+  const brain = new Database(database(source, "brain"));
+  const digest = new Bun.CryptoHasher("sha256").update(PNG).digest("hex");
+  brain.run(
+    "INSERT INTO asset_uploads (upload_id, created) VALUES ('upload', 1)",
+  );
+  brain.run(
+    "INSERT INTO asset_chunks (upload_id, ordinal, bytes) VALUES ('upload',0,?)",
+    [PNG],
+  );
+  brain.run(
+    "INSERT INTO assets (digest,upload_id,size_bytes,chunk_count,created) VALUES (?,'upload',?,1,1)",
+    [digest, PNG.length],
+  );
+  brain.run(
+    `INSERT INTO entities (id,entityType,content,contentHash,metadata,created,updated) VALUES ('pic','image',?,'pic-hash','{}',1,1),('guide','note','Lighthouse recovery','guide-hash','{}',1,1)`,
+    [`asset://sha256/${digest}`],
+  );
+  brain.close();
+  const jobs = new Database(database(source, "brain-jobs"));
+  jobs.run(
+    "INSERT INTO job_queue (id,type,data,metadata,createdAt,scheduledFor) VALUES ('pending-1','publish','{}','{}',1,2)",
+  );
+  jobs.close();
+  const conversations = new Database(database(source, "conversations"));
+  conversations.run(
+    "INSERT INTO conversations (id,session_id,interface_type,started,last_active,created,updated,channel_id) VALUES ('chat','session','web','1','1','1','1','channel')",
+  );
+  conversations.run(
+    "INSERT INTO messages (id,conversation_id,role,content,timestamp) VALUES ('m1','chat','user','private message','1')",
+  );
+  conversations.close();
+}
+
+async function capture(): Promise<string> {
+  const result = await backup();
+  expect(result.success, result.message).toBe(true);
+  const [id] = await readdir(store);
+  if (!id) throw new Error("No completed point");
+  expect(result.message).toContain(id);
+  return id;
+}
+
+async function verifySearch(): Promise<void> {
+  const logger = createSilentLogger();
+  const registry = EntityRegistry.createFresh(logger);
+  const note = declaredType(notePackage, "@brains/note", "note");
+  registry.registerEntityType("note", note.schema, note.adapter);
+  const embeddingService = new MockLoadEmbeddingService(new MockLoadTracker(), {
+    dimensions: 64,
+    delayMs: 0,
+  });
+  const embeddingDbConfig = { url: `file:${database(target, "embeddings")}` };
+  const client = createClient(embeddingDbConfig);
+  await migrateEmbeddingDatabase(client, embeddingService.identity);
+  client.close();
+  const service = EntityService.createFresh({
+    dbConfig: { url: `file:${database(target, "brain")}` },
+    embeddingDbConfig,
+    embeddingService,
+    logger,
+    entityRegistry: registry,
+    jobQueueService: createMockShell().getJobQueueService(),
+  });
+  try {
+    await service.initialize();
+    expect((await service.backfillMissingEmbeddings()).queued).toBeGreaterThan(
+      0,
+    );
+    const handler = EmbeddingJobHandler.createFresh(service, embeddingService);
+    await handler.process(
+      {
+        entityType: "note",
+        id: "guide",
+        contentHash: "guide-hash",
+        operation: "create",
+      },
+      "rebuild-guide",
+      createMockProgressReporter(),
+    );
+    expect((await service.backfillMissingEmbeddings()).queued).toBe(0);
+    const hits = await service.search({ query: "Lighthouse" });
+    expect(hits[0]?.entity).toMatchObject({
+      id: "guide",
+      content: "Lighthouse recovery",
+    });
+  } finally {
+    service.close();
+  }
+}
+
+test("a clean directory recovers all five databases without the source or any Git repository", async () => {
+  seed();
+  const sealer = createSealing(env.BRAIN_ENCRYPTION_KEY).forPurpose(
+    "owner-setting:drill",
+  );
+  if (!sealer) throw new Error("Expected a sealer");
+  const state = new Database(database(source, "runtime-state"));
+  state.run("PRAGMA journal_mode=WAL");
+  state.run(
+    "INSERT INTO runtime_state_records (namespace,key,value,created_at,updated_at) VALUES ('owner.settings','drill',?,1,1)",
+    [
+      JSON.stringify({
+        revision: 1,
+        sealed: sealer.seal("saved token", "drill:1"),
+      }),
+    ],
+  );
+  await writeFile(join(source, "brain-data/private.md"), "local edit");
+  await writeFile(join(source, ".env"), "outside the snapshot");
+  await writeFile(database(source, "embeddings"), "disposable");
+  const id = await capture().finally(() => state.close());
+  await rm(source, { recursive: true });
+  for (const name of await readdir(join(store, id))) {
+    const bytes = await readFile(join(store, id, name));
+    for (const secret of [
+      domain,
+      "local edit",
+      "private message",
+      "SQLite format",
+      env.BRAIN_ENCRYPTION_KEY,
+    ])
+      expect(bytes.includes(secret)).toBe(false);
+  }
+  const result = await restore(id);
+  expect(result.success, result.message).toBe(true);
+  expect((await stat(target)).mode & 0o077).toBe(0);
+  expect(await readFile(join(target, "brain-data/private.md"), "utf8")).toBe(
+    "local edit",
+  );
+  expect(await Bun.file(join(target, ".env")).exists()).toBe(false);
+  expect(await Bun.file(database(target, "embeddings")).exists()).toBe(false);
+  const auth = new AuthRuntimeDatabase({
+    storageDir: join(target, "data/auth"),
+  });
+  await auth.start();
+  expect(await new AuthCredentialStore(auth.db).getPasskey("p1")).toMatchObject(
+    { counter: 42 },
+  );
+  await auth.stop();
+  const brain = new Database(database(target, "brain"));
+  expect(brain.query("SELECT * FROM database_leases").all()).toEqual([]);
+  expect(brain.query("SELECT bytes FROM asset_chunks").get()).toEqual({
+    bytes: PNG,
+  });
+  brain.close();
+  const jobs = new Database(database(target, "brain-jobs"));
+  expect(
+    jobs.query("SELECT status FROM job_queue WHERE id='pending-1'").get(),
+  ).toEqual({ status: "pending" });
+  jobs.close();
+  const messages = new Database(database(target, "conversations"));
+  expect(messages.query("SELECT content FROM messages").get()).toEqual({
+    content: "private message",
+  });
+  messages.close();
+  const restored = new Database(database(target, "runtime-state"));
+  const row = restored
+    .query<{ sealed: string }, []>(
+      "SELECT json_extract(value,'$.sealed') AS sealed FROM runtime_state_records",
+    )
+    .get();
+  expect(sealer.open(row?.sealed ?? "", "drill:1")).toBe("saved token");
+  restored.close();
+  await verifySearch();
+}, 15000);
+
+test("preserves a local Git index, history, empty directories and multi-block uncommitted edits", async () => {
+  const cwd = join(source, "brain-data");
+  const git = (dir: string, ...args: string[]): Promise<string> =>
+    runProcessOrThrow(["git", ...args], { cwd: dir });
+  await git(cwd, "init", "-q");
+  await writeFile(join(cwd, "draft.md"), "committed");
+  await git(cwd, "add", "draft.md");
+  await git(
+    cwd,
+    "-c",
+    "user.email=test@example.org",
+    "-c",
+    "user.name=Drill",
+    "-c",
+    "commit.gpgsign=false",
+    "commit",
+    "-qm",
+    "first local commit",
+  );
+  await writeFile(join(cwd, "draft.md"), "staged");
+  await git(cwd, "add", "draft.md");
+  await writeFile(join(cwd, "draft.md"), "pending");
+  await mkdir(join(cwd, "empty"));
+  const data = Buffer.concat([Buffer.alloc(1024 * 1024, 5), PNG]);
+  await writeFile(join(cwd, "asset"), data);
+  const id = await capture();
+  await rm(source, { recursive: true });
+  const result = await restore(id);
+  expect(result.success, result.message).toBe(true);
+  const dir = join(target, "brain-data");
+  expect(await git(dir, "show", "HEAD:draft.md")).toBe("committed");
+  expect(await git(dir, "show", ":draft.md")).toBe("staged");
+  expect(await readFile(join(dir, "draft.md"), "utf8")).toBe("pending");
+  expect(await readdir(join(dir, "empty"))).toEqual([]);
+  expect((await readFile(join(dir, "asset"))).equals(data)).toBe(true);
+});
+
+test("refuses wrong identity, keys, altered ciphertext and existing destinations", async () => {
+  const id = await capture();
+  expect((await restore(id, "other.example.org")).success).toBe(false);
+  expect(
+    (
+      await restore(id, domain, {
+        ...env,
+        BRAIN_ENCRYPTION_KEY: "y".repeat(32),
+      })
+    ).success,
+  ).toBe(false);
+  expect(
+    (
+      await restore(id, domain, {
+        ...env,
+        BRAIN_BACKUP_KEY: Buffer.alloc(32, 3).toString("base64url"),
+      })
+    ).success,
+  ).toBe(false);
+  expect(
+    (await restore(id, domain, { ...env, BRAIN_BACKUP_KEY: "" })).success,
+  ).toBe(false);
+  expect(await readdir(root)).not.toContain("replacement");
+  await mkdir(target);
+  await writeFile(join(target, "keep"), "untouched");
+  expect((await restore(id)).success).toBe(false);
+  expect(await readFile(join(target, "keep"), "utf8")).toBe("untouched");
+  await rm(target, { recursive: true });
+  await writeFile(join(store, id, "0"), "damaged");
+  expect((await restore(id)).success).toBe(false);
+  expect((await readdir(root)).sort()).toEqual(["original", "store"]);
+});
+
+test("the operator CLI captures and restores without booting the application", async () => {
+  const cli = (cwd: string, ...args: string[]): Promise<string> =>
+    runProcessOrThrow(
+      [
+        process.execPath,
+        join(import.meta.dir, "../src/index.ts"),
+        ...args,
+        "--domain",
+        domain,
+        "--store",
+        store,
+      ],
+      { cwd, env: { PATH: process.env["PATH"], INIT_CWD: cwd, ...env } },
+    );
+  // The fixture's libSQL migration clients can still hold file descriptors in
+  // the test runner. Give the separate CLI process genuinely closed databases.
+  const stopped = join(root, "stopped");
+  await mkdir(join(stopped, "data/auth"), { recursive: true });
+  await mkdir(join(stopped, "brain-data"));
+  for (const file of ["brain.yaml", "package.json", "bun.lock"]) {
+    await writeFile(join(stopped, file), await readFile(join(source, file)));
+  }
+  for (const name of [
+    "brain",
+    "brain-jobs",
+    "runtime-state",
+    "conversations",
+    "auth/auth",
+  ]) {
+    const db = new Database(database(source, name), { readonly: true });
+    db.run("VACUUM INTO ?", [database(stopped, name)]);
+    db.close();
+  }
+  const output = await cli(stopped, "backup", "--stopped");
+  await rm(stopped, { recursive: true });
+  const [id] = await readdir(store);
+  if (!id) throw new Error("No CLI snapshot");
+  expect(output).toContain(id);
+  await rm(source, { recursive: true });
+  expect(await cli(root, "restore", id, "--to", target)).toContain("offline");
+  expect(await readFile(join(target, "brain.yaml"), "utf8")).toBe(yaml);
+}, 30000);
+
+test("refuses an unconfirmed stop and another writer", async () => {
+  const result = await runCommand(
+    parseArgs(["backup", "--domain", domain, "--store", store]),
+    source,
+  );
+  expect(result.message).toContain("--stopped");
+  await leaseFrom(database(source, "brain"));
+  expect((await backup()).message).toContain("in use");
+});
+
+test("a failed capture keeps the preceding point usable and does not disclose configuration", async () => {
+  const id = await capture();
+  await writeFile(
+    join(source, "brain.yaml"),
+    `${yaml}brain: private-configuration-value\n`,
+  );
+  const failure = await backup();
+  expect(failure.success).toBe(false);
+  expect(failure.message).not.toContain("private-configuration-value");
+  expect(await readdir(store)).toEqual([id]);
+  expect((await restore(id)).success).toBe(true);
+});
+
+test("fails closed on missing databases, custom storage and external primaries", async () => {
+  await writeFile(
+    join(source, "brain.yaml"),
+    `${yaml}database: libsql://primary.example.org\n`,
+  );
+  expect((await backup()).success).toBe(false);
+  await writeFile(
+    join(source, "brain.yaml"),
+    `${yaml}plugins:\n  auth-service:\n    replica:\n      syncUrl: libsql://primary.example.org\n`,
+  );
+  expect((await backup()).message).toContain("replicas");
+  await writeFile(join(source, "data/unknown.db"), "private");
+  expect((await backup()).message).toContain("Unsupported storage");
+  await rm(join(source, "data/unknown.db"));
+  await rm(database(source, "brain-jobs"));
+  expect((await backup()).message).toContain("brain-jobs.db");
+  expect(await readdir(store)).toEqual([]);
+});
+
+test("a symlink or damaged asset cannot publish a point or leave a maintenance lease", async () => {
+  seed();
+  const link = join(source, "brain-data/link");
+  await symlink(join(source, ".env"), link);
+  expect((await backup()).success).toBe(false);
+  await rm(link);
+  const brain = new Database(database(source, "brain"));
+  brain.run("DELETE FROM asset_chunks");
+  brain.close();
+  expect((await backup()).message).toContain("asset verification failed");
+  expect(await readdir(store)).toEqual([]);
+  const check = new Database(database(source, "brain"));
+  expect(check.query("SELECT * FROM database_leases").all()).toEqual([]);
+  check.close();
+});
