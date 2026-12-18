@@ -1,5 +1,51 @@
 # @brains/content-pipeline
 
+## 0.2.0-alpha.1088
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1088
+  - @brains/contracts@0.2.0-alpha.1088
+  - @brains/utils@0.2.0-alpha.1088
+
+## 0.2.0-alpha.1087
+
+### Patch Changes
+
+- [#1611](https://github.com/rizom-ai/brains/pull/1611) [`e0a6a45`](https://github.com/rizom-ai/brains/commit/e0a6a45cdc499460e994d69f6a722ceb2b542814) Thanks [@yeehaa123](https://github.com/yeehaa123)! - After a local restore, approving startup no longer restarts queued publications or unfinished invitation emails. Saved publication receipts are recorded without resending. Check the provider before retrying a failed publication or resending an invitation individually.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1087
+  - @brains/contracts@0.2.0-alpha.1087
+  - @brains/utils@0.2.0-alpha.1087
+
+## 0.2.0-alpha.1086
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1086
+  - @brains/contracts@0.2.0-alpha.1086
+  - @brains/utils@0.2.0-alpha.1086
+
+## 0.2.0-alpha.1085
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1085
+  - @brains/contracts@0.2.0-alpha.1085
+  - @brains/utils@0.2.0-alpha.1085
+
+## 0.2.0-alpha.1084
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1084
+  - @brains/contracts@0.2.0-alpha.1084
+  - @brains/utils@0.2.0-alpha.1084
+
 ## 0.2.0-alpha.1083
 
 ### Patch Changes

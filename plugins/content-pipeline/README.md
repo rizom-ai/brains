@@ -50,6 +50,8 @@ Queue membership is durable entity lifecycle state. Recoverable queue ordering
 and enqueue metadata live in the namespaced runtime-state store, so reordering
 does not rewrite Markdown or create Git noise.
 
+On a local restore, the CLI records a hold for each queued entity, stored schedule and interrupted attempt in the private copy. Reconciliation excludes held entries from scheduling, even when a file import brings a queued status back. A saved provider answer is settled without a send. An unconfirmed queued publication appears in **Failed** for review: check the provider before using **Retry**. A fresh queue or scheduling decision releases only that entry. Ordinary restarts do not create holds.
+
 ## Tools
 
 The agent works Publishing as Studio's buttons do, through the same declared

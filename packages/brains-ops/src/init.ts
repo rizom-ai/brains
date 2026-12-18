@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -284,7 +284,32 @@ function isStaleVintage(
   return stalenessChecks[relativePath]?.(current, template) ?? false;
 }
 
+// The stock workflow has no mandatory snapshot receipt gate. A workflow
+// consuming that output owns its backup contract, even if it also contains
+// our old generated fingerprints. Protect the related scripts as a unit:
+// checking inside writeStarterFileIfMissing would race the other writes.
+export async function assertRefreshableScaffold(
+  rootDir: string,
+): Promise<void> {
+  for (const name of ["deploy.yml", "deploy.yaml"]) {
+    const workflow = join(rootDir, ".github/workflows", name);
+    const entry = await lstat(workflow).catch((error: unknown) => {
+      if (isErrnoExceptionWithCode(error, "ENOENT")) return undefined;
+      throw error;
+    });
+    if (!entry) continue;
+    if (!entry.isFile())
+      throw new Error(`Expected a regular file: ${workflow}`);
+    if ((await readFile(workflow, "utf8")).includes("snapshot_id")) {
+      throw new Error(
+        "Deploy references an operator-owned snapshot receipt. Refusing in-place scaffold refresh. Generate a separate starter and review changes without removing the backup gate.",
+      );
+    }
+  }
+}
+
 export async function initPilotRepo(rootDir: string): Promise<void> {
+  await assertRefreshableScaffold(rootDir);
   await mkdir(rootDir, { recursive: true });
 
   const usersTablePath = join(rootDir, "views", "users.md");
