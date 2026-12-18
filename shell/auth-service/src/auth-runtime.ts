@@ -351,6 +351,8 @@ export class AuthRuntime {
 
     await this.runtimeDatabase.start();
     const identityStore = new AuthIdentityStore(this.runtimeDatabase.db, {
+      hasDeliveryProvider: (type): boolean =>
+        this.getInvitationDeliveryProvider?.(type)?.channelType === type,
       ...(this.isChannelTypeRegistered
         ? { isChannelTypeRegistered: this.isChannelTypeRegistered }
         : {}),
