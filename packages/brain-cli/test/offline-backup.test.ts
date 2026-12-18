@@ -31,7 +31,7 @@ import {
   createMockProgressReporter,
   createSilentLogger,
 } from "@brains/test-utils";
-import { runProcessOrThrow } from "@brains/utils/run-process";
+import { runProcess, runProcessOrThrow } from "@brains/utils/run-process";
 import { createClient } from "@libsql/client";
 import pkg from "../package.json" with { type: "json" };
 import { runRecovery } from "../src/commands/backup";
@@ -371,6 +371,382 @@ test("restoring revokes copied sessions without changing the original or sharing
   }
 });
 
+test("a restore holds workers, tools and Git until local approval of this snapshot and domain", async () => {
+  seed();
+  const queue = new Database(database(source, "brain-jobs"));
+  queue.run(`INSERT INTO job_queue (id,type,data,metadata,createdAt,scheduledFor,status,attemptId,leaseExpiresAt)
+    VALUES ('expired','publish','{}','{}',1,2,'processing','unacknowledged',3)`);
+  queue.close();
+  const id = await capture();
+  expect((await restore(id)).success).toBe(true);
+  const command = (...args: string[]): ReturnType<typeof runCommand> =>
+    runCommand(parseArgs(args), target);
+  const approval = ["recovery", "approve", id, "--domain", domain];
+  const held = async (...args: string[]): Promise<void> => {
+    const result = await command(...args);
+    expect(result.success).toBe(false);
+    expect(result.message).toContain("recovery hold");
+  };
+  for (const args of [
+    ["start"],
+    ["start", "--child=worker"],
+    ["start", "--child=web"],
+    ["start", "--child=git-broker"],
+    ["start", "--startup-check"],
+    ["chat"],
+    ["eval"],
+    ["status"],
+    ["tool", "publish"],
+  ])
+    await held(...args);
+  expect((await command("help", "recovery", "approve")).message).toContain(
+    "--reconciled",
+  );
+  expect((await command("assets", "verify")).success).toBe(true);
+  for (const args of [
+    approval,
+    [...approval, "--reconciled", "--remote", domain],
+    [
+      "recovery",
+      "approve",
+      crypto.randomUUID(),
+      "--domain",
+      domain,
+      "--reconciled",
+    ],
+    [
+      "recovery",
+      "approve",
+      id,
+      "--domain",
+      "other.example.org",
+      "--reconciled",
+    ],
+  ])
+    expect((await command(...args)).success).toBe(false);
+  await writeFile(
+    join(target, "brain.yaml"),
+    yaml.replace(domain, "other.example.org"),
+  );
+  expect((await command(...approval, "--reconciled")).success).toBe(false);
+  await writeFile(join(target, "brain.yaml"), yaml);
+  await held("start");
+  const jobs = new Database(database(target, "brain-jobs"), { readonly: true });
+  expect(
+    jobs.query("SELECT id,status,attemptId FROM job_queue ORDER BY id").all(),
+  ).toEqual([
+    { id: "expired", status: "processing", attemptId: "unacknowledged" },
+    { id: "pending-1", status: "pending", attemptId: null },
+  ]);
+  jobs.close();
+  const result = await command(...approval, "--reconciled");
+  expect(result.success, result.message).toBe(true);
+  expect((await command(...approval, "--reconciled")).success).toBe(false);
+  expect(await readdir(join(target, "data"))).not.toContain(
+    "restore-hold.json",
+  );
+});
+
+const recovery = (...args: string[]): ReturnType<typeof runCommand> =>
+  runCommand(parseArgs(["recovery", ...args]), target);
+
+function approval(id: string, review?: string): ReturnType<typeof runCommand> {
+  return recovery(
+    "approve",
+    id,
+    "--domain",
+    domain,
+    "--reconciled",
+    ...(review ? ["--reviewed-exports", review] : []),
+  );
+}
+
+async function reviewExports(): Promise<{
+  summary: string;
+  fingerprint: string;
+}> {
+  const result = await recovery("exports");
+  expect(result.success, result.message).toBe(true);
+  const summary = result.message ?? "";
+  const fingerprint = /--reviewed-exports ([a-f0-9]{64})/.exec(summary)?.[1];
+  if (!fingerprint) throw new Error("Missing review fingerprint");
+  return { summary, fingerprint };
+}
+
+function pendingExports(): void {
+  seed();
+  const db = new Database(database(source, "brain"));
+  db.run(`INSERT INTO entity_export_intents (entity_type,entity_id,operation,revision,marked_at) VALUES
+    ('note','guide','upsert','rev-a',1),('note','private-deletion','delete','rev-b',2)`);
+  db.close();
+  const state = new Database(database(source, "runtime-state"));
+  for (const name of ["guide", "private-deletion"]) {
+    state.run(
+      `INSERT INTO runtime_state_records (namespace,key,value,created_at,updated_at) VALUES ('directory-sync.base',?,?,1,1)`,
+      [
+        "note:" + name,
+        JSON.stringify({
+          hash: "prior",
+          fileBytes: Bun.SHA256.hash("base", "hex"),
+        }),
+      ],
+    );
+  }
+  state.close();
+}
+
+test("offline review compares pending writes and deletes, binds approval to the reviewed copy and never acknowledges them", async () => {
+  pendingExports();
+  await writeFile(join(source, "brain-data/guide.md"), "base");
+  await writeFile(
+    join(source, "brain-data/private-deletion.md"),
+    "private content",
+  );
+  const id = await capture();
+  expect((await restore(id)).success).toBe(true);
+  expect((await approval(id)).message).toContain("brain recovery exports");
+  const first = await reviewExports();
+  expect(first.summary).toContain("upsert: matches last synced file");
+  expect(first.summary).toContain("entity changed since sync");
+  expect(first.summary).toContain("delete: differs from last synced file");
+  expect(first.summary).not.toContain("private");
+  expect(first.summary).not.toContain("Lighthouse");
+  expect((await reviewExports()).fingerprint).toBe(first.fingerprint);
+  await writeFile(join(target, "brain-data/guide.md"), "edited after review");
+  expect((await approval(id, first.fingerprint)).success).toBe(false);
+  const second = await reviewExports();
+  const db = new Database(database(target, "brain"));
+  db.run(
+    "UPDATE entity_export_intents SET revision='rev-new' WHERE entity_id='guide'",
+  );
+  db.close();
+  expect((await approval(id, second.fingerprint)).success).toBe(false);
+  expect(
+    (await approval(id, (await reviewExports()).fingerprint)).success,
+  ).toBe(true);
+  expect(
+    await readFile(join(target, "brain-data/private-deletion.md"), "utf8"),
+  ).toBe("private content");
+  expect(await readFile(join(target, "brain-data/guide.md"), "utf8")).toBe(
+    "edited after review",
+  );
+  const check = new Database(database(target, "brain"), { readonly: true });
+  expect(
+    check.query("SELECT count(*) AS n FROM entity_export_intents").get(),
+  ).toEqual({ n: 2 });
+  check.close();
+  expect((await recovery("exports")).success).toBe(false);
+});
+
+test("a staged version and changes to local Git history invalidate export review without fetching or touching the index", async () => {
+  pendingExports();
+  const git = (dir: string, ...args: string[]): Promise<string> =>
+    runProcessOrThrow(
+      [
+        "git",
+        "-c",
+        "user.email=drill@example.org",
+        "-c",
+        "user.name=Drill",
+        "-c",
+        "commit.gpgsign=false",
+        ...args,
+      ],
+      { cwd: join(dir, "brain-data") },
+    );
+  await git(source, "init", "-q");
+  await git(
+    source,
+    "remote",
+    "add",
+    "origin",
+    "https://unreachable.invalid/private.git",
+  );
+  await writeFile(join(source, "brain-data/guide.md"), "base");
+  await git(source, "add", "guide.md");
+  await git(source, "commit", "-qm", "initial");
+  const head = (await git(source, "rev-parse", "HEAD")).trim();
+  const state = new Database(database(source, "runtime-state"));
+  state.run(
+    `INSERT INTO runtime_state_records (namespace,key,value,created_at,updated_at) VALUES ('directory-sync.git-reconciliation','current',?,1,1)`,
+    [
+      JSON.stringify({
+        checkpoint: {
+          remoteFingerprint: "0".repeat(64),
+          branch: (await git(source, "branch", "--show-current")).trim(),
+          lastReconciledGitHead: head,
+        },
+      }),
+    ],
+  );
+  state.close();
+  await writeFile(join(source, "brain-data/guide.md"), "staged");
+  await git(source, "add", "guide.md");
+  await writeFile(join(source, "brain-data/guide.md"), "working");
+  const id = await capture();
+  expect((await restore(id)).success).toBe(true);
+  const before = await readFile(join(target, "brain-data/.git/index"));
+  const first = await reviewExports();
+  expect(first.summary).toContain("HEAD matches checkpoint");
+  expect(first.summary).toContain("staged changes");
+  expect(first.summary).toContain("staged Markdown change");
+  expect(first.summary).not.toContain("unreachable.invalid");
+  expect(await readFile(join(target, "brain-data/.git/index"))).toEqual(before);
+  expect(await git(target, "show", ":guide.md")).toBe("staged");
+  await git(target, "add", "guide.md");
+  expect((await approval(id, first.fingerprint)).success).toBe(false);
+  const second = await reviewExports();
+  await git(target, "commit", "-qm", "local");
+  expect((await approval(id, second.fingerprint)).success).toBe(false);
+  expect((await reviewExports()).summary).toContain(
+    "HEAD differs from checkpoint",
+  );
+  expect((await recovery("exports", "--remote", domain)).success).toBe(false);
+}, 15000);
+
+test("supports an unborn branch but refuses unresolved index entries even with a previous review", async () => {
+  pendingExports();
+  await runProcessOrThrow(["git", "init", "-q"], {
+    cwd: join(source, "brain-data"),
+  });
+  const id = await capture();
+  expect((await restore(id)).success).toBe(true);
+  const review = await reviewExports();
+  expect(review.summary).toContain("No first commit");
+  const cwd = join(target, "brain-data");
+  const hash = (
+    await runProcessOrThrow(["git", "hash-object", "-w", "--stdin"], {
+      cwd,
+      stdin: "unmerged",
+    })
+  ).trim();
+  await runProcessOrThrow(["git", "update-index", "--index-info"], {
+    cwd,
+    stdin: `100644 ${hash} 2\tguide.md\n`,
+  });
+  expect((await recovery("exports")).success).toBe(false);
+  expect((await approval(id, review.fingerprint)).success).toBe(false);
+  expect(await runProcessOrThrow(["git", "ls-files", "-u"], { cwd })).toContain(
+    hash,
+  );
+}, 15000);
+
+test("missing export targets and symlinks fail closed without naming private files", async () => {
+  pendingExports();
+  const id = await capture();
+  expect((await restore(id)).success).toBe(true);
+  const { fingerprint } = await reviewExports();
+  const path = join(target, "brain-data/private-deletion.md");
+  await symlink(join(source, "brain.yaml"), path);
+  expect((await recovery("exports")).success).toBe(false);
+  expect((await approval(id, fingerprint)).success).toBe(false);
+  await rm(path);
+  const db = new Database(database(target, "brain"));
+  db.run("DELETE FROM entities WHERE id='guide'");
+  db.close();
+  const broken = await recovery("exports");
+  expect(broken.success).toBe(false);
+  expect(broken.message).not.toContain("guide");
+  expect((await approval(id, fingerprint)).success).toBe(false);
+  expect(await readdir(join(target, "data"))).toContain("restore-hold.json");
+});
+
+test("startup approval does not release publications that were queued at capture", async () => {
+  seed();
+  const brain = new Database(database(source, "brain"));
+  brain.run(
+    `INSERT INTO entities (id,entityType,content,contentHash,metadata,created,updated) VALUES ('queued','newsletter','body','hash','{"status":"queued"}',1,1)`,
+  );
+  brain.close();
+  const id = await capture();
+  expect((await restore(id)).success).toBe(true);
+  expect(
+    (
+      await runCommand(
+        parseArgs([
+          "recovery",
+          "approve",
+          id,
+          "--domain",
+          domain,
+          "--reconciled",
+        ]),
+        target,
+      )
+    ).success,
+  ).toBe(true);
+  const holds = (dir: string): unknown[] => {
+    const state = new Database(database(dir, "runtime-state"), {
+      readonly: true,
+    });
+    try {
+      return state
+        .query(
+          "SELECT key FROM runtime_state_records WHERE namespace='content-pipeline.restore-holds.v1'",
+        )
+        .all();
+    } finally {
+      state.close();
+    }
+  };
+  expect(holds(source)).toEqual([]);
+  expect(holds(target)).toEqual([{ key: "newsletter/queued" }]);
+});
+
+test("unreadable publication evidence prevents a restore without exposing its contents", async () => {
+  const db = new Database(database(source, "runtime-state"));
+  db.run(
+    `INSERT INTO runtime_state_records (namespace,key,value,created_at,updated_at) VALUES ('content-pipeline.publish-attempts.v1','newsletter/private','{"owner":"private-attempt-details"}',1,1)`,
+  );
+  db.close();
+  const result = await restore(await capture());
+  expect(result.success).toBe(false);
+  expect(result.message).not.toContain("private-attempt-details");
+  expect((await readdir(root)).sort()).toEqual(["original", "store"]);
+});
+
+test("damaged holds cannot be approved or bypassed by local handoff or the standalone broker", async () => {
+  const id = await capture();
+  expect((await restore(id)).success).toBe(true);
+  const path = join(target, "data/restore-hold.json");
+  const local = join(target, "node_modules/@rizom/brain/dist");
+  await mkdir(local, { recursive: true });
+  await writeFile(join(local, "brain.js"), 'throw new Error("local CLI ran")');
+  await writeFile(path, "private malformed state");
+  const approve = (): ReturnType<typeof runCommand> =>
+    runCommand(
+      parseArgs([
+        "recovery",
+        "approve",
+        id,
+        "--domain",
+        domain,
+        "--reconciled",
+      ]),
+      target,
+    );
+  const result = await approve();
+  expect(result.success).toBe(false);
+  expect(result.message).not.toContain("private malformed state");
+  for (const [file, ...args] of [
+    ["index.ts", "start"],
+    ["git-broker-entrypoint.ts"],
+  ] as const) {
+    const run = await runProcess(
+      [process.execPath, join(import.meta.dir, "../src", file), ...args],
+      { cwd: target, env: { PATH: process.env["PATH"], INIT_CWD: target } },
+    );
+    expect(run.exitCode).not.toBe(0);
+    expect(run.stderr + run.stdout).toContain("recovery hold");
+  }
+  await rm(path);
+  await symlink(join(target, "missing"), path);
+  expect((await approve()).success).toBe(false);
+  expect((await runCommand(parseArgs(["start"]), target)).message).toContain(
+    "recovery hold",
+  );
+}, 15000);
+
 test("an auth invalidation failure never publishes a restored directory", async () => {
   const db = new Database(database(source, "auth/auth"));
   db.run(`CREATE TRIGGER prevent_new_oauth_key BEFORE INSERT ON oauth_signing_keys
@@ -418,23 +794,38 @@ test("refuses wrong identity, keys, altered ciphertext and existing destinations
 test("the operator CLI captures and restores without booting the application", async () => {
   const cli = (cwd: string, ...args: string[]): Promise<string> =>
     runProcessOrThrow(
-      [
-        process.execPath,
-        join(import.meta.dir, "../src/index.ts"),
-        ...args,
-        "--domain",
-        domain,
-        "--store",
-        store,
-      ],
-      { cwd, env: { PATH: process.env["PATH"], INIT_CWD: cwd, ...env } },
+      [process.execPath, join(import.meta.dir, "../src/index.ts"), ...args],
+      {
+        cwd,
+        env: {
+          PATH: process.env["PATH"],
+          INIT_CWD: cwd,
+          ...(cwd === target ? {} : env),
+        },
+      },
     );
-  const output = await cli(source, "backup", "--stopped");
+  const point = ["--domain", domain, "--store", store];
+  const output = await cli(source, "backup", "--stopped", ...point);
   const [id] = await readdir(store);
   if (!id) throw new Error("No CLI snapshot");
   expect(output).toContain(id);
   await rm(source, { recursive: true });
-  expect(await cli(root, "restore", id, "--to", target)).toContain("offline");
+  expect(await cli(root, "restore", id, "--to", target, ...point)).toContain(
+    "recovery hold",
+  );
+  expect(await cli(target, "help")).toContain("recovery hold");
+  expect(
+    await cli(
+      target,
+      "recovery",
+      "approve",
+      id,
+      "--domain",
+      domain,
+      "--reconciled",
+    ),
+  ).toContain("Nothing was started");
+  expect(await cli(target, "help")).not.toContain("recovery hold");
   expect(await readFile(join(target, "brain.yaml"), "utf8")).toBe(yaml);
 }, 30000);
 
