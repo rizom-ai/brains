@@ -187,6 +187,7 @@ export function StudioPageHead(props: {
           "studio-page-head-title-row",
           s.row,
           Boolean(props.action ?? props.control) && s.hasAction,
+          Boolean(props.action && props.control) && s.controlAndAction,
           // Only an intro left on a phone: the empty row takes no room.
           Boolean(props.intro) && phoneRowEmpty && s.phoneHidden,
         )}

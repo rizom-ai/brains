@@ -225,6 +225,8 @@ describe("the Studio package's registered surface", () => {
       classification: "system",
       embeddable: false,
       projectionSource: false,
+      // The editors the definitions constrain must be able to read them.
+      fixedVisibility: "shared",
       actionPolicy: {
         create: "admin",
         update: "admin",

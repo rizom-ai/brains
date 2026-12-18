@@ -367,7 +367,7 @@ MATRIX_PASSWORD=...
 
 With the brain's own homeserver (below), leave `MATRIX_PASSWORD` out: the brain provides it. The bot logs in with its password once and keeps its session and sync position in runtime state, so a restart resumes rather than logging in again. Matrix shows no cards: approvals arrive as text and are answered by typing yes or no. The bot joins a direct invite while `allowDMs` is on, and an invite to a room only from a peer brain's bot whose domain this brain trusts at `trusted`.
 
-The `matrix` channel delivers on its own: invitations and notifications to a `matrix:` recipient open or reuse the bot's direct room with that person. A brain has one notification default, which `brain init` sets to the setup email; naming a Matrix user there sends notifications to Matrix instead:
+The `matrix` channel delivers on its own: invitations and notifications to a `matrix:` recipient open or reuse the bot's direct room with that person. A brain has one notification default, which `brain init` sets to the setup email. An admin can change it in **Studio → Brain → Notifications**, choosing Matrix there to send notifications to a Matrix user instead, or name a Matrix user in the configuration:
 
 ```yaml
 plugins:
@@ -461,6 +461,8 @@ plugins:
 Until 0.3.0 each is also read under its former name, `SETUP_EMAIL_TO`, `SETUP_EMAIL_API_KEY` or `SETUP_EMAIL_FROM`, and a brain started with only the former name set says so once.
 
 All three may stay unset. Without `apiKey` or `from` the brain logs a warning and sends no mail: it logs the setup link instead, and invitations are shared as manual links.
+
+An admin can send notifications somewhere else without changing `MAIL_TO`: in **Studio → Brain → Notifications**, set an address, send a test alert, or go back to the configured one. The address set there wins over `defaultRecipient` until it is removed, and it is kept in the brain's runtime state, so a restart keeps it.
 
 Every message goes out under the brain's own name, from its anchor profile, before the `from` address: a brain named The Fourth sends as `The Fourth <brain@example.com>`. A name written in `from` is used only while the brain has none.
 

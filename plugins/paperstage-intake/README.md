@@ -1,6 +1,6 @@
 # @brains/paperstage-intake
 
-Paperstage's try-it page, on the forms engine (`@brains/forms`). A brain with the `paperstage` capability adds it as `paperstage-intake`; claim alerts go through `notifications`. The decisions behind it are in [`docs/plans/paperstage.md`](../../docs/plans/paperstage.md).
+Paperstage's try-it page, on the forms engine (`@brains/forms`). A brain with the `paperstage` capability adds it as `paperstage-intake`; claim alerts go through `notifications`.
 
 - `/write`: anyone pastes a markdown outline (at most 60,000 characters) and is sent to the new paperstage's page. Its old address, `/paperstage/new`, redirects there with its query.
 - `/paperstage/<key>`: the pasted paperstage, rendered at request time, text only, `noindex`. Its record is a restricted `paperstage` entity (`paperstage-paste-<key>`), so no site build lists it.
