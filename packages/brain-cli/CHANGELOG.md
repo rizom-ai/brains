@@ -1,5 +1,17 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1088
+
+### Patch Changes
+
+- [#1612](https://github.com/rizom-ai/brains/pull/1612) [`ae3ad16`](https://github.com/rizom-ai/brains/commit/ae3ad161556d61bd3167735d69b67736df6e1a47) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Fix passkey setup for invitations delivered through Matrix and other registered channels. Registration checks that the channel is still registered and the delivery address matches the invited identity. Resend older invitations to mixed-case non-email addresses so their delivery receipts preserve the original case.
+
+## 0.2.0-alpha.1087
+
+### Patch Changes
+
+- [#1611](https://github.com/rizom-ai/brains/pull/1611) [`e0a6a45`](https://github.com/rizom-ai/brains/commit/e0a6a45cdc499460e994d69f6a722ceb2b542814) Thanks [@yeehaa123](https://github.com/yeehaa123)! - After a local restore, approving startup no longer restarts queued publications or unfinished invitation emails. Saved publication receipts are recorded without resending. Check the provider before retrying a failed publication or resending an invitation individually.
+
 ## 0.2.0-alpha.1086
 
 ### Patch Changes
