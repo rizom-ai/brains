@@ -1,7 +1,8 @@
 /** @jsxImportSource react */
 import { propertiesSummary } from "./properties-summary";
 import * as stylex from "@stylexjs/stylex";
-import { Button } from "@brains/app-ui-react";
+import { Button, ConfirmDialog } from "@brains/app-ui-react";
+import { RecordSharing } from "./record-sharing";
 import {
   useEffect,
   useId,
@@ -95,6 +96,15 @@ export function StudioEditorPane(
     save,
   } = props;
   const { mode, body, save: saveState } = editor;
+  const [sharing, setSharing] = useState<{
+    entity: object;
+    additional: boolean;
+  }>();
+  const additional =
+    mode.kind === "edit" &&
+    (sharing?.entity === mode.entity
+      ? sharing.additional
+      : Boolean(mode.entity.audience));
   const {
     entitySchema,
     presentation,
@@ -543,6 +553,16 @@ export function StudioEditorPane(
           action={
             editable ? (
               <>
+                {mode.kind === "edit" && mode.entity.canShare && (
+                  <RecordSharing
+                    key={`${mode.entity.entityType}:${mode.entity.id}:${mode.entity.contentHash}`}
+                    entity={mode.entity}
+                    dirty={hasUnsavedChanges}
+                    onChange={(additional) =>
+                      setSharing({ entity: mode.entity, additional })
+                    }
+                  />
+                )}
                 {props.ask && mode.kind === "edit" && canAssist && (
                   <StudioAskToggle ask={props.ask} placement="head" />
                 )}
@@ -568,6 +588,37 @@ export function StudioEditorPane(
             ) : undefined
           }
         />
+        {mode.kind === "edit" &&
+          (mode.entity.audienceUnknown === true || additional) && (
+            <StudioStatus className={editorClass("", headStyles.inset)}>
+              {mode.entity.audienceUnknown
+                ? "Could not verify who else can read this item."
+                : "Shared with additional readers · They will see your edits."}
+            </StudioStatus>
+          )}
+        {saveState.kind === "error" && saveState.acknowledgement && (
+          <ConfirmDialog
+            title="Review access before saving"
+            titleId="record-sharing-confirm"
+            mark="!"
+            cancelLabel="Keep editing"
+            confirmLabel="Save changes"
+            confirmVariant="danger"
+            pending={false}
+            onCancel={() =>
+              dispatchEditor({
+                type: "saveFailed",
+                save: {
+                  kind: "error",
+                  message: "Not saved. Review access before saving.",
+                },
+              })
+            }
+            onConfirm={() => save(saveState.acknowledgement)}
+          >
+            {saveState.message}
+          </ConfirmDialog>
+        )}
         {!docked && draftOffer}
         <StudioCreationLayout active={namedCreate}>
           {mode.kind === "create" && namedCreate && (

@@ -38,6 +38,11 @@ import {
 } from "./editor-contracts";
 import { jsonResponse } from "./editor-response";
 import {
+  checkAudience,
+  sharingDisclosure,
+  withSharingWrite,
+} from "./record-sharing";
+import {
   containedTypeOf,
   containerPage,
   type HierarchyQueryBase,
@@ -45,6 +50,7 @@ import {
 import {
   editorValidationResponse,
   frontmatterIssueResponse,
+  validateAssignments,
 } from "./editor-validation";
 import { titleFolders } from "./folder-titles";
 import { entryVersions } from "./editor-translations";
@@ -178,6 +184,7 @@ export async function handleGetImagePreview(
 }
 
 const updateEntityPayloadSchema = z.object({
+  audience: z.string().length(64).optional(),
   entityType: z.string(),
   id: z.string(),
   frontmatter: z.record(z.string(), z.unknown()),
@@ -363,6 +370,7 @@ export async function handleGetEntities(
         updated: entity.updated,
         ...(versions && { versions }),
         ...(reference && { reference }),
+        ...(await sharingDisclosure(context, access, entity)),
       },
     });
   }
@@ -602,6 +610,17 @@ export async function handleUpdateEntity(
     return jsonResponse({ error: "Invalid update payload" }, 400);
   }
 
+  return withSharingWrite(context, payload, () =>
+    saveStudioEntity(context, payload, access, recordAuditEvent),
+  );
+}
+
+async function saveStudioEntity(
+  context: StudioContext,
+  payload: z.infer<typeof updateEntityPayloadSchema>,
+  access: StudioRequestAccess,
+  recordAuditEvent: EditorRouteOptions["recordAuditEvent"],
+): Promise<Response> {
   const { entityType, id } = payload;
   const schema = context.entities.getEffectiveFrontmatterSchema(entityType);
   if (!schema) {
@@ -755,6 +774,14 @@ export async function handleUpdateEntity(
     );
   }
 
+  const assignmentError = await validateAssignments(
+    context,
+    schema,
+    claimedFields,
+    source.frontmatter,
+  );
+  if (assignmentError) return assignmentError;
+
   // Another writer (an agent, a drive, a file import) may have changed this
   // entity since it was opened. The edit is then kept as a conflict before
   // the save is refused: until now it lived only in the browser tab.
@@ -774,6 +801,15 @@ export async function handleUpdateEntity(
       declared: entity.visibility,
     });
   }
+
+  const disclosure = await checkAudience(
+    context,
+    access,
+    existing,
+    entity.visibility,
+    payload.audience,
+  );
+  if (disclosure) return disclosure;
 
   const persistenceDenied = deniedAction();
   if (persistenceDenied) {
@@ -1048,6 +1084,13 @@ export async function handleCreateEntity(
       403,
     );
   }
+
+  const assignmentError = await validateAssignments(
+    context,
+    schema,
+    payload.frontmatter,
+  );
+  if (assignmentError) return assignmentError;
 
   // Recheck at the persistence boundary after adapter-derived policy fields.
   const persistenceDenied = requireEntityAction(

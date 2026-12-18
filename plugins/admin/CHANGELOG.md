@@ -1,5 +1,15 @@
 # @brains/admin
 
+## 0.2.0-alpha.1081
+
+### Patch Changes
+
+- [#1602](https://github.com/rizom-ai/brains/pull/1602) [`5c03105`](https://github.com/rizom-ai/brains/commit/5c0310522449834525e5f81b8610f9d232a26757) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Explain that a manually sent invitation only works after the administrator confirms delivery. Show the next step on the invitation receipt and when reviewing a pending invitation. Check delivery before asking the browser to save a passkey and again at registration.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1081
+  - @brains/contracts@0.2.0-alpha.1081
+  - @brains/utils@0.2.0-alpha.1081
+
 ## 0.2.0-alpha.1080
 
 ### Patch Changes

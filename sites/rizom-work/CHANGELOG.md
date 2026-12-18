@@ -1,5 +1,11 @@
 # @rizom/site-rizom-work
 
+## 0.2.0-alpha.269
+
+### Patch Changes
+
+- [#1602](https://github.com/rizom-ai/brains/pull/1602) [`d96e643`](https://github.com/rizom-ai/brains/commit/d96e64332d1f29d2bb734cde677192d82f81e65b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Give hubs and teams an editable way to ask about setup and monthly hosting without booking an audit. Include the self-hosting guide and make the contact introduction editable. Existing Brains keep their own copy.
+
 ## 0.2.0-alpha.268
 
 ### Patch Changes

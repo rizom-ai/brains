@@ -49,7 +49,7 @@ export interface AuthAdminOperations {
     input: {
       idempotencyKey: string;
       displayName: string;
-      role: "admin" | "trusted";
+      role: AuthUserRole;
       delivery: AuthSetupDeliveryInput;
       peerId?: string;
     },
@@ -192,15 +192,17 @@ const adminMutationSchema = z.union([
     invitationId: z.string().min(1),
     deliveryAttemptId: z.string().min(1),
   }),
-  z.strictObject({
-    action: z.literal(AUTH_ADMIN_MUTATION_ACTIONS.createInvitation),
-    confirmation: z.literal(AUTH_ADMIN_MUTATION_ACTIONS.createInvitation),
-    idempotencyKey: z.string().trim().min(1).max(200),
-    displayName: z.string().trim().min(1).max(200),
-    role: z.enum(["admin", "trusted"]),
-    delivery: setupDeliverySchema,
-    peerId: z.string().trim().min(1).max(2_000).optional(),
-  }),
+  z
+    .strictObject({
+      action: z.literal(AUTH_ADMIN_MUTATION_ACTIONS.createInvitation),
+      confirmation: z.literal(AUTH_ADMIN_MUTATION_ACTIONS.createInvitation),
+      idempotencyKey: z.string().trim().min(1).max(200),
+      displayName: z.string().trim().min(1).max(200),
+      role: roleSchema,
+      delivery: setupDeliverySchema,
+      peerId: z.string().trim().min(1).max(2_000).optional(),
+    })
+    .refine(({ role, peerId }) => role !== "public" || peerId === undefined),
   z.strictObject({
     action: z.literal(AUTH_ADMIN_MUTATION_ACTIONS.createUser),
     confirmation: z.literal(AUTH_ADMIN_MUTATION_ACTIONS.createUser),
