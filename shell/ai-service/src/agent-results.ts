@@ -400,6 +400,42 @@ function quotesExcerpt(
   return false;
 }
 
+/** A short list may repeat values but not the subject. Require two
+ * independent matches in the leading note, one numeric and one textual.
+ * Keep other records that supply even one value, and all explicit citations. */
+function narrowListedValues(hits: SourceCandidate[], answer: string): void {
+  const first = hits[0];
+  if (first?.citation.entityType !== "note" || !answer.includes("\n")) return;
+  // Keep currency signs: a $5 price is not a match for a 5:20 opening.
+  const literal = (text: string): string =>
+    text
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\p{Sc}]+/gu, " ")
+      .trim();
+  const values: string[] = [];
+  for (const line of answer.trim().split(/\n+/u)) {
+    const value = literal(
+      /^\s*[-*] [^:]{1,64}:\s*(.+)$/u.exec(line)?.[1] ?? "",
+    );
+    if (!value) return;
+    values.push(value);
+  }
+  const matches = ({ citation }: SourceCandidate): string[] => {
+    const record = ` ${literal(citation.excerpt ?? "")} `;
+    return values.filter((value) => record.includes(` ${value} `));
+  };
+  const evidence = matches(first);
+  if (
+    !evidence.some((value) => /\d/u.test(value)) ||
+    !evidence.some((value) => !/\d/u.test(value) && /\p{L}{4}/u.test(value))
+  )
+    return;
+  for (const hit of hits.slice(1)) {
+    if (hit.citation.excerpt && !matches(hit).length)
+      hit.requireCitation = true;
+  }
+}
+
 /**
  * A broad search may also find the right kind of detail about a different
  * subject. When a leading title, search and answer all name the same
@@ -450,6 +486,29 @@ function narrowSearchFallback(
     return [...subject];
   };
   const leading = hits.slice(0, MAX_SEARCH_SOURCES);
+  // An exact short topic can be more specific than its individual words.
+  // A distant match for just “workshop” isn't evidence about a different
+  // workshop. Retain close results and anything explicitly cited below.
+  const topScore = first.citation.provenance?.["score"];
+  if (
+    first.citation.entityType === "note" &&
+    typeof topScore === "number" &&
+    /^ (?:\p{L}{7,}|\p{L}{4,} \p{L}{4,}) $/u.test(searched) &&
+    comparable(first.citation.title).includes(searched) &&
+    replied.includes(searched)
+  ) {
+    for (const hit of leading) {
+      const { entityType, title, excerpt, provenance } = hit.citation;
+      const score = provenance?.["score"];
+      if (
+        entityType === "note" &&
+        typeof score === "number" &&
+        topScore - score > 0.2 &&
+        !comparable(`${title ?? ""} ${excerpt ?? ""}`).includes(searched)
+      )
+        hit.requireCitation = true;
+    }
+  }
   let subject = subjectOf(first);
   let preferred: SourceCandidate | undefined;
   if (!subject.length && first.citation.entityType === "note") {
@@ -475,7 +534,7 @@ function narrowSearchFallback(
       subject = subjectOf(preferred);
     }
   }
-  if (subject.length === 0) return;
+  if (subject.length === 0) return narrowListedValues(leading, answer);
   for (const hit of leading) {
     const { title, excerpt } = hit.citation;
     // A comparison can name another subject in the same search.

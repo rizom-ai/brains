@@ -1200,6 +1200,76 @@ describe("an answer's sources", () => {
     );
   });
 
+  it("does not back an exact note topic with a distant match for just its category", () => {
+    const call = { toolName: "system_search", toolCallId: "s" };
+    const ids = (query: string, answer: string, score = 0.56): string[] => {
+      const results = [
+        hit("note-a", `Meet at the door for the ${query} tomorrow`, 0.88),
+        hit("note-b", "The drawing workshop is by the door", score),
+        hit("note-c", "Weather update", 0.55, `Bring a coat for the ${query}.`),
+      ];
+      return extractToolResults(
+        [
+          {
+            toolCalls: [{ ...call, input: { query, scope: { kind: "all" } } }],
+            toolResults: [
+              { ...call, output: { success: true, data: { results } } },
+            ],
+          },
+        ],
+        answer,
+      ).cards.flatMap((card) =>
+        card.kind === "sources" ? card.sources.map((source) => source.id) : [],
+      );
+    };
+    const reply = "Meet at the door for the pottery workshop tomorrow.";
+    const expected = ["note:note-a", "note:note-c"];
+    const answer = "The pottery workshop meets at the door.";
+    expect(ids("pottery workshop", answer)).toEqual(expected);
+    expect(ids("naailes", "De naailes is bij de deur.")).toEqual(expected);
+    expect(ids("pottery workshop", answer, 0.87)).toHaveLength(3);
+    expect(ids("naailes", "Bij de deur.")).toHaveLength(3);
+    expect(
+      ids("pottery workshop", `${answer} The drawing workshop is by the door.`),
+    ).toEqual(["note:note-b"]);
+    expect(ids("pottery workshop", reply)).toEqual(["note:note-a"]);
+  });
+
+  it("matches a list of values to its evidence even without a topic in the reply", () => {
+    const call = { toolName: "system_search", toolCallId: "s" };
+    const results = [
+      hit("note-a", "Open day", 0.64, "Meet at 8:10 by the red door."),
+      hit("note-b", "Entry", 0.6, "The fee is $5. Bring gloves."),
+      hit("other", "Archive", 0.59, "The exhibition closes at 5:20."),
+    ];
+    const ids = (answer: string): string[] =>
+      extractToolResults(
+        [
+          {
+            toolCalls: [
+              { ...call, input: { query: "open day", scope: { kind: "all" } } },
+            ],
+            toolResults: [
+              { ...call, output: { success: true, data: { results } } },
+            ],
+          },
+        ],
+        answer,
+      ).cards.flatMap((card) =>
+        card.kind === "sources" ? card.sources.map((source) => source.id) : [],
+      );
+    const details = "- **When**: 8:10\n- Where: by the red door";
+    expect(ids(details)).toEqual(["note:note-a"]);
+    expect(ids(`${details}\n- Cost: $5`)).toEqual([
+      "note:note-a",
+      "note:note-b",
+    ]);
+    expect(ids(`${details}\n- See: Archive`)).toEqual(["post:other"]);
+    expect(ids("- Time: 8:10\n- Location: not stated")).toHaveLength(3);
+    expect(ids("- Where: by the red door\n- Color: red")).toHaveLength(3);
+    expect(ids(`${details}\nCheck the older records too.`)).toHaveLength(3);
+  });
+
   it("can attribute a named note just below a near-tied unrelated note", () => {
     const call = { toolName: "system_search", toolCallId: "s" };
     const ids = (

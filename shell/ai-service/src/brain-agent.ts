@@ -578,8 +578,28 @@ const relativeScheduleReminder = {
     "Use the saved note's own wording to answer in the user's language. For a relative time, give the anchor first and the event second. Example: “The hall opens at 5. The lesson begins two hours later in room A.” → “The hall opens at 5. The lesson begins two hours later in room A.” Don't add a calculated time or change units. A location alone is not a time. Identify any missing detail separately.",
 } as const;
 
+const multiPartScheduleReminder = {
+  role: "system",
+  content:
+    "Give a short list in the user's language. Each line must be a label and one value, never a sentence. Use the activity's own start statement for time and meeting point. Then give every other requested fact from the note. Use “not stated” for each missing value. A location alone gives no start time and a time alone gives no meeting point. Do not use the venue's name or opening time as a substitute. Exclude prices for other things.",
+} as const;
+
+const checkTimeReminder = {
+  role: "system",
+  content: `${partialScheduleReminder.content}\nThen answer every other requested fact about the activity. Omit other items' prices.`,
+} as const;
+
+const checkPlaceReminder = {
+  role: "system",
+  content:
+    "Give the start time and every other requested fact in the user's language. Check the note about the activity itself for a meeting point. If it gives only a time, explicitly say the location is not stated. Never use the building mentioned in a separate opening-hours sentence as the location. Give only the requested details, in the words of the note.",
+} as const;
+
 const memberReminders = new Set<ModelMessage>([
   recordAnswerReminder,
+  multiPartScheduleReminder,
+  checkTimeReminder,
+  checkPlaceReminder,
   scheduleReminder,
   dutchScheduleReminder,
   conciseScheduleReminder,
@@ -637,6 +657,14 @@ function memberReminder(
     )
   )
     return recordAnswerReminder;
+  // Do not constrain an answer to a time and place if the user asked for
+  // more. “What time” and “hoe laat” already belong to the schedule.
+  const additional = dutch
+    ? /\b(?:wie|wat|welke|hoeveel|waarom|hoe(?!\s+laat\b))\b/iu
+    : /\b(?:who|which|how|why|what(?!\s+time\b))\b/iu;
+  const fallback = additional.test(text)
+    ? multiPartScheduleReminder
+    : recordAnswerReminder;
   const opening = /\bopen(?:s|t|ing|ingstijd|gaat)?\b/iu;
   const first = sentences.segment(note).containing(0)?.segment;
   if (
@@ -644,25 +672,29 @@ function memberReminder(
     !opening.test(first) ||
     first.match(/\d+(?:[:.]\d+)?/gu)?.length !== 1
   )
-    return recordAnswerReminder;
+    return fallback;
   const rest = note.slice(first.length).trim();
   const activity = sentences.segment(rest).containing(0)?.segment ?? "";
   const start = namedActivityStart(activity, text);
   // A mixed question can ask when the venue opens but where the activity
   // takes place. Do not answer it with just the activity's schedule.
-  if (opening.test(text))
-    return start ? mixedScheduleReminder : recordAnswerReminder;
+  if (opening.test(text)) return start ? mixedScheduleReminder : fallback;
+  if (!start && fallback === multiPartScheduleReminder) return fallback;
   if (start) {
-    // Preserve both parts of a relative time, even if directions follow in a
-    // separate sentence. Don't combine unrelated statements into one answer.
     const relative = /\blater\b/iu.test(start) || opening.test(activity);
-    if (activity !== rest)
-      return relative ? relativeScheduleReminder : recordAnswerReminder;
     // Asking for a single combined answer can fill a missing slot with the
     // venue itself. Reserve it for a start and a separate place phrase.
     const timed = /^(?:at\s+(?:\d|opening\b)|om\s+|then\b|dan\b)/iu.test(start);
     const located =
       /\s(?:at|by|in|beside|next to|near|bij|op|naast)\s+\p{L}/iu.test(start);
+    if (fallback === multiPartScheduleReminder) {
+      if (relative || (timed && located)) return fallback;
+      return timed ? checkPlaceReminder : checkTimeReminder;
+    }
+    // Preserve both parts of a relative time, even if directions follow in a
+    // separate sentence. Don't combine unrelated statements into one answer.
+    if (activity !== rest)
+      return relative ? relativeScheduleReminder : recordAnswerReminder;
     if (timed && located) return conciseScheduleReminder;
     return relative ? relativeScheduleReminder : partialScheduleReminder;
   }

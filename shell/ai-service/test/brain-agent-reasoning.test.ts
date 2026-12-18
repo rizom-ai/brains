@@ -308,6 +308,42 @@ describe("answering a peer from a record", () => {
     expect(concise).toContain("one sentence");
     expect(concise).toContain("in words");
     expect(concise).not.toBe(separate);
+    // A one-sentence schedule must not crowd out another requested detail,
+    // even if the search query or the note itself lacks that detail.
+    const more = await check(
+      "When and where does the walk start and how much does it cost?",
+      `${stated} Entry is £8.`,
+    );
+    expect(more).toContain("every other requested fact");
+    expect(more).not.toContain("£8");
+    const questions = "When and where does the walk start and who leads it?";
+    expect(
+      await check(
+        questions,
+        "Doors open at 8. The walk starts at 9. Jo leads it.",
+      ),
+    ).toContain("meeting point");
+    const directions = await check(
+      questions,
+      "Doors open at 8. The walk starts by the gate. Jo leads it.",
+    );
+    expect(directions).toContain("a place without a time");
+    expect(directions).toContain("every other requested fact");
+    expect(
+      await check("Who leads the walk? When and where is it?", stated),
+    ).toBe(more);
+    expect(
+      await check(
+        "Waar en hoe laat begint de les en wat kost die?",
+        "De les begint om half elf in zaal B.",
+      ),
+    ).toBe(more);
+    expect(
+      await check("What time and where does the walk start?", stated),
+    ).toBe(concise);
+    expect(
+      await check("When and where is the walk and who leads it?", stated, []),
+    ).toBe(regular);
     expect(
       await check(
         english,
