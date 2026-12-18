@@ -10,6 +10,7 @@ import {
 } from "@brains/deploy-support";
 import { fromYaml, toYaml } from "@brains/utils/yaml";
 import { objectKeys } from "@brains/utils/object-keys";
+import { isNotFoundError } from "@brains/utils/predicates";
 import { z } from "@brains/utils/zod";
 
 import { extractAgeIdentity } from "./age-key-bootstrap";
@@ -251,28 +252,36 @@ function buildEncryptedUserSecrets(
     existingSecrets,
     "resendApiKey",
   );
-  const certificatePem = normalizePemSecret(
-    resolveOptionalSecretValue(
-      rootDir,
-      env,
-      localEnvValues,
-      plaintextSecrets,
-      existingSecrets,
-      "certificatePem",
+  // A TLS override is a pair, never two independently resolved defaults.
+  // An unrelated edit keeps the user's pair even in a fleet operator shell.
+  const tls =
+    plaintextSecrets?.certificatePem !== undefined ||
+    plaintextSecrets?.privateKeyPem !== undefined
+      ? plaintextSecrets
+      : existingSecrets;
+  const certificatePem = normalizePemSecret(tls?.certificatePem);
+  const privateKeyPem = normalizePemSecret(tls?.privateKeyPem);
+  if (certificatePem !== undefined || privateKeyPem !== undefined) {
+    if (
+      !certificatePem?.replaceAll("\\n", "").trim() ||
+      !privateKeyPem?.replaceAll("\\n", "").trim()
+    ) {
+      throw new Error(
+        "Stage both certificatePem and privateKeyPem in the user's secrets file.",
+      );
+    }
+  } else if (
+    [
       "CERTIFICATE_PEM",
-    ),
-  );
-  const privateKeyPem = normalizePemSecret(
-    resolveOptionalSecretValue(
-      rootDir,
-      env,
-      localEnvValues,
-      plaintextSecrets,
-      existingSecrets,
-      "privateKeyPem",
       "PRIVATE_KEY_PEM",
-    ),
-  );
+      "CERTIFICATE_PEM_FILE",
+      "PRIVATE_KEY_PEM_FILE",
+    ].some((key) => resolveLocalEnvValue(key, env, localEnvValues)?.trim())
+  ) {
+    throw new Error(
+      "Fleet credentials are not per-user TLS inputs. Clear the certificate and key variables (including _FILE) or stage both values in the user's secrets file.",
+    );
+  }
 
   const brainEncryptionKey = resolveUserOnlySecretValue(
     plaintextSecrets,
@@ -423,8 +432,9 @@ function readPlaintextUserSecrets(
   let contents: string;
   try {
     contents = readFileSync(plaintextPath, "utf8");
-  } catch {
-    return undefined;
+  } catch (error) {
+    if (isNotFoundError(error)) return undefined;
+    throw error;
   }
 
   try {
@@ -530,6 +540,11 @@ export function parseUserSecrets(
       // Tolerate template keys left blank (`key: ` parses to null).
       if (typeof value === "string") {
         mapping[EARLIER_SECRET_NAMES[key] ?? key] = value;
+      } else if (
+        value !== null &&
+        (key === "certificatePem" || key === "privateKeyPem")
+      ) {
+        throw new Error("Expected a string for each per-user TLS value");
       }
     }
   }

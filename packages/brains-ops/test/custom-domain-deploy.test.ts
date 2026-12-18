@@ -429,13 +429,14 @@ describe("rover-pilot custom-domain deploy scripts", () => {
       return readFile(envPath, "utf8");
     };
 
-    await encryptPilotSecrets(repo, "alice", {
-      env: {
-        CERTIFICATE_PEM_FILE: certificatePath,
-        PRIVATE_KEY_PEM_FILE: privateKeyPath,
-      },
-      logger: () => {},
-    });
+    await writeFile(
+      join(repo, "users", "alice.secrets.yaml"),
+      JSON.stringify({
+        certificatePem: await readFile(certificatePath, "utf8"),
+        privateKeyPem: await readFile(privateKeyPath, "utf8"),
+      }),
+    );
+    await encryptPilotSecrets(repo, "alice", { logger: () => {} });
     const customTlsEnv = await runDecrypt();
 
     expect(customTlsEnv).toContain("CERTIFICATE_PEM<<EOF_CERTIFICATE_PEM_");

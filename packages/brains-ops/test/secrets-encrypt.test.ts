@@ -159,6 +159,87 @@ discord:
     expect(decrypted).toContain("KEY");
   });
 
+  it("keeps origin credentials together and scoped to the selected user", async () => {
+    const identity = await generateIdentity();
+    const root = await createPilotRepo({
+      "pilot.yaml": `brainVersion: 0.2.0-alpha.1
+bundleContract: capability-bundles-v1
+githubOrg: example
+contentRepoPrefix: fleet-
+domainSuffix: .example.invalid
+bundles: [core]
+openaiApiKey: OPENAI_API_KEY
+gitSyncToken: GIT_SYNC_TOKEN
+contentRepoAdminToken: CONTENT_REPO_ADMIN_TOKEN
+agePublicKey: ${await identityToRecipient(identity)}
+`,
+      "users/alice.yaml": "handle: alice\ndiscord: { enabled: false }\n",
+      "cohorts/canary.yaml": "members: [alice]\n",
+      "users/alice.secrets.yaml": "resendApiKey: newsletter\n",
+    });
+    const staged = join(root, "users/alice.secrets.yaml");
+    const encrypted = `${staged}.age`;
+    const env = {
+      AGE_SECRET_KEY: identity,
+      CERTIFICATE_PEM: "fleet-cert",
+      PRIVATE_KEY_PEM: "fleet-key",
+    };
+    const encrypt = (): ReturnType<typeof encryptPilotSecrets> =>
+      encryptPilotSecrets(root, "alice", { env });
+    const failure = async (): Promise<string> =>
+      String(await encrypt().catch((error: unknown) => error));
+    expect(await failure()).toContain("per-user TLS");
+    expect(await readFile(staged, "utf8")).toBe("resendApiKey: newsletter\n");
+    await writeFile(
+      join(root, ".env.local"),
+      "CERTIFICATE_PEM_FILE=missing.pem\nPRIVATE_KEY_PEM_FILE=missing.key\n",
+    );
+    const error = await encryptPilotSecrets(root, "alice", { env: {} }).catch(
+      (err: unknown) => err,
+    );
+    expect(String(error)).toContain("per-user TLS");
+    const pair = "certificatePem: alice-cert\nprivateKeyPem: alice-key\n";
+    await writeFile(staged, pair);
+    await encrypt();
+    await writeFile(staged, "resendApiKey: newsletter\n");
+    await encrypt();
+    expect(
+      parseSecretsYaml(await decryptYamlFile(encrypted, identity)),
+    ).toEqual({
+      certificatePem: "alice-cert",
+      privateKeyPem: "alice-key",
+      resendApiKey: "newsletter",
+    });
+    const before = await readFile(encrypted, "utf8");
+    for (const partial of [
+      "certificatePem: next\n",
+      "privateKeyPem: next\n",
+      "certificatePem: next\nprivateKeyPem: '  '\n",
+      "certificatePem: '\\n'\nprivateKeyPem: next\n",
+    ]) {
+      await writeFile(staged, partial);
+      expect(await failure()).toContain(
+        "both certificatePem and privateKeyPem",
+      );
+      expect(await readFile(staged, "utf8")).toBe(partial);
+      expect(await readFile(encrypted, "utf8")).toBe(before);
+    }
+    await writeFile(staged, "certificatePem: 42\nprivateKeyPem: 23\n");
+    expect(await failure()).toContain(
+      "Expected a string for each per-user TLS value",
+    );
+    expect(await readFile(encrypted, "utf8")).toBe(before);
+    await writeFile(staged, pair.replaceAll("alice-", "next-"));
+    await encrypt();
+    expect(
+      parseSecretsYaml(await decryptYamlFile(encrypted, identity)),
+    ).toEqual({
+      certificatePem: "next-cert",
+      privateKeyPem: "next-key",
+      resendApiKey: "newsletter",
+    });
+  });
+
   it("encrypts optional ATProto app password when provided", async () => {
     const identity = await generateIdentity();
     const agePublicKey = await identityToRecipient(identity);
