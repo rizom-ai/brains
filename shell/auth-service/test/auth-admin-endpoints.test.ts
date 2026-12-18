@@ -981,6 +981,45 @@ describe("auth admin API", () => {
     });
   });
 
+  it("does not treat a standalone peer setup link as confirmed Matrix delivery", async () => {
+    const service = await createService({
+      getChannelDescriptor: (type): ChannelDescriptor | undefined =>
+        type === "matrix"
+          ? { type, displayName: "Matrix", subjectLabel: "Matrix user ID" }
+          : undefined,
+    });
+    const admin = await service.createUser({
+      displayName: "Admin",
+      role: "admin",
+    });
+    const invited = await service.inviteExternalPeerPerson(
+      {
+        peerId: "did:web:reader.example",
+        displayName: "Reader",
+        role: "trusted",
+        delivery: { type: "matrix", subject: "@reader:example.com" },
+      },
+      { actorUserId: admin.userId },
+    );
+    const token = new URL(invited.registration.setupUrl).searchParams.get(
+      "token",
+    );
+    if (!token) throw new Error("Expected an admin-issued setup link");
+    for (const step of ["options", "verify"]) {
+      const response = await service.handleRequest(
+        new Request(
+          `${ISSUER}/webauthn/register/${step}?setup_token=${encodeURIComponent(token)}`,
+          { method: "POST", body: "{}" },
+        ),
+      );
+      expect(response.status).toBe(400);
+      expect(await response.text()).toContain(
+        "not been confirmed as delivered",
+      );
+    }
+    await service.close();
+  });
+
   it("invites a person from an independent external peer", async () => {
     const service = await createService();
     const admin = await service.createUser({
