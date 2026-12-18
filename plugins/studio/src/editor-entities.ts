@@ -21,6 +21,7 @@ import { isRawEntityType, zodFieldToStudioWidget } from "./config";
 import { STUDIO_THUMBNAIL_WIDTH } from "./studio-thumbnail";
 import {
   studioMutationOptions,
+  toStudioWorkspaceActor,
   getTypeCapabilities,
   recordStudioMutationAudit,
   requireEntityAction,
@@ -64,6 +65,13 @@ import {
   studioCollectionQueryFromParams,
 } from "./collection-query";
 import type { StudioContext } from "./studio-context";
+import {
+  articleBody,
+  postDraftAudiences,
+  postSourceId,
+  readDraftSource,
+} from "./post-draft";
+import { draftAudiences, sourceNoteSchema } from "./note-draft-contract";
 
 /** Entity adapters own title derivation; Studio must not reinterpret source. */
 /** How Studio names an entry; the same rule the ⌘K palette uses. */
@@ -197,6 +205,7 @@ const updateEntityPayloadSchema = z.object({
 });
 
 const createEntityPayloadSchema = z.object({
+  fromNote: sourceNoteSchema.optional(),
   entityType: z.string(),
   idPath: entityIdPathSchema.optional(),
   frontmatter: z.record(z.string(), z.unknown()),
@@ -346,6 +355,7 @@ export async function handleGetEntities(
       : await entryBodyFields(context, entity);
     // A type with translatable texts opens with its language versions.
     const versions = await entryVersions(context, entity, access);
+    const sourceNoteId = await postSourceId(context, access, entity);
     // A site text in another language opens beside the default language's.
     const reference = await sectionReference(
       context,
@@ -368,6 +378,7 @@ export async function handleGetEntities(
         contentHash: entity.contentHash,
         created: entity.created,
         updated: entity.updated,
+        ...(sourceNoteId && { sourceNoteId }),
         ...(versions && { versions }),
         ...(reference && { reference }),
         ...(await sharingDisclosure(context, access, entity)),
@@ -1029,6 +1040,7 @@ export async function handleCreateEntity(
   request: Request,
   access: StudioRequestAccess,
   recordAuditEvent: EditorRouteOptions["recordAuditEvent"],
+  workspaceRegistry: EditorRouteOptions["workspaceRegistry"],
 ): Promise<Response> {
   let payload: z.infer<typeof createEntityPayloadSchema>;
   let input: unknown;
@@ -1065,6 +1077,67 @@ export async function handleCreateEntity(
   }
 
   await context.entities.ensureGroupingsCurrent();
+  let source: BaseEntity | undefined;
+  if (payload.fromNote) {
+    const { title, visibility } = payload.frontmatter;
+    if (
+      entityType !== "post" ||
+      !payload.idPath ||
+      typeof title !== "string" ||
+      !title.trim()
+    )
+      return jsonResponse(
+        { error: "Choose a title and destination for this draft." },
+        400,
+      );
+    const audiences = postDraftAudiences(
+      context,
+      access,
+      await getTypeCapabilities(context, entityType, access),
+      await workspaceRegistry.listDescriptors(toStudioWorkspaceActor(access)),
+    );
+    if (!audiences)
+      return jsonResponse(
+        { error: "Creating a draft from a note is unavailable." },
+        403,
+      );
+    const note = await readDraftSource(context, access, payload.fromNote);
+    if (note instanceof Response) return note;
+    if (
+      !draftAudiences(note.visibility, audiences).some(
+        (value) => value === visibility,
+      )
+    )
+      return jsonResponse(
+        { error: "This draft audience is not available for the source note." },
+        403,
+      );
+    source = note;
+    // Never trust client copy, metadata, or publication state for this handoff.
+    const body = articleBody(
+      note.content,
+      entityDisplayTitle(context, note) ?? title,
+    );
+    if (body === undefined)
+      return jsonResponse(
+        {
+          error:
+            "Check the opening Markdown or frontmatter in the note before creating a draft.",
+        },
+        400,
+      );
+    payload = {
+      ...payload,
+      body,
+      frontmatter: {
+        title: title.trim(),
+        status: "draft",
+        author: "",
+        excerpt: "",
+        visibility,
+      },
+    };
+  }
   const entity = prepareStudioCreation(context, payload);
   if (entity instanceof Response) return entity;
   if (!canWriteVisibility(access.permissionLevel, entity.visibility)) {
@@ -1150,6 +1223,12 @@ export async function handleCreateEntity(
     }
   }
 
+  if (source) {
+    // Placement may have waited on another plugin. Recheck before writing.
+    const current = await readDraftSource(context, access, source);
+    if (current instanceof Response) return current;
+    entity.created = new Date().toISOString();
+  }
   // Explicit paths are create-if-absent; other creation flows retain server-derived IDs.
   let result;
   try {
@@ -1188,6 +1267,26 @@ export async function handleCreateEntity(
     result.entityId,
   );
 
+  if (source && context.postOrigins && entity.created) {
+    try {
+      await context.postOrigins.set(result.entityId, {
+        postCreated: entity.created,
+        noteCreated: source.created,
+        noteId: source.id,
+        noteHash: source.contentHash,
+      });
+    } catch {
+      // The post is already saved. Do not invite a second create.
+      return jsonResponse(
+        {
+          entityId: result.entityId,
+          jobId: result.jobId,
+          sourceLinkFailed: true,
+        },
+        201,
+      );
+    }
+  }
   return jsonResponse({ entityId: result.entityId, jobId: result.jobId }, 201);
 }
 
