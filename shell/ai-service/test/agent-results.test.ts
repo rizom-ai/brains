@@ -1336,6 +1336,86 @@ describe("an answer's sources", () => {
     ).toEqual(["note:note-2"]);
   });
 
+  it("checks clock and price together when the named activity is just below another note", () => {
+    const call = { toolName: "system_search", toolCallId: "s" };
+    const details =
+      "- Time: 8:20\n- Place: by the red pump\n- Teacher: not stated\n- Cost: £14";
+    const ids = (
+      answer: string,
+      score = 0.598,
+      query = "repair clinic time and cost",
+      extra: unknown[] = [],
+    ): string[] => {
+      const results = [
+        hit(
+          "note-a",
+          "Welding",
+          0.6,
+          "The welding lesson starts at 11:20. It costs €38.",
+        ),
+        ...extra,
+        hit(
+          "note-b",
+          "Repairs",
+          score,
+          "The repair clinic starts at 8:20 by the red pump. The fee is £14.",
+        ),
+        hit("note-c", "Workshop", 0.57, "Bring a tripod."),
+      ];
+      return extractToolResults(
+        [
+          {
+            toolCalls: [{ ...call, input: { query, scope: { kind: "all" } } }],
+            toolResults: [
+              { ...call, output: { success: true, data: { results } } },
+            ],
+          },
+        ],
+        answer,
+      ).cards.flatMap((card) =>
+        card.kind === "sources" ? card.sources.map((source) => source.id) : [],
+      );
+    };
+    expect(ids(details)).toEqual(["note:note-b"]);
+    const questions =
+      "- Wanneer begint de les? 8:20\n- Waar? Bij de rode pomp\n- Hoeveel kost het? £14";
+    expect(ids(questions)).toEqual(["note:note-b"]);
+    expect(ids(questions.replace("£14", "£140"))).toHaveLength(3);
+    expect(ids(`${questions}\n- What to bring? a tripod`)).toEqual([
+      "note:note-b",
+      "note:note-c",
+    ]);
+    expect(ids(`${details}\n- Bring: a tripod`)).toEqual([
+      "note:note-b",
+      "note:note-c",
+    ]);
+    expect(ids(`${details}\n- See: Welding`)).toEqual(["note:note-a"]);
+    expect(ids(details.replace("£14", "£4"))).toHaveLength(3);
+    // Do not hide evidence that the answer actually used a different note.
+    expect(ids("- Start: 11:20\n- Cost: €38")).toEqual(["note:note-a"]);
+    expect(
+      ids("- Start: 11:20\n- Cost: €38\n- Place: by the red pump"),
+    ).toEqual(["note:note-a", "note:note-b"]);
+    expect(ids(details, 0.56)).toHaveLength(3);
+    expect(ids(details, 0.598, "start time and cost")).toHaveLength(3);
+    expect(
+      ids(details, 0.598, "repair clinic", [
+        hit("note-d", "Dance class", 0.599, "Bring a friend."),
+        hit("note-e", "Concert", 0.599, "Admission costs £18."),
+      ]),
+    ).toEqual(["note:note-b"]);
+    expect(
+      ids(details, 0.598, "repair clinic", [
+        hit(
+          "note-d",
+          "Second clinic",
+          0.599,
+          "The repair clinic starts at 10:00.",
+        ),
+      ]),
+    ).toHaveLength(3);
+  });
+
   it("can attribute a named note just below a near-tied unrelated note", () => {
     const call = { toolName: "system_search", toolCallId: "s" };
     const ids = (

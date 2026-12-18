@@ -257,14 +257,14 @@ describe("answering a peer from a record", () => {
 
   it("checks a condition attached to the requested action, not an unrelated if clause", async () => {
     const question = "What would make us move the rehearsal?";
-    const check = async (content: string): Promise<string> => {
+    const check = async (content: string, ask = question): Promise<string> => {
       const [first, next] = await evidenceCall(
         "local:qwen3:8b",
         "web-chat",
         undefined,
         "trusted",
         [{ entity: { id: "hall", entityType: "note", content } }],
-        question,
+        ask,
       );
       expect(first?.toolChoice?.type).toBe("auto");
       expect(JSON.stringify(next?.prompt.at(-2))).toContain(content);
@@ -281,8 +281,40 @@ describe("answering a peer from a record", () => {
       `${reason} Move to the barn if more than 32 people register.`,
     );
     expect(condition).toBe(unrelated);
+    expect(condition).toContain("ask the same thing");
+    expect(condition).toContain("exact action and what it applies to");
+    expect(condition).toContain("give the full condition and stop");
     expect(condition).not.toContain("barn");
+    expect(await check("Move the piano if the floor is wet.")).toBe(condition);
     expect(condition).not.toBe(missing);
+
+    const ask = "What would make us reconsider our supplier?";
+    const rule =
+      "Reconsider if the cheaper supplier starts answering calls on Saturdays.";
+    const exact = await check(
+      `We chose the supplier with Saturday support. ${rule}`,
+      ask,
+    );
+    expect(exact).toContain("Copy the full sentence exactly");
+    expect(exact).not.toContain("cheaper");
+    expect(await check(rule, "When would we reconsider our supplier?")).toBe(
+      exact,
+    );
+    expect(await check(rule, "When would we replace our supplier?")).toBe(
+      condition,
+    );
+    expect(await check(rule, "When would we reconsider the venue?")).toBe(
+      condition,
+    );
+    expect(await check(`Switch if prices rise. ${rule}`, ask)).toBe(condition);
+    // A request for two facts must not be cut short after the condition.
+    expect(await check(rule, `${ask} Why did we choose them?`)).toBe(missing);
+    expect(
+      await check(
+        rule,
+        "Why did we choose them and what would make us reconsider our supplier?",
+      ),
+    ).toBe(missing);
   });
 
   it("checks opening hours separately from meeting places only after a relevant member search", async () => {
@@ -344,7 +376,9 @@ describe("answering a peer from a record", () => {
       "When and where does the walk start and how much does it cost?",
       `${stated} Entry is £8.`,
     );
-    expect(more).toContain("every other requested fact");
+    expect(more).toContain("all requested facts");
+    expect(more).toContain("requested language or match the question");
+    expect(more).toContain("exact times and places");
     expect(more).not.toContain("£8");
     const questions = "When and where does the walk start and who leads it?";
     expect(
@@ -516,7 +550,11 @@ describe("answering a peer from a record", () => {
       content:
         "Het buurthuis opent om 9 uur. Voor de repetitie verzamelen we bij de deur.",
     };
-    const check = async (score: number, question: string): Promise<string> => {
+    const check = async (
+      score: number,
+      question: string,
+      extra = false,
+    ): Promise<string> => {
       const [, next] = await evidenceCall(
         "local:qwen3:8b",
         "web-chat",
@@ -524,6 +562,9 @@ describe("answering a peer from a record", () => {
         "trusted",
         [
           { entity: first, score: 0.62 },
+          ...(extra
+            ? [{ entity: { ...first, id: "other" }, score: 0.619 }]
+            : []),
           { entity: second, score },
         ],
         question,
@@ -556,6 +597,19 @@ describe("answering a peer from a record", () => {
     second.content =
       "De boerderij opent om 8 uur. We bespreken de spinles naast het hek.";
     expect(await check(0.618, shorter)).toBe(await check(0.52, shorter));
+    second.content =
+      "The shop opens at 7. The repair clinic starts at 8:20 by the red pump. The fee is £14.";
+    const multipart =
+      "When and where does the repair clinic start and what is the fee?";
+    const named = await check(0.618, multipart);
+    expect(named).toContain("SECOND search result");
+    expect(named).toContain("Check the activity name against the question");
+    expect(await check(0.618, multipart, true)).toBe(
+      named.replace("SECOND", "THIRD"),
+    );
+    expect(named).not.toContain("red pump");
+    expect(named).not.toContain("clinic");
+    expect(await check(0.52, multipart)).toContain("Ignore unrelated notes");
   });
 
   it("keeps a passage out of instructions and replaces its check with the record reminder", async () => {
