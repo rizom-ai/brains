@@ -9,6 +9,12 @@ import type {
   ChannelDescriptor,
 } from "@brains/plugins";
 import { getErrorMessage } from "@brains/utils/error";
+import { eq } from "drizzle-orm";
+import {
+  authInvitationDeliveryAttempts,
+  authInvitations,
+} from "../src/invitation-schema";
+import { invalidateRestoredAccess } from "../src/restore";
 import { AuthAuditStore } from "../src/audit-store";
 import { AuthService } from "../src/auth-service";
 import {
@@ -431,6 +437,94 @@ describe("AuthInvitationService", () => {
       }),
     ]);
     await database.stop();
+  });
+
+  it("holds only unfinished invitation emails after restore until an Admin resends one", async () => {
+    const { admin, database, storageDir } = await createFixture();
+    let sends = 0;
+    const invitations = (db: AuthRuntimeDatabase): AuthInvitationService =>
+      new AuthInvitationService({
+        db: db.db,
+        issuer: "https://brain.example.com",
+        setupTokenTtlSeconds: 86_400,
+        deliveryRecoveryStaleMs: 1,
+        audit: new AuthAuditStore(db.db),
+        getDeliveryProvider: getEmailDeliveryProvider(async () => ({
+          status: "sent",
+          providerDeliveryId: `receipt-${++sends}`,
+        })),
+      });
+    const original = invitations(database);
+    const create = async (name: string): Promise<string> =>
+      (
+        await original.create({
+          idempotencyKey: `invite-${name}`,
+          displayName: name,
+          role: "trusted",
+          delivery: { type: "email", subject: `${name}@example.org` },
+          actorUserId: admin.id,
+        })
+      ).invitation.id;
+    const waiting = await create("waiting");
+    const sending = await create("sending");
+    const sent = await create("sent");
+    // The provider delivered all three. The snapshot predates two receipts.
+    for (const id of [waiting, sending]) {
+      await database.db
+        .update(authInvitations)
+        .set({ state: id === waiting ? "pending" : "sending", sentAt: null })
+        .where(eq(authInvitations.id, id));
+      await database.db
+        .update(authInvitationDeliveryAttempts)
+        .set({
+          state: id === waiting ? "queued" : "sending",
+          startedAt: id === waiting ? null : 1,
+          completedAt: null,
+          providerDeliveryId: null,
+        })
+        .where(eq(authInvitationDeliveryAttempts.invitationId, id));
+    }
+    await database.stop();
+    await invalidateRestoredAccess(storageDir);
+    const copy = new AuthRuntimeDatabase({ storageDir });
+    await copy.start();
+    try {
+      const restored = invitations(copy);
+      expect(
+        await restored.recoverInterruptedDeliveries(Date.now() + 60_000),
+      ).toBe(0);
+      expect(sends).toBe(3);
+      for (const id of [waiting, sending]) {
+        expect(
+          (await restored.list()).find((item) => item.id === id),
+        ).toMatchObject({
+          state: "failed",
+          failureCode: "delivery_unconfirmed_after_restore",
+        });
+        expect(await restored.listDeliveryAttempts(id)).toEqual([
+          expect.objectContaining({
+            state: "failed",
+            failureCode: "delivery_unconfirmed_after_restore",
+          }),
+        ]);
+      }
+      expect(await restored.listDeliveryAttempts(sent)).toEqual([
+        expect.objectContaining({
+          state: "sent",
+          providerDeliveryId: "receipt-3",
+        }),
+      ]);
+      await restored.resend(waiting, admin.id);
+      expect(sends).toBe(4);
+      expect(
+        await restored.recoverInterruptedDeliveries(Date.now() + 120_000),
+      ).toBe(0);
+      expect(
+        (await restored.list()).find((item) => item.id === sending)?.state,
+      ).toBe("failed");
+    } finally {
+      await copy.stop();
+    }
   });
 
   it("recovers interrupted deliveries through the AuthService lifecycle", async () => {
