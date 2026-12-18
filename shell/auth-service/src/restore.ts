@@ -1,7 +1,11 @@
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createSqliteClient } from "@brains/db";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import {
+  authInvitationDeliveryAttempts,
+  authInvitations,
+} from "./invitation-schema";
 import { drizzle } from "drizzle-orm/libsql";
 import { generateOAuthPrivateJwk } from "./key-store";
 import {
@@ -36,6 +40,19 @@ export async function invalidateRestoredAccess(
         .update(setupTokens)
         .set({ consumedAt: seconds })
         .where(isNull(setupTokens.consumedAt));
+      // The interruption supervisor can mint a fresh setup link even after
+      // the old one is consumed. Only an Admin may resend a restored invite.
+      const failureCode = "delivery_unconfirmed_after_restore";
+      await tx
+        .update(authInvitationDeliveryAttempts)
+        .set({ state: "failed", failureCode, completedAt: nowMs })
+        .where(
+          inArray(authInvitationDeliveryAttempts.state, ["queued", "sending"]),
+        );
+      await tx
+        .update(authInvitations)
+        .set({ state: "failed", failureCode, updatedAt: nowMs })
+        .where(inArray(authInvitations.state, ["pending", "sending"]));
       await tx
         .update(authAppPasswords)
         .set({ revokedAt: seconds })

@@ -18,8 +18,9 @@ import {
   type PublishAuthContext,
 } from "./types/messages";
 import type { PipelineContext } from "./lib/pipeline-context";
+import { PublishAttempts } from "./publish-attempts";
+import { publicationHolds, QUEUE_STATE_NAMESPACE, recordKey } from "./restore";
 
-const QUEUE_STATE_NAMESPACE = "content-pipeline.queue.v1";
 const RANK_STEP = 1024;
 
 const publishAuthContextSchema: z.ZodObject<{
@@ -84,11 +85,13 @@ export class PublicationQueueService {
   private readonly context: PipelineContext;
   private readonly queueManager: QueueManager;
   private readonly store: ClassRuntimeStateStore<PublicationQueueRecord>;
+  private readonly holds: ReturnType<typeof publicationHolds>;
   private mutationTail: Promise<void> = Promise.resolve();
 
   constructor(context: PipelineContext, queueManager: QueueManager) {
     this.context = context;
     this.queueManager = queueManager;
+    this.holds = publicationHolds(context.runtimeState);
     this.store = context.runtimeState.scoped({
       namespace: QUEUE_STATE_NAMESPACE,
       schema: publicationQueueRecordSchema,
@@ -112,6 +115,7 @@ export class PublicationQueueService {
       const entity = await this.requireEntity(entityType, entityId);
       this.requirePublishFields(entity);
       await this.persistStatus(entity, "queued");
+      await this.holds.delete(recordKey(entityType, entityId));
       const result = await this.queueManager.add(
         entityType,
         entityId,
@@ -170,6 +174,7 @@ export class PublicationQueueService {
           revision: (record?.revision ?? 0) + 1,
         });
         await this.persistStatus(entity, "queued", { schedulingDraft: true });
+        await this.holds.delete(key);
         await this.queueManager.add(
           entityType,
           entityId,
@@ -231,6 +236,7 @@ export class PublicationQueueService {
 
   async complete(entityType: string, entityId: string): Promise<void> {
     await this.runExclusive(async () => {
+      await this.holds.delete(recordKey(entityType, entityId));
       await this.queueManager.remove(entityType, entityId);
       await this.store.delete(recordKey(entityType, entityId));
       await this.persistCurrentOrder(entityType);
@@ -291,6 +297,8 @@ export class PublicationQueueService {
   /** Rebuild the in-memory projection and repair recoverable runtime records. */
   async reconcile(entityTypes: string[]): Promise<void> {
     await this.runExclusive(async () => {
+      const held = new Set((await this.holds.list()).map((row) => row.key));
+      const attempts = new PublishAttempts(this.context);
       const queuedEntities = new Map<string, BaseEntity>();
       for (const entityType of entityTypes) {
         const entities = await this.context.entityService.listEntities({
@@ -305,7 +313,18 @@ export class PublicationQueueService {
           },
         });
         for (const entity of entities) {
-          queuedEntities.set(recordKey(entityType, entity.id), entity);
+          const key = recordKey(entityType, entity.id);
+          if (held.has(key)) {
+            // Never admit the old entry to a scheduler, even if an import
+            // brings its queued frontmatter back. Settle a recorded receipt
+            // normally; do not report a known success as a failure.
+            if ((await attempts.get(entityType, entity.id))?.result) continue;
+            await this.persistStatus(entity, "failed", {
+              restored: true,
+              error:
+                "Delivery is unconfirmed after restore. Check the provider before retrying.",
+            });
+          } else queuedEntities.set(key, entity);
         }
       }
 
@@ -354,7 +373,9 @@ export class PublicationQueueService {
         });
       }
 
-      const records = await this.listStored();
+      const records = (await this.listStored()).filter(
+        (record) => !held.has(recordKey(record.entityType, record.entityId)),
+      );
       const positions = new Map<string, number>();
       const entries: QueueEntry[] = records.map((record) => {
         const position = (positions.get(record.entityType) ?? 0) + 1;
@@ -415,7 +436,8 @@ export class PublicationQueueService {
     {
       error,
       schedulingDraft,
-    }: { error?: string; schedulingDraft?: boolean } = {},
+      restored,
+    }: { error?: string; schedulingDraft?: boolean; restored?: boolean } = {},
   ): Promise<void> {
     // The status is set on the current version: an edit made since the
     // entity was read keeps its text.
@@ -428,6 +450,8 @@ export class PublicationQueueService {
           visibilityScope: internalFullScope("publication queue bookkeeping"),
         }),
       change: (current) => {
+        if (restored && current.metadata["status"] !== "queued")
+          return undefined;
         if (schedulingDraft) {
           if (
             current.metadata["status"] !== "draft" ||
@@ -482,8 +506,4 @@ export class PublicationQueueService {
     );
     return result;
   }
-}
-
-function recordKey(entityType: string, entityId: string): string {
-  return `${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}`;
 }
