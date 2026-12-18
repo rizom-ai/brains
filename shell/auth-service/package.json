@@ -26,7 +26,8 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./admin-contracts": "./src/admin-contracts.ts"
+    "./admin-contracts": "./src/admin-contracts.ts",
+    "./restore": "./src/restore.ts"
   },
   "files": [
     "src"
