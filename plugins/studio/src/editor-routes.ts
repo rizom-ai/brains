@@ -110,6 +110,7 @@ import type {
   EditorRouteOptions,
 } from "./editor-contracts";
 import type { StudioContext } from "./studio-context";
+import { postDraftAudiences } from "./post-draft";
 
 export type {
   StudioRequestAccess,
@@ -935,6 +936,7 @@ export function createEditorRoutes(
           request,
           access,
           options.recordAuditEvent,
+          workspaceRegistry,
         );
       },
     },
@@ -1192,6 +1194,16 @@ async function handleListTypes(
       left.priority - right.priority || left.id.localeCompare(right.id),
   );
 
+  const post = types.find((type) => type.entityType === "post");
+  if (post) {
+    const audiences = postDraftAudiences(
+      context,
+      access,
+      post.capabilities,
+      workspaces,
+    );
+    if (audiences) post.noteDraftAudiences = audiences;
+  }
   const groupings = studioGroupDescriptors(
     getDefinitions?.().groupings ?? {},
     new Set(
