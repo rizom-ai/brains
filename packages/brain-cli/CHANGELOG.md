@@ -1,5 +1,17 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1079
+
+### Patch Changes
+
+- [#1598](https://github.com/rizom-ai/brains/pull/1598) [`5a625dc`](https://github.com/rizom-ai/brains/commit/5a625dcce7fe6b486ce3ccba3c3b43bd1be859eb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep New card beside the assignment filter on wider Studio Boards instead of wrapping the button onto a second line.
+
+## 0.2.0-alpha.1078
+
+### Patch Changes
+
+- [#1585](https://github.com/rizom-ai/brains/pull/1585) [`c53253a`](https://github.com/rizom-ai/brains/commit/c53253a7383761cbee96e4ce7a800897d22090c2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An admin sets where the brain's notifications go in Studio, under Brain → Notifications: an email address, or a Matrix user when the brain has Matrix. The address set there wins over `notifications.defaultRecipient` until it is removed, and is kept in runtime state, so a restart keeps it. The page also sends a test alert and says when no address is set or nothing can deliver to it. The agent reaches the same page through its workspace tools.
+
 ## 0.2.0-alpha.1077
 
 ### Patch Changes
