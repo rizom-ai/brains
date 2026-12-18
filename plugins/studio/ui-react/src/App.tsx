@@ -800,6 +800,7 @@ export function App(): ReactElement {
             <StudioImagesView onOpen={openEntry} />
           ) : routeTarget.kind === "documents" ? (
             <StudioDocumentsView
+              role={principalRole()}
               documentId={new URLSearchParams(routeSearch).get("id")}
               onPick={(id) =>
                 router.history.push(

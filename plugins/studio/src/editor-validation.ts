@@ -1,7 +1,56 @@
 import { isEntityValidationError } from "@brains/sdk/internal/entity-runtime";
 import { isRecord } from "@brains/utils/is-record";
 import { z } from "@brains/utils/zod";
+import { readMetadata } from "@brains/utils/zod-introspect";
+import type { StudioContext } from "./studio-context";
 import { jsonResponse } from "./editor-response";
+
+function memberIds(value: unknown): Set<string> {
+  const ids = new Set<string>();
+  if (Array.isArray(value)) {
+    for (const person of value) {
+      const id = isRecord(person) ? person["id"] : person;
+      if (typeof id === "string" && id.startsWith("user:")) ids.add(id);
+    }
+  }
+  return ids;
+}
+
+/** The picker is not authority. Check newly assigned local accounts against
+ * the same roster; a historical assignee does not prevent an unrelated edit. */
+export async function validateAssignments(
+  context: StudioContext,
+  schema: z.ZodObject<z.ZodRawShape>,
+  saved: Record<string, unknown>,
+  stored?: Record<string, unknown>,
+): Promise<Response | null> {
+  let roster: Set<string> | undefined;
+  for (const [key, value] of Object.entries(saved)) {
+    if (
+      !Array.isArray(value) ||
+      readMetadata(schema.shape[key])?.["studioWidget"] !== "members"
+    )
+      continue;
+    const existing = memberIds(stored?.[key]);
+    for (const id of memberIds(value)) {
+      if (existing.has(id)) continue;
+      roster ??= new Set(
+        (await context.assignableMembers()).map(
+          (member) => `user:${member.id}`,
+        ),
+      );
+      if (!roster.has(id))
+        return jsonResponse(
+          {
+            error: "Choose an assignable member.",
+            issues: [{ path: [key], message: "Choose an assignable member." }],
+          },
+          400,
+        );
+    }
+  }
+  return null;
+}
 
 const validationSchema = z.object({
   issues: z.array(

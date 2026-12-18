@@ -21,6 +21,8 @@ import {
   type InterfaceRuntime,
   isLoopbackIssuer,
   issuerFromRequest,
+  listSharedCardSkills,
+  permissionToVisibilityScope,
   type WebRouteDefinition,
 } from "@brains/sdk/internal/interface-runtime";
 import {
@@ -213,6 +215,43 @@ async function agentCardOf(
   });
 }
 
+/** The JSON-RPC method a peer asks for the card a brain shows those it trusts. */
+const EXTENDED_CARD_METHOD = "agent/getAuthenticatedExtendedCard";
+
+/**
+ * The card for a caller: a peer this brain trusts sees its shared skills
+ * beside the public ones. Anyone else, and anyone at all when the shared
+ * skills cannot be read, gets exactly the public card, so nobody learns
+ * that more exists.
+ */
+async function extendedCardOf(
+  runtime: InterfaceRuntime,
+  config: A2AConfig,
+  state: A2AState,
+  callerLevel: UserPermissionLevel,
+): Promise<AgentCard | undefined> {
+  const card = await agentCardOf(runtime, config, state);
+  if (!card || permissionToVisibilityScope(callerLevel) === "public") {
+    return card;
+  }
+  let shared;
+  try {
+    shared = await listSharedCardSkills(runtime.entityReads);
+  } catch (error) {
+    // A peer gets the public card rather than a partial fuller one; the
+    // failure is ours to see in the log, not the peer's.
+    runtime.logger.warn("Shared skills unreadable for the extended card", {
+      error,
+    });
+    return card;
+  }
+  const listed = new Set(card.skills.map(({ id }) => id));
+  return {
+    ...card,
+    skills: [...card.skills, ...shared.filter(({ id }) => !listed.has(id))],
+  };
+}
+
 /**
  * Resolve caller permission from a verified HTTP signature when present.
  * Unsigned requests remain public.
@@ -357,6 +396,26 @@ function createApp(
           error: { code: -32600, message: "Invalid request" },
           id: null,
         }),
+      );
+    }
+
+    if (parsed.data.method === EXTENDED_CARD_METHOD) {
+      const card = await extendedCardOf(
+        runtime,
+        config,
+        state,
+        caller.permissionLevel,
+      );
+      return withCors(
+        c.json(
+          card
+            ? { jsonrpc: "2.0", id: parsed.data.id, result: card }
+            : {
+                jsonrpc: "2.0",
+                id: parsed.data.id,
+                error: { code: -32603, message: "Agent Card not ready" },
+              },
+        ),
       );
     }
 

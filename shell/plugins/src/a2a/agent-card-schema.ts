@@ -68,6 +68,7 @@ export const agentCardSchema: z.ZodObject<{
       >;
     }>
   >;
+  supportsAuthenticatedExtendedCard: z.ZodOptional<z.ZodBoolean>;
 }> = z.looseObject({
   name: z.string(),
   url: z.string(),
@@ -78,6 +79,7 @@ export const agentCardSchema: z.ZodObject<{
       extensions: z.array(extensionSchema).optional().default([]),
     })
     .optional(),
+  supportsAuthenticatedExtendedCard: z.boolean().optional(),
 });
 
 export type AnchorExtensionProfile = z.output<
@@ -100,6 +102,8 @@ export interface ParsedAgentCard {
   anchor: AnchorExtensionProfile | null;
   /** The URIs of the extensions the card declares. */
   extensions: string[];
+  /** Whether the brain shows those it trusts a fuller card, on request. */
+  offersExtendedCard: boolean;
 }
 
 /**
@@ -140,5 +144,6 @@ export function parseAgentCard(data: unknown): ParsedAgentCard | null {
     })),
     anchor,
     extensions: extensions.map((extension) => extension.uri),
+    offersExtendedCard: card.supportsAuthenticatedExtendedCard === true,
   };
 }

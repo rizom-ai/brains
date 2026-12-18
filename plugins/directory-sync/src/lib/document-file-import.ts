@@ -5,6 +5,7 @@ import {
   isLegacyPendingDocumentBytes,
 } from "@brains/document";
 import { extname } from "path";
+import { contentVisibilitySchema } from "@brains/sdk/internal/presentation";
 import {
   assetRefSchema,
   type ServiceEntityMirrorClient,
@@ -85,15 +86,21 @@ export async function importDocumentFile(
     return;
   }
 
-  const sidecar = await deps.fileOperations.readDocumentSidecar(
-    file.fullPath,
-    filePath,
-  );
+  const { visibility: declared, ...sidecar } =
+    await deps.fileOperations.readDocumentSidecar(file.fullPath, filePath);
+  // Policy belongs to the record, never to its editable metadata. Validate
+  // before staging any bytes, including on a rebuild with no existing row.
+  const visibility = contentVisibilitySchema.optional().parse(declared);
   const existing = snapshot?.entity;
   const storedDigest =
     existing === undefined ? undefined : storedBytesDigest(existing.content);
   const sameBytes = storedDigest !== undefined && storedDigest === digest;
-  if (sameBytes && existing && sameMetadata(existing.metadata, sidecar)) {
+  if (
+    sameBytes &&
+    existing &&
+    (visibility === undefined || visibility === existing.visibility) &&
+    sameMetadata(existing.metadata, sidecar)
+  ) {
     recordSkippedImport(result);
     return;
   }
@@ -122,7 +129,13 @@ export async function importDocumentFile(
   await persistImportEntity(
     deps,
     rawEntity,
-    { entityType: file.entityType, id: file.id, content, metadata },
+    {
+      entityType: file.entityType,
+      id: file.id,
+      content,
+      metadata,
+      ...(visibility && { visibility }),
+    },
     filePath,
     result,
     snapshot,
