@@ -87,7 +87,7 @@ const initCommand: BrainCommand = defineCommand({
     domain: {
       type: "string",
       placeholder: "<domain>",
-      description: "Domain (default: {directory}.rizom.ai)",
+      description: "Production domain (required to deploy; omit for local use)",
     },
     "content-repo": {
       type: "string",
@@ -217,7 +217,8 @@ const packageApi: BrainCommand = defineCommand({
 const packageCreate: BrainCommand = defineCommand({
   name: "package:create",
   usage: "<service|entity|interface|site> <name>",
-  description: "Create a standalone TypeScript package with a test",
+  description:
+    "Create a standalone TypeScript package with a test. Sites require a scoped name such as @example/my-site.",
   run: async ({ args }, cwd) =>
     (await import("./commands/package-create")).createPackage(args, cwd),
 });
@@ -263,7 +264,7 @@ const pinCommand: BrainCommand = defineCommand({
 
 const diagnosticsCommand: BrainCommand = defineCommand({
   name: "diagnostics",
-  usage: "<subcommand>",
+  usage: "<search|usage>",
   description: "Run deployment diagnostics via the brain runner",
   run: async ({ args }, dir): Promise<CommandResult> =>
     (await import("./commands/diagnostics")).diagnostics(dir, args[0] ?? ""),

@@ -42,7 +42,7 @@ To run your own Brain, you’ll need a computer with a terminal. You don’t nee
 
 Choose your starting features before running the commands. Keep `personal` for notes and chat. For a website and publishing, replace `personal` with `professional` in the second command. For a shared workspace with a board, use `team`.
 
-Run the commands one at a time. When `brain init` asks, accept OpenAI and enter your API key. Choose **No** for Git sync. You can connect a repository later.
+Run the commands one at a time. When `brain init` asks for a production domain, leave it blank for local use. Accept OpenAI and enter your API key. Choose **No** for Git sync. You can connect a repository later.
 
 ```bash
 bun add -g @rizom/brain
@@ -124,7 +124,7 @@ Existing Brains keep their content. Before publishing, review the actual entries
 
 ```text
 --recipe <name>        headless | personal | professional | team
---domain <domain>      defaults to {directory}.rizom.ai
+--domain <domain>      production domain; required to deploy, optional locally
 --content-repo <repo>  owner/name or github:owner/name
 --backend <name>       secret backend; default none
 --openai-api-key <key> writes the initial local .env (also --anthropic-api-key, --google-api-key)

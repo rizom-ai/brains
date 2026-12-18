@@ -238,6 +238,17 @@ describe("brain package create", () => {
     expect(readFileSync(source, "utf8")).toBe("// my work");
   });
 
+  it("requires an npm scope for sites before creating any files, but not for services", async () => {
+    const create = (kind: string, name: string): Promise<CommandResult> =>
+      runCommand(parseArgs(["package", "create", kind, name]), cwd);
+    const refused = await create("site", "my-site");
+    expect(refused.success).toBeFalse();
+    expect(refused.message).toContain("@example/my-site");
+    expect(existsSync(join(cwd, "my-site"))).toBeFalse();
+    expect((await create("site", "@example/my-site")).success).toBeTrue();
+    expect((await create("service", "my-calendar")).success).toBeTrue();
+  });
+
   it("rejects invalid families, paths and extra arguments", async () => {
     for (const args of [
       ["other", "foo"],
@@ -543,6 +554,13 @@ describe("brain init (end-to-end)", () => {
     expect(result.message).toContain("directory");
   });
 
+  it("lists both runner commands in diagnostics help", async () => {
+    writeFileSync(join(testDir, "brain.yaml"), "brain: brain\n");
+    const result = await runCommand(parseArgs(["diagnostics"]), testDir);
+    expect(result.message).toMatch(/^\s+search\s/m);
+    expect(result.message).toMatch(/^\s+usage\s/m);
+  });
+
   it("should scaffold files in specified directory", async () => {
     const { runCommand } = await import("../src/run-command");
     const outDir = join(testDir, "mybrain");
@@ -786,7 +804,10 @@ describe("help output", () => {
     expect(create).toBe(await help("package:create", "-h"));
     expect(create).toBe(await help("help", "package", "create"));
     expect(create).not.toContain("--recipe");
-    expect(await help("init", "--help")).toContain("--recipe");
+    const init = await help("init", "--help");
+    expect(init).toContain("--recipe");
+    expect(init).not.toContain("{directory}.rizom.ai");
+    expect(await help("diagnostics", "--help")).toContain("usage");
     expect(await help("package", "--help")).toContain("package:api");
     expect(await help("start", "--help")).not.toContain("--child");
   });

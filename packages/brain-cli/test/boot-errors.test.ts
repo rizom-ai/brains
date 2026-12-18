@@ -43,6 +43,9 @@ describe("formatBootError", () => {
   it("should classify git sync errors", () => {
     const msg = formatBootError(new Error("GIT_SYNC_TOKEN not set"));
     expect(msg).toContain("Git sync error");
+    expect(msg).toContain("GIT_SYNC_TOKEN");
+    expect(msg).toContain("content repository");
+    expect(msg).toContain("write access");
   });
 
   it("should handle generic errors", () => {
