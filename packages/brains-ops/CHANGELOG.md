@@ -1,5 +1,11 @@
 # @brains/ops
 
+## 0.2.0-alpha.1089
+
+### Patch Changes
+
+- [#1613](https://github.com/rizom-ai/brains/pull/1613) [`1a95c0d`](https://github.com/rizom-ai/brains/commit/1a95c0d3072d7cca77f851b615420e7ad51d707c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add `verify-host.ts --check-firewall` for operators who maintain Hetzner firewalls separately. Verify the authenticated server's dedicated firewall and current Cloudflare ranges without changing provider resources. Existing workflows do not switch modes automatically.
+
 ## 0.2.0-alpha.1088
 
 No changes in this release.

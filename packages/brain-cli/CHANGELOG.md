@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1089
+
+### Patch Changes
+
+- [#1613](https://github.com/rizom-ai/brains/pull/1613) [`1a95c0d`](https://github.com/rizom-ai/brains/commit/1a95c0d3072d7cca77f851b615420e7ad51d707c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add `verify-host.ts --check-firewall` for operators who maintain Hetzner firewalls separately. Verify the authenticated server's dedicated firewall and current Cloudflare ranges without changing provider resources. Existing workflows do not switch modes automatically.
+
+- [#1614](https://github.com/rizom-ai/brains/pull/1614) [`81917fc`](https://github.com/rizom-ai/brains/commit/81917fc53590fc0476c14dfdfb6e7b93d81586e3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Run `brain recovery exports` to review pending file writes and deletions against a restored checkout before startup. When exports are pending, `brain recovery approve` requires the current `--reviewed-exports` fingerprint. Review leaves files, Git and pending exports unchanged.
+
 ## 0.2.0-alpha.1088
 
 ### Patch Changes
