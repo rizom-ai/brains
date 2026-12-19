@@ -107,7 +107,7 @@ export function RecordReader({
                 Next
               </AccountButton>
             </div>
-            <p>
+            <p {...stylex.props(styles.bookText)}>
               {book.text?.length
                 ? book.text
                 : "No text in this section. Download the book to see the original."}

@@ -598,7 +598,8 @@ function openCardBlocks(card: OpenCard): OperatorRegionBlock<BoardAction>[] {
             type: "text" as const,
             id: "card-notes",
             label: "Notes",
-            text: card.notes,
+            // Stored as a Markdown list; a text panel shows each note as a line.
+            text: card.notes.replace(/^[-*]\s+/gm, ""),
           },
         ]
       : []),

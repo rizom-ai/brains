@@ -6,6 +6,7 @@ import type {
 } from "../../../src/published-library";
 import { useStudioApi } from "../studio-api-context";
 import { RecordReader } from "./record-reader";
+import { ShelfPage } from "./shelf-page";
 import {
   accountClass as cx,
   accountStyles as s,
@@ -67,59 +68,61 @@ export function PublishedShelf({
     return (): void => request.abort();
   }, [api, entityType, label, selected]);
   return (
-    <AccountSection
-      id="published-shelf"
-      title={label}
-      intro="Published on this brain. Drafts and records that aren't public don't appear."
-    >
-      {selected && (
-        <AccountButton onClick={() => select(undefined)}>
-          ← All {label.toLowerCase()}
-        </AccountButton>
-      )}
-      {!reading ? (
-        <p role="status">Loading…</p>
-      ) : "error" in reading ? (
-        <p role="alert">{reading.error}</p>
-      ) : "record" in reading ? (
-        <RecordReader
-          record={reading.record}
-          access="Published"
-          filePath={(download) =>
-            api.publishedFilePath(entityType, reading.record.id, download)
-          }
-          open={(section) =>
-            select({
-              id: reading.record.id,
-              ...(section !== undefined && { section }),
-            })
-          }
-        />
-      ) : reading.records.length === 0 ? (
-        <p className={cx("", s.empty)}>Nothing is published here yet.</p>
-      ) : (
-        <>
-          {reading.total !== undefined && (
-            <p className={cx("", s.note)}>
-              Showing the newest {reading.records.length} of {reading.total}.
-            </p>
-          )}
-          <AccountRows>
-            {reading.records.map((record) => (
-              <AccountRow
-                key={record.id}
-                name={record.title}
-                detail={`${record.label} · Published · ${new Date(record.updated).toLocaleDateString()}`}
-                action={
-                  <AccountButton onClick={() => select({ id: record.id })}>
-                    Read
-                  </AccountButton>
-                }
-              />
-            ))}
-          </AccountRows>
-        </>
-      )}
-    </AccountSection>
+    <ShelfPage>
+      <AccountSection
+        id="published-shelf"
+        title={label}
+        intro="Published on this brain. Drafts and records that aren't public don't appear."
+      >
+        {selected && (
+          <AccountButton onClick={() => select(undefined)}>
+            ← All {label.toLowerCase()}
+          </AccountButton>
+        )}
+        {!reading ? (
+          <p role="status">Loading…</p>
+        ) : "error" in reading ? (
+          <p role="alert">{reading.error}</p>
+        ) : "record" in reading ? (
+          <RecordReader
+            record={reading.record}
+            access="Published"
+            filePath={(download) =>
+              api.publishedFilePath(entityType, reading.record.id, download)
+            }
+            open={(section) =>
+              select({
+                id: reading.record.id,
+                ...(section !== undefined && { section }),
+              })
+            }
+          />
+        ) : reading.records.length === 0 ? (
+          <p className={cx("", s.empty)}>Nothing is published here yet.</p>
+        ) : (
+          <>
+            {reading.total !== undefined && (
+              <p className={cx("", s.note)}>
+                Showing the newest {reading.records.length} of {reading.total}.
+              </p>
+            )}
+            <AccountRows>
+              {reading.records.map((record) => (
+                <AccountRow
+                  key={record.id}
+                  name={record.title}
+                  detail={`${record.label} · Published · ${new Date(record.updated).toLocaleDateString()}`}
+                  action={
+                    <AccountButton onClick={() => select({ id: record.id })}>
+                      Read
+                    </AccountButton>
+                  }
+                />
+              ))}
+            </AccountRows>
+          </>
+        )}
+      </AccountSection>
+    </ShelfPage>
   );
 }

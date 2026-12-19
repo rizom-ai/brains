@@ -7,6 +7,7 @@ import { ApiError } from "../api";
 import { useStudioApi } from "../studio-api-context";
 import { PrivateChat } from "./private-chat";
 import { RecordReader } from "./record-reader";
+import { ShelfPage } from "./shelf-page";
 import {
   accountClass as cx,
   accountStyles as s,
@@ -30,13 +31,15 @@ type Reading =
 /** Library's shelf of records shared with this reader, kept in no cache. */
 export function SharedRecords(): ReactElement {
   return (
-    <AccountSection
-      id="shared-with-me"
-      title="Shared with me"
-      intro="Items shared with you individually, to read. Only you see this list."
-    >
-      <SharedContent />
-    </AccountSection>
+    <ShelfPage>
+      <AccountSection
+        id="shared-with-me"
+        title="Shared with me"
+        intro="Items shared with you individually, to read. Only you see this list."
+      >
+        <SharedContent />
+      </AccountSection>
+    </ShelfPage>
   );
 }
 

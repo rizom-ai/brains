@@ -445,7 +445,7 @@ export async function exerciseStudioAccount({
     ].map((heading) => heading.textContent.trim());
     if (
       titles.join("/") !==
-      "Profile/Shared with me/Sign-in/Linked identities/Mailbox/Preferences"
+      "Profile/Sign-in/Linked identities/Mailbox/Preferences"
     )
       throw new Error(`Account sections out of order: ${titles.join("/")}`);
     const index = document.querySelector<HTMLElement>("[data-account-index]");
@@ -456,8 +456,8 @@ export async function exerciseStudioAccount({
       );
       if (
         !jump?.parentElement ||
-        jump.options.length !== 5 ||
-        jump.options[1]?.text !== "Shared with me" ||
+        jump.options.length !== 4 ||
+        jump.options[1]?.text !== "Security" ||
         jump.getBoundingClientRect().height < 44 ||
         getComputedStyle(jump.parentElement).position !== "sticky"
       )

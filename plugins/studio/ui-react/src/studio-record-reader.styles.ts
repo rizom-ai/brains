@@ -1,6 +1,7 @@
 import * as stylex from "@stylexjs/stylex";
 
-type RecordReaderStyle = "facts" | "fact" | "label" | "value" | "image";
+type RecordReaderStyle =
+  "facts" | "fact" | "label" | "value" | "image" | "bookText";
 
 /** A reader's labeled facts, above the record's own text. */
 export const recordReaderStyles: Record<
@@ -16,4 +17,6 @@ export const recordReaderStyles: Record<
   },
   value: { margin: 0, overflowWrap: "anywhere" },
   image: { display: "block", maxWidth: "100%", height: "auto" },
+  // A book section arrives as plain text; keep its line breaks.
+  bookText: { whiteSpace: "pre-wrap" },
 });
