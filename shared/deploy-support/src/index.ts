@@ -15,7 +15,20 @@ export {
   renderPublishImageWorkflow,
 } from "./scaffold";
 export { boundServerId, prepareDeployHost } from "./host-identity";
-export { originFirewallRules } from "./deploy-scripts/origin-firewall";
+export {
+  originFirewallRules,
+  sameFirewallRules,
+} from "./deploy-scripts/origin-firewall";
+export {
+  cloudflareRequest,
+  type CloudflareCall,
+  type CloudflareConnection,
+} from "./deploy-scripts/cloudflare-api";
+export {
+  hetznerRequest,
+  type HetznerCall,
+  type HetznerConnection,
+} from "./deploy-scripts/hetzner-api";
 
 export function isPriorDeployHook(current: string, template: string): boolean {
   return (
@@ -113,10 +126,13 @@ export function backendBootstrapEnvSchema(backend: string): string {
  * package-metadata.test.ts fails on drift.
  */
 export const deployScriptNames = [
+  "cloudflare-api.ts",
   "create-predeploy-backup.ts",
+  "hetzner-api.ts",
   "install-health-watchdog.ts",
   "origin-firewall.ts",
   "verify-host.ts",
+  "verify-origin.ts",
   "provision-server.ts",
   "pull-local-models.ts",
   "reload-homeserver.ts",
@@ -151,9 +167,12 @@ export function copyDeployScripts(
  */
 const deployScriptFingerprints: Record<DeployScriptName, string> = {
   "create-predeploy-backup.ts": "brains-predeploy-backup-v1",
+  "cloudflare-api.ts": "export async function cloudflareRequest",
+  "hetzner-api.ts": "export async function hetznerRequest",
   "install-health-watchdog.ts": "/usr/local/sbin/brains-health-watchdog",
   "origin-firewall.ts": "export async function ensureOriginFirewall",
   "verify-host.ts": "prepareDeployHost(",
+  "verify-origin.ts": "async function verifyOrigin(",
   "provision-server.ts": 'requireEnv("HCLOUD_TOKEN")',
   "pull-local-models.ts": "export async function pullLocalModels",
   "reload-homeserver.ts": "export async function reloadHomeserver",

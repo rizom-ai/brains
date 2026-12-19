@@ -2,9 +2,13 @@
 import * as stylex from "@stylexjs/stylex";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactElement } from "react";
-import { Button, ConfirmDialog, Input, Textarea } from "@brains/app-ui-react";
-import { ApiError } from "./api";
-import { RecordSharing } from "./record-sharing";
+import { Button, Input, Textarea } from "@brains/app-ui-react";
+import { audienceAcknowledgement, audienceField } from "./api";
+import {
+  AudienceReviewDialog,
+  RecordSharing,
+  useSharingState,
+} from "./record-sharing";
 import { formatByteSize } from "@brains/utils/string-utils";
 import type { DocumentDetails, DocumentLibraryEntry, StudioApi } from "./api";
 import { useStudioApi } from "./studio-api-context";
@@ -244,10 +248,7 @@ export function StudioDocumentDetails(props: {
     if (storedTitle !== undefined) setTitle(storedTitle);
     setDescription(storedDescription);
   }, [version, storedTitle, storedDescription]);
-  const [sharing, setSharing] = useState<{
-    document: DocumentDetails;
-    additional: boolean;
-  }>();
+  const sharing = useSharingState(details.data, details.data?.audience);
   const save = useMutation({
     mutationFn: ({
       loaded,
@@ -256,13 +257,12 @@ export function StudioDocumentDetails(props: {
       loaded: DocumentDetails;
       acknowledgement?: string;
     }) => {
-      const audience = acknowledgement ?? loaded.audience;
       return api.saveDocumentDetails({
         id: loaded.id,
         title,
         description,
         baseContentHash: loaded.contentHash,
-        ...(audience && { audience }),
+        ...audienceField(acknowledgement, loaded.audience),
       });
     },
     onSuccess: () =>
@@ -281,14 +281,8 @@ export function StudioDocumentDetails(props: {
       </p>
     );
   const loaded = details.data;
-  const additional =
-    sharing && sharing.document === loaded
-      ? sharing.additional
-      : Boolean(loaded?.audience);
-  const review =
-    save.error instanceof ApiError && save.error.code === "sharing-audience"
-      ? save.error.acknowledgement
-      : undefined;
+  const additional = sharing.additional;
+  const review = audienceAcknowledgement(save.error);
 
   return (
     <div {...stylex.props(shared.details)} data-studio-document-details="">
@@ -355,9 +349,7 @@ export function StudioDocumentDetails(props: {
                 title !== loaded.title ||
                 description !== storedDescription
               }
-              onChange={(additional) =>
-                setSharing({ document: loaded, additional })
-              }
+              onChange={sharing.setAdditional}
             />
           )}
           <a
@@ -369,14 +361,9 @@ export function StudioDocumentDetails(props: {
           </a>
         </div>
         {review && save.variables && (
-          <ConfirmDialog
-            title="Review access before saving"
+          <AudienceReviewDialog
             titleId="document-sharing-confirm"
-            mark="!"
-            cancelLabel="Keep editing"
             confirmLabel="Save details"
-            confirmVariant="danger"
-            pending={false}
             onCancel={() => save.reset()}
             onConfirm={() =>
               save.mutate({
@@ -386,7 +373,7 @@ export function StudioDocumentDetails(props: {
             }
           >
             {errorMessage(save.error)}
-          </ConfirmDialog>
+          </AudienceReviewDialog>
         )}
         <div role="status" aria-live="polite">
           {save.error && !review ? (
