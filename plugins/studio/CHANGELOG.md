@@ -1,5 +1,21 @@
 # @brains/studio
 
+## 0.2.0-alpha.1098
+
+### Patch Changes
+
+- [#1626](https://github.com/rizom-ai/brains/pull/1626) [`65e69c4`](https://github.com/rizom-ai/brains/commit/65e69c42403f14eea3704d737bbc2ecf11d5e1fb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep a private chat reply that runs past 4,000 characters, cut at a word, instead of failing with "Private chat is unavailable" on every retry. An empty reply now says so and asks to rephrase.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1098
+  - @brains/app-ui-react@0.2.0-alpha.1098
+  - @brains/brand-rizom@0.2.0-alpha.1098
+  - @brains/console-theme@0.2.0-alpha.1098
+  - @brains/contracts@0.2.0-alpha.1098
+  - @brains/document@0.2.0-alpha.1098
+  - @brains/installable@0.2.0-alpha.1098
+  - @brains/operator-view-react@0.2.0-alpha.1098
+  - @brains/utils@0.2.0-alpha.1098
+
 ## 0.2.0-alpha.1097
 
 ### Patch Changes
