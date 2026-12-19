@@ -1,6 +1,6 @@
 import type { JsonValue } from "@brains/contracts";
 import { randomUUID } from "node:crypto";
-import { sha256Hex } from "@brains/utils/hash";
+import { digestJson } from "@brains/utils/hash";
 
 const PREPARED_CONFIRMATION_TTL_MS = 5 * 60 * 1_000;
 const MAX_PREPARED_CONFIRMATIONS_PER_WORKSPACE = 1_000;
@@ -46,19 +46,6 @@ interface PreparedConfirmationRecord {
   readonly expiresAt: number;
 }
 
-function canonicalJson(value: JsonValue): string {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
-  return `{${Object.keys(value)
-    .sort()
-    .map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key] ?? null)}`)
-    .join(",")}}`;
-}
-
-function inputDigest(value: JsonValue): string {
-  return sha256Hex(canonicalJson(value));
-}
-
 /** In-memory, per-workspace store of prepared action confirmations. */
 export function createPreparedConfirmationStore(
   options: {
@@ -89,7 +76,7 @@ export function createPreparedConfirmationStore(
       records.set(token, {
         callerId,
         actionId,
-        inputDigest: inputDigest(input),
+        inputDigest: digestJson(input),
         revision,
         expiresAt,
       });
@@ -106,7 +93,7 @@ export function createPreparedConfirmationStore(
         record.expiresAt <= now() ||
         record.callerId !== callerId ||
         record.actionId !== actionId ||
-        record.inputDigest !== inputDigest(input)
+        record.inputDigest !== digestJson(input)
       ) {
         return undefined;
       }
