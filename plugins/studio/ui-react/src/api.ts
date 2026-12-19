@@ -535,6 +535,24 @@ export class StudioApi {
     return response.json().catch(() => undefined);
   }
 
+  /**
+   * A write with a JSON body, POST unless named. The server's same-origin
+   * check refuses a write without the JSON content type, so it is set here,
+   * never per call.
+   */
+  private async sendJson<T>(
+    path: string,
+    body: unknown,
+    init: Omit<RequestInit, "body" | "headers"> = {},
+  ): Promise<T> {
+    return this.requestJson<T>(path, {
+      method: "POST",
+      ...init,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  }
+
   async fetchNavigation(): Promise<StudioNavigation> {
     const response = await this.requestJson<{
       types: EntityTypeInfo[];
@@ -630,13 +648,9 @@ export class StudioApi {
     id: string,
     action: unknown,
   ): Promise<TResult> {
-    const { result } = await this.requestJson<{ result: TResult }>(
+    const { result } = await this.sendJson<{ result: TResult }>(
       this.path("workspace"),
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, action }),
-      },
+      { id, action },
     );
     return result;
   }
@@ -718,13 +732,10 @@ export class StudioApi {
     alt: string;
     baseContentHash: string;
   }): Promise<{ entityId: string; skipped: boolean }> {
-    return this.requestJson<{ entityId: string; skipped: boolean }>(
+    return this.sendJson<{ entityId: string; skipped: boolean }>(
       this.path("image-details"),
-      {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
-      },
+      input,
+      { method: "PUT" },
     );
   }
 
@@ -754,13 +765,10 @@ export class StudioApi {
     baseContentHash: string;
     audience?: string;
   }): Promise<{ entityId: string; skipped: boolean }> {
-    return this.requestJson<{ entityId: string; skipped: boolean }>(
+    return this.sendJson<{ entityId: string; skipped: boolean }>(
       this.path("document-details"),
-      {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
-      },
+      input,
+      { method: "PUT" },
     );
   }
 
@@ -812,10 +820,9 @@ export class StudioApi {
     conflictId: string,
     action: "apply" | "keep-current",
   ): Promise<void> {
-    await this.requestJson<{ resolved: boolean }>(this.path("conflicts"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ conflictId, action }),
+    await this.sendJson<{ resolved: boolean }>(this.path("conflicts"), {
+      conflictId,
+      action,
     });
   }
 
@@ -826,11 +833,7 @@ export class StudioApi {
   async manageRecordSharing(
     input: RecordSharingRequest,
   ): Promise<RecordSharingPanel> {
-    return this.requestJson(this.path("record-sharing"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
-    });
+    return this.sendJson(this.path("record-sharing"), input);
   }
 
   sharedFilePath(grantId: string, download = false): string {
@@ -852,10 +855,7 @@ export class StudioApi {
     input: SharedChatRequest,
     signal: AbortSignal,
   ): Promise<SharedChatView | { userId: string; text: string }> {
-    return this.requestJson(this.path("shared-chat"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
+    return this.sendJson(this.path("shared-chat"), input, {
       signal,
       cache: "no-store",
     });
@@ -865,10 +865,7 @@ export class StudioApi {
     input: SharedSearch,
     signal: AbortSignal,
   ): Promise<{ userId: string; records: SharedHit[] }> {
-    return this.requestJson(this.path("shared-search"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
+    return this.sendJson(this.path("shared-search"), input, {
       signal,
       cache: "no-store",
     });
@@ -895,15 +892,11 @@ export class StudioApi {
     body?: string;
     baseContentHash?: string;
   }): Promise<{ entityId: string; jobId: string; skipped: boolean }> {
-    return this.requestJson<{
+    return this.sendJson<{
       entityId: string;
       jobId: string;
       skipped: boolean;
-    }>(this.path("entities"), {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
-    });
+    }>(this.path("entities"), input, { method: "PUT" });
   }
 
   /** Write one language version of an entry; one with no text is deleted. */
@@ -914,15 +907,11 @@ export class StudioApi {
     texts: Record<string, unknown>;
     baseContentHash?: string;
   }): Promise<{ entityId: string; skipped?: boolean; deleted?: boolean }> {
-    return this.requestJson<{
+    return this.sendJson<{
       entityId: string;
       skipped?: boolean;
       deleted?: boolean;
-    }>(this.path("translations"), {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
-    });
+    }>(this.path("translations"), input, { method: "PUT" });
   }
 
   /** An owner's own file placed into a form's table by the brain; the
@@ -932,11 +921,8 @@ export class StudioApi {
     signal?: AbortSignal,
   ): Promise<FormFileResponse> {
     return formFileResponseSchema.parse(
-      await this.requestJson<unknown>(this.path("form-file"), {
+      await this.sendJson<unknown>(this.path("form-file"), input, {
         ...(signal && { signal }),
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
       }),
     );
   }
@@ -947,11 +933,8 @@ export class StudioApi {
     signal?: AbortSignal,
   ): Promise<FormTrialResponse> {
     return formTrialResponseSchema.parse(
-      await this.requestJson<unknown>(this.path("form-trial"), {
+      await this.sendJson<unknown>(this.path("form-trial"), input, {
         ...(signal && { signal }),
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
       }),
     );
   }
@@ -960,11 +943,8 @@ export class StudioApi {
     input: DestinationInput,
     signal?: AbortSignal,
   ): Promise<DestinationPreview> {
-    return this.requestJson<DestinationPreview>(this.path("destination"), {
+    return this.sendJson<DestinationPreview>(this.path("destination"), input, {
       ...(signal && { signal }),
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
     });
   }
 
@@ -975,15 +955,11 @@ export class StudioApi {
     frontmatter: Record<string, unknown>;
     body?: string;
   }): Promise<{ entityId: string; jobId: string; sourceLinkFailed?: boolean }> {
-    return this.requestJson<{
+    return this.sendJson<{
       entityId: string;
       jobId: string;
       sourceLinkFailed?: boolean;
-    }>(this.path("entities"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
-    });
+    }>(this.path("entities"), input);
   }
 
   async uploadFile(
@@ -1008,11 +984,7 @@ export class StudioApi {
     id: string;
     targetField: string;
   }): Promise<FieldAssistResponse> {
-    return this.requestJson<FieldAssistResponse>(this.path("assist"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
-    });
+    return this.sendJson<FieldAssistResponse>(this.path("assist"), input);
   }
 
   async fetchAgentTargets(
@@ -1035,11 +1007,7 @@ export class StudioApi {
     selection: string;
   }): Promise<A2APeerAnswer> {
     return a2aPeerAnswerSchema.parse(
-      await this.requestJson<unknown>(this.path("ask-agent"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
-      }),
+      await this.sendJson<unknown>(this.path("ask-agent"), input),
     );
   }
 
@@ -1054,11 +1022,7 @@ export class StudioApi {
   async fetchRelatedEntries(query: string): Promise<StudioPalette> {
     if (query.trim().length < 2) return { groups: [] };
     return studioPaletteSchema.parse(
-      await this.requestJson<unknown>(this.path("related-entries"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query }),
-      }),
+      await this.sendJson<unknown>(this.path("related-entries"), { query }),
     );
   }
 
@@ -1090,26 +1054,19 @@ export class StudioApi {
    * out, it queues the generation and says where the refined entry lands.
    */
   async refine(input: RefineInput): Promise<RefineAnswer> {
-    return this.requestJson<RefineAnswer>(this.path("refine"), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input),
-    });
+    return this.sendJson<RefineAnswer>(this.path("refine"), input);
   }
 
   async deleteEntity(
     entityType: string,
     id: string,
   ): Promise<{ deleted: boolean }> {
-    return this.requestJson<{ deleted: boolean }>(
+    return this.sendJson<{ deleted: boolean }>(
       this.path(
         `entities?type=${encodeURIComponent(entityType)}&id=${encodeURIComponent(id)}`,
       ),
-      {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ confirmed: true }),
-      },
+      { confirmed: true },
+      { method: "DELETE" },
     );
   }
 }
