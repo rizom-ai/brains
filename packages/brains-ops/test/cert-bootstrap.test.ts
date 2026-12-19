@@ -158,6 +158,7 @@ describe("pilot origin CA bootstrap", () => {
 
     const mode = statSync(result.privateKeyPath).mode & 0o777;
     expect(mode).toBe(0o600);
+    expect(statSync(result.secretsSnippetPath).mode & 0o777).toBe(0o600);
   });
 
   it("creates per-user custom-domain cert files and uses the user's Cloudflare zone", async () => {
@@ -236,6 +237,36 @@ describe("pilot origin CA bootstrap", () => {
       'privateKeyPem: "-----BEGIN PRIVATE KEY-----\\n',
     );
     expect(calls).toHaveLength(2);
+  });
+
+  it("refuses to publish a user's certificate to the entire pilot before issuance", async () => {
+    const calls: string[] = [];
+    for (const pushTo of ["gh", "github", "bw", "bitwarden"]) {
+      const result = await runPilotCertBootstrap(testDir, {
+        cfApiToken: "cf-token",
+        cfZoneId: "zone-id",
+        handle: "smoke",
+        pushTo,
+        fetchImpl: async () => {
+          calls.push("provider");
+          throw new Error("Unexpected issuance");
+        },
+        runCommand: async () => {
+          calls.push("publish");
+        },
+      });
+      expect(result.success).toBe(false);
+      expect(result.message).toContain("--handle");
+    }
+    for (const handle of ["", "shared"]) {
+      const result = await runPilotCertBootstrap(testDir, { handle, env: {} });
+      expect(result.success).toBe(false);
+      expect(result.message).toContain(
+        "distinct from the shared certificate directory",
+      );
+    }
+    expect(calls).toEqual([]);
+    expect(existsSync(join(testDir, ".brains-ops"))).toBe(false);
   });
 
   it("returns a friendly failure result when pilot.yaml has an invalid domain suffix", async () => {

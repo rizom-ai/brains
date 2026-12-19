@@ -1,5 +1,27 @@
 # @brains/note
 
+## 0.2.0-alpha.1090
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1090
+  - @brains/atproto-contracts@0.2.0-alpha.1090
+  - @brains/contracts@0.2.0-alpha.1090
+  - @brains/document@0.2.0-alpha.1090
+  - @brains/utils@0.2.0-alpha.1090
+
+## 0.2.0-alpha.1089
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1089
+  - @brains/atproto-contracts@0.2.0-alpha.1089
+  - @brains/contracts@0.2.0-alpha.1089
+  - @brains/document@0.2.0-alpha.1089
+  - @brains/utils@0.2.0-alpha.1089
+
 ## 0.2.0-alpha.1088
 
 ### Patch Changes

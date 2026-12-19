@@ -1,5 +1,32 @@
 # @brains/directory-sync
 
+## 0.2.0-alpha.1090
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1090
+  - @brains/content-formatters@0.2.0-alpha.1090
+  - @brains/contracts@0.2.0-alpha.1090
+  - @brains/document@0.2.0-alpha.1090
+  - @brains/entity-placement@0.2.0-alpha.1090
+  - @brains/image@0.2.0-alpha.1090
+  - @brains/utils@0.2.0-alpha.1090
+
+## 0.2.0-alpha.1089
+
+### Patch Changes
+
+- [#1614](https://github.com/rizom-ai/brains/pull/1614) [`81917fc`](https://github.com/rizom-ai/brains/commit/81917fc53590fc0476c14dfdfb6e7b93d81586e3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Run `brain recovery exports` to review pending file writes and deletions against a restored checkout before startup. When exports are pending, `brain recovery approve` requires the current `--reviewed-exports` fingerprint. Review leaves files, Git and pending exports unchanged.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1089
+  - @brains/content-formatters@0.2.0-alpha.1089
+  - @brains/contracts@0.2.0-alpha.1089
+  - @brains/document@0.2.0-alpha.1089
+  - @brains/entity-placement@0.2.0-alpha.1089
+  - @brains/image@0.2.0-alpha.1089
+  - @brains/utils@0.2.0-alpha.1089
+
 ## 0.2.0-alpha.1088
 
 ### Patch Changes
