@@ -1,4 +1,4 @@
-import { sha256Hex } from "@brains/utils/hash";
+import { digestJson } from "@brains/utils/hash";
 import type { EmbeddingDocument, IEmbeddingService } from "./embedding-types";
 import { MAX_VECTOR_DISTANCE } from "./entity-search";
 import { cosineDistance } from "./semantic-space";
@@ -31,7 +31,7 @@ export class TextSimilarity {
       signal?.throwIfAborted();
       const batch = documents.slice(i, i + 8);
       const keys = batch.map(({ title, content }) =>
-        sha256Hex(JSON.stringify([title, content])),
+        digestJson([title, content]),
       );
       const known = keys.map((key) => this.vectors.get(key));
       const missing = batch.filter((_, index) => !known[index]);
