@@ -182,7 +182,7 @@ describe("rewriting stored entities that still carry retired fields", () => {
     db.close();
 
     expect(await service.rewriteRetiredFields()).toEqual({
-      rewritten: 1,
+      changed: 1,
       skipped: 0,
     });
 
@@ -193,7 +193,7 @@ describe("rewriting stored entities that still carry retired fields", () => {
     expect(fields(rewritten?.content ?? "")).toEqual({ title: "Hello" });
     expect(rewritten?.metadata).toEqual({ title: "Hello" });
     expect(await service.rewriteRetiredFields()).toEqual({
-      rewritten: 0,
+      changed: 0,
       skipped: 0,
     });
   });
@@ -235,7 +235,7 @@ describe("rewriting stored entities that still carry retired fields", () => {
     );
     db.close();
     expect(await service.rewriteRetiredFields()).toEqual({
-      rewritten: 1,
+      changed: 1,
       skipped: 0,
     });
   });
@@ -277,7 +277,7 @@ describe("rewriting stored entities that still carry retired fields", () => {
     });
 
     expect(await service.rewriteRetiredFields()).toEqual({
-      rewritten: 2,
+      changed: 2,
       skipped: 1,
     });
 
@@ -315,7 +315,7 @@ describe("rewriting stored entities that still carry retired fields", () => {
       { entityType: "post", id: "refused", error: "Refused by its type" },
     );
     expect(await service.rewriteRetiredFields()).toEqual({
-      rewritten: 0,
+      changed: 0,
       skipped: 1,
     });
   });
@@ -461,7 +461,7 @@ describe("translated fields", () => {
     db.close();
 
     expect(await service.rewriteRetiredFields()).toEqual({
-      rewritten: 1,
+      changed: 1,
       skipped: 0,
     });
     const rewritten = await service.getEntity({
