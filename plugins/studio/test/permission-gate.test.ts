@@ -124,6 +124,16 @@ function apiRouteRequests(): RouteRequest[] {
         request("/studio/api/shared-file?grant=missing", { cookie }),
     },
     {
+      routePath: "/studio/api/published-records",
+      request: (cookie) =>
+        request("/studio/api/published-records?type=missing", { cookie }),
+    },
+    {
+      routePath: "/studio/api/published-file",
+      request: (cookie) =>
+        request("/studio/api/published-file?type=missing&id=x", { cookie }),
+    },
+    {
       routePath: "/studio/api/record-sharing",
       method: "POST",
       request: (cookie) =>
@@ -543,7 +553,11 @@ describe("Studio active-session gate inversion", () => {
       ) {
         expect(publicResponse.status).toBe(200);
         expect(await publicResponse.json()).toMatchObject({ records: [] });
-      } else if (routeCase.routePath === "/studio/api/shared-file") {
+      } else if (
+        routeCase.routePath === "/studio/api/shared-file" ||
+        routeCase.routePath === "/studio/api/published-records" ||
+        routeCase.routePath === "/studio/api/published-file"
+      ) {
         expect(publicResponse.status).toBe(404);
       } else if (routeCase.routePath === "/studio/api/workspace") {
         // Workspace discovery and execution pass the active-session perimeter;

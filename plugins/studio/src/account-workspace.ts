@@ -13,6 +13,9 @@ import {
 export { STUDIO_ACCOUNT_WORKSPACE_ID, STUDIO_SHARED_WORKSPACE_ID };
 export const STUDIO_ACCOUNT_WORKSPACE_RENDERER = "StudioAccountWorkspace";
 export const STUDIO_SHARED_RENDERER = "StudioSharedWithMe";
+/** A Public reader's Library shelf of one type's published records. */
+export const STUDIO_PUBLISHED_RENDERER = "StudioPublishedShelf";
+export const STUDIO_PUBLISHED_PREFIX = "studio:published:";
 export const STUDIO_CONNECTIONS_ID = "studio:connections";
 export const STUDIO_CONNECTIONS_RENDERER = "StudioConnections";
 export const STUDIO_APPEARANCE_ID = "studio:appearance";

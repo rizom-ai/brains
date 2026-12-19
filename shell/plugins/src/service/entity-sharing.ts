@@ -7,7 +7,12 @@ import {
 import { digestJson } from "@brains/utils/hash";
 import { entityDisplayTitle } from "../entity/display-title";
 import type { ServicePluginContext } from "./context";
-import { readerViewOf, type ReaderView } from "./entity-reader";
+import {
+  isReadable,
+  readerViewOf,
+  type ReaderView,
+  type ReaderViewInput,
+} from "./entity-reader";
 
 export type { ReaderView } from "./entity-reader";
 
@@ -73,6 +78,8 @@ export interface ServiceEntitySharing {
    * A view is never proof of access.
    */
   view(record: BaseEntity): ReaderView | undefined;
+  /** Whether a type's records may ever reach a reader: its policy, not a list. */
+  readable(entityType: string): boolean;
   /** The signed-in person's current grants, each with its reader view. */
   received(
     principal: AuthPrincipal,
@@ -102,15 +109,20 @@ export function entitySharingOf(
       throw new Error("Active account required");
     return auth;
   }
+  function policy(
+    entityType: string,
+  ): Pick<ReaderViewInput, "adapter" | "config"> | undefined {
+    if (!entityService.getEntityTypes().includes(entityType)) return undefined;
+    const adapter = context.entities.getAdapter(entityType);
+    if (!adapter) return undefined;
+    return { adapter, config: entityService.getEntityTypeConfig(entityType) };
+  }
   /** The type's current reader policy, never a list of type names. */
   function view(record: BaseEntity): ReaderView | undefined {
-    if (!entityService.getEntityTypes().includes(record.entityType))
-      return undefined;
-    const adapter = context.entities.getAdapter(record.entityType);
-    if (!adapter) return undefined;
+    const rules = policy(record.entityType);
+    if (!rules) return undefined;
     return readerViewOf({
-      adapter,
-      config: entityService.getEntityTypeConfig(record.entityType),
+      ...rules,
       entity: record,
       title: entityDisplayTitle(context.entities, record),
     });
@@ -118,6 +130,10 @@ export function entitySharingOf(
   return {
     textSimilarity: (...args) => entityService.textSimilarity(...args),
     view,
+    readable(entityType): boolean {
+      const rules = policy(entityType);
+      return rules !== undefined && isReadable(rules);
+    },
     async received(principal, grantId): Promise<ReceivedRecord[]> {
       const store = authority(principal).entityReadGrants;
       const grants = await store.forPerson(principal.personId);

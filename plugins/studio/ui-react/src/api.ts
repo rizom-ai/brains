@@ -62,11 +62,16 @@ import type {
   STUDIO_ACCOUNT_WORKSPACE_RENDERER,
   STUDIO_CONNECTIONS_RENDERER,
   STUDIO_SHARED_RENDERER,
+  STUDIO_PUBLISHED_RENDERER,
   STUDIO_CAPABILITIES_RENDERER,
   STUDIO_APPEARANCE_RENDERER,
   STUDIO_MODELS_RENDERER,
 } from "../../src/account-workspace";
 import type { STUDIO_CHAT_WORKSPACE_RENDERER } from "../../src/chat-workspace";
+import type {
+  PublishedDetail,
+  PublishedRecord,
+} from "../../src/published-library";
 import { parseStudioHome, type StudioHome } from "../../src/home-contract";
 
 export type { StudioTypeCapabilities } from "../../src/editor-contracts";
@@ -84,6 +89,7 @@ export interface StudioWorkspaceInfo extends Omit<
   "rendererName"
 > {
   rendererName:
+    | typeof STUDIO_PUBLISHED_RENDERER
     | typeof STUDIO_SHARED_RENDERER
     | StudioWorkspaceDescriptor["rendererName"]
     | typeof STUDIO_CONNECTIONS_RENDERER
@@ -890,6 +896,35 @@ export class StudioApi {
     return this.sendJson(this.path("shared-search"), input, {
       signal,
       cache: "no-store",
+    });
+  }
+
+  publishedFilePath(entityType: string, id: string, download = false): string {
+    const query = new URLSearchParams({ type: entityType, id });
+    if (download) query.set("download", "1");
+    return this.path(`published-file?${query}`);
+  }
+
+  async publishedRecords(
+    entityType: string,
+    signal: AbortSignal,
+  ): Promise<{ records: PublishedRecord[]; total?: number }> {
+    const query = new URLSearchParams({ type: entityType });
+    return this.requestJson(this.path(`published-records?${query}`), {
+      signal,
+    });
+  }
+
+  async publishedRecord(
+    entityType: string,
+    id: string,
+    signal: AbortSignal,
+    section?: number,
+  ): Promise<{ record: PublishedDetail }> {
+    const query = new URLSearchParams({ type: entityType, id });
+    if (section !== undefined) query.set("section", String(section));
+    return this.requestJson(this.path(`published-records?${query}`), {
+      signal,
     });
   }
 

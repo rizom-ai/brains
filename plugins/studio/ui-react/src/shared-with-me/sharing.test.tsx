@@ -8,6 +8,7 @@ import { StudioApi } from "../api";
 import { StudioApiProvider } from "../studio-api-context";
 import { RecordSharing } from "../record-sharing";
 import { SharedRecords } from "./shared-records";
+import { PublishedShelf } from "./published-shelf";
 
 let windowInstance: Window;
 let root: Root;
@@ -459,4 +460,78 @@ it("reads shared EPUB sections as text and removes the open section after revoca
   });
   expect(document.body.textContent).toContain("no longer available");
   expect(document.querySelector("article")).toBeNull();
+});
+
+it("lists a published shelf and reads a record or its file through the published routes", async () => {
+  const essay = {
+    entityType: "note",
+    id: "essay",
+    label: "Note",
+    format: "text",
+    title: "Essay",
+    updated: "2026-01-02T00:00:00Z",
+  };
+  const report = {
+    ...essay,
+    entityType: "document",
+    id: "report",
+    label: "Document",
+    format: "pdf",
+    title: "Report",
+  };
+  const paths: string[] = [];
+  const api = new StudioApi({
+    basePath: "/tools/studio",
+    fetch: async (input): Promise<Response> => {
+      const path = String(input);
+      paths.push(path);
+      if (path.includes("type=note&id=essay"))
+        return Response.json({
+          record: { ...essay, body: "## Part one\n\nWords." },
+        });
+      if (path.includes("type=document&id=report"))
+        return Response.json({ record: report });
+      return Response.json({
+        records: path.includes("type=note") ? [essay] : [report],
+        ...(path.includes("type=note") && { total: 240 }),
+      });
+    },
+  });
+  await act(async () =>
+    root.render(
+      <StudioApiProvider api={api}>
+        <PublishedShelf entityType="note" label="Notes" />
+      </StudioApiProvider>,
+    ),
+  );
+  expect(document.querySelector("h2")?.textContent).toBe("Notes");
+  expect(document.body.textContent).toContain("Essay");
+  expect(document.body.textContent).toContain("Published");
+  expect(document.body.textContent).toContain("newest 1 of 240");
+  await act(async () => buttonNamed("Read").click());
+  expect(document.querySelector("article h3")?.textContent).toBe("Essay");
+  expect(document.querySelector("article h2")?.textContent).toBe("Part one");
+  await act(async () => buttonNamed("← All notes").click());
+  expect(document.querySelector("article")).toBeNull();
+  await act(async () =>
+    root.render(
+      <StudioApiProvider api={api}>
+        <PublishedShelf entityType="document" label="Documents" />
+      </StudioApiProvider>,
+    ),
+  );
+  await act(async () => buttonNamed("Read").click());
+  expect(document.querySelector("iframe")?.getAttribute("src")).toBe(
+    "/tools/studio/api/published-file?type=document&id=report",
+  );
+  expect(document.querySelector("a[download]")?.getAttribute("href")).toBe(
+    "/tools/studio/api/published-file?type=document&id=report&download=1",
+  );
+  expect(paths).toEqual([
+    "/tools/studio/api/published-records?type=note",
+    "/tools/studio/api/published-records?type=note&id=essay",
+    "/tools/studio/api/published-records?type=note",
+    "/tools/studio/api/published-records?type=document",
+    "/tools/studio/api/published-records?type=document&id=report",
+  ]);
 });

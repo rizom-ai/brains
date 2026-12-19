@@ -1,5 +1,4 @@
 /** @jsxImportSource react */
-import * as stylex from "@stylexjs/stylex";
 import { useEffect, useState, type ReactElement } from "react";
 import { Input, NativeSelect } from "@brains/app-ui-react";
 import type { SharedRecord, SharedDetail } from "../../../src/record-sharing";
@@ -7,9 +6,7 @@ import type { SharedHit, SharedSearch } from "../../../src/shared-search";
 import { ApiError } from "../api";
 import { useStudioApi } from "../studio-api-context";
 import { PrivateChat } from "./private-chat";
-import { DocumentContents } from "../studio-document-details";
-import { StudioMarkdown } from "../studio-markdown";
-import { documentsStyles as files } from "../studio-documents-view.styles";
+import { RecordReader } from "./record-reader";
 import {
   accountClass as cx,
   accountStyles as s,
@@ -244,7 +241,19 @@ function ReadingPane({
       ) : "error" in reading ? (
         <p role="alert">{reading.error}</p>
       ) : "record" in reading ? (
-        <Reader record={reading.record} select={select} />
+        <RecordReader
+          record={reading.record}
+          access="Can read"
+          filePath={(download) =>
+            api.sharedFilePath(reading.record.grantId, download)
+          }
+          open={(section) =>
+            select({
+              grant: reading.record.grantId,
+              ...(section !== undefined && { section }),
+            })
+          }
+        />
       ) : reading.records.length === 0 ? (
         <p className={cx("", s.empty)}>
           {search
@@ -270,89 +279,5 @@ function ReadingPane({
         </AccountRows>
       )}
     </>
-  );
-}
-
-function Reader({
-  record,
-  select,
-}: {
-  record: SharedDetail;
-  select: (selection: Selection) => void;
-}): ReactElement {
-  const api = useStudioApi();
-  const { grantId: grant, format, book } = record;
-  const section = book?.section;
-  return (
-    <article className={cx("", s.reading)}>
-      <h3 className={cx("", s.subTitle)}>{record.title}</h3>
-      <div className={cx("", s.inline)}>
-        <span className={cx("", s.intro)}>
-          {record.label} · Can read · Updated{" "}
-          {new Date(record.updated).toLocaleString()}
-        </span>
-        {(format === "pdf" || format === "epub") && (
-          <a
-            href={api.sharedFilePath(grant, true)}
-            download=""
-            {...stylex.props(files.download)}
-          >
-            Download {format.toUpperCase()}
-          </a>
-        )}
-      </div>
-      {format === "pdf" && (
-        <iframe
-          src={api.sharedFilePath(grant)}
-          referrerPolicy="no-referrer"
-          title={record.title}
-          {...stylex.props(files.preview)}
-        />
-      )}
-      {format === "epub" &&
-        (!book ? (
-          <p>Preview unavailable. Download the book to read it.</p>
-        ) : section === undefined ? (
-          <>
-            <AccountButton onClick={() => select({ grant, section: 1 })}>
-              Read first section
-            </AccountButton>
-            <DocumentContents contents={book.contents} />
-          </>
-        ) : (
-          <>
-            <div className={cx("", s.inline)}>
-              <AccountButton onClick={() => select({ grant })}>
-                Contents
-              </AccountButton>
-              <AccountButton
-                disabled={section <= 1}
-                onClick={() => select({ grant, section: section - 1 })}
-              >
-                Previous
-              </AccountButton>
-              <span>
-                Section {section} of {book.sectionCount}
-              </span>
-              <AccountButton
-                disabled={section >= book.sectionCount}
-                onClick={() => select({ grant, section: section + 1 })}
-              >
-                Next
-              </AccountButton>
-            </div>
-            <p>
-              {book.text?.length
-                ? book.text
-                : "No text in this section. Download the book to see the original."}
-            </p>
-          </>
-        ))}
-      {record.body !== undefined && (
-        <StudioMarkdown presentation="reader" documentTitle={record.title}>
-          {record.body}
-        </StudioMarkdown>
-      )}
-    </article>
   );
 }

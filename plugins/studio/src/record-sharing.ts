@@ -61,8 +61,8 @@ const requestSchema: z.ZodType<RecordSharingRequest> = z.discriminatedUnion(
 export type RecordSharingPanel = NonNullable<
   Awaited<ReturnType<SharingBridge["manage"]>>
 > & { title: string; visibility: BaseEntity["visibility"] };
-export interface SharedRecord {
-  grantId: string;
+/** How any record a reader may open is listed, shared or published. */
+export interface ReaderRecord {
   entityType: string;
   /** The type as people call it, such as "Refined note". */
   label: string;
@@ -71,8 +71,11 @@ export interface SharedRecord {
   title: string;
   updated: string;
 }
+export interface SharedRecord extends ReaderRecord {
+  grantId: string;
+}
 export type SharedDetail = SharedRecord & { body?: string; book?: BookPreview };
-type ReaderView = NonNullable<ReturnType<SharingBridge["view"]>>;
+export type ReaderView = NonNullable<ReturnType<SharingBridge["view"]>>;
 export type ReceivedRecord = Awaited<
   ReturnType<SharingBridge["received"]>
 >[number];
@@ -81,7 +84,7 @@ export type ReceivedRecord = Awaited<
 function formatOf(
   entity: BaseEntity,
   view: ReaderView,
-): SharedRecord["format"] | undefined {
+): ReaderRecord["format"] | undefined {
   return view.file ? storedFormat(entity) : "text";
 }
 
@@ -90,7 +93,7 @@ function typeLabel(context: StudioContext, entityType: string): string {
     .label;
 }
 
-const missing = (): Response =>
+export const missing = (): Response =>
   jsonResponse({ error: "Record not found" }, 404);
 const unavailable = (): Response =>
   jsonResponse({ error: "Sharing is unavailable. Try again." }, 503);
@@ -156,7 +159,7 @@ const detailQuery = selector.extend({
     .optional(),
 });
 const fileQuery = selector.extend({ download: z.literal("1").optional() });
-function params(request: Request): Record<string, string> | null {
+export function params(request: Request): Record<string, string> | null {
   const query = new URL(request.url).searchParams;
   const fields = Object.fromEntries(query);
   return Object.keys(fields).length === query.size ? fields : null;
@@ -188,20 +191,29 @@ function sharedTitle(
   );
 }
 
-export function sharedSummary(
+/** A record as a reader lists it: never its id, path or metadata. */
+export function readerSummary(
   context: StudioContext,
-  { entity, view, grantId }: ReceivedRecord,
-): SharedRecord | undefined {
+  entity: BaseEntity,
+  view: ReaderView,
+): ReaderRecord | undefined {
   const format = formatOf(entity, view);
   if (!format) return undefined;
   return {
-    grantId,
     entityType: entity.entityType,
     label: typeLabel(context, entity.entityType),
     format,
     title: sharedTitle(context, entity, view),
     updated: entity.updated,
   };
+}
+
+export function sharedSummary(
+  context: StudioContext,
+  { entity, view, grantId }: ReceivedRecord,
+): SharedRecord | undefined {
+  const record = readerSummary(context, entity, view);
+  return record && { grantId, ...record };
 }
 
 /** Only the record's own text or book contents. Never serialize metadata,

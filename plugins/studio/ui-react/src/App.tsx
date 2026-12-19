@@ -61,10 +61,12 @@ import {
   STUDIO_ACCOUNT_WORKSPACE_ID,
   STUDIO_CONNECTIONS_RENDERER,
   STUDIO_SHARED_RENDERER,
+  STUDIO_PUBLISHED_RENDERER,
   STUDIO_CAPABILITIES_RENDERER,
   STUDIO_APPEARANCE_RENDERER,
   STUDIO_MODELS_RENDERER,
 } from "../../src/account-workspace";
+
 import {
   STUDIO_CHAT_ROUTE_PATH,
   STUDIO_CHAT_WORKSPACE_ID,
@@ -119,6 +121,12 @@ const LazyAccountApp = lazy(() =>
   }),
 );
 
+const LazyPublishedShelf = lazy(() =>
+  loadStudioWorkspace(async () => {
+    const module = await import("./shared-with-me/published-shelf");
+    return { default: module.PublishedShelf };
+  }),
+);
 const LazySharedRecords = lazy(() =>
   loadStudioWorkspace(async () => {
     const module = await import("./shared-with-me/shared-records");
@@ -662,9 +670,14 @@ export function App(): ReactElement {
   const appearance =
     activeWorkspace?.rendererName === STUDIO_APPEARANCE_RENDERER;
   const shared = activeWorkspace?.rendererName === STUDIO_SHARED_RENDERER;
+  const publishedType =
+    activeWorkspace?.rendererName === STUDIO_PUBLISHED_RENDERER
+      ? activeWorkspace.entityTypes[0]
+      : undefined;
   if (
     (activeAccount ||
       shared ||
+      publishedType ||
       connections ||
       capabilities ||
       models ||
@@ -696,7 +709,13 @@ export function App(): ReactElement {
               </StudioStatus>
             }
           >
-            {shared ? (
+            {publishedType ? (
+              <LazyPublishedShelf
+                key={publishedType}
+                entityType={publishedType}
+                label={activeWorkspace.label}
+              />
+            ) : shared ? (
               <LazySharedRecords />
             ) : appearance ? (
               <LazyAppearance />
