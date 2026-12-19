@@ -4,7 +4,6 @@
   "version": "0.2.0-alpha.1099",
   "dependencies": {
     "@brains/contracts": "workspace:*",
-    "@brains/entity-service": "workspace:*",
     "@brains/utils": "workspace:*"
   },
   "devDependencies": {

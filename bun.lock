@@ -2069,7 +2069,6 @@
       "version": "0.2.0-alpha.1057",
       "dependencies": {
         "@brains/contracts": "workspace:*",
-        "@brains/entity-service": "workspace:*",
         "@brains/utils": "workspace:*",
       },
       "devDependencies": {
@@ -2138,6 +2137,7 @@
       "name": "@brains/contracts",
       "version": "0.2.0-alpha.1057",
       "dependencies": {
+        "@brains/assets": "workspace:*",
         "@brains/utils": "workspace:*",
       },
       "devDependencies": {

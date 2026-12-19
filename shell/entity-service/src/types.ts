@@ -51,6 +51,34 @@ export type {
   EntityExportIntent,
 } from "./entity-export-types";
 import { z } from "@brains/utils/zod";
+import type {
+  EntityContentForm,
+  EntityJobOptions,
+  EntityMutationResult,
+  EntityReadOptions,
+  EntityRecordReader,
+  EntityRecordUpdater,
+  EntitySchema,
+  EntityWriteCondition,
+  GetEntityRequest,
+  SourceReadOption,
+  UpdateEntityOptions,
+  UpdateEntityRequest,
+} from "@brains/contracts";
+export type {
+  EntityJobOptions,
+  EntityMutationEventContext,
+  EntityMutationResult,
+  EntityPersistenceOrigin,
+  EntityReadOptions,
+  EntityRecordReader,
+  EntityRecordUpdater,
+  EntitySchema,
+  GetEntityRequest,
+  SourceReadOption,
+  UpdateEntityOptions,
+  UpdateEntityRequest,
+} from "@brains/contracts";
 import {
   type BaseEntity,
   type ContentVisibility,
@@ -105,27 +133,11 @@ export interface EmbeddingJobData {
   restated?: true | undefined;
 }
 
-/**
- * Options for entity mutation operations (create, update, upsert)
- */
-export interface EntityMutationEventContext {
-  conversationId?: string;
-  channelId?: string;
-  runId?: string;
-  toolCallId?: string;
-  actor?: ActorRef;
-  interfaceType?: string;
-}
-
 export type {
   EntityMutationAdmission,
   EntityMutationAdmissionTarget,
 } from "./mutation-admission";
 
-import type {
-  EntityContentForm,
-  EntityWriteCondition,
-} from "./entity-write-contracts";
 import type {
   EntityMutationReceipt,
   EntityMutationReceiptKey,
@@ -147,26 +159,6 @@ export type ApplyEntityMutationOnceRequest = {
 export interface EntityWriteSnapshot {
   entity: BaseEntity;
   revision: string;
-}
-
-export type EntityPersistenceOrigin = "ordinary" | "directory-sync";
-
-export interface EntityJobOptions {
-  priority?: number;
-  maxRetries?: number;
-  eventContext?: EntityMutationEventContext;
-  /**
-   * Identifies authoritative file imports/deletes so they clear, rather than
-   * create, an outbound directory-export intent.
-   */
-  persistenceOrigin?: EntityPersistenceOrigin;
-  /**
-   * What the written entity's `content` holds: its `body` (the default),
-   * never read for a header, or the whole `document`, header and body.
-   * A type whose reads hand back its stored document writes that document
-   * either way.
-   */
-  contentForm?: EntityContentForm | undefined;
 }
 
 export {
@@ -199,31 +191,6 @@ export interface CreateEntityOptions extends EntityJobOptions {
   conditionalWrite?: EntityWriteCondition;
 }
 
-/** Options for updating an existing entity. */
-export interface UpdateEntityOptions extends EntityJobOptions {
-  /** An import replaced the record at this address, not an in-place edit. */
-  replaceInstance?: boolean;
-  /** Cancel before the atomic write boundary, not after a mutation commits. */
-  signal?: AbortSignal;
-  /** Runtime-only guard over the final persisted fields, immediately before writing. */
-  beforeWrite?: (entity: Readonly<BaseEntity>) => Promise<void>;
-  /** Apply only while the stored entity still has this content hash. */
-  expectedContentHash?: string | undefined;
-  /** Atomic full-revision replace. */
-  conditionalWrite?: EntityWriteCondition;
-}
-
-/**
- * Result of an entity mutation that triggers an embedding job.
- * When skipped is true, no DB write, event, or embedding job was produced.
- */
-export interface EntityMutationResult {
-  entityId: string;
-  jobId: string;
-  skipped: boolean;
-  skipReason?: "content-conflict" | undefined;
-}
-
 /**
  * Input for adapter-validated direct creation from finalized markdown.
  */
@@ -248,8 +215,6 @@ export interface StoreEmbeddingData {
 /** Shared empty frontmatter schema for entity types with no typed frontmatter. */
 export const emptyFrontmatterSchema: z.ZodObject<Record<string, never>> =
   z.object({});
-
-export type EntitySchema<T> = z.ZodType<T, unknown>;
 
 export type UnknownEntitySchema = EntitySchema<unknown>;
 export type FrontmatterSchema = z.ZodObject<z.ZodRawShape>;
@@ -769,14 +734,6 @@ export interface SortField {
  * List entities options
  * Generic over metadata type for type-safe filtering
  */
-/**
- * How entities are read. An asset-backed record is read as stored: its
- * content is the asset reference, and its bytes are read separately.
- */
-export interface EntityReadOptions {
-  /** Cooperative boundary checks, not proof of remote SQL cancellation. */
-  signal?: AbortSignal;
-}
 
 export interface ListOptions<
   TMetadata = Record<string, unknown>,
@@ -800,13 +757,6 @@ export interface ListOptions<
   publishedOnly?: boolean;
   source?: SourceReadOption;
 }
-
-/**
- * Hand back each record's content as stored: the markdown document, its
- * frontmatter included, as an editor edits it. A declared type's ordinary
- * reads carry its body alone; every other type reads the same either way.
- */
-export type SourceReadOption = boolean | undefined;
 
 /**
  * A query's meaning as another brain embedded it: the vector of exactly
@@ -990,23 +940,6 @@ export interface EntityTypeConfig {
   };
 }
 
-/**
- * Core entity service interface for read-only operations
- * Used by core plugins that need entity access but shouldn't modify entities
- */
-export interface GetEntityRequest extends EntityReadOptions {
-  entityType: string;
-  id: string;
-  /**
-   * Optional visibility scope. Undefined fails closed to "public" — callers
-   * with elevated access must opt up explicitly.
-   */
-  visibilityScope?: ContentVisibility | undefined;
-  /** Only an entity its type counts as published, as for published-only listings. */
-  publishedOnly?: boolean | undefined;
-  source?: SourceReadOption;
-}
-
 export type GetEntityRawRequest = GetEntityRequest;
 
 export interface ProjectionOwnedEntityRequest {
@@ -1069,13 +1002,6 @@ export interface CreateEntityRequest<T extends BaseEntity> {
 export interface CreateEntityFromMarkdownRequest {
   input: CreateEntityFromMarkdownInput;
   options?: CreateEntityOptions | undefined;
-}
-
-export interface UpdateEntityRequest<T extends BaseEntity> {
-  entity: T;
-  /** Staged bytes published in the same transaction as their entity reference. */
-  stagedAsset?: StagedAsset | undefined;
-  options?: UpdateEntityOptions | undefined;
 }
 
 /** Native-only atomic same-type, same-visibility update and removal.
@@ -1343,7 +1269,7 @@ export interface DataSourceCapabilities {
   canTransform: boolean;
 }
 
-export interface ICoreEntityService {
+export interface ICoreEntityService extends EntityRecordReader {
   /**
    * Stream a published asset's chunks in order. A reference is not access:
    * a caller that serves the bytes reads the owning entity at its own scope
@@ -1362,15 +1288,6 @@ export interface ICoreEntityService {
   fileTextOf(
     entity: Pick<BaseEntity, "entityType" | "contentHash" | "metadata">,
   ): Promise<EntityReadText | undefined>;
-
-  // Read-only operations. Without a schema these return the registered
-  // BaseEntity view; pass the entity schema you own to get a parsed,
-  // proven T instead of asserting one.
-  getEntity(request: GetEntityRequest): Promise<BaseEntity | null>;
-  getEntity<T extends BaseEntity>(
-    request: GetEntityRequest,
-    schema: EntitySchema<T>,
-  ): Promise<T | null>;
 
   /**
    * Get entity without content resolution (raw)
@@ -1601,7 +1518,8 @@ export interface IndexReadinessStatus extends EmbeddingIndexStats {
  * rather than Omit<EntityService, ...>: mapped types collapse overloaded
  * methods (like the schema-taking reads) down to one signature.
  */
-export interface EntityServiceClient extends ICoreEntityService {
+export interface EntityServiceClient
+  extends ICoreEntityService, EntityRecordUpdater {
   /** Internal sharing bridge; ordinary entity reads never accept grants. */
   sharingTarget(
     record: SharingRecord,
@@ -1658,9 +1576,6 @@ export interface EntityServiceClient extends ICoreEntityService {
   ): Promise<EntityMutationResult>;
   createEntityFromMarkdown(
     request: CreateEntityFromMarkdownRequest,
-  ): Promise<EntityMutationResult>;
-  updateEntity<T extends BaseEntity>(
-    request: UpdateEntityRequest<T>,
   ): Promise<EntityMutationResult>;
   deleteEntity(request: DeleteEntityRequest): Promise<boolean>;
   /**
