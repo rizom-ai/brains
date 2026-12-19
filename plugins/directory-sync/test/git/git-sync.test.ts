@@ -7,6 +7,7 @@ import { createServer, type Socket } from "net";
 import { createBrokerGitSync } from "./broker-git-sync";
 import type { IGitSync } from "../../src/types";
 import type { GitReconciliationCheckpoint } from "../../src/types";
+import { checkpointOf } from "../fixtures";
 import { getGitRemoteFingerprint } from "../../src/lib/git-options";
 import { createSilentLogger } from "@brains/test-utils";
 
@@ -430,7 +431,7 @@ describe("GitSync (simplified)", () => {
       await gs.push();
       const delta = await gs.getReconciliationDelta(undefined);
       expect(delta.mode).toBe("full");
-      return delta.checkpoint;
+      return checkpointOf(delta);
     }
 
     it("derives incremental checkout changes and only remote-authoritative deletions", async () => {
@@ -525,7 +526,7 @@ describe("GitSync (simplified)", () => {
       rmSync(join(dataDir, "baseline.md"));
       await gs.commit("local DB export deletion");
       await gs.push();
-      const captured = (await gs.getReconciliationDelta(undefined)).checkpoint;
+      const captured = checkpointOf(await gs.getReconciliationDelta(undefined));
       const delta = await gs.getReconciliationDelta(captured);
 
       expect(delta).toMatchObject({
