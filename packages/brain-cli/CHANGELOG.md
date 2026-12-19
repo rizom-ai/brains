@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1095
+
+### Patch Changes
+
+- [#1629](https://github.com/rizom-ai/brains/pull/1629) [`e59b704`](https://github.com/rizom-ai/brains/commit/e59b7046e4024950e7d14067327f4f4451fe7d2d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain character stored as shared or restricted before it became always public is now moved to public at startup, through an ordinary update, and its file is rewritten to match. Before, Studio saves and imports of that record were refused until someone edited the file by hand. The same applies to any entity type with a `fixedVisibility`.
+
 ## 0.2.0-alpha.1094
 
 No changes in this release.
