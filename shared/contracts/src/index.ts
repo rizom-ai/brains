@@ -45,6 +45,7 @@ export {
 } from "./ask-box";
 export {
   A2A_CONTACT_APPROVALS_NAMESPACE,
+  A2A_EXTENDED_CARD_METHOD,
   ENTITY_SHARING_EXTENSION_URI,
   entitySharingRequestSchema,
   sharedEntitySchema,

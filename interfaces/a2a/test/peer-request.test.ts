@@ -1,0 +1,110 @@
+import { describe, expect, it } from "bun:test";
+import type { A2AClientDeps, FetchFn } from "../src/client";
+import { postToPeer } from "../src/peer-request";
+
+const CARD_URL = "https://peer.example/.well-known/agent-card.json";
+const ENDPOINT = "https://peer.example/a2a";
+
+interface Sent {
+  url: string;
+  init: RequestInit | undefined;
+}
+
+function network(endpoint: () => Promise<Response>): {
+  fetch: FetchFn;
+  sent: Sent[];
+} {
+  const sent: Sent[] = [];
+  const fetch: FetchFn = async (input, init) => {
+    const url = String(input);
+    if (url === CARD_URL) return Response.json({ name: "Peer", url: ENDPOINT });
+    sent.push({ url, init });
+    return endpoint();
+  };
+  return { fetch, sent };
+}
+
+describe("postToPeer", () => {
+  it("signs and sends one JSON-RPC request to the card's endpoint", async () => {
+    const { fetch, sent } = network(async () => Response.json({ result: 1 }));
+    const signed: Record<string, string>[] = [];
+    const deps: A2AClientDeps = {
+      fetch,
+      requestSigner: async ({ headers }) => {
+        signed.push({ ...headers });
+        headers["Signature"] = "sig";
+      },
+    };
+
+    const posted = await postToPeer(
+      {
+        agentId: "peer.example",
+        method: "message/send",
+        params: { a: 1 },
+        headers: { "X-A2A-Extensions": "ext" },
+      },
+      deps,
+    );
+
+    expect(posted).toMatchObject({ status: "responded" });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.url).toBe(ENDPOINT);
+    expect(sent[0]?.init?.headers).toEqual({
+      "Content-Type": "application/json",
+      "X-A2A-Extensions": "ext",
+      Signature: "sig",
+    });
+    expect(signed).toEqual([
+      { "Content-Type": "application/json", "X-A2A-Extensions": "ext" },
+    ]);
+    expect(JSON.parse(String(sent[0]?.init?.body))).toMatchObject({
+      jsonrpc: "2.0",
+      method: "message/send",
+      params: { a: 1 },
+    });
+    expect(sent[0]?.init?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("omits params when the method takes none", async () => {
+    const { fetch, sent } = network(async () => Response.json({}));
+    await postToPeer({ agentId: "peer.example", method: "m" }, { fetch });
+    expect(JSON.parse(String(sent[0]?.init?.body))).not.toHaveProperty(
+      "params",
+    );
+  });
+
+  it("answers from the card without contacting the endpoint", async () => {
+    const { fetch, sent } = network(async () => Response.json({}));
+    const posted = await postToPeer(
+      {
+        agentId: "peer.example",
+        method: "m",
+        beforeSend: (card) => (card.brainName === "Peer" ? "early" : undefined),
+      },
+      { fetch },
+    );
+    expect(posted).toBe("early");
+    expect(sent).toHaveLength(0);
+  });
+
+  it("refuses an unreadable card and a failed transport", async () => {
+    const unreachable: FetchFn = async () => {
+      throw new Error("offline");
+    };
+    expect(
+      await postToPeer(
+        { agentId: "peer.example", method: "m" },
+        {
+          fetch: unreachable,
+        },
+      ),
+    ).toMatchObject({ status: "refused", code: "agent_card_unavailable" });
+
+    const { fetch } = network(async () => {
+      throw new Error("reset");
+    });
+    expect(
+      await postToPeer({ agentId: "peer.example", method: "m" }, { fetch }),
+    ).toMatchObject({ status: "refused", code: "peer_failed" });
+  });
+});
