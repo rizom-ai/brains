@@ -1,5 +1,21 @@
 # @brains/studio
 
+## 0.2.0-alpha.1102
+
+### Patch Changes
+
+- [#1670](https://github.com/rizom-ai/brains/pull/1670) [`4177c2b`](https://github.com/rizom-ai/brains/commit/4177c2b94498881e362361963f42a55033a76dbd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Board card and a post drafted from the same note now start from the same writing. Both cut the note's header where the brain reads it, drop Studio's Inbox source link and an opening heading that repeats the title, and refuse a note whose opening header is unfinished or unreadable. Before, a card kept the Inbox link and an empty header, and a post refused a note that opens with prose or a list between two rules.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1102
+  - @brains/app-ui-react@0.2.0-alpha.1102
+  - @brains/brand-rizom@0.2.0-alpha.1102
+  - @brains/console-theme@0.2.0-alpha.1102
+  - @brains/contracts@0.2.0-alpha.1102
+  - @brains/document@0.2.0-alpha.1102
+  - @brains/installable@0.2.0-alpha.1102
+  - @brains/operator-view-react@0.2.0-alpha.1102
+  - @brains/utils@0.2.0-alpha.1102
+
 ## 0.2.0-alpha.1101
 
 ### Patch Changes

@@ -1,5 +1,15 @@
 # @brains/image-plugin
 
+## 0.2.0-alpha.1102
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1102
+  - @brains/contracts@0.2.0-alpha.1102
+  - @brains/image@0.2.0-alpha.1102
+  - @brains/utils@0.2.0-alpha.1102
+
 ## 0.2.0-alpha.1101
 
 ### Patch Changes
