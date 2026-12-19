@@ -63,7 +63,7 @@ describe("noteWritingBody", () => {
     const prose = "## Keep this\r\n" + "word ".repeat(1500) + "end";
     expect(
       noteWritingBody(
-        "﻿---\r\ntitle: Friday\r\n---\r\n# Friday\r\n\r\n" + prose,
+        "\uFEFF---\r\ntitle: Friday\r\n---\r\n# Friday\r\n\r\n" + prose,
         "Friday",
       ),
     ).toBe(prose);
