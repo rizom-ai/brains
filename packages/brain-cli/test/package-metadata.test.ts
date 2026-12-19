@@ -66,6 +66,9 @@ describe("@rizom/brain package metadata", () => {
     const hetznerApi = readPackageFile(
       "templates/deploy/scripts/hetzner-api.ts",
     );
+    const cloudflareApi = readPackageFile(
+      "templates/deploy/scripts/cloudflare-api.ts",
+    );
     const updateDns = readPackageFile("templates/deploy/scripts/update-dns.ts");
     const writeSshKey = readPackageFile(
       "templates/deploy/scripts/write-ssh-key.ts",
@@ -85,7 +88,8 @@ describe("@rizom/brain package metadata", () => {
     expect(provisionServer).toContain('from "./hetzner-api"');
     expect(hetznerApi).toContain("https://api.hetzner.cloud/v1");
     expect(updateDns).toContain('requireEnv("CF_API_TOKEN")');
-    expect(updateDns).toContain("https://api.cloudflare.com/client/v4");
+    expect(updateDns).toContain('from "./cloudflare-api"');
+    expect(cloudflareApi).toContain("https://api.cloudflare.com/client/v4");
     expect(writeSshKey).toContain('requireEnv("KAMAL_SSH_PRIVATE_KEY")');
     expect(writeSshKey).toContain("mode: 0o600");
   });

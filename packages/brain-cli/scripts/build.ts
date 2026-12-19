@@ -39,6 +39,7 @@ const packageInstanceTsConfigPath = join(packageDir, "tsconfig.instance.json");
 
 copyDeployScripts(join(packageDir, "templates", "deploy", "scripts"), [
   "create-predeploy-backup.ts",
+  "cloudflare-api.ts",
   "hetzner-api.ts",
   "install-health-watchdog.ts",
   "origin-firewall.ts",
