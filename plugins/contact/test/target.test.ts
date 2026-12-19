@@ -25,6 +25,38 @@ describe("contact requests as a form's target", () => {
     expect(contactRequestTarget.refuse(form([name, email]))).toBeUndefined();
   });
 
+  it("keeps a single selected message as text, never a list of choices", () => {
+    const message = {
+      kind: "choice",
+      id: "message",
+      label: "Request",
+      required: true,
+      options: [
+        { value: "visit", label: "Arrange a visit" },
+        { value: "call", label: "Call me" },
+      ],
+    };
+    const request = form([name, email, message]);
+    expect(contactRequestTarget.refuse(request)).toBeUndefined();
+    const submission = {
+      form: request,
+      answers: { name: "Ada", email: "ada@example.com", message: "visit" },
+      receivedAt: Date.parse("2026-12-18T12:00:00Z"),
+      notify: true,
+      results: [],
+      scores: [],
+      readings: [],
+    };
+    expect(contactRequestTarget.record(submission).content.trim()).toEndWith(
+      "\nvisit",
+    );
+    expect(
+      contactRequestTarget.refuse(
+        form([name, email, { ...message, kind: "choices" }]),
+      ),
+    ).toContain("kind choices");
+  });
+
   it("refuses a form whose answers a request cannot hold", () => {
     expect(
       contactRequestTarget.refuse(

@@ -838,6 +838,8 @@ describe("AgentDiscoveryPlugin", () => {
     expect(tool?.description).toContain(
       "Never use this tool for a request to approve or archive an existing saved contact",
     );
+    expect(tool?.description).toContain("agent_set_standing");
+    expect(tool?.description).not.toContain("system_update");
     expect(tool?.description).not.toContain("prior conversation turn");
 
     const confirmation = await harness.executeTool("agent_connect", {
