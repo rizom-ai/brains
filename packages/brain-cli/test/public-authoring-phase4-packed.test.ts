@@ -248,8 +248,10 @@ describe("public authoring Phase 4 packed site contract", () => {
         join(outputDirectory, "styles/main.css"),
         "utf8",
       );
-      expect(css).toContain("max-width: 48rem");
-      expect(css).toContain("letter-spacing: 0.12em");
+      // The packed Brain runs its bundled Tailwind in production mode, which
+      // minifies; the declarations are what the site asked for either way.
+      expect(css).toMatch(/max-width:\s*48rem/);
+      expect(css).toMatch(/letter-spacing:\s*0?\.12em/);
       // The components' utilities reach the build's stylesheet.
       expect(css).toContain(".prose-lg");
 
