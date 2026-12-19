@@ -66,12 +66,15 @@ import {
 } from "./collection-query";
 import type { StudioContext } from "./studio-context";
 import {
-  articleBody,
   postDraftAudiences,
   postSourceId,
   readDraftSource,
 } from "./post-draft";
-import { draftAudiences, sourceNoteSchema } from "./note-draft-contract";
+import {
+  draftAudiences,
+  noteWritingBody,
+  sourceNoteSchema,
+} from "./note-draft-contract";
 
 /** Entity adapters own title derivation; Studio must not reinterpret source. */
 /** How Studio names an entry; the same rule the ⌘K palette uses. */
@@ -1114,7 +1117,7 @@ export async function handleCreateEntity(
       );
     source = note;
     // Never trust client copy, metadata, or publication state for this handoff.
-    const body = articleBody(
+    const body = noteWritingBody(
       note.content,
       entityDisplayTitle(context, note) ?? title,
     );

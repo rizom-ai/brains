@@ -2,11 +2,6 @@ import {
   canWriteVisibility,
   type BaseEntity,
 } from "@brains/sdk/internal/entity-runtime";
-import {
-  FRONTMATTER_BLOCK,
-  readMarkdownFrontmatter,
-} from "@brains/utils/markdown-frontmatter";
-import { isRecord } from "@brains/utils/is-record";
 import { z } from "@brains/utils/zod";
 import type {
   StudioRequestAccess,
@@ -60,34 +55,6 @@ export function postDraftAudiences(
   return noteDraftVisibilities.filter((value) =>
     canWriteVisibility(access.permissionLevel, value),
   );
-}
-
-/** Copy the writing, not the raw note's bookkeeping or Studio's Inbox link. */
-export function articleBody(
-  markdown: string,
-  title: string,
-): string | undefined {
-  let body = markdown.replace(/^\uFEFF/, "");
-  if (/^---[ \t]*(?:\r?\n|$)/.test(body)) {
-    const header = FRONTMATTER_BLOCK.exec(body)?.[0];
-    if (!header) return undefined;
-    try {
-      if (!isRecord(readMarkdownFrontmatter(header).data)) return undefined;
-    } catch {
-      return undefined;
-    }
-    body = body.slice(header.length);
-  }
-  body = body
-    .replace(
-      /(?:^|(?:\r?\n){1,2})## Source\r?\n\r?\n\[Open the Inbox item\]\(entity:\/\/[^\r\n]+\)[ \t]*(?=\r?\n|$)/g,
-      "",
-    )
-    .trim();
-  const heading = /^#[ \t]+([^\r\n]+)/.exec(body);
-  return heading?.[1]?.trim() === title.trim()
-    ? body.slice(heading[0].length).trim()
-    : body;
 }
 
 async function readSourceNote(
