@@ -15,3 +15,18 @@ export function derivePreviewDomain(
 ): string {
   return deriveSitePreviewDomain(domain, options);
 }
+
+/** The issuer and the deployed proxy must agree on every alias. */
+export function derivePilotAliases(
+  domain: string,
+  options: { sharedDomain: string; sharedZone: boolean },
+): { previewDomain: string; wwwDomain: string } {
+  const suffix = options.sharedDomain.replace(/^\./, "").toLowerCase();
+  return {
+    previewDomain: derivePreviewDomain(domain, options),
+    wwwDomain:
+      options.sharedZone && domain.toLowerCase().endsWith(`.${suffix}`)
+        ? ""
+        : `www.${domain}`,
+  };
+}
