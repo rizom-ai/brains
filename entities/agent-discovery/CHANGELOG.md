@@ -1,5 +1,20 @@
 # @brains/agent-discovery
 
+## 0.2.0-alpha.1093
+
+### Patch Changes
+
+- [#1622](https://github.com/rizom-ai/brains/pull/1622) [`ab1fd96`](https://github.com/rizom-ai/brains/commit/ab1fd96c42f48a1c0e02feff73ec3ac0c72a23fb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Direct approval and archiving of saved contacts to the standing tool, not a generic record update or another connection request. Shorten local member Chat guidance for peer questions while keeping drafts separate from requests to send.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1093
+  - @brains/dashboard@0.2.0-alpha.1093
+  - @brains/atproto-contracts@0.2.0-alpha.1093
+  - @rizom/brain-ui@0.2.0-alpha.1093
+  - @brains/content-formatters@0.2.0-alpha.1093
+  - @brains/contracts@0.2.0-alpha.1093
+  - @brains/http-signatures@0.2.0-alpha.1093
+  - @brains/utils@0.2.0-alpha.1093
+
 ## 0.2.0-alpha.1092
 
 ### Patch Changes

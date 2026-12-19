@@ -1,5 +1,26 @@
 # @brains/core
 
+## 0.2.0-alpha.1093
+
+### Patch Changes
+
+- [#1622](https://github.com/rizom-ai/brains/pull/1622) [`315ad99`](https://github.com/rizom-ai/brains/commit/315ad9900256ebab02d8c9ffd548008349d58a94) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Shorten three write-tool descriptions in local member Chat while keeping the same inputs, permissions and confirmations. Distinguish missing lesson times from venue opening hours in Dutch, check decision conditions against the requested action, and reduce unrelated note citations from similar schedules.
+
+- [#1622](https://github.com/rizom-ai/brains/pull/1622) [`ab1fd96`](https://github.com/rizom-ai/brains/commit/ab1fd96c42f48a1c0e02feff73ec3ac0c72a23fb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Shorten search and listing instructions for local member Chat and distinguish finding a topic from checking the latest publication date. Clarify that using an existing cover image does not require generation. Keep multipart schedule answers in the requested language and match times, places and costs to the named activity when another note scores slightly higher. Use a matching time and price to support the source link even when the answer omits the activity name. Preserve qualifiers in a decision rule and distinguish it from a condition for a different action.
+- Updated dependencies []:
+  - @brains/plugins@0.2.0-alpha.1093
+  - @brains/image@0.2.0-alpha.1093
+  - @brains/http-host@0.2.0-alpha.1093
+  - @brains/recurring-checks@0.2.0-alpha.1093
+  - @brains/atproto-contracts@0.2.0-alpha.1093
+  - @brains/contracts@0.2.0-alpha.1093
+  - @brains/operation-context@0.2.0-alpha.1093
+  - @brains/site-composition@0.2.0-alpha.1093
+  - @brains/utils@0.2.0-alpha.1093
+  - @brains/runtime-state@0.2.0-alpha.1093
+  - @brains/scheduler@0.2.0-alpha.1093
+  - @brains/templates@0.2.0-alpha.1093
+
 ## 0.2.0-alpha.1092
 
 ### Patch Changes

@@ -1,5 +1,18 @@
 # @brains/contact
 
+## 0.2.0-alpha.1093
+
+### Patch Changes
+
+- [#1622](https://github.com/rizom-ai/brains/pull/1622) [`315ad99`](https://github.com/rizom-ai/brains/commit/315ad9900256ebab02d8c9ffd548008349d58a94) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Allow contact forms to take a single choice as the message. Operators can stage verified ownership and a setup and notification email together for a new pilot user without creating a server or sending mail.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1093
+  - @brains/forms@0.2.0-alpha.1093
+  - @brains/console-theme@0.2.0-alpha.1093
+  - @brains/contracts@0.2.0-alpha.1093
+  - @brains/site-composition@0.2.0-alpha.1093
+  - @brains/utils@0.2.0-alpha.1093
+
 ## 0.2.0-alpha.1092
 
 ### Patch Changes
