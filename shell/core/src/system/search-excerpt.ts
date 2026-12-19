@@ -74,12 +74,11 @@ function term(token: string): string | undefined {
 }
 
 function words(text: string): Set<string> {
-  const result = new Set<string>();
-  for (const [token] of text.matchAll(WORD)) {
-    const word = term(token);
-    if (word) result.add(word);
-  }
-  return result;
+  return new Set(
+    Array.from(text.matchAll(WORD), ([token]) => term(token)).filter(
+      (word): word is string => word !== undefined,
+    ),
+  );
 }
 
 interface Section {
@@ -131,12 +130,9 @@ function relevance(
 ): { score: number; coverage: number } {
   const heading = words(section.heading);
   const text = words(section.text);
-  let coverage = 0;
-  let bonus = 0;
-  for (const word of query) {
-    if (text.has(word)) coverage++;
-    if (heading.has(word)) bonus++;
-  }
+  const asked = [...query];
+  const coverage = asked.filter((word) => text.has(word)).length;
+  const bonus = asked.filter((word) => heading.has(word)).length;
   return { score: coverage + bonus, coverage };
 }
 
@@ -176,26 +172,27 @@ const PASSAGE_CHARS = 600;
  * as a PDF page read as one line, at sentence ends near the passage length.
  */
 function passages(text: string): Section[] {
-  const parts: Section[] = [];
-  for (const chunk of text.split(/\n\s*\n/)) {
-    const paragraph = chunk.trim();
-    if (!paragraph) continue;
-    let passage = "";
-    for (const sentence of paragraph.split(/(?<=[.!?])\s+/)) {
-      if (passage.length >= PASSAGE_CHARS) {
-        parts.push({
-          index: parts.length,
-          heading: "",
-          text: passage,
-          paragraph,
-        });
-        passage = "";
-      }
-      passage = passage ? `${passage} ${sentence}` : sentence;
-    }
-    parts.push({ index: parts.length, heading: "", text: passage, paragraph });
-  }
-  return parts;
+  return text
+    .split(/\n\s*\n/)
+    .map((chunk) => chunk.trim())
+    .filter((paragraph) => paragraph.length > 0)
+    .flatMap((paragraph) =>
+      paragraph
+        .split(/(?<=[.!?])\s+/)
+        .reduce<string[]>((pieces, sentence) => {
+          const last = pieces.at(-1);
+          return last !== undefined && last.length < PASSAGE_CHARS
+            ? [...pieces.slice(0, -1), last ? `${last} ${sentence}` : sentence]
+            : [...pieces, sentence];
+        }, [])
+        .map((passage) => ({ paragraph, passage })),
+    )
+    .map(({ paragraph, passage }, index) => ({
+      index,
+      heading: "",
+      text: passage,
+      paragraph,
+    }));
 }
 
 /**
@@ -228,27 +225,35 @@ function matchingWindow(
   const prefix = label ? label + GAP : "… ";
   const room = maxChars - prefix.length;
   const body = text.slice(label.length);
-  const recent = new Map<string, number>();
-  let count = 0;
-  let center = 0;
-  for (const match of body.matchAll(WORD)) {
-    const word = term(match[0]);
-    if (!word || !asked.has(word)) continue;
-    const end = match.index + match[0].length;
-    // Keep only the last occurrence per word, ordered by position.
-    recent.delete(word);
-    recent.set(word, match.index);
-    for (const [key, start] of recent) {
-      if (end - start <= room / 2) break;
-      recent.delete(key);
-    }
-    if (recent.size > count) {
-      count = recent.size;
-      center = Math.floor(
-        ((recent.values().next().value ?? match.index) + end) / 2,
+  const { count, center } = Array.from(body.matchAll(WORD)).reduce<{
+    recent: Map<string, number>;
+    count: number;
+    center: number;
+  }>(
+    (state, match) => {
+      const word = term(match[0]);
+      if (!word || !asked.has(word)) return state;
+      const end = match.index + match[0].length;
+      // The last occurrence per word, ordered by position, within half the
+      // room of this match. Positions only grow, so the far ones lead.
+      const recent = new Map(
+        [
+          ...[...state.recent].filter(([key]) => key !== word),
+          [word, match.index] as const,
+        ].filter(([, start]) => end - start <= room / 2),
       );
-    }
-  }
+      return recent.size > state.count
+        ? {
+            recent,
+            count: recent.size,
+            center: Math.floor(
+              ((recent.values().next().value ?? match.index) + end) / 2,
+            ),
+          }
+        : { ...state, recent };
+    },
+    { recent: new Map(), count: 0, center: 0 },
+  );
   const from = center - Math.floor(room / 2);
   if (from <= 0 || !count) return cut(text, maxChars);
   // Prefer a complete sentence or line, without skipping the match itself.
