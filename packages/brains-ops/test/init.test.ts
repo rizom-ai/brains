@@ -686,7 +686,7 @@ describe("initPilotRepo", () => {
     expect(resolveScript).toContain("runtimeImageTag");
     expect(resolveScript).toContain("sitePackagesFor");
     expect(resolveScript).not.toContain("imageContract");
-    expect(resolveScript).toContain("derivePreviewDomain");
+    expect(resolveScript).toContain("derivePilotAliases");
     expect(resolveScript).toContain(
       "sharedDomain: registry.pilot.domainSuffix",
     );

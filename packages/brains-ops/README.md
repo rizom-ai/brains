@@ -42,7 +42,7 @@ Explicit builds (`brain_version` and `site_packages` dispatch inputs) build exac
 - `brains-ops user:offboard <repo> <handle>...` — preview retirement; see the required approvals below
 - `brains-ops age-key:bootstrap <repo>`
 - `brains-ops ssh-key:bootstrap <repo>`
-- `brains-ops cert:bootstrap <repo>` — the shared bootstrap. With `--handle <handle>`, keep the result local; it must not be pushed to fleet secrets. The `shared` directory is reserved. This command still requests a wildcard, not a dedicated exact-name certificate.
+- `brains-ops cert:bootstrap <repo>` — without a handle this requests a shared wildcard and sets the zone to Full (strict). Use `--handle <handle>` for a dedicated origin certificate as described below.
 - `brains-ops secrets:push <repo>`
 - `brains-ops secrets:encrypt <repo> <handle>` — for a TLS override, stage both `certificatePem` and `privateKeyPem` in the ignored `users/<handle>.secrets.yaml`. Other edits keep the existing pair. `CERTIFICATE_PEM`, `PRIVATE_KEY_PEM` and their `_FILE` variants are no longer per-user inputs. If no user pair is present, clear these variables in the shell and local environment file before encrypting. This does not change which certificate a deployment uses when no override is set.
 - `brains-ops secrets:ensure-keys <repo>`: gives every brain without one its own encryption key; the Reconcile workflow runs it
@@ -59,6 +59,15 @@ Explicit builds (`brain_version` and `site_packages` dispatch inputs) build exac
 - `brains-ops reconcile-all <repo> --dry-run` — reconciles an isolated copy twice with external content-repository access blocked, lists both passes' changed files, and requires second-pass zero drift
 
 `render` owns the observational `views/users.md` projection. Onboard and reconcile commands own generated per-user config and never rewrite live observed status in that view.
+
+### Dedicated origin certificates
+
+`brains-ops cert:bootstrap <repo> --handle <handle>` **issues a new certificate**. It does not change zone settings, publish secrets, deploy, renew or revoke. Use a trusted operator checkout and reviewed registry. Confirm Full (strict) separately. Never combine this mode with `--push-to`; `shared` is reserved.
+
+- Provide `CF_API_TOKEN` for issuance and the same **shared** `CF_ZONE_ID` as Deploy, even for delegated zones. Supply `ORIGIN_CA_FILE` (absolute path to the RSA Origin CA root) and its independently approved `ORIGIN_CA_SHA256` (uppercase colon-separated) in the operator environment, not in the target repo. Disable automatic environment-file loading. Check the resolved names against the actual deployment, including any custom aliases outside the registry.
+- The request includes the primary, preview and configured `www` names only. For example, `notes.example.org` on the shared `example.org` zone needs `notes-preview.example.org`, not `*.notes.example.org`. Overlapping pilot names stop issuance. The returned leaf must match the new key, exact names and pinned issuer. Both certificates must have more than 30 days left.
+- Keep `.brains-ops/certs/<handle>/` private. The command reserves this directory before contacting the provider. An existing directory blocks another request. After a failure or lost response, reconcile with the provider before doing anything else. A local directory is not a fleet-wide lock: serialize attempts across operators and machines.
+- Keep `issuance.json` separately for review. It records names, serial, fingerprints and both expiries; it is **not** deployment approval. Plan renewal before the earlier expiry. Stage the pair from `secrets.yaml` only in that user's ignored secrets file, preserving unrelated edits. Encrypt it and secure the recovery copy. Never commit plaintext. Review the actual origin listener for every name against the approved pins after deployment, not just the public edge. Retain the previous credentials for rollback until the switch is independently verified.
 
 ### Per-user plugin configuration
 
