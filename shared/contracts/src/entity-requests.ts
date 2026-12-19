@@ -125,7 +125,7 @@ export type EntitySchema<T> = z.ZodType<T, unknown>;
  * Reading one entity. Without a schema a read returns the registered
  * BaseEntity view; pass the entity schema you own to get a parsed, proven T.
  */
-export interface EntityRecordReader {
+export interface EntityGetter {
   getEntity(request: GetEntityRequest): Promise<BaseEntity | null>;
   getEntity<T extends BaseEntity>(
     request: GetEntityRequest,
@@ -134,7 +134,7 @@ export interface EntityRecordReader {
 }
 
 /** Updating one existing entity. */
-export interface EntityRecordUpdater {
+export interface EntityUpdater {
   updateEntity<T extends BaseEntity>(
     request: UpdateEntityRequest<T>,
   ): Promise<EntityMutationResult>;

@@ -56,8 +56,8 @@ import type {
   EntityJobOptions,
   EntityMutationResult,
   EntityReadOptions,
-  EntityRecordReader,
-  EntityRecordUpdater,
+  EntityGetter,
+  EntityUpdater,
   EntitySchema,
   EntityWriteCondition,
   GetEntityRequest,
@@ -71,8 +71,8 @@ export type {
   EntityMutationResult,
   EntityPersistenceOrigin,
   EntityReadOptions,
-  EntityRecordReader,
-  EntityRecordUpdater,
+  EntityGetter,
+  EntityUpdater,
   EntitySchema,
   GetEntityRequest,
   SourceReadOption,
@@ -1269,7 +1269,7 @@ export interface DataSourceCapabilities {
   canTransform: boolean;
 }
 
-export interface ICoreEntityService extends EntityRecordReader {
+export interface ICoreEntityService extends EntityGetter {
   /**
    * Stream a published asset's chunks in order. A reference is not access:
    * a caller that serves the bytes reads the owning entity at its own scope
@@ -1518,8 +1518,7 @@ export interface IndexReadinessStatus extends EmbeddingIndexStats {
  * rather than Omit<EntityService, ...>: mapped types collapse overloaded
  * methods (like the schema-taking reads) down to one signature.
  */
-export interface EntityServiceClient
-  extends ICoreEntityService, EntityRecordUpdater {
+export interface EntityServiceClient extends ICoreEntityService, EntityUpdater {
   /** Internal sharing bridge; ordinary entity reads never accept grants. */
   sharingTarget(
     record: SharingRecord,
