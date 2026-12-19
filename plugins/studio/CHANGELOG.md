@@ -1,5 +1,21 @@
 # @brains/studio
 
+## 0.2.0-alpha.1101
+
+### Patch Changes
+
+- [#1633](https://github.com/rizom-ai/brains/pull/1633) [`a78f4bb`](https://github.com/rizom-ai/brains/commit/a78f4bb964ac6f9ce27b3fb5ccf6c90131eb4faf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio private chat keeps the conversation, your question and the selected items when an answer fails or a background refresh drops. It shows the error and lets you ask again. It still closes the chat when your access or the conversation changed, and a failed refresh no longer cancels an answer that is on its way.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1101
+  - @brains/app-ui-react@0.2.0-alpha.1101
+  - @brains/brand-rizom@0.2.0-alpha.1101
+  - @brains/console-theme@0.2.0-alpha.1101
+  - @brains/contracts@0.2.0-alpha.1101
+  - @brains/document@0.2.0-alpha.1101
+  - @brains/installable@0.2.0-alpha.1101
+  - @brains/operator-view-react@0.2.0-alpha.1101
+  - @brains/utils@0.2.0-alpha.1101
+
 ## 0.2.0-alpha.1100
 
 ### Patch Changes
