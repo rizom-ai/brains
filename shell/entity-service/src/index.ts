@@ -373,6 +373,7 @@ export {
 } from "./database-lease";
 export type {
   RestatedEntity,
+  FixedVisibilityRepair,
   RetiredFieldRewrite,
   StoredFormRewrite,
 } from "./types";
