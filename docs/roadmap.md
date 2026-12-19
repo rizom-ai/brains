@@ -89,11 +89,7 @@ Plans:
 
 ### 3. Trust and identity
 
-The runtime identity boundary is shipped: private auth storage, distinct people, roles, per-user state, attribution, cross-interface identities, passkeys, invitations, signed A2A peer requests, and the brain as an OpenID Connect provider. The frontier is real-world trust calibration and completing operator-managed channel attachment without turning the runtime into a multi-tenant SaaS account system. The model is in [identity-and-trust.md](./architecture/identity-and-trust.md).
-
-Plans:
-
-- [entity-sharing.md](./plans/entity-sharing.md) — extend individual sharing from notes and documents to all ordinary content by default. Use one read-only view for Studio, search and private chat without changing roles or visibility, and give Public accounts a read-only Library of what was shared with them and what the brain has published.
+The runtime identity boundary is shipped: private auth storage, distinct people, roles, per-user state, attribution, cross-interface identities, passkeys, invitations, signed A2A peer requests, and the brain as an OpenID Connect provider. An Admin can give one person read access to any content record, read in **Library → Shared with me**. The frontier is real-world trust calibration and completing operator-managed channel attachment without turning the runtime into a multi-tenant SaaS account system. The model is in [identity-and-trust.md](./architecture/identity-and-trust.md).
 
 ### 4. Hosting and operations
 

@@ -1,13 +1,15 @@
 {
   "name": "@brains/document",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1097",
+  "version": "0.2.0-alpha.1099",
   "dependencies": {
-    "@brains/entity-service": "workspace:*",
+    "@brains/assets": "workspace:*",
+    "@brains/contracts": "workspace:*",
     "@brains/utils": "workspace:*",
     "pdfjs-dist": "^6.4.299"
   },
   "devDependencies": {
+    "@brains/entity-service": "workspace:*",
     "@brains/typescript-config": "workspace:*",
     "@types/node": "^24.13.3",
     "bun-types": "^1.4.0",

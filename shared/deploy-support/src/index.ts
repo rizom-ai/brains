@@ -16,6 +16,12 @@ export {
 } from "./scaffold";
 export { boundServerId, prepareDeployHost } from "./host-identity";
 export {
+  hardenedSshOptions,
+  sshConfigLines,
+  sshOptionArgs,
+  type SshOption,
+} from "./ssh-options";
+export {
   originFirewallRules,
   sameFirewallRules,
 } from "./deploy-scripts/origin-firewall";
@@ -26,8 +32,10 @@ export {
 } from "./deploy-scripts/cloudflare-api";
 export {
   hetznerRequest,
+  waitForHetzner,
   type HetznerCall,
   type HetznerConnection,
+  type HetznerWait,
 } from "./deploy-scripts/hetzner-api";
 
 export function isPriorDeployHook(current: string, template: string): boolean {

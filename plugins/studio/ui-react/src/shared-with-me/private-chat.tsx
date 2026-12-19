@@ -15,7 +15,7 @@ import {
   AccountButton,
   AccountDetailSection,
   AccountNote,
-} from "./account-primitives";
+} from "../account/account-primitives";
 
 function saveSummary(text: string): void {
   const url = URL.createObjectURL(

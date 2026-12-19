@@ -83,3 +83,31 @@ export async function hetznerRequest(
   }
   return parse(text, call.failure);
 }
+
+export interface HetznerWait<T> {
+  /** Reads the resource's current state again. */
+  next: () => Promise<T>;
+  /** Whether the state is final. Throws if it can never become ready. */
+  ready: (state: T) => boolean;
+  /** Epoch milliseconds after which no state is accepted. */
+  until: number;
+  /** What the operator reads when the deadline passes. */
+  expired: (state: T) => string;
+  intervalMs: number;
+  onWait?: (state: T) => void;
+}
+
+/**
+ * Waits for a Hetzner resource (a server, an action) to settle. The deadline
+ * is checked before each state is judged, so nothing past it is accepted.
+ */
+export async function waitForHetzner<T>(
+  state: T,
+  wait: HetznerWait<T>,
+): Promise<T> {
+  if (Date.now() >= wait.until) throw new Error(wait.expired(state));
+  if (wait.ready(state)) return state;
+  wait.onWait?.(state);
+  await new Promise((resolve) => setTimeout(resolve, wait.intervalMs));
+  return waitForHetzner(await wait.next(), wait);
+}

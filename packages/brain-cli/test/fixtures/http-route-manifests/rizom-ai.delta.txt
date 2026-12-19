@@ -94,6 +94,8 @@
 + studio|handler|GET|/studio/api/images|exact|true
 + studio|handler|GET|/studio/api/members|exact|true
 + studio|handler|GET|/studio/api/palette|exact|true
++ studio|handler|GET|/studio/api/published-file|exact|true
++ studio|handler|GET|/studio/api/published-records|exact|true
 + studio|handler|GET|/studio/api/schema|exact|true
 + studio|handler|GET|/studio/api/shared-file|exact|true
 + studio|handler|GET|/studio/api/shared-records|exact|true

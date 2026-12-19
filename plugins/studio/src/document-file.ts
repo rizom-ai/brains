@@ -26,6 +26,19 @@ export function storedFormat(document: BaseEntity): "pdf" | "epub" | undefined {
       : undefined;
 }
 
+/** How a shared or published file reads: a document's PDF or EPUB, or an
+ * image's own bytes. Anything else is not a file a reader can open. */
+export function readerFileFormat(
+  entity: BaseEntity,
+): "pdf" | "epub" | "image" | undefined {
+  if (entity.entityType === "document") return storedFormat(entity);
+  if (entity.entityType !== "image") return undefined;
+  return assetRefSchema.safeParse(entity.content).success ||
+    /^data:image\//.test(entity.content)
+    ? "image"
+    : undefined;
+}
+
 /** The caller must authorize this exact parent first. Never take a separate
  * asset, filename or media type from the request. */
 export async function documentFile(
@@ -34,10 +47,11 @@ export async function documentFile(
   download: boolean,
   options?: { sharedRange: string | null },
 ): Promise<Response | undefined> {
+  const entityType = document.entityType === "image" ? "image" : "document";
   const response = await createArtifactResponse(context.entityService, {
-    entityType: "document",
+    entityType,
     // Don't use a private entity id as the fallback filename.
-    id: options ? "document" : document.id,
+    id: options ? entityType : document.id,
     entity: document,
     disposition: download ? "attachment" : "inline",
   });
@@ -45,7 +59,12 @@ export async function documentFile(
   response.headers.set("Cache-Control", "no-store");
   if (!options) return response;
   response.headers.set("Cross-Origin-Resource-Policy", "same-origin");
-  response.headers.set("Content-Security-Policy", "frame-ancestors 'self'");
+  // Keep an SVG's sandbox; only add who may frame the file.
+  const policy = response.headers.get("Content-Security-Policy");
+  response.headers.set(
+    "Content-Security-Policy",
+    policy ? `${policy}; frame-ancestors 'self'` : "frame-ancestors 'self'",
+  );
   response.headers.set("Referrer-Policy", "no-referrer");
   return byteRange(response, options.sharedRange);
 }

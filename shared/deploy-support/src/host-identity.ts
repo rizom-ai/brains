@@ -7,6 +7,7 @@ import {
   hetznerRequest,
   type HetznerConnection,
 } from "./deploy-scripts/hetzner-api";
+import { hardenedSshOptions, sshConfigLines } from "./ssh-options";
 
 // An OpenSSH Ed25519 wire key: length-prefixed type and 32-byte public key.
 // Never interpolate comments, host patterns, or unvalidated lines into SSH config.
@@ -223,18 +224,13 @@ exec nc ${serverIp} 22
   await writeFile(
     configPath,
     `Host *
-  IdentityFile ${identityFile}
-  IdentitiesOnly yes
-  BatchMode yes
-  ConnectTimeout 30
-  StrictHostKeyChecking yes
-  UserKnownHostsFile ${hosts}
-  GlobalKnownHostsFile ${hosts}
-  UpdateHostKeys no
-  ForwardAgent no
-  ControlPath none
-  ProxyCommand bash ${guard}
-`,
+${sshConfigLines([
+  ["IdentityFile", identityFile],
+  ...hardenedSshOptions(hosts),
+  ["ConnectTimeout", "30"],
+  ["ControlPath", "none"],
+  ["ProxyCommand", `bash ${guard}`],
+])}`,
     exclusive,
   );
   return { serverId: server.id, serverIp, configPath };
