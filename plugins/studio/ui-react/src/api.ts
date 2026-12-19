@@ -460,6 +460,26 @@ export interface StudioApiDeps {
 
 const globalFetch: FetchLike = (input, init) => fetch(input, init);
 
+/** What a JSON write may set besides its body and headers. */
+export type JsonWriteOptions = Omit<RequestInit, "body" | "headers">;
+
+/**
+ * A write with a JSON body, POST unless named. The server's same-origin
+ * check refuses a write without the JSON content type, so it is set here,
+ * never per call.
+ */
+export function jsonWrite(
+  body: unknown,
+  init: JsonWriteOptions = {},
+): RequestInit {
+  return {
+    method: "POST",
+    ...init,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  };
+}
+
 /** An image's editable description, as Studio reads it. */
 export interface ImageDetails extends SharingDisclosure {
   id: string;
@@ -565,22 +585,25 @@ export class StudioApi {
     return response.json().catch(() => undefined);
   }
 
-  /**
-   * A write with a JSON body, POST unless named. The server's same-origin
-   * check refuses a write without the JSON content type, so it is set here,
-   * never per call.
-   */
+  /** A JSON write to the Studio API; a refusal throws the API's error. */
   private async sendJson<T>(
     path: string,
     body: unknown,
-    init: Omit<RequestInit, "body" | "headers"> = {},
+    init: JsonWriteOptions = {},
   ): Promise<T> {
-    return this.requestJson<T>(path, {
-      method: "POST",
-      ...init,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    return this.requestJson<T>(path, jsonWrite(body, init));
+  }
+
+  /**
+   * A JSON write whose response the caller reads itself: an owner or
+   * console endpoint with its own refusals, outside the Studio API's errors.
+   */
+  postJson(
+    path: string,
+    body: unknown,
+    init: JsonWriteOptions = {},
+  ): Promise<Response> {
+    return this.fetch(path, jsonWrite(body, init));
   }
 
   async fetchNavigation(): Promise<StudioNavigation> {

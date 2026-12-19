@@ -3,6 +3,8 @@ import { Button } from "@brains/app-ui-react";
 import { z } from "@brains/utils/zod";
 import { useEffect, useState, type ReactElement } from "react";
 import { normalizeStudioBasePath } from "../../../src/studio-paths";
+import type { StudioApi } from "../api";
+import { useStudioApi } from "../studio-api-context";
 import { AccountRow } from "./account-primitives";
 
 const statusSchema = z.object({
@@ -14,19 +16,23 @@ const statusSchema = z.object({
 });
 type Settings = z.output<typeof statusSchema> & { manager: PushManager };
 
-async function post(base: string, body: unknown): Promise<unknown> {
-  const response = await fetch(`${base}/api/push`, {
-    method: "POST",
+async function post(
+  api: StudioApi,
+  base: string,
+  body: unknown,
+): Promise<unknown> {
+  const response = await api.postJson(`${base}/api/push`, body, {
     credentials: "same-origin",
     redirect: "error",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
   });
   if (!response.ok) throw new Error("Could not update notifications");
   return response.json();
 }
 
-async function settings(base: string): Promise<Settings | undefined> {
+async function settings(
+  api: StudioApi,
+  base: string,
+): Promise<Settings | undefined> {
   if (
     !base ||
     !window.isSecureContext ||
@@ -48,7 +54,7 @@ async function settings(base: string): Promise<Settings | undefined> {
   const manager = registration.pushManager;
   const subscription = await manager.getSubscription();
   const result = statusSchema.safeParse(
-    await post(base, {
+    await post(api, base, {
       action: "status",
       endpoint: subscription?.endpoint ?? null,
     }),
@@ -63,13 +69,14 @@ export function AccountPush({
 }: {
   studioPath: string;
 }): ReactElement | null {
+  const api = useStudioApi();
   const base = normalizeStudioBasePath(studioPath);
   const [state, setState] = useState<Settings>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   useEffect(() => {
     let active = true;
-    void settings(base)
+    void settings(api, base)
       .then((value) => {
         if (active) setState(value);
       })
@@ -80,7 +87,7 @@ export function AccountPush({
     return (): void => {
       active = false;
     };
-  }, [base]);
+  }, [api, base]);
   if (!state) return null;
   const { enabled, manager, publicKey } = state;
   const blocked = !enabled && Notification.permission === "denied";
@@ -96,7 +103,7 @@ export function AccountPush({
     try {
       if (enabled) {
         z.object({ enabled: z.literal(false) }).parse(
-          await post(base, { action: "disable" }),
+          await post(api, base, { action: "disable" }),
         );
         setState({ ...state, enabled: false });
         await (await manager.getSubscription())?.unsubscribe();
@@ -113,7 +120,7 @@ export function AccountPush({
         });
         const { endpoint, keys } = subscription.toJSON();
         z.object({ enabled: z.literal(true) }).parse(
-          await post(base, {
+          await post(api, base, {
             action: "enable",
             subscription: { endpoint, keys },
           }),
