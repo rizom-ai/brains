@@ -3,7 +3,9 @@ import { rejects } from "node:assert/strict";
 import {
   checkOriginFirewall,
   ensureOriginFirewall,
+  sameFirewallRules,
   type FetchJson,
+  type FirewallRule,
 } from "../src/deploy-scripts/origin-firewall";
 
 interface Call {
@@ -52,7 +54,7 @@ const options = {
   serverId: 42,
 };
 
-const expectedRules = [
+const expectedRules: FirewallRule[] = [
   {
     direction: "in",
     protocol: "tcp",
@@ -329,5 +331,39 @@ describe("ensureOriginFirewall", () => {
     expect(error).toBeInstanceOf(Error);
     expect(String(error)).toContain("Cloudflare");
     expect(calls).toHaveLength(1);
+  });
+});
+
+describe("sameFirewallRules", () => {
+  const reported = expectedRules.map((rule) => ({
+    ...rule,
+    destination_ips: [],
+  }));
+
+  it("ignores rule and address order", () => {
+    expect(
+      sameFirewallRules(
+        [...reported].reverse().map((rule) => ({
+          ...rule,
+          source_ips: [...rule.source_ips].reverse(),
+        })),
+        expectedRules,
+      ),
+    ).toBe(true);
+  });
+
+  it("refuses missing, extra, duplicated, changed or destination-limited rules", () => {
+    const [first, ...rest] = reported;
+    for (const actual of [
+      rest,
+      [...reported, first],
+      [first, first, ...rest.slice(1)],
+      [{ ...first, port: "2222" }, ...rest],
+      [{ ...first, source_ips: ["0.0.0.0/0"] }, ...rest],
+      [{ ...first, destination_ips: ["203.0.113.1/32"] }, ...rest],
+      [{ ...first, direction: "out" }, ...rest],
+      "not-a-list",
+    ])
+      expect(sameFirewallRules(actual, expectedRules)).toBe(false);
   });
 });

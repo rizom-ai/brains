@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
-import { readJsonResponse, requireEnv, writeGitHubOutput } from "./helpers";
+import { requireEnv, writeGitHubOutput } from "./helpers";
+import { hetznerRequest } from "./hetzner-api";
 import { ensureOriginFirewall } from "./origin-firewall";
 
 const token = requireEnv("HCLOUD_TOKEN");
@@ -8,11 +9,6 @@ const sshKeyName = requireEnv("HCLOUD_SSH_KEY_NAME");
 const serverType = requireEnv("HCLOUD_SERVER_TYPE");
 const location = requireEnv("HCLOUD_LOCATION");
 
-const headers: Record<string, string> = {
-  Authorization: `Bearer ${token}`,
-  "Content-Type": "application/json",
-};
-const baseUrl = "https://api.hetzner.cloud/v1";
 const labelSelector = `brain=${instanceName}`;
 const MAX_POLLS = 30;
 const POLL_INTERVAL_MS = 10_000;
@@ -30,7 +26,7 @@ function sleep(ms: number): Promise<void> {
 /**
  * These scripts are copied verbatim into generated projects, so they stay
  * dependency-free: the API payloads are checked by hand rather than with a
- * schema library. readJsonResponse returns unknown; asserting the Hetzner
+ * schema library. hetznerRequest returns unknown; asserting the Hetzner
  * response shape onto it meant a changed or error payload surfaced as an
  * undefined field later instead of a failed lookup here.
  */
@@ -72,50 +68,46 @@ function readServers(payload: unknown): HetznerServer[] | undefined {
 }
 
 async function listServers(): Promise<HetznerServer[]> {
-  const url = `${baseUrl}/servers?label_selector=${encodeURIComponent(labelSelector)}`;
-  const response = await fetch(url, { headers, redirect: "error" });
-  const payload = await readJsonResponse(response, "Hetzner server lookup");
-  const servers = readServers(payload);
-  if (!response.ok || !servers) {
-    throw new Error(`Hetzner server lookup failed (${response.status})`);
-  }
+  const servers = readServers(
+    await hetznerRequest(
+      { token },
+      `servers?label_selector=${encodeURIComponent(labelSelector)}`,
+      { failure: "Hetzner server lookup failed" },
+    ),
+  );
+  if (!servers) throw new Error("Hetzner server lookup returned no servers");
   return servers;
 }
 
 async function createServer(): Promise<HetznerServer> {
-  const response = await fetch(`${baseUrl}/servers`, {
-    method: "POST",
-    redirect: "error",
-    headers,
-    body: JSON.stringify({
-      name: instanceName,
-      server_type: serverType,
-      image: "ubuntu-22.04",
-      location,
-      ssh_keys: [sshKeyName],
-      labels: { brain: instanceName },
+  const failure = "Hetzner server create failed";
+  const hint = "Check inventory before retrying.";
+  const server = readServer(
+    await hetznerRequest({ token }, "servers", {
+      method: "POST",
+      body: {
+        name: instanceName,
+        server_type: serverType,
+        image: "ubuntu-22.04",
+        location,
+        ssh_keys: [sshKeyName],
+        labels: { brain: instanceName },
+      },
+      failure,
+      hint,
     }),
-  });
-  const payload = await readJsonResponse(response, "Hetzner server create");
-  const server = readServer(payload);
-  if (!response.ok || !server) {
-    throw new Error(
-      `Hetzner server create failed (${response.status}). Check inventory before retrying.`,
-    );
-  }
+  );
+  if (!server) throw new Error(`${failure}: unexpected response. ${hint}`);
   return server;
 }
 
 async function getServer(id: number): Promise<HetznerServer> {
-  const response = await fetch(`${baseUrl}/servers/${id}`, {
-    headers,
-    redirect: "error",
-  });
-  const payload = await readJsonResponse(response, "Hetzner server poll");
-  const server = readServer(payload);
-  if (!response.ok || !server) {
-    throw new Error(`Hetzner server poll failed (${response.status})`);
-  }
+  const server = readServer(
+    await hetznerRequest({ token }, `servers/${id}`, {
+      failure: "Hetzner server poll failed",
+    }),
+  );
+  if (!server) throw new Error("Hetzner server poll returned no server");
   return server;
 }
 
