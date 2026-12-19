@@ -26,6 +26,7 @@ import {
   StudioWorkspaceLoadRecovery,
 } from "./studio-workspace-load";
 import { ConfirmDialog } from "@brains/app-ui-react";
+import { studioPrincipalId } from "./ui-utils";
 import {
   StudioChatDraftStore,
   shouldBlockChatNavigation,
@@ -421,10 +422,7 @@ export function App(): ReactElement {
   const refineOutcome = useRefineOutcome({ entityType, entities });
   // Unsaved edits are kept in this browser for this person, and offered back.
   const draftRecovery = useDraftRecovery({
-    principalId:
-      document
-        .querySelector("[data-studio-root]")
-        ?.getAttribute("data-studio-principal-id") ?? null,
+    principalId: studioPrincipalId() ?? null,
     entityType,
     editor,
     hasUnsavedChanges,
