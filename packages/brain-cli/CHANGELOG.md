@@ -1,5 +1,21 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1096
+
+### Patch Changes
+
+- [#1638](https://github.com/rizom-ai/brains/pull/1638) [`d0b0767`](https://github.com/rizom-ai/brains/commit/d0b076729ae7f61e36ee3aaf03aeb2b24fcd59de) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio now directs writers to compare conflicting edits in the editor instead of reloading. It explains when to copy unsaved work and when replacing a local draft also dismisses the conflict in the Admin Inbox.
+
+- [#1638](https://github.com/rizom-ai/brains/pull/1638) [`d0b0767`](https://github.com/rizom-ai/brains/commit/d0b076729ae7f61e36ee3aaf03aeb2b24fcd59de) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone turned sideways, Studio Search puts the filters beside the search field and group labels beside the results. More matches fit above the keyboard without shrinking the buttons.
+
+- [#1638](https://github.com/rizom-ai/brains/pull/1638) [`d0b0767`](https://github.com/rizom-ai/brains/commit/d0b076729ae7f61e36ee3aaf03aeb2b24fcd59de) Thanks [@yeehaa123](https://github.com/yeehaa123)! - If an entry changes elsewhere, Studio asks you to reopen it before you publish, queue or retry from the editor. A new confirmation can no longer approve text you haven’t seen.
+
+## 0.2.0-alpha.1095
+
+### Patch Changes
+
+- [#1629](https://github.com/rizom-ai/brains/pull/1629) [`e59b704`](https://github.com/rizom-ai/brains/commit/e59b7046e4024950e7d14067327f4f4451fe7d2d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain character stored as shared or restricted before it became always public is now moved to public at startup, through an ordinary update, and its file is rewritten to match. Before, Studio saves and imports of that record were refused until someone edited the file by hand. The same applies to any entity type with a `fixedVisibility`.
+
 ## 0.2.0-alpha.1094
 
 No changes in this release.

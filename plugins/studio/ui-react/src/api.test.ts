@@ -126,3 +126,112 @@ describe("collection members transport", () => {
     ).toEqual(page);
   });
 });
+
+describe("related entries transport", () => {
+  it("posts the query as JSON so the same-origin check accepts it", async () => {
+    const api = new StudioApi({
+      basePath: "/studio",
+      fetch: async (input, init): Promise<Response> => {
+        expect(String(input)).toBe("/studio/api/related-entries");
+        expect(new Headers(init?.headers).get("content-type")).toBe(
+          "application/json",
+        );
+        expect(init?.body).toBe(JSON.stringify({ query: "commons" }));
+        return Response.json({ groups: [] });
+      },
+    });
+    expect(await api.fetchRelatedEntries("commons")).toEqual({ groups: [] });
+  });
+});
+
+describe("JSON writes", () => {
+  it("send every JSON body with the JSON content type the same-origin check requires", async () => {
+    const sent: Array<{ method: string; type: string | null; body: unknown }> =
+      [];
+    const api = new StudioApi({
+      basePath: "/studio",
+      fetch: async (_input, init): Promise<Response> => {
+        if (init?.body !== undefined)
+          sent.push({
+            method: init.method ?? "GET",
+            type: new Headers(init.headers).get("content-type"),
+            body: init.body,
+          });
+        return Response.json({});
+      },
+    });
+    const signal = new AbortController().signal;
+    const entry = { entityType: "note", id: "a" };
+    const hash = "0".repeat(64);
+    const writes: Array<() => Promise<unknown>> = [
+      (): Promise<unknown> => api.runWorkspaceAction("w", { kind: "x" }),
+      (): Promise<unknown> =>
+        api.saveImageDetails({
+          id: "a",
+          title: "t",
+          alt: "",
+          baseContentHash: hash,
+        }),
+      (): Promise<unknown> =>
+        api.saveDocumentDetails({
+          id: "a",
+          title: "t",
+          description: "",
+          baseContentHash: hash,
+        }),
+      (): Promise<unknown> => api.resolveConflict("c", "apply"),
+      (): Promise<unknown> =>
+        api.manageRecordSharing({
+          ...entry,
+          contentHash: hash,
+          action: "prepare",
+        }),
+      (): Promise<unknown> => api.sharedChat({ action: "history" }, signal),
+      (): Promise<unknown> =>
+        api.searchSharedRecords({ query: "q", mode: "keyword" }, signal),
+      (): Promise<unknown> => api.updateEntity({ ...entry, frontmatter: {} }),
+      (): Promise<unknown> =>
+        api.saveTranslation({ ...entry, language: "nl", texts: {} }),
+      (): Promise<unknown> =>
+        api.readFormFile({
+          file: { name: "f.txt", text: "x" },
+          table: { noun: "points", cell: "points", columns: [], rows: [] },
+        }),
+      (): Promise<unknown> => api.tryForm({ form: {}, answers: {} }),
+      (): Promise<unknown> =>
+        api.previewDestination({
+          entityType: "note",
+          idPath: ["a"],
+          frontmatter: {},
+        }),
+      (): Promise<unknown> =>
+        api.createEntity({ entityType: "note", frontmatter: {} }),
+      (): Promise<unknown> =>
+        api.requestFieldAssist({
+          ...entry,
+          variant: "summarize",
+          targetField: "summary",
+        }),
+      (): Promise<unknown> =>
+        api.requestAgentAnswer({
+          ...entry,
+          agent: "peer",
+          instruction: "i",
+          selection: "s",
+        }),
+      (): Promise<unknown> => api.fetchRelatedEntries("commons"),
+      (): Promise<unknown> => api.refine({ entityType: "note", ids: ["a"] }),
+      (): Promise<unknown> => api.deleteEntity("note", "a"),
+    ];
+    // Responses are not what each schema expects; only the requests matter.
+    await Promise.all(writes.map((write) => write().catch(() => undefined)));
+    expect(sent).toHaveLength(writes.length);
+    for (const request of sent) {
+      expect(request.type).toBe("application/json");
+      expect(typeof request.body).toBe("string");
+    }
+    expect(new Set(sent.map(({ method }) => method))).toEqual(
+      new Set(["POST", "PUT", "DELETE"]),
+    );
+  });
+});

@@ -1,4 +1,8 @@
-import { originFirewallRules } from "@brains/deploy-support";
+import {
+  hetznerRequest,
+  originFirewallRules,
+  sameFirewallRules,
+} from "@brains/deploy-support";
 import { z } from "@brains/utils/zod";
 
 const id = z.number().int().positive();
@@ -41,19 +45,11 @@ const firewall = resource.extend({
       protocol: z.string(),
       port: z.string().nullish(),
       source_ips: z.array(z.string()),
+      destination_ips: z.array(z.string()).optional(),
     }),
   ),
 });
 type Rule = z.input<typeof firewall>["rules"][number];
-function rulesKey(rules: Rule[]): string {
-  return JSON.stringify(
-    rules
-      .map((r) =>
-        JSON.stringify([r.protocol, r.port ?? null, [...r.source_ips].sort()]),
-      )
-      .sort(),
-  );
-}
 
 export interface NewServerOptions {
   token: string;
@@ -96,19 +92,12 @@ export async function newPilotServer(options: NewServerOptions): Promise<{
     schema: z.ZodType<T>,
     body?: unknown,
   ): Promise<T> {
-    const res = await fetch(`https://api.hetzner.cloud/v1/${path}`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      redirect: "error",
-      signal: AbortSignal.timeout(Math.min(10_000, remaining())),
-      ...(body === undefined
-        ? {}
-        : { method: "POST", body: JSON.stringify(body) }),
+    const payload = await hetznerRequest({ token }, path, {
+      ...(body === undefined ? {} : { method: "POST", body }),
+      failure: "Provisioning request failed",
+      timeoutMs: Math.min(10_000, remaining()),
     });
-    if (!res.ok) throw new Error(`Provisioning request failed (${res.status})`);
-    const result = schema.safeParse(await res.json().catch(() => undefined));
+    const result = schema.safeParse(payload);
     if (!result.success)
       throw new Error("Unexpected or ambiguous provisioning response");
     return result.data;
@@ -174,7 +163,7 @@ export async function newPilotServer(options: NewServerOptions): Promise<{
       value.created !== createdFirewall.created ||
       value.applied_to.length !== (serverId ? 1 : 0) ||
       value.applied_to[0]?.server.id !== serverId ||
-      rulesKey(value.rules) !== rulesKey(rules)
+      !sameFirewallRules(value.rules, rules)
     )
       throw new Error("Unexpected provisioning firewall, rules or attachment");
   }

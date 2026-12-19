@@ -249,7 +249,7 @@ it("resolves the conflict that holds a refused save, from the comparison", async
   await render();
   await click("Compare changes");
   expect(document.body.textContent).toContain(
-    "Your version is also kept in the Inbox",
+    "Admins can also review this conflict in their Inbox.",
   );
   await click("Save my version");
   expect(resolved).toHaveLength(0);
@@ -267,6 +267,12 @@ it("resolves the conflict that holds a refused save, from the comparison", async
   await render();
   await click("Compare changes");
   await click("Use latest version");
+  expect(document.body.textContent).toContain(
+    "This also dismisses the conflict",
+  );
+  expect(document.body.textContent).not.toContain(
+    "Nothing is written to the server",
+  );
   await click("Replace with latest");
   expect(resolved[1]).toEqual({
     conflictId: "note:note-1:20261118T102030Z",

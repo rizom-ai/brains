@@ -110,6 +110,7 @@ import { EntityQueries } from "./entity-queries";
 import { EntityMutations, validatePersist } from "./entity-mutations";
 import type {
   EntityReadText,
+  FixedVisibilityRepair,
   RestatedEntity,
   RetiredFieldRewrite,
   StoredFormRewrite,
@@ -955,6 +956,67 @@ export class EntityService implements IEntityService {
         },
         Promise.resolve<StoredFormRewrite>({ rewritten: 0, restated: [] }),
       );
+  }
+
+  public async applyFixedVisibility(): Promise<FixedVisibilityRepair> {
+    await this.initialize();
+    return this.entityRegistry
+      .getAllEntityTypes()
+      .reduce<Promise<FixedVisibilityRepair>>(
+        async (total, type) => {
+          const sum = await total;
+          const fixed =
+            this.entityRegistry.getEntityTypeConfig(type).fixedVisibility;
+          if (fixed === undefined) return sum;
+          const one = await this.applyVisibilityTo(type, fixed);
+          return {
+            repaired: sum.repaired + one.repaired,
+            skipped: sum.skipped + one.skipped,
+          };
+        },
+        Promise.resolve<FixedVisibilityRepair>({ repaired: 0, skipped: 0 }),
+      );
+  }
+
+  /**
+   * Records of one type stored at another visibility than its fixed one,
+   * moved one by one through an ordinary update: events, search, sharing and
+   * the export see the change as they see any other.
+   */
+  private async applyVisibilityTo(
+    type: string,
+    visibility: ContentVisibility,
+  ): Promise<FixedVisibilityRepair> {
+    const ids = await this.entityQueries.idsNotAtVisibility(type, visibility);
+    const skipped = await ids.reduce<Promise<number>>(async (previous, id) => {
+      const count = await previous;
+      try {
+        const entity = await this.getEntity({
+          entityType: type,
+          id,
+          visibilityScope: internalFullScope("fixed visibility repair"),
+        });
+        if (entity)
+          await this.updateEntity({ entity: { ...entity, visibility } });
+        this.logger.info("Moved a stored entity to its type's visibility", {
+          entityType: type,
+          id,
+          from: entity?.visibility,
+          to: visibility,
+        });
+        return count;
+      } catch (error) {
+        // The record keeps its stored visibility, and saves of it are
+        // refused until it moves. Logged so it can be found and repaired.
+        this.logger.warn("Stored entity keeps a visibility its type refuses", {
+          entityType: type,
+          id,
+          error: getErrorMessage(error),
+        });
+        return count + 1;
+      }
+    }, Promise.resolve(0));
+    return { repaired: ids.length - skipped, skipped };
   }
 
   /** Entities of one type still carrying a retired field, rewritten one by one. */
