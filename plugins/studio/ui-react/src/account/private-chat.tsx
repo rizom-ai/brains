@@ -101,11 +101,24 @@ export function PrivateChat({ close }: { close: () => void }): ReactElement {
         })
         .catch((failure: unknown) => {
           if (signal.aborted) return;
-          reset();
+          const status = failure instanceof ApiError ? failure.status : 0;
+          // Only the server can say that access or the conversation changed.
+          if ([401, 403, 404, 409].includes(status)) {
+            reset();
+            setError(
+              "Private chat or your access changed. Reopen the chat to continue.",
+            );
+            return;
+          }
+          // A failed poll is checked again by the next one, and a pending
+          // answer brings its own verdict. Keep the transcript and the draft.
+          if (input.action === "history") return;
           setError(
-            failure instanceof ApiError && failure.status === 422
+            status === 422
               ? "No readable text yet. Try another item."
-              : "Private chat or your access changed. Reopen the chat to continue.",
+              : failure instanceof ApiError && status >= 500
+                ? failure.message
+                : "Private chat is unavailable. Your question is kept. Try again.",
           );
         })
         .finally(() => {
