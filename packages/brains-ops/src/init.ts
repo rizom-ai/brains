@@ -201,10 +201,29 @@ const decryptUserSecretsOptionalSnippets = [
   '// The brain\'s own encryption key, which secrets:ensure-keys generates.\nwriteSecretGitHubEnv(\n  "ACCOUNT_SETTINGS_ENCRYPTION_KEY",\n  secrets["accountSettingsEncryptionKey"],\n);\n',
 ];
 
+/**
+ * Exact stock copies generated before TLS pair validation, from the
+ * single-AI-key vintage to the BRAIN_ENCRYPTION_KEY one. A customized secret
+ * mapping is not replaced merely because it still has the old PEM shape check.
+ */
+const decryptUserSecretsPreTlsValidationSha256 = new Set([
+  "8b476946dec8f0e6e1af1c93a5e564b3d06c9b12f62fb09882e8ecbb0f52fdff",
+  "8b92f8ae72ae7de71344cec810e2c95f46f281e685823d0410b5e91b8126503c",
+  "48d388596cbbffcbf3c550d15058aac154d8657b69a7835ca5f395e9f9e81e42",
+  "90a43f4312675cdd31450cfd9b49e14c2dd0e62d821af1ffd991a9177153893d",
+  "b818859060fabdeea85c300f691fb066cf54fb877870b0dcdc3e2609641ac184",
+]);
+
 function isStaleDecryptUserSecretsScript(
   current: string,
   template: string,
 ): boolean {
+  if (
+    decryptUserSecretsPreTlsValidationSha256.has(
+      createHash("sha256").update(current).digest("hex"),
+    )
+  )
+    return true;
   const strip = (content: string): string =>
     decryptUserSecretsOptionalSnippets.reduce(
       (stripped, snippet) => stripped.replace(snippet, ""),
