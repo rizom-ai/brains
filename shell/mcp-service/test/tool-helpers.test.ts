@@ -21,6 +21,19 @@ describe("createTool", () => {
     expect(tool.name).toBe("playbooks_status");
   });
 
+  it("carries local guidance without replacing the full description", () => {
+    const tool = createTool(
+      "playbooks",
+      "status",
+      "Get playbook status",
+      z.object({}),
+      async () => toolSuccess({ ok: true }),
+      { localDescription: "Check status" },
+    );
+    expect(tool.description).toBe("Get playbook status");
+    expect(tool.localDescription).toBe("Check status");
+  });
+
   it("uses nameOverride verbatim when provided", () => {
     const tool = createTool(
       "playbooks",

@@ -243,6 +243,7 @@ export async function ensureOriginFirewall(
       method,
       headers,
       redirect: "error",
+      signal: AbortSignal.timeout(10000),
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const payload: unknown = await response.json().catch(() => undefined);

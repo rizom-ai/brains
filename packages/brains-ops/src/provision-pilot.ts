@@ -92,7 +92,7 @@ export async function proveFirstKey(
 ): Promise<string> {
   if (!z.ipv4().safeParse(ip).success)
     throw new Error("Invalid provisioning address");
-  for (;;) {
+  const observe = async (): Promise<string> => {
     const scan = await execute(
       "ssh-keyscan",
       ["-4", "-T", "5", "-t", "ed25519", ip],
@@ -113,60 +113,59 @@ export async function proveFirstKey(
         return undefined;
       throw new Error("Failed to observe a single first key");
     });
-    if (!scan) {
-      await Bun.sleep(Math.min(3000, remaining()));
-      continue;
-    }
-    const keys = scan.stdout
-      .split(/\r?\n/)
-      .filter((line) => line && !line.startsWith("#"));
-    const line = keys[0];
-    if (keys.length !== 1 || !line?.startsWith(`${ip} `))
-      throw new Error("Unexpected first key address or count");
-    const key = line.slice(ip.length + 1);
-    if (!/^ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43}$/.test(key))
-      throw new Error("Invalid Ed25519 first key");
-    await writeFile(join(dir, "known_hosts"), `${line}\n`, {
-      flag: "wx",
-      mode: 0o600,
-    });
-    await run(
-      dir,
-      "ssh",
-      [
-        "-F",
-        "none",
-        "-4",
-        "-i",
-        "./client",
-        "-o",
-        "IdentitiesOnly=yes",
-        "-o",
-        "IdentityAgent=none",
-        "-o",
-        "BatchMode=yes",
-        "-o",
-        "ForwardAgent=no",
-        "-o",
-        "StrictHostKeyChecking=yes",
-        "-o",
-        "UpdateHostKeys=no",
-        "-o",
-        "HostKeyAlgorithms=ssh-ed25519",
-        "-o",
-        "UserKnownHostsFile=./known_hosts",
-        "-o",
-        "GlobalKnownHostsFile=./known_hosts",
-        "-o",
-        "ConnectTimeout=10",
-        `root@${ip}`,
-        "true",
-      ],
-      Math.min(remaining(), 15000),
-    );
-    remaining();
-    return key;
-  }
+    if (scan) return scan.stdout;
+    await Bun.sleep(Math.min(3000, remaining()));
+    return observe();
+  };
+  const keys = (await observe())
+    .split(/\r?\n/)
+    .filter((line) => line && !line.startsWith("#"));
+  const line = keys[0];
+  if (keys.length !== 1 || !line?.startsWith(`${ip} `))
+    throw new Error("Unexpected first key address or count");
+  const key = line.slice(ip.length + 1);
+  if (!/^ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43}$/.test(key))
+    throw new Error("Invalid Ed25519 first key");
+  await writeFile(join(dir, "known_hosts"), `${line}\n`, {
+    flag: "wx",
+    mode: 0o600,
+  });
+  await run(
+    dir,
+    "ssh",
+    [
+      "-F",
+      "none",
+      "-4",
+      "-i",
+      "./client",
+      "-o",
+      "IdentitiesOnly=yes",
+      "-o",
+      "IdentityAgent=none",
+      "-o",
+      "BatchMode=yes",
+      "-o",
+      "ForwardAgent=no",
+      "-o",
+      "StrictHostKeyChecking=yes",
+      "-o",
+      "UpdateHostKeys=no",
+      "-o",
+      "HostKeyAlgorithms=ssh-ed25519",
+      "-o",
+      "UserKnownHostsFile=./known_hosts",
+      "-o",
+      "GlobalKnownHostsFile=./known_hosts",
+      "-o",
+      "ConnectTimeout=10",
+      `root@${ip}`,
+      "true",
+    ],
+    Math.min(remaining(), 15000),
+  );
+  remaining();
+  return key;
 }
 
 export async function provisionPilot(

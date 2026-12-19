@@ -83,11 +83,17 @@ export async function availableTools(
   return tools.filter((_, index) => available[index]);
 }
 
-export function localMemberToolOrder(tools: Tool[]): Tool[] {
+/** Keep preparation and actual calls on the same prefix. Only the prose
+ * and presentation order change, never schemas, handlers or access. */
+export function localMemberTools(tools: Tool[]): Tool[] {
   return [
     ...tools.filter(({ name }) => name !== "system_search"),
     ...tools.filter(({ name }) => name === "system_search"),
-  ];
+  ].map((tool) =>
+    tool.localDescription
+      ? { ...tool, description: tool.localDescription }
+      : tool,
+  );
 }
 
 function isPlaybookStartInput(input: unknown): boolean {
@@ -278,9 +284,18 @@ export function createBrainAgentFactory(
             );
         const allowedToolNames = allowedTools.map((t) => t.name);
 
+        const guideSearch =
+          capabilities.provider === "local" &&
+          !guest &&
+          allowedToolNames.includes("system_search");
+        const personalSearch =
+          guideSearch && callOptions.userPermissionLevel !== "public";
+        const presented = personalSearch
+          ? localMemberTools(allowedTools)
+          : allowedTools;
         // Convert tools with proper context from call options
         const toolsWithContext = convertToSDKTools(
-          allowedTools,
+          presented,
           {
             conversationId: callOptions.conversationId,
             channelId: callOptions.channelId,
@@ -308,14 +323,6 @@ export function createBrainAgentFactory(
         // Local templates can insert thousands of tool tokens after the first
         // system message. Put changing memory with the retrieval cue so the
         // runtime can reuse that prefix without reusing a previous turn's facts.
-        const guideSearch =
-          capabilities.provider === "local" &&
-          !guest &&
-          allowedToolNames.includes("system_search");
-        // Public callers (including public peers) are not asking about
-        // their own notes. Keep their existing lookup prompt and permissions.
-        const personalSearch =
-          guideSearch && callOptions.userPermissionLevel !== "public";
         const instructions = buildAgentInstructions(
           config,
           personalSearch
@@ -366,9 +373,7 @@ export function createBrainAgentFactory(
           // Keep search next to that cue, not buried before long write schemas.
           // This changes presentation only: the model can still answer directly.
           ...(personalSearch && {
-            toolOrder: localMemberToolOrder(allowedTools).map(
-              ({ name }) => name,
-            ),
+            toolOrder: presented.map(({ name }) => name),
           }),
           // Provider options
           ...(temperature !== undefined &&
@@ -532,6 +537,18 @@ const suppliedTextReminder = {
     "For factual questions about the supplied text, give only what is explicit. Separate each answer as a label and its value or ‘not stated’. Opening hours are not event times. Do not infer a start time. For other requests follow the instructions above.\nExample: 'Coffee is $3. Tea comes in a pot. Price of tea?' → 'Tea price: not stated.'",
 } as const;
 
+const decisionReminder = {
+  role: "system",
+  content:
+    "Match the exact action and what it applies to. “What would make us do Y?” and “When would we do Y?” ask the same thing. If the note states when to do Y, give the full condition and stop. If it only tells us when to do a DIFFERENT action, say the requested condition is not stated. Do not infer a change of plan from a fallback. Answer in the user’s language.",
+} as const;
+
+const quoteDecisionReminder = {
+  role: "system",
+  content:
+    "Answer with the single sentence from the note that gives the requested condition. Copy the full sentence exactly, including which person or option the condition refers to. No introduction or explanation. Do not infer a change of decision from a fallback. If the condition is for a DIFFERENT action, say the requested condition is not stated.",
+} as const;
+
 const recordAnswerReminder = {
   role: "system",
   content:
@@ -578,15 +595,43 @@ const relativeScheduleReminder = {
     "Use the saved note's own wording to answer in the user's language. For a relative time, give the anchor first and the event second. Example: “The hall opens at 5. The lesson begins two hours later in room A.” → “The hall opens at 5. The lesson begins two hours later in room A.” Don't add a calculated time or change units. A location alone is not a time. Identify any missing detail separately.",
 } as const;
 
-const multiPartScheduleReminder = {
-  role: "system",
-  content:
-    "Give a short list in the user's language. Each line must be a label and one value, never a sentence. Use the activity's own start statement for time and meeting point. Then give every other requested fact from the note. Use “not stated” for each missing value. A location alone gives no start time and a time alone gives no meeting point. Do not use the venue's name or opening time as a substitute. Exclude prices for other things.",
-} as const;
+const multiPartSchedule =
+  "Give only the requested details, once each. Use the requested language or match the question: English question → English list, Dutch question → Dutch list. Preserve the note's exact times and places. Each line must be a label and one value, never a sentence. Use the activity's own start statement for time and meeting point. Include all requested facts from that note, then stop. Use “not stated” for each missing value. A location alone gives no start time and a time alone gives no meeting point. Do not use the venue's name or opening time as a substitute. Exclude prices for other things.";
+
+// Point back into the unchanged local result list. Only a fixed ordinal,
+// never the title, id or text of a retrieved note, belongs in this check.
+const multiPartScheduleReminders = [
+  {
+    role: "system",
+    content: `Find the note naming the activity in the question. The first search result may be about a different event. Ignore unrelated notes completely. ${multiPartSchedule}`,
+  },
+  ...["SECOND", "THIRD", "FOURTH", "FIFTH"].map((position) => ({
+    role: "system" as const,
+    content: `Look at the ${position} search result. Check the activity name against the question. Take each answer from the matching note, not a different activity. ${multiPartSchedule}`,
+  })),
+] as const;
 
 const checkTimeReminder = {
   role: "system",
   content: `${partialScheduleReminder.content}\nThen answer every other requested fact about the activity. Omit other items' prices.`,
+} as const;
+
+const dutchCheckTimeReminder = {
+  role: "system",
+  content:
+    "Controleer de zin over de activiteit zelf. Als die alleen vermeldt waar de activiteit begint, schrijf dan eerst “De begintijd is niet vermeld.” Neem de openingstijd van het gebouw niet over. Noem vervolgens de precieze plek en alle andere gevraagde feiten. Antwoord kort in het Nederlands, zonder de vragen te herhalen.",
+} as const;
+
+const dutchMultiSentenceReminder = {
+  role: "system",
+  content:
+    "Lees alleen de notitie over de gevraagde activiteit. De begintijd en de plek kunnen in verschillende zinnen staan. Noem de activiteit en geef elk gevraagd gegeven één keer, kort en in het Nederlands. Neem de tijd letterlijk over, in woorden als die in woorden staat. Reken niets om. Neem geen openingstijd over als begintijd zonder uitdrukkelijk verband.",
+} as const;
+
+const dutchWrittenTimeReminder = {
+  role: "system",
+  content:
+    "Geef alleen de gevraagde feiten uit de notitie over de genoemde activiteit. Begin met de zin waarin staat waar en wanneer die activiteit begint. Neem die zin letterlijk over, ook de tijd in woorden. Geef daarna kort de overige gevraagde feiten. Voeg geen openingstijden, gebouwen of andere toelichting toe.",
 } as const;
 
 const checkPlaceReminder = {
@@ -597,8 +642,13 @@ const checkPlaceReminder = {
 
 const memberReminders = new Set<ModelMessage>([
   recordAnswerReminder,
-  multiPartScheduleReminder,
+  decisionReminder,
+  quoteDecisionReminder,
+  ...multiPartScheduleReminders,
   checkTimeReminder,
+  dutchCheckTimeReminder,
+  dutchMultiSentenceReminder,
+  dutchWrittenTimeReminder,
   checkPlaceReminder,
   scheduleReminder,
   dutchScheduleReminder,
@@ -618,6 +668,40 @@ function namedActivityStart(
     /(\p{L}+)\s+(?:starts?|begins?|begint)\s+(.+)/iu.exec(text) ?? [];
   const words = question.toLowerCase().match(/\p{L}+/gu);
   return subject && words?.includes(subject.toLowerCase()) ? start : undefined;
+}
+
+/** A single “Switch if …” instruction can lose a crucial qualifier when
+ * paraphrased. Only ask for a quote when its verb and subject match.
+ * Other conditions, including fallback plans, still need interpretation. */
+function decisionCheck(
+  question: string,
+  note: string,
+): Extract<ModelMessage, { role: "system" }> {
+  // A single condition is not enough for a multipart question.
+  const [, verb, subject] =
+    /^\s*(?:what would make (?:us|me)|when would (?:we|I))\s+(\p{L}+)([^.!?]*)/iu.exec(
+      question,
+    ) ?? [];
+  if (
+    !verb ||
+    /\?[^?]*\?|\b(?:and|or)\s+(?:what|when|why|where|how|who|which)\b/iu.test(
+      question,
+    )
+  )
+    return recordAnswerReminder;
+  const conditions = note.match(/\bif\b/giu);
+  if (!conditions) return recordAnswerReminder;
+  if (conditions.length === 1 && subject) {
+    const terms = subject.toLowerCase().match(/\p{L}{5,}/gu) ?? [];
+    for (const { segment } of sentences.segment(note)) {
+      const [, action, clause] =
+        /^(\p{L}+)\s+if\s+(.+)/iu.exec(segment.trim()) ?? [];
+      if (action?.toLowerCase() !== verb.toLowerCase() || !clause) continue;
+      const words = new Set(clause.toLowerCase().match(/\p{L}+/gu));
+      if (terms.some((word) => words.has(word))) return quoteDecisionReminder;
+    }
+  }
+  return decisionReminder;
 }
 
 /** Only vary the final evidence check, never tool choice or record text.
@@ -645,26 +729,26 @@ function memberReminder(
   );
   const firstHit = hits.find((hit) => hit !== undefined);
   if (!firstHit) return undefined;
-  const note = firstHit.content;
+  const note = firstHit.entity.content;
   if (
-    !schedule ||
     !note ||
     !hits.every(
       (hit) =>
-        hit?.entityType === "note" &&
-        hit.id === firstHit.id &&
-        hit.content === note,
+        hit?.entity.entityType === "note" &&
+        hit.entity.id === firstHit.entity.id &&
+        hit.entity.content === note,
     )
   )
     return recordAnswerReminder;
+  if (!schedule) return decisionCheck(text, note);
   // Do not constrain an answer to a time and place if the user asked for
   // more. “What time” and “hoe laat” already belong to the schedule.
   const additional = dutch
     ? /\b(?:wie|wat|welke|hoeveel|waarom|hoe(?!\s+laat\b))\b/iu
     : /\b(?:who|which|how|why|what(?!\s+time\b))\b/iu;
-  const fallback = additional.test(text)
-    ? multiPartScheduleReminder
-    : recordAnswerReminder;
+  const multipart =
+    multiPartScheduleReminders[firstHit.index] ?? multiPartScheduleReminders[0];
+  const fallback = additional.test(text) ? multipart : recordAnswerReminder;
   const opening = /\bopen(?:s|t|ing|ingstijd|gaat)?\b/iu;
   const first = sentences.segment(note).containing(0)?.segment;
   if (
@@ -679,7 +763,7 @@ function memberReminder(
   // A mixed question can ask when the venue opens but where the activity
   // takes place. Do not answer it with just the activity's schedule.
   if (opening.test(text)) return start ? mixedScheduleReminder : fallback;
-  if (!start && fallback === multiPartScheduleReminder) return fallback;
+  if (!start && fallback === multipart) return fallback;
   if (start) {
     const relative = /\blater\b/iu.test(start) || opening.test(activity);
     // Asking for a single combined answer can fill a missing slot with the
@@ -687,9 +771,26 @@ function memberReminder(
     const timed = /^(?:at\s+(?:\d|opening\b)|om\s+|then\b|dan\b)/iu.test(start);
     const located =
       /\s(?:at|by|in|beside|next to|near|bij|op|naast)\s+\p{L}/iu.test(start);
-    if (fallback === multiPartScheduleReminder) {
-      if (relative || (timed && located)) return fallback;
-      return timed ? checkPlaceReminder : checkTimeReminder;
+    if (fallback === multipart) {
+      if (relative) return fallback;
+      if (timed && located)
+        return dutch && /^om\s+\p{L}/iu.test(start)
+          ? dutchWrittenTimeReminder
+          : fallback;
+      if (timed) return checkPlaceReminder;
+      // Only use the place-first check for a location followed by nothing
+      // or a separate price. A later sentence may supply the actual time.
+      const after = rest.slice(activity.length).trim();
+      if (
+        dutch &&
+        /^(?:bij|naast)\s+(?:de|het)\s+[\p{L}-]+[.!?]?$/iu.test(start.trim()) &&
+        (!after ||
+          /^(?:[\p{L}-]+\s+){1,5}kost\s+\p{Sc}\s*\d+(?:[.,]\d+)?\.?$/iu.test(
+            after,
+          ))
+      )
+        return dutchCheckTimeReminder;
+      return dutch ? dutchMultiSentenceReminder : checkTimeReminder;
     }
     // Preserve both parts of a relative time, even if directions follow in a
     // separate sentence. Don't combine unrelated statements into one answer.
