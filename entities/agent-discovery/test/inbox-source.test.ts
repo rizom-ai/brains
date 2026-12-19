@@ -1,3 +1,8 @@
+import { AuthService, authServicePlugin } from "@brains/auth-service";
+import { a2aPeerTrustChangedChannel } from "@brains/contracts";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   parseAgentEntity,
   rewriteAgentContent,
@@ -153,6 +158,63 @@ describe("agent sightings Inbox source", () => {
     });
     expect(await source.list()).toEqual([]);
     await harness.reset();
+  });
+
+  it("dismissing a trusted sighting revokes its inbound trust, and connecting grants none", async () => {
+    const storageDir = await mkdtemp(join(tmpdir(), "brains-agent-sightings-"));
+    const harness = createPluginHarness<Plugin>();
+    const authPlugin = authServicePlugin({
+      storageDir,
+      issuer: "https://local.example",
+    });
+    await harness.installPlugin(authPlugin);
+    await installAll(harness, agentDiscoveryPlugins());
+    await harness.finalizeRegistration();
+    const source = sightingsOf(harness);
+    for (const id of ["connect.example", "dismiss.example"]) {
+      await harness.getEntityService().createEntity({
+        entity: createTestAgent({
+          id,
+          name: id,
+          url: `https://${id}/a2a`,
+          status: "discovered",
+          introducedBy: ["kai.brain"],
+          hops: 2,
+        }),
+      });
+    }
+    const auth = harness.getMockShell().getAuthRegistry().get();
+    if (!(auth instanceof AuthService))
+      throw new Error("Expected active auth service");
+    await auth.grantA2APeerTrust({
+      domain: "dismiss.example",
+      keyFingerprint: "fingerprint-1",
+      grantedLevel: "trusted",
+    });
+    const trustChanges: unknown[] = [];
+    harness
+      .getMockShell()
+      .getMessageBus()
+      .subscribe(a2aPeerTrustChangedChannel.name, async (message) => {
+        trustChanges.push(message.payload);
+        return { success: true };
+      });
+
+    await source.act("connect.example", "connect", {
+      permissionLevel: "admin",
+    });
+    await source.act("dismiss.example", "dismiss", {
+      permissionLevel: "admin",
+    });
+
+    expect(await auth.getA2APeerTrust("connect.example")).toBeUndefined();
+    expect(await auth.getA2APeerTrust("dismiss.example")).toBeUndefined();
+    expect(trustChanges).toEqual([
+      { domain: "dismiss.example", level: "public" },
+    ]);
+    await authPlugin.shutdown?.();
+    await harness.reset();
+    await rm(storageDir, { recursive: true, force: true });
   });
 
   it("does not overwrite a card refresh that lands while a sighting is connected", async () => {
