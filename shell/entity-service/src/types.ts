@@ -52,10 +52,10 @@ export type {
 } from "./entity-export-types";
 import { z } from "@brains/utils/zod";
 import {
-  contentVisibilitySchema,
+  type BaseEntity,
   type ContentVisibility,
   type RawContentVisibility,
-} from "./visibility";
+} from "@brains/contracts";
 
 /**
  * Entity type for unstructured notes (the "note" entity type).
@@ -177,8 +177,14 @@ export {
   isVisibleWithinScope,
   permissionToVisibilityScope,
   canWriteVisibility,
-} from "./visibility";
-export type { ContentVisibility, RawContentVisibility } from "./visibility";
+} from "@brains/contracts";
+export {
+  baseEntityParserSchema,
+  baseEntitySchema,
+  type BaseEntity,
+  type ContentVisibility,
+  type RawContentVisibility,
+} from "@brains/contracts";
 
 /**
  * Options for entity creation (extends EntityJobOptions with deduplication)
@@ -239,73 +245,6 @@ export interface StoreEmbeddingData {
   contentHash: string;
 }
 
-/**
- * Base entity schema that all entities must extend
- */
-export const baseEntitySchema: z.ZodObject<{
-  id: z.ZodString;
-  entityType: z.ZodString;
-  content: z.ZodString;
-  created: z.ZodString;
-  updated: z.ZodString;
-  visibility: typeof contentVisibilitySchema;
-  metadata: z.ZodRecord<z.ZodString, z.ZodUnknown>;
-  contentHash: z.ZodString;
-}> = z.object({
-  id: z.string(),
-  entityType: z.string(),
-  content: z.string(),
-  created: z.string().datetime(),
-  updated: z.string().datetime(),
-  visibility: contentVisibilitySchema,
-  metadata: z.record(z.string(), z.unknown()),
-  contentHash: z.string(),
-});
-
-const canonicalContentVisibilityParserSchema: z.ZodEnum<{
-  public: "public";
-  shared: "shared";
-  restricted: "restricted";
-}> = z.enum(["public", "shared", "restricted"]);
-
-/** Zod 4-owned parser base for entity schemas whose registration slot is structural. */
-export const baseEntityParserSchema: z.ZodObject<{
-  id: z.ZodString;
-  entityType: z.ZodString;
-  content: z.ZodString;
-  created: z.ZodString;
-  updated: z.ZodString;
-  visibility: z.ZodPipe<
-    z.ZodOptional<
-      z.ZodUnion<
-        readonly [
-          typeof canonicalContentVisibilityParserSchema,
-          z.ZodLiteral<"private">,
-        ]
-      >
-    >,
-    z.ZodTransform<ContentVisibility, RawContentVisibility | undefined>
-  >;
-  metadata: z.ZodRecord<z.ZodString, z.ZodUnknown>;
-  contentHash: z.ZodString;
-}> = z.object({
-  id: z.string(),
-  entityType: z.string(),
-  content: z.string(),
-  created: z.string().datetime(),
-  updated: z.string().datetime(),
-  visibility: z
-    .union([canonicalContentVisibilityParserSchema, z.literal("private")])
-    .optional()
-    .transform((value): ContentVisibility => {
-      if (value === undefined) return "public";
-      if (value === "private") return "restricted";
-      return value;
-    }),
-  metadata: z.record(z.string(), z.unknown()),
-  contentHash: z.string(),
-});
-
 /** Shared empty frontmatter schema for entity types with no typed frontmatter. */
 export const emptyFrontmatterSchema: z.ZodObject<Record<string, never>> =
   z.object({});
@@ -314,22 +253,6 @@ export type EntitySchema<T> = z.ZodType<T, unknown>;
 
 export type UnknownEntitySchema = EntitySchema<unknown>;
 export type FrontmatterSchema = z.ZodObject<z.ZodRawShape>;
-
-/**
- * Base entity type - generic to support typed metadata
- * TMetadata defaults to Record<string, unknown> for backward compatibility
- */
-export interface BaseEntity<TMetadata = Record<string, unknown>> {
-  id: string;
-  entityType: string;
-  content: string;
-  created: string;
-  updated: string;
-  visibility: ContentVisibility;
-  metadata: TMetadata;
-  /** SHA256 hash of content for change detection */
-  contentHash: string;
-}
 
 /**
  * Entity input type for creation - allows partial entities with optional system fields
