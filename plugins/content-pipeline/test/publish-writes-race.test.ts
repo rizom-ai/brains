@@ -93,6 +93,26 @@ describe("publish bookkeeping over an entity that changed meanwhile", () => {
     });
   });
 
+  it("does not queue an unreviewed edit that wins the status write", async () => {
+    const context = await createFixture();
+    const queue = QueueManager.createFresh();
+    const service = new PublicationQueueService(context, queue);
+    const read = await context.entityService.getEntity({
+      entityType: "social-post",
+      id: "first",
+    });
+    if (!read) throw new Error("No post");
+    editBeforeNextUpdate(context);
+
+    expect(
+      service.enqueue("social-post", "first", undefined, read.contentHash),
+    ).rejects.toThrow("Reopen it");
+    expect(await queue.list("social-post")).toEqual([]);
+    const content = await stored(context);
+    expect(content).toContain("Edited in Studio");
+    expect(content).toContain("status: draft");
+  });
+
   it("marks a failed publish on the current version, keeping the edit", async () => {
     const context = await createFixture();
     const service = new PublicationQueueService(

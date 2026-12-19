@@ -43,7 +43,16 @@ const publishingTargetSchema: PublishingTargetSchema = z.object({
   entityId: z.string().trim().min(1).max(500),
 });
 
-type StudioPublishingTarget = z.output<typeof publishingTargetSchema>;
+// An editor submits the revision it displayed. Other callers, including
+// the queue board, can act on an entry by its identity alone.
+const reviewedTargetSchema: ReturnType<
+  typeof publishingTargetSchema.extend<{
+    expectedContentHash: z.ZodOptional<z.ZodString>;
+  }>
+> = publishingTargetSchema.extend({
+  expectedContentHash: z.string().min(1).max(500).optional(),
+});
+type StudioPublishingTarget = z.output<typeof reviewedTargetSchema>;
 
 const reorderInputSchema: ReturnType<
   typeof publishingTargetSchema.extend<{ position: z.ZodNumber }>
@@ -120,7 +129,9 @@ const ENTRY =
 
 type TargetStep<TName extends string> = ActionDefinition<
   TName,
-  PublishingTargetSchema,
+  TName extends "queue" | "retry"
+    ? typeof reviewedTargetSchema
+    : PublishingTargetSchema,
   SuccessSchema
 >;
 
@@ -129,7 +140,7 @@ export const publishingQueue: TargetStep<"queue"> = defineAction({
   description: `Add a public draft to its type's publish queue, to publish in its turn. ${ENTRY}`,
   permission: "trusted",
   lifecycle: PUBLICATION_LIFECYCLE,
-  input: publishingTargetSchema,
+  input: reviewedTargetSchema,
   output: successSchema,
 });
 export const publishingRemove: TargetStep<"remove"> = defineAction({
@@ -145,7 +156,7 @@ export const publishingRetry: TargetStep<"retry"> = defineAction({
   description: `Queue an entry whose publication failed again. ${ENTRY}`,
   permission: "trusted",
   lifecycle: PUBLICATION_LIFECYCLE,
-  input: publishingTargetSchema,
+  input: reviewedTargetSchema,
   output: successSchema,
 });
 export const publishingReorder: ActionDefinition<
@@ -187,7 +198,7 @@ export const publishingUnschedule: TargetStep<"unschedule"> = defineAction({
 });
 export const publishingPublish: ActionDefinition<
   "publish",
-  PublishingTargetSchema,
+  typeof reviewedTargetSchema,
   PublishResultSchema
 > = defineAction({
   name: "publish",
@@ -195,7 +206,7 @@ export const publishingPublish: ActionDefinition<
   permission: "trusted",
   confirmation: { kind: "prepared" },
   lifecycle: PUBLICATION_LIFECYCLE,
-  input: publishingTargetSchema,
+  input: reviewedTargetSchema,
   output: publishResultSchema,
 });
 
@@ -380,6 +391,7 @@ async function mutateQueue(
       input.entityType,
       input.entityId,
       { ...toolContext, authorization: "user" },
+      input.expectedContentHash,
     );
     return { success: true };
   }
@@ -420,6 +432,7 @@ async function preparePublish(
   const candidate = await deps.publishExecutor.resolveCandidate({
     entityType: input.entityType,
     id: input.entityId,
+    expectedContentHash: input.expectedContentHash,
   });
   if ("error" in candidate) {
     throw new SdkError("conflict", { publicMessage: candidate.error });
@@ -444,10 +457,11 @@ async function publishNow(
   input: StudioPublishingTarget,
   caller: OperatorCaller,
 ): Promise<PublishResult> {
-  await preparePublish(context, deps, input, caller);
+  const { revision } = await preparePublish(context, deps, input, caller);
   const result = await deps.publishExecutor.publish({
     entityType: input.entityType,
     id: input.entityId,
+    expectedContentHash: revision,
   });
   if ("error" in result) return { success: false, error: result.error };
   await deps.publicationQueueService.complete(input.entityType, input.entityId);
@@ -793,9 +807,15 @@ export interface PublishingHandlers {
     caller: OperatorCaller | null,
     input: z.output<ListInputSchema>,
   ): Promise<PublicationPipelineSnapshot>;
-  queue(caller: OperatorCaller | null, input: TargetInput): Promise<Success>;
+  queue(
+    caller: OperatorCaller | null,
+    input: StudioPublishingTarget,
+  ): Promise<Success>;
   remove(caller: OperatorCaller | null, input: TargetInput): Promise<Success>;
-  retry(caller: OperatorCaller | null, input: TargetInput): Promise<Success>;
+  retry(
+    caller: OperatorCaller | null,
+    input: StudioPublishingTarget,
+  ): Promise<Success>;
   reorder(
     caller: OperatorCaller | null,
     input: z.output<typeof reorderInputSchema>,
@@ -810,11 +830,11 @@ export interface PublishingHandlers {
   ): Promise<Success>;
   publish(
     caller: OperatorCaller | null,
-    input: TargetInput,
+    input: StudioPublishingTarget,
   ): Promise<PublishResult>;
   preparePublish(
     caller: OperatorCaller | null,
-    input: TargetInput,
+    input: StudioPublishingTarget,
   ): Promise<{ summary: string; revision: string }>;
 }
 type Success = z.output<SuccessSchema>;

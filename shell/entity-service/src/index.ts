@@ -373,7 +373,7 @@ export {
 } from "./database-lease";
 export type {
   RestatedEntity,
-  RetiredFieldRewrite,
+  StoredRecordRepair,
   StoredFormRewrite,
 } from "./types";
 export { nestedHeaderKeys, nestedHeaderValueKeys } from "./flat-header";
