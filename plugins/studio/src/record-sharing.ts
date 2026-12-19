@@ -230,6 +230,61 @@ export function sharedSummary(
   return record && { grantId, ...record };
 }
 
+/** A shared record as a reader lists it, with what its projections read. */
+export type SharedItem = { record: SharedRecord } & Pick<
+  ReceivedRecord,
+  "entity" | "view"
+>;
+
+/** The records this person can open now, by grant. received() also matches
+ * the current sharing key, so a reissued grant is a different entry. */
+export async function receivedItems(
+  context: StudioContext,
+  principal: StudioRequestAccess["principal"],
+): Promise<Map<string, SharedItem>> {
+  const received = await context.entitySharing().received(principal);
+  return new Map(
+    received.flatMap((match) => {
+      const record = sharedSummary(context, match);
+      const { grantId, entity, view } = match;
+      return record ? [[grantId, { record, entity, view }] as const] : [];
+    }),
+  );
+}
+
+/** A slow read can outlive the login it started under. Before disclosing
+ * anything, require the same login, person and role as at the start. */
+export async function reauthorize(
+  request: Request,
+  access: StudioRequestAccess,
+  requireAccess: (request: Request) => Promise<StudioRequestAccess | Response>,
+  changed: () => Response,
+): Promise<StudioRequestAccess | Response> {
+  request.signal.throwIfAborted();
+  const fresh = await requireAccess(request);
+  if (fresh instanceof Response) return fresh;
+  return fresh.principal.userId === access.principal.userId &&
+    fresh.principal.personId === access.principal.personId &&
+    fresh.permissionLevel === access.permissionLevel
+    ? fresh
+    : changed();
+}
+
+type Stamp = Pick<BaseEntity, "contentHash" | "updated">;
+
+/** The same content and the same save as when it was first read. */
+export function unchanged(
+  before: Stamp | undefined,
+  now: Stamp | undefined,
+): boolean {
+  return (
+    !!before &&
+    !!now &&
+    now.contentHash === before.contentHash &&
+    now.updated === before.updated
+  );
+}
+
 /** Only the record's own text or book contents. Never serialize metadata,
  * resolved references, backlinks, the generating entry or sibling pages. */
 export async function sharedRecords(

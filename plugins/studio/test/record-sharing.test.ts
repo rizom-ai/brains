@@ -1091,6 +1091,23 @@ describe("Studio sharing with real auth and entity databases", () => {
     expect(await result.text()).not.toContain("Quarterly forecast");
   });
 
+  it("returns no search results when the reader's role changes while comparing text", async () => {
+    const account = await auth.createUser({
+      displayName: "Carol",
+      role: "trusted",
+      status: "active",
+    });
+    const carol = (await auth.createAuthSession(account.userId)).cookie;
+    await give(account.personId);
+    spyOn(service, "textSimilarity").mockImplementationOnce(async () => {
+      await auth.updateUserRole(account.userId, "public");
+      return [1];
+    });
+    const result = await search(carol, "prediction", "semantic");
+    expect(result.status).toBe(401);
+    expect(await result.text()).not.toContain("Quarterly forecast");
+  });
+
   it("matches extracted file text, never the source, and drops a replacement before returning snippets", async () => {
     await storeFile(pdf);
     const grant = await give(guestId);

@@ -8,7 +8,8 @@ import { createMockShell } from "@brains/plugins/test";
 import { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
 import { createEditorRoutes } from "../src/editor-routes";
-import { articleBody, postOriginSchema } from "../src/post-draft";
+import { postOriginSchema } from "../src/post-draft";
+import { noteWritingBody } from "../src/note-draft-contract";
 import { studioContextOn } from "./studio-plugins";
 
 const header = z.object({
@@ -262,15 +263,19 @@ describe("Create draft from note", () => {
   test("preserves a distinct heading, CRLF and long prose, refusing incomplete metadata", () => {
     const prose = "## Keep this\r\n" + "word ".repeat(1500) + "end";
     expect(
-      articleBody(
+      noteWritingBody(
         "\uFEFF---\r\ntitle: Friday\r\n---\r\n# Friday\r\n\r\n" + prose,
         "Friday",
       ),
     ).toBe(prose);
-    expect(articleBody("# Other\n\nText", "Friday")).toBe("# Other\n\nText");
-    expect(articleBody(note.content + "\n\nAn update.", "Friday")).toBe(
+    expect(noteWritingBody("# Other\n\nText", "Friday")).toBe(
+      "# Other\n\nText",
+    );
+    expect(noteWritingBody(note.content + "\n\nAn update.", "Friday")).toBe(
       "Keep **four** afternoons free.\n\nAn update.",
     );
-    expect(articleBody("---\nprivate: unfinished", "Friday")).toBeUndefined();
+    expect(
+      noteWritingBody("---\nprivate: unfinished", "Friday"),
+    ).toBeUndefined();
   });
 });

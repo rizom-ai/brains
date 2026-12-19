@@ -11,9 +11,11 @@ import type {
 } from "./editor-contracts";
 import { jsonResponse } from "./editor-response";
 import {
-  sharedSummary,
+  reauthorize,
+  receivedItems,
   sharedText,
-  type ReceivedRecord,
+  unchanged,
+  type SharedItem,
   type SharedRecord,
 } from "./record-sharing";
 import type { StudioContext } from "./studio-context";
@@ -78,10 +80,7 @@ export interface SharedChatView {
 }
 
 interface Snapshot {
-  items: Map<
-    string,
-    { record: SharedRecord } & Pick<ReceivedRecord, "entity" | "view">
-  >;
+  items: Map<string, SharedItem>;
   turns: Turn[];
   view: SharedChatView;
 }
@@ -125,18 +124,8 @@ export function createSharedChat(
           ? []
           : threadSchema.parse(JSON.parse(sealer.open(stored, key)));
       const current = await snapshot(context, access, thread);
-      const session = async (): Promise<StudioRequestAccess | Response> => {
-        request.signal.throwIfAborted();
-        const fresh = await requireAccess(request);
-        if (fresh instanceof Response) return fresh;
-        if (
-          fresh.principal.userId !== userId ||
-          fresh.principal.personId !== personId ||
-          fresh.permissionLevel !== access.permissionLevel
-        )
-          return changed();
-        return fresh;
-      };
+      const session = (): Promise<StudioRequestAccess | Response> =>
+        reauthorize(request, access, requireAccess, changed);
       // Clearing even an empty thread writes fresh ciphertext. Check that
       // generation at disclosure boundaries, not just at the final CAS.
       const check = async (
@@ -232,16 +221,13 @@ async function reply(
   // Extraction can outlive the login or any of the selected records.
   const ready = await check(current.turns);
   if (ready instanceof Response) return ready;
-  for (const id of selected) {
-    const entity = ready.items.get(id)?.entity;
-    const before = current.items.get(id)?.entity;
-    if (
-      !entity ||
-      entity.contentHash !== before?.contentHash ||
-      entity.updated !== before.updated
+  if (
+    [...selected].some(
+      (id) =>
+        !unchanged(current.items.get(id)?.entity, ready.items.get(id)?.entity),
     )
-      return changed();
-  }
+  )
+    return changed();
   const grantIds = [
     ...new Set([
       ...current.turns.flatMap((turn) => turn.grantIds),
@@ -288,14 +274,7 @@ async function snapshot(
   access: StudioRequestAccess,
   thread: Turn[],
 ): Promise<Snapshot> {
-  const received = await context.entitySharing().received(access.principal);
-  const items = new Map(
-    received.flatMap((match) => {
-      const record = sharedSummary(context, match);
-      const { grantId, entity, view } = match;
-      return record ? [[grantId, { record, entity, view }] as const] : [];
-    }),
-  );
+  const items = await receivedItems(context, access.principal);
   const turns = thread.filter(
     (turn) =>
       (access.permissionLevel === "admin" ||
