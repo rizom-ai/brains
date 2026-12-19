@@ -62,14 +62,15 @@ interface PushHarness {
   trusted: AuthPrincipal;
   users: Map<string, AuthPrincipal>;
   store: { get(key: string): Promise<string | null> };
-  create(): StudioPush;
+  create(retryDelay?: (failures: number) => number | undefined): StudioPush;
   handle(user: AuthPrincipal, data: unknown): Promise<Response>;
   enable(user: AuthPrincipal): Promise<void>;
   push: StudioPush;
   times: number[];
   reads: string[];
   sent: string[];
-  setResult(result: PushResult): void;
+  setResult(result: PushResult | Error): void;
+  failSource(times: number): void;
 }
 function setup(): PushHarness {
   const shell = createMockShell({
@@ -115,6 +116,10 @@ function setup(): PushHarness {
     act: async () => undefined,
     list: async () => {
       reads.push("alerts");
+      if (sourceFailures > 0) {
+        sourceFailures -= 1;
+        throw new Error("source unavailable");
+      }
       return times.map((time, index) => ({
         id: `item-${index}`,
         receivedAt: new Date(time).toISOString(),
@@ -126,18 +131,28 @@ function setup(): PushHarness {
   });
   inbox.finalize();
   const sent: string[] = [];
-  let outcome: PushResult = "accepted";
+  let outcome: PushResult | Error = "accepted";
+  let sourceFailures = 0;
   const runtime = {
     auth: (): typeof auth => auth,
     hasPlugin: (): boolean => true,
     logger: createSilentLogger(),
     inbox,
   };
-  const create = (): StudioPush =>
-    new StudioPush(runtime, store, sealer, async (device, kind) => {
-      sent.push(`${device.endpoint.split("/").at(-1)}:${kind}`);
-      return outcome;
-    });
+  const create = (
+    retryDelay?: (failures: number) => number | undefined,
+  ): StudioPush =>
+    new StudioPush(
+      runtime,
+      store,
+      sealer,
+      async (device, kind) => {
+        sent.push(`${device.endpoint.split("/").at(-1)}:${kind}`);
+        if (outcome instanceof Error) throw outcome;
+        return outcome;
+      },
+      retryDelay,
+    );
   const push = create();
   const handle = (user: AuthPrincipal, data: unknown): Promise<Response> =>
     push.handle(post(data, user), user);
@@ -164,8 +179,11 @@ function setup(): PushHarness {
     times,
     reads,
     sent,
-    setResult: (result: PushResult): void => {
+    setResult: (result: PushResult | Error): void => {
       outcome = result;
+    },
+    failSource: (count: number): void => {
+      sourceFailures = count;
     },
   };
 }
@@ -263,6 +281,73 @@ it("batches peer changes, skips unrelated and unsubscribed sources, and stops on
     push.stop();
   }
 });
+
+it("retries a refused, failed or unread Inbox delivery on its own, boundedly and without resending", async () => {
+  const {
+    shell,
+    admin,
+    enable,
+    create,
+    times,
+    sent,
+    reads,
+    setResult,
+    failSource,
+  } = setup();
+  const runtime = await studioRuntime(shell);
+  const delays: number[] = [];
+  // Each failure picks the next outcome, so the sequence is deterministic.
+  let next: (PushResult | Error)[] = [];
+  const push = create((failures) => {
+    delays.push(failures);
+    const outcome = next.shift();
+    if (outcome) setResult(outcome);
+    return failures > 2 ? undefined : 20;
+  });
+  const start = (): void =>
+    push.listen({
+      listen: runtime.listen,
+      ready: (fn) => {
+        void fn();
+      },
+    });
+  try {
+    await enable(admin);
+    await Bun.sleep(5);
+    times.push(Date.now());
+    setResult("retry");
+    next = [new Error("timeout"), "accepted"];
+    start();
+    await Bun.sleep(800);
+    // Refused, then thrown, then accepted once: the cursor moved, no resend.
+    expect(sent).toEqual(["first:inbox", "first:inbox", "first:inbox"]);
+    expect(delays).toEqual([1, 2]);
+
+    // A source that cannot be read is read again without a new change.
+    delays.length = 0;
+    await Bun.sleep(5);
+    times.push(Date.now());
+    failSource(1);
+    reads.length = 0;
+    start();
+    await Bun.sleep(800);
+    expect(reads.filter((id) => id === "alerts")).toEqual(["alerts", "alerts"]);
+    expect(sent).toHaveLength(4);
+    expect(delays).toEqual([1]);
+
+    // Persistent refusal stops after the bound instead of polling forever.
+    delays.length = 0;
+    await Bun.sleep(5);
+    times.push(Date.now());
+    setResult("retry");
+    start();
+    await Bun.sleep(900);
+    expect(delays).toEqual([1, 2, 3]);
+    expect(sent).toHaveLength(7);
+  } finally {
+    push.stop();
+  }
+}, 15_000);
 
 it("respects revocation and role changes and drops expired subscriptions", async () => {
   const { users, admin, trusted, enable, push, sent, setResult } = setup();
