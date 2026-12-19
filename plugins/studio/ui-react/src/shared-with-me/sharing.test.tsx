@@ -403,6 +403,114 @@ it("keeps private chat out of the general client, asks only on submit and clears
   expect(document.body.textContent).toContain("Your session has changed");
 });
 
+it("keeps the conversation and the question through a failed answer or poll, and clears it when access ends", async () => {
+  document.body.setAttribute("data-studio-root", "");
+  document.body.setAttribute("data-studio-principal-id", "alice");
+  const record = {
+    grantId: "forecast",
+    entityType: "note",
+    label: "Note",
+    format: "text",
+    title: "Planning",
+    updated: "2026-01-01T00:00:00Z",
+  };
+  const answered = {
+    userId: "alice",
+    revision: "answered",
+    records: [record],
+    turns: [
+      {
+        id: "one",
+        question: "What changed?",
+        text: "The forecast moved",
+        format: "answer",
+        titles: ["Planning"],
+      },
+    ],
+  };
+  let next: () => Promise<Response> = async () =>
+    Response.json({
+      userId: "alice",
+      revision: "start",
+      records: [record],
+      turns: [],
+    });
+  const api = new StudioApi({
+    basePath: "/mounted",
+    fetch: async (input): Promise<Response> => {
+      if (String(input) === "/mounted/api/shared-records")
+        return Response.json({
+          userId: "alice",
+          canChat: true,
+          records: [record],
+        });
+      return next();
+    },
+  });
+  await act(async () =>
+    root.render(
+      <StudioApiProvider api={api}>
+        <SharedRecords />
+      </StudioApiProvider>,
+    ),
+  );
+  await act(async () => buttonNamed("Private chat").click());
+  const draft = document.querySelector<HTMLTextAreaElement>(
+    'textarea[aria-label="Private question"]',
+  );
+  const checkbox = document.querySelector<HTMLInputElement>(
+    '#shared-with-me input[type="checkbox"]',
+  );
+  if (!draft || !checkbox) throw Error("Missing private controls");
+  await type(draft, "What changed?");
+  await act(async () => checkbox.click());
+  next = async (): Promise<Response> =>
+    Response.json(
+      { error: "Private chat is unavailable. Try again." },
+      { status: 503 },
+    );
+  await act(async () => buttonNamed("Ask privately").click());
+  expect(document.body.textContent).toContain(
+    "Private chat is unavailable. Try again.",
+  );
+  expect(draft.value).toBe("What changed?");
+  expect(checkbox.checked).toBe(true);
+  next = async (): Promise<Response> => {
+    throw new TypeError("Failed to fetch");
+  };
+  await act(async () => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  expect(document.body.textContent).toContain("Planning");
+  expect(draft.value).toBe("What changed?");
+  // A poll that fails while an answer is pending must not cancel it.
+  let finish: (response: Response) => void = () => {};
+  next = (): Promise<Response> =>
+    new Promise<Response>((resolve) => {
+      finish = resolve;
+    });
+  await act(async () => buttonNamed("Ask privately").click());
+  const pending = finish;
+  next = async (): Promise<Response> => {
+    throw new TypeError("Failed to fetch");
+  };
+  await act(async () => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await act(async () => pending(Response.json(answered)));
+  expect(document.body.textContent).toContain("The forecast moved");
+  expect(document.body.textContent).not.toContain("unavailable");
+  next = async (): Promise<Response> =>
+    Response.json({ error: "Forbidden" }, { status: 403 });
+  await act(async () => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  expect(document.body.textContent).not.toMatch(/Planning|forecast moved/);
+  expect(document.body.textContent).toContain(
+    "Private chat or your access changed. Reopen the chat to continue.",
+  );
+});
+
 it("reads shared EPUB sections as text and removes the open section after revocation", async () => {
   document.body.setAttribute("data-studio-root", "");
   document.body.setAttribute("data-studio-principal-id", "alice");
