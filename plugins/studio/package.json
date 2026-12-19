@@ -60,11 +60,11 @@
   },
   "private": true,
   "scripts": {
-    "build": "BUN_JSC_useDFGJIT=0 bun scripts/build-ui.ts",
-    "build:ui": "BUN_JSC_useDFGJIT=0 bun scripts/build-ui.ts",
+    "build": "bun scripts/build-ui.ts",
+    "build:ui": "bun scripts/build-ui.ts",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --max-warnings 0 --fix",
-    "test": "BUN_JSC_useDFGJIT=0 bun test",
+    "test": "bun test",
     "typecheck": "tsc --noEmit"
   },
   "type": "module"
