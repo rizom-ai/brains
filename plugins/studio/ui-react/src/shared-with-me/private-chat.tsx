@@ -1,6 +1,8 @@
 /** @jsxImportSource react */
 import { NativeSelect, Textarea } from "@brains/app-ui-react";
 import { useEffect, useRef, useState, type ReactElement } from "react";
+import { saveTextFile, studioPrincipalId } from "../ui-utils";
+import { watchVisiblePage } from "./watch-visible-page";
 import type {
   SharedChatRequest,
   SharedChatView,
@@ -17,17 +19,6 @@ import {
   AccountNote,
 } from "../account/account-primitives";
 
-function saveSummary(text: string): void {
-  const url = URL.createObjectURL(
-    new Blob([text], { type: "text/plain;charset=utf-8" }),
-  );
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "private-summary.txt";
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
 /** No general chat client, conversation ID, Markdown renderer or query cache. */
 export function PrivateChat({ close }: { close: () => void }): ReactElement {
   const api = useStudioApi();
@@ -40,9 +31,7 @@ export function PrivateChat({ close }: { close: () => void }): ReactElement {
   const submit = useRef<(input: SharedChatRequest) => void>(() => {});
 
   useEffect(() => {
-    const owner = document
-      .querySelector("[data-studio-root]")
-      ?.getAttribute("data-studio-principal-id");
+    const owner = studioPrincipalId();
     let active: AbortController | undefined;
     let poll: AbortController | undefined;
     let revision: string | undefined;
@@ -80,7 +69,12 @@ export function PrivateChat({ close }: { close: () => void }): ReactElement {
             return;
           }
           if ("text" in result) {
-            if (input.action === "download") saveSummary(result.text);
+            if (input.action === "download")
+              saveTextFile(
+                "private-summary.txt",
+                result.text,
+                "text/plain;charset=utf-8",
+              );
             return;
           }
           // Don't let an earlier history snapshot replace a completed turn.
@@ -101,11 +95,24 @@ export function PrivateChat({ close }: { close: () => void }): ReactElement {
         })
         .catch((failure: unknown) => {
           if (signal.aborted) return;
-          reset();
+          const status = failure instanceof ApiError ? failure.status : 0;
+          // Only the server can say that access or the conversation changed.
+          if ([401, 403, 404, 409].includes(status)) {
+            reset();
+            setError(
+              "Private chat or your access changed. Reopen the chat to continue.",
+            );
+            return;
+          }
+          // A failed poll is checked again by the next one, and a pending
+          // answer brings its own verdict. Keep the transcript and the draft.
+          if (input.action === "history") return;
           setError(
-            failure instanceof ApiError && failure.status === 422
+            status === 422
               ? "No readable text yet. Try another item."
-              : "Private chat or your access changed. Reopen the chat to continue.",
+              : failure instanceof ApiError && status >= 500
+                ? failure.message
+                : "Private chat is unavailable. Your question is kept. Try again.",
           );
         })
         .finally(() => {
@@ -118,19 +125,11 @@ export function PrivateChat({ close }: { close: () => void }): ReactElement {
         });
     };
     submit.current = run;
-    const refresh = (): void => run({ action: "history" });
-    refresh();
-    const timer = window.setInterval(refresh, 30000);
-    document.addEventListener("visibilitychange", refresh);
-    window.addEventListener("pagehide", reset);
-    window.addEventListener("pageshow", refresh);
+    const stop = watchVisiblePage(() => run({ action: "history" }), reset);
     return (): void => {
       active?.abort();
       poll?.abort();
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
-      window.removeEventListener("pagehide", reset);
-      window.removeEventListener("pageshow", refresh);
+      stop();
     };
   }, [api]);
   return (

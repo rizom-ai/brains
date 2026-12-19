@@ -1,5 +1,19 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1101
+
+### Patch Changes
+
+- [#1667](https://github.com/rizom-ai/brains/pull/1667) [`1a838e1`](https://github.com/rizom-ai/brains/commit/1a838e1f5d46e00d2efb637bcddbd361af177ff4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - File sync keeps up while notes are being edited and deleted quickly. Deleting a note while its earlier change was being written to files no longer fails the whole sync pass, and a steady stream of edits no longer shows up as a "did not settle" sync failure: the brain carries on in the next pass instead.
+
+- [#1668](https://github.com/rizom-ai/brains/pull/1668) [`f4a9b47`](https://github.com/rizom-ai/brains/commit/f4a9b47be1210318d25f5c1d46374a3abb8d9ef9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new brain starts when its content folder is still empty, including when that folder is its own disk or sits inside another Git project. Startup no longer fails with "not a git repository" or "HEAD" before the folder is first cloned; the brain clones it and carries on.
+
+## 0.2.0-alpha.1100
+
+### Patch Changes
+
+- [#1650](https://github.com/rizom-ai/brains/pull/1650) [`b4161de`](https://github.com/rizom-ai/brains/commit/b4161de98564ec7ca03aeb50da5e0bee66b47838) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An Admin can share any saved content record with one person, not just notes, reference pages, PDFs and EPUBs: refined notes, posts, links, Board cards, opportunities, images and records of new plugins, with no sharing code in the plugin. Private memory such as summaries, decisions, insights, mail and drafts is never shared. Readers find shared items under **Library → Shared with me** instead of Account, each opened read-only and formatted. A Board card or opportunity shows only the fields its type declares for readers. A Public account's Library also lists the brain's published public content by type, read-only. Studio offers **Share** beside an open Board card and on image details, and says when a record's readers will see your changes.
+
 ## 0.2.0-alpha.1099
 
 ### Patch Changes

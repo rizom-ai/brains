@@ -98,12 +98,9 @@ export function ManagedConnection({
     setBusy(true);
     setError("");
     try {
-      const response = await api.fetch(connectionPath(type.id), {
-        method: "POST",
+      const response = await api.postJson(connectionPath(type.id), change, {
         mode: "same-origin",
         redirect: "error",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(change),
       });
       if (!response.ok) {
         setReview(undefined);
