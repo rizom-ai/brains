@@ -60,6 +60,7 @@ import type { StudioCollectionQuery } from "../../src/collection-query";
 import {
   STUDIO_ACCOUNT_WORKSPACE_ID,
   STUDIO_CONNECTIONS_RENDERER,
+  STUDIO_SHARED_RENDERER,
   STUDIO_CAPABILITIES_RENDERER,
   STUDIO_APPEARANCE_RENDERER,
   STUDIO_MODELS_RENDERER,
@@ -118,6 +119,12 @@ const LazyAccountApp = lazy(() =>
   }),
 );
 
+const LazySharedRecords = lazy(() =>
+  loadStudioWorkspace(async () => {
+    const module = await import("./shared-with-me/shared-records");
+    return { default: module.SharedRecords };
+  }),
+);
 const LazyConnections = lazy(() => import("./studio-connections"));
 const LazyModels = lazy(() => import("./studio-models"));
 const LazyAppearance = lazy(() => import("./studio-appearance"));
@@ -654,8 +661,14 @@ export function App(): ReactElement {
   const models = activeWorkspace?.rendererName === STUDIO_MODELS_RENDERER;
   const appearance =
     activeWorkspace?.rendererName === STUDIO_APPEARANCE_RENDERER;
+  const shared = activeWorkspace?.rendererName === STUDIO_SHARED_RENDERER;
   if (
-    (activeAccount || connections || capabilities || models || appearance) &&
+    (activeAccount ||
+      shared ||
+      connections ||
+      capabilities ||
+      models ||
+      appearance) &&
     activeWorkspace
   ) {
     const accountPath = studioWorkspacePath(
@@ -683,7 +696,9 @@ export function App(): ReactElement {
               </StudioStatus>
             }
           >
-            {appearance ? (
+            {shared ? (
+              <LazySharedRecords />
+            ) : appearance ? (
               <LazyAppearance />
             ) : models ? (
               <LazyModels types={activeWorkspace.connections ?? []} />

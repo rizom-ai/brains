@@ -494,7 +494,6 @@ export async function exerciseStudioAccount({
     ["account-preferences", "preferences"],
     ["account-identities", "identities"],
     ["account-sign-in", "sign-in"],
-    ["account-shared", "shared"],
     ["account-profile", null],
   ] as const) {
     await evaluatePageWith(
@@ -556,8 +555,6 @@ export async function exerciseStudioAccount({
         anchor,
       ),
     );
-    if (anchor === "account-shared")
-      await waitForText(page, "Nothing has been shared with you yet.");
     if (name) {
       await settleVisualCapture(page);
       await recordVisualCapture(

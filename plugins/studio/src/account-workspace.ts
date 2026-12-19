@@ -5,10 +5,14 @@ import type {
 import type { StudioContext } from "./studio-context";
 import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 
-import { STUDIO_ACCOUNT_WORKSPACE_ID } from "@brains/contracts";
+import {
+  STUDIO_ACCOUNT_WORKSPACE_ID,
+  STUDIO_SHARED_WORKSPACE_ID,
+} from "@brains/contracts";
 
-export { STUDIO_ACCOUNT_WORKSPACE_ID };
+export { STUDIO_ACCOUNT_WORKSPACE_ID, STUDIO_SHARED_WORKSPACE_ID };
 export const STUDIO_ACCOUNT_WORKSPACE_RENDERER = "StudioAccountWorkspace";
+export const STUDIO_SHARED_RENDERER = "StudioSharedWithMe";
 export const STUDIO_CONNECTIONS_ID = "studio:connections";
 export const STUDIO_CONNECTIONS_RENDERER = "StudioConnections";
 export const STUDIO_APPEARANCE_ID = "studio:appearance";
@@ -43,16 +47,18 @@ interface StudioPrivateWorkspaceDescriptor extends Omit<
   StudioAccountWorkspaceDefinition,
   "id" | "rendererName"
 > {
-  readonly section: "brain";
+  readonly section: "brain" | "library";
   readonly connections?: readonly ConnectionType[];
   readonly capabilities?: readonly CapabilityType[];
   readonly id:
+    | typeof STUDIO_SHARED_WORKSPACE_ID
     | typeof STUDIO_ACCOUNT_WORKSPACE_ID
     | typeof STUDIO_CONNECTIONS_ID
     | typeof STUDIO_APPEARANCE_ID
     | typeof STUDIO_MODELS_ID
     | typeof STUDIO_CAPABILITIES_ID;
   readonly rendererName:
+    | typeof STUDIO_SHARED_RENDERER
     | typeof STUDIO_ACCOUNT_WORKSPACE_RENDERER
     | typeof STUDIO_CONNECTIONS_RENDERER
     | typeof STUDIO_APPEARANCE_RENDERER
@@ -113,6 +119,21 @@ export function listBuiltInStudioWorkspaces(
       // Reached from the account menu, not from a section's list.
       section: "brain",
     },
+    // Grants widen what Public and Trusted readers see; an Admin reads all.
+    ...(permissionLevel === "admin"
+      ? []
+      : [
+          {
+            id: STUDIO_SHARED_WORKSPACE_ID,
+            pluginId: "studio",
+            label: "Shared with me",
+            rendererName: STUDIO_SHARED_RENDERER,
+            priority: 1,
+            permission: "public",
+            entityTypes: [],
+            section: "library",
+          } satisfies StudioPrivateWorkspaceDescriptor,
+        ]),
     ...(dashboard && permissionLevel === "admin"
       ? [
           {

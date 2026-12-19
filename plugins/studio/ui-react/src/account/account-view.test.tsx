@@ -142,10 +142,8 @@ describe("Account page", () => {
 
     expect(html).not.toContain('role="tab"');
     expect(html).not.toContain('role="tabpanel"');
-    expect(sectionText(html, "account-shared")).not.toContain("Search");
     expect(sectionTitles(html)).toEqual([
       "Profile",
-      "Shared with me",
       "Sign-in",
       "Linked identities",
       "Mailbox",
@@ -174,7 +172,6 @@ describe("Account page", () => {
 
     expect(indexLinks(html)).toEqual([
       ["My profile", "?section=profile"],
-      ["Shared with me", "?section=shared"],
       ["Security", "?section=security"],
       ["Connected accounts", "?section=identities"],
       ["Preferences", "?section=preferences"],
@@ -546,14 +543,13 @@ describe("Account page", () => {
 
       expect(sectionTitles(html)).toEqual([
         "Profile",
-        "Shared with me",
         "Sign-in",
         "Linked identities",
         "AI tools",
         "Drive",
         "Preferences",
       ]);
-      expect(indexLinks(html)).toHaveLength(5);
+      expect(indexLinks(html)).toHaveLength(4);
     });
 
     it("has no Drive section without a drive address", () => {
@@ -704,7 +700,6 @@ describe("Account page", () => {
     it("adds an AI tools section when the brain serves MCP", () => {
       expect(sectionTitles(render(account, { mcpUrl }))).toEqual([
         "Profile",
-        "Shared with me",
         "Sign-in",
         "Linked identities",
         "AI tools",

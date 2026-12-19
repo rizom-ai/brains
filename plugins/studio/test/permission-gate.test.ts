@@ -525,6 +525,16 @@ describe("Studio active-session gate inversion", () => {
               entityTypes: [],
               section: "brain",
             },
+            {
+              id: "studio:shared",
+              pluginId: "studio",
+              label: "Shared with me",
+              rendererName: "StudioSharedWithMe",
+              priority: 1,
+              permission: "public",
+              entityTypes: [],
+              section: "library",
+            },
           ],
         });
       } else if (

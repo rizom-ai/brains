@@ -132,7 +132,7 @@ export function RecordSharing({
                 ? "Shared, not notified."
                 : "Already shared. No new notice was sent."}{" "}
               Send the reader this sign-in link:{" "}
-              <a href={api.sharedWithMeHref()}>Account → Shared with me</a>.
+              <a href={api.sharedWithMeHref()}>Library → Shared with me</a>.
             </>
           ),
         );

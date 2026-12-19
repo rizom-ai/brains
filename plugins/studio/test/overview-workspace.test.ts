@@ -623,6 +623,7 @@ describe("Studio Overview workspace", () => {
       workspaces: [
         { id: STUDIO_OVERVIEW_WORKSPACE_ID, label: "Home", badge: 1 },
         { id: "studio:account", label: "Account" },
+        { id: "studio:shared", label: "Shared with me", section: "library" },
         { id: STUDIO_HISTORY_WORKSPACE_ID, label: "History", section: "brain" },
       ],
     });
@@ -676,7 +677,7 @@ describe("Studio Overview workspace", () => {
 
     expect(await response.json()).toMatchObject({
       types: [],
-      workspaces: [{ id: "studio:account" }],
+      workspaces: [{ id: "studio:account" }, { id: "studio:shared" }],
     });
     expect(providerCalls).toBe(0);
   });
@@ -755,6 +756,7 @@ describe("Studio Overview workspace", () => {
       workspaces: [
         { id: STUDIO_OVERVIEW_WORKSPACE_ID, badge: 1 },
         { id: "studio:account" },
+        { id: "studio:shared" },
         { id: STUDIO_HISTORY_WORKSPACE_ID },
       ],
     });
@@ -825,6 +827,7 @@ describe("Studio Overview workspace", () => {
       workspaces: [
         { id: STUDIO_OVERVIEW_WORKSPACE_ID },
         { id: "studio:account" },
+        { id: "studio:shared" },
         { id: STUDIO_HISTORY_WORKSPACE_ID },
       ],
     });

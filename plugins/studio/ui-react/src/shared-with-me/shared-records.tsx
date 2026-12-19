@@ -8,6 +8,7 @@ import { ApiError } from "../api";
 import { useStudioApi } from "../studio-api-context";
 import { PrivateChat } from "./private-chat";
 import { DocumentContents } from "../studio-document-details";
+import { StudioMarkdown } from "../studio-markdown";
 import { documentsStyles as files } from "../studio-documents-view.styles";
 import {
   accountClass as cx,
@@ -18,7 +19,7 @@ import {
   AccountRow,
   AccountRows,
   AccountSection,
-} from "./account-primitives";
+} from "../account/account-primitives";
 
 interface Selection {
   grant: string;
@@ -29,18 +30,16 @@ type Reading =
   | { record: SharedDetail }
   | { error: string };
 
-/** Keep the index's aria-controls target, never the reader's private state. */
-export function SharedRecords({ hidden }: { hidden?: boolean }): ReactElement {
+/** Library's shelf of records shared with this reader, kept in no cache. */
+export function SharedRecords(): ReactElement {
   return (
-    <div hidden={hidden}>
-      <AccountSection
-        id="account-shared"
-        title="Shared with me"
-        intro="Notes, documents and reference pages shared with you individually. Only you see this list."
-      >
-        {!hidden && <SharedContent />}
-      </AccountSection>
-    </div>
+    <AccountSection
+      id="shared-with-me"
+      title="Shared with me"
+      intro="Items shared with you individually, to read. Only you see this list."
+    >
+      <SharedContent />
+    </AccountSection>
   );
 }
 
@@ -258,7 +257,7 @@ function ReadingPane({
             <AccountRow
               key={record.grantId}
               name={record.title}
-              detail={`${record.label} · Read only · ${new Date(record.updated).toLocaleDateString()}${"snippet" in record && record.snippet ? ` — ${record.snippet}` : ""}`}
+              detail={`${record.label} · Can read · ${new Date(record.updated).toLocaleDateString()}${"snippet" in record && record.snippet ? ` — ${record.snippet}` : ""}`}
               action={
                 <AccountButton
                   onClick={() => select({ grant: record.grantId })}
@@ -289,7 +288,7 @@ function Reader({
       <h3 className={cx("", s.subTitle)}>{record.title}</h3>
       <div className={cx("", s.inline)}>
         <span className={cx("", s.intro)}>
-          {record.label} · Read only · Updated{" "}
+          {record.label} · Can read · Updated{" "}
           {new Date(record.updated).toLocaleString()}
         </span>
         {(format === "pdf" || format === "epub") && (
@@ -349,7 +348,11 @@ function Reader({
             </p>
           </>
         ))}
-      {record.body}
+      {record.body !== undefined && (
+        <StudioMarkdown presentation="reader" documentTitle={record.title}>
+          {record.body}
+        </StudioMarkdown>
+      )}
     </article>
   );
 }

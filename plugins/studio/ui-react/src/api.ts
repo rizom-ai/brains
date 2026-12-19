@@ -61,6 +61,7 @@ import type { SourceNote } from "../../src/note-draft-contract";
 import type {
   STUDIO_ACCOUNT_WORKSPACE_RENDERER,
   STUDIO_CONNECTIONS_RENDERER,
+  STUDIO_SHARED_RENDERER,
   STUDIO_CAPABILITIES_RENDERER,
   STUDIO_APPEARANCE_RENDERER,
   STUDIO_MODELS_RENDERER,
@@ -83,6 +84,7 @@ export interface StudioWorkspaceInfo extends Omit<
   "rendererName"
 > {
   rendererName:
+    | typeof STUDIO_SHARED_RENDERER
     | StudioWorkspaceDescriptor["rendererName"]
     | typeof STUDIO_CONNECTIONS_RENDERER
     | typeof STUDIO_CAPABILITIES_RENDERER
