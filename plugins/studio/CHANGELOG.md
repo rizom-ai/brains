@@ -1,5 +1,36 @@
 # @brains/studio
 
+## 0.2.0-alpha.1094
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1094
+  - @brains/app-ui-react@0.2.0-alpha.1094
+  - @brains/brand-rizom@0.2.0-alpha.1094
+  - @brains/console-theme@0.2.0-alpha.1094
+  - @brains/contracts@0.2.0-alpha.1094
+  - @brains/document@0.2.0-alpha.1094
+  - @brains/installable@0.2.0-alpha.1094
+  - @brains/operator-view-react@0.2.0-alpha.1094
+  - @brains/utils@0.2.0-alpha.1094
+
+## 0.2.0-alpha.1093
+
+### Patch Changes
+
+- [#1622](https://github.com/rizom-ai/brains/pull/1622) [`ab1fd96`](https://github.com/rizom-ai/brains/commit/ab1fd96c42f48a1c0e02feff73ec3ac0c72a23fb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep the original proposal visible in Studio Chat without offering to approve or decline it again after a result. A later request with a reused call ID still gets its own review.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1093
+  - @brains/operator-view-react@0.2.0-alpha.1093
+  - @brains/document@0.2.0-alpha.1093
+  - @brains/app-ui-react@0.2.0-alpha.1093
+  - @brains/brand-rizom@0.2.0-alpha.1093
+  - @brains/console-theme@0.2.0-alpha.1093
+  - @brains/contracts@0.2.0-alpha.1093
+  - @brains/installable@0.2.0-alpha.1093
+  - @brains/utils@0.2.0-alpha.1093
+
 ## 0.2.0-alpha.1092
 
 ### Patch Changes

@@ -1,5 +1,7 @@
 import { createTempDirSync } from "@brains/test-utils";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { runProcessOrThrow } from "@brains/utils/run-process";
+import { X509Certificate, createPrivateKey } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -161,83 +163,239 @@ describe("pilot origin CA bootstrap", () => {
     expect(statSync(result.secretsSnippetPath).mode & 0o777).toBe(0o600);
   });
 
-  it("creates per-user custom-domain cert files and uses the user's Cloudflare zone", async () => {
+  async function fixture(): Promise<NodeJS.ProcessEnv> {
+    const file = join(testDir, "pilot.yaml");
     writeFileSync(
-      join(testDir, "users", "rizom-ai.yaml"),
+      file,
+      readFileSync(file, "utf8").replace(".rizom.ai", ".example.invalid"),
+    );
+    await runProcessOrThrow(
       [
-        "handle: rizom-ai",
-        "domainOverride: rizom.ai",
-        "cloudflareZoneId: rizom-ai-zone",
-        "discord:",
-        "  enabled: false",
-        "",
-      ].join("\n"),
+        "openssl",
+        "req",
+        "-x509",
+        "-newkey",
+        "rsa:2048",
+        "-nodes",
+        "-days",
+        "90",
+        "-subj",
+        "/CN=Fixture CA",
+        "-addext",
+        "basicConstraints=critical,CA:TRUE",
+        "-out",
+        "ca.pem",
+        "-keyout",
+        "ca.key",
+      ],
+      { cwd: testDir },
     );
+    const ca = join(testDir, "ca.pem");
+    return {
+      ORIGIN_CA_FILE: ca,
+      ORIGIN_CA_SHA256: new X509Certificate(readFileSync(ca)).fingerprint256,
+      CF_ZONE_ID: "shared-zone",
+      CF_API_TOKEN: "fixture-token",
+    };
+  }
+
+  async function issue(
+    csr: string,
+    names: string[],
+    usage = "serverAuth",
+    days = 60,
+  ): Promise<Response> {
     writeFileSync(
-      join(testDir, "cohorts", "sites.yaml"),
-      ["members:", "  - rizom-ai", ""].join("\n"),
+      join(testDir, "ext"),
+      `basicConstraints=CA:FALSE\nextendedKeyUsage=${usage}\nsubjectAltName=${names.map((name) => `DNS:${name}`).join(",")}\n`,
     );
+    const certificate = await runProcessOrThrow(
+      [
+        "openssl",
+        "x509",
+        "-req",
+        "-CA",
+        "ca.pem",
+        "-CAkey",
+        "ca.key",
+        "-set_serial",
+        "21",
+        "-days",
+        String(days),
+        "-extfile",
+        "ext",
+      ],
+      { cwd: testDir, stdin: csr },
+    );
+    return Response.json({ success: true, result: { certificate } });
+  }
 
-    const calls: Array<{ url: string; init: RequestInit | undefined }> = [];
+  it("issues only the resolved pilot names, records the verified leaf and never changes the zone", async () => {
+    const env = await fixture();
+    const requested: string[][] = [];
     const fetchImpl: FetchLike = async (input, init) => {
-      const url = typeof input === "string" ? input : input.toString();
-      calls.push({ url, init });
-
-      if (url.endsWith("/certificates")) {
-        const body = z
-          .looseObject({ hostnames: z.array(z.string()) })
-          .parse(JSON.parse(String(init?.body)));
-        expect(body.hostnames).toEqual(["rizom.ai", "*.rizom.ai"]);
-        return new Response(
-          JSON.stringify({
-            success: true,
-            result: {
-              certificate:
-                "-----BEGIN CERTIFICATE-----\nCUSTOMCERT\n-----END CERTIFICATE-----\n",
-            },
-          }),
-          { status: 200 },
+      expect(String(input)).toBe(
+        "https://api.cloudflare.com/client/v4/certificates",
+      );
+      expect(init?.redirect).toBe("error");
+      expect(init?.method).toBe("POST");
+      const { hostnames, csr } = originCertificateRequestBodySchema.parse(
+        JSON.parse(String(init?.body)),
+      );
+      requested.push(hostnames);
+      return issue(csr, [...hostnames].reverse());
+    };
+    const scopes: [string, string, ...string[]][] = [
+      ["smoke.example.invalid", "smoke-preview.example.invalid"],
+      [
+        "project.example.invalid",
+        "project-preview.example.invalid",
+        "www.project.example.invalid",
+      ],
+      ["foreign.invalid", "preview.foreign.invalid", "www.foreign.invalid"],
+      ["example.invalid", "preview.example.invalid", "www.example.invalid"],
+    ];
+    for (const [index, names] of scopes.entries()) {
+      const handle = index === 0 ? "smoke" : `site-${index}`;
+      if (index) {
+        writeFileSync(
+          join(testDir, "users", `${handle}.yaml`),
+          `handle: ${handle}\ndomainOverride: ${names[0]}\ncloudflareZoneId: delegated-zone\ndiscord: {enabled: false}\n`,
+        );
+        writeFileSync(
+          join(testDir, "cohorts", `${handle}.yaml`),
+          `members: [${handle}]\n`,
         );
       }
+      const opts = { handle, env, fetchImpl, logger: (): void => {} };
+      const result = await bootstrapPilotOriginCertificate(testDir, opts);
+      const dir = join(testDir, ".brains-ops", "certs", handle);
+      const leaf = new X509Certificate(readFileSync(join(dir, "origin.pem")));
+      expect(result.domain).toBe(names[0]);
+      expect(
+        leaf.checkPrivateKey(
+          createPrivateKey(readFileSync(join(dir, "origin.key"))),
+        ),
+      ).toBe(true);
+      expect(statSync(dir).mode & 0o777).toBe(0o700);
+      for (const name of ["secrets.yaml", "origin.key", "issuance.json"])
+        expect(statSync(join(dir, name)).mode & 0o777).toBe(0o600);
+      expect(readFileSync(result.secretsSnippetPath, "utf8")).toContain(
+        'privateKeyPem: "-----BEGIN PRIVATE KEY-----\\n',
+      );
+      expect(
+        JSON.parse(readFileSync(join(dir, "issuance.json"), "utf8")),
+      ).toEqual({
+        handle,
+        names,
+        serial: leaf.serialNumber,
+        leafSha256: leaf.fingerprint256,
+        caSha256: env["ORIGIN_CA_SHA256"],
+        expiresOn: new Date(leaf.validTo).toISOString(),
+        caExpiresOn: new Date(
+          new X509Certificate(readFileSync(join(testDir, "ca.pem"))).validTo,
+        ).toISOString(),
+      });
+      expect((await runPilotCertBootstrap(testDir, opts)).success).toBe(false);
+    }
+    expect(requested).toEqual(scopes);
+  }, 20000);
 
-      if (url.endsWith("/settings/ssl")) {
-        expect(url).toContain("/zones/rizom-ai-zone/settings/ssl");
-        return new Response(JSON.stringify({ success: true, result: {} }), {
-          status: 200,
-        });
-      }
-
-      throw new Error(`Unexpected request: ${url}`);
+  it("rejects invalid names, collisions and unknown roots before requesting a certificate", async () => {
+    const env = await fixture();
+    let calls = 0;
+    const opts = {
+      handle: "smoke",
+      env,
+      fetchImpl: async (): Promise<never> => {
+        calls++;
+        throw new Error("Unexpected request");
+      },
     };
-
-    const result = await bootstrapPilotOriginCertificate(testDir, {
-      cfApiToken: "cf-token",
-      fetchImpl,
-      handle: "rizom-ai",
-      logger: () => {},
-    });
-
-    expect(result.domain).toBe("rizom.ai");
-    expect(result.certificatePath).toBe(
-      join(testDir, ".brains-ops", "certs", "rizom-ai", "origin.pem"),
-    );
-    expect(result.privateKeyPath).toBe(
-      join(testDir, ".brains-ops", "certs", "rizom-ai", "origin.key"),
-    );
-    expect(readFileSync(result.certificatePath, "utf-8")).toContain(
-      "CUSTOMCERT",
-    );
-    expect(result.secretsSnippetPath).toBe(
-      join(testDir, ".brains-ops", "certs", "rizom-ai", "secrets.yaml"),
-    );
-    expect(readFileSync(result.secretsSnippetPath, "utf-8")).toContain(
-      'certificatePem: "-----BEGIN CERTIFICATE-----\\nCUSTOMCERT\\n-----END CERTIFICATE-----\\n"',
-    );
-    expect(readFileSync(result.secretsSnippetPath, "utf-8")).toContain(
-      'privateKeyPem: "-----BEGIN PRIVATE KEY-----\\n',
-    );
-    expect(calls).toHaveLength(2);
+    for (const pin of ["", "unapproved"]) {
+      const result = await runPilotCertBootstrap(testDir, {
+        ...opts,
+        env: { ...env, ORIGIN_CA_SHA256: pin },
+      });
+      expect(result.success).toBe(false);
+    }
+    writeFileSync(join(testDir, "cohorts", "other.yaml"), "members: [other]\n");
+    for (const name of [
+      "*.example.invalid",
+      "smoke-preview.example.invalid",
+      "UPPER.invalid",
+      "a".repeat(58) + ".example.invalid",
+    ]) {
+      writeFileSync(
+        join(testDir, "users", "other.yaml"),
+        `handle: other\ndomainOverride: '${name}'\ndiscord: {enabled: false}\n`,
+      );
+      expect((await runPilotCertBootstrap(testDir, opts)).message).toContain(
+        "overlapping",
+      );
+    }
+    expect(calls).toBe(0);
+    expect(existsSync(join(testDir, ".brains-ops"))).toBe(false);
   });
+
+  it.each([
+    "extra",
+    "missing",
+    "wildcard",
+    "wrong-key",
+    "wrong-issuer",
+    "client",
+    "short",
+    "lost",
+  ])(
+    "retains a failed %s attempt without accepting or reissuing",
+    async (mode) => {
+      const env = await fixture();
+      let calls = 0;
+      const fetchImpl: FetchLike = async (_, init) => {
+        calls++;
+        const { hostnames, csr } = originCertificateRequestBodySchema.parse(
+          JSON.parse(String(init?.body)),
+        );
+        if (mode === "lost") throw new Error("fixture-token");
+        // The caller has already pinned and loaded the original CA. Sign with
+        // a fresh key under the same subject to exercise signature validation.
+        if (mode === "wrong-issuer") await fixture();
+        if (mode === "extra") hostnames.push("other.invalid");
+        if (mode === "missing") hostnames.pop();
+        if (mode === "wildcard") hostnames[1] = "*.example.invalid";
+        const request =
+          mode === "wrong-key"
+            ? createOriginCertificateRequest(
+                "smoke.example.invalid",
+                generateOriginKeyPair(),
+              ).csrPem
+            : csr;
+        return issue(
+          request,
+          hostnames,
+          mode === "client" ? "clientAuth" : "serverAuth",
+          mode === "short" ? 30 : 60,
+        );
+      };
+      const opts = { handle: "smoke", env, fetchImpl, logger: (): void => {} };
+      const result = await runPilotCertBootstrap(testDir, opts);
+      expect(result.success).toBe(false);
+      expect(result.message).toContain("Inspect the provider");
+      expect(result.message).not.toContain("fixture-token");
+      expect((await runPilotCertBootstrap(testDir, opts)).success).toBe(false);
+      expect(calls).toBe(1);
+      const dir = join(testDir, ".brains-ops", "certs", "smoke");
+      expect(existsSync(dir)).toBe(true);
+      for (const name of [
+        "origin.pem",
+        "origin.key",
+        "secrets.yaml",
+        "issuance.json",
+      ])
+        expect(existsSync(join(dir, name))).toBe(false);
+    },
+  );
 
   it("refuses to publish a user's certificate to the entire pilot before issuance", async () => {
     const calls: string[] = [];

@@ -10,7 +10,7 @@ import {
   writeOriginCertificateFiles,
 } from "@brains/deploy-support/origin-ca";
 import type { FetchLike } from "@brains/utils/fetch-like";
-import { loadPilotRegistry, type PilotRegistry } from "./load-registry";
+import { loadPilotRegistry } from "./load-registry";
 import { pushSecretsToGitHub } from "@brains/deploy-support/push-secrets";
 import { normalizePushTarget } from "@brains/deploy-support/push-target";
 import {
@@ -18,10 +18,12 @@ import {
   type RunCommand,
 } from "@brains/deploy-support/run-subprocess";
 import { getErrorMessage } from "@brains/utils/error";
+import { issueDedicatedOrigin } from "./dedicated-origin";
 
 export interface CertBootstrapOptions {
   env?: NodeJS.ProcessEnv | undefined;
   cfApiToken?: string | undefined;
+  /** Shared deployment CF_ZONE_ID, not a delegated user's zone. */
   cfZoneId?: string | undefined;
   handle?: string | undefined;
   fetchImpl?: FetchLike;
@@ -71,35 +73,47 @@ export async function bootstrapPilotOriginCertificate(
     }
   }
   const registry = await loadPilotRegistry(rootDir);
-  const target = resolveCertificateTarget(registry, options.handle);
-  const domain = target.domain;
   const env = options.env ?? process.env;
   const localEnvValues = readLocalEnvValues(rootDir);
+  const sharedZone =
+    options.cfZoneId ?? resolveLocalEnvValue("CF_ZONE_ID", env, localEnvValues);
   const cfApiToken =
     options.cfApiToken ??
     resolveLocalEnvValue("CF_API_TOKEN", env, localEnvValues);
-  const cfZoneId =
-    options.cfZoneId ??
-    target.cloudflareZoneId ??
-    resolveLocalEnvValue("CF_ZONE_ID", env, localEnvValues);
 
   if (!cfApiToken) {
     throw new Error("Missing CF_API_TOKEN");
   }
 
-  if (!cfZoneId) {
+  if (!sharedZone?.trim()) {
     throw new Error("Missing CF_ZONE_ID");
   }
 
   const fetchImpl = options.fetchImpl ?? fetch;
   const logger = options.logger ?? console.log;
 
-  const certResult = await issueOriginCertificate(
-    fetchImpl,
-    cfApiToken,
-    domain,
+  const { handle } = options;
+  const certificateDir = join(
+    rootDir,
+    ".brains-ops",
+    "certs",
+    handle ?? "shared",
   );
-  const certificateDir = join(rootDir, ".brains-ops", "certs", target.id);
+  const domain = handle
+    ? registry.users.find((user) => user.handle === handle)?.domain
+    : resolvePilotZone(registry.pilot.domainSuffix);
+  if (!domain) throw new Error(`Unknown user handle: ${handle}`);
+  const certResult = handle
+    ? await issueDedicatedOrigin({
+        registry,
+        handle,
+        sharedZone,
+        directory: certificateDir,
+        env,
+        fetchImpl,
+        token: cfApiToken,
+      })
+    : await issueOriginCertificate(fetchImpl, cfApiToken, domain);
   const { certificatePath, privateKeyPath } = await writeOriginCertificateFiles(
     certificateDir,
     certResult,
@@ -111,7 +125,9 @@ export async function bootstrapPilotOriginCertificate(
     { mode: 0o600 },
   );
 
-  await setCloudflareZoneSslStrict(fetchImpl, cfApiToken, cfZoneId);
+  // Changing the entire zone's mode belongs to shared infrastructure setup.
+  if (!handle)
+    await setCloudflareZoneSslStrict(fetchImpl, cfApiToken, sharedZone);
 
   if (pushTarget) {
     await pushSecretsToGitHub(
@@ -126,14 +142,18 @@ export async function bootstrapPilotOriginCertificate(
     );
   }
 
-  logger(`Issued ${target.id} Origin CA cert for ${domain} and *.${domain}`);
+  logger(
+    handle
+      ? `Issued a dedicated Origin CA certificate for ${handle}. Review ${join(certificateDir, "issuance.json")} before deployment.`
+      : `Issued shared Origin CA cert for ${domain} and *.${domain}`,
+  );
   logger(`Wrote ${certificatePath}`);
   logger(`Wrote ${privateKeyPath}`);
   logger(`Wrote ${secretsSnippetPath}`);
   if (certResult.expiresOn) {
     logger(`Expires on ${certResult.expiresOn}`);
   }
-  logger("Cloudflare zone SSL mode set to Full (strict)");
+  if (!handle) logger("Cloudflare zone SSL mode set to Full (strict)");
   if (pushTarget) {
     logger(`Pushed CERTIFICATE_PEM and PRIVATE_KEY_PEM to ${pushTarget}`);
   }
@@ -161,31 +181,6 @@ function formatSecretsSnippet(
 function formatEscapedSecret(value: string): string {
   const escaped = value.replace(/"/g, '\\"').replace(/\n/g, "\\n");
   return `"${escaped}"`;
-}
-
-function resolveCertificateTarget(
-  registry: PilotRegistry,
-  handle: string | undefined,
-): { id: string; domain: string; cloudflareZoneId?: string | undefined } {
-  if (!handle) {
-    return {
-      id: "shared",
-      domain: resolvePilotZone(registry.pilot.domainSuffix),
-    };
-  }
-
-  const user = registry.users.find((candidate) => candidate.handle === handle);
-  if (!user) {
-    throw new Error(`Unknown user handle: ${handle}`);
-  }
-
-  return {
-    id: handle,
-    domain: user.domain,
-    ...(user.cloudflareZoneId
-      ? { cloudflareZoneId: user.cloudflareZoneId }
-      : {}),
-  };
 }
 
 function resolvePilotZone(domainSuffix: string): string {

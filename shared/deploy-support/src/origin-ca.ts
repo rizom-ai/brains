@@ -114,13 +114,14 @@ export async function issueCloudflareOriginCertificate(
   fetchImpl: FetchLike,
   token: string,
   csrPem: string,
-  domain: string,
+  hostnames: readonly string[],
 ): Promise<CloudflareOriginCaResult> {
   const response = await fetchImpl(`${CF_API_BASE}/certificates`, {
     method: "POST",
+    redirect: "error",
     headers: cfHeaders(token),
     body: JSON.stringify({
-      hostnames: [domain, `*.${domain}`],
+      hostnames,
       requested_validity: CF_ORIGIN_CA_VALIDITY_DAYS,
       request_type: CF_REQUEST_TYPE_ORIGIN_RSA,
       csr: csrPem,
@@ -314,6 +315,7 @@ export async function issueOriginCertificate(
   fetchImpl: FetchLike,
   cfApiToken: string,
   domain: string,
+  aliases: readonly string[] = [`*.${domain}`],
 ): Promise<IssuedOriginCertificate> {
   const keyPair = generateOriginKeyPair();
   const { csrPem } = createOriginCertificateRequest(domain, keyPair);
@@ -321,7 +323,7 @@ export async function issueOriginCertificate(
     fetchImpl,
     cfApiToken,
     csrPem,
-    domain,
+    [domain, ...aliases],
   );
   return {
     certificatePem: issued.certificatePem,
