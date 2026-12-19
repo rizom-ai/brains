@@ -10,7 +10,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { boundServerId } from "@brains/deploy-support";
+import {
+  boundServerId,
+  hardenedSshOptions,
+  sshOptionArgs,
+} from "@brains/deploy-support";
 import { z } from "@brains/utils/zod";
 import { handleSchema, userSchema } from "./schema";
 import { newPilotServer } from "./new-pilot-server";
@@ -139,26 +143,12 @@ export async function proveFirstKey(
       "-4",
       "-i",
       "./client",
-      "-o",
-      "IdentitiesOnly=yes",
-      "-o",
-      "IdentityAgent=none",
-      "-o",
-      "BatchMode=yes",
-      "-o",
-      "ForwardAgent=no",
-      "-o",
-      "StrictHostKeyChecking=yes",
-      "-o",
-      "UpdateHostKeys=no",
-      "-o",
-      "HostKeyAlgorithms=ssh-ed25519",
-      "-o",
-      "UserKnownHostsFile=./known_hosts",
-      "-o",
-      "GlobalKnownHostsFile=./known_hosts",
-      "-o",
-      "ConnectTimeout=10",
+      ...sshOptionArgs([
+        ...hardenedSshOptions("./known_hosts"),
+        ["IdentityAgent", "none"],
+        ["HostKeyAlgorithms", "ssh-ed25519"],
+        ["ConnectTimeout", "10"],
+      ]),
       `root@${ip}`,
       "true",
     ],
