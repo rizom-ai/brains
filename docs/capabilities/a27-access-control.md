@@ -17,5 +17,5 @@ maturity:
   - part: individual read access in Studio
     tag: Pilot
     note: Readers search under Account → Shared with me. Private chat also requires existing Chat access and an encryption key.
-checkedAt: 0.2.0-alpha.1090
+checkedAt: 0.2.0-alpha.1095
 ---
