@@ -147,16 +147,15 @@ export async function saveMediaMetadata(
     return denied;
   }
 
-  if (entityType === "document") {
-    const review = await checkAudience(
-      context,
-      access,
-      existing,
-      existing.visibility,
-      input.audience,
-    );
-    if (review) return review;
-  }
+  // Any shared file: its readers see the new title too.
+  const review = await checkAudience(
+    context,
+    access,
+    existing,
+    existing.visibility,
+    input.audience,
+  );
+  if (review) return review;
 
   let result;
   try {

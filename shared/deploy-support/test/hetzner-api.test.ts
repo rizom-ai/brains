@@ -3,6 +3,7 @@ import { rejects } from "node:assert/strict";
 import {
   HETZNER_API,
   hetznerRequest,
+  waitForHetzner,
   type FetchJson,
 } from "../src/deploy-scripts/hetzner-api";
 
@@ -151,5 +152,95 @@ describe("hetznerRequest", () => {
         /API path, not a URL/,
       );
     expect(seen).toHaveLength(0);
+  });
+});
+
+describe("waitForHetzner", () => {
+  const failure = (promise: Promise<unknown>): Promise<string> =>
+    promise.then(
+      () => "resolved",
+      (error: unknown) => String(error),
+    );
+
+  it("refreshes the state at its interval until it is ready", async () => {
+    const states = ["starting", "running"];
+    const waited: string[] = [];
+    const started = Date.now();
+    expect(
+      await waitForHetzner("initializing", {
+        next: async () => states.shift() ?? "exhausted",
+        ready: (state) => state === "running",
+        until: Date.now() + 5_000,
+        expired: () => "expired",
+        intervalMs: 20,
+        onWait: (state) => waited.push(state),
+      }),
+    ).toBe("running");
+    expect(waited).toEqual(["initializing", "starting"]);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(35);
+  });
+
+  it("returns a ready state without refreshing it", async () => {
+    const refreshed: string[] = [];
+    expect(
+      await waitForHetzner("running", {
+        next: async () => {
+          refreshed.push("next");
+          return "running";
+        },
+        ready: () => true,
+        until: Date.now() + 5_000,
+        expired: () => "expired",
+        intervalMs: 20,
+      }),
+    ).toBe("running");
+    expect(refreshed).toEqual([]);
+  });
+
+  it("stops at its deadline, naming the last state, even if that state is ready", async () => {
+    expect(
+      await failure(
+        waitForHetzner("starting", {
+          next: async () => "starting",
+          ready: () => false,
+          until: Date.now() + 50,
+          expired: (state) => `not ready (status: ${state})`,
+          intervalMs: 20,
+        }),
+      ),
+    ).toBe("Error: not ready (status: starting)");
+    expect(
+      await failure(
+        waitForHetzner("running", {
+          next: async () => "running",
+          ready: () => true,
+          until: Date.now() - 1,
+          expired: () => "window expired",
+          intervalMs: 20,
+        }),
+      ),
+    ).toBe("Error: window expired");
+  });
+
+  it("gives up at once when the state can never become ready", async () => {
+    const refreshed: string[] = [];
+    expect(
+      await failure(
+        waitForHetzner("error", {
+          next: async () => {
+            refreshed.push("next");
+            return "error";
+          },
+          ready: (state) => {
+            if (state === "error") throw new Error("entered error state");
+            return false;
+          },
+          until: Date.now() + 5_000,
+          expired: () => "expired",
+          intervalMs: 20,
+        }),
+      ),
+    ).toBe("Error: entered error state");
+    expect(refreshed).toEqual([]);
   });
 });

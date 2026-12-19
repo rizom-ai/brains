@@ -1,12 +1,7 @@
 import { z } from "@brains/utils/zod";
 import type { StudioRequestAccess } from "./editor-contracts";
 import { jsonResponse } from "./editor-response";
-import {
-  shareableTypes,
-  sharedText,
-  sharedSummary,
-  type SharedRecord,
-} from "./record-sharing";
+import { sharedText, sharedSummary, type SharedRecord } from "./record-sharing";
 import type { StudioContext } from "./studio-context";
 
 export interface SharedSearch {
@@ -73,13 +68,14 @@ export async function searchSharedRecords(
   const { userId } = access.principal;
   try {
     const sharing = context.entitySharing();
-    const granted = await sharing.received(access.principal, shareableTypes);
+    const granted = await sharing.received(access.principal);
     const extracted: Candidate[] = [];
-    for (const { entity, grantId } of granted) {
+    for (const match of granted) {
       request.signal.throwIfAborted();
-      const record = sharedSummary(context, entity, grantId);
+      const record = sharedSummary(context, match);
       if (!record) continue;
-      const body = await sharedText(context, entity);
+      const { entity } = match;
+      const body = await sharedText(context, match);
       extracted.push({
         record,
         contentHash: entity.contentHash,
@@ -101,9 +97,10 @@ export async function searchSharedRecords(
       )
         return jsonResponse({ error: "Session changed" }, 401);
       const current = new Map(
-        (await sharing.received(fresh.principal, shareableTypes)).map(
-          ({ grantId, entity }) => [grantId, entity],
-        ),
+        (await sharing.received(fresh.principal)).map(({ grantId, entity }) => [
+          grantId,
+          entity,
+        ]),
       );
       return ({ record, contentHash }) => {
         const entity = current.get(record.grantId);

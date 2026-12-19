@@ -124,6 +124,16 @@ The standard deployment verifies the Kamal files and refreshes the origin firewa
 
 `--check-kamal` checks the transport only, without inspecting or changing firewall rules. Use one mode at a time.
 
+### Verify a dedicated origin certificate
+
+A successful Cloudflare request can still reach a server using an older wildcard certificate. For a **dedicated** certificate, add `bun --no-env-file deploy/scripts/verify-origin.ts` after setup in the same job as `verify-host.ts`, **in addition to** the external HTTPS checks. It is not enabled by default and does not issue, install or revoke certificates.
+
+- Keep `BRAIN_SSH_CONFIG` and `SERVER_IP` from the successful host check. Use the same `SSH_USER` (default `root`). The server needs `nc` and a TLS listener on `127.0.0.1:443`. Do not open an inbound port or enable SSH forwarding.
+- Pass the approved lowercase `BRAIN_DOMAIN`, `PREVIEW_DOMAIN` and, only if served, `WWW_DOMAIN`. The leaf must cover exactly these distinct DNS names, without a wildcard or additional names.
+- Supply `ORIGIN_CA_FILE` (the appropriate [Cloudflare Origin CA root](https://developers.cloudflare.com/ssl/origin-configuration/origin-ca/) in PEM format), `ORIGIN_CA_SHA256` from reviewed infrastructure policy and `ORIGIN_LEAF_SHA256` from the independent issuance record for that Brain. Use uppercase, colon-separated SHA-256 certificate fingerprints, as in `openssl x509 -in certificate.pem -noout -fingerprint -sha256` **after** the `=`. Never derive the expected pins from the running server or the key bundle being deployed.
+
+The runner performs a separate TLS handshake with SNI for each name through SSH. Both the root and leaf must be valid for more than 30 more days. Track the earlier expiry, including root replacement. On failure stop the rollout and investigate the relay, pins and served certificates. Do not retire the old certificate until every covered origin and alias passes.
+
 ## Instance repo structure
 
 ```text

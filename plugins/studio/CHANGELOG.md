@@ -1,5 +1,53 @@
 # @brains/studio
 
+## 0.2.0-alpha.1099
+
+### Patch Changes
+
+- [#1632](https://github.com/rizom-ai/brains/pull/1632) [`a7562b8`](https://github.com/rizom-ai/brains/commit/a7562b8f2376be13122bbbea845185cac91b3602) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When a Trusted editor narrows the visibility of a record that is shared with individual readers, Studio now says that only an Admin can do this (403). It used to answer "Could not verify who will see your edits. Try again." on every retry.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1099
+  - @brains/operator-view-react@0.2.0-alpha.1099
+  - @brains/app-ui-react@0.2.0-alpha.1099
+  - @brains/brand-rizom@0.2.0-alpha.1099
+  - @brains/console-theme@0.2.0-alpha.1099
+  - @brains/contracts@0.2.0-alpha.1099
+  - @brains/document@0.2.0-alpha.1099
+  - @brains/installable@0.2.0-alpha.1099
+  - @brains/utils@0.2.0-alpha.1099
+
+## 0.2.0-alpha.1098
+
+### Patch Changes
+
+- [#1626](https://github.com/rizom-ai/brains/pull/1626) [`65e69c4`](https://github.com/rizom-ai/brains/commit/65e69c42403f14eea3704d737bbc2ecf11d5e1fb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep a private chat reply that runs past 4,000 characters, cut at a word, instead of failing with "Private chat is unavailable" on every retry. An empty reply now says so and asks to rephrase.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1098
+  - @brains/app-ui-react@0.2.0-alpha.1098
+  - @brains/brand-rizom@0.2.0-alpha.1098
+  - @brains/console-theme@0.2.0-alpha.1098
+  - @brains/contracts@0.2.0-alpha.1098
+  - @brains/document@0.2.0-alpha.1098
+  - @brains/installable@0.2.0-alpha.1098
+  - @brains/operator-view-react@0.2.0-alpha.1098
+  - @brains/utils@0.2.0-alpha.1098
+
+## 0.2.0-alpha.1097
+
+### Patch Changes
+
+- [#1628](https://github.com/rizom-ai/brains/pull/1628) [`5b47dec`](https://github.com/rizom-ai/brains/commit/5b47dec4a6aaedd923d7bdfaad793af6d57b3167) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Retry a refused, timed-out or unread Studio Inbox notification on its own, about 1 s, 4 s, 16 s and so on up to 5 minutes apart, for up to eight attempts. Previously it waited for an unrelated Inbox change. An accepted notification is never sent again.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1097
+  - @brains/app-ui-react@0.2.0-alpha.1097
+  - @brains/brand-rizom@0.2.0-alpha.1097
+  - @brains/console-theme@0.2.0-alpha.1097
+  - @brains/contracts@0.2.0-alpha.1097
+  - @brains/document@0.2.0-alpha.1097
+  - @brains/installable@0.2.0-alpha.1097
+  - @brains/operator-view-react@0.2.0-alpha.1097
+  - @brains/utils@0.2.0-alpha.1097
+
 ## 0.2.0-alpha.1096
 
 ### Patch Changes

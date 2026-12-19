@@ -2,6 +2,7 @@ import {
   hetznerRequest,
   originFirewallRules,
   sameFirewallRules,
+  waitForHetzner,
 } from "@brains/deploy-support";
 import { z } from "@brains/utils/zod";
 
@@ -66,6 +67,8 @@ export interface NewServerOptions {
 
 /** No adoption, resume, deletion, cloud-init data or DNS. A lost create response
  * leaves a uniquely labelled resource for operator inspection, not a retry. */
+const EXPIRED = "Provisioning window expired";
+
 export async function newPilotServer(options: NewServerOptions): Promise<{
   serverId: number;
   key: string;
@@ -84,7 +87,7 @@ export async function newPilotServer(options: NewServerOptions): Promise<{
   let deadline = Date.now() + 120_000;
   function remaining(): number {
     const ms = deadline - Date.now();
-    if (ms <= 0) throw new Error("Provisioning window expired");
+    if (ms <= 0) throw new Error(EXPIRED);
     return ms;
   }
   async function api<T>(
@@ -216,23 +219,24 @@ export async function newPilotServer(options: NewServerOptions): Promise<{
     type: "server" | "firewall",
     target: number,
   ): Promise<void> {
-    const settle = async (step: z.infer<typeof action>): Promise<void> => {
-      remaining();
-      if (
-        step.command !== command ||
-        step.id !== initial.id ||
-        step.status === "error" ||
-        !step.resources.some((r) => r.type === type && r.id === target)
-      )
-        throw new Error("Unexpected or failed provisioning action");
-      if (step.status === "success") return;
-      await Bun.sleep(2000);
-      return settle(
+    await waitForHetzner(initial, {
+      next: async () =>
         (await api(`${type}s/actions/${initial.id}`, z.object({ action })))
           .action,
-      );
-    };
-    return settle(initial);
+      ready: (step) => {
+        if (
+          step.command !== command ||
+          step.id !== initial.id ||
+          step.status === "error" ||
+          !step.resources.some((r) => r.type === type && r.id === target)
+        )
+          throw new Error("Unexpected or failed provisioning action");
+        return step.status === "success";
+      },
+      until: deadline,
+      expired: () => EXPIRED,
+      intervalMs: 2000,
+    });
   }
   await completed(creation, "create_server", "server", serverId);
   async function inspect(

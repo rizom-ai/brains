@@ -45,6 +45,7 @@ copyDeployScripts(join(packageDir, "templates", "deploy", "scripts"), [
   "origin-firewall.ts",
   "provision-server.ts",
   "verify-host.ts",
+  "verify-origin.ts",
   "pull-local-models.ts",
   "reload-homeserver.ts",
   "update-dns.ts",

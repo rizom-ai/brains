@@ -17,7 +17,7 @@ Any signed-in person can open Studio, but what they see depends on their role:
 
 | Role    | What Studio shows                                                                                                                                        |
 | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public  | Only **Account**: profile, sign-in and sessions, linked identities and items shared with you.                                                            |
+| Public  | **Library**, read-only: items shared with you and the brain’s published public content. **Account**: profile, sign-in, sessions and linked identities.   |
 | Trusted | Home, Library, Publish, Chat and Brain, with the pages Trusted people may use, and Account. Entries are shown at Trusted visibility (public and shared). |
 | Admin   | Everything, including restricted entries and the Admin-only pages: Inbox, Visitor questions, Traffic, Content sync and Administration.                   |
 
@@ -25,7 +25,9 @@ On a personal brain the owner is also the **Anchor**, the person the brain speak
 
 ### Shared with me
 
-An Admin can open a note, reference page, PDF or EPUB, choose **Share** and give an active account read access. An invitation alone does not share anything. Open **Account → Shared with me** to read and search items shared with you individually. They do not become editable or appear in your Library just because someone shared them.
+An Admin can open any saved content record, such as a note, post, Board card, opportunity, image, PDF or EPUB, choose **Share** and give an active account read access. An invitation alone does not share anything. Open **Library → Shared with me** to read and search items shared with you individually. They open read-only and formatted, and do not become editable or appear on other shelves just because someone shared them.
+
+A Public account’s Library also lists the brain’s published public content by type, read-only. Drafts and records that are not public never appear there.
 
 If you already have Chat access and the brain supports encrypted conversations, choose **Private chat** here to ask about up to four items at a time. The brain’s AI provider receives your question, selected text and up to eight prior exchanges. Leave items unchecked to ask a follow-up. Choose **Text summary** for a downloadable answer. These exchanges stay separate from regular Chat. When access ends, replies and summaries based on the item disappear, including follow-ups. Copies already downloaded stay on your device.
 

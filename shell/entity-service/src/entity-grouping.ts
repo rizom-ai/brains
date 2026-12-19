@@ -1,5 +1,5 @@
 import { z } from "@brains/utils/zod";
-import { canonicalContentVisibilitySchema } from "./visibility";
+import { canonicalContentVisibilitySchema } from "@brains/contracts";
 
 export const entityGroupingSchema: z.ZodObject<{
   key: z.ZodString;

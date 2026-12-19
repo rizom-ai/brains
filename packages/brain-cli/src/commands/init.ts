@@ -513,6 +513,7 @@ const SHARED_DEPLOY_SCRIPTS: readonly DeployScriptName[] = [
   "origin-firewall.ts",
   "provision-server.ts",
   "verify-host.ts",
+  "verify-origin.ts",
   "pull-local-models.ts",
   "reload-homeserver.ts",
   "update-dns.ts",

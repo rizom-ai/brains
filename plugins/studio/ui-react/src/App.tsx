@@ -60,10 +60,13 @@ import type { StudioCollectionQuery } from "../../src/collection-query";
 import {
   STUDIO_ACCOUNT_WORKSPACE_ID,
   STUDIO_CONNECTIONS_RENDERER,
+  STUDIO_SHARED_RENDERER,
+  STUDIO_PUBLISHED_RENDERER,
   STUDIO_CAPABILITIES_RENDERER,
   STUDIO_APPEARANCE_RENDERER,
   STUDIO_MODELS_RENDERER,
 } from "../../src/account-workspace";
+
 import {
   STUDIO_CHAT_ROUTE_PATH,
   STUDIO_CHAT_WORKSPACE_ID,
@@ -118,6 +121,18 @@ const LazyAccountApp = lazy(() =>
   }),
 );
 
+const LazyPublishedShelf = lazy(() =>
+  loadStudioWorkspace(async () => {
+    const module = await import("./shared-with-me/published-shelf");
+    return { default: module.PublishedShelf };
+  }),
+);
+const LazySharedRecords = lazy(() =>
+  loadStudioWorkspace(async () => {
+    const module = await import("./shared-with-me/shared-records");
+    return { default: module.SharedRecords };
+  }),
+);
 const LazyConnections = lazy(() => import("./studio-connections"));
 const LazyModels = lazy(() => import("./studio-models"));
 const LazyAppearance = lazy(() => import("./studio-appearance"));
@@ -654,8 +669,19 @@ export function App(): ReactElement {
   const models = activeWorkspace?.rendererName === STUDIO_MODELS_RENDERER;
   const appearance =
     activeWorkspace?.rendererName === STUDIO_APPEARANCE_RENDERER;
+  const shared = activeWorkspace?.rendererName === STUDIO_SHARED_RENDERER;
+  const publishedType =
+    activeWorkspace?.rendererName === STUDIO_PUBLISHED_RENDERER
+      ? activeWorkspace.entityTypes[0]
+      : undefined;
   if (
-    (activeAccount || connections || capabilities || models || appearance) &&
+    (activeAccount ||
+      shared ||
+      publishedType ||
+      connections ||
+      capabilities ||
+      models ||
+      appearance) &&
     activeWorkspace
   ) {
     const accountPath = studioWorkspacePath(
@@ -683,7 +709,15 @@ export function App(): ReactElement {
               </StudioStatus>
             }
           >
-            {appearance ? (
+            {publishedType ? (
+              <LazyPublishedShelf
+                key={publishedType}
+                entityType={publishedType}
+                label={activeWorkspace.label}
+              />
+            ) : shared ? (
+              <LazySharedRecords />
+            ) : appearance ? (
               <LazyAppearance />
             ) : models ? (
               <LazyModels types={activeWorkspace.connections ?? []} />

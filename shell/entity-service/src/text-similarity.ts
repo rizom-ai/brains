@@ -25,40 +25,64 @@ export class TextSimilarity {
     if (!documents.length) return [];
     signal?.throwIfAborted();
     const { embedding } = await this.provider.embedQuery(query, signal);
-    const scores: number[] = [];
     // Bound the number of large files the provider must chunk at once.
-    for (let i = 0; i < documents.length; i += 8) {
-      signal?.throwIfAborted();
-      const batch = documents.slice(i, i + 8);
-      const keys = batch.map(({ title, content }) =>
-        digestJson([title, content]),
-      );
-      const known = keys.map((key) => this.vectors.get(key));
-      const missing = batch.filter((_, index) => !known[index]);
-      // A query or earlier batch can outlive a grant. Never send the next
-      // batch or return a partial ranking if its authorization has changed.
-      if (missing.length && authorizeBatch && !(await authorizeBatch()))
-        return [];
-      signal?.throwIfAborted();
-      const fresh = missing.length
-        ? (await this.provider.embedDocuments(missing, signal)).embeddings
-        : [];
-      signal?.throwIfAborted();
-      let next = 0;
-      for (const [index, key] of keys.entries()) {
-        const vector = known[index] ?? fresh[next++];
-        if (vector?.length !== embedding.length)
-          throw new Error("Invalid document embedding");
-        if (!known[index]) {
-          this.vectors.set(key, vector);
-          const oldest = this.vectors.keys().next();
-          if (this.vectors.size > 512 && !oldest.done)
-            this.vectors.delete(oldest.value);
-        }
-        const distance = cosineDistance(embedding, vector);
-        scores.push(distance < MAX_VECTOR_DISTANCE ? 1 - distance : 0);
+    const batches = Array.from(
+      { length: Math.ceil(documents.length / 8) },
+      (_, index) => documents.slice(index * 8, index * 8 + 8),
+    );
+    const scores = await batches.reduce<Promise<number[] | undefined>>(
+      async (previous, batch) => {
+        const earlier = await previous;
+        if (!earlier) return undefined;
+        const more = await this.scoreBatch(
+          embedding,
+          batch,
+          signal,
+          authorizeBatch,
+        );
+        return more && [...earlier, ...more];
+      },
+      Promise.resolve([]),
+    );
+    return scores ?? [];
+  }
+
+  /** A batch's scores, or nothing once its authorization has changed. */
+  private async scoreBatch(
+    embedding: Float32Array,
+    batch: readonly EmbeddingDocument[],
+    signal?: AbortSignal,
+    authorizeBatch?: () => Promise<boolean>,
+  ): Promise<number[] | undefined> {
+    signal?.throwIfAborted();
+    const keys = batch.map(({ title, content }) =>
+      digestJson([title, content]),
+    );
+    const known = keys.map((key) => this.vectors.get(key));
+    const missing = batch.filter((_, index) => !known[index]);
+    // A query or earlier batch can outlive a grant. Never send the next
+    // batch or return a partial ranking if its authorization has changed.
+    if (missing.length && authorizeBatch && !(await authorizeBatch()))
+      return undefined;
+    signal?.throwIfAborted();
+    const fresh = missing.length
+      ? (await this.provider.embedDocuments(missing, signal)).embeddings
+      : [];
+    signal?.throwIfAborted();
+    // The fresh vectors arrive in the order of the missing documents.
+    const missingAt = known.flatMap((vector, index) => (vector ? [] : [index]));
+    return keys.map((key, index) => {
+      const vector = known[index] ?? fresh[missingAt.indexOf(index)];
+      if (vector?.length !== embedding.length)
+        throw new Error("Invalid document embedding");
+      if (!known[index]) {
+        this.vectors.set(key, vector);
+        const oldest = this.vectors.keys().next();
+        if (this.vectors.size > 512 && !oldest.done)
+          this.vectors.delete(oldest.value);
       }
-    }
-    return scores;
+      const distance = cosineDistance(embedding, vector);
+      return distance < MAX_VECTOR_DISTANCE ? 1 - distance : 0;
+    });
   }
 }

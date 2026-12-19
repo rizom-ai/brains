@@ -569,6 +569,7 @@ function entityAdapter(definition: AnyEntityDefinition): DeclaredAdapter {
     // reads the same as a type written before the flag existed.
     ...(definition.singleton === true && { isSingleton: true }),
     ...(definition.hasBody !== undefined && { hasBody: definition.hasBody }),
+    ...(definition.reader && { reader: definition.reader }),
     ...publishedStatusesAdapter(definition),
     ...(definition.coverImage === true && { supportsCoverImage: true }),
     ...(definition.create?.fields && {

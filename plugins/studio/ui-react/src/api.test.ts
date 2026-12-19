@@ -1,5 +1,11 @@
 import { describe, expect, it, mock } from "bun:test";
-import { ApiError, StudioApi, studioApiPath } from "./api";
+import {
+  ApiError,
+  StudioApi,
+  audienceAcknowledgement,
+  audienceField,
+  studioApiPath,
+} from "./api";
 import { z } from "@brains/utils/zod";
 
 describe("grouping usage transport", () => {
@@ -233,5 +239,27 @@ describe("JSON writes", () => {
     expect(new Set(sent.map(({ method }) => method))).toEqual(
       new Set(["POST", "PUT", "DELETE"]),
     );
+  });
+});
+
+describe("audience review", () => {
+  it("repeats only the acknowledgement of a save refused over additional readers", () => {
+    const refused = new ApiError(409, "Review", [], {
+      code: "sharing-audience",
+      acknowledgement: "ack-1",
+    });
+    expect(audienceAcknowledgement(refused)).toBe("ack-1");
+    expect(
+      audienceAcknowledgement(
+        new ApiError(409, "Conflict", [], { acknowledgement: "ack-1" }),
+      ),
+    ).toBeUndefined();
+    expect(audienceAcknowledgement(new Error("down"))).toBeUndefined();
+  });
+
+  it("sends the reviewed acknowledgement over the loaded audience, and none when neither exists", () => {
+    expect(audienceField("ack-1", "loaded")).toEqual({ audience: "ack-1" });
+    expect(audienceField(undefined, "loaded")).toEqual({ audience: "loaded" });
+    expect(audienceField(undefined, undefined)).toEqual({});
   });
 });

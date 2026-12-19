@@ -16,6 +16,12 @@ export {
 } from "./scaffold";
 export { boundServerId, prepareDeployHost } from "./host-identity";
 export {
+  hardenedSshOptions,
+  sshConfigLines,
+  sshOptionArgs,
+  type SshOption,
+} from "./ssh-options";
+export {
   originFirewallRules,
   sameFirewallRules,
 } from "./deploy-scripts/origin-firewall";
@@ -26,8 +32,10 @@ export {
 } from "./deploy-scripts/cloudflare-api";
 export {
   hetznerRequest,
+  waitForHetzner,
   type HetznerCall,
   type HetznerConnection,
+  type HetznerWait,
 } from "./deploy-scripts/hetzner-api";
 
 export function isPriorDeployHook(current: string, template: string): boolean {
@@ -132,6 +140,7 @@ export const deployScriptNames = [
   "install-health-watchdog.ts",
   "origin-firewall.ts",
   "verify-host.ts",
+  "verify-origin.ts",
   "provision-server.ts",
   "pull-local-models.ts",
   "reload-homeserver.ts",
@@ -171,6 +180,7 @@ const deployScriptFingerprints: Record<DeployScriptName, string> = {
   "install-health-watchdog.ts": "/usr/local/sbin/brains-health-watchdog",
   "origin-firewall.ts": "export async function ensureOriginFirewall",
   "verify-host.ts": "prepareDeployHost(",
+  "verify-origin.ts": "async function verifyOrigin(",
   "provision-server.ts": 'requireEnv("HCLOUD_TOKEN")',
   "pull-local-models.ts": "export async function pullLocalModels",
   "reload-homeserver.ts": "export async function reloadHomeserver",
