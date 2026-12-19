@@ -918,8 +918,8 @@ async function staleStudioSave(
     {
       error:
         kept.status === "answered"
-          ? "This entry changed since it was opened. Your version is kept as a conflict in the Inbox; reload to review the current one."
-          : "This entry changed since it was opened. Reload to review before saving again.",
+          ? "This entry changed since you opened it. Your version was kept separately. Choose Compare changes to review both."
+          : "This entry changed since you opened it. Copy your unsaved edits before leaving this page.",
       currentContentHash: current.contentHash,
       ...(kept.status === "answered" && { conflictId: kept.data.conflictId }),
     },

@@ -909,6 +909,39 @@ export async function exerciseStudioPalette({
           );
         }),
     );
+    // Rotate with a query and a scope selected. Even the short strip above
+    // a landscape keyboard must fit a whole, tappable first match.
+    await page.cdp("Emulation.setDeviceMetricsOverride", {
+      mobile: true,
+      width: 568,
+      height: 116,
+      deviceScaleFactor: 1,
+    });
+    await waitForPage("landscape Search keeps the first result in reach", () =>
+      evaluatePage(page, () => {
+        const panel = document.querySelector("[data-studio-palette]");
+        const match = panel
+          ?.querySelector('[role="option"][aria-selected="true"]')
+          ?.getBoundingClientRect();
+        return Boolean(
+          innerHeight === 116 &&
+          panel &&
+          panel.scrollWidth <= panel.clientWidth &&
+          panel.querySelector('[aria-pressed="true"]')?.textContent ===
+            "Entries" &&
+          panel.querySelector<HTMLInputElement>("input")?.value ===
+            "Field notes" &&
+          match &&
+          match.height >= 44 &&
+          match.top >= 44 &&
+          match.bottom <= innerHeight,
+        );
+      }),
+    );
+    await page.cdp("Emulation.clearDeviceMetricsOverride");
+    await waitForPage("back to portrait Search", () =>
+      evaluatePage(page, () => innerHeight > innerWidth),
+    );
     await clickText(page, filters, "All");
     await clickSelector(
       page,

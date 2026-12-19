@@ -1056,6 +1056,7 @@ export class StudioApi {
     return studioPaletteSchema.parse(
       await this.requestJson<unknown>(this.path("related-entries"), {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query }),
       }),
     );

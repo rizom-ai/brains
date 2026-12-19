@@ -1,5 +1,33 @@
 # @brains/chat
 
+## 0.2.0-alpha.1096
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1096
+  - @brains/contracts@0.2.0-alpha.1096
+  - @brains/utils@0.2.0-alpha.1096
+
+## 0.2.0-alpha.1095
+
+### Patch Changes
+
+- [#1625](https://github.com/rizom-ai/brains/pull/1625) [`75a1ef6`](https://github.com/rizom-ai/brains/commit/75a1ef6518a1c183c8af29a1bdf4432dd7b8900b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A secret Matrix delivery, such as a passkey setup link, now opens and records a fresh private direct room when the recorded one no longer qualifies, for example after the person left it or someone else was invited. It still sends only to a room whose audience verifies as the bot and that person, and new direct rooms set invite-only joins and private history explicitly.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1095
+  - @brains/contracts@0.2.0-alpha.1095
+  - @brains/utils@0.2.0-alpha.1095
+
+## 0.2.0-alpha.1094
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1094
+  - @brains/contracts@0.2.0-alpha.1094
+  - @brains/utils@0.2.0-alpha.1094
+
 ## 0.2.0-alpha.1093
 
 ### Patch Changes
