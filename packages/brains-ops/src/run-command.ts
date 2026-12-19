@@ -66,6 +66,7 @@ export interface CommandResult {
 
 export interface CommandDependencies extends LoadPilotRegistryOptions {
   runner?: UserRunner;
+  readSetupEmail?: () => Promise<string>;
   env?: NodeJS.ProcessEnv | undefined;
   logger?: ((message: string) => void) | undefined;
   fetchImpl?: FetchLike | undefined;
@@ -377,13 +378,25 @@ const render: OpsCommand = defineCommand({
 
 const userAdd: OpsCommand = defineCommand({
   name: "user:add",
-  usage: "<repo> <handle> --cohort <cohort> [--discord] [--anchor-id <id>]",
+  usage:
+    "<repo> <handle> --cohort <cohort> [--discord] [--anchor-id <id>] [--anchor-kind <kind> --setup-email-stdin]",
   description: "Add a user to a cohort",
   flags: {
     cohort: {
       type: "string",
       placeholder: "<cohort>",
       description: "Cohort the user joins",
+    },
+    "anchor-kind": {
+      type: "string",
+      placeholder: "<kind>",
+      description:
+        "New Brain ownership: person, team or organization (requires --setup-email-stdin)",
+    },
+    "setup-email-stdin": {
+      type: "boolean",
+      description:
+        "Read the verified setup and notification address from standard input (requires --anchor-kind)",
     },
     discord: {
       type: "boolean",
@@ -396,7 +409,7 @@ const userAdd: OpsCommand = defineCommand({
         "Discord anchor user id stored on the user record (implies --discord)",
     },
   },
-  run: async ({ args, flags }): Promise<CommandResult> => {
+  run: async ({ args, flags }, { readSetupEmail }): Promise<CommandResult> => {
     const repo = args[0];
     const handle = args[1];
     const cohort = getStringFlag(flags, "cohort");
@@ -405,14 +418,34 @@ const userAdd: OpsCommand = defineCommand({
     }
 
     const anchorId = getStringFlag(flags, "anchor-id");
+    const anchorKind = getStringFlag(flags, "anchor-kind");
+    const hosted = "anchor-kind" in flags || "setup-email-stdin" in flags;
+    if (
+      hosted &&
+      (!anchorKind ||
+        !getBooleanFlag(flags, "setup-email-stdin") ||
+        args.length !== 2)
+    )
+      return usageFailure(userAdd);
+    if (hosted && !readSetupEmail && process.stdin.isTTY)
+      return {
+        success: false,
+        message: "Pipe the verified address to standard input.",
+      };
+    const email = hosted
+      ? (await (readSetupEmail ? readSetupEmail() : Bun.stdin.text())).trim()
+      : "";
     await addPilotUser(repo, handle, {
       cohort,
+      ...(anchorKind ? { hosted: { anchorKind, email } } : {}),
       ...(getBooleanFlag(flags, "discord") ? { discord: true } : {}),
       ...(anchorId ? { anchorId } : {}),
     });
     return {
       success: true,
-      message: `Added ${handle} to ${cohort}`,
+      message: hosted
+        ? `Staged ${handle} in ${cohort} for review (${anchorKind} ownership). No server created or email sent.`
+        : `Added ${handle} to ${cohort}`,
     };
   },
 });

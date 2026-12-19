@@ -325,7 +325,9 @@ async function loadUserFiles(rootDir: string): Promise<LoadedUserFile[]> {
   return loaded.sort((left, right) => left.id.localeCompare(right.id));
 }
 
-async function loadCohortFiles(rootDir: string): Promise<LoadedCohortFile[]> {
+export async function loadCohortFiles(
+  rootDir: string,
+): Promise<LoadedCohortFile[]> {
   const cohortDir = join(rootDir, "cohorts");
   const cohortFiles = await listYamlFiles(cohortDir);
 

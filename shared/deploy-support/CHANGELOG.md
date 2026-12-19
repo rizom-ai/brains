@@ -1,5 +1,20 @@
 # @brains/deploy-support
 
+## 0.2.0-alpha.1092
+
+### Patch Changes
+
+- [#1621](https://github.com/rizom-ai/brains/pull/1621) [`ed7ee81`](https://github.com/rizom-ai/brains/commit/ed7ee818398e72efacefe49f354d81d7b1ce61ed) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Time out each Hetzner request in `verify-host.ts --refresh-firewall` and server provisioning after 10 seconds. A hung provider call now fails the step instead of holding the deploy until the job limit.
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1092
+
+## 0.2.0-alpha.1091
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1091
+
 ## 0.2.0-alpha.1090
 
 ### Patch Changes

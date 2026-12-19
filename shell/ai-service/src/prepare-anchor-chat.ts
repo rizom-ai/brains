@@ -2,7 +2,7 @@ import { request } from "node:http";
 import type { IMCPService } from "@brains/mcp-service";
 import { AgentService } from "./agent-service";
 import type { IAgentService } from "./agent-types";
-import { availableTools, localMemberToolOrder } from "./brain-agent";
+import { availableTools, localMemberTools } from "./brain-agent";
 import { resolveTextProvider } from "./provider-selection";
 import { toModelVisibleInputSchema, toSDKInputSchema } from "./sdk-tools";
 
@@ -53,7 +53,7 @@ export async function prepareAnchorChat(
   deadline.throwIfAborted();
   if (!available.some(({ name }) => name === "system_search")) return;
   const tools = await Promise.all(
-    localMemberToolOrder(available).map(async (tool) => {
+    localMemberTools(available).map(async (tool) => {
       const { inputSchema } = toSDKInputSchema(
         toModelVisibleInputSchema(tool.inputSchema),
         false,

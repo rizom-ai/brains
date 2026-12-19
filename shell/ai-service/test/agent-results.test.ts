@@ -1268,6 +1268,152 @@ describe("an answer's sources", () => {
     expect(ids("- Time: 8:10\n- Location: not stated")).toHaveLength(3);
     expect(ids("- Where: by the red door\n- Color: red")).toHaveLength(3);
     expect(ids(`${details}\nCheck the older records too.`)).toHaveLength(3);
+
+    // A time component is not a separate value, but an independent fact
+    // supplied only by the second note still warrants a source.
+    results[1] = hit("note-b", "Travel", 0.6, "Use bus 8.");
+    expect(ids(`${details}\n- Bus: 8`)).toEqual(["note:note-a", "note:note-b"]);
+    results[0] = hit(
+      "note-a",
+      "Open day",
+      0.64,
+      "Doors open at 8. Meet at 8:10 by the red door.",
+    );
+    expect(ids(`${details}\n- Doors: 8`)).toEqual(["note:note-a"]);
+    expect(ids(`${details}\n- Bus: 8`)).toEqual(["note:note-a", "note:note-b"]);
+    expect(ids(`${details}\n- Doors: 8\n- See: Travel`)).toEqual([
+      "note:note-b",
+    ]);
+    results[1] = hit("note-b", "Open day travel", 0.6, "Use bus 8.");
+    expect(ids(`${details}\n- Bus: 8`)).toEqual(["note:note-a", "note:note-b"]);
+  });
+
+  it("checks the short note the model saw, even when a search preview stops before the fee", () => {
+    const call = { toolName: "system_search", toolCallId: "s" };
+    const excerpt = "The workshop starts at 9:40 in the basement...";
+    const content =
+      "The workshop starts at 9:40 in the basement. Admission is €22. Bring a tripod.";
+    const results = [
+      {
+        entity: {
+          id: "film",
+          entityType: "note",
+          metadata: { title: "Film workshop" },
+          content,
+        },
+        excerpt,
+        score: 0.8,
+      },
+      hit("note-2", "Art class", 0.7, "Admission is €32."),
+    ];
+    const ids = (text: string): string[] =>
+      extractToolResults(
+        [
+          {
+            toolCalls: [
+              {
+                ...call,
+                input: { query: "film workshop", scope: { kind: "all" } },
+              },
+            ],
+            toolResults: [
+              { ...call, output: { success: true, data: { results } } },
+            ],
+          },
+        ],
+        text,
+      ).cards.flatMap((card) =>
+        card.kind === "sources" ? card.sources.map((source) => source.id) : [],
+      );
+    expect(ids("- Bring: a tripod\n- Fee: €22")).toEqual(["note:film"]);
+    expect(ids("- Tijd: 9:40\n- Plek: kelder\n- Prijs: €22")).toEqual([
+      "note:film",
+    ]);
+    expect(ids("- Tijd: 9:40\n- Prijs: €32")).toHaveLength(2);
+    expect(ids("- Tijd: 9:40\n- Deur: 22")).toHaveLength(2);
+    expect(
+      ids("- Tijd: 9:40\n- Plek: kelder\n- Prijs: €22\n- See: Art class"),
+    ).toEqual(["note:note-2"]);
+  });
+
+  it("checks clock and price together when the named activity is just below another note", () => {
+    const call = { toolName: "system_search", toolCallId: "s" };
+    const details =
+      "- Time: 8:20\n- Place: by the red pump\n- Teacher: not stated\n- Cost: £14";
+    const ids = (
+      answer: string,
+      score = 0.598,
+      query = "repair clinic time and cost",
+      extra: unknown[] = [],
+    ): string[] => {
+      const results = [
+        hit(
+          "note-a",
+          "Welding",
+          0.6,
+          "The welding lesson starts at 11:20. It costs €38.",
+        ),
+        ...extra,
+        hit(
+          "note-b",
+          "Repairs",
+          score,
+          "The repair clinic starts at 8:20 by the red pump. The fee is £14.",
+        ),
+        hit("note-c", "Workshop", 0.57, "Bring a tripod."),
+      ];
+      return extractToolResults(
+        [
+          {
+            toolCalls: [{ ...call, input: { query, scope: { kind: "all" } } }],
+            toolResults: [
+              { ...call, output: { success: true, data: { results } } },
+            ],
+          },
+        ],
+        answer,
+      ).cards.flatMap((card) =>
+        card.kind === "sources" ? card.sources.map((source) => source.id) : [],
+      );
+    };
+    expect(ids(details)).toEqual(["note:note-b"]);
+    const questions =
+      "- Wanneer begint de les? 8:20\n- Waar? Bij de rode pomp\n- Hoeveel kost het? £14";
+    expect(ids(questions)).toEqual(["note:note-b"]);
+    expect(ids(questions.replace("£14", "£140"))).toHaveLength(3);
+    expect(ids(`${questions}\n- What to bring? a tripod`)).toEqual([
+      "note:note-b",
+      "note:note-c",
+    ]);
+    expect(ids(`${details}\n- Bring: a tripod`)).toEqual([
+      "note:note-b",
+      "note:note-c",
+    ]);
+    expect(ids(`${details}\n- See: Welding`)).toEqual(["note:note-a"]);
+    expect(ids(details.replace("£14", "£4"))).toHaveLength(3);
+    // Do not hide evidence that the answer actually used a different note.
+    expect(ids("- Start: 11:20\n- Cost: €38")).toEqual(["note:note-a"]);
+    expect(
+      ids("- Start: 11:20\n- Cost: €38\n- Place: by the red pump"),
+    ).toEqual(["note:note-a", "note:note-b"]);
+    expect(ids(details, 0.56)).toHaveLength(3);
+    expect(ids(details, 0.598, "start time and cost")).toHaveLength(3);
+    expect(
+      ids(details, 0.598, "repair clinic", [
+        hit("note-d", "Dance class", 0.599, "Bring a friend."),
+        hit("note-e", "Concert", 0.599, "Admission costs £18."),
+      ]),
+    ).toEqual(["note:note-b"]);
+    expect(
+      ids(details, 0.598, "repair clinic", [
+        hit(
+          "note-d",
+          "Second clinic",
+          0.599,
+          "The repair clinic starts at 10:00.",
+        ),
+      ]),
+    ).toHaveLength(3);
   });
 
   it("can attribute a named note just below a near-tied unrelated note", () => {
@@ -1276,6 +1422,7 @@ describe("an answer's sources", () => {
       score: number,
       answer: string,
       extra: unknown[] = [],
+      query = "rehearsal time",
     ): string[] => {
       const results = [
         hit("note-a", "The dance class meets on Mondays", 0.61),
@@ -1289,7 +1436,7 @@ describe("an answer's sources", () => {
             toolCalls: [
               {
                 ...call,
-                input: { query: "rehearsal time", scope: { kind: "all" } },
+                input: { query, scope: { kind: "all" } },
               },
             ],
             toolResults: [
@@ -1302,6 +1449,41 @@ describe("an answer's sources", () => {
         card.kind === "sources" ? card.sources.map((source) => source.id) : [],
       );
     };
+    const short = "De spinles begint naast het hek. De les kost €19.";
+    const query = "spinles start tijd en locatie en kostprijs";
+    // The verb in a repeated “activity starts” pair is not a second topic.
+    expect(
+      ids(
+        0.55,
+        short,
+        [
+          hit(
+            "note-s",
+            "De boerderij opent om 8 uur. De spinles begint naast het hek",
+            0.612,
+          ),
+          hit("note-z", "De zwemwedstrijd begint om 9 uur", 0.608),
+        ],
+        "spinles begint tijd en locatie",
+      ),
+    ).toEqual(["note:note-s"]);
+    expect(
+      ids(
+        0.55,
+        short,
+        [
+          hit(
+            "note-s",
+            "De boerderij opent om 8 uur. De spinles begint naast het hek",
+            0.608,
+          ),
+        ],
+        query,
+      ),
+    ).toEqual(["note:note-s"]);
+    expect(
+      ids(0.55, short, [hit("note-s", "De spinles in mei", 0.608)], query),
+    ).toHaveLength(3);
     const answer = "No rehearsal time is given.";
     expect(ids(0.608, answer)).toEqual(["note:note-b"]);
     const close = [

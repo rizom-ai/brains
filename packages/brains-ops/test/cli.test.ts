@@ -1,5 +1,6 @@
 import { createTempDir } from "@brains/test-utils";
 import { fromYaml } from "@brains/utils/yaml";
+import { getErrorMessage } from "@brains/utils/error";
 import { describe, expect, it } from "bun:test";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -522,6 +523,153 @@ discord:
     ).toContain("discordBotToken: ");
     expect(await readFile(join(root, "cohorts/cohort-1.yaml"), "utf8")).toBe(
       `members:\n  - alice\n  - bob\n`,
+    );
+  });
+
+  it.each(["person", "team", "organization"])(
+    "stages reviewed %s ownership and setup together for a new handle",
+    async (kind) => {
+      const root = await createPilotRepo({
+        "pilot.yaml": baseFiles["pilot.yaml"],
+      });
+      const email = "setup+first@example.com";
+      const args = parseArgs([
+        "user:add",
+        root,
+        "orchard",
+        "--cohort",
+        "trial",
+        "--anchor-kind",
+        kind,
+        "--setup-email-stdin",
+      ]);
+      const result = await runCommand(args, {
+        readSetupEmail: async () => `${email}\n`,
+      });
+      expect(result.success).toBe(true);
+      expect(result.message).not.toContain(email);
+      expect(result.message).toContain("No server created or email sent");
+      const file = join(root, "users/orchard.yaml");
+      const content = await readFile(file, "utf8");
+      expect(fromYaml(content)).toEqual({
+        handle: "orchard",
+        anchorKind: kind,
+        setup: { delivery: "email", email },
+        anchorProfile: { name: "Orchard" },
+        discord: { enabled: false },
+      });
+      expect(
+        await runCommand(
+          {
+            ...args,
+            flags: {
+              ...args.flags,
+              cohort: "another",
+            },
+          },
+          { readSetupEmail: async () => "other@example.com" },
+        ).catch(getErrorMessage),
+      ).toBe("Hosted setup requires a new handle");
+      expect(await readFile(file, "utf8")).toBe(content);
+      expect(await Bun.file(join(root, "cohorts/another.yaml")).exists()).toBe(
+        false,
+      );
+    },
+  );
+
+  it.each([
+    ["cohorts/other.yaml", "members: [orchard]\n"],
+    ["deploy/hosts/rover-orchard.json", "{}"],
+    ["users/orchard.secrets.yaml.age", "already staged"],
+  ])("does not reuse a hosted handle from %s", async (path, content) => {
+    const root = await createPilotRepo({ [path]: content });
+    expect(
+      await runCommand(
+        {
+          command: "user:add",
+          args: [root, "orchard"],
+          flags: {
+            cohort: "trial",
+            "anchor-kind": "person",
+            "setup-email-stdin": true,
+          },
+        },
+        { readSetupEmail: async () => "new@example.com" },
+      ).catch(getErrorMessage),
+    ).toBe("Hosted setup requires a new handle");
+    expect(await Bun.file(join(root, "users/orchard.yaml")).exists()).toBe(
+      false,
+    );
+  });
+
+  it("preserves handle strings in the user and cohort across additions", async () => {
+    const root = await createPilotRepo({});
+    for (const handle of ["42", "true"]) {
+      const result = await runCommand(
+        {
+          command: "user:add",
+          args: [root, handle],
+          flags: {
+            cohort: "trial",
+            "anchor-kind": "team",
+            "setup-email-stdin": true,
+          },
+        },
+        { readSetupEmail: async () => "new@example.com" },
+      );
+      expect(result.success).toBe(true);
+      expect(
+        fromYaml(await readFile(join(root, `users/${handle}.yaml`), "utf8")),
+      ).toMatchObject({
+        handle,
+        anchorProfile: { name: handle === "42" ? "42" : "True" },
+      });
+    }
+    expect(
+      fromYaml(await readFile(join(root, "cohorts/trial.yaml"), "utf8")),
+    ).toEqual({ members: ["42", "true"] });
+  });
+
+  it("refuses partial and invalid hosted setup before writing a user", async () => {
+    const root = await createPilotRepo({});
+    const args = [root, "orchard"];
+    for (const partial of [
+      { "setup-email-stdin": true },
+      { "anchor-kind": "team" },
+    ]) {
+      const result = await runCommand({
+        command: "user:add",
+        args,
+        flags: { cohort: "trial", ...partial },
+      });
+      expect(result.success).toBe(false);
+    }
+    for (const [kind, email] of [
+      ["admin", "a@example.com"],
+      ["team", "bad\nemail"],
+      ["team", "\n"],
+      ["team", "a@example.org\nb@example.org"],
+    ] as const) {
+      expect(
+        await runCommand(
+          {
+            command: "user:add",
+            args,
+            flags: {
+              cohort: "trial",
+              "anchor-kind": kind,
+              "setup-email-stdin": true,
+            },
+          },
+          { readSetupEmail: async () => email },
+        ).catch(getErrorMessage),
+      ).toContain("valid setup email");
+    }
+    expect(await Bun.file(join(root, "users/orchard.yaml")).exists()).toBe(
+      false,
+    );
+    expect(await Bun.file(join(root, "cohorts/trial.yaml")).exists()).toBe(
+      false,
     );
   });
 

@@ -88,7 +88,7 @@ export function ChatTurn(props: {
    * card that applies it to the draft, instead of a code block.
    */
   proposals?: ChatTurnProposals | undefined;
-  resolvedApprovals?: ReadonlySet<string>;
+  resolvedApprovals?: ReadonlySet<ChatCard>;
 }): ReactElement {
   const sources = citedSources(props.message.cards);
   const split =
@@ -186,25 +186,17 @@ export function ChatTurn(props: {
         ))}
         {props.message.cards?.length ? (
           <div className={chatClass("studio-chat-cards", chatLayout.cards)}>
-            {props.message.cards
-              .filter(
-                (card) =>
-                  !(
-                    card.kind === "tool-approval" &&
-                    card.state === "approval-requested" &&
-                    props.resolvedApprovals?.has(card.id)
-                  ),
-              )
-              .map((card) => (
-                <MessageCard
-                  card={card}
-                  client={props.client}
-                  disabled={props.disabled}
-                  key={`${card.kind}-${card.id}`}
-                  onAction={props.onAction}
-                  onApproval={props.onApproval}
-                />
-              ))}
+            {props.message.cards.map((card) => (
+              <MessageCard
+                card={card}
+                resolved={props.resolvedApprovals?.has(card) ?? false}
+                client={props.client}
+                disabled={props.disabled}
+                key={`${card.kind}-${card.id}`}
+                onAction={props.onAction}
+                onApproval={props.onApproval}
+              />
+            ))}
           </div>
         ) : null}
       </div>
@@ -215,13 +207,14 @@ export function ChatTurn(props: {
 function MessageCard(props: {
   disabled: boolean;
   card: ChatCard;
+  resolved: boolean;
   client: ChatClient;
   onAction: (action: ChatSuggestedAction) => Promise<void>;
   onApproval: (
     approval: StudioChatApproval,
     approved: boolean,
   ) => Promise<void>;
-}): ReactElement {
+}): ReactElement | null {
   const { card } = props;
   if (card.kind === "actions") {
     return (
@@ -299,7 +292,7 @@ function MessageCard(props: {
   if (card.kind === "attachment") {
     return <StudioChatAttachment card={card} client={props.client} />;
   }
-  const pending = card.state === "approval-requested";
+  const pending = card.state === "approval-requested" && !props.resolved;
   const approval: StudioChatApproval = {
     approvalId: card.id,
     toolCallId: card.toolCallId ?? card.id,
@@ -308,6 +301,7 @@ function MessageCard(props: {
     ...(card.summary ? { title: card.summary } : {}),
   };
   if (isPeerMessageTool(card.toolName)) {
+    if (props.resolved) return null;
     if (!pending)
       return (
         <details className={chatClass("studio-chat-card", chatLayout.card)}>
@@ -341,15 +335,17 @@ function MessageCard(props: {
   return (
     <section className={chatClass("studio-chat-card", chatLayout.card)}>
       <span className={chatClass("studio-chat-card-kicker", chatLayout.kicker)}>
-        {pending
-          ? "Approval required"
-          : card.state === "approval-responded"
-            ? "Decision received · awaiting result"
-            : card.state === "output-available"
-              ? "Completed"
-              : card.state === "output-denied"
-                ? "Declined"
-                : "Action failed"}
+        {props.resolved
+          ? "Proposed action"
+          : pending
+            ? "Approval required"
+            : card.state === "approval-responded"
+              ? "Decision received · awaiting result"
+              : card.state === "output-available"
+                ? "Completed"
+                : card.state === "output-denied"
+                  ? "Declined"
+                  : "Action failed"}
       </span>
       <strong>{card.summary}</strong>
       {card.state === "output-available" && card.completionSummary && (
