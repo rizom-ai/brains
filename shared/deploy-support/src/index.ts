@@ -16,6 +16,12 @@ export {
 } from "./scaffold";
 export { boundServerId, prepareDeployHost } from "./host-identity";
 export {
+  hardenedSshOptions,
+  sshConfigLines,
+  sshOptionArgs,
+  type SshOption,
+} from "./ssh-options";
+export {
   originFirewallRules,
   sameFirewallRules,
 } from "./deploy-scripts/origin-firewall";
