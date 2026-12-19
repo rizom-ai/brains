@@ -1,3 +1,4 @@
+import { withinTime } from "@brains/utils/within-time";
 import { a2aTrustedSkillsContract, type TrustedSkill } from "@brains/contracts";
 import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
@@ -101,21 +102,14 @@ export async function waitForConnectRefresh(
   agentId: string,
   waitMs = 5_000,
 ): Promise<void> {
-  // The connect already succeeded; a failed follow-up must not report it as failed.
-  const settled = refresh.catch((error: unknown) => {
+  // The connect already succeeded; a failed follow-up must not report it as
+  // failed, but it is logged, even when it fails after the wait.
+  const logged = refresh.catch((error: unknown) => {
     logger.warn(`Could not refresh trusted skills for ${agentId}`, {
       error: getErrorMessage(error),
     });
   });
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const waited = new Promise<void>((resolve) => {
-    timer = setTimeout(resolve, waitMs);
-  });
-  try {
-    await Promise.race([settled, waited]);
-  } finally {
-    clearTimeout(timer);
-  }
+  await withinTime(waitMs, () => logged);
 }
 
 /**
