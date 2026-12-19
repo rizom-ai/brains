@@ -83,6 +83,12 @@ export interface StoredFormRewrite {
   restated: RestatedEntity[];
 }
 
+/** What the fixed-visibility repair did: the rows it moved, and those it could not. */
+export interface FixedVisibilityRepair {
+  repaired: number;
+  skipped: number;
+}
+
 /** What the retired-field rewrite did: the rows it rewrote, and those it could not. */
 export interface RetiredFieldRewrite {
   rewritten: number;
@@ -1736,6 +1742,11 @@ export interface EntityServiceClient extends ICoreEntityService {
   searchTextOf(entity: BaseEntity): Promise<string | undefined>;
   /** Rewrite stored entities whose content still carries a retired frontmatter field. */
   rewriteRetiredFields(): Promise<RetiredFieldRewrite>;
+  /**
+   * Move records stored before their type was given a fixed visibility to
+   * it, each through an ordinary update, so saves and imports are accepted.
+   */
+  applyFixedVisibility(): Promise<FixedVisibilityRepair>;
   /** Re-derive declared types' stored metadata from their stored markdown, the metadata column alone. */
   reconcileDeclaredMetadata(): Promise<{ reconciled: number }>;
   /**
