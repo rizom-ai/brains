@@ -1,5 +1,7 @@
 /** @jsxImportSource react */
 import { useEffect, useState, type ReactElement } from "react";
+import { studioPrincipalId } from "../ui-utils";
+import { watchVisiblePage } from "./watch-visible-page";
 import { Input, NativeSelect } from "@brains/app-ui-react";
 import type { SharedRecord, SharedDetail } from "../../../src/record-sharing";
 import type { SharedHit, SharedSearch } from "../../../src/shared-search";
@@ -74,9 +76,7 @@ function ReadingPane({
   const [mode, setMode] = useState<SharedSearch["mode"]>("keyword");
   const [search, setSearch] = useState<SharedSearch>();
   useEffect(() => {
-    const owner = document
-      .querySelector("[data-studio-root]")
-      ?.getAttribute("data-studio-principal-id");
+    const owner = studioPrincipalId();
     let request: AbortController | undefined;
     let pending = false;
     const clear = (): void => {
@@ -149,17 +149,10 @@ function ReadingPane({
           if (!signal.aborted) pending = false;
         });
     };
-    refresh();
-    const timer = window.setInterval(refresh, 30_000);
-    document.addEventListener("visibilitychange", refresh);
-    window.addEventListener("pagehide", clear);
-    window.addEventListener("pageshow", refresh);
+    const stop = watchVisiblePage(refresh, clear);
     return (): void => {
       request?.abort();
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
-      window.removeEventListener("pagehide", clear);
-      window.removeEventListener("pageshow", refresh);
+      stop();
     };
   }, [api, selected, search]);
   return (
