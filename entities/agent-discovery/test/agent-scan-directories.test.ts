@@ -273,7 +273,7 @@ describe("agent_scan_directories", () => {
 
     controller.abort(abortReason);
 
-    expect(run).rejects.toBe(abortReason);
+    await expect(run).rejects.toBe(abortReason);
     await run.catch(() => undefined);
     await harness.reset();
   });

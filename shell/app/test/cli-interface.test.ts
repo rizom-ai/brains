@@ -26,7 +26,7 @@ describe("the CLI interface the app registers with --cli", () => {
   });
 
   it("refuses a config the CLI's schema refuses", async () => {
-    expect(
+    await expect(
       createCliInterface({
         // @ts-expect-error a theme color the schema refuses, as brain.yaml may carry one
         theme: { primaryColor: 1, accentColor: "#ffffff" },

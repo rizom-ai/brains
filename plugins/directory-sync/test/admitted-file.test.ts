@@ -60,7 +60,7 @@ describe("admitted import files", () => {
       ),
     ).toEqual(stat("image", "cover"));
     expect(calls).toEqual([["image/cover.png", 10]]);
-    expect(
+    await expect(
       statAdmittedFile(
         ops(stat("image", "moved")),
         "image/cover.png",

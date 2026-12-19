@@ -35,7 +35,7 @@
     "@brains/build-tools": "workspace:*",
     "@brains/eslint-config": "workspace:*",
     "@brains/typescript-config": "workspace:*",
-    "@types/bun": "^1.4.0",
+    "@types/bun": "^1.5.0",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.0.3",
     "eslint": "^10.5.0",

@@ -79,7 +79,7 @@ describe("newsletter provider rendering", () => {
       logger,
     );
 
-    expect(
+    await expect(
       provider.createSubscriber({
         email: "reader@example.com",
         tags: ["paid"],

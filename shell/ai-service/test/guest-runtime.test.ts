@@ -191,7 +191,7 @@ describe("guest runtime boundary", () => {
       },
     ];
     for (const escalation of escalations) {
-      expect(
+      await expect(
         h.service.chat("hello", conversation.id, {
           ...guestContext,
           ...escalation,
@@ -205,13 +205,13 @@ describe("guest runtime boundary", () => {
 
   it("requires reserved runtime limits and rejects oversized input before storage writes", async () => {
     const h = harness();
-    expect(
+    await expect(
       h.service.chat("hello", conversation.id, {
         interfaceType: guestInterfaceType,
         userPermissionLevel: "public",
       }),
     ).rejects.toThrow("Guest execution limits required");
-    expect(
+    await expect(
       h.service.chat(
         "x".repeat(testGuestExecution.limits.messageCharacters + 1),
         conversation.id,
@@ -223,12 +223,12 @@ describe("guest runtime boundary", () => {
     expect(h.generate).not.toHaveBeenCalled();
   });
 
-  it("surfaces failed guest execution as a failure rather than a successful error-text response", () => {
+  it("surfaces failed guest execution as a failure rather than a successful error-text response", async () => {
     const h = harness();
     h.generate.mockImplementationOnce(async () => {
       throw new Error("PRIVATE execution details");
     });
-    expect(
+    await expect(
       h.service.chat("Question", conversation.id, guestContext),
     ).rejects.toThrow("Guest execution unavailable");
   });
@@ -263,7 +263,7 @@ describe("guest runtime boundary", () => {
     h.generate.mockImplementationOnce(async () => {
       throw new Error("PRIVATE execution details");
     });
-    expect(
+    await expect(
       h.service.chat("Another", conversation.id, guestContext),
     ).rejects.toThrow("Guest execution unavailable");
   });
@@ -275,7 +275,7 @@ describe("guest runtime boundary", () => {
       { ...conversation, personId: "owner" },
     ]) {
       const h = harness(stored);
-      expect(
+      await expect(
         h.service.chat("hello", conversation.id, guestContext),
       ).rejects.toThrow("Guest conversation unavailable");
       expect(h.generate).not.toHaveBeenCalled();
@@ -286,7 +286,7 @@ describe("guest runtime boundary", () => {
 
   it("denies authenticated runtime access to a guest conversation", async () => {
     const h = harness();
-    expect(
+    await expect(
       h.service.chat("hello", conversation.id, {
         interfaceType: "web-chat",
         userPermissionLevel: "admin",
@@ -1004,7 +1004,7 @@ describe("guest runtime boundary", () => {
 
   it("rejects guest approval execution without enumerating pending actions", async () => {
     const h = harness();
-    expect(
+    await expect(
       h.service.confirmPendingAction(
         conversation.id,
         true,
@@ -1132,7 +1132,7 @@ describe("guest tool dispatch", () => {
     });
   });
 
-  it("rechecks tool declarations at dispatch rather than relying only on initial filtering", () => {
+  it("rechecks tool declarations at dispatch rather than relying only on initial filtering", async () => {
     const read = tool("system_search");
     const tools = convertToSDKTools(
       [read],
@@ -1146,7 +1146,7 @@ describe("guest tool dispatch", () => {
     const execute = tools["system_search"]?.execute;
     if (!execute) throw new Error("Expected reviewed read");
     read.sideEffects = "writes";
-    expect(
+    await expect(
       execute({}, { toolCallId: "changed", messages: [], context: {} }),
     ).rejects.toThrow("Guest execution denied");
     expect(read.handler).not.toHaveBeenCalled();

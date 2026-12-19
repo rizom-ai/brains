@@ -56,7 +56,7 @@ describe("the translation package", () => {
     };
     expect(await validator(entity, { operation: "create" })).toBeUndefined();
     for (const id of ["brand-test", "form:brand-test", "form:brand-test:12"])
-      expect(
+      await expect(
         validator({ ...entity, id }, { operation: "create" }),
       ).rejects.toThrow(/language version/);
   });

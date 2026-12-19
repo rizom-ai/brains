@@ -112,7 +112,7 @@ describe("agent sightings Inbox source", () => {
       });
     }
 
-    expect(
+    await expect(
       source.act("connect.example", "resolve", {
         permissionLevel: "admin",
       }),

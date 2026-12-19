@@ -1051,7 +1051,7 @@ describe("DashboardPlugin", () => {
     it("refuses an invalid widget before it reaches the dashboard", async () => {
       const context = harness.getServiceContext("reading");
 
-      expect(
+      await expect(
         context.dashboard.registerWidget({
           id: "library",
           title: "Library",

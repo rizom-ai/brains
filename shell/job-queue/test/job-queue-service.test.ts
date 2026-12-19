@@ -160,7 +160,7 @@ describe("JobQueueService", () => {
     it("should prevent job enqueuing after handler is unregistered", async () => {
       service.registerHandler("shell:embedding", testHandler);
       service.unregisterHandler("shell:embedding");
-      expect(
+      await expect(
         service.enqueue({
           type: "shell:embedding",
           data: testEntity,
@@ -393,7 +393,7 @@ describe("JobQueueService", () => {
     });
     it("should throw error when enqueueing job with no registered handler", async () => {
       service = JobQueueService.createFresh(config, createSilentLogger());
-      expect(
+      await expect(
         service.enqueue({
           type: "shell:embedding",
           data: testEntity,
@@ -403,7 +403,7 @@ describe("JobQueueService", () => {
     });
     it("should throw error when enqueueing job with invalid data", async () => {
       testHandler.shouldValidationFail = true;
-      expect(
+      await expect(
         service.enqueue({
           type: "shell:embedding",
           data: testEntity,
@@ -2146,7 +2146,7 @@ describe("JobQueueService", () => {
       });
       controller.abort();
 
-      expect(idle).rejects.toThrow();
+      await expect(idle).rejects.toThrow();
     });
   });
 });

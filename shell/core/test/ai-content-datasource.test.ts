@@ -123,7 +123,7 @@ describe("AIContentDataSource", () => {
 
   it("stops before prompt/knowledge lookup when already aborted", async () => {
     const reason = new Error("cancelled worker");
-    expect(
+    await expect(
       aiContentDataSource.generate(
         { templateName: "test-template" },
         messageSchema,
@@ -141,7 +141,7 @@ describe("AIContentDataSource", () => {
       controller.abort(reason);
       return [];
     });
-    expect(
+    await expect(
       aiContentDataSource.generate(
         { templateName: "test-template" },
         messageSchema,
@@ -161,7 +161,7 @@ describe("AIContentDataSource", () => {
         usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
       };
     });
-    expect(
+    await expect(
       aiContentDataSource.generate(
         { templateName: "test-template" },
         messageSchema,

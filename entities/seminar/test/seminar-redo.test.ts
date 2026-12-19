@@ -177,7 +177,7 @@ describe("redoing a draft seminar", () => {
       },
     });
 
-    expect(
+    await expect(
       redoSeminar(deps, { seminar: ID, from: "chair-turn" }),
     ).rejects.toThrow("The chair could not take its turn");
     expect(saved).toEqual([]);
@@ -188,25 +188,25 @@ describe("redoing a draft seminar", () => {
       closing: async () => ({ text: "T", cites: [7] }),
     });
 
-    expect(redoSeminar(deps, { seminar: ID, from: "closing" })).rejects.toThrow(
-      "The chair could not write the closing",
-    );
+    await expect(
+      redoSeminar(deps, { seminar: ID, from: "closing" }),
+    ).rejects.toThrow("The chair could not write the closing");
     expect(saved).toEqual([]);
   });
 
   it("refuses a published seminar", async () => {
     const { deps, saved } = redoing({ stored: seminarOf("published") });
 
-    expect(redoSeminar(deps, { seminar: ID, from: "closing" })).rejects.toThrow(
-      "is published and is not redone",
-    );
+    await expect(
+      redoSeminar(deps, { seminar: ID, from: "closing" }),
+    ).rejects.toThrow("is published and is not redone");
     expect(saved).toEqual([]);
   });
 
   it("refuses a seminar that is not there", async () => {
     const { deps } = redoing({ stored: null });
 
-    expect(
+    await expect(
       redoSeminar(deps, { seminar: "nowhere", from: "closing" }),
     ).rejects.toThrow("No seminar nowhere");
   });

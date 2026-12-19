@@ -23,12 +23,12 @@ function failNativeCronStops(failure: unknown): {
     options?: Bun.CronOptions,
   ): Bun.CronJob;
   function interceptedCron(
-    path: string,
+    path: string | URL,
     expression: Bun.CronWithAutocomplete,
     title: string,
   ): Promise<void>;
   function interceptedCron(
-    expression: string,
+    expression: string | URL,
     callback: Bun.CronWithAutocomplete | ((this: Bun.CronJob) => unknown),
     options?: Bun.CronOptions | string,
   ): Bun.CronJob | Promise<void> {
@@ -37,8 +37,8 @@ function failNativeCronStops(failure: unknown): {
         throw new Error("Expected a file-backed cron title");
       return originalCron(expression, callback, options);
     }
-    if (typeof options === "string")
-      throw new Error("Unexpected in-process cron title");
+    if (typeof options === "string" || typeof expression !== "string")
+      throw new Error("Unexpected file-backed cron arguments");
     const cron = originalCron(expression, callback, options);
     crons.push({ cron, stop: cron.stop });
     cron.stop = (): never => {
@@ -271,7 +271,7 @@ describe("TestSchedulerBackend", () => {
     });
 
     const run = scheduler.advanceBy(1_000);
-    expect(run).rejects.toBe(failure);
+    await expect(run).rejects.toBe(failure);
     await run.catch(() => undefined);
     expect(successfulRuns).toBe(1);
   });

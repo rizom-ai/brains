@@ -198,7 +198,7 @@ describe("the Traffic workspace", () => {
       },
       () => now,
     );
-    expect(load(TODAY)).rejects.toThrow("offline");
+    await expect(load(TODAY)).rejects.toThrow("offline");
     await Promise.resolve();
     await load(TODAY);
     await load(TODAY);

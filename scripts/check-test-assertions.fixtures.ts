@@ -64,3 +64,49 @@ export const constructsThenAssertsBehavior: string = [
   `  });`,
   `});`,
 ].join("\n");
+
+/** Async assertions nobody awaits: the test ends before they settle. */
+export const unawaitedAsyncAssertions: string = [
+  `describe("suite", () => {`,
+  `  it("refuses the upgrade", () => {`,
+  `    expect(upgrade(repo)).rejects.toThrow("dirty");`,
+  `    expect(`,
+  `      offboard(root, { driver }),`,
+  `    ).resolves.toEqual({ removed: 1 });`,
+  `    expect(async () => {`,
+  `      await manager.enqueue([]);`,
+  `    }).toThrow("empty batch");`,
+  `    expect(value).not.toThrow();`,
+  `  });`,
+  `});`,
+].join("\n");
+
+/** The same assertions, awaited or returned, so they decide the outcome. */
+export const awaitedAsyncAssertions: string = [
+  `describe("suite", () => {`,
+  `  it("refuses the upgrade", async () => {`,
+  `    await expect(upgrade(repo)).rejects.toThrow("dirty");`,
+  `    await expect(`,
+  `      offboard(root, { driver }),`,
+  `    ).resolves.toEqual({ removed: 1 });`,
+  `    await expect(async () => {`,
+  `      await manager.enqueue([]);`,
+  `    }).toThrow("empty batch");`,
+  `  });`,
+  ``,
+  `  it("quotes an async assertion in a string", () => {`,
+  `    expect(describeCall("p")).toBe("expect(p).rejects.toThrow();");`,
+  `  });`,
+  ``,
+  `  it("returns the rejection from a callback", () => {`,
+  `    return load().then(`,
+  `      ({ service }) =>`,
+  `        expect(service.create()).rejects.toThrow(),`,
+  `    );`,
+  `  });`,
+  ``,
+  `  it("returns the rejection", () => {`,
+  `    return expect(load()).rejects.toThrow("missing");`,
+  `  });`,
+  `});`,
+].join("\n");

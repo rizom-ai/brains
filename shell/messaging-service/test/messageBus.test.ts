@@ -301,7 +301,7 @@ describe("MessageBus", () => {
       const handler = mock(() => ({ success: true }));
       const predicate = mock(() => true);
       messageBus.subscribe("test.invalid", handler, { predicate });
-      expect(
+      await expect(
         messageBus[method]({
           type: "test.invalid",
           payload: {},

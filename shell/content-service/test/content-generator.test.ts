@@ -130,7 +130,7 @@ describe("ContentService", () => {
         templateWithoutDataSource,
       );
 
-      expect(
+      await expect(
         contentService.generateContent("no-datasource-template"),
       ).rejects.toThrow(
         "Template no-datasource-template doesn't support content generation. Add dataSourceId to enable generation through DataSource pattern.",
@@ -210,7 +210,7 @@ describe("ContentService", () => {
     });
 
     it("should throw error when template not found", async () => {
-      expect(
+      await expect(
         contentService.generateContent("non-existent-template"),
       ).rejects.toThrow("Template not found: non-existent-template");
     });

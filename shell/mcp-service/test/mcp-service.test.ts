@@ -2178,7 +2178,6 @@ describe("MCPService", () => {
           },
         ]);
 
-        // eslint-disable-next-line @typescript-eslint/await-thenable -- bun expect(...).rejects returns a thenable the rule does not recognise
         await expect(
           client.getPrompt({ name: "create", arguments: {} }),
         ).rejects.toThrow();

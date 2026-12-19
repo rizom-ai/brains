@@ -722,7 +722,7 @@ describe("content-pipeline Studio workspace registration", () => {
     expect(
       (await queue.list("social-post")).map((entry) => entry.entityId),
     ).toEqual(["restricted-queued", "shared-queued"]);
-    expect(
+    await expect(
       registration.actionHandler(
         {
           actionId: "queue",
@@ -805,7 +805,7 @@ describe("content-pipeline Studio workspace registration", () => {
     await context.entityService.updateEntity({
       entity: { ...entity, content: "Changed after confirmation" },
     });
-    expect(
+    await expect(
       registration?.actionHandler?.(
         {
           actionId: "publish",
@@ -856,7 +856,7 @@ describe("content-pipeline Studio workspace registration", () => {
     );
     expect(published.success).toBe(true);
     expect(publishCalls).toBe(1);
-    expect(
+    await expect(
       registration?.actionHandler?.(
         {
           actionId: "publish",

@@ -62,10 +62,10 @@ describe("account settings registry", () => {
       password: "first-secret",
     });
 
-    expect(
+    await expect(
       registry.save(registration.id, "actor-1", { unknown: "value" }),
     ).rejects.toThrow("is not declared");
-    expect(
+    await expect(
       registry.save(registration.id, "actor-1", { password: "replacement" }),
     ).rejects.toThrow("Invalid input");
   });

@@ -335,7 +335,7 @@ describe("declarative Studio workspace runtime", () => {
         new AbortController().signal,
       ),
     ).toEqual({ refreshed: "saved:4" });
-    expect(
+    await expect(
       registration.actionHandler?.(
         { actionId: "refresh", input: { id: 4 } },
         actor("trusted"),
@@ -466,7 +466,7 @@ describe("declarative Studio workspace runtime", () => {
     const plugin = instantiate(definition);
     await plugin.register(shell);
 
-    expect(plugin.finalizeRegistration?.()).rejects.toThrow(
+    await expect(plugin.finalizeRegistration?.()).rejects.toThrow(
       "query schema without a valid empty/default state",
     );
     expect(registered).toHaveLength(0);
@@ -538,7 +538,7 @@ describe("declarative Studio workspace runtime", () => {
         ],
       },
     });
-    expect(
+    await expect(
       registration.dataProvider(actor("trusted"), { offset: "bad" }),
     ).rejects.toThrow("invalid query state");
     await plugin.shutdown?.();
@@ -633,7 +633,7 @@ describe("declarative Studio workspace runtime", () => {
     };
 
     const callerToken = await prepare("one");
-    expect(
+    await expect(
       act(
         {
           actionId: "publish",
@@ -645,7 +645,7 @@ describe("declarative Studio workspace runtime", () => {
     ).rejects.toThrow("invalid or stale");
 
     const actionToken = await prepare("one");
-    expect(
+    await expect(
       act(
         {
           actionId: "alternate",
@@ -657,7 +657,7 @@ describe("declarative Studio workspace runtime", () => {
     ).rejects.toThrow("invalid or stale");
 
     const inputToken = await prepare("one");
-    expect(
+    await expect(
       act(
         {
           actionId: "publish",
@@ -670,7 +670,7 @@ describe("declarative Studio workspace runtime", () => {
 
     const revisionToken = await prepare("one");
     revision = "revision-2";
-    expect(
+    await expect(
       act(
         {
           actionId: "publish",
@@ -687,7 +687,7 @@ describe("declarative Studio workspace runtime", () => {
     try {
       const expiredToken = await prepare("one");
       now += 6 * 60 * 1_000;
-      expect(
+      await expect(
         act(
           {
             actionId: "publish",
@@ -712,7 +712,7 @@ describe("declarative Studio workspace runtime", () => {
         actor("trusted"),
       ),
     ).toEqual({ completed: "one" });
-    expect(
+    await expect(
       act(
         {
           actionId: "publish",
@@ -728,7 +728,7 @@ describe("declarative Studio workspace runtime", () => {
     for (let index = 0; index < 1_000; index += 1) {
       await prepare(`bounded-${index}`);
     }
-    expect(
+    await expect(
       act(
         {
           actionId: "publish",
@@ -808,7 +808,7 @@ describe("declarative Studio workspace runtime", () => {
         actor("trusted"),
       ),
     ).toEqual({ confirmed: true });
-    expect(
+    await expect(
       act(
         {
           actionId: "clear",
@@ -956,7 +956,7 @@ describe("declarative Studio workspace runtime", () => {
 
     const plugin = instantiate(definition);
     await plugin.register(shell);
-    expect(plugin.finalizeRegistration?.()).rejects.toThrow(
+    await expect(plugin.finalizeRegistration?.()).rejects.toThrow(
       'registers Studio workspace "library" more than once',
     );
     expect(registered).toHaveLength(0);

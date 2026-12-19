@@ -6,6 +6,8 @@ import {
   constructsThenExists,
   createsThenExists,
   looksUpThenExists,
+  unawaitedAsyncAssertions,
+  awaitedAsyncAssertions,
 } from "./check-test-assertions.fixtures";
 
 describe("instantiation-only tests", () => {
@@ -63,6 +65,43 @@ describe("instantiation-only tests", () => {
         "example.test.ts",
         constructsThenAssertsBehavior,
       ),
+    ).toEqual([]);
+  });
+});
+
+describe("unawaited async assertions", () => {
+  test("flags .rejects, .resolves and toThrow on an async function nobody awaits", () => {
+    expect(
+      findTestAssertionsInSource("example.test.ts", unawaitedAsyncAssertions),
+    ).toEqual([
+      {
+        file: "example.test.ts",
+        line: 3,
+        test: "refuses the upgrade",
+        rule: "unawaited",
+        detail: `expect(upgrade(repo)).rejects.toThrow("dirty");`,
+      },
+      {
+        file: "example.test.ts",
+        line: 4,
+        test: "refuses the upgrade",
+        rule: "unawaited",
+        detail:
+          "expect( offboard(root, { driver }), ).resolves.toEqual({ removed: 1 });",
+      },
+      {
+        file: "example.test.ts",
+        line: 7,
+        test: "refuses the upgrade",
+        rule: "unawaited",
+        detail: `expect(async () => { await manager.enqueue([]); }).toThrow("empty batch");`,
+      },
+    ]);
+  });
+
+  test("accepts async assertions that are awaited or returned", () => {
+    expect(
+      findTestAssertionsInSource("example.test.ts", awaitedAsyncAssertions),
     ).toEqual([]);
   });
 });

@@ -18,9 +18,9 @@
     "@brains/plugins": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
-    "@types/bun": "^1.4.0",
+    "@types/bun": "^1.5.0",
     "@types/react": "^19.2.17",
-    "bun-types": "^1.4.0",
+    "bun-types": "^1.5.0",
     "eslint": "^10.5.0",
     "typescript": "^7.0.2"
   },

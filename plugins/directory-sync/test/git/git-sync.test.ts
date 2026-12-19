@@ -155,7 +155,7 @@ describe("GitSync (simplified)", () => {
       writeFileSync(join(dataDir, ".git", "index.lock"), "");
 
       const gs2 = await createGitSync();
-      expect(gs2.initialize()).rejects.toThrow(/index\.lock/);
+      await expect(gs2.initialize()).rejects.toThrow(/index\.lock/);
     });
   });
 
@@ -238,7 +238,7 @@ describe("GitSync (simplified)", () => {
         ].join("\n"),
       );
 
-      expect(gs.commit("conflicted content")).rejects.toThrow(
+      await expect(gs.commit("conflicted content")).rejects.toThrow(
         "Conflict markers found in conflicted.md. Manual intervention required.",
       );
     });
@@ -289,7 +289,7 @@ describe("GitSync (simplified)", () => {
       const status = await gs.getStatus();
       expect(status.ahead).toBe(0);
       expect(status.behind).toBe(1);
-      expect(gs.commitAndPush()).rejects.toThrow(
+      await expect(gs.commitAndPush()).rejects.toThrow(
         "Git checkpoint is not confirmed",
       );
     });

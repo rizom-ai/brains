@@ -237,7 +237,7 @@ describe("the series data source", () => {
   test("refuses a slug no series has", async () => {
     const opened = await seeded();
 
-    expect(
+    await expect(
       opened.fetchData(
         "series:entities",
 

@@ -143,7 +143,7 @@ describe("provisioned OAuth clients", () => {
       "Matrix",
       "ab",
     ]) {
-      expect(
+      await expect(
         service.provisionOAuthClient({ ...CLIENT, clientId }),
       ).rejects.toThrow();
     }
@@ -155,7 +155,7 @@ describe("provisioned OAuth clients", () => {
       issuer: ISSUER,
     });
 
-    expect(
+    await expect(
       service.provisionOAuthClient({ ...CLIENT, clientSecret: "short" }),
     ).rejects.toThrow();
   });
