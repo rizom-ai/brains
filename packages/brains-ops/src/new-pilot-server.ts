@@ -227,8 +227,7 @@ export async function newPilotServer(options: NewServerOptions): Promise<{
     type: "server" | "firewall",
     target: number,
   ): Promise<void> {
-    let step = initial;
-    for (;;) {
+    const settle = async (step: z.infer<typeof action>): Promise<void> => {
       remaining();
       if (
         step.command !== command ||
@@ -239,9 +238,12 @@ export async function newPilotServer(options: NewServerOptions): Promise<{
         throw new Error("Unexpected or failed provisioning action");
       if (step.status === "success") return;
       await Bun.sleep(2000);
-      step = (await api(`${type}s/actions/${initial.id}`, z.object({ action })))
-        .action;
-    }
+      return settle(
+        (await api(`${type}s/actions/${initial.id}`, z.object({ action })))
+          .action,
+      );
+    };
+    return settle(initial);
   }
   await completed(creation, "create_server", "server", serverId);
   async function inspect(
