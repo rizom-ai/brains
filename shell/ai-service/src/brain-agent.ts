@@ -47,6 +47,7 @@ import {
   conversationMemorySection,
 } from "./brain-instructions";
 import { searchRecordForReminder } from "./agent-results";
+import { START_VERBS } from "./note-matching";
 import { createMessageBusEmitter } from "./tool-events";
 import { convertToSDKTools } from "./sdk-tools";
 import { retryDeclinedTurnOnce } from "./provider-declined";
@@ -658,14 +659,19 @@ const memberReminders = new Set<ModelMessage>([
   relativeScheduleReminder,
 ]);
 
+const activityStart = new RegExp(
+  `(\\p{L}+)\\s+(?:${START_VERBS})\\s+(.+)`,
+  "iu",
+);
+const mentionsStart = new RegExp(`\\b(?:${START_VERBS}|then|dan)\\b`, "iu");
+
 /** “Starts” introduces a statement about an activity, not necessarily a
  * clock time. Only use it when the question names that activity. */
 function namedActivityStart(
   text: string,
   question: string,
 ): string | undefined {
-  const [, subject, start] =
-    /(\p{L}+)\s+(?:starts?|begins?|begint)\s+(.+)/iu.exec(text) ?? [];
+  const [, subject, start] = activityStart.exec(text) ?? [];
   const words = question.toLowerCase().match(/\p{L}+/gu);
   return subject && words?.includes(subject.toLowerCase()) ? start : undefined;
 }
@@ -808,7 +814,7 @@ function memberReminder(
   if (
     !rest ||
     opening.test(rest) ||
-    /\b(?:starts?|begins?|begint|then|dan)\b/iu.test(note) ||
+    mentionsStart.test(note) ||
     /\d|\buur\b/iu.test(details)
   )
     return recordAnswerReminder;
