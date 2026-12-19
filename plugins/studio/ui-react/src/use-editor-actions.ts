@@ -267,7 +267,7 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
           // A workspace can list any entry. Returning to Publishing right
           // after a save must not reuse its pre-edit draft list or audience.
           queryClient.invalidateQueries({
-            queryKey: ["studio", "workspace"],
+            queryKey: studioKeys.workspaces(),
           }),
           queryClient.invalidateQueries({
             queryKey: ["studio", "groupings"],
@@ -430,7 +430,7 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
               queryKey: studioKeys.entityLists(),
             }),
             queryClient.invalidateQueries({
-              queryKey: ["studio", "workspace"],
+              queryKey: studioKeys.workspaces(),
             }),
             queryClient.invalidateQueries({
               queryKey: studioKeys.syncStatus(),
