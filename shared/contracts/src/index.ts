@@ -1,4 +1,20 @@
 export {
+  baseEntityParserSchema,
+  baseEntitySchema,
+  type BaseEntity,
+} from "./base-entity";
+export {
+  canWriteVisibility,
+  canonicalContentVisibilitySchema,
+  contentVisibilitySchema,
+  getVisibleContentVisibilities,
+  isVisibleWithinScope,
+  normalizeContentVisibility,
+  permissionToVisibilityScope,
+  type ContentVisibility,
+  type RawContentVisibility,
+} from "./content-visibility";
+export {
   askContentSchema,
   askContentFrontmatterSchema,
   type AskContent,
@@ -653,6 +669,7 @@ export {
   STUDIO_AI_TOOLS_SECTION,
   STUDIO_DRIVE_SECTION,
   STUDIO_INTERACTION_ID,
+  STUDIO_SHARED_WORKSPACE_ID,
   studioAiToolsHref,
   studioSharedHref,
 } from "./studio-links";

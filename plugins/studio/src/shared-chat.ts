@@ -1,4 +1,3 @@
-import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import type {
   IRuntimeStateStore,
   Sealer,
@@ -12,9 +11,9 @@ import type {
 } from "./editor-contracts";
 import { jsonResponse } from "./editor-response";
 import {
-  shareableTypes,
   sharedSummary,
   sharedText,
+  type ReceivedRecord,
   type SharedRecord,
 } from "./record-sharing";
 import type { StudioContext } from "./studio-context";
@@ -79,7 +78,10 @@ export interface SharedChatView {
 }
 
 interface Snapshot {
-  items: Map<string, { record: SharedRecord; entity: BaseEntity }>;
+  items: Map<
+    string,
+    { record: SharedRecord } & Pick<ReceivedRecord, "entity" | "view">
+  >;
   turns: Turn[];
   view: SharedChatView;
 }
@@ -217,7 +219,7 @@ async function reply(
   for (const id of selected) {
     const source = current.items.get(id);
     if (!source) return missing();
-    const text = await sharedText(context, source.entity);
+    const text = await sharedText(context, source);
     if (!text.trim())
       return jsonResponse({ error: "No readable text available" }, 422);
     const limit = Math.floor(32000 / selected.size);
@@ -286,13 +288,12 @@ async function snapshot(
   access: StudioRequestAccess,
   thread: Turn[],
 ): Promise<Snapshot> {
-  const received = await context
-    .entitySharing()
-    .received(access.principal, shareableTypes);
+  const received = await context.entitySharing().received(access.principal);
   const items = new Map(
-    received.flatMap(({ grantId, entity }) => {
-      const record = sharedSummary(context, entity, grantId);
-      return record ? [[grantId, { record, entity }] as const] : [];
+    received.flatMap((match) => {
+      const record = sharedSummary(context, match);
+      const { grantId, entity, view } = match;
+      return record ? [[grantId, { record, entity, view }] as const] : [];
     }),
   );
   const turns = thread.filter(

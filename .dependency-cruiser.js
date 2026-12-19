@@ -105,10 +105,10 @@ module.exports = {
         pathNot: [
           "\\.test\\.(ts|tsx)$",
           "/src/test/",
-          // The plugin runtime reaches these three (directly, or through the AI
-          // service for document), and the SDK is built on the plugin runtime,
-          // so they cannot reach shell types through it without a cycle.
-          "^shared/(site-composition|atproto-contracts|document)/src/",
+          // The plugin runtime reaches these two, and the SDK is built on the
+          // plugin runtime, so they cannot reach shell types through it
+          // without a cycle.
+          "^shared/(site-composition|atproto-contracts)/src/",
         ],
       },
       to: {

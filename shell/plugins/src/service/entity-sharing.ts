@@ -5,7 +5,17 @@ import {
   type BaseEntity,
 } from "@brains/entity-service";
 import { digestJson } from "@brains/utils/hash";
+import { KeyedSerialQueue } from "@brains/utils/serial-queue";
+import { entityDisplayTitle } from "../entity/display-title";
 import type { ServicePluginContext } from "./context";
+import {
+  isReadable,
+  readerViewOf,
+  type ReaderView,
+  type ReaderViewInput,
+} from "./entity-reader";
+
+export type { ReaderView } from "./entity-reader";
 
 type Action =
   | { action: "prepare" }
@@ -55,14 +65,32 @@ function readerNames(people: AuthPrincipal[]): Map<string, string> {
 /** Server-only bridge. The host resolves a new browser principal per request.
  * Never put a key, a supplied person ID or an unrestricted entity read on the
  * recipient path. The grant ID is only a selector within that person's set. */
+export interface ReceivedRecord {
+  grantId: string;
+  entity: BaseEntity;
+  view: ReaderView;
+}
+
 export interface ServiceEntitySharing {
   /** Rank only text already projected for this reader. No global index access. */
   textSimilarity: ServicePluginContext["entityService"]["textSimilarity"];
+  /**
+   * What a record says to a reader, or none when its type is never shared.
+   * A view is never proof of access.
+   */
+  view(record: BaseEntity): ReaderView | undefined;
+  /** Whether a type's records may ever reach a reader: its policy, not a list. */
+  readable(entityType: string): boolean;
+  /**
+   * Run an interactive write (an editor save, a Board action, a grant) after
+   * every earlier one on the same record: its read, audience check and save.
+   */
+  write: typeof sharingWrite;
+  /** The signed-in person's current grants, each with its reader view. */
   received(
     principal: AuthPrincipal,
-    types: readonly string[],
     grantId?: string,
-  ): Promise<{ grantId: string; entity: BaseEntity }[]>;
+  ): Promise<ReceivedRecord[]>;
   manage(
     principal: AuthPrincipal,
     record: BaseEntity,
@@ -73,6 +101,20 @@ export interface ServiceEntitySharing {
     record: BaseEntity,
     next?: BaseEntity["visibility"],
   ): Promise<AudienceCheck | null>;
+}
+
+// A grant, an editor save and a Board action may come from different plugins
+// and stores. Each reads the record, reviews its audience and writes as one
+// step per record in this runtime. Revocations never queue here, so ending
+// access never waits behind a grant's notice.
+const interactiveWrites = new KeyedSerialQueue();
+
+/** Run one interactive write to a record after every earlier one on it. */
+export function sharingWrite<T>(
+  { entityType, id }: Pick<BaseEntity, "entityType" | "id">,
+  write: () => Promise<T>,
+): Promise<T> {
+  return interactiveWrites.run(JSON.stringify([entityType, id]), write);
 }
 
 export function entitySharingOf(
@@ -87,26 +129,45 @@ export function entitySharingOf(
       throw new Error("Active account required");
     return auth;
   }
+  function policy(
+    entityType: string,
+  ): Pick<ReaderViewInput, "adapter" | "config"> | undefined {
+    if (!entityService.getEntityTypes().includes(entityType)) return undefined;
+    const adapter = context.entities.getAdapter(entityType);
+    if (!adapter) return undefined;
+    return { adapter, config: entityService.getEntityTypeConfig(entityType) };
+  }
+  /** The type's current reader policy, never a list of type names. */
+  function view(record: BaseEntity): ReaderView | undefined {
+    const rules = policy(record.entityType);
+    if (!rules) return undefined;
+    return readerViewOf({
+      ...rules,
+      entity: record,
+      title: entityDisplayTitle(context.entities, record),
+    });
+  }
   return {
     textSimilarity: (...args) => entityService.textSimilarity(...args),
-    async received(
-      principal,
-      types,
-      grantId,
-    ): Promise<{ grantId: string; entity: BaseEntity }[]> {
+    view,
+    write: sharingWrite,
+    readable(entityType): boolean {
+      const rules = policy(entityType);
+      return rules !== undefined && isReadable(rules);
+    },
+    async received(principal, grantId): Promise<ReceivedRecord[]> {
       const store = authority(principal).entityReadGrants;
       const grants = await store.forPerson(principal.personId);
-      const installed = entityService.getEntityTypes();
-      const result = [];
+      const result: ReceivedRecord[] = [];
       for (const grant of grants) {
-        if (
-          !types.includes(grant.entityType) ||
-          !installed.includes(grant.entityType) ||
-          (grantId !== undefined && grantId !== grant.grantId)
-        )
+        if (grantId !== undefined && grantId !== grant.grantId) continue;
+        if (!entityService.getEntityTypes().includes(grant.entityType))
           continue;
         const entity = await entityService.readGrantedEntity(grant);
-        if (entity) result.push({ grantId: grant.grantId, entity });
+        // A type excluded since the grant was made stops reading at once.
+        const projected = entity && view(entity);
+        if (entity && projected)
+          result.push({ grantId: grant.grantId, entity, view: projected });
       }
       if (!result.length) return result;
       // An ordinary edit preserves the sharing key. If revocation preceded
@@ -121,6 +182,8 @@ export function entitySharingOf(
     async manage(principal, record, action): Promise<Panel | null> {
       const auth = authority(principal);
       if (principal.permissionLevel !== "admin") return null;
+      // Eligibility is decided here, for preparation and confirmation alike.
+      if (!view(record)) return null;
       const target = await entityService.sharingTarget(
         record,
         action.action === "prepare",
@@ -207,6 +270,8 @@ export function entitySharingOf(
       };
     },
     async audience(principal, record, next): Promise<AudienceCheck | null> {
+      // Without an auth service no one holds a grant to widen the audience.
+      if (!context.auth.get() || !view(record)) return null;
       const store = authority(principal).entityReadGrants;
       if (
         !isVisibleWithinScope(

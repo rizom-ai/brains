@@ -15,6 +15,7 @@ import {
   hardenedSshOptions,
   sshOptionArgs,
 } from "@brains/deploy-support";
+import { isNotFoundError } from "@brains/utils/predicates";
 import { z } from "@brains/utils/zod";
 import { handleSchema, userSchema } from "./schema";
 import { newPilotServer } from "./new-pilot-server";
@@ -44,8 +45,7 @@ async function missing(path: string): Promise<boolean> {
     await lstat(path);
     return false;
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT")
-      return true;
+    if (isNotFoundError(error)) return true;
     throw error;
   }
 }

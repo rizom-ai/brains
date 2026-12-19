@@ -12,7 +12,10 @@ import {
   normalizeStudioBasePath,
   studioWorkspacePath,
 } from "../../src/studio-paths";
-import { STUDIO_ACCOUNT_WORKSPACE_ID } from "../../src/account-workspace";
+import {
+  STUDIO_ACCOUNT_WORKSPACE_ID,
+  STUDIO_SHARED_WORKSPACE_ID,
+} from "../../src/account-workspace";
 import {
   STUDIO_CHAT_ROUTE_PATH,
   STUDIO_CHAT_WORKSPACE_ID,
@@ -71,6 +74,11 @@ export function resolveStudioHomePath(
     (workspace) => workspace.id === STUDIO_OVERVIEW_WORKSPACE_ID,
   );
   if (overview) return studioWorkspacePath(normalizedBase, overview.id);
+  const shared = workspaces.find(
+    (workspace) => workspace.id === STUDIO_SHARED_WORKSPACE_ID,
+  );
+  if (types.length === 0 && shared)
+    return studioWorkspacePath(normalizedBase, shared.id);
   const account = workspaces.find(
     (workspace) => workspace.id === STUDIO_ACCOUNT_WORKSPACE_ID,
   );

@@ -146,7 +146,7 @@ describe("private sharing notices", () => {
       {
         recipient: address,
         subject: "Something was shared with you",
-        text: `Sign in to view Account → Shared with me:\n${issuer}/tools/studio/workspaces/studio%3Aaccount?section=shared`,
+        text: `Sign in to view Library → Shared with me:\n${issuer}/tools/studio/workspaces/studio%3Ashared`,
         idempotencyKey: first.grantId,
         sensitivity: "secret",
       },

@@ -1,38 +1,28 @@
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import { z } from "@brains/utils/zod";
-import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
-import { KeyedSerialQueue } from "@brains/utils/serial-queue";
 import {
   bookPreview,
   documentFile,
-  storedFormat,
+  readerFileFormat,
   type BookPreview,
 } from "./document-file";
+import { entityTypeLabels } from "./config";
 import { jsonResponse } from "./editor-response";
 import type { StudioContext } from "./studio-context";
 import type { StudioRequestAccess } from "./editor-contracts";
 
-export const shareableTypes = ["note", "doc", "document"] as const;
-// A grant and a Studio save use different databases. Serialize the read,
-// audience/confirmation check and write per record in this Studio runtime.
-// Revocations must never queue behind a grant's private notification.
-const writes = new WeakMap<StudioContext, KeyedSerialQueue>();
+/** Serialize this write with every other interactive write to the record,
+ * Studio's or a workspace's, through the shell's one queue. */
 export function withSharingWrite(
   context: StudioContext,
-  { entityType, id }: Pick<BaseEntity, "entityType" | "id">,
+  record: Pick<BaseEntity, "entityType" | "id">,
   write: () => Promise<Response>,
 ): Promise<Response> {
-  if (!shareableTypes.some((type) => type === entityType)) return write();
-  let queue = writes.get(context);
-  if (!queue) {
-    queue = new KeyedSerialQueue();
-    writes.set(context, queue);
-  }
-  return queue.run(JSON.stringify([entityType, id]), write);
+  return context.entitySharing().write(record, write);
 }
 
 const target = z.strictObject({
-  entityType: z.enum(shareableTypes),
+  entityType: z.string().min(1),
   id: z.string().min(1),
   contentHash: z.string().min(1),
 });
@@ -62,28 +52,54 @@ const requestSchema: z.ZodType<RecordSharingRequest> = z.discriminatedUnion(
 );
 export type RecordSharingPanel = NonNullable<
   Awaited<ReturnType<SharingBridge["manage"]>>
-> & { title: string; visibility: BaseEntity["visibility"] };
-export interface SharedRecord {
-  grantId: string;
-  kind: "note" | "doc" | "pdf" | "epub";
+> & {
+  title: string;
+  visibility: BaseEntity["visibility"];
+  /** The type as people call it, such as "Board card". */
+  label: string;
+  /** The record is shared as its own stored file. */
+  file: boolean;
+};
+/** How any record a reader may open is listed, shared or published. */
+export interface ReaderRecord {
+  entityType: string;
+  /** The type as people call it, such as "Refined note". */
+  label: string;
+  /** How the item opens: as text, or as its own stored PDF or EPUB. */
+  format: "text" | "pdf" | "epub" | "image";
   title: string;
   updated: string;
 }
-export type SharedDetail = SharedRecord & { body?: string; book?: BookPreview };
+export interface SharedRecord extends ReaderRecord {
+  grantId: string;
+}
+/** What a reader opens: the declared facts, own text or book contents. */
+export interface ReaderContent {
+  facts?: readonly ReaderFact[];
+  body?: string;
+  book?: BookPreview;
+}
+export type SharedDetail = SharedRecord & ReaderContent;
+export type ReaderView = NonNullable<ReturnType<SharingBridge["view"]>>;
+export type ReaderFact = NonNullable<ReaderView["facts"]>[number];
+export type ReceivedRecord = Awaited<
+  ReturnType<SharingBridge["received"]>
+>[number];
 
-function kindOf(entity: BaseEntity): SharedRecord["kind"] | undefined {
-  switch (entity.entityType) {
-    case "note":
-    case "doc":
-      return entity.entityType;
-    case "document":
-      return storedFormat(entity);
-    default:
-      return undefined;
-  }
+/** How an item opens. A stored file Studio cannot render is not offered. */
+function formatOf(
+  entity: BaseEntity,
+  view: ReaderView,
+): ReaderRecord["format"] | undefined {
+  return view.file ? readerFileFormat(entity) : "text";
 }
 
-const missing = (): Response =>
+function typeLabel(context: StudioContext, entityType: string): string {
+  return entityTypeLabels(entityType, context.entityDisplay?.[entityType])
+    .label;
+}
+
+export const missing = (): Response =>
   jsonResponse({ error: "Record not found" }, 404);
 const unavailable = (): Response =>
   jsonResponse({ error: "Sharing is unavailable. Try again." }, 503);
@@ -114,8 +130,8 @@ export async function manageRecordSharing(
       source: true,
     });
     if (!record) return missing();
-    const kind = kindOf(record);
-    if (!kind) return missing();
+    const view = context.entitySharing().view(record);
+    if (!view || !formatOf(record, view)) return missing();
     if (record.contentHash !== contentHash) return stale();
     const panel = await context
       .entitySharing()
@@ -125,8 +141,10 @@ export async function manageRecordSharing(
     // the Admin opened its details (the bytes still have the same hash).
     return jsonResponse({
       ...panel,
-      title: sharedTitle(context, record, kind),
+      title: sharedTitle(context, record, view),
       visibility: record.visibility,
+      label: typeLabel(context, record.entityType),
+      file: view.file === true,
     } satisfies RecordSharingPanel);
   };
   try {
@@ -149,56 +167,67 @@ const detailQuery = selector.extend({
     .optional(),
 });
 const fileQuery = selector.extend({ download: z.literal("1").optional() });
-function params(request: Request): Record<string, string> | null {
+export function params(request: Request): Record<string, string> | null {
   const query = new URL(request.url).searchParams;
   const fields = Object.fromEntries(query);
   return Object.keys(fields).length === query.size ? fields : null;
-}
-
-export function sharedBody(entity: BaseEntity): string {
-  return parseMarkdown(entity.content, { cache: false }).content;
 }
 
 /** The same projection for search and private chat. No file references,
  * descriptions, linked content or metadata from the generating entry. */
 export async function sharedText(
   context: StudioContext,
-  entity: BaseEntity,
+  { entity, view }: Pick<ReceivedRecord, "entity" | "view">,
 ): Promise<string> {
-  if (entity.entityType !== "document") return sharedBody(entity);
-  const reading = await context.entityService.fileTextOf(entity);
-  return reading?.status === "read" ? reading.text : "";
+  const facts = (view.facts ?? []).map(
+    ({ label, value }) => `${label}: ${value}`,
+  );
+  const text = view.file
+    ? await context.entityService
+        .fileTextOf(entity)
+        .then((reading) => (reading?.status === "read" ? reading.text : ""))
+    : (view.body ?? "");
+  return [...facts, text].filter(Boolean).join("\n\n");
 }
 
 function sharedTitle(
   context: StudioContext,
   entity: BaseEntity,
-  kind: SharedRecord["kind"],
+  view: ReaderView,
 ): string {
-  const name = (key: string): string | undefined => {
-    const value = entity.metadata[key];
-    return typeof value === "string" ? value.trim() || undefined : undefined;
+  // A stored file is named by its upload, which is the reader's file too.
+  const filename = entity.metadata["filename"];
+  return (
+    view.title ??
+    (view.file && typeof filename === "string" && filename.trim()
+      ? filename.trim()
+      : `Untitled ${typeLabel(context, entity.entityType).toLowerCase()}`)
+  );
+}
+
+/** A record as a reader lists it: never its id, path or metadata. */
+export function readerSummary(
+  context: StudioContext,
+  entity: BaseEntity,
+  view: ReaderView,
+): ReaderRecord | undefined {
+  const format = formatOf(entity, view);
+  if (!format) return undefined;
+  return {
+    entityType: entity.entityType,
+    label: typeLabel(context, entity.entityType),
+    format,
+    title: sharedTitle(context, entity, view),
+    updated: entity.updated,
   };
-  return entity.entityType === "document"
-    ? (name("title") ?? name("filename") ?? "Untitled document")
-    : (context.shapes.displayTitle(entity) ??
-        name("title") ??
-        (kind === "doc" ? "Untitled page" : "Untitled note"));
 }
 
 export function sharedSummary(
   context: StudioContext,
-  entity: BaseEntity,
-  grantId: string,
+  { entity, view, grantId }: ReceivedRecord,
 ): SharedRecord | undefined {
-  const kind = kindOf(entity);
-  if (!kind) return undefined;
-  return {
-    grantId,
-    kind,
-    title: sharedTitle(context, entity, kind),
-    updated: entity.updated,
-  };
+  const record = readerSummary(context, entity, view);
+  return record && { grantId, ...record };
 }
 
 /** Only the record's own text or book contents. Never serialize metadata,
@@ -220,13 +249,10 @@ export async function sharedRecords(
   try {
     const received = await context
       .entitySharing()
-      .received(access.principal, shareableTypes, grant);
+      .received(access.principal, grant);
     if (grant === undefined) {
       const records = received
-        .flatMap(
-          ({ entity, grantId }) =>
-            sharedSummary(context, entity, grantId) ?? [],
-        )
+        .flatMap((match) => sharedSummary(context, match) ?? [])
         .sort((a, b) => b.updated.localeCompare(a.updated));
       return jsonResponse({
         userId,
@@ -234,16 +260,17 @@ export async function sharedRecords(
         ...(canChat && { canChat: true }),
       });
     }
-    const entity = received[0]?.entity;
-    if (!entity) return missing();
-    const record = sharedSummary(context, entity, grant);
-    if (!record || (section !== undefined && record.kind !== "epub"))
+    const match = received[0];
+    if (!match) return missing();
+    const record = sharedSummary(context, match);
+    if (!record || (section !== undefined && record.format !== "epub"))
       return missing();
     const detail: SharedDetail = record;
-    if (record.kind === "note" || record.kind === "doc") {
-      detail.body = sharedBody(entity);
-    } else if (record.kind === "epub") {
-      const book = await bookPreview(context, entity, section);
+    if (match.view.facts) detail.facts = match.view.facts;
+    if (record.format === "text") {
+      if (match.view.body !== undefined) detail.body = match.view.body;
+    } else if (record.format === "epub") {
+      const book = await bookPreview(context, match.entity, section);
       if (book) detail.book = book;
       else if (section !== undefined) return missing();
     }
@@ -266,9 +293,9 @@ export async function sharedFile(
   try {
     const [match] = await context
       .entitySharing()
-      .received(access.principal, ["document"], query.data.grant);
-    if (!match) return missing();
-    const format = storedFormat(match.entity);
+      .received(access.principal, query.data.grant);
+    if (!match?.view.file) return missing();
+    const format = readerFileFormat(match.entity);
     if (!format) return missing();
     const download = format === "epub" || query.data.download === "1";
     return (
@@ -288,7 +315,9 @@ export async function sharingDisclosure(
   access: StudioRequestAccess,
   record: BaseEntity,
 ): Promise<{ canShare?: true; audience?: string; audienceUnknown?: true }> {
-  if (!kindOf(record)) return {};
+  // Offer Share only where managing it can succeed: a readable format too.
+  const view = context.entitySharing().view(record);
+  if (!view || !formatOf(record, view)) return {};
   const admin = access.permissionLevel === "admin";
   try {
     const audience = await context
@@ -314,7 +343,8 @@ export async function checkAudience(
   next: BaseEntity["visibility"],
   acknowledged?: string,
 ): Promise<Response | null> {
-  if (!kindOf(record)) return null;
+  const view = context.entitySharing().view(record);
+  if (!view) return null;
   try {
     const audience = await context
       .entitySharing()
@@ -333,8 +363,8 @@ export async function checkAudience(
       {
         error: audience.ending
           ? `Changing visibility ends individual access for ${audience.ending.join(", ")}. Save and end sharing?`
-          : record.entityType === "document"
-            ? "Additional readers can now see the document title and download the file. Save anyway?"
+          : view.file
+            ? "Additional readers can now see the title and download the file. Save anyway?"
             : "Additional readers will now see your edits. Save anyway?",
         code: "sharing-audience",
         acknowledgement: audience.acknowledgement,

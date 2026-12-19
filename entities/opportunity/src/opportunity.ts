@@ -102,6 +102,47 @@ export const opportunity: EntityDefinition<
       }
     },
     dashboardWidgets: pipelineWidgets,
+    // A reader sees what the opportunity is and where it stands: never the
+    // brain's suggested call, its applications or its sources.
+    reader: {
+      fields: [
+        {
+          key: "kind",
+          label: "Kind",
+          values: {
+            grant: "Grant",
+            fellowship: "Fellowship",
+            programme: "Programme",
+            call: "Call",
+            competition: "Competition",
+            client: "Client",
+            partnership: "Partnership",
+            investment: "Investment",
+            employment: "Employment",
+            other: "Other",
+          },
+        },
+        {
+          key: "status",
+          label: "Status",
+          values: {
+            watch: "Watch",
+            in: "In",
+            drafting: "Drafting",
+            submitted: "Submitted",
+            won: "Won",
+            lost: "Lost",
+            passed: "Passed",
+          },
+        },
+        { key: "organization", label: "Organization" },
+        { key: "amount", label: "Amount" },
+        { key: "deadline", label: "Deadline" },
+        { key: "decisionBy", label: "Decision by" },
+        { key: "nextStep", label: "Next step" },
+        { key: "url", label: "Link" },
+      ],
+    },
   }),
   opportunityMetadataSchema,
 );

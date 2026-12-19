@@ -2290,6 +2290,10 @@
             },
             "open": {
               "forId": "order-name-badges-<new>",
+              "record": {
+                "entityType": "action-item",
+                "id": "order-name-badges-<new>"
+              },
               "title": "Order name badges",
               "blocks": [
                 {
@@ -2319,7 +2323,7 @@
                   "type": "text",
                   "id": "card-notes",
                   "label": "Notes",
-                  "text": "- 2026-04-10 · Ada Lovelace — Ordered from the printer."
+                  "text": "2026-04-10 · Ada Lovelace — Ordered from the printer."
                 },
                 {
                   "type": "actions",

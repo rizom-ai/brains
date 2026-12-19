@@ -13,6 +13,7 @@ import {
 } from "../src";
 import {
   actionItemBody,
+  actionItemParts,
   actionItemText,
   applyMove,
   applyNote,
@@ -393,5 +394,36 @@ describe("a card in the next stored form", () => {
     });
     expect(actionItemText(noted)).toContain("Booked.");
     expect(actionItemText(noted)).not.toContain("People");
+  });
+});
+
+describe("actionItemParts", () => {
+  it("reads a card's own text and Notes, never its heading or People section", () => {
+    const content = [
+      "---",
+      "status: doing",
+      "---",
+      "",
+      "# Action item: Renew the contract",
+      "",
+      "Compare the two offers.",
+      "",
+      "## Notes",
+      "",
+      "- Dec 1 — Ana: second offer includes backups",
+      "",
+      "## People",
+      "",
+      "### Assigned to",
+      "",
+      "- user:usr_1 — Ana",
+    ].join("\n");
+    expect(actionItemParts(content)).toEqual({
+      text: "Compare the two offers.",
+      notes: "- Dec 1 — Ana: second offer includes backups",
+    });
+    expect(actionItemParts("# Action item: Only a title\n")).toEqual({
+      text: "",
+    });
   });
 });
