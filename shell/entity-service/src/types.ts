@@ -747,6 +747,8 @@ export interface ListOptions<
     metadata?: Partial<TMetadata>;
     /** String metadata fields that start with a prefix, e.g. `{ slug: "book/" }`: an index range on an indexed field. */
     metadataPrefix?: Record<string, string> | undefined;
+    /** Array metadata fields holding one element with all these string fields, e.g. `{ assignedTo: { id: "ana" } }`. */
+    metadataIncludes?: Record<string, Record<string, string>> | undefined;
     /** Literal substring search through serialized content, including frontmatter. */
     contentContains?: string | undefined;
     /** Exact visibility, intersected with visibilityScope rather than widening it. */

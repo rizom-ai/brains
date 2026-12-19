@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 import {
   createMockAuthBackend,
   createServicePluginContext,
@@ -547,7 +547,17 @@ describe("the Board workspace", () => {
         },
       });
     }
+    const reads = spyOn(context.entityService, "listEntities");
     const data = await registration.dataProvider(sam, { assigned: "me" });
+    // One read per column, filtered by the member: never a page of others.
+    const columnReads = reads.mock.calls.filter(
+      ([request]) => request.options?.filter?.metadata?.["status"] === "open",
+    );
+    expect(columnReads).toHaveLength(1);
+    expect(columnReads[0]?.[0].options?.filter?.metadataIncludes).toEqual({
+      assignedTo: { id: "user:u-sam" },
+    });
+    reads.mockRestore();
     expect(data).toMatchObject({
       view: {
         headQuery: {
