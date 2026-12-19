@@ -61,7 +61,10 @@ interface PushHarness {
   admin: AuthPrincipal;
   trusted: AuthPrincipal;
   users: Map<string, AuthPrincipal>;
-  store: { get(key: string): Promise<string | null> };
+  store: {
+    get(key: string): Promise<string | null>;
+    setIfNotExists(key: string, value: string): Promise<boolean>;
+  };
   create(retryDelay?: (failures: number) => number | undefined): StudioPush;
   handle(user: AuthPrincipal, data: unknown): Promise<Response>;
   enable(user: AuthPrincipal): Promise<void>;
@@ -416,4 +419,32 @@ it("encrypts a generic category, signs the request, refuses redirects and retire
   } finally {
     fetch.mockRestore();
   }
+});
+
+it("retries a lost registration race a bounded number of times", async () => {
+  const { store, admin, handle } = setup();
+  const register = (): Promise<unknown> =>
+    handle(admin, {
+      action: "enable",
+      subscription: subscription(admin.userId),
+    }).catch((error: unknown) => error);
+  const real = store.setIfNotExists.bind(store);
+  const losing = (losses: number): { calls: () => number } => {
+    let calls = 0;
+    // Only the registrations race; the signing key is written normally.
+    spyOn(store, "setIfNotExists").mockImplementation(async (key, value) => {
+      if (key !== "browsers") return real(key, value);
+      calls += 1;
+      return calls > losses ? real(key, value) : false;
+    });
+    return { calls: (): number => calls };
+  };
+  const always = losing(Number.POSITIVE_INFINITY);
+  const refused = await register();
+  expect(refused).toBeInstanceOf(Error);
+  expect(always.calls()).toBe(5);
+  const fourth = losing(4);
+  const accepted = await register();
+  expect(accepted instanceof Response && accepted.status).toBe(200);
+  expect(fourth.calls()).toBe(5);
 });
