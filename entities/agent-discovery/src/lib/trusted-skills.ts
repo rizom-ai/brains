@@ -5,7 +5,10 @@ import type { Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
 import { agentEntitySchema, agentSkillSchema } from "../schemas/agent";
 import type { AgentSkill } from "../schemas/agent";
-import type { ClassRuntimeStateStore } from "@brains/sdk/internal/service-runtime";
+import type {
+  ClassRuntimeStateStore,
+  ContentVisibility,
+} from "@brains/sdk/internal/service-runtime";
 import type { AgentContext } from "./agent-context";
 
 /**
@@ -135,10 +138,16 @@ export async function refreshAllTrustedSkills(
   }
 }
 
-/** The skills each peer shows only this brain, by the peer's id. */
+/**
+ * The skills each peer shows only this brain, by the peer's id: for those
+ * who may read what this brain keeps shared, as its own shared skills are.
+ * A public scope gets none.
+ */
 export async function trustedSkillsByAgent(
   context: Pick<AgentContext, "runtimeState">,
+  scope: ContentVisibility,
 ): Promise<Map<string, AgentSkill[]>> {
+  if (scope === "public") return new Map();
   const records = await trustedSkillsStore(context).list();
   return new Map(records.map(({ key, value }) => [key, value.skills]));
 }

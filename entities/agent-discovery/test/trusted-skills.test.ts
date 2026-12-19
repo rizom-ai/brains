@@ -18,6 +18,7 @@ import {
 } from "@brains/contracts";
 import { createTestAgent } from "./fixtures/agent";
 import { buildAgentNetworkWidgetData } from "../src/lib/agent-network-widget";
+import { trustedSkillsByAgent } from "../src/lib/trusted-skills";
 
 type Harness = ReturnType<typeof createPluginHarness<Plugin>>;
 
@@ -173,6 +174,19 @@ describe("skills a peer shows only this brain", () => {
     expect(await skillNames("shared")).toContain("Analyze Soil Chemistry");
     expect(await skillNames("restricted")).toContain("Analyze Soil Chemistry");
     expect(await skillNames("public")).not.toContain("Analyze Soil Chemistry");
+  });
+
+  it("are none at all for a public scope, whatever peers show", async () => {
+    const { harness } = await setup();
+    await refresh(harness);
+    const context = { runtimeState: harness.getMockShell().getRuntimeState() };
+
+    expect((await trustedSkillsByAgent(context, "public")).size).toBe(0);
+    expect(
+      (await trustedSkillsByAgent(context, "shared"))
+        .get("jo.example")
+        ?.map(({ name }) => name),
+    ).toContain("Analyze Soil Chemistry");
   });
 
   it("drops them once the peer no longer shows them", async () => {
