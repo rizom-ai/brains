@@ -370,7 +370,7 @@ MATRIX_PASSWORD=...
 
 With the brain's own homeserver (below), leave `MATRIX_PASSWORD` out: the brain provides it. The bot logs in with its password once and keeps its session and sync position in runtime state, so a restart resumes rather than logging in again. Matrix shows no cards: approvals arrive as text and are answered by typing yes or no. The bot joins a direct invite while `allowDMs` is on, and an invite to a room only from a peer brain's bot whose domain this brain trusts at `trusted`.
 
-The `matrix` channel delivers on its own: invitations and notifications to a `matrix:` recipient open or reuse the bot's direct room with that person. A brain has one notification default, which `brain init` sets to the setup email. An admin can change it in **Studio → Brain → Notifications**, choosing Matrix there to send notifications to a Matrix user instead, or name a Matrix user in the configuration:
+The `matrix` channel delivers on its own: invitations and notifications to a `matrix:` recipient open or reuse the bot's direct room with that person. A secret, such as a setup link, goes only to a room where nobody but the bot and that person is joined or invited; if the recorded room no longer qualifies, the bot opens and records a fresh one. A brain has one notification default, which `brain init` sets to the setup email. An admin can change it in **Studio → Brain → Notifications**, choosing Matrix there to send notifications to a Matrix user instead, or name a Matrix user in the configuration:
 
 ```yaml
 plugins:
