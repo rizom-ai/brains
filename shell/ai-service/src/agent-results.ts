@@ -30,6 +30,14 @@ import type {
   ToolResultData,
 } from "./agent-types";
 import { escapeRegExp } from "@brains/utils/string-utils";
+import {
+  closeScores,
+  comparable,
+  distinctive,
+  isStartVerb,
+  literal,
+  namedNoteIndex,
+} from "./note-matching";
 
 const toolCallArgsSchema = z.record(z.string(), z.unknown());
 const sdkToolErrorSchema = z.object({
@@ -55,21 +63,6 @@ const searchToolDataSchema = z.object({
   results: z.array(entitySearchResultSchema),
 });
 
-// A tiny score difference is weak evidence for preferring a different topic.
-function closeScores(a: unknown, b: unknown): boolean {
-  return (
-    typeof a === "number" && typeof b === "number" && Math.abs(a - b) < 0.01
-  );
-}
-
-const startVerb = /^(?:starts?|begins?|begint)$/u;
-
-/** Shorter words only identify an activity when they are the subject of
- * its start statement. A passing mention is not enough to break a tie. */
-function distinctive(word: string, next: string | undefined): boolean {
-  return word.length >= 8 || (word.length >= 6 && startVerb.test(next ?? ""));
-}
-
 /** Choose a record for static guidance only. Never reorder the tool output. */
 export function searchRecordForReminder(
   output: unknown,
@@ -87,39 +80,6 @@ export function searchRecordForReminder(
   if (!hits || !first) return undefined;
   const index = namedNoteIndex(hits, question);
   return { entity: hits[index]?.entity ?? first.entity, index };
-}
-
-/** The original position, not a new ranking. Fall back to the first hit
- * unless exactly one near-tied note names a distinctive subject. */
-function namedNoteIndex(
-  hits: readonly {
-    entity: { entityType: string | undefined; content?: string | undefined };
-    score?: unknown;
-  }[],
-  question: string,
-): number {
-  const first = hits[0];
-  if (first?.entity.entityType !== "note" || !question) return 0;
-  const terms = new Set(
-    comparable(question)
-      .split(" ")
-      .filter((word) => word.length >= 6),
-  );
-  if (!terms.size) return 0;
-  const named = hits.filter(({ entity, score }) => {
-    if (
-      entity.entityType !== "note" ||
-      !entity.content ||
-      !closeScores(first.score, score)
-    )
-      return false;
-    const words = comparable(entity.content).split(" ");
-    return words.some(
-      (word, i) => terms.has(word) && distinctive(word, words[i + 1]),
-    );
-  });
-  const match = named.length === 1 ? named[0] : undefined;
-  return match ? hits.indexOf(match) : 0;
 }
 
 const getToolDataSchema = z.object({
@@ -402,13 +362,6 @@ function buildToolSourceCitations(params: {
   return [];
 }
 
-function comparable(text: string): string {
-  return ` ${text
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim()} `;
-}
-
 /** Whether the answer links the page at this address, by path or in full. */
 function linksTo(answer: string, url: string | undefined): boolean {
   if (url === undefined) return false;
@@ -447,12 +400,6 @@ function narrowListedValues(
 ): SourceCandidate | undefined {
   const leading = hits[0];
   if (leading?.citation.entityType !== "note" || !answer.includes("\n")) return;
-  // Keep currency signs: a $5 price is not a match for a 5:20 opening.
-  const literal = (text: string): string =>
-    text
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}\p{Sc}]+/gu, " ")
-      .trim();
   const values: string[] = [];
   const labels = new Set<string>();
   const clocks = new Set<string>();
@@ -585,7 +532,7 @@ function narrowSearchFallback(
         shared(`${word} ${next}`)
       ) {
         subject.add(word);
-        if (!startVerb.test(next)) subject.add(next);
+        if (!isStartVerb(next)) subject.add(next);
         if (replied.includes(` ${word} ${next} `)) hit.namedTopic = true;
       } else if (distinctive(word, next) && shared(word)) {
         subject.add(word);

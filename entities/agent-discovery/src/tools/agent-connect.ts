@@ -1,4 +1,7 @@
-import { refreshTrustedSkills } from "../lib/trusted-skills";
+import {
+  refreshTrustedSkills,
+  waitForConnectRefresh,
+} from "../lib/trusted-skills";
 import { authenticatedUserId } from "@brains/contracts";
 import {
   agentFromMarkdown,
@@ -267,7 +270,11 @@ export function createAgentConnectTool(
         });
         // What the peer shows only the brains it trusts, should it already
         // trust this one; the daily refresh hears it once it does.
-        await refreshTrustedSkills(context, entity.id);
+        await waitForConnectRefresh(
+          refreshTrustedSkills(context, entity.id),
+          context.logger,
+          entity.id,
+        );
 
         return {
           success: true,

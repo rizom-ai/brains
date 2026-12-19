@@ -740,6 +740,24 @@ export class EntityQueries {
     return result.length > 0;
   }
 
+  /** Ids of a type's stored rows at any visibility but the given one, in id order. */
+  public async idsNotAtVisibility(
+    entityType: string,
+    visibility: ContentVisibility,
+  ): Promise<string[]> {
+    const rows = await this.db
+      .select({ id: entities.id })
+      .from(entities)
+      .where(
+        and(
+          eq(entities.entityType, entityType),
+          not(eq(entities.visibility, visibility)),
+        ),
+      )
+      .orderBy(asc(entities.id));
+    return rows.map((row) => row.id);
+  }
+
   /** The ids of a type's stored rows, whether or not the type is registered. */
   /**
    * Ids of stored entities of a type whose content, as stored, still carries

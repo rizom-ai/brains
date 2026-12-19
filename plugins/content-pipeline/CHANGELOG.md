@@ -1,5 +1,33 @@
 # @brains/content-pipeline
 
+## 0.2.0-alpha.1096
+
+### Patch Changes
+
+- [#1638](https://github.com/rizom-ai/brains/pull/1638) [`d0b0767`](https://github.com/rizom-ai/brains/commit/d0b076729ae7f61e36ee3aaf03aeb2b24fcd59de) Thanks [@yeehaa123](https://github.com/yeehaa123)! - If an entry changes elsewhere, Studio asks you to reopen it before you publish, queue or retry from the editor. A new confirmation can no longer approve text you haven’t seen.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1096
+  - @brains/contracts@0.2.0-alpha.1096
+  - @brains/utils@0.2.0-alpha.1096
+
+## 0.2.0-alpha.1095
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1095
+  - @brains/contracts@0.2.0-alpha.1095
+  - @brains/utils@0.2.0-alpha.1095
+
+## 0.2.0-alpha.1094
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1094
+  - @brains/contracts@0.2.0-alpha.1094
+  - @brains/utils@0.2.0-alpha.1094
+
 ## 0.2.0-alpha.1093
 
 ### Patch Changes

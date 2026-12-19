@@ -3,6 +3,10 @@ import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { z } from "@brains/utils/zod";
+import {
+  hetznerRequest,
+  type HetznerConnection,
+} from "./deploy-scripts/hetzner-api";
 
 // An OpenSSH Ed25519 wire key: length-prefixed type and 32-byte public key.
 // Never interpolate comments, host patterns, or unvalidated lines into SSH config.
@@ -159,18 +163,17 @@ export async function prepareDeployHost(
       );
     }
   }
-  const request = options.fetchImpl ?? fetch;
-  const response = await request(
-    `https://api.hetzner.cloud/v1/servers?label_selector=${encodeURIComponent(`brain=${instanceName}`)}`,
-    {
-      headers: { Authorization: `Bearer ${token}` },
-      redirect: "error",
-      signal: AbortSignal.timeout(10000),
-    },
+  const fetchImpl = options.fetchImpl;
+  const hetzner: HetznerConnection = fetchImpl
+    ? { token, fetch: (url, init) => fetchImpl(url, init ?? {}) }
+    : { token };
+  const result = lookup.safeParse(
+    await hetznerRequest(
+      hetzner,
+      `servers?label_selector=${encodeURIComponent(`brain=${instanceName}`)}`,
+      { failure: "Hetzner server lookup failed" },
+    ),
   );
-  if (!response.ok)
-    throw new Error(`Hetzner server lookup failed (${response.status})`);
-  const result = lookup.safeParse(await response.json());
   if (!result.success)
     throw new Error(
       "Expected exactly one running server with a valid IPv4 address",
