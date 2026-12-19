@@ -159,8 +159,12 @@ jobs:
             turbo-typecheck-${{ runner.os }}-
             turbo-${{ runner.os }}-
 
+      # Each tsc peaks near 2 GB; turbo's default of ten at once runs a 16 GB
+      # runner out of memory whenever the restored cache leaves many packages
+      # to check (a change to a widely shared package), and the runner is shut
+      # down mid-run, often without a log. Four fits, and matches the cores.
       - name: Type check core packages
-        run: bunx turbo run typecheck --filter='!@rizom/site*' --filter='!@rizom/theme*'
+        run: bunx turbo run typecheck --concurrency=4 --filter='!@rizom/site*' --filter='!@rizom/theme*'
 
       # Repo scripts sit outside the workspaces glob, so turbo never reaches
       # them. Without this they carry no type coverage at all.
