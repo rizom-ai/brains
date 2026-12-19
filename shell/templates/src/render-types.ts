@@ -2,7 +2,11 @@ import type { JsonObject } from "@brains/contracts";
 import type { ProgressCallback } from "@brains/utils/progress";
 import { z } from "@brains/utils/zod";
 import type { ContentFormatter } from "@brains/content-formatters";
-import type { ComponentType, RuntimeScript, TemplateDataSchema } from "./types";
+import type {
+  ComponentType,
+  RuntimeScript,
+  TemplateDataSchema,
+} from "@brains/template-definitions";
 
 /**
  * Site content entity types

@@ -102,14 +102,7 @@ module.exports = {
           "^interfaces/[^/]+/ui-react/src/",
           "^shared/[^/]+/src/",
         ],
-        pathNot: [
-          "\\.test\\.(ts|tsx)$",
-          "/src/test/",
-          // The plugin runtime reaches site-composition, and the SDK is built
-          // on the plugin runtime, so it cannot reach shell types through it
-          // without a cycle.
-          "^shared/site-composition/src/",
-        ],
+        pathNot: ["\\.test\\.(ts|tsx)$", "/src/test/"],
       },
       to: {
         path: "^shell/",
