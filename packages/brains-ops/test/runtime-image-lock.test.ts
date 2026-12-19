@@ -47,7 +47,7 @@ describe("runtime image dependency locks", () => {
     ).toEqual({
       name: "rover-pilot-runtime",
       private: true,
-      packageManager: "bun@1.4.0",
+      packageManager: "bun@1.5.0",
       dependencies: { "@rizom/brain": "0.2.0-alpha.552" },
       overrides: { "postcss-selector-parser": "7.1.6" },
     });

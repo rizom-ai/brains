@@ -96,6 +96,13 @@ describe("unawaited async assertions", () => {
         rule: "unawaited",
         detail: `expect(async () => { await manager.enqueue([]); }).toThrow("empty batch");`,
       },
+      {
+        file: "example.test.ts",
+        line: 10,
+        test: "refuses the upgrade",
+        rule: "unawaited",
+        detail: `void expect(load()).rejects.toThrow("missing");`,
+      },
     ]);
   });
 

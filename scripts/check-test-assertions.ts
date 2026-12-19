@@ -24,7 +24,7 @@
  *   can be absent, so existence checks on one are left alone.
  *
  *   unawaited — `expect(p).rejects…`, `expect(p).resolves…` or
- *   `expect(async () => …).toThrow()` as a bare statement. The assertion
+ *   `expect(async () => …).toThrow()` as a bare or `void` statement. The assertion
  *   settles after the test has moved on, so its failure never fails the test.
  *
  * The first two shapes have legitimate uses, so `docs/test-assertion-exemptions.json`
@@ -294,10 +294,12 @@ function continuesExpression(body: string[], index: number): boolean {
 
 function findUnawaited(block: TestBlock, file: string): Finding[] {
   return block.body.flatMap((line, offset) => {
-    if (!line.trimStart().startsWith("expect(")) return [];
+    // `void` silences the floating-promise lint; it does not await.
+    if (!/^(?:void\s+)?expect\(/.test(line.trimStart())) return [];
     if (continuesExpression(block.body, offset)) return [];
     const statement = statementAt(block.body, offset);
-    if (!ASYNC_ASSERTION.test(withoutStrings(statement))) return [];
+    const code = withoutStrings(statement).replace(/^void\s+/, "");
+    if (!ASYNC_ASSERTION.test(code)) return [];
     return [
       {
         file,

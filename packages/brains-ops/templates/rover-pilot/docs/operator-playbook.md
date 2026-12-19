@@ -35,7 +35,7 @@ brains-ops bump . <handle> --site <exact-version>
 
 ## Reviewed runtime dependencies
 
-Use Bun 1.4.0 to prepare the full dependency graph before building a new image:
+Use Bun 1.5.0 to prepare the full dependency graph before building a new image:
 
 ```sh
 brains-ops images:lock .

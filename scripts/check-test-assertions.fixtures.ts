@@ -76,6 +76,7 @@ export const unawaitedAsyncAssertions: string = [
   `    expect(async () => {`,
   `      await manager.enqueue([]);`,
   `    }).toThrow("empty batch");`,
+  `    void expect(load()).rejects.toThrow("missing");`,
   `    expect(value).not.toThrow();`,
   `  });`,
   `});`,

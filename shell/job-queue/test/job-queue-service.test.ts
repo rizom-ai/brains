@@ -1320,7 +1320,7 @@ describe("JobQueueService", () => {
       });
       testHandler.shouldValidationFail = true;
 
-      void expect(
+      await expect(
         service.enqueue({
           type: "site-build",
           data: { invalid: true },
@@ -1564,7 +1564,7 @@ describe("JobQueueService", () => {
       expect(commitJobAdmission).toHaveBeenCalledTimes(1);
     });
     it("rolls back admission when insertion fails after reservation", async () => {
-      void expect(
+      await expect(
         service.enqueue({
           type: "site-build",
           data: {},
@@ -1588,7 +1588,7 @@ describe("JobQueueService", () => {
         throw new Error("projection budget exhausted");
       });
 
-      void expect(
+      await expect(
         service.enqueue({
           type: "site-build",
           data: {},
@@ -1744,7 +1744,7 @@ describe("JobQueueService", () => {
       await admissionEntered;
 
       service.close();
-      void expect(
+      await expect(
         service.enqueue({
           type: "site-build",
           data: {},

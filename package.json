@@ -34,7 +34,7 @@
     "typescript-legacy": "npm:typescript@^6.0.3"
   },
   "engines": {
-    "bun": ">=1.4.0",
+    "bun": ">=1.5.0",
     "node": ">=24.18.0"
   },
   "lint-staged": {
@@ -56,7 +56,7 @@
     "postcss-selector-parser": "7.1.6",
     "zod": "^4.2.0"
   },
-  "packageManager": "bun@1.4.0",
+  "packageManager": "bun@1.5.0",
   "private": true,
   "scripts": {
     "a11y:audit": "bun scripts/accessibility-audit.ts",
