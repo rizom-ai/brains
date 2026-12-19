@@ -1,5 +1,6 @@
 import {
   entityTypeClassificationSchema,
+  type EntityReaderDeclaration,
   type EntityTypeClassification,
 } from "@brains/entity-service";
 import { z } from "@brains/utils/zod";
@@ -126,6 +127,7 @@ export function defineEntity<
   readonly readText?: EntityReadTextDeclaration<TMetadataSchema> | undefined;
   readonly singleton?: boolean | undefined;
   readonly hasBody?: boolean | undefined;
+  readonly reader?: EntityReaderDeclaration | undefined;
   readonly markdown?: EntityMarkdownCodec<TMetadataSchema> | undefined;
   readonly displayTitle?: NonNullable<
     EntityDefinition<TType, TMetadataSchema>["displayTitle"]
@@ -192,6 +194,12 @@ export function defineEntity<
   ) {
     throw new Error(
       `Entity "${definition.type}" reads text from its file, which only an asset-backed type stores`,
+    );
+  }
+  // An Admin and a plugin author must be able to see why a type never shares.
+  if (definition.reader !== undefined && !definition.reader.exclude.trim()) {
+    throw new Error(
+      `Entity "${definition.type}" is excluded from sharing without a reason`,
     );
   }
   // A cover is recorded in frontmatter, which binary content has none of.

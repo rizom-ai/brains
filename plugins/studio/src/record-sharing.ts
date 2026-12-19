@@ -1,6 +1,5 @@
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import { z } from "@brains/utils/zod";
-import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
 import { KeyedSerialQueue } from "@brains/utils/serial-queue";
 import {
   bookPreview,
@@ -8,11 +7,11 @@ import {
   storedFormat,
   type BookPreview,
 } from "./document-file";
+import { entityTypeLabels } from "./config";
 import { jsonResponse } from "./editor-response";
 import type { StudioContext } from "./studio-context";
 import type { StudioRequestAccess } from "./editor-contracts";
 
-export const shareableTypes = ["note", "doc", "document"] as const;
 // A grant and a Studio save use different databases. Serialize the read,
 // audience/confirmation check and write per record in this Studio runtime.
 // Revocations must never queue behind a grant's private notification.
@@ -22,7 +21,6 @@ export function withSharingWrite(
   { entityType, id }: Pick<BaseEntity, "entityType" | "id">,
   write: () => Promise<Response>,
 ): Promise<Response> {
-  if (!shareableTypes.some((type) => type === entityType)) return write();
   let queue = writes.get(context);
   if (!queue) {
     queue = new KeyedSerialQueue();
@@ -32,7 +30,7 @@ export function withSharingWrite(
 }
 
 const target = z.strictObject({
-  entityType: z.enum(shareableTypes),
+  entityType: z.string().min(1),
   id: z.string().min(1),
   contentHash: z.string().min(1),
 });
@@ -65,22 +63,31 @@ export type RecordSharingPanel = NonNullable<
 > & { title: string; visibility: BaseEntity["visibility"] };
 export interface SharedRecord {
   grantId: string;
-  kind: "note" | "doc" | "pdf" | "epub";
+  entityType: string;
+  /** The type as people call it, such as "Refined note". */
+  label: string;
+  /** How the item opens: as text, or as its own stored PDF or EPUB. */
+  format: "text" | "pdf" | "epub";
   title: string;
   updated: string;
 }
 export type SharedDetail = SharedRecord & { body?: string; book?: BookPreview };
+type ReaderView = NonNullable<ReturnType<SharingBridge["view"]>>;
+export type ReceivedRecord = Awaited<
+  ReturnType<SharingBridge["received"]>
+>[number];
 
-function kindOf(entity: BaseEntity): SharedRecord["kind"] | undefined {
-  switch (entity.entityType) {
-    case "note":
-    case "doc":
-      return entity.entityType;
-    case "document":
-      return storedFormat(entity);
-    default:
-      return undefined;
-  }
+/** How an item opens. A stored file Studio cannot render is not offered. */
+function formatOf(
+  entity: BaseEntity,
+  view: ReaderView,
+): SharedRecord["format"] | undefined {
+  return view.file ? storedFormat(entity) : "text";
+}
+
+function typeLabel(context: StudioContext, entityType: string): string {
+  return entityTypeLabels(entityType, context.entityDisplay?.[entityType])
+    .label;
 }
 
 const missing = (): Response =>
@@ -114,8 +121,8 @@ export async function manageRecordSharing(
       source: true,
     });
     if (!record) return missing();
-    const kind = kindOf(record);
-    if (!kind) return missing();
+    const view = context.entitySharing().view(record);
+    if (!view || !formatOf(record, view)) return missing();
     if (record.contentHash !== contentHash) return stale();
     const panel = await context
       .entitySharing()
@@ -125,7 +132,7 @@ export async function manageRecordSharing(
     // the Admin opened its details (the bytes still have the same hash).
     return jsonResponse({
       ...panel,
-      title: sharedTitle(context, record, kind),
+      title: sharedTitle(context, record, view),
       visibility: record.visibility,
     } satisfies RecordSharingPanel);
   };
@@ -155,17 +162,13 @@ function params(request: Request): Record<string, string> | null {
   return Object.keys(fields).length === query.size ? fields : null;
 }
 
-export function sharedBody(entity: BaseEntity): string {
-  return parseMarkdown(entity.content, { cache: false }).content;
-}
-
 /** The same projection for search and private chat. No file references,
  * descriptions, linked content or metadata from the generating entry. */
 export async function sharedText(
   context: StudioContext,
-  entity: BaseEntity,
+  { entity, view }: Pick<ReceivedRecord, "entity" | "view">,
 ): Promise<string> {
-  if (entity.entityType !== "document") return sharedBody(entity);
+  if (!view.file) return view.body ?? "";
   const reading = await context.entityService.fileTextOf(entity);
   return reading?.status === "read" ? reading.text : "";
 }
@@ -173,30 +176,30 @@ export async function sharedText(
 function sharedTitle(
   context: StudioContext,
   entity: BaseEntity,
-  kind: SharedRecord["kind"],
+  view: ReaderView,
 ): string {
-  const name = (key: string): string | undefined => {
-    const value = entity.metadata[key];
-    return typeof value === "string" ? value.trim() || undefined : undefined;
-  };
-  return entity.entityType === "document"
-    ? (name("title") ?? name("filename") ?? "Untitled document")
-    : (context.shapes.displayTitle(entity) ??
-        name("title") ??
-        (kind === "doc" ? "Untitled page" : "Untitled note"));
+  // A stored file is named by its upload, which is the reader's file too.
+  const filename = entity.metadata["filename"];
+  return (
+    view.title ??
+    (view.file && typeof filename === "string" && filename.trim()
+      ? filename.trim()
+      : `Untitled ${typeLabel(context, entity.entityType).toLowerCase()}`)
+  );
 }
 
 export function sharedSummary(
   context: StudioContext,
-  entity: BaseEntity,
-  grantId: string,
+  { entity, view, grantId }: ReceivedRecord,
 ): SharedRecord | undefined {
-  const kind = kindOf(entity);
-  if (!kind) return undefined;
+  const format = formatOf(entity, view);
+  if (!format) return undefined;
   return {
     grantId,
-    kind,
-    title: sharedTitle(context, entity, kind),
+    entityType: entity.entityType,
+    label: typeLabel(context, entity.entityType),
+    format,
+    title: sharedTitle(context, entity, view),
     updated: entity.updated,
   };
 }
@@ -220,13 +223,10 @@ export async function sharedRecords(
   try {
     const received = await context
       .entitySharing()
-      .received(access.principal, shareableTypes, grant);
+      .received(access.principal, grant);
     if (grant === undefined) {
       const records = received
-        .flatMap(
-          ({ entity, grantId }) =>
-            sharedSummary(context, entity, grantId) ?? [],
-        )
+        .flatMap((match) => sharedSummary(context, match) ?? [])
         .sort((a, b) => b.updated.localeCompare(a.updated));
       return jsonResponse({
         userId,
@@ -234,16 +234,16 @@ export async function sharedRecords(
         ...(canChat && { canChat: true }),
       });
     }
-    const entity = received[0]?.entity;
-    if (!entity) return missing();
-    const record = sharedSummary(context, entity, grant);
-    if (!record || (section !== undefined && record.kind !== "epub"))
+    const match = received[0];
+    if (!match) return missing();
+    const record = sharedSummary(context, match);
+    if (!record || (section !== undefined && record.format !== "epub"))
       return missing();
     const detail: SharedDetail = record;
-    if (record.kind === "note" || record.kind === "doc") {
-      detail.body = sharedBody(entity);
-    } else if (record.kind === "epub") {
-      const book = await bookPreview(context, entity, section);
+    if (record.format === "text") {
+      if (match.view.body !== undefined) detail.body = match.view.body;
+    } else if (record.format === "epub") {
+      const book = await bookPreview(context, match.entity, section);
       if (book) detail.book = book;
       else if (section !== undefined) return missing();
     }
@@ -266,8 +266,8 @@ export async function sharedFile(
   try {
     const [match] = await context
       .entitySharing()
-      .received(access.principal, ["document"], query.data.grant);
-    if (!match) return missing();
+      .received(access.principal, query.data.grant);
+    if (!match?.view.file) return missing();
     const format = storedFormat(match.entity);
     if (!format) return missing();
     const download = format === "epub" || query.data.download === "1";
@@ -288,7 +288,7 @@ export async function sharingDisclosure(
   access: StudioRequestAccess,
   record: BaseEntity,
 ): Promise<{ canShare?: true; audience?: string; audienceUnknown?: true }> {
-  if (!kindOf(record)) return {};
+  if (!context.entitySharing().view(record)) return {};
   const admin = access.permissionLevel === "admin";
   try {
     const audience = await context
@@ -314,7 +314,8 @@ export async function checkAudience(
   next: BaseEntity["visibility"],
   acknowledged?: string,
 ): Promise<Response | null> {
-  if (!kindOf(record)) return null;
+  const view = context.entitySharing().view(record);
+  if (!view) return null;
   try {
     const audience = await context
       .entitySharing()
@@ -333,7 +334,7 @@ export async function checkAudience(
       {
         error: audience.ending
           ? `Changing visibility ends individual access for ${audience.ending.join(", ")}. Save and end sharing?`
-          : record.entityType === "document"
+          : view.file
             ? "Additional readers can now see the document title and download the file. Save anyway?"
             : "Additional readers will now see your edits. Save anyway?",
         code: "sharing-audience",

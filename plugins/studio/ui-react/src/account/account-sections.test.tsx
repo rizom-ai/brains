@@ -175,7 +175,9 @@ it("opens just the requested shared note as inert text and drops it when the ses
   document.body.setAttribute("data-studio-principal-id", "alice");
   const summary = {
     grantId: "erg_1",
-    kind: "note",
+    entityType: "note",
+    label: "Note",
+    format: "text",
     title: "Forecast",
     updated: "2026-01-01T00:00:00Z",
   };
@@ -244,7 +246,9 @@ it("submits a private search explicitly and revalidates hits without replaying t
   document.body.setAttribute("data-studio-principal-id", "alice");
   const summary = {
     grantId: "forecast",
-    kind: "note",
+    entityType: "note",
+    label: "Note",
+    format: "text",
     title: "Planning",
     updated: "2026-01-01T00:00:00Z",
   };
@@ -324,7 +328,9 @@ it("keeps private chat out of the general client, asks only on submit and clears
   document.body.setAttribute("data-studio-principal-id", "alice");
   const record = {
     grantId: "forecast",
-    kind: "note",
+    entityType: "note",
+    label: "Note",
+    format: "text",
     title: "Planning",
     updated: "2026-01-01T00:00:00Z",
   };
@@ -428,7 +434,9 @@ it("reads shared EPUB sections as text and removes the open section after revoca
   document.body.setAttribute("data-studio-principal-id", "alice");
   const summary = {
     grantId: "book",
-    kind: "epub",
+    entityType: "document",
+    label: "Document",
+    format: "epub",
     title: "Harbor",
     updated: "2026-01-01T00:00:00Z",
   };

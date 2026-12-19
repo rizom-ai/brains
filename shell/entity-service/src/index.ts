@@ -188,6 +188,7 @@ export type {
   EntityAdapter,
   EntityReadText,
   EntityTextReader,
+  EntityReaderDeclaration,
   FileText,
   EntitySchema,
   FrontmatterSchema,

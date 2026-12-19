@@ -5,7 +5,11 @@ import {
   type BaseEntity,
 } from "@brains/entity-service";
 import { digestJson } from "@brains/utils/hash";
+import { entityDisplayTitle } from "../entity/display-title";
 import type { ServicePluginContext } from "./context";
+import { readerViewOf, type ReaderView } from "./entity-reader";
+
+export type { ReaderView } from "./entity-reader";
 
 type Action =
   | { action: "prepare" }
@@ -55,14 +59,25 @@ function readerNames(people: AuthPrincipal[]): Map<string, string> {
 /** Server-only bridge. The host resolves a new browser principal per request.
  * Never put a key, a supplied person ID or an unrestricted entity read on the
  * recipient path. The grant ID is only a selector within that person's set. */
+export interface ReceivedRecord {
+  grantId: string;
+  entity: BaseEntity;
+  view: ReaderView;
+}
+
 export interface ServiceEntitySharing {
   /** Rank only text already projected for this reader. No global index access. */
   textSimilarity: ServicePluginContext["entityService"]["textSimilarity"];
+  /**
+   * What a record says to a reader, or none when its type is never shared.
+   * A view is never proof of access.
+   */
+  view(record: BaseEntity): ReaderView | undefined;
+  /** The signed-in person's current grants, each with its reader view. */
   received(
     principal: AuthPrincipal,
-    types: readonly string[],
     grantId?: string,
-  ): Promise<{ grantId: string; entity: BaseEntity }[]>;
+  ): Promise<ReceivedRecord[]>;
   manage(
     principal: AuthPrincipal,
     record: BaseEntity,
@@ -87,26 +102,35 @@ export function entitySharingOf(
       throw new Error("Active account required");
     return auth;
   }
+  /** The type's current reader policy, never a list of type names. */
+  function view(record: BaseEntity): ReaderView | undefined {
+    if (!entityService.getEntityTypes().includes(record.entityType))
+      return undefined;
+    const adapter = context.entities.getAdapter(record.entityType);
+    if (!adapter) return undefined;
+    return readerViewOf({
+      adapter,
+      config: entityService.getEntityTypeConfig(record.entityType),
+      entity: record,
+      title: entityDisplayTitle(context.entities, record),
+    });
+  }
   return {
     textSimilarity: (...args) => entityService.textSimilarity(...args),
-    async received(
-      principal,
-      types,
-      grantId,
-    ): Promise<{ grantId: string; entity: BaseEntity }[]> {
+    view,
+    async received(principal, grantId): Promise<ReceivedRecord[]> {
       const store = authority(principal).entityReadGrants;
       const grants = await store.forPerson(principal.personId);
-      const installed = entityService.getEntityTypes();
-      const result = [];
+      const result: ReceivedRecord[] = [];
       for (const grant of grants) {
-        if (
-          !types.includes(grant.entityType) ||
-          !installed.includes(grant.entityType) ||
-          (grantId !== undefined && grantId !== grant.grantId)
-        )
+        if (grantId !== undefined && grantId !== grant.grantId) continue;
+        if (!entityService.getEntityTypes().includes(grant.entityType))
           continue;
         const entity = await entityService.readGrantedEntity(grant);
-        if (entity) result.push({ grantId: grant.grantId, entity });
+        // A type excluded since the grant was made stops reading at once.
+        const projected = entity && view(entity);
+        if (entity && projected)
+          result.push({ grantId: grant.grantId, entity, view: projected });
       }
       if (!result.length) return result;
       // An ordinary edit preserves the sharing key. If revocation preceded
@@ -121,6 +145,8 @@ export function entitySharingOf(
     async manage(principal, record, action): Promise<Panel | null> {
       const auth = authority(principal);
       if (principal.permissionLevel !== "admin") return null;
+      // Eligibility is decided here, for preparation and confirmation alike.
+      if (!view(record)) return null;
       const target = await entityService.sharingTarget(
         record,
         action.action === "prepare",
@@ -207,6 +233,8 @@ export function entitySharingOf(
       };
     },
     async audience(principal, record, next): Promise<AudienceCheck | null> {
+      // Without an auth service no one holds a grant to widen the audience.
+      if (!context.auth.get() || !view(record)) return null;
       const store = authority(principal).entityReadGrants;
       if (
         !isVisibleWithinScope(

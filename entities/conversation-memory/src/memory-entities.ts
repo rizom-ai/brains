@@ -50,6 +50,7 @@ export const decision: EntityDefinition<
   purpose: "A decision a conversation settled, or one recorded by hand.",
   instructions: DECISION_INSTRUCTIONS,
   create: decisionCreateRoutes,
+  reader: { exclude: "Distilled from private conversations." },
   metadata: decisionMetadataSchema,
   markdown: memoryCodec({
     schema: decisionMetadataSchema,
@@ -81,6 +82,7 @@ export const insight: EntityDefinition<
   instructions: INSIGHT_INSTRUCTIONS,
   create: insightCreateRoutes,
   metadata: insightMetadataSchema,
+  reader: { exclude: "Distilled from private conversations." },
   markdown: memoryCodec({
     schema: insightMetadataSchema,
     people: [

@@ -33,6 +33,7 @@ export const emailReplyDraftEntity: EntityDefinition<
   type: "email-reply-draft",
   purpose:
     "An operator-editable reply authored by Brain without a copy of the source email.",
+  reader: { exclude: "Replies to email that other people sent the brain." },
   metadata: emailReplyDraftFrontmatterSchema,
   config: {
     projectionSource: false,

@@ -20,12 +20,6 @@ import {
   AccountSection,
 } from "./account-primitives";
 
-const labels = {
-  note: "Note",
-  doc: "Reference page",
-  pdf: "PDF",
-  epub: "EPUB",
-};
 interface Selection {
   grant: string;
   section?: number;
@@ -264,7 +258,7 @@ function ReadingPane({
             <AccountRow
               key={record.grantId}
               name={record.title}
-              detail={`${labels[record.kind]} · Read only · ${new Date(record.updated).toLocaleDateString()}${"snippet" in record && record.snippet ? ` — ${record.snippet}` : ""}`}
+              detail={`${record.label} · Read only · ${new Date(record.updated).toLocaleDateString()}${"snippet" in record && record.snippet ? ` — ${record.snippet}` : ""}`}
               action={
                 <AccountButton
                   onClick={() => select({ grant: record.grantId })}
@@ -288,27 +282,27 @@ function Reader({
   select: (selection: Selection) => void;
 }): ReactElement {
   const api = useStudioApi();
-  const { grantId: grant, kind, book } = record;
+  const { grantId: grant, format, book } = record;
   const section = book?.section;
   return (
     <article className={cx("", s.reading)}>
       <h3 className={cx("", s.subTitle)}>{record.title}</h3>
       <div className={cx("", s.inline)}>
         <span className={cx("", s.intro)}>
-          {labels[kind]} · Read only · Updated{" "}
+          {record.label} · Read only · Updated{" "}
           {new Date(record.updated).toLocaleString()}
         </span>
-        {(kind === "pdf" || kind === "epub") && (
+        {(format === "pdf" || format === "epub") && (
           <a
             href={api.sharedFilePath(grant, true)}
             download=""
             {...stylex.props(files.download)}
           >
-            Download {labels[kind]}
+            Download {format.toUpperCase()}
           </a>
         )}
       </div>
-      {kind === "pdf" && (
+      {format === "pdf" && (
         <iframe
           src={api.sharedFilePath(grant)}
           referrerPolicy="no-referrer"
@@ -316,7 +310,7 @@ function Reader({
           {...stylex.props(files.preview)}
         />
       )}
-      {kind === "epub" &&
+      {format === "epub" &&
         (!book ? (
           <p>Preview unavailable. Download the book to read it.</p>
         ) : section === undefined ? (

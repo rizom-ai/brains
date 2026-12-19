@@ -625,6 +625,14 @@ export interface EntityTextReader {
 export type EntityReadText =
   FileText | { readonly status: "failed"; readonly error: string };
 
+/**
+ * A type's reader declaration. `exclude` keeps every record of the type out
+ * of individual sharing, with the reason a plugin author can read.
+ */
+export interface EntityReaderDeclaration {
+  readonly exclude: string;
+}
+
 export interface EntityAdapter<
   TEntity extends BaseEntity<TMetadata>,
   TMetadata = Record<string, unknown>,
@@ -770,6 +778,13 @@ export interface EntityAdapter<
    * Only an asset-backed type declares it.
    */
   readText?: EntityTextReader;
+
+  /**
+   * Optional: how a record reads to a person it is shared with. Ordinary
+   * content needs no declaration; a type whose records must never be shared
+   * says why.
+   */
+  reader?: EntityReaderDeclaration;
 
   /** Optional: Extract coverImageId from entity content/frontmatter */
   getCoverImageId?(entity: TEntity): string | undefined;
