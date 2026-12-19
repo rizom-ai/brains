@@ -219,6 +219,8 @@ export {
   type AuthPrincipal,
   type EntitySharingTarget,
   type EntityReadGrantOperation,
+  entityReadGrantOperationSchema,
+  entitySharingTargetSchema,
   type EntityReadGrantAccess,
   type CreateInvitationRequest,
   type GrantA2APeerTrustInput,

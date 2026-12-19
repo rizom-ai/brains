@@ -1,10 +1,11 @@
-import type {
-  EntityReadGrantOperation as Operation,
-  EntitySharingTarget as Target,
+import {
+  entityReadGrantOperationSchema,
+  entitySharingTargetSchema,
+  type EntityReadGrantOperation as Operation,
+  type EntitySharingTarget as Target,
 } from "@brains/contracts";
 import { digestJson, sha256Hex } from "@brains/utils/hash";
 import { createPrefixedId } from "@brains/utils/id";
-import { z } from "@brains/utils/zod";
 import { and, eq, type SQL } from "drizzle-orm";
 import { AuthAuditStore } from "./audit-store";
 import type { AuthRuntimeDB } from "./runtime-db";
@@ -15,24 +16,6 @@ import {
 } from "./runtime-schema";
 
 type Grant = typeof entityReadGrants.$inferSelect;
-
-const targetSchema = z.strictObject({
-  entityType: z.string().min(1),
-  entityId: z.string().min(1),
-  sharingKey: z.uuid(),
-});
-const operationSchema: z.ZodType<Operation> = z.discriminatedUnion("action", [
-  targetSchema.extend({
-    action: z.literal("grant"),
-    operationId: z.string().min(1),
-    personId: z.string().min(1),
-  }),
-  targetSchema.extend({
-    action: z.literal("revoke"),
-    operationId: z.string().min(1),
-    grantId: z.string().min(1),
-  }),
-]);
 
 interface Outcome {
   grantId: string;
@@ -104,7 +87,7 @@ export class EntityReadGrantStore {
       .innerJoin(authUsers, eq(authUsers.personId, entityReadGrants.personId))
       .where(
         and(
-          matchingTarget(targetSchema.parse(input)),
+          matchingTarget(entitySharingTargetSchema.parse(input)),
           eq(authUsers.status, "active"),
         ),
       )
@@ -121,7 +104,7 @@ export class EntityReadGrantStore {
     actorUserId: string,
     input: Target,
   ): Promise<Pick<Grant, "id" | "personId">[]> {
-    const target = targetSchema.parse(input);
+    const target = entitySharingTargetSchema.parse(input);
     return this.db.transaction(async (tx) => {
       await requireAdmin(tx, actorUserId);
       return tx
@@ -135,7 +118,7 @@ export class EntityReadGrantStore {
   }
 
   async apply(actorUserId: string, input: Operation): Promise<Outcome> {
-    const operation = operationSchema.parse(input);
+    const operation = entityReadGrantOperationSchema.parse(input);
     const { operationId, action } = operation;
     // Stored in receipts and compared on retry: keep this encoding. The
     // parsed operation's keys follow its schema, so the order is stable.
