@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1099
+
+### Patch Changes
+
+- [#1649](https://github.com/rizom-ai/brains/pull/1649) [`caf3cf6`](https://github.com/rizom-ai/brains/commit/caf3cf692a0cf3d7e178331725315fffdcfc286d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - File sync no longer stops for good once more than about a thousand saved changes are waiting to be written to files. Before, the brain kept rewriting the files but could never record them as written, so the backlog never cleared and every pass slowed the brain down.
+
+- [#1661](https://github.com/rizom-ai/brains/pull/1661) [`1a51345`](https://github.com/rizom-ai/brains/commit/1a513452f2631e9cf1087a737c7872d0eb956aca) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `deploy/scripts/provision-server.ts` now waits at most five minutes of real time for a new server to come up, instead of a fixed count of polls that slow responses could stretch. The wait is shared with operator provisioning through `waitForHetzner` in `deploy/scripts/hetzner-api.ts`.
+
 ## 0.2.0-alpha.1098
 
 No changes in this release.

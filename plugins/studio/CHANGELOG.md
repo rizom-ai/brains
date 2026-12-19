@@ -1,5 +1,21 @@
 # @brains/studio
 
+## 0.2.0-alpha.1099
+
+### Patch Changes
+
+- [#1632](https://github.com/rizom-ai/brains/pull/1632) [`a7562b8`](https://github.com/rizom-ai/brains/commit/a7562b8f2376be13122bbbea845185cac91b3602) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When a Trusted editor narrows the visibility of a record that is shared with individual readers, Studio now says that only an Admin can do this (403). It used to answer "Could not verify who will see your edits. Try again." on every retry.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1099
+  - @brains/operator-view-react@0.2.0-alpha.1099
+  - @brains/app-ui-react@0.2.0-alpha.1099
+  - @brains/brand-rizom@0.2.0-alpha.1099
+  - @brains/console-theme@0.2.0-alpha.1099
+  - @brains/contracts@0.2.0-alpha.1099
+  - @brains/document@0.2.0-alpha.1099
+  - @brains/installable@0.2.0-alpha.1099
+  - @brains/utils@0.2.0-alpha.1099
+
 ## 0.2.0-alpha.1098
 
 ### Patch Changes
