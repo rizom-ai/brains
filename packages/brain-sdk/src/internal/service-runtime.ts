@@ -74,6 +74,7 @@ export {
   getAssetDigest,
   parseAssetRef,
   readAssetBytes,
+  type AssetOpener,
   type AssetRef,
   type AssetSource,
   type StageAssetOptions,

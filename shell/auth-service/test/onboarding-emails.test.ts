@@ -89,10 +89,11 @@ describe("renderOnboardingEmail", () => {
         expect(body).toContain("Set up your passkey to accept.");
         expect(body).toContain("Nothing has been shared with you yet");
         expect(body).toContain(
-          "https://team.brain.test/tools/studio/workspaces/studio%3Aaccount?section=shared",
+          "https://team.brain.test/tools/studio/workspaces/studio%3Ashared",
         );
+        expect(body).toContain("Library → Shared with me");
         expect(body).not.toMatch(
-          /\/chat|AI tools|ai-tools|Library|browse and edit|team’s decisions/,
+          /\/chat|AI tools|ai-tools|browse and edit|team’s decisions/,
         );
       }
       expect(

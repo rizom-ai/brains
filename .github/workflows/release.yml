@@ -92,8 +92,6 @@ jobs:
         github.event.workflow_run.head_branch == 'main')) &&
       needs.source.outputs.release == 'true'
     runs-on: ubuntu-latest
-    env:
-      DOCS_CONTENT_SYNC_TOKEN: ${{ secrets.DOCS_CONTENT_SYNC_TOKEN }}
     permissions:
       actions: write
       contents: write
@@ -299,15 +297,45 @@ jobs:
         timeout-minutes: 40
         run: bun scripts/verify-published-core.ts
 
-      # The docs brain at docs.rizom.ai shows the docs and guides from its
-      # content repo, which the brain itself also commits to: a push that
-      # loses that race is rebased once and pushed again.
+  # Do not give the package build, its dependencies, tests or downstream
+  # install checks the separate credential for the docs Brain's content.
+  docs:
+    name: Sync published docs
+    needs: [source, release]
+    if: >
+      github.repository == 'rizom-ai/brains' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        (github.event.workflow_run.event == 'push' ||
+         github.event.workflow_run.event == 'workflow_dispatch') &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main')) &&
+      github.ref == 'refs/heads/main' && needs.source.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      # Docs come from the selected source, not a moving main or an artifact
+      # supplied by the publisher. Versioning does not generate docs.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ needs.source.outputs.sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version-file: package.json
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Render docs and guides
+        run: bun --no-env-file scripts/sync-docs-content.ts --out "$RUNNER_TEMP/published-docs"
       - name: Sync docs content repo
-        if: env.DOCS_CONTENT_SYNC_TOKEN != ''
         env:
           GH_TOKEN: ${{ secrets.DOCS_CONTENT_SYNC_TOKEN }}
         run: |
           set -euo pipefail
+          if [[ -z "${GH_TOKEN:-}" ]]; then
+            echo 'Docs content sync is not configured.'
+            exit 0
+          fi
           source_sha="$(git rev-parse HEAD)"
           workdir="$(mktemp -d)"
           trap 'rm -rf "$workdir"' EXIT
@@ -317,7 +345,23 @@ jobs:
           git -C "$workdir/content" config user.name "github-actions[bot]"
           git -C "$workdir/content" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          bun scripts/sync-docs-content.ts --out "$workdir/content"
+          # Replace only the top-level Markdown files managed by the renderer.
+          # Never follow a link in either tree or publish an empty collection.
+          shopt -s nullglob dotglob
+          [[ ! -L "$RUNNER_TEMP/published-docs" ]]
+          for folder in doc guide; do
+            src="$RUNNER_TEMP/published-docs/$folder"
+            dest="$workdir/content/$folder"
+            [[ -d "$src" && ! -L "$src" && ! -L "$dest" ]]
+            mkdir -p "$dest"
+            files=("$src"/*.md)
+            (( ${#files[@]} > 0 ))
+            for file in "${files[@]}" "$dest"/*.md; do
+              [[ -f "$file" && ! -L "$file" ]]
+            done
+            rm -f -- "$dest"/*.md
+            cp -- "${files[@]}" "$dest/"
+          done
           git -C "$workdir/content" add -A doc guide
 
           if git -C "$workdir/content" diff --cached --quiet; then

@@ -7,13 +7,12 @@
  */
 
 import { isIP } from "node:net";
+import { cloudflareRequest } from "./cloudflare-api";
+import { hetznerRequest, type FetchJson } from "./hetzner-api";
 
-const HETZNER_API = "https://api.hetzner.cloud/v1";
-const CLOUDFLARE_IPS = "https://api.cloudflare.com/client/v4/ips";
+export type { FetchJson };
+
 const ANYWHERE = ["0.0.0.0/0", "::/0"];
-
-/** The part of `fetch` this script uses. */
-export type FetchJson = (url: string, init?: RequestInit) => Promise<Response>;
 
 export interface OriginFirewallOptions {
   token: string;
@@ -22,11 +21,20 @@ export interface OriginFirewallOptions {
   fetch?: FetchJson;
 }
 
-interface FirewallRule {
+export interface FirewallRule {
   direction: "in";
   protocol: "tcp" | "icmp";
   port?: string;
   source_ips: string[];
+}
+
+/** A rule as the provider reports it, before it is trusted. */
+export interface ReportedFirewallRule {
+  direction: string;
+  protocol: string;
+  port?: string | null | undefined;
+  source_ips: readonly string[];
+  destination_ips?: readonly string[] | undefined;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -58,23 +66,14 @@ function validRanges(value: unknown, family: 4 | 6): value is string[] {
 }
 
 async function cloudflareRanges(fetchImpl: FetchJson): Promise<string[]> {
-  const response = await fetchImpl(CLOUDFLARE_IPS, {
-    redirect: "error",
-    signal: AbortSignal.timeout(10000),
+  const failure = "Could not read Cloudflare's address ranges";
+  const result = await cloudflareRequest({ fetch: fetchImpl }, "ips", {
+    failure,
   });
-  const payload: unknown = await response.json().catch(() => undefined);
-  const result = isRecord(payload) ? payload["result"] : undefined;
   const v4 = isRecord(result) ? result["ipv4_cidrs"] : undefined;
   const v6 = isRecord(result) ? result["ipv6_cidrs"] : undefined;
   // Without the ranges, any rule written would lock visitors out.
-  if (
-    response.status !== 200 ||
-    !isRecord(payload) ||
-    payload["success"] !== true ||
-    !validRanges(v4, 4) ||
-    !validRanges(v6, 6)
-  )
-    throw new Error("Could not read Cloudflare's address ranges");
+  if (!validRanges(v4, 4) || !validRanges(v6, 6)) throw new Error(failure);
   return [...v4, ...v6];
 }
 
@@ -137,20 +136,38 @@ function readFirewalls(payload: unknown): ExistingFirewall[] {
   });
 }
 
-function matchesRule(value: unknown, expected: FirewallRule): boolean {
-  if (!isRecord(value)) return false;
+function ruleKey(value: unknown): string | undefined {
+  if (!isRecord(value)) return undefined;
   const sources = value["source_ips"];
   const destinations = value["destination_ips"];
-  return (
-    value["direction"] === expected.direction &&
-    value["protocol"] === expected.protocol &&
-    (value["port"] ?? null) === (expected.port ?? null) &&
-    (destinations === undefined ||
-      (Array.isArray(destinations) && destinations.length === 0)) &&
-    isStrings(sources) &&
-    sources.length === expected.source_ips.length &&
-    expected.source_ips.every((source) => sources.includes(source))
-  );
+  if (
+    !isStrings(sources) ||
+    (destinations !== undefined &&
+      !(Array.isArray(destinations) && destinations.length === 0))
+  )
+    return undefined;
+  return JSON.stringify([
+    value["direction"],
+    value["protocol"],
+    value["port"] ?? null,
+    [...sources].sort(),
+  ]);
+}
+
+/**
+ * Exactly these inbound rules, in any order and with address lists in any
+ * order: nothing missing, nothing extra, no rule limited by destination.
+ */
+export function sameFirewallRules(
+  reported: unknown,
+  expected: readonly (FirewallRule | ReportedFirewallRule)[],
+): boolean {
+  if (!Array.isArray(reported) || reported.length !== expected.length)
+    return false;
+  const actual = reported.map(ruleKey);
+  const wanted = expected.map(ruleKey);
+  if (actual.includes(undefined) || wanted.includes(undefined)) return false;
+  return JSON.stringify(actual.sort()) === JSON.stringify(wanted.sort());
 }
 
 /** Read-only admission after SSH authentication. The server view matters too:
@@ -162,14 +179,10 @@ export async function checkOriginFirewall(
   const request: FetchJson = options.fetch ?? fetch;
   const expected = await originFirewallRules(request);
   const get = async (path: string): Promise<Record<string, unknown>> => {
-    const response = await request(`${HETZNER_API}/${path}`, {
-      method: "GET",
-      headers: { Authorization: `Bearer ${token}` },
-      redirect: "error",
-      signal: AbortSignal.timeout(10000),
+    const data = await hetznerRequest({ token, fetch: request }, path, {
+      failure: "Could not verify the origin firewall",
     });
-    const data: unknown = await response.json().catch(() => undefined);
-    if (response.status !== 200 || !isRecord(data))
+    if (!isRecord(data))
       throw new Error("Could not verify the origin firewall");
     return data;
   };
@@ -190,14 +203,7 @@ export async function checkOriginFirewall(
     throw new Error(
       "Expected one dedicated origin firewall attached to the enrolled server",
     );
-  const rules = firewall.record["rules"];
-  if (
-    !Array.isArray(rules) ||
-    rules.length !== expected.length ||
-    !expected.every((rule) =>
-      rules.some((value: unknown) => matchesRule(value, rule)),
-    )
-  )
+  if (!sameFirewallRules(firewall.record["rules"], expected))
     throw new Error(
       "Origin firewall rules differ from the current Cloudflare policy",
     );
@@ -230,27 +236,17 @@ export async function ensureOriginFirewall(
   const fetchImpl: FetchJson =
     options.fetch ?? ((url, init): Promise<Response> => fetch(url, init));
   const rules = await originFirewallRules(fetchImpl);
-  const headers = {
-    Authorization: `Bearer ${options.token}`,
-    "Content-Type": "application/json",
-  };
-  const call = async (
-    method: string,
+  const call = (
+    method: "GET" | "POST",
     path: string,
     body?: unknown,
-  ): Promise<unknown> => {
-    const response = await fetchImpl(`${HETZNER_API}${path}`, {
+  ): Promise<unknown> =>
+    hetznerRequest({ token: options.token, fetch: fetchImpl }, path, {
       method,
-      headers,
-      redirect: "error",
-      signal: AbortSignal.timeout(10000),
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      body,
+      failure: `Hetzner ${method} ${path.split("?")[0]} failed`,
+      allowEmpty: method === "POST",
     });
-    const payload: unknown = await response.json().catch(() => undefined);
-    if (!response.ok)
-      throw new Error(`Hetzner ${method} ${path} failed (${response.status})`);
-    return payload;
-  };
   const applyTo = [{ type: "server", server: { id: options.serverId } }];
 
   const firewalls = readFirewalls(

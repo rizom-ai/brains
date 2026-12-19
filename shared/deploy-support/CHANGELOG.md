@@ -1,5 +1,46 @@
 # @brains/deploy-support
 
+## 0.2.0-alpha.1099
+
+### Patch Changes
+
+- [#1661](https://github.com/rizom-ai/brains/pull/1661) [`1a51345`](https://github.com/rizom-ai/brains/commit/1a513452f2631e9cf1087a737c7872d0eb956aca) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `deploy/scripts/provision-server.ts` now waits at most five minutes of real time for a new server to come up, instead of a fixed count of polls that slow responses could stretch. The wait is shared with operator provisioning through `waitForHetzner` in `deploy/scripts/hetzner-api.ts`.
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1099
+
+## 0.2.0-alpha.1098
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1098
+
+## 0.2.0-alpha.1097
+
+### Patch Changes
+
+- [#1648](https://github.com/rizom-ai/brains/pull/1648) [`6bd9a41`](https://github.com/rizom-ai/brains/commit/6bd9a41c10342cdc836bad5dfd3d6e18d34d01dd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Deploy scripts and operator commands now reach the Cloudflare API through one client, `deploy/scripts/cloudflare-api.ts`, which `brain init` and `brains-ops init` add to generated projects. DNS updates during deploys now have a timeout and refuse redirects, as does setting a zone's SSL mode to strict. A failed Cloudflare request reports the step, the status and Cloudflare's own error messages, and no longer echoes the raw response.
+
+- [#1643](https://github.com/rizom-ai/brains/pull/1643) [`13adda6`](https://github.com/rizom-ai/brains/commit/13adda676a6ffd8d1ff598c84dc939aca544bf01) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Deploy scripts and operator commands now reach the Hetzner API through one client, `deploy/scripts/hetzner-api.ts`, which `brain init` and `brains-ops init` add to generated projects. Every Hetzner request now has a timeout and refuses redirects, including server provisioning and SSH key registration, which had neither. Failure messages name the step and status but never echo the response body.
+
+- [#1616](https://github.com/rizom-ai/brains/pull/1616) [`78f0c01`](https://github.com/rizom-ai/brains/commit/78f0c01c609ff0f21b43a62953bd193cf689937c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ship an opt-in `verify-origin.ts` check for dedicated origin certificates. Check the TLS listener through verified SSH for every configured hostname, with independently pinned CA and leaf fingerprints, exact names and an expiry margin. This does not issue certificates or activate the check on existing deployments.
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1097
+
+## 0.2.0-alpha.1096
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1096
+
+## 0.2.0-alpha.1095
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1095
+
 ## 0.2.0-alpha.1094
 
 ### Patch Changes

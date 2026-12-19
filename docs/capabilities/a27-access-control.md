@@ -2,7 +2,7 @@
 id: A27
 theme: Multiple people on one brain
 title: Access control per item and per action
-canDo: Control who can read, create, update, delete, extract and publish. Give one person read-only access to a note, reference page, PDF or EPUB without changing their role or the item’s visibility.
+canDo: Control who can read, create, update, delete, extract and publish. Give one person read-only access to any content record, such as a note, post, Board card, image, PDF or EPUB, without changing their role or the item’s visibility.
 feature: Built-in visibility (`public` / `shared` / `restricted`) and roles (Public / Trusted / Admin), plus Studio read grants for active accounts
 packages:
   - "@brains/entity-service"
@@ -16,6 +16,6 @@ maturity:
     tag: Production
   - part: individual read access in Studio
     tag: Pilot
-    note: Readers search under Account → Shared with me. Private chat also requires existing Chat access and an encryption key.
-checkedAt: 0.2.0-alpha.1095
+    note: Readers read and search under Library → Shared with me. Private chat also requires existing Chat access and an encryption key.
+checkedAt: 0.2.0-alpha.1098
 ---

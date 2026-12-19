@@ -11,7 +11,7 @@ import {
   entityMemoryRefSchema,
   type AgentContactCandidate,
   type EntityMemoryRef,
-} from "./agent-results";
+} from "./entity-memory-refs";
 import { isRecord } from "@brains/utils/is-record";
 import { z } from "@brains/utils/zod";
 import { isPdfAttachment } from "./attachment-kind";

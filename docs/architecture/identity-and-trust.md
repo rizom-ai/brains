@@ -116,7 +116,7 @@ Peer-first invitation may create an invited local account and the independent pe
 
 ### 6. An individual read grant is the only exception to role-based record visibility
 
-Roles determine ordinary access. In Studio’s **Shared with me**, an active Admin can give one active local person read access to one note, stored PDF or EPUB, or reference page. This changes neither the recipient’s role nor the record’s visibility. A Public invitation establishes an account, not a grant or a collaborator role. Signing in, receiving a notice or following a link is never sufficient evidence of access.
+Roles determine ordinary access. In Studio’s **Shared with me**, an active Admin can give one active local person read access to one content record: a note, post, Board card, image, stored PDF or EPUB, or any other type its definition does not exclude. The reader sees only what the type declares for readers, in **Library → Shared with me**. This changes neither the recipient’s role nor the record’s visibility. A Public invitation establishes an account, not a grant or a collaborator role. Signing in, receiving a notice or following a link is never sufficient evidence of access.
 
 Like peer trust, grants live in private runtime storage (`auth.db`), outside synced content. Each read must match the signed-in person’s current grant and the record’s current sharing key. Revocation, replacement or tightening visibility ends the exception. Only **Shared with me** can search individually granted records, and only by their reader-visible text and title. The grant cannot authorize edits, related records, general search, regular Chat retrieval, exports or public site output.
 

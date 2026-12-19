@@ -1,26 +1,6 @@
-import { computeContentHash } from "@brains/utils/hash";
-import { isRecord } from "@brains/utils/is-record";
+import { computeContentHash, stableJson } from "@brains/utils/hash";
 
-function toStableJsonValue(value: unknown): unknown {
-  if (Array.isArray(value)) {
-    return value.map((item) =>
-      item === undefined ? null : toStableJsonValue(item),
-    );
-  }
-  if (isRecord(value)) {
-    return Object.fromEntries(
-      Object.entries(value)
-        .filter(([, item]) => item !== undefined)
-        .sort(([left], [right]) => left.localeCompare(right))
-        .map(([key, item]) => [key, toStableJsonValue(item)]),
-    );
-  }
-  return value;
-}
-
-export function stableJson(value: unknown): string {
-  return JSON.stringify(toStableJsonValue(value));
-}
+export { stableJson };
 
 /**
  * The revision of a stored entity, derived from the columns a writer can

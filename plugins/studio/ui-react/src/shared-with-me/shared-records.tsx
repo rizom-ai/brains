@@ -1,5 +1,4 @@
 /** @jsxImportSource react */
-import * as stylex from "@stylexjs/stylex";
 import { useEffect, useState, type ReactElement } from "react";
 import { Input, NativeSelect } from "@brains/app-ui-react";
 import type { SharedRecord, SharedDetail } from "../../../src/record-sharing";
@@ -7,8 +6,8 @@ import type { SharedHit, SharedSearch } from "../../../src/shared-search";
 import { ApiError } from "../api";
 import { useStudioApi } from "../studio-api-context";
 import { PrivateChat } from "./private-chat";
-import { DocumentContents } from "../studio-document-details";
-import { documentsStyles as files } from "../studio-documents-view.styles";
+import { RecordReader } from "./record-reader";
+import { ShelfPage } from "./shelf-page";
 import {
   accountClass as cx,
   accountStyles as s,
@@ -18,14 +17,8 @@ import {
   AccountRow,
   AccountRows,
   AccountSection,
-} from "./account-primitives";
+} from "../account/account-primitives";
 
-const labels = {
-  note: "Note",
-  doc: "Reference page",
-  pdf: "PDF",
-  epub: "EPUB",
-};
 interface Selection {
   grant: string;
   section?: number;
@@ -35,18 +28,18 @@ type Reading =
   | { record: SharedDetail }
   | { error: string };
 
-/** Keep the index's aria-controls target, never the reader's private state. */
-export function SharedRecords({ hidden }: { hidden?: boolean }): ReactElement {
+/** Library's shelf of records shared with this reader, kept in no cache. */
+export function SharedRecords(): ReactElement {
   return (
-    <div hidden={hidden}>
+    <ShelfPage>
       <AccountSection
-        id="account-shared"
+        id="shared-with-me"
         title="Shared with me"
-        intro="Notes, documents and reference pages shared with you individually. Only you see this list."
+        intro="Items shared with you individually, to read. Only you see this list."
       >
-        {!hidden && <SharedContent />}
+        <SharedContent />
       </AccountSection>
-    </div>
+    </ShelfPage>
   );
 }
 
@@ -251,7 +244,19 @@ function ReadingPane({
       ) : "error" in reading ? (
         <p role="alert">{reading.error}</p>
       ) : "record" in reading ? (
-        <Reader record={reading.record} select={select} />
+        <RecordReader
+          record={reading.record}
+          access="Can read"
+          filePath={(download) =>
+            api.sharedFilePath(reading.record.grantId, download)
+          }
+          open={(section) =>
+            select({
+              grant: reading.record.grantId,
+              ...(section !== undefined && { section }),
+            })
+          }
+        />
       ) : reading.records.length === 0 ? (
         <p className={cx("", s.empty)}>
           {search
@@ -264,7 +269,7 @@ function ReadingPane({
             <AccountRow
               key={record.grantId}
               name={record.title}
-              detail={`${labels[record.kind]} · Read only · ${new Date(record.updated).toLocaleDateString()}${"snippet" in record && record.snippet ? ` — ${record.snippet}` : ""}`}
+              detail={`${record.label} · Can read · ${new Date(record.updated).toLocaleDateString()}${"snippet" in record && record.snippet ? ` — ${record.snippet}` : ""}`}
               action={
                 <AccountButton
                   onClick={() => select({ grant: record.grantId })}
@@ -277,85 +282,5 @@ function ReadingPane({
         </AccountRows>
       )}
     </>
-  );
-}
-
-function Reader({
-  record,
-  select,
-}: {
-  record: SharedDetail;
-  select: (selection: Selection) => void;
-}): ReactElement {
-  const api = useStudioApi();
-  const { grantId: grant, kind, book } = record;
-  const section = book?.section;
-  return (
-    <article className={cx("", s.reading)}>
-      <h3 className={cx("", s.subTitle)}>{record.title}</h3>
-      <div className={cx("", s.inline)}>
-        <span className={cx("", s.intro)}>
-          {labels[kind]} · Read only · Updated{" "}
-          {new Date(record.updated).toLocaleString()}
-        </span>
-        {(kind === "pdf" || kind === "epub") && (
-          <a
-            href={api.sharedFilePath(grant, true)}
-            download=""
-            {...stylex.props(files.download)}
-          >
-            Download {labels[kind]}
-          </a>
-        )}
-      </div>
-      {kind === "pdf" && (
-        <iframe
-          src={api.sharedFilePath(grant)}
-          referrerPolicy="no-referrer"
-          title={record.title}
-          {...stylex.props(files.preview)}
-        />
-      )}
-      {kind === "epub" &&
-        (!book ? (
-          <p>Preview unavailable. Download the book to read it.</p>
-        ) : section === undefined ? (
-          <>
-            <AccountButton onClick={() => select({ grant, section: 1 })}>
-              Read first section
-            </AccountButton>
-            <DocumentContents contents={book.contents} />
-          </>
-        ) : (
-          <>
-            <div className={cx("", s.inline)}>
-              <AccountButton onClick={() => select({ grant })}>
-                Contents
-              </AccountButton>
-              <AccountButton
-                disabled={section <= 1}
-                onClick={() => select({ grant, section: section - 1 })}
-              >
-                Previous
-              </AccountButton>
-              <span>
-                Section {section} of {book.sectionCount}
-              </span>
-              <AccountButton
-                disabled={section >= book.sectionCount}
-                onClick={() => select({ grant, section: section + 1 })}
-              >
-                Next
-              </AccountButton>
-            </div>
-            <p>
-              {book.text?.length
-                ? book.text
-                : "No text in this section. Download the book to see the original."}
-            </p>
-          </>
-        ))}
-      {record.body}
-    </article>
   );
 }

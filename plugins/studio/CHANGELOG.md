@@ -1,5 +1,89 @@
 # @brains/studio
 
+## 0.2.0-alpha.1099
+
+### Patch Changes
+
+- [#1632](https://github.com/rizom-ai/brains/pull/1632) [`a7562b8`](https://github.com/rizom-ai/brains/commit/a7562b8f2376be13122bbbea845185cac91b3602) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When a Trusted editor narrows the visibility of a record that is shared with individual readers, Studio now says that only an Admin can do this (403). It used to answer "Could not verify who will see your edits. Try again." on every retry.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1099
+  - @brains/operator-view-react@0.2.0-alpha.1099
+  - @brains/app-ui-react@0.2.0-alpha.1099
+  - @brains/brand-rizom@0.2.0-alpha.1099
+  - @brains/console-theme@0.2.0-alpha.1099
+  - @brains/contracts@0.2.0-alpha.1099
+  - @brains/document@0.2.0-alpha.1099
+  - @brains/installable@0.2.0-alpha.1099
+  - @brains/utils@0.2.0-alpha.1099
+
+## 0.2.0-alpha.1098
+
+### Patch Changes
+
+- [#1626](https://github.com/rizom-ai/brains/pull/1626) [`65e69c4`](https://github.com/rizom-ai/brains/commit/65e69c42403f14eea3704d737bbc2ecf11d5e1fb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep a private chat reply that runs past 4,000 characters, cut at a word, instead of failing with "Private chat is unavailable" on every retry. An empty reply now says so and asks to rephrase.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1098
+  - @brains/app-ui-react@0.2.0-alpha.1098
+  - @brains/brand-rizom@0.2.0-alpha.1098
+  - @brains/console-theme@0.2.0-alpha.1098
+  - @brains/contracts@0.2.0-alpha.1098
+  - @brains/document@0.2.0-alpha.1098
+  - @brains/installable@0.2.0-alpha.1098
+  - @brains/operator-view-react@0.2.0-alpha.1098
+  - @brains/utils@0.2.0-alpha.1098
+
+## 0.2.0-alpha.1097
+
+### Patch Changes
+
+- [#1628](https://github.com/rizom-ai/brains/pull/1628) [`5b47dec`](https://github.com/rizom-ai/brains/commit/5b47dec4a6aaedd923d7bdfaad793af6d57b3167) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Retry a refused, timed-out or unread Studio Inbox notification on its own, about 1 s, 4 s, 16 s and so on up to 5 minutes apart, for up to eight attempts. Previously it waited for an unrelated Inbox change. An accepted notification is never sent again.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1097
+  - @brains/app-ui-react@0.2.0-alpha.1097
+  - @brains/brand-rizom@0.2.0-alpha.1097
+  - @brains/console-theme@0.2.0-alpha.1097
+  - @brains/contracts@0.2.0-alpha.1097
+  - @brains/document@0.2.0-alpha.1097
+  - @brains/installable@0.2.0-alpha.1097
+  - @brains/operator-view-react@0.2.0-alpha.1097
+  - @brains/utils@0.2.0-alpha.1097
+
+## 0.2.0-alpha.1096
+
+### Patch Changes
+
+- [#1638](https://github.com/rizom-ai/brains/pull/1638) [`d0b0767`](https://github.com/rizom-ai/brains/commit/d0b076729ae7f61e36ee3aaf03aeb2b24fcd59de) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio now directs writers to compare conflicting edits in the editor instead of reloading. It explains when to copy unsaved work and when replacing a local draft also dismisses the conflict in the Admin Inbox.
+
+- [#1638](https://github.com/rizom-ai/brains/pull/1638) [`d0b0767`](https://github.com/rizom-ai/brains/commit/d0b076729ae7f61e36ee3aaf03aeb2b24fcd59de) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone turned sideways, Studio Search puts the filters beside the search field and group labels beside the results. More matches fit above the keyboard without shrinking the buttons.
+
+- [#1638](https://github.com/rizom-ai/brains/pull/1638) [`d0b0767`](https://github.com/rizom-ai/brains/commit/d0b076729ae7f61e36ee3aaf03aeb2b24fcd59de) Thanks [@yeehaa123](https://github.com/yeehaa123)! - If an entry changes elsewhere, Studio asks you to reopen it before you publish, queue or retry from the editor. A new confirmation can no longer approve text you haven’t seen.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1096
+  - @brains/app-ui-react@0.2.0-alpha.1096
+  - @brains/brand-rizom@0.2.0-alpha.1096
+  - @brains/console-theme@0.2.0-alpha.1096
+  - @brains/contracts@0.2.0-alpha.1096
+  - @brains/document@0.2.0-alpha.1096
+  - @brains/installable@0.2.0-alpha.1096
+  - @brains/operator-view-react@0.2.0-alpha.1096
+  - @brains/utils@0.2.0-alpha.1096
+
+## 0.2.0-alpha.1095
+
+### Patch Changes
+
+- [#1630](https://github.com/rizom-ai/brains/pull/1630) [`444ae30`](https://github.com/rizom-ai/brains/commit/444ae30723cd0f8c9ad6cc986dbff90ddb3fc472) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's related-entries search now refuses cross-site and non-JSON requests, like every other Studio write route. Another site can no longer make a signed-in member's browser run these searches.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1095
+  - @brains/app-ui-react@0.2.0-alpha.1095
+  - @brains/brand-rizom@0.2.0-alpha.1095
+  - @brains/console-theme@0.2.0-alpha.1095
+  - @brains/contracts@0.2.0-alpha.1095
+  - @brains/document@0.2.0-alpha.1095
+  - @brains/installable@0.2.0-alpha.1095
+  - @brains/operator-view-react@0.2.0-alpha.1095
+  - @brains/utils@0.2.0-alpha.1095
+
 ## 0.2.0-alpha.1094
 
 ### Patch Changes

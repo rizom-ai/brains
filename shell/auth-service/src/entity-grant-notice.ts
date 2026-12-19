@@ -81,7 +81,7 @@ export async function sendGrantNotice(
     const result = await provider.send({
       recipient: address,
       subject: "Something was shared with you",
-      text: `Sign in to view Account → Shared with me:\n${href}`,
+      text: `Sign in to view Library → Shared with me:\n${href}`,
       idempotencyKey: grantId,
       sensitivity: "secret",
     });

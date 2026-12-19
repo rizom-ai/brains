@@ -5,7 +5,7 @@ import {
   type AssetSource,
   type StageAssetOptions,
   type StagedAsset,
-} from "@brains/entity-service";
+} from "@brains/assets";
 import { markdownBody } from "@brains/utils/markdown-frontmatter";
 import type {
   DocumentEntity,

@@ -69,17 +69,21 @@ import {
 } from "./conversation-messages";
 import {
   buildSourcesCardFromContextItems,
+  withAnswerSources,
+} from "./answer-sources";
+import {
   extractToolResults,
-  buildAgentContactCandidates,
-  buildEntityMemoryRefs,
-  buildRetrievedEntityRefs,
   buildTurnToolCalls,
   buildToolErrorFallback,
   buildToolResultPromptFallback,
-  withAnswerSources,
+} from "./agent-results";
+import {
+  buildAgentContactCandidates,
+  buildEntityMemoryRefs,
+  buildRetrievedEntityRefs,
   type AgentContactCandidate,
   type EntityMemoryRef,
-} from "./agent-results";
+} from "./entity-memory-refs";
 import { buildAssistantActor } from "./assistant-actor";
 import { buildBrainCallOptions } from "./call-options";
 import { buildConfirmedActionResult } from "./confirmed-action";

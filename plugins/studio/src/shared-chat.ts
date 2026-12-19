@@ -1,9 +1,9 @@
-import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import type {
   IRuntimeStateStore,
   Sealer,
 } from "@brains/sdk/internal/service-runtime";
 import { sha256Hex } from "@brains/utils/hash";
+import { truncateText } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
 import type {
   StudioRequestAccess,
@@ -11,9 +11,9 @@ import type {
 } from "./editor-contracts";
 import { jsonResponse } from "./editor-response";
 import {
-  shareableTypes,
   sharedSummary,
   sharedText,
+  type ReceivedRecord,
   type SharedRecord,
 } from "./record-sharing";
 import type { StudioContext } from "./studio-context";
@@ -52,13 +52,14 @@ const inputSchema: z.ZodType<SharedChatRequest> = z.discriminatedUnion(
 
 // A question and everything derived from it have one indivisible provenance
 // stamp. A summary is a plain-text artifact in that envelope, not an entity.
+const maxText = 4000;
 const turnSchema = z.strictObject({
   id: z.uuid(),
   userPermissionLevel: z.enum(["trusted", "admin"]),
   grantIds: z.array(grant).min(1),
   question,
   format,
-  text: z.string().trim().min(1).max(4000),
+  text: z.string().trim().min(1).max(maxText),
 });
 const maxTurns = 8;
 const threadSchema = z.array(turnSchema).max(maxTurns);
@@ -77,7 +78,10 @@ export interface SharedChatView {
 }
 
 interface Snapshot {
-  items: Map<string, { record: SharedRecord; entity: BaseEntity }>;
+  items: Map<
+    string,
+    { record: SharedRecord } & Pick<ReceivedRecord, "entity" | "view">
+  >;
   turns: Turn[];
   view: SharedChatView;
 }
@@ -215,7 +219,7 @@ async function reply(
   for (const id of selected) {
     const source = current.items.get(id);
     if (!source) return missing();
-    const text = await sharedText(context, source.entity);
+    const text = await sharedText(context, source);
     if (!text.trim())
       return jsonResponse({ error: "No readable text available" }, 422);
     const limit = Math.floor(32000 / selected.size);
@@ -259,13 +263,21 @@ async function reply(
     z.object({ text: z.string() }),
     signal,
   );
+  // The length limit is only a request to the model. Keep an over-long reply
+  // instead of failing every retry of the same question.
+  const text = object.text.trim();
+  if (!text)
+    return jsonResponse(
+      { error: "The AI returned an empty answer. Rephrase the question." },
+      502,
+    );
   return turnSchema.parse({
     id: crypto.randomUUID(),
     userPermissionLevel,
     grantIds,
     question: input.question,
     format: input.format,
-    text: object.text,
+    text: truncateText(text, maxText - 3),
   });
 }
 
@@ -276,13 +288,12 @@ async function snapshot(
   access: StudioRequestAccess,
   thread: Turn[],
 ): Promise<Snapshot> {
-  const received = await context
-    .entitySharing()
-    .received(access.principal, shareableTypes);
+  const received = await context.entitySharing().received(access.principal);
   const items = new Map(
-    received.flatMap(({ grantId, entity }) => {
-      const record = sharedSummary(context, entity, grantId);
-      return record ? [[grantId, { record, entity }] as const] : [];
+    received.flatMap((match) => {
+      const record = sharedSummary(context, match);
+      const { grantId, entity, view } = match;
+      return record ? [[grantId, { record, entity, view }] as const] : [];
     }),
   );
   const turns = thread.filter(

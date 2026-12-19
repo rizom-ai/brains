@@ -1,7 +1,7 @@
 {
   "name": "@brains/utils",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1094",
+  "version": "0.2.0-alpha.1099",
   "dependencies": {
     "@effect/platform-bun": "4.0.1",
     "effect": "4.0.1",
@@ -29,6 +29,7 @@
     "./clone": "./src/clone.ts",
     "./date": "./src/date.ts",
     "./deferred": "./src/deferred.ts",
+    "./within-time": "./src/within-time.ts",
     "./drain-server": "./src/drain-server.ts",
     "./debounce": "./src/debounce.ts",
     "./effect": "./src/effect.ts",
