@@ -48,12 +48,13 @@ set -eu
 [ "$1" = -F ] && [ -f "$2" ] && [ "$3" = root@203.0.113.1 ] && [ "$4" = true ] || exit 2
 [ -z "\${DEPLOY_HOST_ENROLLMENT:-}" ] || exit 3
 echo ssh >> events
+if [ "$VERIFY" = refused-once ]; then [ -f refused ] && exit 0; : > refused; echo "ssh: connect to host 203.0.113.1 port 22: Connection refused" >&2; exit 255; fi
 if [ "$VERIFY" != yes ]; then echo 'Host key verification failed. private-diagnostic' >&2; exit 255; fi
 `,
     { mode: 0o700 },
   );
   const run = (
-    verify: boolean,
+    verify: boolean | "refused-once",
     privateRecord?: string,
     args = [privateRecord ? "--check-kamal" : "--refresh-firewall"],
     expectedExit = verify ? 0 : 1,
@@ -72,7 +73,7 @@ if [ "$VERIFY" != yes ]; then echo 'Host key verification failed. private-diagno
           PATH: cwd,
           TMPDIR: cwd,
           HOME: cwd,
-          VERIFY: verify ? "yes" : "no",
+          VERIFY: verify === true ? "yes" : verify || "no",
           GITHUB_OUTPUT: output,
           INSTANCE_NAME: "example",
           HCLOUD_TOKEN: "fixture",
@@ -138,4 +139,8 @@ if [ "$VERIFY" != yes ]; then echo 'Host key verification failed. private-diagno
   await writeFile(hook, renderPreDeployHook());
   run(true, secret);
   expect(await readFile(events, "utf8")).toBe("GET /v1/servers\nssh\n");
-});
+  // Only a refused connection before any host key is offered is retried.
+  await writeFile(events, "");
+  run("refused-once", secret);
+  expect(await readFile(events, "utf8")).toBe("GET /v1/servers\nssh\nssh\n");
+}, 20_000);

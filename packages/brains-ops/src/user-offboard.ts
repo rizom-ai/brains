@@ -230,22 +230,23 @@ async function verifyProviderCleanup(
   driver: PilotOffboardDriver,
   sleep: (delayMs: number) => Promise<void>,
 ): Promise<void> {
-  for (const target of targets) {
-    for (let attempt = 1; attempt <= 20; attempt += 1) {
-      const inspection = await driver.inspect(target);
-      if (
-        !inspection.server &&
-        inspection.dnsRecords.length === 0 &&
-        inspection.contentRepoArchived
-      ) {
-        break;
-      }
-      if (attempt === 20) {
-        throw new Error(`[${target.handle}] provider cleanup did not converge`);
-      }
-      await sleep(1_500);
-    }
-  }
+  const converge = async (
+    target: PilotOffboardTarget,
+    attemptsLeft: number,
+  ): Promise<void> => {
+    const inspection = await driver.inspect(target);
+    if (
+      !inspection.server &&
+      inspection.dnsRecords.length === 0 &&
+      inspection.contentRepoArchived
+    )
+      return;
+    if (attemptsLeft <= 1)
+      throw new Error(`[${target.handle}] provider cleanup did not converge`);
+    await sleep(1_500);
+    return converge(target, attemptsLeft - 1);
+  };
+  for (const target of targets) await converge(target, 20);
 }
 
 function validatePlans(plans: OffboardPilotUserPlan[]): void {
