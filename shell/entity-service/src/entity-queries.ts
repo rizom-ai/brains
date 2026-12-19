@@ -86,6 +86,9 @@ const listOptionsSchema: z.ZodObject<{
     z.ZodObject<{
       metadata: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
       metadataPrefix: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
+      metadataIncludes: z.ZodOptional<
+        z.ZodRecord<z.ZodString, z.ZodRecord<z.ZodString, z.ZodString>>
+      >;
       contentContains: z.ZodOptional<z.ZodString>;
       visibility: z.ZodOptional<
         z.ZodEnum<{
@@ -115,6 +118,10 @@ const listOptionsSchema: z.ZodObject<{
       metadata: z.record(z.string(), z.unknown()).optional(),
       /** String metadata fields that start with a prefix, found by range. */
       metadataPrefix: z.record(z.string(), z.string().min(1)).optional(),
+      /** Array metadata fields holding an element with all these string fields. */
+      metadataIncludes: z
+        .record(z.string(), z.record(z.string(), z.string()))
+        .optional(),
       contentContains: z.string().max(200).optional(),
       visibility: z.enum(["public", "shared", "restricted"]).optional(),
       visibilityScope: z.enum(["public", "shared", "restricted"]).optional(),
@@ -278,6 +285,7 @@ export class EntityQueries {
       filter?.contentContains,
       filter?.visibility,
       filter?.metadataPrefix,
+      filter?.metadataIncludes,
     );
     const orderByClauses = this.buildOrderByClauses(sortFields);
 
@@ -467,6 +475,7 @@ export class EntityQueries {
       filter?.contentContains,
       filter?.visibility,
       filter?.metadataPrefix,
+      filter?.metadataIncludes,
     );
     conditions.push(path.withinPrefix);
 
@@ -556,6 +565,7 @@ export class EntityQueries {
     contentContains?: string,
     visibility?: ContentVisibility,
     metadataPrefix?: Record<string, string>,
+    metadataIncludes?: Record<string, Record<string, string>>,
   ): SQL[] {
     const conditions: SQL[] = [eq(entities.entityType, entityType)];
 
@@ -586,6 +596,9 @@ export class EntityQueries {
 
     Object.entries(metadataPrefix ?? {}).forEach(([key, prefix]) =>
       conditions.push(metadataPrefixCondition(key, prefix)),
+    );
+    Object.entries(metadataIncludes ?? {}).forEach(([key, element]) =>
+      conditions.push(metadataIncludesCondition(key, element)),
     );
 
     return conditions;
@@ -663,6 +676,8 @@ export class EntityQueries {
         | {
             metadata?: Record<string, unknown> | undefined;
             metadataPrefix?: Record<string, string> | undefined;
+            metadataIncludes?:
+              Record<string, Record<string, string>> | undefined;
             contentContains?: string | undefined;
             visibility?: ContentVisibility | undefined;
             visibilityScope?: ContentVisibility | undefined;
@@ -681,6 +696,7 @@ export class EntityQueries {
       validatedOptions.filter?.contentContains,
       validatedOptions.filter?.visibility,
       validatedOptions.filter?.metadataPrefix,
+      validatedOptions.filter?.metadataIncludes,
     );
 
     const result = await this.db
@@ -898,6 +914,29 @@ function metadataField(key: string): SQL {
     throw new Error(`Invalid metadata filter key: ${key}`);
   }
   return sql`json_extract(${entities.metadata}, ${sql.raw(`'$.${key}'`)})`;
+}
+
+/**
+ * An array metadata field holding one element whose fields all equal the
+ * given values, such as a card assigned to a member: `{ assignedTo: { id } }`.
+ * A field that is not an array holds nothing.
+ */
+function metadataIncludesCondition(
+  key: string,
+  element: Record<string, string>,
+): SQL {
+  if (!METADATA_KEY.test(key)) {
+    throw new Error(`Invalid metadata filter key: ${key}`);
+  }
+  const path = sql.raw(`'$.${key}'`);
+  const matches = Object.entries(element).map(([field, value]) => {
+    if (!METADATA_KEY.test(field)) {
+      throw new Error(`Invalid metadata filter key: ${field}`);
+    }
+    return sql`json_extract(value, ${sql.raw(`'$.${field}'`)}) = ${value}`;
+  });
+  // Protect json_each itself: scalar strings extracted from JSON aren't JSON documents.
+  return sql`EXISTS (SELECT 1 FROM json_each(CASE WHEN json_type(${entities.metadata}, ${path}) = 'array' THEN json_extract(${entities.metadata}, ${path}) ELSE '[]' END) WHERE json_type(value) = 'object'${matches.length ? sql` AND ${sql.join(matches, sql` AND `)}` : sql``})`;
 }
 
 /**
