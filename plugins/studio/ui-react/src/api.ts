@@ -354,6 +354,26 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * The acknowledgement a save refused over additional readers asks to repeat,
+ * once the person has reviewed who will see the edits. Any other failure has
+ * none.
+ */
+export function audienceAcknowledgement(error: unknown): string | undefined {
+  return error instanceof ApiError && error.code === "sharing-audience"
+    ? error.acknowledgement
+    : undefined;
+}
+
+/** The audience a save sends: the reviewed acknowledgement, else the one loaded. */
+export function audienceField(
+  acknowledgement: string | undefined,
+  loaded: string | undefined,
+): { audience?: string } {
+  const audience = acknowledgement ?? loaded;
+  return audience ? { audience } : {};
+}
+
 /** Resolve an API path under the Studio mount the server rendered. */
 export function studioApiPath(suffix: string, routePath: string): string {
   const base = routePath === "/" ? "" : routePath.replace(/\/+$/, "");
