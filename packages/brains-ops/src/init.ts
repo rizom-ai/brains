@@ -203,6 +203,13 @@ function isStaleDecryptUserSecretsScript(
   current: string,
   template: string,
 ): boolean {
+  // Exact stock copy before TLS pair validation. Do not replace a customized
+  // secret mapping merely because it still contains the old PEM shape check.
+  if (
+    createHash("sha256").update(current).digest("hex") ===
+    "b818859060fabdeea85c300f691fb066cf54fb877870b0dcdc3e2609641ac184"
+  )
+    return true;
   const strip = (content: string): string =>
     decryptUserSecretsOptionalSnippets.reduce(
       (stripped, snippet) => stripped.replace(snippet, ""),
