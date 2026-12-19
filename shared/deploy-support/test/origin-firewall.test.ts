@@ -300,6 +300,22 @@ describe("ensureOriginFirewall", () => {
     }
   });
 
+  it("bounds every provider request so a hung call cannot stall the deploy", async () => {
+    for (const existing of [[], [{ id: 7, applied_to: [] }]]) {
+      const signals: (AbortSignal | null | undefined)[] = [];
+      const { fetch } = fakeApis(existing);
+      await ensureOriginFirewall({
+        ...options,
+        fetch: (url, init) => {
+          signals.push(init?.signal);
+          return fetch(url, init);
+        },
+      });
+      expect(signals.length).toBeGreaterThan(1);
+      for (const signal of signals) expect(signal).toBeInstanceOf(AbortSignal);
+    }
+  });
+
   it("changes nothing when Cloudflare's ranges cannot be read", async () => {
     const calls: Call[] = [];
     const fetchImpl: FetchJson = async (url) => {
