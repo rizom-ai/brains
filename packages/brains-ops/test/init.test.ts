@@ -949,6 +949,43 @@ describe("initPilotRepo", () => {
     expect(await readFile(syncScriptPath, "utf8")).toBe(canonicalSyncScript);
   });
 
+  it("upgrades every stock decrypt script that predates TLS pair validation", async () => {
+    const vintages = join(
+      import.meta.dir,
+      "fixtures",
+      "decrypt-user-secrets-vintages",
+    );
+    const root = await createTempDir("brains-ops-init-");
+    const repo = join(root, "rover-pilot");
+
+    await initPilotRepo(repo);
+
+    const decryptPath = join(
+      repo,
+      "deploy",
+      "scripts",
+      "decrypt-user-secrets.ts",
+    );
+    const canonicalDecrypt = await readFile(decryptPath, "utf8");
+    const names = (await readdir(vintages)).sort();
+    expect(names).toHaveLength(5);
+
+    for (const name of names) {
+      const vintage = await readFile(join(vintages, name), "utf8");
+      expect(vintage).toContain("assertPemShape");
+
+      await writeFile(decryptPath, vintage);
+      await initPilotRepo(repo);
+      expect(await readFile(decryptPath, "utf8")).toBe(canonicalDecrypt);
+
+      // An operator's edit to a prior vintage stays theirs.
+      const customized = `${vintage}\n// operator-owned mapping\n`;
+      await writeFile(decryptPath, customized);
+      await initPilotRepo(repo);
+      expect(await readFile(decryptPath, "utf8")).toBe(customized);
+    }
+  });
+
   it("reconciles the single-AI-key vintage of its generated files on rerun", async () => {
     const root = await createTempDir("brains-ops-init-");
     const repo = join(root, "rover-pilot");

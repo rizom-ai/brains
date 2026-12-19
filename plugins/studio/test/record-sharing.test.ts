@@ -696,6 +696,33 @@ describe("Studio sharing with real auth and entity databases", () => {
     expect((await history()).turns).toEqual([]);
   });
 
+  it("keeps an over-long reply, cut at a word, and names an empty one", async () => {
+    const note = await give(personId);
+    let reply = `${"forecast ".repeat(600)}end`;
+    shell.generateObject = async <T>(
+      prompt: string,
+      schema: z.ZodType<T>,
+    ): Promise<{ object: T }> => {
+      prompts.push(prompt);
+      return { object: schema.parse({ text: reply }) };
+    };
+    const start = await history();
+    const long = await ask(start.revision, [note.grantId], "summary");
+    expect(long.status).toBe(200);
+    const [turn] = chatView.parse(await long.json()).turns;
+    expect(turn?.text.length).toBeLessThanOrEqual(4000);
+    expect(turn?.text).toStartWith("forecast forecast");
+    expect(turn?.text).toEndWith("forecast...");
+    reply = "  ";
+    const kept = await history();
+    const empty = await ask(kept.revision, [note.grantId]);
+    expect(empty.status).toBe(502);
+    expect(await empty.json()).toEqual({
+      error: "The AI returned an empty answer. Rephrase the question.",
+    });
+    expect((await history()).turns).toHaveLength(1);
+  });
+
   it("does not deliver a delayed reply across a clear or logout", async () => {
     const note = await give(personId);
     const { revision } = await history();

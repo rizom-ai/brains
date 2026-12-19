@@ -540,6 +540,7 @@ export function App(): ReactElement {
 
   const { performLifecycleStep, performDeclarativeAction } =
     useWorkspaceActions({
+      publishable: activeType?.publishRequires !== undefined,
       queryClient,
       workspaces,
       activeWorkspaceId,

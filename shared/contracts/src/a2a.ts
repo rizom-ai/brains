@@ -194,6 +194,9 @@ export type A2AContactApproval = z.output<typeof a2aContactApprovalSchema>;
 export const ENTITY_SHARING_EXTENSION_URI =
   "https://rizom.ai/ext/entity-sharing/v1";
 
+/** The JSON-RPC method a brain asks a peer for its fuller, signed-caller Agent Card with. */
+export const A2A_EXTENDED_CARD_METHOD = "agent/getAuthenticatedExtendedCard";
+
 type EntitySharingGetSchema = z.ZodObject<{
   op: z.ZodLiteral<"get">;
   entityType: z.ZodString;
@@ -429,15 +432,24 @@ const sharedEntityAskRequestSchema: SharedEntityAskRequestSchema = z.object({
   id: z.string().min(1),
 });
 
+type PeerRefusedSchema = z.ZodObject<{
+  status: z.ZodLiteral<"refused">;
+  code: z.ZodString;
+  error: z.ZodString;
+}>;
+
+/** Why a peer was not asked, or why its answer could not be read. */
+const peerRefusedSchema: PeerRefusedSchema = z.object({
+  status: z.literal("refused"),
+  code: z.string(),
+  error: z.string(),
+});
+
 type SharedEntityAskResponseSchema = z.ZodDiscriminatedUnion<
   [
     z.ZodObject<{ status: z.ZodLiteral<"found">; entity: SharedEntitySchema }>,
     z.ZodObject<{ status: z.ZodLiteral<"not-found"> }>,
-    z.ZodObject<{
-      status: z.ZodLiteral<"refused">;
-      code: z.ZodString;
-      error: z.ZodString;
-    }>,
+    PeerRefusedSchema,
   ]
 >;
 
@@ -450,11 +462,7 @@ export const sharedEntityAskResponseSchema: SharedEntityAskResponseSchema =
   z.discriminatedUnion("status", [
     z.object({ status: z.literal("found"), entity: sharedEntitySchema }),
     z.object({ status: z.literal("not-found") }),
-    z.object({
-      status: z.literal("refused"),
-      code: z.string(),
-      error: z.string(),
-    }),
+    peerRefusedSchema,
   ]);
 
 export type SharedEntityAskResponse = z.output<
@@ -482,11 +490,7 @@ type SharedEntityListAskResponseSchema = z.ZodDiscriminatedUnion<
       entities: SharedEntityListingSchema["shape"]["entities"];
     }>,
     z.ZodObject<{ status: z.ZodLiteral<"not-found"> }>,
-    z.ZodObject<{
-      status: z.ZodLiteral<"refused">;
-      code: z.ZodString;
-      error: z.ZodString;
-    }>,
+    PeerRefusedSchema,
   ]
 >;
 
@@ -497,11 +501,7 @@ export const sharedEntityListAskResponseSchema: SharedEntityListAskResponseSchem
       entities: sharedEntityListingSchema.shape.entities,
     }),
     z.object({ status: z.literal("not-found") }),
-    z.object({
-      status: z.literal("refused"),
-      code: z.string(),
-      error: z.string(),
-    }),
+    peerRefusedSchema,
   ]);
 
 export type SharedEntityListAskResponse = z.output<
@@ -543,11 +543,7 @@ type TrustedSkillsAskResponseSchema = z.ZodDiscriminatedUnion<
       status: z.ZodLiteral<"found">;
       skills: z.ZodArray<TrustedSkillSchema>;
     }>,
-    z.ZodObject<{
-      status: z.ZodLiteral<"refused">;
-      code: z.ZodString;
-      error: z.ZodString;
-    }>,
+    PeerRefusedSchema,
   ]
 >;
 
@@ -563,11 +559,7 @@ export const trustedSkillsAskResponseSchema: TrustedSkillsAskResponseSchema =
       status: z.literal("found"),
       skills: z.array(trustedSkillSchema),
     }),
-    z.object({
-      status: z.literal("refused"),
-      code: z.string(),
-      error: z.string(),
-    }),
+    peerRefusedSchema,
   ]);
 
 export type TrustedSkillsAskResponse = z.output<
@@ -622,11 +614,7 @@ type EntryResolveResponseSchema = z.ZodDiscriminatedUnion<
     z.ZodObject<{ status: z.ZodLiteral<"found">; entry: ResolvedEntrySchema }>,
     z.ZodObject<{ status: z.ZodLiteral<"shared">; entity: SharedEntitySchema }>,
     z.ZodObject<{ status: z.ZodLiteral<"not-found"> }>,
-    z.ZodObject<{
-      status: z.ZodLiteral<"refused">;
-      code: z.ZodString;
-      error: z.ZodString;
-    }>,
+    PeerRefusedSchema,
   ]
 >;
 
@@ -641,11 +629,7 @@ export const entryResolveResponseSchema: EntryResolveResponseSchema =
     z.object({ status: z.literal("found"), entry: resolvedEntrySchema }),
     z.object({ status: z.literal("shared"), entity: sharedEntitySchema }),
     z.object({ status: z.literal("not-found") }),
-    z.object({
-      status: z.literal("refused"),
-      code: z.string(),
-      error: z.string(),
-    }),
+    peerRefusedSchema,
   ]);
 
 export type EntryResolveResponse = z.output<typeof entryResolveResponseSchema>;
@@ -723,12 +707,11 @@ type EntrySearchResponseSchema = z.ZodDiscriminatedUnion<
       results: EntrySearchAnswerSchema["shape"]["results"];
     }>,
     z.ZodObject<{ status: z.ZodLiteral<"not-found"> }>,
-    z.ZodObject<{
-      status: z.ZodLiteral<"refused">;
-      code: z.ZodString;
-      error: z.ZodString;
-      retryAfterSeconds: z.ZodOptional<z.ZodNumber>;
-    }>,
+    z.ZodObject<
+      PeerRefusedSchema["shape"] & {
+        retryAfterSeconds: z.ZodOptional<z.ZodNumber>;
+      }
+    >,
   ]
 >;
 
@@ -745,10 +728,7 @@ export const entrySearchResponseSchema: EntrySearchResponseSchema =
       results: entrySearchAnswerSchema.shape.results,
     }),
     z.object({ status: z.literal("not-found") }),
-    z.object({
-      status: z.literal("refused"),
-      code: z.string(),
-      error: z.string(),
+    peerRefusedSchema.extend({
       retryAfterSeconds: z.number().int().nonnegative().optional(),
     }),
   ]);

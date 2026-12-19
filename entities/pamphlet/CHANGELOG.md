@@ -1,5 +1,49 @@
 # @brains/pamphlet
 
+## 0.2.0-alpha.1097
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1097
+  - @rizom/brain-ui@0.2.0-alpha.1097
+  - @brains/media-page-composer@0.2.0-alpha.1097
+  - @brains/media-renderer@0.2.0-alpha.1097
+  - @brains/utils@0.2.0-alpha.1097
+
+## 0.2.0-alpha.1096
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1096
+  - @rizom/brain-ui@0.2.0-alpha.1096
+  - @brains/media-page-composer@0.2.0-alpha.1096
+  - @brains/media-renderer@0.2.0-alpha.1096
+  - @brains/utils@0.2.0-alpha.1096
+
+## 0.2.0-alpha.1095
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1095
+  - @rizom/brain-ui@0.2.0-alpha.1095
+  - @brains/media-page-composer@0.2.0-alpha.1095
+  - @brains/media-renderer@0.2.0-alpha.1095
+  - @brains/utils@0.2.0-alpha.1095
+
+## 0.2.0-alpha.1094
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1094
+  - @rizom/brain-ui@0.2.0-alpha.1094
+  - @brains/media-page-composer@0.2.0-alpha.1094
+  - @brains/media-renderer@0.2.0-alpha.1094
+  - @brains/utils@0.2.0-alpha.1094
+
 ## 0.2.0-alpha.1093
 
 ### Patch Changes

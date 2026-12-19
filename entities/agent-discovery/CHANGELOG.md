@@ -1,5 +1,64 @@
 # @brains/agent-discovery
 
+## 0.2.0-alpha.1097
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1097
+  - @rizom/brain-ui@0.2.0-alpha.1097
+  - @brains/dashboard@0.2.0-alpha.1097
+  - @brains/atproto-contracts@0.2.0-alpha.1097
+  - @brains/content-formatters@0.2.0-alpha.1097
+  - @brains/contracts@0.2.0-alpha.1097
+  - @brains/http-signatures@0.2.0-alpha.1097
+  - @brains/utils@0.2.0-alpha.1097
+
+## 0.2.0-alpha.1096
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1096
+  - @rizom/brain-ui@0.2.0-alpha.1096
+  - @brains/dashboard@0.2.0-alpha.1096
+  - @brains/atproto-contracts@0.2.0-alpha.1096
+  - @brains/content-formatters@0.2.0-alpha.1096
+  - @brains/contracts@0.2.0-alpha.1096
+  - @brains/http-signatures@0.2.0-alpha.1096
+  - @brains/utils@0.2.0-alpha.1096
+
+## 0.2.0-alpha.1095
+
+### Patch Changes
+
+- [#1631](https://github.com/rizom-ai/brains/pull/1631) [`180bede`](https://github.com/rizom-ai/brains/commit/180bede14a0a0c85bd1c517975a1a26a07242f39) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `agent_connect` waits at most 5 seconds for the new peer's trusted skills and reports the connect on its own. A slow peer finishes in the background or is asked again by the daily refresh, and a failed refresh is logged instead of failing a connect that already succeeded.
+
+- [#1627](https://github.com/rizom-ai/brains/pull/1627) [`c4e21cf`](https://github.com/rizom-ai/brains/commit/c4e21cfcdeb3e3bb3a65f4118adcd5346fe75d6e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Withdraw derived skills once no topic is left to describe at their visibility. Narrowing or deleting a brain's last shared topic now removes the shared skills trusted peers saw, and the same holds for public skills and public topics. Authored skills are never removed, and no model call is made.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1095
+  - @rizom/brain-ui@0.2.0-alpha.1095
+  - @brains/dashboard@0.2.0-alpha.1095
+  - @brains/atproto-contracts@0.2.0-alpha.1095
+  - @brains/content-formatters@0.2.0-alpha.1095
+  - @brains/contracts@0.2.0-alpha.1095
+  - @brains/http-signatures@0.2.0-alpha.1095
+  - @brains/utils@0.2.0-alpha.1095
+
+## 0.2.0-alpha.1094
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1094
+  - @rizom/brain-ui@0.2.0-alpha.1094
+  - @brains/dashboard@0.2.0-alpha.1094
+  - @brains/atproto-contracts@0.2.0-alpha.1094
+  - @brains/content-formatters@0.2.0-alpha.1094
+  - @brains/contracts@0.2.0-alpha.1094
+  - @brains/http-signatures@0.2.0-alpha.1094
+  - @brains/utils@0.2.0-alpha.1094
+
 ## 0.2.0-alpha.1093
 
 ### Patch Changes

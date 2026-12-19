@@ -624,6 +624,8 @@ describe("Studio entity mutation policy", () => {
       expect(status).toBe(409);
       expect(body).toMatchObject({
         conflictId: "post:shared-draft:20261118T102030Z",
+        error:
+          "This entry changed since you opened it. Your version was kept separately. Choose Compare changes to review both.",
         currentContentHash: before.contentHash,
       });
       expect(kept).toHaveLength(1);
@@ -674,6 +676,9 @@ describe("Studio entity mutation policy", () => {
 
       expect(status).toBe(409);
       expect(body["conflictId"]).toBeUndefined();
+      expect(body["error"]).toBe(
+        "This entry changed since you opened it. Copy your unsaved edits before leaving this page.",
+      );
     });
 
     it("saves over the version the editor opened", async () => {

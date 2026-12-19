@@ -4,7 +4,7 @@ import {
   permissionToVisibilityScope,
   type BaseEntity,
 } from "@brains/entity-service";
-import { sha256Hex } from "@brains/utils/hash";
+import { digestJson } from "@brains/utils/hash";
 import type { ServicePluginContext } from "./context";
 
 type Action =
@@ -127,15 +127,10 @@ export function entitySharingOf(
           ? { additional: false, confirmation: "", candidates: [], readers: [] }
           : null;
       const actor = principal.userId;
-      const confirmation = sha256Hex(
-        // A stored file's content hash does not cover a title change.
-        JSON.stringify([
-          actor,
-          target,
-          record.contentHash,
-          record.visibility,
-          record.metadata,
-        ]),
+      const confirmation = digestJson(
+        // A stored file's content hash does not cover a title change; metadata
+        // key order does not change the record.
+        [actor, target, record.contentHash, record.visibility, record.metadata],
       );
       if (action.action !== "prepare" && action.confirmation !== confirmation)
         return null;
@@ -230,14 +225,12 @@ export function entitySharingOf(
         if (!grants.length) return null;
         const names = readerNames(await authority(principal).listUsers());
         return {
-          acknowledgement: sha256Hex(
-            JSON.stringify([
-              target,
-              record.contentHash,
-              next,
-              grants.map((grant) => grant.id).sort(),
-            ]),
-          ),
+          acknowledgement: digestJson([
+            target,
+            record.contentHash,
+            next,
+            grants.map((grant) => grant.id).sort(),
+          ]),
           ending: grants.map(
             (grant) => names.get(grant.personId) ?? "Unavailable account",
           ),

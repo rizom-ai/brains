@@ -20,6 +20,19 @@ import { PublishExecutor } from "../src/publish-executor";
 import { registerStudioWorkspace } from "../src/lib/studio-workspace";
 import { pipelineRuntime } from "./pipeline-runtime";
 
+async function expectStaleReview(
+  result: Promise<unknown> | undefined,
+): Promise<void> {
+  const refusal = await result?.catch((error: unknown) =>
+    toSdkError(error).toJSON(),
+  );
+  expect(refusal).toEqual({
+    code: "conflict",
+    message:
+      "This entry changed elsewhere. Reopen it and review the latest version before publishing.",
+  });
+}
+
 const fixtureFrontmatterSchema = z.object({});
 
 class FixtureAdapter extends BaseEntityAdapter<BaseEntity> {
@@ -429,6 +442,26 @@ describe("content-pipeline Studio workspace registration", () => {
     expect(act).toBeFunction();
     const actor = adminActor;
 
+    for (const [actionId, entityId] of [
+      ["queue", "first"],
+      ["retry", "failed"],
+    ] as const) {
+      await expectStaleReview(
+        act?.(
+          {
+            actionId,
+            input: {
+              entityType: "social-post",
+              entityId,
+              expectedContentHash: "old",
+            },
+          },
+          actor,
+        ),
+      );
+    }
+    expect(await queue.list("social-post")).toEqual([]);
+
     await act?.(
       {
         actionId: "schedule",
@@ -784,9 +817,30 @@ describe("content-pipeline Studio workspace registration", () => {
     ).rejects.toThrow("invalid or stale");
     expect(publishCalls).toBe(0);
 
+    // A fresh token must not authorize content that the editor never showed.
+    await expectStaleReview(
+      registration?.actionHandler?.(
+        {
+          actionId: "publish",
+          input: { ...publishInput, expectedContentHash: entity.contentHash },
+          mode: "prepare",
+        },
+        actor,
+      ),
+    );
+    expect(publishCalls).toBe(0);
+    const latest = await context.entityService.getEntity({
+      entityType: "social-post",
+      id: "draft-post",
+    });
+    if (!latest) throw new Error("Expected updated draft");
+    const reviewed = {
+      ...publishInput,
+      expectedContentHash: latest.contentHash,
+    };
     const fresh = preparedConfirmationSchema.parse(
       await registration?.actionHandler?.(
-        { actionId: "publish", input: publishInput, mode: "prepare" },
+        { actionId: "publish", input: reviewed, mode: "prepare" },
         actor,
       ),
     );
@@ -794,7 +848,7 @@ describe("content-pipeline Studio workspace registration", () => {
       await registration?.actionHandler?.(
         {
           actionId: "publish",
-          input: publishInput,
+          input: reviewed,
           confirmationToken: fresh.token,
         },
         actor,

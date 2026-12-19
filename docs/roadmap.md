@@ -93,7 +93,7 @@ The runtime identity boundary is shipped: private auth storage, distinct people,
 
 Plans:
 
-- [entity-sharing.md](./plans/entity-sharing.md) — implemented in Studio: share a note or document with a named reader, search shared items and ask privately about them without changing roles or visibility.
+- [entity-sharing.md](./plans/entity-sharing.md) — extend individual sharing from notes and documents to all ordinary content by default. Use one read-only view for Studio, search and private chat without changing roles or visibility, and give Public accounts a read-only Library of what was shared with them and what the brain has published.
 
 ### 4. Hosting and operations
 

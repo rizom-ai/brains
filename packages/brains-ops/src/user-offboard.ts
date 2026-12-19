@@ -1,6 +1,7 @@
 import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 
+import { cloudflareRequest, hetznerRequest } from "@brains/deploy-support";
 import type { FetchLike } from "@brains/utils/fetch-like";
 import { isRecord } from "@brains/utils/is-record";
 import { isScalar, isSeq, parseDocument } from "yaml";
@@ -420,20 +421,15 @@ export function createPilotOffboardDriver(
       );
     },
     async deleteDnsRecord(target, record): Promise<void> {
-      const payload = asRecord(
-        await requestJson(
-          fetchImpl,
-          `https://api.cloudflare.com/client/v4/zones/${target.cloudflareZoneId}/dns_records/${record.id}`,
-          {
-            method: "DELETE",
-            headers: cloudflareHeaders(cloudflareToken),
-          },
-          "Cloudflare DNS delete",
-        ),
+      await cloudflareRequest(
+        { token: cloudflareToken, fetch: fetchImpl },
+        `zones/${target.cloudflareZoneId}/dns_records/${record.id}`,
+        {
+          method: "DELETE",
+          failure: `Cloudflare DNS delete failed for ${record.name}`,
+          timeoutMs: 15_000,
+        },
       );
-      if (payload["success"] !== true) {
-        throw new Error(`Cloudflare DNS delete failed for ${record.name}`);
-      }
     },
     async deleteServer(target, server): Promise<void> {
       if (
@@ -442,15 +438,15 @@ export function createPilotOffboardDriver(
         target.project !== requireEnv(options.env, "HCLOUD_PROJECT")
       )
         throw new Error("Unbound server deletion");
-      await requestJson(
-        fetchImpl,
-        `https://api.hetzner.cloud/v1/servers/${server.id}`,
+      await hetznerRequest(
+        { token: hcloudToken, fetch: fetchImpl },
+        `servers/${server.id}`,
         {
           method: "DELETE",
-          headers: { Authorization: `Bearer ${hcloudToken}` },
+          failure: "Hetzner server delete failed",
+          allowEmpty: true,
+          timeoutMs: 15_000,
         },
-        "Hetzner server delete",
-        true,
       );
     },
   };
@@ -461,14 +457,12 @@ async function inspectServer(
   token: string,
   { instanceName, serverId }: PilotOffboardTarget,
 ): Promise<PilotOffboardServer | undefined> {
-  const url = new URL("https://api.hetzner.cloud/v1/servers");
-  url.searchParams.set("label_selector", `brain=${instanceName}`);
+  const hetzner = { token, fetch: fetchImpl };
   const payload = asRecord(
-    await requestJson(
-      fetchImpl,
-      url.toString(),
-      { headers: { Authorization: `Bearer ${token}` } },
-      "Hetzner server lookup",
+    await hetznerRequest(
+      hetzner,
+      `servers?label_selector=${encodeURIComponent(`brain=${instanceName}`)}`,
+      { failure: "Hetzner server lookup failed", timeoutMs: 15_000 },
     ),
   );
   const servers = payload["servers"];
@@ -477,20 +471,13 @@ async function inspectServer(
   }
   // A relabelled machine disappears from the selector without being deleted.
   if (servers.length === 0) {
-    const response = await fetchImpl(
-      `https://api.hetzner.cloud/v1/servers/${serverId}`,
-      {
-        headers: { Authorization: `Bearer ${token}` },
-        redirect: "error",
-        signal: AbortSignal.timeout(10_000),
-      },
-    );
-    if (
-      response.status === 404 &&
-      asRecord(asRecord(await response.json())["error"])["code"] === "not_found"
-    )
-      return undefined;
-    throw new Error("Could not confirm deletion of the bound server ID");
+    const failure = "Could not confirm deletion of the bound server ID";
+    const found = await hetznerRequest(hetzner, `servers/${serverId}`, {
+      failure,
+      allowNotFound: true,
+    });
+    if (found === undefined) return undefined;
+    throw new Error(failure);
   }
   const server = asRecord(servers[0]);
   if (
@@ -517,22 +504,13 @@ async function listDnsRecords(
   zoneId: string,
   name: string,
 ): Promise<PilotOffboardDnsRecord[]> {
-  const url = new URL(
-    `https://api.cloudflare.com/client/v4/zones/${zoneId}/dns_records`,
+  const failure = `Cloudflare DNS lookup failed for ${name}`;
+  const records = await cloudflareRequest(
+    { token, fetch: fetchImpl },
+    `zones/${zoneId}/dns_records?${new URLSearchParams({ name })}`,
+    { failure, timeoutMs: 15_000 },
   );
-  url.searchParams.set("name", name);
-  const payload = asRecord(
-    await requestJson(
-      fetchImpl,
-      url.toString(),
-      { headers: cloudflareHeaders(token) },
-      "Cloudflare DNS lookup",
-    ),
-  );
-  const records = payload["result"];
-  if (payload["success"] !== true || !Array.isArray(records)) {
-    throw new Error(`Cloudflare DNS lookup failed for ${name}`);
-  }
+  if (!Array.isArray(records)) throw new Error(failure);
   return records.map((value) => {
     const record = asRecord(value);
     const type = requireString(record["type"], "Cloudflare record type");
@@ -572,7 +550,6 @@ async function requestJson(
   url: string,
   init: RequestInit,
   label: string,
-  allowEmpty = false,
 ): Promise<unknown> {
   const response = await fetchImpl(url, {
     ...init,
@@ -581,7 +558,6 @@ async function requestJson(
   });
   if (!response.ok) throw new Error(`${label} failed (${response.status})`);
   const text = await response.text();
-  if (!text && allowEmpty) return {};
   try {
     const payload: unknown = JSON.parse(text);
     return payload;
@@ -597,10 +573,6 @@ function githubHeaders(token: string): Record<string, string> {
     "Content-Type": "application/json",
     "X-GitHub-Api-Version": "2022-11-28",
   };
-}
-
-function cloudflareHeaders(token: string): Record<string, string> {
-  return { Authorization: `Bearer ${token}` };
 }
 
 function requireEnv(env: NodeJS.ProcessEnv, name: string): string {

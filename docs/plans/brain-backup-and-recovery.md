@@ -42,6 +42,16 @@ Rebuild `embeddings.db` from entities using the recorded model identity, as supp
 
 Instead of requiring a quiet queue, try taking its read snapshot first (§3). That sets the capture instant, so later heartbeats need not invalidate it. Reconsider omission only when each job owner can rebuild the work or recover the accepted request, result and delivery evidence elsewhere. Prove that by restoring with an empty queue: no stranded placeholders, lost results, repeated charges or duplicate deliveries.
 
+### An unfinished job still needs an upload → keep just its input
+
+**Approved exception:** the encrypted recovery point may retain the input of an accepted, unfinished job until that point expires (at most 30 days from capture, 48 hours for 30-minute points). This does not extend the [live upload store](../../shell/plugins/src/service/upload-registry.ts)'s normal 24-hour and 200-item pruning policy. Do not archive the temporary upload directory, resurrect chat links or copy an earlier point's inputs forward automatically.
+
+1. Select from the **captured** `brain-jobs.db`, not a later live query. Only `pending` or `processing` jobs whose contract requires the file qualify. Start with [note imports](../../entities/note/src/jobs/upload-import.ts) (`note:upload-import`, including PDF-to-note) and [image promotions](../../entities/image/src/jobs/promote-upload.ts) (`image:upload-promote`). Both queue an upload ID, not the bytes. A matching string in another payload, a conversation reference, a completed or failed job, or an already saved asset is not a reason to retain an upload.
+2. Validate the job input with its owner schema, the upload ID and record, then capture just the bytes and metadata needed by the handler. Bind each input to its job and verify its size and digest. Include the upload writer and pruner in §3. If required bytes disappear, a link intervenes or the reference cannot be verified, reject the point without logging private details. Never broaden the selection to make a capture pass.
+3. Restore privately for the corresponding job only. A job still needs reconciliation under §5. Never repopulate the shared store or reset the upload's lifetime. Remove recovered inputs when no longer required and apply known deletions before reuse. Test that the job can read its input after loss of the original, that an unrelated job and the old URL cannot, and that expiry removes the last unreferenced backup copy.
+
+**Drill boundary:** a disposable selector using the real job contracts and upload registry recovered encrypted inputs after source deletion, limited reads to the selected jobs and refused reads at the simulated expiry. That is not storage deletion. The stopped CLI does not implement this exception or automatic expiry. Do not silently add temporary files to an indefinitely retained local archive.
+
 ## 2. Register runtime state → preserve what matters
 
 1. Check the [runtime-state recovery inventory](../../shell/runtime-state/README.md) against the installed namespaces and their owning packages, schemas, sensitivity, retention and restore actions. Treat unrecognized stores as private and hold affected automation. The store validates JSON values; it does not automatically encrypt every value.

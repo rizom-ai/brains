@@ -1,15 +1,16 @@
 {
   "name": "@brains/image",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1093",
+  "version": "0.2.0-alpha.1097",
   "description": "Image entity support with base64 storage - schemas, adapter, and utilities",
   "dependencies": {
-    "@brains/entity-service": "workspace:*",
+    "@brains/sdk": "workspace:*",
     "@brains/utils": "workspace:*",
     "remark": "^15.0.1",
     "unist-util-visit": "^5.0.0"
   },
   "devDependencies": {
+    "@brains/entity-service": "workspace:*",
     "@brains/eslint-config": "workspace:*",
     "@brains/plugins": "workspace:*",
     "@brains/test-utils": "workspace:*",

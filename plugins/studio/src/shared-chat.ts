@@ -4,6 +4,7 @@ import type {
   Sealer,
 } from "@brains/sdk/internal/service-runtime";
 import { sha256Hex } from "@brains/utils/hash";
+import { truncateText } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
 import type {
   StudioRequestAccess,
@@ -52,13 +53,14 @@ const inputSchema: z.ZodType<SharedChatRequest> = z.discriminatedUnion(
 
 // A question and everything derived from it have one indivisible provenance
 // stamp. A summary is a plain-text artifact in that envelope, not an entity.
+const maxText = 4000;
 const turnSchema = z.strictObject({
   id: z.uuid(),
   userPermissionLevel: z.enum(["trusted", "admin"]),
   grantIds: z.array(grant).min(1),
   question,
   format,
-  text: z.string().trim().min(1).max(4000),
+  text: z.string().trim().min(1).max(maxText),
 });
 const maxTurns = 8;
 const threadSchema = z.array(turnSchema).max(maxTurns);
@@ -259,13 +261,21 @@ async function reply(
     z.object({ text: z.string() }),
     signal,
   );
+  // The length limit is only a request to the model. Keep an over-long reply
+  // instead of failing every retry of the same question.
+  const text = object.text.trim();
+  if (!text)
+    return jsonResponse(
+      { error: "The AI returned an empty answer. Rephrase the question." },
+      502,
+    );
   return turnSchema.parse({
     id: crypto.randomUUID(),
     userPermissionLevel,
     grantIds,
     question: input.question,
     format: input.format,
-    text: object.text,
+    text: truncateText(text, maxText - 3),
   });
 }
 
