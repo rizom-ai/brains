@@ -5,6 +5,7 @@
   "dependencies": {
     "@brains/content-formatters": "workspace:*",
     "@brains/contracts": "workspace:*",
+    "@brains/template-definitions": "workspace:*",
     "@brains/utils": "workspace:*",
     "react": "^19.2.7"
   },

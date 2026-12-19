@@ -992,6 +992,7 @@
         "@brains/stock-photo": "workspace:*",
         "@brains/studio": "workspace:*",
         "@brains/style-guide": "workspace:*",
+        "@brains/template-definitions": "workspace:*",
         "@brains/templates": "workspace:*",
         "@brains/test-utils": "workspace:*",
         "@brains/theme-rizom": "workspace:*",
@@ -2477,7 +2478,7 @@
       "dependencies": {
         "@brains/content-formatters": "workspace:*",
         "@brains/contracts": "workspace:*",
-        "@brains/templates": "workspace:*",
+        "@brains/template-definitions": "workspace:*",
         "@brains/utils": "workspace:*",
       },
       "devDependencies": {
@@ -2512,6 +2513,24 @@
         "@brains/test-utils": "workspace:*",
         "@brains/typescript-config": "workspace:*",
         "@types/bun": "^1.4.0",
+        "eslint": "^10.5.0",
+        "typescript": "^7.0.2",
+      },
+    },
+    "shared/template-definitions": {
+      "name": "@brains/template-definitions",
+      "version": "0.2.0-alpha.1099",
+      "dependencies": {
+        "@brains/content-formatters": "workspace:*",
+        "@brains/contracts": "workspace:*",
+        "@brains/utils": "workspace:*",
+        "react": "^19.2.7",
+      },
+      "devDependencies": {
+        "@brains/eslint-config": "workspace:*",
+        "@brains/typescript-config": "workspace:*",
+        "@types/react": "^19.2.17",
+        "bun-types": "^1.4.0",
         "eslint": "^10.5.0",
         "typescript": "^7.0.2",
       },
@@ -3081,6 +3100,7 @@
       "dependencies": {
         "@brains/content-formatters": "workspace:*",
         "@brains/contracts": "workspace:*",
+        "@brains/template-definitions": "workspace:*",
         "@brains/utils": "workspace:*",
         "react": "^19.2.7",
       },
@@ -3694,6 +3714,7 @@
 
     "@brains/style-guide": ["@brains/style-guide@workspace:entities/style-guide"],
 
+    "@brains/template-definitions": ["@brains/template-definitions@workspace:shared/template-definitions"],
     "@brains/templates": ["@brains/templates@workspace:shell/templates"],
 
     "@brains/test-utils": ["@brains/test-utils@workspace:shared/test-utils"],

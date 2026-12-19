@@ -126,6 +126,7 @@
     "@brains/stock-photo": "workspace:*",
     "@brains/studio": "workspace:*",
     "@brains/style-guide": "workspace:*",
+    "@brains/template-definitions": "workspace:*",
     "@brains/templates": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/theme-rizom": "workspace:*",
