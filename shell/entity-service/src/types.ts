@@ -625,13 +625,32 @@ export interface EntityTextReader {
 export type EntityReadText =
   FileText | { readonly status: "failed"; readonly error: string };
 
+/** One metadata field a reader sees, under the label people call it. */
+export interface EntityReaderField {
+  readonly key: string;
+  readonly label: string;
+  /** How a stored value reads, such as `doing` as "Doing". */
+  readonly values?: Readonly<Record<string, string>>;
+}
+
 /**
  * A type's reader declaration. `exclude` keeps every record of the type out
- * of individual sharing, with the reason a plugin author can read.
+ * of sharing, with the reason a plugin author can read. Otherwise `fields`
+ * names the metadata a reader sees, in order and no other, and `body` picks
+ * the part of the stored record that is the reader's text.
  */
-export interface EntityReaderDeclaration {
-  readonly exclude: string;
-}
+export type EntityReaderDeclaration =
+  | {
+      readonly exclude: string;
+      readonly fields?: undefined;
+      readonly body?: undefined;
+    }
+  | {
+      readonly exclude?: undefined;
+      readonly fields?: readonly EntityReaderField[];
+      /** From the stored record, frontmatter included: what a reader reads. */
+      readonly body?: (content: string) => string;
+    };
 
 export interface EntityAdapter<
   TEntity extends BaseEntity<TMetadata>,

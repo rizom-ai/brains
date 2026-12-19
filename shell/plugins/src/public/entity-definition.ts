@@ -112,6 +112,34 @@ export type {
   ProjectionTarget,
 } from "../entity/entity-definition-contract";
 
+/**
+ * An Admin and a plugin author must see why a type never shares, and a
+ * reader sees only fields its metadata declares, never one added later.
+ */
+function validateReader(
+  type: string,
+  reader: EntityReaderDeclaration | undefined,
+  metadata: EntityMetadataSchema,
+): void {
+  if (reader?.exclude !== undefined) {
+    if (!reader.exclude.trim())
+      throw new Error(
+        `Entity "${type}" is excluded from sharing without a reason`,
+      );
+    // The types refuse this too; a plain JavaScript plugin may not.
+    if ("fields" in reader || "body" in reader)
+      throw new Error(
+        `Entity "${type}" is excluded from sharing yet names reader fields`,
+      );
+    return;
+  }
+  const missing = reader?.fields?.find(({ key }) => !(key in metadata.shape));
+  if (missing)
+    throw new Error(
+      `Entity "${type}" names reader field "${missing.key}" its metadata lacks`,
+    );
+}
+
 export function defineEntity<
   const TType extends string,
   // `const` keeps a literal written inline as metadata a literal; see
@@ -196,12 +224,7 @@ export function defineEntity<
       `Entity "${definition.type}" reads text from its file, which only an asset-backed type stores`,
     );
   }
-  // An Admin and a plugin author must be able to see why a type never shares.
-  if (definition.reader !== undefined && !definition.reader.exclude.trim()) {
-    throw new Error(
-      `Entity "${definition.type}" is excluded from sharing without a reason`,
-    );
-  }
+  validateReader(definition.type, definition.reader, definition.metadata);
   // A cover is recorded in frontmatter, which binary content has none of.
   if (
     definition.config?.binaryStorage !== undefined &&

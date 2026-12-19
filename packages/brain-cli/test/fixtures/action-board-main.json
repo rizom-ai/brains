@@ -2290,6 +2290,10 @@
             },
             "open": {
               "forId": "order-name-badges-<new>",
+              "record": {
+                "entityType": "action-item",
+                "id": "order-name-badges-<new>"
+              },
               "title": "Order name badges",
               "blocks": [
                 {

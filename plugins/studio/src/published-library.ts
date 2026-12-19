@@ -1,17 +1,13 @@
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import { z } from "@brains/utils/zod";
-import {
-  bookPreview,
-  documentFile,
-  storedFormat,
-  type BookPreview,
-} from "./document-file";
+import { bookPreview, documentFile, readerFileFormat } from "./document-file";
 import { entityTypeLabels, TRANSLATION_TYPE } from "./config";
 import { jsonResponse } from "./editor-response";
 import {
   missing,
   params,
   readerSummary,
+  type ReaderContent,
   type ReaderRecord,
 } from "./record-sharing";
 import type { StudioContext } from "./studio-context";
@@ -48,10 +44,7 @@ export interface StudioPublishedShelf {
 export interface PublishedRecord extends ReaderRecord {
   id: string;
 }
-export type PublishedDetail = PublishedRecord & {
-  body?: string;
-  book?: BookPreview;
-};
+export type PublishedDetail = PublishedRecord & ReaderContent;
 
 const shelf = z.strictObject({ type: z.string().min(1) });
 const detailQuery = shelf.extend({
@@ -169,6 +162,7 @@ export async function publishedRecords(
   if (!entity || !view || !record) return missing();
   if (section !== undefined && record.format !== "epub") return missing();
   const detail: PublishedDetail = record;
+  if (view.facts) detail.facts = view.facts;
   if (record.format === "text") {
     if (view.body !== undefined) detail.body = view.body;
   } else if (record.format === "epub") {
@@ -188,7 +182,7 @@ export async function publishedFile(
   if (!input.success) return missing();
   const entity = await published(context, input.data.type, input.data.id);
   if (!entity || !context.entitySharing().view(entity)?.file) return missing();
-  const format = storedFormat(entity);
+  const format = readerFileFormat(entity);
   if (!format) return missing();
   return (
     (await documentFile(

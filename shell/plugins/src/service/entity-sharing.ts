@@ -5,6 +5,7 @@ import {
   type BaseEntity,
 } from "@brains/entity-service";
 import { digestJson } from "@brains/utils/hash";
+import { KeyedSerialQueue } from "@brains/utils/serial-queue";
 import { entityDisplayTitle } from "../entity/display-title";
 import type { ServicePluginContext } from "./context";
 import {
@@ -80,6 +81,11 @@ export interface ServiceEntitySharing {
   view(record: BaseEntity): ReaderView | undefined;
   /** Whether a type's records may ever reach a reader: its policy, not a list. */
   readable(entityType: string): boolean;
+  /**
+   * Run an interactive write (an editor save, a Board action, a grant) after
+   * every earlier one on the same record: its read, audience check and save.
+   */
+  write: typeof sharingWrite;
   /** The signed-in person's current grants, each with its reader view. */
   received(
     principal: AuthPrincipal,
@@ -95,6 +101,20 @@ export interface ServiceEntitySharing {
     record: BaseEntity,
     next?: BaseEntity["visibility"],
   ): Promise<AudienceCheck | null>;
+}
+
+// A grant, an editor save and a Board action may come from different plugins
+// and stores. Each reads the record, reviews its audience and writes as one
+// step per record in this runtime. Revocations never queue here, so ending
+// access never waits behind a grant's notice.
+const interactiveWrites = new KeyedSerialQueue();
+
+/** Run one interactive write to a record after every earlier one on it. */
+export function sharingWrite<T>(
+  { entityType, id }: Pick<BaseEntity, "entityType" | "id">,
+  write: () => Promise<T>,
+): Promise<T> {
+  return interactiveWrites.run(JSON.stringify([entityType, id]), write);
 }
 
 export function entitySharingOf(
@@ -130,6 +150,7 @@ export function entitySharingOf(
   return {
     textSimilarity: (...args) => entityService.textSimilarity(...args),
     view,
+    write: sharingWrite,
     readable(entityType): boolean {
       const rules = policy(entityType);
       return rules !== undefined && isReadable(rules);

@@ -461,12 +461,14 @@ export interface StudioApiDeps {
 const globalFetch: FetchLike = (input, init) => fetch(input, init);
 
 /** An image's editable description, as Studio reads it. */
-export interface ImageDetails {
+export interface ImageDetails extends SharingDisclosure {
   id: string;
   title: string;
   alt: string;
   altSource: "fallback" | "generated" | "owner";
   contentHash: string;
+  visibility: string;
+  updated: string;
   /** The entries that use the image, as a cover or in their body. */
   usedIn?: Array<{ entityType: string; id: string; title: string }>;
 }
@@ -759,6 +761,8 @@ export class StudioApi {
     title: string;
     alt: string;
     baseContentHash: string;
+    /** The audience acknowledged for a shared image. */
+    audience?: string;
   }): Promise<{ entityId: string; skipped: boolean }> {
     return this.sendJson<{ entityId: string; skipped: boolean }>(
       this.path("image-details"),

@@ -1,10 +1,9 @@
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import { z } from "@brains/utils/zod";
-import { KeyedSerialQueue } from "@brains/utils/serial-queue";
 import {
   bookPreview,
   documentFile,
-  storedFormat,
+  readerFileFormat,
   type BookPreview,
 } from "./document-file";
 import { entityTypeLabels } from "./config";
@@ -12,21 +11,14 @@ import { jsonResponse } from "./editor-response";
 import type { StudioContext } from "./studio-context";
 import type { StudioRequestAccess } from "./editor-contracts";
 
-// A grant and a Studio save use different databases. Serialize the read,
-// audience/confirmation check and write per record in this Studio runtime.
-// Revocations must never queue behind a grant's private notification.
-const writes = new WeakMap<StudioContext, KeyedSerialQueue>();
+/** Serialize this write with every other interactive write to the record,
+ * Studio's or a workspace's, through the shell's one queue. */
 export function withSharingWrite(
   context: StudioContext,
-  { entityType, id }: Pick<BaseEntity, "entityType" | "id">,
+  record: Pick<BaseEntity, "entityType" | "id">,
   write: () => Promise<Response>,
 ): Promise<Response> {
-  let queue = writes.get(context);
-  if (!queue) {
-    queue = new KeyedSerialQueue();
-    writes.set(context, queue);
-  }
-  return queue.run(JSON.stringify([entityType, id]), write);
+  return context.entitySharing().write(record, write);
 }
 
 const target = z.strictObject({
@@ -60,22 +52,36 @@ const requestSchema: z.ZodType<RecordSharingRequest> = z.discriminatedUnion(
 );
 export type RecordSharingPanel = NonNullable<
   Awaited<ReturnType<SharingBridge["manage"]>>
-> & { title: string; visibility: BaseEntity["visibility"] };
+> & {
+  title: string;
+  visibility: BaseEntity["visibility"];
+  /** The type as people call it, such as "Board card". */
+  label: string;
+  /** The record is shared as its own stored file. */
+  file: boolean;
+};
 /** How any record a reader may open is listed, shared or published. */
 export interface ReaderRecord {
   entityType: string;
   /** The type as people call it, such as "Refined note". */
   label: string;
   /** How the item opens: as text, or as its own stored PDF or EPUB. */
-  format: "text" | "pdf" | "epub";
+  format: "text" | "pdf" | "epub" | "image";
   title: string;
   updated: string;
 }
 export interface SharedRecord extends ReaderRecord {
   grantId: string;
 }
-export type SharedDetail = SharedRecord & { body?: string; book?: BookPreview };
+/** What a reader opens: the declared facts, own text or book contents. */
+export interface ReaderContent {
+  facts?: readonly ReaderFact[];
+  body?: string;
+  book?: BookPreview;
+}
+export type SharedDetail = SharedRecord & ReaderContent;
 export type ReaderView = NonNullable<ReturnType<SharingBridge["view"]>>;
+export type ReaderFact = NonNullable<ReaderView["facts"]>[number];
 export type ReceivedRecord = Awaited<
   ReturnType<SharingBridge["received"]>
 >[number];
@@ -85,7 +91,7 @@ function formatOf(
   entity: BaseEntity,
   view: ReaderView,
 ): ReaderRecord["format"] | undefined {
-  return view.file ? storedFormat(entity) : "text";
+  return view.file ? readerFileFormat(entity) : "text";
 }
 
 function typeLabel(context: StudioContext, entityType: string): string {
@@ -137,6 +143,8 @@ export async function manageRecordSharing(
       ...panel,
       title: sharedTitle(context, record, view),
       visibility: record.visibility,
+      label: typeLabel(context, record.entityType),
+      file: view.file === true,
     } satisfies RecordSharingPanel);
   };
   try {
@@ -171,9 +179,15 @@ export async function sharedText(
   context: StudioContext,
   { entity, view }: Pick<ReceivedRecord, "entity" | "view">,
 ): Promise<string> {
-  if (!view.file) return view.body ?? "";
-  const reading = await context.entityService.fileTextOf(entity);
-  return reading?.status === "read" ? reading.text : "";
+  const facts = (view.facts ?? []).map(
+    ({ label, value }) => `${label}: ${value}`,
+  );
+  const text = view.file
+    ? await context.entityService
+        .fileTextOf(entity)
+        .then((reading) => (reading?.status === "read" ? reading.text : ""))
+    : (view.body ?? "");
+  return [...facts, text].filter(Boolean).join("\n\n");
 }
 
 function sharedTitle(
@@ -252,6 +266,7 @@ export async function sharedRecords(
     if (!record || (section !== undefined && record.format !== "epub"))
       return missing();
     const detail: SharedDetail = record;
+    if (match.view.facts) detail.facts = match.view.facts;
     if (record.format === "text") {
       if (match.view.body !== undefined) detail.body = match.view.body;
     } else if (record.format === "epub") {
@@ -280,7 +295,7 @@ export async function sharedFile(
       .entitySharing()
       .received(access.principal, query.data.grant);
     if (!match?.view.file) return missing();
-    const format = storedFormat(match.entity);
+    const format = readerFileFormat(match.entity);
     if (!format) return missing();
     const download = format === "epub" || query.data.download === "1";
     return (
@@ -300,7 +315,9 @@ export async function sharingDisclosure(
   access: StudioRequestAccess,
   record: BaseEntity,
 ): Promise<{ canShare?: true; audience?: string; audienceUnknown?: true }> {
-  if (!context.entitySharing().view(record)) return {};
+  // Offer Share only where managing it can succeed: a readable format too.
+  const view = context.entitySharing().view(record);
+  if (!view || !formatOf(record, view)) return {};
   const admin = access.permissionLevel === "admin";
   try {
     const audience = await context
@@ -347,7 +364,7 @@ export async function checkAudience(
         error: audience.ending
           ? `Changing visibility ends individual access for ${audience.ending.join(", ")}. Save and end sharing?`
           : view.file
-            ? "Additional readers can now see the document title and download the file. Save anyway?"
+            ? "Additional readers can now see the title and download the file. Save anyway?"
             : "Additional readers will now see your edits. Save anyway?",
         code: "sharing-audience",
         acknowledgement: audience.acknowledgement,

@@ -9,6 +9,11 @@ import { StudioApiProvider } from "../studio-api-context";
 import { RecordSharing } from "../record-sharing";
 import { SharedRecords } from "./shared-records";
 import { PublishedShelf } from "./published-shelf";
+import { RecordReader } from "./record-reader";
+import { StudioImageDetails } from "../studio-image-details";
+import { WorkspaceRecordShare } from "../workspace-record-share";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { createStudioQueryClient } from "../query-client";
 
 let windowInstance: Window;
 let root: Root;
@@ -76,6 +81,8 @@ it("confirms a named reader and reuses the operation ID after a lost reply", asy
       if (attempts.length === 1)
         return Response.json({
           confirmation,
+          label: "Note",
+          file: false,
           title: "Title confirmed by the server",
           visibility: "restricted",
           readers: [],
@@ -84,6 +91,8 @@ it("confirms a named reader and reuses the operation ID after a lost reply", asy
       if (attempts.length === 2) throw new Error("Connection lost");
       return Response.json({
         confirmation,
+        label: "Note",
+        file: false,
         additional: true,
         candidates: [],
         changedGrantId: "new",
@@ -487,7 +496,11 @@ it("lists a published shelf and reads a record or its file through the published
       paths.push(path);
       if (path.includes("type=note&id=essay"))
         return Response.json({
-          record: { ...essay, body: "## Part one\n\nWords." },
+          record: {
+            ...essay,
+            facts: [{ label: "Status", value: "Doing" }],
+            body: "## Part one\n\nWords.",
+          },
         });
       if (path.includes("type=document&id=report"))
         return Response.json({ record: report });
@@ -511,6 +524,8 @@ it("lists a published shelf and reads a record or its file through the published
   await act(async () => buttonNamed("Read").click());
   expect(document.querySelector("article h3")?.textContent).toBe("Essay");
   expect(document.querySelector("article h2")?.textContent).toBe("Part one");
+  expect(document.querySelector("article dl dt")?.textContent).toBe("Status");
+  expect(document.querySelector("article dl dd")?.textContent).toBe("Doing");
   await act(async () => buttonNamed("← All notes").click());
   expect(document.querySelector("article")).toBeNull();
   await act(async () =>
@@ -534,4 +549,118 @@ it("lists a published shelf and reads a record or its file through the published
     "/tools/studio/api/published-records?type=document",
     "/tools/studio/api/published-records?type=document&id=report",
   ]);
+});
+it("shows an image as itself, named by its title, with a download beside it", async () => {
+  await act(async () =>
+    root.render(
+      <RecordReader
+        record={{
+          entityType: "image",
+          label: "Image",
+          format: "image",
+          title: "Cover",
+          updated: "2026-12-01T00:00:00.000Z",
+        }}
+        access="Shared with you"
+        filePath={(download) => `/file${download ? "?download=1" : ""}`}
+        open={() => undefined}
+      />,
+    ),
+  );
+  const image = document.querySelector("article img");
+  expect(image?.getAttribute("src")).toBe("/file");
+  expect(image?.getAttribute("alt")).toBe("Cover");
+  expect(
+    document.querySelector('article a[href="/file?download=1"]')?.textContent,
+  ).toBe("Download image");
+});
+it("offers Share on an image and asks before a save reaches its readers", async () => {
+  const saves: string[] = [];
+  const acknowledgement = "a".repeat(64);
+  const api = new StudioApi({
+    basePath: "/tools/studio",
+    fetch: async (input, init): Promise<Response> => {
+      if (init?.method === "PUT") {
+        saves.push(String(init.body));
+        return saves.length === 1
+          ? Response.json(
+              {
+                error: "Additional readers can now see the title. Save anyway?",
+                code: "sharing-audience",
+                acknowledgement,
+              },
+              { status: 412 },
+            )
+          : Response.json({ entityId: "cover", skipped: false });
+      }
+      if (String(input).includes("image-details"))
+        return Response.json({
+          id: "cover",
+          title: "Cover",
+          alt: "A harbor",
+          altSource: "owner",
+          contentHash: "hash",
+          visibility: "restricted",
+          canShare: true,
+          audience: acknowledgement,
+          usedIn: [],
+        });
+      return new Response(null, { status: 404 });
+    },
+  });
+  await act(async () =>
+    root.render(
+      <StudioApiProvider api={api}>
+        <StudioImageDetails imageId="cover" />
+      </StudioApiProvider>,
+    ),
+  );
+  expect(buttonNamed("Share")).not.toBeNull();
+  expect(document.body.textContent).toContain("Shared with additional readers");
+  await act(async () => buttonNamed("Save image details").click());
+  expect(saves[0]).toContain(`"audience":"${acknowledgement}"`);
+  expect(document.body.textContent).toContain("Review access before saving");
+  await act(async () => buttonNamed("Save anyway").click());
+  expect(saves).toHaveLength(2);
+  expect(saves[1]).toContain(`"audience":"${acknowledgement}"`);
+  expect(document.body.textContent).toContain("Image details saved.");
+});
+it("offers Share on a workspace's open record and says when its readers see changes", async () => {
+  const requested: string[] = [];
+  const api = new StudioApi({
+    basePath: "/tools/studio",
+    fetch: async (input): Promise<Response> => {
+      requested.push(String(input));
+      return Response.json({
+        entity: {
+          id: "renew",
+          entityType: "action-item",
+          displayTitle: "Renew the contract",
+          frontmatter: { visibility: "restricted" },
+          body: "Compare the offers.",
+          contentHash: "hash",
+          created: "",
+          updated: "",
+          canShare: true,
+          audience: "a".repeat(64),
+        },
+      });
+    },
+  });
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={createStudioQueryClient()}>
+        <StudioApiProvider api={api}>
+          <WorkspaceRecordShare
+            workspaceId="action-board:board"
+            record={{ entityType: "action-item", id: "renew" }}
+          />
+        </StudioApiProvider>
+      </QueryClientProvider>,
+    ),
+  );
+  await act(async () => Bun.sleep(5));
+  expect(requested[0]).toContain("entities?type=action-item&id=renew");
+  expect(buttonNamed("Share")).not.toBeNull();
+  expect(document.body.textContent).toContain("Its readers see your changes.");
 });

@@ -1,8 +1,7 @@
 /** @jsxImportSource react */
 import * as stylex from "@stylexjs/stylex";
 import type { ReactElement } from "react";
-import type { ReaderRecord } from "../../../src/record-sharing";
-import type { BookPreview } from "../../../src/document-file";
+import type { ReaderContent, ReaderRecord } from "../../../src/record-sharing";
 import { DocumentContents } from "../studio-document-details";
 import { StudioMarkdown } from "../studio-markdown";
 import { documentsStyles as files } from "../studio-documents-view.styles";
@@ -11,8 +10,9 @@ import {
   accountStyles as s,
 } from "../studio-account.styles";
 import { AccountButton } from "../account/account-primitives";
+import { recordReaderStyles as styles } from "../studio-record-reader.styles";
 
-export type ReaderDetail = ReaderRecord & { body?: string; book?: BookPreview };
+export type ReaderDetail = ReaderRecord & ReaderContent;
 
 /**
  * One shared or published record, read only: its own text formatted, or its
@@ -41,16 +41,34 @@ export function RecordReader({
           {record.label} · {access} · Updated{" "}
           {new Date(record.updated).toLocaleString()}
         </span>
-        {(format === "pdf" || format === "epub") && (
+        {format !== "text" && (
           <a
             href={filePath(true)}
             download=""
             {...stylex.props(files.download)}
           >
-            Download {format.toUpperCase()}
+            Download {format === "image" ? "image" : format.toUpperCase()}
           </a>
         )}
       </div>
+      {record.facts && record.facts.length > 0 && (
+        <dl {...stylex.props(styles.facts)}>
+          {record.facts.map(({ label, value }) => (
+            <div key={label} {...stylex.props(styles.fact)}>
+              <dt {...stylex.props(styles.label)}>{label}</dt>
+              <dd {...stylex.props(styles.value)}>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {format === "image" && (
+        <img
+          src={filePath(false)}
+          alt={record.title}
+          referrerPolicy="no-referrer"
+          {...stylex.props(styles.image)}
+        />
+      )}
       {format === "pdf" && (
         <iframe
           src={filePath(false)}

@@ -29,7 +29,7 @@ import {
   createActionItem,
 } from "@brains/action-items";
 import {
-  actionItemBody,
+  actionItemParts,
   actionItemCapturedAt,
   actionItemSource,
   actionItemTitle,
@@ -766,6 +766,8 @@ const boardWorkspace = defineStudioWorkspace({
               open: {
                 forId: data.open.id,
                 title: data.open.title,
+                // The card is a record of its own: Studio offers Share on it.
+                record: { entityType: "action-item", id: data.open.id },
                 blocks: openCardBlocks(data.open),
               },
             }
@@ -949,21 +951,8 @@ function toCard(entity: ActionItemEntity, now: Date): BoardCard {
   };
 }
 
-/** The card text and its Notes section, from the markdown body. */
-function splitBody(entity: ActionItemEntity): { text: string; notes?: string } {
-  const body = actionItemBody(entity.content)
-    .trimStart()
-    .replace(/^#\s+.+\n+/, "");
-  const [text = "", notes] = body.split(/^## Notes\s*$/m);
-  const trimmedNotes = notes?.trim();
-  return {
-    text: text.trim(),
-    ...(trimmedNotes ? { notes: trimmedNotes } : {}),
-  };
-}
-
 function toOpenCard(entity: ActionItemEntity): OpenCard {
-  const { text, notes } = splitBody(entity);
+  const { text, notes } = actionItemParts(entity.content);
   return {
     id: entity.id,
     title: actionItemTitle(entity),

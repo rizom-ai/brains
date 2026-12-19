@@ -80,7 +80,10 @@ describe("readerViewOf", () => {
       readerViewOf({
         adapter: content,
         config: {},
-        entity: { content: "---\ntags: [unclosed\n---\n\nHidden body" },
+        entity: {
+          content: "---\ntags: [unclosed\n---\n\nHidden body",
+          metadata: {},
+        },
         title: "Pilot",
       }),
     ).toEqual({ title: "Pilot" });
@@ -142,5 +145,97 @@ describe("a declared reader", () => {
         reader: { exclude: " " },
       }),
     ).toThrow('Entity "summary" is excluded from sharing without a reason');
+  });
+});
+
+describe("a structured reader", () => {
+  const card = createTestEntity("card", {
+    id: "renew",
+    content:
+      "---\nstatus: doing\n---\n\n# Renew the contract\n\nCompare offers.\n\n## People\n\n- user:usr_1 — Ana",
+    metadata: {
+      status: "doing",
+      assignedTo: [{ id: "user:usr_1", name: "Ana" }, { name: "Bo" }],
+      dueDate: "2027-01-15",
+      amount: 2000,
+      empty: "",
+      nested: { secret: "kept out" },
+      internalId: "conv_9",
+    },
+  });
+  const adapter = Object.assign(
+    createTestEntityAdapter("card", { hasBody: true }),
+    {
+      reader: {
+        fields: [
+          { key: "status", label: "Status", values: { doing: "Doing" } },
+          { key: "assignedTo", label: "Assigned to" },
+          { key: "dueDate", label: "Due" },
+          { key: "amount", label: "Amount" },
+          { key: "empty", label: "Empty" },
+          { key: "nested", label: "Nested" },
+        ],
+        body: (stored: string): string =>
+          stored
+            .split("## People")[0]
+            ?.split("\n\n")
+            .slice(2)
+            .join("\n\n")
+            .trim() ?? "",
+      },
+    },
+  );
+
+  it("shows just the declared fields, as plain labeled values, and the declared body", () => {
+    expect(
+      readerViewOf({ adapter, config: {}, entity: card, title: "Renew" }),
+    ).toEqual({
+      title: "Renew",
+      facts: [
+        { label: "Status", value: "Doing" },
+        { label: "Assigned to", value: "Ana, Bo" },
+        { label: "Due", value: "2027-01-15" },
+        { label: "Amount", value: "2000" },
+      ],
+      body: "Compare offers.",
+    });
+  });
+
+  it("shows a bodyless type's fields with its title", () => {
+    const bodyless = Object.assign(
+      createTestEntityAdapter("card", { hasBody: false }),
+      { reader: { fields: [{ key: "status", label: "Status" }] } },
+    );
+    expect(
+      readerViewOf({
+        adapter: bodyless,
+        config: {},
+        entity: card,
+        title: "Renew",
+      }),
+    ).toEqual({ title: "Renew", facts: [{ label: "Status", value: "doing" }] });
+  });
+
+  it("refuses a reader field the type's metadata does not name, or one beside an exclusion", () => {
+    expect(() =>
+      defineEntity({
+        type: "card",
+        purpose: "A card.",
+        metadata: z.object({ status: z.string() }),
+        reader: { fields: [{ key: "owner", label: "Owner" }] },
+      }),
+    ).toThrow('Entity "card" names reader field "owner" its metadata lacks');
+    expect(() =>
+      defineEntity({
+        type: "card",
+        purpose: "A card.",
+        metadata: z.object({ status: z.string() }),
+        reader: {
+          exclude: "Private.",
+          // @ts-expect-error The types refuse fields beside an exclusion, too.
+          fields: [{ key: "status", label: "Status" }],
+        },
+      }),
+    ).toThrow('Entity "card" is excluded from sharing yet names reader fields');
   });
 });

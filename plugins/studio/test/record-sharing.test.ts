@@ -73,6 +73,12 @@ describe("Studio sharing with real auth and entity databases", () => {
       { binaryStorage: "asset", embeddable: false, fullTextSearchable: false },
     );
     registry.registerEntityType(
+      "image",
+      baseEntitySchema,
+      createTestEntityAdapter("image", { hasBody: false }),
+      { binaryStorage: "asset", embeddable: false, fullTextSearchable: false },
+    );
+    registry.registerEntityType(
       "refined-note",
       baseEntitySchema,
       createTestEntityAdapter("refined-note", { hasBody: true }),
@@ -82,6 +88,20 @@ describe("Studio sharing with real auth and entity databases", () => {
       baseEntitySchema,
       Object.assign(createTestEntityAdapter("summary", { hasBody: true }), {
         reader: { exclude: "Distilled from private conversations." },
+      }),
+    );
+    registry.registerEntityType(
+      "card",
+      baseEntitySchema,
+      Object.assign(createTestEntityAdapter("card", { hasBody: true }), {
+        reader: {
+          fields: [
+            { key: "status", label: "Status", values: { doing: "Doing" } },
+            { key: "assignedTo", label: "Assigned to" },
+          ],
+          body: (content: string): string =>
+            content.split("## People")[0]?.split("---").at(-1)?.trim() ?? "",
+        },
       }),
     );
     registry.registerEntityType(
@@ -301,6 +321,108 @@ describe("Studio sharing with real auth and entity databases", () => {
       });
       expect(response.status).toBe(404);
     }
+  });
+  it("shares a structured record as its declared fields and text, never its People ids", async () => {
+    const card = { entityType: "card", id: "renew" };
+    await service.createEntity({
+      entity: createTestEntity("card", {
+        ...card,
+        visibility: "restricted",
+        metadata: {
+          title: "Renew the contract",
+          status: "doing",
+          assignedTo: [{ id: "user:usr_ana", name: "Ana" }],
+          conversationId: "conv_private",
+        },
+        content:
+          "---\ntitle: Renew the contract\n---\n\nCompare the offers.\n\n## People\n\n- user:usr_ana — Ana",
+      }),
+    });
+    target = { ...card, contentHash: (await stored(card)).contentHash };
+    const prepared = await api("record-sharing", admin, {
+      action: "prepare",
+      ...target,
+    });
+    expect(await prepared.json()).toMatchObject({ label: "Card", file: false });
+    const grant = await give(personId);
+    const detail = await api(`shared-records?grant=${grant.grantId}`, alice);
+    const text = await detail.text();
+    expect(JSON.parse(text)).toMatchObject({
+      record: {
+        entityType: "card",
+        label: "Card",
+        facts: [
+          { label: "Status", value: "Doing" },
+          { label: "Assigned to", value: "Ana" },
+        ],
+        body: "Compare the offers.",
+      },
+    });
+    expect(text).not.toMatch(/usr_ana|conv_private|## People/);
+    const hit = await api("shared-search", alice, {
+      query: "Doing",
+      mode: "keyword",
+    });
+    expect(await hit.json()).toMatchObject({
+      records: [{ grantId: grant.grantId }],
+    });
+  });
+  it("shares an image as its own bytes, inline, through the parent grant only", async () => {
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    const asset = await service.stageAsset(png);
+    const key = { entityType: "image", id: "cover" };
+    await service.createEntity({
+      entity: createTestEntity("image", {
+        ...key,
+        visibility: "restricted",
+        content: asset.ref,
+        metadata: {
+          title: "Cover",
+          mediaType: "image/png",
+          sizeBytes: png.byteLength,
+        },
+      }),
+      stagedAsset: asset,
+    });
+    target = { ...key, contentHash: (await stored(key)).contentHash };
+    const prepared = await api("record-sharing", admin, {
+      action: "prepare",
+      ...target,
+    });
+    expect(await prepared.json()).toMatchObject({ label: "Image", file: true });
+    const grant = await give(personId);
+    expect(
+      await (await api(`shared-records?grant=${grant.grantId}`, alice)).json(),
+    ).toMatchObject({ record: { entityType: "image", format: "image" } });
+    const file = await api(`shared-file?grant=${grant.grantId}`, alice);
+    expect(file.headers.get("content-type")).toBe("image/png");
+    expect(file.headers.get("content-disposition")).toContain("inline");
+    expect(Buffer.from(await file.arrayBuffer()).equals(png)).toBe(true);
+    expect((await api(`shared-file?grant=${grant.grantId}`, bob)).status).toBe(
+      404,
+    );
+    expect(
+      await (await api("image-details?id=cover", admin)).json(),
+    ).toMatchObject({ canShare: true, visibility: "restricted" });
+    const update = {
+      id: "cover",
+      baseContentHash: target.contentHash,
+      title: "New cover",
+      alt: "A harbor at dawn",
+    };
+    const challenge = await api("image-details", admin, update);
+    expect(challenge.status).toBe(412);
+    const { acknowledgement } = z
+      .object({ acknowledgement: z.string() })
+      .parse(await challenge.json());
+    const saved = await api("image-details", admin, {
+      ...update,
+      audience: acknowledgement,
+    });
+    expect(saved.status).toBe(200);
   });
   it("stops reading a grant once its type is excluded from sharing", async () => {
     const grant = await give(personId);

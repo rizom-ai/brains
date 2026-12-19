@@ -149,6 +149,7 @@ const detailSchema = z.object({
     .object({
       forId: z.string(),
       title: z.string(),
+      record: z.object({ entityType: z.string(), id: z.string() }).optional(),
       blocks: z.array(z.looseObject({ type: z.string() })),
     })
     .optional(),
@@ -355,6 +356,7 @@ describe("the Board workspace", () => {
     expect(detail.queryKey).toBe("card");
     expect(detail.open?.forId).toBe("c");
     expect(detail.open?.title).toBe("Book the venue");
+    expect(detail.open?.record).toEqual({ entityType: "action-item", id: "c" });
     const open = JSON.stringify(detail.open?.blocks);
     expect(open).not.toContain('"id":"card-text"');
     expect(open).toContain('"id":"card-moves"');

@@ -189,6 +189,7 @@ export type {
   EntityReadText,
   EntityTextReader,
   EntityReaderDeclaration,
+  EntityReaderField,
   FileText,
   EntitySchema,
   FrontmatterSchema,
