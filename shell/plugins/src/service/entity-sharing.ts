@@ -36,6 +36,9 @@ interface Audience {
   ending?: string[];
 }
 
+/** Ending individual access needs an Admin, however often the editor retries. */
+type AudienceCheck = Audience | { adminRequired: true };
+
 /** An Admin must be able to distinguish namesakes before sharing or revoking. */
 function readerNames(people: AuthPrincipal[]): Map<string, string> {
   const names = new Map<string, number>();
@@ -69,7 +72,7 @@ export interface ServiceEntitySharing {
     principal: AuthPrincipal,
     record: BaseEntity,
     next?: BaseEntity["visibility"],
-  ): Promise<Audience | null>;
+  ): Promise<AudienceCheck | null>;
 }
 
 export function entitySharingOf(
@@ -203,7 +206,7 @@ export function entitySharingOf(
         }),
       };
     },
-    async audience(principal, record, next): Promise<Audience | null> {
+    async audience(principal, record, next): Promise<AudienceCheck | null> {
       const store = authority(principal).entityReadGrants;
       if (
         !isVisibleWithinScope(
@@ -220,7 +223,7 @@ export function entitySharingOf(
         isVisibleWithinScope(record.visibility, next)
       ) {
         if (principal.permissionLevel !== "admin")
-          throw new Error("Admin confirmation required");
+          return { adminRequired: true };
         const grants = await store.readers(principal.userId, target);
         if (!grants.length) return null;
         const names = readerNames(await authority(principal).listUsers());

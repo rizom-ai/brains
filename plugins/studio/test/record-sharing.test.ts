@@ -1170,4 +1170,28 @@ describe("Studio sharing with real auth and entity databases", () => {
     ).toBe(200);
     expect((await api(url, guest)).status).toBe(404);
   });
+  it("tells a Trusted editor that only an Admin can narrow an individually shared record", async () => {
+    await service.updateEntity({
+      entity: { ...original, visibility: "shared" },
+    });
+    target.contentHash = (await stored()).contentHash;
+    await give(guestId);
+    await service.updateEntity({
+      entity: { ...(await stored()), visibility: "public" },
+    });
+    const narrow = {
+      ...address,
+      baseContentHash: (await stored()).contentHash,
+      body: "Draft",
+      frontmatter: { visibility: "shared" },
+    };
+    // Retrying cannot change the answer, so this is not a temporary failure.
+    const refused = await api("entities", alice, narrow);
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toEqual({
+      error:
+        "Only an Admin can narrow who sees this record, because it is shared with individual readers.",
+    });
+    expect((await stored()).visibility).toBe("public");
+  });
 });
