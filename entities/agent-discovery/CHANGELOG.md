@@ -1,5 +1,20 @@
 # @brains/agent-discovery
 
+## 0.2.0-alpha.1104
+
+### Patch Changes
+
+- [#1676](https://github.com/rizom-ai/brains/pull/1676) [`c308aaf`](https://github.com/rizom-ai/brains/commit/c308aaf4ba74077a9b3fd6f500269079faf44289) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Archiving a contact now also revokes its trusted inbound A2A access, whether it is archived with `agent_set_standing` or dismissed from the Inbox. The confirmation says so when the peer was trusted. Restoring the contact later does not give that trust back; grant it again with `agent_set_standing` level `trusted`.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1104
+  - @rizom/brain-ui@0.2.0-alpha.1104
+  - @brains/dashboard@0.2.0-alpha.1104
+  - @brains/atproto-contracts@0.2.0-alpha.1104
+  - @brains/content-formatters@0.2.0-alpha.1104
+  - @brains/contracts@0.2.0-alpha.1104
+  - @brains/http-signatures@0.2.0-alpha.1104
+  - @brains/utils@0.2.0-alpha.1104
+
 ## 0.2.0-alpha.1103
 
 ### Patch Changes

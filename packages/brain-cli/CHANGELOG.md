@@ -1,5 +1,13 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1104
+
+### Patch Changes
+
+- [#1669](https://github.com/rizom-ai/brains/pull/1669) [`0fa6e9f`](https://github.com/rizom-ai/brains/commit/0fa6e9f87625501b4a8003729147d24684ec9153) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Run on Bun 1.5. The generated standalone and fleet Docker images, the repository toolchain and the rover-pilot build workflow move to Bun 1.5.0, and runtime dependency locks must now be generated with it. A bundled Brain keeps Zod's English validation messages: Bun 1.5's bundler drops the side effect that installs them, which turned every refused value into a bare "Invalid input", so the Brain now installs them itself.
+
+  Studio's link search stays by the cursor: it no longer stays where the line sat before it redrew as the search took focus.
+
 ## 0.2.0-alpha.1103
 
 No changes in this release.
