@@ -1,5 +1,28 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1103
+
+### Patch Changes
+
+- [#1634](https://github.com/rizom-ai/brains/pull/1634) [`2ebdae5`](https://github.com/rizom-ai/brains/commit/2ebdae567dee2d60291ef300987225b18503512e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - "Assigned to me" on the Board now reads only the member's cards, one query per column, instead of paging through every card of each status. Entity list and count filters gain `metadataIncludes`: array metadata fields holding an element whose fields all equal the given values, such as `{ assignedTo: { id } }`.
+- Updated dependencies [[`2ebdae5`](https://github.com/rizom-ai/brains/commit/2ebdae567dee2d60291ef300987225b18503512e)]:
+  - @brains/entity-service@0.2.0-alpha.1103
+  - @brains/ai-service@0.2.0-alpha.1103
+  - @brains/content-service@0.2.0-alpha.1103
+  - @brains/identity-service@0.2.0-alpha.1103
+  - @brains/atproto-contracts@0.2.0-alpha.1103
+  - @brains/content-formatters@0.2.0-alpha.1103
+  - @brains/contracts@0.2.0-alpha.1103
+  - @brains/site-composition@0.2.0-alpha.1103
+  - @brains/utils@0.2.0-alpha.1103
+  - @brains/conversation-service@0.2.0-alpha.1103
+  - @brains/job-queue@0.2.0-alpha.1103
+  - @brains/mcp-service@0.2.0-alpha.1103
+  - @brains/messaging-service@0.2.0-alpha.1103
+  - @brains/recurring-checks@0.2.0-alpha.1103
+  - @brains/runtime-state@0.2.0-alpha.1103
+  - @brains/templates@0.2.0-alpha.1103
+
 ## 0.2.0-alpha.1102
 
 ### Patch Changes
