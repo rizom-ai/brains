@@ -1,5 +1,21 @@
 # @brains/studio
 
+## 0.2.0-alpha.1097
+
+### Patch Changes
+
+- [#1628](https://github.com/rizom-ai/brains/pull/1628) [`5b47dec`](https://github.com/rizom-ai/brains/commit/5b47dec4a6aaedd923d7bdfaad793af6d57b3167) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Retry a refused, timed-out or unread Studio Inbox notification on its own, about 1 s, 4 s, 16 s and so on up to 5 minutes apart, for up to eight attempts. Previously it waited for an unrelated Inbox change. An accepted notification is never sent again.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1097
+  - @brains/app-ui-react@0.2.0-alpha.1097
+  - @brains/brand-rizom@0.2.0-alpha.1097
+  - @brains/console-theme@0.2.0-alpha.1097
+  - @brains/contracts@0.2.0-alpha.1097
+  - @brains/document@0.2.0-alpha.1097
+  - @brains/installable@0.2.0-alpha.1097
+  - @brains/operator-view-react@0.2.0-alpha.1097
+  - @brains/utils@0.2.0-alpha.1097
+
 ## 0.2.0-alpha.1096
 
 ### Patch Changes
