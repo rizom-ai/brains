@@ -32,8 +32,10 @@ export {
 } from "./deploy-scripts/cloudflare-api";
 export {
   hetznerRequest,
+  waitForHetzner,
   type HetznerCall,
   type HetznerConnection,
+  type HetznerWait,
 } from "./deploy-scripts/hetzner-api";
 
 export function isPriorDeployHook(current: string, template: string): boolean {
