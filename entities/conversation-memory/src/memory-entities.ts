@@ -9,6 +9,7 @@ import {
   ACTION_ITEM_RETIRED_FIELDS,
   ACTION_ITEM_TRANSLATED_FIELDS,
   actionItemBody,
+  actionItemParts,
   actionItemFrontmatter,
   actionItemMetadataSchema,
   actionItemNextHeaderSchema,
@@ -50,6 +51,7 @@ export const decision: EntityDefinition<
   purpose: "A decision a conversation settled, or one recorded by hand.",
   instructions: DECISION_INSTRUCTIONS,
   create: decisionCreateRoutes,
+  reader: { exclude: "Distilled from private conversations." },
   metadata: decisionMetadataSchema,
   markdown: memoryCodec({
     schema: decisionMetadataSchema,
@@ -81,6 +83,7 @@ export const insight: EntityDefinition<
   instructions: INSIGHT_INSTRUCTIONS,
   create: insightCreateRoutes,
   metadata: insightMetadataSchema,
+  reader: { exclude: "Distilled from private conversations." },
   markdown: memoryCodec({
     schema: insightMetadataSchema,
     people: [
@@ -159,6 +162,27 @@ export const actionItem: EntityDefinition<
   displayTitle: ({ content }) => {
     const title = bodyHeading(content)?.replace(/^Action item:\s*/, "");
     return title === "" ? undefined : title;
+  },
+  // A reader sees the card as the Board shows it, by name: never its People
+  // ids, Notes, source conversation or channel.
+  reader: {
+    fields: [
+      {
+        key: "status",
+        label: "Status",
+        values: {
+          open: "To do",
+          doing: "Doing",
+          blocked: "Blocked",
+          done: "Done",
+          dropped: "Dropped",
+        },
+      },
+      { key: "assignedTo", label: "Assigned to" },
+      { key: "requestedBy", label: "Requested by" },
+      { key: "dueDate", label: "Due" },
+    ],
+    body: (content) => actionItemParts(content).text,
   },
   config: {
     retiredFields: [...ACTION_ITEM_RETIRED_FIELDS],

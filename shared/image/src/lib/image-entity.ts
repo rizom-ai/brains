@@ -1,4 +1,7 @@
-import { assetRefSchema, type AssetRef } from "@brains/entity-service";
+import {
+  assetRefSchema,
+  type AssetRef,
+} from "@brains/sdk/internal/service-runtime";
 import type {
   Image,
   ImageMetadata,

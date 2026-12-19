@@ -6,7 +6,9 @@ import {
   buildEntityMemoryContext,
   buildEntityMemoryRefs,
   buildRetrievedEntityRefs,
-  buildSourcesCardFromContextItems,
+} from "../src/entity-memory-refs";
+import { buildSourcesCardFromContextItems } from "../src/answer-sources";
+import {
   buildTurnToolCalls,
   confirmationFrom,
   extractToolResults,

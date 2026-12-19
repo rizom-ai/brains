@@ -47,6 +47,7 @@ import { studioContextOf, type StudioContext } from "./studio-context";
 
 import {
   STUDIO_ACCOUNT_WORKSPACE_ID,
+  STUDIO_SHARED_WORKSPACE_ID,
   STUDIO_CONNECTIONS_ID,
   STUDIO_CAPABILITIES_ID,
   STUDIO_MODELS_ID,
@@ -213,6 +214,7 @@ const studioService = defineServicePlugin({
       workspaceUrl: (id) => studioWorkspacePath(routePath, id),
       reservedIds: [
         STUDIO_ACCOUNT_WORKSPACE_ID,
+        STUDIO_SHARED_WORKSPACE_ID,
         STUDIO_CONNECTIONS_ID,
         STUDIO_CAPABILITIES_ID,
         STUDIO_APPEARANCE_ID,

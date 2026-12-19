@@ -82,3 +82,34 @@ it("stops an abandoned search before sending the documents", async () => {
   expect(result).toBe(stop.signal.reason);
   expect(documents).not.toHaveBeenCalled();
 });
+
+it("keeps one score per document, in order, across batches of cached and new vectors", async () => {
+  const provider = createMockEmbeddingService();
+  spyOn(provider, "embedQuery").mockResolvedValue({
+    embedding: new Float32Array([1, 0]),
+    usage: { tokens: 1 },
+  });
+  const embed = spyOn(provider, "embedDocuments").mockImplementation(
+    async (inputs) => ({
+      embeddings: inputs.map(
+        ({ content }) =>
+          new Float32Array(content.startsWith("near") ? [1, 0] : [0, 1]),
+      ),
+      usage: { tokens: 1 },
+    }),
+  );
+  const compare = new TextSimilarity(provider);
+  expect(
+    await compare.scores("q", [{ content: "near 1" }, { content: "far 3" }]),
+  ).toEqual([1, 0]);
+  const documents = Array.from({ length: 11 }, (_, i) => ({
+    content: i % 3 === 0 ? `far ${i}` : `near ${i}`,
+  }));
+  expect(await compare.scores("q", documents)).toEqual(
+    documents.map(({ content }) => (content.startsWith("near") ? 1 : 0)),
+  );
+  // "near 1" and "far 3" were cached: only the other nine were sent, in two batches.
+  expect(embed.mock.calls.slice(1).map(([batch]) => batch.length)).toEqual([
+    6, 3,
+  ]);
+});

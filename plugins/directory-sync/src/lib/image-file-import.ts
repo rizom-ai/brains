@@ -13,6 +13,7 @@ import {
   type ServiceEntityMirrorClient,
 } from "@brains/sdk/internal/service-runtime";
 import type { ImportResult, RawEntity } from "../types";
+import { statAdmittedFile } from "./admitted-file";
 import { fileDigest, type FileOperations } from "./file-operations";
 import { IMAGE_EXTENSIONS } from "./image-file-utils";
 import {
@@ -47,12 +48,12 @@ export async function importImageFile(
   snapshot: WriteSnapshot,
   result: ImportResult,
 ): Promise<void> {
-  const file = await deps.fileOperations.statEntityFile(
+  const file = await statAdmittedFile(
+    deps.fileOperations,
     filePath,
     deps.maxAssetImportBytes,
+    admission,
   );
-  if (file.entityType !== admission.entityType || file.id !== admission.id)
-    throw new Error("Directory import destination changed after admission");
 
   const storedDigest = storedImageDigest(snapshot?.entity.content);
   if (storedDigest !== undefined) {

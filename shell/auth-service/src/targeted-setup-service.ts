@@ -1,6 +1,10 @@
 import { createPrefixedId } from "@brains/utils/id";
-import { and, eq, gt, isNotNull, isNull } from "drizzle-orm";
-import type { AuthIdentityRecord, AuthIdentityStore } from "./identity-store";
+import { and, eq, gt, isNull } from "drizzle-orm";
+import {
+  verifiedEvidence,
+  type AuthIdentityRecord,
+  type AuthIdentityStore,
+} from "./identity-store";
 import { authInvitations } from "./invitation-schema";
 import type { AuthRuntimeDB } from "./runtime-db";
 import { requireAuthUser } from "./user-store";
@@ -52,18 +56,14 @@ export class TargetedSetupService {
       const claim = context.deliveryClaim;
 
       if (claim) {
-        const [verifiedEvidence] = await tx
+        const [existingEvidence] = await tx
           .select({ id: authIdentityEvidence.id })
           .from(authIdentityEvidence)
           .where(
-            and(
-              eq(authIdentityEvidence.claimId, claim.id),
-              eq(authIdentityEvidence.assurance, "verified"),
-              isNotNull(authIdentityEvidence.verifiedAt),
-            ),
+            and(eq(authIdentityEvidence.claimId, claim.id), verifiedEvidence()),
           )
           .limit(1);
-        if (!verifiedEvidence) {
+        if (!existingEvidence) {
           await tx.insert(authIdentityEvidence).values({
             id: createPrefixedId("aev"),
             claimId: claim.id,

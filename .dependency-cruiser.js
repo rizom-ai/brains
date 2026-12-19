@@ -100,9 +100,16 @@ module.exports = {
         path: [
           "^(entities|plugins|interfaces|sites)/[^/]+/src/",
           "^interfaces/[^/]+/ui-react/src/",
-          "^shared/(action-items|forms|media-page-composer|operator-view-react|site-atlas)/src/",
+          "^shared/[^/]+/src/",
         ],
-        pathNot: ["\\.test\\.(ts|tsx)$", "/src/test/"],
+        pathNot: [
+          "\\.test\\.(ts|tsx)$",
+          "/src/test/",
+          // The plugin runtime reaches these two, and the SDK is built on the
+          // plugin runtime, so they cannot reach shell types through it
+          // without a cycle.
+          "^shared/(site-composition|atproto-contracts)/src/",
+        ],
       },
       to: {
         path: "^shell/",

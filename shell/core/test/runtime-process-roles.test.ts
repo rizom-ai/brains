@@ -316,13 +316,13 @@ describe("supervised runtime process roles", () => {
     spyOn(shell.getEntityService(), "rewriteRetiredFields").mockImplementation(
       async () => {
         order.push("retired fields");
-        return { rewritten: 0, skipped: 0 };
+        return { changed: 0, skipped: 0 };
       },
     );
     spyOn(shell.getEntityService(), "applyFixedVisibility").mockImplementation(
       async () => {
         order.push("fixed visibility");
-        return { repaired: 0, skipped: 0 };
+        return { changed: 0, skipped: 0 };
       },
     );
     spyOn(
@@ -405,7 +405,7 @@ describe("supervised runtime process roles", () => {
     );
     shells.push(shell);
     spyOn(shell.getEntityService(), "rewriteRetiredFields").mockImplementation(
-      async () => ({ rewritten: 3, skipped: 2 }),
+      async () => ({ changed: 3, skipped: 2 }),
     );
 
     await shell.initialize();

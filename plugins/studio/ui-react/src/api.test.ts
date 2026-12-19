@@ -1,5 +1,11 @@
 import { describe, expect, it, mock } from "bun:test";
-import { ApiError, StudioApi, studioApiPath } from "./api";
+import {
+  ApiError,
+  StudioApi,
+  audienceAcknowledgement,
+  audienceField,
+  studioApiPath,
+} from "./api";
 import { z } from "@brains/utils/zod";
 
 describe("grouping usage transport", () => {
@@ -141,5 +147,119 @@ describe("related entries transport", () => {
       },
     });
     expect(await api.fetchRelatedEntries("commons")).toEqual({ groups: [] });
+  });
+});
+
+describe("JSON writes", () => {
+  it("send every JSON body with the JSON content type the same-origin check requires", async () => {
+    const sent: Array<{ method: string; type: string | null; body: unknown }> =
+      [];
+    const api = new StudioApi({
+      basePath: "/studio",
+      fetch: async (_input, init): Promise<Response> => {
+        if (init?.body !== undefined)
+          sent.push({
+            method: init.method ?? "GET",
+            type: new Headers(init.headers).get("content-type"),
+            body: init.body,
+          });
+        return Response.json({});
+      },
+    });
+    const signal = new AbortController().signal;
+    const entry = { entityType: "note", id: "a" };
+    const hash = "0".repeat(64);
+    const writes: Array<() => Promise<unknown>> = [
+      (): Promise<unknown> => api.runWorkspaceAction("w", { kind: "x" }),
+      (): Promise<unknown> =>
+        api.saveImageDetails({
+          id: "a",
+          title: "t",
+          alt: "",
+          baseContentHash: hash,
+        }),
+      (): Promise<unknown> =>
+        api.saveDocumentDetails({
+          id: "a",
+          title: "t",
+          description: "",
+          baseContentHash: hash,
+        }),
+      (): Promise<unknown> => api.resolveConflict("c", "apply"),
+      (): Promise<unknown> =>
+        api.manageRecordSharing({
+          ...entry,
+          contentHash: hash,
+          action: "prepare",
+        }),
+      (): Promise<unknown> => api.sharedChat({ action: "history" }, signal),
+      (): Promise<unknown> =>
+        api.searchSharedRecords({ query: "q", mode: "keyword" }, signal),
+      (): Promise<unknown> => api.updateEntity({ ...entry, frontmatter: {} }),
+      (): Promise<unknown> =>
+        api.saveTranslation({ ...entry, language: "nl", texts: {} }),
+      (): Promise<unknown> =>
+        api.readFormFile({
+          file: { name: "f.txt", text: "x" },
+          table: { noun: "points", cell: "points", columns: [], rows: [] },
+        }),
+      (): Promise<unknown> => api.tryForm({ form: {}, answers: {} }),
+      (): Promise<unknown> =>
+        api.previewDestination({
+          entityType: "note",
+          idPath: ["a"],
+          frontmatter: {},
+        }),
+      (): Promise<unknown> =>
+        api.createEntity({ entityType: "note", frontmatter: {} }),
+      (): Promise<unknown> =>
+        api.requestFieldAssist({
+          ...entry,
+          variant: "summarize",
+          targetField: "summary",
+        }),
+      (): Promise<unknown> =>
+        api.requestAgentAnswer({
+          ...entry,
+          agent: "peer",
+          instruction: "i",
+          selection: "s",
+        }),
+      (): Promise<unknown> => api.fetchRelatedEntries("commons"),
+      (): Promise<unknown> => api.refine({ entityType: "note", ids: ["a"] }),
+      (): Promise<unknown> => api.deleteEntity("note", "a"),
+    ];
+    // Responses are not what each schema expects; only the requests matter.
+    await Promise.all(writes.map((write) => write().catch(() => undefined)));
+    expect(sent).toHaveLength(writes.length);
+    for (const request of sent) {
+      expect(request.type).toBe("application/json");
+      expect(typeof request.body).toBe("string");
+    }
+    expect(new Set(sent.map(({ method }) => method))).toEqual(
+      new Set(["POST", "PUT", "DELETE"]),
+    );
+  });
+});
+
+describe("audience review", () => {
+  it("repeats only the acknowledgement of a save refused over additional readers", () => {
+    const refused = new ApiError(409, "Review", [], {
+      code: "sharing-audience",
+      acknowledgement: "ack-1",
+    });
+    expect(audienceAcknowledgement(refused)).toBe("ack-1");
+    expect(
+      audienceAcknowledgement(
+        new ApiError(409, "Conflict", [], { acknowledgement: "ack-1" }),
+      ),
+    ).toBeUndefined();
+    expect(audienceAcknowledgement(new Error("down"))).toBeUndefined();
+  });
+
+  it("sends the reviewed acknowledgement over the loaded audience, and none when neither exists", () => {
+    expect(audienceField("ack-1", "loaded")).toEqual({ audience: "ack-1" });
+    expect(audienceField(undefined, "loaded")).toEqual({ audience: "loaded" });
+    expect(audienceField(undefined, undefined)).toEqual({});
   });
 });
