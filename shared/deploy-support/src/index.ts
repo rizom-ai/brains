@@ -20,6 +20,11 @@ export {
   sameFirewallRules,
 } from "./deploy-scripts/origin-firewall";
 export {
+  cloudflareRequest,
+  type CloudflareCall,
+  type CloudflareConnection,
+} from "./deploy-scripts/cloudflare-api";
+export {
   hetznerRequest,
   type HetznerCall,
   type HetznerConnection,
@@ -121,6 +126,7 @@ export function backendBootstrapEnvSchema(backend: string): string {
  * package-metadata.test.ts fails on drift.
  */
 export const deployScriptNames = [
+  "cloudflare-api.ts",
   "create-predeploy-backup.ts",
   "hetzner-api.ts",
   "install-health-watchdog.ts",
@@ -160,6 +166,7 @@ export function copyDeployScripts(
  */
 const deployScriptFingerprints: Record<DeployScriptName, string> = {
   "create-predeploy-backup.ts": "brains-predeploy-backup-v1",
+  "cloudflare-api.ts": "export async function cloudflareRequest",
   "hetzner-api.ts": "export async function hetznerRequest",
   "install-health-watchdog.ts": "/usr/local/sbin/brains-health-watchdog",
   "origin-firewall.ts": "export async function ensureOriginFirewall",

@@ -7,11 +7,11 @@
  */
 
 import { isIP } from "node:net";
+import { cloudflareRequest } from "./cloudflare-api";
 import { hetznerRequest, type FetchJson } from "./hetzner-api";
 
 export type { FetchJson };
 
-const CLOUDFLARE_IPS = "https://api.cloudflare.com/client/v4/ips";
 const ANYWHERE = ["0.0.0.0/0", "::/0"];
 
 export interface OriginFirewallOptions {
@@ -66,23 +66,14 @@ function validRanges(value: unknown, family: 4 | 6): value is string[] {
 }
 
 async function cloudflareRanges(fetchImpl: FetchJson): Promise<string[]> {
-  const response = await fetchImpl(CLOUDFLARE_IPS, {
-    redirect: "error",
-    signal: AbortSignal.timeout(10000),
+  const failure = "Could not read Cloudflare's address ranges";
+  const result = await cloudflareRequest({ fetch: fetchImpl }, "ips", {
+    failure,
   });
-  const payload: unknown = await response.json().catch(() => undefined);
-  const result = isRecord(payload) ? payload["result"] : undefined;
   const v4 = isRecord(result) ? result["ipv4_cidrs"] : undefined;
   const v6 = isRecord(result) ? result["ipv6_cidrs"] : undefined;
   // Without the ranges, any rule written would lock visitors out.
-  if (
-    response.status !== 200 ||
-    !isRecord(payload) ||
-    payload["success"] !== true ||
-    !validRanges(v4, 4) ||
-    !validRanges(v6, 6)
-  )
-    throw new Error("Could not read Cloudflare's address ranges");
+  if (!validRanges(v4, 4) || !validRanges(v6, 6)) throw new Error(failure);
   return [...v4, ...v6];
 }
 
