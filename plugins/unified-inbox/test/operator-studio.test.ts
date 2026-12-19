@@ -326,7 +326,7 @@ describe("unified inbox Studio registration", () => {
     expect(fixture.detailActors).toEqual([{ permissionLevel: "admin" }]);
     expect(await fixture.workspace.badgeProvider?.(admin)).toBe(1);
 
-    expect(
+    await expect(
       fixture.workspace.dataProvider(admin, {
         sourceId: "missing-source",
         urgency: "urgent",
@@ -461,7 +461,7 @@ describe("unified inbox Studio registration", () => {
     expect(fixture.actors).toEqual([]);
 
     fixture.withdraw();
-    expect(
+    await expect(
       fixture.workspace.actionHandler(
         {
           actionId: "run",
@@ -499,7 +499,7 @@ describe("unified inbox Studio registration", () => {
         admin,
       ),
     );
-    expect(
+    await expect(
       fixture.workspace.actionHandler(
         {
           actionId: "run",
@@ -510,7 +510,7 @@ describe("unified inbox Studio registration", () => {
       ),
     ).rejects.toThrow('action "run" failed');
     expect(fixture.actors).toEqual([{ permissionLevel: "admin" }]);
-    expect(
+    await expect(
       fixture.workspace.actionHandler({ type: "private" }, admin),
     ).rejects.toThrow("invalid action request");
   });

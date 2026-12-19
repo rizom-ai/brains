@@ -134,7 +134,7 @@ describe("a first-party service's templates and content generation", () => {
     runtime.template("hero", hero, { namespace: "landing-page" });
     const reason = new Error("cancelled");
 
-    expect(
+    await expect(
       runtime.generateContent({
         targets: [target],
         signal: AbortSignal.abort(reason),

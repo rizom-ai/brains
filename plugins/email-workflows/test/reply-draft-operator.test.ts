@@ -207,7 +207,7 @@ describe("EmailReplyDraftOperator", () => {
       status: "draft",
       updatedAt: "2026-08-05T09:00:01.000Z",
     });
-    expect(
+    await expect(
       fixture.operator.save(fixture.itemId, "Stale overwrite", 1, actor),
     ).rejects.toBeInstanceOf(DraftRevisionConflictError);
     expect(
@@ -238,7 +238,7 @@ describe("EmailReplyDraftOperator", () => {
     registry.finalize();
     await fixture.operator.generate(fixture.itemId, actor);
 
-    expect(
+    await expect(
       fixture.operator.sendConfirmed(fixture.itemId, 1, actor),
     ).rejects.toThrow("Email delivery failed");
     expect(
@@ -335,17 +335,17 @@ describe("EmailReplyDraftOperator", () => {
       permissionLevel: "admin",
     });
 
-    expect(
+    await expect(
       fixture.operator.sendConfirmed(fixture.itemId, 2, {
         permissionLevel: "admin",
       }),
     ).rejects.toBeInstanceOf(DraftSendRevisionConflictError);
-    expect(
+    await expect(
       fixture.operator.sendConfirmed(fixture.itemId, 1, {
         permissionLevel: "trusted",
       }),
     ).rejects.toThrow("Email reply drafting requires admin permission");
-    expect(
+    await expect(
       fixture.operator.sendConfirmed(fixture.itemId, 1, {
         permissionLevel: "admin",
       }),
@@ -356,7 +356,7 @@ describe("EmailReplyDraftOperator", () => {
   it("rejects generated source copies before persistence", async () => {
     const fixture = await createFixture(sourceMessage.text);
 
-    expect(
+    await expect(
       fixture.operator.generate(fixture.itemId, {
         permissionLevel: "admin",
       }),
@@ -379,7 +379,7 @@ describe("EmailReplyDraftOperator", () => {
     const controller = new AbortController();
     controller.abort(new Error("workspace closed"));
 
-    expect(
+    await expect(
       fixture.operator.generate(
         fixture.itemId,
         { permissionLevel: "admin" },
@@ -396,7 +396,7 @@ describe("EmailReplyDraftOperator", () => {
   it("rejects non-Admins before source or persistence access", async () => {
     const fixture = await createFixture();
 
-    expect(
+    await expect(
       fixture.operator.generate(fixture.itemId, {
         permissionLevel: "trusted",
       }),

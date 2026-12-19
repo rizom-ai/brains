@@ -887,7 +887,7 @@ describe("Dashboard namespace on the Overview contracts", () => {
 
     expect(context.dashboard.isAvailable()).toBe(true);
     // Overview draws the semantic view; a widget with its own renderer is refused.
-    expect(
+    await expect(
       context.dashboard.registerWidget({
         ...widget,
         id: "own-renderer",

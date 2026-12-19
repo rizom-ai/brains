@@ -60,7 +60,7 @@ describe("shared record recheck", () => {
   test("stops when the request was abandoned", async () => {
     const controller = new AbortController();
     controller.abort();
-    expect(
+    await expect(
       reauthorize(
         new Request("https://brain.test/", { signal: controller.signal }),
         start,

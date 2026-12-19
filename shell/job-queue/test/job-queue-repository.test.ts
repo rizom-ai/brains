@@ -1406,7 +1406,7 @@ describe("JobQueueRepository fenced attempts", () => {
     const job = createAtomicTestJob({ type: "type:a" });
 
     try {
-      void expect(
+      await expect(
         committingRepository.enqueueAtomic({
           jobData: job,
           strategy: "skip",
@@ -1443,7 +1443,7 @@ describe("JobQueueRepository fenced attempts", () => {
     );
 
     try {
-      void expect(
+      await expect(
         exhaustedRepository.enqueueAtomic({
           jobData: createAtomicTestJob({
             type: "type:a",
@@ -1476,7 +1476,7 @@ describe("JobQueueRepository fenced attempts", () => {
     );
 
     try {
-      void expect(
+      await expect(
         failingRepository.enqueueAtomic({
           jobData: createAtomicTestJob(),
           strategy: "skip",

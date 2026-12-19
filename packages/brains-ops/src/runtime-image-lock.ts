@@ -10,6 +10,9 @@ import {
   type RunCommand,
 } from "@brains/deploy-support/run-subprocess";
 
+/** The Bun that resolves runtime dependency locks and runs the image. */
+const RUNTIME_BUN_VERSION = "1.5.0";
+
 const imageTagSchema = z.string().regex(/^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$/);
 const packageNameSchema = z
   .string()
@@ -17,7 +20,7 @@ const packageNameSchema = z
 const manifestSchema = z.strictObject({
   name: z.literal("rover-pilot-runtime"),
   private: z.literal(true),
-  packageManager: z.literal("bun@1.4.0"),
+  packageManager: z.literal(`bun@${RUNTIME_BUN_VERSION}`),
   dependencies: z.record(packageNameSchema, exactVersionSchema),
   overrides: z.strictObject({
     "postcss-selector-parser": z.literal("7.1.6"),
@@ -46,7 +49,7 @@ function expectedManifest(image: RequiredImage): RuntimeManifest {
   return manifestSchema.parse({
     name: "rover-pilot-runtime",
     private: true,
-    packageManager: "bun@1.4.0",
+    packageManager: `bun@${RUNTIME_BUN_VERSION}`,
     dependencies,
     overrides: { "postcss-selector-parser": "7.1.6" },
   });
@@ -127,9 +130,9 @@ export async function lockRuntimeImage(
   image: RequiredImage,
   run: RunCommand = runSubprocess,
 ): Promise<"created" | "existing"> {
-  if (Bun.version !== "1.4.0") {
+  if (Bun.version !== RUNTIME_BUN_VERSION) {
     throw new Error(
-      "Runtime dependency locks must be generated with Bun 1.4.0",
+      `Runtime dependency locks must be generated with Bun ${RUNTIME_BUN_VERSION}`,
     );
   }
   const manifest = expectedManifest(image);

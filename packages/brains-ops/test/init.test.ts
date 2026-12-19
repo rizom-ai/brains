@@ -304,7 +304,7 @@ describe("initPilotRepo", () => {
     expect(buildWorkflow).toContain(
       "RUNTIME_IMAGE_TAG=${{ matrix.image.tag }}",
     );
-    expect(buildWorkflow).toContain("bun-version: 1.4.0");
+    expect(buildWorkflow).toContain("bun-version: 1.5.0");
     expect(buildWorkflow).toContain(
       "bun install --frozen-lockfile --ignore-scripts",
     );

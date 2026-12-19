@@ -165,9 +165,9 @@ describe("offboardPilotUsers", () => {
       previewDomain: "bob-preview.rizom.ai",
       contentRepo: "rizom-ai/rover-bob-content",
     });
-    expect(offboardPilotUsers(root, { ...apply, driver })).rejects.toThrow(
-      "revoked",
-    );
+    await expect(
+      offboardPilotUsers(root, { ...apply, driver }),
+    ).rejects.toThrow("revoked");
     expect(writes).toEqual([]);
   });
 
@@ -178,11 +178,11 @@ describe("offboardPilotUsers", () => {
       "sunset:pilot:alice=42",
       "sunset:pilot:bob=43",
     ]) {
-      expect(
+      await expect(
         offboardPilotUsers(root, { ...apply, driver, confirmation }),
       ).rejects.toThrow("Exact confirmation");
     }
-    expect(
+    await expect(
       offboardPilotUsers(root, {
         ...apply,
         driver,
@@ -190,13 +190,13 @@ describe("offboardPilotUsers", () => {
       }),
     ).rejects.toThrow("binding");
     stateful.server = { id: 43, name: "rover-bob", ip: "192.0.2.10" };
-    expect(offboardPilotUsers(root, { ...apply, driver })).rejects.toThrow(
-      "differs",
-    );
+    await expect(
+      offboardPilotUsers(root, { ...apply, driver }),
+    ).rejects.toThrow("differs");
     stateful.server = undefined;
-    expect(offboardPilotUsers(root, { ...apply, driver })).rejects.toThrow(
-      "missing server",
-    );
+    await expect(
+      offboardPilotUsers(root, { ...apply, driver }),
+    ).rejects.toThrow("missing server");
     expect(writes).toEqual([]);
   });
 
@@ -208,7 +208,7 @@ describe("offboardPilotUsers", () => {
       Response.json({}),
       new Response(null, { status: 403 }),
     ]) {
-      expect(
+      await expect(
         offboardPilotUsers(root, {
           ...apply,
           driver,
@@ -220,14 +220,14 @@ describe("offboardPilotUsers", () => {
       join(root, pinPath),
       JSON.stringify({ ...pin, approvedBy: "not reviewed" }),
     );
-    expect(offboardPilotUsers(root, { ...apply, driver })).rejects.toThrow(
-      "current origin/main",
-    );
+    await expect(
+      offboardPilotUsers(root, { ...apply, driver }),
+    ).rejects.toThrow("current origin/main");
     await git("commit", "-am", "newer decision");
     await git("checkout", "--detach", "HEAD~");
-    expect(offboardPilotUsers(root, { ...apply, driver })).rejects.toThrow(
-      "current origin/main",
-    );
+    await expect(
+      offboardPilotUsers(root, { ...apply, driver }),
+    ).rejects.toThrow("current origin/main");
     expect(writes).toEqual([]);
   });
 
@@ -238,9 +238,9 @@ describe("offboardPilotUsers", () => {
       await remove(target, server);
       throw new Error("interrupted");
     };
-    expect(offboardPilotUsers(root, { ...apply, driver })).rejects.toThrow(
-      "interrupted",
-    );
+    await expect(
+      offboardPilotUsers(root, { ...apply, driver }),
+    ).rejects.toThrow("interrupted");
     expect(await Bun.file(join(root, "users/bob.yaml")).exists()).toBe(true);
     const result = await offboardPilotUsers(root, { ...apply, driver });
     expect(result.dryRun).toBe(false);
@@ -266,9 +266,9 @@ brainVersionOverride: 0.2.0-alpha.2
     const view = await readFile(join(root, "views/users.md"), "utf8");
     expect(view).toContain("| alice |");
     expect(view).not.toContain("| bob |");
-    expect(offboardPilotUsers(root, { ...apply, driver })).rejects.toThrow(
-      "Missing desired state",
-    );
+    await expect(
+      offboardPilotUsers(root, { ...apply, driver }),
+    ).rejects.toThrow("Missing desired state");
     expect(writes).toHaveLength(4);
   });
 
@@ -283,9 +283,9 @@ brainVersionOverride: 0.2.0-alpha.2
       );
       await git("commit", "-am", "intervening change");
     };
-    expect(offboardPilotUsers(root, { ...apply, driver })).rejects.toThrow(
-      "current origin/main",
-    );
+    await expect(
+      offboardPilotUsers(root, { ...apply, driver }),
+    ).rejects.toThrow("current origin/main");
     expect(writes).toEqual(["archive:rizom-ai/rover-bob-content"]);
   });
 
@@ -297,9 +297,9 @@ brainVersionOverride: 0.2.0-alpha.2
       if (!stateful.records.length)
         stateful.server = { id: 43, name: "rover-bob" };
     };
-    expect(offboardPilotUsers(root, { ...apply, driver })).rejects.toThrow(
-      "differs",
-    );
+    await expect(
+      offboardPilotUsers(root, { ...apply, driver }),
+    ).rejects.toThrow("differs");
     expect(writes).toHaveLength(3);
     expect(await Bun.file(join(root, "users/bob.yaml")).exists()).toBe(true);
   });
@@ -350,10 +350,10 @@ it("requires the exact provider label and ID, and direct not_found evidence befo
     [{ ...server, labels: { brain: "other" } }],
   ]) {
     servers = rows;
-    expect(driver.inspect(target)).rejects.toThrow("bound server");
+    await expect(driver.inspect(target)).rejects.toThrow("bound server");
   }
   servers = [];
-  expect(driver.inspect(target)).rejects.toThrow("confirm deletion");
+  await expect(driver.inspect(target)).rejects.toThrow("confirm deletion");
   missing = true;
   expect((await driver.inspect(target)).server).toBeUndefined();
 });

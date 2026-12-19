@@ -104,7 +104,7 @@ describe("publish bookkeeping over an entity that changed meanwhile", () => {
     if (!read) throw new Error("No post");
     editBeforeNextUpdate(context);
 
-    expect(
+    await expect(
       service.enqueue("social-post", "first", undefined, read.contentHash),
     ).rejects.toThrow("Reopen it");
     expect(await queue.list("social-post")).toEqual([]);

@@ -36,7 +36,7 @@
     "@brains/scheduler": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
-    "@types/bun": "^1.4.0",
+    "@types/bun": "^1.5.0",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.0.3",
     "happy-dom": "^20.10.6",
@@ -56,7 +56,7 @@
     "build:ui": "bun scripts/build-ui.ts",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --max-warnings 0 --fix",
-    "test": "BUN_JSC_useDFGJIT=0 bun test --preload @brains/build-tools/stylex-test-preload",
+    "test": "bun test --preload @brains/build-tools/stylex-test-preload",
     "typecheck": "tsc --noEmit"
   },
   "type": "module"

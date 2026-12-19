@@ -184,7 +184,7 @@ describe("shared card skills", () => {
       throw new Error("the skill store is unavailable");
     };
 
-    expect(listSharedCardSkills(entityService)).rejects.toThrow(
+    await expect(listSharedCardSkills(entityService)).rejects.toThrow(
       "the skill store is unavailable",
     );
   });

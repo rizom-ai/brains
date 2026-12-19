@@ -104,7 +104,7 @@ describe("metadata includes filter", () => {
       { "assignedTo') OR ('1": { id: "x" } },
       { assignedTo: { "id') OR ('1": "x" } },
     ]) {
-      expect(ids(filter)).rejects.toThrow("Invalid metadata filter key");
+      await expect(ids(filter)).rejects.toThrow("Invalid metadata filter key");
     }
   });
 });

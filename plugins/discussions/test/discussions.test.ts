@@ -157,8 +157,10 @@ describe("the Discussions Inbox source", () => {
   it("refuses an unknown action or thread", async () => {
     const { keeper, inbox } = setUp();
     await keeper.observe(observation());
-    expect(inbox.act("hacker-news-46000001", "reply", admin)).rejects.toThrow();
-    expect(inbox.act("hacker-news-1", "done", admin)).rejects.toThrow();
+    await expect(
+      inbox.act("hacker-news-46000001", "reply", admin),
+    ).rejects.toThrow();
+    await expect(inbox.act("hacker-news-1", "done", admin)).rejects.toThrow();
   });
 
   it("shows the thread's newest comments from its source", async () => {

@@ -33,7 +33,7 @@ describe("writeFileAtomic", () => {
     const target = join(dir, "occupied");
     mkdirSync(join(target, "child"), { recursive: true });
 
-    expect(writeFileAtomic(target, "new")).rejects.toThrow();
+    await expect(writeFileAtomic(target, "new")).rejects.toThrow();
     await Bun.sleep(10);
     expect(readdirSync(dir)).toEqual(["occupied"]);
     expect(readdirSync(target)).toEqual(["child"]);

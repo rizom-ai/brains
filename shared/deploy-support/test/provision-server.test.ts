@@ -32,7 +32,7 @@ it("provisions only a confirmed new handle, reporting its ID without enrolling o
   const run = (
     matches: number,
     confirmation = "create:example",
-  ): { code: number; calls: string[] } => {
+  ): { code: number | null; calls: string[] } => {
     const result = Bun.spawnSync(
       [
         process.execPath,
