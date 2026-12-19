@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { requireEnv, writeGitHubOutput } from "./helpers";
-import { hetznerRequest } from "./hetzner-api";
+import { hetznerRequest, waitForHetzner } from "./hetzner-api";
 import { ensureOriginFirewall } from "./origin-firewall";
 
 const token = requireEnv("HCLOUD_TOKEN");
@@ -10,17 +10,13 @@ const serverType = requireEnv("HCLOUD_SERVER_TYPE");
 const location = requireEnv("HCLOUD_LOCATION");
 
 const labelSelector = `brain=${instanceName}`;
-const MAX_POLLS = 30;
+const READY_WITHIN_MS = 300_000;
 const POLL_INTERVAL_MS = 10_000;
 
 interface HetznerServer {
   id: number;
   status: string;
   public_net?: { ipv4?: { ip?: string } };
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /**
@@ -126,32 +122,35 @@ if ((await listServers()).length !== 0) {
     "Instance already exists. Enroll the existing server instead.",
   );
 }
-let server = await createServer();
-const createdId = server.id;
+const created = await createServer();
+const createdId = created.id;
 console.log(
   `Created server ${createdId}; deployment blocked pending enrollment.`,
 );
 
-let polls = 0;
-while (server.status !== "running" || !server.public_net?.ipv4?.ip) {
-  if (++polls > MAX_POLLS) {
-    throw new Error(
-      `Server ${server.id} did not become ready after ${(MAX_POLLS * POLL_INTERVAL_MS) / 1000}s (status: ${server.status})`,
-    );
-  }
-  if (server.status === "error") {
-    throw new Error(`Server ${server.id} entered error state`);
-  }
-  console.log(
-    `Waiting for server ${server.id} (status: ${server.status}, poll ${polls}/${MAX_POLLS})...`,
-  );
-  await sleep(POLL_INTERVAL_MS);
-  server = await getServer(createdId);
-  if (server.id !== createdId)
-    throw new Error("Unexpected server ID during provisioning");
-}
+const server = await waitForHetzner(created, {
+  next: async () => {
+    const current = await getServer(createdId);
+    if (current.id !== createdId)
+      throw new Error("Unexpected server ID during provisioning");
+    return current;
+  },
+  ready: (current) => {
+    if (current.status === "error")
+      throw new Error(`Server ${current.id} entered error state`);
+    return current.status === "running" && !!current.public_net?.ipv4?.ip;
+  },
+  until: Date.now() + READY_WITHIN_MS,
+  expired: (current) =>
+    `Server ${current.id} did not become ready after ${READY_WITHIN_MS / 1000}s (status: ${current.status})`,
+  intervalMs: POLL_INTERVAL_MS,
+  onWait: (current) =>
+    console.log(
+      `Waiting for server ${current.id} (status: ${current.status})...`,
+    ),
+});
 
-const serverIp = server.public_net.ipv4.ip;
+const serverIp = server.public_net?.ipv4?.ip;
 if (!serverIp) {
   throw new Error(`Server ${server.id} running but has no IPv4 address`);
 }
