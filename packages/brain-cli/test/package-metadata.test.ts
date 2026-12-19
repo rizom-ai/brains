@@ -63,6 +63,9 @@ describe("@rizom/brain package metadata", () => {
     const provisionServer = readPackageFile(
       "templates/deploy/scripts/provision-server.ts",
     );
+    const hetznerApi = readPackageFile(
+      "templates/deploy/scripts/hetzner-api.ts",
+    );
     const updateDns = readPackageFile("templates/deploy/scripts/update-dns.ts");
     const writeSshKey = readPackageFile(
       "templates/deploy/scripts/write-ssh-key.ts",
@@ -79,7 +82,8 @@ describe("@rizom/brain package metadata", () => {
     );
     expect(installHealthWatchdog).not.toContain("--filter label=service ");
     expect(provisionServer).toContain('requireEnv("HCLOUD_TOKEN")');
-    expect(provisionServer).toContain("https://api.hetzner.cloud/v1");
+    expect(provisionServer).toContain('from "./hetzner-api"');
+    expect(hetznerApi).toContain("https://api.hetzner.cloud/v1");
     expect(updateDns).toContain('requireEnv("CF_API_TOKEN")');
     expect(updateDns).toContain("https://api.cloudflare.com/client/v4");
     expect(writeSshKey).toContain('requireEnv("KAMAL_SSH_PRIVATE_KEY")');

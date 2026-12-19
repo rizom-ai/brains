@@ -186,10 +186,7 @@ export function StudioConflictRecovery(props: {
             replace it.
           </p>
           {conflictId !== undefined && (
-            <p>
-              Your version is also kept in the Inbox as a conflict, so it is not
-              lost if you close this page.
-            </p>
+            <p>Admins can also review this conflict in their Inbox.</p>
           )}
           {error && <StudioStatus tone="error">{error}</StudioStatus>}
           <div {...stylex.props(styles.versions)}>
@@ -271,7 +268,10 @@ export function StudioConflictRecovery(props: {
         >
           <p>
             This discards your local edits. Copy your version first if you want
-            to keep it. Nothing is written to the server.
+            to keep it.{" "}
+            {conflictId !== undefined
+              ? "This also dismisses the conflict without changing the saved entry."
+              : "Nothing is written to the server."}
           </p>
         </ConfirmDialog>
       )}

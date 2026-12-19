@@ -2,7 +2,7 @@ import type {
   EntityReadGrantOperation as Operation,
   EntitySharingTarget as Target,
 } from "@brains/contracts";
-import { sha256Hex } from "@brains/utils/hash";
+import { digestJson, sha256Hex } from "@brains/utils/hash";
 import { createPrefixedId } from "@brains/utils/id";
 import { z } from "@brains/utils/zod";
 import { and, eq, type SQL } from "drizzle-orm";
@@ -114,9 +114,7 @@ export class EntityReadGrantStore {
         role === "public" ||
         (role === "trusted" && visibility === "restricted"),
     );
-    return extra.length
-      ? sha256Hex(JSON.stringify(extra.map(({ id }) => id)))
-      : null;
+    return extra.length ? digestJson(extra.map(({ id }) => id)) : null;
   }
 
   async readers(
@@ -139,6 +137,8 @@ export class EntityReadGrantStore {
   async apply(actorUserId: string, input: Operation): Promise<Outcome> {
     const operation = operationSchema.parse(input);
     const { operationId, action } = operation;
+    // Stored in receipts and compared on retry: keep this encoding. The
+    // parsed operation's keys follow its schema, so the order is stable.
     const requestHash = sha256Hex(JSON.stringify([actorUserId, operation]));
     return this.db.transaction(async (tx) => {
       await requireAdmin(tx, actorUserId);

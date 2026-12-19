@@ -136,11 +136,16 @@ export interface JsonRpcError {
 
 export type JsonRpcResponse = JsonRpcSuccess | JsonRpcError;
 
-function successResponse(id: string | number, result: Task): JsonRpcSuccess {
+/** A JSON-RPC result envelope, for any result. */
+export function jsonRpcResult<I extends string | number | null, R>(
+  id: I,
+  result: R,
+): { jsonrpc: "2.0"; id: I; result: R } {
   return { jsonrpc: "2.0", id, result };
 }
 
-function errorResponse(
+/** A JSON-RPC error envelope. */
+export function jsonRpcError(
   id: string | number | null,
   code: number,
   message: string,
@@ -243,7 +248,7 @@ export async function handleJsonRpc(
     case "tasks/cancel":
       return handleCancelTask(id, params ?? {}, context);
     default:
-      return errorResponse(id, -32601, `Method not found: ${method}`);
+      return jsonRpcError(id, -32601, `Method not found: ${method}`);
   }
 }
 
@@ -256,7 +261,7 @@ async function handleSendMessage(
 ): Promise<JsonRpcResponse> {
   const parsed = sendMessageParamsSchema.safeParse(params);
   if (!parsed.success) {
-    return errorResponse(id, -32602, `Invalid params: ${parsed.error.message}`);
+    return jsonRpcError(id, -32602, `Invalid params: ${parsed.error.message}`);
   }
 
   // Extract text from parts
@@ -266,7 +271,7 @@ async function handleSendMessage(
   );
 
   if (textParts.length === 0) {
-    return errorResponse(
+    return jsonRpcError(
       id,
       -32602,
       "Message must contain at least one text part",
@@ -283,23 +288,23 @@ async function handleSendMessage(
     messageId,
   );
   if (existing) {
-    return successResponse(id, existing.task);
+    return jsonRpcResult(id, existing.task);
   }
 
   if (!context.taskManager.hasRoom()) {
-    return errorResponse(id, -32000, BUSY_MESSAGE);
+    return jsonRpcError(id, -32000, BUSY_MESSAGE);
   }
 
   // Admission comes before anything of the message is held: a refused
   // caller is answered with a task that is kept nowhere.
   const admission = await admitPublicCaller(context);
   if (!admission.ok) {
-    return successResponse(id, refusedTask(admission.reason, contextId));
+    return jsonRpcResult(id, refusedTask(admission.reason, contextId));
   }
 
   // Create task and move to working
   const record = openTask(context, messageText, contextId, messageId);
-  if (!record) return errorResponse(id, -32000, BUSY_MESSAGE);
+  if (!record) return jsonRpcError(id, -32000, BUSY_MESSAGE);
   const taskId = record.task.id;
   context.taskManager.updateState(taskId, "working");
 
@@ -309,10 +314,10 @@ async function handleSendMessage(
 
   const workingRecord = context.taskManager.getTask(taskId);
   if (!workingRecord) {
-    return errorResponse(id, -32603, "Internal error: task disappeared");
+    return jsonRpcError(id, -32603, "Internal error: task disappeared");
   }
 
-  return successResponse(id, workingRecord.task);
+  return jsonRpcResult(id, workingRecord.task);
 }
 
 /** Start a polling task whose lifetime is owned by the interface supervisor. */
@@ -424,7 +429,7 @@ export async function handleStreamMessage(
   );
 
   if (textParts.length === 0) {
-    return errorResponse(
+    return jsonRpcError(
       requestId,
       -32602,
       "Message must contain at least one text part",
@@ -447,7 +452,7 @@ export async function handleStreamMessage(
   }
 
   if (!context.taskManager.hasRoom()) {
-    return errorResponse(requestId, -32000, BUSY_MESSAGE);
+    return jsonRpcError(requestId, -32000, BUSY_MESSAGE);
   }
 
   const admission = await admitPublicCaller(context);
@@ -460,7 +465,7 @@ export async function handleStreamMessage(
   }
 
   const record = openTask(context, messageText, message.contextId, messageId);
-  if (!record) return errorResponse(requestId, -32000, BUSY_MESSAGE);
+  if (!record) return jsonRpcError(requestId, -32000, BUSY_MESSAGE);
   const taskId = record.task.id;
 
   context.taskManager.updateState(taskId, "working");
@@ -503,33 +508,25 @@ export async function handleStreamMessage(
         task: Task,
         isFinal: boolean,
       ): Record<string, unknown> {
-        return {
-          jsonrpc: "2.0",
-          id: requestId,
-          result: {
-            kind: "status-update",
-            taskId: task.id,
-            contextId: task.contextId,
-            status: task.status,
-            final: isFinal,
-          },
-        };
+        return jsonRpcResult(requestId, {
+          kind: "status-update",
+          taskId: task.id,
+          contextId: task.contextId,
+          status: task.status,
+          final: isFinal,
+        });
       }
 
       function artifactEvent(
         task: Task,
         artifact: Artifact,
       ): Record<string, unknown> {
-        return {
-          jsonrpc: "2.0",
-          id: requestId,
-          result: {
-            kind: "artifact-update",
-            taskId: task.id,
-            contextId: task.contextId,
-            artifact,
-          },
-        };
+        return jsonRpcResult(requestId, {
+          kind: "artifact-update",
+          taskId: task.id,
+          contextId: task.contextId,
+          artifact,
+        });
       }
 
       // Send initial "working" event
@@ -623,17 +620,15 @@ function taskSnapshotStream(
     start(controller): void {
       controller.enqueue(
         encoder.encode(
-          `data: ${JSON.stringify({
-            jsonrpc: "2.0",
-            id: requestId,
-            result: {
+          `data: ${JSON.stringify(
+            jsonRpcResult(requestId, {
               kind: "status-update",
               taskId: task.id,
               contextId: task.contextId,
               status: task.status,
               final: TERMINAL_STATES.has(task.status.state),
-            },
-          })}\n\n`,
+            }),
+          )}\n\n`,
         ),
       );
       controller.close();
@@ -669,7 +664,7 @@ function findCallerTask(
   if (!parsed.success) {
     return {
       ok: false,
-      response: errorResponse(
+      response: jsonRpcError(
         id,
         -32602,
         `Invalid params: ${parsed.error.message}`,
@@ -681,7 +676,7 @@ function findCallerTask(
   if (!record || !callerCanAccessTask(record, context)) {
     return {
       ok: false,
-      response: errorResponse(id, -32001, `Task not found: ${parsed.data.id}`),
+      response: jsonRpcError(id, -32001, `Task not found: ${parsed.data.id}`),
     };
   }
 
@@ -702,10 +697,10 @@ function handleGetTask(
   );
 
   if (!task) {
-    return errorResponse(id, -32001, `Task not found: ${lookup.params.id}`);
+    return jsonRpcError(id, -32001, `Task not found: ${lookup.params.id}`);
   }
 
-  return successResponse(id, task);
+  return jsonRpcResult(id, task);
 }
 
 function handleCancelTask(
@@ -718,7 +713,7 @@ function handleCancelTask(
   const { params: taskParams, record } = lookup;
 
   if (TERMINAL_STATES.has(record.task.status.state)) {
-    return errorResponse(
+    return jsonRpcError(
       id,
       -32002,
       `Task is not cancelable (state: ${record.task.status.state})`,
@@ -733,8 +728,8 @@ function handleCancelTask(
     ? context.taskManager.getTask(taskParams.id)
     : context.taskManager.updateState(taskParams.id, "canceled");
   if (!updated) {
-    return errorResponse(id, -32603, "Internal error: task disappeared");
+    return jsonRpcError(id, -32603, "Internal error: task disappeared");
   }
 
-  return successResponse(id, updated.task);
+  return jsonRpcResult(id, updated.task);
 }

@@ -104,7 +104,7 @@ describe("a type with a fixed visibility", () => {
     });
 
     expect(await ctx.entityService.applyFixedVisibility()).toEqual({
-      repaired: 1,
+      changed: 1,
       skipped: 0,
     });
     const repaired = await ctx.entityService.getEntity({
@@ -127,7 +127,7 @@ describe("a type with a fixed visibility", () => {
       entity: { ...repaired, content: `${repaired.content}\n\nEdited` },
     });
     expect(await ctx.entityService.applyFixedVisibility()).toEqual({
-      repaired: 0,
+      changed: 0,
       skipped: 0,
     });
   });
