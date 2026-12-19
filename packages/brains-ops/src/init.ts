@@ -21,6 +21,7 @@ import {
   isPriorDeployHook,
   type DeployScriptName,
 } from "@brains/deploy-support";
+import { isErrnoException, isNotFoundError } from "@brains/utils/predicates";
 import { writeUsersTable } from "./render-users-table";
 import { fileExists } from "./fs-paths";
 
@@ -316,7 +317,7 @@ export async function assertRefreshableScaffold(
   for (const name of ["deploy.yml", "deploy.yaml"]) {
     const workflow = join(rootDir, ".github/workflows", name);
     const entry = await lstat(workflow).catch((error: unknown) => {
-      if (isErrnoExceptionWithCode(error, "ENOENT")) return undefined;
+      if (isNotFoundError(error)) return undefined;
       throw error;
     });
     if (!entry) continue;
@@ -373,7 +374,7 @@ async function writeStarterFileIfMissing(
     }
     return;
   } catch (err: unknown) {
-    if (!isErrnoExceptionWithCode(err, "EEXIST")) {
+    if (!(isErrnoException(err) && err.code === "EEXIST")) {
       throw err;
     }
   }
@@ -441,16 +442,4 @@ function renderTemplate(templateContent: string): string {
       "__PREDEPLOY_BACKUP_SKIP_CONDITION__",
       predeployBackupSkipCondition,
     );
-}
-
-function isErrnoExceptionWithCode(
-  err: unknown,
-  code: string,
-): err is NodeJS.ErrnoException {
-  return (
-    typeof err === "object" &&
-    err !== null &&
-    "code" in err &&
-    err.code === code
-  );
 }
