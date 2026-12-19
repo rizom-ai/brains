@@ -14,7 +14,11 @@ import type {
   GitReconciliationCheckpoint,
   GitReconciliationDelta,
 } from "../../src/types";
-import { createMockDirectorySync, createMockGitSync } from "../fixtures";
+import {
+  checkpointOf,
+  createMockDirectorySync,
+  createMockGitSync,
+} from "../fixtures";
 import { createMockEntityService } from "@brains/entity-service/test";
 import type { MatchesHead } from "../../src/lib/file-watcher";
 
@@ -619,7 +623,7 @@ describe("GitReconciliationService", () => {
       };
       const beforeCrash = new GitReconciliationService(runtimeState);
       await beforeCrash.saveCheckpoint(
-        (await gitSync.getReconciliationDelta(undefined)).checkpoint,
+        checkpointOf(await gitSync.getReconciliationDelta(undefined)),
         [],
       );
 
@@ -668,7 +672,7 @@ describe("GitReconciliationService", () => {
         [],
       );
       const current = await gitSync.getReconciliationDelta(undefined);
-      expect(await restarted.getCheckpoint()).toEqual(current.checkpoint);
+      expect(await restarted.getCheckpoint()).toEqual(checkpointOf(current));
     } finally {
       await gitSync.cleanup();
       rmSync(root, { recursive: true, force: true });

@@ -170,6 +170,7 @@ export const gitReconciliationDeltaSchema: z.ZodDiscriminatedUnion<
       },
       z.core.$strict
     >,
+    z.ZodObject<{ mode: z.ZodLiteral<"no-history"> }, z.core.$strict>,
   ],
   "mode"
 > = z.discriminatedUnion("mode", [
@@ -185,6 +186,11 @@ export const gitReconciliationDeltaSchema: z.ZodDiscriminatedUnion<
     checkpoint: gitReconciliationCheckpointSchema,
     reason: gitReconciliationFallbackReasonSchema,
   }),
+  /**
+   * The checkout has no repository or commit of its own yet: no work can
+   * have landed in it, and there is no commit to checkpoint.
+   */
+  z.strictObject({ mode: z.literal("no-history") }),
 ]);
 
 export type GitReconciliationDelta = z.output<

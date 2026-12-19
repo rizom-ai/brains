@@ -195,6 +195,15 @@ export class GitReconciliationService {
     const delta = await options.gitSync.getReconciliationDelta(
       rescan ? undefined : stored.checkpoint,
     );
+    if (delta.mode === "no-history") {
+      return {
+        mode: delta.mode,
+        files: [],
+        deletedFiles: [],
+        batch: null,
+        checkpointAdvanced: false,
+      };
+    }
     const advance = (checkpoint: GitReconciliationCheckpoint): Promise<void> =>
       this.store.mutate((state) => {
         state.checkpoint = checkpoint;
