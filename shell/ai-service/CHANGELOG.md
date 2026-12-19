@@ -1,5 +1,50 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1103
+
+### Patch Changes
+
+- Updated dependencies [[`2ebdae5`](https://github.com/rizom-ai/brains/commit/2ebdae567dee2d60291ef300987225b18503512e)]:
+  - @brains/entity-service@0.2.0-alpha.1103
+  - @brains/document@0.2.0-alpha.1103
+  - @brains/identity-service@0.2.0-alpha.1103
+  - @brains/contracts@0.2.0-alpha.1103
+  - @brains/utils@0.2.0-alpha.1103
+  - @brains/conversation-service@0.2.0-alpha.1103
+  - @brains/mcp-service@0.2.0-alpha.1103
+  - @brains/messaging-service@0.2.0-alpha.1103
+  - @brains/templates@0.2.0-alpha.1103
+
+## 0.2.0-alpha.1102
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1102
+  - @brains/document@0.2.0-alpha.1102
+  - @brains/utils@0.2.0-alpha.1102
+  - @brains/conversation-service@0.2.0-alpha.1102
+  - @brains/entity-service@0.2.0-alpha.1102
+  - @brains/identity-service@0.2.0-alpha.1102
+  - @brains/mcp-service@0.2.0-alpha.1102
+  - @brains/messaging-service@0.2.0-alpha.1102
+  - @brains/templates@0.2.0-alpha.1102
+
+## 0.2.0-alpha.1101
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1101
+  - @brains/document@0.2.0-alpha.1101
+  - @brains/utils@0.2.0-alpha.1101
+  - @brains/conversation-service@0.2.0-alpha.1101
+  - @brains/entity-service@0.2.0-alpha.1101
+  - @brains/identity-service@0.2.0-alpha.1101
+  - @brains/mcp-service@0.2.0-alpha.1101
+  - @brains/messaging-service@0.2.0-alpha.1101
+  - @brains/templates@0.2.0-alpha.1101
+
 ## 0.2.0-alpha.1100
 
 ### Patch Changes

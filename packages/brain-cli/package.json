@@ -1,6 +1,6 @@
 {
   "name": "@rizom/brain",
-  "version": "0.2.0-alpha.1100",
+  "version": "0.2.0-alpha.1103",
   "description": "Brain runtime + CLI — scaffold, run, and manage AI brain instances",
   "keywords": [
     "brain",
@@ -126,6 +126,7 @@
     "@brains/stock-photo": "workspace:*",
     "@brains/studio": "workspace:*",
     "@brains/style-guide": "workspace:*",
+    "@brains/template-definitions": "workspace:*",
     "@brains/templates": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/theme-rizom": "workspace:*",

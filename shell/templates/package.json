@@ -1,10 +1,11 @@
 {
   "name": "@brains/templates",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1100",
+  "version": "0.2.0-alpha.1103",
   "dependencies": {
     "@brains/content-formatters": "workspace:*",
     "@brains/contracts": "workspace:*",
+    "@brains/template-definitions": "workspace:*",
     "@brains/utils": "workspace:*",
     "react": "^19.2.7"
   },

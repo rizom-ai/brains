@@ -1,4 +1,22 @@
 export {
+  entityContentFormSchema,
+  entityWriteConditionSchema,
+  type EntityContentForm,
+  type EntityJobOptions,
+  type EntityMutationEventContext,
+  type EntityMutationResult,
+  type EntityPersistenceOrigin,
+  type EntityReadOptions,
+  type EntityGetter,
+  type EntityUpdater,
+  type EntitySchema,
+  type EntityWriteCondition,
+  type GetEntityRequest,
+  type SourceReadOption,
+  type UpdateEntityOptions,
+  type UpdateEntityRequest,
+} from "./entity-requests";
+export {
   baseEntityParserSchema,
   baseEntitySchema,
   type BaseEntity,

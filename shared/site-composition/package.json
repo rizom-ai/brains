@@ -1,12 +1,12 @@
 {
   "name": "@brains/site-composition",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1100",
+  "version": "0.2.0-alpha.1103",
   "description": "Shared site composition contract and merge helpers",
   "dependencies": {
     "@brains/content-formatters": "workspace:*",
     "@brains/contracts": "workspace:*",
-    "@brains/templates": "workspace:*",
+    "@brains/template-definitions": "workspace:*",
     "@brains/utils": "workspace:*"
   },
   "devDependencies": {

@@ -982,32 +982,31 @@ function assignedTo(
   );
 }
 
-/** Match the member id before the display limit, even on a busy team’s Board. */
+/** Match the member id in the query, before the display limit, so a busy
+ * team’s Board reads only that member’s cards. */
 async function boardColumn(
   context: BoardContext,
   status: ActionItemStatus,
   visibilityScope: ContentVisibility,
   assignee: string | undefined,
 ): Promise<ActionItemEntity[]> {
-  const column: ActionItemEntity[] = [];
-  const limit = status === "done" ? DONE_LIMIT : COLUMN_LIMIT;
-  for (let offset = 0; column.length < limit; offset += COLUMN_LIMIT) {
-    const page = await context.entityService.listEntities(
-      {
-        entityType: ACTION_ITEM_ENTITY_TYPE,
-        options: {
-          filter: { metadata: { status }, visibilityScope },
-          sortFields: [{ field: "updated", direction: "desc" }],
-          limit: COLUMN_LIMIT,
-          offset,
+  return context.entityService.listEntities(
+    {
+      entityType: ACTION_ITEM_ENTITY_TYPE,
+      options: {
+        filter: {
+          metadata: { status },
+          ...(assignee
+            ? { metadataIncludes: { assignedTo: { id: assignee } } }
+            : {}),
+          visibilityScope,
         },
+        sortFields: [{ field: "updated", direction: "desc" }],
+        limit: status === "done" ? DONE_LIMIT : COLUMN_LIMIT,
       },
-      actionItemSchema,
-    );
-    column.push(...page.filter((entity) => assignedTo(entity, assignee)));
-    if (page.length < COLUMN_LIMIT) break;
-  }
-  return column.slice(0, limit);
+    },
+    actionItemSchema,
+  );
 }
 
 /** A project's members, split into the board's columns in their stored order. */

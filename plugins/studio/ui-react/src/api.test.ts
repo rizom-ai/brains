@@ -1,4 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   ApiError,
   StudioApi,
@@ -239,6 +241,57 @@ describe("JSON writes", () => {
     expect(new Set(sent.map(({ method }) => method))).toEqual(
       new Set(["POST", "PUT", "DELETE"]),
     );
+  });
+
+  it("hand back the response of a JSON write the caller reads itself", async () => {
+    let target = "";
+    let seen: RequestInit | undefined;
+    const api = new StudioApi({
+      basePath: "/studio",
+      fetch: async (input, init): Promise<Response> => {
+        target = String(input);
+        seen = init;
+        return Response.json({ error: "stale" }, { status: 409 });
+      },
+    });
+    const signal = new AbortController().signal;
+    const response = await api.postJson(
+      "/api/owner/models",
+      { action: "catalog" },
+      {
+        mode: "same-origin",
+        redirect: "error",
+        cache: "no-store",
+        credentials: "same-origin",
+        signal,
+      },
+    );
+    expect(response.status).toBe(409);
+    expect(target).toBe("/api/owner/models");
+    expect(seen?.method).toBe("POST");
+    expect(new Headers(seen?.headers).get("content-type")).toBe(
+      "application/json",
+    );
+    expect(seen?.body).toBe('{"action":"catalog"}');
+    expect(seen?.mode).toBe("same-origin");
+    expect(seen?.redirect).toBe("error");
+    expect(seen?.cache).toBe("no-store");
+    expect(seen?.credentials).toBe("same-origin");
+    expect(seen?.signal).toBe(signal);
+  });
+
+  it("are built only by the client, never by hand elsewhere", () => {
+    const sources = readdirSync(import.meta.dir, {
+      recursive: true,
+      encoding: "utf8",
+    }).filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file));
+    const handBuilt = sources.filter(
+      (file) =>
+        file !== "api.ts" &&
+        /Content-Type/i.test(readFileSync(join(import.meta.dir, file), "utf8")),
+    );
+    expect(sources).toContain("api.ts");
+    expect(handBuilt).toEqual([]);
   });
 });
 

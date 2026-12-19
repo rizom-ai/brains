@@ -1,5 +1,21 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1103
+
+No changes in this release.
+
+## 0.2.0-alpha.1102
+
+No changes in this release.
+
+## 0.2.0-alpha.1101
+
+### Patch Changes
+
+- [#1667](https://github.com/rizom-ai/brains/pull/1667) [`1a838e1`](https://github.com/rizom-ai/brains/commit/1a838e1f5d46e00d2efb637bcddbd361af177ff4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - File sync keeps up while notes are being edited and deleted quickly. Deleting a note while its earlier change was being written to files no longer fails the whole sync pass, and a steady stream of edits no longer shows up as a "did not settle" sync failure: the brain carries on in the next pass instead.
+
+- [#1668](https://github.com/rizom-ai/brains/pull/1668) [`f4a9b47`](https://github.com/rizom-ai/brains/commit/f4a9b47be1210318d25f5c1d46374a3abb8d9ef9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new brain starts when its content folder is still empty, including when that folder is its own disk or sits inside another Git project. Startup no longer fails with "not a git repository" or "HEAD" before the folder is first cloned; the brain clones it and carries on.
+
 ## 0.2.0-alpha.1100
 
 ### Patch Changes
