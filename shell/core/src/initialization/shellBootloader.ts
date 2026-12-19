@@ -281,6 +281,22 @@ export class ShellBootloader {
           { skipped: retired.skipped },
         );
       }
+      // Records stored before their type was pinned to one visibility move to
+      // it, so saves of them and the initial import are not refused.
+      const fixed = await this.services.entityService.applyFixedVisibility();
+      if (fixed.repaired > 0) {
+        this.services.logger.info(
+          "Moved stored entities to their types' fixed visibility",
+          { repaired: fixed.repaired },
+        );
+      }
+      // Each is logged by type and id; saves of them stay refused until moved.
+      if (fixed.skipped > 0) {
+        this.services.logger.warn(
+          "Entities keep a visibility their types refuse",
+          { skipped: fixed.skipped },
+        );
+      }
       // A type converted from an entity plugin class to a declaration reads
       // its frontmatter as metadata; rows the class wrote get it before the
       // import reads them and seeds look for them.

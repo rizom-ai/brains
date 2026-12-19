@@ -319,6 +319,12 @@ describe("supervised runtime process roles", () => {
         return { rewritten: 0, skipped: 0 };
       },
     );
+    spyOn(shell.getEntityService(), "applyFixedVisibility").mockImplementation(
+      async () => {
+        order.push("fixed visibility");
+        return { repaired: 0, skipped: 0 };
+      },
+    );
     spyOn(
       shell.getEntityService(),
       "reconcileDeclaredMetadata",
@@ -349,6 +355,7 @@ describe("supervised runtime process roles", () => {
     expect(order.filter((step) => step !== "embeddings")).toEqual([
       "groupings",
       "retired fields",
+      "fixed visibility",
       "declared metadata",
       "plugins registered",
       "stored forms",
@@ -560,11 +567,13 @@ describe("supervised runtime process roles", () => {
       "reconcileDeclaredMetadata",
     );
     const storedForms = spyOn(shell.getEntityService(), "rewriteStoredForms");
+    const fixed = spyOn(shell.getEntityService(), "applyFixedVisibility");
     await shell.initialize();
     expect(reproject).not.toHaveBeenCalled();
     expect(rewrite).not.toHaveBeenCalled();
     expect(reconcile).not.toHaveBeenCalled();
     expect(storedForms).not.toHaveBeenCalled();
+    expect(fixed).not.toHaveBeenCalled();
 
     const registrations = shell
       .getJobQueueService()

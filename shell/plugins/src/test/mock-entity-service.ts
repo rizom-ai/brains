@@ -602,6 +602,7 @@ export function createMockEntityService(
     backfillMissingReads: async () => ({ queued: 0 }),
     fileTextOf: async () => undefined,
     searchTextOf: async (entity: BaseEntity) => entity.content,
+    applyFixedVisibility: async () => ({ repaired: 0, skipped: 0 }),
     rewriteRetiredFields: async () => ({ rewritten: 0, skipped: 0 }),
     reconcileDeclaredMetadata: async () => ({ reconciled: 0 }),
     restateEntity: async () => null,

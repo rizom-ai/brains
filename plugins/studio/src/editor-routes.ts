@@ -555,6 +555,8 @@ export function createEditorRoutes(
       handler: async (request): Promise<Response> => {
         const access = await requireTrustedAccess(request);
         if (access instanceof Response) return access;
+        const denied = requireSameOriginJson(request);
+        if (denied) return denied;
         const input = z
           .strictObject({ query: z.string().trim().min(2).max(12_000) })
           .safeParse(await request.json().catch(() => null));
