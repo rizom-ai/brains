@@ -296,7 +296,10 @@ export async function sharingDisclosure(
       .audience(access.principal, record);
     return {
       ...(admin && { canShare: true }),
-      ...(audience && { audience: audience.acknowledgement }),
+      ...(audience &&
+        "acknowledgement" in audience && {
+          audience: audience.acknowledgement,
+        }),
     };
   } catch {
     // The editor may read the record, but a failed lookup cannot rule out readers.
@@ -316,7 +319,16 @@ export async function checkAudience(
     const audience = await context
       .entitySharing()
       .audience(access.principal, record, next);
-    if (!audience || audience.acknowledgement === acknowledged) return null;
+    if (!audience) return null;
+    if ("adminRequired" in audience)
+      return jsonResponse(
+        {
+          error:
+            "Only an Admin can narrow who sees this record, because it is shared with individual readers.",
+        },
+        403,
+      );
+    if (audience.acknowledgement === acknowledged) return null;
     return jsonResponse(
       {
         error: audience.ending
