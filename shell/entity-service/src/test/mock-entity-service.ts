@@ -250,6 +250,9 @@ export function createMockEntityService(
     backfillMissingEmbeddings: mock(() =>
       Promise.resolve({ queued: 0, skipped: 0 }),
     ),
+    applyFixedVisibility: mock(() =>
+      Promise.resolve({ repaired: 0, skipped: 0 }),
+    ),
     rewriteRetiredFields: mock(() =>
       Promise.resolve({ rewritten: 0, skipped: 0 }),
     ),

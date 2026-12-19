@@ -126,3 +126,20 @@ describe("collection members transport", () => {
     ).toEqual(page);
   });
 });
+
+describe("related entries transport", () => {
+  it("posts the query as JSON so the same-origin check accepts it", async () => {
+    const api = new StudioApi({
+      basePath: "/studio",
+      fetch: async (input, init): Promise<Response> => {
+        expect(String(input)).toBe("/studio/api/related-entries");
+        expect(new Headers(init?.headers).get("content-type")).toBe(
+          "application/json",
+        );
+        expect(init?.body).toBe(JSON.stringify({ query: "commons" }));
+        return Response.json({ groups: [] });
+      },
+    });
+    expect(await api.fetchRelatedEntries("commons")).toEqual({ groups: [] });
+  });
+});
