@@ -1,4 +1,5 @@
-import { assetRefSchema, baseEntityParserSchema } from "@brains/entity-service";
+import { assetRefSchema } from "@brains/assets";
+import { baseEntityParserSchema } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 
 /** The formats a document's file is stored in. */

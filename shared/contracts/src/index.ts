@@ -1,4 +1,20 @@
 export {
+  baseEntityParserSchema,
+  baseEntitySchema,
+  type BaseEntity,
+} from "./base-entity";
+export {
+  canWriteVisibility,
+  canonicalContentVisibilitySchema,
+  contentVisibilitySchema,
+  getVisibleContentVisibilities,
+  isVisibleWithinScope,
+  normalizeContentVisibility,
+  permissionToVisibilityScope,
+  type ContentVisibility,
+  type RawContentVisibility,
+} from "./content-visibility";
+export {
   askContentSchema,
   askContentFrontmatterSchema,
   type AskContent,
