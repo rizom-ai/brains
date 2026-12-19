@@ -50,7 +50,7 @@ export function NotePostDraft(props: {
       return result;
     },
     onSettled: () => {
-      void client.invalidateQueries({ queryKey: ["studio", "workspace"] });
+      void client.invalidateQueries({ queryKey: studioKeys.workspaces() });
       void client.invalidateQueries({ queryKey: studioKeys.entities("post") });
       void client.invalidateQueries({ queryKey: studioKeys.navigation() });
     },
