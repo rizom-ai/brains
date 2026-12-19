@@ -52,6 +52,11 @@ import {
 import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { jsonResponse } from "./editor-response";
 import {
+  publishedFile,
+  publishedRecords,
+  publishedShelves,
+} from "./published-library";
+import {
   manageRecordSharing,
   sharedRecords,
   sharedFile,
@@ -479,6 +484,27 @@ export function createEditorRoutes(
         const access = await requireAccess(request);
         if (access instanceof Response) return access;
         return sharedFile(getContext(), request, access);
+      },
+    },
+    {
+      // Read-only on Public scope, whatever the session's role.
+      path: apiPath("published-records"),
+      method: "GET",
+      public: true,
+      handler: async (request): Promise<Response> => {
+        const access = await requireAccess(request);
+        if (access instanceof Response) return access;
+        return publishedRecords(getContext(), request);
+      },
+    },
+    {
+      path: apiPath("published-file"),
+      method: "GET",
+      public: true,
+      handler: async (request): Promise<Response> => {
+        const access = await requireAccess(request);
+        if (access instanceof Response) return access;
+        return publishedFile(getContext(), request);
       },
     },
     {
@@ -1191,6 +1217,10 @@ async function handleListTypes(
     ...(await workspaceRegistry.listDescriptors(
       toStudioWorkspaceActor(access),
     )),
+    // A Public reader's Library: what a production site build may read.
+    ...(access.permissionLevel === "public"
+      ? await publishedShelves(context)
+      : []),
   ].sort(
     (left, right) =>
       left.priority - right.priority || left.id.localeCompare(right.id),

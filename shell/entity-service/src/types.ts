@@ -625,6 +625,33 @@ export interface EntityTextReader {
 export type EntityReadText =
   FileText | { readonly status: "failed"; readonly error: string };
 
+/** One metadata field a reader sees, under the label people call it. */
+export interface EntityReaderField {
+  readonly key: string;
+  readonly label: string;
+  /** How a stored value reads, such as `doing` as "Doing". */
+  readonly values?: Readonly<Record<string, string>>;
+}
+
+/**
+ * A type's reader declaration. `exclude` keeps every record of the type out
+ * of sharing, with the reason a plugin author can read. Otherwise `fields`
+ * names the metadata a reader sees, in order and no other, and `body` picks
+ * the part of the stored record that is the reader's text.
+ */
+export type EntityReaderDeclaration =
+  | {
+      readonly exclude: string;
+      readonly fields?: undefined;
+      readonly body?: undefined;
+    }
+  | {
+      readonly exclude?: undefined;
+      readonly fields?: readonly EntityReaderField[];
+      /** From the stored record, frontmatter included: what a reader reads. */
+      readonly body?: (content: string) => string;
+    };
+
 export interface EntityAdapter<
   TEntity extends BaseEntity<TMetadata>,
   TMetadata = Record<string, unknown>,
@@ -770,6 +797,13 @@ export interface EntityAdapter<
    * Only an asset-backed type declares it.
    */
   readText?: EntityTextReader;
+
+  /**
+   * Optional: how a record reads to a person it is shared with. Ordinary
+   * content needs no declaration; a type whose records must never be shared
+   * says why.
+   */
+  reader?: EntityReaderDeclaration;
 
   /** Optional: Extract coverImageId from entity content/frontmatter */
   getCoverImageId?(entity: TEntity): string | undefined;

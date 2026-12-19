@@ -99,12 +99,9 @@ export function RecordSharing({
     id: entity.id,
     contentHash: entity.contentHash,
   };
-  const file = entity.entityType === "document";
-  const noun = file
-    ? "document"
-    : entity.entityType === "doc"
-      ? "page"
-      : "note";
+  // The type's own name and form come with the prepared panel.
+  const file = panel?.file ?? false;
+  const noun = panel?.label.toLowerCase() ?? "item";
   const isPublic =
     (panel?.visibility ?? entity.frontmatter["visibility"]) === "public";
   async function send(input: RecordSharingRequest): Promise<void> {
@@ -132,7 +129,7 @@ export function RecordSharing({
                 ? "Shared, not notified."
                 : "Already shared. No new notice was sent."}{" "}
               Send the reader this sign-in link:{" "}
-              <a href={api.sharedWithMeHref()}>Account → Shared with me</a>.
+              <a href={api.sharedWithMeHref()}>Library → Shared with me</a>.
             </>
           ),
         );
@@ -151,9 +148,7 @@ export function RecordSharing({
         type="button"
         variant="outline"
         disabled={dirty || busy}
-        title={
-          dirty ? `Save this ${noun} before sharing` : "Manage read access"
-        }
+        title={dirty ? "Save your edits before sharing" : "Manage read access"}
         onClick={() => {
           setOpen(true);
           setPanel(undefined);
@@ -173,7 +168,7 @@ export function RecordSharing({
               {isPublic
                 ? `Anyone can read this ${noun}. Removing individual access does not make it private.`
                 : file
-                  ? "Readers can see the title and download this file. Removing access cannot recall downloaded copies. Replacing the file ends sharing."
+                  ? "Readers can see the title and download this file as stored, including any details saved inside it, such as its author or location. Removing access cannot recall downloaded copies. Replacing the file ends sharing."
                   : `Readers can see this ${noun} and future edits. They cannot edit it or grant access to anyone else.`}
             </DialogDescription>
           </DialogHeader>

@@ -653,6 +653,7 @@ export {
   STUDIO_AI_TOOLS_SECTION,
   STUDIO_DRIVE_SECTION,
   STUDIO_INTERACTION_ID,
+  STUDIO_SHARED_WORKSPACE_ID,
   studioAiToolsHref,
   studioSharedHref,
 } from "./studio-links";

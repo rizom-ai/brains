@@ -28,6 +28,9 @@ export const sharedCopy: EntityDefinition<
   classification: "content",
   purpose:
     "A read-only copy of an entity another brain shares with this one, kept current while its owner shares it.",
+  reader: {
+    exclude: "Another brain's record, shared under its owner's consent.",
+  },
   metadata: sharedCopyMetadataSchema,
   markdown: sharedCopyMarkdown,
   config: {

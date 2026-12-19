@@ -3,6 +3,8 @@ import * as stylex from "@stylexjs/stylex";
 type MarkdownStyle =
   | "heading"
   | "h1"
+  | "imageAlt"
+  | "linkAddress"
   | "h2"
   | "h3"
   | "paragraph"
@@ -304,6 +306,8 @@ export const markdownStyles: Record<MarkdownStyle, stylex.StyleXStyles> =
       textAlign: "left",
     },
     image: { display: "block", maxWidth: "100%", borderRadius: 8 },
+    imageAlt: { fontStyle: "italic", color: "var(--console-text-muted)" },
+    linkAddress: { color: "var(--console-text-muted)" },
     assist: { marginBottom: 6 },
     link: {
       color: "var(--console-accent-text)",
