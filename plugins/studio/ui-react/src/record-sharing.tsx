@@ -1,13 +1,14 @@
 /** @jsxImportSource react */
 import {
   Button,
+  ConfirmDialog,
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogDescription,
 } from "@brains/app-ui-react";
-import { useState, type ReactElement } from "react";
+import { useState, type ReactElement, type ReactNode } from "react";
 import type {
   RecordSharingPanel,
   RecordSharingRequest,
@@ -20,6 +21,61 @@ import {
 } from "./studio-account.styles";
 import { AccountRow, AccountRows } from "./account/account-primitives";
 import { entityTitle, errorMessage } from "./ui-utils";
+
+/**
+ * Whether a record is shared with additional readers: what its sharing panel
+ * last reported for this version of the record, else what it loaded with. A
+ * newer version starts again from what it loaded with.
+ */
+export function useSharingState(
+  record: object | undefined,
+  loadedAudience: string | undefined,
+): { additional: boolean; setAdditional: (additional: boolean) => void } {
+  const [reported, setReported] = useState<{
+    record: object;
+    additional: boolean;
+  }>();
+  return {
+    additional:
+      reported && reported.record === record
+        ? reported.additional
+        : Boolean(loadedAudience),
+    setAdditional: (additional): void => {
+      if (record) setReported({ record, additional });
+    },
+  };
+}
+
+/** A save refused over additional readers: confirm it once access is reviewed. */
+export function AudienceReviewDialog({
+  titleId,
+  confirmLabel,
+  onCancel,
+  onConfirm,
+  children,
+}: {
+  titleId: string;
+  confirmLabel: string;
+  onCancel: () => void;
+  onConfirm: () => void;
+  children: ReactNode;
+}): ReactElement {
+  return (
+    <ConfirmDialog
+      title="Review access before saving"
+      titleId={titleId}
+      mark="!"
+      cancelLabel="Keep editing"
+      confirmLabel={confirmLabel}
+      confirmVariant="danger"
+      pending={false}
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+    >
+      {children}
+    </ConfirmDialog>
+  );
+}
 
 export function RecordSharing({
   entity,
