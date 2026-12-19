@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1091
+
+### Patch Changes
+
+- [#1619](https://github.com/rizom-ai/brains/pull/1619) [`2fbf281`](https://github.com/rizom-ai/brains/commit/2fbf2812e3e129a298747881047d27c142f980ee) Thanks [@yeehaa123](https://github.com/yeehaa123)! - After you apply a suggestion, Studio Ask confirms what changed in the draft. It no longer tells you to save after the editor has already saved your changes.
+
 ## 0.2.0-alpha.1090
 
 No changes in this release.
