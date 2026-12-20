@@ -44,7 +44,7 @@ import type {
 import type {
   AnyEntityDataSourceDefinition,
   DataSourceReadContext,
-} from "../entity/entity-definition-contract";
+} from "../entity/entity-data-source-contract";
 import type { IEntityAINamespace } from "../entity/ai-types";
 import type { OperatorCaller } from "../operator/operator-context-contract";
 import type { IServiceContentNamespace } from "./context";

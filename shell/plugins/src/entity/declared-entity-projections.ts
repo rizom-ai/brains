@@ -7,7 +7,7 @@ import {
 } from "@brains/entity-service";
 import { z } from "@brains/utils/zod";
 import { encodeEntityMarkdown } from "./declared-entity-adapter";
-import type { ProjectionDefinition } from "./entity-definition-contract";
+import type { ProjectionDefinition } from "./projection-definition-contract";
 import { entitySchema } from "./entity-schema";
 import {
   defineProjectionRule,

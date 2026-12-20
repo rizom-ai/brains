@@ -34,22 +34,24 @@ import type {
   DataSourceListOptions,
   EntityCreateRoute,
   EntityCreateUploadReader,
-  EncodedEntityMarkdown,
   EntityGenerationAI,
   EntityGenerationDeclaration,
   EntityGenerationLink,
   EntityGenerationResult,
   EntityJobDeclaration,
   EntityJobHandleContext,
-  EntityMarkdownCodec,
-  EntityMetadataInput,
-  EntityMetadataSchema,
   EntityOf,
   EntityBytes,
   EntityReader,
-  EntityVisibility,
   OwnedEntityWriter,
 } from "./entity-definition-contract";
+import type {
+  EncodedEntityMarkdown,
+  EntityMarkdownCodec,
+  EntityMetadataInput,
+  EntityMetadataSchema,
+  EntityVisibility,
+} from "./entity-storage-contract";
 import type { SchemaValue } from "../internal/schema-value";
 import {
   attachFirstPartyRuntime,

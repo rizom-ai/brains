@@ -2,7 +2,7 @@ import { attachSiteRuntime, siteRuntimeOf } from "@brains/site-composition";
 import type { Template } from "@brains/templates";
 import { isRecord } from "@brains/utils/is-record";
 import type { z } from "@brains/utils/zod";
-import type { DataSourceDefinition } from "../entity/entity-definition-contract";
+import type { DataSourceDefinition } from "../entity/entity-data-source-contract";
 
 /**
  * Internal, first-party only: what a first-party site registers for the

@@ -1,6 +1,5 @@
 import type { AtprotoBlobRef, AtprotoLexicon } from "@brains/atproto-contracts";
-import type { FeedItem } from "@brains/site-composition";
-import type { Channel, PublishProvider } from "@brains/contracts";
+import type { Channel } from "@brains/contracts";
 import type {
   RecurringAlert,
   RecurringCheckCadence,
@@ -10,24 +9,16 @@ import type {
   EntityActionPolicyRuleInput,
   Template,
   UserPermissionLevel,
-  ViewTemplate,
 } from "@brains/templates";
 import type { z } from "@brains/utils/zod";
-import type { JsonObject, JsonObjectOutputGuard } from "@brains/contracts";
 import type {
-  BaseEntity,
   CreateCheckResult,
   CreateInput,
   CreateResultAttachment,
   EntityContentForm,
   EntityReaderDeclaration,
-  EntitySchema,
   EntityTypeClassification,
-  FileText,
-  PaginationInfo,
 } from "@brains/entity-service";
-import type { AnchorProfile } from "../contracts/identity";
-import type { SharedState } from "../public/shared-state";
 import type { ProjectionRule } from "./projection-rule";
 import type {
   InboxActor,
@@ -35,176 +26,34 @@ import type {
   InboxItem,
   InboxItemDetail,
 } from "../inbox-registry";
-import type { AttachmentProvider } from "../service/attachment-registry";
 import type {
   ResolvedRuntimeUpload,
   RuntimeUploadRecord,
 } from "../service/upload-registry";
-import type { EntityNavigation, EntitySourceQuery } from "./entity-list-read";
 import type { AgentContextItem, AgentContextRequest } from "@brains/contracts";
 import type {
   EntityDefinitionConfig,
   EntityScheduledGenerationDeclaration,
 } from "./entity-definition-config";
-import type { SchemaValue } from "../internal/schema-value";
+import type {
+  EntityMarkdownCodec,
+  EntityMetadataInput,
+  EntityMetadataSchema,
+  EntityReadTextDeclaration,
+  EntitySeedDefinition,
+  EntityVisibility,
+} from "./entity-storage-contract";
+import type {
+  EntityFeedDeclaration,
+  EntityPublishAssetDeclaration,
+  EntityPublishDeclaration,
+} from "./entity-publishing-contract";
+import type { EntityAttachmentDeclaration } from "./media-attachment-contract";
 
 export type {
   EntityDefinitionConfig,
   EntityScheduledGenerationDeclaration,
 } from "./entity-definition-config";
-
-export type EntityVisibility = "public" | "shared" | "restricted";
-export type EntityMetadataSchema = z.ZodObject<z.ZodRawShape>;
-
-/**
- * Metadata a definition writes — a seed, a stub, a decoded document, a
- * create or a generation result: the schema's input, also accepted
- * read-only, so that with `defineEntity` taking its schema as a `const`
- * parameter a literal written inline keeps its literal type.
- */
-export type EntityMetadataInput<TMetadataSchema extends EntityMetadataSchema> =
-  SchemaValue<TMetadataSchema>;
-
-export interface EntityMarkdownDocument<TMetadata> {
-  readonly content: string;
-  readonly metadata: TMetadata;
-}
-
-export interface EncodedEntityMarkdown {
-  readonly content: string;
-  readonly frontmatter: Record<string, unknown>;
-}
-
-/**
- * How a type's stored document maps to its record. A text type's document
- * is markdown: `decode` reads its body and frontmatter into the record, and
- * `encode` writes them back; omitted, the metadata is the frontmatter. A
- * type that declares `binaryStorage` stores its content unchanged, with no
- * frontmatter: its metadata is kept beside the content, `decode` is handed
- * the content alone and says what the content itself says, and `encode` is
- * not used.
- *
- * A text type's decoded metadata is checked against its schema as it is
- * decoded. A binary type's may be partial, what the bytes say: an import
- * merges it with the metadata handed beside the file, and the schema checks
- * the record when it is stored.
- */
-export interface EntityMarkdownCodec<
-  TMetadataSchema extends EntityMetadataSchema,
-> {
-  decode(input: {
-    readonly content: string;
-    readonly frontmatter: Readonly<Record<string, unknown>>;
-  }): EntityMarkdownDocument<
-    EntityMetadataInput<TMetadataSchema> | Partial<z.input<TMetadataSchema>>
-  >;
-  encode?(
-    input: EntityMarkdownDocument<z.output<TMetadataSchema>>,
-  ): EncodedEntityMarkdown;
-}
-
-/**
- * Lifecycle moments a seed may attach to, named rather than given as
- * channel strings so the public surface never names an internal channel.
- *
- * `startup-content-settled` fires once startup content is in place: after a
- * pending initial sync succeeded, or at boot when none was pending. It is
- * the only safe point to write a default, since seeding earlier could race
- * synced content and resurrect something deleted upstream. After a failed
- * sync it does not fire, so a default is never exported over unimported files.
- */
-export type EntitySeedTrigger = "startup-content-settled";
-
-/**
- * A default entity the brain should hold before anyone authors one, such
- * as a house style guide.
- *
- * Seeding is create-if-absent: an entity with this id, at any visibility,
- * is never overwritten, so a seed cannot clobber authored content.
- */
-export interface EntitySeedDefinition<
-  TMetadataSchema extends EntityMetadataSchema,
-> {
-  readonly on: EntitySeedTrigger;
-  readonly id: string;
-  /** Lazy, so the default is only built when it is actually needed. */
-  readonly content: () => string;
-  readonly metadata?: EntityMetadataInput<TMetadataSchema> | undefined;
-}
-
-/**
- * How a type contributes to a syndication feed. The type says how one of its
- * records becomes an item; the site build decides which records qualify
- * (published only, or everything in a preview), where the file goes, and how
- * a slug becomes a URL.
- */
-/** The site build a feed item is made for. */
-export interface EntityFeedBuild {
-  /**
-   * A preview carries every record; a production build only those the type
-   * counts as published, which the type may narrow further.
-   */
-  readonly environment: "preview" | "production";
-}
-
-export interface EntityFeedDeclaration<TEntity> {
-  /**
-   * Path the feed is written to, relative to the build output. The channel
-   * links the site's URL as configured, and the feed's self link hangs off
-   * it.
-   */
-  readonly path: string;
-  /** The channel's title when the site config gives none; "Feed" without it. */
-  readonly title?: string | undefined;
-  /**
-   * The channel's description when the site config gives none; "Latest
-   * updates" without it.
-   */
-  readonly description?: string | undefined;
-  /** Null for a record that does not belong in this build's feed. */
-  toItem(entity: TEntity, build: EntityFeedBuild): FeedItem | null;
-}
-
-/**
- * How this type is published. The brain's publish pipeline calls the
- * provider when a record goes out, then records the outcome on the record
- * itself: its status becomes `published`, the time goes in
- * `timestampField` (`publishedAt` by default), and the provider's result
- * id in `resultIdField` when one is named. Both fields belong in the
- * metadata schema.
- */
-export interface EntityPublishDeclaration<
-  TMetadataSchema extends EntityMetadataSchema = EntityMetadataSchema,
-> {
-  readonly provider: PublishProvider;
-  readonly resultIdField?: MetadataField<TMetadataSchema> | undefined;
-  readonly timestampField?: MetadataField<TMetadataSchema> | undefined;
-}
-
-type MetadataField<TMetadataSchema extends EntityMetadataSchema> = Extract<
-  keyof z.output<TMetadataSchema>,
-  string
->;
-
-/**
- * An image the publish pipeline renders before a record goes out, such as
- * a social card. It is rendered from one of this type's attachments through
- * the brain's image job, saved as an image entity, and its id recorded in
- * `field`. A record whose field is already set keeps it.
- */
-export interface EntityPublishAssetDeclaration {
-  /** The attachment it is rendered from; the type declares it in `attachments`. */
-  readonly attachmentType: string;
-  /** `coverImageId` requires `coverImage: true`. */
-  readonly field: "coverImageId" | "ogImageId";
-  /** Only records in this state need it. */
-  readonly requiredWhen?:
-    | {
-        readonly status?: string | undefined;
-        readonly visibility?: EntityVisibility | undefined;
-      }
-    | undefined;
-}
 
 /**
  * What an entity type binds its dashboard widgets to: it has no config,
@@ -453,19 +302,6 @@ export interface EntityAtprotoProjection<TEntity> {
   ): Promise<Record<string, unknown>>;
 }
 
-/** How an asset-backed type's file is read for search and Chat. */
-export interface EntityReadTextDeclaration<
-  TMetadataSchema extends EntityMetadataSchema = EntityMetadataSchema,
-> {
-  /** Which records are found by their file's text; without it, every one. */
-  appliesTo?(metadata: z.output<TMetadataSchema>): boolean;
-  /**
-   * Read the file's text, up to a limit the type sets. A file with no text
-   * layer reads as `no-text`; bytes it cannot read throw, saying why.
-   */
-  read(bytes: Uint8Array): Promise<FileText>;
-}
-
 export interface EntityDefinition<
   TType extends string = string,
   TMetadataSchema extends EntityMetadataSchema = EntityMetadataSchema,
@@ -687,33 +523,6 @@ export interface EntityOf<TDefinition extends AnyEntityDefinition> {
   readonly updated: string;
 }
 
-export interface EntityWriteInput<TDefinition extends AnyEntityDefinition> {
-  readonly id: string;
-  readonly content: string;
-  /** Unset, a projected entry takes the visibility of its source. */
-  readonly visibility?: EntityVisibility | undefined;
-  readonly metadata: z.input<TDefinition["metadata"]>;
-}
-
-export interface ProjectionTarget<TTarget extends AnyEntityDefinition> {
-  upsert(input: EntityWriteInput<TTarget>): Promise<void>;
-}
-
-export interface ProjectionDefinition<
-  TSource extends AnyEntityDefinition = AnyEntityDefinition,
-  TTarget extends AnyEntityDefinition = AnyEntityDefinition,
-> {
-  readonly kind: "rizom-projection";
-  readonly id: string;
-  readonly source: TSource;
-  readonly target: TTarget;
-  project(context: {
-    readonly source: EntityOf<TSource>;
-    readonly target: ProjectionTarget<TTarget>;
-    readonly signal: AbortSignal;
-  }): Promise<void>;
-}
-
 /** One field a declared list is ordered by. */
 export interface DataSourceSortField {
   readonly field: string;
@@ -764,248 +573,6 @@ export interface EntityBytes {
   readonly bytes: Uint8Array;
   readonly mediaType: string;
   readonly sizeBytes: number;
-}
-
-/** A shared runtime-state record, as a data source reads it. */
-export interface SharedStateReader<TValue> {
-  /** The record under `key`, parsed by the declaration's schema; null when absent. */
-  get(key: string): Promise<TValue | null>;
-}
-
-/** What the build tells a data source about the read it is serving. */
-export interface DataSourceReadContext {
-  /** True for a production build, which shows only published records. */
-  readonly publishedOnly?: boolean | undefined;
-  /**
-   * Reads a runtime-state record its owner declared shared with
-   * `defineSharedState`. A package's private runtime state is never readable.
-   */
-  readonly sharedState: <TValue>(
-    state: SharedState<TValue, unknown>,
-  ) => SharedStateReader<TValue>;
-  /** Reads other packages' data sources at this build's context. */
-  readonly dataSources: DataSourceReader;
-}
-
-/** Another package's data sources, as a data source reads them. */
-export interface DataSourceReader {
-  /**
-   * Fetches the source a package declares as `<package name>:<local id>`,
-   * at the calling build's reads: public records, and only published ones in
-   * a production build. The answer is validated by `schema`. Null when no
-   * installed package serves the source; a read that would re-enter a source
-   * this build is already reading is refused.
-   */
-  fetch<TSchema extends z.ZodType>(
-    source: `${string}:${string}`,
-    query: unknown,
-    schema: TSchema,
-  ): Promise<z.output<TSchema> | null>;
-}
-
-/**
- * A source of data a template reads from: one `fetch` over definition-typed
- * reads. The author returns plain data and the runtime validates it against
- * the caller's schema.
- */
-export interface DataSourceDefinition {
-  readonly kind: "rizom-data-source";
-  /** Local id. The runtime scopes it to the installed package. */
-  readonly id: string;
-  readonly name: string;
-  readonly description: string;
-  fetch(
-    query: unknown,
-    entities: EntityReader,
-    context: DataSourceReadContext,
-  ): Promise<unknown>;
-}
-
-/** The query a template sends a list-and-detail source. */
-export type DataSourceQuery = EntitySourceQuery;
-
-/**
- * What a detail view is given. `siblings` is the list the runtime already
- * loads to resolve prev/next, so a view that orders its neighbors
- * differently computes that itself.
- */
-/** What a list view may read beyond its page, such as related entries. */
-export interface EntityListContext {
-  readonly entities: EntityReader;
-}
-
-export interface EntityDetailContext<TTransformed> {
-  readonly item: TTransformed;
-  readonly navigation: EntityNavigation<TTransformed> | null;
-  readonly siblings: readonly TTransformed[];
-  readonly entities: EntityReader;
-}
-
-/**
- * A list-and-detail source over one declared type. The runtime derives the
- * entity schema from `entity`, as `EntityOf` does, and keeps every read —
- * listing, counting, paging, lookup and prev/next — on its own side; the
- * author supplies order and pure functions over loaded entities.
- */
-export interface EntityDataSourceInput<
-  TDefinition extends AnyEntityDefinition,
-  TTransformed,
-  TListResult extends object,
-> {
-  readonly id: string;
-  readonly name: string;
-  readonly description: string;
-  readonly entity: TDefinition;
-  readonly defaultSort: readonly DataSourceSortField[];
-  /** Items per list page when the query names no page size (default 100). */
-  readonly defaultLimit?: number | undefined;
-  /** How a detail query's `id` finds the entity (default: `metadata.slug`). */
-  readonly lookupField?: "slug" | "id" | undefined;
-  /** Resolve prev/next for a detail view (default false). */
-  readonly enableNavigation?: boolean | undefined;
-  /** Most entities read to resolve prev/next (default 1000). */
-  readonly navigationLimit?: number | undefined;
-  /**
-   * Narrow the list by something the query asked for, as an exact match on
-   * the type's own metadata. Applied in the database query, so a filtered
-   * list pages over the filtered set.
-   */
-  filter?(query: DataSourceQuery):
-    | {
-        readonly metadata?:
-          Partial<z.output<TDefinition["metadata"]>> | undefined;
-      }
-    | undefined;
-  transform(entity: EntityOf<TDefinition>): TTransformed;
-  list(
-    items: readonly TTransformed[],
-    pagination: PaginationInfo | null,
-    query: DataSourceQuery,
-    context: EntityListContext,
-  ):
-    | (TListResult & JsonObjectOutputGuard<TListResult>)
-    | Promise<TListResult & JsonObjectOutputGuard<TListResult>>;
-  detail?(
-    context: EntityDetailContext<TTransformed>,
-  ): unknown | Promise<unknown>;
-}
-
-export interface EntityDataSourceDefinition<
-  TDefinition extends AnyEntityDefinition = AnyEntityDefinition,
-  TTransformed = EntityOf<TDefinition>,
-  TListResult extends object = JsonObject,
-> extends EntityDataSourceInput<TDefinition, TTransformed, TListResult> {
-  readonly kind: "rizom-entity-data-source";
-}
-
-/**
- * An entity data source with its types erased, as a package stores a
- * heterogeneous list of them. Method syntax keeps a source that transforms
- * to a concrete shape assignable here.
- */
-export interface AnyEntityDataSourceDefinition {
-  readonly kind: "rizom-entity-data-source";
-  readonly id: string;
-  readonly name: string;
-  readonly description: string;
-  readonly entity: AnyEntityDefinition;
-  readonly defaultSort: readonly DataSourceSortField[];
-  readonly defaultLimit?: number | undefined;
-  readonly lookupField?: "slug" | "id" | undefined;
-  readonly enableNavigation?: boolean | undefined;
-  readonly navigationLimit?: number | undefined;
-  filter?(
-    query: DataSourceQuery,
-  ):
-    | { readonly metadata?: Readonly<Record<string, unknown>> | undefined }
-    | undefined;
-  transform(entity: EntityOf<AnyEntityDefinition>): unknown;
-  /** Typed JSON at the declaration; the caller's schema validates it. */
-  list(
-    items: readonly unknown[],
-    pagination: PaginationInfo | null,
-    query: DataSourceQuery,
-    context: EntityListContext,
-  ): object | Promise<object>;
-  detail?(context: EntityDetailContext<unknown>): unknown | Promise<unknown>;
-}
-
-/** Either declared form, as a package stores them. */
-export type AnyDataSourceDeclaration =
-  AnyEntityDataSourceDefinition | DataSourceDefinition;
-
-/**
- * What an attachment provider is built with: the media members providers
- * use, as frozen, bound, read-only handles. `EntityPluginContext` satisfies
- * it, so a provider factory works for declared and class-based types alike.
- */
-/** One stored record a media provider reads. */
-export interface MediaEntityRequest {
-  readonly entityType: string;
-  readonly id: string;
-  /** As stored, with its file's header, rather than decoded. */
-  readonly source?: boolean | undefined;
-}
-
-/** Records of one type a media provider reads, such as a singleton. */
-export interface MediaEntityListRequest {
-  readonly entityType: string;
-  readonly options?:
-    | {
-        readonly limit?: number | undefined;
-        /** As stored, with each file's header, rather than decoded. */
-        readonly source?: boolean | undefined;
-        readonly sortFields?:
-          | ReadonlyArray<{
-              readonly field: string;
-              readonly direction: "asc" | "desc";
-            }>
-          | undefined;
-        /**
-         * Records whose metadata field starts with a prefix, such as a
-         * container's members: a book's sections.
-         */
-        readonly metadataPrefix?: Readonly<Record<string, string>> | undefined;
-      }
-    | undefined;
-}
-
-/**
- * The entity reads a media provider uses: a stored record, or one parsed by
- * the schema that proves its shape. Reads see public records only; a
- * request cannot name another visibility.
- */
-export interface MediaEntityReads {
-  getEntity(request: MediaEntityRequest): Promise<BaseEntity | null>;
-  getEntity<T extends BaseEntity>(
-    request: MediaEntityRequest,
-    schema: EntitySchema<T>,
-  ): Promise<T | null>;
-  listEntities(request: MediaEntityListRequest): Promise<BaseEntity[]>;
-  listEntities<T extends BaseEntity>(
-    request: MediaEntityListRequest,
-    schema: EntitySchema<T>,
-  ): Promise<T[]>;
-}
-
-export interface MediaAttachmentContext {
-  readonly domain: string | undefined;
-  readonly themeCSS: string;
-  readonly identity: { getProfile(): AnchorProfile };
-  readonly entityService: MediaEntityReads;
-  /** Registered view templates an artifact is rendered from. */
-  readonly views: { get(name: string): ViewTemplate | undefined };
-}
-
-/**
- * A source-derived artifact of this type. The provider is a factory because
- * the media context exists only once the type is registered; the runtime
- * registers it and releases it on shutdown.
- */
-export interface EntityAttachmentDeclaration {
-  /** Semantic attachment type, e.g. "printable" or "og-image". */
-  readonly type: string;
-  provider(context: MediaAttachmentContext): AttachmentProvider;
 }
 
 /**

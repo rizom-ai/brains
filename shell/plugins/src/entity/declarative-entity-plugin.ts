@@ -100,19 +100,21 @@ import type {
 import { SYSTEM_CHANNELS } from "../system-channels";
 import { createDeclaredDataSource } from "../public/entity-data-source";
 import type {
-  AnyDataSourceDeclaration,
   AnyEntityDefinition,
   AnyEntityJobDeclaration,
   EntityCreateRouting,
   EntityDashboardBindingContext,
   EntityDashboardWidget,
   EntityReader,
-  EntityFeedDeclaration,
   EntityOf,
+} from "./entity-definition-contract";
+import type {
   EntitySeedDefinition,
   EntitySeedTrigger,
-  ProjectionDefinition,
-} from "./entity-definition-contract";
+} from "./entity-storage-contract";
+import type { EntityFeedDeclaration } from "./entity-publishing-contract";
+import type { AnyDataSourceDeclaration } from "./entity-data-source-contract";
+import type { ProjectionDefinition } from "./projection-definition-contract";
 
 export { parseDefinitionEntity } from "./entity-schema";
 
