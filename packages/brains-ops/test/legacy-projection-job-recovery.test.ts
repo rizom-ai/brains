@@ -120,14 +120,14 @@ describe("retireLegacyProjectionJob", () => {
     const owned = await createLegacyJobDatabase({ attemptId: "attempt" });
     const progressed = await createLegacyJobDatabase({ progress: "{}" });
 
-    expect(
+    await expect(
       retireLegacyProjectionJob({
         ...owned,
         jobType: "skill:project",
         confirmation: `retire:${owned.jobId}`,
       }),
     ).rejects.toThrow("still has attempt ownership");
-    expect(
+    await expect(
       retireLegacyProjectionJob({
         ...progressed,
         jobType: "skill:project",
@@ -139,14 +139,14 @@ describe("retireLegacyProjectionJob", () => {
   it("requires the exact confirmation and expected legacy type", async () => {
     const job = await createLegacyJobDatabase();
 
-    expect(
+    await expect(
       retireLegacyProjectionJob({
         ...job,
         jobType: "skill:project",
         confirmation: "retire:other-job",
       }),
     ).rejects.toThrow(`expected --confirm retire:${job.jobId}`);
-    expect(
+    await expect(
       retireLegacyProjectionJob({
         ...job,
         jobType: "topic:project",

@@ -83,7 +83,7 @@ describe("FTS5 full-text search", () => {
 
     expect(results.map((result) => result.entity.id)).toEqual([entity.id]);
     expect(results[0]?.score).toBeGreaterThanOrEqual(0.5);
-    expect(
+    await expect(
       ctx.entityService.searchWithDistances({ query: "quokka" }),
     ).rejects.toThrow("Semantic indexing is disabled");
   });

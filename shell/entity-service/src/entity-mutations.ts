@@ -1,14 +1,9 @@
 import { internalFullScope } from "./internal-scope";
-import { deleteEntityFts, insertEntityFts } from "./entity-fts";
-import type { Channel } from "@brains/contracts";
-import { broadcastChannel } from "@brains/messaging-service";
+import { deleteEntityFts } from "./entity-fts";
 import {
   entityCreatedChannel,
-  fileTextReadChannel,
   entityDeletedChannel,
-  entityRenamedChannel,
   entityUpdatedChannel,
-  type EntityChangePayload,
 } from "./entity-event-channels";
 import type { EntityDB } from "./db";
 import { EntityMutationReceiptStore } from "./entity-mutation-receipt-store";
@@ -27,7 +22,6 @@ import type {
 import type {
   BaseEntity,
   EntityJobOptions,
-  EntityMutationEventContext,
   EntityMutationResult,
   EmbeddingBackfillResult,
   EmbeddingIndexStats,
@@ -47,10 +41,9 @@ import type {
   EntityMutationAdmission,
 } from "./types";
 import type { RestatedEntity, StoredFormRewrite } from "./types";
-import { framedDocument, type EntitySerializer } from "./entity-serializer";
+import { type EntitySerializer } from "./entity-serializer";
 
-import { normalizeEntityRow, type EntityData } from "./entity-data";
-import { getErrorMessage } from "@brains/utils/error";
+import { type EntityData } from "./entity-data";
 import type { EntityQueries } from "./entity-queries";
 import type {
   MarkProjectionDirtyInput,
@@ -65,8 +58,10 @@ import { createId } from "@brains/utils/id";
 import { z } from "@brains/utils/zod";
 import type { Logger } from "@brains/utils/logger";
 import { computeContentHash } from "@brains/utils/hash";
-import { indexedText, readTextOf } from "./entity-read-text";
 import { FileTextIndex } from "./file-text-index";
+import { EntityEventPublisher } from "./entity-event-publisher";
+import { pruneEntityFtsIfExcluded, syncEntityFts } from "./entity-search-text";
+import { StoredFormRewriter } from "./stored-form-rewriter";
 import { entities } from "./schema/entities";
 import { sharingKeyForUpdate } from "./entity-sharing";
 import type { ProjectionChangedTarget } from "./schema/projection-state";
@@ -75,7 +70,7 @@ import {
   type EnqueueEmbeddingInput,
 } from "./embedding-index-coordinator";
 import type { EntityTransaction } from "./projection-transaction-runner";
-import { and, asc, eq, gt, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import {
   entityWriteConditionSchema,
   EntityWriteConflictError,
@@ -89,9 +84,6 @@ import {
   isSchemaPhaseValidationError,
   toEntityValidationError,
 } from "./errors";
-
-/** Rows a quiet rewrite reads at once. */
-const STORED_FORM_REWRITE_PAGE = 200;
 
 /** Shared by ordinary mutations and atomic projection upserts. */
 export async function validatePersist(
@@ -194,15 +186,6 @@ interface EntityDeletePlan extends DeleteEntityRequest {
   prior: BaseEntity | undefined;
 }
 
-/** What a lifecycle event reports about one changed entity. */
-interface EntityChange {
-  entityType: string;
-  entityId: string;
-  entity?: BaseEntity | undefined;
-  previousMetadata?: BaseEntity["metadata"] | undefined;
-  eventContext?: EntityMutationEventContext | undefined;
-}
-
 /** The type every language version is stored as. */
 const TRANSLATION_TYPE = "translation";
 
@@ -244,7 +227,7 @@ export class EntityMutations {
   private entityRegistry: EntityRegistry;
   private entitySerializer: EntitySerializer;
   private entityQueries: EntityQueries;
-  private messageBus?: EntityEventBus;
+  private readonly events: EntityEventPublisher;
   private mutationAdmission?: EntityMutationAdmission;
   private readonly projectionStore: ProjectionStore;
   private readonly assetRepository: SqliteAssetRepository;
@@ -254,6 +237,7 @@ export class EntityMutations {
   /** Text read from stored files, for the types found by it. */
   public readonly fileText: FileTextIndex;
   private projectionWakeup: (() => Promise<void>) | undefined;
+  private readonly storedForms: StoredFormRewriter;
   private logger: Logger;
 
   constructor(deps: EntityMutationDeps) {
@@ -267,6 +251,7 @@ export class EntityMutations {
     this.entityExportStore = deps.entityExportStore;
     this.projectionNow = deps.projectionNow;
     this.logger = deps.logger.child("EntityMutations");
+    this.events = new EntityEventPublisher(deps.messageBus, this.logger);
     this.embeddingIndex = new EmbeddingIndexCoordinator({
       entityDb: deps.db,
       embeddingDb: deps.embeddingDb,
@@ -276,6 +261,16 @@ export class EntityMutations {
       logger: this.logger,
       embeddingsEnabled: deps.embeddingsEnabled,
       retries: deps.embeddingRetries,
+    });
+    this.storedForms = new StoredFormRewriter({
+      db: deps.db,
+      entityRegistry: deps.entityRegistry,
+      entitySerializer: deps.entitySerializer,
+      projectionStore: deps.projectionStore,
+      entityExportStore: deps.entityExportStore,
+      embeddingIndex: this.embeddingIndex,
+      projectionNow: deps.projectionNow,
+      logger: this.logger,
     });
     this.fileText = new FileTextIndex({
       db: deps.db,
@@ -290,13 +285,10 @@ export class EntityMutations {
       logger: this.logger,
       onRead: async (entries): Promise<void> => {
         await Promise.all(
-          entries.map((entry) => this.announceFileTextRead(entry)),
+          entries.map((entry) => this.events.fileTextRead(entry)),
         );
       },
     });
-    if (deps.messageBus) {
-      this.messageBus = deps.messageBus;
-    }
     if (deps.mutationAdmission) {
       this.mutationAdmission = deps.mutationAdmission;
     }
@@ -516,7 +508,7 @@ export class EntityMutations {
       `Persisted entity ${entity.entityType}:${entity.id} immediately`,
     );
 
-    await this.emitEntityEvent(entityCreatedChannel, {
+    await this.events.changed(entityCreatedChannel, {
       entityType: entity.entityType,
       entityId: entity.id,
       entity,
@@ -814,8 +806,9 @@ export class EntityMutations {
           plan.stagedUpload,
         );
         options?.signal?.throwIfAborted();
-        await this.pruneFtsIndexIfExcluded(
+        await pruneEntityFtsIfExcluded(
           transaction,
+          this.entityRegistry,
           entity.id,
           entity.entityType,
         );
@@ -834,7 +827,7 @@ export class EntityMutations {
       `Skipping no-op update for ${entity.entityType}:${entity.id}`,
     );
     if (options?.eventContext) {
-      await this.emitEntityEvent(entityUpdatedChannel, {
+      await this.events.changed(entityUpdatedChannel, {
         entityType: entity.entityType,
         entityId: entity.id,
         entity,
@@ -981,7 +974,7 @@ export class EntityMutations {
     await this.notifyProjectionScheduler();
 
     if (fold)
-      await this.emitEntityEvent(entityDeletedChannel, {
+      await this.events.changed(entityDeletedChannel, {
         entityType: fold.prior.entityType,
         entityId: fold.prior.id,
         entity: fold.prior,
@@ -992,7 +985,7 @@ export class EntityMutations {
     );
     await this.versionsFollow(entity);
 
-    await this.emitEntityEvent(entityUpdatedChannel, {
+    await this.events.changed(entityUpdatedChannel, {
       entityType: entity.entityType,
       entityId: entity.id,
       entity,
@@ -1132,7 +1125,7 @@ export class EntityMutations {
       this.embeddingIndex.cancelRetry(entityType, id);
     await this.notifyProjectionScheduler();
     for (const { entityType, id, prior, options } of plans) {
-      await this.emitEntityEvent(entityDeletedChannel, {
+      await this.events.changed(entityDeletedChannel, {
         entityType,
         entityId: id,
         entity: prior,
@@ -1301,7 +1294,7 @@ export class EntityMutations {
     await Promise.all(
       targets.map(async (target) => {
         if (target.operation === "delete") {
-          await this.emitEntityEvent(entityDeletedChannel, {
+          await this.events.changed(entityDeletedChannel, {
             entityType: target.entityType,
             entityId: target.entityId,
           });
@@ -1316,7 +1309,7 @@ export class EntityMutations {
             `Projection target ${target.entityType}:${target.entityId} has no content hash`,
           );
         }
-        await this.emitEntityEvent(entityUpdatedChannel, {
+        await this.events.changed(entityUpdatedChannel, {
           entityType: target.entityType,
           entityId: target.entityId,
         });
@@ -1330,186 +1323,21 @@ export class EntityMutations {
     );
   }
 
-  /**
-   * Bring one type's stored rows to the form it writes now, page by page:
-   * a row whose stored document differs from the document a write of it
-   * would store is rewritten quietly. Only its content and content hash
-   * change; `updated` and metadata stay, no entity event is sent, so no
-   * projection or derived job is queued, and the row is marked for export.
-   * Its embedding is kept when only the framing changed, else it is
-   * embedded again. A row that does not decode is logged and left as
-   * stored.
-   */
-  public async rewriteStoredForms(
+  /** Bring one type's stored rows to the form it writes now; see StoredFormRewriter. */
+  public rewriteStoredForms(
     entityType: string,
     after?: string,
   ): Promise<StoredFormRewrite> {
-    if (
-      this.entityRegistry.getEntityTypeConfig(entityType).binaryStorage !==
-      undefined
-    )
-      return { rewritten: 0, restated: [] };
-    const rows = await this.db
-      .select()
-      .from(entities)
-      .where(
-        and(
-          eq(entities.entityType, entityType),
-          after === undefined ? undefined : gt(entities.id, after),
-        ),
-      )
-      .orderBy(asc(entities.id))
-      .limit(STORED_FORM_REWRITE_PAGE);
-    const page = await rows.reduce<Promise<StoredFormRewrite>>(
-      async (total, row) => {
-        const sum = await total;
-        const outcome = await this.rewriteStoredForm(normalizeEntityRow(row));
-        return outcome === "unchanged"
-          ? sum
-          : {
-              rewritten: sum.rewritten + 1,
-              restated: [...sum.restated, outcome],
-            };
-      },
-      Promise.resolve<StoredFormRewrite>({ rewritten: 0, restated: [] }),
-    );
-    const tail = rows.at(-1);
-    if (!tail || rows.length < STORED_FORM_REWRITE_PAGE) return page;
-    const rest = await this.rewriteStoredForms(
-      entityType,
-      normalizeEntityRow(tail).id,
-    );
-    return {
-      rewritten: page.rewritten + rest.rewritten,
-      restated: [...page.restated, ...rest.restated],
-    };
+    return this.storedForms.rewriteStoredForms(entityType, after);
   }
 
-  /** One row's quiet rewrite. */
-  private async rewriteStoredForm(
-    row: EntityData,
-  ): Promise<RestatedEntity | "unchanged"> {
-    let canonical: string;
-    try {
-      canonical = this.entitySerializer.serializeEntity(
-        this.entitySerializer.reconstructEntity(row, true),
-      );
-    } catch (error) {
-      this.logger.warn("Stored entity left in its stored form", {
-        entityType: row.entityType,
-        id: row.id,
-        error: getErrorMessage(error),
-      });
-      return "unchanged";
-    }
-    if (canonical === row.content) return "unchanged";
-    const framingOnly = framedDocument(row.content) === canonical;
-    return this.storeRestatement(row, canonical, framingOnly);
-  }
-
-  /**
-   * Restate one entity with a new body, quietly, as the rewrite on start
-   * writes: for a body its codec passes through and something outside it
-   * lays out (a site section's template). Nothing when the stored document
-   * would not change, or the row changed since it was read.
-   */
-  public async restateEntity(request: {
+  /** Restate one entity with a new body, quietly; see StoredFormRewriter. */
+  public restateEntity(request: {
     entityType: string;
     id: string;
     body: string;
   }): Promise<RestatedEntity | null> {
-    const [stored] = await this.db
-      .select()
-      .from(entities)
-      .where(
-        and(
-          eq(entities.id, request.id),
-          eq(entities.entityType, request.entityType),
-        ),
-      )
-      .limit(1);
-    if (!stored) return null;
-    const row = normalizeEntityRow(stored);
-    const canonical = this.entitySerializer.serializeEntity({
-      ...this.entitySerializer.reconstructEntity(row, true),
-      content: this.entitySerializer.asDocument(
-        { entityType: request.entityType, content: request.body },
-        "body",
-      ).content,
-    });
-    if (canonical === row.content) return null;
-    const restated = await this.storeRestatement(row, canonical, false);
-    return restated === "unchanged" ? null : restated;
-  }
-
-  /** A restated document stored quietly: content and hash only, exported. */
-  private async storeRestatement(
-    row: EntityData,
-    canonical: string,
-    framingOnly: boolean,
-  ): Promise<RestatedEntity | "unchanged"> {
-    const contentHash = computeContentHash(canonical);
-    // A write since the row was read wins: the rewrite only replaces the
-    // document it read.
-    const committed = await this.projectionStore.runTransaction(
-      async (transaction) => {
-        const result = await transaction
-          .update(entities)
-          .set({ content: canonical, contentHash })
-          .where(
-            and(
-              eq(entities.id, row.id),
-              eq(entities.entityType, row.entityType),
-              eq(entities.contentHash, row.contentHash),
-            ),
-          );
-        if (Number(result.rowsAffected) === 0) return false;
-        await this.syncFtsIndex(transaction, {
-          entityId: row.id,
-          entityType: row.entityType,
-          content: canonical,
-          contentHash,
-          metadata: row.metadata,
-        });
-        await this.persistEntityExport(
-          transaction,
-          {
-            entityType: row.entityType,
-            entityId: row.id,
-            operation: "upsert",
-          },
-          undefined,
-        );
-        return true;
-      },
-    );
-    if (!committed) return "unchanged";
-    if (framingOnly) {
-      await this.embeddingIndex.retag(
-        row.entityType,
-        row.id,
-        row.contentHash,
-        contentHash,
-      );
-    } else {
-      await this.enqueueEmbedding(
-        {
-          entityId: row.id,
-          entityType: row.entityType,
-          contentHash,
-          operation: "update",
-          // A restatement: the fresh embedding is not new meaning.
-          restated: true,
-        },
-        undefined,
-      );
-    }
-    return {
-      entityType: row.entityType,
-      entityId: row.id,
-      previousHash: row.contentHash,
-      contentHash,
-    };
+    return this.storedForms.restateEntity(request);
   }
 
   /**
@@ -1616,7 +1444,7 @@ export class EntityMutations {
     origin: EntityJobOptions["persistenceOrigin"],
   ): Promise<void> {
     const { operation, entityType, entityId } = write;
-    await this.syncFtsIndex(transaction, {
+    await syncEntityFts(transaction, this.entityRegistry, {
       entityId,
       entityType,
       content: write.markdown,
@@ -1642,7 +1470,7 @@ export class EntityMutations {
     target: { entityType: string; entityId: string },
     origin: EntityJobOptions["persistenceOrigin"],
   ): Promise<void> {
-    await this.deleteFtsIndex(transaction, target.entityId, target.entityType);
+    await deleteEntityFts(transaction, target.entityType, target.entityId);
     await this.persistEntityExport(
       transaction,
       { ...target, operation: "delete" },
@@ -1665,77 +1493,6 @@ export class EntityMutations {
       }),
       ...(options?.eventContext && { eventContext: options.eventContext }),
     });
-  }
-
-  /**
-   * Synchronize FTS independently from vector embedding policy. A type found
-   * by its file's text is indexed by the text read from the file this row
-   * names, or not at all until it is read: a title edit keeps the text, a new
-   * file waits for its reading.
-   */
-  private async syncFtsIndex(
-    database: Pick<EntityDB, "run" | "select" | "insert">,
-    target: {
-      entityId: string;
-      entityType: string;
-      content: string;
-      contentHash: string;
-      metadata: Record<string, unknown>;
-    },
-  ): Promise<void> {
-    const { entityId, entityType } = target;
-    await this.deleteFtsIndex(database, entityId, entityType);
-    const text = await this.indexedContent(database, target);
-    if (text === undefined) return;
-    await insertEntityFts(database, entityType, entityId, text);
-  }
-
-  /** The text a row is found by in full-text search, if any. */
-  private async indexedContent(
-    database: Pick<EntityDB, "select" | "insert">,
-    target: {
-      entityType: string;
-      content: string;
-      contentHash: string;
-      metadata: Record<string, unknown>;
-    },
-  ): Promise<string | undefined> {
-    const reader = this.entityRegistry.getAdapter(target.entityType).readText;
-    if (reader) {
-      if (!reader.appliesTo(target.metadata)) return undefined;
-      return indexedText(await readTextOf(database, target.contentHash));
-    }
-    return this.isFullTextSearchable(target.entityType)
-      ? target.content
-      : undefined;
-  }
-
-  private async pruneFtsIndexIfExcluded(
-    database: Pick<EntityDB, "run">,
-    entityId: string,
-    entityType: string,
-  ): Promise<void> {
-    if (this.isFullTextSearchable(entityType)) return;
-    // Its row holds read text, which an unchanged write leaves as it is.
-    if (this.entityRegistry.getAdapter(entityType).readText) return;
-    await this.deleteFtsIndex(database, entityId, entityType);
-  }
-
-  private async deleteFtsIndex(
-    database: Pick<EntityDB, "run">,
-    entityId: string,
-    entityType: string,
-  ): Promise<void> {
-    await deleteEntityFts(database, entityType, entityId);
-  }
-
-  /** Whether a row's content is its full-text row; a type read from its file indexes the text instead. */
-  private isFullTextSearchable(entityType: string): boolean {
-    return (
-      this.entityRegistry.getEntityTypeConfig(entityType).fullTextSearchable !==
-        false &&
-      this.entityRegistry.getAdapter(entityType).readText === undefined
-    );
   }
 
   /**
@@ -1934,7 +1691,7 @@ export class EntityMutations {
       renamed && this.entityRegistry.hasEntityType(entityType)
         ? ((await this.entitySerializer.convertToEntity(renamed)) ?? undefined)
         : undefined;
-    await this.emitEntityRenamed({
+    await this.events.renamed({
       entityType,
       entityId: newId,
       previousId: id,
@@ -1942,120 +1699,6 @@ export class EntityMutations {
       eventContext: options?.eventContext,
     });
     return { renamed: true };
-  }
-
-  private async emitEntityRenamed(
-    change: EntityChange & { previousId: string },
-  ): Promise<void> {
-    if (!this.messageBus) return;
-    const { entityType, entityId, previousId, entity, eventContext } = change;
-    try {
-      await broadcastChannel(
-        this.messageBus,
-        entityRenamedChannel,
-        {
-          entityType,
-          entityId,
-          previousId,
-          ...(eventContext?.conversationId
-            ? { conversationId: eventContext.conversationId }
-            : {}),
-          ...(eventContext?.channelId
-            ? { channelId: eventContext.channelId }
-            : {}),
-          ...(eventContext?.runId ? { runId: eventContext.runId } : {}),
-          ...(eventContext?.toolCallId
-            ? { toolCallId: eventContext.toolCallId }
-            : {}),
-          ...(eventContext?.actor ? { actor: eventContext.actor } : {}),
-          ...(eventContext?.interfaceType
-            ? { interfaceType: eventContext.interfaceType }
-            : {}),
-          ...(entity ? { entity: { ...entity } } : {}),
-        },
-        "entity-service",
-      );
-    } catch (error) {
-      // As for every lifecycle event: delivery is a wake-up, and the durable
-      // journals carry the change without it.
-      this.logger.error(
-        `Failed to publish ${entityRenamedChannel.name} for ${entityType}:${entityId}`,
-        error,
-      );
-    }
-  }
-
-  /**
-   * Broadcast an entity lifecycle event via the message bus
-   */
-  /** Say an entry is found by its file's text, for what describes or uses it. */
-  private async announceFileTextRead(entry: {
-    entityType: string;
-    entityId: string;
-  }): Promise<void> {
-    if (!this.messageBus) return;
-    try {
-      await broadcastChannel(
-        this.messageBus,
-        fileTextReadChannel,
-        entry,
-        "entity-service",
-      );
-    } catch (error) {
-      // The reading is stored; what listens catches up at its next start.
-      this.logger.error(
-        `Failed to publish ${fileTextReadChannel.name} for ${entry.entityType}:${entry.entityId}`,
-        error,
-      );
-    }
-  }
-
-  private async emitEntityEvent(
-    channel: Channel<EntityChangePayload>,
-    change: EntityChange,
-  ): Promise<void> {
-    if (!this.messageBus) {
-      return;
-    }
-
-    const { entityType, entityId, entity, previousMetadata, eventContext } =
-      change;
-    this.logger.debug(`Emitting ${channel.name} for ${entityType}:${entityId}`);
-
-    const payload: EntityChangePayload = {
-      entityType,
-      entityId,
-      ...(eventContext?.conversationId
-        ? { conversationId: eventContext.conversationId }
-        : {}),
-      ...(eventContext?.channelId ? { channelId: eventContext.channelId } : {}),
-      ...(eventContext?.runId ? { runId: eventContext.runId } : {}),
-      ...(eventContext?.toolCallId
-        ? { toolCallId: eventContext.toolCallId }
-        : {}),
-      ...(eventContext?.actor ? { actor: eventContext.actor } : {}),
-      ...(eventContext?.interfaceType
-        ? { interfaceType: eventContext.interfaceType }
-        : {}),
-      ...(entity ? { entity: { ...entity } } : {}),
-      ...(previousMetadata ? { previousMetadata } : {}),
-    };
-
-    try {
-      await broadcastChannel(
-        this.messageBus,
-        channel,
-        payload,
-        "entity-service",
-      );
-    } catch (error) {
-      // Lifecycle delivery is a wake-up optimization. The durable export and
-      // projection journals remain available for startup/periodic recovery.
-      this.logger.error(
-        `Failed to publish ${channel.name} for ${entityType}:${entityId}`,
-        error,
-      );
-    }
   }
 
   private async persistEntityExport(

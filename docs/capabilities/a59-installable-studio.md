@@ -9,6 +9,6 @@ packages:
 bundles: [web]
 docs: [docs/studio]
 maturity: Shipped
-note: requires a connection and a supported browser
-checkedAt: 0.2.0-alpha.1083
+note: Inbox reminders are grouped for ten minutes per device. The app icon shows a reminder dot where supported. Requires a connection and a supported browser.
+checkedAt: 0.2.0-alpha.1106
 ---

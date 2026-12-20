@@ -368,7 +368,7 @@ books:
   });
 
   it("refuses a work under a licence that does not allow its reuse", async () => {
-    expect(
+    await expect(
       importBooks(kapital, brainData, async () =>
         underLicence("https://creativecommons.org/licenses/by-nc/4.0/"),
       ),

@@ -69,7 +69,7 @@ describe("reading an EPUB's text", () => {
 
 describe("a file that is not a document", () => {
   it("is refused with what is accepted", async () => {
-    expect(
+    await expect(
       readDocumentText(testZip([{ name: "a.txt", data: "a" }])),
     ).rejects.toThrow("The file is not a PDF or an EPUB");
   });

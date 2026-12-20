@@ -50,7 +50,7 @@ describe("declarative generic interfaces", () => {
     await harness.installPlugin(
       instantiate(definition, {}, "@fixture/mailbox-no-runtime"),
     );
-    expect(harness.finalizeRegistration()).rejects.toThrow(
+    await expect(harness.finalizeRegistration()).rejects.toThrow(
       "require auth-service and an account settings encryption key",
     );
   });

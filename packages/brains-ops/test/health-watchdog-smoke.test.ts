@@ -186,7 +186,7 @@ describe("health watchdog fleet smoke", () => {
       return { exitCode: 0, stdout: "", stderr: "" };
     };
 
-    expect(
+    await expect(
       runHealthWatchdogSmoke({
         rootDir,
         handle: "smoke",

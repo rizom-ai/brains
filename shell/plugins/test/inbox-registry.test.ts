@@ -356,7 +356,7 @@ describe("InboxRegistry", () => {
     invalidItemRegistry.finalize();
     const invalidSource = invalidItemRegistry.getSource("invalid-mail");
     if (!invalidSource) throw new Error("Expected invalid mail source");
-    expect(invalidSource.list()).rejects.toThrow();
+    await expect(invalidSource.list()).rejects.toThrow();
   });
 
   it("rejects duplicate sources deterministically at finalization", () => {
@@ -446,7 +446,6 @@ describe("InboxRegistry", () => {
     if (!registered?.resolveDetail) throw new Error("No source detail");
 
     for (const permissionLevel of ["trusted", "public"] as const) {
-      // eslint-disable-next-line @typescript-eslint/await-thenable -- bun expect(...).rejects returns a thenable the rule does not recognise
       await expect(
         registered.resolveDetail(
           "mail-items-1",
@@ -454,7 +453,6 @@ describe("InboxRegistry", () => {
           new AbortController().signal,
         ),
       ).rejects.toThrow("Source mail-items requires admin permission");
-      // eslint-disable-next-line @typescript-eslint/await-thenable -- bun expect(...).rejects returns a thenable the rule does not recognise
       await expect(
         registered.act("mail-items-1", "dismiss", { permissionLevel }),
       ).rejects.toThrow("Source mail-items requires admin permission");

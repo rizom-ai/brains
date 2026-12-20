@@ -373,6 +373,17 @@ describe("A2A Client", () => {
     });
   });
 
+  it("keeps consent, recipient resolution and failure limits in the local call guidance", () => {
+    const tool = createAgentCallTool();
+    const guidance = tool.localDescription;
+    expect(guidance).toContain("never to draft, translate or quote");
+    expect(guidance).toContain("require HTTPS");
+    expect(guidance).toContain("clarify ambiguous ids and stop");
+    expect(guidance).toContain("unapproved or archived");
+    expect(guidance).toContain("Report failures directly");
+    expect(guidance?.length).toBeLessThan(tool.description.length);
+  });
+
   describe("createAgentCallTool outbound signing", () => {
     /** Mock fetch that serves an agent card then records the a2a call */
     function createMockFetch(capturedHeaders: Record<string, string>[]) {

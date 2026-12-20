@@ -1,4 +1,6 @@
 import type { ContactApprovals } from "./lib/contact-approvals";
+import { normalizeAgentLookup } from "./lib/extract-domain";
+import { BoundInboundTrust, type InboundTrust } from "./lib/inbound-trust";
 import type {
   EntityDefinition,
   EntityInboxDeclaration,
@@ -42,6 +44,7 @@ function sightingOf(
  */
 export function agentSightingsInbox(
   approvals: ContactApprovals,
+  trust: InboundTrust = new BoundInboundTrust(),
 ): EntityInboxDeclaration<AgentDefinition> {
   const inbox: EntityInboxDeclaration<AgentDefinition> = {
     sourceId: "agent-sightings",
@@ -81,7 +84,11 @@ export function agentSightingsInbox(
       const status = actionId === CONNECT_ACTION_ID ? "approved" : "archived";
       // The approval itself is runtime state; the entry below only shows it.
       if (status === "approved") await approvals.approve(record.id);
-      else await approvals.revoke(record.id);
+      else {
+        await approvals.revoke(record.id);
+        // A dismissed sighting keeps no trusted way in.
+        await trust.revoke(normalizeAgentLookup(sighting.entity.metadata.url));
+      }
       await edits.update(record, {
         content: rewriteAgentContent(sighting.parsed, {
           status,

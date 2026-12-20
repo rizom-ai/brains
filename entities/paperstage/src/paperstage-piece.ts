@@ -20,6 +20,7 @@ export const paperstagePiece: EntityDefinition<
 > = defineEntity({
   type: "paperstage-piece",
   purpose: "A cut-out piece the brain drew for a visitor's paperstage.",
+  reader: { exclude: "Drawn for a visitor from their description." },
   metadata: paperstagePieceMetadataSchema,
   config: {
     embeddable: false,

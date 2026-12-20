@@ -144,6 +144,7 @@ export const paperstageClaimEntity: EntityDefinition<
     type: "paperstage-claim",
     purpose:
       "A visitor's claim on a pasted paperstage, with their email. Restricted; never public knowledge or model input.",
+    reader: { exclude: "Holds a visitor's claim and email address." },
     metadata: claimMetadataSchema,
     markdown: storedDocumentCodec({
       header: claimHeaderSchema,

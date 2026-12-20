@@ -68,7 +68,7 @@ describe("auth account settings store", () => {
         database.db,
         sealerWith("different-account-settings-key-0000001"),
       );
-      expect(wrongKeyStore.read(identity)).rejects.toThrow(
+      await expect(wrongKeyStore.read(identity)).rejects.toThrow(
         "could not be decrypted",
       );
       expect(
@@ -117,7 +117,9 @@ describe("auth account settings store", () => {
         client.close();
       }
 
-      expect(store.read(identity)).rejects.toThrow("could not be decrypted");
+      await expect(store.read(identity)).rejects.toThrow(
+        "could not be decrypted",
+      );
     } finally {
       await database.stop();
     }

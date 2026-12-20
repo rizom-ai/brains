@@ -19,7 +19,7 @@ describe("verbatim update MCP eval contract", () => {
       join(cli, `eval-content/recipes/personal/${id}.md`),
       "utf8",
     );
-    // The fixture keeps Prettier's blank line after frontmatter; the seeded
+    // The fixture keeps the formatter's blank line after frontmatter; the seeded
     // entity stores canonical Markdown without it.
     expect(original.startsWith(`${frontmatter}\n`)).toBe(true);
     const stored = original.replace(`${frontmatter}\n`, frontmatter);

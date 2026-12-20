@@ -1,5 +1,8 @@
 import { StructuredContentFormatter } from "@brains/content-formatters";
-import { createTypedComponent, type Template } from "@brains/templates";
+import {
+  createTypedComponent,
+  type Template,
+} from "@brains/template-definitions";
 import { useContext } from "react";
 import { PageLanguageContext } from "./page-language";
 import { z } from "@brains/utils/zod";

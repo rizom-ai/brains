@@ -67,16 +67,24 @@ function offline() {
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(cacheName).then(cache => cache.put(page, offline())));
 });
+// A flag, not a count: a reminder can represent many items. Badging is
+// optional and must never prevent the user-visible notification.
+async function badge() {
+  try { await self.navigator?.setAppBadge?.(); } catch {}
+}
 // Only a fixed category crosses the push service. Never render payload text,
 // take an action, or navigate to a URL supplied by a push or notification.
 self.addEventListener("push", event => {
   const kind = event.data?.text();
   if (kind !== "inbox" && kind !== "approval") return;
-  event.waitUntil(self.registration.showNotification("Studio", {
-    body: "Open Studio to review what needs your attention.",
-    icon: scope.href + "/icons/icon-192.png",
-    tag: "studio-" + kind, data: kind
-  }));
+  event.waitUntil(Promise.all([
+    self.registration.showNotification("Studio", {
+      body: "Open Studio to review what needs your attention.",
+      icon: scope.href + "/icons/icon-192.png",
+      tag: "studio-" + kind, renotify: false, data: kind
+    }),
+    badge()
+  ]));
 });
 self.addEventListener("notificationclick", event => {
   event.notification.close();

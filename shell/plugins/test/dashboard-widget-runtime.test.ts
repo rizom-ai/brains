@@ -471,17 +471,17 @@ describe("declarative dashboard widget runtime", () => {
       signal: new AbortController().signal,
     };
 
-    expect(
+    await expect(
       registrations.get("invalid-data")?.dataProvider(providerContext),
     ).rejects.toThrow(
       'Service "invalid-operator" package "@fixture/reading-operator" dashboard widget "invalid-data" returned invalid data',
     );
-    expect(
+    await expect(
       registrations.get("unsafe-view")?.dataProvider(providerContext),
     ).rejects.toThrow(
       'dashboard widget "unsafe-view" returned an invalid view',
     );
-    expect(
+    await expect(
       registrations.get("invalid-spatial")?.dataProvider(providerContext),
     ).rejects.toThrow("Related point");
     await plugin.shutdown?.();
@@ -682,7 +682,7 @@ describe("declarative dashboard widget runtime", () => {
 
     const plugin = instantiate(definition);
     await plugin.register(shell);
-    expect(plugin.finalizeRegistration?.()).rejects.toThrow(
+    await expect(plugin.finalizeRegistration?.()).rejects.toThrow(
       'Service "duplicate-operator" package "@fixture/reading-operator" registers dashboard widget "duplicate" more than once',
     );
     expect(registrations).toBe(0);
@@ -749,7 +749,7 @@ describe("declarative dashboard widget runtime", () => {
 
     const plugin = instantiate(definition);
     await plugin.register(shell);
-    expect(plugin.finalizeRegistration?.()).rejects.toThrow(
+    await expect(plugin.finalizeRegistration?.()).rejects.toThrow(
       'dashboard widget "second" host registration failed',
     );
     expect(registered).toEqual(["first", "second"]);
@@ -862,7 +862,7 @@ describe("declarative dashboard widget runtime", () => {
       signal: new AbortController().signal,
     });
     const shutdown = plugin.shutdown?.();
-    expect(pending).rejects.toThrow("shutting down");
+    await expect(pending).rejects.toThrow("shutting down");
     await shutdown;
   });
 });

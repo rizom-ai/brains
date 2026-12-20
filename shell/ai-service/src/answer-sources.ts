@@ -1,0 +1,507 @@
+/** Which records an answer rests on: the sources card, narrowed to the hits the answer uses. */
+import { SourceCitationSchema, type AgentContextItem } from "@brains/contracts";
+import { z } from "@brains/utils/zod";
+import { markdownBody } from "@brains/utils/markdown-frontmatter";
+import { entitySourceCitation, type EntityLinks } from "./entity-citation";
+import { definedFields } from "@brains/utils/strip-undefined";
+import type { SourceCitation, StructuredChatCard } from "./agent-types";
+import { escapeRegExp } from "@brains/utils/string-utils";
+import {
+  closeScores,
+  comparable,
+  distinctive,
+  isStartVerb,
+  literal,
+  namedNoteIndex,
+} from "./note-matching";
+import {
+  getToolDataSchema,
+  searchToolDataSchema,
+  type sourceEntitySchema,
+  toolSourcesDataSchema,
+} from "./tool-data-schemas";
+
+const MAX_SOURCE_EXCERPT_LENGTH = 500;
+const MAX_SEARCH_SOURCES = 3;
+
+/** None when there is no text to quote, such as an all-frontmatter entity. */
+function truncateSourceExcerpt(content: string): string | undefined {
+  const trimmed = content.trim();
+  if (trimmed.length === 0) return undefined;
+  if (trimmed.length <= MAX_SOURCE_EXCERPT_LENGTH) return trimmed;
+  return `${trimmed.slice(0, MAX_SOURCE_EXCERPT_LENGTH - 1).trimEnd()}…`;
+}
+
+/** A citation that breaks the contract is left out, not sent to fail the answer. */
+function validCitation(citation: unknown): SourceCitation[] {
+  const parsed = SourceCitationSchema.safeParse(citation);
+  return parsed.success ? [parsed.data] : [];
+}
+
+function getStringProvenanceValue(
+  provenance: AgentContextItem["provenance"],
+  key: string,
+): string | undefined {
+  const value = provenance?.[key];
+  return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
+export function buildSourcesCardFromContextItems(
+  contextItems: AgentContextItem[] | undefined,
+): StructuredChatCard | undefined {
+  const sources = (contextItems ?? []).flatMap((item) =>
+    validCitation({
+      id: item.id,
+      source: item.source,
+      ...definedFields({
+        excerpt: truncateSourceExcerpt(item.content),
+        title: item.title,
+        url: getStringProvenanceValue(item.provenance, "url"),
+        entityType: getStringProvenanceValue(item.provenance, "entityType"),
+        entityId: getStringProvenanceValue(item.provenance, "entityId"),
+        provenance: item.provenance,
+      }),
+    }),
+  );
+  if (sources.length === 0) return undefined;
+
+  return {
+    kind: "sources",
+    id: "sources:agent-context",
+    title: "Retrieved context",
+    sources,
+  };
+}
+
+function buildSourceCitationFromEntity(params: {
+  toolName: string;
+  entity: z.infer<typeof sourceEntitySchema>;
+  excerpt?: string | undefined;
+  score?: number | undefined;
+  links: EntityLinks | undefined;
+}): SourceCitation[] {
+  const { entity, toolName, score } = params;
+  const excerpt =
+    params.excerpt !== undefined
+      ? truncateSourceExcerpt(params.excerpt)
+      : entity.content !== undefined
+        ? truncateSourceExcerpt(
+            markdownBody(entity.content, { trim: true, keepEmptyBlock: true }),
+          )
+        : undefined;
+  return validCitation({
+    ...entitySourceCitation(entity, params.links),
+    ...definedFields({ excerpt }),
+    provenance: {
+      toolName,
+      ...definedFields({ score }),
+    },
+  });
+}
+
+/** A source the turn saw; a search result keeps its rank within its search. */
+export interface SourceCandidate {
+  citation: SourceCitation;
+  rank?: number;
+  requireCitation?: boolean;
+  namedTopic?: boolean;
+  /** Short note text seen by the model, before search-preview truncation. */
+  noteText?: string | undefined;
+}
+
+export const broadScope: z.ZodObject<
+  { kind: z.ZodLiteral<"all"> },
+  z.core.$strip
+> = z.object({ kind: z.literal("all") });
+
+export function buildToolSourceCitations(params: {
+  toolName: string;
+  scope: unknown;
+  data: unknown;
+  links: EntityLinks | undefined;
+}): SourceCandidate[] {
+  if (params.toolName === "system_search") {
+    const parsed = searchToolDataSchema.safeParse(params.data);
+    if (!parsed.success) return [];
+    const broad = broadScope.safeParse(params.scope).success;
+    return [...parsed.data.results]
+      .sort(
+        (a, b) =>
+          (b.score ?? Number.NEGATIVE_INFINITY) -
+          (a.score ?? Number.NEGATIVE_INFINITY),
+      )
+      .flatMap((result, rank) =>
+        buildSourceCitationFromEntity({
+          toolName: params.toolName,
+          entity: result.entity,
+          excerpt: result.excerpt,
+          score: result.score,
+          links: params.links,
+        }).map((citation) => ({
+          rank,
+          citation,
+          noteText:
+            citation.entityType === "note" &&
+            result.entity.content &&
+            result.entity.content.length <= MAX_SOURCE_EXCERPT_LENGTH &&
+            result.excerpt?.endsWith("...") &&
+            result.entity.content.includes(result.excerpt.slice(0, -3))
+              ? markdownBody(result.entity.content, { trim: true })
+              : undefined,
+          // A general search can match the Brain's own background records.
+          // Rank alone doesn't make them evidence for the answer.
+          requireCitation:
+            broad &&
+            (citation.entityType === "anchor-profile" ||
+              citation.entityType === "brain-character"),
+        })),
+      );
+  }
+
+  if (params.toolName === "system_get") {
+    const parsed = getToolDataSchema.safeParse(params.data);
+    if (!parsed.success) return [];
+    return buildSourceCitationFromEntity({
+      toolName: params.toolName,
+      entity: parsed.data.entity,
+      links: params.links,
+    }).map((citation) => ({ citation }));
+  }
+
+  // A tool's own citations count like a direct read: kept whatever the answer names.
+  const own = toolSourcesDataSchema.safeParse(params.data);
+  if (own.success) {
+    return own.data.sources.flatMap((source) =>
+      validCitation(source).map((citation) => ({ citation })),
+    );
+  }
+
+  return [];
+}
+
+/** Whether the answer links the page at this address, by path or in full. */
+function linksTo(answer: string, url: string | undefined): boolean {
+  if (url === undefined) return false;
+  const { pathname } = new URL(url);
+  if (pathname.length < 2) return false;
+  const path = escapeRegExp(pathname.replace(/\/+$/, ""));
+  return new RegExp(`${path}(?![\\w-])`).test(answer);
+}
+
+/**
+ * A note can be quoted without its title. Look for six consecutive words
+ * from its bounded excerpt, ignoring punctuation and Markdown as for titles.
+ * A shared topic or a couple of common words shouldn't displace other hits.
+ */
+function quotesExcerpt(
+  text: string,
+  excerpt: string | undefined,
+  length = 6,
+): boolean {
+  if (!excerpt || !text) return false;
+  const words = comparable(excerpt).trim().split(" ");
+  for (let i = 0; i + length <= words.length; i++) {
+    if (text.includes(` ${words.slice(i, i + length).join(" ")} `)) return true;
+  }
+  return false;
+}
+
+/** A short list may repeat values but not the subject. Require two
+ * independent matches in a note: a number and text, or a
+ * clock time and price (even if the answer translates the place).
+ * Keep independent evidence and all explicit citations. */
+function narrowListedValues(
+  hits: SourceCandidate[],
+  answer: string,
+  searched: string,
+): SourceCandidate | undefined {
+  const leading = hits[0];
+  if (leading?.citation.entityType !== "note" || !answer.includes("\n")) return;
+  const values: string[] = [];
+  const labels = new Set<string>();
+  const clocks = new Set<string>();
+  const prices = new Set<string>();
+  for (const line of answer.trim().split(/\n+/u)) {
+    // A question can be the label. In “When? 8:20”, the colon is part of the value.
+    const match = /^\s*[-*] ([^:?]{1,64})[:?]\s*(.+)$/u.exec(line);
+    const value = literal(match?.[2] ?? "");
+    if (!value) return;
+    values.push(value);
+    const raw = match?.[2]?.replaceAll("*", "").trim() ?? "";
+    if (/^\d{1,2}:\d{2}$/u.test(raw)) clocks.add(raw);
+    if (/^\p{Sc}\d+(?:[.,]\d+)?$/u.test(raw)) prices.add(raw);
+    if (/^\d{1,2}$/u.test(value)) {
+      for (const word of literal(match?.[1] ?? "").split(" "))
+        if (word.length >= 3) labels.add(word);
+    }
+  }
+  const textOf = (hit: SourceCandidate): string =>
+    hit.noteText ?? hit.citation.excerpt ?? "";
+  const matches = (hit: SourceCandidate): string[] => {
+    const record = ` ${literal(textOf(hit))} `;
+    return values.filter((value) => record.includes(` ${value} `));
+  };
+  const hasPair = (text: string): boolean =>
+    !!text.match(/\b\d{1,2}:\d{2}\b/gu)?.some((time) => clocks.has(time)) &&
+    !!text.match(/\p{Sc}\d+(?:[.,]\d+)?/gu)?.some((cost) => prices.has(cost));
+  // A list may omit the activity name. A near tie alone isn't enough to
+  // displace the leading note: the answer must use both time and price.
+  let paired: SourceCandidate | undefined;
+  if (clocks.size && prices.size && hasPair(textOf(leading))) {
+    paired = leading;
+  } else if (clocks.size && prices.size) {
+    const index = namedNoteIndex(
+      hits.map((hit) => ({
+        entity: { entityType: hit.citation.entityType, content: textOf(hit) },
+        score: hit.citation.provenance?.["score"],
+      })),
+      searched,
+    );
+    const named = hits[index];
+    if (named && hasPair(textOf(named))) paired = named;
+  }
+  const primaryHit = paired ?? leading;
+  const primaryText = textOf(primaryHit);
+  const evidence = matches(primaryHit);
+  if (
+    !paired &&
+    (!evidence.some((value) => /\d/u.test(value)) ||
+      !evidence.some((value) => !/\d/u.test(value) && /\p{L}{4}/u.test(value)))
+  )
+    return;
+  // A lone number already explained by the leading record is weak
+  // corroboration: two unrelated venues can both open at 8. Don't discount
+  // a second subject in the query or confuse a clock component with a fact.
+  const topics = searched
+    .trim()
+    .split(" ")
+    .filter((word) => word.length >= 4);
+  const primary = comparable(
+    `${primaryHit.citation.title ?? ""} ${primaryText}`,
+  );
+  const named = topics.some((word) => primary.includes(` ${word} `));
+  const numbers = new Set(
+    primaryText.match(
+      /(?<![\p{L}\p{N}\p{Sc}]|\d[:.,])\d{1,2}(?![\p{L}\p{N}]|[:.,]\d)/gu,
+    ),
+  );
+  for (const hit of hits.slice(0, MAX_SEARCH_SOURCES)) {
+    if (hit === primaryHit) continue;
+    const { excerpt, title } = hit.citation;
+    if (!excerpt) continue;
+    const shared = matches(hit);
+    if (!shared.length) hit.requireCitation = true;
+    else if (named && shared.every((value) => numbers.has(value))) {
+      const record = comparable(`${title ?? ""} ${excerpt}`);
+      if (![...topics, ...labels].some((word) => record.includes(` ${word} `)))
+        hit.requireCitation = true;
+    }
+  }
+  return primaryHit;
+}
+
+/**
+ * A broad search may also find the right kind of detail about a different
+ * subject. When a leading title, search and answer all name the same
+ * subject, rank alone shouldn't cite a record that mentions none of it.
+ * This is local to one search; explicit citations still take precedence.
+ */
+export function narrowSearchFallback(
+  hits: SourceCandidate[],
+  query: unknown,
+  answer: string,
+): void {
+  const first = hits[0];
+  if (
+    !first?.citation.title ||
+    first.requireCitation ||
+    hits.length < 2 ||
+    typeof query !== "string"
+  )
+    return;
+  const searched = comparable(query);
+  const replied = comparable(answer);
+  const subjectOf = (
+    hit: SourceCandidate,
+    distinctiveOnly = false,
+  ): string[] => {
+    const { title } = hit.citation;
+    if (!title) return [];
+    // Short answers can quote directions instead of naming the event. Five
+    // quoted words only corroborate a topic also found in the search; they
+    // don't count as an explicit citation or override one.
+    const quoted = quotesExcerpt(replied, title, 5);
+    const shared = (phrase: string): boolean =>
+      searched.includes(` ${phrase} `) &&
+      (quoted || replied.includes(` ${phrase} `));
+    const words = comparable(title).trim().split(" ");
+    // A title derived from note prose can name the subject mid-sentence.
+    // Keep existing single-word matches as well, so a later pair doesn't
+    // displace another record about that subject.
+    const subject = new Set<string>();
+    for (const [i, word] of words.entries()) {
+      if (word.length < 4) continue;
+      const next = words[i + 1];
+      if (
+        !distinctiveOnly &&
+        next &&
+        next.length >= 4 &&
+        shared(`${word} ${next}`)
+      ) {
+        subject.add(word);
+        if (!isStartVerb(next)) subject.add(next);
+        if (replied.includes(` ${word} ${next} `)) hit.namedTopic = true;
+      } else if (distinctive(word, next) && shared(word)) {
+        subject.add(word);
+      }
+    }
+    return [...subject];
+  };
+  const leading = hits.slice(0, MAX_SEARCH_SOURCES);
+  // An exact short topic can be more specific than its individual words.
+  // A distant match for just “workshop” isn't evidence about a different
+  // workshop. Retain close results and anything explicitly cited below.
+  const topScore = first.citation.provenance?.["score"];
+  if (
+    first.citation.entityType === "note" &&
+    typeof topScore === "number" &&
+    /^ (?:\p{L}{7,}|\p{L}{4,} \p{L}{4,}) $/u.test(searched) &&
+    comparable(first.citation.title).includes(searched) &&
+    replied.includes(searched)
+  ) {
+    for (const hit of leading) {
+      const { entityType, title, excerpt, provenance } = hit.citation;
+      const score = provenance?.["score"];
+      if (
+        entityType === "note" &&
+        typeof score === "number" &&
+        topScore - score > 0.2 &&
+        !comparable(`${title ?? ""} ${excerpt ?? ""}`).includes(searched)
+      )
+        hit.requireCitation = true;
+    }
+  }
+  let subject = subjectOf(first);
+  let preferred: SourceCandidate | undefined;
+  if (!subject.length && first.citation.entityType === "note") {
+    // Only prefer a lower-ranked note when the answer itself repeats a
+    // distinctive search term from its title, not just a short quotation.
+    const named = hits
+      .slice(1)
+      .filter(
+        ({ citation }) =>
+          citation.entityType === "note" &&
+          closeScores(
+            first.citation.provenance?.["score"],
+            citation.provenance?.["score"],
+          ),
+      )
+      .filter((hit) =>
+        subjectOf(hit, true).some((word) => replied.includes(` ${word} `)),
+      );
+    if (named.length === 1 && named[0]) {
+      preferred = named[0];
+      subject = subjectOf(preferred);
+    }
+  }
+  if (subject.length === 0) {
+    preferred = narrowListedValues(hits, answer, searched);
+  } else {
+    for (const hit of leading) {
+      const { title, excerpt } = hit.citation;
+      // A comparison can name another subject in the same search.
+      if (subjectOf(hit).length > 0) continue;
+      const record = comparable(`${title ?? ""} ${excerpt ?? ""}`);
+      if (!subject.some((word) => record.includes(` ${word} `)))
+        hit.requireCitation = true;
+    }
+  }
+  // Reuse a discarded fallback slot if the named note was below the cutoff.
+  // The search order, scores, explicit citations and chip limit are unchanged.
+  if (preferred && !leading.includes(preferred)) {
+    const slot = leading.find((hit) => hit.requireCitation)?.rank;
+    if (slot !== undefined) preferred.rank = slot;
+  }
+}
+
+/**
+ * What an answer drew on: results it names, links or quotes, however they
+ * scored, and what it read directly. Otherwise keep each search's best hits.
+ */
+export function selectAnswerSources(
+  candidates: SourceCandidate[],
+  answer: string | undefined,
+): SourceCitation[] {
+  const text = answer === undefined ? "" : comparable(answer);
+  const searched = candidates.filter(
+    (candidate) => candidate.rank !== undefined,
+  );
+  const citedResults = searched.filter((candidate) => {
+    if (linksTo(answer ?? "", candidate.citation.url)) return true;
+    if (quotesExcerpt(text, candidate.citation.excerpt)) return true;
+    // Optional where the citation type is read through its public contract.
+    const cited: string | undefined = candidate.citation.title;
+    if (cited === undefined) return false;
+    const title = comparable(cited);
+    return title.trim().length >= 4 && text.includes(title);
+  });
+  // An answer can cite an update and quote a shorter detail from the old
+  // record. Retain both if it also names the topic in that search.
+  const chosen =
+    citedResults.length > 0
+      ? searched.filter(
+          (candidate) =>
+            citedResults.includes(candidate) ||
+            (candidate.namedTopic &&
+              !candidate.requireCitation &&
+              quotesExcerpt(text, candidate.citation.excerpt, 5)),
+        )
+      : searched.filter(
+          (candidate) =>
+            !candidate.requireCitation &&
+            (candidate.rank ?? 0) < MAX_SEARCH_SOURCES,
+        );
+  return [
+    ...chosen,
+    ...candidates.filter((candidate) => candidate.rank === undefined),
+  ].map((candidate) => candidate.citation);
+}
+
+export function buildToolSourcesCard(
+  sources: SourceCitation[],
+): StructuredChatCard | undefined {
+  if (sources.length === 0) return undefined;
+
+  const uniqueSources: SourceCitation[] = [];
+  const seen = new Set<string>();
+  for (const source of sources) {
+    if (seen.has(source.id)) continue;
+    seen.add(source.id);
+    uniqueSources.push(source);
+  }
+
+  return {
+    kind: "sources",
+    id: "sources:tool-results",
+    title: "Retrieved sources",
+    sources: uniqueSources,
+  };
+}
+
+/**
+ * Cards whose sources are the given ones in place of what the tools returned;
+ * without any, the tools' sources stay.
+ */
+export function withAnswerSources(
+  cards: StructuredChatCard[],
+  sources: SourceCitation[],
+): StructuredChatCard[] {
+  const card = buildToolSourcesCard(sources);
+  if (!card) return cards;
+  return [
+    ...cards.filter(
+      (existing) => existing.kind !== "sources" || existing.id !== card.id,
+    ),
+    card,
+  ];
+}

@@ -1,3 +1,4 @@
+import { createPrivateKey, X509Certificate } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { Decrypter, armor } from "age-encryption";
@@ -17,6 +18,9 @@ decrypter.addIdentity(ageSecretKey);
 const plaintext = await decrypter.decrypt(decoded, "text");
 const secrets = parseStringYamlMapping(plaintext);
 const pilot = parseStringYamlMapping(readFileSync("pilot.yaml", "utf8"));
+// Validate the entire override before emitting even an unrelated secret.
+// Only omission of both fields permits the shared deployment defaults.
+const tls = tlsOverride(secrets["certificatePem"], secrets["privateKeyPem"]);
 
 writeSecretGitHubEnv("OPENAI_API_KEY", secrets["openaiApiKey"]);
 writeSecretGitHubEnv("GIT_SYNC_TOKEN", secrets["gitSyncToken"]);
@@ -41,34 +45,54 @@ writeSecretGitHubEnv(
   // Its earlier name, until secrets:ensure-keys rewrites the file.
   secrets["brainEncryptionKey"] ?? secrets["accountSettingsEncryptionKey"],
 );
-// Per-user custom-domain TLS overrides the shared fleet certificate when a
-// complete certificate/key pair is present in the encrypted user secrets.
-const certificatePem = decodeEscapedSecret(secrets["certificatePem"]);
-const privateKeyPem = decodeEscapedSecret(secrets["privateKeyPem"]);
-if (Boolean(certificatePem) !== Boolean(privateKeyPem)) {
-  throw new Error(
-    "Custom-domain TLS secrets require both certificatePem and privateKeyPem",
-  );
-}
-// A corrupted stored value would otherwise only surface as a kamal-proxy
-// "unable to load certificate" failure after the container has already booted.
-assertPemShape("certificatePem", certificatePem);
-assertPemShape("privateKeyPem", privateKeyPem);
-writeSecretGitHubEnv("CERTIFICATE_PEM", certificatePem);
-writeSecretGitHubEnv("PRIVATE_KEY_PEM", privateKeyPem);
+writeSecretGitHubEnv("CERTIFICATE_PEM", tls?.certificatePem);
+writeSecretGitHubEnv("PRIVATE_KEY_PEM", tls?.privateKeyPem);
 
-function assertPemShape(name: string, value: string | undefined): void {
-  if (value === undefined || value.trim().length === 0) {
-    return;
-  }
-  if (
-    !/-----BEGIN [A-Z0-9 ]+-----/.test(value) ||
-    !/-----END [A-Z0-9 ]+-----/.test(value)
-  ) {
+function tlsOverride(
+  certificate: string | undefined,
+  key: string | undefined,
+): { certificatePem: string; privateKeyPem: string } | undefined {
+  if (certificate === undefined && key === undefined) return undefined;
+  if (!certificate || !key) {
     throw new Error(
-      `Secret ${name} is not PEM-shaped after unescaping; the stored value is corrupt`,
+      "Custom-domain TLS secrets require both certificatePem and privateKeyPem",
     );
   }
+  const certificatePem = decodeEscapedSecret(certificate);
+  const privateKeyPem = decodeEscapedSecret(key);
+  // The crypto readers accept the first PEM object and ignore trailing data.
+  // Allow a certificate chain, but never send another key alongside the pair.
+  const invalid =
+    "Custom-domain TLS requires a certificate and its matching private key";
+  const chain = certificatePem
+    .trim()
+    .split(/(?=-----BEGIN CERTIFICATE-----)/)
+    .map((pem) => pem.trim());
+  if (
+    !chain.every((pem) =>
+      /^-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\s]+-----END CERTIFICATE-----$/.test(
+        pem,
+      ),
+    ) ||
+    !/^-----BEGIN ((?:RSA |EC )?PRIVATE KEY)-----[A-Za-z0-9+/=\s]+-----END \1-----$/.test(
+      privateKeyPem.trim(),
+    )
+  )
+    throw new Error(invalid);
+  try {
+    const [leaf] = chain.map((pem) => new X509Certificate(pem));
+    if (
+      leaf &&
+      !leaf.ca &&
+      leaf.checkPrivateKey(createPrivateKey(privateKeyPem))
+    ) {
+      return { certificatePem, privateKeyPem };
+    }
+  } catch {
+    // Do not include decrypted values or crypto diagnostics in Actions logs.
+    throw new Error(invalid);
+  }
+  throw new Error(invalid);
 }
 
 writeGitHubOutput(
@@ -117,22 +141,29 @@ function extractAgeIdentity(contents: string): string {
 }
 
 function parseStringYamlMapping(contents: string): Record<string, string> {
-  const parsed: unknown = Bun.YAML.parse(contents);
+  let parsed: unknown;
+  try {
+    parsed = Bun.YAML.parse(contents);
+  } catch {
+    // The parser can include plaintext excerpts in its diagnostics.
+    throw new Error("Invalid deployment YAML");
+  }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     throw new Error("Expected a YAML mapping");
   }
-
   const result: Record<string, string> = {};
   for (const [key, value] of Object.entries(parsed)) {
     if (typeof value === "string") {
       result[key] = value;
+    } else if (key === "certificatePem" || key === "privateKeyPem") {
+      throw new Error("Custom-domain TLS secrets must be strings");
     }
   }
   return result;
 }
 
-function decodeEscapedSecret(value: string | undefined): string | undefined {
-  return value?.replace(/\\n/g, "\n");
+function decodeEscapedSecret(value: string): string {
+  return value.replace(/\\n/g, "\n");
 }
 
 function requireFlatValue(

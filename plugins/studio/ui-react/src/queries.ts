@@ -67,6 +67,8 @@ export const studioKeys = {
     "destination",
     input,
   ],
+  /** Every workspace view, whatever its id or query. */
+  workspaces: (): readonly ["studio", "workspace"] => ["studio", "workspace"],
   workspaceScope: (
     workspaceId: string,
   ): readonly ["studio", "workspace", string] => [
