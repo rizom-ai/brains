@@ -1,0 +1,459 @@
+import { and, eq } from "drizzle-orm";
+import { createId } from "@brains/utils/id";
+import { z } from "@brains/utils/zod";
+import type { Logger } from "@brains/utils/logger";
+import { computeContentHash } from "@brains/utils/hash";
+import type { EntityDB } from "./db";
+import type { EntityMutationReceiptKey } from "./entity-mutation-receipt";
+import type { EntityQueries } from "./entity-queries";
+import type { EntitySerializer } from "./entity-serializer";
+import { stableJson } from "./entity-revision";
+import {
+  entityWriteConditionSchema,
+  EntityWriteConflictError,
+} from "./entity-write-contracts";
+import type { EntityWritePrecondition } from "./entity-write-state";
+import {
+  isSchemaPhaseValidationError,
+  toEntityValidationError,
+} from "./errors";
+import { entities } from "./schema/entities";
+import type {
+  SqliteAssetRepository,
+  StagedUpload,
+} from "./sqlite-asset-repository";
+import type {
+  BaseEntity,
+  CreateEntityOptions,
+  CreateEntityRequest,
+  EntityRegistry,
+  UpdateEntityOptions,
+  UpdateEntityRequest,
+} from "./types";
+
+/** Shared by ordinary mutations and atomic projection upserts. */
+export async function validatePersist(
+  registry: EntityRegistry,
+  entity: BaseEntity,
+  operation: "create" | "update",
+): Promise<void> {
+  try {
+    assertFixedVisibility(registry, entity);
+    await registry.getPersistValidator(entity.entityType)?.(entity, {
+      operation,
+    });
+  } catch (error) {
+    // A validator that finds the content itself invalid says so with a
+    // schema-phase error, which sync quarantines; any other refusal is a live
+    // policy, which sync retries.
+    if (isSchemaPhaseValidationError(error)) throw error;
+    throw toEntityValidationError(entity.entityType, error, "persist") ?? error;
+  }
+}
+
+/** A type with a fixed visibility stores its records at that one only. */
+function assertFixedVisibility(
+  registry: EntityRegistry,
+  entity: BaseEntity,
+): void {
+  const fixed = registry.getEntityTypeConfig(entity.entityType).fixedVisibility;
+  if (fixed === undefined || entity.visibility === fixed) return;
+  throw new z.ZodError([
+    {
+      code: "custom",
+      path: ["visibility"],
+      input: entity.visibility,
+      message: `A ${entity.entityType} is always ${fixed}; it cannot be stored as ${entity.visibility}.`,
+    },
+  ]);
+}
+
+export interface FoldRemoval {
+  condition: EntityWritePrecondition & { expectedRevision: string };
+  prior: BaseEntity;
+}
+
+/** What the final in-transaction checks see of an entity about to be written. */
+export interface EntityWriteGuard {
+  /** Carries the final ID. */
+  entity: BaseEntity;
+  markdown: string;
+  metadata: Record<string, unknown>;
+  contentHash: string;
+  stagedUpload: StagedUpload | undefined;
+  options: Pick<UpdateEntityOptions, "signal" | "beforeWrite"> | undefined;
+  assertGroupingsCurrent: () => Promise<void>;
+}
+
+/** A validated, serialized create; its entity carries the final ID. */
+export interface EntityCreatePlan extends EntityWriteGuard {
+  options: CreateEntityOptions | undefined;
+  precondition: EntityWritePrecondition | undefined;
+  receipt: EntityMutationReceiptKey | undefined;
+}
+
+/** A validated, serialized update and the stored row it replaces. */
+export interface EntityUpdatePlan extends EntityWriteGuard {
+  options: UpdateEntityOptions | undefined;
+  precondition: EntityWritePrecondition | undefined;
+  fold: FoldRemoval | undefined;
+  receipt: EntityMutationReceiptKey | undefined;
+  previousMetadata: BaseEntity["metadata"];
+  /** Every persisted field already matches the stored row. */
+  unchanged: boolean;
+}
+
+export type PreparedEntityUpdate =
+  { stale: true; entityId: string } | { stale: false; plan: EntityUpdatePlan };
+
+export interface EntityWritePlannerDeps {
+  db: EntityDB;
+  entityRegistry: EntityRegistry;
+  entitySerializer: EntitySerializer;
+  entityQueries: EntityQueries;
+  assetRepository: SqliteAssetRepository;
+  logger: Logger;
+}
+
+/**
+ * Turns a create or update request into a write plan before any transaction
+ * opens: fills, validates and serializes the entity, resolves its final ID
+ * and staged asset, and settles every check that can refuse or skip it.
+ */
+export class EntityWritePlanner {
+  private readonly db: EntityDB;
+  private readonly entityRegistry: EntityRegistry;
+  private readonly entitySerializer: EntitySerializer;
+  private readonly entityQueries: EntityQueries;
+  private readonly assetRepository: SqliteAssetRepository;
+  private readonly logger: Logger;
+
+  constructor(deps: EntityWritePlannerDeps) {
+    this.db = deps.db;
+    this.entityRegistry = deps.entityRegistry;
+    this.entitySerializer = deps.entitySerializer;
+    this.entityQueries = deps.entityQueries;
+    this.assetRepository = deps.assetRepository;
+    this.logger = deps.logger;
+  }
+
+  /** Fill, validate and serialize a create, and resolve its final ID. */
+  public async prepareCreate<T extends BaseEntity>(
+    request: CreateEntityRequest<T>,
+    receipt: EntityMutationReceiptKey | undefined,
+  ): Promise<EntityCreatePlan> {
+    const { entity, options, stagedAsset } = request;
+    options?.signal?.throwIfAborted();
+    const condition =
+      options?.conditionalWrite &&
+      entityWriteConditionSchema.parse(options.conditionalWrite);
+    if (
+      condition &&
+      (condition.expectedRevision !== null ||
+        options.deduplicateId ||
+        !entity.id)
+    ) {
+      throw new Error(
+        "Conditional creation requires an explicit ID, an absent precondition, and no deduplication",
+      );
+    }
+    const precondition: EntityWritePrecondition | undefined = condition
+      ? {
+          ...condition,
+          entityType: entity.entityType,
+          entityId: entity.id ?? "",
+        }
+      : undefined;
+    this.logger.debug(`Creating entity of type: ${entity["entityType"]}`);
+
+    const assertGroupingsCurrent =
+      this.entityRegistry.captureGroupingWriteGuard(entity.entityType);
+    // A missing ID or timestamp is filled; the content hash is always recomputed.
+    const now = new Date().toISOString();
+    const current = this.entitySerializer.asDocument(
+      this.entitySerializer.withoutRetiredFields(entity),
+      options?.contentForm,
+    );
+    const entityWithDefaults = {
+      ...current,
+      id: entity.id ?? createId(),
+      created: entity.created ?? now,
+      updated: entity.updated ?? now,
+      contentHash: computeContentHash(current.content),
+    };
+
+    const validatedEntity = this.entityRegistry.validateEntity(
+      entity["entityType"],
+      entityWithDefaults,
+    );
+
+    await validatePersist(this.entityRegistry, validatedEntity, "create");
+    options?.signal?.throwIfAborted();
+
+    const { markdown, metadata } =
+      this.entitySerializer.prepareEntityForStorage(
+        validatedEntity,
+        validatedEntity.entityType,
+      );
+
+    const contentHash = computeContentHash(markdown);
+    const stagedUpload = this.resolveStagedUpload(
+      validatedEntity.entityType,
+      validatedEntity.content,
+      markdown,
+      stagedAsset,
+    );
+
+    const finalId = options?.deduplicateId
+      ? await this.resolveUniqueId(
+          validatedEntity.id,
+          validatedEntity.entityType,
+        )
+      : validatedEntity.id;
+
+    return {
+      entity: { ...validatedEntity, id: finalId },
+      options,
+      precondition,
+      receipt,
+      assertGroupingsCurrent,
+      markdown,
+      metadata,
+      contentHash,
+      stagedUpload,
+    };
+  }
+
+  /** The markdown an update replaces, when it is stored. */
+  private async storedContent(entity: BaseEntity): Promise<string | undefined> {
+    const rows = await this.db
+      .select({ content: entities.content })
+      .from(entities)
+      .where(
+        and(
+          eq(entities.id, entity.id),
+          eq(entities.entityType, entity.entityType),
+        ),
+      )
+      .limit(1);
+    return rows.at(0)?.content;
+  }
+
+  /**
+   * Validate and serialize an update, read the row it replaces, and settle
+   * every check that can refuse or skip it before a transaction opens.
+   */
+  public async prepareUpdate<T extends BaseEntity>(
+    request: UpdateEntityRequest<T>,
+    fold: FoldRemoval | undefined,
+    receipt: EntityMutationReceiptKey | undefined,
+  ): Promise<PreparedEntityUpdate> {
+    const { entity, options, stagedAsset } = request;
+    options?.signal?.throwIfAborted();
+    const condition =
+      options?.conditionalWrite &&
+      entityWriteConditionSchema.parse(options.conditionalWrite);
+    if (
+      condition &&
+      (condition.expectedRevision === null ||
+        options.expectedContentHash !== undefined)
+    ) {
+      throw new Error(
+        "Conditional replacement requires a revision and cannot combine preconditions",
+      );
+    }
+    const precondition: EntityWritePrecondition | undefined = condition
+      ? { ...condition, entityType: entity.entityType, entityId: entity.id }
+      : undefined;
+    this.logger.debug(
+      `Updating entity: ${entity.entityType} with ID ${entity.id}`,
+    );
+
+    const assertGroupingsCurrent =
+      this.entityRegistry.captureGroupingWriteGuard(entity.entityType);
+    // Validate and serialize first to compute the new content hash
+    const form = options?.contentForm;
+    const written = this.entitySerializer.asDocument(
+      this.entitySerializer.withoutRetiredFields(entity),
+      form,
+    );
+    const current = this.entitySerializer.withFrontmatterWrites(
+      written,
+      this.entitySerializer.carriesFrontmatter(written, form)
+        ? await this.storedContent(entity)
+        : undefined,
+    );
+    const updatedEntity = {
+      ...current,
+      updated: new Date().toISOString(),
+      contentHash: computeContentHash(current.content),
+    };
+
+    const validatedEntity = this.entityRegistry.validateEntity(
+      entity.entityType,
+      updatedEntity,
+    );
+
+    await validatePersist(this.entityRegistry, validatedEntity, "update");
+    options?.signal?.throwIfAborted();
+
+    const stored = this.entitySerializer.keepsStoredFrontmatter(
+      validatedEntity,
+      form,
+    )
+      ? await this.storedContent(validatedEntity)
+      : undefined;
+    const { markdown, metadata } =
+      this.entitySerializer.prepareEntityForStorage(
+        validatedEntity,
+        validatedEntity.entityType,
+        stored,
+      );
+
+    const contentHash = computeContentHash(markdown);
+
+    // Skip update only when all persisted fields are unchanged. Metadata-only
+    // updates can leave serialized markdown/contentHash unchanged for adapters
+    // that preserve frontmatter from content, but those DB metadata changes must
+    // still persist for filtering/projections.
+    const existing = await this.db
+      .select({
+        contentHash: entities.contentHash,
+        visibility: entities.visibility,
+        metadata: entities.metadata,
+      })
+      .from(entities)
+      .where(
+        and(
+          eq(entities.id, validatedEntity.id),
+          eq(entities.entityType, validatedEntity.entityType),
+        ),
+      )
+      .limit(1);
+
+    const existingEntity = existing.at(0);
+
+    if (!existingEntity) {
+      if (precondition)
+        throw new EntityWriteConflictError(
+          precondition.entityType,
+          precondition.entityId,
+        );
+      throw new Error(
+        `Entity not found: ${validatedEntity.entityType}:${validatedEntity.id}`,
+      );
+    }
+
+    if (
+      options?.expectedContentHash !== undefined &&
+      existingEntity.contentHash !== options.expectedContentHash
+    ) {
+      this.logger.debug(
+        `Skipping stale update for ${validatedEntity.entityType}:${validatedEntity.id}`,
+      );
+      return { stale: true, entityId: validatedEntity.id };
+    }
+
+    if (
+      fold &&
+      (validatedEntity.visibility !== fold.prior.visibility ||
+        existingEntity.visibility !== fold.prior.visibility)
+    ) {
+      throw new EntityWriteConflictError(
+        validatedEntity.entityType,
+        validatedEntity.id,
+      );
+    }
+    const stagedUpload = this.resolveStagedUpload(
+      validatedEntity.entityType,
+      validatedEntity.content,
+      markdown,
+      stagedAsset,
+    );
+
+    return {
+      stale: false,
+      plan: {
+        entity: validatedEntity,
+        options,
+        precondition,
+        fold,
+        receipt,
+        assertGroupingsCurrent,
+        markdown,
+        metadata,
+        contentHash,
+        stagedUpload,
+        previousMetadata: existingEntity.metadata,
+        unchanged:
+          !options?.replaceInstance &&
+          !precondition &&
+          !receipt &&
+          existingEntity.contentHash === contentHash &&
+          existingEntity.visibility === validatedEntity.visibility &&
+          stableJson(existingEntity.metadata) === stableJson(metadata),
+      },
+    };
+  }
+
+  private resolveStagedUpload(
+    entityType: string,
+    entityContent: string,
+    storedContent: string,
+    stagedAsset: CreateEntityRequest<BaseEntity>["stagedAsset"],
+  ): StagedUpload | undefined {
+    const assetBacked =
+      this.entityRegistry.getEntityTypeConfig(entityType).binaryStorage ===
+      "asset";
+    if (!stagedAsset) return undefined;
+    if (!assetBacked) {
+      throw new Error(
+        `Entity type ${entityType} is not registered for asset-backed storage`,
+      );
+    }
+    if (
+      entityContent !== stagedAsset.ref ||
+      storedContent !== stagedAsset.ref
+    ) {
+      throw new Error(
+        `Staged asset ${stagedAsset.ref} does not match canonical ${entityType} content`,
+      );
+    }
+    return this.assetRepository.claimedUpload(stagedAsset);
+  }
+
+  /**
+   * Find a unique ID by appending -2, -3, etc. if the base ID already exists.
+   */
+  private async resolveUniqueId(
+    baseId: string,
+    entityType: string,
+  ): Promise<string> {
+    const exists = await this.entityQueries.entityExists(entityType, baseId);
+
+    if (!exists) {
+      return baseId;
+    }
+
+    // Try suffixes -2, -3, ... up to a reasonable limit
+    for (let suffix = 2; suffix <= 100; suffix++) {
+      const candidateId = `${baseId}-${suffix}`;
+      const taken = await this.entityQueries.entityExists(
+        entityType,
+        candidateId,
+      );
+
+      if (!taken) {
+        this.logger.debug(`Deduplicated entity ID: ${baseId} → ${candidateId}`);
+        return candidateId;
+      }
+    }
+
+    // Extremely unlikely fallback: append random suffix
+    const fallbackId = `${baseId}-${createId().slice(0, 8)}`;
+    this.logger.warn(
+      `Could not deduplicate entity ID after 100 attempts, using random suffix: ${fallbackId}`,
+    );
+    return fallbackId;
+  }
+}
