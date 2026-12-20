@@ -1,5 +1,4 @@
 import { internalFullScope } from "./internal-scope";
-import type { PublishGate } from "./published-condition";
 import type {
   AssetRef,
   AssetSource,
@@ -16,20 +15,8 @@ import type {
   QueryGroupingUsageRequest,
 } from "./entity-grouping";
 import { SHELL_CHANNELS } from "@brains/contracts";
-import { reprojectGroupings } from "./grouping-reprojection";
-import { GroupingReprojection } from "./grouping-reprojection-coordinator";
-import type { GroupingProjectionTarget } from "./grouping-projection-state";
-import { getErrorMessage } from "@brains/utils/error";
-import type { Client } from "@libsql/client";
-import { applySqlitePragmas } from "@brains/db";
-import { createEntityDatabase, ensureFtsTable, type EntityDB } from "./db";
-import {
-  createEmbeddingDatabase,
-  migrateEmbeddingDatabase,
-  attachEmbeddingDatabase,
-  dbUrlToPath,
-  type EmbeddingDB,
-} from "./db/embedding-db";
+import type { EntityDB } from "./db";
+import { dbUrlToPath, type EmbeddingDB } from "./db/embedding-db";
 import type {
   EntityDbConfig,
   BaseEntity,
@@ -97,16 +84,10 @@ import { ReadTextJobHandler } from "./handlers/readTextJobHandler";
 import { readTextsOf } from "./entity-read-text";
 import { EntitySearch } from "./entity-search";
 import { TextSimilarity } from "./text-similarity";
-import { EntitySerializer, framedDocument } from "./entity-serializer";
-import {
-  currentSharingTarget,
-  prepareSharingTarget,
-  readGrantedEntityData,
-  type SharingRecord,
-  type SharingTarget,
-} from "./entity-sharing";
+import { EntitySerializer } from "./entity-serializer";
+import type { SharingRecord, SharingTarget } from "./entity-sharing";
 import { EntityQueries } from "./entity-queries";
-import { EntityMutations, validatePersist } from "./entity-mutations";
+import { EntityMutations } from "./entity-mutations";
 import { EntityMaintenance } from "./entity-maintenance";
 import type {
   EntityReadText,
@@ -121,15 +102,18 @@ import {
   type EntityMutationReceipt,
   type EntityMutationReceiptKey,
 } from "./entity-mutation-receipt";
-import { snapshotEntityMutation } from "./entity-mutation-request";
 import { ProjectionStore } from "./projection-store";
 import { EntityExportStore } from "./entity-export-store";
 import { SqliteAssetRepository } from "./sqlite-asset-repository";
-import { ContentResolver, shouldResolveContent } from "./lib/content-resolver";
-import { Cause, Effect, Exit } from "@brains/utils/effect";
-import { makeIndexReadinessPollingEffect } from "./index-readiness";
-import { acquireDatabaseLease, type HeldDatabaseLease } from "./database-lease";
-
+import { ContentResolver } from "./lib/content-resolver";
+import { EntityDatabases } from "./entity-databases";
+import { projectionStoragePolicy } from "./projection-storage-policy";
+import { declaredPublishGates } from "./entity-read-policy";
+import { awaitIndexReadiness, indexReadinessStatus } from "./index-readiness";
+import { EntityServiceGroupings } from "./entity-service-groupings";
+import { EntityServiceWrites } from "./entity-service-writes";
+import { EntityServiceReads } from "./entity-service-reads";
+import { EntityJobHandlers } from "./entity-job-handlers";
 /**
  * Options for creating an EntityService instance
  */
@@ -161,16 +145,11 @@ export interface EntityServiceOptions {
 
 export class EntityService implements IEntityService {
   private db: EntityDB;
-  private dbClient: Client;
-  private dbUrl: string;
-  private searchDbClient: Client;
   private embeddingDb: EmbeddingDB;
-  private embeddingDbClient: Client;
+  private readonly databases: EntityDatabases;
   // Assigned inside the constructor's try block: null until that succeeds, so
   // initialize() reports the failure instead of awaiting undefined.
   private dbInitPromise: Promise<void> | null = null;
-  private readonly groupingReprojection: GroupingReprojection;
-  private readonly groupingAbort = new AbortController();
   /** Background retries of refused embedding enqueues; close() stops them. */
   private readonly embeddingRetries: RetryScope;
   private entityRegistry: IEntityRegistry;
@@ -187,50 +166,31 @@ export class EntityService implements IEntityService {
   private readonly assetRepository: SqliteAssetRepository;
   private readonly entityExportStore: EntityExportStore;
   private contentResolver: ContentResolver;
-  private embeddingHandlerRegistered = false;
-  private readTextHandlerRegistered = false;
+  private readonly groupings: EntityServiceGroupings;
+  private readonly writes: EntityServiceWrites;
+  private readonly reads: EntityServiceReads;
+  private jobHandlers: EntityJobHandlers | undefined;
   private indexReady = false;
-  /** This process's lease on a local database file, held while it runs. */
-  private databaseLease: HeldDatabaseLease | undefined;
 
   /**
    * Close the underlying database connections.
    */
   public close(): void {
-    this.groupingAbort.abort(new Error("Entity service is closed"));
+    this.groupings.close();
     // A row left behind expires; releaseDatabaseLease() is the clean stop.
-    this.databaseLease?.stop();
+    this.databases.stopDatabaseLease();
     // Stops every pending retry now; an admitted enqueue settles on its own.
     void this.embeddingRetries.dispose();
     let firstError: unknown;
     let failed = false;
     try {
-      if (this.embeddingHandlerRegistered) {
-        this.jobQueueService.unregisterHandler(SHELL_CHANNELS.embedding);
-        this.embeddingHandlerRegistered = false;
-      }
-      if (this.readTextHandlerRegistered) {
-        this.jobQueueService.unregisterHandler(SHELL_CHANNELS.readText);
-        this.readTextHandlerRegistered = false;
-      }
+      this.jobHandlers?.unregister();
     } catch (error) {
       firstError = error;
       failed = true;
     }
     try {
-      this.embeddingDbClient.close();
-    } catch (error) {
-      if (!failed) firstError = error;
-      failed = true;
-    }
-    try {
-      this.searchDbClient.close();
-    } catch (error) {
-      if (!failed) firstError = error;
-      failed = true;
-    }
-    try {
-      this.dbClient.close();
+      this.databases.close();
     } catch (error) {
       if (!failed) firstError = error;
       failed = true;
@@ -243,10 +203,17 @@ export class EntityService implements IEntityService {
   }
 
   private constructor(options: EntityServiceOptions) {
-    const { db, client, url } = createEntityDatabase(options.dbConfig);
-    this.db = db;
-    this.dbClient = client;
-    this.dbUrl = url;
+    this.logger = (options.logger ?? ConsoleLogger.getInstance()).child(
+      "EntityService",
+    );
+    this.databases = new EntityDatabases(
+      options.dbConfig,
+      options.embeddingDbConfig,
+      this.logger,
+    );
+    this.db = this.databases.db;
+    this.embeddingDb = this.databases.embeddingDb;
+    const searchDb = this.databases.searchDb;
     // Staging writes queue behind entity transactions instead of contending
     // with them for SQLite's write lock.
     this.assetRepository = new SqliteAssetRepository(this.db, {
@@ -267,90 +234,22 @@ export class EntityService implements IEntityService {
       this.db,
       options.mutationAdmission,
       options.projectionNow ?? Date.now,
-      {
-        assetRepository: this.assetRepository,
-        prepareEntity: async (entity, operation): Promise<BaseEntity> => {
-          await options.entityRegistry.ensureGroupingsCurrent(
-            entity.entityType,
-          );
-          // Projection intents carry stored rows, not the adapter's typed
-          // top-level fields. Restore those for validation but retain the
-          // full persisted source and authoritative row identity/policy.
-          //
-          // Metadata sits between the two: an adapter may declare a required
-          // top-level field its `fromMarkdown` does not reconstruct from
-          // content, such as a note's `tags`, and carry it in metadata
-          // instead. Without this, validating such a type would fail on a
-          // field the row actually holds.
-          const parsed = this.entitySerializer.deserializeEntity(
-            entity.content,
-            entity.entityType,
-          );
-          const validated = options.entityRegistry.validateEntity(
-            entity.entityType,
-            {
-              ...parsed,
-              ...entity.metadata,
-              ...this.entitySerializer.withoutRetiredFields(entity),
-            },
-          );
-          await validatePersist(options.entityRegistry, validated, operation);
-          // A projection's text is framed as every other write frames it,
-          // so its row holds the bytes an ordinary write of it would.
-          return options.entityRegistry.getEntityTypeConfig(entity.entityType)
-            .binaryStorage === undefined
-            ? { ...validated, content: framedDocument(validated.content) }
-            : validated;
-        },
-        isAssetBacked: (entityType): boolean =>
-          options.entityRegistry.getEntityTypeConfig(entityType)
-            .binaryStorage === "asset",
-        // A type found by its file's text is never indexed by its content.
-        isFullTextSearchable: (entityType): boolean =>
-          options.entityRegistry.getEntityTypeConfig(entityType)
-            .fullTextSearchable !== false &&
-          options.entityRegistry.getAdapter(entityType).readText === undefined,
-      },
+      projectionStoragePolicy(
+        options,
+        this.assetRepository,
+        () => this.entitySerializer,
+      ),
       inContentRepo,
     );
 
-    let searchDbClient: Client | undefined;
-    let embeddingDbClient: Client | undefined;
     try {
-      // Search has a dedicated connection because libSQL replaces a client's
-      // connection after every transaction, losing connection-local ATTACHes.
-      const search = createEntityDatabase(options.dbConfig);
-      searchDbClient = search.client;
-      this.searchDbClient = search.client;
-
-      // Set up separate embedding database
-      const emb = createEmbeddingDatabase(options.embeddingDbConfig);
-      embeddingDbClient = emb.client;
-      this.embeddingDb = emb.db;
-      this.embeddingDbClient = emb.client;
-
       this.entityRegistry = options.entityRegistry;
-      this.groupingReprojection = new GroupingReprojection({
-        pending: (): GroupingProjectionTarget[] =>
-          this.entityRegistry.getPendingGroupingProjections(),
-        complete: (targets): void =>
-          this.entityRegistry.completeGroupingProjections(targets),
-        refresh: async (): Promise<void> => {
-          this.groupingAbort.signal.throwIfAborted();
-          await this.initialize();
-          await this.entityRegistry.ensureGroupingsCurrent();
-        },
-        project: (targets): Promise<void> =>
-          reprojectGroupings(
-            this.db,
-            this.entityRegistry,
-            targets,
-            this.groupingAbort.signal,
-          ),
+      this.groupings = new EntityServiceGroupings({
+        db: this.db,
+        entityRegistry: this.entityRegistry,
+        initialize: (): Promise<void> => this.initialize(),
+        logger: this.logger,
       });
-      this.logger = (options.logger ?? ConsoleLogger.getInstance()).child(
-        "EntityService",
-      );
       this.embeddingRetries = new RetryScope({ logger: this.logger });
       if (!options.jobQueueService) {
         throw new Error(
@@ -374,16 +273,16 @@ export class EntityService implements IEntityService {
       if (embeddingsEnabled)
         this.similarity = new TextSimilarity(options.embeddingService);
       this.entitySearch = new EntitySearch(
-        search.db,
+        searchDb,
         options.embeddingService,
         this.entitySerializer,
         this.logger,
         embeddingsEnabled,
-        () => this.declaredPublishGates(),
+        () => declaredPublishGates(this.entityRegistry),
         () => this.entityRegistry.getAllEntityTypes(),
         (hits) =>
           readTextsOf(
-            search.db,
+            searchDb,
             hits
               .filter(
                 (hit) =>
@@ -429,28 +328,44 @@ export class EntityService implements IEntityService {
         },
       });
       this.contentResolver = new ContentResolver(this.logger);
+      const initialize = (): Promise<void> => this.initialize();
+      this.writes = new EntityServiceWrites({
+        initialize,
+        entityRegistry: this.entityRegistry,
+        entitySerializer: this.entitySerializer,
+        entityQueries: this.entityQueries,
+        entityMutations: this.entityMutations,
+        assetRepository: this.assetRepository,
+        groupings: this.groupings,
+        logger: this.logger,
+      });
+      this.reads = new EntityServiceReads({
+        initialize,
+        db: this.db,
+        entityRegistry: this.entityRegistry,
+        entitySerializer: this.entitySerializer,
+        entityQueries: this.entityQueries,
+        entitySearch: this.entitySearch,
+        contentResolver: this.contentResolver,
+        entityService: this,
+      });
 
-      if (options.embeddingsEnabled ?? true) {
-        const embeddingJobHandler = EmbeddingJobHandler.createFresh(
-          this,
-          options.embeddingService,
-          options.messageBus,
-        );
-        this.jobQueueService.registerHandler(
-          SHELL_CHANNELS.embedding,
-          embeddingJobHandler,
-        );
-        this.embeddingHandlerRegistered = true;
-      }
-      // Reading feeds full-text search as well, which runs without embeddings.
-      this.jobQueueService.registerHandler(
-        SHELL_CHANNELS.readText,
-        new ReadTextJobHandler(async (data) => {
+      this.jobHandlers = new EntityJobHandlers(this.jobQueueService);
+      this.jobHandlers.register({
+        embedding:
+          (options.embeddingsEnabled ?? true)
+            ? EmbeddingJobHandler.createFresh(
+                this,
+                options.embeddingService,
+                options.messageBus,
+              )
+            : undefined,
+        // Reading feeds full-text search as well, which runs without embeddings.
+        readText: new ReadTextJobHandler(async (data) => {
           await this.initialize();
           await this.entityMutations.fileText.read(data);
         }),
-      );
-      this.readTextHandlerRegistered = true;
+      });
 
       // Initialize databases (WAL, migrations, ATTACH) — awaited by Shell.initialize()
       this.dbInitPromise = this.initializeDatabase(
@@ -462,29 +377,12 @@ export class EntityService implements IEntityService {
       this.dbInitPromise.catch(() => {});
     } catch (error) {
       try {
-        if (this.embeddingHandlerRegistered) {
-          options.jobQueueService?.unregisterHandler(SHELL_CHANNELS.embedding);
-          this.embeddingHandlerRegistered = false;
-        }
-        if (this.readTextHandlerRegistered) {
-          options.jobQueueService?.unregisterHandler(SHELL_CHANNELS.readText);
-          this.readTextHandlerRegistered = false;
-        }
+        this.jobHandlers?.unregister();
       } catch {
         // Preserve the construction failure after attempting all cleanup.
       }
       try {
-        embeddingDbClient?.close();
-      } catch {
-        // Preserve the construction failure after attempting all cleanup.
-      }
-      try {
-        searchDbClient?.close();
-      } catch {
-        // Preserve the construction failure after attempting all cleanup.
-      }
-      try {
-        client.close();
+        this.databases.close();
       } catch {
         // Preserve the construction failure after attempting all cleanup.
       }
@@ -509,91 +407,22 @@ export class EntityService implements IEntityService {
     embeddingDbConfig: EntityDbConfig,
     embeddingIdentity: EmbeddingIdentity,
   ): Promise<void> {
-    // WAL pragmas are a performance setting — failure is non-fatal
-    try {
-      await applySqlitePragmas(this.dbClient, this.dbUrl);
-    } catch (error) {
-      this.logger.warn(
-        "Failed to enable WAL mode for entity database (non-fatal)",
-        error,
-      );
-    }
-    try {
-      await applySqlitePragmas(this.searchDbClient, this.dbUrl);
-    } catch (error) {
-      this.logger.warn(
-        "Failed to configure entity search database (non-fatal)",
-        error,
-      );
-    }
-    try {
-      await applySqlitePragmas(this.embeddingDbClient, embeddingDbConfig.url);
-    } catch (error) {
-      this.logger.warn(
-        "Failed to enable WAL mode for embedding database (non-fatal)",
-        error,
-      );
-    }
-
-    // Offline maintenance reads this lease to tell the brain runs, from any
-    // container sharing the file, and holds its own while it converts it.
-    if (isLocalDatabaseFile(this.dbUrl)) {
-      this.databaseLease = await acquireDatabaseLease(this.dbClient, {
-        role: "brain",
-        runWrite: (write) => this.projectionStore.runSqliteWrite(write),
-        onRenewalProblem: (problem) =>
-          this.logger.warn("Could not renew the entity database lease", {
-            error: getErrorMessage(problem),
-          }),
-      });
-    }
-    try {
-      await this.initializeSchemaAndIndexes(
-        embeddingDbConfig,
-        embeddingIdentity,
-      );
-    } catch (error) {
-      await this.releaseDatabaseLease().catch(() => undefined);
-      throw error;
-    }
-  }
-
-  /**
-   * Stop renewing this process's database lease and delete it: the clean
-   * stop that tells offline maintenance the brain is gone. Call before close.
-   */
-  public async releaseDatabaseLease(): Promise<void> {
-    await this.databaseLease?.release();
-  }
-
-  private async initializeSchemaAndIndexes(
-    embeddingDbConfig: EntityDbConfig,
-    embeddingIdentity: EmbeddingIdentity,
-  ): Promise<void> {
-    // Everything below is required for search/embedding correctness —
-    // failures must propagate so Shell.initialize() fails loudly.
-    await ensureFtsTable(this.dbClient);
-    const migration = await migrateEmbeddingDatabase(
-      this.embeddingDbClient,
+    await this.databases.initializeDatabase(
+      embeddingDbConfig,
       embeddingIdentity,
+      (write) => this.projectionStore.runSqliteWrite(write),
     );
-    if (migration.rebuilt) {
-      this.logger.info("Embedding model changed; rebuilding the index", {
-        from: migration.previous,
-        to: embeddingIdentity,
-      });
-    }
-    await attachEmbeddingDatabase(
-      this.searchDbClient,
-      dbUrlToPath(embeddingDbConfig.url),
-    );
-
     // Orphaned uploads are harmless until swept — failure is non-fatal.
     try {
       await this.assetRepository.sweepOrphanUploads();
     } catch (error) {
       this.logger.warn("Failed to sweep orphaned asset uploads", error);
     }
+  }
+
+  /** Release this process's database lease; see EntityDatabases. */
+  public async releaseDatabaseLease(): Promise<void> {
+    await this.databases.releaseDatabaseLease();
   }
 
   // ── Projection coordination ───────────────────────────────────────
@@ -702,56 +531,22 @@ export class EntityService implements IEntityService {
 
   // ── Mutations ─────────────────────────────────────────────────────
 
-  public async createEntity<T extends BaseEntity>(
+  public createEntity<T extends BaseEntity>(
     request: CreateEntityRequest<T>,
   ): Promise<EntityMutationResult> {
-    return this.withStagedAsset(request.stagedAsset, async () => {
-      await this.initialize();
-      await this.entityRegistry.ensureGroupingsCurrent();
-      const result = await this.entityMutations.createEntity(request);
-      await this.afterGroupingSourceMutation(request.entity.entityType);
-      return result;
-    });
+    return this.writes.createEntity(request);
   }
 
-  public async createEntityFromMarkdown(
+  public createEntityFromMarkdown(
     request: CreateEntityFromMarkdownRequest,
   ): Promise<EntityMutationResult> {
-    await this.initialize();
-    const { input, options } = request;
-    await this.entityRegistry.ensureGroupingsCurrent();
-    const parsed = this.entitySerializer.deserializeEntity(
-      input.markdown,
-      input.entityType,
-    );
-
-    const result = await this.entityMutations.createEntity({
-      entity: {
-        ...parsed,
-        id: input.id,
-        entityType: input.entityType,
-        content: input.markdown,
-        metadata: parsed.metadata ?? {},
-        ...(input.visibility !== undefined
-          ? { visibility: input.visibility }
-          : {}),
-      },
-      options: { ...options, contentForm: "document" },
-    });
-    await this.afterGroupingSourceMutation(input.entityType);
-    return result;
+    return this.writes.createEntityFromMarkdown(request);
   }
 
-  public async updateEntity<T extends BaseEntity>(
+  public updateEntity<T extends BaseEntity>(
     request: UpdateEntityRequest<T>,
   ): Promise<EntityMutationResult> {
-    return this.withStagedAsset(request.stagedAsset, async () => {
-      await this.initialize();
-      await this.entityRegistry.ensureGroupingsCurrent();
-      const result = await this.entityMutations.updateEntity(request);
-      await this.afterGroupingSourceMutation(request.entity.entityType);
-      return result;
-    });
+    return this.writes.updateEntity(request);
   }
 
   public async getEntityMutationReceipt(
@@ -762,100 +557,34 @@ export class EntityService implements IEntityService {
     return this.entityMutations.getEntityMutationReceipt(captured);
   }
 
-  public async applyEntityMutationOnce(
+  public applyEntityMutationOnce(
     request: ApplyEntityMutationOnceRequest,
   ): Promise<EntityMutationReceipt> {
-    const captured = snapshotEntityMutation(request);
-    const stagedAsset =
-      captured.operation === "none" ? undefined : captured.request.stagedAsset;
-    return this.withStagedAsset(stagedAsset, async () => {
-      await this.initialize();
-      await this.entityRegistry.ensureGroupingsCurrent();
-      const result =
-        await this.entityMutations.applyEntityMutationOnce(captured);
-      if (result.applied && result.receipt.operation !== "none")
-        await this.afterGroupingSourceMutation(result.receipt.entityType);
-      return result.receipt;
-    });
+    return this.writes.applyEntityMutationOnce(request);
   }
 
-  public async foldEntity(
-    request: FoldEntityRequest,
-  ): Promise<EntityMutationResult> {
-    await this.initialize();
-    await this.entityRegistry.ensureGroupingsCurrent();
-    const result = await this.entityMutations.foldEntity(request);
-    await this.afterGroupingSourceMutation(request.entity.entityType);
-    return result;
+  public foldEntity(request: FoldEntityRequest): Promise<EntityMutationResult> {
+    return this.writes.foldEntity(request);
   }
 
-  public async renameEntity(
+  public renameEntity(
     request: RenameEntityRequest,
   ): Promise<RenameEntityResult> {
-    await this.initialize();
-    if (request.entityType === this.entityRegistry.getGroupingSourceType())
-      await this.entityRegistry.ensureGroupingsCurrent();
-    const result = await this.entityMutations.renameEntity(request);
-    if (result.renamed)
-      await this.afterGroupingSourceMutation(request.entityType);
-    return result;
+    return this.writes.renameEntity(request);
   }
 
-  public async deleteEntity(request: DeleteEntityRequest): Promise<boolean> {
-    await this.initialize();
-    if (request.entityType === this.entityRegistry.getGroupingSourceType())
-      await this.entityRegistry.ensureGroupingsCurrent();
-    const result = await this.entityMutations.deleteEntity(request);
-    if (result) await this.afterGroupingSourceMutation(request.entityType);
-    return result;
+  public deleteEntity(request: DeleteEntityRequest): Promise<boolean> {
+    return this.writes.deleteEntity(request);
   }
 
-  public async purgeEntityType(entityType: string): Promise<number> {
-    await this.initialize();
-    if (this.entityRegistry.hasEntityType(entityType)) {
-      throw new Error(
-        `${entityType} is a registered entity type; delete its entities instead`,
-      );
-    }
-    const ids = await this.entityQueries.listStoredIds(entityType);
-    return ids.reduce<Promise<number>>(
-      async (count, id) =>
-        (await count) +
-        ((await this.entityMutations.deleteEntity({ entityType, id })) ? 1 : 0),
-      Promise.resolve(0),
-    );
+  public purgeEntityType(entityType: string): Promise<number> {
+    return this.writes.purgeEntityType(entityType);
   }
 
-  public async upsertEntity<T extends BaseEntity>(
+  public upsertEntity<T extends BaseEntity>(
     request: UpsertEntityRequest<T>,
   ): Promise<EntityMutationResult & { created: boolean }> {
-    return this.withStagedAsset(request.stagedAsset, async () => {
-      await this.initialize();
-      await this.entityRegistry.ensureGroupingsCurrent();
-      const result = await this.entityMutations.upsertEntity(request);
-      await this.afterGroupingSourceMutation(request.entity.entityType);
-      return result;
-    });
-  }
-
-  /**
-   * A staged handle serves one public mutation, which may try create and then
-   * update. Afterwards its upload is discarded unless that mutation published it.
-   */
-  private async withStagedAsset<TResult>(
-    stagedAsset: StagedAsset | undefined,
-    mutation: () => Promise<TResult>,
-  ): Promise<TResult> {
-    if (!stagedAsset) return mutation();
-    this.assetRepository.claim(stagedAsset);
-    try {
-      return await mutation();
-    } finally {
-      // The sweeper reclaims an upload that cannot be discarded now.
-      await this.assetRepository.release(stagedAsset).catch((error) => {
-        this.logger.warn("Failed to discard unpublished asset upload", error);
-      });
-    }
+    return this.writes.upsertEntity(request);
   }
 
   public async storeEmbedding(data: StoreEmbeddingData): Promise<void> {
@@ -863,19 +592,10 @@ export class EntityService implements IEntityService {
     return this.entityMutations.storeEmbedding(data);
   }
 
-  public async reconcileProjectionTargets(
+  public reconcileProjectionTargets(
     targets: readonly ProjectionChangedTarget[],
   ): Promise<void> {
-    await this.initialize();
-    await this.entityMutations.reconcileProjectionTargets(targets);
-    const sourceType = this.entityRegistry.getGroupingSourceType();
-    if (
-      sourceType &&
-      targets.some((target) => target.entityType === sourceType)
-    ) {
-      // Projection preparation does not capture this source's before-state.
-      await this.afterGroupingSourceMutation(sourceType, false);
-    }
+    return this.writes.reconcileProjectionTargets(targets);
   }
 
   public async backfillMissingEmbeddings(): Promise<EmbeddingBackfillResult> {
@@ -940,47 +660,13 @@ export class EntityService implements IEntityService {
     options: IndexReadinessOptions,
   ): Promise<IndexReadinessStatus> {
     await this.initialize();
-    let probeFailed = false;
-    const probe = Effect.tryPromise({
-      try: () => this.getIndexReadinessStatus(),
-      catch: (error) => error,
-    }).pipe(
-      Effect.tapError((error) =>
-        Effect.sync(() => {
-          if (!probeFailed) {
-            this.logger.warn(
-              "Semantic index readiness check failed; retrying",
-              {
-                error,
-              },
-            );
-            probeFailed = true;
-          }
-        }),
-      ),
-      Effect.tap(() =>
-        Effect.sync(() => {
-          probeFailed = false;
-        }),
-      ),
+    const status = await awaitIndexReadiness(
+      () => this.getIndexReadinessStatus(),
+      options,
+      this.logger,
     );
-    const polling = makeIndexReadinessPollingEffect(probe, {
-      intervalMs: options.intervalMs ?? 250,
-      ...(options.timeoutMs !== undefined && {
-        timeoutMs: options.timeoutMs,
-      }),
-    });
-    const exit = await Effect.runPromiseExit(polling, {
-      ...(options.signal && { signal: options.signal }),
-    });
-
-    if (Exit.isFailure(exit)) {
-      if (options.signal?.aborted) throw options.signal.reason;
-      throw Cause.squash(exit.cause);
-    }
-
-    if (exit.value.ready) this.indexReady = true;
-    return exit.value;
+    if (status.ready) this.indexReady = true;
+    return status;
   }
 
   public async getIndexReadinessStatus(): Promise<IndexReadinessStatus> {
@@ -988,23 +674,7 @@ export class EntityService implements IEntityService {
       this.jobQueueService.getActiveJobs([SHELL_CHANNELS.embedding]),
       this.entityMutations.getEmbeddingIndexStats(),
     ]);
-    const activeEmbeddingJobs = activeJobs.length;
-    const completeWithoutFailures =
-      activeEmbeddingJobs === 0 &&
-      stats.missingEmbeddings === 0 &&
-      stats.staleEmbeddings === 0;
-    const degraded = completeWithoutFailures && stats.failedEmbeddings > 0;
-
-    return {
-      ready: completeWithoutFailures,
-      degraded,
-      activeEmbeddingJobs,
-      missingEmbeddings: stats.missingEmbeddings,
-      staleEmbeddings: stats.staleEmbeddings,
-      failedEmbeddings: stats.failedEmbeddings,
-      embeddableEntities: stats.embeddableEntities,
-      embeddedEntities: stats.embeddedEntities,
-    };
+    return indexReadinessStatus(activeJobs.length, stats);
   }
 
   // ── Reads ─────────────────────────────────────────────────────────
@@ -1064,53 +734,14 @@ export class EntityService implements IEntityService {
     request: GetEntityRequest,
     schema?: EntitySchema<BaseEntity>,
   ): Promise<BaseEntity | null> {
-    request.signal?.throwIfAborted();
-    await this.initialize();
-    const { entityType, visibilityScope } = request;
-    const entity = await this.getEntityRaw(request);
-    if (!entity) {
-      return null;
-    }
-
-    const resolved = await this.resolveEntityContent(
-      entityType,
-      entity,
-      visibilityScope,
-    );
-    request.signal?.throwIfAborted();
-    return schema ? schema.parse(resolved) : resolved;
+    return this.reads.getEntity(request, schema);
   }
 
-  private async resolveEntityContent(
-    entityType: string,
-    entity: BaseEntity,
-    visibilityScope: ContentVisibility | undefined,
-  ): Promise<BaseEntity> {
-    if (shouldResolveContent(entityType) && entity.content) {
-      const result = await this.contentResolver.resolve(
-        entity.content,
-        this,
-        visibilityScope,
-      );
-      if (result.resolvedCount > 0) {
-        return { ...entity, content: result.content };
-      }
-    }
-    return entity;
-  }
-
-  public async sharingTarget(
+  public sharingTarget(
     record: SharingRecord,
     prepare = false,
   ): Promise<SharingTarget | null> {
-    await this.initialize();
-    return prepare && record.visibility !== "public"
-      ? prepareSharingTarget(
-          this.db,
-          { entityType: record.entityType, entityId: record.id },
-          record,
-        )
-      : currentSharingTarget(this.db, record);
+    return this.reads.sharingTarget(record, prepare);
   }
 
   public async textSimilarity(
@@ -1124,13 +755,8 @@ export class EntityService implements IEntityService {
   }
 
   /** Return source only. Never follow references using the recipient's grant. */
-  public async readGrantedEntity(
-    grant: SharingTarget,
-  ): Promise<BaseEntity | null> {
-    await this.initialize();
-    await this.entityRegistry.ensureGroupingsCurrent(grant.entityType);
-    const data = await readGrantedEntityData(this.db, grant);
-    return data ? this.entitySerializer.convertToEntity(data, true) : null;
+  public readGrantedEntity(grant: SharingTarget): Promise<BaseEntity | null> {
+    return this.reads.readGrantedEntity(grant);
   }
 
   public async getEntityRaw(
@@ -1144,29 +770,7 @@ export class EntityService implements IEntityService {
     request: GetEntityRawRequest,
     schema?: EntitySchema<BaseEntity>,
   ): Promise<BaseEntity | null> {
-    request.signal?.throwIfAborted();
-    await this.initialize();
-    const { entityType, id, visibilityScope } = request;
-    await this.entityRegistry.ensureGroupingsCurrent(entityType);
-    const entityData = await this.entityQueries.getEntityData(
-      entityType,
-      id,
-      visibilityScope,
-      request,
-      request.publishedOnly
-        ? { publishedStatuses: this.publishedStatusesFor(entityType) }
-        : undefined,
-    );
-    if (!entityData) {
-      return null;
-    }
-
-    const entity = await this.entitySerializer.convertToEntity(
-      entityData,
-      request.source,
-    );
-    request.signal?.throwIfAborted();
-    return entity && schema ? schema.parse(entity) : entity;
+    return this.reads.getEntityRaw(request, schema);
   }
 
   public async listEntities(
@@ -1180,15 +784,7 @@ export class EntityService implements IEntityService {
     request: ListEntitiesRequest,
     schema?: EntitySchema<BaseEntity>,
   ): Promise<BaseEntity[]> {
-    request.options?.signal?.throwIfAborted();
-    await this.initialize();
-    const { entityType, options } = request;
-    const rows = await this.entityQueries.listEntities(
-      entityType,
-      options,
-      this.publishedStatusesFor(entityType),
-    );
-    return schema ? rows.map((entity) => schema.parse(entity)) : rows;
+    return this.reads.listEntities(request, schema);
   }
 
   public async queryEntityHierarchy(
@@ -1200,53 +796,15 @@ export class EntityService implements IEntityService {
   }
 
   public areGroupingsReady(): boolean {
-    return (
-      !this.groupingAbort.signal.aborted && this.groupingReprojection.isReady()
-    );
+    return this.groupings.areGroupingsReady();
   }
 
   public reprojectRegisteredGroupings(): Promise<void> {
-    return this.groupingReprojection.run(true);
+    return this.groupings.reprojectRegisteredGroupings();
   }
 
-  public async ensureGroupingsReady(): Promise<boolean> {
-    await this.initialize();
-    await this.entityRegistry.ensureGroupingsCurrent();
-    if (
-      !this.areGroupingsReady() &&
-      this.entityRegistry.getGroupingSourceType()
-    ) {
-      // A read may start/retry a local pass, but must not return partial counts.
-      void this.groupingReprojection
-        .run()
-        .catch((error: unknown) => this.reportGroupingScanFailure(error));
-    }
-    return this.areGroupingsReady();
-  }
-
-  private async afterGroupingSourceMutation(
-    entityType: string,
-    locallyPrepared = true,
-  ): Promise<void> {
-    if (entityType !== this.entityRegistry.getGroupingSourceType()) return;
-    try {
-      await this.entityRegistry.ensureGroupingsCurrent(undefined, {
-        afterWrite: locallyPrepared,
-      });
-      await this.groupingReprojection.run();
-    } catch (error) {
-      // Persistence already succeeded. Do not report the document as unsaved.
-      this.groupingReprojection.invalidate();
-      this.reportGroupingScanFailure(error);
-    }
-  }
-
-  private reportGroupingScanFailure(error: unknown): void {
-    if (!this.groupingAbort.signal.aborted)
-      this.logger.error(
-        "Grouping scan failed; grouping reads remain unready until retry",
-        { error: getErrorMessage(error) },
-      );
+  public ensureGroupingsReady(): Promise<boolean> {
+    return this.groupings.ensureGroupingsReady();
   }
 
   public async queryGroupingCatalog(
@@ -1254,9 +812,7 @@ export class EntityService implements IEntityService {
   ): Promise<EntityGroupingCatalog> {
     request.signal?.throwIfAborted();
     await this.initialize();
-    await this.entityRegistry.ensureGroupingsCurrent();
-    if (this.entityRegistry.getGroupingSourceType())
-      await this.groupingReprojection.run();
+    await this.groupings.beforeGroupingRead();
     return this.entityQueries.queryGroupingCatalog(request);
   }
 
@@ -1265,9 +821,7 @@ export class EntityService implements IEntityService {
   ): Promise<EntityGroupingMembers> {
     request.signal?.throwIfAborted();
     await this.initialize();
-    await this.entityRegistry.ensureGroupingsCurrent();
-    if (this.entityRegistry.getGroupingSourceType())
-      await this.groupingReprojection.run();
+    await this.groupings.beforeGroupingRead();
     return this.entityQueries.queryGroupingMembers(request);
   }
 
@@ -1276,45 +830,12 @@ export class EntityService implements IEntityService {
   ): Promise<EntityGroupingUsage> {
     request.signal?.throwIfAborted();
     await this.initialize();
-    await this.entityRegistry.ensureGroupingsCurrent();
-    if (this.entityRegistry.getGroupingSourceType())
-      await this.groupingReprojection.run();
+    await this.groupings.beforeGroupingRead();
     return this.entityQueries.queryGroupingUsage(request);
   }
 
-  public async countEntities(request: CountEntitiesRequest): Promise<number> {
-    await this.initialize();
-    const { entityType, options } = request;
-    return this.entityQueries.countEntities(
-      entityType,
-      options,
-      this.publishedStatusesFor(entityType),
-    );
-  }
-
-  /**
-   * The adapter-declared publish-gate statuses for a type, if any. What
-   * "published" means belongs to the entity type — queries consult this
-   * instead of the shell hardcoding every plugin's lifecycle vocabulary.
-   */
-  private declaredPublishGates(): Record<string, PublishGate> {
-    return Object.fromEntries(
-      this.entityRegistry.getAllEntityTypes().flatMap((entityType) => {
-        const statuses = this.publishedStatusesFor(entityType);
-        return statuses ? [[entityType, statuses]] : [];
-      }),
-    );
-  }
-
-  private publishedStatusesFor(entityType: string): PublishGate | undefined {
-    if (!this.entityRegistry.hasEntityType(entityType)) {
-      return undefined;
-    }
-    const adapter = this.entityRegistry.getAdapter(entityType);
-    if (adapter.publishedStatuses) return adapter.publishedStatuses;
-    return adapter.unpublishedStatuses
-      ? { except: adapter.unpublishedStatuses }
-      : undefined;
+  public countEntities(request: CountEntitiesRequest): Promise<number> {
+    return this.reads.countEntities(request);
   }
 
   public async getEntityCounts(
@@ -1337,41 +858,7 @@ export class EntityService implements IEntityService {
     request: EntitySearchRequest,
     schema?: EntitySchema<BaseEntity>,
   ): Promise<SearchResult<BaseEntity>[]> {
-    request.options?.signal?.throwIfAborted();
-    await this.initialize();
-    const results = await this.entitySearch.search(
-      request.query,
-      this.withBroadSearchExclusions(request.options),
-    );
-    request.options?.signal?.throwIfAborted();
-    return schema
-      ? results.map((result) => ({
-          ...result,
-          entity: schema.parse(result.entity),
-        }))
-      : results;
-  }
-
-  /**
-   * A search naming no types leaves out types that opted out of broad search;
-   * a search naming types is taken as asked.
-   */
-  private withBroadSearchExclusions(
-    options: SearchOptions | undefined,
-  ): SearchOptions | undefined {
-    if (options?.types && options.types.length > 0) return options;
-    const optedOut = this.entityRegistry
-      .getAllEntityTypes()
-      .filter(
-        (type) =>
-          this.entityRegistry.getEntityTypeConfig(type).includeInBroadSearch ===
-          false,
-      );
-    if (optedOut.length === 0) return options;
-    return {
-      ...options,
-      excludeTypes: [...(options?.excludeTypes ?? []), ...optedOut],
-    };
+    return this.reads.search(request, schema);
   }
 
   public async searchEntities(
@@ -1491,11 +978,4 @@ export class EntityService implements IEntityService {
       ...(status.lastError && { error: status.lastError }),
     };
   }
-}
-
-/** A database file on this machine's disks, not in memory or remote. */
-function isLocalDatabaseFile(url: string): boolean {
-  if (!url.startsWith("file:")) return false;
-  const path = url.slice("file:".length);
-  return path !== ":memory:" && !path.startsWith(":memory:?") && path !== "";
 }
