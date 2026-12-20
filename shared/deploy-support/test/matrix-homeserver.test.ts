@@ -12,10 +12,8 @@ import {
   renderKamalDeploy,
 } from "../src";
 import { buildHomeserverReloadScript } from "../src/deploy-scripts/reload-homeserver";
-import {
-  renderHomeserverBackupStep,
-  renderPredeployBackupRemoteScript,
-} from "../src/deploy-scripts/create-predeploy-backup";
+import { renderPredeployBackupRemoteScript } from "../src/deploy-scripts/create-predeploy-backup";
+import { renderHomeserverBackupStep } from "../src/deploy-scripts/predeploy-backup-remote-steps";
 
 const deploy = renderKamalDeploy({ serviceName: "rover" });
 

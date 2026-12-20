@@ -152,11 +152,16 @@ describe("@rizom/ops package metadata", () => {
         "templates/rover-pilot/.github/actions/varlock-env/action.yml",
       ),
     ).toBeTrue();
-    expect(
-      filePaths.has(
-        "templates/rover-pilot/deploy/scripts/create-predeploy-backup.ts",
-      ),
-    ).toBeTrue();
+    for (const script of [
+      "create-predeploy-backup.ts",
+      "predeploy-backup-capture.ts",
+      "predeploy-backup-remote-steps.ts",
+      "predeploy-backup-report.ts",
+    ]) {
+      expect(
+        filePaths.has(`templates/rover-pilot/deploy/scripts/${script}`),
+      ).toBeTrue();
+    }
     expect(
       filePaths.has(
         "templates/rover-pilot/.github/workflows/directory-sync-stress.yml",
@@ -271,17 +276,16 @@ describe("@rizom/ops package metadata", () => {
           ),
         ),
       ).toBeTrue();
-      expect(
-        existsSync(
-          join(
-            projectDir,
-            "demo",
-            "deploy",
-            "scripts",
-            "create-predeploy-backup.ts",
-          ),
-        ),
-      ).toBeTrue();
+      for (const script of [
+        "create-predeploy-backup.ts",
+        "predeploy-backup-capture.ts",
+        "predeploy-backup-remote-steps.ts",
+        "predeploy-backup-report.ts",
+      ]) {
+        expect(
+          existsSync(join(projectDir, "demo", "deploy", "scripts", script)),
+        ).toBeTrue();
+      }
 
       writeFileSync(
         join(projectDir, "smoke.ts"),

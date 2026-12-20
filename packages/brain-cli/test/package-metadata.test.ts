@@ -252,6 +252,9 @@ describe("@rizom/brain package metadata", () => {
 
     for (const relativePath of [
       "templates/deploy/scripts/create-predeploy-backup.ts",
+      "templates/deploy/scripts/predeploy-backup-capture.ts",
+      "templates/deploy/scripts/predeploy-backup-remote-steps.ts",
+      "templates/deploy/scripts/predeploy-backup-report.ts",
       "templates/deploy/scripts/install-health-watchdog.ts",
       "templates/deploy/scripts/provision-server.ts",
       "templates/deploy/scripts/update-dns.ts",

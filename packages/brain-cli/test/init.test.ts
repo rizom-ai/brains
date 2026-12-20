@@ -1302,11 +1302,16 @@ volumes:
       expect(existsSync(join(testDir, "deploy", "scripts", "helpers.ts"))).toBe(
         true,
       );
-      expect(
-        existsSync(
-          join(testDir, "deploy", "scripts", "create-predeploy-backup.ts"),
-        ),
-      ).toBe(true);
+      for (const script of [
+        "create-predeploy-backup.ts",
+        "predeploy-backup-capture.ts",
+        "predeploy-backup-remote-steps.ts",
+        "predeploy-backup-report.ts",
+      ]) {
+        expect(existsSync(join(testDir, "deploy", "scripts", script))).toBe(
+          true,
+        );
+      }
       expect(
         existsSync(
           join(testDir, "deploy", "scripts", "install-health-watchdog.ts"),
@@ -1321,6 +1326,38 @@ volumes:
       expect(
         existsSync(join(testDir, "deploy", "scripts", "write-ssh-key.ts")),
       ).toBe(true);
+    });
+
+    it("resolves the generated predeploy backup and its standalone capture program", () => {
+      scaffold(testDir, { recipe: "personal", deploy: true });
+      const env = { PATH: process.env["PATH"] ?? "" };
+
+      const backup = Bun.spawnSync(
+        [process.execPath, "deploy/scripts/create-predeploy-backup.ts"],
+        { cwd: testDir, env, stdout: "pipe", stderr: "pipe" },
+      );
+      expect(backup.exitCode).not.toBe(0);
+      expect(backup.stderr.toString()).toContain(
+        "SERVER_IP contains unsupported characters",
+      );
+
+      // The container receives only the capture program's source on stdin.
+      const capture = Bun.spawnSync(
+        [process.execPath, "run", "-", "--capture"],
+        {
+          cwd: tmpdir(),
+          env,
+          stdin: Buffer.from(
+            readFileSync(
+              join(testDir, "deploy", "scripts", "predeploy-backup-capture.ts"),
+            ),
+          ),
+          stdout: "pipe",
+          stderr: "pipe",
+        },
+      );
+      expect(capture.exitCode).not.toBe(0);
+      expect(capture.stderr.toString()).toContain("Missing BACKUP_DIR");
     });
 
     it("should map every generated env schema key into the deploy workflow", () => {
