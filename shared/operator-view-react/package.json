@@ -14,8 +14,6 @@
   },
   "scripts": {
     "build": "bun scripts/build.ts",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test --preload @brains/build-tools/stylex-test-preload",
     "typecheck": "bun check --no-script --declaration"
   },
@@ -27,14 +25,12 @@
   },
   "devDependencies": {
     "@brains/build-tools": "workspace:*",
-    "@brains/eslint-config": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
     "@brains/utils": "workspace:*",
     "@types/bun": "^1.5.0",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.0.3",
-    "eslint": "^10.5.0",
     "happy-dom": "^20.10.6",
     "react-dom": "^19.2.7",
     "typescript": "^7.0.2"

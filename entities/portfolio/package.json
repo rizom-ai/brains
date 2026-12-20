@@ -15,7 +15,6 @@
   "devDependencies": {
     "@brains/app": "workspace:*",
     "@brains/entity-service": "workspace:*",
-    "@brains/eslint-config": "workspace:*",
     "@brains/plugins": "workspace:*",
     "@brains/style-guide": "workspace:*",
     "@brains/test-utils": "workspace:*",
@@ -29,8 +28,6 @@
   "private": true,
   "scripts": {
     "eval": "cd evals && bun run brain-eval",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
     "typecheck": "bun check --no-script --declaration"
   },

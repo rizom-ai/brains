@@ -11,7 +11,6 @@
     "@rizom/brain-ui": "workspace:*"
   },
   "devDependencies": {
-    "@brains/eslint-config": "workspace:*",
     "@brains/plugins": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
@@ -23,8 +22,6 @@
   },
   "private": true,
   "scripts": {
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
     "typecheck": "bun check --no-script --declaration"
   },

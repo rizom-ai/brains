@@ -15,7 +15,6 @@
   },
   "devDependencies": {
     "@brains/core": "workspace:*",
-    "@brains/eslint-config": "workspace:*",
     "@brains/plugins": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
@@ -27,8 +26,6 @@
   },
   "private": true,
   "scripts": {
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "slack:preflight": "bun scripts/slack-preflight.ts",
     "test": "bun test",
     "typecheck": "bun check --no-script --declaration"

@@ -13,12 +13,10 @@
     "zod": "^4.2.0"
   },
   "devDependencies": {
-    "@brains/eslint-config": "workspace:*",
     "@brains/typescript-config": "workspace:*",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^24.13.3",
     "bun-types": "^1.5.0",
-    "eslint": "^10.5.0",
     "typescript": "^7.0.2"
   },
   "exports": {
@@ -87,8 +85,6 @@
   "private": true,
   "scripts": {
     "clean": "rm -rf dist",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
     "typecheck": "bun check --no-script --declaration"
   },

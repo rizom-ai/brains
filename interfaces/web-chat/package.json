@@ -30,7 +30,6 @@
   },
   "devDependencies": {
     "@brains/build-tools": "workspace:*",
-    "@brains/eslint-config": "workspace:*",
     "@brains/plugins": "workspace:*",
     "@brains/runtime-state": "workspace:*",
     "@brains/scheduler": "workspace:*",
@@ -54,8 +53,6 @@
   "scripts": {
     "build": "bun scripts/build-ui.ts",
     "build:ui": "bun scripts/build-ui.ts",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test --preload @brains/build-tools/stylex-test-preload",
     "typecheck": "bun check --no-script --declaration"
   },

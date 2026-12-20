@@ -132,7 +132,7 @@ Each phase ships on its own and is tested as it lands.
 
 ## Verification
 
-- `bun test` in `interfaces/email` and `plugins/email-workflows`; `bun run typecheck`; `bun scripts/lint.mjs --force --filter @brains/email --filter @brains/email-workflows`.
+- `bun test` in `interfaces/email` and `plugins/email-workflows`; `bun run typecheck`; `bun run lint`.
 - On the unified-inbox test app with the smoke mailbox: send a message that asks a question, wait for triage, choose **Draft reply**, and confirm in a mail program that one draft sits in the conversation, addressed to the sender, from the mailbox address; send it and confirm it is filed under Sent and the recipient sees one thread. Choose **Draft reply** again before sending and confirm no second draft appears.
 
 ## Open risk

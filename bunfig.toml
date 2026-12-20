@@ -1,2 +1,326 @@
 [install]
 linker = "hoisted"
+
+# Lint configuration for the whole repository, read by `bun lint` from the root.
+#
+# One run covers every workspace and the root scripts folder. Type-aware rules
+# type-check each file with its nearest tsconfig.json, so every package keeps
+# its own. docs/ and prototypes/ hold design studies and are not linted.
+#
+# This was translated from the ESLint configuration, rule for rule. The base
+# is ESLint's and typescript-eslint's recommended rules with this repository's
+# own on top. Several options are spelled out where Bun's versions default
+# differently, so that the same code is reported. Rules Bun enables by default
+# that the ESLint configuration did not are switched off at the end of
+# [lint.rules].
+#
+# An override replaces a rule's options rather than merging them, so an
+# override that restricts syntax lists every restriction it keeps. That is why
+# the no-restricted-syntax entries repeat.
+[lint]
+typeAware = true
+reportUnusedDisableDirectives = "warn"
+ignorePatterns = ["/.dependency-cruiser.js", "/docs/", "/prototypes/", "/shared/eslint-config/", "node_modules/", "dist/", "*.config.*", "**/node_modules/**", "**/dist/**", "**/build/**", "old-code-reference/**", "sample-code/**", "**/*.config.js", "**/*.config.mjs", "**/.eslintrc.cjs", "**/*.boot.js", "**/*.canvas.js", "**/.turbo/**", "**/.cache/**", "**/*.tmp", "**/*.temp"]
+plugins = [{ name = "eslint-comments", specifier = "@eslint-community/eslint-plugin-eslint-comments" }]
+
+# ESLint and typescript-eslint recommended rules, and this repository's own.
+[lint.rules]
+"constructor-super" = "error"
+"for-direction" = "error"
+"getter-return" = ["error", { "allowImplicit" = false }]
+"no-async-promise-executor" = "error"
+"no-case-declarations" = "error"
+"no-class-assign" = "error"
+"no-compare-neg-zero" = "error"
+"no-cond-assign" = ["error", "except-parens"]
+"no-const-assign" = "error"
+"no-constant-binary-expression" = ["error", { "checkRelationalComparisons" = false, "allowLiteralToggle" = false }]
+"no-constant-condition" = ["error", { "checkLoops" = "allExceptWhileTrue" }]
+"no-control-regex" = "error"
+"no-debugger" = "error"
+"no-delete-var" = "error"
+"no-dupe-args" = "error"
+"no-dupe-class-members" = "error"
+"no-dupe-else-if" = "error"
+"no-dupe-keys" = "error"
+"no-duplicate-case" = "error"
+"no-empty" = ["error", { "allowEmptyCatch" = false }]
+"no-empty-character-class" = "error"
+"no-empty-pattern" = ["error", { "allowObjectPatternsAsParameters" = false }]
+"no-empty-static-block" = "error"
+"no-ex-assign" = "error"
+"no-extra-boolean-cast" = ["error", {  }]
+"no-fallthrough" = ["error", { "allowEmptyCase" = false, "reportUnusedFallthroughComment" = false, "commentPattern" = "(?i:falls?\\s?through)" }]
+"no-func-assign" = "error"
+"no-global-assign" = ["error", { "exceptions" = [] }]
+"no-import-assign" = "error"
+"no-invalid-regexp" = ["error", {  }]
+"no-irregular-whitespace" = ["error", { "skipComments" = false, "skipJSXText" = false, "skipRegExps" = false, "skipStrings" = true, "skipTemplates" = false }]
+"no-loss-of-precision" = ["error", { "ignoreDecimals" = false }]
+"no-misleading-character-class" = ["error", { "allowEscape" = false }]
+"no-new-native-nonconstructor" = "error"
+"no-nonoctal-decimal-escape" = "error"
+"no-obj-calls" = "error"
+"no-octal" = "error"
+"no-prototype-builtins" = "error"
+"no-redeclare" = ["error", { "builtinGlobals" = true }]
+"no-regex-spaces" = "error"
+"no-self-assign" = ["error", { "props" = true }]
+"no-setter-return" = "error"
+"no-shadow-restricted-names" = ["error", { "reportGlobalThis" = true }]
+"no-sparse-arrays" = "error"
+"no-this-before-super" = "error"
+"no-unassigned-vars" = "error"
+"no-undef" = ["error", { "typeof" = false }]
+"no-unreachable" = "error"
+"no-unsafe-finally" = "error"
+"no-unsafe-negation" = ["error", { "enforceForOrderingRelations" = false }]
+"no-unsafe-optional-chaining" = ["error", { "disallowArithmeticOperators" = false }]
+"no-unused-labels" = "error"
+"no-unused-private-class-members" = "error"
+"no-useless-assignment" = "error"
+"no-useless-backreference" = "error"
+"no-useless-catch" = "error"
+"no-useless-escape" = ["error", { "allowRegexCharacters" = [] }]
+"no-with" = "error"
+"preserve-caught-error" = ["error", { "requireCatchParameter" = false }]
+"require-yield" = "error"
+"use-isnan" = ["error", { "enforceForIndexOf" = false, "enforceForSwitchCase" = true }]
+"valid-typeof" = ["error", { "requireStringLiterals" = false }]
+"@typescript-eslint/ban-ts-comment" = ["error", { "ts-ignore" = true, "ts-expect-error" = "allow-with-description", "minimumDescriptionLength" = 10 }]
+"@typescript-eslint/no-array-constructor" = "error"
+"@typescript-eslint/no-duplicate-enum-values" = "error"
+"@typescript-eslint/no-empty-object-type" = "error"
+"@typescript-eslint/no-explicit-any" = "error"
+"@typescript-eslint/no-extra-non-null-assertion" = "error"
+"@typescript-eslint/no-misused-new" = "error"
+"@typescript-eslint/no-namespace" = ["error", { "allowDeclarations" = false, "allowDefinitionFiles" = true }]
+"@typescript-eslint/no-non-null-asserted-optional-chain" = "error"
+"@typescript-eslint/no-require-imports" = "error"
+"@typescript-eslint/no-this-alias" = "error"
+"@typescript-eslint/no-unnecessary-type-constraint" = "error"
+"@typescript-eslint/no-unsafe-declaration-merging" = "error"
+"@typescript-eslint/no-unsafe-function-type" = "error"
+"@typescript-eslint/no-unused-expressions" = ["error", { "allowShortCircuit" = false, "allowTaggedTemplates" = false, "allowTernary" = false }]
+# ESLint ignores no caught errors by default; Bun would ignore ^_ ones. (?!) never matches.
+"@typescript-eslint/no-unused-vars" = ["error", { "argsIgnorePattern" = "^_", "varsIgnorePattern" = "^_", "ignoreRestSiblings" = false, "caughtErrorsIgnorePattern" = "(?!)" }]
+"@typescript-eslint/no-wrapper-object-types" = "error"
+"@typescript-eslint/prefer-as-const" = "error"
+"@typescript-eslint/prefer-namespace-keyword" = "error"
+"@typescript-eslint/triple-slash-reference" = "error"
+"@typescript-eslint/explicit-function-return-type" = "warn"
+"@typescript-eslint/explicit-module-boundary-types" = "warn"
+"@typescript-eslint/no-non-null-assertion" = "error"
+"@typescript-eslint/no-unnecessary-type-assertion" = "error"
+"@typescript-eslint/prefer-nullish-coalescing" = "error"
+"@typescript-eslint/prefer-optional-chain" = "warn"
+"@typescript-eslint/no-floating-promises" = "error"
+"@typescript-eslint/no-misused-promises" = ["error", { "checksVoidReturn" = { "arguments" = false, "attributes" = false, "properties" = false, "returns" = false, "variables" = false } }]
+"@typescript-eslint/await-thenable" = "error"
+"@typescript-eslint/consistent-type-imports" = "error"
+"@typescript-eslint/no-unnecessary-condition" = "error"
+"@typescript-eslint/return-await" = "error"
+"@typescript-eslint/consistent-type-definitions" = ["error", "interface"]
+"@typescript-eslint/consistent-type-exports" = "error"
+"@typescript-eslint/no-duplicate-type-constituents" = "error"
+"no-inner-declarations" = ["error", "functions", { "blockScopedFunctions" = "allow" }]
+"no-restricted-syntax" = ["error", { "selector" = "CallExpression[callee.object.name='Bun'][callee.property.name='spawnSync']", "message" = "Use runProcess/runProcessOrThrow from @brains/utils/run-process: a synchronous spawn can leave a <defunct> child and spin the process." }, { "selector" = "ConditionalExpression[test.operator=\"instanceof\"][test.right.name=\"Error\"][consequent.property.name=\"message\"]", "message" = "Use getErrorMessage(error, fallback?) from @brains/utils/error instead of an inline instanceof-Error ternary." }, { "selector" = "JSXAttribute[name.name=\"class\"]", "message" = "Use React-compatible className in TSX." }, { "selector" = "JSXAttribute[name.name=\"for\"]", "message" = "Use React-compatible htmlFor in TSX." }, { "selector" = "JSXAttribute[name.name=\"srcset\"]", "message" = "Use React-compatible srcSet in TSX." }, { "selector" = "JSXAttribute[name.name=/^on[a-z]/]", "message" = "React does not render lowercase string event handlers. Bind static interactions from the site shell instead." }, { "selector" = "JSXAttribute[name.name=\"style\"][value.type=\"Literal\"], JSXAttribute[name.name=\"style\"] > JSXExpressionContainer > TemplateLiteral", "message" = "Use a React-compatible style object in TSX." }, { "selector" = "JSXAttribute[name.name=/^(fill|font|letter|stop|stroke|text)-/]", "message" = "Use React-compatible camelCase SVG attributes in TSX." }]
+
+# Bun's own defaults that this repo does not use.
+"@typescript-eslint/no-array-delete" = "off"
+"@typescript-eslint/no-base-to-string" = "off"
+"@typescript-eslint/no-for-in-array" = "off"
+"@typescript-eslint/no-implied-eval" = "off"
+"@typescript-eslint/no-redundant-type-constituents" = "off"
+"@typescript-eslint/no-unsafe-argument" = "off"
+"@typescript-eslint/no-unsafe-assignment" = "off"
+"@typescript-eslint/no-unsafe-call" = "off"
+"@typescript-eslint/no-unsafe-enum-comparison" = "off"
+"@typescript-eslint/no-unsafe-member-access" = "off"
+"@typescript-eslint/no-unsafe-return" = "off"
+"@typescript-eslint/no-unsafe-unary-minus" = "off"
+"@typescript-eslint/only-throw-error" = "off"
+"@typescript-eslint/prefer-promise-reject-errors" = "off"
+"@typescript-eslint/require-await" = "off"
+"@typescript-eslint/restrict-plus-operands" = "off"
+"@typescript-eslint/restrict-template-expressions" = "off"
+"@typescript-eslint/unbound-method" = "off"
+"bun:test/no-disabled-tests" = "off"
+"bun:test/no-export" = "off"
+"bun:test/no-focused-tests" = "off"
+"bun:test/valid-describe-callback" = "off"
+"bun:test/valid-expect" = "off"
+"bun:test/valid-expect-in-promise" = "off"
+"no-unexpected-multiline" = "off"
+"react-hooks/exhaustive-deps" = "off"
+"react-hooks/rules-of-hooks" = "off"
+"react/jsx-key" = "off"
+"react/jsx-uses-react" = "off"
+# TypeScript files: the core rules TypeScript itself already enforces are off,
+# as typescript-eslint's eslint-recommended config sets them.
+[[lint.overrides]]
+files = ["*.ts", "*.tsx", "*.mts", "*.cts"]
+rules = { "constructor-super" = "off", "getter-return" = "off", "no-class-assign" = "off", "no-const-assign" = "off", "no-dupe-args" = "off", "no-dupe-class-members" = "off", "no-dupe-keys" = "off", "no-func-assign" = "off", "no-import-assign" = "off", "no-new-native-nonconstructor" = "off", "no-new-symbol" = "off", "no-obj-calls" = "off", "no-redeclare" = "off", "no-setter-return" = "off", "no-this-before-super" = "off", "no-undef" = "off", "no-unreachable" = "off", "no-unsafe-negation" = "off", "no-var" = "error", "no-with" = "off", "prefer-const" = "error", "prefer-rest-params" = "error", "prefer-spread" = "error" }
+
+# Shell packages plugins never import; @brains/plugins serves them. The
+# runtime's HTTP host serves their routes; no plugin opens a listener.
+[[lint.overrides]]
+files = ["**/entities/**/*.ts", "**/plugins/**/*.ts", "**/interfaces/**/*.ts"]
+excludeFiles = ["**/shell/plugins/**/*.ts"]
+rules = { "no-restricted-imports" = ["error", { "paths" = [{ "name" = "@brains/core", "message" = "Import from @brains/plugins instead. Shell packages should be accessed through the plugins package." }, { "name" = "@brains/http-host", "message" = "Import from @brains/plugins instead. Shell packages should be accessed through the plugins package." }, { "name" = "@brains/job-queue", "message" = "Import from @brains/plugins instead. Shell packages should be accessed through the plugins package." }, { "name" = "@brains/identity-service", "message" = "Import from @brains/plugins instead. Shell packages should be accessed through the plugins package." }, { "name" = "@brains/entity-service", "message" = "Import from @brains/plugins instead. Shell packages should be accessed through the plugins package." }, { "name" = "@brains/content-service", "message" = "Import from @brains/plugins instead. Shell packages should be accessed through the plugins package." }, { "name" = "@brains/conversation-service", "message" = "Import from @brains/plugins instead. Shell packages should be accessed through the plugins package." }, { "name" = "@brains/messaging-service", "message" = "Import from @brains/plugins instead. Shell packages should be accessed through the plugins package." }, { "name" = "@brains/ai-service", "message" = "Import from @brains/plugins instead. Shell packages should be accessed through the plugins package." }], "patterns" = [{ "group" = ["@brains/core/*", "@brains/http-host/*", "@brains/job-queue/*", "@brains/identity-service/*", "@brains/entity-service/*", "@brains/content-service/*", "@brains/conversation-service/*", "@brains/messaging-service/*", "@brains/ai-service/*"], "message" = "Import from @brains/plugins instead. Shell packages should be accessed through the plugins package." }] }] }
+
+# Production plugin, entity and interface source also stays off the shell
+# packages the plugin context serves at runtime: auth, MCP tools, runtime
+# state and templates.
+[[lint.overrides]]
+files = ["**/entities/*/src/**/*.ts", "**/entities/*/src/**/*.tsx", "**/plugins/*/src/**/*.ts", "**/plugins/*/src/**/*.tsx", "**/plugins/*/ui-react/src/**/*.ts", "**/plugins/*/ui-react/src/**/*.tsx", "**/interfaces/*/src/**/*.ts", "**/interfaces/*/src/**/*.tsx"]
+excludeFiles = ["**/shell/plugins/**", "**/*.test.ts", "**/*.test.tsx", "**/src/test/**"]
+rules = { "no-restricted-imports" = ["error", { "paths" = [{ "name" = "@brains/core", "message" = "Import from @brains/plugins instead. Shell packages should be accessed through the plugins package." }, { "name" = "@brains/http-host", "message" = "Import from @brains/plugins instead. Shell packages should be accessed through the plugins package." }, { "name" = "@brains/job-queue", "message" = "Import from @brains/plugins instead. Shell packages should be accessed through the plugins package." }, { "name" = "@brains/identity-service", "message" = "Import from @brains/plugins instead. Shell packages should be accessed through the plugins package." }, { "name" = "@brains/entity-service", "message" = "Import from @brains/plugins instead. Shell packages should be accessed through the plugins package." }, { "name" = "@brains/content-service", "message" = "Import from @brains/plugins instead. Shell packages should be accessed through the plugins package." }, { "name" = "@brains/conversation-service", "message" = "Import from @brains/plugins instead. Shell packages should be accessed through the plugins package." }, { "name" = "@brains/messaging-service", "message" = "Import from @brains/plugins instead. Shell packages should be accessed through the plugins package." }, { "name" = "@brains/ai-service", "message" = "Import from @brains/plugins instead. Shell packages should be accessed through the plugins package." }, { "name" = "@brains/auth-service", "message" = "Import from @brains/plugins instead. Shell packages should be accessed through the plugins package." }, { "name" = "@brains/mcp-service", "message" = "Import from @brains/plugins instead. Shell packages should be accessed through the plugins package." }, { "name" = "@brains/runtime-state", "message" = "Import from @brains/plugins instead. Shell packages should be accessed through the plugins package." }, { "name" = "@brains/templates", "message" = "Import from @brains/plugins instead. Shell packages should be accessed through the plugins package." }], "patterns" = [{ "group" = ["@brains/core/*", "@brains/http-host/*", "@brains/job-queue/*", "@brains/identity-service/*", "@brains/entity-service/*", "@brains/content-service/*", "@brains/conversation-service/*", "@brains/messaging-service/*", "@brains/ai-service/*", "@brains/auth-service/*", "@brains/mcp-service/*", "@brains/runtime-state/*", "@brains/templates/*"], "message" = "Import from @brains/plugins instead. Shell packages should be accessed through the plugins package." }] }] }
+
+# Full read scope reaches every entity, restricted ones included. Production
+# code opts into it through internalFullScope(reason), whose call is the
+# audit record that the escalation was deliberate.
+[[lint.overrides]]
+files = ["**/src/**/*.ts", "**/src/**/*.tsx"]
+excludeFiles = ["**/*.test.ts", "**/*.test.tsx", "**/src/test/**", "**/entity-service/src/internal-scope.ts"]
+rules = { "no-restricted-syntax" = ["error", { "selector" = "CallExpression[callee.object.name='Bun'][callee.property.name='spawnSync']", "message" = "Use runProcess/runProcessOrThrow from @brains/utils/run-process: a synchronous spawn can leave a <defunct> child and spin the process." }, { "selector" = "ConditionalExpression[test.operator=\"instanceof\"][test.right.name=\"Error\"][consequent.property.name=\"message\"]", "message" = "Use getErrorMessage(error, fallback?) from @brains/utils/error instead of an inline instanceof-Error ternary." }, { "selector" = "JSXAttribute[name.name=\"class\"]", "message" = "Use React-compatible className in TSX." }, { "selector" = "JSXAttribute[name.name=\"for\"]", "message" = "Use React-compatible htmlFor in TSX." }, { "selector" = "JSXAttribute[name.name=\"srcset\"]", "message" = "Use React-compatible srcSet in TSX." }, { "selector" = "JSXAttribute[name.name=/^on[a-z]/]", "message" = "React does not render lowercase string event handlers. Bind static interactions from the site shell instead." }, { "selector" = "JSXAttribute[name.name=\"style\"][value.type=\"Literal\"], JSXAttribute[name.name=\"style\"] > JSXExpressionContainer > TemplateLiteral", "message" = "Use a React-compatible style object in TSX." }, { "selector" = "JSXAttribute[name.name=/^(fill|font|letter|stop|stroke|text)-/]", "message" = "Use React-compatible camelCase SVG attributes in TSX." }, { "selector" = "Property[key.name=\"visibilityScope\"][value.value=\"restricted\"]", "message" = "Use internalFullScope(reason) from @brains/plugins (@brains/sdk/internal/service-runtime in a declared package) for a deliberate full-scope read, or pass the caller's scope." }] }
+
+# Two more guards on production source.
+#
+# A raw send with `broadcast: true` hands every subscriber whatever it was
+# given; the subscriber's channel refuses a malformed payload only after it
+# left. Every broadcast goes through its typed channel instead, whose schema
+# parses the payload before it is sent. Only the message bus, which that
+# function is built on, sends one raw.
+#
+# A type argument on a messaging subscription casts a payload nobody checked:
+# a malformed one is read as whatever fields it lacks. Entities, plugins and
+# interfaces subscribe through the event's typed channel, which validates the
+# payload and refuses a malformed one.
+[[lint.overrides]]
+files = ["**/entities/*/src/**/*.ts", "**/entities/*/src/**/*.tsx", "**/plugins/*/src/**/*.ts", "**/plugins/*/src/**/*.tsx", "**/interfaces/*/src/**/*.ts", "**/interfaces/*/src/**/*.tsx", "**/shared/*/src/**/*.ts", "**/shared/*/src/**/*.tsx", "**/shell/*/src/**/*.ts", "**/shell/*/src/**/*.tsx", "**/packages/*/src/**/*.ts", "**/packages/*/src/**/*.tsx", "**/sites/*/src/**/*.ts", "**/sites/*/src/**/*.tsx"]
+excludeFiles = ["**/shell/messaging-service/**", "**/*.test.ts", "**/*.test.tsx", "**/src/test/**", "**/entity-service/src/internal-scope.ts"]
+rules = { "no-restricted-syntax" = ["error", { "selector" = "CallExpression[callee.object.name='Bun'][callee.property.name='spawnSync']", "message" = "Use runProcess/runProcessOrThrow from @brains/utils/run-process: a synchronous spawn can leave a <defunct> child and spin the process." }, { "selector" = "ConditionalExpression[test.operator=\"instanceof\"][test.right.name=\"Error\"][consequent.property.name=\"message\"]", "message" = "Use getErrorMessage(error, fallback?) from @brains/utils/error instead of an inline instanceof-Error ternary." }, { "selector" = "JSXAttribute[name.name=\"class\"]", "message" = "Use React-compatible className in TSX." }, { "selector" = "JSXAttribute[name.name=\"for\"]", "message" = "Use React-compatible htmlFor in TSX." }, { "selector" = "JSXAttribute[name.name=\"srcset\"]", "message" = "Use React-compatible srcSet in TSX." }, { "selector" = "JSXAttribute[name.name=/^on[a-z]/]", "message" = "React does not render lowercase string event handlers. Bind static interactions from the site shell instead." }, { "selector" = "JSXAttribute[name.name=\"style\"][value.type=\"Literal\"], JSXAttribute[name.name=\"style\"] > JSXExpressionContainer > TemplateLiteral", "message" = "Use a React-compatible style object in TSX." }, { "selector" = "JSXAttribute[name.name=/^(fill|font|letter|stop|stroke|text)-/]", "message" = "Use React-compatible camelCase SVG attributes in TSX." }, { "selector" = "Property[key.name=\"visibilityScope\"][value.value=\"restricted\"]", "message" = "Use internalFullScope(reason) from @brains/plugins (@brains/sdk/internal/service-runtime in a declared package) for a deliberate full-scope read, or pass the caller's scope." }, { "selector" = "CallExpression[callee.property.name='send'] > ObjectExpression > Property[key.name='broadcast'][value.value=true]", "message" = "Broadcast through broadcast(channel, payload) on a typed channel (defineChannel in @brains/contracts): context.messaging.broadcast in a plugin, broadcastChannel from @brains/messaging-service on a message bus. A raw send with broadcast: true checks no payload." }, { "selector" = "CallExpression[typeArguments] > MemberExpression.callee[property.name=/^(subscribe|observe|subscribeExecution)$/]:matches([object.name='messaging'], [object.property.name='messaging'])", "message" = "Subscribe through the event's typed channel (defineChannel in @brains/contracts, e.g. publishCompletedChannel, or entityUpdatedChannel from @brains/plugins, or @brains/sdk/internal/service-runtime in a declared package) instead of type arguments, which cast a payload nobody validated." }] }
+
+# Shared mock factories must stay assignable to the types they claim to
+# implement. `as unknown as` on a mock literal erases the only check that
+# would notice an interface gaining a member or changing a signature, so
+# the mock goes stale while every test using it still passes.
+#
+# Declare the literal against the interface it stands in for, or use
+# `genericSpy` where bun's mock() has erased type parameters. Both name
+# their reason; a bare `as unknown as` does not. Where a service was a
+# class with private state, the fix was to give consumers an interface,
+# not to widen the mock.
+[[lint.overrides]]
+files = ["shared/test-utils/src/**/*.ts"]
+rules = { "no-restricted-syntax" = ["error", { "selector" = "TSAsExpression > TSAsExpression > TSUnknownKeyword.typeAnnotation", "message" = "Do not use `as unknown as` in shared mocks — declare the literal against the interface, or use genericSpy, so interface drift fails to compile." }] }
+
+# `as unknown as` in a test, called out separately from the assertion ban
+# so the message can say what to reach for instead.
+#
+# A cast on an inline mock does the same damage as one in a shared factory,
+# just locally: it asserts a shape instead of checking it, so the mock goes
+# stale silently while the test keeps passing. Every cast removed this way
+# was hiding something: a handler declared to take no argument where the
+# real one is passed a message, a provider asserting a return shape its
+# contract does not promise, a private method reached through the class.
+#
+# Reach for, in order: a shared factory from `@brains/test-utils`, an
+# honest narrow type (`Pick<...>` or a local interface), or narrowing the
+# parameter of the code under test when it asks for more than it uses.
+[[lint.overrides]]
+files = ["**/*.test.{ts,tsx}"]
+rules = { "no-restricted-syntax" = ["error", { "selector" = "TSAsExpression > TSAsExpression > TSUnknownKeyword.typeAnnotation", "message" = "Do not use `as unknown as` in a test. Use a @brains/test-utils factory, an honest narrow type, or narrow the parameter of the code under test." }] }
+
+# Tests in these packages synchronize on conditions, not on durations.
+#
+# `await new Promise((r) => setTimeout(r, N))` cannot say what it is
+# waiting for, so it cannot notice when the thing it was waiting for stops
+# happening. Two tests in this repo passed for years with half their
+# subject dead, because the sleep only ever proved that time had passed.
+#
+# Reach for, in order: `waitUntil(predicate, description)` from
+# `@brains/test-utils` when waiting for work to finish; a deferred the test
+# resolves when the point is ordering rather than duration; `jest.useFakeTimers`
+# or `setSystemTime` when elapsed time genuinely is the behavior under test.
+#
+# A real duration still has a home: modelling how long a mocked operation
+# takes, or letting a window pass before asserting something did not
+# happen. Those use `Bun.sleep(ms)` behind a named helper (`pastIdleActorTtl()`
+# in ai-service is the worked example), so the call site states its reason.
+#
+# Scoped to the packages that have been migrated. Add a package here as its
+# migration lands, rather than enabling the rule repo-wide and suppressing
+# it where the work has not been done. The list keeps the cast ban too,
+# because these files are test files and this override replaces it.
+[[lint.overrides]]
+files = ["plugins/directory-sync/test/**/*.ts", "shell/job-queue/test/**/*.ts", "shell/ai-service/test/**/*.ts", "shell/messaging-service/test/**/*.ts", "shell/core/test/**/*.ts", "shell/plugins/test/**/*.ts", "shared/media-renderer/test/**/*.ts", "plugins/site-builder/test/**/*.ts", "plugins/atproto/test/**/*.ts", "plugins/content-pipeline/test/**/*.ts", "entities/agent-discovery/test/**/*.ts", "shell/ai-evaluation/test/**/*.ts", "shared/site-engine/test/**/*.ts", "shared/console-theme/test/**/*.ts", "packages/brain-cli/test/**/*.ts", "interfaces/email/test/**/*.ts", "interfaces/a2a/test/**/*.ts", "interfaces/chat/test/**/*.ts"]
+rules = { "no-restricted-syntax" = ["error", { "selector" = "TSAsExpression > TSAsExpression > TSUnknownKeyword.typeAnnotation", "message" = "Do not use `as unknown as` in a test. Use a @brains/test-utils factory, an honest narrow type, or narrow the parameter of the code under test." }, { "selector" = "NewExpression[callee.name='Promise'] CallExpression[callee.name='setTimeout']", "message" = "Do not synchronize on a sleep. Use waitUntil() for work, a deferred for ordering, or fake timers for elapsed-time behaviour. If a real duration is genuinely needed, use Bun.sleep(ms) behind a named helper that says why." }] }
+
+# Type assertions are banned in shipped source.
+#
+# `as T` asserts a shape instead of checking it: the compiler stops
+# looking and the claim is never tested at runtime. Removing ~185 of them
+# turned up real defects each time: an svg+xml laundered into an ImageFormat,
+# a `<select>` value asserted into a role, deploy errors read as
+# `success: undefined`, entity sorts on metadata fields that were stripped
+# before they ever reached the database.
+#
+# Reach for, in order: a Zod schema parsed at the boundary, a type predicate
+# that actually inspects the value, or fixing the upstream type so the
+# assertion has nothing to correct.
+#
+# An assertion that genuinely cannot be removed stays, with a disable naming
+# why: eslint-comments/require-description makes the reason mandatory, and
+# an unused directive is a warning, which --max-warnings 0 turns into a
+# failure. So an exemption left behind after its cast is gone breaks the
+# build instead of accumulating. `as const` is not an assertion here.
+#
+# Tests are excluded only so the override below can state the same ban for
+# them separately; they are not exempt from it.
+[[lint.overrides]]
+files = ["**/*.{ts,tsx}"]
+excludeFiles = ["**/test/**", "**/*.test.{ts,tsx}", "**/scripts/**"]
+rules = { "@typescript-eslint/consistent-type-assertions" = ["error", { "assertionStyle" = "never" }], "eslint-comments/require-description" = ["error", { "ignore" = ["eslint-enable"] }] }
+
+# Tests, which the ban above exempts so the two can be stated separately.
+#
+# This started as a per-package allowlist while ~520 assertions were migrated,
+# and grew until it named every package. What the migration turned up is the
+# argument for keeping it on: a fixture whose `operationType` did not exist,
+# plugin stubs that could never have registered, entity literals missing
+# `visibility` and `rootJobId`, an `IMessageBus` mock still implementing two
+# members the interface had dropped.
+#
+# Both patterns: some packages keep their tests beside the source they cover.
+#
+# Tests also may not spawn synchronously. A synchronous spawn has to collect
+# its child's exit itself; under `bun test --parallel` a worker spun at 100%
+# CPU for twelve minutes with its child left <defunct>, and no per-test
+# timeout could interrupt it. Spawn and await instead: runProcess or
+# runProcessOrThrow from @brains/utils/run-process. `Bun.spawnSync` is the
+# same hazard through a member call, which this import ban cannot see, so the
+# base no-restricted-syntax list bans it everywhere.
+[[lint.overrides]]
+files = ["**/test/**/*.{ts,tsx}", "**/*.test.{ts,tsx}"]
+rules = { "@typescript-eslint/consistent-type-assertions" = ["error", { "assertionStyle" = "never" }], "eslint-comments/require-description" = ["error", { "ignore" = ["eslint-enable"] }], "no-restricted-imports" = ["error", { "paths" = [{ "name" = "child_process", "importNames" = ["execSync", "execFileSync", "spawnSync"], "message" = "Spawn and await the child instead (Bun.spawn + await child.exited): a synchronous spawn can leave a <defunct> child and spin the test worker." }, { "name" = "node:child_process", "importNames" = ["execSync", "execFileSync", "spawnSync"], "message" = "Spawn and await the child instead (Bun.spawn + await child.exited): a synchronous spawn can leave a <defunct> child and spin the test worker." }] }] }
+
+# Repository-root scripts run under Bun with Node globals available.
+[[lint.overrides]]
+files = ["scripts/**/*.{ts,mjs,cjs,js}"]
+globals = { "Buffer" = "readonly", "Bun" = "readonly", "console" = "readonly", "fetch" = "readonly", "process" = "readonly", "URL" = "readonly", "setTimeout" = "readonly", "clearTimeout" = "readonly", "TextDecoder" = "readonly", "TextEncoder" = "readonly" }
+
+# CommonJS by necessity: these are loaded through NODE_OPTIONS --require,
+# which cannot take an ES module.
+[[lint.overrides]]
+files = ["scripts/**/*.cjs"]
+globals = { "__dirname" = "readonly", "module" = "writable", "require" = "readonly" }
+rules = { "@typescript-eslint/no-require-imports" = "off" }
+
+# Vendored shadcn/ui and AI Elements primitives, kept in sync with the
+# upstream registry. Adding explicit return types here would diverge from
+# upstream and make future syncs painful.
+[[lint.overrides]]
+files = ["interfaces/web-chat/ui-react/src/ui/**/*.{ts,tsx}", "interfaces/web-chat/ui-react/src/ai-elements/**/*.{ts,tsx}"]
+rules = { "@typescript-eslint/explicit-function-return-type" = "off", "@typescript-eslint/explicit-module-boundary-types" = "off", "@typescript-eslint/prefer-nullish-coalescing" = "off", "@typescript-eslint/no-unnecessary-condition" = "off" }

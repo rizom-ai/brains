@@ -38,7 +38,6 @@
     "@brains/auth-service": "workspace:*",
     "@brains/build-tools": "workspace:*",
     "@brains/entity-service": "workspace:*",
-    "@brains/eslint-config": "workspace:*",
     "@brains/plugins": "workspace:*",
     "@brains/templates": "workspace:*",
     "@brains/test-utils": "workspace:*",
@@ -48,7 +47,6 @@
     "@types/react-dom": "^19.0.3",
     "@types/web-push": "^3.6.4",
     "bun-types": "^1.5.0",
-    "eslint": "^10.5.0",
     "happy-dom": "^20.10.6",
     "typescript": "^7.0.2"
   },
@@ -62,8 +60,6 @@
   "scripts": {
     "build": "bun scripts/build-ui.ts",
     "build:ui": "bun scripts/build-ui.ts",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
     "typecheck": "bun check --no-script --declaration"
   },

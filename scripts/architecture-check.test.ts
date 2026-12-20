@@ -13,14 +13,14 @@ describe("architecture source inventory", () => {
   test("selects authored JavaScript and TypeScript deterministically", () => {
     const inventory = selectArchitectureSources(repositoryRoot, [
       "shell/core/src/index.ts",
-      "eslint.config.mjs",
+      "scripts/check-legacy-code.ts",
       "shell/core/src/index.ts",
       "README.md",
       "missing.ts",
     ]);
 
     expect(inventory.selected).toEqual([
-      "eslint.config.mjs",
+      "scripts/check-legacy-code.ts",
       "shell/core/src/index.ts",
     ]);
     expect(inventory.excluded).toEqual([]);

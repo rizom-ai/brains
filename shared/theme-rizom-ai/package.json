@@ -27,8 +27,6 @@
   ],
   "scripts": {
     "build": "bun scripts/build.ts",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "prepack": "publish-manifest prepare",
     "prepublishOnly": "bun scripts/build.ts",
     "test": "bun test",
@@ -43,10 +41,8 @@
   "devDependencies": {
     "@brains/brand-rizom": "workspace:*",
     "@brains/build-tools": "workspace:*",
-    "@brains/eslint-config": "workspace:*",
     "@brains/typescript-config": "workspace:*",
     "@brains/utils": "workspace:*",
-    "eslint": "^10.5.0",
     "typescript": "^7.0.2"
   },
   "publishConfig": {

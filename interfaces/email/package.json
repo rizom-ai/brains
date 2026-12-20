@@ -12,7 +12,6 @@
     "nodemailer": "^10.0.16"
   },
   "devDependencies": {
-    "@brains/eslint-config": "workspace:*",
     "@brains/plugins": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
@@ -20,7 +19,6 @@
     "@types/mailparser": "^3.4.6",
     "@types/nodemailer": "^8.0.2",
     "bun-types": "^1.5.0",
-    "eslint": "^10.5.0",
     "typescript": "^7.0.2"
   },
   "exports": {
@@ -29,8 +27,6 @@
   },
   "private": true,
   "scripts": {
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
     "typecheck": "bun check --no-script --declaration"
   },

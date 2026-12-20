@@ -10,13 +10,11 @@
   },
   "devDependencies": {
     "@brains/discussions": "workspace:*",
-    "@brains/eslint-config": "workspace:*",
     "@brains/plugins": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
     "@types/bun": "^1.5.0",
     "bun-types": "^1.5.0",
-    "eslint": "^10.5.0",
     "typescript": "^7.0.2"
   },
   "exports": {
@@ -24,8 +22,6 @@
   },
   "private": true,
   "scripts": {
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
     "typecheck": "bun check --no-script --declaration"
   },

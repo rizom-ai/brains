@@ -7,7 +7,6 @@
     "@brains/utils": "workspace:*"
   },
   "devDependencies": {
-    "@brains/eslint-config": "workspace:*",
     "@brains/typescript-config": "workspace:*",
     "@rizom/site": "workspace:*",
     "@types/node": "^24.13.3",
@@ -47,8 +46,6 @@
   "private": true,
   "scripts": {
     "clean": "rm -rf dist",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
     "typecheck": "bun check --no-script --declaration"
   },

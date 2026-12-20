@@ -80,25 +80,18 @@ fi
 
 # Skip lint/typecheck/test for docs-only commits — they cannot break code correctness
 if git diff --cached --name-only | grep -qE '\.(ts|tsx|js|jsx|mjs|cjs|json)$'; then
-  # Run linting on all packages (cached by turbo).
-  # --continue: keep running sibling tasks after one fails so their successful
-  # results still seal the turbo cache — avoids re-running the same packages
-  # on every retry after a single broken file.
-  # The repo-scripts lint and typecheck sit outside turbo, so they are
-  # uncached (~50s together). Run them only when scripts/ or the root config
-  # they read is staged; CI still runs both on every push.
-  if git diff --cached --name-only | grep -qE '^scripts/|^(eslint\.config\.[a-z]+|tsconfig\.json|package\.json|bun\.lock)$'; then
+  # The repo-scripts typecheck sits outside turbo, so it is uncached. Run it
+  # only when scripts/ or the root config it reads is staged; CI still runs
+  # it on every push.
+  if git diff --cached --name-only | grep -qE '^scripts/|^(tsconfig\.json|package\.json|bun\.lock)$'; then
     SCRIPTS_STAGED=1
   else
     SCRIPTS_STAGED=0
   fi
 
+  # One bun lint run covers every workspace and the root scripts in seconds.
   echo "🔍 Running linter..."
-  if [ "$SCRIPTS_STAGED" = 1 ]; then
-    bun run lint -- --continue
-  else
-    bun run lint -- --continue --skip-scripts
-  fi
+  bun run lint
 
   # Run type checking on all packages (required for monorepo correctness).
   echo "🔍 Running type checks..."

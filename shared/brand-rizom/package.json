@@ -19,8 +19,6 @@
     "assets"
   ],
   "scripts": {
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
     "typecheck": "bun check --no-script --declaration"
   },
@@ -29,10 +27,8 @@
   },
   "devDependencies": {
     "@brains/console-theme": "workspace:*",
-    "@brains/eslint-config": "workspace:*",
     "@brains/typescript-config": "workspace:*",
     "bun-types": "^1.5.0",
-    "eslint": "^10.5.0",
     "postcss": "^8.5.29",
     "typescript": "^7.0.2"
   }

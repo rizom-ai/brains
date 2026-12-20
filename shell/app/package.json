@@ -40,7 +40,6 @@
     "@rizom/site": "workspace:*",
     "@types/bun": "^1.5.0",
     "@types/node": "^24.13.3",
-    "eslint": "^10.5.0",
     "typescript": "^7.0.2",
     "varlock": "^1.7.0"
   },
@@ -56,8 +55,6 @@
   "main": "src/index.ts",
   "private": true,
   "scripts": {
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
     "typecheck": "bun check --no-script --declaration"
   },

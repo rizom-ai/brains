@@ -657,8 +657,7 @@
       "paths": [
         "scripts/check-capabilities.ts",
         "scripts/dependency-cruiser-typescript-compat.cjs",
-        "scripts/dependency-cruiser-typescript-loader.mjs",
-        "scripts/eslint-typescript-compat.cjs"
+        "scripts/dependency-cruiser-typescript-loader.mjs"
       ],
       "class": "third-party-naming",
       "reason": "typescript-legacy is an npm alias used to isolate the compatibility compiler, and its stable parser API that the capability catalog check reads canonical-brain.ts with; it is not a persisted or runtime legacy contract."

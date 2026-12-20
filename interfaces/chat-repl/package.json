@@ -14,7 +14,6 @@
     "react": "^19.2.7"
   },
   "devDependencies": {
-    "@brains/eslint-config": "workspace:*",
     "@brains/plugins": "workspace:*",
     "@brains/typescript-config": "workspace:*",
     "@types/bun": "^1.5.0",
@@ -29,8 +28,6 @@
   "private": true,
   "scripts": {
     "dev": "tsc --watch",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
     "typecheck": "bun check --no-script --declaration"
   },
