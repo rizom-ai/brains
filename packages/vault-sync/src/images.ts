@@ -8,7 +8,7 @@ const MARKDOWN_IMAGE = /!\[([^\]]*)\]\(<?([^)>]+?)>?\)/g;
 /** An Obsidian embed: `![[file]]` or `![[file|alt]]`. */
 const WIKI_EMBED = /!\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]*))?\]\]/g;
 
-function stemOf(path: string): string {
+export function stemOf(path: string): string {
   const name = path.slice(path.lastIndexOf("/") + 1);
   return name.slice(0, name.length - extensionOf(name).length);
 }
@@ -93,4 +93,17 @@ export function imagesUp(
     },
   );
   return { text: result, images: [...images], outside: [...outside] };
+}
+
+/** The image files among paths, by entity id: an image's file is `image/<id>.<ext>`. */
+export function imageFilesOf(paths: readonly string[]): Map<string, string> {
+  return new Map(
+    paths
+      .filter(
+        (path) =>
+          path.startsWith(`${IMAGE_FOLDER}/`) &&
+          !path.slice(IMAGE_FOLDER.length + 1).includes("/"),
+      )
+      .map((path) => [stemOf(path), path]),
+  );
 }
