@@ -6,6 +6,7 @@ import { normalizeStudioBasePath } from "../../../src/studio-paths";
 import type { StudioApi } from "../api";
 import { useStudioApi } from "../studio-api-context";
 import { AccountRow } from "./account-primitives";
+import { clearStudioBadge } from "../studio-install";
 
 const statusSchema = z.object({
   available: z.literal(true),
@@ -106,6 +107,7 @@ export function AccountPush({
           await post(api, base, { action: "disable" }),
         );
         setState({ ...state, enabled: false });
+        void clearStudioBadge();
         await (await manager.getSubscription())?.unsubscribe();
       } else {
         if ((await Notification.requestPermission()) !== "granted") {

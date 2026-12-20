@@ -238,6 +238,59 @@ it("isolates approvals, skips old Inbox items and keeps a sealed cursor across r
   expect(sent).toHaveLength(2);
 });
 
+it("groups Inbox bursts per browser across restarts without delaying approvals or replaying the burst", async () => {
+  const { admin, users, enable, push, create, times, sent } = setup();
+  const other = person("other");
+  users.set(other.userId, other);
+  const now = Date.now();
+  const clock = spyOn(Date, "now").mockReturnValue(now);
+  try {
+    await enable(admin);
+    clock.mockReturnValue(now + 10);
+    times.push(Date.now());
+    await push.scan();
+    await enable(other);
+    clock.mockReturnValue(now + 60_000);
+    times.push(Date.now());
+    await create().scan();
+    await push.approval(admin.userId);
+    expect(sent).toEqual(["first:inbox", "other:inbox", "first:approval"]);
+    clock.mockReturnValue(now + 600_010);
+    await create().scan();
+    expect(sent).toHaveLength(3);
+    times.push(Date.now());
+    await create().scan();
+    expect(sent.slice(3)).toEqual(["first:inbox"]);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it("does not repeat an open item's reminder on edits, but allows it after it leaves and returns", async () => {
+  const { admin, enable, push, create, times, sent, store } = setup();
+  const now = Date.now();
+  const clock = spyOn(Date, "now").mockReturnValue(now);
+  try {
+    await enable(admin);
+    clock.mockReturnValue(now + 10);
+    times.push(Date.now());
+    await push.scan();
+    expect(await store.get("browsers")).not.toContain("item-1");
+    clock.mockReturnValue(now + 900_000);
+    times[1] = Date.now();
+    await create().scan();
+    expect(sent).toEqual(["first:inbox"]);
+    times.pop();
+    await create().scan();
+    clock.mockReturnValue(now + 901_000);
+    times.push(Date.now());
+    await create().scan();
+    expect(sent).toEqual(["first:inbox", "first:inbox"]);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
 it("batches peer changes, skips unrelated and unsubscribed sources, and stops on cleanup", async () => {
   const { shell, admin, enable, push, times, sent, reads, handle } = setup();
   const runtime = await studioRuntime(shell);
@@ -299,6 +352,8 @@ it("retries a refused, failed or unread Inbox delivery on its own, boundedly and
   } = setup();
   const runtime = await studioRuntime(shell);
   const delays: number[] = [];
+  const now = Date.now();
+  const clock = spyOn(Date, "now").mockReturnValue(now);
   // Each failure picks the next outcome, so the sequence is deterministic.
   let next: (PushResult | Error)[] = [];
   const push = create((failures) => {
@@ -316,7 +371,7 @@ it("retries a refused, failed or unread Inbox delivery on its own, boundedly and
     });
   try {
     await enable(admin);
-    await Bun.sleep(5);
+    clock.mockReturnValue(now + 10);
     times.push(Date.now());
     setResult("retry");
     next = [new Error("timeout"), "accepted"];
@@ -328,7 +383,7 @@ it("retries a refused, failed or unread Inbox delivery on its own, boundedly and
 
     // A source that cannot be read is read again without a new change.
     delays.length = 0;
-    await Bun.sleep(5);
+    clock.mockReturnValue(now + 900_000);
     times.push(Date.now());
     failSource(1);
     reads.length = 0;
@@ -340,7 +395,7 @@ it("retries a refused, failed or unread Inbox delivery on its own, boundedly and
 
     // Persistent refusal stops after the bound instead of polling forever.
     delays.length = 0;
-    await Bun.sleep(5);
+    clock.mockReturnValue(now + 1_800_000);
     times.push(Date.now());
     setResult("retry");
     start();
@@ -348,6 +403,7 @@ it("retries a refused, failed or unread Inbox delivery on its own, boundedly and
     expect(delays).toEqual([1, 2, 3]);
     expect(sent).toHaveLength(7);
   } finally {
+    clock.mockRestore();
     push.stop();
   }
 }, 15_000);
