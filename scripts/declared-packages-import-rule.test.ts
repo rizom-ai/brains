@@ -109,8 +109,6 @@ async function cruiseProbes(): Promise<z.output<typeof violationsSchema>> {
   const child = Bun.spawn(
     [
       "node",
-      "--require",
-      join(import.meta.dir, "dependency-cruiser-typescript-compat.cjs"),
       "--input-type=module",
       "-e",
       runner,

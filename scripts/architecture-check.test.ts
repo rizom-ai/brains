@@ -92,17 +92,15 @@ describe("architecture reporter parsing", () => {
   });
 });
 
-test("dependency-cruiser loads the isolated TypeScript 6 compiler", async () => {
+test("dependency-cruiser loads the TypeScript 7 compiler", async () => {
   const result = await runProcess(
     [
       "node",
-      "--require",
-      join(import.meta.dir, "dependency-cruiser-typescript-compat.cjs"),
       "--input-type=module",
       "--eval",
       `import { getAvailableTranspilers } from "dependency-cruiser";
        const compiler = getAvailableTranspilers().find(({ name }) => name === "typescript");
-       if (!compiler?.available || !compiler.currentVersion.startsWith("typescript@6.")) process.exit(1);`,
+       if (!compiler?.available || !compiler.currentVersion.startsWith("typescript@7.")) process.exit(1);`,
     ],
     { cwd: repositoryRoot },
   );

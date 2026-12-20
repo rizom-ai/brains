@@ -17,7 +17,7 @@
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^24.13.3",
     "bun-types": "^1.5.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "exports": {
     "./config-merge": "./src/config-merge.ts",

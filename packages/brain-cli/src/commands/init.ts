@@ -599,7 +599,7 @@ function writePackageJson(dir: string): void {
     devDependencies: {
       "@types/react": "^19.2.17",
       "@types/react-dom": "^19.0.3",
-      typescript: "^7.0.2",
+      typescript: "^7.1.2",
     },
   };
 
