@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { DavRoutesOptions } from "../src/dav-routes";
+import type { DavRoutesOptions } from "../src/dav-request";
 import { drive, type As } from "./drive";
 import { fakeBrain, type FakeBrain } from "./fake-brain";
 
