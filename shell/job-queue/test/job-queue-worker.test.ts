@@ -38,7 +38,7 @@ import { Effect } from "@brains/utils/effect";
 import type { Clock } from "@brains/utils/effect";
 import { TestClock } from "@brains/utils/effect/test";
 import { OperationContext } from "@brains/operation-context";
-import type { ResettableAmbientScope } from "../src/job-queue-worker";
+import type { ResettableAmbientScope } from "../src/job-attempt-runner";
 
 const mockProgressReporter = createMockProgressReporter();
 
