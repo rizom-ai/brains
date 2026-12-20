@@ -15,6 +15,10 @@ import type {
  * formats a value as one, and the templates the runtime registers.
  */
 
+/**
+ * A template with its schema type erased: `format` and the component bound
+ * to that schema, so a value is parsed before either runs.
+ */
 export interface ErasedServiceTemplate {
   readonly schema: ServiceSchema;
   readonly description?: string | undefined;
