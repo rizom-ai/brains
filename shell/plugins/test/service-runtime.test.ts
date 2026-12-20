@@ -674,6 +674,22 @@ describe("a first-party service's read-only view of the entity service", () => {
     ).toBeNull();
   });
 
+  it("reports the read form of each type without inspecting a record", async () => {
+    const shell = seeded();
+    for (const type of ["article", "document"]) {
+      const adapter = createTestEntityAdapter(type);
+      adapter.metadataFromFrontmatter = true;
+      adapter.contentIsDocument = type === "document";
+      shell
+        .getEntityRegistry()
+        .registerEntityType(type, baseEntitySchema, adapter);
+    }
+    const view = await reads(shell);
+    expect(view.getEntityReadForm("note")).toBe("document");
+    expect(view.getEntityReadForm("article")).toBe("body");
+    expect(view.getEntityReadForm("document")).toBe("document");
+  });
+
   it("offers no writes", async () => {
     const view = await reads(seeded());
 
@@ -686,6 +702,7 @@ describe("a first-party service's read-only view of the entity service", () => {
       "getEntity",
       "getEntityCounts",
       "getEntityRaw",
+      "getEntityReadForm",
       "getEntityTypeConfig",
       "getEntityTypes",
       "hasEntityType",

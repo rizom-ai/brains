@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { z } from "@brains/utils/zod";
+import { caughtError } from "@brains/test-utils";
+import { createClient } from "@libsql/client";
+import { MOCK_DIMENSIONS } from "./helpers/mock-services";
+import { postAdapter, postSchema } from "./helpers/test-schemas";
 import { BaseEntityAdapter } from "../src/adapters/base-entity-adapter";
 import { baseEntitySchema, type BaseEntity } from "../src/types";
 import {
@@ -47,16 +51,32 @@ class TranslationAdapter extends BaseEntityAdapter<BaseEntity> {
 
 describe("an entry's language versions", () => {
   let ctx: EntityServiceTestContext;
+  let onDelete: (() => Promise<void>) | undefined;
 
   beforeEach(async () => {
-    ctx = await setupEntityService([
-      { name: "page", schema: baseEntitySchema, adapter: new PageAdapter() },
+    onDelete = undefined;
+    ctx = await setupEntityService(
+      [
+        { name: "page", schema: baseEntitySchema, adapter: new PageAdapter() },
+        {
+          name: "translation",
+          schema: baseEntitySchema,
+          adapter: new TranslationAdapter(),
+        },
+      ],
       {
-        name: "translation",
-        schema: baseEntitySchema,
-        adapter: new TranslationAdapter(),
+        mutationAdmission: {
+          async assertMutationAdmission({
+            operation,
+            entityType,
+          }): Promise<void> {
+            // The page's hash was checked and its contents were enumerated.
+            if (operation === "delete" && entityType === "post")
+              await onDelete?.();
+          },
+        },
       },
-    ]);
+    );
   });
 
   afterEach(async () => {
@@ -94,6 +114,102 @@ describe("an entry's language versions", () => {
     ).toBe(true);
     expect(await read("translation", "page:home:zh-TW")).toBeNull();
     expect(await read("translation", "page:home:cover:zh-TW")).not.toBeNull();
+  });
+
+  async function pageWithDependents(): Promise<BaseEntity> {
+    ctx.entityRegistry.registerEntityType("post", postSchema, postAdapter, {
+      containedIn: "page",
+    });
+    await create("page", "home");
+    await create("post", "home:post");
+    await create("translation", "page:home:fr");
+    const page = await read("page", "home");
+    if (!page) throw new Error("No page");
+    await ctx.entityService.storeEmbedding({
+      entityId: page.id,
+      entityType: page.entityType,
+      contentHash: page.contentHash,
+      embedding: new Float32Array(MOCK_DIMENSIONS).fill(0.1),
+    });
+    return page;
+  }
+
+  async function embeddingCount(): Promise<number> {
+    const index = createClient({ url: ctx.embeddingDbConfig.url });
+    try {
+      const result = await index.execute(
+        "SELECT count(*) AS n FROM embeddings",
+      );
+      return Number(result.rows[0]?.["n"]);
+    } finally {
+      index.close();
+    }
+  }
+
+  test("a concurrent edit after admission keeps the entry, its contents, translations and embedding", async () => {
+    const page = await pageWithDependents();
+    onDelete = async (): Promise<void> => {
+      await ctx.entityService.updateEntity({
+        entity: { ...page, content: "Edited during deletion" },
+      });
+    };
+    const deleted = await ctx.entityService.deleteEntity({
+      entityType: "page",
+      id: page.id,
+      options: { expectedContentHash: page.contentHash },
+    });
+    expect(deleted).toBe(false);
+    expect((await read("page", "home"))?.content).toContain(
+      "Edited during deletion",
+    );
+    expect(await read("post", "home:post")).not.toBeNull();
+    expect(await read("translation", "page:home:fr")).not.toBeNull();
+    expect(await embeddingCount()).toBe(1);
+  });
+
+  test("a post added after planning cannot be left without its page", async () => {
+    const page = await pageWithDependents();
+    onDelete = async (): Promise<void> => {
+      await create("post", "home:late");
+    };
+    const deleted = await ctx.entityService.deleteEntity({
+      entityType: "page",
+      id: page.id,
+      options: { expectedContentHash: page.contentHash },
+    });
+    expect(deleted).toBe(false);
+    expect(await read("page", "home")).not.toBeNull();
+    expect(await read("post", "home:post")).not.toBeNull();
+    expect(await read("post", "home:late")).not.toBeNull();
+  });
+
+  test("a failed journal write rolls back the entire deletion, including the separate embedding index", async () => {
+    const page = await pageWithDependents();
+    const db = createClient({ url: ctx.dbConfig.url });
+    const remove = (): Promise<boolean> =>
+      ctx.entityService.deleteEntity({
+        entityType: "page",
+        id: page.id,
+        options: { expectedContentHash: page.contentHash },
+      });
+    try {
+      await db.execute(`CREATE TRIGGER refuse_delete BEFORE INSERT ON projection_dirty_inputs
+        WHEN NEW.operation = 'delete' AND NEW.source_type = 'page'
+        BEGIN SELECT RAISE(ABORT, 'journal refused'); END`);
+      expect(await remove().catch(caughtError)).toBeInstanceOf(Error);
+      expect(await read("page", "home")).not.toBeNull();
+      expect(await read("post", "home:post")).not.toBeNull();
+      expect(await read("translation", "page:home:fr")).not.toBeNull();
+      expect(await embeddingCount()).toBe(1);
+      await db.execute("DROP TRIGGER refuse_delete");
+      expect(await remove()).toBe(true);
+      expect(await read("page", "home")).toBeNull();
+      expect(await read("post", "home:post")).toBeNull();
+      expect(await read("translation", "page:home:fr")).toBeNull();
+      expect(await embeddingCount()).toBe(0);
+    } finally {
+      db.close();
+    }
   });
 
   test("follow their entry's visibility when it changes", async () => {

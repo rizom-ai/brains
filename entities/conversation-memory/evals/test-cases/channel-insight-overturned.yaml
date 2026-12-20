@@ -18,14 +18,14 @@ input:
     - title: Freelancers leave the sign-up form at the company field
       text: Sign-ups dropped because the form asks for a company name freelancers do not have.
   messages:
-    - speaker: Niels
-      userId: usr_niels
+    - speaker: Oren
+      userId: usr_oren
       content: Almost all abandoned forms stop at the company name field, and they're freelancers.
     - speaker: Jo
       userId: usr_jo
       content: So that's what is costing us sign-ups.
-    - speaker: Niels
-      userId: usr_niels
+    - speaker: Oren
+      userId: usr_oren
       content: I was wrong about the company field. I checked the mail logs. The confirmation mails bounced all week, so people who did sign up never got in.
     - speaker: Jo
       userId: usr_jo

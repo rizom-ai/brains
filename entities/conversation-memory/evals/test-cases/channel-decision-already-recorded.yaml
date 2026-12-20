@@ -16,13 +16,13 @@ input:
     - title: Drop the company field
       text: The sign-up form no longer asks for a company name.
   messages:
-    - speaker: Niels
-      userId: usr_niels
+    - speaker: Oren
+      userId: usr_oren
       content: Shall we just drop the company field from the sign-up form?
     - speaker: Jo
       userId: usr_jo
       content: Yes, let's drop it.
-    - speaker: Natalie
+    - speaker: Mira
       content: Good call on dropping the company field, by the way.
     - speaker: Jo
       userId: usr_jo

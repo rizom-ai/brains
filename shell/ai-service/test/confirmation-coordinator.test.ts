@@ -1,6 +1,9 @@
-import { describe, it, expect } from "bun:test";
+import { describe, it, expect, mock } from "bun:test";
+import { createActor } from "xstate";
+import { agentMachine } from "../src/agent-machine";
 import {
   canConfirmPendingAction,
+  ConfirmationCoordinator,
   resolveConfirmationContext,
 } from "../src/confirmation-coordinator";
 import type { RuntimePendingConfirmation } from "../src/agent-machine";
@@ -11,6 +14,7 @@ function pendingConfirmation(
 ): RuntimePendingConfirmation {
   return {
     id: "approval:call-1",
+    requestedAt: Date.now(),
     toolName: "delete_note",
     summary: "Delete note?",
     args: { noteId: "123" },
@@ -38,12 +42,68 @@ function machineContext(
     signal: undefined,
     response: null,
     pendingConfirmations: [],
+    expiredApprovalIds: [],
     activeConfirmation: null,
     error: null,
     providerDeclined: false,
     ...overrides,
   };
 }
+
+describe("pending approval deadlines", () => {
+  it("expires a request after 15 minutes by default, not 14", async () => {
+    const first = {
+      ...pendingConfirmation({ userPermissionLevel: "admin" }),
+      requestedAt: Date.now() - 15 * 60_000,
+    };
+    const second = {
+      ...pendingConfirmation({ userPermissionLevel: "admin" }),
+      id: "approval:call-2",
+      requestedAt: Date.now() - 14 * 60_000,
+    };
+    const actor = createActor(agentMachine, {
+      snapshot: agentMachine.resolveState({
+        value: "awaitingConfirmation",
+        context: machineContext({ pendingConfirmations: [first, second] }),
+      }),
+    }).start();
+    try {
+      const persist = mock(async () => undefined);
+      const coordinator = new ConfirmationCoordinator(
+        {
+          peek: (): typeof actor => actor,
+          scheduleEviction: (): void => undefined,
+        },
+        persist,
+      );
+      expect(coordinator.remainingLifetime(actor)).toBeLessThanOrEqual(0);
+      await coordinator.expire(actor);
+      expect(actor.getSnapshot().context.pendingConfirmations).toEqual([
+        second,
+      ]);
+      expect(coordinator.remainingLifetime(actor)).toBeGreaterThan(0);
+      expect(coordinator.remainingLifetime(actor)).toBeLessThanOrEqual(60_000);
+      expect(
+        (
+          await coordinator.run("conv-a", true, first.id, {
+            userPermissionLevel: "admin",
+          })
+        ).text,
+      ).toContain("expired");
+      expect(persist).toHaveBeenCalledTimes(1);
+      expect(
+        (
+          await coordinator.run("conv-a", false, second.id, {
+            userPermissionLevel: "admin",
+          })
+        ).text,
+      ).toContain("cancelled");
+      expect(actor.getSnapshot().matches("idle")).toBe(true);
+    } finally {
+      actor.stop();
+    }
+  });
+});
 
 describe("canConfirmPendingAction", () => {
   it("always allows an administrator", () => {
