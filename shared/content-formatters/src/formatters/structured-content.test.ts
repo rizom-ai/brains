@@ -2,7 +2,7 @@ import { describe, it, expect } from "bun:test";
 import { expectBodyRoundTrip } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 import { StructuredContentFormatter } from "./structured-content";
-import type { FieldMapping } from "./structured-content";
+import type { FieldMapping } from "./field-mappings";
 import type { ContentFormatter } from "../types";
 import {
   SourceListFormatter,

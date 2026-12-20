@@ -9,12 +9,12 @@ export { CreateEntityResponseFormatter } from "./create-entity";
 export { UpdateEntityResponseFormatter } from "./update-entity";
 
 // Content formatters
+export { StructuredContentFormatter } from "./structured-content";
 export {
-  StructuredContentFormatter,
   fieldMappingsFromSchema,
   type FieldMapping,
   type FormatterConfig,
-} from "./structured-content";
+} from "./field-mappings";
 export { DefaultYamlFormatter } from "./default-yaml";
 export { DefaultQueryResponseFormatter } from "./default-query-response";
 export {
