@@ -191,21 +191,23 @@ export class StudioPush {
     return { stored, devices };
   }
 
-  private async update(change: (devices: Device[]) => Device[]): Promise<void> {
-    for (let attempt = 0; attempt < 5; attempt++) {
-      const { stored, devices } = await this.read();
-      const next = devicesSchema.parse(change(devices));
-      const sealed = this.sealer.seal(JSON.stringify(next), "browsers");
-      if (
-        stored === null
-          ? await this.store.setIfNotExists("browsers", sealed)
-          : await this.store.compareAndSet("browsers", stored, sealed)
-      ) {
-        this.subscribed = next.some((device) => device.inbox);
-        return;
-      }
-    }
-    throw new Error("Studio notifications changed concurrently");
+  /** Apply a change to the latest registrations; a lost race re-reads and
+   * tries again, at most five times in all. */
+  private async update(
+    change: (devices: Device[]) => Device[],
+    attemptsLeft = 5,
+  ): Promise<void> {
+    if (attemptsLeft <= 0)
+      throw new Error("Studio notifications changed concurrently");
+    const { stored, devices } = await this.read();
+    const next = devicesSchema.parse(change(devices));
+    const sealed = this.sealer.seal(JSON.stringify(next), "browsers");
+    const written =
+      stored === null
+        ? await this.store.setIfNotExists("browsers", sealed)
+        : await this.store.compareAndSet("browsers", stored, sealed);
+    if (!written) return this.update(change, attemptsLeft - 1);
+    this.subscribed = next.some((device) => device.inbox);
   }
 
   async handle(request: Request, principal: AuthPrincipal): Promise<Response> {
