@@ -52,3 +52,6 @@ export async function assertEntityWriteCondition(
     );
   }
 }
+
+/** The stored row changed between a write's check and its transaction. */
+export class StaleEntityUpdateError extends Error {}

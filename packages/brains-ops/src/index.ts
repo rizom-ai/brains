@@ -91,7 +91,8 @@ export {
   type HealthWatchdogSmokeResult,
   type HealthWatchdogSmokeTarget,
 } from "./health-watchdog-smoke";
-export { runCommand, type CommandResult } from "./run-command";
+export { runCommand } from "./run-command";
+export type { CommandResult } from "./ops-command";
 export {
   pilotSchema,
   cohortSchema,

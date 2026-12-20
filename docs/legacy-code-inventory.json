@@ -401,6 +401,7 @@
       "id": "retired-projection-job-recovery",
       "paths": [
         "packages/brains-ops/src/legacy-projection-job-recovery.ts",
+        "packages/brains-ops/src/ops-command.ts",
         "shell/job-queue/src/job-queue-repository.ts"
       ],
       "symbol": "recover:retire-legacy-projection-job",

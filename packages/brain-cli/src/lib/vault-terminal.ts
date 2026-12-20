@@ -1,5 +1,5 @@
 import * as p from "@clack/prompts";
-import type { VaultIo } from "../commands/vault";
+import type { VaultIo } from "../commands/vault-io";
 import type { VaultLogin } from "./vault-credentials";
 import { isInteractive } from "./init-prompts";
 

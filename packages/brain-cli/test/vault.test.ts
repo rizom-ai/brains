@@ -20,7 +20,8 @@ import {
   USERNAME,
   type TestBrain,
 } from "@brains/vault-sync/test";
-import { runVault, type VaultIo } from "../src/commands/vault";
+import { runVault } from "../src/commands/vault";
+import type { VaultIo } from "../src/commands/vault-io";
 import { defaultCredentialsFile } from "../src/lib/vault-credentials";
 import { lockFolder } from "@brains/vault-sync/folder";
 

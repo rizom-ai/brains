@@ -1,0 +1,234 @@
+import {
+  defineEntityCatalog,
+  defineAction,
+  defineRead,
+  workspaceActionOf,
+  type ActionDefinition,
+  type ReadDefinition,
+  type OperatorCaller,
+  type OperatorEntityCatalogDefinition,
+  type OperatorRegionBlock,
+  type WorkspaceActionDefinition,
+} from "@brains/sdk/services";
+import { opportunityStatusSchema } from "@brains/opportunity-pipeline";
+import { z } from "@brains/utils/zod";
+import {
+  OPPORTUNITY_LIFECYCLE_INPUT,
+  readInput,
+  readOutput,
+} from "./agenda-schemas";
+
+export const agendaRead: ReadDefinition<
+  "list",
+  typeof readInput,
+  typeof readOutput
+> = defineRead({
+  name: "list",
+  description:
+    "Read the opportunity agenda: what to act on now (late or due), the next steps on records In or Drafting, the watch records to decide (each with the brain's suggested call), what waits on others after submitting, what was passed, and the themes passed for before. Each record has its id and status.",
+  permission: "admin",
+  input: readInput,
+  output: readOutput,
+});
+
+export const agendaEntries: OperatorEntityCatalogDefinition =
+  defineEntityCatalog({
+    id: "opportunity-entries",
+    label: "Opportunities and their sources",
+  });
+
+/**
+ * A move that worked says nothing: the agenda shows the change. One refused
+ * throws, its sentence the failure Studio shows where the move was made.
+ */
+const moveResultSchema: z.ZodObject<Record<never, never>> = z.object({});
+
+/** A move on a record: the entry it moves and the status it was seen in. */
+const stepInput: z.ZodObject<{
+  entityType: z.ZodString;
+  entityId: z.ZodString;
+  from: z.ZodOptional<typeof opportunityStatusSchema>;
+}> = z.object({
+  entityType: z.string(),
+  entityId: z.string(),
+  from: opportunityStatusSchema.optional(),
+});
+
+type StepShape = typeof stepInput.shape;
+
+type AgendaStep<
+  TName extends string,
+  TShape extends StepShape = StepShape,
+> = ActionDefinition<TName, z.ZodObject<TShape>, typeof moveResultSchema>;
+
+const TAKES_RECORD =
+  'Takes the record as { entityType: "opportunity", entityId }.';
+
+/** A lifecycle move, as the agent takes it. */
+function stepAction<const TName extends string>(
+  name: TName,
+  description: string,
+): AgendaStep<TName> {
+  return defineAction({
+    name,
+    description: `${description} ${TAKES_RECORD}`,
+    permission: "admin",
+    lifecycle: OPPORTUNITY_LIFECYCLE_INPUT,
+    input: stepInput,
+    output: moveResultSchema,
+  });
+}
+
+export const agendaPursue: AgendaStep<"pursue"> = stepAction(
+  "pursue",
+  "Go for a watch record: it moves to In.",
+);
+export const agendaDraft: AgendaStep<"draft"> = stepAction(
+  "draft",
+  "Start drafting a record that is In.",
+);
+export const agendaBack: AgendaStep<"back"> = stepAction(
+  "back",
+  "Move a record In back to Watch, or one Drafting back to In.",
+);
+export const agendaWin: AgendaStep<"win"> = stepAction(
+  "win",
+  "Mark a submitted record won.",
+);
+export const agendaLose: AgendaStep<"lose"> = stepAction(
+  "lose",
+  "Mark a submitted record lost.",
+);
+
+// The value each asks for is optional here, because Studio also offers the
+// move on the record's page without a form: the record rules decide.
+export const agendaSubmit: AgendaStep<
+  "submit",
+  StepShape & { submittedAt: z.ZodOptional<z.ZodString> }
+> = defineAction({
+  name: "submit",
+  description: `Mark a drafting record submitted, with submittedAt, the date it was sent (YYYY-MM-DD; today when not given). ${TAKES_RECORD}`,
+  permission: "admin",
+  lifecycle: OPPORTUNITY_LIFECYCLE_INPUT,
+  input: stepInput.extend({ submittedAt: z.string().max(40).optional() }),
+  output: moveResultSchema,
+});
+export const agendaPass: AgendaStep<
+  "pass",
+  StepShape & {
+    reason: z.ZodOptional<z.ZodString>;
+    theme: z.ZodOptional<z.ZodString>;
+  }
+> = defineAction({
+  name: "pass",
+  description: `Pass on a record not yet submitted. It needs a reason, or a theme passed for before (opportunity-agenda_list's themes), or both. ${TAKES_RECORD}`,
+  permission: "admin",
+  lifecycle: OPPORTUNITY_LIFECYCLE_INPUT,
+  input: stepInput.extend({
+    reason: z.string().max(2_000).optional(),
+    /** A theme passed for before, picked as the reason or beside it. */
+    theme: z.string().max(200).optional(),
+  }),
+  output: moveResultSchema,
+});
+/** The next step done: the record keeps its status and takes the next one. */
+export const agendaDone: AgendaStep<
+  "done",
+  StepShape & { nextStep: z.ZodOptional<z.ZodString> }
+> = defineAction({
+  name: "done",
+  description: `Record that the next step on a record In or Drafting is done, with nextStep, the one after it. ${TAKES_RECORD}`,
+  permission: "admin",
+  input: stepInput.extend({ nextStep: z.string().max(500).optional() }),
+  output: moveResultSchema,
+});
+/** When a submitted record expects its answer. */
+export const agendaDecideBy: AgendaStep<
+  "decide-by",
+  StepShape & { decisionBy: z.ZodOptional<z.ZodString> }
+> = defineAction({
+  name: "decide-by",
+  description: `Set when a submitted record expects its answer, decisionBy as YYYY-MM-DD. ${TAKES_RECORD}`,
+  permission: "admin",
+  input: stepInput.extend({ decisionBy: z.string().max(40).optional() }),
+  output: moveResultSchema,
+});
+
+/** A Studio action, as the action definition it presents. */
+type WorkspaceActionOf<T> =
+  T extends ActionDefinition<infer TName, infer TInput, infer TOutput>
+    ? WorkspaceActionDefinition<TName, TInput, TOutput>
+    : never;
+
+export const pursueAction: WorkspaceActionOf<typeof agendaPursue> =
+  workspaceActionOf(agendaPursue, { label: "Go for it" });
+export const draftAction: WorkspaceActionOf<typeof agendaDraft> =
+  workspaceActionOf(agendaDraft, {
+    label: "Start drafting",
+  });
+export const backAction: WorkspaceActionOf<typeof agendaBack> =
+  workspaceActionOf(agendaBack, { label: "Back" });
+export const winAction: WorkspaceActionOf<typeof agendaWin> = workspaceActionOf(
+  agendaWin,
+  { label: "Won" },
+);
+export const loseAction: WorkspaceActionOf<typeof agendaLose> =
+  workspaceActionOf(agendaLose, { label: "Lost" });
+export const submitAction: WorkspaceActionOf<typeof agendaSubmit> =
+  workspaceActionOf(agendaSubmit, {
+    label: "Submitted…",
+  });
+export const passAction: WorkspaceActionOf<typeof agendaPass> =
+  workspaceActionOf(agendaPass, { label: "Pass…" });
+export const doneAction: WorkspaceActionOf<typeof agendaDone> =
+  workspaceActionOf(agendaDone, { label: "Done…" });
+export const decideByAction: WorkspaceActionOf<typeof agendaDecideBy> =
+  workspaceActionOf(agendaDecideBy, {
+    label: "Set date…",
+  });
+
+export const PLAIN_ACTIONS: readonly [
+  typeof pursueAction,
+  typeof draftAction,
+  typeof backAction,
+  typeof winAction,
+  typeof loseAction,
+] = [pursueAction, draftAction, backAction, winAction, loseAction] as const;
+
+type AgendaAction =
+  | (typeof PLAIN_ACTIONS)[number]
+  | typeof submitAction
+  | typeof passAction
+  | typeof doneAction
+  | typeof decideByAction;
+
+export type AgendaBlock = OperatorRegionBlock<AgendaAction>;
+export type ListItem = Extract<AgendaBlock, { type: "list" }>["items"][number];
+export type Move = NonNullable<ListItem["actions"]>[number];
+export type Link = Extract<AgendaBlock, { type: "links" }>["items"][number];
+
+type MoveOutcome = z.output<typeof moveResultSchema>;
+type MoveInput = z.output<typeof agendaPass.input> &
+  Partial<z.output<typeof agendaSubmit.input>>;
+
+/** What the agenda does, for its page and the agent alike, as the caller. */
+export interface AgendaHandlers {
+  read(
+    caller: OperatorCaller | null,
+    input: z.output<typeof readInput>,
+  ): Promise<z.input<typeof readOutput>>;
+  /** Takes a declared move; the shell has checked the record's status allows it. */
+  move(
+    caller: OperatorCaller | null,
+    action: string,
+    input: MoveInput,
+  ): Promise<MoveOutcome>;
+  done(
+    caller: OperatorCaller | null,
+    input: z.output<typeof agendaDone.input>,
+  ): Promise<MoveOutcome>;
+  decideBy(
+    caller: OperatorCaller | null,
+    input: z.output<typeof agendaDecideBy.input>,
+  ): Promise<MoveOutcome>;
+}

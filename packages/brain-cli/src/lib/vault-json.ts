@@ -1,5 +1,5 @@
 import { z } from "@brains/utils/zod";
-import type { VaultCommands, VaultIo } from "../commands/vault";
+import type { VaultCommands, VaultIo } from "../commands/vault-io";
 
 /** What an editor sends a running `brain vault --json`, one JSON object a line. */
 const vaultCommandSchema = z.discriminatedUnion("type", [

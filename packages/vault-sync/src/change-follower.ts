@@ -1,5 +1,5 @@
 import type { WatchState } from "./change-watcher";
-import type { FileNote } from "./engine";
+import type { FileNote } from "./sync-report";
 
 /** A running watcher, as the follower holds it. */
 export interface Watching {

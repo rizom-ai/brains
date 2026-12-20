@@ -12,7 +12,8 @@ import { renderEditor } from "../src/editor";
 import { NOTE_SCRIPT, pastedPage } from "../src/page";
 import { scriptSrc } from "../src/scripts";
 import { PASTE_FORM, pastePageRoute, type PageRuntime } from "../src";
-import { editRuntime, useTalkAt } from "../src/plugin";
+import { editRuntime } from "../src/intake-claims";
+import { useTalkAt } from "../src/intake-pages";
 import { pastedPaperstageSchema, type PastedPaperstage } from "../src/paste";
 
 const ORIGIN = "https://paperstage.test";

@@ -1,4 +1,4 @@
-import { validatePersist } from "./entity-mutations";
+import { validatePersist } from "./entity-write-planner";
 import { framedDocument, type EntitySerializer } from "./entity-serializer";
 import type { ProjectionEntityStoragePolicy } from "./projection-store";
 import type { SqliteAssetRepository } from "./sqlite-asset-repository";
