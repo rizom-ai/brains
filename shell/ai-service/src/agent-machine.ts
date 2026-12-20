@@ -35,6 +35,7 @@ export interface PendingConfirmationRequester {
 }
 
 export type RuntimePendingConfirmation = PendingConfirmation & {
+  requestedAt: number;
   requester: PendingConfirmationRequester;
 };
 
@@ -60,6 +61,8 @@ export interface AgentMachineContext {
   signal: AbortSignal | undefined;
   response: AgentResponse | null;
   pendingConfirmations: RuntimePendingConfirmation[];
+  /** Retain only the identifiers until a new message starts a fresh turn. */
+  expiredApprovalIds: string[];
   activeConfirmation: RuntimePendingConfirmation | null;
   error: string | null;
   /** The last turn failed because the AI provider declined it on content policy. */
@@ -70,6 +73,7 @@ export interface AgentMachineContext {
  * Events that the agent machine can receive
  */
 export type AgentMachineEvent =
+  | { type: "EXPIRE"; ids: string[] }
   | {
       type: "RECEIVE_MESSAGE";
       guestExecution?: GuestExecutionPolicy;
@@ -167,8 +171,10 @@ function withRequester(
   context: AgentMachineContext,
 ): RuntimePendingConfirmation[] {
   const requesterActorKey = actorKey(context.actor);
+  const requestedAt = Date.now();
   return confirmations.map((confirmation) => ({
     ...confirmation,
+    requestedAt,
     requester: {
       ...(requesterActorKey ? { actorKey: requesterActorKey } : {}),
       userPermissionLevel: context.userPermissionLevel,
@@ -207,7 +213,7 @@ function hasRemainingPendingConfirmations({
   return remainingPendingConfirmations(context, event.approvalId).length > 0;
 }
 
-function buildCancelledResponse(
+export function buildCancelledResponse(
   confirmation: PendingConfirmation | null,
 ): AgentResponse {
   const summary = confirmation?.summary ?? "unknown action";
@@ -306,6 +312,7 @@ export const agentMachine: AgentMachine = setup({
     signal: undefined,
     response: null,
     pendingConfirmations: [],
+    expiredApprovalIds: [],
     activeConfirmation: null,
     error: null,
     providerDeclined: false,
@@ -332,6 +339,7 @@ export const agentMachine: AgentMachine = setup({
             signal: event.signal,
             response: null,
             pendingConfirmations: [],
+            expiredApprovalIds: [],
             activeConfirmation: null,
             error: null,
             providerDeclined: false,
@@ -407,7 +415,21 @@ export const agentMachine: AgentMachine = setup({
     },
 
     awaitingConfirmation: {
+      always: {
+        guard: ({ context }): boolean =>
+          context.pendingConfirmations.length === 0,
+        target: "idle",
+      },
       on: {
+        EXPIRE: {
+          actions: assign(({ context, event }) => ({
+            pendingConfirmations: context.pendingConfirmations.filter(
+              (action) => !event.ids.includes(action.id),
+            ),
+            expiredApprovalIds: [...context.expiredApprovalIds, ...event.ids],
+            response: null,
+          })),
+        },
         CONFIRM: {
           target: "executing",
           actions: assign(({ context, event }) => ({

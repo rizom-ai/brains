@@ -1,5 +1,75 @@
 # @brains/ai-evaluation
 
+## 0.2.0-alpha.1113
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app@0.2.0-alpha.1113
+  - @brains/content-formatters@0.2.0-alpha.1113
+  - @brains/contracts@0.2.0-alpha.1113
+  - @brains/utils@0.2.0-alpha.1113
+  - @brains/ai-service@0.2.0-alpha.1113
+  - @brains/mcp-service@0.2.0-alpha.1113
+  - @brains/plugins@0.2.0-alpha.1113
+  - @brains/templates@0.2.0-alpha.1113
+
+## 0.2.0-alpha.1112
+
+### Patch Changes
+
+- Updated dependencies [[`919f784`](https://github.com/rizom-ai/brains/commit/919f784bf24a40f1a3ac1413cd9107a8c7273219)]:
+  - @brains/plugins@0.2.0-alpha.1112
+  - @brains/app@0.2.0-alpha.1112
+  - @brains/content-formatters@0.2.0-alpha.1112
+  - @brains/contracts@0.2.0-alpha.1112
+  - @brains/utils@0.2.0-alpha.1112
+  - @brains/ai-service@0.2.0-alpha.1112
+  - @brains/mcp-service@0.2.0-alpha.1112
+  - @brains/templates@0.2.0-alpha.1112
+
+## 0.2.0-alpha.1111
+
+### Patch Changes
+
+- Updated dependencies [[`c5ce6a8`](https://github.com/rizom-ai/brains/commit/c5ce6a845245433ae7298adecf2a6edf5172beec)]:
+  - @brains/plugins@0.2.0-alpha.1111
+  - @brains/ai-service@0.2.0-alpha.1111
+  - @brains/app@0.2.0-alpha.1111
+  - @brains/content-formatters@0.2.0-alpha.1111
+  - @brains/contracts@0.2.0-alpha.1111
+  - @brains/utils@0.2.0-alpha.1111
+  - @brains/mcp-service@0.2.0-alpha.1111
+  - @brains/templates@0.2.0-alpha.1111
+
+## 0.2.0-alpha.1110
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/app@0.2.0-alpha.1110
+  - @brains/ai-service@0.2.0-alpha.1110
+  - @brains/plugins@0.2.0-alpha.1110
+  - @brains/content-formatters@0.2.0-alpha.1110
+  - @brains/contracts@0.2.0-alpha.1110
+  - @brains/utils@0.2.0-alpha.1110
+  - @brains/mcp-service@0.2.0-alpha.1110
+  - @brains/templates@0.2.0-alpha.1110
+
+## 0.2.0-alpha.1109
+
+### Patch Changes
+
+- Updated dependencies [[`a04001b`](https://github.com/rizom-ai/brains/commit/a04001b17e612982af12548050cd54a1fcab4d4c), [`6982937`](https://github.com/rizom-ai/brains/commit/69829371a0474cd402d24dcfa1eba6a6797a25e4)]:
+  - @brains/ai-service@0.2.0-alpha.1109
+  - @brains/plugins@0.2.0-alpha.1109
+  - @brains/utils@0.2.0-alpha.1109
+  - @brains/app@0.2.0-alpha.1109
+  - @brains/content-formatters@0.2.0-alpha.1109
+  - @brains/contracts@0.2.0-alpha.1109
+  - @brains/mcp-service@0.2.0-alpha.1109
+  - @brains/templates@0.2.0-alpha.1109
+
 ## 0.2.0-alpha.1108
 
 ### Patch Changes

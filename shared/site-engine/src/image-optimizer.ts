@@ -55,8 +55,11 @@ export class ImageOptimizer {
   private imagesDir: string;
   private logger: Logger;
 
-  constructor(imagesDir: string, logger: Logger) {
+  private readonly previousImagesDir: string | undefined;
+
+  constructor(imagesDir: string, logger: Logger, previousImagesDir?: string) {
     this.imagesDir = imagesDir;
+    this.previousImagesDir = previousImagesDir;
     this.logger = logger.child("ImageOptimizer");
   }
 
@@ -103,13 +106,7 @@ export class ImageOptimizer {
         const filePath = join(this.imagesDir, fileName);
         const url = `/images/${fileName}`;
 
-        // Filesystem cache: skip if output already exists
-        const exists = await fs
-          .access(filePath)
-          .then(() => true)
-          .catch(() => false);
-
-        if (exists) {
+        if (await this.reuseVariant(fileName, filePath)) {
           this.logger.debug("Cache hit, skipping optimization", {
             fileName,
           });
@@ -161,6 +158,22 @@ export class ImageOptimizer {
         error: getErrorMessage(error),
       });
       return null;
+    }
+  }
+
+  /** Only reuse content-addressed variants requested by this build. */
+  private async reuseVariant(
+    fileName: string,
+    filePath: string,
+  ): Promise<boolean> {
+    if (await Bun.file(filePath).exists()) return true;
+    if (!this.previousImagesDir) return false;
+    try {
+      await fs.copyFile(join(this.previousImagesDir, fileName), filePath);
+      return true;
+    } catch {
+      // A missing or retired generation is a cache miss.
+      return false;
     }
   }
 

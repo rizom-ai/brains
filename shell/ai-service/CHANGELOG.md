@@ -1,5 +1,83 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1113
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1113
+  - @brains/document@0.2.0-alpha.1113
+  - @brains/utils@0.2.0-alpha.1113
+  - @brains/conversation-service@0.2.0-alpha.1113
+  - @brains/entity-service@0.2.0-alpha.1113
+  - @brains/identity-service@0.2.0-alpha.1113
+  - @brains/mcp-service@0.2.0-alpha.1113
+  - @brains/messaging-service@0.2.0-alpha.1113
+  - @brains/templates@0.2.0-alpha.1113
+
+## 0.2.0-alpha.1112
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1112
+  - @brains/document@0.2.0-alpha.1112
+  - @brains/utils@0.2.0-alpha.1112
+  - @brains/conversation-service@0.2.0-alpha.1112
+  - @brains/entity-service@0.2.0-alpha.1112
+  - @brains/identity-service@0.2.0-alpha.1112
+  - @brains/mcp-service@0.2.0-alpha.1112
+  - @brains/messaging-service@0.2.0-alpha.1112
+  - @brains/templates@0.2.0-alpha.1112
+
+## 0.2.0-alpha.1111
+
+### Patch Changes
+
+- Updated dependencies [[`c5ce6a8`](https://github.com/rizom-ai/brains/commit/c5ce6a845245433ae7298adecf2a6edf5172beec)]:
+  - @brains/entity-service@0.2.0-alpha.1111
+  - @brains/document@0.2.0-alpha.1111
+  - @brains/identity-service@0.2.0-alpha.1111
+  - @brains/contracts@0.2.0-alpha.1111
+  - @brains/utils@0.2.0-alpha.1111
+  - @brains/conversation-service@0.2.0-alpha.1111
+  - @brains/mcp-service@0.2.0-alpha.1111
+  - @brains/messaging-service@0.2.0-alpha.1111
+  - @brains/templates@0.2.0-alpha.1111
+
+## 0.2.0-alpha.1110
+
+### Patch Changes
+
+- Updated dependencies [[`ef5b9b7`](https://github.com/rizom-ai/brains/commit/ef5b9b7415a4cd4d1c86e43d59f6842a1f579a90)]:
+  - @brains/entity-service@0.2.0-alpha.1110
+  - @brains/document@0.2.0-alpha.1110
+  - @brains/identity-service@0.2.0-alpha.1110
+  - @brains/contracts@0.2.0-alpha.1110
+  - @brains/utils@0.2.0-alpha.1110
+  - @brains/conversation-service@0.2.0-alpha.1110
+  - @brains/mcp-service@0.2.0-alpha.1110
+  - @brains/messaging-service@0.2.0-alpha.1110
+  - @brains/templates@0.2.0-alpha.1110
+
+## 0.2.0-alpha.1109
+
+### Patch Changes
+
+- [#1596](https://github.com/rizom-ai/brains/pull/1596) [`a04001b`](https://github.com/rizom-ai/brains/commit/a04001b17e612982af12548050cd54a1fcab4d4c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Chat approval requests expire after 15 minutes. Ask again to get a fresh request. If you disconnect after an approved action starts, the conversation still records whether it succeeded or failed.
+
+- [#1589](https://github.com/rizom-ai/brains/pull/1589) [`6982937`](https://github.com/rizom-ai/brains/commit/69829371a0474cd402d24dcfa1eba6a6797a25e4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When an AI provider rejects a key, the brain logs one actionable warning, backs off requests using that credential, and reports degraded operational health without taking the site offline. A replacement key can be used immediately, and a successful retry clears the warning.
+- Updated dependencies [[`6982937`](https://github.com/rizom-ai/brains/commit/69829371a0474cd402d24dcfa1eba6a6797a25e4)]:
+  - @brains/entity-service@0.2.0-alpha.1109
+  - @brains/utils@0.2.0-alpha.1109
+  - @brains/document@0.2.0-alpha.1109
+  - @brains/identity-service@0.2.0-alpha.1109
+  - @brains/contracts@0.2.0-alpha.1109
+  - @brains/conversation-service@0.2.0-alpha.1109
+  - @brains/mcp-service@0.2.0-alpha.1109
+  - @brains/messaging-service@0.2.0-alpha.1109
+  - @brains/templates@0.2.0-alpha.1109
+
 ## 0.2.0-alpha.1108
 
 ### Patch Changes

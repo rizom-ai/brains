@@ -158,7 +158,13 @@ describe("the paid waitlist", () => {
   it("holds the brain to its asks an hour, however many networks ask", async () => {
     const s = setup();
     const statuses: number[] = [];
-    for (let i = 0; i <= WAITLIST_LIMITS.brainPerHour; i++)
+    // Exercise all 601 admissions in order, including the first refusal.
+    // The serial state writes can take over five seconds on a slow runner.
+    const attempts = Array.from(
+      { length: WAITLIST_LIMITS.brainPerHour + 1 },
+      (_, index) => index,
+    );
+    for (const i of attempts)
       statuses.push(
         (
           await joined(
@@ -172,7 +178,7 @@ describe("the paid waitlist", () => {
     expect(statuses.filter((status) => status === 200)).toHaveLength(
       WAITLIST_LIMITS.brainPerHour,
     );
-  });
+  }, 20_000);
 
   it("keeps the newsletter's addition waiting while the brain has no newsletter, or it refuses, and makes it later", async () => {
     const s = setup();

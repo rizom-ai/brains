@@ -85,8 +85,6 @@ export function NewsletterSignup({
         ? "Get updates delivered to your inbox."
         : undefined);
 
-  // Inline script for client-side form handling (original working version)
-  const alreadySubscribedMessage = "You are already subscribed!";
   const inlineScript = `
 (function() {
   var form = document.currentScript.previousElementSibling;
@@ -113,15 +111,12 @@ export function NewsletterSignup({
     })
     .then(function(response) {
       if (response.ok) {
-        return response.json().then(function(res) {
-          var msg = (res.data && res.data.message === 'already_subscribed')
-            ? '${alreadySubscribedMessage}'
-            : '${successMessage}';
+        return response.json().then(function() {
           container.innerHTML = '<div class="text-center py-4">' +
             '<svg class="w-12 h-12 mx-auto mb-3 text-status-success" fill="none" stroke="currentColor" viewBox="0 0 24 24">' +
             '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>' +
             '</svg>' +
-            '<p class="text-theme font-medium">' + msg + '</p>' +
+            '<p class="text-theme font-medium">${successMessage}</p>' +
             '</div>';
         });
       } else {

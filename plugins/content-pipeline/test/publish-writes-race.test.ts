@@ -11,16 +11,14 @@ import { QueueManager } from "../src/queue-manager";
 
 type Context = ReturnType<typeof createServicePluginContext>;
 
-async function createFixture(): Promise<Context> {
+async function createFixture(bodyRead = false): Promise<Context> {
   const context = createServicePluginContext(
     createMockShell(),
     "content-pipeline",
   );
-  context.entities.register(
-    "social-post",
-    baseEntitySchema,
-    createTestEntityAdapter("social-post"),
-  );
+  const adapter = createTestEntityAdapter("social-post");
+  if (bodyRead) adapter.metadataFromFrontmatter = true;
+  context.entities.register("social-post", baseEntitySchema, adapter);
   await context.entityService.createEntity({
     entity: {
       id: "first",
@@ -64,6 +62,47 @@ function editBeforeNextUpdate(context: Context): void {
     return update(request);
   };
 }
+
+describe("a body that opens with a block of fields", () => {
+  it("records a publish only in metadata, not the body's example", async () => {
+    const context = await createFixture(true);
+    const post = await context.entityService.getEntity({
+      entityType: "social-post",
+      id: "first",
+    });
+    if (!post) throw new Error("No post");
+    expect(post.content).toContain("status: draft");
+    const publishedAt = "2026-11-18T12:00:00.000Z";
+    const written = await markEntityPublished(
+      context,
+      post,
+      { id: "platform-1" },
+      { publishedAt },
+    );
+    expect(written.content).toBe(post.content);
+    expect(written.metadata).toMatchObject({
+      status: "published",
+      publishedAt,
+    });
+    expect(await stored(context)).toBe(post.content);
+  });
+
+  it("keeps the block intact when marking a failed publish", async () => {
+    const context = await createFixture(true);
+    const body = await stored(context);
+    const queue = new PublicationQueueService(
+      context,
+      QueueManager.createFresh(),
+    );
+    await queue.fail("social-post", "first", "Provider refused");
+    expect(await stored(context)).toBe(body);
+    const failed = await context.entityService.getEntity({
+      entityType: "social-post",
+      id: "first",
+    });
+    expect(failed?.metadata["status"]).toBe("failed");
+  });
+});
 
 describe("publish bookkeeping over an entity that changed meanwhile", () => {
   it("records a completed publish on the current version, keeping the edit", async () => {

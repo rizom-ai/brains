@@ -72,11 +72,30 @@ export function createEntityDeleteTool(services: SystemServices): Tool {
           input,
         );
         if (gateError) return gateError;
+      }
+      if (
+        input.contentHash !== undefined &&
+        input.contentHash !== entity.contentHash
+      )
+        return {
+          success: false,
+          error:
+            "Entity was modified since you read it. Review it again before requesting deletion.",
+        };
+
+      if (input.confirmed) {
         try {
-          await entityService.deleteEntity({
+          const deleted = await entityService.deleteEntity({
             entityType: input.entityType,
             id: entity.id,
+            options: { expectedContentHash: entity.contentHash },
           });
+          if (!deleted)
+            return {
+              success: false,
+              error:
+                "Entity was modified or removed before deletion. Check it again before requesting deletion.",
+            };
         } catch (error) {
           return {
             success: false,
@@ -90,6 +109,7 @@ export function createEntityDeleteTool(services: SystemServices): Tool {
       const args = confirmationGate.buildArgs((confirmationToken) => ({
         ...input,
         id: entity.id,
+        contentHash: entity.contentHash,
         confirmed: true,
         confirmationToken,
       }));

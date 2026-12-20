@@ -27,6 +27,8 @@ export interface EnsureUniqueTitleParams {
   entityType: string;
   /** The proposed title */
   title: string;
+  /** The record this generation was queued to fill, if already allocated. */
+  allocatedId?: string | undefined;
   /** Derive an entity ID from a title (e.g. slugify, platform-prefix) */
   deriveId: (title: string) => string;
   /** Prompt hint for the AI when it needs to regenerate */
@@ -52,6 +54,9 @@ export async function ensureUniqueTitle(
   const { entityType, title, deriveId, regeneratePrompt, context } = params;
 
   const proposedId = deriveId(title);
+  // A failed attempt changed its own placeholder's status, not ownership of
+  // its id. Don't ask the model to invent a different title on retry.
+  if (proposedId === params.allocatedId) return title;
 
   // Check for collision
   const existing = await context.entityService.getEntity({

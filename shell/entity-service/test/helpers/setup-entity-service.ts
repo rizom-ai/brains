@@ -10,6 +10,7 @@ import type {
   EntityAdapter,
   BaseEntity,
   EntityEventBus,
+  EntityMutationAdmission,
   EntityTypeConfig,
 } from "../../src/types";
 import { mockEmbeddingService } from "./mock-services";
@@ -42,6 +43,7 @@ export async function setupEntityService(
   registrations: EntityTypeRegistration[],
   options?: {
     messageBus?: EntityEventBus;
+    mutationAdmission?: EntityMutationAdmission;
     embeddingsEnabled?: boolean;
     /** A queue the test keeps; the mock queue otherwise. */
     jobQueueService?: IJobQueueService;
@@ -80,6 +82,9 @@ export async function setupEntityService(
     dbConfig: testDb.config,
     embeddingDbConfig: testDb.embeddingConfig,
     ...(options?.messageBus && { messageBus: options.messageBus }),
+    ...(options?.mutationAdmission && {
+      mutationAdmission: options.mutationAdmission,
+    }),
   });
 
   const cleanup = async (): Promise<void> => {

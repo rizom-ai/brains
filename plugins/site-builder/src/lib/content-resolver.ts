@@ -43,19 +43,13 @@ export async function resolveSiteSectionContent(
   const fallback = (await services.isCopyStarted(savedContent.entityId))
     ? undefined
     : section.content;
-  const resolutionOptions: SiteContentResolutionOptions = section.dataQuery
-    ? {
-        dataParams: section.dataQuery,
-        savedContent,
-        fallback,
-        publishedOnly,
-        visibilityScope,
-      }
-    : {
-        savedContent,
-        fallback,
-        visibilityScope,
-      };
+  const resolutionOptions: SiteContentResolutionOptions = {
+    ...(section.dataQuery && { dataParams: section.dataQuery }),
+    savedContent,
+    fallback,
+    publishedOnly,
+    visibilityScope,
+  };
 
   const content = await services.resolveTemplateContent(
     templateName,
@@ -67,7 +61,7 @@ export async function resolveSiteSectionContent(
     if (
       fallback === undefined &&
       section.dataQuery === undefined &&
-      (await services.hasSavedContent(savedContent.entityId))
+      (await services.hasSavedContent(savedContent.entityId, publishedOnly))
     )
       throw new Error(
         `The saved text ${savedContent.entityId} does not fit its section`,
