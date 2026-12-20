@@ -35,7 +35,7 @@ import type {
 } from "../operator/account-settings-registry";
 import type { RuntimeInterfacePrincipalState } from "@brains/contracts";
 import type { ConfiguredPrincipalSeeds } from "@brains/templates";
-import type { FirstPartyStudio } from "../operator/studio-workspace-runtime";
+import type { FirstPartyStudio } from "../operator/built-in-studio-workspace";
 import type {
   AccountSettingsValue,
   AnyAccountSettingsDefinition,

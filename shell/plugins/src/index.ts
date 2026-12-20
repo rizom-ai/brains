@@ -1261,7 +1261,7 @@ export {
   type StudioOverviewContributionUnregistration,
   type IDashboardNamespace,
 } from "./base/dashboard-namespace";
-export { createBuiltInStudioWorkspaceRegistration } from "./operator/studio-workspace-runtime";
+export { createBuiltInStudioWorkspaceRegistration } from "./operator/built-in-studio-workspace";
 export {
   StudioWorkspaceRegistry,
   type StoredStudioWorkspace,
