@@ -1,5 +1,12 @@
 # @brains/brand-rizom
 
+## 0.2.0-alpha.1117
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/theme-base@0.2.0-alpha.1117
+
 ## 0.2.0-alpha.1116
 
 ### Patch Changes

@@ -1,5 +1,27 @@
 # @brains/app
 
+## 0.2.0-alpha.1117
+
+### Patch Changes
+
+- [#1593](https://github.com/rizom-ai/brains/pull/1593) [`f7224ae`](https://github.com/rizom-ai/brains/commit/f7224ae59e9d4662095daa23639e72414498e020) Thanks [@yeehaa123](https://github.com/yeehaa123)! - MCP clients can launch a core-only brain without setting the transport explicitly. When MCP defaults to stdio, startup logs stay off the protocol stream, only the MCP process reads the client's requests, and closing stdin ends the session.
+- Updated dependencies []:
+  - @brains/chat-repl@0.2.0-alpha.1117
+  - @brains/sdk@0.2.0-alpha.1117
+  - @brains/contracts@0.2.0-alpha.1117
+  - @brains/site-composition@0.2.0-alpha.1117
+  - @brains/theme-base@0.2.0-alpha.1117
+  - @brains/utils@0.2.0-alpha.1117
+  - @brains/conversation-service@0.2.0-alpha.1117
+  - @brains/core@0.2.0-alpha.1117
+  - @brains/entity-service@0.2.0-alpha.1117
+  - @brains/job-queue@0.2.0-alpha.1117
+  - @brains/mcp-service@0.2.0-alpha.1117
+  - @brains/messaging-service@0.2.0-alpha.1117
+  - @brains/plugins@0.2.0-alpha.1117
+  - @brains/runtime-state@0.2.0-alpha.1117
+  - @brains/templates@0.2.0-alpha.1117
+
 ## 0.2.0-alpha.1116
 
 ### Patch Changes
