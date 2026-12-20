@@ -1,5 +1,24 @@
 # @brains/core
 
+## 0.2.0-alpha.1109
+
+### Patch Changes
+
+- [#1589](https://github.com/rizom-ai/brains/pull/1589) [`6982937`](https://github.com/rizom-ai/brains/commit/69829371a0474cd402d24dcfa1eba6a6797a25e4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When an AI provider rejects a key, the brain logs one actionable warning, backs off requests using that credential, and reports degraded operational health without taking the site offline. A replacement key can be used immediately, and a successful retry clears the warning.
+- Updated dependencies [[`6982937`](https://github.com/rizom-ai/brains/commit/69829371a0474cd402d24dcfa1eba6a6797a25e4)]:
+  - @brains/plugins@0.2.0-alpha.1109
+  - @brains/utils@0.2.0-alpha.1109
+  - @brains/image@0.2.0-alpha.1109
+  - @brains/recurring-checks@0.2.0-alpha.1109
+  - @brains/http-host@0.2.0-alpha.1109
+  - @brains/atproto-contracts@0.2.0-alpha.1109
+  - @brains/contracts@0.2.0-alpha.1109
+  - @brains/site-composition@0.2.0-alpha.1109
+  - @brains/runtime-state@0.2.0-alpha.1109
+  - @brains/scheduler@0.2.0-alpha.1109
+  - @brains/templates@0.2.0-alpha.1109
+  - @brains/operation-context@0.2.0-alpha.1109
+
 ## 0.2.0-alpha.1108
 
 ### Patch Changes

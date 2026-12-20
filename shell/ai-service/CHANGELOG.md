@@ -1,5 +1,23 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1109
+
+### Patch Changes
+
+- [#1596](https://github.com/rizom-ai/brains/pull/1596) [`a04001b`](https://github.com/rizom-ai/brains/commit/a04001b17e612982af12548050cd54a1fcab4d4c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Chat approval requests expire after 15 minutes. Ask again to get a fresh request. If you disconnect after an approved action starts, the conversation still records whether it succeeded or failed.
+
+- [#1589](https://github.com/rizom-ai/brains/pull/1589) [`6982937`](https://github.com/rizom-ai/brains/commit/69829371a0474cd402d24dcfa1eba6a6797a25e4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When an AI provider rejects a key, the brain logs one actionable warning, backs off requests using that credential, and reports degraded operational health without taking the site offline. A replacement key can be used immediately, and a successful retry clears the warning.
+- Updated dependencies [[`6982937`](https://github.com/rizom-ai/brains/commit/69829371a0474cd402d24dcfa1eba6a6797a25e4)]:
+  - @brains/entity-service@0.2.0-alpha.1109
+  - @brains/utils@0.2.0-alpha.1109
+  - @brains/document@0.2.0-alpha.1109
+  - @brains/identity-service@0.2.0-alpha.1109
+  - @brains/contracts@0.2.0-alpha.1109
+  - @brains/conversation-service@0.2.0-alpha.1109
+  - @brains/mcp-service@0.2.0-alpha.1109
+  - @brains/messaging-service@0.2.0-alpha.1109
+  - @brains/templates@0.2.0-alpha.1109
+
 ## 0.2.0-alpha.1108
 
 ### Patch Changes
