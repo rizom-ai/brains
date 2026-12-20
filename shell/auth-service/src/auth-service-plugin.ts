@@ -25,6 +25,7 @@ import type {
 import { z } from "@brains/utils/zod";
 import { AUTH_BRAIN_ANCHOR_CONFIG_KINDS } from "@brains/contracts";
 import { AuthService } from "./auth-service";
+import { PREVIEW_LOGIN_PATH } from "./preview-login";
 import type { AuthRuntimeReplicaOptions } from "./runtime-db";
 import { DEFAULT_SETUP_TOKEN_TTL_SECONDS } from "./setup-flow";
 import {
@@ -283,6 +284,7 @@ const authServiceDefinition = defineServicePlugin({
       ): Promise<string | undefined> =>
         resolveProfileDisplayName(runtime, profileEntityId),
       ...(issuer ? { issuer } : {}),
+      ...(runtime.previewUrl ? { previewUrl: runtime.previewUrl } : {}),
       trustedIssuers: config.trustedIssuers,
       ...(config.allowLocalhostIssuers !== undefined
         ? { allowLocalhostIssuers: config.allowLocalhostIssuers }
@@ -496,6 +498,12 @@ export const authServicePackage: ServicePackageDefinition<
       },
       {
         path: "/login",
+        method: "GET",
+        public: true,
+        handler,
+      },
+      {
+        path: PREVIEW_LOGIN_PATH,
         method: "GET",
         public: true,
         handler,

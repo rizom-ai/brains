@@ -9,6 +9,7 @@ export const httpSettingsSchema: z.ZodObject<
   {
     enabled: z.ZodOptional<z.ZodBoolean>;
     preview: z.ZodOptional<z.ZodBoolean>;
+    previewRequiresLogin: z.ZodOptional<z.ZodBoolean>;
     hostname: z.ZodOptional<z.ZodString>;
     productionDistDir: z.ZodOptional<z.ZodString>;
     previewDistDir: z.ZodOptional<z.ZodString>;
@@ -28,6 +29,12 @@ export const httpSettingsSchema: z.ZodObject<
     .optional()
     .describe(
       "Serve the preview site; defaults to whether a site builder runs",
+    ),
+  previewRequiresLogin: z
+    .boolean()
+    .optional()
+    .describe(
+      "Require a browser login for the preview, including drafts. Set false to share it publicly.",
     ),
   hostname: z
     .string()
@@ -70,6 +77,7 @@ export const httpHostConfigSchema: z.ZodObject<
   {
     enabled: z.ZodDefault<z.ZodBoolean>;
     preview: z.ZodDefault<z.ZodBoolean>;
+    previewRequiresLogin: z.ZodDefault<z.ZodBoolean>;
     hostname: z.ZodOptional<z.ZodString>;
     productionDistDir: z.ZodOptional<z.ZodString>;
     previewDistDir: z.ZodOptional<z.ZodString>;
@@ -81,6 +89,7 @@ export const httpHostConfigSchema: z.ZodObject<
 > = httpSettingsSchema.extend({
   enabled: z.boolean().default(false),
   preview: z.boolean().default(true),
+  previewRequiresLogin: z.boolean().default(true),
   port: z.number().default(8080).describe("Port of the production listener"),
 });
 

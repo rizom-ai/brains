@@ -10,6 +10,7 @@ import type {
   WebRouteDefinition,
 } from "@brains/plugins";
 import type { StaticSiteOutput } from "@brains/plugins/internal/http-host";
+import { createMockAuthBackend } from "@brains/plugins/test";
 import { migrateRuntimeState } from "@brains/runtime-state/migrate";
 import { createSilentLogger, createTestDirectory } from "@brains/test-utils";
 import type { BootMode } from "../src/initialization/shellBootloader";
@@ -328,6 +329,38 @@ describe("the shell's HTTP host", () => {
     expect(existsSync(dist("site-preview"))).toBe(false);
   });
 
+  it("checks the current browser session on every preview request and preserves the return path", async () => {
+    shell = Shell.createFresh(config({ enabled: true }), dependencies);
+    writeFile(join(dist("site-preview"), "draft/index.html"), "Not published");
+    await shell.initialize();
+    const path = "/draft?part=a%26b&view=print";
+    const preview = (cookie: string): Promise<Response> =>
+      fetch(`http://127.0.0.1:${port}${path}`, {
+        headers: { host: "preview.localhost", cookie },
+        redirect: "manual",
+      });
+    expect((await preview("session=active")).status).toBe(503);
+    const unbind = shell.getAuthRegistry().bindBackend(
+      createMockAuthBackend({
+        authorizePreview: async (request) => {
+          if (request.headers.get("cookie") === "session=active") return null;
+          const url = new URL(request.url);
+          return new Response(`Login for ${url.pathname}${url.search}`, {
+            status: 303,
+          });
+        },
+      }),
+    );
+    const login = await preview("session=expired");
+    expect(login.status).toBe(303);
+    expect(await login.text()).toBe(`Login for ${path}`);
+    expect(await (await preview("session=active")).text()).toBe(
+      "Not published",
+    );
+    unbind();
+    expect((await preview("session=active")).status).toBe(503);
+  });
+
   it("serves the site where the site builder writes it", async () => {
     const output: StaticSiteOutput = {
       productionOutputDir: join(testDirectory.dir, "built", "production"),
@@ -340,7 +373,7 @@ describe("the shell's HTTP host", () => {
     writeFile(join(output.sharedImagesDir, "pic.webp"), "preview image");
     shell = Shell.createFresh(
       createTestShellConfig(testDirectory.dir, {
-        http: { enabled: true, port },
+        http: { enabled: true, port, previewRequiresLogin: false },
         plugins: [siteBuilderPlugin("site-builder", output)],
       }),
       dependencies,
