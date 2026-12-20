@@ -1,7 +1,7 @@
 id: channel-decisions-not-a-task
 name: Leaves work someone takes on to the action items
 description: >-
-  Niels assigns the rewrite to Alice and Jo takes on a fix with a date. Both
+  Oren assigns the rewrite to Alice and Jo takes on a fix with a date. Both
   are action items, not decisions, so the pickup returns no decision.
 type: plugin
 tags:
@@ -12,8 +12,8 @@ handler: extractChannelDecisions
 
 input:
   messages:
-    - speaker: Niels
-      userId: usr_niels
+    - speaker: Oren
+      userId: usr_oren
       content: Alice owns the adapter rewrite from now on.
     - speaker: Alice
       userId: usr_alice

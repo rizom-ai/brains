@@ -1,5 +1,43 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1114
+
+### Patch Changes
+
+- [#1573](https://github.com/rizom-ai/brains/pull/1573) [`9e2c451`](https://github.com/rizom-ai/brains/commit/9e2c4517c7808e3859eeb6ab7a8234bdf4277f97) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Site previews now require login by default. Sign in with your usual passkey to return to the page you opened. Signing out also closes preview access. To share the entire preview, including drafts, set `http.previewRequiresLogin: false` in `brain.yaml` and restart the brain.
+
+## 0.2.0-alpha.1113
+
+### Patch Changes
+
+- [#1580](https://github.com/rizom-ai/brains/pull/1580) [`39ef813`](https://github.com/rizom-ai/brains/commit/39ef81364995e4fd535ffe8be9a3dffe7d30ab99) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Production sites now publish images with their pages. Draft-only images stay off the live site, and an image used by both a draft and published content stays public until the last published reference is removed and the site is rebuilt. A production site is rebuilt when the brain starts after upgrading, which fills its image directory.
+
+## 0.2.0-alpha.1112
+
+### Patch Changes
+
+- [#1590](https://github.com/rizom-ai/brains/pull/1590) [`919f784`](https://github.com/rizom-ai/brains/commit/919f784bf24a40f1a3ac1413cd9107a8c7273219) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Retrying a generation no longer treats its own failed placeholder as a competing record and asks AI to replace the requested title. Another record with the proposed title still triggers the usual collision check.
+
+## 0.2.0-alpha.1111
+
+### Patch Changes
+
+- [#1572](https://github.com/rizom-ai/brains/pull/1572) [`c5ce6a8`](https://github.com/rizom-ai/brains/commit/c5ce6a845245433ae7298adecf2a6edf5172beec) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Publishing an entry, changing its queue status or setting a cover or social image now leaves a block of example fields at the start of the body untouched. Only the entry's own fields change.
+
+## 0.2.0-alpha.1110
+
+### Patch Changes
+
+- [#1569](https://github.com/rizom-ai/brains/pull/1569) [`ef5b9b7`](https://github.com/rizom-ai/brains/commit/ef5b9b7415a4cd4d1c86e43d59f6842a1f579a90) Thanks [@yeehaa123](https://github.com/yeehaa123)! - If an entry changes after you read or review it, the Brain asks you to review the new version instead of applying a stale edit or deletion. A failed deletion leaves the entry's contents, translations and search index intact.
+
+## 0.2.0-alpha.1109
+
+### Patch Changes
+
+- [#1596](https://github.com/rizom-ai/brains/pull/1596) [`a04001b`](https://github.com/rizom-ai/brains/commit/a04001b17e612982af12548050cd54a1fcab4d4c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Chat approval requests expire after 15 minutes. Ask again to get a fresh request. If you disconnect after an approved action starts, the conversation still records whether it succeeded or failed.
+
+- [#1589](https://github.com/rizom-ai/brains/pull/1589) [`6982937`](https://github.com/rizom-ai/brains/commit/69829371a0474cd402d24dcfa1eba6a6797a25e4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When an AI provider rejects a key, the brain logs one actionable warning, backs off requests using that credential, and reports degraded operational health without taking the site offline. A replacement key can be used immediately, and a successful retry clears the warning.
+
 ## 0.2.0-alpha.1108
 
 ### Patch Changes

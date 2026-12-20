@@ -1,5 +1,83 @@
 # @brains/directory-sync
 
+## 0.2.0-alpha.1114
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1114
+  - @brains/image@0.2.0-alpha.1114
+  - @brains/entity-placement@0.2.0-alpha.1114
+  - @brains/content-formatters@0.2.0-alpha.1114
+  - @brains/contracts@0.2.0-alpha.1114
+  - @brains/document@0.2.0-alpha.1114
+  - @brains/utils@0.2.0-alpha.1114
+
+## 0.2.0-alpha.1113
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1113
+  - @brains/content-formatters@0.2.0-alpha.1113
+  - @brains/contracts@0.2.0-alpha.1113
+  - @brains/document@0.2.0-alpha.1113
+  - @brains/entity-placement@0.2.0-alpha.1113
+  - @brains/image@0.2.0-alpha.1113
+  - @brains/utils@0.2.0-alpha.1113
+
+## 0.2.0-alpha.1112
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1112
+  - @brains/image@0.2.0-alpha.1112
+  - @brains/entity-placement@0.2.0-alpha.1112
+  - @brains/content-formatters@0.2.0-alpha.1112
+  - @brains/contracts@0.2.0-alpha.1112
+  - @brains/document@0.2.0-alpha.1112
+  - @brains/utils@0.2.0-alpha.1112
+
+## 0.2.0-alpha.1111
+
+### Patch Changes
+
+- Updated dependencies [[`c5ce6a8`](https://github.com/rizom-ai/brains/commit/c5ce6a845245433ae7298adecf2a6edf5172beec)]:
+  - @brains/image@0.2.0-alpha.1111
+  - @brains/sdk@0.2.0-alpha.1111
+  - @brains/document@0.2.0-alpha.1111
+  - @brains/entity-placement@0.2.0-alpha.1111
+  - @brains/content-formatters@0.2.0-alpha.1111
+  - @brains/contracts@0.2.0-alpha.1111
+  - @brains/utils@0.2.0-alpha.1111
+
+## 0.2.0-alpha.1110
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1110
+  - @brains/document@0.2.0-alpha.1110
+  - @brains/image@0.2.0-alpha.1110
+  - @brains/entity-placement@0.2.0-alpha.1110
+  - @brains/content-formatters@0.2.0-alpha.1110
+  - @brains/contracts@0.2.0-alpha.1110
+  - @brains/utils@0.2.0-alpha.1110
+
+## 0.2.0-alpha.1109
+
+### Patch Changes
+
+- Updated dependencies [[`6982937`](https://github.com/rizom-ai/brains/commit/69829371a0474cd402d24dcfa1eba6a6797a25e4)]:
+  - @brains/utils@0.2.0-alpha.1109
+  - @brains/sdk@0.2.0-alpha.1109
+  - @brains/document@0.2.0-alpha.1109
+  - @brains/image@0.2.0-alpha.1109
+  - @brains/content-formatters@0.2.0-alpha.1109
+  - @brains/contracts@0.2.0-alpha.1109
+  - @brains/entity-placement@0.2.0-alpha.1109
+
 ## 0.2.0-alpha.1108
 
 ### Patch Changes

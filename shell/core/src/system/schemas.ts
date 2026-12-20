@@ -739,11 +739,16 @@ export const updateInputSchema: StrictObjectSchema<{
 export const deleteInputSchema: z.ZodObject<{
   entityType: z.ZodString;
   id: z.ZodString;
+  contentHash: z.ZodOptional<z.ZodString>;
   confirmed: z.ZodOptional<z.ZodLiteral<true>>;
   confirmationToken: z.ZodOptional<z.ZodString>;
 }> = z.object({
   entityType: z.string().describe("Entity type"),
   id: z.string().describe("Entity ID"),
+  contentHash: z
+    .string()
+    .optional()
+    .describe("Content hash of the version to delete"),
   confirmed: z.literal(true).optional().describe("Confirm the deletion"),
   confirmationToken: z
     .string()

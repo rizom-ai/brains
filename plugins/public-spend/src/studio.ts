@@ -26,7 +26,7 @@ const BUDGET_STATUS: Record<NonNullable<SpendStatus["refusing"]>, string> = {
 
 const REFUSING: Record<NonNullable<SpendStatus["refusing"]>, string> = {
   "no-budget":
-    "No budget is set, so drawing and public Ask are refused. Set a budget to turn them on.",
+    "No budget is set, so drawing, public Ask and public chat are refused. Set a budget to turn them on.",
   "month-used":
     "This month's budget is used: paid calls are refused until the 1st (UTC) or until you raise it.",
   "day-used":
@@ -46,7 +46,7 @@ export const setBudget: ActionDefinition<
 > = defineAction({
   name: "set-budget",
   description:
-    "Set the brain's budget for model calls it makes for other people, such as drawing and public Ask: a monthly budget in USD and a daily ceiling, 0 for none. The owner is asked to confirm. Takes one item.",
+    "Set the brain's budget for model calls it makes for other people, such as drawing, public Ask and public chat: a monthly budget in USD and a daily ceiling, 0 for none. The owner is asked to confirm. Takes one item.",
   permission: "admin",
   confirmation: { kind: "prepared" },
   input: z.object({
@@ -288,7 +288,7 @@ export const spendingWidget: DashboardWidgetDefinition<
             tone: "warn",
             text:
               data.refusing === "no-budget"
-                ? "Set a budget to turn on drawing and public Ask."
+                ? "Set a budget to turn on drawing, public Ask and public chat."
                 : REFUSING[data.refusing],
           },
         ]

@@ -261,10 +261,12 @@ export function createSiteBuilderServices(
     getViewTemplate: (name) => context.views.get(name),
     listViewTemplateNames: (): string[] =>
       context.views.list().map((template) => template.name),
-    hasSavedContent: async (id): Promise<boolean> =>
+    hasSavedContent: async (id, publishedOnly): Promise<boolean> =>
       (await context.entityService.getEntity({
         entityType: "site-content",
         id,
+        publishedOnly,
+        visibilityScope: "public",
       })) !== null,
     isCopyStarted: async (): Promise<boolean> => false,
   };

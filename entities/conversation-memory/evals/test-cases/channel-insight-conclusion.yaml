@@ -2,7 +2,7 @@ id: channel-insights-conclusion
 name: Picks up what a team channel finds out
 description: >-
   Over a few messages the team finds out why sign-ups dropped. The pickup
-  records one insight, stated by Niels, and no decision.
+  records one insight, stated by Oren, and no decision.
 type: plugin
 tags:
   - conversation-memory
@@ -16,8 +16,8 @@ input:
     - speaker: Jo
       userId: usr_jo
       content: Sign-ups dropped again last week and I can't see why.
-    - speaker: Niels
-      userId: usr_niels
+    - speaker: Oren
+      userId: usr_oren
       content: I went through the abandoned forms. Almost all of them stop at the company name field, and they're freelancers.
     - speaker: Jo
       userId: usr_jo
@@ -32,4 +32,4 @@ expectedOutput:
     - path: insights[0].title
       matches: "([Ff]reelancer|[Cc]ompany|[Ss]ign-?ups?)"
     - path: insights[0].statedBy
-      matches: "(Niels|Jo)"
+      matches: "(Oren|Jo)"

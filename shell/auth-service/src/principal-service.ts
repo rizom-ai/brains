@@ -117,7 +117,12 @@ export class AuthPrincipalService {
   async resolveActiveSession(
     request: Request,
   ): Promise<{ session: AuthSessionRecord; user: AuthUser } | undefined> {
-    const session = await this.getSession(request);
+    return this.activeSession(await this.getSession(request));
+  }
+
+  async activeSession(
+    session: AuthSessionRecord | undefined,
+  ): Promise<{ session: AuthSessionRecord; user: AuthUser } | undefined> {
     if (!session) return undefined;
 
     const user = await this.users.getUser(session.subject);

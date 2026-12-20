@@ -1,8 +1,8 @@
 id: channel-action-items-owner-by-member-name
 name: Gives a card to the member a speaker names themselves by
 description: >-
-  Yeehaa's account belongs to the member Jan Hein. Writing "Jan Hein will work
-  on the Innovation Hub plan", they take it on themselves: the owner is Jan Hein.
+  The account kite belongs to the member Ira Vale. Writing "Ira Vale will work
+  on the library garden plan", they take it on themselves: the owner is Ira Vale.
 type: plugin
 tags:
   - conversation-memory
@@ -12,14 +12,14 @@ handler: extractChannelActionItems
 
 input:
   members:
-    - Jan Hein
-    - Niels
+    - Ira Vale
+    - Oren
   messages:
-    - speaker: yeehaa
-      userId: usr_jan_hein
-      content: Jan Hein will work on the Innovation Hub plan
-    - speaker: Niels
-      userId: usr_niels
+    - speaker: kite
+      userId: usr_ira_vale
+      content: Ira Vale will work on the library garden plan
+    - speaker: Oren
+      userId: usr_oren
       content: Good, let me know when you want feedback.
 
 expectedOutput:
@@ -27,4 +27,4 @@ expectedOutput:
     - path: count
       equals: 1
     - path: items[0].owner
-      equals: Jan Hein
+      equals: Ira Vale

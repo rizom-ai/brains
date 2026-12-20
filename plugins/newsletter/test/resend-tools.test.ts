@@ -92,10 +92,7 @@ describe("Resend newsletter subscriber tool", () => {
     });
 
     expectSuccess(result);
-    expect(result.data).toMatchObject({
-      subscriberId: "contact-public",
-      message: "subscribed",
-    });
+    expect(result.data).toEqual({ received: true });
     expect(urls).toEqual([
       "https://api.resend.com/contacts/public%40example.com",
       "https://api.resend.com/contacts",

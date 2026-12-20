@@ -1,12 +1,13 @@
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import {
   createRouteToolExecutor,
   placeholderHtml,
   ServerManager,
 } from "@brains/http-host";
 import type {
+  AuthBackend,
   Daemon,
   DaemonHealth,
   EndpointInfoInput,
@@ -86,7 +87,7 @@ function resolveServingDirectories(
     }
     return written ?? configured ?? fallback;
   };
-  return {
+  const directories = {
     productionDistDir: choose(
       "productionDistDir",
       output?.productionOutputDir,
@@ -102,10 +103,22 @@ function resolveServingDirectories(
     sharedImagesDir: choose(
       "sharedImagesDir",
       output?.sharedImagesDir,
-      "shared images",
+      "preview images",
       DEFAULT_IMAGES_DIR,
     ),
   };
+  // Even with preview serving off, a preview build can write drafts. The
+  // production static file handler must not be able to walk into either root.
+  const production = resolve(directories.productionDistDir);
+  for (const key of ["previewDistDir", "sharedImagesDir"] as const) {
+    const dir = resolve(directories[key]);
+    if (dir === production || dir.startsWith(production + sep)) {
+      throw new Error(
+        `http.${key} must be outside the production site directory`,
+      );
+    }
+  }
+  return directories;
 }
 
 /** A fresh brain serves a page before its first site build. */
@@ -132,6 +145,7 @@ export interface HttpHostDaemonOptions {
   domain: string | undefined;
   logger: Logger;
   messageBus: Pick<IMessageBus, "send">;
+  auth: () => AuthBackend | undefined;
   /** The finalized route table; read once when the host starts. */
   getRoutes: () => readonly RegisteredHttpRoute[];
   /** The plugins registered by the time the host starts. */
@@ -178,6 +192,11 @@ export function createHttpHostDaemon(options: HttpHostDaemonOptions): Daemon {
           ? { edgeCacheSeconds: config.edgeCacheSeconds }
           : {}),
         ...(config.preview && { previewDistDir: directories.previewDistDir }),
+        previewRequiresLogin: config.previewRequiresLogin,
+        authorizePreview: async (
+          request,
+        ): Promise<Response | null | undefined> =>
+          options.auth()?.authorizePreview(request),
         getOperationalInfo: options.getOperationalInfo,
         getReadinessData: options.getReadinessData,
         getRoutes: options.getRoutes,
@@ -262,7 +281,9 @@ export function httpHostAdvertisements(
               pluginId: HTTP_HOST_ID,
               id: "preview",
               label: "Preview site",
-              description: "Open the private preview build.",
+              description: config.previewRequiresLogin
+                ? "Open the private preview build."
+                : "Open the publicly shared preview build.",
               href: preview,
               kind: "admin" as const,
               priority: 20,

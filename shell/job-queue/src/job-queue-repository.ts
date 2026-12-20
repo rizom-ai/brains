@@ -18,7 +18,7 @@ import { alias } from "drizzle-orm/sqlite-core";
 import { appendBatchSlot, type BatchSlot } from "./batch-store";
 import { jobQueue, jobWorkerSessions } from "./schema/job-queue";
 import type { InsertJobQueue, JobQueue } from "./schema/job-queue";
-import { getErrorMessage } from "@brains/utils/error";
+import { getErrorMessage, ReportedError } from "@brains/utils/error";
 import { SdkError, toSdkError, type SdkErrorCode } from "@brains/contracts";
 
 /** A code's public form, stored as the JSON a raw statement writes. */
@@ -917,7 +917,7 @@ export class JobQueueRepository {
         backoffMs,
         scheduledFor: new Date(scheduledFor).toISOString(),
       });
-    } else {
+    } else if (!(error instanceof ReportedError)) {
       this.logger.error("Job failed after max retries", {
         jobId,
         type: job.type,

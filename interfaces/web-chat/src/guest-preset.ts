@@ -1,3 +1,4 @@
+import { DEFAULT_PUBLIC_TURN_MICRO_USD } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { resolveTextProvider } from "@brains/sdk/internal/interface-runtime";
 import { guestPolicySchema, type GuestPolicy } from "./guest-policy";
@@ -70,7 +71,10 @@ export function createDefaultGuestPolicy(
     retention: { idleSeconds: 3600, maxAgeSeconds: 3600 },
     // An answer whose cost cannot be measured is charged maxTurnUsd. The daily
     // budget bounds a configured policy only.
-    budget: { dailyUsd: 4, maxTurnUsd: 0.05 },
+    budget: {
+      dailyUsd: 4,
+      maxTurnUsd: DEFAULT_PUBLIC_TURN_MICRO_USD / 1_000_000,
+    },
     usageRecord: {
       maxRecords: 1000,
       maxDenialRecords: 1000,
