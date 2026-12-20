@@ -4,6 +4,7 @@ import {
 } from "@brains/contracts";
 import { readMarkdownFrontmatter } from "@brains/utils/markdown-frontmatter";
 import { z } from "@brains/utils/zod";
+import { isVisibleWithinScope } from "@brains/sdk/internal/entity-runtime";
 
 export interface SourceNote {
   id: string;
@@ -20,11 +21,12 @@ export function draftAudiences(
   source: unknown,
   allowed: readonly string[] | undefined,
 ): ContentVisibility[] {
-  // The contract lists audiences broadest first; a copy cannot start wider.
   const audiences = canonicalContentVisibilitySchema.options;
-  const start = audiences.findIndex((value) => value === source);
-  if (start < 0) return [];
-  return audiences.slice(start).filter((value) => allowed?.includes(value));
+  const note = audiences.find((value) => value === source);
+  if (!note) return [];
+  return audiences.filter(
+    (value) => isVisibleWithinScope(note, value) && allowed?.includes(value),
+  );
 }
 
 const INBOX_LINK =

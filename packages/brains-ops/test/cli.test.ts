@@ -720,6 +720,72 @@ discord:
     );
   });
 
+  it("deletes expired offboard backups, or names them in a dry run", async () => {
+    const held = [
+      {
+        id: "1",
+        handle: "alice",
+        serverId: 1,
+        deleteAfter: "2000-01-01",
+        location: "Hetzner image 1",
+      },
+      {
+        id: "2",
+        handle: "carol",
+        serverId: 2,
+        deleteAfter: "9999-01-01",
+        location: "Hetzner image 2",
+      },
+    ];
+    const removed: string[] = [];
+    const lines: string[] = [];
+    const offboardBackups = {
+      kind: "Hetzner image",
+      find: async (): Promise<undefined> => undefined,
+      capture: async (): Promise<never> => {
+        throw new Error("not used");
+      },
+      expired: async (today: string): Promise<typeof held> =>
+        held.filter((backup) => backup.deleteAfter <= today),
+      remove: async (backup: { id: string }): Promise<void> => {
+        removed.push(backup.id);
+      },
+    };
+    const dependencies = {
+      offboardBackups,
+      logger: (line: string): void => {
+        lines.push(line);
+      },
+    };
+    const preview = await runCommand(
+      parseArgs(["offboard:prune-backups", "--dry-run"]),
+      dependencies,
+    );
+    expect(preview).toEqual({
+      success: true,
+      message: "Dry run: 1 expired offboard backup(s) to delete",
+    });
+    expect(removed).toEqual([]);
+    const result = await runCommand(
+      parseArgs(["offboard:prune-backups"]),
+      dependencies,
+    );
+    expect(result).toEqual({
+      success: true,
+      message: "Deleted 1 expired offboard backup(s)",
+    });
+    expect(removed).toEqual(["1"]);
+    expect(lines.at(-1)).toBe(
+      "Deleted expired offboard backup Hetzner image 1 (alice, due 2000-01-01)",
+    );
+  });
+
+  it("needs a Hetzner token to prune offboard backups", async () => {
+    await expect(
+      runCommand(parseArgs(["offboard:prune-backups"]), { env: {} }),
+    ).rejects.toThrow("HCLOUD_TOKEN");
+  });
+
   it("returns usage error when onboard missing handle", async () => {
     const result = await runCommand({
       command: "onboard",

@@ -11,6 +11,10 @@ import {
   type PilotOffboardServer,
   type PilotOffboardTarget,
 } from "../src/user-offboard";
+import type {
+  OffboardBackup,
+  OffboardBackupStore,
+} from "../src/offboard-backup";
 
 const pin = {
   instance: "rover-bob",
@@ -40,16 +44,19 @@ const apply = {
     }),
   logger: (): void => undefined,
   sleep: async (): Promise<void> => undefined,
+  now: (): Date => new Date("2026-12-20T08:00:00Z"),
 };
 interface Fixture {
   root: string;
   git: (...args: string[]) => Promise<void>;
   writes: string[];
   driver: PilotOffboardDriver;
+  backups: OffboardBackupStore;
   stateful: {
     server: PilotOffboardServer | undefined;
     records: string[];
     archived: boolean;
+    backups: OffboardBackup[];
   };
 }
 async function fixture(state = "revoked"): Promise<Fixture> {
@@ -114,6 +121,7 @@ brainVersionOverride: 0.2.0-alpha.2
     server: { id: 42, name: "rover-bob", ip: "192.0.2.10" },
     records: ["bob.rizom.ai", "bob-preview.rizom.ai"],
     archived: false,
+    backups: [],
   };
   const driver: PilotOffboardDriver = {
     async inspect() {
@@ -143,15 +151,45 @@ brainVersionOverride: 0.2.0-alpha.2
       stateful.server = undefined;
     },
   };
-  return { root, git, writes, driver, stateful };
+  const backups: OffboardBackupStore = {
+    kind: "Hetzner image",
+    async find(subject) {
+      return stateful.backups.find(
+        (backup) => backup.serverId === subject.serverId,
+      );
+    },
+    async capture(subject, deleteAfter) {
+      writes.push(`backup:${subject.serverId}`);
+      const backup = {
+        id: "img-1",
+        handle: subject.handle,
+        serverId: subject.serverId,
+        deleteAfter,
+        location: "Hetzner image img-1",
+      };
+      stateful.backups.push(backup);
+      return backup;
+    },
+    async expired(today) {
+      return stateful.backups.filter((backup) => backup.deleteAfter <= today);
+    },
+    async remove(backup) {
+      writes.push(`prune:${backup.id}`);
+      stateful.backups = stateful.backups.filter(
+        (held) => held.id !== backup.id,
+      );
+    },
+  };
+  return { root, git, writes, driver, backups, stateful };
 }
 
 describe("offboardPilotUsers", () => {
   it("previews an active binding without mutating or authorizing it", async () => {
-    const { root, driver, writes } = await fixture("active");
+    const { root, driver, backups, writes } = await fixture("active");
     const result = await offboardPilotUsers(root, {
       handles: ["bob"],
       driver,
+      backups,
       env,
       logger: apply.logger,
     });
@@ -166,42 +204,43 @@ describe("offboardPilotUsers", () => {
       contentRepo: "rizom-ai/rover-bob-content",
     });
     await expect(
-      offboardPilotUsers(root, { ...apply, driver }),
+      offboardPilotUsers(root, { ...apply, driver, backups }),
     ).rejects.toThrow("revoked");
     expect(writes).toEqual([]);
   });
 
   it("requires the exact project, server and confirmation before any mutation", async () => {
-    const { root, driver, writes, stateful } = await fixture();
+    const { root, driver, backups, writes, stateful } = await fixture();
     for (const confirmation of [
       "sunset:bob",
       "sunset:pilot:alice=42",
       "sunset:pilot:bob=43",
     ]) {
       await expect(
-        offboardPilotUsers(root, { ...apply, driver, confirmation }),
+        offboardPilotUsers(root, { ...apply, driver, backups, confirmation }),
       ).rejects.toThrow("Exact confirmation");
     }
     await expect(
       offboardPilotUsers(root, {
         ...apply,
         driver,
+        backups,
         env: { ...env, HCLOUD_PROJECT: "other" },
       }),
     ).rejects.toThrow("binding");
     stateful.server = { id: 43, name: "rover-bob", ip: "192.0.2.10" };
     await expect(
-      offboardPilotUsers(root, { ...apply, driver }),
+      offboardPilotUsers(root, { ...apply, driver, backups }),
     ).rejects.toThrow("differs");
     stateful.server = undefined;
     await expect(
-      offboardPilotUsers(root, { ...apply, driver }),
+      offboardPilotUsers(root, { ...apply, driver, backups }),
     ).rejects.toThrow("missing server");
     expect(writes).toEqual([]);
   });
 
   it("does not accept uncommitted or stale revocation, active jobs or a failed drain check", async () => {
-    const { root, git, driver, writes } = await fixture();
+    const { root, git, driver, backups, writes } = await fixture();
     const run = { id: 8, path: ".github/workflows/deploy.yml" };
     for (const response of [
       Response.json({ workflow_runs: [run] }),
@@ -212,6 +251,7 @@ describe("offboardPilotUsers", () => {
         offboardPilotUsers(root, {
           ...apply,
           driver,
+          backups,
           fetchImpl: async () => response,
         }),
       ).rejects.toThrow("workflows");
@@ -221,30 +261,35 @@ describe("offboardPilotUsers", () => {
       JSON.stringify({ ...pin, approvedBy: "not reviewed" }),
     );
     await expect(
-      offboardPilotUsers(root, { ...apply, driver }),
+      offboardPilotUsers(root, { ...apply, driver, backups }),
     ).rejects.toThrow("current origin/main");
     await git("commit", "-am", "newer decision");
     await git("checkout", "--detach", "HEAD~");
     await expect(
-      offboardPilotUsers(root, { ...apply, driver }),
+      offboardPilotUsers(root, { ...apply, driver, backups }),
     ).rejects.toThrow("current origin/main");
     expect(writes).toEqual([]);
   });
 
   it("resumes after a lost delete response without deleting twice or removing the revoked binding", async () => {
-    const { root, driver, writes } = await fixture();
+    const { root, driver, backups, writes } = await fixture();
     const remove = driver.deleteServer;
     driver.deleteServer = async (target, server): Promise<void> => {
       await remove(target, server);
       throw new Error("interrupted");
     };
     await expect(
-      offboardPilotUsers(root, { ...apply, driver }),
+      offboardPilotUsers(root, { ...apply, driver, backups }),
     ).rejects.toThrow("interrupted");
     expect(await Bun.file(join(root, "users/bob.yaml")).exists()).toBe(true);
-    const result = await offboardPilotUsers(root, { ...apply, driver });
+    const result = await offboardPilotUsers(root, {
+      ...apply,
+      driver,
+      backups,
+    });
     expect(result.dryRun).toBe(false);
     expect(writes).toEqual([
+      "backup:42",
       "archive:rizom-ai/rover-bob-content",
       "dns:bob.rizom.ai",
       "dns:bob-preview.rizom.ai",
@@ -267,13 +312,13 @@ brainVersionOverride: 0.2.0-alpha.2
     expect(view).toContain("| alice |");
     expect(view).not.toContain("| bob |");
     await expect(
-      offboardPilotUsers(root, { ...apply, driver }),
+      offboardPilotUsers(root, { ...apply, driver, backups }),
     ).rejects.toThrow("Missing desired state");
-    expect(writes).toHaveLength(4);
+    expect(writes).toHaveLength(5);
   });
 
   it("stops before another write when main changes during retirement", async () => {
-    const { root, git, driver, writes } = await fixture();
+    const { root, git, driver, backups, writes } = await fixture();
     const archive = driver.archiveContentRepo;
     driver.archiveContentRepo = async (target): Promise<void> => {
       await archive(target);
@@ -284,13 +329,115 @@ brainVersionOverride: 0.2.0-alpha.2
       await git("commit", "-am", "intervening change");
     };
     await expect(
-      offboardPilotUsers(root, { ...apply, driver }),
+      offboardPilotUsers(root, { ...apply, driver, backups }),
     ).rejects.toThrow("current origin/main");
-    expect(writes).toEqual(["archive:rizom-ai/rover-bob-content"]);
+    expect(writes).toEqual(["backup:42", "archive:rizom-ai/rover-bob-content"]);
+  });
+
+  it("takes the final backup before destroying anything and says where it is, when it goes and how to restore it", async () => {
+    const { root, driver, backups, writes } = await fixture();
+    const lines: string[] = [];
+    await offboardPilotUsers(root, {
+      ...apply,
+      driver,
+      backups,
+      logger: (line) => lines.push(line),
+    });
+    expect(writes[0]).toBe("backup:42");
+    expect(lines).toContain(
+      "[bob] backed up to Hetzner image img-1; it will be deleted after 2027-01-19. Restore it only without public networking or behind a deny-all firewall: the brain starts on boot.",
+    );
+  });
+
+  it("destroys nothing when the backup fails", async () => {
+    const { root, driver, backups, writes } = await fixture();
+    backups.capture = async (): Promise<OffboardBackup> => {
+      throw new Error("Hetzner image creation failed (422)");
+    };
+    await expect(
+      offboardPilotUsers(root, { ...apply, driver, backups }),
+    ).rejects.toThrow("Hetzner image creation failed");
+    expect(writes).toEqual([]);
+    expect(await Bun.file(join(root, "users/bob.yaml")).exists()).toBe(true);
+  });
+
+  it("reuses the backup a previous run took of the same server", async () => {
+    const { root, driver, backups, writes, stateful } = await fixture();
+    stateful.backups.push({
+      id: "img-0",
+      handle: "bob",
+      serverId: 42,
+      deleteAfter: "2027-01-18",
+      location: "Hetzner image img-0",
+    });
+    const lines: string[] = [];
+    await offboardPilotUsers(root, {
+      ...apply,
+      driver,
+      backups,
+      logger: (line) => lines.push(line),
+    });
+    expect(writes).not.toContain("backup:42");
+    expect(lines).toContain(
+      "[bob] keeping Hetzner image img-0 from an earlier run; it will be deleted after 2027-01-18. Restore it only without public networking or behind a deny-all firewall: the brain starts on boot.",
+    );
+  });
+
+  it("previews the backup and expired backups without taking or deleting one", async () => {
+    const { root, driver, backups, writes, stateful } = await fixture("active");
+    stateful.backups.push({
+      id: "img-old",
+      handle: "alice",
+      serverId: 7,
+      deleteAfter: "2026-12-19",
+      location: "Hetzner image img-old",
+    });
+    const lines: string[] = [];
+    await offboardPilotUsers(root, {
+      handles: ["bob"],
+      driver,
+      backups,
+      env,
+      now: apply.now,
+      logger: (line) => lines.push(line),
+    });
+    expect(writes).toEqual([]);
+    expect(lines.join("\n")).toContain(
+      "backup: Hetzner image of rover-bob before deletion, deleted after 2027-01-19",
+    );
+    expect(lines).toContain(
+      "Would delete expired offboard backup Hetzner image img-old (alice, due 2026-12-19)",
+    );
+  });
+
+  it("deletes expired backups before offboarding and keeps current ones", async () => {
+    const { root, driver, backups, writes, stateful } = await fixture();
+    stateful.backups.push(
+      {
+        id: "img-old",
+        handle: "alice",
+        serverId: 7,
+        deleteAfter: "2026-12-20",
+        location: "Hetzner image img-old",
+      },
+      {
+        id: "img-new",
+        handle: "carol",
+        serverId: 8,
+        deleteAfter: "2026-12-21",
+        location: "Hetzner image img-new",
+      },
+    );
+    await offboardPilotUsers(root, { ...apply, driver, backups });
+    expect(writes.slice(0, 2)).toEqual(["prune:img-old", "backup:42"]);
+    expect(stateful.backups.map((backup) => backup.id)).toEqual([
+      "img-new",
+      "img-1",
+    ]);
   });
 
   it("stops on substitution after archive and before server deletion", async () => {
-    const { root, driver, writes, stateful } = await fixture();
+    const { root, driver, backups, writes, stateful } = await fixture();
     const remove = driver.deleteDnsRecord;
     driver.deleteDnsRecord = async (target, record): Promise<void> => {
       await remove(target, record);
@@ -298,9 +445,9 @@ brainVersionOverride: 0.2.0-alpha.2
         stateful.server = { id: 43, name: "rover-bob" };
     };
     await expect(
-      offboardPilotUsers(root, { ...apply, driver }),
+      offboardPilotUsers(root, { ...apply, driver, backups }),
     ).rejects.toThrow("differs");
-    expect(writes).toHaveLength(3);
+    expect(writes).toHaveLength(4);
     expect(await Bun.file(join(root, "users/bob.yaml")).exists()).toBe(true);
   });
 });

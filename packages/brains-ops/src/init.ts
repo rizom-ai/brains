@@ -38,6 +38,7 @@ const starterFilePaths = [
   ".github/workflows/directory-sync-stress.yml",
   ".github/workflows/health-watchdog-smoke.yml",
   ".github/workflows/offboard.yml",
+  ".github/workflows/offboard-backups.yml",
   ".github/workflows/provision.yml",
   ".github/workflows/reconcile.yml",
   ".github/workflows/upgrade.yml",

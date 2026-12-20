@@ -14,6 +14,7 @@ import {
   type OperatorRegionBlock,
 } from "@brains/sdk/services";
 import {
+  isVisibleWithinScope,
   permissionToVisibilityScope,
   type ContentVisibility,
 } from "@brains/sdk/internal/service-runtime";
@@ -1180,7 +1181,7 @@ export function createBoardHandlers(
           note.contentHash !== input.sourceNoteHash ||
           !input.expectedVisibility ||
           (note.visibility !== "public" && note.visibility !== "shared") ||
-          (deps.visibility === "public" && note.visibility !== "public") ||
+          !isVisibleWithinScope(note.visibility, deps.visibility) ||
           (deps.visibility === "restricted" && caller.permission !== "admin")
         )
           return {
