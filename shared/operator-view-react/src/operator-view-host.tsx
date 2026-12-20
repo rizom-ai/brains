@@ -248,6 +248,8 @@ export const CSS_COMPONENTS: OperatorViewComponents = {
 /** An open item's detail, as a host's bar names and closes it. */
 export interface OperatorOpenDetail {
   readonly title: string;
+  /** The record the item is, when the view names one. */
+  readonly record?: { readonly entityType: string; readonly id: string };
   readonly close: () => void;
 }
 

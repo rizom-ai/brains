@@ -11,7 +11,7 @@ Upgrading the CLI does not rewrite an existing project. Keep your source and tes
 
    ```json
    {
-     "check": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.test.json",
+     "check": "bun check --no-script --declaration && bun check --no-script --declaration -p tsconfig.test.json",
      "prepack": "bun run build"
    }
    ```

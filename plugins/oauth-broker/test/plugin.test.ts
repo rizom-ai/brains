@@ -329,7 +329,7 @@ describe("OAuth broker", () => {
   });
 
   it("refuses to start without an adapter for a configured provider", async () => {
-    expect(installBroker(config, { providers: {} })).rejects.toThrow(
+    await expect(installBroker(config, { providers: {} })).rejects.toThrow(
       "linkedin",
     );
   });

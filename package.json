@@ -11,38 +11,33 @@
     "@changesets/config": "^4.0.1",
     "@changesets/parse": "^0.4.1",
     "@eslint-community/eslint-plugin-eslint-comments": "^4.7.2",
-    "@eslint/eslintrc": "^3.3.5",
-    "@eslint/js": "^10.0.1",
     "@manypkg/cli": "^0.25.1",
     "@manypkg/get-packages": "^3.1.0",
     "@types/pngjs": "^6.0.5",
     "@types/react": "^19.2.17",
     "ai": "^7.0.165",
     "axe-core": "^4.13.0",
-    "dependency-cruiser": "^17.4.3",
-    "eslint": "^10.5.0",
+    "dependency-cruiser": "^18.9.1",
     "husky": "^9.1.7",
     "ink-testing-library": "^4.0.0",
     "lint-staged": "^17.0.7",
     "playwright-core": "^1.65.2",
     "pngjs": "^7.0.0",
-    "prettier": "^3.8.4",
     "react": "^19.2.7",
     "syncpack": "^15.3.2",
     "turbo": "^2.11.8",
-    "typescript": "^7.0.2",
-    "typescript-legacy": "npm:typescript@^6.0.3"
+    "typescript": "^7.1.2"
   },
   "engines": {
-    "bun": ">=1.4.0",
+    "bun": ">=1.5.0",
     "node": ">=24.18.0"
   },
   "lint-staged": {
     "*.{js,ts,tsx}": [
-      "prettier --write"
+      "bun fmt --no-script"
     ],
     "*.{json,md}": [
-      "prettier --write"
+      "bun fmt --no-script"
     ]
   },
   "overrides": {
@@ -56,7 +51,7 @@
     "postcss-selector-parser": "7.1.6",
     "zod": "^4.2.0"
   },
-  "packageManager": "bun@1.4.0",
+  "packageManager": "bun@1.5.0",
   "private": true,
   "scripts": {
     "a11y:audit": "bun scripts/accessibility-audit.ts",
@@ -91,13 +86,13 @@
     "env-schema:sync": "bun scripts/sync-env-templates.ts",
     "deploy-scripts:check": "bun scripts/sync-deploy-scripts.ts --check",
     "deploy-scripts:sync": "bun scripts/sync-deploy-scripts.ts",
-    "format": "prettier --write \"**/*.{ts,tsx,md}\"",
-    "format:check": "prettier --check \"**/*.{ts,tsx,md}\"",
+    "format": "bun fmt --no-script \"**/*.{ts,tsx,md}\"",
+    "format:check": "bun fmt --check --no-script \"**/*.{ts,tsx,md}\"",
     "format:check:core": "bun scripts/format-release-lane.ts core",
     "format:check:site": "bun scripts/format-release-lane.ts site",
     "legacy:check": "bun scripts/check-legacy-code.ts",
-    "lint": "bun scripts/lint.mjs",
-    "lint:fix": "turbo run lint:fix",
+    "lint": "bun lint --no-script --max-warnings 0",
+    "lint:fix": "bun lint --no-script --max-warnings 0 --fix",
     "prepare": "husky install",
     "roadmap:build": "bun scripts/build-roadmap-visual.ts",
     "roadmap:check": "bun scripts/build-roadmap-visual.ts --check",
@@ -111,7 +106,7 @@
     "test:unit": "turbo run test",
     "tests:assertions": "bun scripts/check-test-assertions.ts",
     "typecheck": "turbo run typecheck",
-    "typecheck:scripts": "tsc --noEmit -p scripts/tsconfig.json",
+    "typecheck:scripts": "bun check --no-script --declaration -p scripts/tsconfig.json",
     "visual:console": "bun scripts/console-visual-regression.ts",
     "workspace:affected": "turbo run test --filter=[HEAD^1]",
     "workspace:check": "manypkg check && bun test scripts/package-licenses.test.ts",
@@ -131,7 +126,6 @@
   ],
   "patchedDependencies": {
     "@changesets/assemble-release-plan@7.0.0": "patches/@changesets%2Fassemble-release-plan@7.0.0.patch",
-    "@beeper/chat-adapter-matrix@0.2.0": "patches/@beeper%2Fchat-adapter-matrix@0.2.0.patch",
-    "@stylexjs/babel-plugin@0.19.0": "patches/@stylexjs%2Fbabel-plugin@0.19.0.patch"
+    "@beeper/chat-adapter-matrix@0.2.0": "patches/@beeper%2Fchat-adapter-matrix@0.2.0.patch"
   }
 }

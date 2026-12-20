@@ -201,7 +201,7 @@ describe("the declared traffic snapshot on the entity store", () => {
     await importFile(opened, "2026-W01", retiredFile);
     expect(await reads(opened, "2026-W01")).toEqual(declared(main.retired));
     expect(await opened.service.rewriteRetiredFields()).toEqual({
-      ...main.retiredRewrite,
+      changed: main.retiredRewrite.rewritten,
       skipped: 0,
     });
     expect(await reads(opened, "2026-W01")).toEqual(declared(main.afterRetire));

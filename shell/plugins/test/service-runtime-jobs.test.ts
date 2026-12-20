@@ -121,7 +121,7 @@ describe("a first-party service queueing a job as its class did", () => {
       data: { sourceEntityId: "post-1" },
     });
     // Data the contract refuses throws before anything is queued.
-    expect(
+    await expect(
       runtime.jobs.enqueue(render, { sourceEntityId: "" }),
     ).rejects.toThrow();
   });

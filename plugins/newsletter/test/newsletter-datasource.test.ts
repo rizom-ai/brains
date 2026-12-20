@@ -238,7 +238,7 @@ describe("NewsletterDataSource", () => {
     });
 
     it("should throw error when newsletter not found", async () => {
-      expect(
+      await expect(
         datasource.fetch(
           { entityType: "newsletter", query: { id: "nonexistent" } },
           newsletterDetailSchema,

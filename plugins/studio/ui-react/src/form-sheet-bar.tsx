@@ -2,6 +2,7 @@
 import * as stylex from "@stylexjs/stylex";
 import { Button } from "@brains/app-ui-react";
 import { useId, useState, type ReactElement } from "react";
+import { saveTextFile } from "./ui-utils";
 import { FORM_FILE_MAX_TEXT } from "../../src/form-file-contract";
 import { keyFrom } from "./form-comparisons";
 import { readCsv, writeCsv } from "./form-csv";
@@ -43,17 +44,6 @@ type Review =
     };
 
 /** Hand a text to the browser as a file to save. */
-function saveFile(name: string, text: string): void {
-  const url = URL.createObjectURL(
-    new Blob([text], { type: "text/csv;charset=utf-8" }),
-  );
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
 const shown = (value: string | number | undefined): string =>
   value === undefined || value === "" ? "(none)" : String(value);
 
@@ -160,7 +150,11 @@ export function SheetBar(props: {
           size="sm"
           variant="ghost"
           onClick={() =>
-            saveFile(`${fileName}.csv`, writeCsv(sheetRows(props.sheet)))
+            saveTextFile(
+              `${fileName}.csv`,
+              writeCsv(sheetRows(props.sheet)),
+              "text/csv;charset=utf-8",
+            )
           }
         >
           Download {props.noun}

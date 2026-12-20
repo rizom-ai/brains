@@ -80,10 +80,10 @@ describe("the traffic-snapshot type", () => {
       updated: "2026-10-09T00:00:00.000Z",
     };
     expect(await validator(entity, { operation: "create" })).toBeUndefined();
-    expect(
+    await expect(
       validator({ ...entity, visibility: "public" }, { operation: "create" }),
     ).rejects.toThrow("Traffic snapshots must have restricted visibility");
-    expect(
+    await expect(
       validator(
         { ...entity, content: "no frontmatter" },
         { operation: "update" },

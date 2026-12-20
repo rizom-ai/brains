@@ -155,7 +155,7 @@ describe("PublicRepoReader", () => {
   it("says so when a handle resolves to no repo", async () => {
     const { fetch } = network();
 
-    expect(reader(fetch).open("nobody.example")).rejects.toThrow(
+    await expect(reader(fetch).open("nobody.example")).rejects.toThrow(
       "Could not resolve AT Protocol repo: nobody.example",
     );
   });
@@ -182,8 +182,8 @@ describe("PublicRepoReader", () => {
     expect(await repo.getRecord({ collection: POSTS, rkey: "a" })).toEqual(
       post("a"),
     );
-    expect(repo.getRecord({ collection: POSTS, rkey: "gone" })).rejects.toThrow(
-      "Could not locate record",
-    );
+    await expect(
+      repo.getRecord({ collection: POSTS, rkey: "gone" }),
+    ).rejects.toThrow("Could not locate record");
   });
 });

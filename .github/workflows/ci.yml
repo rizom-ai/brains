@@ -90,21 +90,10 @@ jobs:
       - name: Install dependencies
         run: bun install
 
-      - name: Cache Turbo
-        uses: actions/cache@v5
-        with:
-          path: .turbo
-          key: turbo-lint-${{ runner.os }}-${{ github.sha }}
-          restore-keys: |
-            turbo-lint-${{ runner.os }}-
-            turbo-${{ runner.os }}-
-
-      # Each eslint may grow to the 8 GB heap scripts/lint.mjs gives it; turbo's
-      # default of ten at once runs a 16 GB runner out of memory whenever the
-      # restored cache leaves several large packages to lint, and the runner is
-      # shut down mid-run.
-      - name: Lint core packages
-        run: bun scripts/lint.mjs --concurrency=2 --filter='!@rizom/site*' --filter='!@rizom/theme*'
+      # One bun lint run covers every workspace and the root scripts in a few
+      # seconds, so it needs neither turbo nor its cache.
+      - name: Lint
+        run: bun run lint
 
       - name: Check legacy code inventory
         run: bun run legacy:check
@@ -117,8 +106,8 @@ jobs:
 
       # Runs here rather than as its own job so it reuses this job's checkout,
       # install and cache. lint-staged only formats staged files, so without
-      # this nothing ever re-checks a file that stops matching prettier after a
-      # version bump.
+      # this nothing ever re-checks a file that stops matching bun fmt after a
+      # Bun upgrade.
       - name: Format core files
         run: bun run format:check:core
 
@@ -159,8 +148,12 @@ jobs:
             turbo-typecheck-${{ runner.os }}-
             turbo-${{ runner.os }}-
 
+      # Four at once matches the cores; each bun check already uses them all.
+      # With tsc each check peaked near 2 GB, and turbo's default of ten at
+      # once ran a 16 GB runner out of memory, shutting it down mid-run, often
+      # without a log. Keep the cap if a package ever goes back to tsc.
       - name: Type check core packages
-        run: bunx turbo run typecheck --filter='!@rizom/site*' --filter='!@rizom/theme*'
+        run: bunx turbo run typecheck --concurrency=4 --filter='!@rizom/site*' --filter='!@rizom/theme*'
 
       # Repo scripts sit outside the workspaces glob, so turbo never reaches
       # them. Without this they carry no type coverage at all.

@@ -6,10 +6,10 @@ import { join } from "path";
 import { ImageOptimizer } from "./image-optimizer";
 import { describedImageAlt, readImageBytes } from "@brains/image";
 import type {
-  AssetRef,
   BaseEntity,
   GetEntityRequest,
-} from "@brains/entity-service";
+} from "@brains/sdk/internal/entity-runtime";
+import type { AssetRef } from "@brains/sdk/internal/service-runtime";
 import type { ResolvedSiteImage, SiteImageMap } from "./site-image-contracts";
 import { createSiteImageRenderer } from "./site-image-renderer";
 import { getErrorMessage } from "@brains/utils/error";

@@ -26,7 +26,7 @@ import { useStudioApi } from "./studio-api-context";
 import { errorMessage } from "./ui-utils";
 import { OPEN_STUDIO_PALETTE_EVENT } from "./palette-events";
 import { paletteStyles as s } from "./studio-palette.styles";
-import { usePhoneLayout } from "./use-phone-layout";
+import { usePhoneLayout, useShortLandscape } from "./use-phone-layout";
 import { usePickerBack } from "./studio-picker-back";
 import { StudioPhoneIcon } from "./studio-phone-icon";
 
@@ -73,6 +73,7 @@ export function StudioPalette(props: {
   // A phone on its side can be wider than the phone breakpoint, but its
   // keyboard leaves much less space for matches than it does in portrait.
   const phone = usePhoneLayout(true);
+  const sideways = useShortLandscape() && phone;
   const field = useRef<HTMLInputElement>(null);
   const [filter, setFilter] = useState<PaletteScope>("All");
   const [related, setRelated] = useState(false);
@@ -243,6 +244,32 @@ export function StudioPalette(props: {
     }
   };
 
+  // A second toolbar can leave less than one result above the keyboard.
+  const scopes = phone && !related && (
+    <div
+      role="group"
+      aria-label="Search in"
+      {...stylex.props(s.scopes, sideways && s.inlineScopes)}
+    >
+      {paletteScopes.map((name) => (
+        <button
+          key={name}
+          type="button"
+          {...stylex.props(s.control, s.scope, sideways && s.inlineScope)}
+          aria-pressed={scope === name}
+          onClick={() => {
+            select(null);
+            setFilter(name);
+            field.current?.focus();
+          }}
+        >
+          {name}
+        </button>
+      ))}
+    </div>
+  );
+  const message = stylex.props(s.empty, sideways && s.shortMessage);
+
   return (
     <Dialog
       open={open}
@@ -262,7 +289,13 @@ export function StudioPalette(props: {
         <VisuallyHidden.Root>
           <DialogTitle>{title}</DialogTitle>
         </VisuallyHidden.Root>
-        <div {...stylex.props(s.field, phone && s.touchField)}>
+        <div
+          {...stylex.props(
+            s.field,
+            phone && s.touchField,
+            sideways && s.shortField,
+          )}
+        >
           {phone && <StudioPhoneIcon name="search" size={20} />}
           <input
             ref={field}
@@ -300,6 +333,7 @@ export function StudioPalette(props: {
               ×
             </button>
           )}
+          {sideways && scopes}
           {phone && (
             <button
               type="button"
@@ -311,42 +345,24 @@ export function StudioPalette(props: {
           )}
         </div>
         {related && (
-          <p {...stylex.props(s.empty)}>
-            These matches weren’t cited in the answer. Try a shorter search to
-            see different results.
+          <p {...message}>
+            These matches weren’t cited in the answer.
+            {!sideways && " Try a shorter search to see different results."}
           </p>
         )}
-        {phone && !related && (
-          <div role="group" aria-label="Search in" {...stylex.props(s.scopes)}>
-            {paletteScopes.map((name) => (
-              <button
-                key={name}
-                type="button"
-                {...stylex.props(s.control, s.scope)}
-                aria-pressed={scope === name}
-                onClick={() => {
-                  select(null);
-                  setFilter(name);
-                  field.current?.focus();
-                }}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
-        )}
+        {!sideways && scopes}
         {(running ?? failure) && (
-          <p {...stylex.props(s.empty)} role="status">
+          <p {...message} role="status">
             {running ? "Running…" : failure}
           </p>
         )}
         {searching && (
-          <p role="status" {...stylex.props(s.empty)}>
+          <p role="status" {...message}>
             Searching…
           </p>
         )}
         {remote === "failed" && (
-          <p role="status" {...stylex.props(s.empty)}>
+          <p role="status" {...message}>
             {related
               ? "Couldn’t search saved entries."
               : "Couldn’t search pages and entries."}{" "}
@@ -365,7 +381,7 @@ export function StudioPalette(props: {
           </p>
         )}
         <div
-          {...stylex.props(s.list)}
+          {...stylex.props(s.list, sideways && s.shortList)}
           id={listId}
           role="listbox"
           aria-busy={searching}
@@ -388,12 +404,12 @@ export function StudioPalette(props: {
                 key={section.id}
                 role="group"
                 aria-labelledby={`${listId}-${section.id}`}
-                {...stylex.props(s.section)}
+                {...stylex.props(s.section, sideways && s.shortSection)}
               >
                 <div
                   id={`${listId}-${section.id}`}
                   role="presentation"
-                  {...stylex.props(s.label)}
+                  {...stylex.props(s.label, sideways && s.shortLabel)}
                 >
                   {section.label}
                 </div>
@@ -409,6 +425,7 @@ export function StudioPalette(props: {
                       {...stylex.props(
                         s.item,
                         phone && s.touchItem,
+                        sideways && s.shortItem,
                         index === activeIndex && s.active,
                       )}
                       onPointerMove={(event) => {

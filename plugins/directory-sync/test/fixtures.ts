@@ -12,6 +12,8 @@ import {
   emptyFrontmatterSchema,
 } from "@brains/plugins/test";
 import type {
+  GitReconciliationCheckpoint,
+  GitReconciliationDelta,
   IDirectorySync,
   IGitSync,
   ImportResult,
@@ -190,7 +192,7 @@ export function createMockGitSync(overrides: Partial<IGitSync> = {}): IGitSync {
       }
       if (status.hasChanges) await sync.commit();
       await sync.push();
-      const { checkpoint } = await sync.getReconciliationDelta();
+      const checkpoint = checkpointOf(await sync.getReconciliationDelta());
       return { pushed: true, checkpoint };
     },
     pull: mock(async () => ({ files: [] })),
@@ -211,4 +213,14 @@ export function createMockGitSync(overrides: Partial<IGitSync> = {}): IGitSync {
   };
   const sync: IGitSync = Object.assign(base, overrides);
   return sync;
+}
+
+/** The checkpoint a delta reports; a test checkout with history always has one. */
+export function checkpointOf(
+  delta: GitReconciliationDelta,
+): GitReconciliationCheckpoint {
+  if (delta.mode === "no-history") {
+    throw new Error("Expected a checkout with history");
+  }
+  return delta.checkpoint;
 }

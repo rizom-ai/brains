@@ -15,7 +15,14 @@ import {
   deliverPush,
   pushSubscriptionSchema,
   type PushKind,
+  type PushResult,
 } from "./push-delivery";
+
+/** Delay before retry number `failures`, or undefined to wait for the next
+ * Inbox change. Roughly 1 s, 4 s, 16 s … capped at 5 minutes, 8 attempts. */
+export type RetryDelay = (failures: number) => number | undefined;
+const defaultRetryDelay: RetryDelay = (failures) =>
+  failures > 8 ? undefined : Math.min(1000 * 4 ** (failures - 1), 300_000);
 
 const pushRequest = z.discriminatedUnion("action", [
   z.strictObject({
@@ -29,6 +36,8 @@ const pushRequest = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("disable") }),
 ]);
 
+const inboxWindowMs = 10 * 60_000;
+const recentLimit = 128;
 const deviceSchema = z.strictObject({
   id: z.string(),
   userId: z.string(),
@@ -38,8 +47,52 @@ const deviceSchema = z.strictObject({
   approvals: z.boolean(),
   since: z.number(),
   cursors: z.record(z.string(), z.number()),
+  inboxSentAt: z.number().optional(),
+  recent: z
+    .array(z.tuple([z.string(), z.string()]))
+    .max(recentLimit)
+    .optional(),
 });
 type Device = z.output<typeof deviceSchema>;
+
+type Projections = Map<string, Map<string, number>>;
+
+/** Some sources use the last edit as receivedAt. Remember recently notified
+ * items while they remain open, not their titles or the whole Inbox. Missing
+ * projections (failed or not scanned) say nothing about resolution. */
+function inboxBatch(
+  device: Device,
+  sources: Projections,
+):
+  | {
+      changed: Set<string>;
+      fresh: boolean;
+      cursors: Device["cursors"];
+      recent: [string, string][];
+    }
+  | undefined {
+  const recent = (device.recent ?? []).filter(
+    ([source, id]) => sources.get(source)?.has(id) !== false,
+  );
+  const cursors = { ...device.cursors };
+  const changed = new Set<string>();
+  let fresh = false;
+  for (const [source, items] of sources) {
+    const since = device.cursors[source] ?? device.since;
+    for (const [id, time] of items) {
+      if (time <= since) continue;
+      changed.add(source);
+      cursors[source] = Math.max(cursors[source] ?? since, time);
+      if (recent.some(([s, item]) => s === source && item === id)) continue;
+      fresh = true;
+      recent.push([source, id]);
+      if (recent.length > recentLimit) recent.shift();
+    }
+  }
+  if (!changed.size && recent.length === (device.recent?.length ?? 0)) return;
+  return { changed, fresh, cursors, recent };
+}
+
 const devicesSchema = z.array(deviceSchema).max(256);
 const keySchema = z.strictObject({
   publicKey: z.string(),
@@ -60,22 +113,26 @@ export class StudioPush {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private stopped = false;
   private subscribed = true;
+  private failures = 0;
 
   private readonly runtime: Runtime;
   private readonly store: Store;
   private readonly sealer: Sealer;
   private readonly deliver: typeof deliverPush;
+  private readonly retryDelay: RetryDelay;
 
   constructor(
     runtime: Runtime,
     store: Store,
     sealer: Sealer,
     deliver: typeof deliverPush = deliverPush,
+    retryDelay: RetryDelay = defaultRetryDelay,
   ) {
     this.runtime = runtime;
     this.store = store;
     this.sealer = sealer;
     this.deliver = deliver;
+    this.retryDelay = retryDelay;
   }
 
   /** Register only on the serving process. A one-time catch-up covers writes
@@ -118,7 +175,7 @@ export class StudioPush {
     this.pending.clear();
   }
 
-  private schedule(id: string): void {
+  private schedule(id: string, delay = 500): void {
     if (this.stopped || !this.subscribed) return;
     this.pending.add(id);
     if (this.timer || this.scanning) return;
@@ -126,11 +183,34 @@ export class StudioPush {
       this.timer = undefined;
       const ids = new Set(this.pending);
       this.pending.clear();
-      void this.scan(ids).catch(() =>
-        this.runtime.logger.warn("Studio notifications unavailable"),
+      void this.scan(ids).then(
+        (failed) => this.retry(failed),
+        () => {
+          this.runtime.logger.warn("Studio notifications unavailable");
+          this.retry(ids);
+        },
       );
-    }, 500);
+    }, delay);
     this.timer.unref();
+  }
+
+  /** Sources whose read or delivery failed keep their cursor and are scanned
+   * again on their own, later each time, until a scan settles them. */
+  private retry(failed: ReadonlySet<string>): void {
+    if (!failed.size) {
+      this.failures = 0;
+      return;
+    }
+    this.failures += 1;
+    const delay = this.retryDelay(this.failures);
+    if (delay === undefined) {
+      this.failures = 0;
+      this.runtime.logger.warn(
+        "Studio Inbox notification deferred until the next Inbox change",
+      );
+      return;
+    }
+    for (const id of failed) this.schedule(id, delay);
   }
 
   private async keys(): Promise<z.output<typeof keySchema>> {
@@ -157,21 +237,23 @@ export class StudioPush {
     return { stored, devices };
   }
 
-  private async update(change: (devices: Device[]) => Device[]): Promise<void> {
-    for (let attempt = 0; attempt < 5; attempt++) {
-      const { stored, devices } = await this.read();
-      const next = devicesSchema.parse(change(devices));
-      const sealed = this.sealer.seal(JSON.stringify(next), "browsers");
-      if (
-        stored === null
-          ? await this.store.setIfNotExists("browsers", sealed)
-          : await this.store.compareAndSet("browsers", stored, sealed)
-      ) {
-        this.subscribed = next.some((device) => device.inbox);
-        return;
-      }
-    }
-    throw new Error("Studio notifications changed concurrently");
+  /** Apply a change to the latest registrations; a lost race re-reads and
+   * tries again, at most five times in all. */
+  private async update(
+    change: (devices: Device[]) => Device[],
+    attemptsLeft = 5,
+  ): Promise<void> {
+    if (attemptsLeft <= 0)
+      throw new Error("Studio notifications changed concurrently");
+    const { stored, devices } = await this.read();
+    const next = devicesSchema.parse(change(devices));
+    const sealed = this.sealer.seal(JSON.stringify(next), "browsers");
+    const written =
+      stored === null
+        ? await this.store.setIfNotExists("browsers", sealed)
+        : await this.store.compareAndSet("browsers", stored, sealed);
+    if (!written) return this.update(change, attemptsLeft - 1);
+    this.subscribed = next.some((device) => device.inbox);
   }
 
   async handle(request: Request, principal: AuthPrincipal): Promise<Response> {
@@ -268,19 +350,22 @@ export class StudioPush {
     return true;
   }
 
-  private async send(device: Device, kind: PushKind): Promise<boolean> {
+  private async send(
+    device: Device,
+    kind: PushKind,
+  ): Promise<PushResult | "skipped"> {
     const auth = this.runtime.auth();
-    if (!auth || !(await this.active(device))) return false;
+    if (!auth || !(await this.active(device))) return "skipped";
     const keys = await this.keys();
     if (!(await this.read()).devices.some((entry) => entry.id === device.id))
-      return false;
-    if (this.stopped) return false;
+      return "skipped";
+    if (this.stopped) return "skipped";
     const result = await this.deliver(device.subscription, kind, {
       ...keys,
       subject: auth.getIssuer(),
     });
     if (result === "expired") await this.remove(device);
-    return result === "accepted";
+    return result;
   }
 
   async approval(userId: string): Promise<void> {
@@ -297,9 +382,16 @@ export class StudioPush {
   }
 
   /** Inbox sources are live projections. Read each once, coalesce a batch
-   * and advance only successful sources after the push service accepts it. */
-  async scan(ids?: ReadonlySet<string>): Promise<void> {
-    if (this.stopped || this.scanning) return;
+   * and advance only successful sources after the push service accepts it.
+   * Resolves with the sources to retry: unread, or refused for some admin. */
+  async scan(ids?: ReadonlySet<string>): Promise<ReadonlySet<string>> {
+    const failed = new Set<string>();
+    if (this.stopped) return failed;
+    if (this.scanning) {
+      // The running scan's finally picks these up as a new batch.
+      for (const id of ids ?? []) this.pending.add(id);
+      return failed;
+    }
     this.scanning = true;
     try {
       const { devices } = await this.read();
@@ -308,8 +400,9 @@ export class StudioPush {
       for (const device of devices) {
         if (device.inbox && (await this.active(device))) admins.push(device);
       }
-      if (!admins.length || !this.runtime.hasPlugin("unified-inbox")) return;
-      const latest = new Map<string, number>();
+      if (!admins.length || !this.runtime.hasPlugin("unified-inbox"))
+        return failed;
+      const sources: Projections = new Map();
       const now = Date.now();
       await Promise.all(
         this.runtime.inbox.listSources().map(async (source) => {
@@ -322,13 +415,16 @@ export class StudioPush {
                 10_000,
               );
             });
+            const items = new Map<string, number>();
             for (const item of await Promise.race([source.list(), deadline])) {
               const time = Date.parse(item.receivedAt);
-              if (time <= now && time > (latest.get(source.sourceId) ?? 0))
-                latest.set(source.sourceId, time);
+              if (time <= now) items.set(item.id, time);
             }
+            sources.set(source.sourceId, items);
           } catch {
-            // A failing source keeps its cursor and cannot suppress other sources.
+            // A failing source keeps its cursor, cannot suppress other sources
+            // and is read again on retry.
+            failed.add(source.sourceId);
             this.runtime.logger.warn("Studio notification source unavailable");
           } finally {
             clearTimeout(timer);
@@ -336,27 +432,38 @@ export class StudioPush {
         }),
       );
       for (const device of admins) {
-        const updates = [...latest].filter(
-          ([id, time]) => time > (device.cursors[id] ?? device.since),
-        );
-        if (!updates.length) continue;
-        try {
-          if (await this.send(device, "inbox")) {
-            const cursors = {
-              ...device.cursors,
-              ...Object.fromEntries(updates),
-            };
-            await this.update((entries) =>
-              entries.map((entry) =>
-                entry.id === device.id ? { ...entry, cursors } : entry,
-              ),
-            );
-          }
-        } catch {
-          // A failed delivery is retried on the next scan, without logging endpoints.
-          this.runtime.logger.warn("Studio Inbox notification unavailable");
+        const batch = inboxBatch(device, sources);
+        if (!batch) continue;
+        const { changed, fresh, cursors, recent } = batch;
+        let { inboxSentAt } = device;
+        // The first accepted reminder covers arrivals in this fixed window.
+        // Advance their cursors too: don't replay the burst when it ends.
+        if (
+          fresh &&
+          (inboxSentAt === undefined || now - inboxSentAt >= inboxWindowMs)
+        ) {
+          const result = await this.send(device, "inbox").catch(() => {
+            // Provider errors can contain a private endpoint. Never log them.
+            this.runtime.logger.warn("Studio Inbox notification unavailable");
+            return "retry" as const;
+          });
+          if (result === "retry") for (const id of changed) failed.add(id);
+          if (result !== "accepted") continue;
+          inboxSentAt = Date.now();
         }
+        // Never retry an accepted push: a lost cursor write only means the
+        // next Inbox change may notify this browser once more.
+        await this.update((entries) =>
+          entries.map((entry) =>
+            entry.id === device.id
+              ? { ...entry, cursors, recent, inboxSentAt }
+              : entry,
+          ),
+        ).catch(() =>
+          this.runtime.logger.warn("Studio notification cursor not saved"),
+        );
       }
+      return failed;
     } finally {
       this.scanning = false;
       // A write during source reads or delivery needs its own batch.

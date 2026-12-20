@@ -21,7 +21,7 @@ test("Studio grouping integration with real entity adapters", async () => {
       cwd: new URL("..", import.meta.url).pathname,
       // Bun omits per-file headers under an agent (CLAUDECODE), and the
       // assertions below read them.
-      env: { ...process.env, CLAUDECODE: "", BUN_JSC_useDFGJIT: "0" },
+      env: { ...process.env, CLAUDECODE: "" },
       stdout: "pipe",
       stderr: "pipe",
     },

@@ -7,32 +7,32 @@ import {
 const resolvePublic = async (): Promise<string[]> => ["93.184.216.34"];
 
 describe("ATProto discovery safe egress", () => {
-  it("rejects non-HTTPS and private-address endpoints", () => {
-    expect(
+  it("rejects non-HTTPS and private-address endpoints", async () => {
+    await expect(
       assertSafePublicHttpsUrl("http://example.com", resolvePublic),
     ).rejects.toThrow(/HTTPS/);
-    expect(
+    await expect(
       assertSafePublicHttpsUrl("https://127.0.0.1/xrpc", async () => [
         "127.0.0.1",
       ]),
     ).rejects.toThrow(/non-public/);
-    expect(
+    await expect(
       assertSafePublicHttpsUrl("https://pds.example.com/xrpc", async () => [
         "10.0.0.8",
       ]),
     ).rejects.toThrow(/non-public/);
-    expect(
+    await expect(
       assertSafePublicHttpsUrl("https://pds.example.com/xrpc", async () => [
         "0:0:0:0:0:0:0:1",
       ]),
     ).rejects.toThrow(/non-public/);
-    expect(
+    await expect(
       assertSafePublicHttpsUrl("https://pds.example.com/xrpc", async () => [
         "64:ff9b::7f00:1",
       ]),
     ).rejects.toThrow(/non-public/);
     // An IPv6 literal is judged as the address it is, never looked up.
-    expect(
+    await expect(
       assertSafePublicHttpsUrl("https://[::1]/xrpc", resolvePublic),
     ).rejects.toThrow(/non-public/);
   });
@@ -49,7 +49,7 @@ describe("ATProto discovery safe egress", () => {
       maxRedirects: 2,
     });
 
-    expect(safeFetch("https://pds.example.com/card")).rejects.toThrow(
+    await expect(safeFetch("https://pds.example.com/card")).rejects.toThrow(
       /non-public/,
     );
     expect(fetchFn).toHaveBeenCalledTimes(1);
@@ -101,7 +101,7 @@ describe("ATProto discovery safe egress", () => {
       maxRedirects: 0,
     });
 
-    expect(safeFetch("https://pds.example.com/card")).rejects.toThrow(
+    await expect(safeFetch("https://pds.example.com/card")).rejects.toThrow(
       /exceeds 1024 bytes/,
     );
   });
@@ -120,6 +120,6 @@ describe("ATProto discovery safe egress", () => {
       maxRedirects: 0,
     });
 
-    expect(safeFetch("https://pds.example.com/card")).rejects.toThrow();
+    await expect(safeFetch("https://pds.example.com/card")).rejects.toThrow();
   });
 });

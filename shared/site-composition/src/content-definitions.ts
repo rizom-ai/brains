@@ -1,6 +1,6 @@
 import { StructuredContentFormatter } from "@brains/content-formatters";
 import type { JsonValue } from "@brains/contracts";
-import type { Template } from "@brains/templates";
+import type { Template } from "@brains/template-definitions";
 import { z } from "@brains/utils/zod";
 import type {
   ComponentType,

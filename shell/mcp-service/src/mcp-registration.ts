@@ -111,7 +111,14 @@ export function toolForPermission(
   if (!tool.agentVariant && !tool.inputSchemaFor && !tool.descriptionFor)
     return tool;
   // Only the selected view, including its model schema, leaves the registry.
-  const { agentVariant, inputSchemaFor, descriptionFor, ...base } = tool;
+  // A summary of the full catalogue may describe operations this view omits.
+  const {
+    agentVariant,
+    inputSchemaFor,
+    descriptionFor,
+    localDescription: _summary,
+    ...base
+  } = tool;
   const variant = agent ? agentVariant?.(permissionLevel) : undefined;
   if (variant === null) return undefined;
   if (variant) return { ...base, ...variant };

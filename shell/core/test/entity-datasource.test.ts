@@ -92,7 +92,7 @@ describe("EntityDataSource", () => {
         markdownSchema,
       );
 
-      void expect(fetchPromise).rejects.toThrow(
+      await expect(fetchPromise).rejects.toThrow(
         "EntityDataSource: Invalid query - entityType: Invalid input: expected string, received undefined",
       );
     });
@@ -103,7 +103,7 @@ describe("EntityDataSource", () => {
         markdownSchema,
       );
 
-      void expect(fetchPromise).rejects.toThrow(
+      await expect(fetchPromise).rejects.toThrow(
         "EntityDataSource: Invalid query - query.id: Invalid input: expected string, received undefined",
       );
     });
@@ -116,7 +116,7 @@ describe("EntityDataSource", () => {
         markdownSchema,
       );
 
-      void expect(fetchPromise).rejects.toThrow(
+      await expect(fetchPromise).rejects.toThrow(
         "EntityDataSource: Entity not found (note:nonexistent)",
       );
     });
@@ -140,7 +140,7 @@ describe("EntityDataSource", () => {
         strictSchema,
       );
 
-      void expect(fetchPromise).rejects.toThrow();
+      await expect(fetchPromise).rejects.toThrow();
     });
 
     it("should handle entities with different types", async () => {

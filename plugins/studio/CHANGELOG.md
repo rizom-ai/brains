@@ -1,5 +1,319 @@
 # @brains/studio
 
+## 0.2.0-alpha.1108
+
+### Patch Changes
+
+- [#1693](https://github.com/rizom-ai/brains/pull/1693) [`111f47a`](https://github.com/rizom-ai/brains/commit/111f47add9650235d7aad8bf18a8e90ea0899f89) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Group Inbox reminders per browser for ten minutes and avoid repeating reminders for recent items that are still open. Chat approvals remain immediate. On supported devices, a dot on the installed Studio icon signals a new reminder until you return to Studio.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1108
+  - @brains/app-ui-react@0.2.0-alpha.1108
+  - @brains/brand-rizom@0.2.0-alpha.1108
+  - @brains/console-theme@0.2.0-alpha.1108
+  - @brains/contracts@0.2.0-alpha.1108
+  - @brains/document@0.2.0-alpha.1108
+  - @brains/installable@0.2.0-alpha.1108
+  - @brains/operator-view-react@0.2.0-alpha.1108
+  - @brains/utils@0.2.0-alpha.1108
+
+## 0.2.0-alpha.1107
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1107
+  - @brains/app-ui-react@0.2.0-alpha.1107
+  - @brains/brand-rizom@0.2.0-alpha.1107
+  - @brains/console-theme@0.2.0-alpha.1107
+  - @brains/contracts@0.2.0-alpha.1107
+  - @brains/document@0.2.0-alpha.1107
+  - @brains/installable@0.2.0-alpha.1107
+  - @brains/operator-view-react@0.2.0-alpha.1107
+  - @brains/utils@0.2.0-alpha.1107
+
+## 0.2.0-alpha.1106
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1106
+  - @brains/app-ui-react@0.2.0-alpha.1106
+  - @brains/brand-rizom@0.2.0-alpha.1106
+  - @brains/console-theme@0.2.0-alpha.1106
+  - @brains/contracts@0.2.0-alpha.1106
+  - @brains/document@0.2.0-alpha.1106
+  - @brains/installable@0.2.0-alpha.1106
+  - @brains/operator-view-react@0.2.0-alpha.1106
+  - @brains/utils@0.2.0-alpha.1106
+
+## 0.2.0-alpha.1105
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1105
+  - @brains/app-ui-react@0.2.0-alpha.1105
+  - @brains/brand-rizom@0.2.0-alpha.1105
+  - @brains/console-theme@0.2.0-alpha.1105
+  - @brains/contracts@0.2.0-alpha.1105
+  - @brains/document@0.2.0-alpha.1105
+  - @brains/installable@0.2.0-alpha.1105
+  - @brains/operator-view-react@0.2.0-alpha.1105
+  - @brains/utils@0.2.0-alpha.1105
+
+## 0.2.0-alpha.1104
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1104
+  - @brains/app-ui-react@0.2.0-alpha.1104
+  - @brains/brand-rizom@0.2.0-alpha.1104
+  - @brains/console-theme@0.2.0-alpha.1104
+  - @brains/contracts@0.2.0-alpha.1104
+  - @brains/document@0.2.0-alpha.1104
+  - @brains/installable@0.2.0-alpha.1104
+  - @brains/operator-view-react@0.2.0-alpha.1104
+  - @brains/utils@0.2.0-alpha.1104
+
+## 0.2.0-alpha.1103
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1103
+  - @brains/document@0.2.0-alpha.1103
+  - @brains/operator-view-react@0.2.0-alpha.1103
+  - @brains/app-ui-react@0.2.0-alpha.1103
+  - @brains/brand-rizom@0.2.0-alpha.1103
+  - @brains/console-theme@0.2.0-alpha.1103
+  - @brains/contracts@0.2.0-alpha.1103
+  - @brains/installable@0.2.0-alpha.1103
+  - @brains/utils@0.2.0-alpha.1103
+
+## 0.2.0-alpha.1102
+
+### Patch Changes
+
+- [#1670](https://github.com/rizom-ai/brains/pull/1670) [`4177c2b`](https://github.com/rizom-ai/brains/commit/4177c2b94498881e362361963f42a55033a76dbd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A Board card and a post drafted from the same note now start from the same writing. Both cut the note's header where the brain reads it, drop Studio's Inbox source link and an opening heading that repeats the title, and refuse a note whose opening header is unfinished or unreadable. Before, a card kept the Inbox link and an empty header, and a post refused a note that opens with prose or a list between two rules.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1102
+  - @brains/app-ui-react@0.2.0-alpha.1102
+  - @brains/brand-rizom@0.2.0-alpha.1102
+  - @brains/console-theme@0.2.0-alpha.1102
+  - @brains/contracts@0.2.0-alpha.1102
+  - @brains/document@0.2.0-alpha.1102
+  - @brains/installable@0.2.0-alpha.1102
+  - @brains/operator-view-react@0.2.0-alpha.1102
+  - @brains/utils@0.2.0-alpha.1102
+
+## 0.2.0-alpha.1101
+
+### Patch Changes
+
+- [#1633](https://github.com/rizom-ai/brains/pull/1633) [`a78f4bb`](https://github.com/rizom-ai/brains/commit/a78f4bb964ac6f9ce27b3fb5ccf6c90131eb4faf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio private chat keeps the conversation, your question and the selected items when an answer fails or a background refresh drops. It shows the error and lets you ask again. It still closes the chat when your access or the conversation changed, and a failed refresh no longer cancels an answer that is on its way.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1101
+  - @brains/app-ui-react@0.2.0-alpha.1101
+  - @brains/brand-rizom@0.2.0-alpha.1101
+  - @brains/console-theme@0.2.0-alpha.1101
+  - @brains/contracts@0.2.0-alpha.1101
+  - @brains/document@0.2.0-alpha.1101
+  - @brains/installable@0.2.0-alpha.1101
+  - @brains/operator-view-react@0.2.0-alpha.1101
+  - @brains/utils@0.2.0-alpha.1101
+
+## 0.2.0-alpha.1100
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1100
+  - @brains/app-ui-react@0.2.0-alpha.1100
+  - @brains/brand-rizom@0.2.0-alpha.1100
+  - @brains/console-theme@0.2.0-alpha.1100
+  - @brains/contracts@0.2.0-alpha.1100
+  - @brains/document@0.2.0-alpha.1100
+  - @brains/installable@0.2.0-alpha.1100
+  - @brains/operator-view-react@0.2.0-alpha.1100
+  - @brains/utils@0.2.0-alpha.1100
+
+## 0.2.0-alpha.1099
+
+### Patch Changes
+
+- [#1632](https://github.com/rizom-ai/brains/pull/1632) [`a7562b8`](https://github.com/rizom-ai/brains/commit/a7562b8f2376be13122bbbea845185cac91b3602) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When a Trusted editor narrows the visibility of a record that is shared with individual readers, Studio now says that only an Admin can do this (403). It used to answer "Could not verify who will see your edits. Try again." on every retry.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1099
+  - @brains/operator-view-react@0.2.0-alpha.1099
+  - @brains/app-ui-react@0.2.0-alpha.1099
+  - @brains/brand-rizom@0.2.0-alpha.1099
+  - @brains/console-theme@0.2.0-alpha.1099
+  - @brains/contracts@0.2.0-alpha.1099
+  - @brains/document@0.2.0-alpha.1099
+  - @brains/installable@0.2.0-alpha.1099
+  - @brains/utils@0.2.0-alpha.1099
+
+## 0.2.0-alpha.1098
+
+### Patch Changes
+
+- [#1626](https://github.com/rizom-ai/brains/pull/1626) [`65e69c4`](https://github.com/rizom-ai/brains/commit/65e69c42403f14eea3704d737bbc2ecf11d5e1fb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep a private chat reply that runs past 4,000 characters, cut at a word, instead of failing with "Private chat is unavailable" on every retry. An empty reply now says so and asks to rephrase.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1098
+  - @brains/app-ui-react@0.2.0-alpha.1098
+  - @brains/brand-rizom@0.2.0-alpha.1098
+  - @brains/console-theme@0.2.0-alpha.1098
+  - @brains/contracts@0.2.0-alpha.1098
+  - @brains/document@0.2.0-alpha.1098
+  - @brains/installable@0.2.0-alpha.1098
+  - @brains/operator-view-react@0.2.0-alpha.1098
+  - @brains/utils@0.2.0-alpha.1098
+
+## 0.2.0-alpha.1097
+
+### Patch Changes
+
+- [#1628](https://github.com/rizom-ai/brains/pull/1628) [`5b47dec`](https://github.com/rizom-ai/brains/commit/5b47dec4a6aaedd923d7bdfaad793af6d57b3167) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Retry a refused, timed-out or unread Studio Inbox notification on its own, about 1 s, 4 s, 16 s and so on up to 5 minutes apart, for up to eight attempts. Previously it waited for an unrelated Inbox change. An accepted notification is never sent again.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1097
+  - @brains/app-ui-react@0.2.0-alpha.1097
+  - @brains/brand-rizom@0.2.0-alpha.1097
+  - @brains/console-theme@0.2.0-alpha.1097
+  - @brains/contracts@0.2.0-alpha.1097
+  - @brains/document@0.2.0-alpha.1097
+  - @brains/installable@0.2.0-alpha.1097
+  - @brains/operator-view-react@0.2.0-alpha.1097
+  - @brains/utils@0.2.0-alpha.1097
+
+## 0.2.0-alpha.1096
+
+### Patch Changes
+
+- [#1638](https://github.com/rizom-ai/brains/pull/1638) [`d0b0767`](https://github.com/rizom-ai/brains/commit/d0b076729ae7f61e36ee3aaf03aeb2b24fcd59de) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio now directs writers to compare conflicting edits in the editor instead of reloading. It explains when to copy unsaved work and when replacing a local draft also dismisses the conflict in the Admin Inbox.
+
+- [#1638](https://github.com/rizom-ai/brains/pull/1638) [`d0b0767`](https://github.com/rizom-ai/brains/commit/d0b076729ae7f61e36ee3aaf03aeb2b24fcd59de) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone turned sideways, Studio Search puts the filters beside the search field and group labels beside the results. More matches fit above the keyboard without shrinking the buttons.
+
+- [#1638](https://github.com/rizom-ai/brains/pull/1638) [`d0b0767`](https://github.com/rizom-ai/brains/commit/d0b076729ae7f61e36ee3aaf03aeb2b24fcd59de) Thanks [@yeehaa123](https://github.com/yeehaa123)! - If an entry changes elsewhere, Studio asks you to reopen it before you publish, queue or retry from the editor. A new confirmation can no longer approve text you haven’t seen.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1096
+  - @brains/app-ui-react@0.2.0-alpha.1096
+  - @brains/brand-rizom@0.2.0-alpha.1096
+  - @brains/console-theme@0.2.0-alpha.1096
+  - @brains/contracts@0.2.0-alpha.1096
+  - @brains/document@0.2.0-alpha.1096
+  - @brains/installable@0.2.0-alpha.1096
+  - @brains/operator-view-react@0.2.0-alpha.1096
+  - @brains/utils@0.2.0-alpha.1096
+
+## 0.2.0-alpha.1095
+
+### Patch Changes
+
+- [#1630](https://github.com/rizom-ai/brains/pull/1630) [`444ae30`](https://github.com/rizom-ai/brains/commit/444ae30723cd0f8c9ad6cc986dbff90ddb3fc472) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio's related-entries search now refuses cross-site and non-JSON requests, like every other Studio write route. Another site can no longer make a signed-in member's browser run these searches.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1095
+  - @brains/app-ui-react@0.2.0-alpha.1095
+  - @brains/brand-rizom@0.2.0-alpha.1095
+  - @brains/console-theme@0.2.0-alpha.1095
+  - @brains/contracts@0.2.0-alpha.1095
+  - @brains/document@0.2.0-alpha.1095
+  - @brains/installable@0.2.0-alpha.1095
+  - @brains/operator-view-react@0.2.0-alpha.1095
+  - @brains/utils@0.2.0-alpha.1095
+
+## 0.2.0-alpha.1094
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1094
+  - @brains/app-ui-react@0.2.0-alpha.1094
+  - @brains/brand-rizom@0.2.0-alpha.1094
+  - @brains/console-theme@0.2.0-alpha.1094
+  - @brains/contracts@0.2.0-alpha.1094
+  - @brains/document@0.2.0-alpha.1094
+  - @brains/installable@0.2.0-alpha.1094
+  - @brains/operator-view-react@0.2.0-alpha.1094
+  - @brains/utils@0.2.0-alpha.1094
+
+## 0.2.0-alpha.1093
+
+### Patch Changes
+
+- [#1622](https://github.com/rizom-ai/brains/pull/1622) [`ab1fd96`](https://github.com/rizom-ai/brains/commit/ab1fd96c42f48a1c0e02feff73ec3ac0c72a23fb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep the original proposal visible in Studio Chat without offering to approve or decline it again after a result. A later request with a reused call ID still gets its own review.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1093
+  - @brains/operator-view-react@0.2.0-alpha.1093
+  - @brains/document@0.2.0-alpha.1093
+  - @brains/app-ui-react@0.2.0-alpha.1093
+  - @brains/brand-rizom@0.2.0-alpha.1093
+  - @brains/console-theme@0.2.0-alpha.1093
+  - @brains/contracts@0.2.0-alpha.1093
+  - @brains/installable@0.2.0-alpha.1093
+  - @brains/utils@0.2.0-alpha.1093
+
+## 0.2.0-alpha.1092
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1092
+  - @brains/app-ui-react@0.2.0-alpha.1092
+  - @brains/brand-rizom@0.2.0-alpha.1092
+  - @brains/console-theme@0.2.0-alpha.1092
+  - @brains/contracts@0.2.0-alpha.1092
+  - @brains/document@0.2.0-alpha.1092
+  - @brains/installable@0.2.0-alpha.1092
+  - @brains/operator-view-react@0.2.0-alpha.1092
+  - @brains/utils@0.2.0-alpha.1092
+
+## 0.2.0-alpha.1091
+
+### Patch Changes
+
+- [#1619](https://github.com/rizom-ai/brains/pull/1619) [`2fbf281`](https://github.com/rizom-ai/brains/commit/2fbf2812e3e129a298747881047d27c142f980ee) Thanks [@yeehaa123](https://github.com/yeehaa123)! - After you apply a suggestion, Studio Ask confirms what changed in the draft. It no longer tells you to save after the editor has already saved your changes.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1091
+  - @brains/app-ui-react@0.2.0-alpha.1091
+  - @brains/brand-rizom@0.2.0-alpha.1091
+  - @brains/console-theme@0.2.0-alpha.1091
+  - @brains/contracts@0.2.0-alpha.1091
+  - @brains/document@0.2.0-alpha.1091
+  - @brains/installable@0.2.0-alpha.1091
+  - @brains/operator-view-react@0.2.0-alpha.1091
+  - @brains/utils@0.2.0-alpha.1091
+
+## 0.2.0-alpha.1090
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1090
+  - @brains/app-ui-react@0.2.0-alpha.1090
+  - @brains/brand-rizom@0.2.0-alpha.1090
+  - @brains/console-theme@0.2.0-alpha.1090
+  - @brains/contracts@0.2.0-alpha.1090
+  - @brains/document@0.2.0-alpha.1090
+  - @brains/installable@0.2.0-alpha.1090
+  - @brains/operator-view-react@0.2.0-alpha.1090
+  - @brains/utils@0.2.0-alpha.1090
+
+## 0.2.0-alpha.1089
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1089
+  - @brains/app-ui-react@0.2.0-alpha.1089
+  - @brains/brand-rizom@0.2.0-alpha.1089
+  - @brains/console-theme@0.2.0-alpha.1089
+  - @brains/contracts@0.2.0-alpha.1089
+  - @brains/document@0.2.0-alpha.1089
+  - @brains/installable@0.2.0-alpha.1089
+  - @brains/operator-view-react@0.2.0-alpha.1089
+  - @brains/utils@0.2.0-alpha.1089
+
 ## 0.2.0-alpha.1088
 
 ### Patch Changes
