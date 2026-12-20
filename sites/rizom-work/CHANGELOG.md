@@ -1,5 +1,14 @@
 # @rizom/site-rizom-work
 
+## 0.2.0-alpha.270
+
+### Patch Changes
+
+- [#1688](https://github.com/rizom-ai/brains/pull/1688) [`1d199f9`](https://github.com/rizom-ai/brains/commit/1d199f9a9c43fde18dba1d131c73028c4e59e9bf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Sites and themes now declare `bun >=1.5.0` in `engines`, matching the Bun that Brains need.
+- Updated dependencies [[`1d199f9`](https://github.com/rizom-ai/brains/commit/1d199f9a9c43fde18dba1d131c73028c4e59e9bf)]:
+  - @rizom/site@0.2.0-alpha.262
+  - @rizom/site-rizom-ai@0.2.0-alpha.327
+
 ## 0.2.0-alpha.269
 
 ### Patch Changes
