@@ -1,5 +1,15 @@
 import { createTestPipelineContext } from "../pipeline-context";
-import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  mock,
+  spyOn,
+} from "bun:test";
+import { createTestEntity } from "@brains/entity-service/test";
+import { createHash } from "crypto";
 import {
   siteBuildStagingContract,
   siteEdgePurgeContract,
@@ -597,7 +607,7 @@ describe("runSiteBuild transactional output", () => {
     ).toHaveLength(1);
   });
 
-  describe("emptying the edge after a publish", () => {
+  describe("publishing site generations", () => {
     const stableFactory: StaticSiteBuilderFactory = (options) => ({
       clean: mock(async () => undefined),
       build: mock(async (context: SiteBuildContext) => {
@@ -655,6 +665,82 @@ describe("runSiteBuild transactional output", () => {
         staticSiteBuilderFactory: stableFactory,
         signal: new AbortController().signal,
       });
+
+    it("publishes only live image references, including shared ones, independently of preview", async () => {
+      const { context } = purging();
+      const reads = context.services.entityService;
+      const draft = createTestEntity("post", {
+        id: "draft",
+        metadata: { status: "draft" },
+        content:
+          "---\ncoverImageId: cover\nogImageId: card\n---\n![Photo](entity://image/photo) ![Shared](entity://image/shared)",
+      });
+      const live = createTestEntity("post", {
+        id: "live",
+        metadata: { status: "published" },
+        content: "![Shared](entity://image/shared)",
+      });
+      const tiny = Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+        "base64",
+      );
+      const photo = Buffer.from(
+        await new Bun.Image(tiny).resize(960, 480).png().bytes(),
+      );
+      const hash = createHash("sha256")
+        .update(photo)
+        .digest("hex")
+        .slice(0, 16);
+      let published = false;
+      let shared = tiny;
+      spyOn(reads, "getEntityTypes").mockReturnValue(["post", "image"]);
+      spyOn(reads, "listEntities").mockImplementation(async ({ options }) =>
+        options?.publishedOnly && !published ? [live] : [live, draft],
+      );
+      spyOn(reads, "getEntity").mockImplementation(
+        async ({ entityType, id }) => {
+          if (entityType !== "image") return null;
+          const bytes = id === "photo" ? photo : shared;
+          return createTestEntity("image", {
+            id,
+            content: `data:image/png;base64,${bytes.toString("base64")}`,
+          });
+        },
+      );
+      const previewImages = join(testDir, "images");
+      const production = join(testDir, "site-production");
+      const images = join(production, "images");
+      const names = [
+        "card.png",
+        "cover.png",
+        "photo.png",
+        "shared.png",
+        `${hash}-480w.webp`,
+        `${hash}-960w.webp`,
+      ].sort();
+      expect((await build("preview", context)).success).toBe(true);
+      expect(await listTree(previewImages)).toEqual(names);
+      outputDir = production;
+      expect((await build("production", context)).success).toBe(true);
+      const manifest = join(production, ".site-build-manifest.json");
+      expect(await fs.readFile(manifest, "utf8")).not.toContain("photo.png");
+      expect(await listTree(images)).toEqual(["shared.png"]);
+      published = true;
+      expect((await build("production", context)).success).toBe(true);
+      expect(await listTree(images)).toEqual(names);
+      published = false;
+      expect((await build("production", context)).success).toBe(true);
+      expect(await listTree(images)).toEqual(["shared.png"]);
+      shared = Buffer.from(
+        await new Bun.Image(tiny).resize(2, 2).png().bytes(),
+      );
+      outputDir = join(testDir, "site-preview");
+      expect((await build("preview", context)).success).toBe(true);
+      expect(await fs.readFile(join(images, "shared.png"))).toEqual(tiny);
+      outputDir = production;
+      expect((await build("production", context)).success).toBe(true);
+      expect(await fs.readFile(join(images, "shared.png"))).toEqual(shared);
+    });
 
     it("asks once, after a production build publishes", async () => {
       const { context, purges } = purging();
