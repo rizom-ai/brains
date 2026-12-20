@@ -197,9 +197,14 @@ describe("initPilotRepo", () => {
     expect(existsSync(join(repo, "deploy", "scripts", "helpers.ts"))).toBe(
       true,
     );
-    expect(
-      existsSync(join(repo, "deploy", "scripts", "create-predeploy-backup.ts")),
-    ).toBe(true);
+    for (const script of [
+      "create-predeploy-backup.ts",
+      "predeploy-backup-capture.ts",
+      "predeploy-backup-remote-steps.ts",
+      "predeploy-backup-report.ts",
+    ]) {
+      expect(existsSync(join(repo, "deploy", "scripts", script))).toBe(true);
+    }
     expect(
       existsSync(join(repo, "deploy", "scripts", "install-health-watchdog.ts")),
     ).toBe(true);
