@@ -4,19 +4,18 @@
 
 **Partial: Part A built and running on the first real mailbox.** This is phase 5 of
 [opportunity-pipeline.md](./opportunity-pipeline.md); the `opportunity` entity it writes
-runs on the board, team and yeehaa brains. Part A hardened email triage
+supports both organizations and individuals. Part A hardened email triage
 (`interfaces/email` + `@brains/email-workflows`), which reading its code (2026-12-10)
 showed would not hold up on a real mailbox. A1–A5 are merged (#1363, #1365, #1368,
 #1369, #1371, plus #1364 keeping prompts out of model-failure logs) and ship in the next
-release. The A6 trial on smoke@rizom.ai passed on 2026-12-10: the first run left the
-12 emails already in the mailbox alone, a newsletter carrying an open call was kept as a
-low-priority bulk `opportunity`, a 2 MB HTML email was classified on about 3,200 input
-tokens, and the model dropped it as spam. One finding for Part B: a fellowship interview
-invitation was classified `recruiting`, not `opportunity`. Lead intake that reads only
-`opportunity` would miss it, so phase 1 of Part B must settle which categories feed lead
-candidates. The first real mailbox is the owner's, yeehaa@rizom.ai on the yeehaa brain (yeehaa-io
-#135, 2026-12-13); a test email arrived and was classified. Part B, the lead intake
-itself, starts once that triage has run on real mail long enough to judge it. A lead is not a separate entity: it is an `opportunity` with status
+release. The A6 trial passed: the first run left existing mail alone, and the model
+classified both a bulk newsletter and a large HTML message within its input budget.
+One finding for Part B: an invitation to interview for a community mapping project,
+for example, can be classified as `recruiting`, not `opportunity`. Lead intake that
+reads only `opportunity` would miss it, so phase 1 of Part B must settle which
+categories feed lead candidates. The production mailbox also passed a delivery test.
+Part B, the lead intake itself, starts once triage has run on real mail long enough to
+judge it. A lead is not a separate entity: it is an `opportunity` with status
 `watch` whose sources include mail items. The lead service consumes only durable mail
 items; it never answers raw `email:inbound`, owns no mailbox cursor, and cannot block
 later mail.
@@ -32,9 +31,8 @@ by copying into a second entity.
 
 - No lead-management service and no `lead` entity exist; none will be added.
 - Email triage persists safe derived `mail-item` records before acknowledging inbound
-  mail, and ships its own operator surfaces in `@brains/email-workflows` on main. No
-  brain in the fleet runs it; only the `unified-inbox` test app does, against the
-  smoke@rizom.ai mailbox.
+  mail, and ships its own operator surfaces in `@brains/email-workflows` on main.
+  The `unified-inbox` test app exercises the flow against a dedicated test mailbox.
 - Triage reads the mailbox strictly in order and moves its cursor only past an
   acknowledged email (`interfaces/email/src/inbound-email.ts`). Today that costs:
   - **A failing email holds back every later one.** A classification that fails (the
@@ -200,7 +198,7 @@ something durable stands for it, so no mail is lost.
   HTML converted to text when there is none, cut to a fixed size and marked cut.
   _Tests first:_ a 2 MB HTML newsletter yields a bounded prompt; the cut is stated;
   classification still runs.
-- **Phase A6 — Live trial.** The `unified-inbox` test app against smoke@rizom.ai with
+- **Phase A6 — Live trial.** The `unified-inbox` test app against a test mailbox with
   a realistic set (an opportunity, a recruiter, a newsletter, a reply in a thread, an
   oversized marketing mail), then the first brain on its real mailbox.
 
@@ -238,7 +236,7 @@ Starts when a brain runs Part A's triage on its real mailbox.
 ## Open questions
 
 1. **Which brain runs triage first (A6),** on which mailbox? Decided after A1–A5 are
-   built and the smoke.ai trial passes; nothing before it depends on the answer.
+   built and the test mailbox trial passes; nothing before it depends on the answer.
 
 Decided 2026-12-10: bulk mail is kept as low-priority items out of the default Inbox
 view (A4), not discarded. A per-sender "always discard" setting waits until a mailbox

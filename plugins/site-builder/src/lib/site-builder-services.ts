@@ -22,7 +22,7 @@ export interface SiteBuilderServices {
   ) => Promise<unknown>;
   getViewTemplate: (name: string) => SiteViewTemplate | undefined;
   /** Whether site-content is saved under an id (`zh-tw:home:cover`). */
-  hasSavedContent: (id: string) => Promise<boolean>;
+  hasSavedContent: (id: string, publishedOnly: boolean) => Promise<boolean>;
   /** Whether the brain's text is the only one for a section, `route:section`
    * (start-section-copy.ts). */
   isCopyStarted: (id: string) => Promise<boolean>;

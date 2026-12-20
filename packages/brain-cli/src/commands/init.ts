@@ -100,10 +100,7 @@ export function scaffold(dir: string, options: ScaffoldOptions): void {
     ? parseBrainYaml(dir)
     : undefined;
   const recipe = options.recipe;
-  const domain =
-    existing?.domain ??
-    options.domain ??
-    `${basename(pathResolve(dir))}.rizom.ai`;
+  const domain = existing?.domain ?? options.domain?.trim();
 
   writeBrainYaml(dir, recipe, domain, options);
   writeRecipeSeedContent(dir, recipe);
@@ -222,7 +219,7 @@ function shouldScaffoldLocalSiteTheme(recipe: BrainRecipeName): boolean {
 function writeBrainYaml(
   dir: string,
   recipe: BrainRecipeName,
-  domain: string,
+  domain: string | undefined,
   options: Pick<ScaffoldOptions, "contentRepo" | "model" | "imageModel">,
 ): void {
   const { contentRepo, model, imageModel } = options;
@@ -275,7 +272,7 @@ function writeBrainYaml(
       bundleContract: expansion.bundleContract,
       ...(expansion.anchor ? { anchor: expansion.anchor } : {}),
       ...(expansion.kind ? { kind: expansion.kind } : {}),
-      domain,
+      ...(domain ? { domain } : {}),
       ...(model ? { model } : {}),
       ...(imageModel ? { imageModel } : {}),
       ...(recipe !== "headless" && {
@@ -360,6 +357,10 @@ OPENAI_API_KEY=
 # ANTHROPIC_API_KEY=
 # GOOGLE_GENERATIVE_AI_API_KEY=
 
+# Encrypts saved secrets. Use a stable, random key of at least 32 characters.
+BRAIN_ENCRYPTION_KEY=
+
+# For Git sync: a token with read and write access to the content repository.
 GIT_SYNC_TOKEN=
 
 # Optional static token for MCP HTTP clients: local development only; a production brain refuses it
@@ -411,7 +412,9 @@ function writeEnv(
   const lines = Object.entries(keys).map(([name, value]) => `${name}=${value}`);
   if (contentRepo) {
     lines.push("");
-    lines.push("# Fill in with a personal access token that has repo write");
+    lines.push(
+      "# For Git sync: a token with read and write access to the content repository.",
+    );
     lines.push("GIT_SYNC_TOKEN=");
   }
   lines.push("");
@@ -710,6 +713,11 @@ function writeReadme(dir: string, recipe: BrainRecipeName): void {
 A brain instance powered by [\`@rizom/brain\`](https://github.com/rizom-ai/brains).
 
 ## Quick start
+
+For Studio connections and saved settings, set \`BRAIN_ENCRYPTION_KEY\` in \`.env\`
+to a random secret of at least 32 characters. Keep it stable and back it up separately.
+For Git sync, set \`GIT_SYNC_TOKEN\` to a token with read and write access to the content repository.
+Before deploying, set \`domain\` in \`brain.yaml\` to a domain you control.
 
 ${examples}\`\`\`bash
 bun install

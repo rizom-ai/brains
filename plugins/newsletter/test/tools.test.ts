@@ -69,6 +69,57 @@ describe("Buttondown Tools", () => {
     await harness.reset();
   });
 
+  it("gives new and existing public signups the same receipt without subscriber details", async () => {
+    const email = "reader@example.com";
+    let created = false;
+    stubFetch(async (_url, options) => {
+      if (options.method === "POST" && created) {
+        return Response.json(
+          { code: "email_already_exists", detail: "Already subscribed" },
+          { status: 400 },
+        );
+      }
+      const subscriber_type = created ? "regular" : "unactivated";
+      created = true;
+      return Response.json({ id: "sub-private", email, subscriber_type });
+    });
+    await harness.installPlugin(
+      createButtondownPlugin(
+        { apiKey: "test-key" },
+        { fetch: delegatingFetch },
+      ),
+    );
+
+    const first = await harness.executeTool("newsletter_signup", { email });
+    const second = await harness.executeTool("newsletter_signup", { email });
+    expectSuccess(first);
+    expect(second).toEqual(first);
+    expect(first.data).toEqual({ received: true });
+    expect(JSON.stringify(first)).not.toContain(email);
+  });
+
+  it("does not pass a provider's error or subscriber details to a visitor", async () => {
+    stubFetch(async () =>
+      Response.json(
+        { detail: "reader@example.com is on the list" },
+        { status: 400 },
+      ),
+    );
+    await harness.installPlugin(
+      createButtondownPlugin(
+        { apiKey: "test-key" },
+        { fetch: delegatingFetch },
+      ),
+    );
+    const result = await harness.executeTool("newsletter_signup", {
+      email: "reader@example.com",
+    });
+    expectError(result);
+    expect(result.error).toBe(
+      "Could not process your signup. Please try again later.",
+    );
+  });
+
   describe("newsletter_subscribers subscribe action", () => {
     it("should subscribe email via Buttondown API", async () => {
       stubFetch(() =>

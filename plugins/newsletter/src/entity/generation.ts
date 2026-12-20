@@ -216,6 +216,7 @@ export const newsletterGeneration: EntityGenerationDeclaration<
     }
     const { sourceEntityIds, sourceEntityType } = input;
     const finalSubject = await ensureUniqueTitle({
+      allocatedId: context.entityId,
       entityType: "newsletter",
       title: subject,
       deriveId: slugify,

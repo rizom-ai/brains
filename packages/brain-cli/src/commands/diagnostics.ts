@@ -29,6 +29,7 @@ export async function diagnostics(
         "",
         "Subcommands:",
         "  search    Analyze search distance distribution for threshold tuning",
+        "  usage     Summarize AI usage from the brain log",
       ].join("\n"),
     };
   }

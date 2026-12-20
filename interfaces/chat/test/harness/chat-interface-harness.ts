@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, expect, mock, spyOn } from "bun:test";
-import { createExternalActorId } from "@brains/contracts";
+import {
+  createExternalActorId,
+  spendReserveContract,
+  spendSettleContract,
+} from "@brains/contracts";
 import { createPluginHarness } from "@brains/plugins/test";
 import type { PluginTestHarness } from "@brains/plugins/test";
 import {
@@ -978,6 +982,19 @@ function expectNoNetwork(): void {
   expect(networkAttempts).toEqual([]);
 }
 
+export function allowPublicSpending(
+  harness: PluginTestHarness<ChatInterfaceInstance>,
+): void {
+  harness.subscribe(spendReserveContract.name, () => ({
+    success: true,
+    data: { kind: "reserved", leaseId: crypto.randomUUID() },
+  }));
+  harness.subscribe(spendSettleContract.name, () => ({
+    success: true,
+    data: { settled: true },
+  }));
+}
+
 /**
  * Installs the beforeEach/afterEach every ChatInterface suite needs: fresh
  * adapter mocks, a per-test fetch the plugin is built to use, and a plugin
@@ -985,7 +1002,11 @@ function expectNoNetwork(): void {
  * `context.harness` inside their tests rather than destructuring it.
  */
 export function setupChatInterfaceTest(
-  options: { encryptionKey?: string; logger?: Logger } = {},
+  options: {
+    encryptionKey?: string;
+    logger?: Logger;
+    publicSpend?: boolean;
+  } = {},
 ): ChatInterfaceTestContext {
   const context: ChatInterfaceTestContext = {
     harness: createPluginHarness<ChatInterfaceInstance>(),
@@ -1011,6 +1032,7 @@ export function setupChatInterfaceTest(
     context.agentService = createAgentService();
     context.harness = createPluginHarness<ChatInterfaceInstance>(options);
     context.harness.setAgentService(context.agentService);
+    if (options.publicSpend !== false) allowPublicSpending(context.harness);
   });
 
   afterEach(async () => {

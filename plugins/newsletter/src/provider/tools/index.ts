@@ -77,7 +77,17 @@ export function createNewsletterSubscriberTools(
       "signup",
       "Subscribe one address from the public newsletter signup form.",
       newsletterSignupInputSchema,
-      async (input): Promise<ToolResult> => subscribe(provider, input),
+      async (input): Promise<ToolResult> => {
+        try {
+          await provider.createSubscriber(input);
+          return toolSuccess({ received: true });
+        } catch {
+          // A provider's error can quote the address or reveal membership.
+          return toolError(
+            "Could not process your signup. Please try again later.",
+          );
+        }
+      },
       {
         visibility: "public",
         sideEffects: "external",

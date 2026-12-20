@@ -3,7 +3,7 @@ import { opportunityMetadataSchema } from "@brains/opportunity-pipeline";
 import { opportunity } from "../src";
 
 const base = {
-  title: "Basis Fellowship",
+  title: "Hazel Lantern Fellowship",
   kind: "fellowship",
   status: "watch",
   applicant: "personal",
@@ -87,8 +87,8 @@ describe("an opportunity's stored record", () => {
     expect(
       problems({
         ...base,
-        applications: ["note/basis-fellowship-application-draft"],
-        sources: ["@board.rizom.ai/note/foundation-funding-pipeline"],
+        applications: ["note/hazel-lantern-fellowship-draft"],
+        sources: ["@atlas.example.org/note/community-map-calls"],
       }),
     ).toBe("");
     expect(problems({ ...base, applications: ["not an address"] })).toMatch(

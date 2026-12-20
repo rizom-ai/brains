@@ -160,6 +160,7 @@ export const deckGeneration: EntityGenerationDeclaration<
 
     // Ensure title doesn't collide
     const finalTitle = await ensureUniqueTitle({
+      allocatedId: context.entityId,
       entityType: "deck",
       title,
       deriveId: (t) => t,

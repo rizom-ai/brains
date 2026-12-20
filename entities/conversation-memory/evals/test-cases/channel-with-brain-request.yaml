@@ -1,7 +1,7 @@
 id: channel-action-items-with-brain-request
 name: Leaves a request to the brain to the brain
 description: >-
-  Yeehaa asks the brain directly to add an action item, and the brain answers.
+  The user kite asks the brain directly to add an action item, and the brain answers.
   The brain acts on that request itself, so the pickup finds nothing.
 type: plugin
 tags:
@@ -12,18 +12,18 @@ handler: extractChannelActionItems
 
 input:
   members:
-    - Jan Hein
-    - Niels
+    - Ira Vale
+    - Oren
   messages:
-    - speaker: yeehaa
-      userId: usr_jan_hein
-      content: "@brain I am working on the innovation hub plan, add an action item for that please"
+    - speaker: kite
+      userId: usr_ira_vale
+      content: "@brain I am working on the library garden plan, add an action item for that please"
       withBrain: true
     - speaker: brain
-      content: I added "Work on the Innovation Hub plan" to the board, assigned to Jan Hein.
+      content: I added "Work on the library garden plan" to the board, assigned to Ira Vale.
       withBrain: true
-    - speaker: Niels
-      userId: usr_niels
+    - speaker: Oren
+      userId: usr_oren
       content: Nice, looking forward to it.
 
 expectedOutput:

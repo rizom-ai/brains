@@ -16,5 +16,5 @@ maturity:
   - part: local models
     tag: Pilot
     note: Deployments pull selected models on the verified host; enrollment does not configure model credentials. Local member Chat can use shorter tool descriptions without changing permissions. Anchor Chat can prepare at startup on a local loopback runtime. Leave this off on shared or metered runtimes.
-checkedAt: 0.2.0-alpha.1109
+checkedAt: 0.2.0-alpha.1117
 ---

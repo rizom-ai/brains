@@ -32,8 +32,12 @@ it builds.
 - **Contracts:** it answers the route contracts other packages declare their
   pages over and list them with, in every process, and gathers each
   package's head scripts, pages and layout slots when a build runs.
-- **Static site output:** the production, preview and shared images
-  directories it writes, which the runtime's HTTP host serves.
+- **Static site output:** the production and preview sites and the preview
+  image directory. Production serves images from its active generation, never
+  from preview. An image shared with a draft stays public while published
+  content uses it. The next production build drops images no longer referenced
+  by public content. A built production site is rebuilt at startup, which fills
+  its images after an upgrade.
 
 ## Builds
 
@@ -62,7 +66,7 @@ Build status is a site-builder-owned projection stored in runtime state.
 | --------------------- | ------------------------ | ----------------------------------------------------------- |
 | `previewOutputDir`    | `./dist/site-preview`    | Where preview builds are written                            |
 | `productionOutputDir` | `./dist/site-production` | Where production builds are written                         |
-| `sharedImagesDir`     | `./dist/images`          | Optimized images both builds share                          |
+| `sharedImagesDir`     | `./dist/images`          | Preview images, outside the production site directory       |
 | `workingDir`          | `./.react-work`          | Working directory for builds                                |
 | `siteInfo`            | `Brain`                  | Fallback site metadata when site-info answers none          |
 | `themeCSS`            | none                     | Theme CSS injected into every build                         |

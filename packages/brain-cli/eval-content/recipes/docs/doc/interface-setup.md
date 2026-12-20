@@ -124,7 +124,7 @@ plugins:
 
 ### Stdio MCP
 
-Some clients prefer stdio. Configure MCP for stdio when the client launches the brain process directly:
+When an MCP client launches a brain that does not host HTTP (for example, `bundles: [core]`), MCP uses stdio by default. Only protocol messages go to stdout; logs go to stderr. To use stdio even when the brain hosts HTTP, set:
 
 ```yaml
 plugins:
@@ -227,6 +227,7 @@ port: 8080
 http:
   enabled: true # default: whether the selected bundles include web
   preview: true # default: whether a site builder runs
+  previewRequiresLogin: true # default: true; false makes the preview, including drafts, public
   hostname: 127.0.0.1 # bind address; default: all interfaces
   # Only for a site no site builder writes; a site builder's own output
   # directories are the ones served.
@@ -234,6 +235,10 @@ http:
   previewDistDir: ./dist/site-preview
   sharedImagesDir: ./dist/images
 ```
+
+Preview includes drafts. By default, opening a preview link takes you to the main site to sign in with your usual passkey, then returns you to the same preview page. If you’re already signed in, you return automatically. Signing out of the main site also ends preview access. Without `auth-service`, the private preview stays closed.
+
+To share the entire preview with anyone who has the address, set `http.previewRequiresLogin: false` in `brain.yaml` and restart the brain. This does not publish the site. Restore `true` and restart to require login again.
 
 `plugins.webserver` is retired and refused: its port is top-level `port`, its other settings are under `http`.
 
@@ -423,7 +428,11 @@ Recommended production settings:
 - disable `allowDMs` unless direct messages are intentional;
 - grant `trusted` or `admin` only to users who may supply reusable uploads or perform writes.
 
-Public users can chat, but their platform attachments are not downloaded or passed to the agent. Discord and Slack keep subscriptions and uploads in separate runtime namespaces.
+Public senders on Discord, Slack and Matrix share the [public Ask budget](#switching-guest-chat-on). The `web` bundle includes `public-spend`; the `chat` bundle alone does not. Set the budget in **Studio → Brain → Spending**. Review guest access first: setting a budget can also open the site's Ask box.
+
+Each public agent turn reserves $0.05, including suggested prompts, confirmed actions that can generate a reply, and each automatically captured link. The brain counts the measured cost when available and the full $0.05 otherwise. Without available credit, it replies “This brain cannot answer right now.” and skips background link capture silently. Cancelling an action needs no credit. Owners and senders with a trusted or admin role do not use this budget.
+
+Public users' platform attachments are not downloaded or passed to the agent. Discord and Slack keep subscriptions and uploads in separate runtime namespaces.
 
 ## Email
 
