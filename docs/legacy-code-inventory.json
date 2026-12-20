@@ -628,7 +628,10 @@
     },
     {
       "id": "route-copy-option",
-      "paths": ["packages/site/src/definition.ts"],
+      "paths": [
+        "packages/site/src/site-types.ts",
+        "packages/site/src/site-schema.ts"
+      ],
       "symbol": "RouteDefinitionInput.copy",
       "owner": "@rizom/site",
       "class": "runtime-compatibility",
