@@ -36,6 +36,8 @@ const pushRequest = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("disable") }),
 ]);
 
+const inboxWindowMs = 10 * 60_000;
+const recentLimit = 128;
 const deviceSchema = z.strictObject({
   id: z.string(),
   userId: z.string(),
@@ -45,8 +47,52 @@ const deviceSchema = z.strictObject({
   approvals: z.boolean(),
   since: z.number(),
   cursors: z.record(z.string(), z.number()),
+  inboxSentAt: z.number().optional(),
+  recent: z
+    .array(z.tuple([z.string(), z.string()]))
+    .max(recentLimit)
+    .optional(),
 });
 type Device = z.output<typeof deviceSchema>;
+
+type Projections = Map<string, Map<string, number>>;
+
+/** Some sources use the last edit as receivedAt. Remember recently notified
+ * items while they remain open, not their titles or the whole Inbox. Missing
+ * projections (failed or not scanned) say nothing about resolution. */
+function inboxBatch(
+  device: Device,
+  sources: Projections,
+):
+  | {
+      changed: Set<string>;
+      fresh: boolean;
+      cursors: Device["cursors"];
+      recent: [string, string][];
+    }
+  | undefined {
+  const recent = (device.recent ?? []).filter(
+    ([source, id]) => sources.get(source)?.has(id) !== false,
+  );
+  const cursors = { ...device.cursors };
+  const changed = new Set<string>();
+  let fresh = false;
+  for (const [source, items] of sources) {
+    const since = device.cursors[source] ?? device.since;
+    for (const [id, time] of items) {
+      if (time <= since) continue;
+      changed.add(source);
+      cursors[source] = Math.max(cursors[source] ?? since, time);
+      if (recent.some(([s, item]) => s === source && item === id)) continue;
+      fresh = true;
+      recent.push([source, id]);
+      if (recent.length > recentLimit) recent.shift();
+    }
+  }
+  if (!changed.size && recent.length === (device.recent?.length ?? 0)) return;
+  return { changed, fresh, cursors, recent };
+}
+
 const devicesSchema = z.array(deviceSchema).max(256);
 const keySchema = z.strictObject({
   publicKey: z.string(),
@@ -356,7 +402,7 @@ export class StudioPush {
       }
       if (!admins.length || !this.runtime.hasPlugin("unified-inbox"))
         return failed;
-      const latest = new Map<string, number>();
+      const sources: Projections = new Map();
       const now = Date.now();
       await Promise.all(
         this.runtime.inbox.listSources().map(async (source) => {
@@ -369,11 +415,12 @@ export class StudioPush {
                 10_000,
               );
             });
+            const items = new Map<string, number>();
             for (const item of await Promise.race([source.list(), deadline])) {
               const time = Date.parse(item.receivedAt);
-              if (time <= now && time > (latest.get(source.sourceId) ?? 0))
-                latest.set(source.sourceId, time);
+              if (time <= now) items.set(item.id, time);
             }
+            sources.set(source.sourceId, items);
           } catch {
             // A failing source keeps its cursor, cannot suppress other sources
             // and is read again on retry.
@@ -385,26 +432,32 @@ export class StudioPush {
         }),
       );
       for (const device of admins) {
-        const updates = [...latest].filter(
-          ([id, time]) => time > (device.cursors[id] ?? device.since),
-        );
-        if (!updates.length) continue;
-        const result = await this.send(device, "inbox").catch(() => {
-          // Provider errors can contain a private endpoint. Never log them.
-          this.runtime.logger.warn("Studio Inbox notification unavailable");
-          return "retry" as const;
-        });
-        if (result === "retry") for (const [id] of updates) failed.add(id);
-        if (result !== "accepted") continue;
-        const cursors = {
-          ...device.cursors,
-          ...Object.fromEntries(updates),
-        };
+        const batch = inboxBatch(device, sources);
+        if (!batch) continue;
+        const { changed, fresh, cursors, recent } = batch;
+        let { inboxSentAt } = device;
+        // The first accepted reminder covers arrivals in this fixed window.
+        // Advance their cursors too: don't replay the burst when it ends.
+        if (
+          fresh &&
+          (inboxSentAt === undefined || now - inboxSentAt >= inboxWindowMs)
+        ) {
+          const result = await this.send(device, "inbox").catch(() => {
+            // Provider errors can contain a private endpoint. Never log them.
+            this.runtime.logger.warn("Studio Inbox notification unavailable");
+            return "retry" as const;
+          });
+          if (result === "retry") for (const id of changed) failed.add(id);
+          if (result !== "accepted") continue;
+          inboxSentAt = Date.now();
+        }
         // Never retry an accepted push: a lost cursor write only means the
         // next Inbox change may notify this browser once more.
         await this.update((entries) =>
           entries.map((entry) =>
-            entry.id === device.id ? { ...entry, cursors } : entry,
+            entry.id === device.id
+              ? { ...entry, cursors, recent, inboxSentAt }
+              : entry,
           ),
         ).catch(() =>
           this.runtime.logger.warn("Studio notification cursor not saved"),
