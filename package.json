@@ -23,7 +23,6 @@
     "lint-staged": "^17.0.7",
     "playwright-core": "^1.65.2",
     "pngjs": "^7.0.0",
-    "prettier": "^3.8.4",
     "react": "^19.2.7",
     "syncpack": "^15.3.2",
     "turbo": "^2.11.8",
@@ -36,10 +35,10 @@
   },
   "lint-staged": {
     "*.{js,ts,tsx}": [
-      "prettier --write"
+      "bun fmt --no-script"
     ],
     "*.{json,md}": [
-      "prettier --write"
+      "bun fmt --no-script"
     ]
   },
   "overrides": {
@@ -88,8 +87,8 @@
     "env-schema:sync": "bun scripts/sync-env-templates.ts",
     "deploy-scripts:check": "bun scripts/sync-deploy-scripts.ts --check",
     "deploy-scripts:sync": "bun scripts/sync-deploy-scripts.ts",
-    "format": "prettier --write \"**/*.{ts,tsx,md}\"",
-    "format:check": "prettier --check \"**/*.{ts,tsx,md}\"",
+    "format": "bun fmt --no-script \"**/*.{ts,tsx,md}\"",
+    "format:check": "bun fmt --check --no-script \"**/*.{ts,tsx,md}\"",
     "format:check:core": "bun scripts/format-release-lane.ts core",
     "format:check:site": "bun scripts/format-release-lane.ts site",
     "legacy:check": "bun scripts/check-legacy-code.ts",

@@ -36,7 +36,7 @@ bunx brain start
 
 Recommended VS Code extensions:
 
-- **Prettier**: For code formatting
+- **Prettier**: Format on save; with no Prettier config in the repo its defaults match `bun fmt`
 - **Bun for Visual Studio Code**: Bun runtime support
 - **TypeScript and JavaScript**: Enhanced language support
 
