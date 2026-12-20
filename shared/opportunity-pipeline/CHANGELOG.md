@@ -1,5 +1,12 @@
 # @brains/opportunity-pipeline
 
+## 0.2.0-alpha.1120
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1120
+
 ## 0.2.0-alpha.1119
 
 ### Patch Changes

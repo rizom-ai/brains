@@ -1,5 +1,28 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1120
+
+### Patch Changes
+
+- [#1591](https://github.com/rizom-ai/brains/pull/1591) [`e64652c`](https://github.com/rizom-ai/brains/commit/e64652c543620aabba56c6672b5f1f6bfa37e5f4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - HTTP MCP now requires authentication unless you explicitly bind the brain to loopback for direct local access. Passkey login and setup pages restrict which scripts can run, expired challenges are cleaned up, and signing out requires a same-origin POST instead of following a link.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1120
+  - @brains/content-formatters@0.2.0-alpha.1120
+  - @brains/contracts@0.2.0-alpha.1120
+  - @brains/site-composition@0.2.0-alpha.1120
+  - @brains/utils@0.2.0-alpha.1120
+  - @brains/ai-service@0.2.0-alpha.1120
+  - @brains/content-service@0.2.0-alpha.1120
+  - @brains/conversation-service@0.2.0-alpha.1120
+  - @brains/entity-service@0.2.0-alpha.1120
+  - @brains/identity-service@0.2.0-alpha.1120
+  - @brains/job-queue@0.2.0-alpha.1120
+  - @brains/mcp-service@0.2.0-alpha.1120
+  - @brains/messaging-service@0.2.0-alpha.1120
+  - @brains/recurring-checks@0.2.0-alpha.1120
+  - @brains/runtime-state@0.2.0-alpha.1120
+  - @brains/templates@0.2.0-alpha.1120
+
 ## 0.2.0-alpha.1119
 
 ### Patch Changes
