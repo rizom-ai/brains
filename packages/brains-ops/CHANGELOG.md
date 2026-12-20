@@ -1,5 +1,11 @@
 # @brains/ops
 
+## 0.2.0-alpha.1119
+
+### Patch Changes
+
+- [#1588](https://github.com/rizom-ai/brains/pull/1588) [`025fbd6`](https://github.com/rizom-ai/brains/commit/025fbd639edf89d5def68715da049cade84c20f8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain without a Git content repository can redeploy after a verified backup. The snapshot includes the local content directory in `content.tar`, even when empty. A missing configured checkout or a failed Git verification still stops the deploy.
+
 ## 0.2.0-alpha.1118
 
 ### Patch Changes
