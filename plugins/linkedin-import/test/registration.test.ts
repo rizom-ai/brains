@@ -162,17 +162,17 @@ describe("the LinkedIn import's registered surface", () => {
   });
 
   it("refuses both modes, and a callback or return address on another path", async () => {
-    expect(installed({ oauth, broker })).rejects.toThrow(
+    await expect(installed({ oauth, broker })).rejects.toThrow(
       "linkedin-import: configure either oauth (direct) or broker, not both",
     );
-    expect(
+    await expect(
       installed({
         oauth: { ...oauth, redirectUri: "https://brain.example/elsewhere" },
       }),
     ).rejects.toThrow(
       "linkedin-import: oauth.redirectUri must end at /linkedin/oauth/callback",
     );
-    expect(
+    await expect(
       installed({
         broker: { ...broker, returnUri: "https://brain.example/elsewhere" },
       }),

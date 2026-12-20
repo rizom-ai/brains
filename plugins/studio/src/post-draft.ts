@@ -1,20 +1,24 @@
 import {
   canWriteVisibility,
   type BaseEntity,
+  type EntityIdPath,
 } from "@brains/sdk/internal/entity-runtime";
-import {
-  FRONTMATTER_BLOCK,
-  readMarkdownFrontmatter,
-} from "@brains/utils/markdown-frontmatter";
-import { isRecord } from "@brains/utils/is-record";
+import { canonicalContentVisibilitySchema } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import type {
+  EditorRouteOptions,
   StudioRequestAccess,
   StudioTypeCapabilities,
 } from "./editor-contracts";
+import { getTypeCapabilities, toStudioWorkspaceActor } from "./editor-access";
+import { entityDisplayTitle } from "./entity-display-title";
 import type { PostOrigin, StudioContext } from "./studio-context";
 import { jsonResponse } from "./editor-response";
-import { noteDraftVisibilities, type SourceNote } from "./note-draft-contract";
+import {
+  draftAudiences,
+  noteWritingBody,
+  type SourceNote,
+} from "./note-draft-contract";
 
 // A Studio-only link, never an article field. Bind both ends to the original
 // creation so deleting and reusing a path cannot adopt another entry's link.
@@ -57,37 +61,9 @@ export function postDraftAudiences(
     context.shapes.isSingleton("post")
   )
     return undefined;
-  return noteDraftVisibilities.filter((value) =>
+  return canonicalContentVisibilitySchema.options.filter((value) =>
     canWriteVisibility(access.permissionLevel, value),
   );
-}
-
-/** Copy the writing, not the raw note's bookkeeping or Studio's Inbox link. */
-export function articleBody(
-  markdown: string,
-  title: string,
-): string | undefined {
-  let body = markdown.replace(/^\uFEFF/, "");
-  if (/^---[ \t]*(?:\r?\n|$)/.test(body)) {
-    const header = FRONTMATTER_BLOCK.exec(body)?.[0];
-    if (!header) return undefined;
-    try {
-      if (!isRecord(readMarkdownFrontmatter(header).data)) return undefined;
-    } catch {
-      return undefined;
-    }
-    body = body.slice(header.length);
-  }
-  body = body
-    .replace(
-      /(?:^|(?:\r?\n){1,2})## Source\r?\n\r?\n\[Open the Inbox item\]\(entity:\/\/[^\r\n]+\)[ \t]*(?=\r?\n|$)/g,
-      "",
-    )
-    .trim();
-  const heading = /^#[ \t]+([^\r\n]+)/.exec(body);
-  return heading?.[1]?.trim() === title.trim()
-    ? body.slice(heading[0].length).trim()
-    : body;
 }
 
 async function readSourceNote(
@@ -140,4 +116,107 @@ export async function readDraftSource(
       409,
     );
   return note;
+}
+
+/**
+ * A post draft from a note, checked and copied from the stored note: the
+ * client names only the title, the destination and the audience.
+ */
+export async function prepareNoteDraft(
+  context: StudioContext,
+  access: StudioRequestAccess,
+  workspaceRegistry: EditorRouteOptions["workspaceRegistry"],
+  request: {
+    entityType: string;
+    idPath?: EntityIdPath | undefined;
+    frontmatter: Record<string, unknown>;
+    fromNote: SourceNote;
+  },
+): Promise<
+  | { source: BaseEntity; body: string; frontmatter: Record<string, unknown> }
+  | Response
+> {
+  const { title, visibility } = request.frontmatter;
+  if (
+    request.entityType !== "post" ||
+    !request.idPath ||
+    typeof title !== "string" ||
+    !title.trim()
+  )
+    return jsonResponse(
+      { error: "Choose a title and destination for this draft." },
+      400,
+    );
+  const audiences = postDraftAudiences(
+    context,
+    access,
+    await getTypeCapabilities(context, request.entityType, access),
+    await workspaceRegistry.listDescriptors(toStudioWorkspaceActor(access)),
+  );
+  if (!audiences)
+    return jsonResponse(
+      { error: "Creating a draft from a note is unavailable." },
+      403,
+    );
+  const note = await readDraftSource(context, access, request.fromNote);
+  if (note instanceof Response) return note;
+  if (
+    !draftAudiences(note.visibility, audiences).some(
+      (value) => value === visibility,
+    )
+  )
+    return jsonResponse(
+      { error: "This draft audience is not available for the source note." },
+      403,
+    );
+  // Never trust client copy, metadata, or publication state for this handoff.
+  const body = noteWritingBody(
+    note.content,
+    entityDisplayTitle(context, note) ?? title,
+  );
+  if (body === undefined)
+    return jsonResponse(
+      {
+        error:
+          "Check the opening Markdown or frontmatter in the note before creating a draft.",
+      },
+      400,
+    );
+  return {
+    source: note,
+    body,
+    frontmatter: {
+      title: title.trim(),
+      status: "draft",
+      author: "",
+      excerpt: "",
+      visibility,
+    },
+  };
+}
+
+/**
+ * Remember which note a new post was drafted from. False when the link
+ * could not be saved; the post itself is already saved by then.
+ */
+export async function recordPostOrigin(
+  context: StudioContext,
+  postId: string,
+  postCreated: string,
+  source: BaseEntity,
+): Promise<boolean> {
+  if (!context.postOrigins) return true;
+  try {
+    await context.postOrigins.set(postId, {
+      postCreated,
+      noteCreated: source.created,
+      noteId: source.id,
+      noteHash: source.contentHash,
+    });
+  } catch {
+    // The post is already saved, so a lost link must not fail the create:
+    // the caller reports it rather than inviting a second create.
+    return false;
+  }
+  return true;
 }

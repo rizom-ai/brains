@@ -163,8 +163,8 @@ describe("upgradePilotRepo", () => {
     await mkdir(repo, { recursive: true });
     await writeFile(join(repo, "package.json"), '{"name":"not-a-pilot"}\n');
 
-    expect(upgradePilotRepo(repo, { exec: async () => {} })).rejects.toThrow(
-      /@rizom\/ops/,
-    );
+    await expect(
+      upgradePilotRepo(repo, { exec: async () => {} }),
+    ).rejects.toThrow(/@rizom\/ops/);
   });
 });

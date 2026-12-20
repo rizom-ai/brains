@@ -1,0 +1,141 @@
+import type { StagedAsset } from "@brains/assets";
+import { z } from "@brains/utils/zod";
+import type { ActorRef } from "./actor-ref";
+import type { BaseEntity } from "./base-entity";
+import type { ContentVisibility } from "./content-visibility";
+
+/** null means create only if absent; a token means replace that incarnation. */
+export const entityWriteConditionSchema: z.ZodObject<{
+  expectedRevision: z.ZodNullable<z.ZodString>;
+}> = z.object({
+  expectedRevision: z.string().min(1).nullable(),
+});
+
+export type EntityWriteCondition = z.output<typeof entityWriteConditionSchema>;
+
+/**
+ * What a write's `content` holds. A `body` is the text under the header,
+ * as a read hands it back: it is written as it is, whatever it opens with,
+ * and no part of it is read as a header. A `document` is the whole stored
+ * file, header and body, as a file sync, an import or a source read
+ * (`source: true`) holds it: its header is read as the entity's fields.
+ */
+export const entityContentFormSchema: z.ZodEnum<{
+  body: "body";
+  document: "document";
+}> = z.enum(["body", "document"]);
+
+export type EntityContentForm = z.output<typeof entityContentFormSchema>;
+
+/** Where a mutation came from, carried on the events it emits. */
+export interface EntityMutationEventContext {
+  conversationId?: string;
+  channelId?: string;
+  runId?: string;
+  toolCallId?: string;
+  actor?: ActorRef;
+  interfaceType?: string;
+}
+
+export type EntityPersistenceOrigin = "ordinary" | "directory-sync";
+
+export interface EntityJobOptions {
+  priority?: number;
+  maxRetries?: number;
+  eventContext?: EntityMutationEventContext;
+  /**
+   * Identifies authoritative file imports/deletes so they clear, rather than
+   * create, an outbound directory-export intent.
+   */
+  persistenceOrigin?: EntityPersistenceOrigin;
+  /**
+   * What the written entity's `content` holds: its `body` (the default),
+   * never read for a header, or the whole `document`, header and body.
+   * A type whose reads hand back its stored document writes that document
+   * either way.
+   */
+  contentForm?: EntityContentForm | undefined;
+}
+
+/** Options for updating an existing entity. */
+export interface UpdateEntityOptions extends EntityJobOptions {
+  /** An import replaced the record at this address, not an in-place edit. */
+  replaceInstance?: boolean;
+  /** Cancel before the atomic write boundary, not after a mutation commits. */
+  signal?: AbortSignal;
+  /** Runtime-only guard over the final persisted fields, immediately before writing. */
+  beforeWrite?: (entity: Readonly<BaseEntity>) => Promise<void>;
+  /** Apply only while the stored entity still has this content hash. */
+  expectedContentHash?: string | undefined;
+  /** Atomic full-revision replace. */
+  conditionalWrite?: EntityWriteCondition;
+}
+
+/**
+ * Result of an entity mutation that triggers an embedding job.
+ * When skipped is true, no DB write, event, or embedding job was produced.
+ */
+export interface EntityMutationResult {
+  entityId: string;
+  jobId: string;
+  skipped: boolean;
+  skipReason?: "content-conflict" | undefined;
+}
+
+/**
+ * How entities are read. An asset-backed record is read as stored: its
+ * content is the asset reference, and its bytes are read separately.
+ */
+export interface EntityReadOptions {
+  /** Cooperative boundary checks, not proof of remote SQL cancellation. */
+  signal?: AbortSignal;
+}
+
+/**
+ * Hand back each record's content as stored: the markdown document, its
+ * frontmatter included, as an editor edits it. A declared type's ordinary
+ * reads carry its body alone; every other type reads the same either way.
+ */
+export type SourceReadOption = boolean | undefined;
+
+/** One entity to read, and the visibility its reader may see. */
+export interface GetEntityRequest extends EntityReadOptions {
+  entityType: string;
+  id: string;
+  /**
+   * Optional visibility scope. Undefined fails closed to "public" — callers
+   * with elevated access must opt up explicitly.
+   */
+  visibilityScope?: ContentVisibility | undefined;
+  /** Only an entity its type counts as published, as for published-only listings. */
+  publishedOnly?: boolean | undefined;
+  source?: SourceReadOption;
+}
+
+export interface UpdateEntityRequest<T extends BaseEntity> {
+  entity: T;
+  /** Staged bytes published in the same transaction as their entity reference. */
+  stagedAsset?: StagedAsset | undefined;
+  options?: UpdateEntityOptions | undefined;
+}
+
+export type EntitySchema<T> = z.ZodType<T, unknown>;
+
+/**
+ * Reading one entity. Without a schema a read returns the registered
+ * BaseEntity view; pass the entity schema you own to get a parsed, proven T.
+ */
+export interface EntityGetter {
+  getEntity(request: GetEntityRequest): Promise<BaseEntity | null>;
+  getEntity<T extends BaseEntity>(
+    request: GetEntityRequest,
+    schema: EntitySchema<T>,
+  ): Promise<T | null>;
+}
+
+/** Updating one existing entity. */
+export interface EntityUpdater {
+  updateEntity<T extends BaseEntity>(
+    request: UpdateEntityRequest<T>,
+  ): Promise<EntityMutationResult>;
+}

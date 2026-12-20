@@ -21,6 +21,7 @@ import {
   refreshSharedCopies,
 } from "./lib/shared-copies";
 import { BoundContactApprovals } from "./lib/contact-approvals";
+import { BoundInboundTrust } from "./lib/inbound-trust";
 import { registerContactApprovalSync } from "./lib/contact-approval-sync";
 import { registerEntryLinks } from "./lib/entry-link-sync";
 import { registerEntrySearch } from "./lib/entry-search-sync";
@@ -121,7 +122,9 @@ export function createAgentDiscoveryPackages(
   // One answer to "may this brain contact that peer", bound to the brain's
   // auth runtime once a package is set up.
   const approvals = new BoundContactApprovals();
-  const agent = agentEntity(network.fetch, approvals);
+  // And to "does that peer keep trusted access", which archiving it ends.
+  const trust = new BoundInboundTrust();
+  const agent = agentEntity(network.fetch, approvals, trust);
 
   const agentDiscovery = defineServicePlugin(
     {
@@ -132,6 +135,7 @@ export function createAgentDiscoveryPackages(
         const runtime = serviceRuntime(setupContext);
         approvals.bind(runtime.classRuntimeState);
         const context = agentContextOf(runtime);
+        trust.bind(context);
         // Brains no longer copy what other brains publish; delete the pieces
         // a brain kept before, with their files.
         await runtime.entityMutations.purgeEntityType("network-piece");
@@ -184,6 +188,7 @@ export function createAgentDiscoveryPackages(
         const runtime = serviceRuntime(setupContext);
         approvals.bind(runtime.classRuntimeState);
         const context = agentContextOf(runtime);
+        trust.bind(context);
         const { config } = setupContext;
         const atprotoNotifications = runtime.classRuntimeState.scoped({
           namespace: "agent-discovery.atproto-notifications",

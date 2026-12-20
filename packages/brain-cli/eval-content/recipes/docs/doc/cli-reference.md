@@ -113,7 +113,7 @@ brain init mybrain --no-interactive
 | `.github/workflows/deploy.yml`        | —                                     | Yes                                   |
 | `.github/workflows/provision.yml`     | —                                     | Yes                                   |
 
-The `deploy/scripts/` helpers are the ones the deploy and provision workflows run: `create-predeploy-backup.ts`, `install-health-watchdog.ts`, `origin-firewall.ts`, `provision-server.ts`, `pull-local-models.ts`, `reload-homeserver.ts`, `update-dns.ts`, `verify-host.ts`, `write-ssh-key.ts`, and the shared `helpers.ts`.
+The `deploy/scripts/` helpers are the ones the deploy and provision workflows run: `create-predeploy-backup.ts`, `install-health-watchdog.ts`, `origin-firewall.ts`, `provision-server.ts`, `pull-local-models.ts`, `reload-homeserver.ts`, `update-dns.ts`, `verify-host.ts`, `write-ssh-key.ts`, the shared Hetzner and Cloudflare clients `hetzner-api.ts` and `cloudflare-api.ts`, and the shared `helpers.ts`.
 
 Running `brain init` on an existing directory creates only missing files, and refreshes generated deployment files it recognizes as stale; an existing `brain.yaml` keeps its selection and domain.
 

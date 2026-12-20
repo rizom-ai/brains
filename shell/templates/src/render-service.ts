@@ -6,7 +6,7 @@ import type {
 } from "./render-types";
 import type { TemplateRegistry } from "./registry";
 import { TemplateCapabilities } from "./capabilities";
-import { templateRenderers, type Template } from "./types";
+import { templateRenderers, type Template } from "@brains/template-definitions";
 import type { JsonObject } from "@brains/contracts";
 
 export class RenderService implements IViewTemplateRegistry {

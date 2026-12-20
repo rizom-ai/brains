@@ -76,6 +76,7 @@ export {
 export {
   baseEntitySchema,
   canWriteVisibility,
+  isVisibleWithinScope,
   decodeEntityIdPath,
   encodeEntityIdPath,
   entityIdPathSchema,
@@ -108,6 +109,7 @@ export {
 export {
   ENTITY_SYSTEM_FIELDS,
   type EntityAdapter,
+  type ICoreEntityService,
   type IEntityService,
 } from "@brains/plugins";
 // The asset-backed record's bytes, as `entityRuntime(context).assets` stages and reads them.
@@ -117,4 +119,4 @@ export type {
   StageAssetOptions,
   StagedAsset,
 } from "@brains/plugins";
-export { generateFrontmatter } from "@brains/entity-service";
+export { entityTitle, generateFrontmatter } from "@brains/entity-service";

@@ -92,7 +92,7 @@ describe("sealed Matrix state", () => {
     };
     raw.rows.set("@a:x", plain);
 
-    expect(store.get("@a:x")).rejects.toThrow("not sealed");
+    await expect(store.get("@a:x")).rejects.toThrow("not sealed");
   });
 
   it("leaves a value without the fields alone", async () => {

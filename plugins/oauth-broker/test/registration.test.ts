@@ -103,7 +103,7 @@ describe("the OAuth broker's registered surface", () => {
   });
 
   it("refuses an adapter that reports another provider", async () => {
-    expect(installed({}, { provider: "github" })).rejects.toThrow(
+    await expect(installed({}, { provider: "github" })).rejects.toThrow(
       'oauth-broker: adapter for "linkedin" reports provider "github"',
     );
   });

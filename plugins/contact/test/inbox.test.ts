@@ -103,7 +103,7 @@ describe("contact inbox", () => {
   it("refuses an action it does not offer", async () => {
     const { context } = await fixture();
     const source = new FormInboxSource(context, contactRequestTarget);
-    expect(source.act("contact-test", "publish", admin)).rejects.toThrow(
+    await expect(source.act("contact-test", "publish", admin)).rejects.toThrow(
       "Invalid contact inbox action",
     );
     expect(await source.list()).toHaveLength(1);
@@ -175,7 +175,7 @@ describe("contact inbox", () => {
     expect(await source.list()).toEqual([]);
     const controller = new AbortController();
     controller.abort();
-    expect(
+    await expect(
       source.resolveDetail("contact-test", admin, controller.signal),
     ).rejects.toThrow();
   });

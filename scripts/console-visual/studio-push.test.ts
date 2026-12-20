@@ -38,6 +38,14 @@ test.skipIf(!chrome || !built)(
         const record = (value: string): void => {
           document.documentElement.dataset["lastPushAction"] = value;
         };
+        Object.defineProperty(navigator, "clearAppBadge", {
+          value: async () => {
+            const root = document.documentElement;
+            root.dataset["badgeClears"] = String(
+              Number(root.dataset["badgeClears"] ?? 0) + 1,
+            );
+          },
+        });
         Object.defineProperty(Notification, "requestPermission", {
           value: async () => {
             record("permission");
@@ -84,6 +92,25 @@ test.skipIf(!chrome || !built)(
       expect(await button.isVisible()).toBe(false);
       await sections.selectOption("account-preferences");
       await button.waitFor({ timeout: 8000 });
+      const clears = (): Promise<string | null> =>
+        page.locator("html").getAttribute("data-badge-clears");
+      expect(await clears()).toBe("1");
+      await page.evaluate(() => {
+        Object.defineProperty(document, "visibilityState", {
+          configurable: true,
+          value: "hidden",
+        });
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      expect(await clears()).toBe("1");
+      await page.evaluate(() => {
+        Object.defineProperty(document, "visibilityState", {
+          configurable: true,
+          value: "visible",
+        });
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      expect(await clears()).toBe("2");
       expect(actions).toEqual([{ action: "status", endpoint: null }]);
       expect(
         await page.locator("html").getAttribute("data-last-push-action"),
@@ -104,6 +131,7 @@ test.skipIf(!chrome || !built)(
         .locator('html[data-last-push-action="unsubscribed"]')
         .waitFor({ timeout: 5000 });
       expect(actions[2]).toEqual({ action: "disable" });
+      expect(await clears()).toBe("3");
       expect(await button.getAttribute("aria-pressed")).toBe("false");
     } finally {
       await browser.close();

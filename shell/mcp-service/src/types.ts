@@ -237,6 +237,8 @@ export interface ToolAnnotations {
 export interface Tool<TOutput = ToolResponse> {
   name: string;
   description: string;
+  /** Shorter guidance for local member models, for this exact tool view only. */
+  localDescription?: string;
   inputSchema: ToolInputSchema;
   /**
    * The input a caller at this permission is offered, where it is narrower

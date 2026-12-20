@@ -223,10 +223,15 @@ describe("brain package create", () => {
     expect(readFileSync(join(dir, "package.json"), "utf8")).toContain(
       "@example/my-calendar",
     );
-    expect(
-      JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).scripts
-        .prepack,
-    ).toBe("bun run build");
+    const scripts = JSON.parse(
+      readFileSync(join(dir, "package.json"), "utf8"),
+    ).scripts;
+    expect(scripts.prepack).toBe("bun run build");
+    // Bun's own checker; --no-script keeps it from rerunning this script.
+    expect(scripts.check).toBe(
+      "bun check --no-script --declaration && bun check --no-script --declaration -p tsconfig.test.json",
+    );
+    expect(scripts.build).toBe("tsc -p tsconfig.json");
     const source = join(dir, "src/index.ts");
     expect(readFileSync(source, "utf8")).toContain("defineRead(");
     expect(readFileSync(source, "utf8")).toContain("greet.bind(context,");

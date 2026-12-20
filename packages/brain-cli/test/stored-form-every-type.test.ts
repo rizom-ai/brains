@@ -231,7 +231,7 @@ describe("every text type's stored form", () => {
             ...fields,
             zzKeptKey: "kept",
           }));
-          expect(imported(opened_, golden, unknown)).rejects.toThrow(
+          await expect(imported(opened_, golden, unknown)).rejects.toThrow(
             "zzKeptKey",
           );
           expect((await opened_.stored(golden.type, golden.id))?.content).toBe(

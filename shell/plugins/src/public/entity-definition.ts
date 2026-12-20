@@ -1,5 +1,6 @@
 import {
   entityTypeClassificationSchema,
+  type EntityReaderDeclaration,
   type EntityTypeClassification,
 } from "@brains/entity-service";
 import { z } from "@brains/utils/zod";
@@ -111,6 +112,34 @@ export type {
   ProjectionTarget,
 } from "../entity/entity-definition-contract";
 
+/**
+ * An Admin and a plugin author must see why a type never shares, and a
+ * reader sees only fields its metadata declares, never one added later.
+ */
+function validateReader(
+  type: string,
+  reader: EntityReaderDeclaration | undefined,
+  metadata: EntityMetadataSchema,
+): void {
+  if (reader?.exclude !== undefined) {
+    if (!reader.exclude.trim())
+      throw new Error(
+        `Entity "${type}" is excluded from sharing without a reason`,
+      );
+    // The types refuse this too; a plain JavaScript plugin may not.
+    if ("fields" in reader || "body" in reader)
+      throw new Error(
+        `Entity "${type}" is excluded from sharing yet names reader fields`,
+      );
+    return;
+  }
+  const missing = reader?.fields?.find(({ key }) => !(key in metadata.shape));
+  if (missing)
+    throw new Error(
+      `Entity "${type}" names reader field "${missing.key}" its metadata lacks`,
+    );
+}
+
 export function defineEntity<
   const TType extends string,
   // `const` keeps a literal written inline as metadata a literal; see
@@ -126,6 +155,7 @@ export function defineEntity<
   readonly readText?: EntityReadTextDeclaration<TMetadataSchema> | undefined;
   readonly singleton?: boolean | undefined;
   readonly hasBody?: boolean | undefined;
+  readonly reader?: EntityReaderDeclaration | undefined;
   readonly markdown?: EntityMarkdownCodec<TMetadataSchema> | undefined;
   readonly displayTitle?: NonNullable<
     EntityDefinition<TType, TMetadataSchema>["displayTitle"]
@@ -194,6 +224,7 @@ export function defineEntity<
       `Entity "${definition.type}" reads text from its file, which only an asset-backed type stores`,
     );
   }
+  validateReader(definition.type, definition.reader, definition.metadata);
   // A cover is recorded in frontmatter, which binary content has none of.
   if (
     definition.config?.binaryStorage !== undefined &&

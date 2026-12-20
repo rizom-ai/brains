@@ -18,7 +18,7 @@ describe("getAgentDiscoveryInstructions", () => {
       expect(instructions).toContain(toolName);
     }
     expect(instructions).toContain(
-      "agent_set_standing with level is the only way to grant or revoke inbound A2A trust",
+      "agent_set_standing with level is the only way to grant inbound A2A trust; level public or archiving revokes it.",
     );
     expect(instructions).toContain(
       "approve, restore or archive a saved agent with agent_set_standing;",

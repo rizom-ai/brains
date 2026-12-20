@@ -225,14 +225,14 @@ describe("ConversationService", () => {
 
     it("rejects scope changes and authenticated ownership on guest creation", async () => {
       await service.startConversation(guestRequest);
-      expect(
+      await expect(
         service.startConversation({
           ...guestRequest,
           interfaceType: "web-chat",
           personId: "owner",
         }),
       ).rejects.toThrow("Conversation scope mismatch");
-      expect(
+      await expect(
         service.startConversation({
           ...guestRequest,
           sessionId: "other",
@@ -246,17 +246,17 @@ describe("ConversationService", () => {
         sessionId: "operator",
         interfaceType: "web-chat",
       });
-      expect(
+      await expect(
         service.startConversation({ ...guestRequest, sessionId: "operator" }),
       ).rejects.toThrow("Conversation scope mismatch");
     });
 
     it("rejects missing ownership and prevents metadata updates from changing owners", async () => {
-      expect(
+      await expect(
         service.startConversation({ ...guestRequest, metadata: testMetadata }),
       ).rejects.toThrow("Guest ownership required");
       await service.startConversation(guestRequest);
-      expect(
+      await expect(
         service.updateConversationMetadata({
           conversationId: guestRequest.sessionId,
           metadata: {
@@ -289,7 +289,7 @@ describe("ConversationService", () => {
         }),
       ).toEqual([]);
       expect(await service.countMessages(guestRequest.sessionId)).toBe(0);
-      expect(
+      await expect(
         service.addMessage({
           conversationId: guestRequest.sessionId,
           role: "assistant",
@@ -302,7 +302,7 @@ describe("ConversationService", () => {
           metadata: { title: "late title" },
         }),
       ).toBe(false);
-      expect(service.startConversation(guestRequest)).rejects.toThrow(
+      await expect(service.startConversation(guestRequest)).rejects.toThrow(
         "Guest conversation unavailable",
       );
       expect(await service.deleteConversation(guestRequest.sessionId)).toBe(
@@ -371,7 +371,7 @@ describe("ConversationService", () => {
       expect(after?.lastActive).not.toBe(before?.lastActive);
       const guest = guestRequest.metadata.guest;
       if (!guest) throw new Error("Expected guest metadata");
-      expect(
+      await expect(
         service.startConversation({
           ...guestRequest,
           metadata: {
@@ -390,7 +390,7 @@ describe("ConversationService", () => {
       await client.execute(
         "CREATE TRIGGER reject_guest_activity BEFORE UPDATE OF last_active ON conversations BEGIN SELECT RAISE(ABORT, 'PRIVATE storage details'); END",
       );
-      expect(
+      await expect(
         service.addMessage({
           conversationId: guestRequest.sessionId,
           role: "assistant",
@@ -463,7 +463,7 @@ describe("ConversationService", () => {
           );
           try {
             if (operation === "write")
-              expect(
+              await expect(
                 service.addMessage({
                   conversationId: id,
                   role: "assistant",
@@ -542,7 +542,7 @@ describe("ConversationService", () => {
         },
       );
       try {
-        expect(
+        await expect(
           service.addMessage({
             conversationId: guestRequest.sessionId,
             role: "assistant",
@@ -572,7 +572,7 @@ describe("ConversationService", () => {
       try {
         await other.initialize();
         await other.deleteConversation(guestRequest.sessionId);
-        expect(
+        await expect(
           service.addMessage({
             conversationId: guestRequest.sessionId,
             role: "assistant",

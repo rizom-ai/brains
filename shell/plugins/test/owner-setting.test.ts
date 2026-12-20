@@ -48,9 +48,9 @@ describe("owner settings", () => {
         schema,
       );
       if (!wrong) throw new Error("missing setting");
-      expect(wrong.read()).rejects.toThrow();
-      expect(wrong.replace(1, "lee", null)).rejects.toThrow();
-      expect(setting.replace(1, "lee", { token: "" })).rejects.toThrow();
+      await expect(wrong.read()).rejects.toThrow();
+      await expect(wrong.replace(1, "lee", null)).rejects.toThrow();
+      await expect(setting.replace(1, "lee", { token: "" })).rejects.toThrow();
       expect(await setting.replace(1, "lee", null)).toMatchObject({
         revision: 2,
         value: null,

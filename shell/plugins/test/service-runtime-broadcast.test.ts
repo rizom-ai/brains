@@ -43,7 +43,7 @@ describe("a first-party service's broadcasts", () => {
     });
     const { runtime } = await probeService(shell);
 
-    expect(
+    await expect(
       runtime.messaging.broadcast(published, { entityId: "" }),
     ).rejects.toThrow();
     expect(heard).toEqual([]);

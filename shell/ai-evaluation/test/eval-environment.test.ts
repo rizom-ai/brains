@@ -34,7 +34,7 @@ describe("prepareEvalEnvironment", () => {
       (await fetch("https://api.unsplash.com/search/photos?query=wind")).status,
     ).toBe(401);
     // A host nothing answers is refused, naming it.
-    expect(fetch("https://example.org/")).rejects.toThrow(
+    await expect(fetch("https://example.org/")).rejects.toThrow(
       "An eval reached the network: example.org is not answered here",
     );
   });

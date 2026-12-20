@@ -91,7 +91,9 @@ describe("Shell service construction", () => {
             // Lexical mode must reach normal request validation, not wait for
             // a semantic index that is intentionally never built. No policy
             // is supplied, so this probe cannot reach provider execution.
-            expect(request).rejects.toThrow("Guest execution limits required");
+            await expect(request).rejects.toThrow(
+              "Guest execution limits required",
+            );
           }
           expect(network).not.toHaveBeenCalled();
         } finally {

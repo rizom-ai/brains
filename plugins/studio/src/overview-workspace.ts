@@ -26,7 +26,7 @@ import {
 import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 import { z } from "@brains/utils/zod";
 import { capitalize, truncateText } from "@brains/utils/string-utils";
-import { entityDisplayTitle } from "./editor-entities";
+import { entityDisplayTitle } from "./entity-display-title";
 import { entityTypeLabels, type EntityDisplayLabel } from "./config";
 import {
   STUDIO_HISTORY_WORKSPACE_ID,

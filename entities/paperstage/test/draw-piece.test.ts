@@ -183,7 +183,7 @@ describe("drawing a piece", () => {
 
   it("fails, and saves nothing, when the brain has no image model", async () => {
     const draw = await drawing({ canGenerate: false });
-    expect(draw.run(INPUT)).rejects.toThrow("Drawing is not available");
+    await expect(draw.run(INPUT)).rejects.toThrow("Drawing is not available");
     expect(await draw.stored(INPUT.id)).toBeNull();
   });
 
@@ -196,7 +196,7 @@ describe("drawing a piece", () => {
       generate: async (): Promise<string> =>
         PNG.sync.write(empty).toString("base64"),
     });
-    expect(draw.run(INPUT)).rejects.toThrow("nothing was drawn");
+    await expect(draw.run(INPUT)).rejects.toThrow("nothing was drawn");
     expect(await draw.stored(INPUT.id)).toBeNull();
   });
 });

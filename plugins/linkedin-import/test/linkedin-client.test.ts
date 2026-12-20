@@ -92,7 +92,9 @@ describe("LinkedInClient", () => {
   it("rejects a malformed page", async () => {
     const { fetch } = recordingFetch([Response.json({ elements: "invalid" })]);
 
-    expect(new LinkedInClient("token", fetch).fetchProfile()).rejects.toThrow();
+    await expect(
+      new LinkedInClient("token", fetch).fetchProfile(),
+    ).rejects.toThrow();
   });
 
   it("reports LinkedIn errors with a bounded body", async () => {
@@ -100,8 +102,8 @@ describe("LinkedInClient", () => {
       new Response(`denied-${"x".repeat(2_000)}`, { status: 403 }),
     ]);
 
-    expect(new LinkedInClient("token", fetch).fetchProfile()).rejects.toThrow(
-      /^LinkedIn snapshot API error: 403 - denied-x{993}$/,
-    );
+    await expect(
+      new LinkedInClient("token", fetch).fetchProfile(),
+    ).rejects.toThrow(/^LinkedIn snapshot API error: 403 - denied-x{993}$/);
   });
 });

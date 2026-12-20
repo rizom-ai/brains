@@ -243,7 +243,7 @@ export function createAgentScanDirectoriesTool(
   return {
     name: "agent_scan_directories",
     description:
-      "Walk each approved agent's public directory at /.well-known/agent-directory.json and record second-order sightings: agents your peers list that you are not connected to. A sighting is saved as a discovered agent with provenance (which peers introduced it, hop count) and data from its own verified Agent Card. Re-scanning is idempotent: connected agents are skipped and repeat sightings only merge new introducers. Never approves anything; promotion stays with agent_connect.",
+      "Walk each approved agent's public directory at /.well-known/agent-directory.json and record second-order sightings: agents your peers list that you are not connected to. A sighting is saved as a discovered agent with provenance (which peers introduced it, hop count) and data from its own verified Agent Card. Re-scanning is idempotent: connected agents are skipped and repeat sightings only merge new introducers. Never approves anything; approve saved contacts with agent_set_standing.",
     inputSchema: agentScanDirectoriesInputSchema.shape,
     visibility: "trusted",
     sideEffects: "external",

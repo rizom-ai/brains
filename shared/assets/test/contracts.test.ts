@@ -93,9 +93,9 @@ describe("asset chunking", () => {
   });
 
   test("rejects a non-positive chunk size", async () => {
-    expect(collect(chunkAssetSource(new Uint8Array(1), 0))).rejects.toThrow(
-      "chunkBytes must be a positive safe integer",
-    );
+    await expect(
+      collect(chunkAssetSource(new Uint8Array(1), 0)),
+    ).rejects.toThrow("chunkBytes must be a positive safe integer");
   });
 });
 
@@ -120,13 +120,13 @@ describe("base64 asset sources", () => {
   });
 
   test("rejects malformed base64 instead of silently dropping characters", async () => {
-    expect(collect(base64AssetSource("AAAA!AAA", 4))).rejects.toThrow(
+    await expect(collect(base64AssetSource("AAAA!AAA", 4))).rejects.toThrow(
       "Invalid base64 asset payload",
     );
-    expect(collect(base64AssetSource("AAA", 4))).rejects.toThrow(
+    await expect(collect(base64AssetSource("AAA", 4))).rejects.toThrow(
       "Invalid base64 asset payload",
     );
-    expect(collect(base64AssetSource("AA==AAAA", 4))).rejects.toThrow(
+    await expect(collect(base64AssetSource("AA==AAAA", 4))).rejects.toThrow(
       "Invalid base64 asset payload",
     );
   });

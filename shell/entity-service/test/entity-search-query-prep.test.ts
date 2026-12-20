@@ -132,7 +132,7 @@ describe("EntitySearch query preparation", () => {
   test("an already aborted search does not call the embedding provider", async () => {
     const { entitySearch, embeddingService } = createEntitySearch();
     const reason = new Error("cancelled search");
-    expect(
+    await expect(
       entitySearch.search("query", { signal: AbortSignal.abort(reason) }),
     ).rejects.toBe(reason);
     expect(embeddingService.embedQuery).not.toHaveBeenCalled();
