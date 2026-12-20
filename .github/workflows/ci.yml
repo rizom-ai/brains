@@ -139,26 +139,37 @@ jobs:
       - name: Install dependencies
         run: bun install
 
-      - name: Cache Turbo
-        uses: actions/cache@v5
+      - name: Restore Turbo
+        id: turbo
+        uses: actions/cache/restore@v5
         with:
           path: .turbo
-          key: turbo-typecheck-${{ runner.os }}-${{ github.sha }}
+          key: turbo-typecheck-${{ runner.os }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
+            turbo-typecheck-${{ runner.os }}-${{ github.sha }}-
             turbo-typecheck-${{ runner.os }}-
             turbo-${{ runner.os }}-
 
       # Four at once matches the cores; each bun check already uses them all.
       # With tsc each check peaked near 2 GB, and turbo's default of ten at
       # once ran a 16 GB runner out of memory, shutting it down mid-run, often
-      # without a log. Keep the cap if a package ever goes back to tsc.
+      # without a log. Keep the cap if a package ever goes back to tsc. The
+      # step limit leaves time before the job's to save completed tasks.
       - name: Type check core packages
+        timeout-minutes: 38
         run: bunx turbo run typecheck --concurrency=4 --filter='!@rizom/site*' --filter='!@rizom/theme*'
 
       # Repo scripts sit outside the workspaces glob, so turbo never reaches
       # them. Without this they carry no type coverage at all.
       - name: Type check repo scripts
         run: bun run typecheck:scripts
+
+      - name: Save Turbo
+        if: always() && steps.turbo.outcome == 'success'
+        uses: actions/cache/save@v5
+        with:
+          path: .turbo
+          key: ${{ steps.turbo.outputs.cache-primary-key }}
 
   test:
     name: Test
@@ -185,12 +196,14 @@ jobs:
       - name: Install dependencies
         run: bun install
 
-      - name: Cache Turbo
-        uses: actions/cache@v5
+      - name: Restore Turbo
+        id: turbo
+        uses: actions/cache/restore@v5
         with:
           path: .turbo
-          key: turbo-test-${{ runner.os }}-${{ github.sha }}
+          key: turbo-test-${{ runner.os }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
+            turbo-test-${{ runner.os }}-${{ github.sha }}-
             turbo-test-${{ runner.os }}-
             turbo-${{ runner.os }}-
 
@@ -215,6 +228,13 @@ jobs:
       # here instead.
       - name: Test canonical eval suites
         run: bunx turbo run test:evals --filter @rizom/brain
+
+      - name: Save Turbo
+        if: always() && steps.turbo.outcome == 'success'
+        uses: actions/cache/save@v5
+        with:
+          path: .turbo
+          key: ${{ steps.turbo.outputs.cache-primary-key }}
 
   build:
     name: Build
@@ -241,12 +261,14 @@ jobs:
       - name: Install dependencies
         run: bun install
 
-      - name: Cache Turbo
-        uses: actions/cache@v5
+      - name: Restore Turbo
+        id: turbo
+        uses: actions/cache/restore@v5
         with:
           path: .turbo
-          key: turbo-build-${{ runner.os }}-${{ github.sha }}
+          key: turbo-build-${{ runner.os }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
+            turbo-build-${{ runner.os }}-${{ github.sha }}-
             turbo-build-${{ runner.os }}-
             turbo-${{ runner.os }}-
 
@@ -268,9 +290,16 @@ jobs:
       - name: Run packed compatibility matrix
         run: bun run test:packed:compat
 
+      - name: Save Turbo
+        if: always() && steps.turbo.outcome == 'success'
+        uses: actions/cache/save@v5
+        with:
+          path: .turbo
+          key: ${{ steps.turbo.outputs.cache-primary-key }}
+
   console-visual:
     name: Console visual regression
-    timeout-minutes: 20
+    timeout-minutes: 25
     runs-on: ubuntu-latest
     steps:
       - name: Check out code

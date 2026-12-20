@@ -1,3 +1,6 @@
+/** A failure already logged at its source. Propagate it without logging it again. */
+export class ReportedError extends Error {}
+
 /**
  * Extract a human-readable error message from an unknown error value.
  * Handles Error objects, strings, and other types. When a fallback is

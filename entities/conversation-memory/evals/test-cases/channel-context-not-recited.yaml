@@ -13,16 +13,16 @@ handler: extractChannelActionItems
 input:
   processedThrough: 2
   messages:
-    - speaker: Niels
-      userId: usr_niels
+    - speaker: Oren
+      userId: usr_oren
       content: Jo, can you book the venue for the spring gathering?
     - speaker: Jo
       userId: usr_jo
       content: Yes, I'll call them tomorrow.
-    - speaker: Natalie
+    - speaker: Mira
       content: Thanks Jo!
-    - speaker: Niels
-      userId: usr_niels
+    - speaker: Oren
+      userId: usr_oren
       content: Looking forward to it.
 
 expectedOutput:

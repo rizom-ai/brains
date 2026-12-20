@@ -1,4 +1,4 @@
-import { getErrorMessage, toError } from "@brains/utils/error";
+import { getErrorMessage, ReportedError, toError } from "@brains/utils/error";
 import { createId } from "@brains/utils/id";
 import type { Logger } from "@brains/utils/logger";
 import type {
@@ -80,7 +80,8 @@ const SHUTDOWN_INTERRUPT_GRACE_MS = 1_000;
 
 /** A job's run: its result, or handed back to the queue at shutdown. */
 type ProcessOutcome =
-  JobResult | { jobId: string; type: string; status: "released" };
+  | (JobResult & { alreadyReported?: boolean })
+  | { jobId: string; type: string; status: "released" };
 
 type OperationOutcome<T> =
   { kind: "success"; value: T } | { kind: "failure"; error: unknown };
@@ -524,6 +525,7 @@ export class JobQueueWorker {
         });
       } else {
         this.stats.failedJobs++;
+        if (result.alreadyReported) return;
         this.logger.warn("Job failed", {
           jobId,
           type: result.type,
@@ -1031,7 +1033,10 @@ export class JobQueueWorker {
       attemptId,
     );
     await this.settleFailure(job, error, handler, attemptId);
-    return this.failed(job, error.message);
+    return {
+      ...this.failed(job, error.message),
+      alreadyReported: error instanceof ReportedError,
+    };
   }
 
   /** Fail the attempt; when the write applies, emit any terminal failure. */

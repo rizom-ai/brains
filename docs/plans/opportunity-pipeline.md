@@ -3,11 +3,9 @@
 ## Status
 
 In progress. Phases 1–3 are done (2026-12-10). The `@brains/opportunity` entity (A58)
-runs on the board (`foundation`), team (`bv`) and yeehaa (`personal`) brains from
-0.2.0-alpha.946. Migrated: 31 records from `foundation-funding-pipeline`, 79 from
-`bv-funding-pipeline` and the sales pipeline, 48 from `grants-pipeline`. The board
-note was cut to its intro; the three larger notes open with a pointer to the records
-and keep their rows as a frozen record of the pipeline when it moved. Sweeps now look
+shipped in 0.2.0-alpha.946. Migrations turned rows in restricted notes into records
+for three different applicants. The original notes point to the new records or
+preserve a read-only snapshot of the migration. Sweeps now look
 up and update records and keep no separate dead-ends log. Phase 4's column board
 (#1388) ran on all three brains from 0.2.0-alpha.981 (2026-12-12); the agenda that
 replaces it (4a, #1414) runs on all three from 0.2.0-alpha.983, and 4b, the brain-prepared go/pass suggestions and pass themes (#1419), from 0.2.0-alpha.986 (2026-12-12). Phase 5's first part, hardening email triage
@@ -21,16 +19,14 @@ partnership, investment — and the pipeline as a view over those records instea
 hand-maintained note. "What is due, what are we waiting on, what did we pass on and
 why" become queries, not rereads.
 
-## What exists today (fact-check)
+## Starting point
 
-- No `opportunity` entity exists on main.
-- Pipelines live in long restricted notes: `grants-pipeline` (yeehaa brain),
-  `bv-funding-pipeline` and the sales pipeline (team brain),
-  `foundation-funding-pipeline` (board brain). Stage is the heading a row sits under,
+- For example, a cooperative tracks map grants, a studio tracks commissions, and
+  an individual tracks fellowships. Each uses a separate restricted note.
+  Stage is the heading a row sits under,
   deadlines are inline prose, and dead ends and sweep logs share the note with live
   items. Separate application notes repeat the pipeline rows.
-- The pipelines were split by applicant on 2026-11-20: B.V. on the team brain,
-  Foundation on the board brain, individual opportunities on the yeehaa brain.
+- Each applicant has its own brain. A migration must preserve that separation.
 - Patterns to copy: `entities/wishlist` (enum status, `ListWidget`) and
   `entities/agent-discovery` (status lifecycle, `BaseEntityDataSource`, list/detail
   templates).
@@ -84,13 +80,13 @@ Every record is `restricted`. The markdown body holds the fit reasoning and hist
 Only `won` counts as a yes; `submitted` never does.
 
 `applicant` is a free string, not an organization-specific enum. Each brain configures
-its default (for example `personal`, `bv`, `foundation`), so the entity serves any
+its default (for example `personal`, `studio`, `cooperative`), so the entity serves any
 brain.
 
 ```yaml
 plugins:
   opportunity:
-    defaultApplicant: bv
+    defaultApplicant: studio
 ```
 
 ## Views
@@ -137,15 +133,15 @@ and only they apply the default applicant, the `watch` default and the duplicate
 
 ## Phased delivery (thin vertical slices, TDD)
 
-1. **Entity and views on the board brain.** `entities/opportunity`
+1. **Entity and views for the cooperative.** `entities/opportunity`
    (`@brains/opportunity`, capability A58) with schema, refinements, create route, and
-   the two widgets. Compose it on the board brain (`defaultApplicant: foundation`),
-   migrate `foundation-funding-pipeline` into records, and reduce the note to what is
+   the two widgets. Set `defaultApplicant: cooperative`,
+   migrate `community-map-calls` into records, and reduce the note to what is
    not an opportunity. _Tests:_ refinement cases, create route, view ordering, the
    30-day boundary, widgets at admin visibility.
-2. **Team and yeehaa brains.** Compose on both (`bv` and `personal`); migrate
-   `bv-funding-pipeline`, the sales pipeline (as `client` and `partnership` records),
-   and `grants-pipeline`. Each migration is verified by counting the note's named
+2. **Studio and personal brains.** Compose on both (`studio` and `personal`); migrate
+   commissions (as `client` and `partnership` records) and fellowships.
+   Each migration is verified by counting the note's named
    items against the records created.
 3. **Sweep intake.** Saved-post and research sweeps look up existing records,
    including `passed`, before creating; a match is updated or linked, never duplicated.
@@ -167,7 +163,7 @@ and only they apply the default applicant, the `watch` default and the duplicate
    up on a real mailbox (Part A), then qualifying mail items become or attach to `watch`
    records (Part B), which land in the agenda's Decide section.
 6. **Combined view across brains.** Records shared through cross-brain pointers. Gated
-   on per-note sharing, because there is no board↔team trust until that lands.
+   on per-note sharing; the cooperative and the studio do not trust each other by default.
 7. **Later, on demand.** Reminders for stale records and scoring.
 
 ## Decisions

@@ -1,7 +1,7 @@
 import { existsSync } from "fs";
 import { mkdir, rm, writeFile } from "fs/promises";
 import { createRequire } from "module";
-import { createStylexBunTransform } from "@brains/build-tools";
+import { bundledPackages, createStylexBunTransform } from "@brains/build-tools";
 import { dirname, join } from "path";
 
 const require = createRequire(import.meta.url);
@@ -26,6 +26,7 @@ await Promise.all(
   ),
 );
 
+const packages = new Set<string>();
 for (const [entryName, assetName] of [
   ["guest-box", "guest"],
   ["guest-page", "ask"],
@@ -39,6 +40,7 @@ for (const [entryName, assetName] of [
     target: "browser",
     format: "esm",
     minify: true,
+    metafile: true,
     sourcemap: "external",
     naming: `${assetName}.[ext]`,
     plugins: [
@@ -81,6 +83,8 @@ for (const [entryName, assetName] of [
     process.exit(1);
   }
 
+  for (const directory of bundledPackages(result.metafile))
+    packages.add(directory);
   const bundledStyles = result.outputs.find((output) =>
     output.path.endsWith(`/${assetName}.css`),
   );
@@ -93,3 +97,7 @@ for (const [entryName, assetName] of [
   await rm(join(outdir, `${assetName}.css.map`), { force: true });
   console.log(`Built ${join(outdir, `${assetName}.js`)} and ${assetName}.css`);
 }
+await writeFile(
+  join(packageRoot, "dist/bundled-packages.json"),
+  JSON.stringify([...packages].sort()),
+);

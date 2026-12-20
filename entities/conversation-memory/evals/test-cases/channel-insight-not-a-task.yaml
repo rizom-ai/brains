@@ -1,7 +1,7 @@
 id: channel-insights-not-a-task
 name: Leaves work someone takes on to the action items when insights are picked up
 description: >-
-  Jo takes on a fix with a date and Niels reports a finished task. Neither is
+  Jo takes on a fix with a date and Oren reports a finished task. Neither is
   an insight or a decision.
 type: plugin
 tags:
@@ -16,8 +16,8 @@ input:
     - speaker: Jo
       userId: usr_jo
       content: I'll fix the sign-up form by Friday.
-    - speaker: Niels
-      userId: usr_niels
+    - speaker: Oren
+      userId: usr_oren
       content: Great. I updated the pricing page yesterday, by the way.
 
 expectedOutput:
