@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1110
+
+### Patch Changes
+
+- [#1569](https://github.com/rizom-ai/brains/pull/1569) [`ef5b9b7`](https://github.com/rizom-ai/brains/commit/ef5b9b7415a4cd4d1c86e43d59f6842a1f579a90) Thanks [@yeehaa123](https://github.com/yeehaa123)! - If an entry changes after you read or review it, the Brain asks you to review the new version instead of applying a stale edit or deletion. A failed deletion leaves the entry's contents, translations and search index intact.
+
 ## 0.2.0-alpha.1109
 
 ### Patch Changes
