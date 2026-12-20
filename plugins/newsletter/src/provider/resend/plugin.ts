@@ -8,7 +8,11 @@ import {
   withApiRoutes,
   withTools,
 } from "@brains/sdk/internal/service-runtime";
-import { subscribeRoute } from "../plugin";
+import {
+  signupAdmission,
+  subscribeRoute,
+  type SignupState,
+} from "../subscribe-route";
 import { registerNewsletterProvider } from "../register-provider";
 import { createNewsletterSubscriberTools } from "../tools";
 import type { ResendClientDeps } from "./resend-client";
@@ -50,7 +54,7 @@ function isConfigured(config: ResendPluginConfig): boolean {
 }
 
 /** What the service holds once set up: no provider until it is configured. */
-interface ResendState {
+interface ResendState extends SignupState {
   readonly provider: ResendNewsletterProvider | undefined;
 }
 
@@ -88,13 +92,14 @@ export function createResendPackage(
         signupSuccessMessage: "You are subscribed.",
         autoSendOnPublish,
       });
-      return { provider };
+      return { provider, admission: signupAdmission(runtime) };
     },
   });
-  return withApiRoutes(
+  return withApiRoutes<typeof resendConfigSchema, ResendState>(
     withTools<typeof resendConfigSchema, ResendState>(service, ({ state }) =>
       state.provider ? createNewsletterSubscriberTools(state.provider) : [],
     ),
-    ({ config }) => (isConfigured(config) ? [subscribeRoute] : []),
+    ({ config, state }) =>
+      isConfigured(config) ? [subscribeRoute(state)] : [],
   );
 }

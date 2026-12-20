@@ -13,7 +13,11 @@ import {
   resolveEmbeddingProfile,
   type EmbeddingProfile,
 } from "./embedding-profiles";
-import { createProviderClients, getEmbeddingModel } from "./provider-clients";
+import {
+  createProviderClients,
+  getEmbeddingModel,
+  type ProviderFetch,
+} from "./provider-clients";
 import type { ProviderKeys } from "./providers";
 
 export interface OnlineEmbeddingConfig {
@@ -28,6 +32,7 @@ export interface OnlineEmbeddingConfig {
   usage?: EmbeddingUsageRecorder;
   /** The HTTP client to reach the provider with; the platform's by default. */
   fetch?: typeof fetch;
+  fetchFor?: ProviderFetch;
 }
 
 // A profile's limits are in tokens. A byte-level tokenizer never produces
@@ -287,6 +292,7 @@ function embeddingModelFor(
     providerKeys: config.providerKeys,
     modelRuntimeUrl: config.runtimeUrl,
     fetch: config.fetch,
+    fetchFor: config.fetchFor,
   });
   return getEmbeddingModel(clients, profile.model);
 }

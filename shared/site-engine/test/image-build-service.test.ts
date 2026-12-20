@@ -182,6 +182,28 @@ describe("ImageBuildService", () => {
     expect(reads).toBe(1);
   });
 
+  test("keeps both scanned and on-demand originals inside the build's image directory", async () => {
+    const content = await createTestDataUrl(10, 10);
+    const reader = createMockEntityService({
+      getEntityImpl: async ({ id }) => ({
+        id,
+        entityType: "image",
+        content,
+        visibility: "public",
+        metadata: { format: "png" },
+        created: new Date().toISOString(),
+        updated: new Date().toISOString(),
+        contentHash: "test",
+      }),
+    });
+    const service = new ImageBuildService(reader, logger, imagesDir);
+    const signal = new AbortController().signal;
+    await service.resolveAll(["../outside"], signal);
+    await service.resolve("../other", signal);
+    expect(await fs.readdir(outputDir)).toEqual(["images"]);
+    expect(service.getMap()).toEqual({});
+  });
+
   test("should return undefined for missing image entities", async () => {
     const mockEntityService = createMockEntityService({
       returns: { getEntity: null },

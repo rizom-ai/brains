@@ -17,10 +17,10 @@ input:
     - speaker: Jo
       userId: usr_jo
       content: Does anyone know why sign-ups dropped last week?
-    - speaker: Niels
-      userId: usr_niels
+    - speaker: Oren
+      userId: usr_oren
       content: No idea. Maybe the holidays? Just a guess.
-    - speaker: Natalie
+    - speaker: Mira
       content: I like the new logo by the way. And I sent everyone the board notes this morning.
     - speaker: Jo
       userId: usr_jo

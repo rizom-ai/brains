@@ -45,7 +45,7 @@ export function formatBootError(error: unknown): string {
 
   // Git sync errors
   if (msg.includes("git") || msg.includes("GIT_SYNC_TOKEN")) {
-    return `Git sync error: ${msg}\n\nCheck GIT_SYNC_TOKEN in .env and the git repo URL in brain.yaml.`;
+    return `Git sync error: ${msg}\n\nCheck the repository URL in brain.yaml. For Git sync, set GIT_SYNC_TOKEN in .env to a token with read and write access to the content repository.`;
   }
 
   // Generic

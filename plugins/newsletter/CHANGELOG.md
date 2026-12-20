@@ -1,5 +1,131 @@
 # @brains/newsletter
 
+## 0.2.0-alpha.1118
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1118
+  - @rizom/brain-ui@0.2.0-alpha.1118
+  - @brains/atproto-contracts@0.2.0-alpha.1118
+  - @brains/contracts@0.2.0-alpha.1118
+  - @brains/forms@0.2.0-alpha.1118
+  - @brains/site-composition@0.2.0-alpha.1118
+  - @brains/utils@0.2.0-alpha.1118
+
+## 0.2.0-alpha.1117
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1117
+  - @rizom/brain-ui@0.2.0-alpha.1117
+  - @brains/atproto-contracts@0.2.0-alpha.1117
+  - @brains/contracts@0.2.0-alpha.1117
+  - @brains/forms@0.2.0-alpha.1117
+  - @brains/site-composition@0.2.0-alpha.1117
+  - @brains/utils@0.2.0-alpha.1117
+
+## 0.2.0-alpha.1116
+
+### Patch Changes
+
+- Updated dependencies [[`74c4996`](https://github.com/rizom-ai/brains/commit/74c49968932f9957858d3a8c3e9c32e7704ae0ec)]:
+  - @brains/contracts@0.2.0-alpha.1116
+  - @brains/sdk@0.2.0-alpha.1116
+  - @rizom/brain-ui@0.2.0-alpha.1116
+  - @brains/atproto-contracts@0.2.0-alpha.1116
+  - @brains/forms@0.2.0-alpha.1116
+  - @brains/site-composition@0.2.0-alpha.1116
+  - @brains/utils@0.2.0-alpha.1116
+
+## 0.2.0-alpha.1115
+
+### Patch Changes
+
+- [#1581](https://github.com/rizom-ai/brains/pull/1581) [`2fca348`](https://github.com/rizom-ai/brains/commit/2fca348baaf9a2742fa04482656a346f756cf4fa) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Newsletter signup now gives new and existing subscribers the same response, without revealing an address, subscriber ID or membership status. The public form limits signup attempts to 100 per hour across all visitors. Admins can still see subscriber details and manage the list.
+- Updated dependencies [[`2fca348`](https://github.com/rizom-ai/brains/commit/2fca348baaf9a2742fa04482656a346f756cf4fa)]:
+  - @rizom/brain-ui@0.2.0-alpha.1115
+  - @brains/sdk@0.2.0-alpha.1115
+  - @brains/forms@0.2.0-alpha.1115
+  - @brains/atproto-contracts@0.2.0-alpha.1115
+  - @brains/contracts@0.2.0-alpha.1115
+  - @brains/site-composition@0.2.0-alpha.1115
+  - @brains/utils@0.2.0-alpha.1115
+
+## 0.2.0-alpha.1114
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1114
+  - @rizom/brain-ui@0.2.0-alpha.1114
+  - @brains/atproto-contracts@0.2.0-alpha.1114
+  - @brains/contracts@0.2.0-alpha.1114
+  - @brains/site-composition@0.2.0-alpha.1114
+  - @brains/utils@0.2.0-alpha.1114
+
+## 0.2.0-alpha.1113
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1113
+  - @rizom/brain-ui@0.2.0-alpha.1113
+  - @brains/atproto-contracts@0.2.0-alpha.1113
+  - @brains/contracts@0.2.0-alpha.1113
+  - @brains/site-composition@0.2.0-alpha.1113
+  - @brains/utils@0.2.0-alpha.1113
+
+## 0.2.0-alpha.1112
+
+### Patch Changes
+
+- [#1590](https://github.com/rizom-ai/brains/pull/1590) [`919f784`](https://github.com/rizom-ai/brains/commit/919f784bf24a40f1a3ac1413cd9107a8c7273219) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Retrying a generation no longer treats its own failed placeholder as a competing record and asks AI to replace the requested title. Another record with the proposed title still triggers the usual collision check.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1112
+  - @rizom/brain-ui@0.2.0-alpha.1112
+  - @brains/atproto-contracts@0.2.0-alpha.1112
+  - @brains/contracts@0.2.0-alpha.1112
+  - @brains/site-composition@0.2.0-alpha.1112
+  - @brains/utils@0.2.0-alpha.1112
+
+## 0.2.0-alpha.1111
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1111
+  - @rizom/brain-ui@0.2.0-alpha.1111
+  - @brains/atproto-contracts@0.2.0-alpha.1111
+  - @brains/contracts@0.2.0-alpha.1111
+  - @brains/site-composition@0.2.0-alpha.1111
+  - @brains/utils@0.2.0-alpha.1111
+
+## 0.2.0-alpha.1110
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1110
+  - @rizom/brain-ui@0.2.0-alpha.1110
+  - @brains/atproto-contracts@0.2.0-alpha.1110
+  - @brains/contracts@0.2.0-alpha.1110
+  - @brains/site-composition@0.2.0-alpha.1110
+  - @brains/utils@0.2.0-alpha.1110
+
+## 0.2.0-alpha.1109
+
+### Patch Changes
+
+- Updated dependencies [[`6982937`](https://github.com/rizom-ai/brains/commit/69829371a0474cd402d24dcfa1eba6a6797a25e4)]:
+  - @brains/utils@0.2.0-alpha.1109
+  - @brains/sdk@0.2.0-alpha.1109
+  - @rizom/brain-ui@0.2.0-alpha.1109
+  - @brains/atproto-contracts@0.2.0-alpha.1109
+  - @brains/contracts@0.2.0-alpha.1109
+  - @brains/site-composition@0.2.0-alpha.1109
+
 ## 0.2.0-alpha.1108
 
 ### Patch Changes

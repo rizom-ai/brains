@@ -13,11 +13,11 @@ handler: extractChannelActionItems
 input:
   members:
     - Jo
-    - Niels
+    - Oren
   messages:
-    - speaker: Niels
-      userId: usr_niels
-      content: Someone needs to send INC the proposal.
+    - speaker: Oren
+      userId: usr_oren
+      content: Someone needs to send Juniper the proposal.
     - speaker: Jo
       userId: usr_jo
       content: I'll send it to them by Wednesday.

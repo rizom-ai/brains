@@ -1,5 +1,47 @@
 # @brains/ops
 
+## 0.2.0-alpha.1118
+
+### Patch Changes
+
+- [#1586](https://github.com/rizom-ai/brains/pull/1586) [`3334a36`](https://github.com/rizom-ai/brains/commit/3334a3671c62448ed6a37ae0746276de37c9cb4a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain init` asks for a production domain instead of inventing one from the directory name. You can leave it blank for local use. Setup now explains the encryption key and Git sync token, `brain package create site` requires a scoped name that the brain can load, and diagnostics help lists both `search` and `usage`.
+
+## 0.2.0-alpha.1117
+
+No changes in this release.
+
+## 0.2.0-alpha.1116
+
+No changes in this release.
+
+## 0.2.0-alpha.1115
+
+No changes in this release.
+
+## 0.2.0-alpha.1114
+
+No changes in this release.
+
+## 0.2.0-alpha.1113
+
+No changes in this release.
+
+## 0.2.0-alpha.1112
+
+No changes in this release.
+
+## 0.2.0-alpha.1111
+
+No changes in this release.
+
+## 0.2.0-alpha.1110
+
+No changes in this release.
+
+## 0.2.0-alpha.1109
+
+No changes in this release.
+
 ## 0.2.0-alpha.1108
 
 No changes in this release.

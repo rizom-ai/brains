@@ -1,6 +1,9 @@
 import type { Context } from "hono";
 import { toolResultSchema } from "@brains/plugins";
-import type { RegisteredApiRoute } from "@brains/plugins";
+import type {
+  RegisteredApiRoute,
+  WebRouteTransportContext,
+} from "@brains/plugins";
 import type { RouteToolExecutor } from "./route-tool-executor";
 
 /**
@@ -11,8 +14,21 @@ import type { RouteToolExecutor } from "./route-tool-executor";
 export function createApiRouteHandler(
   route: RegisteredApiRoute,
   executeTool: RouteToolExecutor,
+  transport?: WebRouteTransportContext,
 ): (c: Context) => Promise<Response> {
   return async (c: Context): Promise<Response> => {
+    if (route.definition.admit) {
+      try {
+        const refusal: unknown = await route.definition.admit(
+          transport?.visitorAddress ?? transport?.remoteAddress,
+        );
+        if (refusal instanceof Response) return refusal;
+        if (refusal !== null) return c.text("Service unavailable", 503);
+      } catch {
+        // A failed admission check must not run the tool or expose storage errors.
+        return c.text("Service unavailable", 503);
+      }
+    }
     const req = c.req.raw;
     const contentType = req.headers.get("content-type") ?? "";
     const acceptsJson = req.headers.get("accept")?.includes("application/json");

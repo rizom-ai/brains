@@ -1,5 +1,190 @@
 # @brains/core
 
+## 0.2.0-alpha.1118
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1118
+  - @brains/contracts@0.2.0-alpha.1118
+  - @brains/image@0.2.0-alpha.1118
+  - @brains/operation-context@0.2.0-alpha.1118
+  - @brains/site-composition@0.2.0-alpha.1118
+  - @brains/utils@0.2.0-alpha.1118
+  - @brains/http-host@0.2.0-alpha.1118
+  - @brains/plugins@0.2.0-alpha.1118
+  - @brains/recurring-checks@0.2.0-alpha.1118
+  - @brains/runtime-state@0.2.0-alpha.1118
+  - @brains/scheduler@0.2.0-alpha.1118
+  - @brains/templates@0.2.0-alpha.1118
+
+## 0.2.0-alpha.1117
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1117
+  - @brains/contracts@0.2.0-alpha.1117
+  - @brains/image@0.2.0-alpha.1117
+  - @brains/operation-context@0.2.0-alpha.1117
+  - @brains/site-composition@0.2.0-alpha.1117
+  - @brains/utils@0.2.0-alpha.1117
+  - @brains/http-host@0.2.0-alpha.1117
+  - @brains/plugins@0.2.0-alpha.1117
+  - @brains/recurring-checks@0.2.0-alpha.1117
+  - @brains/runtime-state@0.2.0-alpha.1117
+  - @brains/scheduler@0.2.0-alpha.1117
+  - @brains/templates@0.2.0-alpha.1117
+
+## 0.2.0-alpha.1116
+
+### Patch Changes
+
+- Updated dependencies [[`74c4996`](https://github.com/rizom-ai/brains/commit/74c49968932f9957858d3a8c3e9c32e7704ae0ec)]:
+  - @brains/contracts@0.2.0-alpha.1116
+  - @brains/atproto-contracts@0.2.0-alpha.1116
+  - @brains/operation-context@0.2.0-alpha.1116
+  - @brains/site-composition@0.2.0-alpha.1116
+  - @brains/http-host@0.2.0-alpha.1116
+  - @brains/plugins@0.2.0-alpha.1116
+  - @brains/templates@0.2.0-alpha.1116
+  - @brains/image@0.2.0-alpha.1116
+  - @brains/recurring-checks@0.2.0-alpha.1116
+  - @brains/utils@0.2.0-alpha.1116
+  - @brains/runtime-state@0.2.0-alpha.1116
+  - @brains/scheduler@0.2.0-alpha.1116
+
+## 0.2.0-alpha.1115
+
+### Patch Changes
+
+- Updated dependencies [[`2fca348`](https://github.com/rizom-ai/brains/commit/2fca348baaf9a2742fa04482656a346f756cf4fa)]:
+  - @brains/http-host@0.2.0-alpha.1115
+  - @brains/plugins@0.2.0-alpha.1115
+  - @brains/image@0.2.0-alpha.1115
+  - @brains/atproto-contracts@0.2.0-alpha.1115
+  - @brains/contracts@0.2.0-alpha.1115
+  - @brains/operation-context@0.2.0-alpha.1115
+  - @brains/site-composition@0.2.0-alpha.1115
+  - @brains/utils@0.2.0-alpha.1115
+  - @brains/recurring-checks@0.2.0-alpha.1115
+  - @brains/runtime-state@0.2.0-alpha.1115
+  - @brains/scheduler@0.2.0-alpha.1115
+  - @brains/templates@0.2.0-alpha.1115
+
+## 0.2.0-alpha.1114
+
+### Patch Changes
+
+- [#1573](https://github.com/rizom-ai/brains/pull/1573) [`9e2c451`](https://github.com/rizom-ai/brains/commit/9e2c4517c7808e3859eeb6ab7a8234bdf4277f97) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Site previews now require login by default. Sign in with your usual passkey to return to the page you opened. Signing out also closes preview access. To share the entire preview, including drafts, set `http.previewRequiresLogin: false` in `brain.yaml` and restart the brain.
+- Updated dependencies [[`9e2c451`](https://github.com/rizom-ai/brains/commit/9e2c4517c7808e3859eeb6ab7a8234bdf4277f97)]:
+  - @brains/http-host@0.2.0-alpha.1114
+  - @brains/plugins@0.2.0-alpha.1114
+  - @brains/image@0.2.0-alpha.1114
+  - @brains/atproto-contracts@0.2.0-alpha.1114
+  - @brains/contracts@0.2.0-alpha.1114
+  - @brains/operation-context@0.2.0-alpha.1114
+  - @brains/site-composition@0.2.0-alpha.1114
+  - @brains/utils@0.2.0-alpha.1114
+  - @brains/recurring-checks@0.2.0-alpha.1114
+  - @brains/runtime-state@0.2.0-alpha.1114
+  - @brains/scheduler@0.2.0-alpha.1114
+  - @brains/templates@0.2.0-alpha.1114
+
+## 0.2.0-alpha.1113
+
+### Patch Changes
+
+- [#1580](https://github.com/rizom-ai/brains/pull/1580) [`39ef813`](https://github.com/rizom-ai/brains/commit/39ef81364995e4fd535ffe8be9a3dffe7d30ab99) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Production sites now publish images with their pages. Draft-only images stay off the live site, and an image used by both a draft and published content stays public until the last published reference is removed and the site is rebuilt. A production site is rebuilt when the brain starts after upgrading, which fills its image directory.
+- Updated dependencies [[`39ef813`](https://github.com/rizom-ai/brains/commit/39ef81364995e4fd535ffe8be9a3dffe7d30ab99)]:
+  - @brains/http-host@0.2.0-alpha.1113
+  - @brains/atproto-contracts@0.2.0-alpha.1113
+  - @brains/contracts@0.2.0-alpha.1113
+  - @brains/image@0.2.0-alpha.1113
+  - @brains/operation-context@0.2.0-alpha.1113
+  - @brains/site-composition@0.2.0-alpha.1113
+  - @brains/utils@0.2.0-alpha.1113
+  - @brains/plugins@0.2.0-alpha.1113
+  - @brains/recurring-checks@0.2.0-alpha.1113
+  - @brains/runtime-state@0.2.0-alpha.1113
+  - @brains/scheduler@0.2.0-alpha.1113
+  - @brains/templates@0.2.0-alpha.1113
+
+## 0.2.0-alpha.1112
+
+### Patch Changes
+
+- Updated dependencies [[`919f784`](https://github.com/rizom-ai/brains/commit/919f784bf24a40f1a3ac1413cd9107a8c7273219)]:
+  - @brains/plugins@0.2.0-alpha.1112
+  - @brains/image@0.2.0-alpha.1112
+  - @brains/http-host@0.2.0-alpha.1112
+  - @brains/atproto-contracts@0.2.0-alpha.1112
+  - @brains/contracts@0.2.0-alpha.1112
+  - @brains/operation-context@0.2.0-alpha.1112
+  - @brains/site-composition@0.2.0-alpha.1112
+  - @brains/utils@0.2.0-alpha.1112
+  - @brains/recurring-checks@0.2.0-alpha.1112
+  - @brains/runtime-state@0.2.0-alpha.1112
+  - @brains/scheduler@0.2.0-alpha.1112
+  - @brains/templates@0.2.0-alpha.1112
+
+## 0.2.0-alpha.1111
+
+### Patch Changes
+
+- [#1572](https://github.com/rizom-ai/brains/pull/1572) [`c5ce6a8`](https://github.com/rizom-ai/brains/commit/c5ce6a845245433ae7298adecf2a6edf5172beec) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Publishing an entry, changing its queue status or setting a cover or social image now leaves a block of example fields at the start of the body untouched. Only the entry's own fields change.
+- Updated dependencies [[`c5ce6a8`](https://github.com/rizom-ai/brains/commit/c5ce6a845245433ae7298adecf2a6edf5172beec)]:
+  - @brains/plugins@0.2.0-alpha.1111
+  - @brains/image@0.2.0-alpha.1111
+  - @brains/http-host@0.2.0-alpha.1111
+  - @brains/atproto-contracts@0.2.0-alpha.1111
+  - @brains/contracts@0.2.0-alpha.1111
+  - @brains/operation-context@0.2.0-alpha.1111
+  - @brains/site-composition@0.2.0-alpha.1111
+  - @brains/utils@0.2.0-alpha.1111
+  - @brains/recurring-checks@0.2.0-alpha.1111
+  - @brains/runtime-state@0.2.0-alpha.1111
+  - @brains/scheduler@0.2.0-alpha.1111
+  - @brains/templates@0.2.0-alpha.1111
+
+## 0.2.0-alpha.1110
+
+### Patch Changes
+
+- [#1569](https://github.com/rizom-ai/brains/pull/1569) [`ef5b9b7`](https://github.com/rizom-ai/brains/commit/ef5b9b7415a4cd4d1c86e43d59f6842a1f579a90) Thanks [@yeehaa123](https://github.com/yeehaa123)! - If an entry changes after you read or review it, the Brain asks you to review the new version instead of applying a stale edit or deletion. A failed deletion leaves the entry's contents, translations and search index intact.
+- Updated dependencies []:
+  - @brains/image@0.2.0-alpha.1110
+  - @brains/plugins@0.2.0-alpha.1110
+  - @brains/http-host@0.2.0-alpha.1110
+  - @brains/atproto-contracts@0.2.0-alpha.1110
+  - @brains/contracts@0.2.0-alpha.1110
+  - @brains/operation-context@0.2.0-alpha.1110
+  - @brains/site-composition@0.2.0-alpha.1110
+  - @brains/utils@0.2.0-alpha.1110
+  - @brains/recurring-checks@0.2.0-alpha.1110
+  - @brains/runtime-state@0.2.0-alpha.1110
+  - @brains/scheduler@0.2.0-alpha.1110
+  - @brains/templates@0.2.0-alpha.1110
+
+## 0.2.0-alpha.1109
+
+### Patch Changes
+
+- [#1589](https://github.com/rizom-ai/brains/pull/1589) [`6982937`](https://github.com/rizom-ai/brains/commit/69829371a0474cd402d24dcfa1eba6a6797a25e4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When an AI provider rejects a key, the brain logs one actionable warning, backs off requests using that credential, and reports degraded operational health without taking the site offline. A replacement key can be used immediately, and a successful retry clears the warning.
+- Updated dependencies [[`6982937`](https://github.com/rizom-ai/brains/commit/69829371a0474cd402d24dcfa1eba6a6797a25e4)]:
+  - @brains/plugins@0.2.0-alpha.1109
+  - @brains/utils@0.2.0-alpha.1109
+  - @brains/image@0.2.0-alpha.1109
+  - @brains/recurring-checks@0.2.0-alpha.1109
+  - @brains/http-host@0.2.0-alpha.1109
+  - @brains/atproto-contracts@0.2.0-alpha.1109
+  - @brains/contracts@0.2.0-alpha.1109
+  - @brains/site-composition@0.2.0-alpha.1109
+  - @brains/runtime-state@0.2.0-alpha.1109
+  - @brains/scheduler@0.2.0-alpha.1109
+  - @brains/templates@0.2.0-alpha.1109
+  - @brains/operation-context@0.2.0-alpha.1109
+
 ## 0.2.0-alpha.1108
 
 ### Patch Changes

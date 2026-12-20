@@ -14,6 +14,7 @@
 + auth-service|handler|GET|/auth/admin/audit|exact|true
 + auth-service|handler|GET|/auth/admin/channels|exact|true
 + auth-service|handler|GET|/auth/admin/users|exact|true
++ auth-service|handler|GET|/auth/preview|exact|true
 + auth-service|handler|GET|/authorize|exact|true
 + auth-service|handler|GET|/login|exact|true
 + auth-service|handler|GET|/setup|exact|true

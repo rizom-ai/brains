@@ -39,6 +39,9 @@ function createTestBrainDir(): string {
   return dir;
 }
 
+// A core-only start reserves stdout as well as labeling a child process.
+afterEach(() => ConsoleLogger.resetInstance());
+
 describe("brain start", () => {
   it("should detect brain.yaml in target directory", () => {
     const appDir = createTestBrainDir();
@@ -117,6 +120,7 @@ describe("start subprocess lifecycle", () => {
           "--no-orphans",
           "run",
           expect.stringContaining("shell/app/src/runner.ts"),
+          "--mcp-stdio",
         ],
         expect.objectContaining({ cwd: appDir }),
       );
@@ -169,8 +173,6 @@ describe("builtin process supervision", () => {
     rmSync(testDir, { recursive: true, force: true });
     resetBootFn();
     resetCanonicalDefinition();
-    // A `--child=` start labels the whole process's logs with its role.
-    ConsoleLogger.setProcessRole(undefined);
   });
 
   /** A child process the test closes when it chooses. */
@@ -451,6 +453,7 @@ describe("builtin process supervision", () => {
         chat: false,
         childRole,
         migrationsCompleted: true,
+        ...(childRole === "web" && { stopOnStdinEnd: true }),
       });
     },
   );

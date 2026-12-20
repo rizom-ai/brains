@@ -89,9 +89,10 @@ export async function runSiteBuild(
     });
     options.signal.throwIfAborted();
 
+    const publishedOnly = parsedOptions.environment === "production";
     await generateSiteRoutes({
       pipelineContext: options.pipelineContext,
-      publishedOnly: parsedOptions.environment === "production",
+      publishedOnly,
     });
     options.signal.throwIfAborted();
 
@@ -103,7 +104,8 @@ export async function runSiteBuild(
       {
         languages: parsedOptions.languages,
         siteTranslations: parsedOptions.siteConfig.translations,
-        hasSavedCopy: options.pipelineContext.services.hasSavedContent,
+        hasSavedCopy: (id) =>
+          options.pipelineContext.services.hasSavedContent(id, publishedOnly),
       },
     );
     warnings.push(...buildRoutes.warnings);
@@ -147,14 +149,38 @@ export async function runSiteBuild(
       total: 100,
     });
 
+    // Clean staging before resolving any images. The generation switch
+    // publishes the production images with the pages that reference them.
+    const buildId = randomUUID();
+    outputTarget = await outputLifecycle.begin({
+      outputDir: parsedOptions.outputDir,
+      environment: parsedOptions.environment,
+      buildId,
+      configuredWorkingDir: parsedOptions.workingDir,
+    });
+    options.signal.throwIfAborted();
+    const staticSiteBuilder = await createStaticSiteBuilder({
+      logger: options.pipelineContext.logger,
+      outputDir: outputTarget.generationDir,
+      workingDir: outputTarget.workingDir,
+      cleanBeforeBuild: parsedOptions.cleanBeforeBuild,
+      staticSiteBuilderFactory: options.staticSiteBuilderFactory,
+      signal: options.signal,
+    });
     const imageBuildService = await prepareSiteImages({
       pipelineContext: options.pipelineContext,
       routes,
-      sharedImagesDir: parsedOptions.sharedImagesDir,
+      publishedOnly,
+      ...(publishedOnly
+        ? {
+            imagesDir: join(outputTarget.generationDir, "images"),
+            previousImagesDir: join(parsedOptions.outputDir, "images"),
+          }
+        : { imagesDir: parsedOptions.sharedImagesDir }),
       signal: options.signal,
     });
     const preparation = await prepareSiteBuild({
-      buildId: randomUUID(),
+      buildId,
       preparedAt: new Date().toISOString(),
       routes,
       parsedOptions,
@@ -173,6 +199,12 @@ export async function runSiteBuild(
       warnings,
     );
     if (preparationFailed.length > 0) {
+      await abortQuietly(
+        outputLifecycle,
+        outputTarget,
+        options.pipelineContext.logger,
+      );
+      outputTarget = undefined;
       return createFailedBuildResult({
         outputDir: parsedOptions.outputDir,
         errorMessages: preparationFailed,
@@ -191,23 +223,6 @@ export async function runSiteBuild(
       slots: options.buildOptions.slots,
       pipelineContext: options.pipelineContext,
     });
-    outputTarget = await outputLifecycle.begin({
-      outputDir: parsedOptions.outputDir,
-      environment: parsedOptions.environment,
-      buildId: envelope.buildId,
-      configuredWorkingDir: parsedOptions.workingDir,
-    });
-    options.signal.throwIfAborted();
-    const staticSiteBuilder = await createStaticSiteBuilder({
-      logger: options.pipelineContext.logger,
-      outputDir: outputTarget.generationDir,
-      workingDir: outputTarget.workingDir,
-      cleanBeforeBuild: parsedOptions.cleanBeforeBuild,
-      staticSiteBuilderFactory: options.staticSiteBuilderFactory,
-      signal: options.signal,
-    });
-    options.signal.throwIfAborted();
-
     await reporter?.report({
       message: "Preparing site extension artifacts",
       progress: 82,
@@ -277,6 +292,7 @@ export async function runSiteBuild(
     const inputFingerprint = computeSiteInputFingerprint({
       envelope,
       routeDigests: pages.digests,
+      imageHashes: imageBuildService.getSourceHashes(),
       templates: pages.templates,
       layouts: parsedOptions.layouts,
       getViewTemplate: options.pipelineContext.services.getViewTemplate,

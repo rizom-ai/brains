@@ -16,6 +16,7 @@ import {
 } from "./http-responses";
 import { isSecureRequest } from "./issuer";
 import { renderLoginPage } from "./pages";
+import { PREVIEW_LOGIN_PATH, type PreviewLogin } from "./preview-login";
 import { AuthRouteTable, type AuthRoute } from "./route-table";
 import {
   clearAuthSessionCookie,
@@ -33,6 +34,7 @@ interface AuthRequestRoute extends AuthRoute<AuthRouteContext> {
 
 export interface AuthRequestRouterOptions {
   setupFlow: SetupFlow;
+  previewLogin: PreviewLogin;
   oauthEndpoints: OAuthEndpoints;
   webauthnEndpoints: WebAuthnEndpoints;
   handleAdminRequest: (request: Request) => Promise<Response>;
@@ -139,6 +141,12 @@ export class AuthRequestRouter {
         method: "GET",
         path: "/login",
         handler: (request): Response => handleLoginPage(request),
+      },
+      {
+        method: "GET",
+        path: PREVIEW_LOGIN_PATH,
+        handler: (request, context): Promise<Response> =>
+          options.previewLogin.approve(request, context.issuer),
       },
       {
         method: "POST",

@@ -1,5 +1,47 @@
 # @rizom/brain-ui
 
+## 0.2.0-alpha.1118
+
+No changes in this release.
+
+## 0.2.0-alpha.1117
+
+No changes in this release.
+
+## 0.2.0-alpha.1116
+
+No changes in this release.
+
+## 0.2.0-alpha.1115
+
+### Patch Changes
+
+- [#1581](https://github.com/rizom-ai/brains/pull/1581) [`2fca348`](https://github.com/rizom-ai/brains/commit/2fca348baaf9a2742fa04482656a346f756cf4fa) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Newsletter signup now gives new and existing subscribers the same response, without revealing an address, subscriber ID or membership status. The public form limits signup attempts to 100 per hour across all visitors. Admins can still see subscriber details and manage the list.
+
+## 0.2.0-alpha.1114
+
+No changes in this release.
+
+## 0.2.0-alpha.1113
+
+No changes in this release.
+
+## 0.2.0-alpha.1112
+
+No changes in this release.
+
+## 0.2.0-alpha.1111
+
+No changes in this release.
+
+## 0.2.0-alpha.1110
+
+No changes in this release.
+
+## 0.2.0-alpha.1109
+
+No changes in this release.
+
 ## 0.2.0-alpha.1108
 
 No changes in this release.

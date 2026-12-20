@@ -1,6 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
 import { PermissionService, createPluginHarness } from "@brains/plugins/test";
 import {
+  allowPublicSpending,
   createChatPlugin,
   MockChatSdk,
   baseSlackConfig,
@@ -612,6 +613,7 @@ describe("ChatInterface artifacts", () => {
       domain: "brain.test",
     });
     suite.harness.setAgentService(suite.agentService);
+    allowPublicSpending(suite.harness);
     suite.agentService.chat.mockResolvedValueOnce({
       text: "Generated the image.",
       usage: { promptTokens: 1, completionTokens: 2, totalTokens: 3 },
@@ -680,6 +682,7 @@ describe("ChatInterface artifacts", () => {
       preferLocalUrls: true,
     });
     suite.harness.setAgentService(suite.agentService);
+    allowPublicSpending(suite.harness);
     suite.agentService.chat.mockResolvedValueOnce({
       text: "Generated local preview.",
       usage: { promptTokens: 1, completionTokens: 2, totalTokens: 3 },

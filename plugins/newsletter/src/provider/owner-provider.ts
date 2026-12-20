@@ -17,7 +17,11 @@ import type { Logger } from "@brains/utils/logger";
 import { ButtondownNewsletterProvider } from "./buttondown-provider";
 import { ResendNewsletterProvider } from "./resend/resend-provider";
 import { registerNewsletterProvider } from "./register-provider";
-import { subscribeRoute } from "./plugin";
+import {
+  signupAdmission,
+  subscribeRoute,
+  type SignupState,
+} from "./subscribe-route";
 import { createNewsletterSubscriberTools } from "./tools";
 import type { NewsletterDeliveryProvider } from "./contracts";
 
@@ -41,7 +45,7 @@ const settings = z.discriminatedUnion("provider", [
 const config: z.ZodObject<{ autoSendOnPublish: z.ZodBoolean }> = z.object({
   autoSendOnPublish: z.boolean(),
 });
-interface State {
+interface State extends SignupState {
   routes: WebRouteDefinition[];
   provider: NewsletterDeliveryProvider;
 }
@@ -220,15 +224,19 @@ export function ownerNewsletterPackage(
         autoSendOnPublish: context.config.autoSendOnPublish,
         available: async () => Boolean(await connection.active()),
       });
-      return { provider: live, routes: connection.routes() };
+      return {
+        provider: live,
+        routes: connection.routes(),
+        admission: signupAdmission(runtime),
+      };
     },
   });
   return withWebRoutes<typeof config, State>(
-    withApiRoutes(
+    withApiRoutes<typeof config, State>(
       withTools<typeof config, State>(service, ({ state }) =>
         createNewsletterSubscriberTools(state.provider),
       ),
-      () => [subscribeRoute],
+      ({ state }) => [subscribeRoute(state)],
     ),
     ({ state }) => state.routes,
   );

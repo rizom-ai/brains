@@ -1,4 +1,7 @@
-import { defineBundle, type CapabilityBundleDefinition } from "@brains/app";
+import {
+  defineBundle,
+  type CapabilityBundleDefinition,
+} from "@brains/app/instance-overrides";
 import {
   publishingAgentInstructions,
   publishingBundleConfig,

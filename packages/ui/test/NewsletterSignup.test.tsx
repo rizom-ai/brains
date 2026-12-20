@@ -10,6 +10,12 @@ describe("NewsletterSignup", () => {
     <NewsletterSignup variant="inline" title="Newsletter" />,
   );
 
+  it("shows one success message regardless of previous membership", () => {
+    expect(markup).toContain("Check your email to confirm your subscription.");
+    expect(markup).not.toContain("already_subscribed");
+    expect(markup).not.toContain("already subscribed");
+  });
+
   // The footer form's label was 10px accent at 60% opacity: under 4.5:1 in
   // every theme. It takes the muted text at the label size, unfaded.
   it("sets the inline label in the muted text at the label size", () => {
