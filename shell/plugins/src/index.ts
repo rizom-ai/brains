@@ -1094,11 +1094,17 @@ export {
   type FirstPartyJobCall,
   type FirstPartyJobHandler,
 } from "./service/first-party-service";
+export { firstPartyTool } from "./service/first-party-tool";
 export {
-  firstPartyTool,
   hasPermission,
   serviceRuntime,
-  type ClaimedSystemType,
+  type ServiceListenHandler,
+  type ServiceListenMode,
+  type ServiceListenOptions,
+  type ServiceRuntime,
+} from "./service/service-runtime";
+export { type ClaimedSystemType } from "./service/claimed-system-types";
+export {
   type ClassRuntimeState,
   type ClassRuntimeStateStore,
   type ServiceConversations,
@@ -1112,9 +1118,6 @@ export {
   type ServiceDataSourceDeclaration,
   type ServiceDataSourceOptions,
   type ServiceEntityReads,
-  type ServiceEntityShapes,
-  type StoredBodyFields,
-  type TemplateFields,
   type ServiceClassJobs,
   type ServiceClassMessaging,
   type ServicePermissions,
@@ -1128,11 +1131,12 @@ export {
   type ServiceGroupingReads,
   type ServiceAccountSettingsRegistry,
   type ServiceIdentity,
-  type ServiceListenHandler,
-  type ServiceListenMode,
-  type ServiceListenOptions,
-  type ServiceRuntime,
-} from "./service/service-runtime";
+} from "./service/service-runtime-namespaces";
+export {
+  type ServiceEntityShapes,
+  type StoredBodyFields,
+  type TemplateFields,
+} from "./service/service-entity-shapes";
 export {
   classEntityServiceOf,
   type ServiceClassEntityService,
