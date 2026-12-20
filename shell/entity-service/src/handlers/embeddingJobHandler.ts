@@ -1,6 +1,7 @@
 import { broadcastChannel } from "@brains/messaging-service";
 import { embeddingReadyChannel } from "../entity-event-channels";
 import { ConsoleLogger, type Logger } from "@brains/utils/logger";
+import { ReportedError } from "@brains/utils/error";
 import { type ProgressReporter } from "@brains/utils/progress";
 import { z } from "@brains/utils/zod";
 import type {
@@ -191,6 +192,7 @@ export class EmbeddingJobHandler implements JobHandler<"embedding"> {
         embeddingDimensions: embedding.length,
       });
     } catch (error) {
+      if (error instanceof ReportedError) throw error;
       this.logger.error("Embedding job failed", {
         jobId,
         entityId: data.id,
@@ -209,6 +211,7 @@ export class EmbeddingJobHandler implements JobHandler<"embedding"> {
     data: EmbeddingJobData,
     jobId: string,
   ): Promise<void> {
+    if (error instanceof ReportedError) return;
     this.logger.error("Embedding job error handler called", {
       jobId,
       entityId: data.id,
