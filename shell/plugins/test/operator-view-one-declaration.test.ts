@@ -4,11 +4,13 @@ import {
   operatorStatsBlockSchema,
   type OperatorMeterBlock,
   type OperatorNoticeBlock,
-  type OperatorScalar,
   type OperatorStatsBlock,
   type OperatorTextBlock,
+} from "../src/operator/operator-display-blocks";
+import {
+  type OperatorScalar,
   type OperatorTone,
-} from "../src/operator/operator-view-contract";
+} from "../src/operator/operator-view-bounds";
 import type {
   RuntimeOperatorMeterBlock,
   RuntimeOperatorNoticeBlock,

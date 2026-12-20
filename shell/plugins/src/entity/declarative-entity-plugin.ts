@@ -1,26 +1,11 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { agentContextContract } from "@brains/contracts";
 import {
-  agentContextContract,
-  generateExecuteContract,
-  generateReportFailureContract,
-  publishAssetRegisterContract,
-  publishRegisterContract,
-  siteBuildStagingContract,
-  type PublishProvider,
-  type SiteBuildStagingPayload,
-} from "@brains/contracts";
-import {
-  EntityWriteConflictError,
-  internalFullScope,
   permissionToVisibilityScope,
-  type ContentVisibility,
   type DataSource,
   type EntityAdapter,
   type EntityTypeConfig,
   type ProjectionWriteIntent,
 } from "@brains/entity-service";
-import { feedItemSchema, renderRssFeed } from "@brains/site-composition";
 import {
   entityActionPolicyRuleSchema,
   type EntityActionPolicyConfig,
@@ -33,7 +18,8 @@ import type {
   PluginCapabilities,
   PluginRegistrationContext,
 } from "../interfaces";
-import { getErrorMessage } from "@brains/utils/error";
+import type { Logger } from "@brains/utils/logger";
+import type { RetryScope } from "@brains/utils/retry-backoff";
 import { definedFields } from "@brains/utils/strip-undefined";
 import { z } from "@brains/utils/zod";
 import { PluginCore } from "../plugin-core";
@@ -48,14 +34,9 @@ import { declaredInboxSource } from "./declared-entity-inbox";
 import { declaredAtprotoProjection } from "./declared-atproto-projection";
 import { createEntityPluginContext, type EntityPluginContext } from "./context";
 import { entityTypeConfigFor } from "./entity-definition-config";
-import { missingGroupingMembership } from "./grouping-placement";
 import { createEntityReader } from "./entity-reader";
 import { contractJobOf, entityAnswersOf } from "./entity-contract-answers";
-import {
-  recordPersistValidatorOf,
-  urlRouteOf,
-} from "./entity-definition-marks";
-import { builtProvider } from "./logged-provider";
+import { urlRouteOf } from "./entity-definition-marks";
 import {
   withEntityRuntime,
   type AnyEntityBinding,
@@ -65,11 +46,9 @@ import {
 } from "./entity-runtime";
 import { CallbackProgressReporter } from "@brains/utils/progress";
 import { EntityCreateRouter, deepFrozen } from "./entity-create-routing";
-import { onEvent } from "../internal/on-event";
 import {
   admitPackageJob,
   createPackageEntityReader,
-  packageReadScope,
   packageSelfCall,
   toolCaller,
 } from "../service/job-authority";
@@ -86,7 +65,7 @@ import {
   type EntityRunAuthority,
 } from "./entity-run-authority";
 import type { JobHandler } from "@brains/job-queue";
-import { entitySchema, parseDefinitionEntity } from "./entity-schema";
+import { entitySchema } from "./entity-schema";
 import {
   type ProjectionExecutionContext,
   type ProjectionInputContext,
@@ -94,83 +73,33 @@ import {
   type ProjectionWaveInput,
 } from "./projection-rule";
 import type { InstalledPluginPackageMetadata } from "../package-definition";
-import { createDeclarativeDashboardWidgetRegistration } from "../operator/dashboard-widget-runtime";
-import type {
-  AnyDashboardWidgetDefinition,
-  BoundDashboardWidget,
-} from "../operator/operator-definition-contract";
-import { SYSTEM_CHANNELS } from "../system-channels";
 import { createDeclaredDataSource } from "../public/entity-data-source";
 import type {
   AnyEntityDefinition,
   AnyEntityJobDeclaration,
   EntityCreateRouting,
-  EntityDashboardBindingContext,
-  EntityDashboardWidget,
   EntityReader,
   EntityOf,
 } from "./entity-definition-contract";
-import type {
-  EntitySeedDefinition,
-  EntitySeedTrigger,
-} from "./entity-storage-contract";
+import type { EntitySeedDefinition } from "./entity-storage-contract";
 import type { EntityFeedDeclaration } from "./entity-publishing-contract";
 import type { AnyDataSourceDeclaration } from "./entity-data-source-contract";
 import type { ProjectionDefinition } from "./projection-definition-contract";
+import type { DeclaredEntityHost, Release } from "./declared-entity-host";
+import { answerFeedStaging, feedPathSchema } from "./declared-entity-feed";
+import { subscribeSeed } from "./declared-entity-seed";
+import {
+  publishProvider,
+  subscribePublishRegistration,
+} from "./declared-entity-publishing";
+import { answerScheduledGeneration } from "./declared-scheduled-generation";
+import { DeclaredEntityWidgets } from "./declared-entity-widgets";
+import { registerPersistValidators } from "./declared-persist-validators";
 
 export { parseDefinitionEntity } from "./entity-schema";
 
-/**
- * Named seed triggers map to internal channels here, so the public surface
- * never names a channel.
- */
-const SEED_TRIGGER_CHANNELS: Record<EntitySeedTrigger, string> = {
-  "startup-content-settled": SYSTEM_CHANNELS.startupContentSettled,
-};
-
-/** A feed path stays inside the build output: relative, no parent steps. */
-const feedPathSchema = z
-  .string()
-  .min(1)
-  .refine(
-    (path) =>
-      !path.startsWith("/") &&
-      !path.includes("\\") &&
-      path.split("/").every((segment) => segment !== "" && segment !== ".."),
-    { message: "A feed path is relative to the build output" },
-  );
-
-type BoundEntityWidget = EntityDashboardWidget &
-  BoundDashboardWidget<
-    AnyDashboardWidgetDefinition,
-    Readonly<Record<string, never>>,
-    Readonly<Record<string, never>>,
-    undefined
-  >;
-
-function isBoundEntityWidget(
-  widget: EntityDashboardWidget,
-): widget is BoundEntityWidget {
-  return (
-    "load" in widget &&
-    typeof widget.load === "function" &&
-    "view" in widget.definition &&
-    typeof widget.definition.view === "function"
-  );
-}
-
-/** Entity types have no config, state or settings to bind widgets to. */
-const entityDashboardBinding: EntityDashboardBindingContext = Object.freeze({
-  config: Object.freeze({}),
-  state: Object.freeze({}),
-  accountSettings: undefined,
-});
-
 /** A declared entity type takes no config of its own. */
 const noEntityConfigSchema: z.ZodObject<Record<string, never>> = z.object({});
-
-/** Takes one registration off again. */
-type Release = () => void;
 
 class DeclarativeEntityPlugin extends PluginCore<
   Record<string, never>,
@@ -203,8 +132,10 @@ class DeclarativeEntityPlugin extends PluginCore<
   /** The shell this plugin registered on, which runs its rules for an eval. */
   private scopedShell: IShell | undefined;
   private releases: readonly Release[] = [];
-  private readonly dashboardWidgetIds: string[] = [];
-  private readonly widgetAbort: AbortController = new AbortController();
+  /** The Dashboard widgets this type binds. */
+  private readonly widgets = new DeclaredEntityWidgets();
+  /** This type, as each registration it makes reads it. */
+  private readonly host: DeclaredEntityHost;
   public readonly entityType: string;
   public readonly schema: z.ZodType<EntityOf<AnyEntityDefinition>, unknown>;
   public readonly adapter: EntityAdapter<
@@ -273,6 +204,16 @@ class DeclarativeEntityPlugin extends PluginCore<
         ? declared({ template: (localName) => this.templateName(localName) })
         : (declared ?? [])
     ).map((rule) => this.declaredProjectionRule(rule));
+    this.host = {
+      id: this.id,
+      entityType: this.entityType,
+      packageName: this.packageName,
+      definition,
+      context: (): EntityPluginContext => this.getContext(),
+      logger: (): Logger => this.logger,
+      retries: (): RetryScope => this.retries,
+      ownsType: (entityType): boolean => this.ownsType(entityType),
+    };
   }
 
   /**
@@ -358,112 +299,6 @@ class DeclarativeEntityPlugin extends PluginCore<
 
   protected override async getInstructions(): Promise<string | undefined> {
     return this.definition.instructions;
-  }
-
-  /**
-   * Answer the content pipeline's schedule for this type: list the material
-   * the declaration names, pick from it, and queue this type's generation.
-   * Nothing to write from is reported back rather than thrown.
-   */
-  private async runScheduledGeneration(
-    scheduled: NonNullable<AnyEntityDefinition["scheduledGeneration"]>,
-  ): Promise<void> {
-    const context = this.getContext();
-    const reportFailure = (error: string): Promise<void> =>
-      context.messaging.command(generateReportFailureContract, {
-        entityType: this.entityType,
-        error,
-      });
-    try {
-      // The package starts this run, so it reads as itself, at its own
-      // grant: its own types at every visibility, others as the grant allows.
-      const self = packageSelfCall(context.jobAuthority);
-      const access = await self.access();
-      const scope = (entityType: string): ContentVisibility =>
-        packageReadScope(self, this.ownsType(entityType), access);
-      const sources = await context.entityService.listEntities({
-        entityType: scheduled.from.entityType,
-        options: {
-          limit: scheduled.from.limit,
-          filter: {
-            visibilityScope: scope(scheduled.from.entityType),
-            ...(scheduled.from.status !== undefined && {
-              metadata: { status: scheduled.from.status },
-            }),
-          },
-        },
-      });
-      const data = await this.scheduledInput(
-        scheduled,
-        sources.map(({ id }) => id),
-        scope(this.entityType),
-      );
-      if (!data) {
-        await reportFailure(
-          `No ${[scheduled.from.status, scheduled.from.entityType]
-            .filter(Boolean)
-            .join(" ")} available to write a ${this.entityType} from`,
-        );
-        return;
-      }
-      // Queued as the package, so the generation runs as the package too,
-      // with the entries it is written from beside its input.
-      const queued = {
-        ...(await admitPackageJob(context.jobAuthority, undefined, data)),
-        ...definedFields({ source: generationSource(data) }),
-      };
-      // A refused enqueue is retried until the queue admits it; the
-      // schedule does not come again until its next cycle.
-      await this.retries.run(
-        () =>
-          context.jobs.enqueue({
-            type: `${this.entityType}:generation`,
-            data: queued,
-            toolContext: {
-              interfaceType: "job",
-              actor: { kind: "service", serviceId: this.id },
-            },
-          }),
-        `queue a scheduled ${this.entityType} generation`,
-        `generate:${this.entityType}`,
-      );
-    } catch (error) {
-      await reportFailure(getErrorMessage(error));
-    }
-  }
-
-  /** The generation input for a schedule, or null when nothing qualifies. */
-  private async scheduledInput(
-    scheduled: NonNullable<AnyEntityDefinition["scheduledGeneration"]>,
-    sourceIds: readonly string[],
-    visibilityScope: ContentVisibility,
-  ): Promise<Record<string, unknown> | null> {
-    if (sourceIds.length === 0) return null;
-    const sourceEntityType = scheduled.from.entityType;
-    if (scheduled.mode === "batch") {
-      return { sourceEntityType, sourceEntityIds: [...sourceIds] };
-    }
-    // One at a time: a source this type was already written from — named
-    // in its sourceEntityType/sourceEntityId metadata — is skipped.
-    const { entityService } = this.getContext();
-    const derived = await Promise.all(
-      sourceIds.map((sourceEntityId) =>
-        entityService.listEntities({
-          entityType: this.entityType,
-          options: {
-            filter: {
-              visibilityScope,
-              metadata: { sourceEntityType, sourceEntityId },
-            },
-            limit: 1,
-          },
-        }),
-      ),
-    );
-    const sourceEntityId = sourceIds.find(
-      (_id, index) => derived[index]?.length === 0,
-    );
-    return sourceEntityId ? { sourceEntityType, sourceEntityId } : null;
   }
 
   private createGenerationHandler(): JobHandler | null {
@@ -591,27 +426,31 @@ class DeclarativeEntityPlugin extends PluginCore<
    * releases the later steps hand back are taken off when it shuts down.
    */
   protected override async onRegister(): Promise<void> {
-    this.registerPersistValidators();
+    registerPersistValidators(
+      this.host,
+      this.validatePersist,
+      this.entityTypeConfig,
+    );
     this.registerJobs();
     this.registerGenerationEnqueuer();
     this.registerCreateRouting();
     this.registerEvals();
     // Built once, with the plugin's logger and messaging, when the runtime builds it.
-    const publishProvider = this.publishProvider();
+    const provider = publishProvider(this.host);
     this.registerAnalyticsReports();
-    const widgets = this.boundWidgets();
+    const widgets = this.widgets.boundWidgets(this.host);
     this.registerInboxSource();
     this.releases = [
       ...this.answerEntityContracts(),
       ...this.answerAgentContext(),
-      ...this.answerScheduledGeneration(),
+      ...answerScheduledGeneration(this.host),
       ...this.registerAttachments(),
-      ...this.subscribeSeed(),
-      ...this.answerFeedStaging(),
+      ...subscribeSeed(this.host, this.seed),
+      ...answerFeedStaging(this.host, this.feed),
       ...this.registerChecks(),
       ...this.registerAtprotoProjection(),
-      ...this.subscribeDashboardWidgets(widgets),
-      ...this.subscribePublishRegistration(publishProvider),
+      ...this.widgets.subscribeDashboardWidgets(this.host, widgets),
+      ...subscribePublishRegistration(this.host, provider),
     ];
   }
 
@@ -625,51 +464,6 @@ class DeclarativeEntityPlugin extends PluginCore<
       requiredLevel: (entityType, action) =>
         this.requiredLevel(entityType, action),
     };
-  }
-
-  private registerPersistValidators(): void {
-    const context = this.getContext();
-    const validatePersist = this.validatePersist;
-    if (validatePersist) {
-      context.entities.registerPersistValidator(
-        this.entityType,
-        async (entity): Promise<void> => {
-          await validatePersist(
-            Object.freeze({
-              content: entity.content,
-              visibility: entity.visibility,
-            }),
-          );
-        },
-      );
-    }
-    const recordValidator = recordPersistValidatorOf(this.definition);
-    if (recordValidator) {
-      context.entities.registerPersistValidator(
-        this.entityType,
-        async (entity): Promise<void> => {
-          await recordValidator(
-            Object.freeze({
-              id: entity.id,
-              content: entity.content,
-              visibility: entity.visibility,
-            }),
-          );
-        },
-      );
-    }
-    if (this.entityTypeConfig.requiresGroupingMembership === true) {
-      context.entities.registerPersistValidator(
-        this.entityType,
-        async (entity): Promise<void> => {
-          const issue = missingGroupingMembership(
-            entity,
-            context.entities.getGroupings(),
-          );
-          if (issue) throw new z.ZodError([issue]);
-        },
-      );
-    }
   }
 
   private registerJobs(): void {
@@ -796,16 +590,6 @@ class DeclarativeEntityPlugin extends PluginCore<
     });
   }
 
-  private publishProvider(): PublishProvider | undefined {
-    const publish = this.definition.publish;
-    return (
-      publish &&
-      builtProvider(publish.provider, this.logger, {
-        messaging: this.getContext().messaging,
-      })
-    );
-  }
-
   /**
    * Registered through the plugin's scoped analytics, which removes them
    * when the plugin goes.
@@ -828,23 +612,6 @@ class DeclarativeEntityPlugin extends PluginCore<
           ),
       });
     }
-  }
-
-  /** The dashboard widgets this type binds, each bound once. */
-  private boundWidgets(): readonly BoundEntityWidget[] {
-    const widgets = (
-      this.definition.dashboardWidgets?.(entityDashboardBinding) ?? []
-    ).map((widget) => this.boundWidget(widget));
-    const widgetIds = widgets.map(({ definition }) => definition.id);
-    const repeated = widgetIds.find(
-      (id, index) => widgetIds.indexOf(id) !== index,
-    );
-    if (repeated) {
-      throw new Error(
-        `${this.entityType} binds dashboard widget "${repeated}" twice`,
-      );
-    }
-    return widgets;
   }
 
   /**
@@ -914,21 +681,6 @@ class DeclarativeEntityPlugin extends PluginCore<
     ];
   }
 
-  private answerScheduledGeneration(): Release[] {
-    const scheduled = this.definition.scheduledGeneration;
-    if (!scheduled) return [];
-    return [
-      this.getContext().messaging.answer(
-        generateExecuteContract,
-        async ({ entityType }) => {
-          if (entityType === this.entityType) {
-            await this.runScheduledGeneration(scheduled);
-          }
-        },
-      ),
-    ];
-  }
-
   /** The runtime keeps the unregister handles, so an author never does. */
   private registerAttachments(): Release[] {
     const attachments = this.attachments ?? [];
@@ -942,29 +694,6 @@ class DeclarativeEntityPlugin extends PluginCore<
         attachment.provider(media),
       ),
     );
-  }
-
-  private subscribeSeed(): Release[] {
-    const seed = this.seed;
-    if (!seed) return [];
-    return [
-      onEvent(this.getContext().messaging, SEED_TRIGGER_CHANNELS[seed.on], () =>
-        this.plantSeed(seed),
-      ),
-    ];
-  }
-
-  /** Builds run in the worker, so every process answers. */
-  private answerFeedStaging(): Release[] {
-    const feed = this.feed;
-    if (!feed) return [];
-    return [
-      this.getContext().messaging.answer(
-        siteBuildStagingContract,
-        (payload) => this.stageFeed(feed, payload),
-        { everyProcess: true },
-      ),
-    ];
   }
 
   /**
@@ -1002,101 +731,6 @@ class DeclarativeEntityPlugin extends PluginCore<
         declaredAtprotoProjection(atproto, this.definition, this.getContext()),
       ),
     ];
-  }
-
-  /** The Dashboard answers registrations once every plugin is in. */
-  private subscribeDashboardWidgets(
-    widgets: readonly BoundEntityWidget[],
-  ): Release[] {
-    if (widgets.length === 0) return [];
-    return [
-      onEvent(
-        this.getContext().messaging,
-        SYSTEM_CHANNELS.pluginsRegistered,
-        () => this.registerDashboardWidgets(widgets),
-      ),
-    ];
-  }
-
-  /**
-   * Announced once every plugin is registered, so the publish pipeline is
-   * listening whichever order the plugins load in.
-   */
-  private subscribePublishRegistration(
-    publishProvider: PublishProvider | undefined,
-  ): Release[] {
-    const publish = this.definition.publish;
-    const publishAssets = this.definition.publishAssets ?? [];
-    if (!publish && publishAssets.length === 0) return [];
-    const context = this.getContext();
-    return [
-      onEvent(
-        context.messaging,
-        SYSTEM_CHANNELS.pluginsRegistered,
-        async (): Promise<void> => {
-          if (publish) {
-            await context.messaging.command(publishRegisterContract, {
-              entityType: this.entityType,
-              provider: publishProvider ?? publish.provider,
-              config: {
-                executionMode: "provider",
-                ...definedFields({
-                  publishResultIdField: publish.resultIdField,
-                  publishTimestampField: publish.timestampField,
-                }),
-              },
-            });
-          }
-          for (const asset of publishAssets) {
-            await context.messaging.command(publishAssetRegisterContract, {
-              entityType: this.entityType,
-              attachmentType: asset.attachmentType,
-              mediaEntityType: "image",
-              // The image job records the id in the frontmatter the stored
-              // record carries.
-              targetEntityField: {
-                location: "frontmatter",
-                field: asset.field,
-              },
-              ...definedFields({ requiredWhen: asset.requiredWhen }),
-              autoGenerate: true,
-            });
-          }
-        },
-      ),
-    ];
-  }
-
-  private async registerDashboardWidgets(
-    widgets: readonly BoundEntityWidget[],
-  ): Promise<void> {
-    const context = this.getContext();
-    if (context.executionOnly || !context.dashboard.isAvailable()) return;
-    for (const binding of widgets) {
-      const registered = await context.dashboard.registerWidget(
-        createDeclarativeDashboardWidgetRegistration({
-          publicServiceId: this.id,
-          packageName: this.packageName,
-          config: entityDashboardBinding.config,
-          state: entityDashboardBinding.state,
-          binding,
-          context,
-          runtimeSignal: this.widgetAbort.signal,
-        }),
-      );
-      if (registered) this.dashboardWidgetIds.push(binding.definition.id);
-    }
-  }
-
-  /**
-   * The binding a declared widget is: a definition's `bind` made it, and it
-   * carries the loader the Dashboard calls.
-   */
-  private boundWidget(widget: EntityDashboardWidget): BoundEntityWidget {
-    if (isBoundEntityWidget(widget)) return widget;
-    throw new Error(
-      `${this.entityType} dashboard widget "${widget.definition.id}" is not bound; bind it with defineDashboardWidget(...).bind(context, load)`,
-    );
   }
 
   /**
@@ -1199,126 +833,7 @@ class DeclarativeEntityPlugin extends PluginCore<
   protected override async onShutdown(): Promise<void> {
     this.releases.forEach((release) => release());
     this.releases = [];
-    this.widgetAbort.abort();
-    const context = this.getContext();
-    const widgetIds = this.dashboardWidgetIds.splice(0);
-    await Promise.all(
-      widgetIds.map(async (widgetId) => {
-        try {
-          await context.dashboard.unregisterWidget(widgetId);
-        } catch (error) {
-          // Shutdown goes on: a Dashboard that is already gone holds nothing
-          // to unregister, and one widget must not keep the others up.
-          this.logger.error(
-            "Failed to unregister a declared dashboard widget",
-            {
-              widgetId,
-              error: getErrorMessage(error),
-            },
-          );
-        }
-      }),
-    );
-  }
-
-  /**
-   * Write this type's feed into the staged build. A failure is reported
-   * rather than thrown, so the build fails and keeps the previous generation
-   * instead of publishing one without the feed.
-   */
-  private async stageFeed(
-    feed: EntityFeedDeclaration<EntityOf<AnyEntityDefinition>>,
-    payload: SiteBuildStagingPayload,
-  ): Promise<void> {
-    try {
-      await this.writeFeed(feed, payload);
-    } catch (error) {
-      this.logger.error(`Failed to write the ${this.entityType} feed`, error);
-      payload.reportFailure(
-        `${this.entityType} feed generation failed: ${getErrorMessage(error)}`,
-      );
-    }
-  }
-
-  private async writeFeed(
-    feed: EntityFeedDeclaration<EntityOf<AnyEntityDefinition>>,
-    payload: SiteBuildStagingPayload,
-  ): Promise<void> {
-    // A preview carries everything so an author sees unpublished work in
-    // place; a production build carries what the type counts as published.
-    const stored = await this.getContext().entityService.listEntities({
-      entityType: this.entityType,
-      options: {
-        limit: 1000,
-        publishedOnly: payload.environment === "production",
-      },
-    });
-    const build = Object.freeze({ environment: payload.environment });
-    const items = stored.flatMap((entity) => {
-      const item = feed.toItem(
-        parseDefinitionEntity(this.definition, entity),
-        build,
-      );
-      if (!item) return [];
-      // Readers show HTML: each body as the site renders it.
-      const parsed = feedItemSchema.parse(item);
-      return [{ ...parsed, content: payload.renderMarkdown(parsed.content) }];
-    });
-    if (items.length === 0) return;
-
-    // The channel links the site as configured and the feed hangs off it;
-    // item links join the site and the route with one slash. This is the
-    // feed the blog plugin class wrote, byte for byte.
-    const siteUrl = payload.siteConfig.url ?? "https://example.com";
-    const siteRoot = siteUrl.replace(/\/+$/u, "");
-    const xml = renderRssFeed(
-      items,
-      {
-        title: payload.siteConfig.title ?? feed.title ?? "Feed",
-        description:
-          payload.siteConfig.description ??
-          feed.description ??
-          "Latest updates",
-        link: siteUrl,
-        selfLink: `${siteUrl}/${feed.path}`,
-      },
-      (item) =>
-        `${siteRoot}/${payload
-          .generateEntityUrl(this.entityType, item.slug)
-          .replace(/^\/+/u, "")}`,
-    );
-    const target = join(payload.outputDir, feed.path);
-    await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, xml, "utf8");
-  }
-
-  /** Create-if-absent: a seed never overwrites authored content. */
-  private async plantSeed(
-    seed: EntitySeedDefinition<AnyEntityDefinition["metadata"]>,
-  ): Promise<void> {
-    const { entityService } = this.getContext();
-    const existing = await entityService.getEntity({
-      entityType: this.entityType,
-      id: seed.id,
-      visibilityScope: internalFullScope(
-        "seed checks whether its default exists; no content returned",
-      ),
-    });
-    if (existing) return;
-    try {
-      await entityService.createEntity({
-        entity: {
-          id: seed.id,
-          entityType: this.entityType,
-          content: seed.content(),
-          metadata: seed.metadata ?? {},
-        },
-        options: { conditionalWrite: { expectedRevision: null } },
-      });
-    } catch (error) {
-      // Someone created it between the read and the write; theirs stays.
-      if (!(error instanceof EntityWriteConflictError)) throw error;
-    }
+    await this.widgets.shutdown(this.host);
   }
 
   private getProjectionRules(): ProjectionRule[] {

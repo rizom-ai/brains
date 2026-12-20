@@ -25,12 +25,12 @@ import type {
   OperatorReading,
   OperatorSchema,
 } from "./operator-context-contract";
+import type { StudioWorkspaceView } from "./operator-view-contract";
 import type {
-  StudioWorkspaceView,
   DashboardDigest,
   DashboardOperatorView,
-  OperatorEntityCatalogDefinition,
-} from "./operator-view-contract";
+} from "./dashboard-operator-view-contract";
+import type { OperatorEntityCatalogDefinition } from "./operator-link-contract";
 import type {
   AnyWorkspaceActionDefinition,
   BoundWorkspaceAction,

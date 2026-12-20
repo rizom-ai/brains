@@ -1,12 +1,12 @@
 import { z } from "@brains/utils/zod";
 import type { AnyEntityDefinition } from "../entity/entity-definition-contract";
-import type { OperatorEntityCatalogDefinition } from "./operator-view-contract";
+import type { OperatorEntityCatalogDefinition } from "./operator-link-contract";
 import {
   operatorIdentifierSchema as identifierSchema,
   operatorRowIdentifierSchema as rowIdentifierSchema,
   operatorLabelSchema as labelSchema,
   operatorShortTextSchema as shortTextSchema,
-} from "./operator-view-contract";
+} from "./operator-view-bounds";
 import type {
   RuntimeOperatorLaunchIntent,
   RuntimeOperatorLinkTarget,

@@ -7,7 +7,7 @@ import {
   operatorRowIdentifierSchema,
   operatorShortTextSchema,
   operatorTextSchema,
-} from "../src/operator/operator-view-contract";
+} from "../src/operator/operator-view-bounds";
 
 /**
  * These are the bounds every operator view block is measured against, and
