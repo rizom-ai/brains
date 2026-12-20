@@ -2,7 +2,7 @@
 
 ## Status
 
-Phase 1 complete. Phase 2 in progress. Phase 3: the release train has carried a release through all twelve cohorts; fleet writer reduction is open. Phase 4: every Brain serves its own pinned origin certificate, issued automatically at onboarding, with no shared fallback. Deploys verify the origin firewall read-only. The shared `*.rizom.ai` wildcards and the `*.smoke.rizom.ai` certificate are not yet revoked. This is the deployment infrastructure plan, not a record of live migrations. It does not authorize a new host, a trust exception or a production cutover.
+Phase 1 complete. Phase 2 in progress. Phase 3: the release train has carried a release through all twelve cohorts; fleet writer reduction is open. Phase 4: every Brain serves its own pinned origin certificate, issued automatically at onboarding, with no shared fallback. Deploys verify the origin firewall read-only. Every shared and superseded origin certificate is revoked. This is the deployment infrastructure plan, not a record of live migrations. It does not authorize a new host, a trust exception or a production cutover.
 
 ## Goal
 
@@ -134,7 +134,6 @@ Trust changes stay operator decisions outside the train: pins, workflows, hooks,
 
 **Remaining:**
 
-- Delete the leftover proxied records `rizom-ai.rizom.ai`, `rizom-ai-preview.rizom.ai` and `preview.smoke.rizom.ai`, which serve nothing. Then revoke the ten `*.rizom.ai` certificates and `*.smoke.rizom.ai`. The revocation workflow refuses while a proxied name depends on them.
 - Replace the fleet's Hetzner token with a read-only one and revoke the old write tokens. The `yeehaa-io` server shares the fleet's Hetzner project, so its deploy credential still grants writes there.
 - Split the fleet Cloudflare token: DNS edit for Deploy, Origin CA for issuance and revocation.
 - Load only each step's secrets instead of exporting the full shared environment to every Deploy step.
