@@ -17,6 +17,8 @@ import {
   operatorTextSchema as textSchema,
   operatorToneSchema as toneSchema,
   operatorScalarSchema as scalarSchema,
+} from "./operator-view-bounds";
+import {
   operatorStatItemSchema as statItemSchema,
   operatorStatsBlockSchema as statsBlockSchema,
   operatorKeyValuesBlockSchema as keyValuesBlockSchema,
@@ -27,7 +29,7 @@ import {
   operatorSeriesBlockSchema as seriesBlockSchema,
   operatorTimelineBlockSchema as timelineBlockSchema,
   operatorProgressBlockSchema as progressBlockSchema,
-} from "./operator-view-contract";
+} from "./operator-display-blocks";
 import type {
   RuntimeDashboardOperatorView,
   RuntimeDashboardDigest,
