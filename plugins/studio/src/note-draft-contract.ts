@@ -1,5 +1,6 @@
 import { readMarkdownFrontmatter } from "@brains/utils/markdown-frontmatter";
 import { z } from "@brains/utils/zod";
+import { isVisibleWithinScope } from "@brains/sdk/internal/entity-runtime";
 
 /** Broadest to narrowest. A copy cannot start with a wider audience. */
 export const noteDraftVisibilities: readonly [
@@ -23,11 +24,11 @@ export function draftAudiences(
   source: unknown,
   allowed: readonly string[] | undefined,
 ): DraftVisibility[] {
-  const start = noteDraftVisibilities.findIndex((value) => value === source);
-  if (start < 0) return [];
-  return noteDraftVisibilities
-    .slice(start)
-    .filter((value) => allowed?.includes(value));
+  const note = noteDraftVisibilities.find((value) => value === source);
+  if (!note) return [];
+  return noteDraftVisibilities.filter(
+    (value) => isVisibleWithinScope(note, value) && allowed?.includes(value),
+  );
 }
 
 const INBOX_LINK =
