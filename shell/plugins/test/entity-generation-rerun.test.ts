@@ -18,7 +18,7 @@ import {
   entityRuntime,
   instantiatePluginPackageDefinition,
 } from "../src";
-import { afterGeneration } from "../src/entity/entity-runtime";
+import { afterGeneration } from "../src/entity/generation-outcome";
 import { isDeclaredEntityType } from "../src/test/declared-entity-type";
 
 /**

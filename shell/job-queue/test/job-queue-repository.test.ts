@@ -2,12 +2,12 @@ import { describe, it, expect, beforeEach, afterEach, mock } from "bun:test";
 import { createSilentLogger } from "@brains/test-utils";
 import { createId } from "@brains/utils/id";
 import { createJobQueueDatabase } from "../src/db";
-import {
-  JobQueueRepository,
-  type AtomicJobData,
-  type JobAttemptClaim,
-  type JobQueueWriteTransactionClient,
-} from "../src/job-queue-repository";
+import { JobQueueRepository } from "../src/job-queue-repository";
+import type {
+  AtomicJobData,
+  JobQueueWriteTransactionClient,
+} from "../src/job-queue-writes";
+import type { JobAttemptClaim } from "../src/job-attempt-claim";
 import { JOB_STATUS } from "../src/schemas";
 import type { InsertJobQueue } from "../src/schema/job-queue";
 import type { JobQueueDbConfig } from "../src/types";

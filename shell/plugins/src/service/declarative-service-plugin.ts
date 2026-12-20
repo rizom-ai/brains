@@ -41,7 +41,8 @@ import {
 import type { AnyEntityDefinition } from "../entity/entity-definition-contract";
 import { runPluginCleanups } from "../internal/plugin-cleanup";
 import { packageRuntimeState } from "../internal/state-namespace";
-import type { ServiceRuntimeBinding, ServiceToolCall } from "./service-runtime";
+import type { ServiceRuntimeBinding } from "./service-runtime";
+import type { ServiceToolCall } from "./service-runtime-namespaces";
 import { PluginCore } from "../plugin-core";
 import {
   noFirstPartyServiceDeclarations,

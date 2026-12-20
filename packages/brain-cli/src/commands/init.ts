@@ -510,6 +510,9 @@ function writeDeployWorkflow(dir: string, regen = false): void {
 
 const SHARED_DEPLOY_SCRIPTS: readonly DeployScriptName[] = [
   "create-predeploy-backup.ts",
+  "predeploy-backup-capture.ts",
+  "predeploy-backup-remote-steps.ts",
+  "predeploy-backup-report.ts",
   "cloudflare-api.ts",
   "hetzner-api.ts",
   "install-health-watchdog.ts",

@@ -3,52 +3,28 @@ import type { ServiceEntitySharing } from "./entity-sharing";
 import type { Logger } from "@brains/utils/logger";
 import type { z } from "@brains/utils/zod";
 import type { RecurringCheckDefinition } from "@brains/recurring-checks";
-import type { ToolContext } from "@brains/mcp-service";
-import type {
-  BatchJobStatus,
-  EnqueueBatchFn,
-  EnqueueJobFn,
-  JobInfo,
-} from "@brains/job-queue";
-import type {
-  IRuntimeStateNamespace,
-  IRuntimeStateStore,
-} from "@brains/runtime-state";
 import type { EvalHandler } from "../contracts/handlers";
-import type { IShell } from "../interfaces";
 import type { RegisteredWebRoute } from "../types/web-routes";
 import type {
   ConsoleSurface,
   deriveConsoleSurfaces,
 } from "../console-surfaces";
-
-/** Who a console surface strip is for, as deriveConsoleSurfaces reads it. */
-export type ConsoleSurfaceOptions = Parameters<typeof deriveConsoleSurfaces>[1];
 import type {
-  IConversationsNamespace,
   IEndpointsNamespace,
   IInboxFollowUpsNamespace,
   IInboxNamespace,
-  IInteractionsNamespace,
   IMessagingNamespace,
   IOperationalHealthNamespace,
-  IPermissionsNamespace,
   IProfileKindsNamespace,
 } from "../base/context-types";
-import type { IAttachmentsNamespace } from "./attachment-registry";
 import type { RetryScope } from "@brains/utils/retry-backoff";
 import type {
   ProjectionWaveInput,
   ProjectionWriteIntent,
 } from "../entity/projection-rule";
-import type {
-  AnyEntityDataSourceDefinition,
-  DataSourceReadContext,
-} from "../entity/entity-definition-contract";
-import type { IEntityAINamespace } from "../entity/ai-types";
-import type { OperatorCaller } from "../operator/operator-context-contract";
+import type { AnyEntityDataSourceDefinition } from "../entity/entity-definition-contract";
 import type { IServiceContentNamespace } from "./context";
-import type { IPromptsNamespace, IViewsNamespace } from "../entity/namespaces";
+import type { IPromptsNamespace } from "../entity/namespaces";
 import type { InboxSource } from "../inbox-registry";
 import type { OperationalHealthProvider } from "../operational-health-registry";
 import type { RuntimeReadiness } from "../contracts/runtime-health";
@@ -57,13 +33,7 @@ import type { UploadSaveHandlerRegistration } from "@brains/entity-service";
 import type { ServiceEntityMirror } from "./entity-mirror";
 import type { AnalyticsReportDefinition } from "../contracts/analytics";
 import type { ResolutionOptions } from "@brains/content-service";
-import type { AnchorProfile, BrainCharacter } from "../contracts/identity";
-import type { AppInfo } from "../contracts/app-info";
 import type { IPublicSkillsNamespace } from "../a2a/public-skills";
-import type {
-  AtprotoProjectedPostRecord,
-  AtprotoProjection,
-} from "@brains/atproto-contracts";
 import type {
   ChannelDeliveryProvider,
   ChannelDescriptor,
@@ -72,44 +42,9 @@ import type { AuthBackend } from "../contracts/auth";
 import type { Sealer } from "../contracts/sealing";
 import type { OwnerSurface } from "@brains/contracts/owner-connection";
 import type { OpenOwnerSetting } from "../internal/owner-setting";
-import type {
-  AccountSettingsBackend,
-  AccountSettingsRegistry,
-} from "../operator/account-settings-registry";
-import type { RuntimeInterfacePrincipalState } from "@brains/contracts";
-import type { ConfiguredPrincipalSeeds } from "@brains/templates";
 import type { AssignableMember, CapacityReport } from "@brains/contracts";
-import type { FirstPartyStudio } from "../operator/built-in-studio-workspace";
 import type { StudioWorkspaceRegistry } from "../operator/studio-workspace-registry";
-import type {
-  AccountSettingsValue,
-  AnyAccountSettingsDefinition,
-} from "../operator/account-settings-definition-contract";
-import type {
-  AccountSettingsRegistration,
-  RegisterAccountSettingsInput,
-} from "../operator/account-settings-registry";
-import type {
-  BaseEntity,
-  ContentVisibility,
-  CountEntitiesRequest,
-  CreateEntityRequest,
-  EntityMutationResult,
-  GetEntityRawRequest,
-  GetEntityRequest,
-  IEntityService,
-  IEntitiesNamespace,
-  ListEntitiesRequest,
-  EntitySearchRequest,
-  SearchResult,
-  NearestEntity,
-  NearestToEntityRequest,
-  PersistValidator,
-  ReadOnlyEntityService,
-  ProjectSemanticSpaceRequest,
-  SemanticSpaceProjection,
-  UpdateEntityRequest,
-} from "@brains/entity-service";
+import type { ReadOnlyEntityService } from "@brains/entity-service";
 import {
   PermissionService,
   type Template,
@@ -117,7 +52,6 @@ import {
 } from "@brains/templates";
 import type { EntityDisplayEntry } from "@brains/site-composition";
 import type { SystemChannelName } from "../system-channels";
-import type { DashboardWidgetRenderer } from "../contracts/dashboard-widget-contracts";
 import type {
   AnyDashboardWidgetDefinition,
   AnyStudioWorkspaceDefinition,
@@ -129,12 +63,41 @@ import {
   firstPartyRuntimeOf,
   releasingOperationalHealth,
 } from "../internal/first-party-runtime";
-import {
-  buildServiceTool,
-  type ServiceInputSchema,
-  type ServiceSchema,
-  type ServiceToolDefinition,
-} from "./service-definition-contract";
+
+import type {
+  TemplateFields,
+  ServiceEntityShapes,
+} from "./service-entity-shapes";
+import type {
+  ServiceTemplateOptions,
+  ClassRuntimeState,
+  ServiceToolCall,
+  ServiceInteraction,
+  ServiceStudio,
+  ServiceDataSourceOptions,
+  ServiceDataSourceDeclaration,
+  ServiceDashboardWidget,
+  ServiceEntityReads,
+  ServiceAtprotoProjections,
+  ServicePermissions,
+  ServiceAttachments,
+  ServiceEntityMutations,
+  ServiceConversations,
+  ServiceViews,
+  ServiceClassMessaging,
+  ServiceClassJobs,
+  ServiceEntityWrites,
+  ServiceGroupings,
+  ServiceAuthAuthority,
+  ServiceAccountSettingsRegistry,
+  ServiceGroupingReads,
+  ServiceGitBroker,
+  ServiceAI,
+  ServiceIdentity,
+} from "./service-runtime-namespaces";
+import type { ClaimedSystemType } from "./claimed-system-types";
+/** Who a console surface strip is for, as deriveConsoleSurfaces reads it. */
+export type ConsoleSurfaceOptions = Parameters<typeof deriveConsoleSurfaces>[1];
 
 /**
  * Internal, first-party only: what a first-party service converted from a
@@ -144,48 +107,6 @@ import {
  *
  * Tracked in docs/legacy-code-inventory.json (first-party-service-runtime).
  */
-
-const firstPartyToolName = /^[a-z][a-z0-9_-]*$/u;
-
-/** The first-party tools registered under their name as written. */
-const bareNamedTools = new WeakSet<object>();
-
-/**
- * Whether a first-party tool keeps the bare name its class gave it
- * (`playbook_manage`) rather than one prefixed with its service's id.
- */
-export function isBareNamedTool(tool: object): boolean {
-  return bareNamedTools.has(tool);
-}
-
-/**
- * A tool as `defineTool` declares one, whose local name may also carry an
- * underscore, as a first-party class's tools were named
- * (`atproto-registry_check_contracts`). The public `defineTool` keeps its
- * kebab-case rule. With `bareName`, the tool is registered under its name
- * as written, as a class that named its tool in full registered it
- * (`playbook_manage`), not prefixed with its service's id.
- */
-export function firstPartyTool<
-  const TName extends string,
-  TInputSchema extends ServiceInputSchema,
-  const TOutputSchema extends ServiceSchema,
->(
-  definition: Omit<
-    ServiceToolDefinition<TName, TInputSchema, TOutputSchema>,
-    "kind"
-  >,
-  options: { readonly bareName?: boolean | undefined } = {},
-): ServiceToolDefinition<TName, TInputSchema, TOutputSchema> {
-  if (!firstPartyToolName.test(definition.name)) {
-    throw new Error(
-      `First-party tool name "${definition.name}" must start with a lowercase letter and contain only lowercase letters, numbers, hyphens and underscores`,
-    );
-  }
-  const tool = buildServiceTool(definition);
-  if (options.bareName === true) bareNamedTools.add(tool);
-  return tool;
-}
 
 /**
  * Where a channel is heard, as a class subscribed to it: `subscribe` in the
@@ -205,92 +126,6 @@ export type ServiceListenHandler<TPayload> = (context: {
 
 export interface ServiceListenOptions {
   readonly mode?: ServiceListenMode | undefined;
-}
-
-/** What a registered entity type looks like to a package that renders it. */
-/**
- * Fields a type's stored form keeps in its body, though they are fields and
- * not writing: how an editor presents them, and how they are read from and
- * written into a stored document by the type's own codec.
- */
-export interface StoredBodyFields {
-  readonly schema: z.ZodObject<z.ZodRawShape>;
-  /** Their values in a stored document; a field it does not hold is left out. */
-  read(document: string): Record<string, unknown>;
-  /**
-   * The stored document with these values in its body, written as the type
-   * writes it: everything else it holds as it was. A value left undefined
-   * removes its field.
-   */
-  write(document: string, values: Record<string, unknown>): string;
-}
-
-/**
- * A template's content as fields: what an editor presents, read from the
- * text the template stores and written back as the template writes it.
- */
-export interface TemplateFields {
-  readonly schema: z.ZodObject<z.ZodRawShape>;
-  /** The content a stored text holds. Throws when it does not fit. */
-  read(text: string): Record<string, unknown>;
-  /**
-   * The text the template stores for content, its defaults filled in.
-   * Throws when the content does not fit, or would not read back as it is.
-   */
-  write(content: Record<string, unknown>): string;
-}
-
-export interface ServiceEntityShapes {
-  /** Every registered entity type. */
-  types(): string[];
-  /** The type's frontmatter schema with every extension; none when unknown. */
-  frontmatterSchema(type: string): z.ZodObject<z.ZodRawShape> | undefined;
-  /** Whether the type keeps one record; false when unknown. */
-  isSingleton(type: string): boolean;
-  /** The body a new record of the type starts with; empty when unknown. */
-  bodyTemplate(type: string): string;
-  /**
-   * The extension the type's files take in the form the store writes:
-   * `.yaml` for a YAML type once it writes the next form, else `.md`.
-   */
-  fileExtension(type: string): ".md" | ".yaml";
-  /** Whether the type's records have a body; true when unknown. */
-  hasBody(type: string): boolean;
-  /**
-   * Whether the type's records carry a cover image, in `coverImageId`;
-   * false when unknown.
-   */
-  hasCoverImage(type: string): boolean;
-  /**
-   * Whether the type's own frontmatter declares a field as a list of names,
-   * as a group's member does, rather than having one a group added to it;
-   * false when unknown.
-   */
-  declaresNameList(type: string, field: string): boolean;
-  /** Whether a frontmatter write carries into the type's metadata. */
-  metadataFromFrontmatter(type: string): boolean;
-  /**
-   * The fields the type's stored form keeps in its body that an editor
-   * edits beside its header; none when it presents none.
-   */
-  bodyFields(type: string): StoredBodyFields | undefined;
-  /**
-   * How the type names the folders above a record, from the record; none
-   * when the type names none.
-   */
-  folderTitles(
-    type: string,
-  ):
-    | ((entity: { readonly content: string }) => Array<string | undefined>)
-    | undefined;
-  /** Whether the type contributes groupings, by the shell's own rule. */
-  isGroupingContributor(type: string): boolean;
-  /**
-   * How a record is named to people, by the shared rule: its adapter's own
-   * title, else the title its adapter reads from the content, else the one
-   * its metadata holds; none when none does.
-   */
-  displayTitle(entity: BaseEntity): string | undefined;
 }
 
 /** The internal capabilities a first-party service's slot context carries. */
@@ -788,341 +623,6 @@ export interface ServiceRuntime {
   ): void;
 }
 
-/** Where a template registers: under the plugin's id unless it names a namespace. */
-export interface ServiceTemplateOptions {
-  readonly namespace?: string | undefined;
-}
-
-/**
- * The runtime state a first-party package's class stored, under the
- * namespace the class named, as `classRuntimeState` reaches it.
- */
-export type ClassRuntimeState = Pick<IRuntimeStateNamespace, "scoped">;
-
-/** One store of that state, as `classRuntimeState.scoped(...)` opens it. */
-export type ClassRuntimeStateStore<T, TInput = T> = IRuntimeStateStore<
-  T,
-  TInput
->;
-
-/** What a running tool call says about itself, as a class's handler read it. */
-export type ServiceToolCall = Pick<
-  ToolContext,
-  "conversationId" | "userPermissionLevel"
->;
-
-/** A way into the brain, as `context.interactions` registers one. */
-export type ServiceInteraction = Parameters<
-  IInteractionsNamespace["register"]
->[0];
-
-/**
- * The Studio a first-party service composes a workspace for, as its class
- * registered one.
- */
-export type ServiceStudio = FirstPartyStudio;
-
-/** The corpus reads a map draws from, passed through to an entity service. */
-export interface ServiceCorpusReads {
-  listEntities(request: ListEntitiesRequest): Promise<BaseEntity[]>;
-  getEntity(request: GetEntityRequest): Promise<BaseEntity | null>;
-  countEntities(request: CountEntitiesRequest): Promise<number>;
-  nearestToEntity(request: NearestToEntityRequest): Promise<NearestEntity[]>;
-  projectSemanticSpace(
-    request: ProjectSemanticSpaceRequest,
-  ): Promise<SemanticSpaceProjection>;
-}
-
-export interface ServiceDataSourceOptions {
-  /** Register under the id as written rather than `<plugin id>:<id>`. */
-  readonly asWritten?: boolean | undefined;
-}
-
-export interface ServiceDataSourceDeclaration {
-  /** Local id; the runtime scopes it to the plugin. */
-  readonly id: string;
-  readonly name: string;
-  readonly description: string;
-  fetch(
-    query: unknown,
-    context: {
-      readonly corpus: ServiceCorpusReads;
-      /** True for a production build, which shows only published records. */
-      readonly publishedOnly: boolean;
-      /**
-       * Reads a record another package declared shared with
-       * `defineSharedState`, by that declaration, as a declared data
-       * source's `context.sharedState` does.
-       */
-      readonly sharedState: DataSourceReadContext["sharedState"];
-    },
-  ): Promise<unknown>;
-}
-
-export interface ServiceDashboardWidget<
-  TDefinition extends AnyDashboardWidgetDefinition,
-> {
-  readonly definition: TDefinition;
-  /**
-   * The widget's own component and styles, in place of the declarative body;
-   * unset, the widget draws its declared view, as a declarative one does.
-   */
-  readonly render?: DashboardWidgetRenderer | undefined;
-  load(provider: {
-    readonly corpus: ServiceCorpusReads;
-    /** What the viewer may read: pass it to every read. */
-    readonly visibilityScope: ContentVisibility;
-    /**
-     * Who is viewing, as the class's widget was handed it: what the widget
-     * offers them (an admin's invite) follows; none without a caller.
-     */
-    readonly caller: OperatorCaller | null;
-    readonly signal: AbortSignal;
-  }): z.input<TDefinition["data"]> | Promise<z.input<TDefinition["data"]>>;
-}
-
-/** The entity service's reads a first-party class made, and nothing that writes. */
-export interface ServiceEntityReads {
-  getEntityTypes(): string[];
-  /** Whether a type is registered. */
-  hasEntityType(entityType: string): boolean;
-  /** How many records of a type the request's scope sees. */
-  countEntities(request: CountEntitiesRequest): Promise<number>;
-  getEntityCounts(
-    visibilityScope?: ContentVisibility,
-  ): Promise<Array<{ entityType: string; count: number }>>;
-  listEntities(request: ListEntitiesRequest): Promise<BaseEntity[]>;
-  getEntity(request: GetEntityRequest): Promise<BaseEntity | null>;
-  /**
-   * One record as stored, its references left unresolved, at the scope the
-   * request names: what an identifier lookup reads by id.
-   */
-  getEntityRaw(request: GetEntityRawRequest): Promise<BaseEntity | null>;
-  /** A search of the brain at the scope the request names. */
-  search(request: EntitySearchRequest): Promise<SearchResult<BaseEntity>[]>;
-  /**
-   * A query's vector as this brain's search embeds it, with the model that
-   * made it, to send beside the query to another brain; none when the brain
-   * indexes no meaning.
-   */
-  embedSearchQuery: IEntityService["embedSearchQuery"];
-  /**
-   * The records nearest a query by embedding distance, at the scope the
-   * request names: ids and raw cosine distances, closest first.
-   */
-  searchWithDistances: IEntityService["searchWithDistances"];
-  /**
-   * The records nearest one record by their stored embeddings, at the scope
-   * the request names: no query is embedded.
-   */
-  nearestToEntity: IEntityService["nearestToEntity"];
-  /**
-   * The brain's semantic space, projected around an origin, at the scope
-   * the request names, as the class read it through context.semantic.
-   */
-  projectSemanticSpace: IEntityService["projectSemanticSpace"];
-  /** A type's records as their containment hierarchy, at the request's scope. */
-  queryEntityHierarchy: IEntityService["queryEntityHierarchy"];
-  /** A registered type's config. */
-  getEntityTypeConfig: IEntityService["getEntityTypeConfig"];
-  /** The content form of an ordinary read, independent of its opening text. */
-  getEntityReadForm: IEntityService["getEntityReadForm"];
-  /** The extension a text type's files take in the form the store writes. */
-  fileExtension: IEntityService["fileExtension"];
-  /** A document parsed as its type's adapter reads it, written nowhere. */
-  deserializeEntity: IEntityService["deserializeEntity"];
-  /**
-   * A published asset's bytes. A reference is not access: serve them only
-   * for a record read at the caller's scope, never for a bare reference.
-   */
-  openAsset: IEntityService["openAsset"];
-  readAsset: IEntityService["readAsset"];
-  statAsset: IEntityService["statAsset"];
-  /** The text read from a record's file, under the same rule: read the record first. */
-  fileTextOf: IEntityService["fileTextOf"];
-}
-
-/** The AT Protocol projections a class read, and nothing that registers one. */
-export interface ServiceAtprotoProjections {
-  get(
-    entityType: "post",
-  ): AtprotoProjection<AtprotoProjectedPostRecord> | undefined;
-  get(entityType: string): AtprotoProjection | undefined;
-  /** Every type's newest projection. */
-  list(): AtprotoProjection[];
-}
-
-/** The entity action policy check a class made, and nothing that sets one. */
-export type ServicePermissions = Pick<
-  IPermissionsNamespace,
-  "assertEntityActionAllowed"
->;
-
-/** The attachment reads a class made, and nothing that registers one. */
-export type ServiceAttachments = Pick<
-  IAttachmentsNamespace,
-  "resolve" | "hasProvider"
->;
-
-/** The conditional and once-only writes a class made through its entity service. */
-export type ServiceEntityMutations = Pick<
-  IEntityService,
-  | "getEntityWriteSnapshot"
-  | "getEntityMutationReceipt"
-  | "applyEntityMutationOnce"
-  | "foldEntity"
-  | "releaseProjectionOwnership"
-  | "purgeEntityType"
-  | "restateEntity"
->;
-
-/** The conversation reads a class made, and nothing that searches or writes. */
-export type ServiceConversations = Pick<
-  IConversationsNamespace,
-  "get" | "list" | "getMessages" | "countMessages"
->;
-
-/** The view templates a class read, and nothing that registers one. */
-export type ServiceViews = Pick<IViewsNamespace, "get" | "list">;
-
-/** The bus as a class asked it, and nothing that answers or hears. */
-export type ServiceClassMessaging = Pick<
-  IMessagingNamespace,
-  "request" | "command" | "gather" | "broadcast"
->;
-
-/** The job queue as a class queued through it. */
-export interface ServiceClassJobs {
-  /**
-   * A job by its type, or another package's job through its contract, its
-   * data parsed by the contract's input before anything is queued.
-   */
-  readonly enqueue: EnqueueJobFn;
-  /** A job's status, by its id; none for a job the queue does not hold. */
-  getStatus(jobId: string): Promise<JobInfo | null>;
-  /** The latest jobs of the types named, newest first, at most `limit`. */
-  getRecentJobs(types?: string[], limit?: number): Promise<JobInfo[]>;
-  /** The jobs pending or running, of the types named or of every type. */
-  getActiveJobs(types?: string[]): Promise<JobInfo[]>;
-  /**
-   * A batch of jobs, each type scoped to the plugin, as the class queued
-   * one through `context.jobs.enqueueBatch`; its batch id.
-   */
-  readonly enqueueBatch: EnqueueBatchFn;
-  /** A batch's status, by its id; none for a batch the queue does not hold. */
-  getBatchStatus(batchId: string): Promise<BatchJobStatus | null>;
-}
-
-/** The entity service's writes a first-party class made. */
-export type ServiceEntityWrites = Pick<
-  IEntityService,
-  | "createEntity"
-  | "updateEntity"
-  | "upsertEntity"
-  | "deleteEntity"
-  | "renameEntity"
-  | "stageAsset"
-  | "discardStagedAsset"
->;
-
-/**
- * The brain's groupings, which Studio owns: their definitions validated
- * and replaced, the source that keeps them current, and reads of their
- * usage, members and catalog.
- */
-export interface ServiceGroupings
-  extends
-    Pick<
-      IEntitiesNamespace,
-      | "validateGroupings"
-      | "replaceGroupings"
-      | "registerGroupingSource"
-      | "getGroupings"
-      | "ensureGroupingsCurrent"
-    >,
-    Pick<
-      IEntityService,
-      | "ensureGroupingsReady"
-      | "queryGroupingUsage"
-      | "queryGroupingMembers"
-      | "queryGroupingCatalog"
-    > {
-  /**
-   * Keep grouping fields valid when a record is written, as Studio's class
-   * registered its validators through context.entities: only on a type that
-   * contributes groupings, or on the type a grouping source reads them from.
-   */
-  registerPersistValidator(type: string, validator: PersistValidator): void;
-}
-
-/** What the brain's auth authority binds, as its class bound it through the plugin context. */
-export interface ServiceAuthAuthority {
-  /** Binds the brain's auth backend; released when the package shuts down. */
-  bind(backend: AuthBackend): void;
-  readonly accountSettings: {
-    /** The registry of every package's account settings. */
-    readonly registry: AccountSettingsRegistry;
-    /** Binds where account settings are kept; released when the package shuts down. */
-    bindBackend(backend: AccountSettingsBackend): void;
-    /** Forgets what an account kept, once the account is deleted. */
-    accountDeleted(actorId: string): void;
-  };
-  readonly principals: {
-    /** The exact principals the brain's configuration seeds. */
-    configuredSeeds(): ConfiguredPrincipalSeeds;
-    /** Replaces the runtime principal projection, once auth storage is loaded. */
-    replaceRuntimeState(state: RuntimeInterfacePrincipalState): void;
-  };
-}
-
-/** A first-party service's own account settings, as its class kept them. */
-export interface ServiceAccountSettingsRegistry {
-  register<TDefinition extends AnyAccountSettingsDefinition>(
-    input: RegisterAccountSettingsInput<TDefinition>,
-  ): AccountSettingsRegistration<TDefinition>;
-  getForActor<TDefinition extends AnyAccountSettingsDefinition>(
-    registration: AccountSettingsRegistration<TDefinition>,
-    actorId: string,
-  ): Promise<AccountSettingsValue<TDefinition> | null>;
-  save(
-    registrationId: string,
-    actorId: string,
-    values: Readonly<Record<string, unknown>>,
-  ): Promise<void>;
-  delete(registrationId: string, actorId: string): Promise<boolean>;
-}
-
-/** What any first-party service reads of the brain's groupings. */
-export type ServiceGroupingReads = Pick<
-  ServiceGroupings,
-  | "ensureGroupingsCurrent"
-  | "getGroupings"
-  | "queryGroupingCatalog"
-  | "queryGroupingMembers"
->;
-
-/** Where the brain's git broker listens and keeps its checkout; none without Git. */
-export interface ServiceGitBroker {
-  readonly socket: string | undefined;
-  readonly checkout: string | undefined;
-}
-
-/** What a first-party service asks the brain's AI. */
-export interface ServiceAI extends Pick<
-  IEntityAINamespace,
-  "generateObject" | "generate" | "canDescribeImages"
-> {
-  readonly judge: IShell["judge"];
-}
-
-/** Who the brain is and whom it represents, as the shell keeps them. */
-export interface ServiceIdentity {
-  get(): BrainCharacter;
-  getProfile(): AnchorProfile;
-  /** The app's metadata (version, model, plugins), as the class read it. */
-  getAppInfo(): Promise<AppInfo>;
-}
-
 /**
  * The members `bindServiceRuntime` writes itself rather than hands through
  * as bound: each wraps the package's hooks or the raw bus.
@@ -1340,36 +840,4 @@ export function hasPermission(
   requiredLevel: UserPermissionLevel,
 ): boolean {
   return PermissionService.hasPermission(grantedLevel, requiredLevel);
-}
-
-/**
- * The shell's own entity types a first-party package may claim: the brain's
- * character and its anchor's profile, which the shell registers before any
- * plugin and no plugin owns.
- */
-export const claimableSystemTypes: ReadonlySet<string> = new Set([
-  "anchor-profile",
-  "brain-character",
-]);
-
-/**
- * A shell system type one first-party package claims, as profile claims the
- * anchor profile and the brain character: its stored records, read and
- * written as the package as the class read and wrote them, past the action
- * policy and with `expectedContentHash` honored, and its frontmatter
- * extension and persist validator. Every call names the claimed type; any
- * other is refused.
- */
-export interface ClaimedSystemType {
-  readonly type: string;
-  getEntity(request: GetEntityRequest): Promise<BaseEntity | null>;
-  listEntities(request: ListEntitiesRequest): Promise<BaseEntity[]>;
-  createEntity(
-    request: CreateEntityRequest<BaseEntity>,
-  ): Promise<EntityMutationResult>;
-  updateEntity(
-    request: UpdateEntityRequest<BaseEntity>,
-  ): Promise<EntityMutationResult>;
-  extendFrontmatterSchema(extension: z.ZodObject<z.ZodRawShape>): void;
-  registerPersistValidator(validator: PersistValidator): void;
 }

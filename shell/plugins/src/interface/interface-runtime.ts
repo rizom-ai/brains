@@ -31,7 +31,7 @@ import type { Channel } from "@brains/contracts";
 import type { IMCPTransport } from "@brains/mcp-service";
 import type { AuthBackend } from "../contracts/auth";
 import type { OpenOwnerSetting } from "../internal/owner-setting";
-import type { ClassRuntimeState } from "../service/service-runtime";
+import type { ClassRuntimeState } from "../service/service-runtime-namespaces";
 import type { SchemaValue } from "../internal/schema-value";
 import {
   attachFirstPartyRuntime,

@@ -17,7 +17,7 @@ import type { ReadOperation } from "../contracts/operation";
 import { toolDefinition } from "../internal/tool-definition";
 import type { ServiceCalls } from "./service-calls";
 import type { AnyServiceToolDefinition } from "./service-definition-contract";
-import { isBareNamedTool } from "./service-runtime";
+import { isBareNamedTool } from "./first-party-tool";
 
 /** The MCP tools a service package serves, each run as its caller. */
 

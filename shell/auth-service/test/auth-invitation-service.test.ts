@@ -18,10 +18,8 @@ import { invalidateRestoredAccess } from "../src/restore";
 import { AuthAuditStore } from "../src/audit-store";
 import { AuthService } from "../src/auth-service";
 import { AuthIdentityStore } from "../src/identity-store";
-import {
-  AuthInvitationService,
-  type OnboardingContext,
-} from "../src/invitation-service";
+import { AuthInvitationService } from "../src/invitation-service";
+import type { OnboardingContext } from "../src/invitation-delivery";
 import type { OnboardingDetails } from "../src/onboarding-emails";
 import { setupTokenDeliveries, setupTokens } from "../src/runtime-schema";
 import { AuthRuntimeDatabase } from "../src/runtime-db";

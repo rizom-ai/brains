@@ -3,7 +3,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deferred } from "@brains/utils/deferred";
-import { AuthService, type AuthServiceOptions } from "../src/auth-service";
+import { AuthService } from "../src/auth-service";
+import type { AuthServiceOptions } from "../src/auth-service-options";
 
 const tempDirs: string[] = [];
 const services: AuthService[] = [];

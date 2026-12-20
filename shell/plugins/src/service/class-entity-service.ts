@@ -8,8 +8,8 @@ import type {
 import type {
   ServiceEntityReads,
   ServiceEntityWrites,
-  ServiceRuntime,
-} from "./service-runtime";
+} from "./service-runtime-namespaces";
+import type { ServiceRuntime } from "./service-runtime";
 
 type SearchRequest = Parameters<ServiceEntityReads["search"]>[0];
 

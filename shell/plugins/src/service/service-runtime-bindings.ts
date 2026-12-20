@@ -22,17 +22,21 @@ import { entityMirrorOf } from "./entity-mirror";
 import { entitySharingOf } from "./entity-sharing";
 import {
   withServiceRuntime,
+  type ServiceRuntimeBinding,
+} from "./service-runtime";
+import {
   type ServiceAI,
   type ServiceConversations,
   type ServiceEntityMutations,
   type ServiceEntityReads,
-  type ServiceEntityShapes,
   type ServiceEntityWrites,
   type ServiceGroupingReads,
-  type ServiceRuntimeBinding,
+} from "./service-runtime-namespaces";
+import {
+  type ServiceEntityShapes,
   type StoredBodyFields,
   type TemplateFields,
-} from "./service-runtime";
+} from "./service-entity-shapes";
 
 /** The adapter owns the package's lifetime, call scope and registrations. */
 export type PackageBinding = Pick<
