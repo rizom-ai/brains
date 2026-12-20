@@ -1,5 +1,19 @@
 # @brains/agent-discovery
 
+## 0.2.0-alpha.1114
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/dashboard@0.2.0-alpha.1114
+  - @brains/sdk@0.2.0-alpha.1114
+  - @rizom/brain-ui@0.2.0-alpha.1114
+  - @brains/atproto-contracts@0.2.0-alpha.1114
+  - @brains/content-formatters@0.2.0-alpha.1114
+  - @brains/contracts@0.2.0-alpha.1114
+  - @brains/http-signatures@0.2.0-alpha.1114
+  - @brains/utils@0.2.0-alpha.1114
+
 ## 0.2.0-alpha.1113
 
 ### Patch Changes

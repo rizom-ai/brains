@@ -1,5 +1,28 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1114
+
+### Patch Changes
+
+- [#1573](https://github.com/rizom-ai/brains/pull/1573) [`9e2c451`](https://github.com/rizom-ai/brains/commit/9e2c4517c7808e3859eeb6ab7a8234bdf4277f97) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Site previews now require login by default. Sign in with your usual passkey to return to the page you opened. Signing out also closes preview access. To share the entire preview, including drafts, set `http.previewRequiresLogin: false` in `brain.yaml` and restart the brain.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1114
+  - @brains/content-formatters@0.2.0-alpha.1114
+  - @brains/contracts@0.2.0-alpha.1114
+  - @brains/site-composition@0.2.0-alpha.1114
+  - @brains/utils@0.2.0-alpha.1114
+  - @brains/ai-service@0.2.0-alpha.1114
+  - @brains/content-service@0.2.0-alpha.1114
+  - @brains/conversation-service@0.2.0-alpha.1114
+  - @brains/entity-service@0.2.0-alpha.1114
+  - @brains/identity-service@0.2.0-alpha.1114
+  - @brains/job-queue@0.2.0-alpha.1114
+  - @brains/mcp-service@0.2.0-alpha.1114
+  - @brains/messaging-service@0.2.0-alpha.1114
+  - @brains/recurring-checks@0.2.0-alpha.1114
+  - @brains/runtime-state@0.2.0-alpha.1114
+  - @brains/templates@0.2.0-alpha.1114
+
 ## 0.2.0-alpha.1113
 
 ### Patch Changes
