@@ -23,15 +23,11 @@ import {
   offStage,
 } from "./pages/about";
 import { intro, nextStep } from "./pages/common";
-import {
-  benefits,
-  howCase,
-  howIntro,
-  howRoute,
-  method,
-  pattern,
-  story,
-} from "./pages/how";
+import { howIntro, howRoute } from "./pages/how";
+import { benefits } from "./pages/how-benefits";
+import { howCase, story } from "./pages/how-case";
+import { method } from "./pages/how-method";
+import { pattern } from "./pages/how-pattern";
 import { pagesChineseCSS } from "./pages/chinese-css";
 import { pagesCSS } from "./pages/pages-css";
 import { brandTest, contact, paths, steps, talkRoute } from "./pages/talk";
