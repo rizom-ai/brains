@@ -1,5 +1,13 @@
 # @brains/ops
 
+## 0.2.0-alpha.1105
+
+### Patch Changes
+
+- [#1678](https://github.com/rizom-ai/brains/pull/1678) [`3c01ebb`](https://github.com/rizom-ai/brains/commit/3c01ebb82c224a7e30e8bf52eea18ff80746f9c8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Offboarding now keeps a final backup of each server before it destroys anything. `user:offboard --apply` shuts the server down through the Hetzner API and keeps a snapshot image, labeled with the handle, server ID and a deletion day 30 days out. If the shutdown or image fails, nothing is archived or deleted, and a rerun keeps the image an earlier run took. The log names each image and its deletion day. Restore an image only without public networking or behind a deny-all firewall, because the brain starts on boot. The new `brains-ops offboard:prune-backups` command deletes expired images. A new scheduled `offboard-backups.yml` workflow runs it, and every offboarding runs it too.
+
+- [#1679](https://github.com/rizom-ai/brains/pull/1679) [`be8d9fd`](https://github.com/rizom-ai/brains/commit/be8d9fde8b220ce764f278026ec8b393d254bcc9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brains-ops images:lock` keeps a runtime lock an earlier Bun resolved as the record of the image built from it, instead of failing the run on the fleet's Bun 1.4.0 locks. A build from such a lock is refused with the remedy: remove it and lock it again with Bun 1.5.0.
+
 ## 0.2.0-alpha.1104
 
 ### Patch Changes
