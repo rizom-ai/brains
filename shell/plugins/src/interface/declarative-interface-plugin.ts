@@ -40,7 +40,7 @@ import {
   type MessageInterfacePluginContext,
 } from "./context";
 import { PluginCore } from "../plugin-core";
-import { firstPartyStudioOf } from "../operator/studio-workspace-runtime";
+import { firstPartyStudioOf } from "../operator/built-in-studio-workspace";
 import {
   noFirstPartyDeclarations,
   type FirstPartyInterfaceDeclarations,

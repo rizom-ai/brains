@@ -79,7 +79,7 @@ import type {
 import type { RuntimeInterfacePrincipalState } from "@brains/contracts";
 import type { ConfiguredPrincipalSeeds } from "@brains/templates";
 import type { AssignableMember, CapacityReport } from "@brains/contracts";
-import type { FirstPartyStudio } from "../operator/studio-workspace-runtime";
+import type { FirstPartyStudio } from "../operator/built-in-studio-workspace";
 import type { StudioWorkspaceRegistry } from "../operator/studio-workspace-registry";
 import type {
   AccountSettingsValue,

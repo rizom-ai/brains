@@ -16,7 +16,7 @@ import {
 } from "../internal/first-party-runtime";
 import { ownerSurfaces } from "../internal/owner-connection";
 import { ownerSettingsFor } from "../internal/owner-setting";
-import { firstPartyStudioOf } from "../operator/studio-workspace-runtime";
+import { firstPartyStudioOf } from "../operator/built-in-studio-workspace";
 import type { ServicePluginContext } from "./context";
 import { entityMirrorOf } from "./entity-mirror";
 import { entitySharingOf } from "./entity-sharing";

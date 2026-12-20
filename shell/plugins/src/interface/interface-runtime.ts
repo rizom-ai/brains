@@ -22,7 +22,7 @@ import type { OperationalHealthProvider } from "../operational-health-registry";
 import type { JobsNamespace } from "@brains/job-queue";
 import type { WebRouteRole } from "@brains/contracts";
 import type { RegisteredWebRoute } from "../types/web-routes";
-import type { FirstPartyStudio } from "../operator/studio-workspace-runtime";
+import type { FirstPartyStudio } from "../operator/built-in-studio-workspace";
 import type { IPublicSkillsNamespace } from "../a2a/public-skills";
 import type { ICoreEntityService } from "@brains/entity-service";
 import type { ToolInfo } from "@brains/mcp-service";
