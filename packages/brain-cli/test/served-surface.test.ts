@@ -168,6 +168,19 @@ async function requestSurface(
     },
     ...(request.body !== undefined ? { body: request.body } : {}),
   });
+  const headers = new Headers(response.headers);
+  if (request.path === "/login" && response.status === 200) {
+    // The nonce changes on every request. Check the full header against this
+    // response's own script and style instead of recording it in a fixture.
+    const html = await response.clone().text();
+    const nonce = /<script nonce="([\w-]{36})">/.exec(html)?.[1];
+    expect(nonce).toBeDefined();
+    expect(html).toContain(`<style nonce="${nonce}">`);
+    expect(headers.get("content-security-policy")).toBe(
+      `default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; connect-src 'self'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:`,
+    );
+    headers.delete("content-security-policy");
+  }
   const body = await readBody(response, request.read ?? "none", port);
   if (request.path === "/.well-known/agent-card.json") {
     // The public card lists analytics but must not advertise Admin reports.
@@ -180,7 +193,7 @@ async function requestSurface(
       request.headers ? ` ${JSON.stringify(request.headers)}` : ""
     }`,
     status: response.status,
-    headers: normalizeHeaders(response.headers, port, {
+    headers: normalizeHeaders(headers, port, {
       // A JSON body is compared with its run-specific values replaced, so
       // its byte length, which those values change, is not recorded.
       lengthVaries: request.read === "json",

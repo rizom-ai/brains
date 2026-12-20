@@ -164,6 +164,7 @@ export interface BasePluginContext {
 
   /** Whether this process serves the brain's HTTP surface. */
   readonly servesHttp: boolean;
+  readonly httpLoopbackOnly: boolean;
 
   /** Entity display metadata from the active site package, if any */
   readonly entityDisplay: Record<string, EntityDisplayEntry> | undefined;
@@ -367,6 +368,7 @@ export function createBasePluginContext(
     preferLocalUrls,
     production,
     servesHttp: shell.servesHttp(),
+    httpLoopbackOnly: shell.servesHttpOnLoopbackOnly(),
     themeCSS,
     entityDisplay: registrationContext?.entityDisplay,
     spaces: shell.getSpaces(),

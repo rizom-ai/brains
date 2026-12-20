@@ -21,6 +21,14 @@ function request(url: string, cookie = ""): Request {
   return new Request(url, { headers: { cookie } });
 }
 
+/** Sign out as the browser does: a same-origin POST. */
+function logout(url: string, cookie: string): Request {
+  return new Request(url, {
+    method: "POST",
+    headers: { cookie, origin: new URL(url).origin },
+  });
+}
+
 function redirect(response: Response | null): string {
   expect(response?.status).toBe(303);
   expect(response?.headers.get("cache-control")).toContain("no-store");
@@ -91,7 +99,10 @@ describe("preview login", () => {
     expect(
       await service.authorizePreview(request(preview, productionCookie)),
     ).not.toBeNull();
-    await service.handleRequest(request(`${site}/logout`, productionCookie));
+    expect(
+      (await service.handleRequest(logout(`${site}/logout`, productionCookie)))
+        .status,
+    ).toBe(302);
     expect(
       redirect(await service.authorizePreview(request(preview, grant))),
     ).toStartWith(site);
@@ -170,7 +181,9 @@ describe("preview login", () => {
     const callback = redirect(
       await service.handleRequest(request(approval, cookie)),
     );
-    await service.handleRequest(request(`${site}/logout`, cookie));
+    expect(
+      (await service.handleRequest(logout(`${site}/logout`, cookie))).status,
+    ).toBe(302);
     expect(
       (await service.authorizePreview(request(callback, cookieOf(initial))))
         ?.status,

@@ -93,6 +93,8 @@ export interface InterfaceRuntime {
   readonly domain: string | undefined;
   /** Whether the brain serves HTTP, where the interface's routes mount. */
   readonly servesHttp: boolean;
+  /** The shared listener explicitly binds only a loopback address. */
+  readonly httpLoopbackOnly: boolean;
   /**
    * The auth backend the brain bound, read when asked, as the class read
    * `context.auth.get()`: none while the brain runs without auth-service.
@@ -328,6 +330,7 @@ export interface InterfaceRuntimeBinding {
   readonly production: boolean;
   readonly domain: string | undefined;
   readonly servesHttp: boolean;
+  readonly httpLoopbackOnly: boolean;
   readonly auth: () => AuthBackend | undefined;
   readonly mcpTransport: IMCPTransport;
   readonly endpoints: Pick<IEndpointsNamespace, "register">;
@@ -444,6 +447,7 @@ function bindInterfaceRuntime(
     production: binding.production,
     domain: binding.domain,
     servesHttp: binding.servesHttp,
+    httpLoopbackOnly: binding.httpLoopbackOnly,
     auth: () => binding.auth(),
     mcpTransport: binding.mcpTransport,
     endpoint(endpoint): void {

@@ -3,12 +3,13 @@ import type {
   JwksResponse,
   ProtectedResourceMetadata,
 } from "./types";
+import { requireSameOriginRequest } from "@brains/plugins";
 import type { OAuthEndpoints } from "./oauth-endpoints";
 import type { SetupFlow } from "./setup-flow";
 import type { WebAuthnEndpoints } from "./webauthn-endpoints";
 import {
   corsPreflightResponse,
-  htmlResponse,
+  passkeyPageResponse,
   jsonResponse,
   safeRelativeReturnTo,
   withCors,
@@ -148,12 +149,6 @@ export class AuthRequestRouter {
           options.previewLogin.approve(request, context.issuer),
       },
       {
-        method: "GET",
-        path: "/logout",
-        handler: (request): Promise<Response> =>
-          handleLogout(request, options.revokeSession),
-      },
-      {
         method: "POST",
         path: "/logout",
         handler: (request): Promise<Response> =>
@@ -284,13 +279,15 @@ function handleLoginPage(request: Request): Response {
   const returnTo = safeRelativeReturnTo(
     new URL(request.url).searchParams.get("return_to"),
   );
-  return htmlResponse(renderLoginPage(returnTo));
+  return passkeyPageResponse((nonce) => renderLoginPage(returnTo, nonce));
 }
 
 async function handleLogout(
   request: Request,
   revokeSession: (request: Request) => Promise<void>,
 ): Promise<Response> {
+  const originError = requireSameOriginRequest(request);
+  if (originError) return originError;
   await revokeSession(request);
   const returnTo = safeRelativeReturnTo(
     new URL(request.url).searchParams.get("return_to"),

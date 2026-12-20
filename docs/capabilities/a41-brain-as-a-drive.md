@@ -11,5 +11,5 @@ packages:
 bundles: [web, core]
 docs: [docs/drive-and-obsidian]
 maturity: Shipped
-checkedAt: 0.2.0-alpha.1109
+checkedAt: 0.2.0-alpha.1119
 ---

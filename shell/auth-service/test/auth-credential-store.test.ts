@@ -121,6 +121,44 @@ describe("AuthCredentialStore", () => {
     }
   });
 
+  it("prunes expired challenges on issuance without removing live challenges", async () => {
+    const database = new AuthRuntimeDatabase({
+      storageDir: await tempStorageDir(),
+    });
+    await database.start();
+    try {
+      const store = new AuthCredentialStore(database.db);
+      const now = Date.now();
+      await store.saveChallenge({
+        challenge: "open",
+        kind: "registration",
+        expiresAt: now + 60_000,
+      });
+      await store.saveChallenge({
+        challenge: "abandoned",
+        kind: "authentication",
+        expiresAt: now - 1,
+      });
+      await store.saveChallenge({
+        challenge: "fresh",
+        kind: "authentication",
+        expiresAt: now + 60_000,
+      });
+      const rows = await database.client.execute(
+        "SELECT expires_at FROM webauthn_challenges",
+      );
+      expect(rows.rows).toHaveLength(2);
+      expect(
+        await store.consumeChallenge("open", "registration"),
+      ).toBeDefined();
+      expect(
+        await store.consumeChallenge("fresh", "authentication"),
+      ).toBeDefined();
+    } finally {
+      await database.stop();
+    }
+  });
+
   it("stores hashed one-use WebAuthn challenges with optional users", async () => {
     const database = new AuthRuntimeDatabase({
       storageDir: await tempStorageDir(),

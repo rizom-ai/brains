@@ -77,7 +77,6 @@ describe("the auth service's registered surface", () => {
         "GET /setup",
         "GET /login",
         "GET /auth/preview",
-        "GET /logout",
         "POST /logout",
         "GET /authorize",
         "POST /authorize",

@@ -9,7 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@brains/app-ui-react";
-import { useEffect, type ReactElement } from "react";
+import { useEffect, useRef, type ReactElement } from "react";
 import { studioRootAttribute } from "./ui-utils";
 import { DropdownMenu as MenuPrimitive } from "radix-ui";
 import { openStudioAsk, openStudioPalette } from "./palette-events";
@@ -180,6 +180,7 @@ export function StudioChrome(props: {
     document.title = documentTitle;
   }, [documentTitle]);
   const principalId = rootAttribute("data-studio-principal-id", "");
+  const logoutForm = useRef<HTMLFormElement>(null);
   const sessionHref = rootAttribute(
     "data-studio-session-href",
     `/logout?return_to=${encodeURIComponent(studioPath)}`,
@@ -636,7 +637,7 @@ export function StudioChrome(props: {
               onSelect={() => {
                 // Drafts kept in this browser leave with the person.
                 if (principalId) clearBrowserDrafts(principalId);
-                navigate(sessionHref);
+                logoutForm.current?.requestSubmit();
               }}
             >
               <SignOutIcon />
@@ -644,6 +645,7 @@ export function StudioChrome(props: {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <form ref={logoutForm} method="post" action={sessionHref} hidden />
       </div>
     </header>
   );
