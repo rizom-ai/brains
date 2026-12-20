@@ -36,7 +36,8 @@ it builds.
   image directory. Production serves images from its active generation, never
   from preview. An image shared with a draft stays public while published
   content uses it. The next production build drops images no longer referenced
-  by public content. Rebuild production after upgrading to populate its images.
+  by public content. A built production site is rebuilt at startup, which fills
+  its images after an upgrade.
 
 ## Builds
 
