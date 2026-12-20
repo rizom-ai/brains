@@ -22,8 +22,6 @@
     "build": "bun scripts/build.ts",
     "typecheck": "bun check --no-script --declaration",
     "test": "bun test",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "prepack": "publish-manifest prepare",
     "prepublishOnly": "bun scripts/build.ts"
   },
@@ -41,7 +39,6 @@
   "devDependencies": {
     "@brains/build-tools": "workspace:*",
     "@brains/contracts": "workspace:*",
-    "@brains/eslint-config": "workspace:*",
     "@brains/operator-view-react": "workspace:*",
     "@brains/typescript-config": "workspace:*",
     "@brains/utils": "workspace:*",
@@ -51,7 +48,6 @@
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.0.3",
     "@types/sanitize-html": "^2.13.0",
-    "eslint": "^10.5.0",
     "postcss": "^8.5.29",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",

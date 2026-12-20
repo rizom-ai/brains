@@ -20,7 +20,6 @@
   },
   "devDependencies": {
     "@brains/entity-service": "workspace:*",
-    "@brains/eslint-config": "workspace:*",
     "@brains/job-queue": "workspace:*",
     "@brains/plugins": "workspace:*",
     "@brains/test-utils": "workspace:*",
@@ -29,7 +28,6 @@
     "@types/bun": "^1.5.0",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.0.3",
-    "eslint": "^10.5.0",
     "typescript": "^7.0.2"
   },
   "exports": {
@@ -38,8 +36,6 @@
   "private": true,
   "scripts": {
     "clean": "rm -rf dist",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
     "typecheck": "bun check --no-script --declaration"
   },

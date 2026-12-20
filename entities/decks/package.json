@@ -17,14 +17,12 @@
   "devDependencies": {
     "@brains/app": "workspace:*",
     "@brains/entity-service": "workspace:*",
-    "@brains/eslint-config": "workspace:*",
     "@brains/plugins": "workspace:*",
     "@brains/style-guide": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
     "@types/bun": "^1.5.0",
     "bun-types": "^1.5.0",
-    "eslint": "^10.5.0",
     "typescript": "^7.0.2"
   },
   "exports": {
@@ -33,8 +31,6 @@
   "private": true,
   "scripts": {
     "eval": "cd evals && bun run brain-eval",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
     "typecheck": "bun check --no-script --declaration"
   },

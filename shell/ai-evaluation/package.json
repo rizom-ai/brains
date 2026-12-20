@@ -24,7 +24,6 @@
     "yaml": "^2.9.0"
   },
   "devDependencies": {
-    "@brains/eslint-config": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/topics": "workspace:*",
     "@brains/typescript-config": "workspace:*",
@@ -43,8 +42,6 @@
   "main": "src/index.ts",
   "private": true,
   "scripts": {
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
     "typecheck": "bun check --no-script --declaration"
   },

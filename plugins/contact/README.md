@@ -61,7 +61,7 @@ transport through those plugins.
 ## Validation
 
 From this package: `bun test` and `bun run typecheck`. From the repository root:
-`bun scripts/lint.mjs --force --filter @brains/contact`.
+`bun run lint`.
 
 Tests use synthetic requests and temporary local SQLite databases, never live
 delivery or hosted model providers. No contact operation calls a model.

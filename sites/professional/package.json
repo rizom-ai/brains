@@ -20,7 +20,6 @@
     "react": "^19.2.7"
   },
   "devDependencies": {
-    "@brains/eslint-config": "workspace:*",
     "@brains/plugins": "workspace:*",
     "@brains/templates": "workspace:*",
     "@brains/test-utils": "workspace:*",
@@ -29,7 +28,6 @@
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.0.3",
     "bun-types": "^1.5.0",
-    "eslint": "^10.5.0",
     "react-dom": "^19.2.7",
     "typescript": "^7.0.2"
   },
@@ -41,8 +39,6 @@
   ],
   "private": true,
   "scripts": {
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
     "typecheck": "bun check --no-script --declaration"
   },

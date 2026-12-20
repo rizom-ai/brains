@@ -204,9 +204,9 @@ until the repository owns a corresponding format.
 
 ### Code Quality
 
-- **[ESLint](https://eslint.org/)** - Linting
-  - Custom rule configuration
-  - TypeScript support
+- **[bun lint](https://bun.com/docs/lint)** - Linting
+  - Configured in the `[lint]` section of the root `bunfig.toml`
+  - Type-aware TypeScript rules
   - Workspace-wide rules
 - **[Prettier](https://prettier.io/)** - Code formatting
   - Automatic formatting
@@ -320,7 +320,7 @@ until the repository owns a corresponding format.
 - `@brains/image` — image schema, adapter, utilities
 - `@brains/deploy-support` — canonical deploy templates, deploy script helpers, env parsing, and cert support
 - `@brains/theme-base` / `@rizom/theme-default` / `@brains/theme-rizom` — shared CSS themes
-- `@brains/eslint-config` / `@brains/typescript-config` — shared lint and TS configs
+- `@brains/typescript-config` — shared TS configs
 
 ## Version Requirements
 

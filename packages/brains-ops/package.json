@@ -26,7 +26,6 @@
     "@brains/build-tools": "workspace:*",
     "@brains/contracts": "workspace:*",
     "@brains/deploy-support": "workspace:*",
-    "@brains/eslint-config": "workspace:*",
     "@brains/job-queue": "workspace:*",
     "@brains/profile": "workspace:*",
     "@brains/site-composition": "workspace:*",
@@ -68,8 +67,6 @@
   },
   "scripts": {
     "build": "bun scripts/build.ts",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "prepublishOnly": "bun scripts/build.ts",
     "test": "bun test --timeout 20000",
     "test:smoke": "bun run build && RUN_SMOKE_TESTS=1 bun test --timeout 60000",

@@ -7,7 +7,6 @@
     "@brains/contracts": "workspace:*"
   },
   "devDependencies": {
-    "@brains/eslint-config": "workspace:*",
     "@brains/typescript-config": "workspace:*",
     "@types/node": "^24.13.3",
     "typescript": "^7.0.2"
@@ -18,8 +17,6 @@
   "main": "./src/index.ts",
   "private": true,
   "scripts": {
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
     "typecheck": "bun check --no-script --declaration"
   },

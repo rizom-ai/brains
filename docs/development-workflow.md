@@ -36,7 +36,6 @@ bunx brain start
 
 Recommended VS Code extensions:
 
-- **ESLint**: For linting support
 - **Prettier**: For code formatting
 - **Bun for Visual Studio Code**: Bun runtime support
 - **TypeScript and JavaScript**: Enhanced language support
