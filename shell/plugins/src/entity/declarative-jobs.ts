@@ -41,10 +41,7 @@ import {
   type GenerationOutcome,
 } from "./generation-outcome";
 import { isDeduplicated } from "./entity-create-resolutions";
-import {
-  withEntityRuntime,
-  type EntityRuntimeBinding,
-} from "./entity-runtime";
+import { withEntityRuntime, type EntityRuntimeBinding } from "./entity-runtime";
 import { createGenerationAI, jobContext } from "./entity-job-context";
 import { runAuthority, type EntityRunAuthority } from "./entity-run-authority";
 import { generationLinkProblem, writeGenerationLink } from "./generation-links";
