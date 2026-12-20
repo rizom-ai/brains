@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1107
+
+### Patch Changes
+
+- [#1691](https://github.com/rizom-ai/brains/pull/1691) [`660d367`](https://github.com/rizom-ai/brains/commit/660d3672917252cbf5cc65ea9b62e21789648e44) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain init` scaffolds projects with TypeScript 7.1 (`typescript ^7.1.2`).
+
 ## 0.2.0-alpha.1106
 
 ### Patch Changes
