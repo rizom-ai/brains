@@ -1,5 +1,24 @@
 # @brains/core
 
+## 0.2.0-alpha.1111
+
+### Patch Changes
+
+- [#1572](https://github.com/rizom-ai/brains/pull/1572) [`c5ce6a8`](https://github.com/rizom-ai/brains/commit/c5ce6a845245433ae7298adecf2a6edf5172beec) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Publishing an entry, changing its queue status or setting a cover or social image now leaves a block of example fields at the start of the body untouched. Only the entry's own fields change.
+- Updated dependencies [[`c5ce6a8`](https://github.com/rizom-ai/brains/commit/c5ce6a845245433ae7298adecf2a6edf5172beec)]:
+  - @brains/plugins@0.2.0-alpha.1111
+  - @brains/image@0.2.0-alpha.1111
+  - @brains/http-host@0.2.0-alpha.1111
+  - @brains/atproto-contracts@0.2.0-alpha.1111
+  - @brains/contracts@0.2.0-alpha.1111
+  - @brains/operation-context@0.2.0-alpha.1111
+  - @brains/site-composition@0.2.0-alpha.1111
+  - @brains/utils@0.2.0-alpha.1111
+  - @brains/recurring-checks@0.2.0-alpha.1111
+  - @brains/runtime-state@0.2.0-alpha.1111
+  - @brains/scheduler@0.2.0-alpha.1111
+  - @brains/templates@0.2.0-alpha.1111
+
 ## 0.2.0-alpha.1110
 
 ### Patch Changes
