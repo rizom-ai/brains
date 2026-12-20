@@ -1,7 +1,7 @@
 id: channel-insights-not-a-decision
 name: Keeps a decision a decision when insights are picked up
 description: >-
-  Niels proposes dropping the company field and Jo accepts. That is a
+  Oren proposes dropping the company field and Jo accepts. That is a
   decision, and it is not also recorded as an insight.
 type: plugin
 tags:
@@ -13,8 +13,8 @@ handler: extractChannelDecisions
 input:
   insights: true
   messages:
-    - speaker: Niels
-      userId: usr_niels
+    - speaker: Oren
+      userId: usr_oren
       content: Shall we just drop the company field from the sign-up form?
     - speaker: Jo
       userId: usr_jo

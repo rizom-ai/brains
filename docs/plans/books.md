@@ -182,7 +182,7 @@ Flow per book:
 ## Fleet setup (rover-pilot)
 
 - cohort `cohorts/books.yaml`: `bundlesOverride: [core, web, chat]`, `addOverride: [book]`, members `friedrich`, `karl`, `sigmund`, `brainVersionOverride` = the first release containing `@brains/book`
-- per brain: `bunx brains-ops user:add . <handle> --cohort books`, Discord disabled, setup email `yeehaa@rizom.ai`, `anchorProfile.name` set, then `secrets:encrypt` and `onboard` (creates the content repo)
+- per brain: `bunx brains-ops user:add . <handle> --cohort books`, Discord disabled, a dedicated setup address such as `librarian@example.org`, `anchorProfile.name` set, then `secrets:encrypt` and `onboard` (creates the content repo)
 - the importer's output is committed to the content repo; directory-sync pulls it
 
 ## Phases

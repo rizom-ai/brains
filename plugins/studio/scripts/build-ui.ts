@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { createStylexBunTransform } from "@brains/build-tools";
+import { bundledPackages, createStylexBunTransform } from "@brains/build-tools";
 import { runProcessOrThrow } from "@brains/utils/run-process";
 import { dirname, join, relative } from "node:path";
 
@@ -37,6 +37,7 @@ const result = await Bun.build({
   target: "browser",
   format: "esm",
   minify: true,
+  metafile: true,
   splitting: true,
   sourcemap: "none",
   naming: {
@@ -112,6 +113,12 @@ for (const file of [...outputFiles, "studio-asset-manifest.json"]) {
   await mkdir(dirname(target), { recursive: true });
   await rename(join(outdir, file), target);
 }
+const inventory = "bundled-packages.json";
+await writeFile(
+  join(outdir, inventory),
+  JSON.stringify(bundledPackages(result.metafile)),
+);
+await rename(join(outdir, inventory), join(packageRoot, "dist", inventory));
 await rm(outdir, { recursive: true, force: true });
 
 console.log(
