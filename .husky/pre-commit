@@ -25,6 +25,12 @@ bun run deps:check
 echo "🏷️  Checking legacy code inventory..."
 bun run legacy:check
 
+# Validate the release queues. Runs on every commit, not only when a
+# changeset is staged: removing a package breaks the consumed prerelease
+# changesets that still name it.
+echo "📦 Checking release queues..."
+bun run changeset:check
+
 # Reject tests that cannot fail — vacuous assertions and empty bodies.
 echo "🧪 Checking tests can fail..."
 bun run tests:assertions
