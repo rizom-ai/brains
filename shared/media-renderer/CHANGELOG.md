@@ -1,5 +1,12 @@
 # @brains/media-renderer
 
+## 0.2.0-alpha.1113
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1113
+
 ## 0.2.0-alpha.1112
 
 ### Patch Changes
