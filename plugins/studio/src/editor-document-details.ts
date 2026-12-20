@@ -11,7 +11,7 @@ import type {
   EditorRouteOptions,
   StudioRequestAccess,
 } from "./editor-contracts";
-import { entityDisplayTitle } from "./editor-entities";
+import { entityDisplayTitle } from "./entity-display-title";
 import {
   listMedia,
   mediaUnavailable,
