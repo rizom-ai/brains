@@ -30,6 +30,6 @@
     "@brains/typescript-config": "workspace:*",
     "bun-types": "^1.5.0",
     "postcss": "^8.5.29",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   }
 }

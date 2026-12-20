@@ -40,7 +40,7 @@
     "@rizom/site": "workspace:*",
     "@types/bun": "^1.5.0",
     "@types/node": "^24.13.3",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "varlock": "^1.7.0"
   },
   "exports": {

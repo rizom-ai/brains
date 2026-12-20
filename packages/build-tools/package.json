@@ -32,6 +32,6 @@
     "@changesets/config": "^4.0.1",
     "@manypkg/get-packages": "^3.1.0",
     "@types/bun": "^1.5.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   }
 }

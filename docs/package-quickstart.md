@@ -120,7 +120,7 @@ memos/
   "devDependencies": {
     "@rizom/brain": "0.2.0",
     "@types/bun": "^1.5.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   }
 }
 ```

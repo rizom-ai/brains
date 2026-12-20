@@ -95,7 +95,7 @@ calendar-plugin/
   },
   "devDependencies": {
     "@rizom/brain": "0.2.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   }
 }
 ```

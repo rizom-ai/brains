@@ -88,10 +88,10 @@ From the repository root, run:
 ```sh
 bun run --cwd shared/brand-rizom test
 bun run --cwd shared/brand-rizom typecheck
-bun run lint --filter=@brains/brand-rizom
+bun run lint
 ```
 
-The root lint runner supplies the repository's TypeScript compatibility loader. Tests cover opt-in scope, reference resolution, unchanged pigments, existing console aliases, readable colour pairs, safe self-contained vectors, and consistent geometry.
+Tests cover opt-in scope, reference resolution, unchanged pigments, existing console aliases, readable colour pairs, safe self-contained vectors, and consistent geometry.
 
 Review the contact sheet and the local running implementation, both appearances, fallback fonts, and small icons before any release. Check production font policy, custom lettering distinctiveness, and the social preview on the target host before release. Do not add this package beside the current brand as another permanently competing theme.
 
