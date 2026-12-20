@@ -32,8 +32,6 @@ import { ONSTAGE_CSS, ONSTAGE_SCRIPT, onStageStrip } from "./onstage";
 import { SCREEN_CSS, SCREEN_SCRIPT, screenPanel } from "./screen";
 import {
   FAMILY_NAMES,
-  MODES_CSS,
-  MODES_SCRIPT,
   STAGE_GROUPS,
   stageLabel,
   barExtras,
@@ -44,6 +42,8 @@ import {
   stageInfo,
   whereStrip,
 } from "./modes";
+import { MODES_CSS } from "./modes-style";
+import { MODES_SCRIPT } from "./modes-script";
 import { PLAY_CSS, PLAY_SCRIPT, playButton, playOverlay } from "./play";
 import { DIRECT_SCRIPT, directingTools } from "./directing";
 import { DIRECTING_CSS } from "./directing-style";
