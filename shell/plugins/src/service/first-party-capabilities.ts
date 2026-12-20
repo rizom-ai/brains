@@ -23,10 +23,12 @@ import type { ServicePluginContext } from "./context";
 import {
   claimableSystemTypes,
   type ClaimedSystemType,
+} from "./claimed-system-types";
+import {
   type ServiceAccountSettingsRegistry,
   type ServiceAuthAuthority,
   type ServiceGroupings,
-} from "./service-runtime";
+} from "./service-runtime-namespaces";
 
 /**
  * The capabilities a first-party service is handed beyond the public ones:

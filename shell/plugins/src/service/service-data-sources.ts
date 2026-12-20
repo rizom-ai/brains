@@ -25,8 +25,8 @@ import type {
   ServiceCorpusReads,
   ServiceDataSourceDeclaration,
   ServiceDataSourceOptions,
-  ServiceRuntimeBinding,
-} from "./service-runtime";
+} from "./service-runtime-namespaces";
+import type { ServiceRuntimeBinding } from "./service-runtime";
 
 /** The data sources a service package serves, and the corpus reads they draw from. */
 
