@@ -1,4 +1,3 @@
-import { createScopedAssetReads } from "./owned-entity-writer-runtime";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
@@ -15,27 +14,12 @@ import {
   EntityWriteConflictError,
   internalFullScope,
   permissionToVisibilityScope,
-  ProjectionJsonObjectSchema,
-  applyVisibilityToMarkdown,
-  generateFrontmatter,
-  generateMarkdownWithFrontmatter,
-  layFrontmatterOverDocument,
-  nestedHeaderValueKeys,
-  parseMarkdownWithFrontmatter,
-  type BaseEntity,
   type ContentVisibility,
   type DataSource,
   type EntityAdapter,
-  type EntitySchema,
   type EntityTypeConfig,
-  type ProjectionJsonObject,
   type ProjectionWriteIntent,
 } from "@brains/entity-service";
-import type {
-  AtprotoBlobRef,
-  AtprotoProjection,
-  AtprotoProjectionBuildInput,
-} from "@brains/atproto-contracts";
 import { feedItemSchema, renderRssFeed } from "@brains/site-composition";
 import {
   entityActionPolicyRuleSchema,
@@ -50,11 +34,18 @@ import type {
   PluginRegistrationContext,
 } from "../interfaces";
 import { getErrorMessage } from "@brains/utils/error";
-import { readMarkdownFrontmatter } from "@brains/utils/markdown-frontmatter";
-import { isPlainRecord } from "@brains/utils/predicates";
 import { definedFields } from "@brains/utils/strip-undefined";
 import { z } from "@brains/utils/zod";
 import { PluginCore } from "../plugin-core";
+import { entityAdapter } from "./declared-entity-adapter";
+import {
+  boundProjectionExecution,
+  boundProjectionInput,
+  projectionRule,
+} from "./declared-entity-projections";
+import { mediaAttachmentContext } from "./media-attachment-context";
+import { declaredInboxSource } from "./declared-entity-inbox";
+import { declaredAtprotoProjection } from "./declared-atproto-projection";
 import { createEntityPluginContext, type EntityPluginContext } from "./context";
 import { entityTypeConfigFor } from "./entity-definition-config";
 import { missingGroupingMembership } from "./grouping-placement";
@@ -62,19 +53,8 @@ import { createEntityReader } from "./entity-reader";
 import {
   contractJobOf,
   entityAnswersOf,
-  bodyTemplateOf,
-  folderTitlesOf,
-  publishedStatusesOf,
-  unpublishedStatusesOf,
-  recordDisplayTitleOf,
   recordPersistValidatorOf,
-  restatedMetadataOf,
   urlRouteOf,
-  storedFormsOf,
-  readsAsWritten,
-  decodesWholeDocument,
-  encodesWholeDocument,
-  frontmatterSchemaOf,
   builtProvider,
   withEntityRuntime,
   type AnyEntityBinding,
@@ -104,13 +84,8 @@ import {
   packageEntityWrites,
 } from "./declarative-jobs";
 import type { JobHandler } from "@brains/job-queue";
+import { entitySchema, parseDefinitionEntity } from "./entity-schema";
 import {
-  currentMetadata,
-  entitySchema,
-  parseDefinitionEntity,
-} from "./entity-schema";
-import {
-  defineProjectionRule,
   type ProjectionExecutionContext,
   type ProjectionInputContext,
   type ProjectionRule,
@@ -122,12 +97,6 @@ import type {
   AnyDashboardWidgetDefinition,
   BoundDashboardWidget,
 } from "../operator/operator-definition-contract";
-import type {
-  InboxActor,
-  InboxItem,
-  InboxItemDetail,
-  InboxSource,
-} from "../inbox-registry";
 import { SYSTEM_CHANNELS } from "../system-channels";
 import { createDeclaredDataSource } from "../public/entity-data-source";
 import type {
@@ -135,21 +104,10 @@ import type {
   AnyEntityDefinition,
   AnyEntityJobDeclaration,
   EntityCreateRouting,
-  EntityAtprotoProjection,
   EntityDashboardBindingContext,
   EntityDashboardWidget,
-  EntityInboxActionContext,
-  EntityInboxChange,
-  EntityInboxDeclaration,
-  EntityInboxEdits,
   EntityReader,
-  EntityRecordReader,
-  DataSourceListOptions,
   EntityFeedDeclaration,
-  MediaAttachmentContext,
-  MediaEntityListRequest,
-  MediaEntityReads,
-  MediaEntityRequest,
   EntityOf,
   EntitySeedDefinition,
   EntitySeedTrigger,
@@ -166,95 +124,6 @@ const SEED_TRIGGER_CHANNELS: Record<EntitySeedTrigger, string> = {
   "startup-content-settled": SYSTEM_CHANNELS.startupContentSettled,
 };
 
-const rawFrontmatterSchema = z.record(z.string(), z.unknown());
-
-/**
- * Public reads for a media provider. Each request is rebuilt from the fields
- * the contract names, so nothing a provider passes can widen visibility.
- */
-function mediaEntityReads(
-  entityService: EntityPluginContext["entityService"],
-): MediaEntityReads {
-  function getEntity(request: MediaEntityRequest): Promise<BaseEntity | null>;
-  function getEntity<T extends BaseEntity>(
-    request: MediaEntityRequest,
-    schema: EntitySchema<T>,
-  ): Promise<T | null>;
-  function getEntity<T extends BaseEntity>(
-    request: MediaEntityRequest,
-    schema?: EntitySchema<T>,
-  ): Promise<BaseEntity | T | null> {
-    const read = {
-      entityType: request.entityType,
-      id: request.id,
-      ...definedFields({ source: request.source }),
-    };
-    return schema
-      ? entityService.getEntity(read, schema)
-      : entityService.getEntity(read);
-  }
-  function listEntities(request: MediaEntityListRequest): Promise<BaseEntity[]>;
-  function listEntities<T extends BaseEntity>(
-    request: MediaEntityListRequest,
-    schema: EntitySchema<T>,
-  ): Promise<T[]>;
-  function listEntities<T extends BaseEntity>(
-    request: MediaEntityListRequest,
-    schema?: EntitySchema<T>,
-  ): Promise<BaseEntity[] | T[]> {
-    const read = {
-      entityType: request.entityType,
-      options: definedFields({
-        limit: request.options?.limit,
-        source: request.options?.source,
-        sortFields: request.options?.sortFields?.map(
-          ({ field, direction }) => ({ field, direction }),
-        ),
-        filter: request.options?.metadataPrefix && {
-          metadataPrefix: { ...request.options.metadataPrefix },
-        },
-      }),
-    };
-    return schema
-      ? entityService.listEntities(read, schema)
-      : entityService.listEntities(read);
-  }
-  return Object.freeze({ getEntity, listEntities });
-}
-
-/** The media members an attachment provider is built with, frozen and bound. */
-function mediaAttachmentContext(
-  context: EntityPluginContext,
-): MediaAttachmentContext {
-  const { identity, views } = context;
-  const where = "a media attachment";
-  const reader = createEntityReader(context.entityService, "public");
-  // Media reads public records only; an asset-backed record's bytes are read
-  // through one visible at that scope, never a bare reference.
-  return withEntityRuntime(
-    {
-      domain: context.domain,
-      themeCSS: context.themeCSS,
-      identity: Object.freeze({ getProfile: () => identity.getProfile() }),
-      entityService: mediaEntityReads(context.entityService),
-      views: Object.freeze({ get: (name: string) => views.get(name) }),
-    },
-    {
-      where,
-      reader,
-      packageReader: reader,
-      ownsType: () => false,
-      searchWithDistances: async (): Promise<never> => {
-        throw new Error(`searchWithDistances is not available in ${where}`);
-      },
-      generateObject: async (): Promise<never> => {
-        throw new Error(`generateObject is not available in ${where}`);
-      },
-      assets: createScopedAssetReads(context.entityService, "public", where),
-    },
-  );
-}
-
 /** A feed path stays inside the build output: relative, no parent steps. */
 const feedPathSchema = z
   .string()
@@ -266,421 +135,6 @@ const feedPathSchema = z
       path.split("/").every((segment) => segment !== "" && segment !== ".."),
     { message: "A feed path is relative to the build output" },
   );
-
-const projectionEnvelopeSchema = z.object({
-  items: z.array(
-    z.object({
-      operation: z.enum(["upsert", "delete"]),
-      id: z.string(),
-      source: ProjectionJsonObjectSchema.optional(),
-    }),
-  ),
-});
-
-function encodeParts(
-  definition: AnyEntityDefinition,
-  input: {
-    readonly content: string;
-    readonly metadata: Record<string, unknown>;
-  },
-): { readonly content: string; readonly frontmatter: Record<string, unknown> } {
-  const encode = definition.markdown?.encode;
-  if (!encode) return { content: input.content, frontmatter: input.metadata };
-  const encoded = encode({
-    content: input.content,
-    metadata: definition.metadata.parse(
-      currentMetadata(definition, input.metadata),
-    ),
-  });
-  // A markdown file's header is flat; a YAML file's may nest.
-  if (definition.config?.storage !== "yaml") {
-    const nested = nestedHeaderValueKeys(encoded.frontmatter);
-    if (nested.length > 0) {
-      throw new Error(
-        `${definition.type}'s codec wrote a header that nests ${nested.join(", ")}; a markdown header holds scalars and lists of scalars, and nested copy belongs in the body`,
-      );
-    }
-  }
-  return encoded;
-}
-
-function encodeEntityMarkdown(
-  definition: AnyEntityDefinition,
-  input: {
-    readonly content: string;
-    readonly metadata: Record<string, unknown>;
-  },
-): string {
-  const encoded = encodeParts(definition, input);
-  // A codec encodes a body, written as it is under the header; a stored
-  // document's codec encodes the document, which keeps its own header.
-  return encodesWholeDocument(definition.markdown)
-    ? layFrontmatterOverDocument(encoded.content, encoded.frontmatter)
-    : generateMarkdownWithFrontmatter(encoded.content, encoded.frontmatter);
-}
-
-/**
- * The body a type writes for content handed to it: a body as it is, and a
- * whole document's body as the type reads it, so a field its old files kept
- * in frontmatter and its reading moves into the body is written there, as
- * its class's adapter rewrote it. A document whose header the type refuses
- * keeps its body as written: its metadata was decoded, or refused, already.
- */
-function bodyAsRead(definition: AnyEntityDefinition, content: string): string {
-  const document = readMarkdownFrontmatter(content);
-  // An empty header states nothing to decode; the body under it is the body.
-  if (!isPlainRecord(document.data) || Object.keys(document.data).length === 0)
-    return document.content;
-  if (!definition.markdown) return document.content;
-  try {
-    return definition.markdown.decode({
-      content: document.content,
-      frontmatter: document.data,
-    }).content;
-  } catch {
-    // Writing never fails on a header the read path has already judged.
-    return document.content;
-  }
-}
-
-/**
- * A stored document read as written (storedDocumentCodec's readAsWritten):
- * the stored bytes as its content, and metadata derived from its header
- * when the header parses.
- */
-function readAsWritten(
-  definition: AnyEntityDefinition,
-  markdown: string,
-): Partial<EntityOf<AnyEntityDefinition>> {
-  const header = readableHeader(markdown);
-  const metadata =
-    header && definition.markdown
-      ? definition.markdown.decode(header).metadata
-      : {};
-  return {
-    ...(definition.singleton === true && { id: definition.type }),
-    content: markdown,
-    metadata: definition.metadata.parse(currentMetadata(definition, metadata)),
-  };
-}
-
-/** A document's header and body; none when its header does not parse. */
-function readableHeader(
-  markdown: string,
-): { content: string; frontmatter: Record<string, unknown> } | undefined {
-  try {
-    const parsed = parseMarkdownWithFrontmatter(markdown, rawFrontmatterSchema);
-    return { content: parsed.content, frontmatter: parsed.metadata };
-  } catch {
-    // A header that does not parse still reads, as written and with no
-    // metadata, so an editor can show the document for repair; a write
-    // refuses it as before.
-    return undefined;
-  }
-}
-
-type DeclaredAdapter = EntityAdapter<
-  EntityOf<AnyEntityDefinition>,
-  Record<string, unknown>
->;
-
-/** How a text type's record is its markdown: its metadata is its frontmatter. */
-function markdownStorage(
-  definition: AnyEntityDefinition,
-): Pick<
-  DeclaredAdapter,
-  | "frontmatterSchema"
-  | "writtenFrontmatterSchema"
-  | "toMarkdown"
-  | "fromMarkdown"
-  | "parseFrontMatter"
-  | "generateFrontMatter"
-  | "metadataFromFrontmatter"
-  | "contentIsDocument"
-  | "headerKeyPlaces"
-  | "bodyFieldKeys"
-  | "bodyFieldsSchema"
-  | "headerWrittenByCodec"
-> {
-  // A type that reads the old stored form as well states the header it
-  // writes and the old form's.
-  const forms = storedFormsOf(definition.markdown);
-  const header = forms?.header;
-  const oldHeader = forms?.oldHeader;
-  return {
-    // The header the type writes, the header its class declared when it
-    // states one, else its metadata.
-    frontmatterSchema:
-      header ?? frontmatterSchemaOf(definition) ?? definition.metadata,
-    // A plain codec writes a header no schema states: each write is checked.
-    ...(definition.markdown &&
-      !header &&
-      !frontmatterSchemaOf(definition) && { headerWrittenByCodec: true }),
-    // What it writes is every field its metadata names and, for a type
-    // that reads the old stored form as well, every key of the header it
-    // writes and of the old form's, so rewriting an old file leaves none of
-    // the old keys behind. A header field none of them names is the file's
-    // own, which the serializer keeps from the document written, as a
-    // stored-document class kept it.
-    ...(header || oldHeader
-      ? {
-          // From the shapes: a refined schema cannot be extended.
-          writtenFrontmatterSchema: z.object({
-            ...definition.metadata.shape,
-            ...oldHeader?.shape,
-            ...header?.shape,
-          }),
-        }
-      : frontmatterSchemaOf(definition) && {
-          writtenFrontmatterSchema: definition.metadata,
-        }),
-    // A whole document handed in, as an import or an editor writes one, had
-    // its frontmatter decoded into the metadata already: the type writes the
-    // body under its own frontmatter, in its own order, as an entity plugin
-    // class's adapter did, and the serializer keeps after it the frontmatter
-    // the type does not write.
-    toMarkdown(entity): string {
-      return encodeEntityMarkdown(definition, {
-        ...entity,
-        content: bodyAsRead(definition, entity.content),
-      });
-    },
-    fromMarkdown(markdown): Partial<EntityOf<AnyEntityDefinition>> {
-      if (readsAsWritten(definition.markdown))
-        return readAsWritten(definition, markdown);
-      const parsed = parseMarkdownWithFrontmatter(
-        markdown,
-        rawFrontmatterSchema,
-      );
-      const decoded = definition.markdown
-        ? definition.markdown.decode({
-            content: parsed.content,
-            frontmatter: parsed.metadata,
-          })
-        : { content: parsed.content, metadata: parsed.metadata };
-      return {
-        // A singleton's document is its one record, whose id is the type,
-        // as a class adapter read it; a writer that names none, such as
-        // Studio creating a missing one, creates it there.
-        ...(definition.singleton === true && { id: definition.type }),
-        content: decoded.content,
-        metadata: definition.metadata.parse(
-          currentMetadata(definition, decoded.metadata),
-        ),
-      };
-    },
-    parseFrontMatter: (markdown, schemaToParse) =>
-      parseMarkdownWithFrontmatter(markdown, schemaToParse).metadata,
-    generateFrontMatter(entity): string {
-      return generateFrontmatter(encodeParts(definition, entity).frontmatter);
-    },
-    // Metadata is the frontmatter, decoded by fromMarkdown, so a frontmatter
-    // write on an update carries into metadata.
-    metadataFromFrontmatter: true,
-    ...(decodesWholeDocument(definition.markdown) && {
-      contentIsDocument: true,
-    }),
-    ...(forms?.places && { headerKeyPlaces: forms.places }),
-    ...(forms?.bodyFields && { bodyFieldKeys: forms.bodyFields }),
-    ...(forms?.bodyFieldsSchema && {
-      bodyFieldsSchema: forms.bodyFieldsSchema,
-    }),
-  };
-}
-
-/**
- * How a binary type's record is its content: stored unchanged, with no
- * frontmatter, its metadata kept beside it. Decoding says what the bytes
- * say, which an import merges with the metadata handed beside the file; the
- * schema checks the record when it is stored.
- */
-function binaryStorage(
-  definition: AnyEntityDefinition,
-): Pick<
-  DeclaredAdapter,
-  "toMarkdown" | "fromMarkdown" | "parseFrontMatter" | "generateFrontMatter"
-> {
-  return {
-    toMarkdown: (entity): string => entity.content,
-    fromMarkdown(content): Partial<EntityOf<AnyEntityDefinition>> {
-      const decoded = definition.markdown?.decode({ content, frontmatter: {} });
-      const entityType = definition.type;
-      if (!decoded) return { entityType, content };
-      // Bytes that say nothing leave the metadata to what is handed beside
-      // them, as an adapter that recovers none returns none.
-      const said = { ...decoded.metadata };
-      return Object.keys(said).length > 0
-        ? { entityType, content: decoded.content, metadata: said }
-        : { entityType, content: decoded.content };
-    },
-    parseFrontMatter: (_content, schemaToParse) => schemaToParse.parse({}),
-    generateFrontMatter: (): string => "",
-  };
-}
-
-/** The statuses a published-only read publishes, left off when undeclared. */
-function publishedStatusesAdapter(
-  definition: AnyEntityDefinition,
-): Pick<DeclaredAdapter, "publishedStatuses" | "unpublishedStatuses"> {
-  const statuses = publishedStatusesOf(definition);
-  const withheld = unpublishedStatusesOf(definition);
-  return {
-    ...(statuses && { publishedStatuses: [...statuses] }),
-    ...(withheld && { unpublishedStatuses: [...withheld] }),
-  };
-}
-
-/** A type's folder titles, left off when it names none. */
-function folderTitlesAdapter(
-  definition: AnyEntityDefinition,
-): Pick<DeclaredAdapter, "getFolderTitles"> {
-  const titles = folderTitlesOf(definition);
-  return titles ? { getFolderTitles: titles } : {};
-}
-
-function entityAdapter(definition: AnyEntityDefinition): DeclaredAdapter {
-  const schema = entitySchema(definition);
-  const stub = definition.stub;
-  return {
-    entityType: definition.type,
-    purpose: definition.purpose,
-    schema,
-    ...(definition.config?.binaryStorage === undefined
-      ? markdownStorage(definition)
-      : binaryStorage(definition)),
-    // A first-party type that restates its metadata stores it as the
-    // document it wrote states it.
-    extractMetadata: (entity) =>
-      restatedMetadataOf(definition)?.(entity.metadata) ?? entity.metadata,
-    getBodyTemplate: () => bodyTemplateOf(definition),
-    ...folderTitlesAdapter(definition),
-    // Left off when undeclared: system_generate reads its absence as "this
-    // type does not support queued generation" and says so.
-    ...(stub && {
-      buildStub: (input: {
-        id: string;
-        title: string;
-      }): { content: string; metadata: Record<string, unknown> } => {
-        const built = stub(input);
-        return { content: built.content, metadata: { ...built.metadata } };
-      },
-    }),
-    // Each flag is left off when undeclared: a type that never declared one
-    // reads the same as a type written before the flag existed.
-    ...(definition.singleton === true && { isSingleton: true }),
-    ...(definition.hasBody !== undefined && { hasBody: definition.hasBody }),
-    ...(definition.reader && { reader: definition.reader }),
-    ...publishedStatusesAdapter(definition),
-    ...(definition.coverImage === true && { supportsCoverImage: true }),
-    ...(definition.create?.fields && {
-      createFieldsSchema: definition.create.fields,
-    }),
-    ...displayTitleAdapter(definition),
-    ...readTextAdapter(definition),
-  };
-}
-
-/**
- * A type found by its file's text: which records are, judged by their
- * current metadata, and how the file is read. A record whose metadata the
- * schema refuses is not read.
- */
-function readTextAdapter(
-  definition: AnyEntityDefinition,
-): Pick<DeclaredAdapter, "readText"> {
-  const declared = definition.readText;
-  if (!declared) return {};
-  return {
-    readText: {
-      appliesTo: (metadata): boolean => {
-        if (!declared.appliesTo) return true;
-        const parsed = definition.metadata.safeParse(
-          currentMetadata(definition, metadata),
-        );
-        return parsed.success && declared.appliesTo(parsed.data);
-      },
-      read: (bytes) => declared.read(bytes),
-    },
-  };
-}
-
-/** A type's display title, from the whole record or its content and metadata. */
-function displayTitleAdapter(
-  definition: AnyEntityDefinition,
-): Pick<DeclaredAdapter, "displayTitle"> {
-  const recordTitle = recordDisplayTitleOf(definition);
-  if (recordTitle)
-    return {
-      displayTitle: (entity): string | undefined =>
-        recordTitle(entity, currentMetadata(definition, entity.metadata)),
-    };
-  return definition.displayTitle
-    ? {
-        displayTitle: (entity): string | undefined =>
-          displayTitle(definition, entity),
-      }
-    : {};
-}
-
-/**
- * The declared label for a stored record. Metadata the schema refuses gets
- * no label rather than an error, so one bad record cannot break a listing;
- * the caller falls back to the record's own title or id.
- */
-function displayTitle(
-  definition: AnyEntityDefinition,
-  entity: { readonly content: string; readonly metadata: unknown },
-): string | undefined {
-  const metadata = definition.metadata.safeParse(
-    currentMetadata(definition, entity.metadata),
-  );
-  return metadata.success
-    ? definition.displayTitle?.({
-        content: entity.content,
-        metadata: metadata.data,
-      })
-    : undefined;
-}
-
-export async function deriveProjectionUpserts(
-  projection: ProjectionDefinition,
-  rawSource: ProjectionJsonObject,
-  signal: AbortSignal,
-): Promise<ProjectionWriteIntent[]> {
-  const source = entitySchema(projection.source).parse(rawSource);
-  const intents: ProjectionWriteIntent[] = [];
-  await projection.project({
-    source,
-    signal,
-    target: {
-      async upsert(entity): Promise<void> {
-        const metadata = ProjectionJsonObjectSchema.parse(
-          projection.target.metadata.parse(entity.metadata),
-        );
-        // A derived entry is as private as what it was derived from, unless
-        // the projection says otherwise.
-        const visibility = entity.visibility ?? source.visibility;
-        intents.push({
-          operation: "upsert",
-          entity: {
-            id: entity.id,
-            entityType: projection.target.type,
-            content: applyVisibilityToMarkdown(
-              encodeEntityMarkdown(projection.target, {
-                content: entity.content,
-                metadata,
-              }),
-              visibility,
-            ),
-            metadata,
-            visibility,
-          },
-        });
-      },
-    },
-  });
-  return intents;
-}
 
 type BoundEntityWidget = EntityDashboardWidget &
   BoundDashboardWidget<
@@ -707,107 +161,6 @@ const entityDashboardBinding: EntityDashboardBindingContext = Object.freeze({
   state: Object.freeze({}),
   accountSettings: undefined,
 });
-
-function boundProjectionInput(
-  context: ProjectionInputContext,
-): ProjectionInputContext {
-  const entities = context.entities;
-  return Object.freeze({
-    entities: Object.freeze({
-      getEntity: entities.getEntity.bind(entities),
-      listEntities: entities.listEntities.bind(entities),
-      getEntityTypes: entities.getEntityTypes.bind(entities),
-      hasEntityType: entities.hasEntityType.bind(entities),
-      getEntityTypeConfig: entities.getEntityTypeConfig.bind(entities),
-      isProjectionOwnedEntity: entities.isProjectionOwnedEntity.bind(entities),
-    }),
-    resolvePrompt: context.resolvePrompt.bind(context),
-    appInfo: context.appInfo.bind(context),
-    identityInput: context.identityInput.bind(context),
-  });
-}
-
-function boundProjectionExecution(
-  context: ProjectionExecutionContext,
-): ProjectionExecutionContext {
-  const ai = context.ai;
-  return Object.freeze({
-    ai: Object.freeze({
-      generate: ai.generate.bind(ai),
-      generateObject: ai.generateObject.bind(ai),
-    }),
-    logger: context.logger,
-  });
-}
-
-function projectionRule(
-  projection: ProjectionDefinition,
-  version: string,
-  scope: (localId: string) => string,
-): ProjectionRule {
-  return defineProjectionRule({
-    id: scope(projection.id),
-    version,
-    sources: [{ kind: "entity", types: [projection.source.type] }],
-    targetType: projection.target.type,
-    inputSchema: ProjectionJsonObjectSchema,
-    async selectInput(trigger, context) {
-      const selected = trigger.inputs.filter(
-        ({ sourceType }) => sourceType === projection.source.type,
-      );
-      const items = await Promise.all(
-        selected.map(async (input): Promise<unknown> => {
-          if (input.operation === "delete") {
-            return { operation: "delete", id: input.sourceId };
-          }
-          // The source is a type of the projection's own package, read as
-          // the package reads its own types; what it derives keeps the
-          // source's visibility.
-          const source = await context.entities.getEntity({
-            entityType: input.sourceType,
-            id: input.sourceId,
-            visibilityScope: internalFullScope(
-              "projection rule loads source entity",
-            ),
-          });
-          if (!source) {
-            throw new Error(
-              `Projection "${projection.id}" could not load ${input.sourceType}:${input.sourceId}`,
-            );
-          }
-          return { operation: "upsert", id: input.sourceId, source };
-        }),
-      );
-      // One recursive validation of the whole envelope; per-item sources are
-      // covered by this pass, so they are not parsed individually above.
-      return ProjectionJsonObjectSchema.parse({ items });
-    },
-    async derive(input, _context, signal) {
-      const envelope = projectionEnvelopeSchema.parse(input);
-      const intents: ProjectionWriteIntent[] = [];
-      for (const item of envelope.items) {
-        signal.throwIfAborted();
-        if (item.operation === "delete") {
-          intents.push({
-            operation: "delete",
-            entityType: projection.target.type,
-            id: item.id,
-          });
-          continue;
-        }
-        if (!item.source) {
-          throw new Error(
-            `Projection "${projection.id}" upsert item ${item.id} is missing its source`,
-          );
-        }
-        intents.push(
-          ...(await deriveProjectionUpserts(projection, item.source, signal)),
-        );
-      }
-      return intents;
-    },
-  });
-}
 
 /** A declared entity type takes no config of its own. */
 const noEntityConfigSchema: z.ZodObject<Record<string, never>> = z.object({});
@@ -1498,7 +851,13 @@ class DeclarativeEntityPlugin extends PluginCore<
     const inbox = this.definition.inbox;
     const context = this.getContext();
     if (inbox && !context.executionOnly)
-      context.inbox.registerSource(this.inboxSource(inbox));
+      context.inbox.registerSource(
+        declaredInboxSource(inbox, {
+          definition: this.definition,
+          context,
+          packageReader: () => this.asPackage(),
+        }),
+      );
   }
 
   /**
@@ -1636,7 +995,7 @@ class DeclarativeEntityPlugin extends PluginCore<
     if (!atproto) return [];
     return [
       this.getContext().atprotoProjections.register(
-        this.atprotoProjection(atproto),
+        declaredAtprotoProjection(atproto, this.definition, this.getContext()),
       ),
     ];
   }
@@ -1734,245 +1093,6 @@ class DeclarativeEntityPlugin extends PluginCore<
     throw new Error(
       `${this.entityType} dashboard widget "${widget.definition.id}" is not bound; bind it with defineDashboardWidget(...).bind(context, load)`,
     );
-  }
-
-  /** Reads of the declaring type alone, up to one visibility. */
-  private records(
-    visibilityScope: ContentVisibility,
-  ): EntityRecordReader<EntityOf<AnyEntityDefinition>> {
-    const definition = this.definition;
-    const reader = createEntityReader(
-      this.getContext().entityService,
-      visibilityScope,
-    );
-    return Object.freeze({
-      get: (id: string): Promise<EntityOf<AnyEntityDefinition> | null> =>
-        reader.get(definition, id),
-      list: (
-        options?: DataSourceListOptions,
-      ): Promise<readonly EntityOf<AnyEntityDefinition>[]> =>
-        reader.list(definition, options),
-    });
-  }
-
-  /**
-   * The declared Inbox in the shape the Inbox reads. Listing reads as the
-   * package; opening and acting are refused below admin, read as the actor,
-   * and acting writes only through edits the actor is allowed.
-   */
-  private inboxSource(declared: EntityInboxDeclaration): InboxSource {
-    const context = this.getContext();
-    // The declaring type is the package's own, so it lists at every visibility.
-    const full = internalFullScope("the declared Inbox lists as its package");
-    const asActor = (
-      actor: InboxActor,
-    ): Omit<EntityInboxActionContext<AnyEntityDefinition>, "edits"> => {
-      const scope = permissionToVisibilityScope(actor.permissionLevel);
-      return {
-        actor,
-        records: this.records(scope),
-        entities: createEntityReader(context.entityService, scope),
-      };
-    };
-    const resolveDetail = declared.resolveDetail?.bind(declared);
-    return {
-      sourceId: declared.sourceId,
-      watchedEntityType: this.entityType,
-      displayName: declared.displayName,
-      ...(declared.facets ? { facets: [...declared.facets] } : {}),
-      // The listing is gathered for every operator at once, with no viewer
-      // behind it, so it reads as the package: its own types at every
-      // visibility, other types at its grant.
-      list: async (): Promise<InboxItem[]> => [
-        ...(await declared.list(
-          Object.freeze({
-            records: this.records(full),
-            entities: this.asPackage(),
-          }),
-        )),
-      ],
-      ...(resolveDetail && {
-        resolveDetail: (
-          itemId: string,
-          actor: InboxActor,
-          signal: AbortSignal,
-        ): Promise<InboxItemDetail> => {
-          return resolveDetail(
-            itemId,
-            Object.freeze({ ...asActor(actor), signal }),
-          );
-        },
-      }),
-      act: async (
-        itemId: string,
-        actionId: string,
-        actor: InboxActor,
-      ): Promise<void> => {
-        return declared.act(
-          itemId,
-          actionId,
-          Object.freeze({
-            ...asActor(actor),
-            edits: this.inboxEdits(actor),
-          }),
-        );
-      },
-    };
-  }
-
-  private inboxEdits(actor: InboxActor): EntityInboxEdits<AnyEntityDefinition> {
-    const context = this.getContext();
-    const entityType = this.entityType;
-    const allow = (action: "update" | "publish" | "delete"): void =>
-      context.permissions.assertEntityActionAllowed(entityType, action, {
-        userPermissionLevel: actor.permissionLevel,
-      });
-    const own = (record: EntityOf<AnyEntityDefinition>): void => {
-      if (record.entityType !== entityType) {
-        throw new Error(
-          `An Inbox action on ${entityType} cannot write ${record.entityType}`,
-        );
-      }
-    };
-    const changed = (): Error =>
-      new Error(`The ${entityType} changed meanwhile; try again`);
-    const write = async (
-      record: EntityOf<AnyEntityDefinition>,
-      change: EntityInboxChange<AnyEntityDefinition>,
-      action: "update" | "publish",
-    ): Promise<void> => {
-      allow(action);
-      own(record);
-      const result = await context.entityService.updateEntity({
-        entity: {
-          ...record,
-          content: change.content ?? record.content,
-          metadata: this.definition.metadata.parse(
-            change.metadata ?? record.metadata,
-          ),
-        },
-        options: { expectedContentHash: record.contentHash },
-      });
-      if (!result.skipped) return;
-      // Skipped is either an identical write or a stale one; only the
-      // second means the operator acted on something they did not see.
-      const current = await context.entityService.getEntity({
-        entityType,
-        id: record.id,
-        visibilityScope: internalFullScope("an Inbox write checks its read"),
-      });
-      if (current?.contentHash !== record.contentHash) throw changed();
-    };
-    return Object.freeze({
-      update: (
-        record: EntityOf<AnyEntityDefinition>,
-        change: EntityInboxChange<AnyEntityDefinition>,
-      ): Promise<void> => write(record, change, "update"),
-      publish: (
-        record: EntityOf<AnyEntityDefinition>,
-        change: EntityInboxChange<AnyEntityDefinition>,
-      ): Promise<void> => write(record, change, "publish"),
-      delete: async (record: EntityOf<AnyEntityDefinition>): Promise<void> => {
-        allow("delete");
-        own(record);
-        const deleted = await context.entityService.deleteEntity({
-          entityType,
-          id: record.id,
-          options: { expectedContentHash: record.contentHash },
-        });
-        if (!deleted) throw changed();
-      },
-    });
-  }
-
-  /**
-   * The declared projection in the shape the AT Protocol service reads. It
-   * reads through its own reader rather than the context the service passes,
-   * and it is given the validated record.
-   */
-  private atprotoProjection(
-    declared: EntityAtprotoProjection<EntityOf<AnyEntityDefinition>>,
-  ): AtprotoProjection {
-    const context = this.getContext();
-    const definition = this.definition;
-    // The record is published to a public PDS, so it is built from public
-    // entries only, as the class-based blog projection builds its own.
-    const entities = createEntityReader(context.entityService, "public");
-    const isPublishable = declared.isPublishable?.bind(declared);
-    return {
-      entityType: this.entityType,
-      collection: declared.lexicon.id,
-      lexicon: declared.lexicon,
-      ...definedFields({ validate: declared.validate }),
-      ...(isPublishable && {
-        // An invalid record stays publishable so its build fails and is
-        // reported, instead of the published record being withdrawn.
-        isPublishable: (entity: BaseEntity): boolean => {
-          const parsed = entitySchema(definition).safeParse(entity);
-          return parsed.success ? isPublishable(parsed.data) : true;
-        },
-      }),
-      // Async, so a record that does not validate rejects rather than throws.
-      buildRecord: async ({
-        entity,
-        config,
-        client,
-        pageUrl,
-        topics,
-        dryRun,
-      }: AtprotoProjectionBuildInput): Promise<Record<string, unknown>> =>
-        declared.buildRecord(
-          withEntityRuntime(
-            {
-              entity: parseDefinitionEntity(definition, entity),
-              config: Object.freeze(
-                definedFields({
-                  brainDid: config.brainDid,
-                  anchorDid: config.anchorDid,
-                }),
-              ),
-              ...definedFields({
-                pageUrl,
-                topics: topics && Object.freeze([...topics]),
-              }),
-              dryRun: dryRun === true,
-              storedDocument: async (): Promise<string> => {
-                // Public only, like every read a record is built from.
-                const stored = await context.entityService.getEntity({
-                  entityType: entity.entityType,
-                  id: entity.id,
-                  source: true,
-                });
-                return stored?.content ?? entity.content;
-              },
-              entities,
-              uploadBlob: async ({
-                data,
-                mimeType,
-              }: {
-                readonly data: Uint8Array;
-                readonly mimeType: string;
-              }): Promise<AtprotoBlobRef> => {
-                if (dryRun) {
-                  return {
-                    $type: "blob",
-                    ref: { $link: "dry-run" },
-                    mimeType,
-                    size: data.byteLength,
-                  };
-                }
-                if (!client?.uploadBlob) {
-                  throw new Error(
-                    "AT Protocol PDS client does not support blob uploads",
-                  );
-                }
-                return (await client.uploadBlob({ data, mimeType })).blob;
-              },
-            },
-            atprotoRecordRuntime(context, this.entityType, entities),
-          ),
-        ),
-    };
   }
 
   /**
@@ -2252,30 +1372,4 @@ export function createEntityPackagePlugins(
 /** Whether a value is an entity type a declared package installed. */
 export function isDeclarativeEntityPlugin(value: unknown): boolean {
   return value instanceof DeclarativeEntityPlugin;
-}
-
-/**
- * The runtime an AT Protocol record is built with: public reads only, the
- * record being published to a public PDS, and the bytes of an asset-backed
- * record read through one visible at that scope.
- */
-function atprotoRecordRuntime(
-  context: EntityPluginContext,
-  entityType: string,
-  entities: EntityReader,
-): EntityRuntimeBinding {
-  const where = "an AT Protocol record";
-  return {
-    where,
-    reader: entities,
-    packageReader: entities,
-    ownsType: (type) => type === entityType,
-    searchWithDistances: async (): Promise<never> => {
-      throw new Error(`searchWithDistances is not available in ${where}`);
-    },
-    generateObject: async (): Promise<never> => {
-      throw new Error(`generateObject is not available in ${where}`);
-    },
-    assets: createScopedAssetReads(context.entityService, "public", where),
-  };
 }
