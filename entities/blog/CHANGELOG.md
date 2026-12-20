@@ -1,5 +1,19 @@
 # @brains/blog
 
+## 0.2.0-alpha.1115
+
+### Patch Changes
+
+- Updated dependencies [[`2fca348`](https://github.com/rizom-ai/brains/commit/2fca348baaf9a2742fa04482656a346f756cf4fa)]:
+  - @rizom/brain-ui@0.2.0-alpha.1115
+  - @brains/sdk@0.2.0-alpha.1115
+  - @brains/image@0.2.0-alpha.1115
+  - @brains/media-page-composer@0.2.0-alpha.1115
+  - @brains/atproto-contracts@0.2.0-alpha.1115
+  - @brains/contracts@0.2.0-alpha.1115
+  - @brains/site-composition@0.2.0-alpha.1115
+  - @brains/utils@0.2.0-alpha.1115
+
 ## 0.2.0-alpha.1114
 
 ### Patch Changes

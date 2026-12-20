@@ -1,5 +1,14 @@
 # @brains/storyfold-format
 
+## 0.2.0-alpha.1115
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1115
+  - @brains/utils@0.2.0-alpha.1115
+  - @brains/webfonts@0.2.0-alpha.1115
+
 ## 0.2.0-alpha.1114
 
 ### Patch Changes

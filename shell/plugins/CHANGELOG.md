@@ -1,5 +1,28 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1115
+
+### Patch Changes
+
+- [#1581](https://github.com/rizom-ai/brains/pull/1581) [`2fca348`](https://github.com/rizom-ai/brains/commit/2fca348baaf9a2742fa04482656a346f756cf4fa) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Newsletter signup now gives new and existing subscribers the same response, without revealing an address, subscriber ID or membership status. The public form limits signup attempts to 100 per hour across all visitors. Admins can still see subscriber details and manage the list.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1115
+  - @brains/content-formatters@0.2.0-alpha.1115
+  - @brains/contracts@0.2.0-alpha.1115
+  - @brains/site-composition@0.2.0-alpha.1115
+  - @brains/utils@0.2.0-alpha.1115
+  - @brains/ai-service@0.2.0-alpha.1115
+  - @brains/content-service@0.2.0-alpha.1115
+  - @brains/conversation-service@0.2.0-alpha.1115
+  - @brains/entity-service@0.2.0-alpha.1115
+  - @brains/identity-service@0.2.0-alpha.1115
+  - @brains/job-queue@0.2.0-alpha.1115
+  - @brains/mcp-service@0.2.0-alpha.1115
+  - @brains/messaging-service@0.2.0-alpha.1115
+  - @brains/recurring-checks@0.2.0-alpha.1115
+  - @brains/runtime-state@0.2.0-alpha.1115
+  - @brains/templates@0.2.0-alpha.1115
+
 ## 0.2.0-alpha.1114
 
 ### Patch Changes
