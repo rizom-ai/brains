@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { pastePageRoute } from "../src";
-import { embedRoute, type PageRuntime } from "../src/plugin";
+import { embedRoute } from "../src/intake-pages";
+import type { PageRuntime } from "../src/intake-reads";
 import { brain, handlers, origin, submit, DAY, type Harness } from "./brain";
 
 const OUTLINE = `---

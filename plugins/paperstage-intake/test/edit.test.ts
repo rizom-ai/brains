@@ -19,7 +19,7 @@ import {
   SAVE_PATH,
   SAVES_PER_HOUR,
 } from "../src/edit";
-import { editRuntime } from "../src/plugin";
+import { editRuntime } from "../src/intake-claims";
 import {
   DAY,
   brain,
