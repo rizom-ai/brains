@@ -19,10 +19,8 @@ import {
   JobQueueService,
   type ProjectionJobAdmission,
 } from "./job-queue-service";
-import {
-  JobQueueWorker,
-  type ResettableAmbientScope,
-} from "./job-queue-worker";
+import { JobQueueWorker } from "./job-queue-worker";
+import type { ResettableAmbientScope } from "./job-attempt-runner";
 import type {
   IBatchJobManager,
   IJobQueueService,

@@ -14,16 +14,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "@brains/utils/zod";
 
+import { renderPredeployBackupRemoteScript } from "../src/deploy-scripts/create-predeploy-backup";
 import {
   capturePredeployBackup,
+  type PredeployCaptureConfig,
+} from "../src/deploy-scripts/predeploy-backup-capture";
+import { renderPredeployReadinessProgram } from "../src/deploy-scripts/predeploy-backup-remote-steps";
+import {
   parsePredeployBackupOutput,
   predeployBackupFailureLines,
   predeployBackupLogLines,
-  renderPredeployBackupRemoteScript,
   predeployBackupNotices,
-  renderPredeployReadinessProgram,
-  type PredeployCaptureConfig,
-} from "../src/deploy-scripts/create-predeploy-backup";
+} from "../src/deploy-scripts/predeploy-backup-report";
 
 // The capture verifies its archives with GNU `tar --compare`. It runs only
 // on the Linux deploy host, so its tests run only on Linux; BSD tar on macOS
@@ -429,6 +431,41 @@ describe.skipIf(!LINUX)("predeploy backup without a content repo", () => {
 });
 
 describe("predeploy backup capture program", () => {
+  it("ships the standalone capture file to the runtime", async () => {
+    const root = await mkdtemp(join(tmpdir(), "predeploy-backup-ship-"));
+    temporaryDirectories.push(root);
+    const shipped = join(root, "shipped.ts");
+    const ssh = join(root, "ssh");
+    await writeFile(
+      ssh,
+      `#!/usr/bin/env bash
+grep '^CAPTURE_PROGRAM_BASE64=' | sed 's/^CAPTURE_PROGRAM_BASE64="//; s/"$//' | base64 -d > ${JSON.stringify(shipped)}
+echo "pre-deploy snapshot: not applicable (new server)"
+`,
+    );
+    await chmod(ssh, 0o755);
+    const scripts = join(import.meta.dir, "..", "src", "deploy-scripts");
+
+    const run = await runProcess(
+      [process.execPath, join(scripts, "create-predeploy-backup.ts")],
+      {
+        env: {
+          PATH: `${root}:${process.env["PATH"] ?? ""}`,
+          SERVER_IP: "192.0.2.1",
+          TARGET_HANDLE: "smoke",
+          TARGET_VERSION: "v1",
+          SERVICE_NAME: "rover",
+          BRAIN_SSH_CONFIG: "/dev/null",
+        },
+      },
+    );
+
+    expect(run.exitCode).toBe(0);
+    expect(await readFile(shipped, "utf8")).toBe(
+      await readFile(join(scripts, "predeploy-backup-capture.ts"), "utf8"),
+    );
+  });
+
   it("does not finalize after a required database failure", async () => {
     const root = await mkdtemp(join(tmpdir(), "predeploy-backup-missing-"));
     temporaryDirectories.push(root);

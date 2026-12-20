@@ -21,7 +21,7 @@ import type {
 import { onEvent } from "../internal/on-event";
 import { corpusReadsOf } from "./service-data-sources";
 import type { ServiceOperatorHost } from "./service-operator-host";
-import type { ServiceDashboardWidget } from "./service-runtime";
+import type { ServiceDashboardWidget } from "./service-runtime-namespaces";
 
 /**
  * The Studio workspaces and Dashboard widgets a service package registers

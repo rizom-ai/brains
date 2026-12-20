@@ -182,11 +182,18 @@ echo "$ALIAS_CODE"
   });
 
   it("ships one canonical verified predeploy backup command", () => {
-    expect(deployScriptNames).toContain("create-predeploy-backup.ts");
-    const snapshotCommand = readFileSync(
-      resolveDeployScriptPath("create-predeploy-backup.ts"),
-      "utf8",
-    );
+    const snapshotScripts = [
+      "create-predeploy-backup.ts",
+      "predeploy-backup-capture.ts",
+      "predeploy-backup-remote-steps.ts",
+      "predeploy-backup-report.ts",
+    ] as const;
+    for (const script of snapshotScripts) {
+      expect(deployScriptNames).toContain(script);
+    }
+    const snapshotCommand = snapshotScripts
+      .map((script) => readFileSync(resolveDeployScriptPath(script), "utf8"))
+      .join("\n");
 
     for (const marker of [
       "VACUUM INTO",

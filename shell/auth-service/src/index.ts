@@ -16,7 +16,8 @@ export type {
   InvitedExternalPeerAccess,
 } from "./administration-service";
 export { AuthService } from "./auth-service";
-export type { AuthServiceOptions, PasskeySetupRequired } from "./auth-service";
+export type { PasskeySetupRequired } from "./auth-service";
+export type { AuthServiceOptions } from "./auth-service-options";
 export {
   authServiceConfigSchema,
   authServiceOf,
