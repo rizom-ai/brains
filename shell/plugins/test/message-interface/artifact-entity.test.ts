@@ -324,7 +324,7 @@ describe("artifact entity helpers", () => {
         disposition: "attachment",
       });
 
-      expect(body(response)).rejects.toBe(integrityFailure);
+      await expect(body(response)).rejects.toBe(integrityFailure);
     });
 
     it("serves an inline data URL artifact as bytes", async () => {

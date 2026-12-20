@@ -94,13 +94,13 @@ describe("the form package's registered surface", () => {
       metadata: {},
     };
     expect(await validator(entity, { operation: "create" })).toBeUndefined();
-    expect(
+    await expect(
       validator(
         { ...entity, content: markdown.replace("kind: text", "kind: date") },
         { operation: "create" },
       ),
     ).rejects.toThrow(/^Invalid form$/);
-    expect(
+    await expect(
       validator({ ...entity, id: "Work With Us" }, { operation: "update" }),
     ).rejects.toThrow(/^Invalid form$/);
   });

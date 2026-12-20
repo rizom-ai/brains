@@ -20,6 +20,7 @@ import {
   type Planned,
   type Solution,
 } from "./capability-catalog";
+import { runProcessOrThrow } from "@brains/utils/run-process";
 import { parseDocsManifest } from "./docs-manifest";
 
 /**
@@ -342,9 +343,10 @@ function readDocLinks(root: string): Map<string, DocLink> {
 }
 
 async function formatMarkdown(root: string, markdown: string): Promise<string> {
-  const prettier = await import("prettier");
-  const config = await prettier.resolveConfig(path.join(root, PUBLIC_PAGE));
-  return prettier.format(markdown, { ...config, parser: "markdown" });
+  return runProcessOrThrow(
+    ["bun", "fmt", "--no-script", "--stdin-filepath", PUBLIC_PAGE],
+    { cwd: root, stdin: markdown },
+  );
 }
 
 interface Args {

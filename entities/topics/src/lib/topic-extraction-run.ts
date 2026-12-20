@@ -253,6 +253,7 @@ export class TopicExtractionRun {
     return run;
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-private-class-members -- load() calls it on `run`; the rule only counts this.loadState()
   private async loadState(): Promise<void> {
     const { stores } = this.deps;
     this.sources = await this.readSources();

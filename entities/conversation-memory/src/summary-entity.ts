@@ -24,6 +24,7 @@ export const summary: EntityDefinition<
     type: SUMMARY_ENTITY_TYPE,
     purpose:
       "A read-only, system-maintained summary derived from stored conversation messages.",
+    reader: { exclude: "Distilled from private conversations." },
     metadata: summaryMetadataSchema,
     // Its next form states the time range as startedAt and endedAt and its
     // participants as actor refs, each whole in the body's People section.

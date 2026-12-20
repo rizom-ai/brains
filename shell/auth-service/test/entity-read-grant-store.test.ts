@@ -50,9 +50,13 @@ describe("individual read grant storage", () => {
       displayName: "Waiting",
       status: "invited",
     });
-    expect(store.apply(reader.id, grant("no"))).rejects.toThrow("active Admin");
-    expect(store.readers(reader.id, target)).rejects.toThrow("active Admin");
-    expect(
+    await expect(store.apply(reader.id, grant("no"))).rejects.toThrow(
+      "active Admin",
+    );
+    await expect(store.readers(reader.id, target)).rejects.toThrow(
+      "active Admin",
+    );
+    await expect(
       store.apply(admin.id, {
         ...grant("waiting"),
         personId: invited.personId,
@@ -101,14 +105,14 @@ describe("individual read grant storage", () => {
       replayed: true,
     });
     expect(await store.forPerson(reader.personId)).toEqual([]);
-    expect(
+    await expect(
       store.apply(admin.id, { ...grant("a"), entityId: "other" }),
     ).rejects.toThrow("another request");
     const otherAdmin = await new AuthUserStore(database.db).createUser({
       displayName: "Other",
       role: "admin",
     });
-    expect(store.apply(otherAdmin.id, grant("a"))).rejects.toThrow(
+    await expect(store.apply(otherAdmin.id, grant("a"))).rejects.toThrow(
       "another request",
     );
     const fresh = await store.apply(admin.id, grant("fresh"));
@@ -144,9 +148,9 @@ describe("individual read grant storage", () => {
       replayed: false,
     });
     expect((await store.apply(admin.id, wrong)).replayed).toBe(true);
-    expect(store.apply(admin.id, { ...wrong, ...target })).rejects.toThrow(
-      "another request",
-    );
+    await expect(
+      store.apply(admin.id, { ...wrong, ...target }),
+    ).rejects.toThrow("another request");
     expect(await store.forPerson(reader.personId)).toEqual([
       { ...target, grantId },
     ]);
@@ -157,7 +161,7 @@ describe("individual read grant storage", () => {
       new Error("audit unavailable"),
     );
     try {
-      expect(store.apply(admin.id, grant("retry"))).rejects.toThrow(
+      await expect(store.apply(admin.id, grant("retry"))).rejects.toThrow(
         "audit unavailable",
       );
     } finally {

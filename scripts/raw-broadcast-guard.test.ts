@@ -1,43 +1,28 @@
 import { describe, expect, test } from "bun:test";
-import { createRequire } from "node:module";
-import { Linter } from "eslint";
-import { z } from "@brains/utils/zod";
+import {
+  lintSnippet,
+  readLintConfig,
+  type LintOverride,
+} from "./lib/lint-config";
 
-const restriction = z.object({ selector: z.string(), message: z.string() });
-const config = z
-  .object({
-    overrides: z.array(
-      z.object({
-        files: z.array(z.string()),
-        excludedFiles: z.array(z.string()).optional(),
-        rules: z.object({
-          "no-restricted-syntax": z
-            .tuple([z.literal("error")])
-            .rest(restriction)
-            .optional(),
-        }),
-      }),
-    ),
-  })
-  .parse(createRequire(import.meta.url)("../shared/eslint-config/index.js"));
+const config = await readLintConfig();
 
-type Override = (typeof config.overrides)[number];
+function restrictionsOf(override: LintOverride): unknown[] {
+  const rule = override.rules?.["no-restricted-syntax"];
+  return Array.isArray(rule) ? rule.slice(1) : [];
+}
 
-/** The overrides that carry a restriction whose message says `text`. */
-function overridesSaying(text: string): Override[] {
-  return config.overrides.filter((override) =>
-    override.rules["no-restricted-syntax"]
-      ?.slice(1)
-      .some(
-        (entry) => typeof entry !== "string" && entry.message.includes(text),
-      ),
+function says(entry: unknown, text: string): boolean {
+  return (
+    typeof entry === "object" &&
+    entry !== null &&
+    "message" in entry &&
+    typeof entry.message === "string" &&
+    entry.message.includes(text)
   );
 }
 
-const guards = overridesSaying("broadcast(channel, payload)");
-const linter = new Linter();
-
-function only(overrides: Override[]): Override {
+function only(overrides: LintOverride[]): LintOverride {
   const [guard] = overrides;
   if (!guard || overrides.length !== 1) {
     throw new Error(
@@ -47,15 +32,18 @@ function only(overrides: Override[]): Override {
   return guard;
 }
 
-const guard = only(guards);
+const guard = only(
+  config.overrides.filter((override) =>
+    restrictionsOf(override).some((entry) =>
+      says(entry, "broadcast(channel, payload)"),
+    ),
+  ),
+);
 
-function violations(code: string): string[] {
-  const messages = linter.verify(code, [
-    {
-      languageOptions: { ecmaVersion: 2022, sourceType: "module" },
-      rules: { "no-restricted-syntax": guard.rules["no-restricted-syntax"] },
-    },
-  ]);
+async function violations(code: string): Promise<string[]> {
+  const rule = guard.rules?.["no-restricted-syntax"];
+  if (!rule) throw new Error("The guard sets no no-restricted-syntax");
+  const messages = await lintSnippet({ "no-restricted-syntax": rule }, code);
   expect(messages.filter((message) => message.fatal)).toEqual([]);
   return messages
     .filter((message) => message.ruleId === "no-restricted-syntax")
@@ -77,7 +65,7 @@ describe("raw broadcast guard", () => {
         "**/sites/*/src/**/*.ts",
       ]),
     );
-    expect(guard.excludedFiles).toEqual(
+    expect(guard.excludeFiles).toEqual(
       expect.arrayContaining([
         "**/shell/messaging-service/**",
         "**/*.test.ts",
@@ -91,8 +79,8 @@ describe("raw broadcast guard", () => {
     "messageBus.send({ broadcast: true, type: 'a', payload: {}, sender: 'shell' });",
     "void bus.send({ type, payload, sender, broadcast: true }).catch(() => undefined);",
     "this.bus.send({ type: 'a', payload: {}, sender: 'x', broadcast: true });",
-  ])("rejects %s", (code) => {
-    expect(violations(code)).toEqual([
+  ])("rejects %s", async (code) => {
+    expect(await violations(code)).toEqual([
       expect.stringContaining("broadcastChannel"),
     ]);
   });
@@ -103,14 +91,14 @@ describe("raw broadcast guard", () => {
     "await messageBus.send({ type: 'a', payload: {}, sender: 'shell' });",
     "await messageBus.send({ type: 'a', payload: {}, sender: 'shell', broadcast: false });",
     "channel.send({ type, payload: message.payload });",
-  ])("allows %s", (code) => {
-    expect(violations(code)).toEqual([]);
+  ])("allows %s", async (code) => {
+    expect(await violations(code)).toEqual([]);
   });
 
-  test("keeps the restrictions every source file carries", () => {
-    expect(violations("Bun.spawnSync(['ls']);")).toHaveLength(1);
-    expect(violations("read({ visibilityScope: 'restricted' });")).toHaveLength(
-      1,
-    );
+  test("keeps the restrictions every source file carries", async () => {
+    expect(await violations("Bun.spawnSync(['ls']);")).toHaveLength(1);
+    expect(
+      await violations("read({ visibilityScope: 'restricted' });"),
+    ).toHaveLength(1);
   });
 });

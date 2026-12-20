@@ -168,7 +168,7 @@ describe("BatchJobManager", () => {
       };
 
       try {
-        expect(
+        await expect(
           batchManager.enqueueBatch(
             [
               { type: "embedding", data: { entityId: "entity-1" } },
@@ -202,24 +202,24 @@ describe("BatchJobManager", () => {
     });
 
     it("should throw error for empty batch", async () => {
-      expect(async () => {
-        await enqueueBatch([]);
-      }).toThrow("Cannot enqueue empty batch");
+      await expect(enqueueBatch([])).rejects.toThrow(
+        "Cannot enqueue empty batch",
+      );
     });
 
     it("should preflight handlers before enqueueing any batch operations", async () => {
       const batchId = createId();
 
-      expect(async () => {
-        await batchManager.enqueueBatch(
+      await expect(
+        batchManager.enqueueBatch(
           [
             { type: "embedding", data: { entityId: "entity-1" } },
             { type: "missing-handler", data: { entityId: "entity-2" } },
           ],
           defaultBatchOptions,
           batchId,
-        );
-      }).toThrow("No job type declared: missing-handler");
+        ),
+      ).rejects.toThrow("No job type declared: missing-handler");
 
       expect(await batchManager.getBatchStatus(batchId)).toBeNull();
       expect(await jobQueueService.getActiveJobs()).toHaveLength(0);
@@ -232,16 +232,16 @@ describe("BatchJobManager", () => {
       });
       const batchId = createId();
 
-      expect(async () => {
-        await batchManager.enqueueBatch(
+      await expect(
+        batchManager.enqueueBatch(
           [
             { type: "embedding", data: { entityId: "entity-1" } },
             { type: "invalid", data: { entityId: "entity-2" } },
           ],
           defaultBatchOptions,
           batchId,
-        );
-      }).toThrow("Invalid job data for type: invalid");
+        ),
+      ).rejects.toThrow("Invalid job data for type: invalid");
 
       expect(await batchManager.getBatchStatus(batchId)).toBeNull();
       expect(await jobQueueService.getActiveJobs()).toHaveLength(0);
@@ -280,13 +280,13 @@ describe("BatchJobManager", () => {
     });
 
     it("should still reject undeclared job types", async () => {
-      expect(async () => {
-        await webBatchManager.enqueueBatch(
+      await expect(
+        webBatchManager.enqueueBatch(
           [{ type: "missing-handler", data: { entityId: "entity-1" } }],
           defaultBatchOptions,
           createId(),
-        );
-      }).toThrow("No job type declared: missing-handler");
+        ),
+      ).rejects.toThrow("No job type declared: missing-handler");
     });
 
     it("should still preflight data validation", async () => {
@@ -295,13 +295,13 @@ describe("BatchJobManager", () => {
         validateAndParse: () => null,
       });
 
-      expect(async () => {
-        await webBatchManager.enqueueBatch(
+      await expect(
+        webBatchManager.enqueueBatch(
           [{ type: "invalid", data: { entityId: "entity-1" } }],
           defaultBatchOptions,
           createId(),
-        );
-      }).toThrow("Invalid job data for type: invalid");
+        ),
+      ).rejects.toThrow("Invalid job data for type: invalid");
     });
   });
 

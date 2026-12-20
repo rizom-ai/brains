@@ -92,7 +92,7 @@ describe("the blog data source", () => {
     });
 
     it("should throw error when post not found", async () => {
-      expect(
+      await expect(
         datasource.fetch(
           { entityType: "post", query: { id: "nonexistent-slug" } },
           singlePostSchema,

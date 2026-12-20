@@ -21,6 +21,7 @@ import {
 import { deserializeImportEntity } from "./import-deserialization";
 import { queueImportImageConversions } from "./import-image-conversions";
 import { getImportPathDecision } from "./import-path-filter";
+import { assertAdmittedDestination } from "./admitted-file";
 import { importDocumentFile } from "./document-file-import";
 import { isDocumentFile } from "./document-file-utils";
 import { importImageFile } from "./image-file-import";
@@ -144,11 +145,7 @@ async function importFile(
       assetBacked ? assetLimit : deps.maxImportFileBytes,
     );
 
-    if (
-      rawEntity.entityType !== admission.entityType ||
-      rawEntity.id !== admission.id
-    )
-      throw new Error("Directory import destination changed after admission");
+    assertAdmittedDestination(rawEntity, admission);
     await processEntityImport(deps, rawEntity, placedPath, result, snapshot);
   } catch (error) {
     if (error instanceof OversizedFileError) {

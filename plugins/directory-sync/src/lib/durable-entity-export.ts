@@ -61,6 +61,7 @@ export async function drainDurableEntityExports<TCheckpoint = unknown>(
 ): Promise<DurableEntityExportResult> {
   const pending = await deps.listPendingEntityExports();
   const processed: DurableEntityExportIntent[] = [];
+  const unresolved: DurableEntityExportIntent[] = [];
   let changedFiles = false;
 
   for (const intent of pending) {
@@ -89,9 +90,10 @@ export async function drainDurableEntityExports<TCheckpoint = unknown>(
       source: true,
     });
     if (!entity) {
-      throw new Error(
-        `Durable entity export cannot resolve upsert target ${intent.entityType}:${intent.entityId} at revision ${intent.revision}`,
-      );
+      // A delete committed after the listing replaces this intent; the next
+      // pass exports it. Whether one did is checked once the rest is settled.
+      unresolved.push(intent);
+      continue;
     }
     const changed = await materialize(() => deps.writeEntity(entity));
     processed.push(intent);
@@ -115,8 +117,32 @@ export async function drainDurableEntityExports<TCheckpoint = unknown>(
     await deps.saveCheckpoint(result.checkpoint);
   }
 
-  const acknowledged = await deps.acknowledgeEntityExports({
-    intents: processed,
-  });
+  const acknowledged =
+    processed.length > 0
+      ? await deps.acknowledgeEntityExports({ intents: processed })
+      : 0;
+  await requireSuperseded(deps, unresolved);
   return { processed: processed.length, acknowledged, pushed };
+}
+
+/** An upsert still pending at the same revision has no entity to write. */
+async function requireSuperseded(
+  deps: Pick<DurableEntityExportDeps, "listPendingEntityExports">,
+  unresolved: readonly DurableEntityExportIntent[],
+): Promise<void> {
+  if (unresolved.length === 0) return;
+  const pending = await deps.listPendingEntityExports();
+  const orphan = unresolved.find((intent) =>
+    pending.some(
+      (current) =>
+        current.entityType === intent.entityType &&
+        current.entityId === intent.entityId &&
+        current.revision === intent.revision,
+    ),
+  );
+  if (orphan) {
+    throw new Error(
+      `Durable entity export cannot resolve upsert target ${orphan.entityType}:${orphan.entityId} at revision ${orphan.revision}`,
+    );
+  }
 }

@@ -40,6 +40,7 @@ function data(open: boolean): RuntimeStudioWorkspaceData {
                 open: {
                   forId: "fix-rss",
                   title: "Fix RSS",
+                  record: { entityType: "action-item", id: "fix-rss" },
                   blocks: [{ type: "text", text: "Feed is stale." }],
                 },
               }
@@ -77,6 +78,11 @@ test("tells its host when an item opens, and closes it when asked", async () => 
     await render();
     const opened = told.at(-1);
     expect(opened?.title).toBe("Fix RSS");
+    // The record it is, so the host can offer record actions such as Share.
+    expect(opened?.record).toEqual({
+      entityType: "action-item",
+      id: "fix-rss",
+    });
 
     await act(async () => opened?.close());
     expect(query["card"]).toBeUndefined();

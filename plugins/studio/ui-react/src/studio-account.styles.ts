@@ -272,7 +272,6 @@ export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
     borderTopWidth: 1,
     borderTopStyle: "solid",
     borderTopColor: "var(--console-rule)",
-    whiteSpace: "pre-wrap",
     overflowWrap: "anywhere",
     fontFamily: "var(--console-display)",
     fontSize: 18,

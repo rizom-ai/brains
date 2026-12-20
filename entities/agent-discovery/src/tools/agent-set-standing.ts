@@ -6,7 +6,8 @@ import { keyFingerprint } from "@brains/http-signatures";
 import { z } from "@brains/utils/zod";
 import { AGENT_ENTITY_TYPE } from "../lib/constants";
 import type { FetchLike } from "@brains/utils/fetch-like";
-import { extractDomain } from "../lib/extract-domain";
+import { normalizeAgentLookup } from "../lib/extract-domain";
+import { inboundTrustOf } from "../lib/inbound-trust";
 import { agentEntitySchema, type AgentEntity } from "../schemas/agent";
 import {
   ConfirmationArgsStore,
@@ -66,10 +67,6 @@ const a2aPublicKeySchema = z
     alg: z.literal("EdDSA").optional(),
   })
   .passthrough();
-
-function normalizeAgentLookup(input: string): string {
-  return (extractDomain(input) || input.trim()).toLowerCase();
-}
 
 async function resolveAgentDomain(
   context: AgentSetStandingContext,
@@ -160,11 +157,12 @@ export function createAgentSetStandingTool(
 ): Tool {
   const toolName = "agent_set_standing";
   const confirmationArgsStore = new ConfirmationArgsStore();
+  const inboundTrust = inboundTrustOf(context);
 
   return {
     name: toolName,
     description:
-      "Set a saved contact's standing with this brain, one change per call. contact approves, restores or archives it: approved lets this brain contact the agent, archived stops that; this is the only way to approve or archive a contact. level grants or revokes inbound A2A trust: trusted resolves and pins the peer key, public revokes with no key fingerprint or lookup; this is the only tool for inbound trust changes. Neither changes the other, and setting a level does not add or remove directory contacts. Requires confirmation.",
+      "Set a saved contact's standing with this brain, one change per call. contact approves, restores or archives it: approved lets this brain contact the agent, archived stops that; this is the only way to approve or archive a contact. level grants or revokes inbound A2A trust: trusted resolves and pins the peer key, public revokes with no key fingerprint or lookup; this is the only tool for granting inbound trust. Archiving a contact also revokes its inbound trust; approving or restoring one never grants it, and setting a level does not add or remove directory contacts. Requires confirmation.",
     inputSchema: agentSetStandingInputSchema.shape,
     visibility: "admin",
     sideEffects: "external",
@@ -229,16 +227,30 @@ export function createAgentSetStandingTool(
         if (input.contact) {
           const domain = resolved.entity.id;
           if (input.contact === "approved") {
+            // Restoring a contact never restores the trust archiving ended.
             await approvals.approve(domain, actorUserId);
-          } else {
-            await approvals.revoke(domain, actorUserId);
-            // What it shared was shared with a peer this brain kept.
-            await copies?.erase(domain);
+            await showContact(context, resolved.entity, input.contact);
+            return {
+              success: true,
+              data: { agent: domain, contact: input.contact },
+            };
           }
+          await approvals.revoke(domain, actorUserId);
+          // What it shared was shared with a peer this brain kept.
+          await copies?.erase(domain);
+          // A peer this brain archived keeps no trusted way in.
+          const trustRevoked = await inboundTrust.revoke(
+            resolved.domain,
+            actorUserId,
+          );
           await showContact(context, resolved.entity, input.contact);
           return {
             success: true,
-            data: { agent: domain, contact: input.contact },
+            data: {
+              agent: domain,
+              contact: input.contact,
+              ...(trustRevoked ? { trustRevoked } : {}),
+            },
           };
         }
 
@@ -296,6 +308,11 @@ export function createAgentSetStandingTool(
           held === 0
             ? ""
             : ` The ${held} ${held === 1 ? "copy" : "copies"} this brain took from it ${held === 1 ? "is" : "are"} erased: ${held === 1 ? "its text is" : "their text is"} removed and a record that ${held === 1 ? "it" : "they"} existed is kept.`;
+        const trusted =
+          !approving && (await inboundTrust.isTrusted(resolved.domain));
+        const untrusted = trusted
+          ? " Its trusted inbound access is revoked, and restoring it later does not give that back."
+          : "";
         return {
           needsConfirmation: true,
           toolName,
@@ -304,7 +321,7 @@ export function createAgentSetStandingTool(
             : `Archive ${domain} and stop contacting it?`,
           preview: approving
             ? `This brain will be allowed to contact ${domain}. Its inbound trust is not changed.`
-            : `This brain will stop contacting ${domain}, and its entry will be archived.${erased} Its inbound trust is not changed.`,
+            : `This brain will stop contacting ${domain}, and its entry will be archived.${erased}${untrusted}`,
           args: confirmationArgsStore.create<AgentSetStandingInput>(
             (confirmationToken) => ({
               agent: domain,

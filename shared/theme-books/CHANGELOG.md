@@ -1,5 +1,11 @@
 # @rizom/theme-books
 
+## 0.2.0-alpha.5
+
+### Patch Changes
+
+- [#1688](https://github.com/rizom-ai/brains/pull/1688) [`1d199f9`](https://github.com/rizom-ai/brains/commit/1d199f9a9c43fde18dba1d131c73028c4e59e9bf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Sites and themes now declare `bun >=1.5.0` in `engines`, matching the Bun that Brains need.
+
 ## 0.2.0-alpha.4
 
 ### Patch Changes

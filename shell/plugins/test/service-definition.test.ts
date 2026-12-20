@@ -392,7 +392,7 @@ describe("declarative service definitions", () => {
     if (!plugin) throw new Error("Service plugin was not created");
     const harness = createPluginHarness();
     await harness.installPlugin(plugin);
-    expect(harness.finalizeRegistration()).rejects.toThrow(
+    await expect(harness.finalizeRegistration()).rejects.toThrow(
       "require auth-service and an account settings encryption key",
     );
   });
@@ -665,7 +665,7 @@ describe("declarative service definitions", () => {
       ),
     );
 
-    expect(run).rejects.toThrow(digestReady.name);
+    await expect(run).rejects.toThrow(digestReady.name);
     await run.catch(() => undefined);
     expect(heard).toEqual([]);
   });
@@ -720,7 +720,7 @@ describe("declarative service definitions", () => {
     };
 
     let loads = 0;
-    expect(
+    await expect(
       install({
         dashboardWidgets: (context) => [
           widget.bind(context, ({ settings }) => {
@@ -734,7 +734,7 @@ describe("declarative service definitions", () => {
     expect(loads).toBe(0);
 
     let studioFactories = 0;
-    expect(
+    await expect(
       install({
         studioWorkspaces: () => {
           studioFactories += 1;

@@ -160,7 +160,7 @@ describe("AT Protocol brain card publishing", () => {
     );
   });
 
-  it("rejects typed publication when no profile kind is selected", () => {
+  it("rejects typed publication when no profile kind is selected", async () => {
     const shell = createMockShell({ domain: "brain.example.com" });
     shell.getProfileKindRegistry().finalize();
     const plugin = createAtprotoPlugin({
@@ -168,7 +168,7 @@ describe("AT Protocol brain card publishing", () => {
       appPassword: "secret",
     });
 
-    expect(
+    await expect(
       plugin.publishBrainCard(createServicePluginContext(shell, "atproto"), {
         dryRun: true,
       }),

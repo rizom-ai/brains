@@ -239,14 +239,14 @@ describe("a workspace action's input", () => {
       ),
     );
 
-    expect(
+    await expect(
       act(
         installed,
         { actionId: "postpone", input: { days: "7" } },
         executing.signal,
       ),
     ).rejects.toBe(left);
-    expect(
+    await expect(
       act(
         installed,
         { actionId: "reschedule", input: { days: "7" }, mode: "prepare" },

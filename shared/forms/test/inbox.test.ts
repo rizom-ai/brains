@@ -132,13 +132,15 @@ describe("a form target's Inbox source", () => {
   it("reports a listing failure without the records' content", async () => {
     const { source, add } = await fixture();
     await add("note-broken", { name: "Ada private", receivedAt: 1 });
-    expect(source.list()).rejects.toThrow(new Error("Note inbox unavailable"));
+    await expect(source.list()).rejects.toThrow(
+      new Error("Note inbox unavailable"),
+    );
   });
 
   it("refuses an action it does not offer", async () => {
     const { context, source, add } = await fixture();
     await add("note-new", { name: "Ada" });
-    expect(source.act("note-new", "publish", admin)).rejects.toThrow(
+    await expect(source.act("note-new", "publish", admin)).rejects.toThrow(
       new Error("Invalid note inbox action"),
     );
     expect(await status(context, "note-new")).toMatchObject({ status: "new" });
@@ -158,12 +160,12 @@ describe("a form target's Inbox source", () => {
     expect(read.mock.calls.map(([request]) => request.visibilityScope)).toEqual(
       ["restricted"],
     );
-    expect(
+    await expect(
       source.resolveDetail("note-gone", admin, new AbortController().signal),
     ).rejects.toThrow(new Error("Note request unavailable"));
     const cancelled = new AbortController();
     cancelled.abort();
-    expect(
+    await expect(
       source.resolveDetail("note-new", admin, cancelled.signal),
     ).rejects.toThrow(cancelled.signal.reason);
   });
@@ -221,7 +223,7 @@ describe("a form target's Inbox source", () => {
       });
       return update(request);
     };
-    expect(source.act("note-new", "mark-handled", admin)).rejects.toThrow(
+    await expect(source.act("note-new", "mark-handled", admin)).rejects.toThrow(
       new Error("Note request unavailable"),
     );
     expect(await status(context, "note-new")).toMatchObject({

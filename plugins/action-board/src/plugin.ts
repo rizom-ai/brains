@@ -9,7 +9,6 @@ import { serviceRuntime } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
 import { boardContextOf, type BoardContext } from "./board-context";
 import {
-  BOARD_WORKSPACE_ID,
   boardBlock,
   boardCreate,
   boardDrop,
@@ -19,6 +18,9 @@ import {
   boardReopen,
   boardStart,
   boardTrack,
+} from "./board-actions";
+import {
+  BOARD_WORKSPACE_ID,
   createBoardHandlers,
   registerBoardWorkspace,
   trackHref,

@@ -49,7 +49,11 @@ export const contactRequestTarget: FormInboxTarget<ContactRequest> = {
   refuse(form: FormDefinition): string | undefined {
     const fields = formFields(form);
     const refused = fields.find(
-      (field) => CONTACT_FIELDS.get(field.id)?.kind !== field.kind,
+      // A single choice posts one validated option value. Keep the stable
+      // value, not a translated label that could change between retries.
+      (field) =>
+        !(field.id === "message" && field.kind === "choice") &&
+        CONTACT_FIELDS.get(field.id)?.kind !== field.kind,
     );
     if (refused)
       return `Form "${form.id}": a contact request holds no field "${refused.id}" of kind ${refused.kind}`;

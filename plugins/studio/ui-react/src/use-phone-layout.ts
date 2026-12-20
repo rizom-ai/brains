@@ -15,6 +15,19 @@ function subscribeTo(query: string) {
 const subscribe = subscribeTo(phoneQuery);
 const subscribeRotated = subscribeTo(rotatedQuery);
 
+// Include small phones turned sideways (e.g. 568 × 320), but leave room for
+// the search field beside its controls, even in a very narrow split window.
+const sidewaysQuery = `${consoleBreakpoints.short.replace(/^@media /, "")} and (orientation: landscape) and (not ${consoleBreakpoints.smallPhone.replace(/^@media /, "")})`;
+const subscribeSideways = subscribeTo(sidewaysQuery);
+
+export function useShortLandscape(): boolean {
+  return useSyncExternalStore(
+    subscribeSideways,
+    () => window.matchMedia(sidewaysQuery).matches,
+    () => false,
+  );
+}
+
 /** For controls that change parents at the phone breakpoint, not just style. */
 export function usePhoneLayout(includeTouchLandscape = false): boolean {
   return useSyncExternalStore(

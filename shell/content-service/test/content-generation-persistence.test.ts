@@ -219,7 +219,7 @@ describe("generation persistence and recovery (real SQLite, mocked AI)", () => {
     registry.registerPersistValidator("book-section", async () => {
       controller.abort(reason);
     });
-    expect(
+    await expect(
       handler.process(
         job,
         "cancelled",
@@ -352,7 +352,7 @@ describe("generation persistence and recovery (real SQLite, mocked AI)", () => {
         }
         return "Stale AI output";
       });
-      expect(
+      await expect(
         handler.process(job, "racing", createMockProgressReporter()),
       ).rejects.toBeInstanceOf(EntityWriteConflictError);
       const saved = await entities.getEntityRaw({

@@ -598,7 +598,7 @@ describe("DocumentGenerationJobHandler", () => {
       key = "v2";
       fail = true;
 
-      expect(run()).rejects.toThrow("the book would not render");
+      await expect(run()).rejects.toThrow("the book would not render");
       await Bun.sleep(0);
 
       const document = await stored();

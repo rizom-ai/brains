@@ -258,7 +258,7 @@ describe("SQLite durable assets", () => {
       stagedAsset: asset,
     });
 
-    expect(
+    await expect(
       ctx.entityService.createEntity({
         entity: entityForAsset("second-use", asset),
         stagedAsset: asset,
@@ -266,7 +266,7 @@ describe("SQLite durable assets", () => {
     ).rejects.toThrow("Staged asset was already used");
 
     const forged: StagedAsset = { ...asset };
-    expect(
+    await expect(
       ctx.entityService.createEntity({
         entity: entityForAsset("forged", forged),
         stagedAsset: forged,
@@ -337,7 +337,7 @@ describe("SQLite durable assets", () => {
     const rejected = await ctx.entityService.stageAsset(
       Buffer.from("must roll back"),
     );
-    expect(
+    await expect(
       ctx.entityService.createEntity({
         entity: entityForAsset("duplicate-id", rejected),
         stagedAsset: rejected,
@@ -359,13 +359,13 @@ describe("SQLite durable assets", () => {
       Buffer.from("not committed"),
     );
 
-    expect(
+    await expect(
       ctx.entityService.createEntity({
         entity: entityForAsset("absent", missing),
       }),
     ).rejects.toThrow(`Asset not found: ${missing.ref}`);
 
-    expect(
+    await expect(
       ctx.entityService.createEntity({
         entity: entityForAsset("mismatch", missing),
         stagedAsset: asset,
@@ -382,7 +382,7 @@ describe("SQLite durable assets", () => {
     );
     await client.execute("DELETE FROM asset_chunks WHERE ordinal = 1");
 
-    expect(
+    await expect(
       ctx.entityService.createEntity({
         entity: entityForAsset("incomplete", asset),
         stagedAsset: asset,
@@ -413,7 +413,7 @@ describe("SQLite durable assets", () => {
     ]);
     const asset = await ctx.entityService.stageAsset(source);
 
-    expect(
+    await expect(
       ctx.entityService.createEntity({
         entity: entityForAsset("corrupt-duplicate", asset),
         stagedAsset: asset,
@@ -450,10 +450,10 @@ describe("SQLite durable assets", () => {
     });
     await client.execute("DELETE FROM asset_chunks WHERE ordinal = 1");
 
-    expect(ctx.entityService.readAsset(asset.ref)).rejects.toThrow(
+    await expect(ctx.entityService.readAsset(asset.ref)).rejects.toThrow(
       "Asset integrity check failed",
     );
-    expect(
+    await expect(
       concat(await ctx.entityService.openAsset(asset.ref)),
     ).rejects.toThrow("Asset integrity check failed");
   });
@@ -472,7 +472,7 @@ describe("SQLite durable assets", () => {
       args: [randomBytes(ASSET_CHUNK_BYTES)],
     });
 
-    expect(ctx.entityService.readAsset(asset.ref)).rejects.toThrow(
+    await expect(ctx.entityService.readAsset(asset.ref)).rejects.toThrow(
       "Asset integrity check failed",
     );
     // A stream withholds the final chunk, so no consumer receives the whole
@@ -483,16 +483,16 @@ describe("SQLite durable assets", () => {
         received.push(chunk);
       }
     })();
-    expect(streamed).rejects.toThrow("Asset integrity check failed");
+    await expect(streamed).rejects.toThrow("Asset integrity check failed");
     await streamed.catch(() => undefined);
     expect(Buffer.concat(received).byteLength).toBeLessThan(asset.sizeBytes);
   });
 
   test("enforces byte limits while staging and leaves nothing behind", async () => {
-    expect(
+    await expect(
       ctx.entityService.stageAsset(Buffer.from("abc"), { maxBytes: 2 }),
     ).rejects.toThrow("Asset exceeds 2-byte limit");
-    expect(
+    await expect(
       ctx.entityService.stageAsset(Buffer.from("abc"), { expectedSize: 4 }),
     ).rejects.toThrow("Asset size mismatch: expected 4 bytes, received 3");
 

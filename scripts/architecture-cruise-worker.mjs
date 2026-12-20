@@ -5,8 +5,8 @@ import { cruise, format, getAvailableTranspilers } from "dependency-cruiser";
 import extractDepcruiseOptions from "dependency-cruiser/config-utl/extract-depcruise-options";
 import extractTSConfig from "dependency-cruiser/config-utl/extract-ts-config";
 
-const EXPECTED_DEPENDENCY_CRUISER_MAJOR = 17;
-const EXPECTED_TYPESCRIPT_MAJOR = 6;
+const EXPECTED_DEPENDENCY_CRUISER_MAJOR = 18;
+const EXPECTED_TYPESCRIPT_MAJOR = 7;
 const SUPPORTED_REPORTERS = new Set(["err", "text", "json", "dot"]);
 
 function getErrorMessage(error, fallback) {

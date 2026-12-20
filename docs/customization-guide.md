@@ -378,7 +378,7 @@ For plugin code changes:
 
 ```bash
 bun run typecheck
-bun run lint
+bun run lint  # from the repository root; one run lints every package
 bun test
 ```
 
