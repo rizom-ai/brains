@@ -59,11 +59,13 @@ import { waitForEmbeddingsToDrain } from "./embedding-drain";
 import { groupingChoiceSchema, placeInGrouping } from "./grouping-placement";
 import {
   afterGenerationOf,
-  isDeduplicated,
+  type GenerationOutcome,
+} from "./generation-outcome";
+import { isDeduplicated } from "./entity-create-resolutions";
+import {
   withEntityRuntime,
   type EntityRuntimeAssets,
   type EntityRuntimeBinding,
-  type GenerationOutcome,
 } from "./entity-runtime";
 import { sharedUploadScope } from "../service/upload-registry";
 import type { AttachmentResolveRequest } from "../service/attachment-registry";

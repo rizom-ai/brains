@@ -238,7 +238,9 @@
       "paths": [
         "packages/brain-sdk/src/internal/entity-runtime.ts",
         "packages/brain-sdk/src/internal/presentation.ts",
-        "shell/plugins/src/entity/entity-runtime.ts"
+        "shell/plugins/src/entity/entity-definition-marks.ts",
+        "shell/plugins/src/entity/entity-runtime.ts",
+        "shell/plugins/src/entity/stored-document-codecs.ts"
       ],
       "symbol": "entityRuntime(context), storedDocumentCodec, withFrontmatterSchema, withFolderTitles, withDisplayTitle, withPublishedStatuses, withPersistValidator",
       "owner": "@brains/plugins",
