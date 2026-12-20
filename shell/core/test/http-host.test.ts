@@ -369,7 +369,8 @@ describe("the shell's HTTP host", () => {
     };
     writeFile(join(output.productionOutputDir, "about/index.html"), "prod");
     writeFile(join(output.previewOutputDir, "about/index.html"), "preview");
-    writeFile(join(output.sharedImagesDir, "pic.webp"), "image");
+    writeFile(join(output.productionOutputDir, "images/pic.webp"), "image");
+    writeFile(join(output.sharedImagesDir, "pic.webp"), "preview image");
     shell = Shell.createFresh(
       createTestShellConfig(testDirectory.dir, {
         http: { enabled: true, port, previewRequiresLogin: false },
@@ -387,6 +388,18 @@ describe("the shell's HTTP host", () => {
       ).text(),
     ).toBe("preview");
     expect(await (await fetch(`${base}/images/pic.webp`)).text()).toBe("image");
+  });
+
+  it("refuses a preview image directory exposed under the production site", async () => {
+    shell = Shell.createFresh(
+      config({
+        enabled: true,
+        sharedImagesDir: join(dist("site-production"), "images"),
+      }),
+      dependencies,
+    );
+    expect(await bootError(shell)).toContain("sharedImagesDir");
+    expect(await isListening(port)).toBe(false);
   });
 
   it("accepts explicit directories that name the builder's own", async () => {

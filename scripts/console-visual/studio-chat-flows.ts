@@ -269,6 +269,28 @@ export async function verifyChatAttachments({
   if (viewport.width === 390) await verifyShortThread(page);
 }
 
+/** The thread's height once it has stayed the same for three frames. */
+async function settledThreadHeight(page: Bun.WebView): Promise<number> {
+  return evaluatePage(page, async () => {
+    const thread = document.querySelector(".studio-chat-thread-scroll");
+    if (!thread) throw new Error("No thread to measure");
+    const frame = (): Promise<void> =>
+      new Promise((resolve) => requestAnimationFrame(() => resolve()));
+    const settle = async (
+      last: number,
+      steady: number,
+      left: number,
+    ): Promise<number> => {
+      await frame();
+      const now = thread.clientHeight;
+      if (now === last && steady >= 2) return now;
+      if (left === 0) throw new Error("The thread never settled");
+      return settle(now, now === last ? steady + 1 : 0, left - 1);
+    };
+    return settle(thread.clientHeight, 0, 120);
+  });
+}
+
 /** After the last capture, rotate the phone and read back in the same thread. */
 async function verifyShortThread(page: Bun.WebView): Promise<void> {
   await page.cdp("Emulation.setDeviceMetricsOverride", {
@@ -280,25 +302,19 @@ async function verifyShortThread(page: Bun.WebView): Promise<void> {
   await waitForPage("landscape Chat", () =>
     evaluatePage(page, () => innerWidth === 740),
   );
-  const height = await evaluatePage(page, () => {
+  // The width changes before the layout finishes following it: read the
+  // thread only once its height has held for a few frames, before and after
+  // the button appears, so only a real squeeze fails.
+  const height = await settledThreadHeight(page);
+  await evaluatePage(page, () => {
     const thread = document.querySelector(".studio-chat-thread-scroll");
     if (!thread || thread.clientHeight < 80)
       throw new Error("No room to read the thread");
     thread.scrollTop = 0;
-    return thread.clientHeight;
   });
   await waitForSelector(page, '[aria-label="Jump to latest"]');
-  await evaluatePageWith(
-    page,
-    (before) => {
-      if (
-        document.querySelector(".studio-chat-thread-scroll")?.clientHeight !==
-        before
-      )
-        throw new Error("Jump to latest squeezed the thread");
-    },
-    height,
-  );
+  if ((await settledThreadHeight(page)) !== height)
+    throw new Error("Jump to latest squeezed the thread");
   await clickSelector(page, '[aria-label="Jump to latest"]');
 
   // Keep typing after the composer has grown: measuring the second edit

@@ -4,6 +4,7 @@ import {
   type ImageDescribeJobInput,
 } from "@brains/contracts";
 import { imageMediaType, type imageMetadataSchema } from "@brains/image";
+import { ReportedError } from "@brains/utils/error";
 import type {
   EntityDefinition,
   EntityJobDeclaration,
@@ -108,6 +109,7 @@ export function describeImageJob(
         });
         return { entityId: imageId, status: "described" };
       } catch (error) {
+        if (error instanceof ReportedError) throw error;
         runtime.logger.warn("Image description failed", { imageId, error });
         return JobResult.failure(error);
       }

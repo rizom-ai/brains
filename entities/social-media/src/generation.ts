@@ -246,6 +246,7 @@ const socialPostGenerationDeclaration: EntityGenerationDeclaration<
 
     // Ensure title doesn't collide
     const finalTitle = await ensureUniqueTitle({
+      allocatedId: context.entityId,
       entityType: "social-post",
       title,
       deriveId: (t) => socialPostSlug(platform, t),

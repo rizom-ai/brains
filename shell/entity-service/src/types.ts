@@ -1521,6 +1521,8 @@ export interface IndexReadinessStatus extends EmbeddingIndexStats {
  * methods (like the schema-taking reads) down to one signature.
  */
 export interface EntityServiceClient extends ICoreEntityService, EntityUpdater {
+  /** What an ordinary read returns in content. A source read always returns a document. */
+  getEntityReadForm(type: string): EntityContentForm;
   /** Internal sharing bridge; ordinary entity reads never accept grants. */
   sharingTarget(
     record: SharingRecord,

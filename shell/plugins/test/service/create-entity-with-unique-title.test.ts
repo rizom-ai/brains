@@ -96,6 +96,25 @@ describe("ensureUniqueTitle", () => {
     expect(mocks.generateObject).toHaveBeenCalledTimes(1);
   });
 
+  test("another failed placeholder still owns its title", async () => {
+    const { context, mocks } = createMockContext(new Set(), "Another Title");
+    context.entityService.getEntity = async (): Promise<
+      Pick<BaseEntity, "metadata">
+    > => ({
+      metadata: { status: "failed" },
+    });
+    const result = await ensureUniqueTitle({
+      entityType: "post",
+      title: "My Post",
+      allocatedId: "my-post-2",
+      deriveId,
+      regeneratePrompt: "Generate a different title",
+      context,
+    });
+    expect(result).toBe("Another Title");
+    expect(mocks.generateObject).toHaveBeenCalledTimes(1);
+  });
+
   test("includes original title and regeneratePrompt in AI prompt", async () => {
     const { context, mocks } = createMockContext(
       new Set(["my-post"]),

@@ -10,7 +10,7 @@ import {
   serviceRuntime,
   type ClaimedSystemType,
 } from "@brains/sdk/internal/service-runtime";
-import { getErrorMessage } from "@brains/utils/error";
+import { getErrorMessage, ReportedError } from "@brains/utils/error";
 import {
   profileImportApplyContract,
   profileImportPreviewContract,
@@ -196,6 +196,7 @@ function listenForStarterIdentity(
         logger,
       });
     } catch (error) {
+      if (error instanceof ReportedError) return;
       logger.warn("Starter character generation deferred", {
         error: getErrorMessage(error),
       });

@@ -339,6 +339,7 @@ const cases: SurfaceCase[] = [
       seedFile(preview, "assets/main.css", "body{color:blue}");
       seedFile(preview, "logo.png", "preview-png-bytes");
       seedFile(preview, "404.html", "<h1>Preview missing</h1>");
+      seedFile(production, "images/pic.webp", "webp-bytes");
       seedFile(images, "pic.webp", "webp-bytes");
     },
     requests: [

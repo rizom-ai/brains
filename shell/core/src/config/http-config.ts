@@ -58,7 +58,7 @@ export const httpSettingsSchema: z.ZodObject<
     .string()
     .min(1)
     .optional()
-    .describe("Directory of shared optimized images"),
+    .describe("Preview image directory, outside the production site"),
   edgeCacheSeconds: z
     .number()
     .int()

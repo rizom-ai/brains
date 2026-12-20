@@ -209,10 +209,12 @@ async function setUpSiteBuilder(
     getViewTemplate: (name) => runtime.views.get(name),
     listViewTemplateNames: (): string[] =>
       runtime.views.list().map((template) => template.name),
-    hasSavedContent: async (id): Promise<boolean> =>
+    hasSavedContent: async (id, publishedOnly): Promise<boolean> =>
       (await runtime.entityReads.getEntity({
         entityType: "site-content",
         id,
+        publishedOnly,
+        visibilityScope: "public",
       })) !== null,
     isCopyStarted,
   };

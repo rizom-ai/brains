@@ -481,6 +481,17 @@ describe("system_update tool", () => {
     );
   });
 
+  it("does not replace a caller's stale hash with the current one when proposing an update", async () => {
+    const result = await exec({
+      entityType: "agent",
+      id: "old-agent.io",
+      operation: { fields: { status: "approved" } },
+      contentHash: "older-hash",
+    });
+    expect(expectToolError(result).error).toContain("modified");
+    expect(services.getLastUpdateRequest()).toBeUndefined();
+  });
+
   it("refuses a confirmed update when the entity changed since the review", async () => {
     const confirmation = await exec({
       entityType: "agent",
@@ -579,6 +590,55 @@ describe("system_update tool", () => {
       "No pending delete confirmation",
     );
     expect(services.getEntities().get("newsletter-1")).toBeDefined();
+  });
+
+  it("refuses to propose a deletion based on a stale read", async () => {
+    const result = await execDelete({
+      entityType: "newsletter",
+      id: "newsletter-1",
+      contentHash: "older-hash",
+    });
+    expect(expectToolError(result).error).toContain("modified");
+    expect(services.getEntities().has("newsletter-1")).toBe(true);
+  });
+
+  it("refuses to delete a version that changed after preview", async () => {
+    const args = expectConfirmationArgs(
+      await execDelete({ entityType: "newsletter", id: "newsletter-1" }),
+    );
+    const reviewed = expectDefined(services.getEntities().get("newsletter-1"));
+    const edited = { ...reviewed, contentHash: "new-hash", content: "Edited" };
+    services.addEntities([edited]);
+    const result = await execDelete(args);
+    expect(expectToolError(result).error).toContain("modified");
+    expect(services.getEntities().get("newsletter-1")).toEqual(edited);
+  });
+
+  it("binds the reviewed hash to the deletion approval", async () => {
+    const args = expectConfirmationArgs(
+      await execDelete({ entityType: "newsletter", id: "newsletter-1" }),
+    );
+    const { contentHash, ...withoutHash } = args;
+    expect(contentHash).toBe("hash-4");
+    const result = await execDelete(withoutHash);
+    expect(expectToolError(result).error).toContain("pending approval");
+    expect(services.getEntities().has("newsletter-1")).toBe(true);
+  });
+
+  it("passes the reviewed hash to storage and reports a lost delete race", async () => {
+    const args = expectConfirmationArgs(
+      await execDelete({ entityType: "newsletter", id: "newsletter-1" }),
+    );
+    let requestedHash: string | undefined;
+    services.entityService.deleteEntity = async ({
+      options,
+    }): Promise<boolean> => {
+      requestedHash = options?.expectedContentHash;
+      return false;
+    };
+    const result = await execDelete(args);
+    expect(requestedHash).toBe("hash-4");
+    expect(expectToolError(result).error).toContain("modified");
   });
 
   it("deletes after the pending confirmation args are submitted", async () => {

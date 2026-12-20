@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import {
   createRouteToolExecutor,
   placeholderHtml,
@@ -87,7 +87,7 @@ function resolveServingDirectories(
     }
     return written ?? configured ?? fallback;
   };
-  return {
+  const directories = {
     productionDistDir: choose(
       "productionDistDir",
       output?.productionOutputDir,
@@ -103,10 +103,22 @@ function resolveServingDirectories(
     sharedImagesDir: choose(
       "sharedImagesDir",
       output?.sharedImagesDir,
-      "shared images",
+      "preview images",
       DEFAULT_IMAGES_DIR,
     ),
   };
+  // Even with preview serving off, a preview build can write drafts. The
+  // production static file handler must not be able to walk into either root.
+  const production = resolve(directories.productionDistDir);
+  for (const key of ["previewDistDir", "sharedImagesDir"] as const) {
+    const dir = resolve(directories[key]);
+    if (dir === production || dir.startsWith(production + sep)) {
+      throw new Error(
+        `http.${key} must be outside the production site directory`,
+      );
+    }
+  }
+  return directories;
 }
 
 /** A fresh brain serves a page before its first site build. */

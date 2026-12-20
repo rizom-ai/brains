@@ -669,10 +669,15 @@ export class ServerManager {
     }
     if (!url.pathname.startsWith("/images/")) return null;
 
+    // The preview cache can contain drafts and obsolete files. Production
+    // follows the same active generation as its pages, never that cache.
+    const imagesDir =
+      this.options.previewDistDir && this.isPreviewHost(req.headers.get("host"))
+        ? this.options.sharedImagesDir
+        : join(this.options.productionDistDir, "images");
     const fileName = url.pathname.slice("/images/".length);
-    const filePath = resolve(this.options.sharedImagesDir, fileName);
-    // Prevent directory traversal
-    if (!isPathContained(filePath, this.options.sharedImagesDir)) return null;
+    const filePath = resolve(imagesDir, fileName);
+    if (!isPathContained(filePath, imagesDir)) return null;
 
     const file = Bun.file(filePath);
     if (!(await file.exists())) return null;

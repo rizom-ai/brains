@@ -181,21 +181,43 @@ export class AgentService implements IAgentService {
       embeddingUsage: config.embeddingUsage,
       generationUsage: config.generationUsage,
     });
-    this.conversationActors = new ConversationActorRegistry({
+    const idleTtlMs =
+      config.conversationActorIdleTtlMs ??
+      DEFAULT_CONVERSATION_ACTOR_IDLE_TTL_MS;
+    this.conversationActors = new ConversationActorRegistry<ConversationActor>({
       createActor: (): ConversationActor => {
         const actor = createActor(this.providedMachine);
         actor.start();
         return actor;
       },
       isEvictable: (actor): boolean => actor.getSnapshot().matches("idle"),
-      idleTtlMs:
-        config.conversationActorIdleTtlMs ??
-        DEFAULT_CONVERSATION_ACTOR_IDLE_TTL_MS,
+      onRetained: (conversationId, actor): void => {
+        if (!actor.getSnapshot().matches("awaitingConfirmation")) return;
+        // The registry drains queued writes at shutdown and re-arms eviction
+        // after each operation. Never drop an unanswered card at eviction.
+        void this.conversationActors
+          .enqueue(conversationId, () => this.confirmations.expire(actor))
+          .catch((error: unknown) => {
+            this.logger.error("Failed to record approval expiration", {
+              conversationId,
+              error,
+            });
+          });
+      },
+      idleTtlMs: (actor): number => {
+        if (!actor.getSnapshot().matches("awaitingConfirmation"))
+          return idleTtlMs;
+        const remaining = this.confirmations.remainingLifetime(actor);
+        // Zero disables the timer. An approval that fell due during a turn
+        // needs cleanup on the next tick, even if idle eviction is disabled.
+        return Number.isFinite(remaining) ? Math.max(1, remaining) : 0;
+      },
     });
     this.confirmations = new ConfirmationCoordinator(
       this.conversationActors,
       (conversationId, response, context) =>
         this.turns.persistCancelledAction(conversationId, response, context),
+      config.pendingApprovalTtlMs,
     );
   }
 
@@ -360,6 +382,10 @@ export class AgentService implements IAgentService {
       async (operationSignal) => {
         operationSignal.throwIfAborted();
         const actor = this.conversationActors.acquire(conversationId);
+        await this.confirmations.expire(actor);
+        operationSignal.throwIfAborted();
+        const expired = this.confirmations.expiredReply(actor);
+        if (expired && parseConfirmationResponse(message)) return expired;
         const currentSnapshot = actor.getSnapshot();
 
         if (currentSnapshot.matches("awaitingConfirmation")) {

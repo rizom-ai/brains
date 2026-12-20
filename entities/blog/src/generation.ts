@@ -256,6 +256,7 @@ export const postGeneration: EntityGenerationDeclaration<
 
     // Ensure title doesn't collide with an existing entity
     const finalTitle = await ensureUniqueTitle({
+      allocatedId: context.entityId,
       entityType: "post",
       title,
       deriveId: (t) => t,

@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { createStylexBunTransform } from "@brains/build-tools";
+import { bundledPackages, createStylexBunTransform } from "@brains/build-tools";
 
 const root = join(import.meta.dir, "..");
 const outdir = join(root, "dist");
@@ -20,7 +20,7 @@ const options: Bun.BuildConfig = {
 };
 // Compile StyleX once, then embed its immutable stylesheet in the compiled JS.
 // The embed pass needs no StyleX compiler and never retransforms source.
-const collect = await Bun.build(options);
+const collect = await Bun.build({ ...options, metafile: true });
 if (!collect.success)
   throw new AggregateError(
     collect.logs,
@@ -62,8 +62,12 @@ if (!result.success)
 if (!result.outputs.some((output) => output.path === join(staging, "index.js")))
   throw new Error("Build did not emit the public operator entry");
 await writeFile(join(staging, "stylex.css"), css + "\n");
+await writeFile(
+  join(staging, "bundled-packages.json"),
+  JSON.stringify(bundledPackages(collect.metafile)),
+);
 await Promise.all(
-  ["index.js", "stylex.css"].map((name) =>
+  ["index.js", "stylex.css", "bundled-packages.json"].map((name) =>
     rename(join(staging, name), join(outdir, name)),
   ),
 );

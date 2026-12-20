@@ -21,6 +21,8 @@ export interface SiteInputFingerprintOptions {
   envelope: PreparedSiteEnvelope;
   /** Each page's renderer input as a hash, in route order. */
   routeDigests: readonly string[];
+  /** Includes originals with stable URLs, even those resolved while rendering. */
+  imageHashes: Readonly<Record<string, string>>;
   /** The templates the pages' sections use. */
   templates: readonly string[];
   layouts: Record<string, LayoutComponent>;
@@ -56,7 +58,8 @@ export function computeSiteInputFingerprint(
 
   return sha256Hex(
     stableSerialize({
-      version: 4,
+      version: 5,
+      imageHashes: options.imageHashes,
       rendererIdentity: options.rendererIdentity,
       preparedInput: {
         ...preparedInput,

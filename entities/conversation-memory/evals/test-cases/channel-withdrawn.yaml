@@ -17,14 +17,14 @@ input:
       text: Jo books the venue for the spring gathering.
       owner: Jo
   messages:
-    - speaker: Niels
-      userId: usr_niels
+    - speaker: Oren
+      userId: usr_oren
       content: We need a venue for the spring gathering. Jo, can you book one?
     - speaker: Jo
       userId: usr_jo
       content: Yes, I'll book it this week.
-    - speaker: Niels
-      userId: usr_niels
+    - speaker: Oren
+      userId: usr_oren
       content: Change of plans, the spring gathering will be online this year, so we don't need a venue anymore.
     - speaker: Jo
       userId: usr_jo
