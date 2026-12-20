@@ -71,7 +71,7 @@ Commands exposed by plugins are discovered from the running tool registry.
 
 ## Requirements
 
-- Bun 1.4.0+
+- Bun 1.5.0+
 - a configured provider API key for AI features
 
 ## Public authoring surfaces

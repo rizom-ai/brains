@@ -86,7 +86,7 @@ calendar-plugin/
     }
   },
   "scripts": {
-    "check": "tsc --noEmit -p tsconfig.json",
+    "check": "bun check --no-script --declaration",
     "build": "tsc -p tsconfig.json",
     "prepack": "bun run build"
   },
