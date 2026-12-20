@@ -15,6 +15,7 @@ import {
   BoundContactApprovals,
   type ContactApprovals,
 } from "./lib/contact-approvals";
+import { BoundInboundTrust, type InboundTrust } from "./lib/inbound-trust";
 
 const storedAgent = storedDocumentCodec<
   typeof agentFrontmatterSchema,
@@ -39,6 +40,8 @@ export function agentEntity(
   fetch: FetchLike | undefined,
   // A brain that installs the type without its directory approves no one.
   approvals: ContactApprovals = new BoundContactApprovals(),
+  // Nor trusts anyone, so its Inbox revokes nothing.
+  trust: InboundTrust = new BoundInboundTrust(),
 ): EntityDefinition<typeof AGENT_ENTITY_TYPE, typeof agentMetadataSchema> {
   return withPublishedStatuses(
     withFrontmatterSchema(
@@ -49,7 +52,7 @@ export function agentEntity(
           "A saved remote peer-brain contact in the local agent directory.",
         metadata: agentMetadataSchema,
         markdown: storedAgent,
-        inbox: agentSightingsInbox(approvals),
+        inbox: agentSightingsInbox(approvals, trust),
         config: {
           projectionSourceRole: "supporting",
           // Nothing reads these; did and a2aEndpoint duplicate brainDid and url.

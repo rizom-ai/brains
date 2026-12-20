@@ -1,13 +1,14 @@
 /** @jsxImportSource react */
 import {
   Button,
+  ConfirmDialog,
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogDescription,
 } from "@brains/app-ui-react";
-import { useState, type ReactElement } from "react";
+import { useState, type ReactElement, type ReactNode } from "react";
 import type {
   RecordSharingPanel,
   RecordSharingRequest,
@@ -20,6 +21,61 @@ import {
 } from "./studio-account.styles";
 import { AccountRow, AccountRows } from "./account/account-primitives";
 import { entityTitle, errorMessage } from "./ui-utils";
+
+/**
+ * Whether a record is shared with additional readers: what its sharing panel
+ * last reported for this version of the record, else what it loaded with. A
+ * newer version starts again from what it loaded with.
+ */
+export function useSharingState(
+  record: object | undefined,
+  loadedAudience: string | undefined,
+): { additional: boolean; setAdditional: (additional: boolean) => void } {
+  const [reported, setReported] = useState<{
+    record: object;
+    additional: boolean;
+  }>();
+  return {
+    additional:
+      reported && reported.record === record
+        ? reported.additional
+        : Boolean(loadedAudience),
+    setAdditional: (additional): void => {
+      if (record) setReported({ record, additional });
+    },
+  };
+}
+
+/** A save refused over additional readers: confirm it once access is reviewed. */
+export function AudienceReviewDialog({
+  titleId,
+  confirmLabel,
+  onCancel,
+  onConfirm,
+  children,
+}: {
+  titleId: string;
+  confirmLabel: string;
+  onCancel: () => void;
+  onConfirm: () => void;
+  children: ReactNode;
+}): ReactElement {
+  return (
+    <ConfirmDialog
+      title="Review access before saving"
+      titleId={titleId}
+      mark="!"
+      cancelLabel="Keep editing"
+      confirmLabel={confirmLabel}
+      confirmVariant="danger"
+      pending={false}
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+    >
+      {children}
+    </ConfirmDialog>
+  );
+}
 
 export function RecordSharing({
   entity,
@@ -43,12 +99,9 @@ export function RecordSharing({
     id: entity.id,
     contentHash: entity.contentHash,
   };
-  const file = entity.entityType === "document";
-  const noun = file
-    ? "document"
-    : entity.entityType === "doc"
-      ? "page"
-      : "note";
+  // The type's own name and form come with the prepared panel.
+  const file = panel?.file ?? false;
+  const noun = panel?.label.toLowerCase() ?? "item";
   const isPublic =
     (panel?.visibility ?? entity.frontmatter["visibility"]) === "public";
   async function send(input: RecordSharingRequest): Promise<void> {
@@ -76,7 +129,7 @@ export function RecordSharing({
                 ? "Shared, not notified."
                 : "Already shared. No new notice was sent."}{" "}
               Send the reader this sign-in link:{" "}
-              <a href={api.sharedWithMeHref()}>Account → Shared with me</a>.
+              <a href={api.sharedWithMeHref()}>Library → Shared with me</a>.
             </>
           ),
         );
@@ -95,9 +148,7 @@ export function RecordSharing({
         type="button"
         variant="outline"
         disabled={dirty || busy}
-        title={
-          dirty ? `Save this ${noun} before sharing` : "Manage read access"
-        }
+        title={dirty ? "Save your edits before sharing" : "Manage read access"}
         onClick={() => {
           setOpen(true);
           setPanel(undefined);
@@ -117,7 +168,7 @@ export function RecordSharing({
               {isPublic
                 ? `Anyone can read this ${noun}. Removing individual access does not make it private.`
                 : file
-                  ? "Readers can see the title and download this file. Removing access cannot recall downloaded copies. Replacing the file ends sharing."
+                  ? "Readers can see the title and download this file as stored, including any details saved inside it, such as its author or location. Removing access cannot recall downloaded copies. Replacing the file ends sharing."
                   : `Readers can see this ${noun} and future edits. They cannot edit it or grant access to anyone else.`}
             </DialogDescription>
           </DialogHeader>

@@ -302,7 +302,7 @@ describe("AuthRuntimeDatabase", () => {
     legacy.close();
 
     const database = new AuthRuntimeDatabase({ storageDir });
-    expect(database.start()).rejects.toThrow();
+    await expect(database.start()).rejects.toThrow();
   });
 
   it("runs migrations idempotently", async () => {

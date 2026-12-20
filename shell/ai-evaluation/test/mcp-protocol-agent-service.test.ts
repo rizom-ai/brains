@@ -272,7 +272,7 @@ describe("MCPProtocolAgentService", () => {
     const service = await MCPProtocolAgentService.connect(transport, bus);
     try {
       expect((await service.chat("legacy", "c")).error).toBe(DECLINED);
-      expect(service.chat("invalid", "c")).rejects.toThrow(
+      await expect(service.chat("invalid", "c")).rejects.toThrow(
         "Input validation error",
       );
       const next = await service.chat("structured only", "c");
@@ -460,14 +460,14 @@ describe("MCPProtocolAgentService", () => {
     });
 
     try {
-      expect(
+      await expect(
         service.chat("read", "conversation-1", {
           userPermissionLevel: "trusted",
         }),
       ).rejects.toThrow(
         "A remote MCP eval runs as the token's caller, a non-Anchor Admin; this case needs a trusted caller",
       );
-      expect(
+      await expect(
         service.chat("read", "conversation-1", {
           userPermissionLevel: "admin",
           isAnchor: true,
@@ -480,7 +480,9 @@ describe("MCPProtocolAgentService", () => {
 
   test("rejects a basic protocol surface containing raw tools", async () => {
     const { transport, bus } = createTransport({ extraTool: true });
-    expect(MCPProtocolAgentService.connect(transport, bus)).rejects.toThrow(
+    await expect(
+      MCPProtocolAgentService.connect(transport, bus),
+    ).rejects.toThrow(
       "Basic MCP protocol must expose exactly chat and confirm at public; received: chat, confirm, system_search",
     );
   });

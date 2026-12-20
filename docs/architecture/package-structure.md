@@ -51,7 +51,6 @@ A running brain is driven by a lightweight _instance directory_ centered on `bra
 | `shared/image`             | Image schema, adapter, utilities                                           |
 | `shared/deploy-support`    | Canonical deploy templates, script helpers, env parsing, and cert support  |
 | `shared/test-utils`        | Mock factories, test harnesses                                             |
-| `shared/eslint-config`     | Shared ESLint config                                                       |
 | `shared/typescript-config` | Shared TS configs (root, library, instance)                                |
 
 ## Entities (entity packages — content type definitions)

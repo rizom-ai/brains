@@ -124,6 +124,16 @@ function apiRouteRequests(): RouteRequest[] {
         request("/studio/api/shared-file?grant=missing", { cookie }),
     },
     {
+      routePath: "/studio/api/published-records",
+      request: (cookie) =>
+        request("/studio/api/published-records?type=missing", { cookie }),
+    },
+    {
+      routePath: "/studio/api/published-file",
+      request: (cookie) =>
+        request("/studio/api/published-file?type=missing&id=x", { cookie }),
+    },
+    {
       routePath: "/studio/api/record-sharing",
       method: "POST",
       request: (cookie) =>
@@ -525,6 +535,16 @@ describe("Studio active-session gate inversion", () => {
               entityTypes: [],
               section: "brain",
             },
+            {
+              id: "studio:shared",
+              pluginId: "studio",
+              label: "Shared with me",
+              rendererName: "StudioSharedWithMe",
+              priority: 1,
+              permission: "public",
+              entityTypes: [],
+              section: "library",
+            },
           ],
         });
       } else if (
@@ -533,7 +553,11 @@ describe("Studio active-session gate inversion", () => {
       ) {
         expect(publicResponse.status).toBe(200);
         expect(await publicResponse.json()).toMatchObject({ records: [] });
-      } else if (routeCase.routePath === "/studio/api/shared-file") {
+      } else if (
+        routeCase.routePath === "/studio/api/shared-file" ||
+        routeCase.routePath === "/studio/api/published-records" ||
+        routeCase.routePath === "/studio/api/published-file"
+      ) {
         expect(publicResponse.status).toBe(404);
       } else if (routeCase.routePath === "/studio/api/workspace") {
         // Workspace discovery and execution pass the active-session perimeter;
@@ -801,6 +825,29 @@ describe("Studio active-session gate inversion", () => {
       });
     }
     expect(syncReads).toBe(0);
+  });
+
+  it("requires a same-origin request on every API write and on no read", async () => {
+    const { plugin, sessions } = await setup();
+    const verdicts: string[] = [];
+    for (const routeCase of apiRouteRequests()) {
+      const method = routeCase.method ?? "GET";
+      const route = findRoute(plugin, routeCase.routePath, method);
+      const crossOrigin = routeCase.request(sessions.admin);
+      crossOrigin.headers.set("Origin", "https://evil.example.com");
+      const response = await route.handler(crossOrigin);
+      const refused =
+        response.status === 403 &&
+        (await response.json().catch(() => null))?.error ===
+          "Same-origin request required";
+      verdicts.push(`${method} ${routeCase.routePath} ${refused}`);
+    }
+    expect(verdicts).toEqual(
+      apiRouteRequests().map(
+        (routeCase) =>
+          `${routeCase.method ?? "GET"} ${routeCase.routePath} ${(routeCase.method ?? "GET") !== "GET"}`,
+      ),
+    );
   });
 
   it("rejects cross-origin requests on every cookie-authenticated mutation", async () => {

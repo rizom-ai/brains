@@ -39,7 +39,27 @@ describe("Studio Account workspace declaration", () => {
         entityTypes: [],
         section: "brain",
       },
+      {
+        id: "studio:shared",
+        pluginId: "studio",
+        label: "Shared with me",
+        rendererName: "StudioSharedWithMe",
+        priority: 1,
+        permission: "public",
+        entityTypes: [],
+        section: "library",
+      },
     ]);
+  });
+
+  it("shelves Shared with me in Library for Public and Trusted readers, never Admins", () => {
+    const shelf = (role: "admin" | "trusted" | "public"): string[] =>
+      listBuiltInStudioWorkspaces(role)
+        .filter((workspace) => workspace.section === "library")
+        .map((workspace) => workspace.id);
+    expect(shelf("public")).toEqual(["studio:shared"]);
+    expect(shelf("trusted")).toEqual(["studio:shared"]);
+    expect(shelf("admin")).toEqual([]);
   });
 
   it("offers registered connection types only to admins without assuming chat", () => {

@@ -1,8 +1,12 @@
 /** @jsxImportSource react */
 import { propertiesSummary } from "./properties-summary";
 import * as stylex from "@stylexjs/stylex";
-import { Button, ConfirmDialog } from "@brains/app-ui-react";
-import { RecordSharing } from "./record-sharing";
+import { Button } from "@brains/app-ui-react";
+import {
+  AudienceReviewDialog,
+  RecordSharing,
+  useSharingState,
+} from "./record-sharing";
 import {
   useEffect,
   useId,
@@ -98,15 +102,11 @@ export function StudioEditorPane(
     save,
   } = props;
   const { mode, body, save: saveState } = editor;
-  const [sharing, setSharing] = useState<{
-    entity: object;
-    additional: boolean;
-  }>();
-  const additional =
-    mode.kind === "edit" &&
-    (sharing?.entity === mode.entity
-      ? sharing.additional
-      : Boolean(mode.entity.audience));
+  const sharing = useSharingState(
+    mode.kind === "edit" ? mode.entity : undefined,
+    mode.kind === "edit" ? mode.entity.audience : undefined,
+  );
+  const additional = mode.kind === "edit" && sharing.additional;
   const {
     entitySchema,
     presentation,
@@ -597,9 +597,7 @@ export function StudioEditorPane(
                     key={`${mode.entity.entityType}:${mode.entity.id}:${mode.entity.contentHash}`}
                     entity={mode.entity}
                     dirty={hasUnsavedChanges}
-                    onChange={(additional) =>
-                      setSharing({ entity: mode.entity, additional })
-                    }
+                    onChange={sharing.setAdditional}
                   />
                 )}
                 {props.ask && mode.kind === "edit" && canAssist && (
@@ -636,14 +634,9 @@ export function StudioEditorPane(
             </StudioStatus>
           )}
         {saveState.kind === "error" && saveState.acknowledgement && (
-          <ConfirmDialog
-            title="Review access before saving"
+          <AudienceReviewDialog
             titleId="record-sharing-confirm"
-            mark="!"
-            cancelLabel="Keep editing"
             confirmLabel="Save changes"
-            confirmVariant="danger"
-            pending={false}
             onCancel={() =>
               dispatchEditor({
                 type: "saveFailed",
@@ -656,7 +649,7 @@ export function StudioEditorPane(
             onConfirm={() => save(saveState.acknowledgement)}
           >
             {saveState.message}
-          </ConfirmDialog>
+          </AudienceReviewDialog>
         )}
         {!docked && draftOffer}
         <StudioCreationLayout active={namedCreate}>

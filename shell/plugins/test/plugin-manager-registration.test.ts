@@ -321,7 +321,7 @@ describe("PluginManager - Direct Registration", () => {
       pluginManager.registerPlugin(failingKind);
       await pluginManager.initializePlugins();
 
-      expect(pluginManager.finalizePluginRegistrations()).rejects.toThrow(
+      await expect(pluginManager.finalizePluginRegistrations()).rejects.toThrow(
         "finalization failed",
       );
       expect(() => mockShell.getProfileKindRegistry().finalize()).toThrow(

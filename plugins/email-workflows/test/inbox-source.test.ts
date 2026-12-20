@@ -308,10 +308,10 @@ describe("mail triage inbox source", () => {
       ),
     );
 
-    expect(
+    await expect(
       source.act(handledId, "mark-handled", { permissionLevel: "trusted" }),
     ).rejects.toThrow("Email triage requires admin permission");
-    expect(
+    await expect(
       source.act(reviewedId, "delete", { permissionLevel: "admin" }),
     ).rejects.toThrow();
 

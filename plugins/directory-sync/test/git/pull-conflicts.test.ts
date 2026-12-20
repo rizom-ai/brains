@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createSilentLogger } from "@brains/test-utils";
 import type { IGitSync } from "../../src/types";
+import { checkpointOf } from "../fixtures";
 import { createBrokerGitSync } from "./broker-git-sync";
 import { runGit } from "./real-git";
 
@@ -137,7 +138,9 @@ describe("a pull over changes the brain made", () => {
 
   it("keeps a file the brain changed when the remote deleted it", async () => {
     await brainWrites(withLine(2, "Edited in the brain."));
-    const { checkpoint } = await gitSync.getReconciliationDelta(undefined);
+    const checkpoint = checkpointOf(
+      await gitSync.getReconciliationDelta(undefined),
+    );
     await runGit(["rm", "post/a.md"], cloneDir);
     await pushRemote("remote delete");
 

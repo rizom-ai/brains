@@ -1,4 +1,7 @@
-import { base64AssetSource, computeAssetDigest } from "@brains/entity-service";
+import {
+  base64AssetSource,
+  computeAssetDigest,
+} from "@brains/sdk/internal/service-runtime";
 import { markdownBody } from "@brains/utils/markdown-frontmatter";
 import { IMAGE_ASSET_MAX_BYTES } from "./stage-image";
 import { describeImageBytes, type ImageByteDescription } from "./image-utils";

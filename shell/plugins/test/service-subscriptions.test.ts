@@ -383,7 +383,7 @@ describe("a service's subscriptions", () => {
         ],
       },
     );
-    expect(install(createMockShell(), twice)).rejects.toThrow(
+    await expect(install(createMockShell(), twice)).rejects.toThrow(
       'Service "reminders" answers "@fixture/reminders:remind-later" more than once',
     );
 
@@ -403,7 +403,7 @@ describe("a service's subscriptions", () => {
         ],
       },
     );
-    expect(install(createMockShell(), collecting)).rejects.toThrow(
+    await expect(install(createMockShell(), collecting)).rejects.toThrow(
       'Service "reminders" cannot answer "reminders:gather": a package answers requests and commands only',
     );
 
@@ -416,7 +416,7 @@ describe("a service's subscriptions", () => {
         ],
       },
     );
-    expect(install(createMockShell(), forged)).rejects.toThrow(
+    await expect(install(createMockShell(), forged)).rejects.toThrow(
       'Service "reminders" returns a subscription its own answer did not bind',
     );
   });
@@ -445,7 +445,9 @@ describe("a service's subscriptions", () => {
       "@fixture/reminders:",
       "@fixture/reminderscount",
     ]) {
-      expect(install(createMockShell(), answering(channel))).rejects.toThrow(
+      await expect(
+        install(createMockShell(), answering(channel)),
+      ).rejects.toThrow(
         `Service "reminders" answers only channels named "@fixture/reminders:<name>", and "${channel}" is not one`,
       );
     }

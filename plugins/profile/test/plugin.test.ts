@@ -100,7 +100,7 @@ describe("profile composition", () => {
     const harness = createHarness("artist");
     await installProfile(harness, { starterIdentity: { enabled: false } });
 
-    expect(harness.finalizeRegistration()).rejects.toThrow(
+    await expect(harness.finalizeRegistration()).rejects.toThrow(
       'Selected profile kind "artist" is not registered',
     );
   });
@@ -118,7 +118,7 @@ describe("profile composition", () => {
       });
     await installProfile(harness, { starterIdentity: { enabled: false } });
 
-    expect(harness.finalizeRegistration()).rejects.toThrow(
+    await expect(harness.finalizeRegistration()).rejects.toThrow(
       'Profile kind "professional" is registered by multiple plugins',
     );
   });

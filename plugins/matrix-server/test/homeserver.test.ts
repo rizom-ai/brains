@@ -99,9 +99,9 @@ describe("the bot account", () => {
   it("fails with the homeserver's reason when the token is refused", async () => {
     const server = fakeHomeserver("another-token");
 
-    expect(ensureBotAccount({ ...BOT, fetch: server.fetch })).rejects.toThrow(
-      "M_FORBIDDEN",
-    );
+    await expect(
+      ensureBotAccount({ ...BOT, fetch: server.fetch }),
+    ).rejects.toThrow("M_FORBIDDEN");
   });
 });
 

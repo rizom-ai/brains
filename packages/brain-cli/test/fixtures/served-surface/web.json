@@ -27,8 +27,9 @@
     "request": "HEAD localhost/health/live",
     "status": 200,
     "headers": {
-      "content-length": "0",
-      "content-type": "application/json"
+      "connection": "keep-alive",
+      "content-type": "application/json",
+      "date": "<date>"
     }
   },
   {
@@ -619,13 +620,13 @@
     "headers": {
       "cache-control": "public, max-age=86400",
       "content-encoding": "gzip",
-      "content-length": "186",
+      "content-length": "189",
       "content-type": "image/svg+xml; charset=utf-8",
       "date": "<date>",
       "etag": "<etag>",
       "vary": "Accept-Encoding"
     },
-    "body": "sha256:992d809cadae8999023cae5ff00d60c6c27fa50d0cd5e2eacb9a9a097486af2e"
+    "body": "sha256:6fcf0df9dd0c162c59602d53e8112230a2f80abf338ba848acf2e2fb77839a65"
   },
   {
     "request": "GET localhost/.site-build-manifest.json",
@@ -698,7 +699,7 @@
       "transfer-encoding": "chunked",
       "vary": "Accept-Encoding"
     },
-    "body": "sha256:5af28015f8a14e12dd552bdc37dbea2e409935b71c356c210bd7fcf94942e92b"
+    "body": "sha256:72cbdff70d7dd977a3f6249edb20cb0c5b874de6b96ab5d3cf77f17d153151a2"
   },
   {
     "request": "GET preview.localhost/index.html",
@@ -712,6 +713,6 @@
       "transfer-encoding": "chunked",
       "vary": "Accept-Encoding"
     },
-    "body": "sha256:5af28015f8a14e12dd552bdc37dbea2e409935b71c356c210bd7fcf94942e92b"
+    "body": "sha256:72cbdff70d7dd977a3f6249edb20cb0c5b874de6b96ab5d3cf77f17d153151a2"
   }
 ]

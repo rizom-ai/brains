@@ -114,6 +114,7 @@ export function createTool<
   ) => Promise<ToolResult<TOutput> | ToolConfirmation>,
   options: {
     visibility?: Tool["visibility"];
+    localDescription?: string;
     sideEffects?: Tool["sideEffects"];
     agentTool?: Tool["agentTool"];
     directMcpExposure?: Tool["directMcpExposure"];
@@ -144,6 +145,9 @@ export function createTool<
   return {
     name: nameOverride ?? `${pluginId}_${name}`,
     description,
+    ...(options.localDescription && {
+      localDescription: options.localDescription,
+    }),
     inputSchema: inputShape,
     ...(outputSchema ? { outputSchema } : {}),
     handler: async (input, context): Promise<ToolResponse> => {

@@ -10,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from "@brains/app-ui-react";
 import { useEffect, useRef, type ReactElement } from "react";
+import { studioRootAttribute } from "./ui-utils";
 import { DropdownMenu as MenuPrimitive } from "radix-ui";
 import { openStudioAsk, openStudioPalette } from "./palette-events";
 import { useStudioCanAsk } from "./studio-ask-availability";
@@ -44,10 +45,7 @@ function clearBrowserDrafts(principalId: string): void {
 }
 
 function rootAttribute(name: string, fallback: string): string {
-  if (typeof document === "undefined") return fallback;
-  return (
-    document.querySelector("[data-studio-root]")?.getAttribute(name) ?? fallback
-  );
+  return studioRootAttribute(name) ?? fallback;
 }
 
 function initial(displayName: string): string {

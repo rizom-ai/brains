@@ -190,7 +190,7 @@ describe("a workspace's agent surface", () => {
   it("refuses a query the workspace's schema does not accept", async () => {
     const workspace = await registered(fresh());
 
-    expect(
+    await expect(
       workspace.agent?.dataProvider(agentActor, { status: "lost" }),
     ).rejects.toThrow();
   });
@@ -228,7 +228,7 @@ describe("checking an action without running it", () => {
   it("refuses input the action does not accept", async () => {
     const workspace = await registered(fresh());
 
-    expect(
+    await expect(
       workspace.actionHandler?.(
         { actionId: "finish", input: { id: 7 }, mode: "check" },
         agentActor,
@@ -241,7 +241,7 @@ describe("an action kept from the agent", () => {
   it("is refused for an agent caller", async () => {
     const workspace = await registered(fresh());
 
-    expect(
+    await expect(
       workspace.actionHandler?.(
         { actionId: "reveal-key", input: {} },
         agentActor,

@@ -243,11 +243,14 @@ describe("public headless Chat contract", () => {
     ]);
 
     const malformed = new Response('data: {"type":"private-view-state"}\n\n');
-    expect(async () => {
+    const consume = async (): Promise<void> => {
       for await (const _event of readChatProtocolEvents(malformed)) {
         // Consume the stream to force validation.
       }
-    }).toThrow("Chat API could not read stream (502)");
+    };
+    await expect(consume()).rejects.toThrow(
+      "Chat API could not read stream (502)",
+    );
   });
 
   it("uses the public schemas for headless client operations", async () => {

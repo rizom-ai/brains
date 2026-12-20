@@ -269,6 +269,7 @@ export class CheckoutOperationExecutor {
         return getReconciliationDelta(
           this.#client,
           this.identity,
+          this.#options.dataDir,
           operation.checkpoint,
         );
 

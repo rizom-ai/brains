@@ -418,7 +418,7 @@ describe("projects on the installed Board, by the caller's visibility", () => {
     };
 
     // The Board is the team's: a public caller is refused before it reads.
-    expect(view(visitor, { project: "Fair" })).rejects.toThrow(
+    await expect(view(visitor, { project: "Fair" })).rejects.toThrow(
       "below its admission policy",
     );
     // A trusted member reads at the shared scope: no restricted card or

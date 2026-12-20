@@ -400,7 +400,9 @@ describe("guest usage denials", () => {
     await usage.deny("forbidden", undefined);
     await usage.deny("forbidden", undefined);
     await usage.deny("forbidden", undefined);
-    expect(usage.flush()).rejects.toThrow("Guest usage counts unavailable");
+    await expect(usage.flush()).rejects.toThrow(
+      "Guest usage counts unavailable",
+    );
     failing = false;
     await usage.flush();
     expect(await usage.denialCounts()).toEqual([

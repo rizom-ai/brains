@@ -310,7 +310,9 @@ describe("withDaemon", () => {
       () => stoppedDaemon("events"),
     );
 
-    expect(instantiate(terminal).register(createMockShell())).rejects.toThrow(
+    await expect(
+      instantiate(terminal).register(createMockShell()),
+    ).rejects.toThrow(
       'Interface "terminal" defines daemon "events" more than once',
     );
   });
@@ -719,7 +721,7 @@ describe("interfaceRuntime on the bus and in runtime state", () => {
     expect(heard).toEqual([
       { payload: { reason: "switched" }, sender: "terminal" },
     ]);
-    expect(runtime.command(rebuild, { reason: "" })).rejects.toThrow();
+    await expect(runtime.command(rebuild, { reason: "" })).rejects.toThrow();
   });
 
   it("keeps runtime state under the namespace its class named", async () => {
@@ -1237,10 +1239,10 @@ describe("interfaceRuntime uploads", () => {
   it("refuses to retire the shared store or a name outside the data directory", async () => {
     const runtime = await reach(await createTempDataDir("brains-refuse-"));
 
-    expect(runtime.retireUploads("upload")).rejects.toThrow(
+    await expect(runtime.retireUploads("upload")).rejects.toThrow(
       "the runtime's shared upload store is never retired",
     );
-    expect(runtime.retireUploads("../upload")).rejects.toThrow(
+    await expect(runtime.retireUploads("../upload")).rejects.toThrow(
       "is not an upload namespace",
     );
   });

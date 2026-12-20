@@ -1,9 +1,12 @@
 import { createSign, generateKeyPairSync } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { parseJsonResponse } from "@brains/utils/http-response";
 import type { FetchLike } from "@brains/utils/fetch-like";
 import { z } from "@brains/utils/zod";
+import {
+  cloudflareRequest,
+  type CloudflareConnection,
+} from "./deploy-scripts/cloudflare-api";
 
 export interface OriginKeyPair {
   privateKeyPem: string;
@@ -24,40 +27,18 @@ export interface CloudflareOriginCaResult {
 const CN_OID = "2.5.4.3";
 const SHA256_WITH_RSA_ENCRYPTION_OID = "1.2.840.113549.1.1.11";
 
-const CF_API_BASE = "https://api.cloudflare.com/client/v4";
 const CF_REQUEST_TYPE_ORIGIN_RSA = "origin-rsa";
 const CF_ORIGIN_CA_VALIDITY_DAYS = 5475;
 const CF_API_TIMEOUT_MS = 15_000;
-
-function cfHeaders(token: string): Record<string, string> {
-  return {
-    Authorization: `Bearer ${token}`,
-    "Content-Type": "application/json",
-  };
-}
-
-const cloudflareErrorEntrySchema = z.looseObject({
-  message: z.string().optional(),
-});
-
-const cloudflareResponseMetaSchema = z.looseObject({
-  errors: z.array(cloudflareErrorEntrySchema).optional(),
-  messages: z.array(cloudflareErrorEntrySchema).optional(),
-});
 
 const cloudflareOriginCaResultSchema = z.looseObject({
   certificate: z.string().min(1),
   expires_on: z.string().optional(),
 });
 
-const cloudflareOriginCaResponseSchema = z.looseObject({
-  success: z.literal(true),
-  result: cloudflareOriginCaResultSchema,
-});
-
-const cloudflareSuccessResponseSchema = z.looseObject({
-  success: z.literal(true),
-});
+function cloudflare(fetchImpl: FetchLike, token: string): CloudflareConnection {
+  return { token, fetch: fetchImpl };
+}
 
 export function generateOriginKeyPair(): OriginKeyPair {
   const { privateKey, publicKey } = generateKeyPairSync("rsa", {
@@ -114,36 +95,31 @@ export async function issueCloudflareOriginCertificate(
   fetchImpl: FetchLike,
   token: string,
   csrPem: string,
-  domain: string,
+  hostnames: readonly string[],
 ): Promise<CloudflareOriginCaResult> {
-  const response = await fetchImpl(`${CF_API_BASE}/certificates`, {
-    method: "POST",
-    headers: cfHeaders(token),
-    body: JSON.stringify({
-      hostnames: [domain, `*.${domain}`],
-      requested_validity: CF_ORIGIN_CA_VALIDITY_DAYS,
-      request_type: CF_REQUEST_TYPE_ORIGIN_RSA,
-      csr: csrPem,
+  const parsed = cloudflareOriginCaResultSchema.safeParse(
+    await cloudflareRequest(cloudflare(fetchImpl, token), "certificates", {
+      method: "POST",
+      body: {
+        hostnames,
+        requested_validity: CF_ORIGIN_CA_VALIDITY_DAYS,
+        request_type: CF_REQUEST_TYPE_ORIGIN_RSA,
+        csr: csrPem,
+      },
+      failure: "Cloudflare Origin CA request failed",
+      timeoutMs: CF_API_TIMEOUT_MS,
     }),
-    signal: AbortSignal.timeout(CF_API_TIMEOUT_MS),
-  });
-
-  const parsed = await parseJsonResponse(
-    response,
-    cloudflareOriginCaResponseSchema,
-    {
-      label: "Cloudflare Origin CA request failed",
-      formatError: formatResponseError,
-    },
   );
+  if (!parsed.success)
+    throw new Error("Cloudflare Origin CA request failed: unexpected response");
 
-  const certificatePem = parsed.result.certificate.trim();
+  const certificatePem = parsed.data.certificate.trim();
   const result: CloudflareOriginCaResult = {
     certificatePem: `${certificatePem}\n`,
   };
 
-  if (parsed.result.expires_on) {
-    result.expiresOn = parsed.result.expires_on;
+  if (parsed.data.expires_on) {
+    result.expiresOn = parsed.data.expires_on;
   }
 
   return result;
@@ -154,20 +130,16 @@ export async function setCloudflareZoneSslStrict(
   token: string,
   zoneId: string,
 ): Promise<void> {
-  const response = await fetchImpl(
-    `${CF_API_BASE}/zones/${zoneId}/settings/ssl`,
+  await cloudflareRequest(
+    cloudflare(fetchImpl, token),
+    `zones/${zoneId}/settings/ssl`,
     {
       method: "PATCH",
-      headers: cfHeaders(token),
-      body: JSON.stringify({ value: "strict" }),
-      signal: AbortSignal.timeout(CF_API_TIMEOUT_MS),
+      body: { value: "strict" },
+      failure: "Cloudflare zone SSL update failed",
+      timeoutMs: CF_API_TIMEOUT_MS,
     },
   );
-
-  await parseJsonResponse(response, cloudflareSuccessResponseSchema, {
-    label: "Cloudflare zone SSL update failed",
-    formatError: formatResponseError,
-  });
 }
 
 export function wrapPem(label: string, der: Buffer): string {
@@ -283,26 +255,6 @@ function encodeBase128(value: number): number[] {
   return bytes;
 }
 
-function formatResponseError(response: Response, payload: unknown): string {
-  const messages = collectCloudflareMessages(payload);
-  const suffix = messages.length > 0 ? `: ${messages.join("; ")}` : "";
-  return ` (${response.status} ${response.statusText}${suffix})`;
-}
-
-function collectCloudflareMessages(payload: unknown): string[] {
-  const parsed = cloudflareResponseMetaSchema.safeParse(payload);
-  if (!parsed.success) {
-    return [];
-  }
-
-  return [...(parsed.data.errors ?? []), ...(parsed.data.messages ?? [])]
-    .map((entry) => entry.message)
-    .filter(
-      (message): message is string =>
-        typeof message === "string" && message.length > 0,
-    );
-}
-
 export interface IssuedOriginCertificate {
   certificatePem: string;
   privateKeyPem: string;
@@ -314,6 +266,7 @@ export async function issueOriginCertificate(
   fetchImpl: FetchLike,
   cfApiToken: string,
   domain: string,
+  aliases: readonly string[] = [`*.${domain}`],
 ): Promise<IssuedOriginCertificate> {
   const keyPair = generateOriginKeyPair();
   const { csrPem } = createOriginCertificateRequest(domain, keyPair);
@@ -321,7 +274,7 @@ export async function issueOriginCertificate(
     fetchImpl,
     cfApiToken,
     csrPem,
-    domain,
+    [domain, ...aliases],
   );
   return {
     certificatePem: issued.certificatePem,

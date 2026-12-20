@@ -261,11 +261,13 @@ Add to your `package.json`:
   "scripts": {
     "build": "tsc",
     "build:watch": "tsc --watch",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun check --no-script --declaration",
     "clean": "rm -rf dist .tsbuildinfo"
   }
 }
 ```
+
+`bun check` reads the same `tsconfig.json` and reports the errors `tsc` does, except that it knows Bun's `with { type: "text" }` imports are strings, so declare such modules in a `types.d.ts` rather than suppressing them with `@ts-expect-error`. It needs `--declaration` to report the `isolatedDeclarations` errors, because it ignores `declaration` from the config; `--no-script` keeps it from running a package's own `check` script. Editors still use TypeScript's language server.
 
 ## IDE Integration
 
