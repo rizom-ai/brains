@@ -182,6 +182,9 @@ describe("initPilotRepo", () => {
       true,
     );
     expect(
+      existsSync(join(repo, ".github", "workflows", "offboard-backups.yml")),
+    ).toBe(true);
+    expect(
       existsSync(join(repo, ".github", "workflows", "reconcile.yml")),
     ).toBe(true);
     expect(existsSync(join(repo, "deploy", "kamal", "deploy.yml"))).toBe(true);

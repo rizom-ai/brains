@@ -12,6 +12,7 @@ Treat these as checked-in deploy artifacts in the pilot repo:
 - `.github/workflows/directory-sync-stress.yml`
 - `.github/workflows/health-watchdog-smoke.yml`
 - `.github/workflows/offboard.yml`
+- `.github/workflows/offboard-backups.yml`
 - `.github/workflows/reconcile.yml`
 
 `.env.schema` is the single source of truth for required and sensitive deploy vars.
@@ -250,11 +251,18 @@ Normal reconcile/deploy changes never imply destruction.
 5. Verify the workflow's bot commit removes user YAML, encrypted secrets, generated
    user directories, cohort membership, and rows from `views/users.md`.
 
-The apply path archives each private content repository, deletes the user's main and
-preview DNS records, destroys the dedicated Hetzner server, and removes desired state.
-Custom-domain users also lose their managed `www` record. The operation is idempotent,
-but it deliberately creates **no runtime backup**; obtain separate owner approval and
-backup state before apply when retention is required.
+Before changing anything, the apply path shuts each server down through the Hetzner
+API and keeps a snapshot image of it. The image is labeled with the handle, server ID
+and a deletion day 30 days out, and the log names it. If a shutdown or image fails,
+nothing is archived or deleted; a rerun keeps the image an earlier run took. Only then
+does it archive each private content repository, delete the user's main and preview
+DNS records, destroy the dedicated Hetzner server, and remove desired state.
+Custom-domain users also lose their managed `www` record. The operation is idempotent.
+
+**Restore a final image only without public networking or behind a deny-all
+firewall:** the brain starts on boot and would otherwise act again. The scheduled
+**Prune offboard backups** workflow deletes images whose deletion day has come;
+offboarding prunes them too.
 
 The equivalent operator-local commands are:
 

@@ -8,6 +8,14 @@ import { isScalar, isSeq, parseDocument } from "yaml";
 
 import { loadPilotRegistry, type PilotRegistry } from "./load-registry";
 import {
+  createHetznerImageBackups,
+  deletionDate,
+  OFFBOARD_RESTORE_RULE,
+  pruneOffboardBackups,
+  type OffboardBackup,
+  type OffboardBackupStore,
+} from "./offboard-backup";
+import {
   assertCurrentRetirement,
   assertWorkflowsDrained,
   retirementId,
@@ -27,6 +35,9 @@ export interface OffboardPilotUsersOptions {
   logger?: ((message: string) => void) | undefined;
   sleep?: ((delayMs: number) => Promise<void>) | undefined;
   driver?: PilotOffboardDriver | undefined;
+  /** Where each server's final backup is kept until it expires. */
+  backups?: OffboardBackupStore | undefined;
+  now?: (() => Date) | undefined;
 }
 
 export interface PilotOffboardTarget {
@@ -76,6 +87,8 @@ export interface PilotOffboardDriver {
 export interface OffboardPilotUserPlan {
   target: PilotOffboardTarget;
   inspection: PilotOffboardInspection;
+  /** The final backup an earlier run already took of this server. */
+  backup?: OffboardBackup | undefined;
 }
 
 export interface OffboardPilotUsersResult {
@@ -128,20 +141,48 @@ export async function offboardPilotUsers(
       contentRepoTokenName: registry.pilot.contentRepoAdminToken,
     });
 
+  const backups =
+    options.backups ??
+    createHetznerImageBackups({
+      token: requireEnv(env, "HCLOUD_TOKEN"),
+      fetchImpl: options.fetchImpl,
+    });
+  const now = options.now ?? ((): Date => new Date());
+  const deleteAfter = deletionDate(now());
+
   const plans = await Promise.all(
-    targets.map(async (target): Promise<OffboardPilotUserPlan> => ({
-      target,
-      inspection: await driver.inspect(target),
-    })),
+    targets.map(async (target): Promise<OffboardPilotUserPlan> => {
+      const inspection = await driver.inspect(target);
+      const backup = inspection.server ? await backups.find(target) : undefined;
+      return { target, inspection, ...(backup ? { backup } : {}) };
+    }),
   );
   validatePlans(plans);
-  logPlans(plans, dryRun, logger);
+  logPlans(plans, dryRun, logger, backups.kind, deleteAfter);
+  if (dryRun) await pruneOffboardBackups({ backups, now, logger, dryRun });
 
   if (revision !== undefined) {
     const check = (): Promise<string> =>
       assertCurrentRetirement(rootDir, revision);
     const repo = await check();
     await assertWorkflowsDrained(repo, env, options.fetchImpl ?? fetch);
+    await check();
+    await pruneOffboardBackups({ backups, now, logger });
+    // Every server is backed up before anything of any user is changed.
+    for (const plan of plans) {
+      if (!plan.inspection.server) continue;
+      if (plan.backup) {
+        logger(
+          `[${plan.target.handle}] keeping ${plan.backup.location} from an earlier run; it will be deleted after ${plan.backup.deleteAfter}. ${OFFBOARD_RESTORE_RULE}`,
+        );
+        continue;
+      }
+      await check();
+      const backup = await backups.capture(plan.target, deleteAfter);
+      logger(
+        `[${plan.target.handle}] backed up to ${backup.location}; it will be deleted after ${backup.deleteAfter}. ${OFFBOARD_RESTORE_RULE}`,
+      );
+    }
     // Archiving is reversible, so do it before destructive provider changes.
     for (const plan of plans) {
       if (!plan.inspection.contentRepoArchived) {
@@ -297,11 +338,14 @@ function logPlans(
   plans: OffboardPilotUserPlan[],
   dryRun: boolean,
   logger: (message: string) => void,
+  backupKind: string,
+  deleteAfter: string,
 ): void {
   logger(
     `${dryRun ? "Dry run" : "Apply"}: ${plans.map(({ target }) => target.handle).join(", ")}`,
   );
-  for (const { target, inspection } of plans) {
+  for (const plan of plans) {
+    const { target, inspection } = plan;
     const server = inspection.server
       ? `delete ${target.instanceName}`
       : "already absent";
@@ -314,9 +358,15 @@ function logPlans(
     const repo = inspection.contentRepoArchived
       ? "already archived"
       : `archive ${target.contentRepo}`;
-    logger(`[${target.handle}] server: ${server}; DNS: ${dns}; repo: ${repo}`);
+    const backup = !inspection.server
+      ? "none (server already absent)"
+      : plan.backup
+        ? `keep ${plan.backup.location}, deleted after ${plan.backup.deleteAfter}`
+        : `${backupKind} of ${target.instanceName} before deletion, deleted after ${deleteAfter}`;
+    logger(
+      `[${target.handle}] server: ${server}; DNS: ${dns}; repo: ${repo}; backup: ${backup}`,
+    );
   }
-  logger("Runtime backups: none");
 }
 
 async function removeDesiredState(
