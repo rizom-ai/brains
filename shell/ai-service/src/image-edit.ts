@@ -1,6 +1,7 @@
 import { generateImage } from "ai";
 import type { Logger } from "@brains/utils/logger";
 import { describeModelFailure } from "./failure-log";
+import { ReportedError } from "@brains/utils/error";
 import { getImageModel, type ProviderClients } from "./provider-clients";
 import { selectImageProvider } from "./provider-selection";
 import { canGenerateImages } from "./provider-clients";
@@ -81,6 +82,7 @@ export async function editImageResult(
     };
   } catch (error) {
     signal?.throwIfAborted();
+    if (error instanceof ReportedError) throw error;
     logger.error("Failed to edit image", describeModelFailure(error));
     throw new Error("Image editing failed", { cause: error });
   }

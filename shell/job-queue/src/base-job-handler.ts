@@ -1,4 +1,5 @@
 import type { Logger } from "@brains/utils/logger";
+import { ReportedError } from "@brains/utils/error";
 import type { ProgressReporter } from "@brains/utils/progress";
 import { z } from "@brains/utils/zod";
 import type { JobHandler } from "./types";
@@ -152,6 +153,7 @@ export abstract class BaseJobHandler<
     _progressReporter: ProgressReporter,
     _signal: AbortSignal,
   ): Promise<void> {
+    if (error instanceof ReportedError) return;
     this.logger.error(`${this.jobTypeName} job error handler triggered`, {
       jobId,
       errorMessage: error.message,
