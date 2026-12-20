@@ -247,13 +247,13 @@ export function sharedWithMeUrl(
 }
 
 function readerSections(href: string | undefined): Section[] {
-  const label = "Account → Shared with me";
+  const label = "Library → Shared with me";
   return [
     {
       heading: "After you sign in",
       paragraphs: [
         [
-          "This invitation sets up your account. Nothing has been shared with you yet. An Admin can share individual notes, documents and reference pages after you accept.",
+          "This invitation sets up your account. Nothing has been shared with you yet. An Admin can share individual items with you after you accept.",
         ],
         ...(href ? [["Find them in ", { link: { label, href } }, "."]] : []),
       ],

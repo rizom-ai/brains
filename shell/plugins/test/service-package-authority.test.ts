@@ -233,7 +233,7 @@ describe("a package acting as itself", () => {
       .object({ data: z.object({ jobId: z.string() }) })
       .parse(await tool("queue-sweep").handler({ id: "kept" }, guest))
       .data.jobId;
-    expect(runQueued(shell, queued)).rejects.toMatchObject({
+    await expect(runQueued(shell, queued)).rejects.toMatchObject({
       code: "permission_denied",
     });
     expect((await stored(shell, "kept"))?.content).toBe("Restricted");

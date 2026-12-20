@@ -58,7 +58,7 @@ describe("stageDocumentEntity", () => {
   it("refuses bytes that are not a PDF before staging any", async () => {
     const stageAsset = mock(createMockAssetStore().stageAsset);
 
-    expect(
+    await expect(
       stageDocumentEntity({ stageAsset }, Buffer.from("hello"), {
         filename: "notes.pdf",
         origin: "uploaded",

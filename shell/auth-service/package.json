@@ -1,7 +1,7 @@
 {
   "name": "@brains/auth-service",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1088",
+  "version": "0.2.0-alpha.1108",
   "description": "Embedded OAuth/OIDC authentication service for brain users",
   "dependencies": {
     "@brains/contracts": "workspace:*",
@@ -15,14 +15,13 @@
     "jose": "^6.2.3"
   },
   "devDependencies": {
-    "@brains/eslint-config": "workspace:*",
     "@brains/templates": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
-    "@types/bun": "^1.4.0",
+    "@types/bun": "^1.5.0",
     "@types/node": "^24.13.3",
     "drizzle-kit": "^0.31.10",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "exports": {
     ".": "./src/index.ts",
@@ -37,10 +36,8 @@
   "scripts": {
     "db:generate": "drizzle-kit generate",
     "db:studio": "drizzle-kit studio",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script --declaration"
   },
   "type": "module",
   "types": "./src/index.ts"

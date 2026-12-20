@@ -60,7 +60,7 @@ describe("messaging.broadcast", () => {
       { round: "one" },
     );
 
-    expect(refused).rejects.toThrow(settled.name);
+    await expect(refused).rejects.toThrow(settled.name);
     await refused.catch(() => undefined);
     expect(heard).toEqual([]);
   });

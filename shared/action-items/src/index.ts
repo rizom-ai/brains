@@ -30,6 +30,7 @@ export { actionItemAdapter, type ActionItemAdapter } from "./adapter";
 export {
   actionItemAssigneeHash,
   actionItemBody,
+  actionItemParts,
   actionItemFrontmatter,
   actionItemBodyHash,
   actionItemCapturedAt,

@@ -1,10 +1,11 @@
 {
   "name": "@brains/templates",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1088",
+  "version": "0.2.0-alpha.1108",
   "dependencies": {
     "@brains/content-formatters": "workspace:*",
     "@brains/contracts": "workspace:*",
+    "@brains/template-definitions": "workspace:*",
     "@brains/utils": "workspace:*",
     "react": "^19.2.7"
   },
@@ -12,8 +13,8 @@
     "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
     "@types/react": "^19.2.17",
-    "bun-types": "^1.4.0",
-    "typescript": "^7.0.2"
+    "bun-types": "^1.5.0",
+    "typescript": "^7.1.2"
   },
   "exports": {
     ".": {
@@ -25,9 +26,8 @@
   "main": "src/index.ts",
   "private": true,
   "scripts": {
-    "lint": "eslint . --max-warnings 0",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script --declaration"
   },
   "types": "src/index.ts"
 }

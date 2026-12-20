@@ -63,7 +63,7 @@ describe("the shelves' drawings, for the owner", () => {
 
   it("refuses a count that no longer matches the shelves", async () => {
     const { draw, queued } = tools();
-    expect(
+    await expect(
       Promise.resolve(draw.execute({ input: { count: 5 }, signal })),
     ).rejects.toThrow("3 drawings are missing now");
     expect(queued).toEqual([]);

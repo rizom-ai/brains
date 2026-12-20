@@ -2357,7 +2357,7 @@ test("says why when the brain command cannot tell its version", function()
   vim.env.FAKE_BRAIN_VERSION_FAILS = "1"
   vim.cmd("edit " .. broken .. "/a.md")
   wait_for("told", function()
-    return told("error: brain needs Bun 1.3.3 or later")
+    return told("error: brain needs Bun 1.5.0 or later")
   end)
   vim.env.FAKE_BRAIN_VERSION_FAILS = nil
   assert(told("exit code 1"), vim.inspect(notices))

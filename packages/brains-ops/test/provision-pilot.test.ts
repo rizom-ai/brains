@@ -32,7 +32,7 @@ globalThis.fetch=async(url,init={})=>{
    if(path==='/repos/example/pilot')return Response.json({private:mode!=='public',default_branch:'main',full_name:'example/pilot'});
    if(path==='/repos/example/pilot/git/ref/heads/main')return Response.json({object:{sha:mode==='stale'||mode==='moved'&&proven?'other':process.env.GITHUB_SHA}});
  }
- if(u.hostname==='api.cloudflare.com'&&path==='/client/v4/ips'&&!init.headers)return Response.json({result:{ipv4_cidrs:['192.0.2.0/24'],ipv6_cidrs:['2001:db8::/32']}});
+ if(u.hostname==='api.cloudflare.com'&&path==='/client/v4/ips'&&!init.headers)return Response.json({success:true,result:{ipv4_cidrs:['192.0.2.0/24'],ipv6_cidrs:['2001:db8::/32']}});
  if(u.hostname!=='api.hetzner.cloud'||init.headers.Authorization!=='Bearer provider-fixture')throw Error('unexpected call');
  appendFileSync('events',m+' '+path+'\\n');
  if(m==='GET'&&path==='/v1/servers'){

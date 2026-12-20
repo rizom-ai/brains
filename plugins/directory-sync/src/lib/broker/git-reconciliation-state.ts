@@ -1,4 +1,6 @@
+import { join } from "node:path";
 import type { SimpleGit } from "simple-git";
+import { pathExists } from "../fs-utils";
 import type {
   GitReconciliationCheckpoint,
   GitReconciliationDelta,
@@ -86,11 +88,30 @@ async function getRemoteChanges(
   return { deletedFiles: await withoutKeptFiles(git, changes.deletedFiles) };
 }
 
+/**
+ * Whether the checkout has a commit of its own. Its `.git` is checked
+ * first: without one, Git would answer for any repository enclosing it.
+ */
+async function hasOwnHistory(
+  git: SimpleGit,
+  dataDir: string,
+): Promise<boolean> {
+  if (!(await pathExists(join(dataDir, ".git")))) return false;
+  // `--quiet` exits non-zero without output, which simple-git returns as
+  // an empty result rather than an error, so the output is what answers.
+  const head = await git
+    .raw(["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])
+    .catch(() => "");
+  return head.trim().length > 0;
+}
+
 export async function getReconciliationDelta(
   git: SimpleGit,
   identity: ReconciliationIdentity,
+  dataDir: string,
   checkpoint?: GitReconciliationCheckpoint,
 ): Promise<GitReconciliationDelta> {
+  if (!(await hasOwnHistory(git, dataDir))) return { mode: "no-history" };
   const current = await getCurrentReconciliationCheckpoint(git, identity);
   if (!checkpoint) {
     return { mode: "full", checkpoint: current, reason: "missing-checkpoint" };

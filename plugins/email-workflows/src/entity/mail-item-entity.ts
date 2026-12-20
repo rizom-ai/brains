@@ -96,6 +96,7 @@ export const mailItemEntity: EntityDefinition<
   type: "mail-item",
   purpose:
     "A restricted, derived routing summary for an inbound email whose original remains in the mailbox.",
+  reader: { exclude: "Summarizes email that other people sent the brain." },
   metadata: mailItemMetadataSchema,
   config: {
     projectionSource: false,

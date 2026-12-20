@@ -37,8 +37,6 @@ async function main(): Promise<number> {
   const worker = Bun.spawn(
     [
       "node",
-      "--require",
-      join(import.meta.dir, "dependency-cruiser-typescript-compat.cjs"),
       join(import.meta.dir, "architecture-cruise-worker.mjs"),
       "--reporter",
       reporter,

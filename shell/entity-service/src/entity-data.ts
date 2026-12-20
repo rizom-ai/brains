@@ -3,7 +3,7 @@ import { z } from "@brains/utils/zod";
 import {
   normalizeContentVisibility,
   type ContentVisibility,
-} from "./visibility";
+} from "@brains/contracts";
 
 const metadataSchema = z.record(z.string(), z.unknown());
 

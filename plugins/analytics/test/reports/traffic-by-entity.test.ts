@@ -243,9 +243,11 @@ describe("traffic-by-entity", () => {
     expect(entities).not.toContainEqual(
       expect.objectContaining({ entityType: "note" }),
     );
-    expect(run(brain, { entityType: "note" })).rejects.toThrow(
+    await expect(run(brain, { entityType: "note" })).rejects.toThrow(
       /^The site has no pages for note\. Types with pages: post, deck$/,
     );
-    expect(run(brain, { entityType: "unknown" })).rejects.toThrow(/unknown/);
+    await expect(run(brain, { entityType: "unknown" })).rejects.toThrow(
+      /unknown/,
+    );
   });
 });

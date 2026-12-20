@@ -230,7 +230,42 @@ describe("skill projection rule", () => {
     expect(await rule.derive(selected, context, signal)).toEqual([]);
   });
 
-  it("does not call the model or delete outputs when no topics exist", async () => {
+  it("withdraws derived public skills without a model call when no public topic remains", async () => {
+    const derived = {
+      name: "Old Work",
+      description: "Described a topic that is no longer public",
+      tags: ["old"],
+      examples: ["Old example"],
+    };
+    const authored = {
+      name: "Authored",
+      description: "Keep this",
+      tags: ["authored"],
+      examples: ["Authored example"],
+    };
+    const rule = createSkillProjectionRule();
+    const signal = new AbortController().signal;
+    const selected = await rule.selectInput(
+      { waveId: "wave-1", inputs: [] },
+      inputContext(
+        [
+          topic("Client Work", "restricted"),
+          skill("old-work", derived),
+          skill("authored", authored),
+        ],
+        new Set(["old-work"]),
+      ),
+      signal,
+    );
+    const { context, generate } = executionContext([]);
+
+    expect(await rule.derive(selected, context, signal)).toEqual([
+      { operation: "delete", entityType: "skill", id: "old-work" },
+    ]);
+    expect(generate).not.toHaveBeenCalled();
+  });
+
+  it("does not call the model or touch authored skills when no topics exist", async () => {
     const existing = {
       name: "Existing",
       description: "Keep this",
@@ -367,6 +402,46 @@ describe("shared skill projection rule", () => {
     const { context, generate } = executionContext([sharedSkill]);
 
     expect(await rule.derive(selected, context, signal)).toEqual([]);
+    expect(generate).not.toHaveBeenCalled();
+  });
+
+  it("withdraws derived shared skills once the last shared topic is narrowed", async () => {
+    const stale = {
+      name: "Client X Acquisition",
+      description: "Described a topic that is now restricted",
+      tags: ["client"],
+      examples: ["Client example"],
+    };
+    const authored = {
+      name: "Partner Intake",
+      description: "Keep this",
+      tags: ["partner"],
+      examples: ["Partner example"],
+    };
+    const rule = createSkillProjectionRule("shared");
+    const signal = new AbortController().signal;
+    const selected = await rule.selectInput(
+      { waveId: "wave-1", inputs: [] },
+      inputContext(
+        [
+          topic("Architecture"),
+          topic("Client X Acquisition", "restricted"),
+          skill("client-x-acquisition-shared", stale, "shared"),
+          skill("partner-intake-shared", authored, "shared"),
+        ],
+        new Set(["client-x-acquisition-shared"]),
+      ),
+      signal,
+    );
+    const { context, generate } = executionContext([sharedSkill]);
+
+    expect(await rule.derive(selected, context, signal)).toEqual([
+      {
+        operation: "delete",
+        entityType: "skill",
+        id: "client-x-acquisition-shared",
+      },
+    ]);
     expect(generate).not.toHaveBeenCalled();
   });
 });

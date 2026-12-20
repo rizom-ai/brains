@@ -128,6 +128,55 @@ describe("durable entity export draining", () => {
     expect(order).not.toContain("ack");
   });
 
+  it("leaves an upsert to the next pass when a delete supersedes it mid-pass", async () => {
+    const { deps, order } = createDeps();
+    const other = { ...intent, entityId: "other-note", revision: "revision-2" };
+    const superseding = {
+      ...intent,
+      operation: "delete" as const,
+      revision: "revision-3",
+    };
+    const listings = [
+      [intent, other],
+      [superseding, other],
+    ];
+    deps.listPendingEntityExports = async (): Promise<
+      DurableEntityExportIntent[]
+    > => listings.shift() ?? [];
+    deps.getEntity = async ({ id }): Promise<BaseEntity | null> =>
+      id === intent.entityId ? null : createTestEntity("note", { id });
+
+    const result = await drainDurableEntityExports(deps);
+
+    expect(result).toEqual({ processed: 1, acknowledged: 1, pushed: true });
+    expect(deps.acknowledgeEntityExports).toHaveBeenCalledWith({
+      intents: [other],
+    });
+    expect(order).toEqual(["write", "push", "checkpoint", "ack"]);
+  });
+
+  it("acknowledges the rest before reporting an upsert whose entity stays missing", async () => {
+    const { deps, order } = createDeps();
+    const other = { ...intent, entityId: "other-note", revision: "revision-2" };
+    deps.listPendingEntityExports = async (): Promise<
+      DurableEntityExportIntent[]
+    > => [intent, other];
+    deps.getEntity = async ({ id }): Promise<BaseEntity | null> =>
+      id === intent.entityId ? null : createTestEntity("note", { id });
+
+    const failure = await captureFailure(() => drainDurableEntityExports(deps));
+
+    expect(failure).toEqual(
+      expect.objectContaining({
+        message: expect.stringContaining("note:durable-note"),
+      }),
+    );
+    expect(deps.acknowledgeEntityExports).toHaveBeenCalledWith({
+      intents: [other],
+    });
+    expect(order).toEqual(["write", "push", "checkpoint", "ack"]);
+  });
+
   it("retains the durable intent when Git cannot confirm a checkpoint", async () => {
     const { deps, order } = createDeps();
     deps.commitAndPush = async (): Promise<{

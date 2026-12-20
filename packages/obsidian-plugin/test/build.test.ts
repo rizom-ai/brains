@@ -24,10 +24,11 @@ describe("the built plugin", () => {
   });
 
   it("leaves out the validation messages in languages it never shows", () => {
-    expect(built).not.toContain("zod/v4/locales/lt.js");
-    expect(built).not.toContain("zod/v4/locales/ja.js");
+    // Lithuanian and Japanese messages, two of the languages Zod ships.
+    expect(built).not.toContain("Gautas tipas");
+    expect(built).not.toContain("無効な入力");
     // The English messages are the ones a refused value is reported in.
-    expect(built).toContain("zod/v4/locales/en.js");
+    expect(built).toContain("Too big: expected");
   });
 
   it("stays a small download", () => {

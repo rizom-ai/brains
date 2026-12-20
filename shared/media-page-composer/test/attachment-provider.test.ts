@@ -185,7 +185,7 @@ describe("createOgImageProvider", () => {
       templateName: "test:missing",
     })(createContext(), { screenshotPng: async () => TINY_PNG });
 
-    expect(
+    await expect(
       provider.resolve({
         sourceEntityType: "widget",
         sourceEntityId: "widget-1",

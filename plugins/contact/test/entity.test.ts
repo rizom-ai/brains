@@ -109,13 +109,13 @@ describe("contact request records", () => {
       updated: frontmatter.receivedAt,
     };
     expect(await validator(entity, { operation: "create" })).toBeUndefined();
-    expect(
+    await expect(
       validator({ ...entity, visibility: "public" }, { operation: "create" }),
     ).rejects.toThrow("Contact requests must have restricted visibility");
-    expect(
+    await expect(
       validator({ ...entity, visibility: "shared" }, { operation: "update" }),
     ).rejects.toThrow("Contact requests must have restricted visibility");
-    expect(
+    await expect(
       validator({ ...entity, content: "malformed" }, { operation: "update" }),
     ).rejects.toThrow("Invalid contact request");
   });

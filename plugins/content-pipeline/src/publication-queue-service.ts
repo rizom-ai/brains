@@ -6,6 +6,7 @@ import {
 import { actorRefSchema, SdkError } from "@brains/contracts";
 import {
   missingPublishFields,
+  PUBLICATION_CHANGED,
   publishRequirementMessage,
 } from "./publish-requirements";
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
@@ -110,11 +111,12 @@ export class PublicationQueueService {
     entityType: string,
     entityId: string,
     authContext: PublishAuthContext = SYSTEM_PUBLISH_AUTH_CONTEXT,
+    expectedContentHash?: string,
   ): Promise<{ position: number }> {
     return this.runExclusive(async () => {
       const entity = await this.requireEntity(entityType, entityId);
       this.requirePublishFields(entity);
-      await this.persistStatus(entity, "queued");
+      await this.persistStatus(entity, "queued", { expectedContentHash });
       await this.holds.delete(recordKey(entityType, entityId));
       const result = await this.queueManager.add(
         entityType,
@@ -437,7 +439,13 @@ export class PublicationQueueService {
       error,
       schedulingDraft,
       restored,
-    }: { error?: string; schedulingDraft?: boolean; restored?: boolean } = {},
+      expectedContentHash,
+    }: {
+      error?: string;
+      schedulingDraft?: boolean;
+      restored?: boolean;
+      expectedContentHash?: string | undefined;
+    } = {},
   ): Promise<void> {
     // The status is set on the current version: an edit made since the
     // entity was read keeps its text.
@@ -450,6 +458,13 @@ export class PublicationQueueService {
           visibilityScope: internalFullScope("publication queue bookkeeping"),
         }),
       change: (current) => {
+        // A deliberate queue request must not follow an intervening edit
+        // when writeOnCurrent retries a competing write.
+        if (
+          expectedContentHash !== undefined &&
+          current.contentHash !== expectedContentHash
+        )
+          return undefined;
         if (restored && current.metadata["status"] !== "queued")
           return undefined;
         if (schedulingDraft) {
@@ -477,6 +492,8 @@ export class PublicationQueueService {
           options: { expectedContentHash },
         }),
     });
+    if (expectedContentHash !== undefined && outcome !== "written")
+      throw new SdkError("conflict", { publicMessage: PUBLICATION_CHANGED });
     if (schedulingDraft && outcome !== "written")
       throw new SdkError("conflict", {
         publicMessage: "The draft changed. Review it before scheduling.",

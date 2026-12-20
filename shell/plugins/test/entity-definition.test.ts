@@ -2,10 +2,8 @@ import { describe, expect, expectTypeOf, it } from "bun:test";
 import { z } from "@brains/utils/zod";
 import { createSilentLogger } from "@brains/test-utils";
 import { createPluginHarness } from "../src/test/harness";
-import {
-  createEntityPackagePlugins,
-  deriveProjectionUpserts,
-} from "../src/entity/declarative-entity-plugin";
+import { createEntityPackagePlugins } from "../src/entity/declarative-entity-plugin";
+import { deriveProjectionUpserts } from "../src/entity/declared-entity-projections";
 import {
   defineEntity,
   defineEntityPackage,

@@ -88,12 +88,12 @@ describe("IMAP transport safeguards", () => {
       code: "ECONNREFUSED",
     });
 
-    expect(
+    await expect(
       connectImapWithIpv4TlsFallback("imap.example.com", async () => {
         throw connectionError;
       }),
     ).rejects.toBe(connectionError);
-    expect(
+    await expect(
       connectImapWithIpv4TlsFallback("192.0.2.1", async () => {
         throw certificateError;
       }),

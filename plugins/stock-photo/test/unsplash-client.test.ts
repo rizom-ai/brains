@@ -115,7 +115,7 @@ describe("UnsplashClient", () => {
       const fetchFn = mockFetch({ errors: ["Rate limit"] }, 403);
       const client = new UnsplashClient("key", fetchFn);
 
-      expect(
+      await expect(
         client.searchPhotos("test", { page: 1, perPage: 10 }),
       ).rejects.toThrow("Unsplash API error: 403");
     });

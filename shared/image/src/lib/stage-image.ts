@@ -3,7 +3,7 @@ import {
   type AssetSource,
   type StageAssetOptions,
   type StagedAsset,
-} from "@brains/entity-service";
+} from "@brains/sdk/internal/service-runtime";
 import { createAssetImageEntity, type ImageDescription } from "./image-entity";
 import type { Image } from "../schemas/image";
 import {

@@ -348,7 +348,7 @@ describe("AIService", () => {
         return Promise.reject(reason);
       });
 
-      void expect(
+      await expect(
         service.generateText("System", "User", controller.signal),
       ).rejects.toBe(reason);
     });
@@ -402,7 +402,7 @@ describe("AIService", () => {
 
       generateTextSpy.mockRejectedValueOnce(error);
 
-      void expect(service.generateText("System", "User")).rejects.toThrow(
+      await expect(service.generateText("System", "User")).rejects.toThrow(
         "AI text generation failed",
       );
     });
@@ -643,7 +643,7 @@ describe("AIService", () => {
 
       generateObjectSpy.mockRejectedValueOnce(error);
 
-      void expect(
+      await expect(
         service.generateObject("System", "User", testSchema),
       ).rejects.toThrow("AI object generation failed");
     });
@@ -805,7 +805,7 @@ describe("AIService", () => {
 
       generateTextSpy.mockRejectedValueOnce(customError);
 
-      void expect(service.generateText("System", "User")).rejects.toThrow(
+      await expect(service.generateText("System", "User")).rejects.toThrow(
         "AI text generation failed",
       );
     });
@@ -1160,15 +1160,15 @@ describe("AIService", () => {
     });
 
     describe("error handling", () => {
-      it("should throw when no image provider is available", () => {
+      it("should throw when no image provider is available", async () => {
         const service = AIService.createFresh({}, logger);
 
-        void expect(service.generateImage("A sunset")).rejects.toThrow(
+        await expect(service.generateImage("A sunset")).rejects.toThrow(
           "gpt-image-2 needs OPENAI_API_KEY",
         );
       });
 
-      it("should handle generation API errors", () => {
+      it("should handle generation API errors", async () => {
         const service = AIService.createFresh(
           { providerKeys: OPENAI_KEYS },
           logger,
@@ -1178,7 +1178,7 @@ describe("AIService", () => {
           new Error("Rate limit exceeded"),
         );
 
-        void expect(service.generateImage("A sunset")).rejects.toThrow(
+        await expect(service.generateImage("A sunset")).rejects.toThrow(
           "Image generation failed",
         );
       });

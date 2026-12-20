@@ -315,9 +315,9 @@ describe("SiteBuilderTestPlugin", () => {
     expect(
       await Promise.resolve(registration.accessHandler(adminWorkspaceActor)),
     ).toBe(true);
-    expect(registration.dataProvider(publicWorkspaceActor)).rejects.toThrow(
-      "admission policy",
-    );
+    await expect(
+      registration.dataProvider(publicWorkspaceActor),
+    ).rejects.toThrow("admission policy");
     const initialWorkspace =
       await registration.dataProvider(adminWorkspaceActor);
     expect(initialWorkspace).toMatchObject({
@@ -381,7 +381,7 @@ describe("SiteBuilderTestPlugin", () => {
     expect(JSON.stringify(previewWorkspace)).toContain('"id":"preview-build"');
     expect(JSON.stringify(previewWorkspace)).toContain('"state":"queued"');
     expect(JSON.stringify(previewWorkspace)).toContain('"disabled":true');
-    expect(
+    await expect(
       actionHandler(
         { actionId: "missing-action", input: {} },
         adminWorkspaceActor,
@@ -514,7 +514,7 @@ describe("SiteBuilderTestPlugin", () => {
         trustedWorkspaceActor,
       ),
     ).toEqual({ accepted: true, environment: "preview" });
-    expect(
+    await expect(
       registration.actionHandler(
         { actionId: "build-production", input: {} },
         trustedWorkspaceActor,

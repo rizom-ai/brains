@@ -22,6 +22,7 @@ import { StudioStatus } from "./studio-status";
 import { STUDIO_OPERATOR_COMPONENTS } from "./app-controls";
 import type { StudioWorkspaceQuery } from "./queries";
 import { StudioPageHead } from "./studio-page-head";
+import { WorkspaceRecordShare } from "./workspace-record-share";
 
 import type { StudioAppViewProps } from "./app-view-props";
 import type { StudioAppModel } from "./studio-app-model";
@@ -216,10 +217,12 @@ export function StudioWorkspacePane(
               ),
             }
           : {})}
-        {...(declarativeHead.primaryAction
-          ? {
-              action:
-                activeWorkspaceId === "action-board:board" &&
+        {...((declarativeHead.primaryAction !== undefined ||
+          (detail?.record !== undefined && activeWorkspaceId !== null)) && {
+          action: (
+            <>
+              {declarativeHead.primaryAction &&
+                (activeWorkspaceId === "action-board:board" &&
                 declarativeHead.primaryAction.actionId === "create" ? (
                   <NewCardAction
                     action={declarativeHead.primaryAction}
@@ -237,9 +240,16 @@ export function StudioWorkspacePane(
                     onAction={performDeclarativeAction}
                     components={STUDIO_OPERATOR_COMPONENTS}
                   />
-                ),
-            }
-          : {})}
+                ))}
+              {detail?.record && activeWorkspaceId && (
+                <WorkspaceRecordShare
+                  workspaceId={activeWorkspaceId}
+                  record={detail.record}
+                />
+              )}
+            </>
+          ),
+        })}
       />
       {inbox?.summary}
       <OperatorViewRenderer

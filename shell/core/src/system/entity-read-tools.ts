@@ -209,6 +209,8 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
       {
         visibility: "public",
         sideEffects: "none",
+        localDescription:
+          "Search saved content by topic. For the latest item of a known type use system_list instead: semantic rank is not chronological. For each question about what the user wrote, discussed, mentioned or saved (including analysis), search afresh rather than using memory or earlier results. Broad: one all-scope search. Named types: one type-scope call per type in the same step, no broad preflight. Check relevance. Empty with belowThreshold: retry with lower minScore. Across languages also search translated into the content's language (results and profile) before concluding little exists. If typed hits lack a detail, state what's missing; don't add words or lower the score to force it. Answer from complete evidence directly. Use system_get for content beyond excerpts.",
         outputSchema: z.object({
           results: z.array(
             z.looseObject({
@@ -369,6 +371,8 @@ export function createEntityReadTools(services: SystemServices): Tool[] {
       {
         visibility: "public",
         sideEffects: "none",
+        localDescription:
+          "Find the latest item or browse a known type. For most recently published blog post use entityType post and status published; compare publishedAt. Use post for essays and articles. For a whole-type summary list first. Answer from metadata (titles, dates, descriptions); system_get for full content. Use system_search for vague topics.",
         outputSchema: z.object({
           entities: z.array(z.looseObject({ id: z.string() })),
           count: z.number(),

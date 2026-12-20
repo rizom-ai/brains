@@ -1,7 +1,5 @@
 import { importScript } from "paperstage/import-script";
-// @ts-expect-error -- pdf.js ships no declarations for its browser builds; they travel as text.
 import pdfModule from "pdfjs-dist/legacy/build/pdf.min.mjs" with { type: "text" };
-// @ts-expect-error -- as above, for its worker.
 import pdfWorkerModule from "pdfjs-dist/legacy/build/pdf.worker.min.mjs" with { type: "text" };
 
 /**

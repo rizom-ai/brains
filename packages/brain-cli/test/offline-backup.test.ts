@@ -127,7 +127,9 @@ beforeEach(async () => {
       reader.close();
     }
   }
-  await rm(fixture, { recursive: true });
+  // A closing connection can still remove its WAL files while this walks the
+  // tree; only the copies made above matter.
+  await rm(fixture, { recursive: true, force: true });
 });
 afterEach(async () => rm(root, { recursive: true, force: true }));
 
