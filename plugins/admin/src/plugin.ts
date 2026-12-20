@@ -26,7 +26,7 @@ import {
   unlinkExternalPeer,
   updatePersonRole,
   updatePersonStatus,
-} from "./people-workspace";
+} from "./people-actions";
 import {
   invitationsOverviewWidget,
   loadInvitationsOverview,
