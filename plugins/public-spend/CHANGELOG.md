@@ -1,5 +1,15 @@
 # @brains/public-spend
 
+## 0.2.0-alpha.1116
+
+### Patch Changes
+
+- [#1599](https://github.com/rizom-ai/brains/pull/1599) [`74c4996`](https://github.com/rizom-ai/brains/commit/74c49968932f9957858d3a8c3e9c32e7704ae0ec) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Public requests on Discord, Slack and Matrix now share the site's public Ask budget. Each turn reserves $0.05 and counts the full amount when the cost is unknown. Without credit the brain declines instead of calling the agent. Owners and people with a trusted or admin role are unaffected.
+- Updated dependencies [[`74c4996`](https://github.com/rizom-ai/brains/commit/74c49968932f9957858d3a8c3e9c32e7704ae0ec)]:
+  - @brains/contracts@0.2.0-alpha.1116
+  - @brains/sdk@0.2.0-alpha.1116
+  - @brains/utils@0.2.0-alpha.1116
+
 ## 0.2.0-alpha.1115
 
 ### Patch Changes

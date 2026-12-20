@@ -1,5 +1,18 @@
 # @brains/book
 
+## 0.2.0-alpha.1116
+
+### Patch Changes
+
+- Updated dependencies [[`74c4996`](https://github.com/rizom-ai/brains/commit/74c49968932f9957858d3a8c3e9c32e7704ae0ec)]:
+  - @brains/contracts@0.2.0-alpha.1116
+  - @brains/sdk@0.2.0-alpha.1116
+  - @rizom/brain-ui@0.2.0-alpha.1116
+  - @brains/atproto-contracts@0.2.0-alpha.1116
+  - @brains/media-page-composer@0.2.0-alpha.1116
+  - @brains/site-atlas@0.2.0-alpha.1116
+  - @brains/utils@0.2.0-alpha.1116
+
 ## 0.2.0-alpha.1115
 
 ### Patch Changes
