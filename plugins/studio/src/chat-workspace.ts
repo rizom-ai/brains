@@ -1,4 +1,5 @@
 import type { UserPermissionLevel } from "@brains/sdk/interfaces";
+import type { StudioContext } from "./studio-context";
 export const STUDIO_CHAT_ROUTE_PATH = "/chat";
 export const STUDIO_CHAT_WORKSPACE_ID = "web-chat:chat";
 export const STUDIO_CHAT_WORKSPACE_RENDERER = "StudioChatWorkspace";
@@ -14,6 +15,13 @@ export interface StudioChatWorkspaceDescriptor {
   readonly chatApiPath: string;
   readonly entityTypes: readonly [];
   readonly section: "chat";
+}
+
+/** Where the brain serves chat turns, when it has a chat surface. */
+export function resolveStudioChatApiPath(
+  context: StudioContext,
+): string | undefined {
+  return context.routeByRole("chat-api")?.fullPath;
 }
 
 const permissionRank: Record<UserPermissionLevel, number> = {

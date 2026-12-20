@@ -40,7 +40,7 @@ async function fixture(): Promise<string> {
       name: "release-lane-cli-fixture",
       private: true,
       workspaces: ["packages/*"],
-      packageManager: "bun@1.4.0",
+      packageManager: "bun@1.5.0",
       scripts: {
         "changeset:version:raw": `node ${join(repositoryRoot, "node_modules/@changesets/cli/bin.js")} version`,
         "changeset:publish:raw": "bun record-scope.ts",

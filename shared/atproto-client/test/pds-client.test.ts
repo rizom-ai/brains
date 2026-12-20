@@ -451,7 +451,7 @@ describe("AtprotoPdsClient", () => {
       fetch: fetchMock,
     });
 
-    expect(client.createSession()).rejects.toThrow(
+    await expect(client.createSession()).rejects.toThrow(
       "AT Protocol request failed with 502",
     );
   });
@@ -467,7 +467,7 @@ describe("AtprotoPdsClient", () => {
       fetch: fetchMock,
     });
 
-    expect(client.createSession()).rejects.toThrow(
+    await expect(client.createSession()).rejects.toThrow(
       "AT Protocol request failed with 503",
     );
   });

@@ -182,6 +182,9 @@ describe("initPilotRepo", () => {
       true,
     );
     expect(
+      existsSync(join(repo, ".github", "workflows", "offboard-backups.yml")),
+    ).toBe(true);
+    expect(
       existsSync(join(repo, ".github", "workflows", "reconcile.yml")),
     ).toBe(true);
     expect(existsSync(join(repo, "deploy", "kamal", "deploy.yml"))).toBe(true);
@@ -304,7 +307,7 @@ describe("initPilotRepo", () => {
     expect(buildWorkflow).toContain(
       "RUNTIME_IMAGE_TAG=${{ matrix.image.tag }}",
     );
-    expect(buildWorkflow).toContain("bun-version: 1.4.0");
+    expect(buildWorkflow).toContain("bun-version: 1.5.0");
     expect(buildWorkflow).toContain(
       "bun install --frozen-lockfile --ignore-scripts",
     );
@@ -686,7 +689,7 @@ describe("initPilotRepo", () => {
     expect(resolveScript).toContain("runtimeImageTag");
     expect(resolveScript).toContain("sitePackagesFor");
     expect(resolveScript).not.toContain("imageContract");
-    expect(resolveScript).toContain("derivePreviewDomain");
+    expect(resolveScript).toContain("derivePilotAliases");
     expect(resolveScript).toContain(
       "sharedDomain: registry.pilot.domainSuffix",
     );
@@ -947,6 +950,43 @@ describe("initPilotRepo", () => {
 
     expect(await readFile(watchdogPath, "utf8")).toBe(canonicalWatchdog);
     expect(await readFile(syncScriptPath, "utf8")).toBe(canonicalSyncScript);
+  });
+
+  it("upgrades every stock decrypt script that predates TLS pair validation", async () => {
+    const vintages = join(
+      import.meta.dir,
+      "fixtures",
+      "decrypt-user-secrets-vintages",
+    );
+    const root = await createTempDir("brains-ops-init-");
+    const repo = join(root, "rover-pilot");
+
+    await initPilotRepo(repo);
+
+    const decryptPath = join(
+      repo,
+      "deploy",
+      "scripts",
+      "decrypt-user-secrets.ts",
+    );
+    const canonicalDecrypt = await readFile(decryptPath, "utf8");
+    const names = (await readdir(vintages)).sort();
+    expect(names).toHaveLength(5);
+
+    for (const name of names) {
+      const vintage = await readFile(join(vintages, name), "utf8");
+      expect(vintage).toContain("assertPemShape");
+
+      await writeFile(decryptPath, vintage);
+      await initPilotRepo(repo);
+      expect(await readFile(decryptPath, "utf8")).toBe(canonicalDecrypt);
+
+      // An operator's edit to a prior vintage stays theirs.
+      const customized = `${vintage}\n// operator-owned mapping\n`;
+      await writeFile(decryptPath, customized);
+      await initPilotRepo(repo);
+      expect(await readFile(decryptPath, "utf8")).toBe(customized);
+    }
   });
 
   it("reconciles the single-AI-key vintage of its generated files on rerun", async () => {

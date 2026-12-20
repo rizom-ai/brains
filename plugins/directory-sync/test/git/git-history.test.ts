@@ -197,7 +197,7 @@ describe("GitSync history", () => {
       writeFileSync(join(dataDir, "post/my-post.md"), "# Post");
       await gitSync.commit("Create");
 
-      expect(
+      await expect(
         gitSync.show(
           "0000000000000000000000000000000000000000",
           "post/my-post.md",
@@ -214,7 +214,7 @@ describe("GitSync history", () => {
 
       const log = await gitSync.log("post/my-post.md");
 
-      expect(
+      await expect(
         gitSync.show(at(log, 0).sha, "note/nonexistent.md"),
       ).rejects.toThrow();
     });

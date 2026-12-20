@@ -169,6 +169,8 @@ This is the heart of cross-brain discovery: **discovery never implies access.**
 - **Approval** is `agent_set_standing` with `contact: "approved"` (and
   `"archived"` to stop contacting a peer), an admin-only tool that confirms
   first. It records the approval and then writes the status to match.
+  Archiving a peer, or dismissing its sighting in the Inbox, also revokes its
+  trusted inbound access; approving or restoring one never grants it.
   Connecting a new peer with `agent_connect` and the Inbox's connect action
   record it the same way.
 - **Shared entities travel without a model.** A brain declares the

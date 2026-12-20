@@ -7,14 +7,19 @@ import {
   writeGitHubEnv,
   writeGitHubOutput,
 } from "./helpers";
-import { ensureOriginFirewall } from "./origin-firewall";
+import { checkOriginFirewall, ensureOriginFirewall } from "./origin-firewall";
+
+const [mode, ...extra] = process.argv.slice(2);
+if (
+  extra.length ||
+  (mode !== undefined &&
+    !["--refresh-firewall", "--check-firewall", "--check-kamal"].includes(mode))
+)
+  throw new Error("Expected a single deployment verification mode");
 
 // An upgrade can preserve operator-customized files. Never let Kamal or its
 // upload hook silently fall back to the runner's default trust store.
-if (
-  process.argv.includes("--refresh-firewall") ||
-  process.argv.includes("--check-kamal")
-) {
+if (mode) {
   const config: unknown = Bun.YAML.parse(
     await Bun.file(requireEnv("KAMAL_DEPLOY_FILE")).text(),
   );
@@ -65,7 +70,7 @@ if (!/^[a-z_][a-z0-9_-]*$/.test(user))
   throw new Error("Invalid deployment user");
 
 // Nothing mutates the server, its firewall or DNS until authentication succeeds.
-for (let attempt = 1; ; attempt++) {
+async function authenticate(attempt: number): Promise<void> {
   const check = Bun.spawn(
     ["ssh", "-F", target.configPath, `${user}@${target.serverIp}`, "true"],
     {
@@ -76,7 +81,7 @@ for (let attempt = 1; ; attempt++) {
     },
   );
   const errors = await new Response(check.stderr).text();
-  if ((await check.exited) === 0) break;
+  if ((await check.exited) === 0) return;
   // Only retry failures before a host has offered a key. A verification or
   // authorization error must never be retried as a readiness failure.
   if (
@@ -87,19 +92,19 @@ for (let attempt = 1; ; attempt++) {
     !/host key|fingerprint|identification has changed/i.test(errors)
   ) {
     await Bun.sleep(5000);
-    continue;
+    return authenticate(attempt + 1);
   }
   const offered = errors.match(/SHA256:[A-Za-z0-9+/]{43}/)?.[0];
   throw new Error(
     `SSH verification failed for server ${target.serverId}${offered ? ` (${offered})` : ""}. Check enrollment and connectivity.`,
   );
 }
-if (process.argv.includes("--refresh-firewall")) {
-  await ensureOriginFirewall({
-    token,
-    instanceName,
-    serverId: target.serverId,
-  });
+await authenticate(1);
+const firewall = { token, instanceName, serverId: target.serverId };
+if (mode === "--check-firewall") {
+  await checkOriginFirewall({ ...firewall, serverIp: target.serverIp });
+} else if (mode === "--refresh-firewall") {
+  await ensureOriginFirewall(firewall);
 }
 writeGitHubEnv("BRAIN_SSH_CONFIG", target.configPath);
 writeGitHubEnv("SERVER_IP", target.serverIp);

@@ -18,7 +18,7 @@ function workflowStep(fileName: string, name: string): string {
   const escapedName = escapeRegExp(name);
   const step = readWorkflow(fileName).match(
     new RegExp(
-      ` {6}- name: ${escapedName}\\n[\\s\\S]*?(?=\\n {6}- name:|$)`,
+      ` {6}- name: ${escapedName}\\n[\\s\\S]*?(?=\\n {6}- |\\n {2}[\\w-]+:|$)`,
       "u",
     ),
   );
@@ -398,9 +398,38 @@ describe("site release workflow", () => {
 });
 
 describe("docs content sync", () => {
-  test("stages the doc and guide folders it writes", () => {
-    const step = workflowStep("release.yml", "Sync docs content repo");
-    expect(step).toContain("bun scripts/sync-docs-content.ts");
-    expect(step).toContain('git -C "$workdir/content" add -A doc guide');
+  test("keeps the docs credential out of the release runner and renderer", () => {
+    const workflow = parseWorkflow("release.yml");
+    const docs = workflow.jobs["docs"];
+    expect(docs?.needs).toEqual(["source", "release"]);
+    expect(docs?.["permissions"]).toEqual({ contents: "read" });
+    expect(jobCondition(workflow, "docs")).toContain(
+      "github.ref == 'refs/heads/main'",
+    );
+    expect(checkoutRef(workflow, "docs")).toBe(
+      "${{ needs.source.outputs.sha }}",
+    );
+    expect(docs?.steps[0]?.with?.["persist-credentials"]).toBe(false);
+    expect(
+      docs?.steps.some(
+        (s) => s.run === "bun install --frozen-lockfile --ignore-scripts",
+      ),
+    ).toBe(true);
+    expect(docs?.steps.at(-2)?.run).toContain(
+      "bun --no-env-file scripts/sync-docs-content.ts",
+    );
+    const publish = docs?.steps.at(-1);
+    expect(publish?.name).toBe("Sync docs content repo");
+    expect(publish?.env).toEqual({
+      GH_TOKEN: "${{ secrets.DOCS_CONTENT_SYNC_TOKEN }}",
+    });
+    expect(
+      readWorkflow("release.yml").match(/DOCS_CONTENT_SYNC_TOKEN/g),
+    ).toHaveLength(1);
+    expect(publish?.run).not.toContain("bun ");
+    expect(publish?.run).toContain('if [[ -z "${GH_TOKEN:-}" ]]');
+    expect(publish?.run).toContain(
+      'git -C "$workdir/content" add -A doc guide',
+    );
   });
 });

@@ -122,7 +122,8 @@ function manifest(name: string, isSite: boolean): object {
     files: ["dist"],
     exports: { ".": { types: "./dist/index.d.ts", import: "./dist/index.js" } },
     scripts: {
-      check: "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.test.json",
+      check:
+        "bun check --no-script --declaration && bun check --no-script --declaration -p tsconfig.test.json",
       build: "tsc -p tsconfig.json",
       test: "bun test",
       prepack: "bun run build",

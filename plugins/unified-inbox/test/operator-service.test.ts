@@ -503,7 +503,7 @@ describe("InboxOperatorService", () => {
       },
     });
 
-    expect(
+    await expect(
       fixture.service.act(
         {
           sourceId: "mail-items",
@@ -520,7 +520,7 @@ describe("InboxOperatorService", () => {
   it("rejects actions that are not currently offered by the owning source", async () => {
     const fixture = createService();
 
-    expect(
+    await expect(
       fixture.service.act(
         {
           sourceId: "mail-items",

@@ -46,7 +46,7 @@ Exact steps: [brain.yaml reference](/docs/brain-yaml-reference).
 
 ## Install and start
 
-Follow [the local setup instructions](/docs/getting-started#prerequisites). You’ll need Bun 1.4 or later and an OpenAI API key for the default setup. Use your chosen recipe in the `brain init` command. For example, for a team, run `brain init my-brain --recipe team` instead of the personal version.
+Follow [the local setup instructions](/docs/getting-started#prerequisites). You’ll need Bun 1.5 or later and an OpenAI API key for the default setup. Use your chosen recipe in the `brain init` command. For example, for a team, run `brain init my-brain --recipe team` instead of the personal version.
 
 For a Brain with Studio, register your passkey using the one-time setup link in the terminal. If you’re setting up a shared workspace, [invite your team](/guides/team#invite-your-people) once they can reach the Brain at its own address.
 

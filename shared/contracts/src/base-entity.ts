@@ -1,0 +1,89 @@
+import { z } from "@brains/utils/zod";
+import {
+  contentVisibilitySchema,
+  type ContentVisibility,
+  type RawContentVisibility,
+} from "./content-visibility";
+
+/**
+ * Base entity schema that all entities must extend
+ */
+export const baseEntitySchema: z.ZodObject<{
+  id: z.ZodString;
+  entityType: z.ZodString;
+  content: z.ZodString;
+  created: z.ZodString;
+  updated: z.ZodString;
+  visibility: typeof contentVisibilitySchema;
+  metadata: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+  contentHash: z.ZodString;
+}> = z.object({
+  id: z.string(),
+  entityType: z.string(),
+  content: z.string(),
+  created: z.string().datetime(),
+  updated: z.string().datetime(),
+  visibility: contentVisibilitySchema,
+  metadata: z.record(z.string(), z.unknown()),
+  contentHash: z.string(),
+});
+
+const canonicalContentVisibilityParserSchema: z.ZodEnum<{
+  public: "public";
+  shared: "shared";
+  restricted: "restricted";
+}> = z.enum(["public", "shared", "restricted"]);
+
+/** Zod 4-owned parser base for entity schemas whose registration slot is structural. */
+export const baseEntityParserSchema: z.ZodObject<{
+  id: z.ZodString;
+  entityType: z.ZodString;
+  content: z.ZodString;
+  created: z.ZodString;
+  updated: z.ZodString;
+  visibility: z.ZodPipe<
+    z.ZodOptional<
+      z.ZodUnion<
+        readonly [
+          typeof canonicalContentVisibilityParserSchema,
+          z.ZodLiteral<"private">,
+        ]
+      >
+    >,
+    z.ZodTransform<ContentVisibility, RawContentVisibility | undefined>
+  >;
+  metadata: z.ZodRecord<z.ZodString, z.ZodUnknown>;
+  contentHash: z.ZodString;
+}> = z.object({
+  id: z.string(),
+  entityType: z.string(),
+  content: z.string(),
+  created: z.string().datetime(),
+  updated: z.string().datetime(),
+  visibility: z
+    .union([canonicalContentVisibilityParserSchema, z.literal("private")])
+    .optional()
+    .transform((value): ContentVisibility => {
+      if (value === undefined) return "public";
+      if (value === "private") return "restricted";
+      return value;
+    }),
+  metadata: z.record(z.string(), z.unknown()),
+  contentHash: z.string(),
+});
+
+/**
+ * Base entity type - generic to support typed metadata
+ * TMetadata defaults to Record<string, unknown> for backward compatibility
+ */
+export interface BaseEntity<TMetadata = Record<string, unknown>> {
+  id: string;
+  entityType: string;
+  content: string;
+  created: string;
+  updated: string;
+  visibility: ContentVisibility;
+  metadata: TMetadata;
+  /** SHA256 hash of content for change detection */
+  contentHash: string;
+}

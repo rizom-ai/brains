@@ -3,7 +3,7 @@ import {
   encodeEntityIdPath,
   entityIdPathSchema,
   type BaseEntity,
-} from "@brains/entity-service";
+} from "@brains/sdk/internal/entity-runtime";
 import { readString } from "@brains/utils/record-fields";
 import { posix } from "path";
 import {

@@ -87,9 +87,9 @@ describe("public authoring testing entry packed", () => {
             join(project, "test", "invalid.ts"),
             "export const name: string = 42;\n",
           );
-          expect(runCommand(["bun", "run", "check"], project)).rejects.toThrow(
-            /test\/invalid\.ts.*TS2322/,
-          );
+          await expect(
+            runCommand(["bun", "run", "check"], project),
+          ).rejects.toThrow(/test\/invalid\.ts.*TS2322/);
         }
       }
     } finally {

@@ -510,10 +510,13 @@ function writeDeployWorkflow(dir: string, regen = false): void {
 
 const SHARED_DEPLOY_SCRIPTS: readonly DeployScriptName[] = [
   "create-predeploy-backup.ts",
+  "cloudflare-api.ts",
+  "hetzner-api.ts",
   "install-health-watchdog.ts",
   "origin-firewall.ts",
   "provision-server.ts",
   "verify-host.ts",
+  "verify-origin.ts",
   "pull-local-models.ts",
   "reload-homeserver.ts",
   "update-dns.ts",
@@ -599,7 +602,7 @@ function writePackageJson(dir: string): void {
     devDependencies: {
       "@types/react": "^19.2.17",
       "@types/react-dom": "^19.0.3",
-      typescript: "^7.0.2",
+      typescript: "^7.1.2",
     },
   };
 

@@ -36,6 +36,28 @@ export interface StudioChatStreamState {
   error: string | null;
 }
 
+/** A provider may reuse a call id. A receipt closes earlier requests for
+ * that tool, never a later proposal that happens to have the same id. */
+export function resolvedApprovalRequests(
+  messages: readonly ChatHistoryMessage[],
+): ReadonlySet<ChatCard> {
+  const receipts = new Set<string>();
+  const resolved = new Set<ChatCard>();
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const cards = messages[i]?.cards;
+    if (!cards) continue;
+    for (let j = cards.length - 1; j >= 0; j--) {
+      const card = cards[j];
+      if (card?.kind !== "tool-approval") continue;
+      const key = JSON.stringify([card.toolName, card.id]);
+      if (card.state.startsWith("output-")) receipts.add(key);
+      else if (card.state === "approval-requested" && receipts.has(key))
+        resolved.add(card);
+    }
+  }
+  return resolved;
+}
+
 export function createStudioChatStreamState(): StudioChatStreamState {
   return {
     messageId: "assistant-stream",

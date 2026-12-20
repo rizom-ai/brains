@@ -75,7 +75,7 @@ describe("guest credential issuance", () => {
       const restarted = RuntimeStateService.createFresh(config);
       try {
         await restarted.initialize();
-        expect(
+        await expect(
           new GuestVisitorStore(restarted, policy, () => start + 60000).issue(
             request(),
           ),
@@ -97,14 +97,14 @@ describe("guest credential issuance", () => {
     const a = await visitors.issue(request());
     const b = await visitors.issue(request());
     await visitors.revoke(request(a.cookie));
-    expect(visitors.issue(request())).rejects.toThrow(
+    await expect(visitors.issue(request())).rejects.toThrow(
       "Guest access unavailable",
     );
     now += 60000;
     const c = await visitors.issue(request());
     await visitors.revoke(request(b.cookie));
     await visitors.revoke(request(c.cookie));
-    expect(visitors.issue(request())).rejects.toThrow(
+    await expect(visitors.issue(request())).rejects.toThrow(
       "Guest access unavailable",
     );
     now = start + 86400000;
@@ -119,7 +119,7 @@ describe("guest credential issuance", () => {
     await visitors.issue(request());
     await visitors.issue(request());
     now += 86400000;
-    expect(visitors.issue(request())).rejects.toThrow(
+    await expect(visitors.issue(request())).rejects.toThrow(
       "Guest access unavailable",
     );
     const maintenance = new GuestVisitorStore(
@@ -167,7 +167,7 @@ describe("guest credential issuance", () => {
       () => now,
     );
     expect((await maintenance.cleanup()).uncertain).toBe(1);
-    expect(
+    await expect(
       new GuestVisitorStore(state, small, () => now).issue(request()),
     ).rejects.toThrow("Guest access unavailable");
     release.resolve();
@@ -200,7 +200,7 @@ describe("guest credential issuance", () => {
       },
     };
     const visitors = new GuestVisitorStore(failing, policy, () => start);
-    expect(visitors.revoke(request(issued.cookie))).rejects.toThrow(
+    await expect(visitors.revoke(request(issued.cookie))).rejects.toThrow(
       "Guest access unavailable",
     );
     expect(await visitors.resolve(request(issued.cookie))).toBeNull();
@@ -396,13 +396,13 @@ describe("guest credential issuance", () => {
     await new GuestVisitorStore(state, changed, () => start).issue(request());
     const book = new GuestIssuance(state, () => start);
     expect(await book.applyPolicy(changed.issuance, false)).toBe(true);
-    expect(
+    await expect(
       new GuestVisitorStore(state, changed, () => start).issue(request()),
     ).rejects.toThrow("Guest access unavailable");
     expect(await book.applyPolicy(changed.issuance, true)).toBe(true);
     await new GuestVisitorStore(state, changed, () => start).issue(request());
     expect(await records(state).list()).toHaveLength(3);
-    expect(
+    await expect(
       new GuestVisitorStore(state, changed, () => start - 1).issue(request()),
     ).rejects.toThrow("Guest access unavailable");
   });

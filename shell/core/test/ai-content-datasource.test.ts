@@ -123,7 +123,7 @@ describe("AIContentDataSource", () => {
 
   it("stops before prompt/knowledge lookup when already aborted", async () => {
     const reason = new Error("cancelled worker");
-    expect(
+    await expect(
       aiContentDataSource.generate(
         { templateName: "test-template" },
         messageSchema,
@@ -141,7 +141,7 @@ describe("AIContentDataSource", () => {
       controller.abort(reason);
       return [];
     });
-    expect(
+    await expect(
       aiContentDataSource.generate(
         { templateName: "test-template" },
         messageSchema,
@@ -161,7 +161,7 @@ describe("AIContentDataSource", () => {
         usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
       };
     });
-    expect(
+    await expect(
       aiContentDataSource.generate(
         { templateName: "test-template" },
         messageSchema,
@@ -514,7 +514,7 @@ describe("AIContentDataSource", () => {
     it("should throw error if template not found", async () => {
       mockTemplateGet.mockReturnValue(undefined);
 
-      void expect(generate("Hello", "nonexistent")).rejects.toThrow(
+      await expect(generate("Hello", "nonexistent")).rejects.toThrow(
         "Template not found: nonexistent",
       );
     });
@@ -527,7 +527,7 @@ describe("AIContentDataSource", () => {
         requiredPermission: "public",
       });
 
-      void expect(generate("Hello", "no-prompt-template")).rejects.toThrow(
+      await expect(generate("Hello", "no-prompt-template")).rejects.toThrow(
         "must have basePrompt",
       );
     });
@@ -598,7 +598,7 @@ describe("AIContentDataSource", () => {
         object: { wrongField: "value" },
       });
 
-      void expect(generate("Hello")).rejects.toThrow();
+      await expect(generate("Hello")).rejects.toThrow();
     });
   });
 

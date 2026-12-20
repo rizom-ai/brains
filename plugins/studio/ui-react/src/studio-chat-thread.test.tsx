@@ -2,43 +2,78 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createChatClient } from "@brains/contracts/chat";
+import { resolvedApprovalRequests } from "./chat-workspace-model";
 import { ChatEmptyState, ChatTurn } from "./studio-chat-thread";
 
 describe("peer message review", () => {
+  test("a decision awaiting its result does not count as a receipt", () => {
+    const request = {
+      kind: "tool-approval",
+      id: "review",
+      toolName: "agent_call",
+      state: "approval-requested",
+      summary: "Send to a.example?",
+    } as const;
+    const resolved = resolvedApprovalRequests([
+      {
+        id: "turn",
+        role: "assistant",
+        content: "Review",
+        cards: [
+          { ...request, state: "output-available" },
+          request,
+          { ...request, state: "approval-responded" },
+        ],
+      },
+    ]);
+    expect(resolved.has(request)).toBe(false);
+  });
+
   test("shows unformatted text and recipient before Send and removes resolved controls", () => {
-    const render = (resolvedApprovals: Set<string>, message?: string): string =>
-      renderToStaticMarkup(
+    const render = (resolved: boolean, message?: string): string => {
+      const request = {
+        kind: "tool-approval",
+        id: "review",
+        toolName: "network_ask",
+        summary: "Send to a.example, b.example?",
+        state: "approval-requested",
+        input: { message },
+      } as const;
+      const turn = {
+        id: "m",
+        role: "assistant" as const,
+        content: "Review",
+        cards: [request],
+      };
+      return renderToStaticMarkup(
         <ChatTurn
-          resolvedApprovals={resolvedApprovals}
+          resolvedApprovals={resolvedApprovalRequests(
+            resolved
+              ? [
+                  turn,
+                  {
+                    ...turn,
+                    id: "result",
+                    cards: [{ ...request, state: "output-denied" }],
+                  },
+                ]
+              : [turn],
+          )}
           disabled={false}
           client={createChatClient()}
           onAction={async () => {}}
           onApproval={async () => {}}
-          message={{
-            id: "m",
-            role: "assistant",
-            timestamp: "2026-10-12T00:00:00.000Z",
-            content: "Review",
-            cards: [
-              {
-                kind: "tool-approval",
-                id: "review",
-                toolName: "network_ask",
-                summary: "Send to a.example, b.example?",
-                state: "approval-requested",
-                input: { message },
-              },
-            ],
-          }}
+          message={turn}
         />,
       );
-    const html = render(new Set(), "**Hello**\n<em>there</em>");
+    };
+    const html = render(false, "**Hello**\n<em>there</em>");
     expect(html).toContain("a.example, b.example");
     expect(html).toContain("**Hello**\n&lt;em&gt;there&lt;/em&gt;");
     expect(html).not.toContain("<details");
     expect(html).toContain(">Send</button>");
-    expect(render(new Set())).toContain("Cannot show the full message");
-    expect(render(new Set(["review"]), "Old")).not.toContain(">Send</button>");
+    expect(render(false)).toContain("Cannot show the full message");
+    expect(render(true, "Old")).not.toContain(">Send</button>");
   });
 });
 

@@ -1317,6 +1317,9 @@ export function createEntityCreateTool(services: SystemServices): Tool {
     {
       visibility: "trusted",
       sideEffects: "writes",
+      localDescription: `Save existing material. Call without confirmed to request confirmation, not prose approval. Use visibility shared for team/collaborators, restricted for private/admin only, omit for public. Trusted cannot write restricted. Ask which non-public scope if ambiguous. Keep visibility separate from exact source. Edit even pending imports with system_update, never duplicate. Follow explicit proactive capture instructions.
+For text in the request, even a fragment, use source.kind user-message (omit messageId for latest). Never ask for another copy or retype it. Exclude instructions via exact literal boundaries; for standalone markers use boundaryMode lines with exact marker text excluding newlines. For pasted --- frontmatter use boundaryMode frontmatter, no boundaries. Omit boundaries only for whole messages. Clarify ambiguous boundaries.
+“Save it” after an upload summary/answer, even partial: note from prior-response unless explicitly saving the file. After a bare receipt preserve the latest file with upload transform preserve. Use upload for real refs, user-message for pasted transcripts. Images use entityType image. Generation, covers, PDFs and OG renders: system_generate.`,
       outputSchema: createOutputSchema.loose(),
     },
   );

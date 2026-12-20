@@ -110,8 +110,8 @@ describe("a service template", () => {
     );
   });
 
-  it("is refused when it neither formats nor renders", () => {
-    expect(
+  it("is refused when it neither formats nor renders", async () => {
+    await expect(
       install(
         defineServicePlugin(
           { id: "reading", config: z.object({}) },
@@ -123,8 +123,8 @@ describe("a service template", () => {
     );
   });
 
-  it("is refused when it generates content it cannot format", () => {
-    expect(
+  it("is refused when it generates content it cannot format", async () => {
+    await expect(
       install(
         defineServicePlugin(
           { id: "reading", config: z.object({}) },

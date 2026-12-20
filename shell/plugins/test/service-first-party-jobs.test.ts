@@ -135,7 +135,7 @@ describe("withJobHandlers", () => {
         },
       ],
     );
-    expect(register(service)).rejects.toThrow(
+    await expect(register(service)).rejects.toThrow(
       'Service "probe" registers job "select-photo" more than once',
     );
   });

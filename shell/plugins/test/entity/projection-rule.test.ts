@@ -106,7 +106,7 @@ describe("ProjectionRule", () => {
       selectInput: async () => ({ unsafe: Number.MAX_SAFE_INTEGER + 1 }),
       derive: async () => [],
     });
-    void expect(
+    await expect(
       invalidInputRule.selectInput(
         { waveId: "wave-1", inputs: [] },
         inputContext,
@@ -134,7 +134,7 @@ describe("ProjectionRule", () => {
         },
       ],
     });
-    void expect(
+    await expect(
       invalidOutputRule.derive(
         {},
         executionContext,
@@ -160,7 +160,7 @@ describe("ProjectionRule", () => {
       ],
     });
 
-    void expect(
+    await expect(
       rule.derive({}, executionContext, new AbortController().signal),
     ).rejects.toThrow('cannot write entity type "skill"');
   });

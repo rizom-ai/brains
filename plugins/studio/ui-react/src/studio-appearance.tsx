@@ -120,12 +120,11 @@ function AppearanceEditor({
     setBusy(true);
     setError("");
     try {
-      const response = await api.fetch(dashboardAppearancePath, {
-        ...transport,
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(draft),
-      });
+      const response = await api.postJson(
+        dashboardAppearancePath,
+        draft,
+        transport,
+      );
       if (response.status === 409) {
         setError(
           "Someone else saved changes. Copy your introduction before reloading to review them.",

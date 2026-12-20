@@ -2,29 +2,30 @@
 
 `@brains/studio` provides an active-session operator shell, a Trusted-floor Home workspace, the self-service Account workspace, and Trusted entity browsing and editing while preserving entity-service conflict and pipeline semantics. Trusted and Admin sessions land in Home; Public-rank active sessions can enter the shell and use Account. Dedicated entity, assist, upload, and agent APIs remain Trusted; repository sync diagnostics and administration workspaces remain Admin-only.
 
-## Share a note, file or reference page
+## Share a record with one person
 
-An Admin can open a saved note, reference page, PDF or EPUB, choose **Share**, and grant **Can read** to an active account that cannot already read it by role. In **Documents**, choose **Upload as → Restricted** before uploading a file for individual readers. **Public** makes the file readable by everyone, not just people you select.
+An Admin can open any saved content record, such as a note, refined note, post, link, Board card, opportunity, image, PDF or EPUB, choose **Share**, and grant **Can read** to an active account that cannot already read it by role. Private memory (summaries, decisions, insights, mail and drafts) and system records are never shared. In **Documents**, choose **Upload as → Restricted** before uploading a file for individual readers. **Public** makes the file readable by everyone, not just people you select.
 
 For a new reader, use **Administration → Invitations → Add a person** and choose **Public**. Wait for them to register a passkey, then share the item. The invitation itself grants no access and does not make them assignable to work.
 
-Studio sends a generic notice to a verified email address or private Matrix DM when available. It links to **Account → Shared with me** without identifying the item. If Studio reports **Shared, not notified**, pass along the sign-in link shown in the dialog. The link grants nothing.
+Studio sends a generic notice to a verified email address or private Matrix DM when available. It links to **Library → Shared with me** without identifying the item. If Studio reports **Shared, not notified**, pass along the sign-in link shown in the dialog. The link grants nothing.
 
-- Notes and reference pages open as text without resolving links, loading embeds or sharing sibling pages. Readers see later edits.
-- Readers can preview a PDF, read an EPUB’s contents and sections, and download either file. The title and original file are shared, not the description, source record or list of attachments. Every request, including a byte range, checks the signed-in reader’s current grant.
+- A text record opens read-only and formatted: headings, lists, tables and code. Links to other records keep only their label, external links show their address, embedded images show their alt text, and raw HTML is not rendered. Readers see later edits.
+- A structured record shows only the fields its type declares for readers. A Board card shows its status, people by name, due date and text, never its notes or source conversation. An opportunity shows what it is and where it stands, never the brain’s suggestions.
+- Readers can view an image, preview a PDF, read an EPUB’s contents and sections, and download the file as stored, including any details saved inside it. The title and file are shared, not the description, source record or list of attachments. Every request, including a byte range, checks the signed-in reader’s current grant.
 - Sharing grants no edit, Library, general search or chat permission. Studio warns editors about additional readers and asks for confirmation if the audience expands while editing.
 
 **Share → Remove** revokes the exception on the next request. It cannot recall a downloaded copy or remove access granted by role. Tightening visibility, changing the record ID, replacing the file or deleting the record ends its grants. A changed file imported from outside the brain can count as a replacement. Re-share explicitly if needed.
 
 ### Search shared items
 
-In **Account → Shared with me**, enter a query and choose **Keywords** (the default) or **Meaning**, then **Search**. Keywords must all occur in the title or text. Meaning compares the query and reader-visible text using the brain’s configured embedding provider; if unavailable, use Keywords. A file is searchable by title and by any text already extracted from it. Neither mode searches hidden fields, linked items or the wider Library.
+In **Library → Shared with me**, enter a query and choose **Keywords** (the default) or **Meaning**, then **Search**. Keywords must all occur in the title or text. Meaning compares the query and reader-visible text using the brain’s configured embedding provider; if unavailable, use Keywords. A file is searchable by title and by any text already extracted from it. Neither mode searches hidden fields, linked items or the wider Library.
 
 Queries stay out of URLs and browser storage. Studio verifies access before searching and again before returning snippets. Open results are rechecked without repeating the search. Run it again to include new or edited items.
 
 ### Ask about shared items privately
 
-When `web-chat` and `BRAIN_ENCRYPTION_KEY` are configured, Trusted and Admin readers can open **Account → Shared with me → Private chat**. Select up to four items and choose **Ask privately**. The brain’s configured writing model receives the question, up to 32,000 characters of selected text split between those items, and the last eight available exchanges. For a follow-up, leave the items unchecked to use just the conversation. Choose **Text summary** for a plain-text download. **Clear conversation** starts over.
+When `web-chat` and `BRAIN_ENCRYPTION_KEY` are configured, Trusted and Admin readers can open **Library → Shared with me → Private chat**. Select up to four items and choose **Ask privately**. The brain’s configured writing model receives the question, up to 32,000 characters of selected text split between those items, and the last eight available exchanges. For a follow-up, leave the items unchecked to use just the conversation. Choose **Text summary** for a plain-text download. **Clear conversation** starts over.
 
 This is a separate, read-only conversation, not a new permission for regular Chat. A Public account cannot use it. Studio encrypts the thread in private runtime state, not in the conversation log. No tools, approvals, shared memory, rooms, links or attachments can act on the text. Every reply and summary depends on all the grants behind its inputs. Losing even one of them hides the affected exchanges and blocks their downloads. Re-sharing starts with a new grant; it cannot restore those answers or recall a downloaded file.
 

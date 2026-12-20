@@ -35,7 +35,7 @@ Write a note. Here’s an example you can try:
 
 To run your own Brain, you’ll need a computer with a terminal. You don’t need a server to try it locally.
 
-- [Bun](https://bun.sh/) 1.4.0 or newer. Check with `bun --version`.
+- [Bun](https://bun.sh/) 1.5.0 or newer. Check with `bun --version`.
 - An OpenAI API key for the default setup. For other providers or local models, see [Model keys](#model-keys).
 
 ## Quick start

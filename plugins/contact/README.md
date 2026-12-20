@@ -23,7 +23,9 @@ service on the forms engine (`createContactPackage()`), which owns the private
 - **The target.** `contactRequestTarget` stores what a form submits as a
   contact request and labels its alert. It takes a form that asks `name` (text,
   required) and `email` (email, required), and optionally `message` (long
-  text), and alerts the owner; any other form is refused.
+  text or a single choice), and alerts the owner; any other form is refused.
+  For a single choice, use meaningful option values: the request and alert
+  keep the selected value, not its translated label.
 - **The contact form.** `CONTACT_FORM`: `/contact` and `/contact/thanks`, the
   copy (including the note that a note is kept until it has been dealt with),
   `?topic=` prefilling the message, the `contact-form` route role the site atlas
@@ -59,7 +61,7 @@ transport through those plugins.
 ## Validation
 
 From this package: `bun test` and `bun run typecheck`. From the repository root:
-`bun scripts/lint.mjs --force --filter @brains/contact`.
+`bun run lint`.
 
 Tests use synthetic requests and temporary local SQLite databases, never live
 delivery or hosted model providers. No contact operation calls a model.

@@ -101,7 +101,7 @@ Exact steps: [Content management](/docs/content-management).
 `;
 
 interface Run {
-  exitCode: number;
+  exitCode: number | null;
   output: string;
 }
 

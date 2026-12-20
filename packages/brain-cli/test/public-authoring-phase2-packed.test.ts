@@ -211,7 +211,7 @@ describe("public authoring Phase 2 packed entity contract", () => {
           }),
         },
       };
-      expect(
+      await expect(
         invokeTool(consumerDirectory, "system_create", duplicateInput, {
           confirm: true,
         }),
@@ -276,7 +276,7 @@ describe("public authoring Phase 2 packed entity contract", () => {
       expect(publicList).toContain('"count": 2');
       expect(publicList).not.toContain("private-reading");
 
-      expect(
+      await expect(
         invokeTool(
           consumerDirectory,
           "system_get",

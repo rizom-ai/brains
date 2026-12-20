@@ -193,7 +193,14 @@ export class MatrixDelivery {
     return loginResponseSchema.parse(await response.json()).access_token;
   }
 
-  /** The bot's direct room with this person, creating and recording one if needed. */
+  /**
+   * The bot's direct room with this person, creating and recording one if
+   * needed. A secret goes only to a room whose audience is verified. When the
+   * recorded room no longer qualifies (the person left, or someone else was
+   * invited), a fresh private room replaces it rather than failing every later
+   * secret. An invited recipient qualifies: nobody else can be in the room,
+   * and the message waits until they join.
+   */
   private async directRoom(
     recipient: string,
     secret: boolean,
@@ -203,29 +210,45 @@ export class MatrixDelivery {
     const rooms = direct ? directRoomsSchema.parse(direct) : {};
     // The chat adapter appends each new direct room, so the last is the newest.
     const existing = rooms[recipient]?.at(-1);
-    if (existing) {
-      if (secret) {
-        const state = await this.request(
-          `/rooms/${encodeURIComponent(existing)}/state`,
-          "GET",
-        );
-        if (!privateAudience(state, this.userId, recipient)) return null;
-      }
+    if (existing && (!secret || (await this.isPrivate(existing, recipient))))
       return existing;
-    }
 
     const created = createRoomResponseSchema.parse(
       await this.request("/createRoom", "POST", {
         is_direct: true,
         invite: [recipient],
         preset: "trusted_private_chat",
+        // Explicit, so a homeserver default cannot widen a new direct room.
+        initial_state: [
+          {
+            type: "m.room.join_rules",
+            state_key: "",
+            content: { join_rule: "invite" },
+          },
+          {
+            type: "m.room.history_visibility",
+            state_key: "",
+            content: { history_visibility: "shared" },
+          },
+        ],
       }),
     );
+    // Recorded last, so the chat adapter's openDM uses the same room.
     await this.request(directPath, "PUT", {
       ...rooms,
       [recipient]: [...(rooms[recipient] ?? []), created.room_id],
     });
+    if (secret && !(await this.isPrivate(created.room_id, recipient)))
+      return null;
     return created.room_id;
+  }
+
+  private async isPrivate(roomId: string, recipient: string): Promise<boolean> {
+    const state = await this.request(
+      `/rooms/${encodeURIComponent(roomId)}/state`,
+      "GET",
+    );
+    return privateAudience(state, this.userId, recipient);
   }
 
   private async sendText(

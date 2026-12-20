@@ -193,7 +193,7 @@ describe("a signed statement", () => {
     const { privateJwk, publicJwk, keyId } = createKeys();
     const signature = signStatement("note\npricing\nabc", privateJwk);
 
-    expect(
+    await expect(
       verifyStatement(
         "note\npricing\nabd",
         signature,
@@ -208,7 +208,7 @@ describe("a signed statement", () => {
     const other = createKeys();
     const signature = signStatement("note\npricing\nabc", privateJwk);
 
-    expect(
+    await expect(
       verifyStatement(
         "note\npricing\nabc",
         signature,

@@ -17,6 +17,7 @@ import {
 } from "@brains/entity-service";
 import { createMockAssetStore } from "@brains/entity-service/test";
 import { computeContentHash } from "@brains/utils/hash";
+import { isRecord } from "@brains/utils/is-record";
 import { compareIds } from "@brains/utils/sort";
 import type { MockEntityStore } from "./mock-entity-store";
 import { createMockReceiptMethods } from "./mock-entity-receipts";
@@ -194,6 +195,24 @@ export function createMockEntityService(
       prefixEntries.every(([key, prefix]) => {
         const value = e.metadata[key];
         return typeof value === "string" && value.startsWith(prefix);
+      }),
+    );
+    const includesEntries = Object.entries(
+      request.options?.filter?.metadataIncludes ?? {},
+    );
+    results = results.filter((e) =>
+      includesEntries.every(([key, element]) => {
+        const value = e.metadata[key];
+        return (
+          Array.isArray(value) &&
+          value.some(
+            (item: unknown) =>
+              isRecord(item) &&
+              Object.entries(element).every(
+                ([field, expected]) => item[field] === expected,
+              ),
+          )
+        );
       }),
     );
     return results;
@@ -583,7 +602,8 @@ export function createMockEntityService(
     backfillMissingReads: async () => ({ queued: 0 }),
     fileTextOf: async () => undefined,
     searchTextOf: async (entity: BaseEntity) => entity.content,
-    rewriteRetiredFields: async () => ({ rewritten: 0, skipped: 0 }),
+    applyFixedVisibility: async () => ({ changed: 0, skipped: 0 }),
+    rewriteRetiredFields: async () => ({ changed: 0, skipped: 0 }),
     reconcileDeclaredMetadata: async () => ({ reconciled: 0 }),
     restateEntity: async () => null,
     rewriteStoredForms: async () => ({ rewritten: 0, restated: [] }),

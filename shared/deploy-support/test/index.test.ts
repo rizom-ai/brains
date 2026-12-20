@@ -34,7 +34,7 @@ afterEach(() => {
 describe("deploy templates", () => {
   it("renders shared Docker and Kamal templates", () => {
     const dockerfile = renderDockerfile();
-    expect(dockerfile).toContain("ARG BUN_VERSION=1.4.0");
+    expect(dockerfile).toContain("ARG BUN_VERSION=1.5.0");
     expect(dockerfile).toContain("EXPOSE 8080");
     expect(dockerfile).toContain(
       "deploy/runtime/${RUNTIME_IMAGE_TAG}/package.json",
@@ -157,7 +157,7 @@ echo "$ALIAS_CODE"
 `,
       { mode: 0o700 },
     );
-    const check = (code: string, primaryExit = "0"): number =>
+    const check = (code: string, primaryExit = "0"): number | null =>
       Bun.spawnSync(["bash", "-e", "-c", step], {
         cwd,
         env: {
