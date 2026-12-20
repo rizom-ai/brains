@@ -1,5 +1,15 @@
 # @brains/recurring-checks
 
+## 0.2.0-alpha.1118
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1118
+  - @brains/job-queue@0.2.0-alpha.1118
+  - @brains/runtime-state@0.2.0-alpha.1118
+  - @brains/scheduler@0.2.0-alpha.1118
+
 ## 0.2.0-alpha.1117
 
 ### Patch Changes
