@@ -1,5 +1,266 @@
 # @brains/directory-sync
 
+## 0.2.0-alpha.1108
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1108
+  - @brains/content-formatters@0.2.0-alpha.1108
+  - @brains/contracts@0.2.0-alpha.1108
+  - @brains/document@0.2.0-alpha.1108
+  - @brains/entity-placement@0.2.0-alpha.1108
+  - @brains/image@0.2.0-alpha.1108
+  - @brains/utils@0.2.0-alpha.1108
+
+## 0.2.0-alpha.1107
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1107
+  - @brains/content-formatters@0.2.0-alpha.1107
+  - @brains/contracts@0.2.0-alpha.1107
+  - @brains/document@0.2.0-alpha.1107
+  - @brains/entity-placement@0.2.0-alpha.1107
+  - @brains/image@0.2.0-alpha.1107
+  - @brains/utils@0.2.0-alpha.1107
+
+## 0.2.0-alpha.1106
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1106
+  - @brains/content-formatters@0.2.0-alpha.1106
+  - @brains/contracts@0.2.0-alpha.1106
+  - @brains/document@0.2.0-alpha.1106
+  - @brains/entity-placement@0.2.0-alpha.1106
+  - @brains/image@0.2.0-alpha.1106
+  - @brains/utils@0.2.0-alpha.1106
+
+## 0.2.0-alpha.1105
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1105
+  - @brains/content-formatters@0.2.0-alpha.1105
+  - @brains/contracts@0.2.0-alpha.1105
+  - @brains/document@0.2.0-alpha.1105
+  - @brains/entity-placement@0.2.0-alpha.1105
+  - @brains/image@0.2.0-alpha.1105
+  - @brains/utils@0.2.0-alpha.1105
+
+## 0.2.0-alpha.1104
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1104
+  - @brains/content-formatters@0.2.0-alpha.1104
+  - @brains/contracts@0.2.0-alpha.1104
+  - @brains/document@0.2.0-alpha.1104
+  - @brains/entity-placement@0.2.0-alpha.1104
+  - @brains/image@0.2.0-alpha.1104
+  - @brains/utils@0.2.0-alpha.1104
+
+## 0.2.0-alpha.1103
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1103
+  - @brains/document@0.2.0-alpha.1103
+  - @brains/image@0.2.0-alpha.1103
+  - @brains/entity-placement@0.2.0-alpha.1103
+  - @brains/content-formatters@0.2.0-alpha.1103
+  - @brains/contracts@0.2.0-alpha.1103
+  - @brains/utils@0.2.0-alpha.1103
+
+## 0.2.0-alpha.1102
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1102
+  - @brains/content-formatters@0.2.0-alpha.1102
+  - @brains/contracts@0.2.0-alpha.1102
+  - @brains/document@0.2.0-alpha.1102
+  - @brains/entity-placement@0.2.0-alpha.1102
+  - @brains/image@0.2.0-alpha.1102
+  - @brains/utils@0.2.0-alpha.1102
+
+## 0.2.0-alpha.1101
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1101
+  - @brains/content-formatters@0.2.0-alpha.1101
+  - @brains/contracts@0.2.0-alpha.1101
+  - @brains/document@0.2.0-alpha.1101
+  - @brains/entity-placement@0.2.0-alpha.1101
+  - @brains/image@0.2.0-alpha.1101
+  - @brains/utils@0.2.0-alpha.1101
+
+## 0.2.0-alpha.1100
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1100
+  - @brains/content-formatters@0.2.0-alpha.1100
+  - @brains/contracts@0.2.0-alpha.1100
+  - @brains/document@0.2.0-alpha.1100
+  - @brains/entity-placement@0.2.0-alpha.1100
+  - @brains/image@0.2.0-alpha.1100
+  - @brains/utils@0.2.0-alpha.1100
+
+## 0.2.0-alpha.1099
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1099
+  - @brains/image@0.2.0-alpha.1099
+  - @brains/entity-placement@0.2.0-alpha.1099
+  - @brains/content-formatters@0.2.0-alpha.1099
+  - @brains/contracts@0.2.0-alpha.1099
+  - @brains/document@0.2.0-alpha.1099
+  - @brains/utils@0.2.0-alpha.1099
+
+## 0.2.0-alpha.1098
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1098
+  - @brains/content-formatters@0.2.0-alpha.1098
+  - @brains/contracts@0.2.0-alpha.1098
+  - @brains/document@0.2.0-alpha.1098
+  - @brains/entity-placement@0.2.0-alpha.1098
+  - @brains/image@0.2.0-alpha.1098
+  - @brains/utils@0.2.0-alpha.1098
+
+## 0.2.0-alpha.1097
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1097
+  - @brains/content-formatters@0.2.0-alpha.1097
+  - @brains/contracts@0.2.0-alpha.1097
+  - @brains/document@0.2.0-alpha.1097
+  - @brains/entity-placement@0.2.0-alpha.1097
+  - @brains/image@0.2.0-alpha.1097
+  - @brains/utils@0.2.0-alpha.1097
+
+## 0.2.0-alpha.1096
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1096
+  - @brains/content-formatters@0.2.0-alpha.1096
+  - @brains/contracts@0.2.0-alpha.1096
+  - @brains/document@0.2.0-alpha.1096
+  - @brains/entity-placement@0.2.0-alpha.1096
+  - @brains/image@0.2.0-alpha.1096
+  - @brains/utils@0.2.0-alpha.1096
+
+## 0.2.0-alpha.1095
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1095
+  - @brains/content-formatters@0.2.0-alpha.1095
+  - @brains/contracts@0.2.0-alpha.1095
+  - @brains/document@0.2.0-alpha.1095
+  - @brains/entity-placement@0.2.0-alpha.1095
+  - @brains/image@0.2.0-alpha.1095
+  - @brains/utils@0.2.0-alpha.1095
+
+## 0.2.0-alpha.1094
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1094
+  - @brains/content-formatters@0.2.0-alpha.1094
+  - @brains/contracts@0.2.0-alpha.1094
+  - @brains/document@0.2.0-alpha.1094
+  - @brains/entity-placement@0.2.0-alpha.1094
+  - @brains/image@0.2.0-alpha.1094
+  - @brains/utils@0.2.0-alpha.1094
+
+## 0.2.0-alpha.1093
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1093
+  - @brains/image@0.2.0-alpha.1093
+  - @brains/document@0.2.0-alpha.1093
+  - @brains/entity-placement@0.2.0-alpha.1093
+  - @brains/content-formatters@0.2.0-alpha.1093
+  - @brains/contracts@0.2.0-alpha.1093
+  - @brains/utils@0.2.0-alpha.1093
+
+## 0.2.0-alpha.1092
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1092
+  - @brains/content-formatters@0.2.0-alpha.1092
+  - @brains/contracts@0.2.0-alpha.1092
+  - @brains/document@0.2.0-alpha.1092
+  - @brains/entity-placement@0.2.0-alpha.1092
+  - @brains/image@0.2.0-alpha.1092
+  - @brains/utils@0.2.0-alpha.1092
+
+## 0.2.0-alpha.1091
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1091
+  - @brains/content-formatters@0.2.0-alpha.1091
+  - @brains/contracts@0.2.0-alpha.1091
+  - @brains/document@0.2.0-alpha.1091
+  - @brains/entity-placement@0.2.0-alpha.1091
+  - @brains/image@0.2.0-alpha.1091
+  - @brains/utils@0.2.0-alpha.1091
+
+## 0.2.0-alpha.1090
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1090
+  - @brains/content-formatters@0.2.0-alpha.1090
+  - @brains/contracts@0.2.0-alpha.1090
+  - @brains/document@0.2.0-alpha.1090
+  - @brains/entity-placement@0.2.0-alpha.1090
+  - @brains/image@0.2.0-alpha.1090
+  - @brains/utils@0.2.0-alpha.1090
+
+## 0.2.0-alpha.1089
+
+### Patch Changes
+
+- [#1614](https://github.com/rizom-ai/brains/pull/1614) [`81917fc`](https://github.com/rizom-ai/brains/commit/81917fc53590fc0476c14dfdfb6e7b93d81586e3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Run `brain recovery exports` to review pending file writes and deletions against a restored checkout before startup. When exports are pending, `brain recovery approve` requires the current `--reviewed-exports` fingerprint. Review leaves files, Git and pending exports unchanged.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1089
+  - @brains/content-formatters@0.2.0-alpha.1089
+  - @brains/contracts@0.2.0-alpha.1089
+  - @brains/document@0.2.0-alpha.1089
+  - @brains/entity-placement@0.2.0-alpha.1089
+  - @brains/image@0.2.0-alpha.1089
+  - @brains/utils@0.2.0-alpha.1089
+
 ## 0.2.0-alpha.1088
 
 ### Patch Changes

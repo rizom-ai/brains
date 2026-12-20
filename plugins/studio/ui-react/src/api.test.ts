@@ -1,5 +1,13 @@
 import { describe, expect, it, mock } from "bun:test";
-import { ApiError, StudioApi, studioApiPath } from "./api";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  ApiError,
+  StudioApi,
+  audienceAcknowledgement,
+  audienceField,
+  studioApiPath,
+} from "./api";
 import { z } from "@brains/utils/zod";
 
 describe("grouping usage transport", () => {
@@ -124,5 +132,187 @@ describe("collection members transport", () => {
     expect(
       await api.fetchCollectionMembers("series", "cities/old town"),
     ).toEqual(page);
+  });
+});
+
+describe("related entries transport", () => {
+  it("posts the query as JSON so the same-origin check accepts it", async () => {
+    const api = new StudioApi({
+      basePath: "/studio",
+      fetch: async (input, init): Promise<Response> => {
+        expect(String(input)).toBe("/studio/api/related-entries");
+        expect(new Headers(init?.headers).get("content-type")).toBe(
+          "application/json",
+        );
+        expect(init?.body).toBe(JSON.stringify({ query: "commons" }));
+        return Response.json({ groups: [] });
+      },
+    });
+    expect(await api.fetchRelatedEntries("commons")).toEqual({ groups: [] });
+  });
+});
+
+describe("JSON writes", () => {
+  it("send every JSON body with the JSON content type the same-origin check requires", async () => {
+    const sent: Array<{ method: string; type: string | null; body: unknown }> =
+      [];
+    const api = new StudioApi({
+      basePath: "/studio",
+      fetch: async (_input, init): Promise<Response> => {
+        if (init?.body !== undefined)
+          sent.push({
+            method: init.method ?? "GET",
+            type: new Headers(init.headers).get("content-type"),
+            body: init.body,
+          });
+        return Response.json({});
+      },
+    });
+    const signal = new AbortController().signal;
+    const entry = { entityType: "note", id: "a" };
+    const hash = "0".repeat(64);
+    const writes: Array<() => Promise<unknown>> = [
+      (): Promise<unknown> => api.runWorkspaceAction("w", { kind: "x" }),
+      (): Promise<unknown> =>
+        api.saveImageDetails({
+          id: "a",
+          title: "t",
+          alt: "",
+          baseContentHash: hash,
+        }),
+      (): Promise<unknown> =>
+        api.saveDocumentDetails({
+          id: "a",
+          title: "t",
+          description: "",
+          baseContentHash: hash,
+        }),
+      (): Promise<unknown> => api.resolveConflict("c", "apply"),
+      (): Promise<unknown> =>
+        api.manageRecordSharing({
+          ...entry,
+          contentHash: hash,
+          action: "prepare",
+        }),
+      (): Promise<unknown> => api.sharedChat({ action: "history" }, signal),
+      (): Promise<unknown> =>
+        api.searchSharedRecords({ query: "q", mode: "keyword" }, signal),
+      (): Promise<unknown> => api.updateEntity({ ...entry, frontmatter: {} }),
+      (): Promise<unknown> =>
+        api.saveTranslation({ ...entry, language: "nl", texts: {} }),
+      (): Promise<unknown> =>
+        api.readFormFile({
+          file: { name: "f.txt", text: "x" },
+          table: { noun: "points", cell: "points", columns: [], rows: [] },
+        }),
+      (): Promise<unknown> => api.tryForm({ form: {}, answers: {} }),
+      (): Promise<unknown> =>
+        api.previewDestination({
+          entityType: "note",
+          idPath: ["a"],
+          frontmatter: {},
+        }),
+      (): Promise<unknown> =>
+        api.createEntity({ entityType: "note", frontmatter: {} }),
+      (): Promise<unknown> =>
+        api.requestFieldAssist({
+          ...entry,
+          variant: "summarize",
+          targetField: "summary",
+        }),
+      (): Promise<unknown> =>
+        api.requestAgentAnswer({
+          ...entry,
+          agent: "peer",
+          instruction: "i",
+          selection: "s",
+        }),
+      (): Promise<unknown> => api.fetchRelatedEntries("commons"),
+      (): Promise<unknown> => api.refine({ entityType: "note", ids: ["a"] }),
+      (): Promise<unknown> => api.deleteEntity("note", "a"),
+    ];
+    // Responses are not what each schema expects; only the requests matter.
+    await Promise.all(writes.map((write) => write().catch(() => undefined)));
+    expect(sent).toHaveLength(writes.length);
+    for (const request of sent) {
+      expect(request.type).toBe("application/json");
+      expect(typeof request.body).toBe("string");
+    }
+    expect(new Set(sent.map(({ method }) => method))).toEqual(
+      new Set(["POST", "PUT", "DELETE"]),
+    );
+  });
+
+  it("hand back the response of a JSON write the caller reads itself", async () => {
+    let target = "";
+    let seen: RequestInit | undefined;
+    const api = new StudioApi({
+      basePath: "/studio",
+      fetch: async (input, init): Promise<Response> => {
+        target = String(input);
+        seen = init;
+        return Response.json({ error: "stale" }, { status: 409 });
+      },
+    });
+    const signal = new AbortController().signal;
+    const response = await api.postJson(
+      "/api/owner/models",
+      { action: "catalog" },
+      {
+        mode: "same-origin",
+        redirect: "error",
+        cache: "no-store",
+        credentials: "same-origin",
+        signal,
+      },
+    );
+    expect(response.status).toBe(409);
+    expect(target).toBe("/api/owner/models");
+    expect(seen?.method).toBe("POST");
+    expect(new Headers(seen?.headers).get("content-type")).toBe(
+      "application/json",
+    );
+    expect(seen?.body).toBe('{"action":"catalog"}');
+    expect(seen?.mode).toBe("same-origin");
+    expect(seen?.redirect).toBe("error");
+    expect(seen?.cache).toBe("no-store");
+    expect(seen?.credentials).toBe("same-origin");
+    expect(seen?.signal).toBe(signal);
+  });
+
+  it("are built only by the client, never by hand elsewhere", () => {
+    const sources = readdirSync(import.meta.dir, {
+      recursive: true,
+      encoding: "utf8",
+    }).filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file));
+    const handBuilt = sources.filter(
+      (file) =>
+        file !== "api.ts" &&
+        /Content-Type/i.test(readFileSync(join(import.meta.dir, file), "utf8")),
+    );
+    expect(sources).toContain("api.ts");
+    expect(handBuilt).toEqual([]);
+  });
+});
+
+describe("audience review", () => {
+  it("repeats only the acknowledgement of a save refused over additional readers", () => {
+    const refused = new ApiError(409, "Review", [], {
+      code: "sharing-audience",
+      acknowledgement: "ack-1",
+    });
+    expect(audienceAcknowledgement(refused)).toBe("ack-1");
+    expect(
+      audienceAcknowledgement(
+        new ApiError(409, "Conflict", [], { acknowledgement: "ack-1" }),
+      ),
+    ).toBeUndefined();
+    expect(audienceAcknowledgement(new Error("down"))).toBeUndefined();
+  });
+
+  it("sends the reviewed acknowledgement over the loaded audience, and none when neither exists", () => {
+    expect(audienceField("ack-1", "loaded")).toEqual({ audience: "ack-1" });
+    expect(audienceField(undefined, "loaded")).toEqual({ audience: "loaded" });
+    expect(audienceField(undefined, undefined)).toEqual({});
   });
 });

@@ -1,8 +1,14 @@
+import { withinTime } from "@brains/utils/within-time";
 import { a2aTrustedSkillsContract, type TrustedSkill } from "@brains/contracts";
+import { getErrorMessage } from "@brains/utils/error";
+import type { Logger } from "@brains/utils/logger";
 import { z } from "@brains/utils/zod";
 import { agentEntitySchema, agentSkillSchema } from "../schemas/agent";
 import type { AgentSkill } from "../schemas/agent";
-import type { ClassRuntimeStateStore } from "@brains/sdk/internal/service-runtime";
+import type {
+  ClassRuntimeStateStore,
+  ContentVisibility,
+} from "@brains/sdk/internal/service-runtime";
 import type { AgentContext } from "./agent-context";
 
 /**
@@ -89,6 +95,27 @@ export async function refreshTrustedSkills(
 }
 
 /**
+ * Wait briefly for a newly connected peer's answer, so one that already
+ * trusts this brain counts at once. The connect stands either way: a slow
+ * peer finishes in the background or is asked again by the daily refresh.
+ */
+export async function waitForConnectRefresh(
+  refresh: Promise<void>,
+  logger: Logger,
+  agentId: string,
+  waitMs = 5_000,
+): Promise<void> {
+  // The connect already succeeded; a failed follow-up must not report it as
+  // failed, but it is logged, even when it fails after the wait.
+  const logged = refresh.catch((error: unknown) => {
+    logger.warn(`Could not refresh trusted skills for ${agentId}`, {
+      error: getErrorMessage(error),
+    });
+  });
+  await withinTime(waitMs, () => logged);
+}
+
+/**
  * Ask every saved peer again, and forget what any peer no longer in the
  * directory showed. A peer this brain has not approved is refused before
  * any network contact, which drops what it held.
@@ -111,10 +138,16 @@ export async function refreshAllTrustedSkills(
   }
 }
 
-/** The skills each peer shows only this brain, by the peer's id. */
+/**
+ * The skills each peer shows only this brain, by the peer's id: for those
+ * who may read what this brain keeps shared, as its own shared skills are.
+ * A public scope gets none.
+ */
 export async function trustedSkillsByAgent(
   context: Pick<AgentContext, "runtimeState">,
+  scope: ContentVisibility,
 ): Promise<Map<string, AgentSkill[]>> {
+  if (scope === "public") return new Map();
   const records = await trustedSkillsStore(context).list();
   return new Map(records.map(({ key, value }) => [key, value.skills]));
 }

@@ -1,4 +1,38 @@
 export {
+  entityContentFormSchema,
+  entityWriteConditionSchema,
+  type EntityContentForm,
+  type EntityJobOptions,
+  type EntityMutationEventContext,
+  type EntityMutationResult,
+  type EntityPersistenceOrigin,
+  type EntityReadOptions,
+  type EntityGetter,
+  type EntityUpdater,
+  type EntitySchema,
+  type EntityWriteCondition,
+  type GetEntityRequest,
+  type SourceReadOption,
+  type UpdateEntityOptions,
+  type UpdateEntityRequest,
+} from "./entity-requests";
+export {
+  baseEntityParserSchema,
+  baseEntitySchema,
+  type BaseEntity,
+} from "./base-entity";
+export {
+  canWriteVisibility,
+  canonicalContentVisibilitySchema,
+  contentVisibilitySchema,
+  getVisibleContentVisibilities,
+  isVisibleWithinScope,
+  normalizeContentVisibility,
+  permissionToVisibilityScope,
+  type ContentVisibility,
+  type RawContentVisibility,
+} from "./content-visibility";
+export {
   askContentSchema,
   askContentFrontmatterSchema,
   type AskContent,
@@ -45,6 +79,7 @@ export {
 } from "./ask-box";
 export {
   A2A_CONTACT_APPROVALS_NAMESPACE,
+  A2A_EXTENDED_CARD_METHOD,
   ENTITY_SHARING_EXTENSION_URI,
   entitySharingRequestSchema,
   sharedEntitySchema,
@@ -218,6 +253,8 @@ export {
   type AuthPrincipal,
   type EntitySharingTarget,
   type EntityReadGrantOperation,
+  entityReadGrantOperationSchema,
+  entitySharingTargetSchema,
   type EntityReadGrantAccess,
   type CreateInvitationRequest,
   type GrantA2APeerTrustInput,
@@ -650,6 +687,7 @@ export {
   STUDIO_AI_TOOLS_SECTION,
   STUDIO_DRIVE_SECTION,
   STUDIO_INTERACTION_ID,
+  STUDIO_SHARED_WORKSPACE_ID,
   studioAiToolsHref,
   studioSharedHref,
 } from "./studio-links";

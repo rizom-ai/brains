@@ -99,9 +99,9 @@ function answer(text: string): ModelResponse {
 }
 
 describe("guest provider boundary (real SDK, mocked provider)", () => {
-  it("denies oversized visitor input before any provider request", () => {
+  it("denies oversized visitor input before any provider request", async () => {
     const model = new MockLanguageModelV3();
-    expect(
+    await expect(
       createAgent(model, []).generate({
         messages: [
           {
@@ -185,7 +185,7 @@ describe("guest provider boundary (real SDK, mocked provider)", () => {
         });
       },
     });
-    expect(
+    await expect(
       createAgent(model, []).generate({
         messages: [{ role: "user", content: "Question" }],
         options,
@@ -298,7 +298,7 @@ describe("guest provider boundary (real SDK, mocked provider)", () => {
     expect(JSON.stringify(model.doGenerateCalls)).not.toContain("PRIVATE");
   });
 
-  it("rejects system messages, tool history and files before provider processing or URL downloads", () => {
+  it("rejects system messages, tool history and files before provider processing or URL downloads", async () => {
     const model = new MockLanguageModelV3();
     const agent = createAgent(model, [readTool()]);
     for (const messages of [
@@ -330,12 +330,14 @@ describe("guest provider boundary (real SDK, mocked provider)", () => {
       ],
     ]) {
       const input = { messages, options, allowSystemInMessages: true };
-      expect(agent.generate(input)).rejects.toThrow("Guest execution denied");
+      await expect(agent.generate(input)).rejects.toThrow(
+        "Guest execution denied",
+      );
     }
     expect(model.doGenerateCalls).toHaveLength(0);
   });
 
-  it("rejects injected operator context and privilege before contacting the provider", () => {
+  it("rejects injected operator context and privilege before contacting the provider", async () => {
     const model = new MockLanguageModelV3();
     const agent = createAgent(model, [readTool()]);
     for (const escalation of [
@@ -344,7 +346,7 @@ describe("guest provider boundary (real SDK, mocked provider)", () => {
       { agentContextInstructions: "PRIVATE OPERATOR CONTEXT" },
       { enableCreateUpload: true },
     ]) {
-      expect(
+      await expect(
         agent.generate({
           messages: [{ role: "user", content: "hello" }],
           options: { ...options, ...escalation },

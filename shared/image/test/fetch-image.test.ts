@@ -9,12 +9,14 @@ describe("fetchImageAsBase64", () => {
     "https://10.0.0.8/image.png",
     "https://192.168.1.20/image.png",
     "https://169.254.169.254/latest/meta-data/image.png",
-  ])("refuses %s, a host that is not public", (url) => {
-    expect(fetchImageAsBase64(url)).rejects.toThrow(UnsafePublicResourceError);
+  ])("refuses %s, a host that is not public", async (url) => {
+    await expect(fetchImageAsBase64(url)).rejects.toThrow(
+      UnsafePublicResourceError,
+    );
   });
 
-  it("refuses a URL that is not HTTPS", () => {
-    expect(
+  it("refuses a URL that is not HTTPS", async () => {
+    await expect(
       fetchImageAsBase64("http://93.184.216.34/image.png"),
     ).rejects.toThrow(UnsafePublicResourceError);
   });

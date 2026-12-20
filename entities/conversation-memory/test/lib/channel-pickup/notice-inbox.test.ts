@@ -190,7 +190,7 @@ describe("a notice the channel never got", () => {
     await postPendingNotices(deps, ROOM);
     const source = channelNoticeInboxSource(deps);
 
-    expect(source.act(`40-45@${ROOM}`, "post", admin)).rejects.toThrow(
+    await expect(source.act(`40-45@${ROOM}`, "post", admin)).rejects.toThrow(
       "The notice could not be posted in #product.",
     );
     expect(await source.list()).toHaveLength(1);
@@ -202,10 +202,10 @@ describe("a notice the channel never got", () => {
     await postPendingNotices(deps, ROOM);
     const source = channelNoticeInboxSource(deps);
 
-    expect(source.act(`40-45@${ROOM}`, "drop", admin)).rejects.toThrow(
+    await expect(source.act(`40-45@${ROOM}`, "drop", admin)).rejects.toThrow(
       "Unknown action",
     );
-    expect(source.act(`9-9@${ROOM}`, "post", admin)).rejects.toThrow(
+    await expect(source.act(`9-9@${ROOM}`, "post", admin)).rejects.toThrow(
       "no longer waiting",
     );
   });

@@ -1,9 +1,9 @@
-import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import type {
   IRuntimeStateStore,
   Sealer,
 } from "@brains/sdk/internal/service-runtime";
 import { sha256Hex } from "@brains/utils/hash";
+import { truncateText } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
 import type {
   StudioRequestAccess,
@@ -11,9 +11,11 @@ import type {
 } from "./editor-contracts";
 import { jsonResponse } from "./editor-response";
 import {
-  shareableTypes,
-  sharedSummary,
+  reauthorize,
+  receivedItems,
   sharedText,
+  unchanged,
+  type SharedItem,
   type SharedRecord,
 } from "./record-sharing";
 import type { StudioContext } from "./studio-context";
@@ -52,13 +54,14 @@ const inputSchema: z.ZodType<SharedChatRequest> = z.discriminatedUnion(
 
 // A question and everything derived from it have one indivisible provenance
 // stamp. A summary is a plain-text artifact in that envelope, not an entity.
+const maxText = 4000;
 const turnSchema = z.strictObject({
   id: z.uuid(),
   userPermissionLevel: z.enum(["trusted", "admin"]),
   grantIds: z.array(grant).min(1),
   question,
   format,
-  text: z.string().trim().min(1).max(4000),
+  text: z.string().trim().min(1).max(maxText),
 });
 const maxTurns = 8;
 const threadSchema = z.array(turnSchema).max(maxTurns);
@@ -77,7 +80,7 @@ export interface SharedChatView {
 }
 
 interface Snapshot {
-  items: Map<string, { record: SharedRecord; entity: BaseEntity }>;
+  items: Map<string, SharedItem>;
   turns: Turn[];
   view: SharedChatView;
 }
@@ -121,18 +124,8 @@ export function createSharedChat(
           ? []
           : threadSchema.parse(JSON.parse(sealer.open(stored, key)));
       const current = await snapshot(context, access, thread);
-      const session = async (): Promise<StudioRequestAccess | Response> => {
-        request.signal.throwIfAborted();
-        const fresh = await requireAccess(request);
-        if (fresh instanceof Response) return fresh;
-        if (
-          fresh.principal.userId !== userId ||
-          fresh.principal.personId !== personId ||
-          fresh.permissionLevel !== access.permissionLevel
-        )
-          return changed();
-        return fresh;
-      };
+      const session = (): Promise<StudioRequestAccess | Response> =>
+        reauthorize(request, access, requireAccess, changed);
       // Clearing even an empty thread writes fresh ciphertext. Check that
       // generation at disclosure boundaries, not just at the final CAS.
       const check = async (
@@ -215,7 +208,7 @@ async function reply(
   for (const id of selected) {
     const source = current.items.get(id);
     if (!source) return missing();
-    const text = await sharedText(context, source.entity);
+    const text = await sharedText(context, source);
     if (!text.trim())
       return jsonResponse({ error: "No readable text available" }, 422);
     const limit = Math.floor(32000 / selected.size);
@@ -228,16 +221,13 @@ async function reply(
   // Extraction can outlive the login or any of the selected records.
   const ready = await check(current.turns);
   if (ready instanceof Response) return ready;
-  for (const id of selected) {
-    const entity = ready.items.get(id)?.entity;
-    const before = current.items.get(id)?.entity;
-    if (
-      !entity ||
-      entity.contentHash !== before?.contentHash ||
-      entity.updated !== before.updated
+  if (
+    [...selected].some(
+      (id) =>
+        !unchanged(current.items.get(id)?.entity, ready.items.get(id)?.entity),
     )
-      return changed();
-  }
+  )
+    return changed();
   const grantIds = [
     ...new Set([
       ...current.turns.flatMap((turn) => turn.grantIds),
@@ -259,13 +249,21 @@ async function reply(
     z.object({ text: z.string() }),
     signal,
   );
+  // The length limit is only a request to the model. Keep an over-long reply
+  // instead of failing every retry of the same question.
+  const text = object.text.trim();
+  if (!text)
+    return jsonResponse(
+      { error: "The AI returned an empty answer. Rephrase the question." },
+      502,
+    );
   return turnSchema.parse({
     id: crypto.randomUUID(),
     userPermissionLevel,
     grantIds,
     question: input.question,
     format: input.format,
-    text: object.text,
+    text: truncateText(text, maxText - 3),
   });
 }
 
@@ -276,15 +274,7 @@ async function snapshot(
   access: StudioRequestAccess,
   thread: Turn[],
 ): Promise<Snapshot> {
-  const received = await context
-    .entitySharing()
-    .received(access.principal, shareableTypes);
-  const items = new Map(
-    received.flatMap(({ grantId, entity }) => {
-      const record = sharedSummary(context, entity, grantId);
-      return record ? [[grantId, { record, entity }] as const] : [];
-    }),
-  );
+  const items = await receivedItems(context, access.principal);
   const turns = thread.filter(
     (turn) =>
       (access.permissionLevel === "admin" ||

@@ -1194,7 +1194,7 @@ describe("RecurringCheckService", () => {
       }),
     });
     const firstAttempt = service.runNow("agent:directory-scan");
-    expect(firstAttempt).rejects.toThrow("delivery failed");
+    await expect(firstAttempt).rejects.toThrow("delivery failed");
     await firstAttempt.catch(() => undefined);
     unregister();
     checks.register({
@@ -1251,7 +1251,7 @@ describe("RecurringCheckService", () => {
     await service.start();
 
     const firstAttempt = queue.processLatest();
-    expect(firstAttempt).rejects.toThrow("delivery failed");
+    await expect(firstAttempt).rejects.toThrow("delivery failed");
     await firstAttempt.catch(() => undefined);
     await queue.processLatest();
 

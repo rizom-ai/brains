@@ -20,6 +20,10 @@ function fakeHomeserver(
     joinRule?: string;
     history?: string;
     extraMember?: string;
+    /** The recipient's membership in recorded rooms. */
+    recipientMembership?: string;
+    /** State of rooms this delivery creates; the recipient is invited. */
+    fresh?: { joinRule?: string; history?: string; extraMember?: string };
   } = {},
 ): {
   fetch: (
@@ -29,11 +33,14 @@ function fakeHomeserver(
   logins: Array<Record<string, unknown>>;
   createdRooms: Array<Record<string, unknown>>;
   sent: Sent[];
+  stateReads: string[];
   direct: Record<string, string[]>;
 } {
   const logins: Array<Record<string, unknown>> = [];
   const createdRooms: Array<Record<string, unknown>> = [];
   const sent: Sent[] = [];
+  const stateReads: string[] = [];
+  const created = new Set<string>();
   let direct: Record<string, string[]> | undefined = options.direct;
   let tokenCount = 0;
   const expired = new Set<string>();
@@ -83,20 +90,26 @@ function fakeHomeserver(
 
     if (path === "/_matrix/client/v3/createRoom" && method === "POST") {
       createdRooms.push(body);
-      return json({ room_id: `!dm${createdRooms.length}:brain.example.com` });
+      const roomId = `!dm${createdRooms.length}:brain.example.com`;
+      created.add(roomId);
+      return json({ room_id: roomId });
     }
 
-    if (path.endsWith("/state") && method === "GET") {
+    const state = path.match(/^\/_matrix\/client\/v3\/rooms\/([^/]+)\/state$/);
+    if (state && method === "GET") {
+      stateReads.push(state[1] ?? "");
+      const fresh = created.has(state[1] ?? "");
+      const room = fresh ? (options.fresh ?? {}) : options;
       return json([
         {
           type: "m.room.join_rules",
           state_key: "",
-          content: { join_rule: options.joinRule ?? "invite" },
+          content: { join_rule: room.joinRule ?? "invite" },
         },
         {
           type: "m.room.history_visibility",
           state_key: "",
-          content: { history_visibility: options.history ?? "shared" },
+          content: { history_visibility: room.history ?? "shared" },
         },
         {
           type: "m.room.member",
@@ -106,14 +119,18 @@ function fakeHomeserver(
         {
           type: "m.room.member",
           state_key: "@alice:other.example",
-          content: { membership: "join" },
+          content: {
+            membership: fresh
+              ? "invite"
+              : (options.recipientMembership ?? "join"),
+          },
         },
-        ...(options.extraMember
+        ...(room.extraMember
           ? [
               {
                 type: "m.room.member",
                 state_key: "@other:example.com",
-                content: { membership: options.extraMember },
+                content: { membership: room.extraMember },
               },
             ]
           : []),
@@ -136,6 +153,7 @@ function fakeHomeserver(
     logins,
     createdRooms,
     sent,
+    stateReads,
     get direct(): Record<string, string[]> {
       return direct ?? {};
     },
@@ -180,11 +198,25 @@ describe("MatrixDelivery", () => {
         is_direct: true,
         invite: ["@alice:other.example"],
         preset: "trusted_private_chat",
+        initial_state: [
+          {
+            type: "m.room.join_rules",
+            state_key: "",
+            content: { join_rule: "invite" },
+          },
+          {
+            type: "m.room.history_visibility",
+            state_key: "",
+            content: { history_visibility: "shared" },
+          },
+        ],
       },
     ]);
     expect(server.direct).toEqual({
       "@alice:other.example": ["!dm1:brain.example.com"],
     });
+    // A secret is sent only after the new room's audience is read back.
+    expect(server.stateReads).toEqual(["!dm1:brain.example.com"]);
     expect(server.sent).toEqual([
       {
         roomId: "!dm1:brain.example.com",
@@ -233,13 +265,41 @@ describe("MatrixDelivery", () => {
     { extraMember: "invite" },
     { joinRule: "public" },
     { history: "world_readable" },
+    { recipientMembership: "leave" },
   ])(
-    "refuses secrets when a recorded DM no longer has a private audience: %j",
+    "sends a secret to a fresh private room when the recorded DM no longer qualifies: %j",
     async (options) => {
       const server = fakeHomeserver({
         direct: { [INPUT.recipient]: ["!dm:brain.example.com"] },
         ...options,
       });
+      expect(await delivery(server).send(INPUT)).toEqual({
+        status: "sent",
+        providerDeliveryId: "$event1",
+      });
+      expect(server.createdRooms).toHaveLength(1);
+      // Recorded last, so the chat adapter's openDM uses the same room.
+      expect(server.direct).toEqual({
+        [INPUT.recipient]: ["!dm:brain.example.com", "!dm1:brain.example.com"],
+      });
+      expect(server.stateReads).toEqual([
+        "!dm:brain.example.com",
+        "!dm1:brain.example.com",
+      ]);
+      expect(server.sent.map((message) => message.roomId)).toEqual([
+        "!dm1:brain.example.com",
+      ]);
+    },
+  );
+
+  it.each([
+    { extraMember: "join" },
+    { joinRule: "public" },
+    { history: "world_readable" },
+  ])(
+    "never sends a secret to a new room that does not verify as private: %j",
+    async (fresh) => {
+      const server = fakeHomeserver({ fresh });
       expect(await delivery(server).send(INPUT)).toEqual({
         status: "failed",
         failureCode: "matrix:unverified-audience",
@@ -247,6 +307,18 @@ describe("MatrixDelivery", () => {
       expect(server.sent).toEqual([]);
     },
   );
+
+  it("keeps using a recorded DM for messages that are not secret", async () => {
+    const server = fakeHomeserver({
+      direct: { [INPUT.recipient]: ["!dm:brain.example.com"] },
+      extraMember: "join",
+    });
+    const { sensitivity: _secret, ...ordinary } = INPUT;
+    await delivery(server).send(ordinary);
+    expect(server.createdRooms).toHaveLength(0);
+    expect(server.stateReads).toEqual([]);
+    expect(server.sent[0]?.roomId).toBe("!dm:brain.example.com");
+  });
 
   it("appends a new direct room after the ones already recorded", async () => {
     const server = fakeHomeserver({

@@ -13,7 +13,7 @@ if arg[1] == "--version" then
     asks:close()
   end
   if os.getenv("FAKE_BRAIN_VERSION_FAILS") then
-    io.stderr:write("error: brain needs Bun 1.3.3 or later\n")
+    io.stderr:write("error: brain needs Bun 1.5.0 or later\n")
     os.exit(1)
   end
   io.stdout:write("brain v" .. (os.getenv("FAKE_BRAIN_VERSION") or "0.2.0-alpha.99999") .. "\n")

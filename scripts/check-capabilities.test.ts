@@ -470,7 +470,7 @@ checkedAt: 0.2.0-alpha.843
 });
 
 describe("capabilityPackagesFromSource", () => {
-  it("maps each capability and interface id to the packages its entry names", () => {
+  it("maps each capability and interface id to the packages its entry names", async () => {
     const source = `
 import studioPackage from "@brains/studio";
 
@@ -497,7 +497,7 @@ export const brain = defineBrain({
 });
 `;
 
-    expect(capabilityPackagesFromSource(source)).toEqual(
+    expect(await capabilityPackagesFromSource(source)).toEqual(
       new Map([
         ["studio", new Set(["@brains/studio"])],
         ["topics", new Set(["@brains/topics", "@brains/knowledge-map"])],
@@ -507,13 +507,13 @@ export const brain = defineBrain({
     );
   });
 
-  it("fails an entry that names no package", () => {
-    expect(() =>
+  it("fails an entry that names no package", async () => {
+    await expect(
       capabilityPackagesFromSource(`defineBrain({
   capabilities: [["mystery", factory, undefined]],
   interfaces: [],
 });`),
-    ).toThrow("mystery");
+    ).rejects.toThrow("mystery");
   });
 });
 

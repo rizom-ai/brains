@@ -43,6 +43,7 @@ export const wish: EntityDefinition<"wish", typeof wishMetadataSchema> =
       type: "wish",
       purpose:
         "A demand record the assistant proactively creates when a user requests a capability or outcome no installed tool can fulfill, unless the user declines.",
+      reader: { exclude: "Records what people asked the brain for in chat." },
       metadata: wishMetadataSchema,
       markdown: {
         decode: ({ content, frontmatter }) => {

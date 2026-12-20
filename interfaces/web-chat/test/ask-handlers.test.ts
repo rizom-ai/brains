@@ -130,7 +130,7 @@ describe("a turn asked over the bus", () => {
     });
 
     // Another interface's conversation id, not yet taken, is not theirs to take.
-    expect(
+    await expect(
       answerAsk(ask({ conversationId: "slack-C123-1700000000" }), deps),
     ).rejects.toThrow("conversation");
     expect(deps.ensured).toEqual([]);
@@ -194,7 +194,7 @@ describe("a turn asked over the bus", () => {
   it("refuses an asker who may not chat", async () => {
     const deps = createDeps();
 
-    expect(
+    await expect(
       answerAsk(ask({ asker: { ...ada, permissionLevel: "public" } }), deps),
     ).rejects.toThrow("may not ask");
     expect(deps.chat).not.toHaveBeenCalled();
@@ -275,14 +275,16 @@ describe("a yes or no to a change the agent waits to make", () => {
         new Response("Conversation not found", { status: 404 }),
     });
 
-    expect(answerAskConfirm(confirm, deps)).rejects.toThrow("conversation");
+    await expect(answerAskConfirm(confirm, deps)).rejects.toThrow(
+      "conversation",
+    );
     expect(deps.confirmPendingAction).not.toHaveBeenCalled();
   });
 
   it("is refused from an asker who may not chat", async () => {
     const deps = createDeps();
 
-    expect(
+    await expect(
       answerAskConfirm(
         { ...confirm, asker: { ...ada, permissionLevel: "public" } },
         deps,

@@ -64,7 +64,7 @@ describe("ProjectionStore", () => {
   });
 
   it("rolls back both the entity mutation and dirty revision", async () => {
-    void expect(
+    await expect(
       store.withDirtyInput(
         {
           sourceType: "document",
@@ -195,7 +195,7 @@ describe("ProjectionStore", () => {
   });
 
   it("releases nested and exceptional callback scopes", async () => {
-    void expect(
+    await expect(
       store.runBulkMutation(
         { source: "directory-sync", operationId: "sync-nested" },
         async () => {
@@ -236,7 +236,7 @@ describe("ProjectionStore", () => {
     await store.runBulkMutation(
       { source: "directory-sync", operationId: "sync-outer" },
       async () => {
-        void expect(
+        await expect(
           store.runBulkMutation(
             { source: "directory-sync", operationId: "sync-other" },
             async () => {},
@@ -1071,7 +1071,7 @@ describe("ProjectionStore", () => {
     expect(await store.queueWaveRule("wave-apply", "topics", "job-1")).toEqual(
       expect.objectContaining({ status: "queued", jobId: "job-1" }),
     );
-    void expect(store.completeWave("wave-apply", 25)).rejects.toThrow(
+    await expect(store.completeWave("wave-apply", 25)).rejects.toThrow(
       "incomplete projection rules",
     );
 
@@ -1383,7 +1383,7 @@ describe("ProjectionStore", () => {
       { ruleId: "topics", targetType: "topic", level: 0 },
     ]);
 
-    void expect(
+    await expect(
       store.applyRuleResult({
         waveId: "wave-target",
         ruleId: "topics",
@@ -1436,7 +1436,7 @@ describe("ProjectionStore", () => {
       END
     `);
 
-    void expect(
+    await expect(
       store.applyRuleResult({
         waveId: "wave-rollback",
         ruleId: "topics",

@@ -1,5 +1,305 @@
 # @brains/site-organization
 
+## 0.2.0-alpha.1108
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/agent-discovery@0.2.0-alpha.1108
+  - @brains/faq@0.2.0-alpha.1108
+  - @brains/sdk@0.2.0-alpha.1108
+  - @rizom/brain-ui@0.2.0-alpha.1108
+  - @brains/profile@0.2.0-alpha.1108
+  - @brains/contracts@0.2.0-alpha.1108
+  - @brains/site-atlas@0.2.0-alpha.1108
+  - @brains/site-composition@0.2.0-alpha.1108
+  - @brains/utils@0.2.0-alpha.1108
+
+## 0.2.0-alpha.1107
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/agent-discovery@0.2.0-alpha.1107
+  - @brains/faq@0.2.0-alpha.1107
+  - @brains/sdk@0.2.0-alpha.1107
+  - @rizom/brain-ui@0.2.0-alpha.1107
+  - @brains/profile@0.2.0-alpha.1107
+  - @brains/contracts@0.2.0-alpha.1107
+  - @brains/site-atlas@0.2.0-alpha.1107
+  - @brains/site-composition@0.2.0-alpha.1107
+  - @brains/utils@0.2.0-alpha.1107
+
+## 0.2.0-alpha.1106
+
+### Patch Changes
+
+- Updated dependencies [[`1d199f9`](https://github.com/rizom-ai/brains/commit/1d199f9a9c43fde18dba1d131c73028c4e59e9bf)]:
+  - @rizom/brain-ui@0.2.0-alpha.1106
+  - @brains/agent-discovery@0.2.0-alpha.1106
+  - @brains/faq@0.2.0-alpha.1106
+  - @brains/site-atlas@0.2.0-alpha.1106
+  - @brains/sdk@0.2.0-alpha.1106
+  - @brains/profile@0.2.0-alpha.1106
+  - @brains/contracts@0.2.0-alpha.1106
+  - @brains/site-composition@0.2.0-alpha.1106
+  - @brains/utils@0.2.0-alpha.1106
+
+## 0.2.0-alpha.1105
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/agent-discovery@0.2.0-alpha.1105
+  - @brains/faq@0.2.0-alpha.1105
+  - @brains/sdk@0.2.0-alpha.1105
+  - @rizom/brain-ui@0.2.0-alpha.1105
+  - @brains/profile@0.2.0-alpha.1105
+  - @brains/contracts@0.2.0-alpha.1105
+  - @brains/site-atlas@0.2.0-alpha.1105
+  - @brains/site-composition@0.2.0-alpha.1105
+  - @brains/utils@0.2.0-alpha.1105
+
+## 0.2.0-alpha.1104
+
+### Patch Changes
+
+- Updated dependencies [[`c308aaf`](https://github.com/rizom-ai/brains/commit/c308aaf4ba74077a9b3fd6f500269079faf44289)]:
+  - @brains/agent-discovery@0.2.0-alpha.1104
+  - @brains/faq@0.2.0-alpha.1104
+  - @brains/sdk@0.2.0-alpha.1104
+  - @rizom/brain-ui@0.2.0-alpha.1104
+  - @brains/profile@0.2.0-alpha.1104
+  - @brains/contracts@0.2.0-alpha.1104
+  - @brains/site-atlas@0.2.0-alpha.1104
+  - @brains/site-composition@0.2.0-alpha.1104
+  - @brains/utils@0.2.0-alpha.1104
+
+## 0.2.0-alpha.1103
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/agent-discovery@0.2.0-alpha.1103
+  - @brains/faq@0.2.0-alpha.1103
+  - @brains/sdk@0.2.0-alpha.1103
+  - @brains/profile@0.2.0-alpha.1103
+  - @brains/site-atlas@0.2.0-alpha.1103
+  - @rizom/brain-ui@0.2.0-alpha.1103
+  - @brains/contracts@0.2.0-alpha.1103
+  - @brains/site-composition@0.2.0-alpha.1103
+  - @brains/utils@0.2.0-alpha.1103
+
+## 0.2.0-alpha.1102
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/agent-discovery@0.2.0-alpha.1102
+  - @brains/faq@0.2.0-alpha.1102
+  - @brains/sdk@0.2.0-alpha.1102
+  - @rizom/brain-ui@0.2.0-alpha.1102
+  - @brains/profile@0.2.0-alpha.1102
+  - @brains/contracts@0.2.0-alpha.1102
+  - @brains/site-atlas@0.2.0-alpha.1102
+  - @brains/site-composition@0.2.0-alpha.1102
+  - @brains/utils@0.2.0-alpha.1102
+
+## 0.2.0-alpha.1101
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/agent-discovery@0.2.0-alpha.1101
+  - @brains/faq@0.2.0-alpha.1101
+  - @brains/sdk@0.2.0-alpha.1101
+  - @rizom/brain-ui@0.2.0-alpha.1101
+  - @brains/profile@0.2.0-alpha.1101
+  - @brains/contracts@0.2.0-alpha.1101
+  - @brains/site-atlas@0.2.0-alpha.1101
+  - @brains/site-composition@0.2.0-alpha.1101
+  - @brains/utils@0.2.0-alpha.1101
+
+## 0.2.0-alpha.1100
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/agent-discovery@0.2.0-alpha.1100
+  - @brains/faq@0.2.0-alpha.1100
+  - @brains/sdk@0.2.0-alpha.1100
+  - @rizom/brain-ui@0.2.0-alpha.1100
+  - @brains/profile@0.2.0-alpha.1100
+  - @brains/contracts@0.2.0-alpha.1100
+  - @brains/site-atlas@0.2.0-alpha.1100
+  - @brains/site-composition@0.2.0-alpha.1100
+  - @brains/utils@0.2.0-alpha.1100
+
+## 0.2.0-alpha.1099
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/agent-discovery@0.2.0-alpha.1099
+  - @brains/faq@0.2.0-alpha.1099
+  - @brains/sdk@0.2.0-alpha.1099
+  - @brains/profile@0.2.0-alpha.1099
+  - @brains/site-atlas@0.2.0-alpha.1099
+  - @rizom/brain-ui@0.2.0-alpha.1099
+  - @brains/contracts@0.2.0-alpha.1099
+  - @brains/site-composition@0.2.0-alpha.1099
+  - @brains/utils@0.2.0-alpha.1099
+
+## 0.2.0-alpha.1098
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/agent-discovery@0.2.0-alpha.1098
+  - @brains/faq@0.2.0-alpha.1098
+  - @brains/sdk@0.2.0-alpha.1098
+  - @rizom/brain-ui@0.2.0-alpha.1098
+  - @brains/profile@0.2.0-alpha.1098
+  - @brains/contracts@0.2.0-alpha.1098
+  - @brains/site-atlas@0.2.0-alpha.1098
+  - @brains/site-composition@0.2.0-alpha.1098
+  - @brains/utils@0.2.0-alpha.1098
+
+## 0.2.0-alpha.1097
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/agent-discovery@0.2.0-alpha.1097
+  - @brains/faq@0.2.0-alpha.1097
+  - @brains/sdk@0.2.0-alpha.1097
+  - @rizom/brain-ui@0.2.0-alpha.1097
+  - @brains/profile@0.2.0-alpha.1097
+  - @brains/contracts@0.2.0-alpha.1097
+  - @brains/site-atlas@0.2.0-alpha.1097
+  - @brains/site-composition@0.2.0-alpha.1097
+  - @brains/utils@0.2.0-alpha.1097
+
+## 0.2.0-alpha.1096
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/agent-discovery@0.2.0-alpha.1096
+  - @brains/faq@0.2.0-alpha.1096
+  - @brains/sdk@0.2.0-alpha.1096
+  - @rizom/brain-ui@0.2.0-alpha.1096
+  - @brains/profile@0.2.0-alpha.1096
+  - @brains/contracts@0.2.0-alpha.1096
+  - @brains/site-atlas@0.2.0-alpha.1096
+  - @brains/site-composition@0.2.0-alpha.1096
+  - @brains/utils@0.2.0-alpha.1096
+
+## 0.2.0-alpha.1095
+
+### Patch Changes
+
+- Updated dependencies [[`180bede`](https://github.com/rizom-ai/brains/commit/180bede14a0a0c85bd1c517975a1a26a07242f39), [`c4e21cf`](https://github.com/rizom-ai/brains/commit/c4e21cfcdeb3e3bb3a65f4118adcd5346fe75d6e)]:
+  - @brains/agent-discovery@0.2.0-alpha.1095
+  - @brains/faq@0.2.0-alpha.1095
+  - @brains/sdk@0.2.0-alpha.1095
+  - @rizom/brain-ui@0.2.0-alpha.1095
+  - @brains/profile@0.2.0-alpha.1095
+  - @brains/contracts@0.2.0-alpha.1095
+  - @brains/site-atlas@0.2.0-alpha.1095
+  - @brains/site-composition@0.2.0-alpha.1095
+  - @brains/utils@0.2.0-alpha.1095
+
+## 0.2.0-alpha.1094
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/agent-discovery@0.2.0-alpha.1094
+  - @brains/faq@0.2.0-alpha.1094
+  - @brains/sdk@0.2.0-alpha.1094
+  - @rizom/brain-ui@0.2.0-alpha.1094
+  - @brains/profile@0.2.0-alpha.1094
+  - @brains/contracts@0.2.0-alpha.1094
+  - @brains/site-atlas@0.2.0-alpha.1094
+  - @brains/site-composition@0.2.0-alpha.1094
+  - @brains/utils@0.2.0-alpha.1094
+
+## 0.2.0-alpha.1093
+
+### Patch Changes
+
+- Updated dependencies [[`ab1fd96`](https://github.com/rizom-ai/brains/commit/ab1fd96c42f48a1c0e02feff73ec3ac0c72a23fb)]:
+  - @brains/agent-discovery@0.2.0-alpha.1093
+  - @brains/faq@0.2.0-alpha.1093
+  - @brains/sdk@0.2.0-alpha.1093
+  - @brains/profile@0.2.0-alpha.1093
+  - @brains/site-atlas@0.2.0-alpha.1093
+  - @rizom/brain-ui@0.2.0-alpha.1093
+  - @brains/contracts@0.2.0-alpha.1093
+  - @brains/site-composition@0.2.0-alpha.1093
+  - @brains/utils@0.2.0-alpha.1093
+
+## 0.2.0-alpha.1092
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/agent-discovery@0.2.0-alpha.1092
+  - @brains/faq@0.2.0-alpha.1092
+  - @brains/sdk@0.2.0-alpha.1092
+  - @rizom/brain-ui@0.2.0-alpha.1092
+  - @brains/profile@0.2.0-alpha.1092
+  - @brains/contracts@0.2.0-alpha.1092
+  - @brains/site-atlas@0.2.0-alpha.1092
+  - @brains/site-composition@0.2.0-alpha.1092
+  - @brains/utils@0.2.0-alpha.1092
+
+## 0.2.0-alpha.1091
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/agent-discovery@0.2.0-alpha.1091
+  - @brains/faq@0.2.0-alpha.1091
+  - @brains/sdk@0.2.0-alpha.1091
+  - @rizom/brain-ui@0.2.0-alpha.1091
+  - @brains/profile@0.2.0-alpha.1091
+  - @brains/contracts@0.2.0-alpha.1091
+  - @brains/site-atlas@0.2.0-alpha.1091
+  - @brains/site-composition@0.2.0-alpha.1091
+  - @brains/utils@0.2.0-alpha.1091
+
+## 0.2.0-alpha.1090
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/agent-discovery@0.2.0-alpha.1090
+  - @brains/faq@0.2.0-alpha.1090
+  - @brains/sdk@0.2.0-alpha.1090
+  - @rizom/brain-ui@0.2.0-alpha.1090
+  - @brains/profile@0.2.0-alpha.1090
+  - @brains/contracts@0.2.0-alpha.1090
+  - @brains/site-atlas@0.2.0-alpha.1090
+  - @brains/site-composition@0.2.0-alpha.1090
+  - @brains/utils@0.2.0-alpha.1090
+
+## 0.2.0-alpha.1089
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/agent-discovery@0.2.0-alpha.1089
+  - @brains/faq@0.2.0-alpha.1089
+  - @brains/sdk@0.2.0-alpha.1089
+  - @rizom/brain-ui@0.2.0-alpha.1089
+  - @brains/profile@0.2.0-alpha.1089
+  - @brains/contracts@0.2.0-alpha.1089
+  - @brains/site-atlas@0.2.0-alpha.1089
+  - @brains/site-composition@0.2.0-alpha.1089
+  - @brains/utils@0.2.0-alpha.1089
+
 ## 0.2.0-alpha.1088
 
 ### Patch Changes

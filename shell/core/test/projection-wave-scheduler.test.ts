@@ -719,7 +719,7 @@ describe("ProjectionWaveScheduler", () => {
       now: (): number => 10,
     });
 
-    void expect(scheduler.startNextWave()).rejects.toThrow(
+    await expect(scheduler.startNextWave()).rejects.toThrow(
       "completion effect failed",
     );
     expect(store.completed).toBe(false);

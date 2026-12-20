@@ -1,3 +1,4 @@
+import { withinTime } from "@brains/utils/within-time";
 import type {
   EntrySearchAcrossBrainsResponse,
   EntrySearchResponse,
@@ -61,22 +62,6 @@ const SILENT_REFUSALS = new Set(["not_offered"]);
 
 function normalized(domain: string): string {
   return domain.trim().toLowerCase();
-}
-
-/** What a call comes to, or nothing if it fails or its time is up. */
-async function withinTime<T>(
-  timeoutMs: number,
-  call: () => Promise<T | undefined>,
-): Promise<T | undefined> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timedOut = new Promise<undefined>((resolve) => {
-    timer = setTimeout(() => resolve(undefined), timeoutMs);
-  });
-  try {
-    return await Promise.race([call().catch(() => undefined), timedOut]);
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 /** Whether a brain that said busy is still left alone. */

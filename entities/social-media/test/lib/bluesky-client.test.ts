@@ -203,7 +203,7 @@ describe("publishing to Bluesky", () => {
 
   it("refuses a post longer than 300 graphemes before posting", async () => {
     const network = fakeNetwork();
-    expect(client(network).publish("x".repeat(301), {})).rejects.toThrow(
+    await expect(client(network).publish("x".repeat(301), {})).rejects.toThrow(
       "Bluesky posts are at most 300 characters; this one has 301",
     );
     expect(network.calls).toEqual([]);
@@ -211,7 +211,7 @@ describe("publishing to Bluesky", () => {
 
   it("refuses documents, which it can't carry", async () => {
     const network = fakeNetwork();
-    expect(
+    await expect(
       client(network).publish("A deck", {}, undefined, [
         {
           type: "document",

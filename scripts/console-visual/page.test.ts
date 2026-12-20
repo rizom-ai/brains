@@ -29,7 +29,7 @@ describe("boundPageCall", () => {
   });
 
   it("fails a stalled call naming it and the page's state", async () => {
-    expect(
+    await expect(
       boundPageCall(
         hung(),
         "evaluate (() => document.fonts.ready)()",
@@ -42,7 +42,7 @@ describe("boundPageCall", () => {
   });
 
   it("passes the call's own failure through without probing the page", async () => {
-    expect(
+    await expect(
       boundPageCall(
         Promise.reject(new Error("Execution context was destroyed")),
         "evaluate document.title",

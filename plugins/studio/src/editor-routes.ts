@@ -1,81 +1,52 @@
-import { definedFields } from "@brains/utils/strip-undefined";
-import { handleRefine, refineTargetOf } from "./editor-refine";
+import { handleRefine } from "./editor-refine";
 import { paletteEntries, paletteGroups } from "./palette";
 import { studioJumpDestinations } from "./jump-destinations";
 import {
   issuerFromRequest,
-  requireSameOriginJson,
-  requireSameOriginRequest,
   permissionToVisibilityScope,
   type WebRouteDefinition,
 } from "@brains/sdk/internal/interface-runtime";
-import {
-  canWriteVisibility,
-  entityTypeClassificationSchema,
-} from "@brains/sdk/internal/entity-runtime";
+import { canWriteVisibility } from "@brains/sdk/internal/entity-runtime";
 import { hasPermission } from "@brains/sdk/internal/service-runtime";
-import { join } from "node:path";
 import { sdkErrorHttpStatus, toSdkError } from "@brains/contracts";
-import { studioAssetManifestSchema, studioAssetPathSchema } from "./ui-assets";
+import type { studioAssetManifestSchema } from "./ui-assets";
 import type { UserPermissionLevel } from "@brains/sdk/interfaces";
 import {
   MCP_INTERACTION_ID,
   WEBDAV_INTERACTION_ID,
   directorySyncStatusContract,
   entryLinkResolveContract,
-  entityStartersContract,
-  type EntityStarter,
 } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { parseEntryAddress } from "@brains/utils/entry-address";
-import {
-  entityTypeLabels,
-  isRawEntityType,
-  studioTypeHierarchy,
-  TRANSLATION_TYPE,
-  zodFieldToStudioWidget,
-  type StudioEntityDisplayMap,
-} from "./config";
-import { SITE_TEXT_TYPE, sectionFields } from "./section-fields";
 import { renderEditorShellHtml } from "./editor-shell";
 import { studioAppRoutes } from "./installable";
 import { normalizeStudioBasePath } from "./studio-paths";
 import {
-  listBuiltInStudioWorkspaces,
-  studioConnections,
-  studioCapabilities,
-} from "./account-workspace";
-import {
-  listBuiltInStudioChatWorkspaces,
+  resolveStudioChatApiPath,
   STUDIO_CHAT_ROUTE_PATH,
 } from "./chat-workspace";
 import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
 import { jsonResponse } from "./editor-response";
-import {
-  manageRecordSharing,
-  sharedRecords,
-  sharedFile,
-} from "./record-sharing";
-import { searchSharedRecords } from "./shared-search";
+import { studioRouteGuards } from "./editor-route-guard";
+import { sharingRoutes } from "./sharing-routes";
+import { readStudioAssetManifest, serveStudioAsset } from "./studio-assets";
+import { handleListTypes } from "./editor-type-list";
+import { handleGetSchema } from "./editor-schema";
 import { handleFormFile } from "./form-file";
 import { handleFormTrial } from "./form-trial";
-import {
-  collectionMembersPage,
-  collectionMemberCounts,
-  collectionTypes,
-} from "./collections";
-import { handleGroupingRead, studioGroupDescriptors } from "./editor-groupings";
-import { GROUPING_DEFINITIONS_TYPE } from "./grouping-definitions-contract";
-import { isGroupingContributorType } from "./studio-context";
+import { collectionMembersPage, collectionMemberCounts } from "./collections";
+import { handleGroupingRead } from "./editor-groupings";
 import {
   handleCreateEntity,
-  handleDeleteEntity,
+  handlePreviewDestination,
+} from "./editor-entity-create";
+import {
   handleGetEntities,
   handleGetEntityHierarchy,
   handleGetImagePreview,
-  handlePreviewDestination,
-  handleUpdateEntity,
-} from "./editor-entities";
+} from "./editor-entity-read";
+import { handleDeleteEntity, handleUpdateEntity } from "./editor-entity-update";
 import { handleSaveVersion } from "./editor-translations";
 import { handleResolveConflict } from "./editor-conflicts";
 import { handleUpload } from "./editor-upload";
@@ -95,22 +66,13 @@ import {
   handleAssist,
   handleListAgents,
 } from "./editor-assist";
-import {
-  deriveTypeCapabilities,
-  getTypeCapabilities,
-  requireAdminCapability,
-  requireTrustedCapability,
-  toStudioWorkspaceActor,
-} from "./editor-access";
+import { getTypeCapabilities, toStudioWorkspaceActor } from "./editor-access";
 import type {
-  StudioEntityTypeInfo,
-  StudioMediaCounts,
   StudioRequestAccess,
   StudioRequestAccessResolution,
   EditorRouteOptions,
 } from "./editor-contracts";
 import type { StudioContext } from "./studio-context";
-import { postDraftAudiences } from "./post-draft";
 
 export type {
   StudioRequestAccess,
@@ -118,89 +80,10 @@ export type {
   EditorRouteOptions,
 } from "./editor-contracts";
 
-const CONTENT_VISIBILITIES = ["public", "shared", "restricted"] as const;
-
-export function resolveStudioChatApiPath(
-  context: StudioContext,
-): string | undefined {
-  return context.routeByRole("chat-api")?.fullPath;
-}
-
-// Studio and web-chat share dist/ui in the bundled @rizom/brain. Studio's
-// generated manifest maps its public asset names to package-owned files.
-const uiAssetDirectory = join(import.meta.dir, "..", "dist", "ui");
-const uiAssetManifestFile = join(
-  uiAssetDirectory,
-  "studio-asset-manifest.json",
-);
-async function readStudioAssetManifest(): Promise<
-  z.output<typeof studioAssetManifestSchema>
-> {
-  return studioAssetManifestSchema.parse(
-    await Bun.file(uiAssetManifestFile).json(),
-  );
-}
-
 const workspaceActionPayloadSchema = z.object({
   id: z.string().trim().min(1),
   action: z.unknown(),
 });
-
-function isSafeStudioAssetPath(value: string): boolean {
-  return studioAssetPathSchema.safeParse(value).success;
-}
-
-async function serveStudioAsset(
-  request: Request,
-  assetPrefix: string,
-): Promise<Response> {
-  const notFound = (): Response =>
-    new Response("Studio UI asset not found", {
-      status: 404,
-      headers: { "Cache-Control": "no-store" },
-    });
-  const pathname = new URL(request.url).pathname;
-  if (!pathname.startsWith(`${assetPrefix}/`)) {
-    return notFound();
-  }
-
-  let publicPath: string;
-  try {
-    publicPath = decodeURIComponent(pathname.slice(assetPrefix.length + 1));
-  } catch {
-    return notFound();
-  }
-  if (!isSafeStudioAssetPath(publicPath)) {
-    return notFound();
-  }
-
-  let manifest: z.output<typeof studioAssetManifestSchema>;
-  try {
-    manifest = await readStudioAssetManifest();
-  } catch {
-    // Missing builds fail closed, without caching the temporary error.
-    return notFound();
-  }
-
-  const relativeFile = manifest.assets[publicPath];
-  if (!relativeFile || !isSafeStudioAssetPath(relativeFile)) {
-    return notFound();
-  }
-  const file = Bun.file(join(uiAssetDirectory, relativeFile));
-  if (!(await file.exists())) {
-    return notFound();
-  }
-  return new Response(file, {
-    headers: {
-      "Content-Type": relativeFile.endsWith(".map")
-        ? "application/json; charset=utf-8"
-        : relativeFile.endsWith(".css")
-          ? "text/css; charset=utf-8"
-          : "text/javascript; charset=utf-8",
-      "Cache-Control": "public, max-age=31536000, immutable",
-    },
-  });
-}
 
 /**
  * Routes for the first-party Studio editor: the React shell, its bundled
@@ -263,13 +146,10 @@ export function createEditorRoutes(
     return resolution.access;
   };
 
-  const requireTrustedAccess = async (
-    request: Request,
-  ): Promise<StudioRequestAccess | Response> => {
-    const access = await requireAccess(request);
-    if (access instanceof Response) return access;
-    return requireTrustedCapability(access) ?? access;
-  };
+  const { api, requireTrustedAccess } = studioRouteGuards(
+    requireAccess,
+    apiPath,
+  );
 
   const serveShell = async (request: Request): Promise<Response> => {
     const requestUrl = new URL(request.url);
@@ -403,104 +283,29 @@ export function createEditorRoutes(
       name: brandName(),
       hasChat: Boolean(resolveStudioChatApiPath(getContext())),
     })),
-    {
-      path: apiPath("push"),
-      method: "POST",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
-        const denied = requireSameOriginJson(request);
-        if (denied) return denied;
+    api(
+      "POST",
+      "push",
+      { level: "trusted", sameOrigin: "json" },
+      async (request, access): Promise<Response> => {
         return (
           options.push?.(request, access.principal) ??
           jsonResponse({ available: false })
         );
       },
-    },
-    {
-      path: apiPath("shared-records"),
-      method: "GET",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireAccess(request);
-        if (access instanceof Response) return access;
-        const context = getContext();
-        return sharedRecords(
-          context,
-          request,
-          access,
-          Boolean(
-            options.sharedChat &&
-            access.permissionLevel !== "public" &&
-            resolveStudioChatApiPath(context),
-          ),
-        );
-      },
-    },
-    {
-      // Keep search terms out of URLs, access logs and browser history.
-      path: apiPath("shared-search"),
-      method: "POST",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireAccess(request);
-        if (access instanceof Response) return access;
-        const denied = requireSameOriginJson(request);
-        if (denied) return denied;
-        return searchSharedRecords(
-          getContext(),
-          request,
-          access,
-          requireAccess,
-        );
-      },
-    },
-    {
-      path: apiPath("shared-chat"),
-      method: "POST",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
-        const denied = requireSameOriginJson(request);
-        if (denied) return denied;
-        const context = getContext();
-        if (!options.sharedChat || !resolveStudioChatApiPath(context))
-          return jsonResponse({ error: "Private chat is not configured" }, 404);
-        return options.sharedChat(request, access, requireTrustedAccess);
-      },
-    },
-    {
-      path: apiPath("shared-file"),
-      method: "GET",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireAccess(request);
-        if (access instanceof Response) return access;
-        return sharedFile(getContext(), request, access);
-      },
-    },
-    {
-      path: apiPath("record-sharing"),
-      method: "POST",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireAccess(request);
-        if (access instanceof Response) return access;
-        const denied =
-          requireAdminCapability(access) ?? requireSameOriginJson(request);
-        if (denied) return denied;
-        return manageRecordSharing(getContext(), request, access);
-      },
-    },
-    {
-      path: apiPath("types"),
-      method: "GET",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireAccess(request);
-        if (access instanceof Response) return access;
+    ),
+    ...sharingRoutes({
+      api,
+      getContext,
+      options,
+      requireAccess,
+      requireTrustedAccess,
+    }),
+    api(
+      "GET",
+      "types",
+      { level: "active" },
+      async (_request, access): Promise<Response> => {
         return handleListTypes(
           getContext(),
           getEntityDisplay(),
@@ -509,15 +314,13 @@ export function createEditorRoutes(
           options.getGroupingDefinitions,
         );
       },
-    },
-    {
-      // ⌘K: the pages and entries a trusted member or an admin may open.
-      path: apiPath("palette"),
-      method: "GET",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
+    ),
+    // ⌘K: the pages and entries a trusted member or an admin may open.
+    api(
+      "GET",
+      "palette",
+      { level: "trusted" },
+      async (request, access): Promise<Response> => {
         const context = getContext();
         const entityDisplay = getEntityDisplay();
         const query = (new URL(request.url).searchParams.get("q") ?? "")
@@ -546,15 +349,13 @@ export function createEditorRoutes(
           paletteGroups({ query, destinations, entries, actions, routePath }),
         );
       },
-    },
-    {
-      // Keep the person's question out of URLs. No commands, chat turn or peer call.
-      path: apiPath("related-entries"),
-      method: "POST",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
+    ),
+    // Keep the person's question out of URLs. No commands, chat turn or peer call.
+    api(
+      "POST",
+      "related-entries",
+      { level: "trusted", sameOrigin: "json" },
+      async (request, access): Promise<Response> => {
         const input = z
           .strictObject({ query: z.string().trim().min(2).max(12_000) })
           .safeParse(await request.json().catch(() => null));
@@ -578,136 +379,99 @@ export function createEditorRoutes(
           return jsonResponse({ error: "Entry search is unavailable" }, 503);
         }
       },
-    },
-    {
-      // A link to another brain's entry, followed from the editor: its page,
-      // as agent-discovery last heard of it or asks for now.
-      path: apiPath("entry-link"),
-      method: "GET",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
+    ),
+    // A link to another brain's entry, followed from the editor: its page,
+    // as agent-discovery last heard of it or asks for now.
+    api(
+      "GET",
+      "entry-link",
+      { level: "trusted" },
+      async (request, access): Promise<Response> => {
         return handleEntryLink(getContext(), request, access.permissionLevel);
       },
-    },
-    {
-      path: apiPath("workspace"),
-      method: "GET",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireAccess(request);
-        if (access instanceof Response) return access;
+    ),
+    api(
+      "GET",
+      "workspace",
+      { level: "active" },
+      async (request, access): Promise<Response> => {
         return handleGetWorkspace(workspaceRegistry, request, access);
       },
-    },
-    {
-      path: apiPath("workspace"),
-      method: "POST",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireAccess(request);
-        if (access instanceof Response) return access;
-        const requestDenied = requireSameOriginJson(request);
-        if (requestDenied) return requestDenied;
+    ),
+    api(
+      "POST",
+      "workspace",
+      { level: "active", sameOrigin: "json" },
+      async (request, access): Promise<Response> => {
         return handleWorkspaceAction(workspaceRegistry, request, access);
       },
-    },
-    {
-      path: apiPath("members"),
-      method: "GET",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
-        return jsonResponse({ members: (await options.listMembers?.()) ?? [] });
-      },
-    },
-    {
-      path: apiPath("home"),
-      method: "GET",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
+    ),
+    api("GET", "members", { level: "trusted" }, async (): Promise<Response> => {
+      return jsonResponse({ members: (await options.listMembers?.()) ?? [] });
+    }),
+    api(
+      "GET",
+      "home",
+      { level: "trusted" },
+      async (request, access): Promise<Response> => {
         if (!options.loadHome)
           return jsonResponse({ error: "Home is unavailable" }, 404);
         return jsonResponse(await options.loadHome(access, request.signal));
       },
-    },
-    {
-      path: apiPath("form-trial"),
-      method: "POST",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
-        const requestDenied = requireSameOriginJson(request);
-        if (requestDenied) return requestDenied;
+    ),
+    api(
+      "POST",
+      "form-trial",
+      { level: "trusted", sameOrigin: "json" },
+      async (request): Promise<Response> => {
         return handleFormTrial(getContext(), request);
       },
-    },
-    {
-      path: apiPath("form-file"),
-      method: "POST",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
-        const requestDenied = requireSameOriginJson(request);
-        if (requestDenied) return requestDenied;
+    ),
+    api(
+      "POST",
+      "form-file",
+      { level: "trusted", sameOrigin: "json" },
+      async (request): Promise<Response> => {
         return handleFormFile(getContext(), request);
       },
-    },
-    {
-      path: apiPath("schema"),
-      method: "GET",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
+    ),
+    api(
+      "GET",
+      "schema",
+      { level: "trusted" },
+      async (request, access): Promise<Response> => {
         return handleGetSchema(getContext(), request, access, options);
       },
-    },
-    {
-      path: apiPath("images"),
-      method: "GET",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
+    ),
+    api(
+      "GET",
+      "images",
+      { level: "trusted" },
+      async (request, access): Promise<Response> => {
         return handleGetImagePreview(getContext(), request, access);
       },
-    },
-    {
-      path: apiPath("image-details"),
-      method: "GET",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
+    ),
+    api(
+      "GET",
+      "image-details",
+      { level: "trusted" },
+      async (request, access): Promise<Response> => {
         return handleGetImageDetails(getContext(), request, access);
       },
-    },
-    {
-      path: apiPath("image-library"),
-      method: "GET",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
+    ),
+    api(
+      "GET",
+      "image-library",
+      { level: "trusted" },
+      async (request, access): Promise<Response> => {
         return handleListImages(getContext(), request, access);
       },
-    },
-    {
-      path: apiPath("image-details"),
-      method: "PUT",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
-        const requestDenied = requireSameOriginJson(request);
-        if (requestDenied) return requestDenied;
+    ),
+    api(
+      "PUT",
+      "image-details",
+      { level: "trusted", sameOrigin: "json" },
+      async (request, access): Promise<Response> => {
         return handleUpdateImageDetails(
           getContext(),
           request,
@@ -715,46 +479,36 @@ export function createEditorRoutes(
           options.recordAuditEvent,
         );
       },
-    },
-    {
-      path: apiPath("document"),
-      method: "GET",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
+    ),
+    api(
+      "GET",
+      "document",
+      { level: "trusted" },
+      async (request, access): Promise<Response> => {
         return handleGetDocumentFile(getContext(), request, access);
       },
-    },
-    {
-      path: apiPath("document-library"),
-      method: "GET",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
+    ),
+    api(
+      "GET",
+      "document-library",
+      { level: "trusted" },
+      async (request, access): Promise<Response> => {
         return handleListDocuments(getContext(), request, access);
       },
-    },
-    {
-      path: apiPath("document-details"),
-      method: "GET",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
+    ),
+    api(
+      "GET",
+      "document-details",
+      { level: "trusted" },
+      async (request, access): Promise<Response> => {
         return handleGetDocumentDetails(getContext(), request, access);
       },
-    },
-    {
-      path: apiPath("document-details"),
-      method: "PUT",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
-        const requestDenied = requireSameOriginJson(request);
-        if (requestDenied) return requestDenied;
+    ),
+    api(
+      "PUT",
+      "document-details",
+      { level: "trusted", sameOrigin: "json" },
+      async (request, access): Promise<Response> => {
         return handleUpdateDocumentDetails(
           getContext(),
           request,
@@ -762,44 +516,31 @@ export function createEditorRoutes(
           options.recordAuditEvent,
         );
       },
-    },
-    {
-      path: apiPath("destination"),
-      method: "POST",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
-        const denied = requireSameOriginJson(request);
-        if (denied) return denied;
+    ),
+    api(
+      "POST",
+      "destination",
+      { level: "trusted", sameOrigin: "json" },
+      async (request, access): Promise<Response> => {
         return handlePreviewDestination(getContext(), request, access);
       },
-    },
-    ...(["catalog", "members", "usage"] as const).map(
-      (mode): WebRouteDefinition => ({
-        path: apiPath(`groups/${mode}`),
-        method: "GET",
-        public: true,
-        handler: async (request): Promise<Response> => {
-          const access = await requireTrustedAccess(request);
-          if (access instanceof Response) return access;
-          return handleGroupingRead(
-            getContext(),
-            request,
-            access,
-            mode,
-            options.getGroupingDefinitions,
-          );
-        },
-      }),
     ),
-    {
-      path: apiPath("collection-members"),
-      method: "GET",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
+    ...(["catalog", "members", "usage"] as const).map((mode) =>
+      api("GET", `groups/${mode}`, { level: "trusted" }, (request, access) =>
+        handleGroupingRead(
+          getContext(),
+          request,
+          access,
+          mode,
+          options.getGroupingDefinitions,
+        ),
+      ),
+    ),
+    api(
+      "GET",
+      "collection-members",
+      { level: "trusted" },
+      async (request, access): Promise<Response> => {
         const params = new URL(request.url).searchParams;
         const entityType = params.get("type");
         const id = params.get("id");
@@ -825,14 +566,12 @@ export function createEditorRoutes(
           ? jsonResponse(page)
           : jsonResponse({ error: "Not a collection" }, 404);
       },
-    },
-    {
-      path: apiPath("hierarchy"),
-      method: "GET",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
+    ),
+    api(
+      "GET",
+      "hierarchy",
+      { level: "trusted" },
+      async (request, access): Promise<Response> => {
         const context = getContext();
         return handleGetEntityHierarchy(
           context,
@@ -851,14 +590,12 @@ export function createEditorRoutes(
             ),
         );
       },
-    },
-    {
-      path: apiPath("entities"),
-      method: "GET",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
+    ),
+    api(
+      "GET",
+      "entities",
+      { level: "trusted" },
+      async (request, access): Promise<Response> => {
         const context = getContext();
         return handleGetEntities(context, request, access, (type, entities) =>
           collectionMemberCounts(
@@ -873,16 +610,12 @@ export function createEditorRoutes(
           ),
         );
       },
-    },
-    {
-      path: apiPath("entities"),
-      method: "PUT",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
-        const requestDenied = requireSameOriginJson(request);
-        if (requestDenied) return requestDenied;
+    ),
+    api(
+      "PUT",
+      "entities",
+      { level: "trusted", sameOrigin: "json" },
+      async (request, access): Promise<Response> => {
         return handleUpdateEntity(
           getContext(),
           request,
@@ -890,17 +623,13 @@ export function createEditorRoutes(
           options.recordAuditEvent,
         );
       },
-    },
-    {
-      // A language version of an entry, written beside it.
-      path: apiPath("translations"),
-      method: "PUT",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
-        const requestDenied = requireSameOriginJson(request);
-        if (requestDenied) return requestDenied;
+    ),
+    // A language version of an entry, written beside it.
+    api(
+      "PUT",
+      "translations",
+      { level: "trusted", sameOrigin: "json" },
+      async (request, access): Promise<Response> => {
         return handleSaveVersion(
           getContext(),
           request,
@@ -908,29 +637,21 @@ export function createEditorRoutes(
           options.recordAuditEvent,
         );
       },
-    },
-    {
-      // An editor settles a save of their own that lost to a newer version.
-      path: apiPath("conflicts"),
-      method: "POST",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
-        const requestDenied = requireSameOriginJson(request);
-        if (requestDenied) return requestDenied;
+    ),
+    // An editor settles a save of their own that lost to a newer version.
+    api(
+      "POST",
+      "conflicts",
+      { level: "trusted", sameOrigin: "json" },
+      async (request, access): Promise<Response> => {
         return handleResolveConflict(getContext(), request, access);
       },
-    },
-    {
-      path: apiPath("entities"),
-      method: "POST",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
-        const requestDenied = requireSameOriginJson(request);
-        if (requestDenied) return requestDenied;
+    ),
+    api(
+      "POST",
+      "entities",
+      { level: "trusted", sameOrigin: "json" },
+      async (request, access): Promise<Response> => {
         return handleCreateEntity(
           getContext(),
           request,
@@ -939,16 +660,12 @@ export function createEditorRoutes(
           workspaceRegistry,
         );
       },
-    },
-    {
-      path: apiPath("entities"),
-      method: "DELETE",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
-        const requestDenied = requireSameOriginJson(request);
-        if (requestDenied) return requestDenied;
+    ),
+    api(
+      "DELETE",
+      "entities",
+      { level: "trusted", sameOrigin: "json" },
+      async (request, access): Promise<Response> => {
         return handleDeleteEntity(
           getContext(),
           request,
@@ -956,16 +673,12 @@ export function createEditorRoutes(
           options.recordAuditEvent,
         );
       },
-    },
-    {
-      path: apiPath("upload"),
-      method: "POST",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
-        const requestDenied = requireSameOriginRequest(request);
-        if (requestDenied) return requestDenied;
+    ),
+    api(
+      "POST",
+      "upload",
+      { level: "trusted", sameOrigin: "request" },
+      async (request, access): Promise<Response> => {
         return handleUpload(
           getContext(),
           request,
@@ -974,65 +687,47 @@ export function createEditorRoutes(
           options.recordAuditEvent,
         );
       },
-    },
-    {
-      path: apiPath("assist"),
-      method: "POST",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
-        const requestDenied = requireSameOriginJson(request);
-        if (requestDenied) return requestDenied;
+    ),
+    api(
+      "POST",
+      "assist",
+      { level: "trusted", sameOrigin: "json" },
+      async (request, access): Promise<Response> => {
         return handleAssist(getContext(), request, access);
       },
-    },
-    {
-      path: apiPath("agents"),
-      method: "GET",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
+    ),
+    api(
+      "GET",
+      "agents",
+      { level: "trusted" },
+      async (request, access): Promise<Response> => {
         return handleListAgents(getContext(), request, access);
       },
-    },
-    {
-      path: apiPath("ask-agent"),
-      method: "POST",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
-        const requestDenied = requireSameOriginJson(request);
-        if (requestDenied) return requestDenied;
+    ),
+    api(
+      "POST",
+      "ask-agent",
+      { level: "trusted", sameOrigin: "json" },
+      async (request, access): Promise<Response> => {
         return handleAskAgent(getContext(), request, access);
       },
-    },
-    {
-      path: apiPath("refine"),
-      method: "POST",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireTrustedAccess(request);
-        if (access instanceof Response) return access;
-        const requestDenied = requireSameOriginJson(request);
-        if (requestDenied) return requestDenied;
+    ),
+    api(
+      "POST",
+      "refine",
+      { level: "trusted", sameOrigin: "json" },
+      async (request, access): Promise<Response> => {
         return handleRefine(getContext(), request, access, getEntityDisplay());
       },
-    },
-    {
-      path: apiPath("sync-status"),
-      method: "GET",
-      public: true,
-      handler: async (request): Promise<Response> => {
-        const access = await requireAccess(request);
-        if (access instanceof Response) return access;
-        const denied = requireAdminCapability(access);
-        if (denied) return denied;
+    ),
+    api(
+      "GET",
+      "sync-status",
+      { level: "admin" },
+      async (): Promise<Response> => {
         return handleSyncStatus(getContext());
       },
-    },
+    ),
   ];
 }
 
@@ -1089,130 +784,6 @@ async function handleEntryLink(
   return jsonResponse(
     result.status === "answered" ? result.data : { status: "not-answering" },
   );
-}
-
-async function handleListTypes(
-  context: StudioContext,
-  entityDisplay: StudioEntityDisplayMap | undefined,
-  workspaceRegistry: StudioWorkspaceRegistry,
-  access: StudioRequestAccess,
-  getDefinitions: EditorRouteOptions["getGroupingDefinitions"],
-): Promise<Response> {
-  const types: StudioEntityTypeInfo[] = [];
-  const mediaCounts: StudioMediaCounts = {};
-  if (access.permissionLevel !== "public") {
-    await context.entities.ensureGroupingsCurrent();
-    const counts = new Map(
-      (await context.entityService.getEntityCounts(access.visibilityScope)).map(
-        (entry) => [entry.entityType, entry.count],
-      ),
-    );
-    const registered = context.entityService.getEntityTypes();
-    const collections = await collectionTypes(context);
-    const containers = new Set(
-      registered.flatMap((type) => {
-        const container =
-          context.entityService.getEntityTypeConfig(type).containedIn;
-        return container === undefined ? [] : [container];
-      }),
-    );
-    for (const entityType of registered) {
-      // Language versions are reached from the entry they translate.
-      if (entityType === TRANSLATION_TYPE) continue;
-      // Stored files have dedicated pages even without editable frontmatter.
-      const media = entityType === "image" || entityType === "document";
-      const schema = context.entities.getEffectiveFrontmatterSchema(entityType);
-      if (!schema && !media) continue;
-      const count = counts.get(entityType) ?? 0;
-      const capabilities = deriveTypeCapabilities(
-        context,
-        entityType,
-        count,
-        access,
-      );
-      if (!capabilities) continue;
-      if (entityType === "image") mediaCounts.images = count;
-      if (entityType === "document") mediaCounts.documents = count;
-      if (!schema) continue;
-      const { containedIn, publish } =
-        context.entityService.getEntityTypeConfig(entityType);
-      const labels = entityTypeLabels(entityType, entityDisplay?.[entityType]);
-      const starters = capabilities.canCreate
-        ? await entityStarters(context, entityType)
-        : [];
-      types.push({
-        entityType,
-        classification: entityTypeClassificationSchema.parse(
-          context.entityService.getEntityTypeConfig(entityType).classification,
-        ),
-        label: labels.pluralLabel,
-        singularLabel: labels.label,
-        isSingleton: context.shapes.isSingleton(entityType),
-        hasBody: context.shapes.hasBody(entityType),
-        count,
-        capabilities,
-        collection: collections.has(entityType),
-        ...definedFields({
-          publishRequires: publish ? (publish.requiredFields ?? []) : undefined,
-        }),
-        // A container's ids are flat; its folders hold its contents.
-        hierarchy: containers.has(entityType)
-          ? { ...studioTypeHierarchy(entityType), nested: false }
-          : studioTypeHierarchy(entityType),
-        ...(entityType === SITE_TEXT_TYPE && { fieldsPerEntry: true }),
-        ...(containedIn !== undefined && { containedIn }),
-        ...definedFields({
-          refinesInto: refineTargetOf(
-            context,
-            entityType,
-            access,
-            entityDisplay,
-          ),
-        }),
-        ...(starters.length > 0 && { starters }),
-      });
-    }
-  }
-
-  const workspaces = [
-    ...listBuiltInStudioChatWorkspaces(
-      access.permissionLevel,
-      resolveStudioChatApiPath(context),
-    ),
-    ...listBuiltInStudioWorkspaces(
-      access.permissionLevel,
-      studioConnections(context),
-      studioCapabilities(context),
-      context.ownerSurfaces().some((surface) => surface.kind === "models"),
-      Boolean(context.routeByRole("dashboard")),
-    ),
-    ...(await workspaceRegistry.listDescriptors(
-      toStudioWorkspaceActor(access),
-    )),
-  ].sort(
-    (left, right) =>
-      left.priority - right.priority || left.id.localeCompare(right.id),
-  );
-
-  const post = types.find((type) => type.entityType === "post");
-  if (post) {
-    const audiences = postDraftAudiences(
-      context,
-      access,
-      post.capabilities,
-      workspaces,
-    );
-    if (audiences) post.noteDraftAudiences = audiences;
-  }
-  const groupings = studioGroupDescriptors(
-    getDefinitions?.().groupings ?? {},
-    new Set(
-      types
-        .map((type) => type.entityType)
-        .filter((type) => isGroupingContributorType(context, type)),
-    ),
-  );
-  return jsonResponse({ types, workspaces, groupings, mediaCounts });
 }
 
 async function handleGetWorkspace(
@@ -1318,174 +889,6 @@ async function handleWorkspaceAction(
   } catch (error) {
     return workspaceFailure(error, request);
   }
-}
-
-async function handleGetSchema(
-  context: StudioContext,
-  request: Request,
-  access: StudioRequestAccess,
-  options: EditorRouteOptions,
-): Promise<Response> {
-  const params = new URL(request.url).searchParams;
-  const entityType = params.get("type");
-  if (!entityType) {
-    return jsonResponse({ error: "type query parameter is required" }, 400);
-  }
-
-  await context.entities.ensureGroupingsCurrent();
-  const capabilities = await getTypeCapabilities(context, entityType, access);
-  const schema = capabilities
-    ? context.entities.getEffectiveFrontmatterSchema(entityType)
-    : undefined;
-  if (!schema) {
-    return jsonResponse({ error: `Unknown entity type: ${entityType}` }, 404);
-  }
-
-  const raw = isRawEntityType(entityType, context.entities);
-  // A site text named by its id is edited as its section's fields.
-  const id = params.get("id");
-  const entry = id
-    ? await context.entityService.getEntityRaw({
-        entityType,
-        id,
-        visibilityScope: access.visibilityScope,
-        source: true,
-      })
-    : null;
-  const section = entry ? await sectionFields(context, entry) : undefined;
-  // Fields the type keeps in its body are edited after its header's.
-  const bodyShape = raw
-    ? {}
-    : ((section ?? context.shapes.bodyFields(entityType))?.schema.shape ?? {});
-  const presented = { ...bodyShape, ...schema.shape };
-  // Raw types edit the whole document as body; their domain frontmatter
-  // bookkeeping must not surface. Visibility is system-owned and applies to
-  // every entity type independently of its markdown representation.
-  const definitions = options.getGroupingDefinitions?.();
-  const labels = new Map(
-    Object.entries(definitions?.groupings ?? {})
-      .filter(
-        ([, definition]) =>
-          isGroupingContributorType(context, entityType) &&
-          !definition.excludeTypes?.includes(entityType),
-      )
-      .map(([key, definition]) => [key, definition.label]),
-  );
-  // A type with covers keeps its cover in coverImageId; its rows show it.
-  const covered = context.shapes.hasCoverImage(entityType);
-  const domainFields = raw
-    ? []
-    : [...Object.keys(schema.shape), ...Object.keys(bodyShape)]
-        .filter((name, index, names) => names.indexOf(name) === index)
-        .flatMap((name) => {
-          const field = zodFieldToStudioWidget(name, presented[name], {
-            // A site text's section fields may be empty where they allow it.
-            emptyTexts: section !== undefined,
-          });
-          if (field.widget === "hidden") return [];
-          const label = labels.get(name);
-          const named = label === undefined ? field : { ...field, label };
-          return [
-            covered && name === "coverImageId"
-              ? { ...named, column: "cover" as const }
-              : named,
-          ];
-        });
-  // A publishable type starts as a draft, and what it needs to publish waits
-  // until then: the publishing plugin refuses to queue it while it is empty.
-  const typeConfig = context.entityService.getEntityTypeConfig(entityType);
-  const publish = typeConfig.publish;
-  const neededToPublish = new Set(publish?.requiredFields ?? []);
-  const draftedFields = publish
-    ? domainFields.map((field) =>
-        field.name === "status" &&
-        field.default === undefined &&
-        field.options?.includes("draft")
-          ? { ...field, default: "draft" }
-          : neededToPublish.has(field.name)
-            ? { ...field, required: false, default: field.default ?? "" }
-            : field,
-      )
-    : domainFields;
-  const visibilityField = {
-    name: "visibility",
-    label: "Visibility",
-    widget: "select",
-    required: true,
-    default:
-      entityType === "note" &&
-      options.defaultNoteVisibility === "shared" &&
-      canWriteVisibility(access.permissionLevel, "shared")
-        ? "shared"
-        : "public",
-    options: CONTENT_VISIBILITIES.filter((visibility) =>
-      canWriteVisibility(access.permissionLevel, visibility),
-    ),
-  };
-  // A type with a fixed visibility has exactly one workable value. Offering
-  // a choice invites saves that are refused for a reason nobody can see.
-  const fields =
-    typeConfig.fixedVisibility === undefined
-      ? [...draftedFields, visibilityField]
-      : draftedFields;
-
-  const contributorTypes: Array<{ entityType: string; label: string }> = [];
-  // Preserve authored exclusions, but never render registered system types as
-  // selectable "unavailable" choices. Only echo names already in this document.
-  const systemTypes = (definitions?.excludedTypes ?? []).filter(
-    (type) =>
-      context.entityService.getEntityTypeConfig(type).classification ===
-      "system",
-  );
-  if (entityType === GROUPING_DEFINITIONS_TYPE) {
-    const display = options.getEntityDisplay();
-    for (const type of context.entityService.getEntityTypes()) {
-      if (
-        isGroupingContributorType(context, type) &&
-        (await getTypeCapabilities(context, type, access))
-      ) {
-        contributorTypes.push({
-          entityType: type,
-          label: entityTypeLabels(type, display?.[type]).pluralLabel,
-        });
-      }
-    }
-  }
-  return jsonResponse({
-    ...(entityType === GROUPING_DEFINITIONS_TYPE && {
-      groupingDefinitions: {
-        contributorTypes,
-        systemTypes,
-        issues: definitions?.issues ?? [],
-      },
-    }),
-    entityType,
-    format: raw ? "raw" : "frontmatter",
-    isSingleton: context.shapes.isSingleton(entityType),
-    hasBody: raw || (!section && context.shapes.hasBody(entityType)),
-    fields,
-  });
-}
-
-/**
- * What a new entry of a type can start from: the starters every installed
- * package offers for it, the first under each id. A package that fails to
- * answer offers none.
- */
-async function entityStarters(
-  context: StudioContext,
-  entityType: string,
-): Promise<EntityStarter[]> {
-  const gathered = await context.messaging.gather(entityStartersContract, {
-    entityType,
-  });
-  if (gathered.status !== "answered") return [];
-  const seen = new Set<string>();
-  return gathered.answers.flat().filter((starter) => {
-    if (seen.has(starter.id)) return false;
-    seen.add(starter.id);
-    return true;
-  });
 }
 
 /**

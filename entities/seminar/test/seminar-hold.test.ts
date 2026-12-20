@@ -240,7 +240,7 @@ describe("holding a seminar of openings", () => {
       },
     });
 
-    expect(
+    await expect(
       holdSeminar(room.deps, { question: QUESTION, language: "English" }),
     ).rejects.toThrow("No peer answered");
     expect(room.created).toEqual([]);
@@ -249,7 +249,7 @@ describe("holding a seminar of openings", () => {
   it("refuses to hold a seminar with no approved peer", async () => {
     const room = seminarRoom({ peers: [] });
 
-    expect(
+    await expect(
       holdSeminar(room.deps, { question: QUESTION, language: "English" }),
     ).rejects.toThrow("no approved peer");
     expect(room.asked).toEqual([]);

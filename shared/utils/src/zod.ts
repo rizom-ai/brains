@@ -8,6 +8,15 @@
  * all of Zod's complex types, creating millions of type instantiations.
  */
 
+import { z } from "zod/v4";
+import en from "zod/v4/locales/en.js";
+
+// Zod installs these messages itself only as a side effect of loading, in a
+// package that declares none, and a bundler may drop it (Bun 1.5 does). The
+// published Brain is a bundle, so install them here, where every refused value
+// is reported from.
+z.config(en());
+
 export { z as default } from "zod/v4";
 export { z, ZodError } from "zod/v4";
 export type {

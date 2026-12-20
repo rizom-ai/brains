@@ -56,7 +56,7 @@ describe("writeBook", () => {
   });
 
   it("refuses files outside the book and its sections", async () => {
-    expect(
+    await expect(
       writeBook(brainData, "eb", [{ path: "book/anderes/x.md", markdown: "" }]),
     ).rejects.toThrow("outside book/eb.md and book/eb");
   });

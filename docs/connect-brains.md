@@ -23,6 +23,6 @@ Discovering a Brain is not approving it. Neither the relationship nor a successf
 
 ## <a name="stop-sharing"></a>Review or stop sharing
 
-Ask the admin to review **both** the contact status and the peer's access level. To stop granting Shared access here, return its inbound level to Public. To stop using it as a saved outbound contact, archive it. Check the resulting settings rather than assuming either action changed both directions.
+Ask the admin to review **both** the contact status and the peer's access level. To stop granting Shared access here but keep the contact, return its inbound level to Public. To stop working with the peer altogether, archive it: that also returns its inbound level to Public, and restoring the contact later does not raise it again.
 
 A trusted peer can take a signed copy of eligible Shared material. When it rechecks and the owner confirms the item is no longer shared, the copy's text is removed and a record remains. An unreachable owner is not confirmation. Archiving a peer also clears the text of copies taken from that peer here. This does not recall independent downloads or messages. See [how signed copies work](./agent-discovery.md#the-discovered--approved--callable-lifecycle).

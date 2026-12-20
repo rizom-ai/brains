@@ -1,4 +1,4 @@
-import { baseEntityParserSchema } from "@brains/entity-service";
+import { baseEntityParserSchema } from "@brains/sdk/internal/entity-runtime";
 import { z } from "@brains/utils/zod";
 
 /**

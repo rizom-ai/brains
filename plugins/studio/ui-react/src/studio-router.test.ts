@@ -29,6 +29,13 @@ describe("Studio browser router", () => {
     expect(
       resolveStudioHomePath("/studio", [], [{ id: "studio:account" }]),
     ).toBe(studioWorkspacePath("/studio", "studio:account"));
+    expect(
+      resolveStudioHomePath(
+        "/studio",
+        [],
+        [{ id: "studio:account" }, { id: "studio:shared" }],
+      ),
+    ).toBe(studioWorkspacePath("/studio", "studio:shared"));
   });
 
   it("resolves retired workspace ids to canonical tabbed deep links", () => {

@@ -1,0 +1,404 @@
+import {
+  type BaseEntity,
+  type EntityIdPath,
+  type GetEntityRequest,
+} from "@brains/sdk/internal/entity-runtime";
+import { createArtifactResponse } from "@brains/sdk/internal/interface-runtime";
+import { z } from "@brains/utils/zod";
+import { isRawEntityType } from "./config";
+import { STUDIO_THUMBNAIL_WIDTH } from "./studio-thumbnail";
+import { getTypeCapabilities } from "./editor-access";
+import { splitEntityContent } from "./editor-content";
+import { type StudioRequestAccess } from "./editor-contracts";
+import { jsonResponse } from "./editor-response";
+import { sharingDisclosure } from "./record-sharing";
+import {
+  containedTypeOf,
+  containerPage,
+  type HierarchyQueryBase,
+} from "./container-hierarchy";
+import { titleFolders } from "./folder-titles";
+import { entryVersions } from "./editor-translations";
+import {
+  entryBodyFields,
+  pageTextsOf,
+  sectionReference,
+} from "./section-fields";
+import {
+  studioCollectionQuerySchema,
+  studioCollectionQueryFromParams,
+} from "./collection-query";
+import type { StudioContext } from "./studio-context";
+import { postSourceId } from "./post-draft";
+import { entityDisplayTitle } from "./entity-display-title";
+
+/**
+ * Authoring reads preserve source; rendering must never change a save draft.
+ * The source is the stored document, frontmatter included, which a declared
+ * type's ordinary reads leave out.
+ */
+export function readEditorEntity(
+  context: StudioContext,
+  request: GetEntityRequest,
+): Promise<BaseEntity | null> {
+  return context.entityService.getEntityRaw({ ...request, source: true });
+}
+
+const imagePreviewQuerySchema = z.object({
+  id: z.string().min(1),
+  width: z.literal(String(STUDIO_THUMBNAIL_WIDTH)).optional(),
+});
+
+/**
+ * A thumbnail-sized WebP of a raster image. A format the resizer cannot read,
+ * such as SVG, keeps its original response.
+ */
+async function thumbnailResponse(response: Response): Promise<Response> {
+  if (
+    !/^image\/(png|jpeg|webp|gif|avif)$/i.test(
+      response.headers.get("Content-Type") ?? "",
+    )
+  )
+    return response;
+  const source = new Uint8Array(await response.arrayBuffer());
+  try {
+    const bytes = await new Bun.Image(source)
+      .resize(STUDIO_THUMBNAIL_WIDTH, undefined, { withoutEnlargement: true })
+      .webp({ quality: 80 })
+      .bytes();
+    return new Response(new Uint8Array(bytes), {
+      headers: {
+        "Content-Type": "image/webp",
+        "Content-Length": String(bytes.byteLength),
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  } catch {
+    // An image the resizer cannot decode is still shown, at full size.
+    return new Response(source, { headers: response.headers });
+  }
+}
+
+/**
+ * Binary images are readable for previews, not editable frontmatter types.
+ * The bytes stream from storage for the image read at the caller's scope;
+ * the client never sees an asset reference.
+ */
+export async function handleGetImagePreview(
+  context: StudioContext,
+  request: Request,
+  access: StudioRequestAccess,
+): Promise<Response> {
+  const params = new URL(request.url).searchParams;
+  const query = imagePreviewQuerySchema.safeParse({
+    id: params.get("id"),
+    width: params.get("width") ?? undefined,
+  });
+  if (!query.success)
+    return jsonResponse(
+      {
+        error: params.get("id")
+          ? `Images are served whole or ${STUDIO_THUMBNAIL_WIDTH}px wide`
+          : "Image id is required",
+      },
+      400,
+    );
+  const image = context.entityService.getEntityTypes().includes("image")
+    ? await context.entityService.getEntityRaw({
+        entityType: "image",
+        id: query.data.id,
+        visibilityScope: access.visibilityScope,
+      })
+    : null;
+  const response =
+    image &&
+    (await createArtifactResponse(context.entityService, {
+      entityType: "image",
+      id: image.id,
+      entity: image,
+      disposition: "inline",
+    }));
+  if (!response) return jsonResponse({ error: "Image unavailable" }, 404);
+  const served = query.data.width
+    ? await thumbnailResponse(response)
+    : response;
+  // Studio API responses are never cached, previews included.
+  served.headers.set("Cache-Control", "no-store");
+  return served;
+}
+
+/** Each listed collection's member count, for a type that collects entries. */
+type MemberCounts = (
+  entityType: string,
+  entities: BaseEntity[],
+) => Promise<ReadonlyMap<string, { count: number; label: string }> | null>;
+
+export async function handleGetEntities(
+  context: StudioContext,
+  request: Request,
+  access: StudioRequestAccess,
+  memberCounts?: MemberCounts,
+): Promise<Response> {
+  const params = new URL(request.url).searchParams;
+  const entityType = params.get("type");
+  if (!entityType) {
+    return jsonResponse({ error: "type query parameter is required" }, 400);
+  }
+  if (!(await getTypeCapabilities(context, entityType, access))) {
+    return jsonResponse({ error: `Unknown entity type: ${entityType}` }, 404);
+  }
+
+  const id = params.get("id");
+  if (id) {
+    const entity = await readEditorEntity(context, {
+      entityType,
+      id,
+      visibilityScope: access.visibilityScope,
+    });
+    if (!entity) {
+      return jsonResponse({ error: `Entity not found: ${id}` }, 404);
+    }
+    const { frontmatter, body } = splitEntityContent(
+      entityType,
+      entity.content,
+      context,
+    );
+    // Fields the type keeps in its body are edited beside its header.
+    const bodyFields = isRawEntityType(entityType, context.entities)
+      ? undefined
+      : await entryBodyFields(context, entity);
+    // A type with translatable texts opens with its language versions.
+    const versions = await entryVersions(context, entity, access);
+    const sourceNoteId = await postSourceId(context, access, entity);
+    // A site text in another language opens beside the default language's.
+    const reference = await sectionReference(
+      context,
+      entity,
+      access.visibilityScope,
+    );
+    return jsonResponse({
+      entity: {
+        id: entity.id,
+        entityType: entity.entityType,
+        // The editor contract always carries the authoritative system field,
+        // even though public and raw entities omit it from stored markdown.
+        frontmatter: {
+          ...frontmatter,
+          ...bodyFields?.read(entity.content),
+          visibility: entity.visibility,
+        },
+        displayTitle: entityDisplayTitle(context, entity),
+        body,
+        contentHash: entity.contentHash,
+        created: entity.created,
+        updated: entity.updated,
+        ...(sourceNoteId && { sourceNoteId }),
+        ...(versions && { versions }),
+        ...(reference && { reference }),
+        ...(await sharingDisclosure(context, access, entity)),
+      },
+    });
+  }
+
+  const query = studioCollectionQuerySchema.safeParse(
+    studioCollectionQueryFromParams(params),
+  );
+  if (!query.success) {
+    return jsonResponse({ error: "Invalid entity page" }, 400);
+  }
+
+  const filter = {
+    visibilityScope: access.visibilityScope,
+    ...(query.data.visibility !== "all"
+      ? { visibility: query.data.visibility }
+      : {}),
+    ...(query.data.q ? { contentContains: query.data.q } : {}),
+    ...(query.data.status ? { metadata: { status: query.data.status } } : {}),
+  };
+  const [entities, total] = await Promise.all([
+    context.entityService.listEntities({
+      entityType,
+      options: {
+        source: true,
+        offset: query.data.offset,
+        limit: query.data.limit,
+        sortFields: [
+          {
+            field: query.data.sort.startsWith("created")
+              ? "created"
+              : "updated",
+            direction: query.data.sort.endsWith("asc") ? "asc" : "desc",
+          },
+        ],
+        filter,
+      },
+    }),
+    context.entityService.countEntities({ entityType, options: { filter } }),
+  ]);
+  const counts = (await memberCounts?.(entityType, entities)) ?? null;
+  return jsonResponse({
+    total,
+    entities: entities.map((entity) => {
+      const members = counts?.get(entity.id);
+      const { frontmatter } = splitEntityContent(
+        entityType,
+        entity.content,
+        context,
+      );
+      return {
+        id: entity.id,
+        entityType: entity.entityType,
+        frontmatter: { ...frontmatter, visibility: entity.visibility },
+        displayTitle: entityDisplayTitle(context, entity),
+        updated: entity.updated,
+        ...(members && { members }),
+      };
+    }),
+  });
+}
+
+export async function handleGetEntityHierarchy(
+  context: StudioContext,
+  request: Request,
+  access: StudioRequestAccess,
+  memberCounts?: MemberCounts,
+): Promise<Response> {
+  const params = new URL(request.url).searchParams;
+  const entityType = params.get("type");
+  if (!entityType)
+    return jsonResponse({ error: "type query parameter is required" }, 400);
+  if (!(await getTypeCapabilities(context, entityType, access)))
+    return jsonResponse({ error: `Unknown entity type: ${entityType}` }, 404);
+  const query = studioCollectionQuerySchema.safeParse(
+    studioCollectionQueryFromParams(params),
+  );
+  if (!query.success)
+    return jsonResponse({ error: "Invalid folder query" }, 400);
+  const { prefix, scope, q, visibility, status, sort, limit, offset } =
+    query.data;
+  const base: HierarchyQueryBase = {
+    visibilityScope: access.visibilityScope,
+    source: true,
+    filter: {
+      ...(q && { contentContains: q }),
+      ...(visibility !== "all" && { visibility }),
+      ...(status && { metadata: { status } }),
+    },
+    sortFields: [
+      {
+        field: sort.startsWith("created") ? "created" : "updated",
+        direction: sort.endsWith("asc") ? "asc" : "desc",
+      },
+    ],
+    signal: request.signal,
+  };
+  const searching = scope === "collection" || Boolean(q);
+  // An entry's own type decides how it reads: a container's collection holds
+  // its contents too.
+  const summaryOf =
+    (counts: ReadonlyMap<string, { count: number; label: string }> | null) =>
+    ({
+      entity,
+      path,
+    }: {
+      entity: BaseEntity;
+      path: EntityIdPath;
+    }): Record<string, unknown> => {
+      const members =
+        entity.entityType === entityType ? counts?.get(entity.id) : undefined;
+      return {
+        id: entity.id,
+        entityType: entity.entityType,
+        path,
+        frontmatter: {
+          ...splitEntityContent(entity.entityType, entity.content, context)
+            .frontmatter,
+          visibility: entity.visibility,
+        },
+        displayTitle: entityDisplayTitle(context, entity),
+        updated: entity.updated,
+        ...(members && { members }),
+      };
+    };
+  // A collection's rows say how many entries each holds.
+  const countsOf = async (
+    entities: Array<{ entity: BaseEntity }>,
+  ): Promise<ReadonlyMap<string, { count: number; label: string }> | null> =>
+    (await memberCounts?.(
+      entityType,
+      entities
+        .map(({ entity }) => entity)
+        .filter((entity) => entity.entityType === entityType),
+    )) ?? null;
+  try {
+    const contained = await containedTypeOf(context, entityType, access);
+    if (contained !== undefined) {
+      const page = await containerPage(context, {
+        container: entityType,
+        contained,
+        prefix: scope === "collection" ? null : prefix,
+        searching,
+        limit,
+        offset,
+        base,
+        titleOf: (entity) => entityDisplayTitle(context, entity),
+      });
+      const titled = await titleFolders(context, {
+        entityType: contained,
+        prefix: page.prefix,
+        folders: page.folders,
+        visibilityScope: access.visibilityScope,
+        signal: request.signal,
+      });
+      // The container names its own folder; its contents name the rest.
+      const trail = titled.trail.map(
+        (title, index) => page.trail?.[index] ?? title,
+      );
+      return jsonResponse({
+        prefix: page.prefix,
+        folders: titled.folders,
+        total: page.total,
+        entities: page.entities.map(summaryOf(await countsOf(page.entities))),
+        ...(trail.some((title) => title !== null) && { trail }),
+      });
+    }
+    const page = await context.entityService.queryEntityHierarchy({
+      ...base,
+      entityType,
+      prefix: scope === "collection" ? null : prefix,
+      limit,
+      offset,
+      includeDescendants: searching,
+    });
+    const titled = await titleFolders(context, {
+      entityType,
+      prefix: page.prefix,
+      folders: page.folders,
+      visibilityScope: access.visibilityScope,
+      signal: request.signal,
+    });
+    // A page of site texts in another language says which it still lacks.
+    const pageTexts = searching
+      ? undefined
+      : await pageTextsOf(
+          context,
+          entityType,
+          page.prefix,
+          base.visibilityScope,
+        );
+    return jsonResponse({
+      prefix: page.prefix,
+      folders: titled.folders,
+      total: page.totalEntities,
+      entities: page.entities.map(summaryOf(await countsOf(page.entities))),
+      ...(titled.trail.some((title) => title !== null) && {
+        trail: titled.trail,
+      }),
+      ...(pageTexts && { pageTexts }),
+    });
+  } catch (error) {
+    if (error instanceof z.ZodError)
+      return jsonResponse({ error: "Invalid folder prefix" }, 400);
+    throw error;
+  }
+}

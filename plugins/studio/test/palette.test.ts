@@ -231,7 +231,10 @@ describe("the palette route", () => {
   async function fixture(): Promise<{
     routes: ReturnType<typeof createEditorRoutes>;
     search: Mock<EntityService["search"]>;
-    lookup: (body: unknown) => Promise<Response>;
+    lookup: (
+      body: unknown,
+      headers?: Record<string, string>,
+    ) => Promise<Response>;
     found: BaseEntity;
   }> {
     const shell = createMockShell();
@@ -273,7 +276,10 @@ describe("the palette route", () => {
         candidate.method === "POST",
     );
     if (!related) throw new Error("Missing related entries route");
-    const lookup = (body: unknown): Promise<Response> =>
+    const lookup = (
+      body: unknown,
+      headers: Record<string, string> = {},
+    ): Promise<Response> =>
       Promise.resolve(
         related.handler(
           new Request("https://example.com/studio/api/related-entries", {
@@ -281,6 +287,7 @@ describe("the palette route", () => {
             headers: {
               "Content-Type": "application/json",
               Origin: "https://example.com",
+              ...headers,
             },
             body: JSON.stringify(body),
           }),
@@ -336,6 +343,17 @@ describe("the palette route", () => {
     const failed = await lookup({ query: "abc" });
     expect(failed.status).toBe(503);
     expect(await failed.text()).not.toContain("private diagnostic");
+  });
+
+  test("refuses a cross-site request or a body that is not JSON before searching", async () => {
+    const { lookup, search } = await fixture();
+    expect(
+      (await lookup({ query: "abc" }, { Origin: "https://other.test" })).status,
+    ).toBe(403);
+    expect(
+      (await lookup({ query: "abc" }, { "Content-Type": "text/plain" })).status,
+    ).toBe(415);
+    expect(search).not.toHaveBeenCalled();
   });
 
   async function route(query: string): Promise<{

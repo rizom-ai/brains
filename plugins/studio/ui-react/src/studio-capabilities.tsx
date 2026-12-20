@@ -50,12 +50,9 @@ function Capability({ type }: { type: CapabilityType }): ReactElement {
   async function apply(input: CapabilityChange): Promise<void> {
     setPending(true);
     try {
-      const result = await api.fetch(path, {
-        method: "POST",
+      const result = await api.postJson(path, input, {
         mode: "same-origin",
         redirect: "error",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
       });
       if (result.status === 409) {
         setError(

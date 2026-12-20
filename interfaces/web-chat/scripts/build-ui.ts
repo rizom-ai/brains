@@ -67,7 +67,7 @@ for (const [entryName, assetName] of [
               filter:
                 /^(react|react\/jsx-runtime|react\/jsx-dev-runtime|react-dom|react-dom\/client)$/,
             },
-            (args) => ({ path: reactAliases[args.path] }),
+            (args) => ({ path: reactAliases[args.path] ?? args.path }),
           );
         },
       },
@@ -88,5 +88,8 @@ for (const [entryName, assetName] of [
     join(outdir, `${assetName}.css`),
     `${stylex.css()}\n${(await bundledStyles?.text()) ?? ""}`,
   );
+  // Bun maps the stylesheet it bundled, which the StyleX rules now precede, so
+  // that map points at the wrong lines. Nothing links it; ship none.
+  await rm(join(outdir, `${assetName}.css.map`), { force: true });
   console.log(`Built ${join(outdir, `${assetName}.js`)} and ${assetName}.css`);
 }
