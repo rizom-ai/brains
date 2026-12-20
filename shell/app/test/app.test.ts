@@ -76,7 +76,7 @@ describe("App", () => {
       const mockShell = createMockShell();
       const app = App.create({}, mockShell);
 
-      expect(app.stop()).resolves.toBeUndefined();
+      await expect(app.stop()).resolves.toBeUndefined();
       expect(mockShell.shutdown).toHaveBeenCalled();
     });
 
@@ -250,10 +250,10 @@ describe("App", () => {
       const shell = createMockShell();
       const app = App.create({}, shell);
       const owner = app.initialize(undefined, { processRole: "web" });
-      expect(
+      await expect(
         app.initialize({ mode: "startup-check" }, { processRole: "web" }),
       ).rejects.toThrow("mode");
-      expect(
+      await expect(
         app.initialize(undefined, { processRole: "worker" }),
       ).rejects.toThrow("role");
       await owner;

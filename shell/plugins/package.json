@@ -1,7 +1,7 @@
 {
   "name": "@brains/plugins",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1077",
+  "version": "0.2.0-alpha.1108",
   "description": "Core plugin system implementation for Brains",
   "dependencies": {
     "@brains/ai-service": "workspace:*",
@@ -23,15 +23,13 @@
     "xstate": "^5.32.1"
   },
   "devDependencies": {
-    "@brains/eslint-config": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
     "@modelcontextprotocol/client": "^2.3.1",
     "@modelcontextprotocol/server": "^2.3.1",
-    "@types/bun": "^1.4.0",
-    "eslint": "^10.5.0",
+    "@types/bun": "^1.5.0",
     "ts-pattern": "^5.0.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "exports": {
     ".": "./src/index.ts",
@@ -62,11 +60,9 @@
   "main": "./src/index.ts",
   "private": true,
   "scripts": {
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
     "test:watch": "bun test --watch",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script --declaration"
   },
   "types": "./src/index.ts"
 }

@@ -15,15 +15,10 @@ import {
 } from "@brains/contracts";
 import { JwksResolver, verifyStatement } from "@brains/http-signatures";
 import { computeContentHash } from "@brains/utils/hash";
-import {
-  fetchVerifiedAgentCard,
-  permissionToVisibilityScope,
-} from "@brains/sdk/internal/interface-runtime";
-import { getErrorMessage } from "@brains/utils/error";
+import { permissionToVisibilityScope } from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
 import type { A2AClientDeps } from "./client";
-
-const DEFAULT_TIMEOUT_MS = 30_000;
+import { httpRefusal, postToPeer, refused, type Refused } from "./peer-request";
 
 /** What a brain past its limits answers: how long until it takes more. */
 const busySchema = z.looseObject({
@@ -36,14 +31,6 @@ const answerSchema = z.looseObject({
     parts: z.array(z.looseObject({ kind: z.string(), data: z.unknown() })),
   }),
 });
-
-function refused(code: string, error: string): Refused {
-  return { status: "refused", code, error };
-}
-
-type Refused = Extract<SharedEntityAskResponse, { status: "refused" }> & {
-  retryAfterSeconds?: number;
-};
 
 /** A peer's answer to one entity-sharing request: its data parts, read by the caller. */
 type Exchange =
@@ -69,11 +56,15 @@ interface KeyFetching {
  * contact, and so is a brain that cannot sign: a peer serves only callers
  * it can verify. The peer's 404 is "not found", whatever its reason.
  */
-async function exchange(
+/**
+ * Whether this brain may put a signed question to a peer: one it saved, did
+ * not archive, approved, and can sign for. The peer's id when it may, or
+ * why not, before any network contact.
+ */
+export async function askablePeer(
   agent: string,
-  request: EntitySharingRequest,
   deps: A2AClientDeps,
-): Promise<Exchange> {
+): Promise<{ agentId: string } | Refused> {
   const agentId = agent.trim().toLowerCase();
   const saved = await deps.entityService?.getEntity({
     entityType: "agent",
@@ -99,7 +90,17 @@ async function exchange(
       "This brain cannot sign A2A requests, and a peer shares only with callers it can verify.",
     );
   }
-  return send(agentId, request, deps);
+  return { agentId };
+}
+
+async function exchange(
+  agent: string,
+  request: EntitySharingRequest,
+  deps: A2AClientDeps,
+): Promise<Exchange> {
+  const askable = await askablePeer(agent, deps);
+  if (!("agentId" in askable)) return askable;
+  return send(askable.agentId, request, deps);
 }
 
 /**
@@ -111,63 +112,31 @@ async function send(
   request: EntitySharingRequest,
   deps: A2AClientDeps,
 ): Promise<Exchange> {
-  const { requestSigner } = deps;
-  const fetchFn = deps.fetch ?? fetch;
-  const timeoutMs = deps.requestTimeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const verified = await fetchVerifiedAgentCard(agentId, {
-    fetch: fetchFn,
-    timeoutMs,
-  });
-  if (!verified.ok) {
-    return refused("agent_card_unavailable", verified.error);
-  }
-  if (!verified.card.extensions.includes(ENTITY_SHARING_EXTENSION_URI)) {
-    return refused("not_offered", `${agentId} does not offer shared entities.`);
-  }
-
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    "X-A2A-Extensions": ENTITY_SHARING_EXTENSION_URI,
-  };
-  const body = JSON.stringify({
-    jsonrpc: "2.0",
-    id: crypto.randomUUID(),
-    method: "message/send",
-    params: {
-      message: {
-        kind: "message",
-        messageId: crypto.randomUUID(),
-        role: "user",
-        parts: [
-          {
-            kind: "data",
-            data: request,
-          },
-        ],
+  const posted = await postToPeer(
+    {
+      agentId,
+      method: "message/send",
+      params: {
+        message: {
+          kind: "message",
+          messageId: crypto.randomUUID(),
+          role: "user",
+          parts: [{ kind: "data", data: request }],
+        },
       },
+      headers: { "X-A2A-Extensions": ENTITY_SHARING_EXTENSION_URI },
+      beforeSend: (card) =>
+        card.extensions.includes(ENTITY_SHARING_EXTENSION_URI)
+          ? undefined
+          : refused(
+              "not_offered",
+              `${agentId} does not offer shared entities.`,
+            ),
     },
-  });
-  await requestSigner?.({
-    method: "POST",
-    url: verified.card.url,
-    headers,
-    body,
-  });
-
-  let response: Response;
-  try {
-    response = await fetchFn(verified.card.url, {
-      method: "POST",
-      headers,
-      body,
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-  } catch (error) {
-    return refused(
-      "peer_failed",
-      getErrorMessage(error, `${agentId} did not answer`),
-    );
-  }
+    deps,
+  );
+  if (posted.status !== "responded") return posted;
+  const { response, fetchFn, timeoutMs } = posted;
   if (response.status === 404) return { status: "not-found" };
   if (response.status === 429) {
     const busy = busySchema.safeParse(await response.json().catch(() => null));
@@ -176,12 +145,7 @@ async function send(
       ...(busy.success && { retryAfterSeconds: busy.data.retryAfterSeconds }),
     };
   }
-  if (!response.ok) {
-    return refused(
-      "peer_failed",
-      `${agentId} answered HTTP ${response.status}`,
-    );
-  }
+  if (!response.ok) return httpRefusal(agentId, response);
 
   const answer = answerSchema.safeParse(
     await response.json().catch(() => null),

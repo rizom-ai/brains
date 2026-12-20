@@ -185,13 +185,22 @@ function DetailBlock(
   const closeRef = useRef(closeItem);
   closeRef.current = closeItem;
   const openTitle = open?.title ?? "";
+  const recordType = open?.record?.entityType;
+  const recordId = open?.record?.id;
   useEffect(() => {
     onDetailChange?.(
       requested === undefined
         ? null
-        : { title: openTitle, close: (): void => closeRef.current() },
+        : {
+            title: openTitle,
+            ...(recordType !== undefined &&
+              recordId !== undefined && {
+                record: { entityType: recordType, id: recordId },
+              }),
+            close: (): void => closeRef.current(),
+          },
     );
-  }, [onDetailChange, requested, openTitle]);
+  }, [onDetailChange, requested, openTitle, recordType, recordId]);
   useEffect(() => (): void => onDetailChange?.(null), [onDetailChange]);
   const hostedBack = onDetailChange !== undefined;
   const compact =

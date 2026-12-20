@@ -89,6 +89,23 @@ export class WebAuthnEndpoints {
     this.recordAuditEvent = options.recordAuditEvent;
   }
 
+  // The browser may save a passkey as soon as it receives options. Check
+  // delivery before that prompt and again on verify in case access changed.
+  private async registrationUser(
+    setup: ResolvedSetupToken,
+  ): Promise<PasskeyRegistrationUser> {
+    const user = await this.registrationUserProvider(
+      setup.targetUserId ?? undefined,
+    );
+    if (setup.targetUserId) {
+      await this.validateTargetedRegistration?.({
+        ...setup,
+        targetUserId: setup.targetUserId,
+      });
+    }
+    return user;
+  }
+
   async handleRegistrationOptions(request: Request): Promise<Response> {
     const setup = await this.resolveRegistrationSetup(request);
     if (setup instanceof Response) return setup;
@@ -96,13 +113,13 @@ export class WebAuthnEndpoints {
     try {
       const options = await this.passkeyService.generateRegistrationOptions(
         webAuthnRequestContext(request),
-        await this.registrationUserProvider(setup.targetUserId ?? undefined),
+        await this.registrationUser(setup),
       );
       return jsonResponse(options);
-    } catch {
+    } catch (error) {
       return oauthErrorResponse(
         "access_denied",
-        "Passkey registration user is unavailable",
+        targetedSetupFailureDescription(error),
       );
     }
   }
@@ -113,11 +130,7 @@ export class WebAuthnEndpoints {
 
     if (setup.targetUserId) {
       try {
-        await this.registrationUserProvider(setup.targetUserId);
-        await this.validateTargetedRegistration?.({
-          ...setup,
-          targetUserId: setup.targetUserId,
-        });
+        await this.registrationUser(setup);
       } catch (error) {
         await this.recordRegistrationFailure(setup.targetUserId);
         return oauthErrorResponse(

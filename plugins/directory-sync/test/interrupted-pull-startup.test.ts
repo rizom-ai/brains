@@ -222,7 +222,7 @@ describe("interrupted pull recovery at startup", () => {
       },
     });
 
-    expect(harness.installPlugin(plugin)).rejects.toThrow(
+    await expect(harness.installPlugin(plugin)).rejects.toThrow(
       "BRAIN_GIT_BROKER_SOCKET is unset",
     );
 
@@ -269,7 +269,7 @@ describe("interrupted pull recovery at startup", () => {
     const plugin = createDirectorySyncPlugin(fixture.config);
     cleanups.push(() => plugin.shutdown());
 
-    expect(harness.installPlugin(plugin)).rejects.toThrow();
+    await expect(harness.installPlugin(plugin)).rejects.toThrow();
 
     expectFailedRecovery(await readStatus(harness), "checkpoint");
   }, 60_000);
@@ -292,7 +292,7 @@ describe("interrupted pull recovery at startup", () => {
     const plugin = createDirectorySyncPlugin(fixture.config);
     cleanups.push(() => plugin.shutdown());
 
-    expect(harness.installPlugin(plugin)).rejects.toThrow("checkpoint");
+    await expect(harness.installPlugin(plugin)).rejects.toThrow("checkpoint");
 
     expectFailedRecovery(await readStatus(harness), "checkpoint");
   }, 60_000);
@@ -315,7 +315,7 @@ describe("interrupted pull recovery at startup", () => {
     const plugin = createDirectorySyncPlugin(fixture.config);
     cleanups.push(() => plugin.shutdown());
 
-    expect(harness.installPlugin(plugin)).rejects.toThrow("ENOTDIR");
+    await expect(harness.installPlugin(plugin)).rejects.toThrow("ENOTDIR");
 
     expectFailedRecovery(await readStatus(harness), "ENOTDIR");
   }, 60_000);

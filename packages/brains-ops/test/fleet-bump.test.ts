@@ -1,5 +1,12 @@
-import { describe, expect, it } from "bun:test";
-import { cp, mkdir, readFile, writeFile } from "node:fs/promises";
+import { afterEach, describe, expect, it } from "bun:test";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { join } from "node:path";
 import { createTempDir } from "@brains/test-utils";
 import {
@@ -14,13 +21,74 @@ import { parseArgs, runCommand } from "../src/index";
 const BRAIN = "0.2.0-alpha.990";
 const SITE = "0.3.0-alpha.12";
 const RELEASE = "a".repeat(40);
+const cohort =
+  "# Paperstage\nmembers: [alice]\nbrainVersionOverride: 0.2.0-alpha.976\n";
+const user = `handle: alice
+discord:
+  enabled: false
+siteOverride:
+  package: "@rizom/site-paperstage"
+  version: "0.3.0-alpha.11" # pinned by hand
+`;
+const roots: string[] = [];
+afterEach(async () => {
+  for (const path of roots.splice(0))
+    await rm(path, { recursive: true, force: true });
+});
 
-async function pilotRepo(): Promise<string> {
+// Real detached worktree, index, commit, remote refs and push. No network,
+// npm authorization, GitHub session or operator checkout.
+interface Fixture {
+  root: string;
+  repo: string;
+  git: (cwd: string, ...args: string[]) => Promise<string>;
+  deps: FleetBumpDependencies;
+  calls: string[];
+  base: string;
+  proposal: (...args: string[]) => Promise<string>;
+}
+async function fixture(): Promise<Fixture> {
   const root = await createTempDir("fleet-bump-repo-");
-  await mkdir(join(root, "users"));
-  await mkdir(join(root, "cohorts"));
+  roots.push(root);
+  const repo = join(root, "repo");
+  const remote = join(root, "origin.git");
+  const env = {
+    HOME: root,
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_CONFIG_GLOBAL: "/dev/null",
+    GIT_ALLOW_PROTOCOL: "file",
+  };
+  const execute = async (
+    cwd: string,
+    args: readonly string[],
+  ): Promise<StressCommandResult> => {
+    const child = Bun.spawn(["git", ...args], {
+      cwd,
+      env: { ...env, PATH: process.env["PATH"] },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [exitCode, stdout, stderr] = await Promise.all([
+      child.exited,
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+    ]);
+    return { exitCode, stdout, stderr };
+  };
+  const git = async (cwd: string, ...args: string[]): Promise<string> => {
+    const result = await execute(cwd, args);
+    if (result.exitCode !== 0) throw new Error(result.stderr);
+    return result.stdout.trim();
+  };
+  await git(root, "init", "--bare", "-b", "main", remote);
+  await git(root, "init", "-b", "main", repo);
+  await git(repo, "config", "user.email", "test@example.invalid");
+  await git(repo, "config", "user.name", "Test");
+  await git(repo, "remote", "add", "origin", remote);
+  await mkdir(join(repo, "users"));
+  await mkdir(join(repo, "cohorts"));
   await writeFile(
-    join(root, "pilot.yaml"),
+    join(repo, "pilot.yaml"),
     `brainVersion: 0.2.0-alpha.900
 bundleContract: capability-bundles-v1
 githubOrg: rizom-ai
@@ -33,271 +101,195 @@ contentRepoAdminToken: CONTENT_REPO_ADMIN_TOKEN
 agePublicKey: age1testpublickey
 `,
   );
-  await writeFile(
-    join(root, "users", "alice.yaml"),
-    `handle: alice
-discord:
-  enabled: false
-siteOverride:
-  package: "@rizom/site-paperstage"
-  version: "0.3.0-alpha.11" # pinned by hand
-`,
-  );
-  await writeFile(
-    join(root, "cohorts", "paper.yaml"),
-    `# Paperstage
-members: [alice]
-brainVersionOverride: 0.2.0-alpha.976
-`,
-  );
-  return root;
-}
-
-const ok = (stdout = ""): StressCommandResult => ({
-  exitCode: 0,
-  stdout,
-  stderr: "",
-});
-
-interface Fake {
-  deps: FleetBumpDependencies;
-  calls: string[];
-  worktree: () => string;
-  probes: string[];
-  locked: Array<Record<string, string>>;
-}
-
-function fake(
-  fixture: string,
-  options: {
-    ancestor?: boolean;
-    runs?: Array<{ name: string; conclusion: string }>;
-  } = {},
-): Fake {
+  await writeFile(join(repo, "users/alice.yaml"), user);
+  await writeFile(join(repo, "cohorts/paper.yaml"), cohort);
+  await git(repo, "add", ".");
+  await git(repo, "commit", "-qm", "fixture");
+  await git(repo, "push", "origin", "main");
+  const base = await git(remote, "rev-parse", "main");
   const calls: string[] = [];
-  const probes: string[] = [];
-  const locked: Array<Record<string, string>> = [];
-  let worktree = "";
-  const runs = options.runs ?? [
-    { name: "Build", conclusion: "success" },
-    { name: "Reconcile", conclusion: "success" },
-    { name: "Deploy", conclusion: "success" },
-  ];
-  let temp = 0;
-  return {
-    calls,
-    probes,
-    locked,
-    worktree: (): string => worktree,
-    deps: {
-      exec: async (command, args): Promise<StressCommandResult> => {
-        const line = `${command} ${args.join(" ")}`;
-        calls.push(line);
-        if (line.includes("worktree add")) {
-          worktree = String(args[args.indexOf("--detach") + 1]);
-          await cp(fixture, worktree, { recursive: true });
-        }
-        if (line.startsWith("npm view")) return ok(`${RELEASE}\n`);
-        if (line.includes("merge-base --is-ancestor"))
-          return options.ancestor === false
-            ? { exitCode: 1, stdout: "", stderr: "" }
-            : ok();
-        if (line.startsWith("gh pr create"))
-          return ok("https://github.com/rizom-ai/rover-pilot/pull/77\n");
-        if (line.startsWith("gh pr view")) return ok("CLEAN\n");
-        if (line.startsWith("gh api"))
-          return ok(
-            runs
-              .map(
-                (run, index) =>
-                  `${index + 1}\t${run.name}\tcompleted\t${run.conclusion}\t2026-12-13T10:00:00Z\thttps://runs/${index + 1}`,
-              )
-              .join("\n"),
-          );
-        return ok();
-      },
-      lockImages: async (_repo, env): Promise<string[]> => {
-        locked.push(env);
-        return [`created: brain-${BRAIN}`];
-      },
-      fetchImpl: async (url): Promise<Response> => {
-        probes.push(String(url));
-        return new Response("ok");
-      },
-      sleep: async () => undefined,
-      now: () => new Date("2026-12-13T09:59:00Z"),
-      makeTempDir: async (): Promise<string> => {
-        temp += 1;
-        return join(fixture, "..", `${temp}-${Date.now()}`);
-      },
-      log: () => undefined,
+  const deps: FleetBumpDependencies = {
+    exec: async (command, args, options) => {
+      calls.push([command, ...args].join(" "));
+      if (command === "git") return execute(options?.cwd ?? root, args);
+      if (command === "npm" && args[0] === "view")
+        return { stdout: `${RELEASE}\n`, exitCode: 0, stderr: "" };
+      if (command === "gh" && args[0] === "pr" && args[1] === "create")
+        return {
+          stdout: "https://github.com/example/fixture/pull/77\n",
+          exitCode: 0,
+          stderr: "",
+        };
+      throw new Error(`Unexpected command: ${command}`);
     },
+    makeTempDir: (prefix) => mkdtemp(join(root, prefix)),
+    lockImages: async () => ["existing: brain-existing"],
+    log: () => undefined,
   };
+  const proposal = (...args: string[]): Promise<string> => git(remote, ...args);
+  return { root, repo, git, deps, calls, base, proposal };
 }
 
 describe("editing pins", () => {
-  it("sets a cohort's brain version and keeps its comments", () => {
-    const next = setCohortBrainVersion(
-      "# Paperstage\nmembers: [alice]\nbrainVersionOverride: 0.2.0-alpha.976\n",
-      BRAIN,
+  it("keeps cohort comments and refuses an unchanged pin", () => {
+    expect(setCohortBrainVersion(cohort, BRAIN)).toContain("# Paperstage");
+    expect(() => setCohortBrainVersion(cohort, "0.2.0-alpha.976")).toThrow(
+      /already/,
     );
-    expect(next).toContain("# Paperstage");
-    expect(next).toContain(`brainVersionOverride: ${BRAIN}`);
   });
-
-  it("refuses a version the cohort already has", () => {
-    expect(() =>
-      setCohortBrainVersion(
-        `members: [alice]\nbrainVersionOverride: ${BRAIN}\n`,
-        BRAIN,
-      ),
-    ).toThrow(/already/);
-  });
-
-  it("sets a user's site version only for a published @rizom site", () => {
-    const next = setUserSiteVersion(
-      'handle: alice\ndiscord:\n  enabled: false\nsiteOverride:\n  package: "@rizom/site-paperstage"\n  version: "0.3.0-alpha.11" # pinned by hand\n',
-      SITE,
-    );
+  it("sets only a published @rizom site version and keeps its comments", () => {
+    const next = setUserSiteVersion(user, SITE);
     expect(next.text).toContain(SITE);
     expect(next.text).toContain("# pinned by hand");
     expect(next.sitePackage).toBe("@rizom/site-paperstage");
     expect(() => setUserSiteVersion("handle: bob\n", SITE)).toThrow(/site/);
+    expect(() =>
+      setUserSiteVersion(user.replace("site-paperstage", "../other"), SITE),
+    ).toThrow(/site/);
   });
 });
 
-describe("runFleetBump", () => {
-  it("pins, locks, merges, watches the deploy and reads health", async () => {
-    const fixture = await pilotRepo();
-    const run = fake(fixture);
-    const result = await runFleetBump(
-      {
-        repo: fixture,
-        target: "paper",
-        brain: BRAIN,
-        contains: "b".repeat(40),
-        brains: "/src/brains",
-      },
-      run.deps,
-    );
-
-    expect(result.success).toBe(true);
-    // The operator's checkout is never edited: the fixture keeps its pin.
-    expect(
-      await readFile(join(fixture, "cohorts", "paper.yaml"), "utf8"),
-    ).toContain("0.2.0-alpha.976");
-    expect(
-      await readFile(join(run.worktree(), "cohorts", "paper.yaml"), "utf8"),
-    ).toContain(`brainVersionOverride: ${BRAIN}`);
-    expect(run.locked[0]?.["BUN_INSTALL_CACHE_DIR"]).toBeString();
-    expect(run.calls).toContain(`npm view @rizom/brain@${BRAIN} gitHead`);
-    expect(run.calls).toContain(
-      `git -C /src/brains merge-base --is-ancestor ${"b".repeat(40)} ${RELEASE}`,
-    );
-    expect(
-      run.calls.some((call) => call.startsWith("gh pr merge 77 --merge")),
-    ).toBe(true);
-    expect(run.calls.at(-1)).toContain("worktree remove --force");
-    expect(run.probes).toEqual(["https://alice.rizom.ai/health/ready"]);
-    expect(result.message).toContain("Deploy");
-  });
-
-  it("refuses a release that does not contain the commit, before any edit", async () => {
-    const fixture = await pilotRepo();
-    const run = fake(fixture, { ancestor: false });
-    const result = await runFleetBump(
-      {
-        repo: fixture,
-        target: "paper",
-        brain: BRAIN,
-        contains: "b".repeat(40),
-        brains: "/src/brains",
-      },
-      run.deps,
-    );
-    expect(result.success).toBe(false);
-    expect(result.message).toContain("does not contain");
-    expect(run.locked).toHaveLength(0);
-    expect(run.calls.some((call) => call.startsWith("gh pr create"))).toBe(
-      false,
-    );
-    expect(run.calls.at(-1)).toContain("worktree remove --force");
-  });
-
-  it("pins a user's site", async () => {
-    const fixture = await pilotRepo();
-    const run = fake(fixture);
-    const result = await runFleetBump(
-      { repo: fixture, target: "alice", site: SITE },
-      run.deps,
-    );
-    expect(result.success).toBe(true);
-    expect(run.calls).toContain(
-      `npm view @rizom/site-paperstage@${SITE} gitHead`,
-    );
-    expect(
-      await readFile(join(run.worktree(), "users", "alice.yaml"), "utf8"),
-    ).toContain(SITE);
-  });
-
-  it("refuses a brain version for a user and a site for a cohort", async () => {
-    const fixture = await pilotRepo();
-    const brainForUser = await runFleetBump(
-      { repo: fixture, target: "alice", brain: BRAIN },
-      fake(fixture).deps,
-    );
-    expect(brainForUser.message).toContain("cohort paper");
-    const siteForCohort = await runFleetBump(
-      { repo: fixture, target: "paper", site: SITE },
-      fake(fixture).deps,
-    );
-    expect(siteForCohort.success).toBe(false);
-  });
-
-  it("reports the first failing run", async () => {
-    const fixture = await pilotRepo();
-    const run = fake(fixture, {
-      runs: [
-        { name: "Build", conclusion: "failure" },
-        { name: "Reconcile", conclusion: "success" },
-      ],
-    });
-    const result = await runFleetBump(
-      { repo: fixture, target: "paper", brain: BRAIN },
-      run.deps,
-    );
-    expect(result.success).toBe(false);
-    expect(result.message).toContain("Build failure: https://runs/1");
-    expect(run.probes).toHaveLength(0);
-  });
-});
-
-describe("brains-ops bump", () => {
-  it("runs from the CLI and needs a repo, a target and one version", async () => {
-    const fixture = await pilotRepo();
+describe("operator bump proposals", () => {
+  it("proposes only the pin and new locks without touching main, the caller's changes or the deployment", async () => {
+    const { repo, git, deps, proposal, calls, base } = await fixture();
+    await writeFile(join(repo, "users/alice.yaml"), "unrelated edits\n");
+    await git(repo, "add", "users/alice.yaml");
+    const original = await git(repo, "write-tree");
+    deps.lockImages = async (cwd, env): Promise<string[]> => {
+      expect(env["BUN_INSTALL_CACHE_DIR"]).toBeString();
+      const path = join(cwd, "deploy/runtime/brain-test");
+      await mkdir(path, { recursive: true });
+      for (const file of ["package.json", "bun.lock"])
+        await writeFile(join(path, file), "{}\n");
+      await writeFile(join(cwd, "untracked"), "not for publication");
+      return ["created: brain-test", "existing: brain-other"];
+    };
     const result = await runCommand(
-      parseArgs(["bump", fixture, "paper", "--brain", BRAIN]),
-      { fleetBump: fake(fixture).deps },
+      parseArgs(["bump", repo, "paper", "--brain", BRAIN]),
+      { fleetBump: deps },
     );
     expect(result.success).toBe(true);
-    expect((await runCommand(parseArgs(["bump", fixture]))).message).toContain(
+    expect(result.message).toContain("Not merged or deployed");
+    const branch = `work/bump-paper-brain-${BRAIN}`;
+    expect(await proposal("rev-parse", "main")).toBe(base);
+    expect(await proposal("rev-parse", `${branch}^`)).toBe(base);
+    expect(
+      (await proposal("diff", "--name-only", base, branch)).split("\n"),
+    ).toEqual([
+      "cohorts/paper.yaml",
+      "deploy/runtime/brain-test/bun.lock",
+      "deploy/runtime/brain-test/package.json",
+    ]);
+    expect(await proposal("show", `${branch}:cohorts/paper.yaml`)).toContain(
+      BRAIN,
+    );
+    expect(await proposal("log", "-1", "--format=%B", branch)).toContain(
+      "Signed-off-by:",
+    );
+    expect(await git(repo, "write-tree")).toBe(original);
+    expect((await git(repo, "worktree", "list")).split("\n")).toHaveLength(1);
+    expect(calls).toContain(`npm view @rizom/brain@${BRAIN} gitHead`);
+    expect(calls.filter((c) => c.startsWith("gh "))).toHaveLength(1);
+    expect(calls.find((c) => c.startsWith("gh "))).toContain(
+      `pr create --base main --head ${branch}`,
+    );
+  });
+  it("leaves even a site-only change for review and refuses to replace an earlier proposal", async () => {
+    const { repo, deps, calls, proposal, base } = await fixture();
+    const options = { repo, target: "alice", site: SITE };
+    expect((await runFleetBump(options, deps)).success).toBe(true);
+    expect(calls).toContain(`npm view @rizom/site-paperstage@${SITE} gitHead`);
+    expect(
+      await proposal("show", `work/bump-alice-site-${SITE}:users/alice.yaml`),
+    ).toContain(SITE);
+    expect((await runFleetBump(options, deps)).message).toContain(
+      "already exists",
+    );
+    expect(calls.filter((c) => c.startsWith("git push"))).toHaveLength(1);
+    expect(await proposal("rev-parse", "main")).toBe(base);
+  });
+  it("rejects bad targets, ambiguous versions and non-commit ancestry inputs before commands", async () => {
+    const { repo, deps, calls } = await fixture();
+    for (const args of [
+      { target: "../paper" },
+      { target: "-x" },
+      { target: "paper", contains: "--all" },
+      { target: "paper", brain: "latest" },
+      { target: "paper", site: SITE },
+    ]) {
+      expect(
+        (await runFleetBump({ repo, brain: BRAIN, ...args }, deps)).success,
+      ).toBe(false);
+    }
+    expect(calls).toHaveLength(0);
+    expect((await runCommand(parseArgs(["bump", repo]))).message).toContain(
       "Usage:",
     );
+  });
+  it("checks release ancestry and the target kind before publication", async () => {
+    const { repo, deps, calls } = await fixture();
     expect(
       (
-        await runCommand(
-          parseArgs([
-            "bump",
-            fixture,
-            "paper",
-            "--brain",
-            BRAIN,
-            "--site",
-            SITE,
-          ]),
-          { fleetBump: fake(fixture).deps },
+        await runFleetBump(
+          {
+            repo,
+            target: "paper",
+            brain: BRAIN,
+            contains: "b".repeat(40),
+            brains: repo,
+          },
+          deps,
         )
-      ).success,
+      ).message,
+    ).toContain("does not contain");
+    expect(
+      (await runFleetBump({ repo, target: "alice", brain: BRAIN }, deps))
+        .message,
+    ).toContain("cohort paper");
+    expect(
+      (await runFleetBump({ repo, target: "paper", site: SITE }, deps)).success,
     ).toBe(false);
+    expect(calls.some((c) => c.startsWith("git push"))).toBe(false);
   });
+  it("never follows a pin symlink", async () => {
+    const { repo, git, deps, root } = await fixture();
+    const outside = join(root, "outside");
+    await writeFile(outside, cohort);
+    await symlink(outside, join(repo, "cohorts/link.yaml"));
+    await git(repo, "add", "cohorts/link.yaml");
+    await git(repo, "commit", "-qm", "link");
+    await git(repo, "push", "origin", "main");
+    expect(
+      (await runFleetBump({ repo, target: "link", brain: BRAIN }, deps))
+        .message,
+    ).toContain("regular pin");
+    expect(await readFile(outside, "utf8")).toBe(cohort);
+  });
+  for (const fault of ["staged", "pin", "commit", "main", "lock"]) {
+    it(`refuses ${fault} drift before pushing`, async () => {
+      const { repo, deps, git, calls } = await fixture();
+      deps.lockImages = async (cwd): Promise<string[]> => {
+        if (fault === "staged") {
+          await writeFile(join(cwd, "unrelated"), "extra");
+          await git(cwd, "add", "unrelated");
+        }
+        if (fault === "pin")
+          await writeFile(join(cwd, "cohorts/paper.yaml"), "other\n");
+        if (fault === "commit")
+          await git(cwd, "commit", "--allow-empty", "-qm", "extra");
+        if (fault === "main") {
+          await git(repo, "commit", "--allow-empty", "-qm", "drift");
+          await git(repo, "push", "origin", "main");
+        }
+        return fault === "lock" ? ["created: ../other"] : [];
+      };
+      expect(
+        (await runFleetBump({ repo, target: "paper", brain: BRAIN }, deps))
+          .success,
+      ).toBe(false);
+      expect(
+        calls.some((c) => c.startsWith("git push") || c.startsWith("gh ")),
+      ).toBe(false);
+    });
+  }
 });

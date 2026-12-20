@@ -1,7 +1,7 @@
 {
   "name": "@brains/content-formatters",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1077",
+  "version": "0.2.0-alpha.1108",
   "dependencies": {
     "@brains/contracts": "workspace:*",
     "@brains/utils": "workspace:*",
@@ -9,14 +9,12 @@
     "remark": "^15.0.1"
   },
   "devDependencies": {
-    "@brains/eslint-config": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
-    "@types/bun": "^1.4.0",
+    "@types/bun": "^1.5.0",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^24.13.3",
-    "eslint": "^10.5.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "exports": {
     ".": {
@@ -28,10 +26,8 @@
   "private": true,
   "scripts": {
     "clean": "rm -rf dist",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script --declaration"
   },
   "type": "module"
 }

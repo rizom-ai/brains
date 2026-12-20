@@ -722,7 +722,7 @@ describe("FileOperations", () => {
         metadata: { format: "png" },
       });
 
-      expect(fileOps.writeEntity(entity)).rejects.toThrow("data URL");
+      await expect(fileOps.writeEntity(entity)).rejects.toThrow("data URL");
       expect(existsSync(join(testDir, "image", "not-a-data-url.png"))).toBe(
         false,
       );

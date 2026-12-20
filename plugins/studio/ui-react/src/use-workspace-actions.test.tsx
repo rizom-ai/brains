@@ -130,6 +130,7 @@ async function renderActions(
       activeWorkspaceId: null,
       entityType: "post",
       mode: editingPost,
+      publishable: true,
       declarativeWorkspaceActionMutation,
       openEntity: (id): void => {
         harness.opened.push(id);
@@ -195,7 +196,11 @@ describe("useWorkspaceActions", () => {
     expect(harness.dispatched[0]?.action).toMatchObject({
       actionId: "publish",
       label: "Publish now",
-      input: { entityType: "post", entityId: "p1" },
+      input: {
+        entityType: "post",
+        entityId: "p1",
+        expectedContentHash: "hash-1",
+      },
       invocation: { mode: "prepare" },
     });
     expect(outcome).toEqual({
@@ -233,6 +238,9 @@ describe("useWorkspaceActions", () => {
       confirmationToken: "token-1",
     });
 
+    expect(harness.dispatched[0]?.action.input).toMatchObject({
+      expectedContentHash: "hash-1",
+    });
     expect(harness.dispatched[0]?.action.invocation).toEqual({
       mode: "execute",
       token: "token-1",
@@ -242,7 +250,10 @@ describe("useWorkspaceActions", () => {
   });
 
   it("asks a step's fixed question first, then takes it once confirmed", async () => {
-    const harness = await renderActions({ success: true });
+    const harness = await renderActions(
+      { success: true },
+      { publishable: false },
+    );
     const drop = { action: "drop", label: "Drop", asks: "Drop this card?" };
 
     const asked = await harness.actions().performLifecycleStep({
@@ -271,7 +282,7 @@ describe("useWorkspaceActions", () => {
     expect(outcome).toEqual({ success: true });
   });
 
-  it("takes a step that asks nothing at once", async () => {
+  it("queues only the version open in the editor", async () => {
     const harness = await renderActions({ success: true });
 
     const outcome = await harness.actions().performLifecycleStep({
@@ -283,7 +294,11 @@ describe("useWorkspaceActions", () => {
     expect(harness.dispatched[0]?.action).toEqual({
       actionId: "queue",
       label: "Add to queue",
-      input: { entityType: "post", entityId: "p1" },
+      input: {
+        entityType: "post",
+        entityId: "p1",
+        expectedContentHash: "hash-1",
+      },
     });
     expect(outcome).toEqual({ success: true });
     expect(harness.opened).toEqual(["p1"]);

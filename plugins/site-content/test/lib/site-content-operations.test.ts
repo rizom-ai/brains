@@ -303,7 +303,7 @@ describe("SiteContentOperations", () => {
   });
 
   test("throws when the selected route does not exist", async () => {
-    expect(operations.generate({ routeId: "missing" })).rejects.toThrow(
+    await expect(operations.generate({ routeId: "missing" })).rejects.toThrow(
       "Route not found: missing",
     );
   });
@@ -312,7 +312,7 @@ describe("SiteContentOperations", () => {
     context = createMockServicePluginContext();
     operations = new SiteContentOperations(siteContentDepsOf(context));
 
-    expect(operations.generate({})).rejects.toThrow(
+    await expect(operations.generate({})).rejects.toThrow(
       "Failed to fetch routes from site-builder",
     );
   });

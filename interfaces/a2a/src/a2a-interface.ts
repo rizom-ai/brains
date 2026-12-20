@@ -9,6 +9,7 @@ import {
 } from "./entity-sharing";
 import {
   A2A_CONTACT_APPROVALS_NAMESPACE,
+  A2A_EXTENDED_CARD_METHOD,
   a2aContactApprovalSchema,
 } from "@brains/contracts";
 import {
@@ -21,6 +22,8 @@ import {
   type InterfaceRuntime,
   isLoopbackIssuer,
   issuerFromRequest,
+  listSharedCardSkills,
+  permissionToVisibilityScope,
   type WebRouteDefinition,
 } from "@brains/sdk/internal/interface-runtime";
 import {
@@ -44,6 +47,8 @@ import { A2ATurnSupervisor } from "./turn-supervisor";
 import {
   handleJsonRpc,
   handleStreamMessage,
+  jsonRpcError,
+  jsonRpcResult,
   jsonrpcRequestSchema,
   streamParamsSchema,
 } from "./jsonrpc-handler";
@@ -214,6 +219,40 @@ async function agentCardOf(
 }
 
 /**
+ * The card for a caller: a peer this brain trusts sees its shared skills
+ * beside the public ones. Anyone else, and anyone at all when the shared
+ * skills cannot be read, gets exactly the public card, so nobody learns
+ * that more exists.
+ */
+async function extendedCardOf(
+  runtime: InterfaceRuntime,
+  config: A2AConfig,
+  state: A2AState,
+  callerLevel: UserPermissionLevel,
+): Promise<AgentCard | undefined> {
+  const card = await agentCardOf(runtime, config, state);
+  if (!card || permissionToVisibilityScope(callerLevel) === "public") {
+    return card;
+  }
+  let shared;
+  try {
+    shared = await listSharedCardSkills(runtime.entityReads);
+  } catch (error) {
+    // A peer gets the public card rather than a partial fuller one; the
+    // failure is ours to see in the log, not the peer's.
+    runtime.logger.warn("Shared skills unreadable for the extended card", {
+      error,
+    });
+    return card;
+  }
+  const listed = new Set(card.skills.map(({ id }) => id));
+  return {
+    ...card,
+    skills: [...card.skills, ...shared.filter(({ id }) => !listed.has(id))],
+  };
+}
+
+/**
  * Resolve caller permission from a verified HTTP signature when present.
  * Unsigned requests remain public.
  */
@@ -302,24 +341,13 @@ function createApp(
     const read = await readRequestText(c.req.raw, A2A_MAX_REQUEST_BYTES);
     if (read.status === "too-large") {
       return withCors(
-        c.json(
-          {
-            jsonrpc: "2.0",
-            error: { code: -32600, message: "Request body is too large" },
-            id: null,
-          },
-          413,
-        ),
+        c.json(jsonRpcError(null, -32600, "Request body is too large"), 413),
       );
     }
     if (read.status === "unreadable") {
       return withCors(
         c.json(
-          {
-            jsonrpc: "2.0",
-            error: { code: -32700, message: "Request body could not be read" },
-            id: null,
-          },
+          jsonRpcError(null, -32700, "Request body could not be read"),
           400,
         ),
       );
@@ -340,23 +368,27 @@ function createApp(
     try {
       body = JSON.parse(bodyText);
     } catch {
-      return withCors(
-        c.json({
-          jsonrpc: "2.0",
-          error: { code: -32700, message: "Parse error" },
-          id: null,
-        }),
-      );
+      return withCors(c.json(jsonRpcError(null, -32700, "Parse error")));
     }
 
     const parsed = jsonrpcRequestSchema.safeParse(body);
     if (!parsed.success) {
+      return withCors(c.json(jsonRpcError(null, -32600, "Invalid request")));
+    }
+
+    if (parsed.data.method === A2A_EXTENDED_CARD_METHOD) {
+      const card = await extendedCardOf(
+        runtime,
+        config,
+        state,
+        caller.permissionLevel,
+      );
       return withCors(
-        c.json({
-          jsonrpc: "2.0",
-          error: { code: -32600, message: "Invalid request" },
-          id: null,
-        }),
+        c.json(
+          card
+            ? jsonRpcResult(parsed.data.id, card)
+            : jsonRpcError(parsed.data.id, -32603, "Agent Card not ready"),
+        ),
       );
     }
 
@@ -415,16 +447,14 @@ function createApp(
         return withCors(c.json({ error: "Not found" }, 404));
       }
       return withCors(
-        c.json({
-          jsonrpc: "2.0",
-          id: parsed.data.id,
-          result: {
+        c.json(
+          jsonRpcResult(parsed.data.id, {
             kind: "message",
             messageId: crypto.randomUUID(),
             role: "agent",
             parts: [{ kind: "data", data: shared }],
-          },
-        }),
+          }),
+        ),
       );
     }
 
@@ -435,14 +465,13 @@ function createApp(
 
       if (!streamParams.success) {
         return withCors(
-          c.json({
-            jsonrpc: "2.0",
-            error: {
-              code: -32602,
-              message: `Invalid params: ${streamParams.error.message}`,
-            },
-            id: parsed.data.id,
-          }),
+          c.json(
+            jsonRpcError(
+              parsed.data.id,
+              -32602,
+              `Invalid params: ${streamParams.error.message}`,
+            ),
+          ),
         );
       }
 

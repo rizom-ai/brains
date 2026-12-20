@@ -1,7 +1,7 @@
 {
   "name": "@brains/utils",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1077",
+  "version": "0.2.0-alpha.1108",
   "dependencies": {
     "@effect/platform-bun": "4.0.1",
     "effect": "4.0.1",
@@ -13,13 +13,11 @@
     "zod": "^4.2.0"
   },
   "devDependencies": {
-    "@brains/eslint-config": "workspace:*",
     "@brains/typescript-config": "workspace:*",
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^24.13.3",
-    "bun-types": "^1.4.0",
-    "eslint": "^10.5.0",
-    "typescript": "^7.0.2"
+    "bun-types": "^1.5.0",
+    "typescript": "^7.1.2"
   },
   "exports": {
     "./config-merge": "./src/config-merge.ts",
@@ -29,6 +27,7 @@
     "./clone": "./src/clone.ts",
     "./date": "./src/date.ts",
     "./deferred": "./src/deferred.ts",
+    "./within-time": "./src/within-time.ts",
     "./drain-server": "./src/drain-server.ts",
     "./debounce": "./src/debounce.ts",
     "./effect": "./src/effect.ts",
@@ -86,10 +85,8 @@
   "private": true,
   "scripts": {
     "clean": "rm -rf dist",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script --declaration"
   },
   "type": "module"
 }

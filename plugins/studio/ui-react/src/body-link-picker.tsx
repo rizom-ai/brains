@@ -102,8 +102,10 @@ export function BodyLinkPicker(props: {
   const [place, setPlace] = useState(() =>
     pickerPlace(view, range.from, host.current),
   );
-  // It follows what it sits by: the words as the writing scrolls, and on a
-  // phone the bar, which may still be showing as it opens, and the keyboard.
+  // It follows what it sits by: the words as the writing scrolls or is drawn
+  // again (their line shows its Markdown only while the writing has focus,
+  // which the search takes), and on a phone the bar, which may still be
+  // showing as it opens, and the keyboard.
   useEffect(() => {
     const from = range.from;
     const update = (): void => setPlace(pickerPlace(view, from, host.current));
@@ -112,12 +114,19 @@ export function BodyLinkPicker(props: {
     );
     const resized = new ResizeObserver(update);
     if (bar) resized.observe(bar);
+    const redrawn = new MutationObserver(update);
+    redrawn.observe(view.contentDOM, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
     const viewport = window.visualViewport;
     viewport?.addEventListener("resize", update);
     window.addEventListener("resize", update);
     view.scrollDOM.addEventListener("scroll", update, { passive: true });
     return (): void => {
       resized.disconnect();
+      redrawn.disconnect();
       viewport?.removeEventListener("resize", update);
       window.removeEventListener("resize", update);
       view.scrollDOM.removeEventListener("scroll", update);

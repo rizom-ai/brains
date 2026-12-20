@@ -125,7 +125,10 @@ function centroid(vectors: Float64Array[]): Float64Array {
   return result;
 }
 
-function cosineDistance(left: Float64Array, right: Float64Array): number {
+export function cosineDistance(
+  left: Float64Array | Float32Array,
+  right: Float64Array | Float32Array,
+): number {
   if (left.length === 0 || right.length === 0) return 1;
 
   let dot = 0;

@@ -1,5 +1,231 @@
 # @brains/deploy-support
 
+## 0.2.0-alpha.1108
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1108
+
+## 0.2.0-alpha.1107
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1107
+
+## 0.2.0-alpha.1106
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1106
+
+## 0.2.0-alpha.1105
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1105
+
+## 0.2.0-alpha.1104
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1104
+
+## 0.2.0-alpha.1103
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1103
+
+## 0.2.0-alpha.1102
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1102
+
+## 0.2.0-alpha.1101
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1101
+
+## 0.2.0-alpha.1100
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1100
+
+## 0.2.0-alpha.1099
+
+### Patch Changes
+
+- [#1661](https://github.com/rizom-ai/brains/pull/1661) [`1a51345`](https://github.com/rizom-ai/brains/commit/1a513452f2631e9cf1087a737c7872d0eb956aca) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `deploy/scripts/provision-server.ts` now waits at most five minutes of real time for a new server to come up, instead of a fixed count of polls that slow responses could stretch. The wait is shared with operator provisioning through `waitForHetzner` in `deploy/scripts/hetzner-api.ts`.
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1099
+
+## 0.2.0-alpha.1098
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1098
+
+## 0.2.0-alpha.1097
+
+### Patch Changes
+
+- [#1648](https://github.com/rizom-ai/brains/pull/1648) [`6bd9a41`](https://github.com/rizom-ai/brains/commit/6bd9a41c10342cdc836bad5dfd3d6e18d34d01dd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Deploy scripts and operator commands now reach the Cloudflare API through one client, `deploy/scripts/cloudflare-api.ts`, which `brain init` and `brains-ops init` add to generated projects. DNS updates during deploys now have a timeout and refuse redirects, as does setting a zone's SSL mode to strict. A failed Cloudflare request reports the step, the status and Cloudflare's own error messages, and no longer echoes the raw response.
+
+- [#1643](https://github.com/rizom-ai/brains/pull/1643) [`13adda6`](https://github.com/rizom-ai/brains/commit/13adda676a6ffd8d1ff598c84dc939aca544bf01) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Deploy scripts and operator commands now reach the Hetzner API through one client, `deploy/scripts/hetzner-api.ts`, which `brain init` and `brains-ops init` add to generated projects. Every Hetzner request now has a timeout and refuses redirects, including server provisioning and SSH key registration, which had neither. Failure messages name the step and status but never echo the response body.
+
+- [#1616](https://github.com/rizom-ai/brains/pull/1616) [`78f0c01`](https://github.com/rizom-ai/brains/commit/78f0c01c609ff0f21b43a62953bd193cf689937c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ship an opt-in `verify-origin.ts` check for dedicated origin certificates. Check the TLS listener through verified SSH for every configured hostname, with independently pinned CA and leaf fingerprints, exact names and an expiry margin. This does not issue certificates or activate the check on existing deployments.
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1097
+
+## 0.2.0-alpha.1096
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1096
+
+## 0.2.0-alpha.1095
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1095
+
+## 0.2.0-alpha.1094
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1094
+
+## 0.2.0-alpha.1093
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1093
+
+## 0.2.0-alpha.1092
+
+### Patch Changes
+
+- [#1621](https://github.com/rizom-ai/brains/pull/1621) [`ed7ee81`](https://github.com/rizom-ai/brains/commit/ed7ee818398e72efacefe49f354d81d7b1ce61ed) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Time out each Hetzner request in `verify-host.ts --refresh-firewall` and server provisioning after 10 seconds. A hung provider call now fails the step instead of holding the deploy until the job limit.
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1092
+
+## 0.2.0-alpha.1091
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1091
+
+## 0.2.0-alpha.1090
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1090
+
+## 0.2.0-alpha.1089
+
+### Patch Changes
+
+- [#1613](https://github.com/rizom-ai/brains/pull/1613) [`1a95c0d`](https://github.com/rizom-ai/brains/commit/1a95c0d3072d7cca77f851b615420e7ad51d707c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add `verify-host.ts --check-firewall` for operators who maintain Hetzner firewalls separately. Verify the authenticated server's dedicated firewall and current Cloudflare ranges without changing provider resources. Existing workflows do not switch modes automatically.
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1089
+
+## 0.2.0-alpha.1088
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1088
+
+## 0.2.0-alpha.1087
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1087
+
+## 0.2.0-alpha.1086
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1086
+
+## 0.2.0-alpha.1085
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1085
+
+## 0.2.0-alpha.1084
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1084
+
+## 0.2.0-alpha.1083
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1083
+
+## 0.2.0-alpha.1082
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1082
+
+## 0.2.0-alpha.1081
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1081
+
+## 0.2.0-alpha.1080
+
+### Patch Changes
+
+- [#1600](https://github.com/rizom-ai/brains/pull/1600) [`245d428`](https://github.com/rizom-ai/brains/commit/245d428c781d0c63c91b73a27a33b888d3fad417) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Operators can rehearse recovery of a stopped, standard local brain with `brain backup` and `brain restore`. The encrypted point includes five durable databases, local files, configuration and any self-contained Git history. Restore checks the domain, software version, keys and file integrity before publishing a new directory. It never starts the brain. This local drill does not replace off-server backups or change deployment policy.
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1080
+
+## 0.2.0-alpha.1079
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1079
+
+## 0.2.0-alpha.1078
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1078
+
 ## 0.2.0-alpha.1077
 
 ### Patch Changes

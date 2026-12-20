@@ -10,9 +10,10 @@ import type {
   StudioRequestAccess,
 } from "./editor-contracts";
 import { splitEntityContent } from "./editor-content";
-import { entityDisplayTitle } from "./editor-entities";
+import { entityDisplayTitle } from "./entity-display-title";
 import { jsonResponse } from "./editor-response";
 import { editorValidationResponse } from "./editor-validation";
+import { checkAudience } from "./record-sharing";
 import type { StudioContext } from "./studio-context";
 
 /** A stored file type Studio gives a page of its own. */
@@ -111,6 +112,7 @@ export async function saveMediaMetadata(
   input: {
     id: string;
     baseContentHash?: string | undefined;
+    audience?: string | undefined;
     metadata: Record<string, unknown>;
   },
   access: StudioRequestAccess,
@@ -145,6 +147,16 @@ export async function saveMediaMetadata(
     return denied;
   }
 
+  // Any shared file: its readers see the new title too.
+  const review = await checkAudience(
+    context,
+    access,
+    existing,
+    existing.visibility,
+    input.audience,
+  );
+  if (review) return review;
+
   let result;
   try {
     result = await context.entityService.updateEntity({
@@ -153,7 +165,11 @@ export async function saveMediaMetadata(
         metadata: { ...existing.metadata, ...input.metadata },
       },
       // The record was read as stored: its content is its whole document.
-      options: { ...studioMutationOptions(access), contentForm: "document" },
+      options: {
+        ...studioMutationOptions(access),
+        contentForm: "document",
+        expectedContentHash: existing.contentHash,
+      },
     });
   } catch (error) {
     const invalid = editorValidationResponse(error);

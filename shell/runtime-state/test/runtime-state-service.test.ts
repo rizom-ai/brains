@@ -112,10 +112,10 @@ describe("RuntimeStateService", () => {
         }),
       ).toEqual([]);
       expect(await strings.list({ limit: 1 })).toHaveLength(1);
-      expect(
+      await expect(
         strings.list({ limit: 0, keyPrefix: "literal%/" }),
       ).rejects.toThrow();
-      expect(
+      await expect(
         strings.list({ limit: 1001, keyPrefix: "literal%/" }),
       ).rejects.toThrow();
     } finally {
@@ -263,7 +263,7 @@ describe("RuntimeStateService", () => {
     });
     try {
       await store.set("counter", 1);
-      expect(store.compareAndSet("counter", 1, -1)).rejects.toThrow();
+      await expect(store.compareAndSet("counter", 1, -1)).rejects.toThrow();
       expect(await store.compareAndSet("counter", -1, 2)).toBe(false);
       expect(await store.get("counter")).toBe(1);
     } finally {

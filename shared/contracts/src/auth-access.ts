@@ -7,6 +7,7 @@ import type {
   AuthInvitationSummary,
   AuthSetupDeliveryInput,
 } from "./auth-admin";
+import { z } from "@brains/utils/zod";
 import type { JsonObject } from "./json";
 
 export interface AuthPrincipal {
@@ -49,6 +50,85 @@ export interface AuthAppPasswordGrant {
   principal: AuthPrincipal;
   access: AuthAppPasswordAccess;
   appPasswordId: string;
+}
+
+type Strict<Shape extends z.ZodRawShape> = z.ZodObject<Shape, z.core.$strict>;
+
+/** Internal only: neither the binding nor a grant is a bearer credential. */
+export const entitySharingTargetSchema: Strict<{
+  entityType: z.ZodString;
+  entityId: z.ZodString;
+  sharingKey: z.ZodUUID;
+}> = z.strictObject({
+  entityType: z.string().min(1),
+  entityId: z.string().min(1),
+  sharingKey: z.uuid(),
+});
+
+type EntitySharingTargetShape = (typeof entitySharingTargetSchema)["shape"];
+
+export type EntitySharingTarget = z.output<typeof entitySharingTargetSchema>;
+
+/** One Admin change to who may read a shared record. */
+export const entityReadGrantOperationSchema: z.ZodDiscriminatedUnion<
+  [
+    Strict<
+      EntitySharingTargetShape & {
+        action: z.ZodLiteral<"grant">;
+        operationId: z.ZodString;
+        personId: z.ZodString;
+      }
+    >,
+    Strict<
+      EntitySharingTargetShape & {
+        action: z.ZodLiteral<"revoke">;
+        operationId: z.ZodString;
+        grantId: z.ZodString;
+      }
+    >,
+  ]
+> = z.discriminatedUnion("action", [
+  entitySharingTargetSchema.extend({
+    action: z.literal("grant"),
+    operationId: z.string().min(1),
+    personId: z.string().min(1),
+  }),
+  entitySharingTargetSchema.extend({
+    action: z.literal("revoke"),
+    operationId: z.string().min(1),
+    grantId: z.string().min(1),
+  }),
+]);
+
+export type EntityReadGrantOperation = z.output<
+  typeof entityReadGrantOperationSchema
+>;
+
+export interface EntityReadGrantAccess {
+  forPerson(
+    personId: string,
+  ): Promise<(EntitySharingTarget & { grantId: string })[]>;
+  readers(
+    actorUserId: string,
+    target: EntitySharingTarget,
+  ): Promise<{ id: string; personId: string }[]>;
+  /** An opaque change detector for an editor, never a list or count. */
+  audience(
+    target: EntitySharingTarget,
+    visibility: "shared" | "restricted",
+  ): Promise<string | null>;
+  apply(
+    actorUserId: string,
+    operation: EntityReadGrantOperation,
+    /** Recheck the entity instance after any wait for private delivery. */
+    stillCurrent?: () => Promise<boolean>,
+  ): Promise<{
+    grantId: string;
+    changed: boolean;
+    replayed: boolean;
+    /** Only a newly committed grant attempts delivery. */
+    notified?: boolean;
+  }>;
 }
 
 export interface AuthMutationContext {
@@ -145,7 +225,7 @@ export interface AttachAuthIdentityInput {
 export interface CreateInvitationRequest {
   idempotencyKey: string;
   displayName: string;
-  role: "admin" | "trusted";
+  role: AuthAdminRole;
   delivery: AuthSetupDeliveryInput;
   peerId?: string;
 }
@@ -200,12 +280,19 @@ export interface AssignableMember {
   name: string;
 }
 
-/** Who work can be assigned to: everyone but suspended people, by name. */
+/** An invited or active collaborator, never a read-only Public account. */
 export function assignableMembers(
-  people: readonly Pick<AuthPrincipal, "userId" | "displayName" | "status">[],
+  people: readonly Pick<
+    AuthPrincipal,
+    "userId" | "displayName" | "status" | "role"
+  >[],
 ): AssignableMember[] {
   return people
-    .filter((person) => person.status !== "suspended")
+    .filter(
+      (person) =>
+        person.status !== "suspended" &&
+        (person.role === "admin" || person.role === "trusted"),
+    )
     .map((person) => ({ id: person.userId, name: person.displayName }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }

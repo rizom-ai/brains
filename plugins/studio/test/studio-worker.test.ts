@@ -30,7 +30,14 @@ it("never renders push text or navigates to an untrusted destination", async () 
     waitUntil: (task: Promise<void>) => void;
   }
   const listeners = new Map<string, (event: Event) => void>();
+  const badges: unknown[][] = [];
   const worker = {
+    navigator: {
+      setAppBadge: async (...args: unknown[]): Promise<void> => {
+        badges.push(args);
+        if (badges.length === 2) throw new Error("Badging blocked");
+      },
+    },
     registration: {
       scope: origin + base,
       showNotification: async (
@@ -68,6 +75,7 @@ it("never renders push text or navigates to an untrusted destination", async () 
     listeners.get("notificationclick")?.(event);
   }
   await Promise.all(tasks);
+  expect(badges).toEqual([[], []]);
   expect(shown).toHaveLength(2);
   expect(shown[0]).toMatchObject({
     title: "Studio",

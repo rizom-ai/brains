@@ -159,6 +159,30 @@ describe("tools offered to the agent", () => {
     expect(unavailable.tools?.map((t) => t.name)).toEqual(["system_get"]);
   });
 
+  it("uses shorter tool guidance only for local members, without changing inputs", async () => {
+    const write = {
+      ...tool("system_create"),
+      localDescription: "Save supplied text",
+    };
+    const tools = [write, tool("system_search")];
+    const local = "local:qwen3:8b";
+    const normal = (await modelCall(tools, local, false, undefined, "public"))
+      .tools?.[0];
+    if (normal?.type !== "function") throw new Error("Expected a create tool");
+    expect(normal.description).toBe("system_create");
+    for (const level of ["trusted", "admin"] as const) {
+      const call = await modelCall(tools, local, false, undefined, level);
+      expect(call.tools?.[0]).toEqual({
+        ...normal,
+        description: write.localDescription,
+      });
+    }
+    expect((await modelCall(tools, "openai:gpt-4o")).tools?.[0]).toMatchObject({
+      description: "system_create",
+    });
+    expect(write.description).toBe("system_create");
+  });
+
   it("keeps the local tool prefix stable as conversation memory changes", async () => {
     const tools = [tool("system_search")];
     const first = await modelCall(

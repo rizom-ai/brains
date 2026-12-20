@@ -1,16 +1,4 @@
-import { entityTypeLabel } from "@brains/utils/string-utils";
-import {
-  defineStudioWorkspace,
-  defineEntityCatalog,
-  defineAction,
-  defineRead,
-  workspaceActionOf,
-  type ActionDefinition,
-  type EntityLifecycleInput,
-  type OperatorCaller,
-  type ReadDefinition,
-  type OperatorViewBlock,
-} from "@brains/sdk/services";
+import type { OperatorCaller } from "@brains/sdk/services";
 import { permissionToVisibilityScope } from "@brains/sdk/internal/interface-runtime";
 import type {
   ContentVisibility,
@@ -18,7 +6,7 @@ import type {
   ServiceStudio,
 } from "@brains/sdk/internal/service-runtime";
 import { SdkError } from "@brains/contracts";
-import { z } from "@brains/utils/zod";
+import type { z } from "@brains/utils/zod";
 import type { ProviderRegistry } from "../provider-registry";
 import type { QueueManager } from "../queue-manager";
 import type { RetryTracker } from "../retry-tracker";
@@ -29,222 +17,28 @@ import {
   type PublicationPipelineSnapshot,
   hasPublicationStatus,
   publicationAccessMessage,
-  publicationPipelineSnapshotSchema,
 } from "../pipeline-snapshot";
 import type { PipelineContext } from "./pipeline-context";
-
-type PublishingTargetSchema = z.ZodObject<{
-  entityType: z.ZodString;
-  entityId: z.ZodString;
-}>;
-
-const publishingTargetSchema: PublishingTargetSchema = z.object({
-  entityType: z.string().trim().min(1).max(120),
-  entityId: z.string().trim().min(1).max(500),
-});
-
-type StudioPublishingTarget = z.output<typeof publishingTargetSchema>;
-
-const reorderInputSchema: ReturnType<
-  typeof publishingTargetSchema.extend<{ position: z.ZodNumber }>
-> = publishingTargetSchema.extend({
-  position: z.number().int().positive(),
-});
-type SuccessSchema = z.ZodObject<{ success: z.ZodLiteral<true> }>;
-const successSchema: SuccessSchema = z.object({ success: z.literal(true) });
-
-type PublishResultSchema = z.ZodUnion<
-  [
-    z.ZodObject<{
-      success: z.ZodLiteral<true>;
-      message: z.ZodString;
-      data: z.ZodObject<{
-        entityType: z.ZodString;
-        entityId: z.ZodString;
-        platformId: z.ZodString;
-        url: z.ZodOptional<z.ZodString>;
-      }>;
-    }>,
-    z.ZodObject<{ success: z.ZodLiteral<false>; error: z.ZodString }>,
-  ]
->;
-const publishResultSchema: PublishResultSchema = z.union([
-  z.object({
-    success: z.literal(true),
-    message: z.string(),
-    data: z.object({
-      entityType: z.string(),
-      entityId: z.string(),
-      platformId: z.string(),
-      url: z.string().optional(),
-    }),
-  }),
-  z.object({ success: z.literal(false), error: z.string() }),
-]);
-export type PublishResult = z.output<typeof publishResultSchema>;
-
-/**
- * A publishable entry's way out. Studio draws it on the entry, and the shell
- * refuses a step its status does not allow before the action runs, for
- * Studio and the agent alike.
- */
-const PUBLICATION_LIFECYCLE: EntityLifecycleInput = {
-  initial: "draft",
-  states: [
-    { id: "draft", label: "Draft" },
-    { id: "queued", label: "Queued", tone: "warn" },
-    { id: "published", label: "Published", tone: "good" },
-    { id: "failed", label: "Failed", tone: "error", aside: true },
-  ],
-  steps: [
-    { action: "queue", label: "Add to queue", from: ["draft"], to: "queued" },
-    {
-      action: "remove",
-      label: "Remove from queue",
-      from: ["queued"],
-      to: "draft",
-    },
-    { action: "retry", label: "Retry", from: ["failed"], to: "queued" },
-    {
-      action: "publish",
-      label: "Publish now",
-      from: ["draft", "queued", "failed"],
-      to: "published",
-      primary: true,
-    },
-  ],
-};
-
-const ENTRY =
-  "Takes the entry as { entityType, entityId }, such as a post or social-post by its id.";
-
-type TargetStep<TName extends string> = ActionDefinition<
-  TName,
-  PublishingTargetSchema,
-  SuccessSchema
->;
-
-export const publishingQueue: TargetStep<"queue"> = defineAction({
-  name: "queue",
-  description: `Add a public draft to its type's publish queue, to publish in its turn. ${ENTRY}`,
-  permission: "trusted",
-  lifecycle: PUBLICATION_LIFECYCLE,
-  input: publishingTargetSchema,
-  output: successSchema,
-});
-export const publishingRemove: TargetStep<"remove"> = defineAction({
-  name: "remove",
-  description: `Take a queued entry out of the queue; it goes back to draft. ${ENTRY}`,
-  permission: "trusted",
-  lifecycle: PUBLICATION_LIFECYCLE,
-  input: publishingTargetSchema,
-  output: successSchema,
-});
-export const publishingRetry: TargetStep<"retry"> = defineAction({
-  name: "retry",
-  description: `Queue an entry whose publication failed again. ${ENTRY}`,
-  permission: "trusted",
-  lifecycle: PUBLICATION_LIFECYCLE,
-  input: publishingTargetSchema,
-  output: successSchema,
-});
-export const publishingReorder: ActionDefinition<
-  "reorder",
-  typeof reorderInputSchema,
-  SuccessSchema
-> = defineAction({
-  name: "reorder",
-  description: `Move a queued entry to a 1-based position in its type's queue. ${ENTRY}`,
-  permission: "trusted",
-  input: reorderInputSchema,
-  output: successSchema,
-});
-const scheduleInputSchema: ReturnType<
-  typeof publishingTargetSchema.extend<{ at: z.ZodString }>
-> = publishingTargetSchema.extend({
-  at: z
-    .string()
-    .datetime()
-    .describe("When to publish, an ISO date-time to come"),
-});
-export const publishingSchedule: ActionDefinition<
-  "schedule",
-  typeof scheduleInputSchema,
-  SuccessSchema
-> = defineAction({
-  name: "schedule",
-  description: `Publish a public draft or queued entry at a set time; a draft is queued first. ${ENTRY}`,
-  permission: "trusted",
-  input: scheduleInputSchema,
-  output: successSchema,
-});
-export const publishingUnschedule: TargetStep<"unschedule"> = defineAction({
-  name: "unschedule",
-  description: `Drop a queued entry's set time; it publishes in its turn again. ${ENTRY}`,
-  permission: "trusted",
-  input: publishingTargetSchema,
-  output: successSchema,
-});
-export const publishingPublish: ActionDefinition<
-  "publish",
-  PublishingTargetSchema,
-  PublishResultSchema
-> = defineAction({
-  name: "publish",
-  description: `Publish one public entry now to its platform (e.g. LinkedIn, Buttondown), or mark it published in this Brain. The user is asked to confirm before it publishes: when the user asks to publish, run it rather than asking for confirmation in plain text. Follow-ups like 'publish it now' target the entity just read, generated, or updated in the conversation, including a post just changed to draft. Missing publish assets such as generated OG images are reconciled during publishing; there is no separate reconciliation tool to call. ${ENTRY}`,
-  permission: "trusted",
-  confirmation: { kind: "prepared" },
-  lifecycle: PUBLICATION_LIFECYCLE,
-  input: publishingTargetSchema,
-  output: publishResultSchema,
-});
-
-type ListInputSchema = z.ZodObject<{ entityType: z.ZodOptional<z.ZodString> }>;
-const listInputSchema: ListInputSchema = z.object({
-  entityType: z
-    .string()
-    .optional()
-    .describe("Only this publishable type, such as post or social-post"),
-});
-export const publishingList: ReadDefinition<
-  "list",
+import type {
   ListInputSchema,
-  typeof publicationPipelineSnapshotSchema
-> = defineRead({
-  name: "list",
-  description:
-    "Read the publishing pipeline for the types the caller may publish: drafts, the publish queue in order with any set times, generation under way, failures, and what was published.",
-  permission: "trusted",
-  input: listInputSchema,
-  output: publicationPipelineSnapshotSchema,
-});
-
-const queueAction = workspaceActionOf(publishingQueue, {
-  label: "Add to queue",
-});
-const removeAction = workspaceActionOf(publishingRemove, {
-  label: "Remove from queue",
-});
-const retryAction = workspaceActionOf(publishingRetry, {
-  label: "Retry publication",
-});
-const reorderAction = workspaceActionOf(publishingReorder, {
-  label: "Reorder",
-});
-const scheduleAction = workspaceActionOf(publishingSchedule, {
-  label: "Schedule",
-});
-const unscheduleAction = workspaceActionOf(publishingUnschedule, {
-  label: "Publish in turn",
-});
-const publishAction = workspaceActionOf(publishingPublish, {
-  label: "Publish now",
-});
-
-const publishableEntities = defineEntityCatalog({
-  id: "publishable-entities",
-  label: "Publishable entities",
-});
+  PublishResult,
+  PublishingTargetSchema,
+  StudioPublishingTarget,
+  SuccessSchema,
+  reorderInputSchema,
+  scheduleInputSchema,
+} from "./publishing-actions";
+import {
+  destinationLabel,
+  publishAction,
+  publishingWorkspace,
+  queueAction,
+  removeAction,
+  reorderAction,
+  retryAction,
+  scheduleAction,
+  unscheduleAction,
+} from "./publishing-view";
 
 export interface RegisterStudioWorkspaceDeps {
   providerRegistry: ProviderRegistry;
@@ -380,6 +174,7 @@ async function mutateQueue(
       input.entityType,
       input.entityId,
       { ...toolContext, authorization: "user" },
+      input.expectedContentHash,
     );
     return { success: true };
   }
@@ -420,6 +215,7 @@ async function preparePublish(
   const candidate = await deps.publishExecutor.resolveCandidate({
     entityType: input.entityType,
     id: input.entityId,
+    expectedContentHash: input.expectedContentHash,
   });
   if ("error" in candidate) {
     throw new SdkError("conflict", { publicMessage: candidate.error });
@@ -444,10 +240,11 @@ async function publishNow(
   input: StudioPublishingTarget,
   caller: OperatorCaller,
 ): Promise<PublishResult> {
-  await preparePublish(context, deps, input, caller);
+  const { revision } = await preparePublish(context, deps, input, caller);
   const result = await deps.publishExecutor.publish({
     entityType: input.entityType,
     id: input.entityId,
+    expectedContentHash: revision,
   });
   if ("error" in result) return { success: false, error: result.error };
   await deps.publicationQueueService.complete(input.entityType, input.entityId);
@@ -463,319 +260,6 @@ async function publishNow(
     },
   };
 }
-
-interface PublishingTargetLink {
-  readonly catalog: typeof publishableEntities;
-  readonly entityType: string;
-  readonly id: string;
-}
-
-function destinationLabel(destination: string): string {
-  return destination === "internal" ? "This Brain" : destination;
-}
-
-function targetLink(
-  entityType: string,
-  entityId: string,
-): PublishingTargetLink {
-  return { catalog: publishableEntities, entityType, id: entityId };
-}
-
-const publishingWorkspace = defineStudioWorkspace({
-  id: "publishing",
-  label: "Publishing",
-  priority: 40,
-  permission: "trusted",
-  section: "publish",
-  entityCatalog: publishableEntities,
-  lifecycle: PUBLICATION_LIFECYCLE,
-  // The agent reads and works Publishing through content-pipeline_list and _act.
-  agent: false,
-  data: publicationPipelineSnapshotSchema,
-  actions: [
-    queueAction,
-    removeAction,
-    retryAction,
-    reorderAction,
-    publishAction,
-    scheduleAction,
-    unscheduleAction,
-  ],
-  view: ({ data }) => {
-    const typeLabel = (entityType: string): string =>
-      data.typeLabels[entityType] ?? entityTypeLabel(entityType);
-    type PublishingAction =
-      | typeof queueAction
-      | typeof scheduleAction
-      | typeof unscheduleAction
-      | typeof removeAction
-      | typeof retryAction
-      | typeof reorderAction
-      | typeof publishAction;
-    type PublishingBlock = OperatorViewBlock<PublishingAction>;
-    const target = (item: {
-      entityType: string;
-      entityId: string;
-    }): { entityType: string; entityId: string } => ({
-      entityType: item.entityType,
-      entityId: item.entityId,
-    });
-    // Picking a time: a moment in the browser's own time, sent as an instant.
-    const scheduleItem = (
-      item: { entityType: string; entityId: string },
-      label: string,
-    ): {
-      action: typeof scheduleAction;
-      label: string;
-      input: { entityType: string; entityId: string };
-      form: {
-        submitLabel: string;
-        fields: { at: { label: string; control: "datetime"; hint: string } };
-      };
-    } => ({
-      action: scheduleAction,
-      label,
-      input: target(item),
-      form: {
-        submitLabel: "Schedule",
-        fields: {
-          at: {
-            label: "Publish at (local time)",
-            control: "datetime",
-            hint: "Choose a time to schedule. The next queue run could be immediate.",
-          },
-        },
-      },
-    });
-    const inTurn = data.queue.filter((item) => !item.scheduledFor);
-    const scheduled = data.queue
-      .filter((item) => item.scheduledFor)
-      .sort((a, b) =>
-        (a.scheduledFor ?? "").localeCompare(b.scheduledFor ?? ""),
-      );
-    const failed: Extract<
-      PublishingBlock,
-      { type: "matrix" }
-    >["cells"][number] = {
-      id: "failed",
-      label: "Failed",
-      tone: data.failures.length > 0 ? "error" : undefined,
-      empty: "Nothing failed.",
-      items: data.failures.map((failure) => ({
-        id: `failure-${failure.entityType}-${failure.entityId}`,
-        title: failure.title,
-        description: failure.blocked ?? failure.error,
-        metadata: [
-          typeLabel(failure.entityType),
-          `Retries: ${failure.retryCount}`,
-        ],
-        tone: "error",
-        link: targetLink(failure.entityType, failure.entityId),
-        actions: failure.blocked
-          ? []
-          : [
-              {
-                action: retryAction,
-                input: target(failure),
-                dropTarget: "queued",
-              },
-            ],
-      })),
-    };
-    // The matrix stacks on phones. Keep unresolved deliveries above history,
-    // but don't put an empty column ahead of drafts.
-    const needsRetry = data.failures.length > 0;
-    // One board from draft to out the door: a card moves on by its button,
-    // or by dragging it to the column its move leads to.
-    const board: PublishingBlock = {
-      type: "matrix",
-      id: "publishing-board",
-      columns: 4,
-      cells: [
-        ...(needsRetry ? [failed] : []),
-        {
-          id: "drafts",
-          label: "Drafts",
-          empty: "No drafts.",
-          items: data.drafts.map((draft) => {
-            const reason = [
-              draft.blocked,
-              draft.missing.length
-                ? `Needs ${joinedWords(draft.missing)}`
-                : undefined,
-            ]
-              .filter(Boolean)
-              .join(" ");
-            return {
-              id: `draft-${draft.entityType}-${draft.entityId}`,
-              title: draft.title,
-              ...(reason
-                ? { description: reason }
-                : { actionsLabel: "Schedule or queue" }),
-              metadata: [
-                typeLabel(draft.entityType),
-                destinationLabel(draft.destination),
-              ],
-              link: targetLink(draft.entityType, draft.entityId),
-              actions: reason
-                ? []
-                : [
-                    scheduleItem(draft, "Schedule…"),
-                    {
-                      action: queueAction,
-                      label: "Queue for next run",
-                      input: target(draft),
-                      dropTarget: "queued",
-                    },
-                  ],
-            };
-          }),
-        },
-        {
-          id: "queued",
-          label: "Queued",
-          empty: "Nothing is queued.",
-          items: inTurn.map((item) => {
-            const destination = inTurn.filter(
-              (candidate) => candidate.entityType === item.entityType,
-            );
-            const position = destination.indexOf(item) + 1;
-            return {
-              id: `queue-${item.entityType}-${item.position}`,
-              title: item.title,
-              metadata: [
-                typeLabel(item.entityType),
-                destinationLabel(item.destination),
-                `Position ${position}`,
-              ],
-              link: targetLink(item.entityType, item.entityId),
-              ...(item.blocked && { description: item.blocked }),
-              actionsLabel: "Queue options",
-              actions: [
-                {
-                  action: reorderAction,
-                  label: "Move up",
-                  input: {
-                    ...target(item),
-                    position: Math.max(1, position - 1),
-                  },
-                  disabled: position <= 1,
-                },
-                {
-                  action: reorderAction,
-                  label: "Move down",
-                  input: { ...target(item), position: position + 1 },
-                  disabled: position >= destination.length,
-                },
-                ...(!item.blocked ? [scheduleItem(item, "Schedule…")] : []),
-                {
-                  action: removeAction,
-                  label: "Back to drafts",
-                  input: target(item),
-                  dropTarget: "drafts",
-                },
-              ],
-            };
-          }),
-        },
-        {
-          id: "scheduled",
-          label: "Scheduled",
-          empty: "Nothing is scheduled.",
-          items: scheduled.map((item) => ({
-            id: `scheduled-${item.entityType}-${item.entityId}`,
-            title: item.title,
-            // The instant last, so the reader sees it in their own time.
-            metadata: [
-              typeLabel(item.entityType),
-              destinationLabel(item.destination),
-              item.scheduledFor ?? "",
-            ],
-            link: targetLink(item.entityType, item.entityId),
-            ...(item.blocked && { description: item.blocked }),
-            actionsLabel: "Schedule options",
-            actions: [
-              ...(item.blocked
-                ? []
-                : [
-                    scheduleItem(item, "Change time"),
-                    {
-                      action: unscheduleAction,
-                      label: "Queue for next run",
-                      input: target(item),
-                    },
-                  ]),
-              {
-                action: removeAction,
-                label: "Back to drafts",
-                input: target(item),
-              },
-            ],
-          })),
-        },
-        {
-          id: "published",
-          label: "Published",
-          empty: "Nothing published yet.",
-          items: data.published.map((entry) => ({
-            id: `published-${entry.entityType}-${entry.entityId}`,
-            title: entry.title,
-            metadata: [
-              typeLabel(entry.entityType),
-              destinationLabel(entry.destination),
-              ...(entry.publishedAt ? [shortDate(entry.publishedAt)] : []),
-            ],
-            link: targetLink(entry.entityType, entry.entityId),
-          })),
-        },
-        ...(needsRetry ? [] : [failed]),
-      ],
-    };
-    const preparing: PublishingBlock[] =
-      data.generating.length > 0
-        ? [
-            {
-              type: "card",
-              id: "publishing-preparing",
-              presentation: "disclosure",
-              label:
-                data.generating.length === 1
-                  ? "One entry is being prepared"
-                  : `${data.generating.length} entries are being prepared`,
-              blocks: [
-                {
-                  type: "list",
-                  id: "generating",
-                  empty: "Nothing is being prepared.",
-                  items: data.generating.map((job, index) => {
-                    const [entityType, ...entityId] = job.target.split("/");
-                    return {
-                      id: `generating-${index + 1}`,
-                      title: job.label,
-                      metadata: [job.target, job.status],
-                      ...(entityType && entityId.length > 0
-                        ? { link: targetLink(entityType, entityId.join("/")) }
-                        : {}),
-                    };
-                  }),
-                },
-              ],
-            },
-          ]
-        : [];
-    return {
-      kicker: "Publication operations",
-      title: "Publishing",
-      status: needsRetry
-        ? {
-            label: `${data.summary.failed} failed · ${data.summary.published} published`,
-            tone: "error",
-          }
-        : { label: `${data.summary.published} published`, tone: "neutral" },
-      blocks: [...preparing, board, calendarOf(data, typeLabel)],
-    };
-  },
-});
 
 function signedIn(caller: OperatorCaller | null): OperatorCaller {
   if (!caller)
@@ -793,9 +277,15 @@ export interface PublishingHandlers {
     caller: OperatorCaller | null,
     input: z.output<ListInputSchema>,
   ): Promise<PublicationPipelineSnapshot>;
-  queue(caller: OperatorCaller | null, input: TargetInput): Promise<Success>;
+  queue(
+    caller: OperatorCaller | null,
+    input: StudioPublishingTarget,
+  ): Promise<Success>;
   remove(caller: OperatorCaller | null, input: TargetInput): Promise<Success>;
-  retry(caller: OperatorCaller | null, input: TargetInput): Promise<Success>;
+  retry(
+    caller: OperatorCaller | null,
+    input: StudioPublishingTarget,
+  ): Promise<Success>;
   reorder(
     caller: OperatorCaller | null,
     input: z.output<typeof reorderInputSchema>,
@@ -810,11 +300,11 @@ export interface PublishingHandlers {
   ): Promise<Success>;
   publish(
     caller: OperatorCaller | null,
-    input: TargetInput,
+    input: StudioPublishingTarget,
   ): Promise<PublishResult>;
   preparePublish(
     caller: OperatorCaller | null,
-    input: TargetInput,
+    input: StudioPublishingTarget,
   ): Promise<{ summary: string; revision: string }>;
 }
 type Success = z.output<SuccessSchema>;
@@ -936,102 +426,4 @@ async function toAbsoluteQueuePosition(
   }
   const clamped = Math.min(Math.max(viewPosition, 1), viewEntries.length);
   return viewEntries[clamped - 1]?.position ?? viewPosition;
-}
-
-/** "excerpt and author" */
-function joinedWords(words: readonly string[]): string {
-  return words.length <= 1
-    ? words.join("")
-    : `${words.slice(0, -1).join(", ")} and ${words.at(-1) ?? ""}`;
-}
-
-/** "10 Jul": when it went out, read the same everywhere. */
-function shortDate(iso: string): string {
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime())
-    ? iso
-    : date.toLocaleDateString("en-GB", {
-        day: "numeric",
-        month: "short",
-        timeZone: "UTC",
-      });
-}
-
-/**
- * What went out and what is set to go, in time order: the scheduled ahead,
- * the published behind, each with its moment in the reader's own time.
- */
-function calendarOf(
-  data: Pick<PublicationPipelineSnapshot, "queue" | "published">,
-  typeLabel: (entityType: string) => string,
-): {
-  type: "card";
-  id: string;
-  label: string;
-  blocks: [CalendarList];
-} {
-  return {
-    type: "card",
-    id: "publishing-calendar-card",
-    label: "Calendar",
-    blocks: [calendarList(data, typeLabel)],
-  };
-}
-
-interface CalendarList {
-  type: "list";
-  id: string;
-  presentation: "activity";
-  empty: string;
-  items: {
-    id: string;
-    title: string;
-    metadata: string[];
-    badges: { label: string; tone: "neutral" | "good" }[];
-    link: PublishingTargetLink;
-  }[];
-}
-
-function calendarList(
-  data: Pick<PublicationPipelineSnapshot, "queue" | "published">,
-  typeLabel: (entityType: string) => string,
-): CalendarList {
-  const entries = [
-    ...data.queue.flatMap((item) =>
-      item.scheduledFor
-        ? [
-            {
-              at: item.scheduledFor,
-              item,
-              state: "Scheduled" as const,
-            },
-          ]
-        : [],
-    ),
-    ...data.published.flatMap((item) =>
-      item.publishedAt
-        ? [{ at: item.publishedAt, item, state: "Published" as const }]
-        : [],
-    ),
-  ].sort((a, b) => a.at.localeCompare(b.at));
-  return {
-    type: "list",
-    id: "publishing-calendar",
-    presentation: "activity",
-    empty: "Nothing is scheduled, and nothing has gone out yet.",
-    items: entries.map(({ at, item, state }) => ({
-      id: `calendar-${item.entityType}-${item.entityId}`,
-      title: item.title,
-      // The instant last, so the reader sees it in their own time.
-      metadata: [
-        typeLabel(item.entityType),
-        destinationLabel(item.destination),
-        at,
-      ],
-      badges: [
-        { label: state, tone: state === "Published" ? "good" : "neutral" },
-      ],
-      link: targetLink(item.entityType, item.entityId),
-    })),
-  };
 }

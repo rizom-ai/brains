@@ -47,7 +47,7 @@ describe("runtime image dependency locks", () => {
     ).toEqual({
       name: "rover-pilot-runtime",
       private: true,
-      packageManager: "bun@1.4.0",
+      packageManager: "bun@1.5.0",
       dependencies: { "@rizom/brain": "0.2.0-alpha.552" },
       overrides: { "postcss-selector-parser": "7.1.6" },
     });
@@ -69,6 +69,57 @@ describe("runtime image dependency locks", () => {
     );
     expect(calls).toHaveLength(0);
     expect(await readFile(join(directory, "bun.lock"), "utf8")).toBe(before);
+  });
+
+  describe("an entry an earlier Bun resolved", () => {
+    async function earlierEntry(
+      dependencies: Record<string, string> = {
+        "@rizom/brain": "0.2.0-alpha.552",
+      },
+    ): Promise<{ root: string; directory: string }> {
+      const entry = await fixture();
+      await mkdir(entry.directory, { recursive: true });
+      await writeFile(
+        join(entry.directory, "package.json"),
+        `${JSON.stringify({
+          name: "rover-pilot-runtime",
+          private: true,
+          packageManager: "bun@1.4.0",
+          dependencies,
+          overrides: { "postcss-selector-parser": "7.1.6" },
+        })}\n`,
+      );
+      await writeFile(join(entry.directory, "bun.lock"), "earlier-lock\n");
+      return entry;
+    }
+
+    it("is kept as the record of the image built from it", async () => {
+      const { root, directory } = await earlierEntry();
+      const calls: string[] = [];
+      expect(await lockRuntimeImage(root, image, fakeResolver(calls))).toBe(
+        "existing",
+      );
+      expect(calls).toHaveLength(0);
+      expect(await readFile(join(directory, "bun.lock"), "utf8")).toBe(
+        "earlier-lock\n",
+      );
+    });
+
+    it("still has to match its image", async () => {
+      const { root } = await earlierEntry({
+        "@rizom/brain": "0.2.0-alpha.551",
+      });
+      await expect(
+        lockRuntimeImage(root, image, fakeResolver()),
+      ).rejects.toThrow(/does not match brain-0\.2\.0-alpha\.552/);
+    });
+
+    it("cannot be built from: the image runs Bun 1.5.0", async () => {
+      const { root } = await earlierEntry();
+      await expect(assertRuntimeImageLock(root, image)).rejects.toThrow(
+        /resolved with Bun 1\.4\.0.*Bun 1\.5\.0.*images:lock/s,
+      );
+    });
   });
 
   it("fences a concurrent generator without overwriting its reserved entry", async () => {

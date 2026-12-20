@@ -1,5 +1,690 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1108
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1108
+  - @brains/content-formatters@0.2.0-alpha.1108
+  - @brains/contracts@0.2.0-alpha.1108
+  - @brains/site-composition@0.2.0-alpha.1108
+  - @brains/utils@0.2.0-alpha.1108
+  - @brains/ai-service@0.2.0-alpha.1108
+  - @brains/content-service@0.2.0-alpha.1108
+  - @brains/conversation-service@0.2.0-alpha.1108
+  - @brains/entity-service@0.2.0-alpha.1108
+  - @brains/identity-service@0.2.0-alpha.1108
+  - @brains/job-queue@0.2.0-alpha.1108
+  - @brains/mcp-service@0.2.0-alpha.1108
+  - @brains/messaging-service@0.2.0-alpha.1108
+  - @brains/recurring-checks@0.2.0-alpha.1108
+  - @brains/runtime-state@0.2.0-alpha.1108
+  - @brains/templates@0.2.0-alpha.1108
+
+## 0.2.0-alpha.1107
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1107
+  - @brains/content-formatters@0.2.0-alpha.1107
+  - @brains/contracts@0.2.0-alpha.1107
+  - @brains/site-composition@0.2.0-alpha.1107
+  - @brains/utils@0.2.0-alpha.1107
+  - @brains/ai-service@0.2.0-alpha.1107
+  - @brains/content-service@0.2.0-alpha.1107
+  - @brains/conversation-service@0.2.0-alpha.1107
+  - @brains/entity-service@0.2.0-alpha.1107
+  - @brains/identity-service@0.2.0-alpha.1107
+  - @brains/job-queue@0.2.0-alpha.1107
+  - @brains/mcp-service@0.2.0-alpha.1107
+  - @brains/messaging-service@0.2.0-alpha.1107
+  - @brains/recurring-checks@0.2.0-alpha.1107
+  - @brains/runtime-state@0.2.0-alpha.1107
+  - @brains/templates@0.2.0-alpha.1107
+
+## 0.2.0-alpha.1106
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1106
+  - @brains/content-formatters@0.2.0-alpha.1106
+  - @brains/contracts@0.2.0-alpha.1106
+  - @brains/site-composition@0.2.0-alpha.1106
+  - @brains/utils@0.2.0-alpha.1106
+  - @brains/ai-service@0.2.0-alpha.1106
+  - @brains/content-service@0.2.0-alpha.1106
+  - @brains/conversation-service@0.2.0-alpha.1106
+  - @brains/entity-service@0.2.0-alpha.1106
+  - @brains/identity-service@0.2.0-alpha.1106
+  - @brains/job-queue@0.2.0-alpha.1106
+  - @brains/mcp-service@0.2.0-alpha.1106
+  - @brains/messaging-service@0.2.0-alpha.1106
+  - @brains/recurring-checks@0.2.0-alpha.1106
+  - @brains/runtime-state@0.2.0-alpha.1106
+  - @brains/templates@0.2.0-alpha.1106
+
+## 0.2.0-alpha.1105
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1105
+  - @brains/content-formatters@0.2.0-alpha.1105
+  - @brains/contracts@0.2.0-alpha.1105
+  - @brains/site-composition@0.2.0-alpha.1105
+  - @brains/utils@0.2.0-alpha.1105
+  - @brains/ai-service@0.2.0-alpha.1105
+  - @brains/content-service@0.2.0-alpha.1105
+  - @brains/conversation-service@0.2.0-alpha.1105
+  - @brains/entity-service@0.2.0-alpha.1105
+  - @brains/identity-service@0.2.0-alpha.1105
+  - @brains/job-queue@0.2.0-alpha.1105
+  - @brains/mcp-service@0.2.0-alpha.1105
+  - @brains/messaging-service@0.2.0-alpha.1105
+  - @brains/recurring-checks@0.2.0-alpha.1105
+  - @brains/runtime-state@0.2.0-alpha.1105
+  - @brains/templates@0.2.0-alpha.1105
+
+## 0.2.0-alpha.1104
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1104
+  - @brains/content-formatters@0.2.0-alpha.1104
+  - @brains/contracts@0.2.0-alpha.1104
+  - @brains/site-composition@0.2.0-alpha.1104
+  - @brains/utils@0.2.0-alpha.1104
+  - @brains/ai-service@0.2.0-alpha.1104
+  - @brains/content-service@0.2.0-alpha.1104
+  - @brains/conversation-service@0.2.0-alpha.1104
+  - @brains/entity-service@0.2.0-alpha.1104
+  - @brains/identity-service@0.2.0-alpha.1104
+  - @brains/job-queue@0.2.0-alpha.1104
+  - @brains/mcp-service@0.2.0-alpha.1104
+  - @brains/messaging-service@0.2.0-alpha.1104
+  - @brains/recurring-checks@0.2.0-alpha.1104
+  - @brains/runtime-state@0.2.0-alpha.1104
+  - @brains/templates@0.2.0-alpha.1104
+
+## 0.2.0-alpha.1103
+
+### Patch Changes
+
+- [#1634](https://github.com/rizom-ai/brains/pull/1634) [`2ebdae5`](https://github.com/rizom-ai/brains/commit/2ebdae567dee2d60291ef300987225b18503512e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - "Assigned to me" on the Board now reads only the member's cards, one query per column, instead of paging through every card of each status. Entity list and count filters gain `metadataIncludes`: array metadata fields holding an element whose fields all equal the given values, such as `{ assignedTo: { id } }`.
+- Updated dependencies [[`2ebdae5`](https://github.com/rizom-ai/brains/commit/2ebdae567dee2d60291ef300987225b18503512e)]:
+  - @brains/entity-service@0.2.0-alpha.1103
+  - @brains/ai-service@0.2.0-alpha.1103
+  - @brains/content-service@0.2.0-alpha.1103
+  - @brains/identity-service@0.2.0-alpha.1103
+  - @brains/atproto-contracts@0.2.0-alpha.1103
+  - @brains/content-formatters@0.2.0-alpha.1103
+  - @brains/contracts@0.2.0-alpha.1103
+  - @brains/site-composition@0.2.0-alpha.1103
+  - @brains/utils@0.2.0-alpha.1103
+  - @brains/conversation-service@0.2.0-alpha.1103
+  - @brains/job-queue@0.2.0-alpha.1103
+  - @brains/mcp-service@0.2.0-alpha.1103
+  - @brains/messaging-service@0.2.0-alpha.1103
+  - @brains/recurring-checks@0.2.0-alpha.1103
+  - @brains/runtime-state@0.2.0-alpha.1103
+  - @brains/templates@0.2.0-alpha.1103
+
+## 0.2.0-alpha.1102
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1102
+  - @brains/content-formatters@0.2.0-alpha.1102
+  - @brains/contracts@0.2.0-alpha.1102
+  - @brains/site-composition@0.2.0-alpha.1102
+  - @brains/utils@0.2.0-alpha.1102
+  - @brains/ai-service@0.2.0-alpha.1102
+  - @brains/content-service@0.2.0-alpha.1102
+  - @brains/conversation-service@0.2.0-alpha.1102
+  - @brains/entity-service@0.2.0-alpha.1102
+  - @brains/identity-service@0.2.0-alpha.1102
+  - @brains/job-queue@0.2.0-alpha.1102
+  - @brains/mcp-service@0.2.0-alpha.1102
+  - @brains/messaging-service@0.2.0-alpha.1102
+  - @brains/recurring-checks@0.2.0-alpha.1102
+  - @brains/runtime-state@0.2.0-alpha.1102
+  - @brains/templates@0.2.0-alpha.1102
+
+## 0.2.0-alpha.1101
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1101
+  - @brains/content-formatters@0.2.0-alpha.1101
+  - @brains/contracts@0.2.0-alpha.1101
+  - @brains/site-composition@0.2.0-alpha.1101
+  - @brains/utils@0.2.0-alpha.1101
+  - @brains/ai-service@0.2.0-alpha.1101
+  - @brains/content-service@0.2.0-alpha.1101
+  - @brains/conversation-service@0.2.0-alpha.1101
+  - @brains/entity-service@0.2.0-alpha.1101
+  - @brains/identity-service@0.2.0-alpha.1101
+  - @brains/job-queue@0.2.0-alpha.1101
+  - @brains/mcp-service@0.2.0-alpha.1101
+  - @brains/messaging-service@0.2.0-alpha.1101
+  - @brains/recurring-checks@0.2.0-alpha.1101
+  - @brains/runtime-state@0.2.0-alpha.1101
+  - @brains/templates@0.2.0-alpha.1101
+
+## 0.2.0-alpha.1100
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1100
+  - @brains/content-formatters@0.2.0-alpha.1100
+  - @brains/contracts@0.2.0-alpha.1100
+  - @brains/site-composition@0.2.0-alpha.1100
+  - @brains/utils@0.2.0-alpha.1100
+  - @brains/ai-service@0.2.0-alpha.1100
+  - @brains/content-service@0.2.0-alpha.1100
+  - @brains/conversation-service@0.2.0-alpha.1100
+  - @brains/entity-service@0.2.0-alpha.1100
+  - @brains/identity-service@0.2.0-alpha.1100
+  - @brains/job-queue@0.2.0-alpha.1100
+  - @brains/mcp-service@0.2.0-alpha.1100
+  - @brains/messaging-service@0.2.0-alpha.1100
+  - @brains/recurring-checks@0.2.0-alpha.1100
+  - @brains/runtime-state@0.2.0-alpha.1100
+  - @brains/templates@0.2.0-alpha.1100
+
+## 0.2.0-alpha.1099
+
+### Patch Changes
+
+- [#1632](https://github.com/rizom-ai/brains/pull/1632) [`a7562b8`](https://github.com/rizom-ai/brains/commit/a7562b8f2376be13122bbbea845185cac91b3602) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When a Trusted editor narrows the visibility of a record that is shared with individual readers, Studio now says that only an Admin can do this (403). It used to answer "Could not verify who will see your edits. Try again." on every retry.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1099
+  - @brains/content-formatters@0.2.0-alpha.1099
+  - @brains/contracts@0.2.0-alpha.1099
+  - @brains/site-composition@0.2.0-alpha.1099
+  - @brains/utils@0.2.0-alpha.1099
+  - @brains/ai-service@0.2.0-alpha.1099
+  - @brains/content-service@0.2.0-alpha.1099
+  - @brains/conversation-service@0.2.0-alpha.1099
+  - @brains/entity-service@0.2.0-alpha.1099
+  - @brains/identity-service@0.2.0-alpha.1099
+  - @brains/job-queue@0.2.0-alpha.1099
+  - @brains/mcp-service@0.2.0-alpha.1099
+  - @brains/messaging-service@0.2.0-alpha.1099
+  - @brains/recurring-checks@0.2.0-alpha.1099
+  - @brains/runtime-state@0.2.0-alpha.1099
+  - @brains/templates@0.2.0-alpha.1099
+
+## 0.2.0-alpha.1098
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1098
+  - @brains/content-formatters@0.2.0-alpha.1098
+  - @brains/contracts@0.2.0-alpha.1098
+  - @brains/site-composition@0.2.0-alpha.1098
+  - @brains/utils@0.2.0-alpha.1098
+  - @brains/ai-service@0.2.0-alpha.1098
+  - @brains/content-service@0.2.0-alpha.1098
+  - @brains/conversation-service@0.2.0-alpha.1098
+  - @brains/entity-service@0.2.0-alpha.1098
+  - @brains/identity-service@0.2.0-alpha.1098
+  - @brains/job-queue@0.2.0-alpha.1098
+  - @brains/mcp-service@0.2.0-alpha.1098
+  - @brains/messaging-service@0.2.0-alpha.1098
+  - @brains/recurring-checks@0.2.0-alpha.1098
+  - @brains/runtime-state@0.2.0-alpha.1098
+  - @brains/templates@0.2.0-alpha.1098
+
+## 0.2.0-alpha.1097
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1097
+  - @brains/content-formatters@0.2.0-alpha.1097
+  - @brains/contracts@0.2.0-alpha.1097
+  - @brains/site-composition@0.2.0-alpha.1097
+  - @brains/utils@0.2.0-alpha.1097
+  - @brains/ai-service@0.2.0-alpha.1097
+  - @brains/content-service@0.2.0-alpha.1097
+  - @brains/conversation-service@0.2.0-alpha.1097
+  - @brains/entity-service@0.2.0-alpha.1097
+  - @brains/identity-service@0.2.0-alpha.1097
+  - @brains/job-queue@0.2.0-alpha.1097
+  - @brains/mcp-service@0.2.0-alpha.1097
+  - @brains/messaging-service@0.2.0-alpha.1097
+  - @brains/recurring-checks@0.2.0-alpha.1097
+  - @brains/runtime-state@0.2.0-alpha.1097
+  - @brains/templates@0.2.0-alpha.1097
+
+## 0.2.0-alpha.1096
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1096
+  - @brains/content-formatters@0.2.0-alpha.1096
+  - @brains/contracts@0.2.0-alpha.1096
+  - @brains/site-composition@0.2.0-alpha.1096
+  - @brains/utils@0.2.0-alpha.1096
+  - @brains/ai-service@0.2.0-alpha.1096
+  - @brains/content-service@0.2.0-alpha.1096
+  - @brains/conversation-service@0.2.0-alpha.1096
+  - @brains/entity-service@0.2.0-alpha.1096
+  - @brains/identity-service@0.2.0-alpha.1096
+  - @brains/job-queue@0.2.0-alpha.1096
+  - @brains/mcp-service@0.2.0-alpha.1096
+  - @brains/messaging-service@0.2.0-alpha.1096
+  - @brains/recurring-checks@0.2.0-alpha.1096
+  - @brains/runtime-state@0.2.0-alpha.1096
+  - @brains/templates@0.2.0-alpha.1096
+
+## 0.2.0-alpha.1095
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1095
+  - @brains/content-formatters@0.2.0-alpha.1095
+  - @brains/contracts@0.2.0-alpha.1095
+  - @brains/site-composition@0.2.0-alpha.1095
+  - @brains/utils@0.2.0-alpha.1095
+  - @brains/ai-service@0.2.0-alpha.1095
+  - @brains/content-service@0.2.0-alpha.1095
+  - @brains/conversation-service@0.2.0-alpha.1095
+  - @brains/entity-service@0.2.0-alpha.1095
+  - @brains/identity-service@0.2.0-alpha.1095
+  - @brains/job-queue@0.2.0-alpha.1095
+  - @brains/mcp-service@0.2.0-alpha.1095
+  - @brains/messaging-service@0.2.0-alpha.1095
+  - @brains/recurring-checks@0.2.0-alpha.1095
+  - @brains/runtime-state@0.2.0-alpha.1095
+  - @brains/templates@0.2.0-alpha.1095
+
+## 0.2.0-alpha.1094
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1094
+  - @brains/content-formatters@0.2.0-alpha.1094
+  - @brains/contracts@0.2.0-alpha.1094
+  - @brains/site-composition@0.2.0-alpha.1094
+  - @brains/utils@0.2.0-alpha.1094
+  - @brains/ai-service@0.2.0-alpha.1094
+  - @brains/content-service@0.2.0-alpha.1094
+  - @brains/conversation-service@0.2.0-alpha.1094
+  - @brains/entity-service@0.2.0-alpha.1094
+  - @brains/identity-service@0.2.0-alpha.1094
+  - @brains/job-queue@0.2.0-alpha.1094
+  - @brains/mcp-service@0.2.0-alpha.1094
+  - @brains/messaging-service@0.2.0-alpha.1094
+  - @brains/recurring-checks@0.2.0-alpha.1094
+  - @brains/runtime-state@0.2.0-alpha.1094
+  - @brains/templates@0.2.0-alpha.1094
+
+## 0.2.0-alpha.1093
+
+### Patch Changes
+
+- Updated dependencies [[`315ad99`](https://github.com/rizom-ai/brains/commit/315ad9900256ebab02d8c9ffd548008349d58a94), [`ab1fd96`](https://github.com/rizom-ai/brains/commit/ab1fd96c42f48a1c0e02feff73ec3ac0c72a23fb)]:
+  - @brains/ai-service@0.2.0-alpha.1093
+  - @brains/mcp-service@0.2.0-alpha.1093
+  - @brains/content-service@0.2.0-alpha.1093
+  - @brains/job-queue@0.2.0-alpha.1093
+  - @brains/entity-service@0.2.0-alpha.1093
+  - @brains/recurring-checks@0.2.0-alpha.1093
+  - @brains/atproto-contracts@0.2.0-alpha.1093
+  - @brains/identity-service@0.2.0-alpha.1093
+  - @brains/content-formatters@0.2.0-alpha.1093
+  - @brains/contracts@0.2.0-alpha.1093
+  - @brains/site-composition@0.2.0-alpha.1093
+  - @brains/utils@0.2.0-alpha.1093
+  - @brains/conversation-service@0.2.0-alpha.1093
+  - @brains/messaging-service@0.2.0-alpha.1093
+  - @brains/runtime-state@0.2.0-alpha.1093
+  - @brains/templates@0.2.0-alpha.1093
+
+## 0.2.0-alpha.1092
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1092
+  - @brains/content-formatters@0.2.0-alpha.1092
+  - @brains/contracts@0.2.0-alpha.1092
+  - @brains/site-composition@0.2.0-alpha.1092
+  - @brains/utils@0.2.0-alpha.1092
+  - @brains/ai-service@0.2.0-alpha.1092
+  - @brains/content-service@0.2.0-alpha.1092
+  - @brains/conversation-service@0.2.0-alpha.1092
+  - @brains/entity-service@0.2.0-alpha.1092
+  - @brains/identity-service@0.2.0-alpha.1092
+  - @brains/job-queue@0.2.0-alpha.1092
+  - @brains/mcp-service@0.2.0-alpha.1092
+  - @brains/messaging-service@0.2.0-alpha.1092
+  - @brains/recurring-checks@0.2.0-alpha.1092
+  - @brains/runtime-state@0.2.0-alpha.1092
+  - @brains/templates@0.2.0-alpha.1092
+
+## 0.2.0-alpha.1091
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1091
+  - @brains/content-formatters@0.2.0-alpha.1091
+  - @brains/contracts@0.2.0-alpha.1091
+  - @brains/site-composition@0.2.0-alpha.1091
+  - @brains/utils@0.2.0-alpha.1091
+  - @brains/ai-service@0.2.0-alpha.1091
+  - @brains/content-service@0.2.0-alpha.1091
+  - @brains/conversation-service@0.2.0-alpha.1091
+  - @brains/entity-service@0.2.0-alpha.1091
+  - @brains/identity-service@0.2.0-alpha.1091
+  - @brains/job-queue@0.2.0-alpha.1091
+  - @brains/mcp-service@0.2.0-alpha.1091
+  - @brains/messaging-service@0.2.0-alpha.1091
+  - @brains/recurring-checks@0.2.0-alpha.1091
+  - @brains/runtime-state@0.2.0-alpha.1091
+  - @brains/templates@0.2.0-alpha.1091
+
+## 0.2.0-alpha.1090
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1090
+  - @brains/content-formatters@0.2.0-alpha.1090
+  - @brains/contracts@0.2.0-alpha.1090
+  - @brains/site-composition@0.2.0-alpha.1090
+  - @brains/utils@0.2.0-alpha.1090
+  - @brains/ai-service@0.2.0-alpha.1090
+  - @brains/content-service@0.2.0-alpha.1090
+  - @brains/conversation-service@0.2.0-alpha.1090
+  - @brains/entity-service@0.2.0-alpha.1090
+  - @brains/identity-service@0.2.0-alpha.1090
+  - @brains/job-queue@0.2.0-alpha.1090
+  - @brains/mcp-service@0.2.0-alpha.1090
+  - @brains/messaging-service@0.2.0-alpha.1090
+  - @brains/recurring-checks@0.2.0-alpha.1090
+  - @brains/runtime-state@0.2.0-alpha.1090
+  - @brains/templates@0.2.0-alpha.1090
+
+## 0.2.0-alpha.1089
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1089
+  - @brains/content-formatters@0.2.0-alpha.1089
+  - @brains/contracts@0.2.0-alpha.1089
+  - @brains/site-composition@0.2.0-alpha.1089
+  - @brains/utils@0.2.0-alpha.1089
+  - @brains/ai-service@0.2.0-alpha.1089
+  - @brains/content-service@0.2.0-alpha.1089
+  - @brains/conversation-service@0.2.0-alpha.1089
+  - @brains/entity-service@0.2.0-alpha.1089
+  - @brains/identity-service@0.2.0-alpha.1089
+  - @brains/job-queue@0.2.0-alpha.1089
+  - @brains/mcp-service@0.2.0-alpha.1089
+  - @brains/messaging-service@0.2.0-alpha.1089
+  - @brains/recurring-checks@0.2.0-alpha.1089
+  - @brains/runtime-state@0.2.0-alpha.1089
+  - @brains/templates@0.2.0-alpha.1089
+
+## 0.2.0-alpha.1088
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1088
+  - @brains/content-formatters@0.2.0-alpha.1088
+  - @brains/contracts@0.2.0-alpha.1088
+  - @brains/site-composition@0.2.0-alpha.1088
+  - @brains/utils@0.2.0-alpha.1088
+  - @brains/ai-service@0.2.0-alpha.1088
+  - @brains/content-service@0.2.0-alpha.1088
+  - @brains/conversation-service@0.2.0-alpha.1088
+  - @brains/entity-service@0.2.0-alpha.1088
+  - @brains/identity-service@0.2.0-alpha.1088
+  - @brains/job-queue@0.2.0-alpha.1088
+  - @brains/mcp-service@0.2.0-alpha.1088
+  - @brains/messaging-service@0.2.0-alpha.1088
+  - @brains/recurring-checks@0.2.0-alpha.1088
+  - @brains/runtime-state@0.2.0-alpha.1088
+  - @brains/templates@0.2.0-alpha.1088
+
+## 0.2.0-alpha.1087
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1087
+  - @brains/content-formatters@0.2.0-alpha.1087
+  - @brains/contracts@0.2.0-alpha.1087
+  - @brains/site-composition@0.2.0-alpha.1087
+  - @brains/utils@0.2.0-alpha.1087
+  - @brains/ai-service@0.2.0-alpha.1087
+  - @brains/content-service@0.2.0-alpha.1087
+  - @brains/conversation-service@0.2.0-alpha.1087
+  - @brains/entity-service@0.2.0-alpha.1087
+  - @brains/identity-service@0.2.0-alpha.1087
+  - @brains/job-queue@0.2.0-alpha.1087
+  - @brains/mcp-service@0.2.0-alpha.1087
+  - @brains/messaging-service@0.2.0-alpha.1087
+  - @brains/recurring-checks@0.2.0-alpha.1087
+  - @brains/runtime-state@0.2.0-alpha.1087
+  - @brains/templates@0.2.0-alpha.1087
+
+## 0.2.0-alpha.1086
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1086
+  - @brains/content-formatters@0.2.0-alpha.1086
+  - @brains/contracts@0.2.0-alpha.1086
+  - @brains/site-composition@0.2.0-alpha.1086
+  - @brains/utils@0.2.0-alpha.1086
+  - @brains/ai-service@0.2.0-alpha.1086
+  - @brains/content-service@0.2.0-alpha.1086
+  - @brains/conversation-service@0.2.0-alpha.1086
+  - @brains/entity-service@0.2.0-alpha.1086
+  - @brains/identity-service@0.2.0-alpha.1086
+  - @brains/job-queue@0.2.0-alpha.1086
+  - @brains/mcp-service@0.2.0-alpha.1086
+  - @brains/messaging-service@0.2.0-alpha.1086
+  - @brains/recurring-checks@0.2.0-alpha.1086
+  - @brains/runtime-state@0.2.0-alpha.1086
+  - @brains/templates@0.2.0-alpha.1086
+
+## 0.2.0-alpha.1085
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1085
+  - @brains/content-formatters@0.2.0-alpha.1085
+  - @brains/contracts@0.2.0-alpha.1085
+  - @brains/site-composition@0.2.0-alpha.1085
+  - @brains/utils@0.2.0-alpha.1085
+  - @brains/ai-service@0.2.0-alpha.1085
+  - @brains/content-service@0.2.0-alpha.1085
+  - @brains/conversation-service@0.2.0-alpha.1085
+  - @brains/entity-service@0.2.0-alpha.1085
+  - @brains/identity-service@0.2.0-alpha.1085
+  - @brains/job-queue@0.2.0-alpha.1085
+  - @brains/mcp-service@0.2.0-alpha.1085
+  - @brains/messaging-service@0.2.0-alpha.1085
+  - @brains/recurring-checks@0.2.0-alpha.1085
+  - @brains/runtime-state@0.2.0-alpha.1085
+  - @brains/templates@0.2.0-alpha.1085
+
+## 0.2.0-alpha.1084
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1084
+  - @brains/content-formatters@0.2.0-alpha.1084
+  - @brains/contracts@0.2.0-alpha.1084
+  - @brains/site-composition@0.2.0-alpha.1084
+  - @brains/utils@0.2.0-alpha.1084
+  - @brains/ai-service@0.2.0-alpha.1084
+  - @brains/content-service@0.2.0-alpha.1084
+  - @brains/conversation-service@0.2.0-alpha.1084
+  - @brains/entity-service@0.2.0-alpha.1084
+  - @brains/identity-service@0.2.0-alpha.1084
+  - @brains/job-queue@0.2.0-alpha.1084
+  - @brains/mcp-service@0.2.0-alpha.1084
+  - @brains/messaging-service@0.2.0-alpha.1084
+  - @brains/recurring-checks@0.2.0-alpha.1084
+  - @brains/runtime-state@0.2.0-alpha.1084
+  - @brains/templates@0.2.0-alpha.1084
+
+## 0.2.0-alpha.1083
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1083
+  - @brains/content-formatters@0.2.0-alpha.1083
+  - @brains/contracts@0.2.0-alpha.1083
+  - @brains/site-composition@0.2.0-alpha.1083
+  - @brains/utils@0.2.0-alpha.1083
+  - @brains/ai-service@0.2.0-alpha.1083
+  - @brains/content-service@0.2.0-alpha.1083
+  - @brains/conversation-service@0.2.0-alpha.1083
+  - @brains/entity-service@0.2.0-alpha.1083
+  - @brains/identity-service@0.2.0-alpha.1083
+  - @brains/job-queue@0.2.0-alpha.1083
+  - @brains/mcp-service@0.2.0-alpha.1083
+  - @brains/messaging-service@0.2.0-alpha.1083
+  - @brains/recurring-checks@0.2.0-alpha.1083
+  - @brains/runtime-state@0.2.0-alpha.1083
+  - @brains/templates@0.2.0-alpha.1083
+
+## 0.2.0-alpha.1082
+
+### Patch Changes
+
+- [#1605](https://github.com/rizom-ai/brains/pull/1605) [`1f17b89`](https://github.com/rizom-ai/brains/commit/1f17b8915c79a253386e1b5e748605dcf6c07117) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Admins can share a note, reference page, PDF or EPUB with an individual reader without changing the reader’s role or the item’s visibility. Readers can open and search those items in **Account → Shared with me**. Readers who already have Chat access can ask about selected items in a separate private conversation when encryption is configured. Revoking access also hides replies and summaries that depended on it.
+- Updated dependencies [[`1f17b89`](https://github.com/rizom-ai/brains/commit/1f17b8915c79a253386e1b5e748605dcf6c07117)]:
+  - @brains/contracts@0.2.0-alpha.1082
+  - @brains/entity-service@0.2.0-alpha.1082
+  - @brains/atproto-contracts@0.2.0-alpha.1082
+  - @brains/content-formatters@0.2.0-alpha.1082
+  - @brains/site-composition@0.2.0-alpha.1082
+  - @brains/ai-service@0.2.0-alpha.1082
+  - @brains/content-service@0.2.0-alpha.1082
+  - @brains/conversation-service@0.2.0-alpha.1082
+  - @brains/identity-service@0.2.0-alpha.1082
+  - @brains/job-queue@0.2.0-alpha.1082
+  - @brains/mcp-service@0.2.0-alpha.1082
+  - @brains/messaging-service@0.2.0-alpha.1082
+  - @brains/templates@0.2.0-alpha.1082
+  - @brains/recurring-checks@0.2.0-alpha.1082
+  - @brains/utils@0.2.0-alpha.1082
+  - @brains/runtime-state@0.2.0-alpha.1082
+
+## 0.2.0-alpha.1081
+
+### Patch Changes
+
+- Updated dependencies [[`e766eb5`](https://github.com/rizom-ai/brains/commit/e766eb50a42a513add92e2bd386764f78c38ac2f), [`5d24b39`](https://github.com/rizom-ai/brains/commit/5d24b394b22eb8ccd6b8e1e97367f42273d19543), [`d232f85`](https://github.com/rizom-ai/brains/commit/d232f85844f74035dd8620038609514bab570c81), [`eea60ef`](https://github.com/rizom-ai/brains/commit/eea60ef5d3a06bac5c51d9693374ad64bd5f9fcc), [`9b34189`](https://github.com/rizom-ai/brains/commit/9b34189703b4c75e7a147fe1ce4468276a26cd8f), [`cddd596`](https://github.com/rizom-ai/brains/commit/cddd596738562aa7e8382cdb233ee15606b3bb34)]:
+  - @brains/ai-service@0.2.0-alpha.1081
+  - @brains/content-service@0.2.0-alpha.1081
+  - @brains/atproto-contracts@0.2.0-alpha.1081
+  - @brains/content-formatters@0.2.0-alpha.1081
+  - @brains/contracts@0.2.0-alpha.1081
+  - @brains/site-composition@0.2.0-alpha.1081
+  - @brains/utils@0.2.0-alpha.1081
+  - @brains/conversation-service@0.2.0-alpha.1081
+  - @brains/entity-service@0.2.0-alpha.1081
+  - @brains/identity-service@0.2.0-alpha.1081
+  - @brains/job-queue@0.2.0-alpha.1081
+  - @brains/mcp-service@0.2.0-alpha.1081
+  - @brains/messaging-service@0.2.0-alpha.1081
+  - @brains/recurring-checks@0.2.0-alpha.1081
+  - @brains/runtime-state@0.2.0-alpha.1081
+  - @brains/templates@0.2.0-alpha.1081
+
+## 0.2.0-alpha.1080
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1080
+  - @brains/content-formatters@0.2.0-alpha.1080
+  - @brains/contracts@0.2.0-alpha.1080
+  - @brains/site-composition@0.2.0-alpha.1080
+  - @brains/utils@0.2.0-alpha.1080
+  - @brains/ai-service@0.2.0-alpha.1080
+  - @brains/content-service@0.2.0-alpha.1080
+  - @brains/conversation-service@0.2.0-alpha.1080
+  - @brains/entity-service@0.2.0-alpha.1080
+  - @brains/identity-service@0.2.0-alpha.1080
+  - @brains/job-queue@0.2.0-alpha.1080
+  - @brains/mcp-service@0.2.0-alpha.1080
+  - @brains/messaging-service@0.2.0-alpha.1080
+  - @brains/recurring-checks@0.2.0-alpha.1080
+  - @brains/runtime-state@0.2.0-alpha.1080
+  - @brains/templates@0.2.0-alpha.1080
+
+## 0.2.0-alpha.1079
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1079
+  - @brains/content-formatters@0.2.0-alpha.1079
+  - @brains/contracts@0.2.0-alpha.1079
+  - @brains/site-composition@0.2.0-alpha.1079
+  - @brains/utils@0.2.0-alpha.1079
+  - @brains/ai-service@0.2.0-alpha.1079
+  - @brains/content-service@0.2.0-alpha.1079
+  - @brains/conversation-service@0.2.0-alpha.1079
+  - @brains/entity-service@0.2.0-alpha.1079
+  - @brains/identity-service@0.2.0-alpha.1079
+  - @brains/job-queue@0.2.0-alpha.1079
+  - @brains/mcp-service@0.2.0-alpha.1079
+  - @brains/messaging-service@0.2.0-alpha.1079
+  - @brains/recurring-checks@0.2.0-alpha.1079
+  - @brains/runtime-state@0.2.0-alpha.1079
+  - @brains/templates@0.2.0-alpha.1079
+
+## 0.2.0-alpha.1078
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1078
+  - @brains/content-formatters@0.2.0-alpha.1078
+  - @brains/contracts@0.2.0-alpha.1078
+  - @brains/site-composition@0.2.0-alpha.1078
+  - @brains/utils@0.2.0-alpha.1078
+  - @brains/ai-service@0.2.0-alpha.1078
+  - @brains/content-service@0.2.0-alpha.1078
+  - @brains/conversation-service@0.2.0-alpha.1078
+  - @brains/entity-service@0.2.0-alpha.1078
+  - @brains/identity-service@0.2.0-alpha.1078
+  - @brains/job-queue@0.2.0-alpha.1078
+  - @brains/mcp-service@0.2.0-alpha.1078
+  - @brains/messaging-service@0.2.0-alpha.1078
+  - @brains/recurring-checks@0.2.0-alpha.1078
+  - @brains/runtime-state@0.2.0-alpha.1078
+  - @brains/templates@0.2.0-alpha.1078
+
 ## 0.2.0-alpha.1077
 
 ### Patch Changes

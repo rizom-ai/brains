@@ -168,7 +168,7 @@ describe("command contracts", () => {
   });
 
   it("refuses an invalid command before it is sent", async () => {
-    expect(
+    await expect(
       commandContract(bus(), announce, JSON.parse("{}"), "content-pipeline"),
     ).rejects.toThrow();
   });
@@ -382,8 +382,8 @@ describe("broadcasts", () => {
       "shell",
     );
 
-    expect(refused).rejects.toThrow("test:tide");
-    expect(refused).rejects.not.toThrow(SECRET);
+    await expect(refused).rejects.toThrow("test:tide");
+    await expect(refused).rejects.not.toThrow(SECRET);
     await refused.catch(() => undefined);
     expect(sent).toEqual([]);
   });

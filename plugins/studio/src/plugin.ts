@@ -10,6 +10,8 @@ import {
   studioApprovalRequested,
 } from "@brains/contracts";
 import { StudioPush } from "./studio-push";
+import { createSharedChat } from "./shared-chat";
+import type { SharedChatHandler } from "./editor-contracts";
 import { jsonResponse } from "./editor-response";
 import { studioEntryContext } from "./entry-context";
 import type { UserPermissionLevel } from "@brains/sdk/interfaces";
@@ -32,7 +34,8 @@ import {
   studioWorkspacePath,
 } from "./studio-paths";
 import { createStudioCreatePrefillState } from "./create-prefill-contract";
-import { createEditorRoutes, resolveStudioChatApiPath } from "./editor-routes";
+import { createEditorRoutes } from "./editor-routes";
+import { resolveStudioChatApiPath } from "./chat-workspace";
 import { studioJumpDestinations } from "./jump-destinations";
 import { createStudioChatHandoffState } from "./chat-handoff-contract";
 import { registerGroupingDefinitions } from "./grouping-definitions";
@@ -40,10 +43,12 @@ import type { GroupingDefinitionSource } from "./grouping-definition-source";
 import type { GroupingDefinitionsSnapshot } from "./grouping-definitions-contract";
 import { groupingDefinitionsEntity } from "./entity/grouping-definitions-entity";
 import type { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";
+import { postOriginSchema } from "./post-draft";
 import { studioContextOf, type StudioContext } from "./studio-context";
 
 import {
   STUDIO_ACCOUNT_WORKSPACE_ID,
+  STUDIO_SHARED_WORKSPACE_ID,
   STUDIO_CONNECTIONS_ID,
   STUDIO_CAPABILITIES_ID,
   STUDIO_MODELS_ID,
@@ -146,6 +151,7 @@ function entityBacklink(entityType: string, entityId: string): string {
 interface StudioState {
   readonly context: StudioContext;
   readonly push: StudioPush | undefined;
+  readonly sharedChat: SharedChatHandler | undefined;
   readonly workspaceRegistry: StudioWorkspaceRegistry;
   /** The activity feed and the re-homed widgets Home and History read. */
   readonly overviewRegistry: StudioOverviewRegistry;
@@ -167,8 +173,22 @@ const studioService = defineServicePlugin({
   entities: [groupingDefinitionsEntity],
   setup: (slot): StudioState => {
     const runtime = serviceRuntime(slot);
-    const context = studioContextOf(runtime);
+    const context = studioContextOf(
+      runtime,
+      slot.runtimeState({
+        namespace: "post-origins",
+        schema: postOriginSchema,
+      }),
+    );
     const { routePath } = slot.config;
+    const chatSealer = runtime.sealer("studio-shared-chat");
+    const sharedChat = chatSealer
+      ? createSharedChat(
+          context,
+          slot.runtimeState({ namespace: "shared-chat", schema: z.string() }),
+          chatSealer,
+        )
+      : undefined;
     const sealer = runtime.sealer("studio-push");
     const push =
       sealer && normalizeStudioBasePath(routePath)
@@ -195,6 +215,7 @@ const studioService = defineServicePlugin({
       workspaceUrl: (id) => studioWorkspacePath(routePath, id),
       reservedIds: [
         STUDIO_ACCOUNT_WORKSPACE_ID,
+        STUDIO_SHARED_WORKSPACE_ID,
         STUDIO_CONNECTIONS_ID,
         STUDIO_CAPABILITIES_ID,
         STUDIO_APPEARANCE_ID,
@@ -386,6 +407,7 @@ const studioService = defineServicePlugin({
     return {
       context,
       push,
+      sharedChat,
       workspaceRegistry,
       overviewRegistry,
       entityDisplay,
@@ -411,6 +433,7 @@ export function createStudioPackage(): ServicePackageDefinition<
         routePath: config.routePath,
         defaultNoteVisibility: config.defaultNoteVisibility,
         getContext: () => state.context,
+        sharedChat: state.sharedChat,
         push: async (request, principal) =>
           state.push?.handle(request, principal) ??
           jsonResponse({ available: false }),

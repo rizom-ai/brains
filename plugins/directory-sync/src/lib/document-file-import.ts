@@ -5,11 +5,13 @@ import {
   isLegacyPendingDocumentBytes,
 } from "@brains/document";
 import { extname } from "path";
+import { contentVisibilitySchema } from "@brains/sdk/internal/presentation";
 import {
   assetRefSchema,
   type ServiceEntityMirrorClient,
 } from "@brains/sdk/internal/service-runtime";
 import type { ImportResult, RawEntity } from "../types";
+import { statAdmittedFile } from "./admitted-file";
 import {
   fileDigest,
   storedBytesDigest,
@@ -54,12 +56,12 @@ export async function importDocumentFile(
   snapshot: WriteSnapshot,
   result: ImportResult,
 ): Promise<void> {
-  const file = await deps.fileOperations.statEntityFile(
+  const file = await statAdmittedFile(
+    deps.fileOperations,
     filePath,
     deps.maxAssetImportBytes,
+    admission,
   );
-  if (file.entityType !== admission.entityType || file.id !== admission.id)
-    throw new Error("Directory import destination changed after admission");
 
   // The bytes must be the format the file's name says: the document is
   // stored, and written back, under that format's extension.
@@ -85,15 +87,21 @@ export async function importDocumentFile(
     return;
   }
 
-  const sidecar = await deps.fileOperations.readDocumentSidecar(
-    file.fullPath,
-    filePath,
-  );
+  const { visibility: declared, ...sidecar } =
+    await deps.fileOperations.readDocumentSidecar(file.fullPath, filePath);
+  // Policy belongs to the record, never to its editable metadata. Validate
+  // before staging any bytes, including on a rebuild with no existing row.
+  const visibility = contentVisibilitySchema.optional().parse(declared);
   const existing = snapshot?.entity;
   const storedDigest =
     existing === undefined ? undefined : storedBytesDigest(existing.content);
   const sameBytes = storedDigest !== undefined && storedDigest === digest;
-  if (sameBytes && existing && sameMetadata(existing.metadata, sidecar)) {
+  if (
+    sameBytes &&
+    existing &&
+    (visibility === undefined || visibility === existing.visibility) &&
+    sameMetadata(existing.metadata, sidecar)
+  ) {
     recordSkippedImport(result);
     return;
   }
@@ -122,7 +130,13 @@ export async function importDocumentFile(
   await persistImportEntity(
     deps,
     rawEntity,
-    { entityType: file.entityType, id: file.id, content, metadata },
+    {
+      entityType: file.entityType,
+      id: file.id,
+      content,
+      metadata,
+      ...(visibility && { visibility }),
+    },
     filePath,
     result,
     snapshot,

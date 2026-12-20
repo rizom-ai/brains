@@ -155,7 +155,7 @@ patches/               version-pinned dependency patches
 
 | Requirement | Support                        |
 | ----------- | ------------------------------ |
-| Bun         | `>= 1.4.0`                     |
+| Bun         | `>= 1.5.0`                     |
 | Runtime     | Bun only                       |
 | OS          | macOS, Linux, Windows via WSL2 |
 

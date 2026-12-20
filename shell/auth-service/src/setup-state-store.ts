@@ -52,8 +52,13 @@ export function setupTokenId(token: string): string {
   return sha256Hex(token);
 }
 
-export function setupDeliveryRecipientHash(recipient: string): string {
-  return sha256Hex(recipient.trim().toLowerCase());
+/** Bootstrap uses email. Only email identities fold case. */
+export function setupDeliveryRecipientHash(
+  recipient: string,
+  channelType = "email",
+): string {
+  const subject = recipient.trim();
+  return sha256Hex(channelType === "email" ? subject.toLowerCase() : subject);
 }
 
 const PASSKEY_SETUP_PURPOSE = "passkey_setup";

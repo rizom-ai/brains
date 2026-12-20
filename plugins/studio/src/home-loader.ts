@@ -2,7 +2,7 @@ import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import { entityTypeLabels, type StudioEntityDisplayMap } from "./config";
 import { getTypeCapabilities, toStudioWorkspaceActor } from "./editor-access";
 import type { StudioRequestAccess } from "./editor-contracts";
-import { entityDisplayTitle } from "./editor-entities";
+import { entityDisplayTitle } from "./entity-display-title";
 import { composeStudioHome } from "./home";
 import type { StudioHome } from "./home-contract";
 import { STUDIO_HISTORY_WORKSPACE_ID } from "./overview-constants";

@@ -202,7 +202,7 @@ describe("TrafficCapture", () => {
     const cancelled = new AbortController();
     cancelled.abort();
 
-    expect(
+    await expect(
       new TrafficCapture({
         client,
         store: memoryStore(),

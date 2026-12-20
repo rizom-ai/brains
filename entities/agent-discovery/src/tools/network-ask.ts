@@ -16,8 +16,10 @@ import {
 } from "../lib/network-ask";
 import { normalizeCosineDistance } from "../lib/proximity-map";
 import { agentEntitySchema } from "../schemas/agent";
+import { trustedSkillsByAgent } from "../lib/trusted-skills";
 import {
   createConfirmationGate,
+  permissionToVisibilityScope,
   type Tool,
   type ToolResponse,
 } from "@brains/sdk/internal/service-runtime";
@@ -34,7 +36,7 @@ const networkAskInputSchema = z.object({
 
 type NetworkAskContext = Pick<
   AgentContext,
-  "entityService" | "logger" | "messaging" | "semantic"
+  "entityService" | "logger" | "messaging" | "semantic" | "runtimeState"
 >;
 
 const BRAIN_CHARACTER = {
@@ -65,14 +67,23 @@ async function peerDistances(
   }
 }
 
-async function listPeers(context: NetworkAskContext): Promise<PeerCandidate[]> {
+/**
+ * The peers a question may go to, with the skills each shows. A peer's
+ * trusted-only skills, which it shows this brain alone, count only for an
+ * asker who may read what this brain keeps shared.
+ */
+async function listPeers(
+  context: NetworkAskContext,
+  callerLevel: Parameters<typeof permissionToVisibilityScope>[0],
+): Promise<PeerCandidate[]> {
   if (!context.entityService.hasEntityType(AGENT_ENTITY_TYPE)) return [];
-  const [agents, distances] = await Promise.all([
+  const [agents, distances, trusted] = await Promise.all([
     context.entityService.listEntities(
       { entityType: AGENT_ENTITY_TYPE },
       agentEntitySchema,
     ),
     peerDistances(context),
+    trustedSkillsByAgent(context, permissionToVisibilityScope(callerLevel)),
   ]);
   return agents.map((agent) => {
     const { frontmatter, body } = parseAgentEntity(agent);
@@ -84,7 +95,7 @@ async function listPeers(context: NetworkAskContext): Promise<PeerCandidate[]> {
       url: frontmatter.url,
       status: frontmatter.status,
       about: body.about,
-      skills: body.skills,
+      skills: [...body.skills, ...(trusted.get(agent.id) ?? [])],
       ...(distance !== undefined ? { distance } : {}),
     };
   });
@@ -165,7 +176,11 @@ export function createNetworkAskTool(
         };
       }
       const { question } = parsed.data;
-      const peers = choosePeers(question, await listPeers(context), routing);
+      const peers = choosePeers(
+        question,
+        await listPeers(context, caller.userPermissionLevel),
+        routing,
+      );
       const studio = caller.interfaceType === "web-chat";
       if (studio) {
         const recipients = peers.map((peer) => peer.id);

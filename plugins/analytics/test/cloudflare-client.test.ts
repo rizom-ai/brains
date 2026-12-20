@@ -316,7 +316,7 @@ describe("CloudflareClient", () => {
     it("throws on an API failure", async () => {
       installStaticMockFetch(new Response("Forbidden", { status: 403 }));
 
-      expect(client.getSiteCreatedAt()).rejects.toThrow(
+      await expect(client.getSiteCreatedAt()).rejects.toThrow(
         "Cloudflare API error: 403",
       );
     });

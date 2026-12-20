@@ -26,6 +26,7 @@ import {
   StudioWorkspaceLoadRecovery,
 } from "./studio-workspace-load";
 import { ConfirmDialog } from "@brains/app-ui-react";
+import { studioPrincipalId } from "./ui-utils";
 import {
   StudioChatDraftStore,
   shouldBlockChatNavigation,
@@ -60,10 +61,13 @@ import type { StudioCollectionQuery } from "../../src/collection-query";
 import {
   STUDIO_ACCOUNT_WORKSPACE_ID,
   STUDIO_CONNECTIONS_RENDERER,
+  STUDIO_SHARED_RENDERER,
+  STUDIO_PUBLISHED_RENDERER,
   STUDIO_CAPABILITIES_RENDERER,
   STUDIO_APPEARANCE_RENDERER,
   STUDIO_MODELS_RENDERER,
 } from "../../src/account-workspace";
+
 import {
   STUDIO_CHAT_ROUTE_PATH,
   STUDIO_CHAT_WORKSPACE_ID,
@@ -118,6 +122,18 @@ const LazyAccountApp = lazy(() =>
   }),
 );
 
+const LazyPublishedShelf = lazy(() =>
+  loadStudioWorkspace(async () => {
+    const module = await import("./shared-with-me/published-shelf");
+    return { default: module.PublishedShelf };
+  }),
+);
+const LazySharedRecords = lazy(() =>
+  loadStudioWorkspace(async () => {
+    const module = await import("./shared-with-me/shared-records");
+    return { default: module.SharedRecords };
+  }),
+);
 const LazyConnections = lazy(() => import("./studio-connections"));
 const LazyModels = lazy(() => import("./studio-models"));
 const LazyAppearance = lazy(() => import("./studio-appearance"));
@@ -406,10 +422,7 @@ export function App(): ReactElement {
   const refineOutcome = useRefineOutcome({ entityType, entities });
   // Unsaved edits are kept in this browser for this person, and offered back.
   const draftRecovery = useDraftRecovery({
-    principalId:
-      document
-        .querySelector("[data-studio-root]")
-        ?.getAttribute("data-studio-principal-id") ?? null,
+    principalId: studioPrincipalId() ?? null,
     entityType,
     editor,
     hasUnsavedChanges,
@@ -540,6 +553,7 @@ export function App(): ReactElement {
 
   const { performLifecycleStep, performDeclarativeAction } =
     useWorkspaceActions({
+      publishable: activeType?.publishRequires !== undefined,
       queryClient,
       workspaces,
       activeWorkspaceId,
@@ -653,8 +667,19 @@ export function App(): ReactElement {
   const models = activeWorkspace?.rendererName === STUDIO_MODELS_RENDERER;
   const appearance =
     activeWorkspace?.rendererName === STUDIO_APPEARANCE_RENDERER;
+  const shared = activeWorkspace?.rendererName === STUDIO_SHARED_RENDERER;
+  const publishedType =
+    activeWorkspace?.rendererName === STUDIO_PUBLISHED_RENDERER
+      ? activeWorkspace.entityTypes[0]
+      : undefined;
   if (
-    (activeAccount || connections || capabilities || models || appearance) &&
+    (activeAccount ||
+      shared ||
+      publishedType ||
+      connections ||
+      capabilities ||
+      models ||
+      appearance) &&
     activeWorkspace
   ) {
     const accountPath = studioWorkspacePath(
@@ -682,7 +707,15 @@ export function App(): ReactElement {
               </StudioStatus>
             }
           >
-            {appearance ? (
+            {publishedType ? (
+              <LazyPublishedShelf
+                key={publishedType}
+                entityType={publishedType}
+                label={activeWorkspace.label}
+              />
+            ) : shared ? (
+              <LazySharedRecords />
+            ) : appearance ? (
               <LazyAppearance />
             ) : models ? (
               <LazyModels types={activeWorkspace.connections ?? []} />
@@ -800,6 +833,7 @@ export function App(): ReactElement {
             <StudioImagesView onOpen={openEntry} />
           ) : routeTarget.kind === "documents" ? (
             <StudioDocumentsView
+              role={principalRole()}
               documentId={new URLSearchParams(routeSearch).get("id")}
               onPick={(id) =>
                 router.history.push(

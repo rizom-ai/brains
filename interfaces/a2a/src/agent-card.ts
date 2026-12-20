@@ -105,6 +105,10 @@ export function buildAgentCard(options: AgentCardOptions): AgentCard {
       extensions,
     },
     skills: cardSkills,
+    // Brains it trusts may ask for a fuller card with its shared skills.
+    // Every brain says so, whether or not it has any, so the flag reveals
+    // nothing.
+    supportsAuthenticatedExtendedCard: true,
     defaultInputModes: ["text/plain"],
     defaultOutputModes: ["text/plain"],
     ...(organization && {

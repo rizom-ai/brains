@@ -9,7 +9,8 @@ type ImageDetailsStyle =
   | "uses"
   | "useList"
   | "useLink"
-  | "tucked";
+  | "tucked"
+  | "actions";
 
 export const imageDetailsStyles: Record<
   ImageDetailsStyle,
@@ -51,4 +52,5 @@ export const imageDetailsStyles: Record<
     textUnderlineOffset: 3,
   },
   tucked: { display: "grid", gap: 10, minWidth: 0 },
+  actions: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 },
 });

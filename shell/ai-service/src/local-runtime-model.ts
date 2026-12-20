@@ -82,15 +82,18 @@ function withoutThinking(params: GenerateParams): GenerateParams {
   };
 }
 
+/** A trailing evidence reminder doesn't change which step is being answered. */
+function lastTurnRole({ prompt }: GenerateParams): string | undefined {
+  const last = prompt.at(-1);
+  return last?.role === "system" ? prompt.at(-2)?.role : last?.role;
+}
+
 const answerWithoutThinking: LanguageModelMiddleware = {
   specificationVersion: "v3",
   // Only an effort the brain asked for is turned off: without one, the
   // runtime's default stands.
   transformParams: async ({ params }) =>
-    // A trailing evidence reminder does not start a new user turn.
-    (params.prompt.at(-1)?.role === "tool" ||
-      (params.prompt.at(-1)?.role === "system" &&
-        params.prompt.at(-2)?.role === "tool")) &&
+    lastTurnRole(params) === "tool" &&
     params.providerOptions?.["local"]?.["reasoningEffort"] !== undefined
       ? withoutThinking(params)
       : params,
@@ -227,7 +230,7 @@ const retryAfterSilence: LanguageModelMiddleware = {
   specificationVersion: "v3",
   wrapGenerate: async ({ doGenerate, params, model }) => {
     const result = await doGenerate();
-    const firstStep = params.prompt.at(-1)?.role === "user";
+    const firstStep = lastTurnRole(params) === "user";
     const canCall =
       (params.tools?.length ?? 0) > 0 &&
       (params.toolChoice === undefined || params.toolChoice.type === "auto");

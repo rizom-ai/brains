@@ -1,5 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import { createPrefixedId } from "@brains/utils/id";
+import { z } from "@brains/utils/zod";
 import type { AuthRuntimeDB } from "./runtime-db";
 import {
   authPeople,
@@ -10,10 +11,15 @@ import {
   type PersonExternalPeer,
 } from "./runtime-schema";
 
+const peerRole: z.ZodEnum<{ admin: "admin"; trusted: "trusted" }> = z.enum([
+  "admin",
+  "trusted",
+]);
+
 export interface InviteExternalPeerPersonInput {
   peerId: string;
   displayName: string;
-  role: "admin" | "trusted";
+  role: z.output<typeof peerRole>;
   createdByUserId: string;
 }
 
@@ -46,6 +52,7 @@ export class PersonExternalPeerStore {
   async invitePeerPerson(
     input: InviteExternalPeerPersonInput,
   ): Promise<InvitedExternalPeerPerson> {
+    const role = peerRole.parse(input.role);
     const peerId = normalizePeerId(input.peerId);
     return this.db.transaction(async (tx) => {
       await requireActiveAdmin(tx, input.createdByUserId);
@@ -69,7 +76,7 @@ export class PersonExternalPeerStore {
         id: userId,
         personId: person.id,
         displayName: input.displayName,
-        role: input.role,
+        role,
         status: "invited",
         canonicalId: `user:${userId.slice("usr_".length)}`,
         username: null,

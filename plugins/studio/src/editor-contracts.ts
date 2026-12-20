@@ -52,6 +52,8 @@ export interface StudioEntityTypeInfo {
   fieldsPerEntry?: boolean;
   /** Fields an entry must fill before it can be queued or published. */
   publishRequires?: string[] | undefined;
+  /** Draft destinations before narrowing to the source note's audience. */
+  noteDraftAudiences?: string[];
   /** Whether its entries collect others, such as a series or a topic; Studio lists their members. */
   collection?: boolean;
   /** The type this one lives in; Studio shows it inside that type, not on its own. */
@@ -74,12 +76,19 @@ export interface StudioMediaCounts {
   images?: number;
 }
 
+export type SharedChatHandler = (
+  request: Request,
+  access: StudioRequestAccess,
+  requireAccess: (request: Request) => Promise<StudioRequestAccess | Response>,
+) => Promise<Response>;
+
 export interface EditorRouteOptions {
   defaultNoteVisibility?: "public" | "shared" | undefined;
   /** Base route the editor is served from, e.g. "/studio". */
   routePath: string;
   getContext: () => StudioContext;
   push?: (request: Request, principal: AuthPrincipal) => Promise<Response>;
+  sharedChat?: SharedChatHandler | undefined;
   resolveAuthPrincipal: (
     request: Request,
   ) => Promise<AuthPrincipal | undefined>;

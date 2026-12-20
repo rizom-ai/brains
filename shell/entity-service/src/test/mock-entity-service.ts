@@ -141,6 +141,9 @@ export function createMockEntityService(
 
   const assetStore = createMockAssetStore();
   const service: IEntityService = {
+    sharingTarget: mock(async () => null),
+    readGrantedEntity: mock(async () => null),
+    textSimilarity: mock(async () => undefined),
     stageAsset: mock(assetStore.stageAsset),
     discardStagedAsset: mock(assetStore.discardStagedAsset),
     openAsset: mock(assetStore.openAsset),
@@ -247,8 +250,11 @@ export function createMockEntityService(
     backfillMissingEmbeddings: mock(() =>
       Promise.resolve({ queued: 0, skipped: 0 }),
     ),
+    applyFixedVisibility: mock(() =>
+      Promise.resolve({ changed: 0, skipped: 0 }),
+    ),
     rewriteRetiredFields: mock(() =>
-      Promise.resolve({ rewritten: 0, skipped: 0 }),
+      Promise.resolve({ changed: 0, skipped: 0 }),
     ),
     reconcileDeclaredMetadata: mock(() => Promise.resolve({ reconciled: 0 })),
     restateEntity: mock(() => Promise.resolve(null)),

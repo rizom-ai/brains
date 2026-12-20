@@ -103,7 +103,7 @@ runs on:
     }
   },
   "scripts": {
-    "check": "tsc --noEmit -p tsconfig.json",
+    "check": "bun check --no-script --declaration",
     "build": "tsc -p tsconfig.json",
     "prepack": "bun run build"
   },
@@ -122,7 +122,7 @@ runs on:
     "@types/react-dom": "^19.0.3",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "publishConfig": {
     "access": "public"

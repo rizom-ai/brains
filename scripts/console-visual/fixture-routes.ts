@@ -484,10 +484,11 @@ export function createFixtureRoutes(
     });
   };
 
-  const account: FixtureRoute = (_request, url) =>
-    url.pathname === "/auth/account"
+  const account: FixtureRoute = (_request, url) => {
+    return url.pathname === "/auth/account"
       ? json({ account: accountFixture(studyState) })
       : undefined;
+  };
 
   const schema: FixtureRoute = (_request, url) => {
     if (url.pathname !== "/studio/api/schema") return undefined;

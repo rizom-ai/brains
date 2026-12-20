@@ -120,7 +120,19 @@ Instead of publishing the record above, store a compact JSON envelope `{"nonce":
 
 A missing or mismatched secret stops verification. The current main branch commitment is checked again at each new connection. Preserve the independent fingerprint file. To revoke, remove the commitment on main and stop active jobs; removing only the secret does not revoke a running job. A reviewed change to the binding needs a fresh envelope and commitment. Repository writers who can change privileged workflows are still trusted.
 
-The standard deployment verifies the Kamal files and refreshes the origin firewall with `--refresh-firewall`. Operators managing the firewall separately can use `--check-kamal` to require the same transport checks without changing network rules.
+The standard deployment verifies the Kamal files and refreshes the origin firewall with `--refresh-firewall`. If infrastructure automation already maintains the dedicated Hetzner firewall, use `bun deploy/scripts/verify-host.ts --check-firewall` instead, with a read-only Hetzner token. After SSH authentication this checks both sides of the attachment and the exact inbound rules, including the current Cloudflare ranges. A detached, extra, pending or stale firewall blocks deployment. Repair it through infrastructure automation, not by giving the deploy job write access. This option does not install a scheduler or change existing workflow permissions.
+
+`--check-kamal` checks the transport only, without inspecting or changing firewall rules. Use one mode at a time.
+
+### Verify a dedicated origin certificate
+
+A successful Cloudflare request can still reach a server using an older wildcard certificate. For a **dedicated** certificate, add `bun --no-env-file deploy/scripts/verify-origin.ts` after setup in the same job as `verify-host.ts`, **in addition to** the external HTTPS checks. It is not enabled by default and does not issue, install or revoke certificates.
+
+- Keep `BRAIN_SSH_CONFIG` and `SERVER_IP` from the successful host check. Use the same `SSH_USER` (default `root`). The server needs `nc` and a TLS listener on `127.0.0.1:443`. Do not open an inbound port or enable SSH forwarding.
+- Pass the approved lowercase `BRAIN_DOMAIN`, `PREVIEW_DOMAIN` and, only if served, `WWW_DOMAIN`. The leaf must cover exactly these distinct DNS names, without a wildcard or additional names.
+- Supply `ORIGIN_CA_FILE` (the appropriate [Cloudflare Origin CA root](https://developers.cloudflare.com/ssl/origin-configuration/origin-ca/) in PEM format), `ORIGIN_CA_SHA256` from reviewed infrastructure policy and `ORIGIN_LEAF_SHA256` from the independent issuance record for that Brain. Use uppercase, colon-separated SHA-256 certificate fingerprints, as in `openssl x509 -in certificate.pem -noout -fingerprint -sha256` **after** the `=`. Never derive the expected pins from the running server or the key bundle being deployed.
+
+The runner performs a separate TLS handshake with SNI for each name through SSH. Both the root and leaf must be valid for more than 30 more days. Track the earlier expiry, including root replacement. On failure stop the rollout and investigate the relay, pins and served certificates. Do not retire the old certificate until every covered origin and alias passes.
 
 ## Instance repo structure
 
@@ -412,6 +424,8 @@ The workflow updates DNS before Kamal deploys, because `kamal-proxy` healthcheck
 Existing stateful targets are captured under `/opt/brain-state/backups/` before replacement. The snapshot contains online, internally consistent SQLite captures; checksums and `quick_check` results; exact Git refs plus staged, unstaged, untracked, and ignored state; deployed configuration; and sanitized container metadata. It is finalized atomically only after every verification passes. A new server with no persistent state is explicitly not applicable, while ambiguous state fails closed.
 
 The default retention is five verified snapshots per target. Snapshot files are private (`0600`) and completed directories use `0700`; `.incomplete` directories are never rollback points. These snapshots remain on the same server and therefore do not replace encrypted off-host disaster recovery. Restore is deliberately manual and requires separate approval.
+
+The [offline recovery drill](../../../docs/guides/self-hosting.md#rehearse-an-encrypted-local-restore) is for a stopped local instance with the standard layout. It does not read these rollback snapshots, cover deployed volumes or change the deployment gate.
 
 A deploy started by Publish Image always takes a snapshot. The one exception is a runtime whose own startup work keeps its job queue busy: it never passes the idle gate, so no deploy can replace it. For that case only, a manually dispatched Deploy can skip the snapshot once the operator has confirmed that the last verified snapshot stands:
 

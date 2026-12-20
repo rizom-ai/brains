@@ -1,7 +1,7 @@
 {
   "name": "@brains/studio",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1077",
+  "version": "0.2.0-alpha.1108",
   "description": "Studio plugin for config and browser authoring routes",
   "dependencies": {
     "@brains/app-ui-react": "workspace:*",
@@ -38,19 +38,17 @@
     "@brains/auth-service": "workspace:*",
     "@brains/build-tools": "workspace:*",
     "@brains/entity-service": "workspace:*",
-    "@brains/eslint-config": "workspace:*",
     "@brains/plugins": "workspace:*",
     "@brains/templates": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
-    "@types/bun": "^1.4.0",
+    "@types/bun": "^1.5.0",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.0.3",
     "@types/web-push": "^3.6.4",
-    "bun-types": "^1.4.0",
-    "eslint": "^10.5.0",
+    "bun-types": "^1.5.0",
     "happy-dom": "^20.10.6",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "exports": {
     ".": "./src/index.ts",
@@ -60,12 +58,10 @@
   },
   "private": true,
   "scripts": {
-    "build": "BUN_JSC_useDFGJIT=0 bun scripts/build-ui.ts",
-    "build:ui": "BUN_JSC_useDFGJIT=0 bun scripts/build-ui.ts",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
-    "test": "BUN_JSC_useDFGJIT=0 bun test",
-    "typecheck": "tsc --noEmit"
+    "build": "bun scripts/build-ui.ts",
+    "build:ui": "bun scripts/build-ui.ts",
+    "test": "bun test",
+    "typecheck": "bun check --no-script --declaration"
   },
   "type": "module"
 }

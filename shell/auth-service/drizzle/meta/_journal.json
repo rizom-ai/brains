@@ -120,6 +120,13 @@
       "when": 1797434822239,
       "tag": "0016_notification_device",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1797526356234,
+      "tag": "0017_entity_read_grants",
+      "breakpoints": true
     }
   ]
 }

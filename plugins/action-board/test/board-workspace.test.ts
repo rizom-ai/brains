@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 import {
   createMockAuthBackend,
   createServicePluginContext,
@@ -51,6 +51,8 @@ interface Card {
   capturedDaysAgo?: number;
   assignee?: string;
   dueDate?: string;
+  /** The Notes section, as stored. */
+  notes?: string;
 }
 
 function daysAgo(days: number): string {
@@ -86,7 +88,13 @@ async function brain(cards: Card[]): Promise<ServicePluginContext> {
         visibility: "shared",
         // Synced files keep a blank line between frontmatter and heading.
         content: adapter
-          .composeContent(`Action item: ${card.text}`, card.text, metadata)
+          .composeContent(
+            `Action item: ${card.text}`,
+            card.notes
+              ? `${card.text}\n\n## Notes\n\n${card.notes}`
+              : card.text,
+            metadata,
+          )
           .replace(/\n---\n#/, "\n---\n\n#"),
         metadata,
       },
@@ -149,6 +157,7 @@ const detailSchema = z.object({
     .object({
       forId: z.string(),
       title: z.string(),
+      record: z.object({ entityType: z.string(), id: z.string() }).optional(),
       blocks: z.array(z.looseObject({ type: z.string() })),
     })
     .optional(),
@@ -346,6 +355,8 @@ describe("the Board workspace", () => {
           status: "blocked",
           assignee: "Sam Rivera",
           dueDate: "2026-10-20",
+          notes:
+            "- Oct 1 — Sam: the hall is booked\n- Oct 2 — Ana: deposit paid",
         },
       ]),
     );
@@ -355,6 +366,7 @@ describe("the Board workspace", () => {
     expect(detail.queryKey).toBe("card");
     expect(detail.open?.forId).toBe("c");
     expect(detail.open?.title).toBe("Book the venue");
+    expect(detail.open?.record).toEqual({ entityType: "action-item", id: "c" });
     const open = JSON.stringify(detail.open?.blocks);
     expect(open).not.toContain('"id":"card-text"');
     expect(open).toContain('"id":"card-moves"');
@@ -365,6 +377,10 @@ describe("the Board workspace", () => {
     expect(open).toContain('"label":"Open in editor"');
     expect(open).toContain('"entityType":"summary"');
     expect(open).not.toContain("# Action item");
+    // Each note reads as its own line, without the stored list marker.
+    expect(open).toContain(
+      '"text":"Oct 1 — Sam: the hall is booked\\nOct 2 — Ana: deposit paid"',
+    );
     expect(open).toContain('"label":"Assigned to"');
     expect(open).toContain('{"label":"Due","value":"20 Oct"}');
     expect(open).not.toContain("History");
@@ -531,7 +547,17 @@ describe("the Board workspace", () => {
         },
       });
     }
+    const reads = spyOn(context.entityService, "listEntities");
     const data = await registration.dataProvider(sam, { assigned: "me" });
+    // One read per column, filtered by the member: never a page of others.
+    const columnReads = reads.mock.calls.filter(
+      ([request]) => request.options?.filter?.metadata?.["status"] === "open",
+    );
+    expect(columnReads).toHaveLength(1);
+    expect(columnReads[0]?.[0].options?.filter?.metadataIncludes).toEqual({
+      assignedTo: { id: "user:u-sam" },
+    });
+    reads.mockRestore();
     expect(data).toMatchObject({
       view: {
         headQuery: {
@@ -874,8 +900,17 @@ async function boardTools(
   if (!shell) throw new Error("No brain");
   shell.getAuthRegistry().bindBackend(
     createMockAuthBackend({
-      listUsers: async () =>
-        MEMBERS.map((member) => ({
+      listUsers: async () => [
+        {
+          userId: "u-guest",
+          personId: "p-guest",
+          displayName: "Reader",
+          role: "public",
+          status: "active",
+          permissionLevel: "public",
+          isAnchor: false,
+        },
+        ...MEMBERS.map((member) => ({
           userId: member.id,
           personId: member.id,
           displayName: member.name,
@@ -884,6 +919,7 @@ async function boardTools(
           permissionLevel: "trusted" as const,
           isAnchor: false,
         })),
+      ],
     }),
   );
   const capabilities = await registerAll(
@@ -948,6 +984,21 @@ describe("the agent's Board tools", () => {
         { ...alexInMatrix, actor: { kind: "user", userId: "u-guest" } },
       ),
     ).not.toMatchObject({ data: { you: expect.anything() } });
+  });
+
+  it("refuses a Public reader's id submitted directly to the Board", async () => {
+    const context = await brain([]);
+    const { act } = await boardTools(context);
+    await act.handler(
+      { action: "create", items: [{ title: "Book", assigneeId: "u-guest" }] },
+      alexInMatrix,
+    );
+    expect(
+      await context.entityService.listEntities({
+        entityType: "action-item",
+        options: { filter: { visibilityScope: "shared" } },
+      }),
+    ).toEqual([]);
   });
 
   it("adds one card at once, naming the conversation it was asked in", async () => {

@@ -512,7 +512,7 @@ describe("archiving a peer", () => {
     });
     expectConfirmation(confirmation);
     expect(confirmation.preview).toBe(
-      "This brain will stop contacting peer.example, and its entry will be archived. The 1 copy this brain took from it is erased: its text is removed and a record that it existed is kept. Its inbound trust is not changed.",
+      "This brain will stop contacting peer.example, and its entry will be archived. The 1 copy this brain took from it is erased: its text is removed and a record that it existed is kept.",
     );
     expect(await copies(harness)).toEqual([
       expect.objectContaining({ content: "What we charge." }),
@@ -553,7 +553,7 @@ describe("archiving a peer", () => {
 
     expectConfirmation(confirmation);
     expect(confirmation.preview).toBe(
-      "This brain will stop contacting peer.example, and its entry will be archived. Its inbound trust is not changed.",
+      "This brain will stop contacting peer.example, and its entry will be archived.",
     );
     await harness.reset();
   });

@@ -105,7 +105,7 @@ describe("pending jobs this brain cannot claim", () => {
     await enqueue(withPlugin, "removed:job", keyed);
     const withoutPlugin = brain(OLD, ["test:job"]);
 
-    expect(enqueue(withoutPlugin, "removed:job", keyed)).rejects.toThrow(
+    await expect(enqueue(withoutPlugin, "removed:job", keyed)).rejects.toThrow(
       "No job type declared: removed:job",
     );
   });

@@ -55,6 +55,7 @@ describe("full preset projection resilience", () => {
     expect(projectionIds).toEqual([
       "series-projection",
       "skill-derivation",
+      "skill-derivation-shared",
       "social-post-generation",
       "swot-derivation",
     ]);
@@ -130,6 +131,7 @@ plugins:
         (id) =>
           id === "topics-projection" ||
           id === "skill-derivation" ||
+          id === "skill-derivation-shared" ||
           id === "swot-derivation",
       );
     await pluginManager.shutdownPlugins();

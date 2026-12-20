@@ -281,7 +281,7 @@ describe("entries found by their file's text", () => {
   test("a failed reading is recorded and thrown for the queue to retry", async () => {
     const entry = await store("damaged", "unreadable bytes");
 
-    expect(runReading(entry.contentHash)).rejects.toThrow("Damaged file");
+    await expect(runReading(entry.contentHash)).rejects.toThrow("Damaged file");
     await Bun.sleep(0);
 
     expect(await ctx.entityService.fileTextOf(entry)).toEqual({

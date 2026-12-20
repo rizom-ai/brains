@@ -21,7 +21,14 @@ import { scopedDerivedId } from "@brains/sdk/internal/service-runtime";
 
 const topicMetadataSchema = z.looseObject({ name: z.string().optional() });
 
-const skillProjectionInputSchema = z.object({
+/**
+ * The visibilities a brain describes itself at. Public skills are for
+ * everyone; shared skills are for the brains it trusts. Nobody outside the
+ * brain reads at restricted, so it derives no restricted skills.
+ */
+export type SkillTier = "public" | "shared";
+
+const skillProjectionInputBaseSchema = z.object({
   topicTitles: z.array(z.string()),
   tagVocabulary: z.array(
     z.object({
@@ -38,12 +45,22 @@ const skillProjectionInputSchema = z.object({
       projectionOwned: z.boolean(),
     }),
   ),
-  targetVisibility: z.literal("public"),
   prompt: z.string(),
   templatePrompt: z.string(),
   model: z.string(),
   identity: ProjectionJsonObjectSchema,
 });
+
+const skillProjectionInputSchema = z.discriminatedUnion("targetVisibility", [
+  skillProjectionInputBaseSchema.extend({
+    targetVisibility: z.literal("public"),
+  }),
+  skillProjectionInputBaseSchema.extend({
+    targetVisibility: z.literal("shared"),
+    /** The public skills' names, which shared skills must not repeat. */
+    coveredSkillNames: z.array(z.string()),
+  }),
+]);
 
 type SkillProjectionInput = z.output<typeof skillProjectionInputSchema>;
 
@@ -58,9 +75,9 @@ function topicTitle(topic: {
 }
 
 async function selectSkillInput(
+  targetVisibility: SkillTier,
   context: Parameters<ProjectionRule["selectInput"]>[1],
 ): Promise<SkillProjectionInput> {
-  const targetVisibility = "public" as const;
   const [topics, agents, existingSkills, appInfo, templatePrompt] =
     await Promise.all([
       context.entities.listEntities({
@@ -98,14 +115,30 @@ async function selectSkillInput(
       ]),
     ),
   );
-  const topicTitles = topics
-    .sort((left, right) => left.id.localeCompare(right.id))
-    .map(topicTitle);
+  // Shared skills describe what public content does not: they read every
+  // domain, but only a shared topic gives them anything to add. Without one,
+  // no model call is made.
+  const describesNothing =
+    targetVisibility === "shared" &&
+    !topics.some((topic) => topic.visibility === "shared");
+  const topicTitles = describesNothing
+    ? []
+    : topics
+        .sort((left, right) => left.id.localeCompare(right.id))
+        .map(topicTitle);
+  const coveredSkillNames =
+    targetVisibility === "shared"
+      ? existingSkills
+          .filter((skill) => skill.visibility === "public")
+          .map((skill) => skill.metadata.name)
+          .sort((left, right) => left.localeCompare(right))
+      : undefined;
   const tagVocabulary = buildTagVocabulary([], agents);
   const prompt = buildSkillPrompt({
     topicTitles,
     toolDescriptions: [],
     tagVocabulary,
+    coveredSkills: coveredSkillNames,
     currentSkills: existingSkills
       .filter(
         (skill) =>
@@ -116,7 +149,7 @@ async function selectSkillInput(
       .map((skill) => skill.metadata.name),
   });
 
-  return {
+  const base = {
     topicTitles,
     tagVocabulary,
     existingSkills: existingSkills
@@ -129,19 +162,22 @@ async function selectSkillInput(
         visibility: skill.visibility,
         projectionOwned: projectionOwnership.get(skill.id) ?? false,
       })),
-    targetVisibility,
     prompt,
     templatePrompt,
     model: appInfo.ai.model,
     identity: context.identityInput(),
   };
+  return coveredSkillNames
+    ? { ...base, targetVisibility: "shared", coveredSkillNames }
+    : { ...base, targetVisibility: "public" };
 }
 
 async function deriveSkillIntents(
   input: SkillProjectionInput,
   context: Parameters<ProjectionRule["derive"]>[1],
 ): Promise<readonly ProjectionWriteIntent[]> {
-  if (input.topicTitles.length === 0) return [];
+  // Nothing left to describe: withdraw what was derived, never authored skills.
+  if (input.topicTitles.length === 0) return withdrawals(input, new Set());
 
   const generated = await context.ai.generate(
     {
@@ -151,7 +187,14 @@ async function deriveSkillIntents(
     },
     z.object({ skills: z.array(skillFrontmatterSchema) }),
   );
-  const skills = generated.skills.slice(0, 8);
+  const coveredIds = new Set(
+    (input.targetVisibility === "shared" ? input.coveredSkillNames : []).map(
+      (name) => generateIdFromText(name),
+    ),
+  );
+  const skills = generated.skills
+    .filter((skill) => !coveredIds.has(generateIdFromText(skill.name)))
+    .slice(0, 8);
   const desired = new Map(
     skills.map((skill) => [
       scopedDerivedId(generateIdFromText(skill.name), input.targetVisibility),
@@ -175,21 +218,28 @@ async function deriveSkillIntents(
         visibility: input.targetVisibility,
       },
     }));
-  for (const existing of input.existingSkills) {
-    if (existing.projectionOwned && !desired.has(existing.id)) {
-      intents.push({
-        operation: "delete",
-        entityType: SKILL_ENTITY_TYPE,
-        id: existing.id,
-      });
-    }
-  }
-  return intents;
+  return [...intents, ...withdrawals(input, new Set(desired.keys()))];
 }
 
-export function createSkillProjectionRule(): ProjectionRule {
+function withdrawals(
+  input: SkillProjectionInput,
+  keep: ReadonlySet<string>,
+): ProjectionWriteIntent[] {
+  return input.existingSkills
+    .filter((existing) => existing.projectionOwned && !keep.has(existing.id))
+    .map((existing) => ({
+      operation: "delete",
+      entityType: SKILL_ENTITY_TYPE,
+      id: existing.id,
+    }));
+}
+
+/** The rule that derives a brain's skills at one visibility. */
+export function createSkillProjectionRule(
+  targetVisibility: SkillTier = "public",
+): ProjectionRule {
   return defineProjectionRule({
-    id: SKILL_DERIVATION_PROJECTION_ID,
+    id: scopedDerivedId(SKILL_DERIVATION_PROJECTION_ID, targetVisibility),
     version: "2",
     sources: [
       { kind: "entity", types: ["topic"] },
@@ -197,7 +247,8 @@ export function createSkillProjectionRule(): ProjectionRule {
     ],
     targetType: SKILL_ENTITY_TYPE,
     inputSchema: skillProjectionInputSchema,
-    selectInput: async (_trigger, context) => selectSkillInput(context),
+    selectInput: async (_trigger, context) =>
+      selectSkillInput(targetVisibility, context),
     derive: deriveSkillIntents,
   });
 }

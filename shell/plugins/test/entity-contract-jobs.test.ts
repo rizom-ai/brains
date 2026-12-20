@@ -392,7 +392,7 @@ describe("a contract job", () => {
     ).toBeNull();
   });
 
-  it("is refused under a local name its contract's type does not scope to", () => {
+  it("is refused under a local name its contract's type does not scope to", async () => {
     const misnamed = defineEntity({
       type: "misnamed",
       purpose: "Declares a contract job under another name.",
@@ -409,7 +409,7 @@ describe("a contract job", () => {
     );
     if (!plugin) throw new Error("No plugin");
 
-    expect(plugin.register(createMockShell())).rejects.toThrow(
+    await expect(plugin.register(createMockShell())).rejects.toThrow(
       /answers "renders:render" but is declared as "renders:other"/,
     );
   });
@@ -598,7 +598,7 @@ describe("a contract job's link", () => {
   it("does not find a target its run cannot see", async () => {
     const { shell, service } = await install();
 
-    expect(
+    await expect(
       run(shell, {
         renderId: "cover",
         link: {
@@ -616,7 +616,7 @@ describe("a contract job's link", () => {
   it("keeps the generation-link rules: no cover on a type that has none", async () => {
     const { shell } = await install();
 
-    expect(
+    await expect(
       run(shell, {
         renderId: "cover",
         link: {

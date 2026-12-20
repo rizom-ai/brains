@@ -66,7 +66,9 @@ describe("the platform publisher", () => {
       runtime,
     );
     expect(publisher.name).toBe("social-media");
-    expect(publisher.publish("Hello", { platform: "bluesky" })).rejects.toThrow(
+    await expect(
+      publisher.publish("Hello", { platform: "bluesky" }),
+    ).rejects.toThrow(
       "Bluesky is not configured: add social-media.platforms.bluesky to brain.yaml",
     );
   });
@@ -77,7 +79,7 @@ describe("the platform publisher", () => {
       createSilentLogger("platforms"),
       runtime,
     );
-    expect(publisher.publish("Hello", { platform: "x" })).rejects.toThrow(
+    await expect(publisher.publish("Hello", { platform: "x" })).rejects.toThrow(
       "Social post names no known platform: x",
     );
   });

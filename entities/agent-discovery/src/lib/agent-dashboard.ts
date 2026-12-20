@@ -309,7 +309,7 @@ const agentProximityWidget = defineDashboardWidget({
  */
 export function registerAgentNetworkDashboardWidget(
   runtime: Pick<ServiceRuntime, "dashboardWidget">,
-  context: Pick<AgentContext, "entityService" | "semantic">,
+  context: Pick<AgentContext, "entityService" | "semantic" | "runtimeState">,
 ): void {
   runtime.dashboardWidget({
     definition: agentNetworkWidget,

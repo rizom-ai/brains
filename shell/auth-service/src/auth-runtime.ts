@@ -11,6 +11,8 @@ import { AuthAccountSettingsStore } from "./account-settings-store";
 import type { AuthBrainAnchorConfigKind } from "@brains/contracts";
 import { AuthAdministrationService } from "./administration-service";
 import { AuthAuditStore } from "./audit-store";
+import { EntityReadGrantStore } from "./entity-read-grant-store";
+import { sendGrantNotice } from "./entity-grant-notice";
 import { RuntimeAuthorizationCodeStore } from "./auth-code-store";
 import { RuntimeOAuthClientStore } from "./client-store";
 import type { ClientMetadataDocumentResolver } from "./client-metadata-document";
@@ -36,7 +38,7 @@ import { PasskeySetupCoordinator } from "./passkey-setup-coordinator";
 import { PersonExternalPeerStore } from "./person-external-peer-store";
 import { resolveProfileDisplayNameSafely } from "./profile-display-name";
 import type { OnboardingContext } from "./invitation-service";
-import type { OnboardingDetails } from "./onboarding-emails";
+import { sharedWithMeUrl, type OnboardingDetails } from "./onboarding-emails";
 import { RuntimeA2APeerTrustStore } from "./peer-trust-store";
 import { AuthPrincipalService } from "./principal-service";
 import { RuntimeAppPasswordStore } from "./app-password-store";
@@ -349,6 +351,8 @@ export class AuthRuntime {
 
     await this.runtimeDatabase.start();
     const identityStore = new AuthIdentityStore(this.runtimeDatabase.db, {
+      hasDeliveryProvider: (type): boolean =>
+        this.getInvitationDeliveryProvider?.(type)?.channelType === type,
       ...(this.isChannelTypeRegistered
         ? { isChannelTypeRegistered: this.isChannelTypeRegistered }
         : {}),
@@ -561,6 +565,27 @@ export class AuthRuntime {
 
   getInterfacePrincipalStore(): InterfacePrincipalStore {
     return required(this.interfacePrincipalStore);
+  }
+
+  getEntityReadGrants(): EntityReadGrantStore {
+    return new EntityReadGrantStore(this.runtimeDatabase.db);
+  }
+
+  async notifyReader(
+    grantId: string,
+    stillCurrent: () => Promise<boolean>,
+  ): Promise<boolean> {
+    if (!this.getInvitationDeliveryProvider) return false;
+    const details = await this.getOnboardingDetails?.();
+    const href = sharedWithMeUrl(this.issuer, details?.links?.studio);
+    if (!href) return false;
+    return sendGrantNotice(
+      this.runtimeDatabase.db,
+      grantId,
+      href,
+      this.getInvitationDeliveryProvider,
+      stillCurrent,
+    );
   }
 
   getAuditStore(): AuthAuditStore {

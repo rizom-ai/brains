@@ -46,6 +46,7 @@ import { type RunCommand as OpsRunCommand } from "@brains/deploy-support/run-sub
 import { runPilotSshKeyBootstrap, type SshKeygen } from "./ssh-key-bootstrap";
 import { addPilotUser } from "./user-add";
 import type { PilotOffboardDriver } from "./user-offboard";
+import type { OffboardBackupStore } from "./offboard-backup";
 import type { UserRunner } from "./user-runner";
 import { verifyPilotUser } from "./verify-user";
 import type {
@@ -66,6 +67,7 @@ export interface CommandResult {
 
 export interface CommandDependencies extends LoadPilotRegistryOptions {
   runner?: UserRunner;
+  readSetupEmail?: () => Promise<string>;
   env?: NodeJS.ProcessEnv | undefined;
   logger?: ((message: string) => void) | undefined;
   fetchImpl?: FetchLike | undefined;
@@ -88,6 +90,7 @@ export interface CommandDependencies extends LoadPilotRegistryOptions {
   legacyProjectionJobRecoveryRunner?:
     typeof retireLegacyProjectionJob | undefined;
   pilotOffboardDriver?: PilotOffboardDriver | undefined;
+  offboardBackups?: OffboardBackupStore | undefined;
 }
 
 type OpsCommand = CommandDefinition<CommandDependencies, CommandResult>;
@@ -231,7 +234,7 @@ const bump: OpsCommand = defineCommand({
   usage:
     "<repo> <cohort|handle> (--brain <version> | --site <version>) [--contains <sha>] [--brains <dir>]",
   description:
-    "Pin a cohort's brain or a user's site, lock images, merge the PR, and watch the deploy",
+    "Propose a cohort Brain or user site pin and runtime locks in a PR; never merge or deploy",
   flags: {
     brain: {
       type: "string",
@@ -271,9 +274,6 @@ const bump: OpsCommand = defineCommand({
             { ...options, env: { ...options?.env, ...env } },
           ),
         ),
-      fetchImpl: dependencies.fetchImpl ?? fetch,
-      sleep: dependencies.sleep ?? ((ms): Promise<void> => Bun.sleep(ms)),
-      now: (): Date => new Date(),
       makeTempDir: (prefix) => mkdtemp(join(tmpdir(), prefix)),
       log: (line) => console.info(line),
       ...dependencies.fleetBump,
@@ -380,13 +380,25 @@ const render: OpsCommand = defineCommand({
 
 const userAdd: OpsCommand = defineCommand({
   name: "user:add",
-  usage: "<repo> <handle> --cohort <cohort> [--discord] [--anchor-id <id>]",
+  usage:
+    "<repo> <handle> --cohort <cohort> [--discord] [--anchor-id <id>] [--anchor-kind <kind> --setup-email-stdin]",
   description: "Add a user to a cohort",
   flags: {
     cohort: {
       type: "string",
       placeholder: "<cohort>",
       description: "Cohort the user joins",
+    },
+    "anchor-kind": {
+      type: "string",
+      placeholder: "<kind>",
+      description:
+        "New Brain ownership: person, team or organization (requires --setup-email-stdin)",
+    },
+    "setup-email-stdin": {
+      type: "boolean",
+      description:
+        "Read the verified setup and notification address from standard input (requires --anchor-kind)",
     },
     discord: {
       type: "boolean",
@@ -399,7 +411,7 @@ const userAdd: OpsCommand = defineCommand({
         "Discord anchor user id stored on the user record (implies --discord)",
     },
   },
-  run: async ({ args, flags }): Promise<CommandResult> => {
+  run: async ({ args, flags }, { readSetupEmail }): Promise<CommandResult> => {
     const repo = args[0];
     const handle = args[1];
     const cohort = getStringFlag(flags, "cohort");
@@ -408,14 +420,34 @@ const userAdd: OpsCommand = defineCommand({
     }
 
     const anchorId = getStringFlag(flags, "anchor-id");
+    const anchorKind = getStringFlag(flags, "anchor-kind");
+    const hosted = "anchor-kind" in flags || "setup-email-stdin" in flags;
+    if (
+      hosted &&
+      (!anchorKind ||
+        !getBooleanFlag(flags, "setup-email-stdin") ||
+        args.length !== 2)
+    )
+      return usageFailure(userAdd);
+    if (hosted && !readSetupEmail && process.stdin.isTTY)
+      return {
+        success: false,
+        message: "Pipe the verified address to standard input.",
+      };
+    const email = hosted
+      ? (await (readSetupEmail ? readSetupEmail() : Bun.stdin.text())).trim()
+      : "";
     await addPilotUser(repo, handle, {
       cohort,
+      ...(anchorKind ? { hosted: { anchorKind, email } } : {}),
       ...(getBooleanFlag(flags, "discord") ? { discord: true } : {}),
       ...(anchorId ? { anchorId } : {}),
     });
     return {
       success: true,
-      message: `Added ${handle} to ${cohort}`,
+      message: hosted
+        ? `Staged ${handle} in ${cohort} for review (${anchorKind} ownership). No server created or email sent.`
+        : `Added ${handle} to ${cohort}`,
     };
   },
 });
@@ -475,12 +507,51 @@ const userOffboard: OpsCommand = defineCommand({
       ...(dependencies.pilotOffboardDriver
         ? { driver: dependencies.pilotOffboardDriver }
         : {}),
+      ...(dependencies.offboardBackups
+        ? { backups: dependencies.offboardBackups }
+        : {}),
     });
     return {
       success: true,
       message: result.dryRun
         ? `Dry run: ${result.handles.length} pilot user(s); apply with --apply --confirm ${result.confirmation}`
         : `Offboarded ${result.handles.length} pilot user(s)`,
+    };
+  },
+});
+
+const offboardPruneBackups: OpsCommand = defineCommand({
+  name: "offboard:prune-backups",
+  usage: "[--dry-run]",
+  description:
+    "Delete offboarded brains' final backups once their deletion day has come",
+  flags: {
+    "dry-run": {
+      type: "boolean",
+      description: "Only name the expired backups",
+    },
+  },
+  run: async ({ flags }, dependencies): Promise<CommandResult> => {
+    const dryRun = getBooleanFlag(flags, "dry-run") ?? false;
+    const { createHetznerImageBackups, pruneOffboardBackups } =
+      await import("./offboard-backup");
+    const env = dependencies.env ?? process.env;
+    const backups =
+      dependencies.offboardBackups ??
+      createHetznerImageBackups({
+        token: hetznerToken(env),
+        fetchImpl: dependencies.fetchImpl,
+      });
+    const expired = await pruneOffboardBackups({
+      backups,
+      dryRun,
+      ...(dependencies.logger ? { logger: dependencies.logger } : {}),
+    });
+    return {
+      success: true,
+      message: dryRun
+        ? `Dry run: ${expired.length} expired offboard backup(s) to delete`
+        : `Deleted ${expired.length} expired offboard backup(s)`,
     };
   },
 });
@@ -561,7 +632,8 @@ const certBootstrap: OpsCommand = defineCommand({
     handle: {
       type: "string",
       placeholder: "<handle>",
-      description: "Only issue the certificate for this user handle",
+      description:
+        "Write local files for one user only; cannot be combined with --push-to",
     },
     "push-to": pushToFlag,
   },
@@ -572,6 +644,7 @@ const certBootstrap: OpsCommand = defineCommand({
     }
 
     const handle = getStringFlag(flags, "handle");
+    if ("handle" in flags && !handle) return usageFailure(certBootstrap);
     const pushTo = getStringFlag(flags, "push-to");
     return runPilotCertBootstrap(repo, {
       ...(dependencies.env ? { env: dependencies.env } : {}),
@@ -1122,6 +1195,7 @@ export const commands: readonly CommandDefinition<
   userAdd,
   userProvision,
   userOffboard,
+  offboardPruneBackups,
   onboard,
   ageKeyBootstrap,
   sshKeyBootstrap,
@@ -1157,4 +1231,11 @@ export async function runCommand(
   }
 
   return command.run({ args: parsed.args, flags: parsed.flags }, dependencies);
+}
+
+function hetznerToken(env: NodeJS.ProcessEnv): string {
+  const token = env["HCLOUD_TOKEN"];
+  if (!token)
+    throw new Error("Missing required environment variable: HCLOUD_TOKEN");
+  return token;
 }

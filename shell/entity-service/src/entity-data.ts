@@ -1,6 +1,9 @@
 import type { Entity } from "./schema/entities";
 import { z } from "@brains/utils/zod";
-import { normalizeContentVisibility, type ContentVisibility } from "./types";
+import {
+  normalizeContentVisibility,
+  type ContentVisibility,
+} from "@brains/contracts";
 
 const metadataSchema = z.record(z.string(), z.unknown());
 

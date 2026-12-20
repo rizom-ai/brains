@@ -616,6 +616,8 @@ export interface RuntimeStudioOperatorDetailBlock {
     | {
         readonly forId: string;
         readonly title: string;
+        readonly record?:
+          { readonly entityType: string; readonly id: string } | undefined;
         readonly blocks: readonly RuntimeStudioOperatorRegionBlock[];
       }
     | undefined;

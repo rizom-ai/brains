@@ -80,7 +80,7 @@ describe("OnlineEmbeddingProvider", () => {
       expect(result.usage.tokens).toBe(0);
     });
 
-    test("preserves cancellation before a provider request", () => {
+    test("preserves cancellation before a provider request", async () => {
       const provider = OnlineEmbeddingProvider.createFresh({
         providerKeys: { openai: "test-key" },
         logger: createSilentLogger(),
@@ -89,7 +89,7 @@ describe("OnlineEmbeddingProvider", () => {
       const reason = new Error("embedding cancelled");
       controller.abort(reason);
 
-      void expect(
+      await expect(
         provider.embedDocuments([{ content: "text" }], controller.signal),
       ).rejects.toBe(reason);
     });

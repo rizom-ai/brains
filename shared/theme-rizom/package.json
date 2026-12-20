@@ -1,16 +1,14 @@
 {
   "name": "@brains/theme-rizom",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.247",
+  "version": "0.2.0-alpha.248",
   "description": "Rizom brand theme — amber + purple bioluminescent palette shared by the Rizom site family. Profile-specific accents and typography via [data-theme-profile] selectors.",
   "dependencies": {
     "@rizom/theme-default": "workspace:*"
   },
   "devDependencies": {
-    "@brains/eslint-config": "workspace:*",
     "@brains/typescript-config": "workspace:*",
-    "eslint": "^10.5.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "exports": {
     ".": "./src/index.ts",
@@ -21,10 +19,8 @@
   ],
   "private": true,
   "scripts": {
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script --declaration"
   },
   "type": "module",
   "types": "./src/types.d.ts"
