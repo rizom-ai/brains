@@ -86,6 +86,25 @@ export function actionItemBody(content: string): string {
   return bodyAbovePeople(readMarkdownFrontmatter(content).content);
 }
 
+/**
+ * A card's own text and its Notes section: the body under its heading and
+ * above its People section, as the Board shows it and a reader reads it.
+ */
+export function actionItemParts(content: string): {
+  text: string;
+  notes?: string;
+} {
+  const body = actionItemBody(content)
+    .trimStart()
+    .replace(/^#\s+.+\n+/, "");
+  const [text = "", notes] = body.split(/^## Notes\s*$/m);
+  const trimmedNotes = notes?.trim();
+  return {
+    text: text.trim(),
+    ...(trimmedNotes ? { notes: trimmedNotes } : {}),
+  };
+}
+
 export function actionItemBodyHash(content: string): string {
   return computeContentHash(actionItemBody(content));
 }

@@ -1,5 +1,6 @@
 import { createTempDir } from "@brains/test-utils";
 import { fromYaml } from "@brains/utils/yaml";
+import { getErrorMessage } from "@brains/utils/error";
 import { describe, expect, it } from "bun:test";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -525,6 +526,153 @@ discord:
     );
   });
 
+  it.each(["person", "team", "organization"])(
+    "stages reviewed %s ownership and setup together for a new handle",
+    async (kind) => {
+      const root = await createPilotRepo({
+        "pilot.yaml": baseFiles["pilot.yaml"],
+      });
+      const email = "setup+first@example.com";
+      const args = parseArgs([
+        "user:add",
+        root,
+        "orchard",
+        "--cohort",
+        "trial",
+        "--anchor-kind",
+        kind,
+        "--setup-email-stdin",
+      ]);
+      const result = await runCommand(args, {
+        readSetupEmail: async () => `${email}\n`,
+      });
+      expect(result.success).toBe(true);
+      expect(result.message).not.toContain(email);
+      expect(result.message).toContain("No server created or email sent");
+      const file = join(root, "users/orchard.yaml");
+      const content = await readFile(file, "utf8");
+      expect(fromYaml(content)).toEqual({
+        handle: "orchard",
+        anchorKind: kind,
+        setup: { delivery: "email", email },
+        anchorProfile: { name: "Orchard" },
+        discord: { enabled: false },
+      });
+      expect(
+        await runCommand(
+          {
+            ...args,
+            flags: {
+              ...args.flags,
+              cohort: "another",
+            },
+          },
+          { readSetupEmail: async () => "other@example.com" },
+        ).catch(getErrorMessage),
+      ).toBe("Hosted setup requires a new handle");
+      expect(await readFile(file, "utf8")).toBe(content);
+      expect(await Bun.file(join(root, "cohorts/another.yaml")).exists()).toBe(
+        false,
+      );
+    },
+  );
+
+  it.each([
+    ["cohorts/other.yaml", "members: [orchard]\n"],
+    ["deploy/hosts/rover-orchard.json", "{}"],
+    ["users/orchard.secrets.yaml.age", "already staged"],
+  ])("does not reuse a hosted handle from %s", async (path, content) => {
+    const root = await createPilotRepo({ [path]: content });
+    expect(
+      await runCommand(
+        {
+          command: "user:add",
+          args: [root, "orchard"],
+          flags: {
+            cohort: "trial",
+            "anchor-kind": "person",
+            "setup-email-stdin": true,
+          },
+        },
+        { readSetupEmail: async () => "new@example.com" },
+      ).catch(getErrorMessage),
+    ).toBe("Hosted setup requires a new handle");
+    expect(await Bun.file(join(root, "users/orchard.yaml")).exists()).toBe(
+      false,
+    );
+  });
+
+  it("preserves handle strings in the user and cohort across additions", async () => {
+    const root = await createPilotRepo({});
+    for (const handle of ["42", "true"]) {
+      const result = await runCommand(
+        {
+          command: "user:add",
+          args: [root, handle],
+          flags: {
+            cohort: "trial",
+            "anchor-kind": "team",
+            "setup-email-stdin": true,
+          },
+        },
+        { readSetupEmail: async () => "new@example.com" },
+      );
+      expect(result.success).toBe(true);
+      expect(
+        fromYaml(await readFile(join(root, `users/${handle}.yaml`), "utf8")),
+      ).toMatchObject({
+        handle,
+        anchorProfile: { name: handle === "42" ? "42" : "True" },
+      });
+    }
+    expect(
+      fromYaml(await readFile(join(root, "cohorts/trial.yaml"), "utf8")),
+    ).toEqual({ members: ["42", "true"] });
+  });
+
+  it("refuses partial and invalid hosted setup before writing a user", async () => {
+    const root = await createPilotRepo({});
+    const args = [root, "orchard"];
+    for (const partial of [
+      { "setup-email-stdin": true },
+      { "anchor-kind": "team" },
+    ]) {
+      const result = await runCommand({
+        command: "user:add",
+        args,
+        flags: { cohort: "trial", ...partial },
+      });
+      expect(result.success).toBe(false);
+    }
+    for (const [kind, email] of [
+      ["admin", "a@example.com"],
+      ["team", "bad\nemail"],
+      ["team", "\n"],
+      ["team", "a@example.org\nb@example.org"],
+    ] as const) {
+      expect(
+        await runCommand(
+          {
+            command: "user:add",
+            args,
+            flags: {
+              cohort: "trial",
+              "anchor-kind": kind,
+              "setup-email-stdin": true,
+            },
+          },
+          { readSetupEmail: async () => email },
+        ).catch(getErrorMessage),
+      ).toContain("valid setup email");
+    }
+    expect(await Bun.file(join(root, "users/orchard.yaml")).exists()).toBe(
+      false,
+    );
+    expect(await Bun.file(join(root, "cohorts/trial.yaml")).exists()).toBe(
+      false,
+    );
+  });
+
   it("keeps --anchor-id as enabling Discord", async () => {
     const root = await createPilotRepo({
       "pilot.yaml": baseFiles["pilot.yaml"],
@@ -570,6 +718,72 @@ discord:
     expect(result.message).toContain(
       "Usage: brains-ops user:offboard <repo> <handle>...",
     );
+  });
+
+  it("deletes expired offboard backups, or names them in a dry run", async () => {
+    const held = [
+      {
+        id: "1",
+        handle: "alice",
+        serverId: 1,
+        deleteAfter: "2000-01-01",
+        location: "Hetzner image 1",
+      },
+      {
+        id: "2",
+        handle: "carol",
+        serverId: 2,
+        deleteAfter: "9999-01-01",
+        location: "Hetzner image 2",
+      },
+    ];
+    const removed: string[] = [];
+    const lines: string[] = [];
+    const offboardBackups = {
+      kind: "Hetzner image",
+      find: async (): Promise<undefined> => undefined,
+      capture: async (): Promise<never> => {
+        throw new Error("not used");
+      },
+      expired: async (today: string): Promise<typeof held> =>
+        held.filter((backup) => backup.deleteAfter <= today),
+      remove: async (backup: { id: string }): Promise<void> => {
+        removed.push(backup.id);
+      },
+    };
+    const dependencies = {
+      offboardBackups,
+      logger: (line: string): void => {
+        lines.push(line);
+      },
+    };
+    const preview = await runCommand(
+      parseArgs(["offboard:prune-backups", "--dry-run"]),
+      dependencies,
+    );
+    expect(preview).toEqual({
+      success: true,
+      message: "Dry run: 1 expired offboard backup(s) to delete",
+    });
+    expect(removed).toEqual([]);
+    const result = await runCommand(
+      parseArgs(["offboard:prune-backups"]),
+      dependencies,
+    );
+    expect(result).toEqual({
+      success: true,
+      message: "Deleted 1 expired offboard backup(s)",
+    });
+    expect(removed).toEqual(["1"]);
+    expect(lines.at(-1)).toBe(
+      "Deleted expired offboard backup Hetzner image 1 (alice, due 2000-01-01)",
+    );
+  });
+
+  it("needs a Hetzner token to prune offboard backups", async () => {
+    await expect(
+      runCommand(parseArgs(["offboard:prune-backups"]), { env: {} }),
+    ).rejects.toThrow("HCLOUD_TOKEN");
   });
 
   it("returns usage error when onboard missing handle", async () => {
@@ -1126,6 +1340,16 @@ members:
       flags: {},
     });
 
+    expect(result.success).toBe(false);
+    expect(result.message).toContain("Usage: brains-ops cert:bootstrap <repo>");
+  });
+
+  it("never interprets an empty certificate handle as a fleet bootstrap", async () => {
+    const result = await runCommand({
+      command: "cert:bootstrap",
+      args: ["./pilot"],
+      flags: { handle: "", "push-to": "gh" },
+    });
     expect(result.success).toBe(false);
     expect(result.message).toContain("Usage: brains-ops cert:bootstrap <repo>");
   });

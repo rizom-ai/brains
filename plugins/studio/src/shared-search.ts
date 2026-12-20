@@ -2,9 +2,10 @@ import { z } from "@brains/utils/zod";
 import type { StudioRequestAccess } from "./editor-contracts";
 import { jsonResponse } from "./editor-response";
 import {
-  shareableTypes,
+  reauthorize,
+  receivedItems,
   sharedText,
-  sharedSummary,
+  unchanged,
   type SharedRecord,
 } from "./record-sharing";
 import type { StudioContext } from "./studio-context";
@@ -23,7 +24,7 @@ export interface SharedHit extends SharedRecord {
 
 interface Candidate {
   record: SharedRecord;
-  contentHash: string;
+  read: { contentHash: string; updated: string };
   text: string;
 }
 
@@ -73,16 +74,14 @@ export async function searchSharedRecords(
   const { userId } = access.principal;
   try {
     const sharing = context.entitySharing();
-    const granted = await sharing.received(access.principal, shareableTypes);
+    const granted = await receivedItems(context, access.principal);
     const extracted: Candidate[] = [];
-    for (const { entity, grantId } of granted) {
+    for (const item of granted.values()) {
       request.signal.throwIfAborted();
-      const record = sharedSummary(context, entity, grantId);
-      if (!record) continue;
-      const body = await sharedText(context, entity);
+      const body = await sharedText(context, item);
       extracted.push({
-        record,
-        contentHash: entity.contentHash,
+        record: item.record,
+        read: item.entity,
         text: body.replace(/\s+/g, " ").trim(),
       });
     }
@@ -92,26 +91,13 @@ export async function searchSharedRecords(
     const recheck = async (): Promise<
       ((value: Candidate) => boolean) | Response
     > => {
-      request.signal.throwIfAborted();
-      const fresh = await requireAccess(request);
-      if (fresh instanceof Response) return fresh;
-      if (
-        fresh.principal.userId !== userId ||
-        fresh.principal.personId !== access.principal.personId
-      )
-        return jsonResponse({ error: "Session changed" }, 401);
-      const current = new Map(
-        (await sharing.received(fresh.principal, shareableTypes)).map(
-          ({ grantId, entity }) => [grantId, entity],
-        ),
+      const fresh = await reauthorize(request, access, requireAccess, () =>
+        jsonResponse({ error: "Session changed" }, 401),
       );
-      return ({ record, contentHash }) => {
-        const entity = current.get(record.grantId);
-        return (
-          entity?.contentHash === contentHash &&
-          entity.updated === record.updated
-        );
-      };
+      if (fresh instanceof Response) return fresh;
+      const current = await receivedItems(context, fresh.principal);
+      return ({ record, read }) =>
+        unchanged(read, current.get(record.grantId)?.entity);
     };
     let candidates = extracted;
     if (mode === "semantic") {

@@ -220,7 +220,7 @@ describe("the declared conversation memory types on the entity store", () => {
         inNextFormRow(row, "body"),
       );
     }
-    expect(
+    await expect(
       opened.service.createEntityFromMarkdown({
         input: {
           entityType: "summary",

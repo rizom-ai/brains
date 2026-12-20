@@ -134,7 +134,7 @@ describe("directory-sync Studio workspace", () => {
     expect(await Promise.resolve(registration.accessHandler(adminActor))).toBe(
       true,
     );
-    expect(registration.dataProvider(publicActor)).rejects.toThrow(
+    await expect(registration.dataProvider(publicActor)).rejects.toThrow(
       "admission policy",
     );
     const snapshot = await provider.getSnapshot();
@@ -333,7 +333,7 @@ describe("directory-sync Studio workspace", () => {
       throw new Error("Workspace action handler was not registered");
     }
 
-    expect(
+    await expect(
       registration.actionHandler({ actionId: "sync", input: {} }, publicActor),
     ).rejects.toThrow("admission policy");
 

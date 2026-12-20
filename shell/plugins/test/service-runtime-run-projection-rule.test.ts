@@ -106,7 +106,7 @@ describe("a first-party service running its own projection rule", () => {
     const ran: Array<[string, readonly ProjectionWaveInput[] | undefined]> = [];
     const runtime = await runtimeOn(ran);
 
-    expect(runtime.runProjectionRule("skill-derivation")).rejects.toThrow(
+    await expect(runtime.runProjectionRule("skill-derivation")).rejects.toThrow(
       'Unknown projection rule "skill-derivation" for deriver',
     );
     expect(ran).toEqual([]);

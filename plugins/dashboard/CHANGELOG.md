@@ -1,5 +1,245 @@
 # @brains/dashboard
 
+## 0.2.0-alpha.1108
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1108
+  - @brains/brand-rizom@0.2.0-alpha.1108
+  - @brains/console-theme@0.2.0-alpha.1108
+  - @brains/contracts@0.2.0-alpha.1108
+  - @brains/operator-view-react@0.2.0-alpha.1108
+  - @brains/utils@0.2.0-alpha.1108
+
+## 0.2.0-alpha.1107
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1107
+  - @brains/brand-rizom@0.2.0-alpha.1107
+  - @brains/console-theme@0.2.0-alpha.1107
+  - @brains/contracts@0.2.0-alpha.1107
+  - @brains/operator-view-react@0.2.0-alpha.1107
+  - @brains/utils@0.2.0-alpha.1107
+
+## 0.2.0-alpha.1106
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1106
+  - @brains/brand-rizom@0.2.0-alpha.1106
+  - @brains/console-theme@0.2.0-alpha.1106
+  - @brains/contracts@0.2.0-alpha.1106
+  - @brains/operator-view-react@0.2.0-alpha.1106
+  - @brains/utils@0.2.0-alpha.1106
+
+## 0.2.0-alpha.1105
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1105
+  - @brains/brand-rizom@0.2.0-alpha.1105
+  - @brains/console-theme@0.2.0-alpha.1105
+  - @brains/contracts@0.2.0-alpha.1105
+  - @brains/operator-view-react@0.2.0-alpha.1105
+  - @brains/utils@0.2.0-alpha.1105
+
+## 0.2.0-alpha.1104
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1104
+  - @brains/brand-rizom@0.2.0-alpha.1104
+  - @brains/console-theme@0.2.0-alpha.1104
+  - @brains/contracts@0.2.0-alpha.1104
+  - @brains/operator-view-react@0.2.0-alpha.1104
+  - @brains/utils@0.2.0-alpha.1104
+
+## 0.2.0-alpha.1103
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1103
+  - @brains/operator-view-react@0.2.0-alpha.1103
+  - @brains/brand-rizom@0.2.0-alpha.1103
+  - @brains/console-theme@0.2.0-alpha.1103
+  - @brains/contracts@0.2.0-alpha.1103
+  - @brains/utils@0.2.0-alpha.1103
+
+## 0.2.0-alpha.1102
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1102
+  - @brains/brand-rizom@0.2.0-alpha.1102
+  - @brains/console-theme@0.2.0-alpha.1102
+  - @brains/contracts@0.2.0-alpha.1102
+  - @brains/operator-view-react@0.2.0-alpha.1102
+  - @brains/utils@0.2.0-alpha.1102
+
+## 0.2.0-alpha.1101
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1101
+  - @brains/brand-rizom@0.2.0-alpha.1101
+  - @brains/console-theme@0.2.0-alpha.1101
+  - @brains/contracts@0.2.0-alpha.1101
+  - @brains/operator-view-react@0.2.0-alpha.1101
+  - @brains/utils@0.2.0-alpha.1101
+
+## 0.2.0-alpha.1100
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1100
+  - @brains/brand-rizom@0.2.0-alpha.1100
+  - @brains/console-theme@0.2.0-alpha.1100
+  - @brains/contracts@0.2.0-alpha.1100
+  - @brains/operator-view-react@0.2.0-alpha.1100
+  - @brains/utils@0.2.0-alpha.1100
+
+## 0.2.0-alpha.1099
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1099
+  - @brains/operator-view-react@0.2.0-alpha.1099
+  - @brains/brand-rizom@0.2.0-alpha.1099
+  - @brains/console-theme@0.2.0-alpha.1099
+  - @brains/contracts@0.2.0-alpha.1099
+  - @brains/utils@0.2.0-alpha.1099
+
+## 0.2.0-alpha.1098
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1098
+  - @brains/brand-rizom@0.2.0-alpha.1098
+  - @brains/console-theme@0.2.0-alpha.1098
+  - @brains/contracts@0.2.0-alpha.1098
+  - @brains/operator-view-react@0.2.0-alpha.1098
+  - @brains/utils@0.2.0-alpha.1098
+
+## 0.2.0-alpha.1097
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1097
+  - @brains/brand-rizom@0.2.0-alpha.1097
+  - @brains/console-theme@0.2.0-alpha.1097
+  - @brains/contracts@0.2.0-alpha.1097
+  - @brains/operator-view-react@0.2.0-alpha.1097
+  - @brains/utils@0.2.0-alpha.1097
+
+## 0.2.0-alpha.1096
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1096
+  - @brains/brand-rizom@0.2.0-alpha.1096
+  - @brains/console-theme@0.2.0-alpha.1096
+  - @brains/contracts@0.2.0-alpha.1096
+  - @brains/operator-view-react@0.2.0-alpha.1096
+  - @brains/utils@0.2.0-alpha.1096
+
+## 0.2.0-alpha.1095
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1095
+  - @brains/brand-rizom@0.2.0-alpha.1095
+  - @brains/console-theme@0.2.0-alpha.1095
+  - @brains/contracts@0.2.0-alpha.1095
+  - @brains/operator-view-react@0.2.0-alpha.1095
+  - @brains/utils@0.2.0-alpha.1095
+
+## 0.2.0-alpha.1094
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1094
+  - @brains/brand-rizom@0.2.0-alpha.1094
+  - @brains/console-theme@0.2.0-alpha.1094
+  - @brains/contracts@0.2.0-alpha.1094
+  - @brains/operator-view-react@0.2.0-alpha.1094
+  - @brains/utils@0.2.0-alpha.1094
+
+## 0.2.0-alpha.1093
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1093
+  - @brains/operator-view-react@0.2.0-alpha.1093
+  - @brains/brand-rizom@0.2.0-alpha.1093
+  - @brains/console-theme@0.2.0-alpha.1093
+  - @brains/contracts@0.2.0-alpha.1093
+  - @brains/utils@0.2.0-alpha.1093
+
+## 0.2.0-alpha.1092
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1092
+  - @brains/brand-rizom@0.2.0-alpha.1092
+  - @brains/console-theme@0.2.0-alpha.1092
+  - @brains/contracts@0.2.0-alpha.1092
+  - @brains/operator-view-react@0.2.0-alpha.1092
+  - @brains/utils@0.2.0-alpha.1092
+
+## 0.2.0-alpha.1091
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1091
+  - @brains/brand-rizom@0.2.0-alpha.1091
+  - @brains/console-theme@0.2.0-alpha.1091
+  - @brains/contracts@0.2.0-alpha.1091
+  - @brains/operator-view-react@0.2.0-alpha.1091
+  - @brains/utils@0.2.0-alpha.1091
+
+## 0.2.0-alpha.1090
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1090
+  - @brains/brand-rizom@0.2.0-alpha.1090
+  - @brains/console-theme@0.2.0-alpha.1090
+  - @brains/contracts@0.2.0-alpha.1090
+  - @brains/operator-view-react@0.2.0-alpha.1090
+  - @brains/utils@0.2.0-alpha.1090
+
+## 0.2.0-alpha.1089
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1089
+  - @brains/brand-rizom@0.2.0-alpha.1089
+  - @brains/console-theme@0.2.0-alpha.1089
+  - @brains/contracts@0.2.0-alpha.1089
+  - @brains/operator-view-react@0.2.0-alpha.1089
+  - @brains/utils@0.2.0-alpha.1089
+
 ## 0.2.0-alpha.1088
 
 ### Patch Changes

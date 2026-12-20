@@ -61,15 +61,19 @@ interface PushHarness {
   admin: AuthPrincipal;
   trusted: AuthPrincipal;
   users: Map<string, AuthPrincipal>;
-  store: { get(key: string): Promise<string | null> };
-  create(): StudioPush;
+  store: {
+    get(key: string): Promise<string | null>;
+    setIfNotExists(key: string, value: string): Promise<boolean>;
+  };
+  create(retryDelay?: (failures: number) => number | undefined): StudioPush;
   handle(user: AuthPrincipal, data: unknown): Promise<Response>;
   enable(user: AuthPrincipal): Promise<void>;
   push: StudioPush;
   times: number[];
   reads: string[];
   sent: string[];
-  setResult(result: PushResult): void;
+  setResult(result: PushResult | Error): void;
+  failSource(times: number): void;
 }
 function setup(): PushHarness {
   const shell = createMockShell({
@@ -115,6 +119,10 @@ function setup(): PushHarness {
     act: async () => undefined,
     list: async () => {
       reads.push("alerts");
+      if (sourceFailures > 0) {
+        sourceFailures -= 1;
+        throw new Error("source unavailable");
+      }
       return times.map((time, index) => ({
         id: `item-${index}`,
         receivedAt: new Date(time).toISOString(),
@@ -126,18 +134,28 @@ function setup(): PushHarness {
   });
   inbox.finalize();
   const sent: string[] = [];
-  let outcome: PushResult = "accepted";
+  let outcome: PushResult | Error = "accepted";
+  let sourceFailures = 0;
   const runtime = {
     auth: (): typeof auth => auth,
     hasPlugin: (): boolean => true,
     logger: createSilentLogger(),
     inbox,
   };
-  const create = (): StudioPush =>
-    new StudioPush(runtime, store, sealer, async (device, kind) => {
-      sent.push(`${device.endpoint.split("/").at(-1)}:${kind}`);
-      return outcome;
-    });
+  const create = (
+    retryDelay?: (failures: number) => number | undefined,
+  ): StudioPush =>
+    new StudioPush(
+      runtime,
+      store,
+      sealer,
+      async (device, kind) => {
+        sent.push(`${device.endpoint.split("/").at(-1)}:${kind}`);
+        if (outcome instanceof Error) throw outcome;
+        return outcome;
+      },
+      retryDelay,
+    );
   const push = create();
   const handle = (user: AuthPrincipal, data: unknown): Promise<Response> =>
     push.handle(post(data, user), user);
@@ -164,8 +182,11 @@ function setup(): PushHarness {
     times,
     reads,
     sent,
-    setResult: (result: PushResult): void => {
+    setResult: (result: PushResult | Error): void => {
       outcome = result;
+    },
+    failSource: (count: number): void => {
+      sourceFailures = count;
     },
   };
 }
@@ -217,6 +238,59 @@ it("isolates approvals, skips old Inbox items and keeps a sealed cursor across r
   expect(sent).toHaveLength(2);
 });
 
+it("groups Inbox bursts per browser across restarts without delaying approvals or replaying the burst", async () => {
+  const { admin, users, enable, push, create, times, sent } = setup();
+  const other = person("other");
+  users.set(other.userId, other);
+  const now = Date.now();
+  const clock = spyOn(Date, "now").mockReturnValue(now);
+  try {
+    await enable(admin);
+    clock.mockReturnValue(now + 10);
+    times.push(Date.now());
+    await push.scan();
+    await enable(other);
+    clock.mockReturnValue(now + 60_000);
+    times.push(Date.now());
+    await create().scan();
+    await push.approval(admin.userId);
+    expect(sent).toEqual(["first:inbox", "other:inbox", "first:approval"]);
+    clock.mockReturnValue(now + 600_010);
+    await create().scan();
+    expect(sent).toHaveLength(3);
+    times.push(Date.now());
+    await create().scan();
+    expect(sent.slice(3)).toEqual(["first:inbox"]);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+it("does not repeat an open item's reminder on edits, but allows it after it leaves and returns", async () => {
+  const { admin, enable, push, create, times, sent, store } = setup();
+  const now = Date.now();
+  const clock = spyOn(Date, "now").mockReturnValue(now);
+  try {
+    await enable(admin);
+    clock.mockReturnValue(now + 10);
+    times.push(Date.now());
+    await push.scan();
+    expect(await store.get("browsers")).not.toContain("item-1");
+    clock.mockReturnValue(now + 900_000);
+    times[1] = Date.now();
+    await create().scan();
+    expect(sent).toEqual(["first:inbox"]);
+    times.pop();
+    await create().scan();
+    clock.mockReturnValue(now + 901_000);
+    times.push(Date.now());
+    await create().scan();
+    expect(sent).toEqual(["first:inbox", "first:inbox"]);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
 it("batches peer changes, skips unrelated and unsubscribed sources, and stops on cleanup", async () => {
   const { shell, admin, enable, push, times, sent, reads, handle } = setup();
   const runtime = await studioRuntime(shell);
@@ -263,6 +337,76 @@ it("batches peer changes, skips unrelated and unsubscribed sources, and stops on
     push.stop();
   }
 });
+
+it("retries a refused, failed or unread Inbox delivery on its own, boundedly and without resending", async () => {
+  const {
+    shell,
+    admin,
+    enable,
+    create,
+    times,
+    sent,
+    reads,
+    setResult,
+    failSource,
+  } = setup();
+  const runtime = await studioRuntime(shell);
+  const delays: number[] = [];
+  const now = Date.now();
+  const clock = spyOn(Date, "now").mockReturnValue(now);
+  // Each failure picks the next outcome, so the sequence is deterministic.
+  let next: (PushResult | Error)[] = [];
+  const push = create((failures) => {
+    delays.push(failures);
+    const outcome = next.shift();
+    if (outcome) setResult(outcome);
+    return failures > 2 ? undefined : 20;
+  });
+  const start = (): void =>
+    push.listen({
+      listen: runtime.listen,
+      ready: (fn) => {
+        void fn();
+      },
+    });
+  try {
+    await enable(admin);
+    clock.mockReturnValue(now + 10);
+    times.push(Date.now());
+    setResult("retry");
+    next = [new Error("timeout"), "accepted"];
+    start();
+    await Bun.sleep(800);
+    // Refused, then thrown, then accepted once: the cursor moved, no resend.
+    expect(sent).toEqual(["first:inbox", "first:inbox", "first:inbox"]);
+    expect(delays).toEqual([1, 2]);
+
+    // A source that cannot be read is read again without a new change.
+    delays.length = 0;
+    clock.mockReturnValue(now + 900_000);
+    times.push(Date.now());
+    failSource(1);
+    reads.length = 0;
+    start();
+    await Bun.sleep(800);
+    expect(reads.filter((id) => id === "alerts")).toEqual(["alerts", "alerts"]);
+    expect(sent).toHaveLength(4);
+    expect(delays).toEqual([1]);
+
+    // Persistent refusal stops after the bound instead of polling forever.
+    delays.length = 0;
+    clock.mockReturnValue(now + 1_800_000);
+    times.push(Date.now());
+    setResult("retry");
+    start();
+    await Bun.sleep(900);
+    expect(delays).toEqual([1, 2, 3]);
+    expect(sent).toHaveLength(7);
+  } finally {
+    clock.mockRestore();
+    push.stop();
+  }
+}, 15_000);
 
 it("respects revocation and role changes and drops expired subscriptions", async () => {
   const { users, admin, trusted, enable, push, sent, setResult } = setup();
@@ -331,4 +475,32 @@ it("encrypts a generic category, signs the request, refuses redirects and retire
   } finally {
     fetch.mockRestore();
   }
+});
+
+it("retries a lost registration race a bounded number of times", async () => {
+  const { store, admin, handle } = setup();
+  const register = (): Promise<unknown> =>
+    handle(admin, {
+      action: "enable",
+      subscription: subscription(admin.userId),
+    }).catch((error: unknown) => error);
+  const real = store.setIfNotExists.bind(store);
+  const losing = (losses: number): { calls: () => number } => {
+    let calls = 0;
+    // Only the registrations race; the signing key is written normally.
+    spyOn(store, "setIfNotExists").mockImplementation(async (key, value) => {
+      if (key !== "browsers") return real(key, value);
+      calls += 1;
+      return calls > losses ? real(key, value) : false;
+    });
+    return { calls: (): number => calls };
+  };
+  const always = losing(Number.POSITIVE_INFINITY);
+  const refused = await register();
+  expect(refused).toBeInstanceOf(Error);
+  expect(always.calls()).toBe(5);
+  const fourth = losing(4);
+  const accepted = await register();
+  expect(accepted instanceof Response && accepted.status).toBe(200);
+  expect(fourth.calls()).toBe(5);
 });

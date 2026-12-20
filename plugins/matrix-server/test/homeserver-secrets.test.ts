@@ -85,8 +85,8 @@ describe("the homeserver's configuration, owned by the brain", () => {
     const dir = await dataDir();
     await writeFile(join(dir, "tuwunel.toml"), "[global]\nserver_name = 'x'\n");
 
-    expect(ensureHomeserverConfig({ dataDir: dir, ...SITE })).rejects.toThrow(
-      "registration_token",
-    );
+    await expect(
+      ensureHomeserverConfig({ dataDir: dir, ...SITE }),
+    ).rejects.toThrow("registration_token");
   });
 });

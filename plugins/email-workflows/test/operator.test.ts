@@ -371,7 +371,7 @@ describe("mail triage operator service", () => {
       harness.getServiceContext("email-workflows"),
     );
 
-    expect(
+    await expect(
       operator.act(
         { type: "mark-handled", id },
         { userPermissionLevel: "trusted" },
@@ -392,7 +392,7 @@ describe("mail triage operator service", () => {
     });
     expect(entity?.metadata["status"]).toBe("handled");
     expect(entity?.content).toContain("status: handled");
-    expect(
+    await expect(
       operator.act(
         { type: "mark-reviewed", id },
         { userPermissionLevel: "admin" },

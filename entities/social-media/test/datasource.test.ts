@@ -95,7 +95,7 @@ ${body}`;
     it("should throw error when post not found", async () => {
       const schema = z.object({ post: z.any() });
 
-      void expect(
+      await expect(
         datasource.fetch(
           { entityType: "social-post", query: { id: "nonexistent" } },
           schema,

@@ -2,7 +2,8 @@
 import * as stylex from "@stylexjs/stylex";
 import { useEffect, useState, type ReactElement, type ReactNode } from "react";
 import { Button, ConfirmDialog, Input, Textarea } from "@brains/app-ui-react";
-import type { ImageDetails } from "./api";
+import { ApiError, type ImageDetails } from "./api";
+import { RecordSharing } from "./record-sharing";
 import { useStudioApi } from "./studio-api-context";
 import { StudioEntityImage } from "./studio-entity-image";
 import { StudioStatus } from "./studio-status";
@@ -45,6 +46,11 @@ export function StudioImageDetails(props: {
   const [saving, setSaving] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // A save its readers would see waits for this acknowledgement.
+  const [review, setReview] = useState<
+    { text: string; acknowledgement: string } | undefined
+  >();
+  const [shared, setShared] = useState<boolean>();
   const [deleting, setDeleting] = useState(false);
   const remove = async (): Promise<void> => {
     setDeleting(true);
@@ -67,6 +73,8 @@ export function StudioImageDetails(props: {
     setDetails(null);
     setUnavailable(false);
     setStatus(undefined);
+    setReview(undefined);
+    setShared(undefined);
     void api.fetchImageDetails(props.imageId).then(
       (loaded) => {
         if (!current) return;
@@ -84,22 +92,35 @@ export function StudioImageDetails(props: {
     };
   }, [api, props.imageId]);
 
-  const save = async (): Promise<void> => {
+  const save = async (acknowledgement?: string): Promise<void> => {
     if (!details) return;
     setSaving(true);
     setStatus(undefined);
+    setReview(undefined);
+    const audience = acknowledgement ?? details.audience;
     try {
       await api.saveImageDetails({
         id: details.id,
         title,
         alt,
         baseContentHash: details.contentHash,
+        ...(audience && { audience }),
       });
       const reloaded = await api.fetchImageDetails(details.id);
       setDetails(reloaded);
+      setShared(undefined);
       setStatus({ tone: "good", text: "Image details saved." });
     } catch (error) {
-      setStatus({ tone: "error", text: errorMessage(error) });
+      if (
+        error instanceof ApiError &&
+        error.code === "sharing-audience" &&
+        error.acknowledgement
+      )
+        setReview({
+          text: errorMessage(error),
+          acknowledgement: error.acknowledgement,
+        });
+      else setStatus({ tone: "error", text: errorMessage(error) });
     } finally {
       setSaving(false);
     }
@@ -121,6 +142,14 @@ export function StudioImageDetails(props: {
       />
       <Tucked tucked={props.tucked === true}>
         <div {...stylex.props(styles.fields)}>
+          {(details?.audienceUnknown === true ||
+            (shared ?? Boolean(details?.audience))) && (
+            <StudioStatus>
+              {details?.audienceUnknown
+                ? "Could not verify who else can see this image."
+                : "Shared with additional readers · They can see the image and its title."}
+            </StudioStatus>
+          )}
           <label {...stylex.props(styles.label)}>
             <span {...stylex.props(f.label)}>Title</span>
             <Input
@@ -146,7 +175,7 @@ export function StudioImageDetails(props: {
               {SOURCE_NOTE[details.altSource]}
             </p>
           )}
-          <div>
+          <div {...stylex.props(styles.actions)}>
             <Button
               type="button"
               variant="outline"
@@ -156,7 +185,35 @@ export function StudioImageDetails(props: {
             >
               Save image details
             </Button>
+            {details?.canShare && (
+              <RecordSharing
+                key={`${details.id}:${details.contentHash}`}
+                entity={{
+                  ...details,
+                  entityType: "image",
+                  frontmatter: { visibility: details.visibility },
+                  displayTitle: details.title || "Image",
+                }}
+                dirty={saving || title !== details.title || alt !== details.alt}
+                onChange={setShared}
+              />
+            )}
           </div>
+          {review && (
+            <ConfirmDialog
+              title="Review access before saving"
+              titleId="image-sharing-confirm"
+              mark="!"
+              cancelLabel="Keep editing"
+              confirmLabel="Save anyway"
+              confirmVariant="danger"
+              pending={saving}
+              onCancel={() => setReview(undefined)}
+              onConfirm={() => void save(review.acknowledgement)}
+            >
+              {review.text}
+            </ConfirmDialog>
+          )}
           <div role="status" aria-live="polite">
             {status && (
               <StudioStatus tone={status.tone}>{status.text}</StudioStatus>

@@ -70,7 +70,7 @@ describe("stageImageEntity", () => {
   it("rejects bytes that are not a supported raster image before staging", async () => {
     const stageAsset = mock(createMockAssetStore().stageAsset);
 
-    expect(
+    await expect(
       stageImageEntity(
         { stageAsset },
         { bytes: Buffer.from("<svg></svg>") },

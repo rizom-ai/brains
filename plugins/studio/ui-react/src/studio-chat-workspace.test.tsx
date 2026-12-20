@@ -337,6 +337,50 @@ describe("rich dialogue in Studio Chat", () => {
   });
 
   for (const [state, label] of [
+    ["output-denied", "Declined"],
+    ["output-available", "Completed"],
+    ["output-error", "Action failed"],
+  ] as const) {
+    it(`retires only the earlier request on a restored ${state} receipt`, async () => {
+      const request = {
+        kind: "tool-approval",
+        id: "approval:call-1",
+        toolName: "system_create",
+        summary: "Create note?",
+        state: "approval-requested",
+      } as const;
+      const cards: ChatCard[] = [
+        { ...request, preview: "First proposal" },
+        { ...request, toolName: "system_update", summary: "Edit note?" },
+        { ...request, state },
+        { ...request, preview: "Second proposal" },
+      ];
+      const transport = chatFetch;
+      chatFetch = async (input, init): Promise<Response> =>
+        String(input).startsWith("/api/chat/messages?id=")
+          ? Response.json({
+              messages: cards.map((card, index) => ({
+                id: `turn-${index}`,
+                role: "assistant",
+                content: `Turn ${index}`,
+                cards: [card],
+              })),
+            })
+          : transport(input, init);
+      await mountChat(new StudioChatDraftStore());
+      const turns = document.querySelectorAll(".studio-chat-turn");
+      expect(turns).toHaveLength(4);
+      expect(turns[0]?.textContent).toContain("First proposal");
+      expect(turns[0]?.textContent).not.toContain("Approval required");
+      expect(turns[0]?.querySelector("button")).toBeNull();
+      expect(turns[1]?.textContent).toContain("Approval required");
+      expect(turns[2]?.textContent).toContain(label);
+      expect(turns[3]?.textContent).toContain("Second proposal");
+      expect(turns[3]?.textContent).toContain("Approval required");
+    });
+  }
+
+  for (const [state, label] of [
     ["approval-requested", "Approval required"],
     ["approval-responded", "Decision received"],
     ["output-available", "Completed"],

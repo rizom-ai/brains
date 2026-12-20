@@ -5,11 +5,14 @@ import type {
 } from "@brains/site-composition";
 import type {
   BaseEntity,
-  ContentVisibility,
   IEntityService,
+} from "@brains/sdk/internal/entity-runtime";
+import { entityTitle } from "@brains/sdk/internal/entity-runtime";
+import type {
+  ContentVisibility,
   ListEntitiesRequest,
-} from "@brains/entity-service";
-import { entityTitle, isVisibleWithinScope } from "@brains/entity-service";
+} from "@brains/sdk/internal/service-runtime";
+import { isVisibleWithinScope } from "@brains/sdk/internal/service-runtime";
 import { readString } from "@brains/utils/record-fields";
 import { type Logger } from "@brains/utils/logger";
 import { pluralize } from "@brains/utils/string-utils";

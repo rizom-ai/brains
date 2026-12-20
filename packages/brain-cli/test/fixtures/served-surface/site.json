@@ -27,8 +27,9 @@
     "request": "HEAD localhost/health/live",
     "status": 200,
     "headers": {
-      "content-length": "0",
-      "content-type": "application/json"
+      "connection": "keep-alive",
+      "content-type": "application/json",
+      "date": "<date>"
     }
   },
   {
@@ -598,13 +599,13 @@
     "headers": {
       "cache-control": "public, max-age=86400",
       "content-encoding": "gzip",
-      "content-length": "186",
+      "content-length": "189",
       "content-type": "image/svg+xml; charset=utf-8",
       "date": "<date>",
       "etag": "<etag>",
       "vary": "Accept-Encoding"
     },
-    "body": "sha256:992d809cadae8999023cae5ff00d60c6c27fa50d0cd5e2eacb9a9a097486af2e"
+    "body": "sha256:6fcf0df9dd0c162c59602d53e8112230a2f80abf338ba848acf2e2fb77839a65"
   },
   {
     "request": "GET localhost/.site-build-manifest.json",

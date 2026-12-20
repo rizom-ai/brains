@@ -45,12 +45,12 @@ describe("pinned console fonts", () => {
   });
 
   it("refuses a page that would still fetch fonts from the network", async () => {
-    expect(
+    await expect(
       pinConsoleFonts(
         '<link href="https://fonts.googleapis.com/css2?family=Other" rel="stylesheet" />',
       ),
     ).rejects.toThrow("fonts.googleapis.com");
-    expect(
+    await expect(
       pinConsoleFonts(
         "@font-face { src: url(https://fonts.gstatic.com/s/fraunces/v38/a.woff2); }",
       ),

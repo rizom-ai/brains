@@ -36,7 +36,7 @@ it("checks upgraded Kamal files and verifies SSH before publishing the IP or tou
       const path = new URL(url).pathname;
       appendFileSync('events', (init.method ?? 'GET')+' '+path+'\\n');
       if (path === '/v1/servers') return Response.json({servers:[{id:7,status:'running',labels:{brain:'example'},public_net:{ipv4:{ip:'203.0.113.1'}}}]});
-      if (path === '/client/v4/ips') return Response.json({result:{ipv4_cidrs:['192.0.2.0/24'],ipv6_cidrs:['2001:db8::/32']}});
+      if (path === '/client/v4/ips') return Response.json({success:true,result:{ipv4_cidrs:['192.0.2.0/24'],ipv6_cidrs:['2001:db8::/32']}});
       if (path === '/v1/firewalls') return Response.json({firewalls:[]});
       throw Error('unexpected request');
     };`,
@@ -48,18 +48,24 @@ set -eu
 [ "$1" = -F ] && [ -f "$2" ] && [ "$3" = root@203.0.113.1 ] && [ "$4" = true ] || exit 2
 [ -z "\${DEPLOY_HOST_ENROLLMENT:-}" ] || exit 3
 echo ssh >> events
+if [ "$VERIFY" = refused-once ]; then [ -f refused ] && exit 0; : > refused; echo "ssh: connect to host 203.0.113.1 port 22: Connection refused" >&2; exit 255; fi
 if [ "$VERIFY" != yes ]; then echo 'Host key verification failed. private-diagnostic' >&2; exit 255; fi
 `,
     { mode: 0o700 },
   );
-  const run = (verify: boolean, privateRecord?: string): string => {
+  const run = (
+    verify: boolean | "refused-once",
+    privateRecord?: string,
+    args = [privateRecord ? "--check-kamal" : "--refresh-firewall"],
+    expectedExit = verify ? 0 : 1,
+  ): string => {
     const result = Bun.spawnSync(
       [
         process.execPath,
         "--preload",
         join(cwd, "provider.ts"),
         resolveDeployScriptPath("verify-host.ts"),
-        privateRecord ? "--check-kamal" : "--refresh-firewall",
+        ...args,
       ],
       {
         cwd,
@@ -67,7 +73,7 @@ if [ "$VERIFY" != yes ]; then echo 'Host key verification failed. private-diagno
           PATH: cwd,
           TMPDIR: cwd,
           HOME: cwd,
-          VERIFY: verify ? "yes" : "no",
+          VERIFY: verify === true ? "yes" : verify || "no",
           GITHUB_OUTPUT: output,
           INSTANCE_NAME: "example",
           HCLOUD_TOKEN: "fixture",
@@ -79,7 +85,7 @@ if [ "$VERIFY" != yes ]; then echo 'Host key verification failed. private-diagno
         },
       },
     );
-    expect(result.exitCode).toBe(verify ? 0 : 1);
+    expect(result.exitCode).toBe(expectedExit);
     if (privateRecord && verify) {
       expect(result.stdout.toString()).toContain("::add-mask::203.0.113.1");
       expect(result.stdout.toString()).toContain("::add-mask::7");
@@ -101,6 +107,18 @@ if [ "$VERIFY" != yes ]; then echo 'Host key verification failed. private-diagno
   expect(await Bun.file(output).exists()).toBe(false);
   expect(await readFile(events, "utf8")).toBe("GET /v1/servers\nssh\n");
   await writeFile(events, "");
+  expect(
+    run(true, undefined, ["--check-firewall", "--refresh-firewall"], 1),
+  ).toContain("single deployment verification mode");
+  expect(await readFile(events, "utf8")).toBe("");
+  expect(run(true, undefined, ["--check-firewall"], 1)).toContain(
+    "dedicated origin firewall",
+  );
+  expect(await readFile(events, "utf8")).toBe(
+    "GET /v1/servers\nssh\nGET /client/v4/ips\nGET /v1/firewalls\n",
+  );
+  expect(await Bun.file(output).exists()).toBe(false);
+  await writeFile(events, "");
   run(true);
   expect(await readFile(events, "utf8")).toBe(
     "GET /v1/servers\nssh\nGET /client/v4/ips\nGET /v1/firewalls\nPOST /v1/firewalls\n",
@@ -121,4 +139,8 @@ if [ "$VERIFY" != yes ]; then echo 'Host key verification failed. private-diagno
   await writeFile(hook, renderPreDeployHook());
   run(true, secret);
   expect(await readFile(events, "utf8")).toBe("GET /v1/servers\nssh\n");
-});
+  // Only a refused connection before any host key is offered is retried.
+  await writeFile(events, "");
+  run("refused-once", secret);
+  expect(await readFile(events, "utf8")).toBe("GET /v1/servers\nssh\nssh\n");
+}, 20_000);

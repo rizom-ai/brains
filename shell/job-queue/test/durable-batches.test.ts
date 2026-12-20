@@ -175,7 +175,7 @@ describe("durable batch membership", () => {
         status: "processing",
         failedOperations: 1,
       });
-      expect(
+      await expect(
         queue.enqueue({
           ...operation,
           options,

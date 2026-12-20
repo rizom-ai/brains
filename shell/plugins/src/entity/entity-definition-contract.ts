@@ -20,6 +20,7 @@ import type {
   CreateInput,
   CreateResultAttachment,
   EntityContentForm,
+  EntityReaderDeclaration,
   EntitySchema,
   EntityTypeClassification,
   FileText,
@@ -491,6 +492,12 @@ export interface EntityDefinition<
   readonly singleton?: boolean | undefined;
   /** False when the type has no free-form body below its frontmatter. */
   readonly hasBody?: boolean | undefined;
+  /**
+   * How a record reads to a person it is shared with. Ordinary content needs
+   * nothing; a type whose records must never be shared gives the reason in
+   * `exclude`.
+   */
+  readonly reader?: EntityReaderDeclaration | undefined;
   readonly markdown?: EntityMarkdownCodec<TMetadataSchema> | undefined;
   /**
    * A label derived from the record, for where it is shown. Reading it never

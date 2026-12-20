@@ -1,4 +1,9 @@
-import { originFirewallRules } from "@brains/deploy-support";
+import {
+  hetznerRequest,
+  originFirewallRules,
+  sameFirewallRules,
+  waitForHetzner,
+} from "@brains/deploy-support";
 import { z } from "@brains/utils/zod";
 
 const id = z.number().int().positive();
@@ -41,19 +46,11 @@ const firewall = resource.extend({
       protocol: z.string(),
       port: z.string().nullish(),
       source_ips: z.array(z.string()),
+      destination_ips: z.array(z.string()).optional(),
     }),
   ),
 });
 type Rule = z.input<typeof firewall>["rules"][number];
-function rulesKey(rules: Rule[]): string {
-  return JSON.stringify(
-    rules
-      .map((r) =>
-        JSON.stringify([r.protocol, r.port ?? null, [...r.source_ips].sort()]),
-      )
-      .sort(),
-  );
-}
 
 export interface NewServerOptions {
   token: string;
@@ -70,6 +67,8 @@ export interface NewServerOptions {
 
 /** No adoption, resume, deletion, cloud-init data or DNS. A lost create response
  * leaves a uniquely labelled resource for operator inspection, not a retry. */
+const EXPIRED = "Provisioning window expired";
+
 export async function newPilotServer(options: NewServerOptions): Promise<{
   serverId: number;
   key: string;
@@ -88,7 +87,7 @@ export async function newPilotServer(options: NewServerOptions): Promise<{
   let deadline = Date.now() + 120_000;
   function remaining(): number {
     const ms = deadline - Date.now();
-    if (ms <= 0) throw new Error("Provisioning window expired");
+    if (ms <= 0) throw new Error(EXPIRED);
     return ms;
   }
   async function api<T>(
@@ -96,19 +95,12 @@ export async function newPilotServer(options: NewServerOptions): Promise<{
     schema: z.ZodType<T>,
     body?: unknown,
   ): Promise<T> {
-    const res = await fetch(`https://api.hetzner.cloud/v1/${path}`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      redirect: "error",
-      signal: AbortSignal.timeout(Math.min(10_000, remaining())),
-      ...(body === undefined
-        ? {}
-        : { method: "POST", body: JSON.stringify(body) }),
+    const payload = await hetznerRequest({ token }, path, {
+      ...(body === undefined ? {} : { method: "POST", body }),
+      failure: "Provisioning request failed",
+      timeoutMs: Math.min(10_000, remaining()),
     });
-    if (!res.ok) throw new Error(`Provisioning request failed (${res.status})`);
-    const result = schema.safeParse(await res.json().catch(() => undefined));
+    const result = schema.safeParse(payload);
     if (!result.success)
       throw new Error("Unexpected or ambiguous provisioning response");
     return result.data;
@@ -174,7 +166,7 @@ export async function newPilotServer(options: NewServerOptions): Promise<{
       value.created !== createdFirewall.created ||
       value.applied_to.length !== (serverId ? 1 : 0) ||
       value.applied_to[0]?.server.id !== serverId ||
-      rulesKey(value.rules) !== rulesKey(rules)
+      !sameFirewallRules(value.rules, rules)
     )
       throw new Error("Unexpected provisioning firewall, rules or attachment");
   }
@@ -227,21 +219,24 @@ export async function newPilotServer(options: NewServerOptions): Promise<{
     type: "server" | "firewall",
     target: number,
   ): Promise<void> {
-    let step = initial;
-    for (;;) {
-      remaining();
-      if (
-        step.command !== command ||
-        step.id !== initial.id ||
-        step.status === "error" ||
-        !step.resources.some((r) => r.type === type && r.id === target)
-      )
-        throw new Error("Unexpected or failed provisioning action");
-      if (step.status === "success") return;
-      await Bun.sleep(2000);
-      step = (await api(`${type}s/actions/${initial.id}`, z.object({ action })))
-        .action;
-    }
+    await waitForHetzner(initial, {
+      next: async () =>
+        (await api(`${type}s/actions/${initial.id}`, z.object({ action })))
+          .action,
+      ready: (step) => {
+        if (
+          step.command !== command ||
+          step.id !== initial.id ||
+          step.status === "error" ||
+          !step.resources.some((r) => r.type === type && r.id === target)
+        )
+          throw new Error("Unexpected or failed provisioning action");
+        return step.status === "success";
+      },
+      until: deadline,
+      expired: () => EXPIRED,
+      intervalMs: 2000,
+    });
   }
   await completed(creation, "create_server", "server", serverId);
   async function inspect(

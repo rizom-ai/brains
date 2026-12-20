@@ -1,6 +1,6 @@
 {
   "name": "@rizom/site-thefourth",
-  "version": "0.2.0-alpha.33",
+  "version": "0.2.0-alpha.34",
   "description": "The Fourth — a story in four acts on a paper stage, for the brand consultancy in Taipei",
   "type": "module",
   "exports": {
@@ -10,14 +10,12 @@
     "src"
   ],
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun check --no-script --declaration",
     "test": "bun test",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "prepack": "publish-manifest prepare"
   },
   "dependencies": {
-    "@rizom/site": "0.2.0-alpha.261"
+    "@rizom/site": "0.2.0-alpha.262"
   },
   "publishPeerDependencies": {
     "@rizom/brain": ">=0.2.0-alpha.875 <0.3.0",
@@ -26,16 +24,14 @@
   },
   "devDependencies": {
     "@brains/build-tools": "workspace:*",
-    "@brains/eslint-config": "workspace:*",
     "@brains/site-composition": "workspace:*",
     "@brains/typescript-config": "workspace:*",
-    "@types/bun": "^1.4.0",
+    "@types/bun": "^1.5.0",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.0.3",
-    "eslint": "^10.5.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "publishConfig": {
     "access": "public"
@@ -52,6 +48,6 @@
     "url": "https://github.com/rizom-ai/brains/issues"
   },
   "engines": {
-    "bun": ">=1.3.3"
+    "bun": ">=1.5.0"
   }
 }

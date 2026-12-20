@@ -1075,6 +1075,12 @@ export interface OperatorTabsBlock<
   readonly tabs: readonly OperatorTabPanel<TAction>[];
 }
 
+/** One stored record, by type and id. */
+export interface OperatorRecordRef {
+  readonly entityType: string;
+  readonly id: string;
+}
+
 /**
  * One collection plus the panels of whichever row is open. The open row is
  * identified by `forId` rather than flagged per item, so the host derives
@@ -1097,6 +1103,9 @@ export interface OperatorDetailBlock<
     | {
         readonly forId: string;
         readonly title: string;
+        /** The record this item is, so the host can offer record actions
+         * such as Share. A reference only: the host checks its own access. */
+        readonly record?: OperatorRecordRef | undefined;
         readonly blocks: readonly OperatorRegionBlock<TAction>[];
       }
     | undefined;

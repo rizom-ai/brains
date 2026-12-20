@@ -92,7 +92,7 @@ describe("the notes' data source", () => {
   });
 
   test("fails for a note that is not there", async () => {
-    expect(
+    await expect(
       readNotes(reads, { entityType: "note", query: { id: "absent" } }),
     ).rejects.toThrow("No note absent");
   });

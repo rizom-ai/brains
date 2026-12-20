@@ -85,7 +85,7 @@ describe("LinkedInOAuthClient", () => {
     );
   });
 
-  it("refuses a token granted without a requested scope, naming it", () => {
+  it("refuses a token granted without a requested scope, naming it", async () => {
     const { fetch } = tokenEndpoint(
       Response.json({
         access_token: "member-token",
@@ -94,7 +94,7 @@ describe("LinkedInOAuthClient", () => {
       }),
     );
 
-    expect(
+    await expect(
       new LinkedInOAuthClient(
         { ...config, scopes: PUBLISHING_SCOPES },
         fetch,
@@ -122,7 +122,7 @@ describe("LinkedInOAuthClient", () => {
     }
   });
 
-  it("reports LinkedIn's refusal without the client secret", () => {
+  it("reports LinkedIn's refusal without the client secret", async () => {
     const { fetch } = tokenEndpoint(
       Response.json(
         { error: "invalid_grant", error_description: "Code expired" },
@@ -130,7 +130,7 @@ describe("LinkedInOAuthClient", () => {
       ),
     );
 
-    expect(
+    await expect(
       new LinkedInOAuthClient(config, fetch).exchange("code-1", 0),
     ).rejects.toThrow(
       "LinkedIn refused the code (400): invalid_grant: Code expired",

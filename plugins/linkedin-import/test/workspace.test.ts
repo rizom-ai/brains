@@ -386,7 +386,7 @@ describe("LinkedIn workspace", () => {
     expect(
       await workspace.accessHandler(actor({ userPermissionLevel: "trusted" })),
     ).toBe(false);
-    expect(
+    await expect(
       workspace.dataProvider(
         actor({ isAnchor: false }),
         {},
@@ -647,7 +647,7 @@ describe("LinkedIn workspace", () => {
     const edited = "---\nname: Ada Morgan\n---\n\nEdited meanwhile.\n";
     state.setProfile(edited);
 
-    expect(
+    await expect(
       state.act({
         actionId: "import-profile",
         input: {},
@@ -667,7 +667,7 @@ describe("LinkedIn workspace", () => {
     expect(await refused.view()).toContain(
       "linkedin-import may not fill the anchor profile",
     );
-    expect(importProfile(refused)).rejects.toThrow();
+    await expect(importProfile(refused)).rejects.toThrow();
     expect(await refused.profile()).toBe(ownerProfile);
   });
 
@@ -681,7 +681,7 @@ describe("LinkedIn workspace", () => {
     expect(shown).toContain("LinkedIn refused");
     expect(shown).toContain("https://brain.example/linkedin/oauth/start");
     expect(shown).not.toContain("import-profile");
-    expect(importProfile(state)).rejects.toThrow();
+    await expect(importProfile(state)).rejects.toThrow();
     expect(await state.profile()).toBe(ownerProfile);
   });
 
@@ -747,8 +747,8 @@ describe("LinkedIn workspace", () => {
       expect(state.backend.records.size).toBe(0);
     });
 
-    it("refuses both a direct app and a broker", () => {
-      expect(fixture({ mode: "both" })).rejects.toThrow("either");
+    it("refuses both a direct app and a broker", async () => {
+      await expect(fixture({ mode: "both" })).rejects.toThrow("either");
     });
   });
 });

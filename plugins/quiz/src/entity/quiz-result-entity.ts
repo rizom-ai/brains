@@ -65,6 +65,7 @@ export const quizResultEntity: EntityDefinition<
   type: "quiz-result",
   purpose:
     "A restricted record of one quiz taken on the brain's site: what was asked and answered, and the results shown. Never public knowledge; model input only for the report its quiz asks for.",
+  reader: { exclude: "Holds one visitor's quiz answers." },
   metadata: quizResultMetadataSchema,
   // Either stored form reads, all header or what was answered and shown
   // in the body; the body form is written.

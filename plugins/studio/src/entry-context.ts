@@ -5,7 +5,7 @@ import {
   isRawEntityType,
   zodFieldToStudioWidget,
 } from "./config";
-import { entityDisplayTitle } from "./editor-entities";
+import { entityDisplayTitle } from "./entity-display-title";
 
 /** Widgets whose value is prose an answer could propose. */
 const PROSE_WIDGETS: ReadonlySet<string> = new Set(["string", "text"]);

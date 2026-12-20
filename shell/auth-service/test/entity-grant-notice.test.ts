@@ -100,7 +100,7 @@ describe("private sharing notices", () => {
     reader = invitation.user;
     expect(reader.status).toBe("invited");
     expect(assignableMembers([reader])).toEqual([]);
-    expect(grant("too-soon")).rejects.toThrow("active recipient");
+    await expect(grant("too-soon")).rejects.toThrow("active recipient");
     const registration = invitation.registration;
     if (!registration) throw new Error("Missing setup");
     const token = new URL(registration.setupUrl).searchParams.get("token");
@@ -146,7 +146,7 @@ describe("private sharing notices", () => {
       {
         recipient: address,
         subject: "Something was shared with you",
-        text: `Sign in to view Account → Shared with me:\n${issuer}/tools/studio/workspaces/studio%3Aaccount?section=shared`,
+        text: `Sign in to view Library → Shared with me:\n${issuer}/tools/studio/workspaces/studio%3Ashared`,
         idempotencyKey: first.grantId,
         sensitivity: "secret",
       },

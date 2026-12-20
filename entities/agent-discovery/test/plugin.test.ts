@@ -838,6 +838,8 @@ describe("AgentDiscoveryPlugin", () => {
     expect(tool?.description).toContain(
       "Never use this tool for a request to approve or archive an existing saved contact",
     );
+    expect(tool?.description).toContain("agent_set_standing");
+    expect(tool?.description).not.toContain("system_update");
     expect(tool?.description).not.toContain("prior conversation turn");
 
     const confirmation = await harness.executeTool("agent_connect", {
@@ -1132,7 +1134,113 @@ describe("AgentDiscoveryPlugin", () => {
     await brain.close();
   });
 
-  it("agent_set_standing leaves inbound trust alone when it sets contact, and the reverse", async () => {
+  it("agent_set_standing archiving a trusted peer revokes its inbound trust, and restoring it does not give it back", async () => {
+    const brain = await standingBrain("approved");
+    await brain.approve();
+    await brain.auth.grantA2APeerTrust({
+      domain: "peer.example",
+      keyFingerprint: "fingerprint-1",
+      grantedLevel: "trusted",
+    });
+    const owner = await brain.auth.createUser({
+      displayName: "Owner",
+      role: "admin",
+    });
+    const trustChanges: unknown[] = [];
+    brain.harness
+      .getMockShell()
+      .getMessageBus()
+      .subscribe(a2aPeerTrustChangedChannel.name, async (message) => {
+        trustChanges.push(message.payload);
+        return { success: true };
+      });
+
+    const confirmation = await brain.harness.executeTool("agent_set_standing", {
+      agent: "peer.example",
+      contact: "archived",
+    });
+    expectConfirmation(confirmation);
+    expect(confirmation.preview).toContain(
+      "Its trusted inbound access is revoked, and restoring it later does not give that back.",
+    );
+    expect(confirmation.preview).not.toContain("inbound trust is not changed");
+    // Asking is not revoking.
+    expect(await brain.auth.getA2APeerTrust("peer.example")).toBeDefined();
+
+    const result = await brain.harness.executeTool(
+      "agent_set_standing",
+      confirmationArgs(confirmation),
+      { actor: { kind: "user", userId: owner.userId } },
+    );
+
+    expectSuccess(result);
+    expect(result.data).toEqual({
+      agent: "peer.example",
+      contact: "archived",
+      trustRevoked: true,
+    });
+    expect(await brain.approved()).toBe(false);
+    expect(await brain.auth.getA2APeerTrust("peer.example")).toBeUndefined();
+    expect(trustChanges).toEqual([{ domain: "peer.example", level: "public" }]);
+    expect(await brain.auth.listAuditEvents()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          actorUserId: owner.userId,
+          action: "auth.a2a_peer_trust.revoked",
+          targetId: "peer.example",
+        }),
+      ]),
+    );
+
+    const restore = await brain.harness.executeTool("agent_set_standing", {
+      agent: "peer.example",
+      contact: "approved",
+    });
+    expectConfirmation(restore);
+    expectSuccess(
+      await brain.harness.executeTool(
+        "agent_set_standing",
+        confirmationArgs(restore),
+      ),
+    );
+    expect(await brain.approved()).toBe(true);
+    expect(await brain.auth.getA2APeerTrust("peer.example")).toBeUndefined();
+    expect(trustChanges).toHaveLength(1);
+    await brain.close();
+  });
+
+  it("agent_set_standing archiving an untrusted peer changes no trust and says nothing about it", async () => {
+    const brain = await standingBrain("approved");
+    await brain.approve();
+    const trustChanges: unknown[] = [];
+    brain.harness
+      .getMockShell()
+      .getMessageBus()
+      .subscribe(a2aPeerTrustChangedChannel.name, async (message) => {
+        trustChanges.push(message.payload);
+        return { success: true };
+      });
+
+    const confirmation = await brain.harness.executeTool("agent_set_standing", {
+      agent: "peer.example",
+      contact: "archived",
+    });
+    expectConfirmation(confirmation);
+    expect(confirmation.preview).toBe(
+      "This brain will stop contacting peer.example, and its entry will be archived.",
+    );
+    const result = await brain.harness.executeTool(
+      "agent_set_standing",
+      confirmationArgs(confirmation),
+    );
+
+    expectSuccess(result);
+    expect(result.data).toEqual({ agent: "peer.example", contact: "archived" });
+    expect(trustChanges).toEqual([]);
+    await brain.close();
+  });
+
+  it("agent_set_standing approving leaves inbound trust alone, and revoking trust leaves the contact approved", async () => {
     const brain = await standingBrain("discovered");
     await brain.auth.grantA2APeerTrust({
       domain: "peer.example",

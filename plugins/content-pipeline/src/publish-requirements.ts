@@ -1,5 +1,8 @@
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 
+export const PUBLICATION_CHANGED =
+  "This entry changed elsewhere. Reopen it and review the latest version before publishing.";
+
 /**
  * The fields an entry still has to fill before it can go out: those its type
  * declares as needed to publish, left empty. A draft may leave them empty.

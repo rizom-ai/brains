@@ -114,7 +114,7 @@ describe("ImageBuildService", () => {
     const controller = new AbortController();
     controller.abort(new Error("cancel image preparation"));
 
-    expect(
+    await expect(
       service.resolveAll(["cover-photo"], controller.signal),
     ).rejects.toThrow("cancel image preparation");
   });

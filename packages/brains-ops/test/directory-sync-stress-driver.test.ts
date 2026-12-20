@@ -687,7 +687,7 @@ describe("deployed directory-sync stress driver", () => {
       "handle: smoke\ndiscord:\n  enabled: false\n",
     );
 
-    expect(
+    await expect(
       runDeployedDirectorySyncStress({
         rootDir,
         handle: "smoke",
@@ -718,7 +718,7 @@ discord:
 `,
     );
 
-    expect(
+    await expect(
       runDeployedDirectorySyncStress({
         rootDir,
         handle: "smoke",
