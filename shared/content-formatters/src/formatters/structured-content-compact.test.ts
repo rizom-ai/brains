@@ -1,10 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import { z } from "@brains/utils/zod";
-import {
-  fieldMappingsFromSchema,
-  StructuredContentFormatter,
-} from "./structured-content";
-import type { FieldMapping } from "./structured-content";
+import { StructuredContentFormatter } from "./structured-content";
+import { fieldMappingsFromSchema, type FieldMapping } from "./field-mappings";
 
 /**
  * The compact layout (docs/external-plugin-authoring.md, The stored format): no title line,

@@ -1,9 +1,6 @@
 import { z } from "@brains/utils/zod";
-import {
-  StructuredContentFormatter,
-  fieldMappingsFromSchema,
-  type FieldMapping,
-} from "./structured-content";
+import { fieldMappingsFromSchema, type FieldMapping } from "./field-mappings";
+import { StructuredContentFormatter } from "./structured-content";
 
 // Legacy: also reads the header form written before 0.2.0-alpha.760; removed with stored-form-old-headers (docs/legacy-code-inventory.json).
 

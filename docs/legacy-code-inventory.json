@@ -550,6 +550,7 @@
       "id": "stored-form-sectioned-body-layout",
       "paths": [
         "shared/content-formatters/src/formatters/structured-content.ts",
+        "shared/content-formatters/src/formatters/compact-layout.ts",
         "entities/faq/src/lib/faq-body.ts",
         "entities/series/src/series.ts"
       ],
