@@ -78,7 +78,7 @@ Requirements:
 - **Bun** ≥ 1.5.0 (package manager and runtime)
 - A POSIX-ish OS (macOS, Linux; Windows via WSL)
 
-The full pre-commit hook runs workspace check, deps check, secret scan, prettier, lint, typecheck, and the full test suite. You can replicate it with `bun run lint && bun run typecheck && bun test`.
+The full pre-commit hook runs workspace check, deps check, secret scan, formatting, lint, typecheck, and the full test suite. You can replicate it with `bun run lint && bun run typecheck && bun test`.
 
 ## Code conventions (for accepted PRs and your fork)
 

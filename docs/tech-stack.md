@@ -208,10 +208,10 @@ until the repository owns a corresponding format.
   - Configured in the `[lint]` section of the root `bunfig.toml`
   - Type-aware TypeScript rules
   - Workspace-wide rules
-- **[Prettier](https://prettier.io/)** - Code formatting
-  - Automatic formatting
-  - Consistent code style
-  - Pre-commit hooks
+- **[bun fmt](https://bun.com/docs/format)** - Code formatting
+  - Prettier-compatible output with Prettier's defaults
+  - Skips the paths in `.prettierignore`
+  - Formats staged files in the pre-commit hook
 
 ### Git Hooks
 
