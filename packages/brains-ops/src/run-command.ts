@@ -1,6 +1,5 @@
 import packageJson from "../package.json";
 
-import type { FetchLike } from "@brains/utils/fetch-like";
 import { getErrorMessage } from "@brains/utils/error";
 import {
   createCommandRegistry,
@@ -8,20 +7,12 @@ import {
   getBooleanFlag,
   getStringFlag,
   renderHelp,
-  renderUsage,
   type CommandDefinition,
-  type CommandInfo,
-  type FlagDefinition,
   type FlagDefinitions,
   type ParsedCliArgs,
 } from "@brains/deploy-support/cli-kit";
-import { runPilotAgeKeyBootstrap } from "./age-key-bootstrap";
-import { runPilotCertBootstrap } from "./cert-bootstrap";
 import { initPilotRepo } from "./init";
-import {
-  loadPilotRegistry,
-  type LoadPilotRegistryOptions,
-} from "./load-registry";
+import { loadPilotRegistry } from "./load-registry";
 import { resolveImageBuilds } from "./images";
 import { lockRuntimeImage } from "./runtime-image-lock";
 import { mkdtemp } from "node:fs/promises";
@@ -31,86 +22,43 @@ import { runFleetBump, type FleetBumpDependencies } from "./fleet-bump";
 import { runStressCommand } from "./stress-command";
 import { runSubprocess } from "@brains/deploy-support/run-subprocess";
 import { exactVersionSchema } from "./schema";
+import { createObservedStatusResolver } from "./observed-status";
 import {
-  createObservedStatusResolver,
-  type LookupHost,
-} from "./observed-status";
-import { onboardUser } from "./onboard-user";
+  CLI_NAME,
+  dryRunFlag,
+  usageFailure,
+  type CommandDependencies,
+  type CommandResult,
+  type OpsCommand,
+} from "./ops-command";
 import { reconcileAll } from "./reconcile-all";
 import { dryRunReconcileAll } from "./reconcile-dry-run";
 import { reconcileCohort } from "./reconcile-cohort";
 import { writeUsersTable } from "./render-users-table";
-import { encryptPilotSecrets } from "./secrets-encrypt";
-import { pushPilotSecrets } from "./secrets-push";
 import { type RunCommand as OpsRunCommand } from "@brains/deploy-support/run-subprocess";
-import { runPilotSshKeyBootstrap, type SshKeygen } from "./ssh-key-bootstrap";
-import { addPilotUser } from "./user-add";
-import type { PilotOffboardDriver } from "./user-offboard";
-import type { OffboardBackupStore } from "./offboard-backup";
-import type { UserRunner } from "./user-runner";
-import { verifyPilotUser } from "./verify-user";
-import type {
-  cleanupDirectorySyncStress,
-  runDeployedDirectorySyncStress,
-  verifyDirectorySyncStressAccess,
-} from "./directory-sync-stress-system";
-import type {
-  cleanupHealthWatchdogSmoke,
-  runHealthWatchdogSmoke,
-} from "./health-watchdog-smoke";
-import type { retireLegacyProjectionJob } from "./legacy-projection-job-recovery";
-
-export interface CommandResult {
-  success: boolean;
-  message?: string;
-}
-
-export interface CommandDependencies extends LoadPilotRegistryOptions {
-  runner?: UserRunner;
-  readSetupEmail?: () => Promise<string>;
-  env?: NodeJS.ProcessEnv | undefined;
-  logger?: ((message: string) => void) | undefined;
-  fetchImpl?: FetchLike | undefined;
-  lookupHost?: LookupHost | undefined;
-  verificationRetryAttempts?: number | undefined;
-  verificationRetryDelayMs?: number | undefined;
-  sleep?: ((delayMs: number) => Promise<void>) | undefined;
-  bootstrapRunCommand?: OpsRunCommand | undefined;
-  imageLockRunCommand?: OpsRunCommand | undefined;
-  fleetBump?: Partial<FleetBumpDependencies> | undefined;
-  sshKeygen?: SshKeygen | undefined;
-  directorySyncStressRunner?: typeof runDeployedDirectorySyncStress | undefined;
-  directorySyncStressAccessRunner?:
-    typeof verifyDirectorySyncStressAccess | undefined;
-  directorySyncStressCleanupRunner?:
-    typeof cleanupDirectorySyncStress | undefined;
-  healthWatchdogSmokeRunner?: typeof runHealthWatchdogSmoke | undefined;
-  healthWatchdogSmokeCleanupRunner?:
-    typeof cleanupHealthWatchdogSmoke | undefined;
-  legacyProjectionJobRecoveryRunner?:
-    typeof retireLegacyProjectionJob | undefined;
-  pilotOffboardDriver?: PilotOffboardDriver | undefined;
-  offboardBackups?: OffboardBackupStore | undefined;
-}
-
-type OpsCommand = CommandDefinition<CommandDependencies, CommandResult>;
-
-const CLI_NAME = "brains-ops";
-
-const pushToFlag: FlagDefinition = {
-  type: "string",
-  placeholder: "<target>",
-  description: "Push target (`gh` or `github`)",
-};
-
-const dryRunFlag: FlagDefinition = {
-  type: "boolean",
-  description: "Show what would happen without writing anything",
-};
-
-function usageFailure(command: CommandInfo): CommandResult {
-  return { success: false, message: renderUsage(CLI_NAME, command) };
-}
+import {
+  ageKeyBootstrap,
+  certBootstrap,
+  secretsEncrypt,
+  secretsEnsureKeys,
+  secretsPush,
+  sshKeyBootstrap,
+} from "./secret-commands";
+import {
+  directorySyncStress,
+  directorySyncStressAccess,
+  directorySyncStressCleanup,
+  healthWatchdogSmoke,
+  healthWatchdogSmokeCleanup,
+} from "./smoke-commands";
+import {
+  offboardPruneBackups,
+  onboard,
+  userAdd,
+  userOffboard,
+  userProvision,
+  verifyUser,
+} from "./user-commands";
 
 const init: OpsCommand = defineCommand({
   name: "init",
@@ -378,364 +326,6 @@ const render: OpsCommand = defineCommand({
   },
 });
 
-const userAdd: OpsCommand = defineCommand({
-  name: "user:add",
-  usage:
-    "<repo> <handle> --cohort <cohort> [--discord] [--anchor-id <id>] [--anchor-kind <kind> --setup-email-stdin]",
-  description: "Add a user to a cohort",
-  flags: {
-    cohort: {
-      type: "string",
-      placeholder: "<cohort>",
-      description: "Cohort the user joins",
-    },
-    "anchor-kind": {
-      type: "string",
-      placeholder: "<kind>",
-      description:
-        "New Brain ownership: person, team or organization (requires --setup-email-stdin)",
-    },
-    "setup-email-stdin": {
-      type: "boolean",
-      description:
-        "Read the verified setup and notification address from standard input (requires --anchor-kind)",
-    },
-    discord: {
-      type: "boolean",
-      description: "Enable Discord for the user (browser chat is the default)",
-    },
-    "anchor-id": {
-      type: "string",
-      placeholder: "<id>",
-      description:
-        "Discord anchor user id stored on the user record (implies --discord)",
-    },
-  },
-  run: async ({ args, flags }, { readSetupEmail }): Promise<CommandResult> => {
-    const repo = args[0];
-    const handle = args[1];
-    const cohort = getStringFlag(flags, "cohort");
-    if (!repo || !handle || !cohort) {
-      return usageFailure(userAdd);
-    }
-
-    const anchorId = getStringFlag(flags, "anchor-id");
-    const anchorKind = getStringFlag(flags, "anchor-kind");
-    const hosted = "anchor-kind" in flags || "setup-email-stdin" in flags;
-    if (
-      hosted &&
-      (!anchorKind ||
-        !getBooleanFlag(flags, "setup-email-stdin") ||
-        args.length !== 2)
-    )
-      return usageFailure(userAdd);
-    if (hosted && !readSetupEmail && process.stdin.isTTY)
-      return {
-        success: false,
-        message: "Pipe the verified address to standard input.",
-      };
-    const email = hosted
-      ? (await (readSetupEmail ? readSetupEmail() : Bun.stdin.text())).trim()
-      : "";
-    await addPilotUser(repo, handle, {
-      cohort,
-      ...(anchorKind ? { hosted: { anchorKind, email } } : {}),
-      ...(getBooleanFlag(flags, "discord") ? { discord: true } : {}),
-      ...(anchorId ? { anchorId } : {}),
-    });
-    return {
-      success: true,
-      message: hosted
-        ? `Staged ${handle} in ${cohort} for review (${anchorKind} ownership). No server created or email sent.`
-        : `Added ${handle} to ${cohort}`,
-    };
-  },
-});
-
-const userProvision: OpsCommand = defineCommand({
-  name: "user:provision",
-  usage: "<repo> <handle>",
-  description:
-    "Create and pin a new pilot server in the private provisioning workflow",
-  run: async ({ args }, dependencies): Promise<CommandResult> => {
-    const [repo, handle] = args;
-    if (!repo || !handle || args.length !== 2)
-      return usageFailure(userProvision);
-    const { provisionPilot } = await import("./provision-pilot");
-    await provisionPilot(repo, handle, dependencies.env ?? process.env);
-    return {
-      success: true,
-      message:
-        "First-use proof complete. Publish only the new binding before deploying.",
-    };
-  },
-});
-
-const userOffboard: OpsCommand = defineCommand({
-  name: "user:offboard",
-  usage:
-    "<repo> <handle>... [--apply --confirm sunset:<project>:<handle>=<server-id>,...]",
-  description: "Archive content and remove pilot users, DNS, and servers",
-  flags: {
-    apply: {
-      type: "boolean",
-      description: "Apply the plan (defaults to a read-only dry run)",
-    },
-    confirm: {
-      type: "string",
-      placeholder: "<confirmation>",
-      description: "Exact batch confirmation required with --apply",
-    },
-  },
-  run: async ({ args, flags }, dependencies): Promise<CommandResult> => {
-    const repo = args[0];
-    const handles = args.slice(1);
-    if (!repo || handles.length === 0) {
-      return usageFailure(userOffboard);
-    }
-
-    const apply = getBooleanFlag(flags, "apply") ?? false;
-    const confirmation = getStringFlag(flags, "confirm");
-    const { offboardPilotUsers } = await import("./user-offboard");
-    const result = await offboardPilotUsers(repo, {
-      handles,
-      dryRun: !apply,
-      ...(confirmation ? { confirmation } : {}),
-      ...(dependencies.env ? { env: dependencies.env } : {}),
-      ...(dependencies.fetchImpl ? { fetchImpl: dependencies.fetchImpl } : {}),
-      ...(dependencies.logger ? { logger: dependencies.logger } : {}),
-      ...(dependencies.pilotOffboardDriver
-        ? { driver: dependencies.pilotOffboardDriver }
-        : {}),
-      ...(dependencies.offboardBackups
-        ? { backups: dependencies.offboardBackups }
-        : {}),
-    });
-    return {
-      success: true,
-      message: result.dryRun
-        ? `Dry run: ${result.handles.length} pilot user(s); apply with --apply --confirm ${result.confirmation}`
-        : `Offboarded ${result.handles.length} pilot user(s)`,
-    };
-  },
-});
-
-const offboardPruneBackups: OpsCommand = defineCommand({
-  name: "offboard:prune-backups",
-  usage: "[--dry-run]",
-  description:
-    "Delete offboarded brains' final backups once their deletion day has come",
-  flags: {
-    "dry-run": {
-      type: "boolean",
-      description: "Only name the expired backups",
-    },
-  },
-  run: async ({ flags }, dependencies): Promise<CommandResult> => {
-    const dryRun = getBooleanFlag(flags, "dry-run") ?? false;
-    const { createHetznerImageBackups, pruneOffboardBackups } =
-      await import("./offboard-backup");
-    const env = dependencies.env ?? process.env;
-    const backups =
-      dependencies.offboardBackups ??
-      createHetznerImageBackups({
-        token: hetznerToken(env),
-        fetchImpl: dependencies.fetchImpl,
-      });
-    const expired = await pruneOffboardBackups({
-      backups,
-      dryRun,
-      ...(dependencies.logger ? { logger: dependencies.logger } : {}),
-    });
-    return {
-      success: true,
-      message: dryRun
-        ? `Dry run: ${expired.length} expired offboard backup(s) to delete`
-        : `Deleted ${expired.length} expired offboard backup(s)`,
-    };
-  },
-});
-
-const onboard: OpsCommand = defineCommand({
-  name: "onboard",
-  usage: "<repo> <handle>",
-  description: "Generate a user's brain.yaml and .env",
-  run: async ({ args }, dependencies): Promise<CommandResult> => {
-    const repo = args[0];
-    const handle = args[1];
-    if (!repo || !handle) {
-      return usageFailure(onboard);
-    }
-
-    await onboardUser(repo, handle, dependencies.runner, {
-      ...(dependencies.env ? { env: dependencies.env } : {}),
-    });
-    return {
-      success: true,
-      message: `Onboarded ${handle}`,
-    };
-  },
-});
-
-const ageKeyBootstrap: OpsCommand = defineCommand({
-  name: "age-key:bootstrap",
-  usage: "<repo>",
-  description: "Generate the pilot age key and optional GitHub secret",
-  flags: { "push-to": pushToFlag },
-  run: async ({ args, flags }, dependencies): Promise<CommandResult> => {
-    const repo = args[0];
-    if (!repo) {
-      return usageFailure(ageKeyBootstrap);
-    }
-
-    const pushTo = getStringFlag(flags, "push-to");
-    return runPilotAgeKeyBootstrap(repo, {
-      ...(dependencies.logger ? { logger: dependencies.logger } : {}),
-      ...(pushTo ? { pushTo } : {}),
-      ...(dependencies.bootstrapRunCommand
-        ? { runCommand: dependencies.bootstrapRunCommand }
-        : {}),
-    });
-  },
-});
-
-const sshKeyBootstrap: OpsCommand = defineCommand({
-  name: "ssh-key:bootstrap",
-  usage: "<repo>",
-  description: "Bootstrap a deploy SSH key and optional GitHub secret",
-  flags: { "push-to": pushToFlag },
-  run: async ({ args, flags }, dependencies): Promise<CommandResult> => {
-    const repo = args[0];
-    if (!repo) {
-      return usageFailure(sshKeyBootstrap);
-    }
-
-    const pushTo = getStringFlag(flags, "push-to");
-    return runPilotSshKeyBootstrap(repo, {
-      ...(dependencies.env ? { env: dependencies.env } : {}),
-      ...(dependencies.fetchImpl ? { fetchImpl: dependencies.fetchImpl } : {}),
-      ...(dependencies.logger ? { logger: dependencies.logger } : {}),
-      ...(pushTo ? { pushTo } : {}),
-      ...(dependencies.bootstrapRunCommand
-        ? { runCommand: dependencies.bootstrapRunCommand }
-        : {}),
-      ...(dependencies.sshKeygen ? { sshKeygen: dependencies.sshKeygen } : {}),
-    });
-  },
-});
-
-const certBootstrap: OpsCommand = defineCommand({
-  name: "cert:bootstrap",
-  usage: "<repo>",
-  description: "Issue Cloudflare Origin CA certificates for pilot users",
-  flags: {
-    handle: {
-      type: "string",
-      placeholder: "<handle>",
-      description:
-        "Write local files for one user only; cannot be combined with --push-to",
-    },
-    "push-to": pushToFlag,
-  },
-  run: async ({ args, flags }, dependencies): Promise<CommandResult> => {
-    const repo = args[0];
-    if (!repo) {
-      return usageFailure(certBootstrap);
-    }
-
-    const handle = getStringFlag(flags, "handle");
-    if ("handle" in flags && !handle) return usageFailure(certBootstrap);
-    const pushTo = getStringFlag(flags, "push-to");
-    return runPilotCertBootstrap(repo, {
-      ...(dependencies.env ? { env: dependencies.env } : {}),
-      ...(dependencies.fetchImpl ? { fetchImpl: dependencies.fetchImpl } : {}),
-      ...(dependencies.logger ? { logger: dependencies.logger } : {}),
-      ...(handle ? { handle } : {}),
-      ...(pushTo ? { pushTo } : {}),
-      ...(dependencies.bootstrapRunCommand
-        ? { runCommand: dependencies.bootstrapRunCommand }
-        : {}),
-    });
-  },
-});
-
-const secretsPush: OpsCommand = defineCommand({
-  name: "secrets:push",
-  usage: "<repo>",
-  description: "Push env-backed local secrets to GitHub Secrets",
-  flags: { "dry-run": dryRunFlag },
-  run: async ({ args, flags }, dependencies): Promise<CommandResult> => {
-    const repo = args[0];
-    if (!repo) {
-      return usageFailure(secretsPush);
-    }
-
-    const result = await pushPilotSecrets(repo, {
-      env: dependencies.env,
-      logger: dependencies.logger,
-      dryRun: getBooleanFlag(flags, "dry-run"),
-    });
-    return {
-      success: true,
-      message: result.dryRun
-        ? `Dry run: would push ${result.pushedKeys.length} secrets`
-        : `Pushed ${result.pushedKeys.length} secrets`,
-    };
-  },
-});
-
-const secretsEncrypt: OpsCommand = defineCommand({
-  name: "secrets:encrypt",
-  usage: "<repo> <handle>",
-  description: "Encrypt pilot secrets for a user with age",
-  flags: { "dry-run": dryRunFlag },
-  run: async ({ args, flags }, dependencies): Promise<CommandResult> => {
-    const repo = args[0];
-    const handle = args[1];
-    if (!repo || !handle) {
-      return usageFailure(secretsEncrypt);
-    }
-
-    const result = await encryptPilotSecrets(repo, handle, {
-      env: dependencies.env,
-      logger: dependencies.logger,
-      dryRun: getBooleanFlag(flags, "dry-run"),
-    });
-    return {
-      success: true,
-      message: result.dryRun
-        ? `Dry run: would encrypt ${result.encryptedKeys.length} secrets for ${handle}`
-        : `Encrypted ${result.encryptedKeys.length} secrets for ${handle}`,
-    };
-  },
-});
-
-const secretsEnsureKeys: OpsCommand = defineCommand({
-  name: "secrets:ensure-keys",
-  usage: "<repo>",
-  description:
-    "Give every brain without one its own encryption key, in its encrypted secrets",
-  run: async ({ args }, dependencies): Promise<CommandResult> => {
-    const repo = args[0];
-    if (!repo) {
-      return usageFailure(secretsEnsureKeys);
-    }
-
-    const { ensureBrainEncryptionKeys } = await import("./secrets-ensure-keys");
-    const updated = await ensureBrainEncryptionKeys(repo, {
-      env: dependencies.env,
-      logger: dependencies.logger,
-    });
-    return {
-      success: true,
-      message:
-        updated.length > 0
-          ? `Gave ${updated.length} brain(s) their encryption key: ${updated.join(", ")}`
-          : "Every brain has its encryption key",
-    };
-  },
-});
-
 const retireLegacyProjectionJobCommand: OpsCommand = defineCommand({
   name: "recover:retire-legacy-projection-job",
   usage:
@@ -803,281 +393,6 @@ const retireLegacyProjectionJobCommand: OpsCommand = defineCommand({
         message: `Legacy projection job recovery failed: ${getErrorMessage(error)}`,
       };
     }
-  },
-});
-
-const directorySyncStress: OpsCommand = defineCommand({
-  name: "stress:directory-sync",
-  usage:
-    "<repo> <handle> --profile <regression|load|stress> --confirm stress:<handle> [--artifacts-dir <path>]",
-  description: "Run a smoke-only directory-sync stress profile",
-  flags: {
-    profile: {
-      type: "string",
-      placeholder: "<profile>",
-      description: "Stress profile (`regression`, `load`, or `stress`)",
-    },
-    confirm: {
-      type: "string",
-      placeholder: "stress:<handle>",
-      description: "Explicit smoke target confirmation",
-    },
-    "artifacts-dir": {
-      type: "string",
-      placeholder: "<path>",
-      description: "Directory for JSON, Markdown, samples, and logs",
-    },
-  },
-  run: async ({ args, flags }, dependencies): Promise<CommandResult> => {
-    const repo = args[0];
-    const handle = args[1];
-    const profile = getStringFlag(flags, "profile");
-    const confirmation = getStringFlag(flags, "confirm");
-    if (
-      !repo ||
-      !handle ||
-      !confirmation ||
-      (profile !== "regression" && profile !== "load" && profile !== "stress")
-    ) {
-      return usageFailure(directorySyncStress);
-    }
-
-    const runner =
-      dependencies.directorySyncStressRunner ??
-      (await import("./directory-sync-stress-system"))
-        .runDeployedDirectorySyncStress;
-    const artifactsDir = getStringFlag(flags, "artifacts-dir");
-    const result = await runner({
-      rootDir: repo,
-      handle,
-      profile,
-      confirmation,
-      ...(artifactsDir ? { artifactsDir } : {}),
-      ...(dependencies.env ? { env: dependencies.env } : {}),
-      ...(dependencies.fetchImpl ? { fetchImpl: dependencies.fetchImpl } : {}),
-      ...(dependencies.logger ? { logger: dependencies.logger } : {}),
-    });
-    return {
-      success: result.report.success,
-      message: `${result.report.success ? "Passed" : "Failed"} ${profile} directory-sync stress for ${handle}; artifacts: ${result.artifactsDir}`,
-    };
-  },
-});
-
-const directorySyncStressAccess: OpsCommand = defineCommand({
-  name: "stress:directory-sync:verify-access",
-  usage: "<repo> <handle> --confirm stress:<handle> [--artifacts-dir <path>]",
-  description: "Verify smoke stress credentials without remote writes",
-  flags: {
-    confirm: {
-      type: "string",
-      placeholder: "stress:<handle>",
-      description: "Explicit smoke target confirmation",
-    },
-    "artifacts-dir": {
-      type: "string",
-      placeholder: "<path>",
-      description: "Directory for the access-check result",
-    },
-  },
-  run: async ({ args, flags }, dependencies): Promise<CommandResult> => {
-    const repo = args[0];
-    const handle = args[1];
-    const confirmation = getStringFlag(flags, "confirm");
-    if (!repo || !handle || !confirmation) {
-      return usageFailure(directorySyncStressAccess);
-    }
-
-    const runner =
-      dependencies.directorySyncStressAccessRunner ??
-      (await import("./directory-sync-stress-system"))
-        .verifyDirectorySyncStressAccess;
-    const artifactsDir = getStringFlag(flags, "artifacts-dir");
-    const result = await runner({
-      rootDir: repo,
-      handle,
-      confirmation,
-      ...(artifactsDir ? { artifactsDir } : {}),
-      ...(dependencies.env ? { env: dependencies.env } : {}),
-    });
-    return {
-      success: result.success,
-      message: `Verified directory-sync stress access for ${handle} at ${result.remoteHead}; artifacts: ${result.artifactsDir}`,
-    };
-  },
-});
-
-const directorySyncStressCleanup: OpsCommand = defineCommand({
-  name: "stress:directory-sync:cleanup",
-  usage: "<repo> <handle> --confirm stress:<handle> [--artifacts-dir <path>]",
-  description: "Remove residual smoke directory-sync stress probes",
-  flags: {
-    confirm: {
-      type: "string",
-      placeholder: "stress:<handle>",
-      description: "Explicit smoke target confirmation",
-    },
-    "artifacts-dir": {
-      type: "string",
-      placeholder: "<path>",
-      description: "Directory for the cleanup result",
-    },
-  },
-  run: async ({ args, flags }, dependencies): Promise<CommandResult> => {
-    const repo = args[0];
-    const handle = args[1];
-    const confirmation = getStringFlag(flags, "confirm");
-    if (!repo || !handle || !confirmation) {
-      return usageFailure(directorySyncStressCleanup);
-    }
-
-    const runner =
-      dependencies.directorySyncStressCleanupRunner ??
-      (await import("./directory-sync-stress-system"))
-        .cleanupDirectorySyncStress;
-    const artifactsDir = getStringFlag(flags, "artifacts-dir");
-    const result = await runner({
-      rootDir: repo,
-      handle,
-      confirmation,
-      ...(artifactsDir ? { artifactsDir } : {}),
-      ...(dependencies.env ? { env: dependencies.env } : {}),
-      ...(dependencies.logger ? { logger: dependencies.logger } : {}),
-    });
-    return {
-      success: result.success,
-      message: `${result.success ? "Cleaned" : "Failed to clean"} directory-sync stress probes for ${handle}; removed ${result.probesRemoved}, remaining ${result.probesRemaining}`,
-    };
-  },
-});
-
-const healthWatchdogSmokeFlags: FlagDefinitions = {
-  confirm: {
-    type: "string",
-    placeholder: "watchdog-smoke:<handle>",
-    description: "Explicit smoke target confirmation",
-  },
-  "run-id": {
-    type: "string",
-    placeholder: "<id>",
-    description: "Stable workflow run identifier used for cleanup",
-  },
-  "artifacts-dir": {
-    type: "string",
-    placeholder: "<path>",
-    description: "Directory for remote smoke evidence",
-  },
-};
-
-const healthWatchdogSmoke: OpsCommand = defineCommand({
-  name: "smoke:health-watchdog",
-  usage:
-    "<repo> <handle> --confirm watchdog-smoke:<handle> --run-id <id> [--artifacts-dir <path>]",
-  description: "Run the smoke-fleet host watchdog isolation check",
-  flags: healthWatchdogSmokeFlags,
-  run: async ({ args, flags }, dependencies): Promise<CommandResult> => {
-    const repo = args[0];
-    const handle = args[1];
-    const confirmation = getStringFlag(flags, "confirm");
-    const runId = getStringFlag(flags, "run-id");
-    if (!repo || !handle || !confirmation || !runId) {
-      return usageFailure(healthWatchdogSmoke);
-    }
-
-    const runner =
-      dependencies.healthWatchdogSmokeRunner ??
-      (await import("./health-watchdog-smoke")).runHealthWatchdogSmoke;
-    const artifactsDir = getStringFlag(flags, "artifacts-dir");
-    const result = await runner({
-      rootDir: repo,
-      handle,
-      confirmation,
-      runId,
-      ...(artifactsDir ? { artifactsDir } : {}),
-      ...(dependencies.env ? { env: dependencies.env } : {}),
-      ...(dependencies.fetchImpl ? { fetchImpl: dependencies.fetchImpl } : {}),
-      ...(dependencies.logger ? { logger: dependencies.logger } : {}),
-    });
-    return {
-      success: result.success,
-      message: `Passed health watchdog smoke for ${handle}; artifacts: ${result.artifactsDir}`,
-    };
-  },
-});
-
-const healthWatchdogSmokeCleanup: OpsCommand = defineCommand({
-  name: "smoke:health-watchdog:cleanup",
-  usage:
-    "<repo> <handle> --confirm watchdog-smoke:<handle> --run-id <id> [--artifacts-dir <path>]",
-  description: "Remove residual smoke-fleet watchdog fixtures",
-  flags: healthWatchdogSmokeFlags,
-  run: async ({ args, flags }, dependencies): Promise<CommandResult> => {
-    const repo = args[0];
-    const handle = args[1];
-    const confirmation = getStringFlag(flags, "confirm");
-    const runId = getStringFlag(flags, "run-id");
-    if (!repo || !handle || !confirmation || !runId) {
-      return usageFailure(healthWatchdogSmokeCleanup);
-    }
-
-    const runner =
-      dependencies.healthWatchdogSmokeCleanupRunner ??
-      (await import("./health-watchdog-smoke")).cleanupHealthWatchdogSmoke;
-    const artifactsDir = getStringFlag(flags, "artifacts-dir");
-    const result = await runner({
-      rootDir: repo,
-      handle,
-      confirmation,
-      runId,
-      ...(artifactsDir ? { artifactsDir } : {}),
-      ...(dependencies.env ? { env: dependencies.env } : {}),
-      ...(dependencies.fetchImpl ? { fetchImpl: dependencies.fetchImpl } : {}),
-      ...(dependencies.logger ? { logger: dependencies.logger } : {}),
-    });
-    return {
-      success: result.success,
-      message: `Cleaned health watchdog smoke fixtures for ${handle}; artifacts: ${result.artifactsDir}`,
-    };
-  },
-});
-
-const verifyUser: OpsCommand = defineCommand({
-  name: "verify-user",
-  usage: "<repo> <handle>",
-  description: "Probe a deployed user's endpoints",
-  run: async ({ args }, dependencies): Promise<CommandResult> => {
-    const repo = args[0];
-    const handle = args[1];
-    if (!repo || !handle) {
-      return usageFailure(verifyUser);
-    }
-
-    const result = await verifyPilotUser(repo, handle, {
-      ...(dependencies.fetchImpl ? { fetchImpl: dependencies.fetchImpl } : {}),
-      ...(dependencies.logger ? { logger: dependencies.logger } : {}),
-      ...(dependencies.verificationRetryAttempts !== undefined
-        ? { operationalRetryAttempts: dependencies.verificationRetryAttempts }
-        : {}),
-      ...(dependencies.verificationRetryDelayMs !== undefined
-        ? { operationalRetryDelayMs: dependencies.verificationRetryDelayMs }
-        : {}),
-      ...(dependencies.sleep ? { sleep: dependencies.sleep } : {}),
-    });
-    const passedSummary =
-      result.checks.length > 0 ? result.checks.join(", ") : "none";
-    if (result.failedChecks.length > 0) {
-      const failedDetail = result.failedChecks
-        .map((failure) => `  ${failure.name}: ${failure.message}`)
-        .join("\n");
-      return {
-        success: false,
-        message: `Verified ${result.handle} (${result.bundles.join(",")}) at https://${result.domain}: passed ${passedSummary}; failed:\n${failedDetail}`,
-      };
-    }
-    return {
-      success: true,
-      message: `Verified ${result.handle} (${result.bundles.join(",")}) at https://${result.domain}: ${passedSummary}`,
-    };
   },
 });
 
@@ -1231,11 +546,4 @@ export async function runCommand(
   }
 
   return command.run({ args: parsed.args, flags: parsed.flags }, dependencies);
-}
-
-function hetznerToken(env: NodeJS.ProcessEnv): string {
-  const token = env["HCLOUD_TOKEN"];
-  if (!token)
-    throw new Error("Missing required environment variable: HCLOUD_TOKEN");
-  return token;
 }
