@@ -559,7 +559,10 @@ class DeclarativeServicePlugin<
   /** The tool-backed API routes its class served, as written. */
   getApiRoutes(): ApiRouteDefinition[] {
     return [
-      ...(this.declarations.apiRoutes?.run({ config: this.config }) ?? []),
+      ...(this.declarations.apiRoutes?.run({
+        config: this.config,
+        state: this.state,
+      }) ?? []),
     ];
   }
 

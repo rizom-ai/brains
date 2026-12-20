@@ -67,6 +67,7 @@ import {
   type RuntimeProcessRole,
 } from "../runtime-process-role";
 import { relayPeerEvents, type PeerChannel } from "../peer-event-relay";
+import { createProviderKeyGuard } from "../provider-key-guard";
 import { initializeIdentityAndAgentServices } from "./identity-agent-services";
 import { initializeJobServices } from "./job-services";
 import { createRecurringCheckDelivery } from "./recurring-check-delivery";
@@ -106,19 +107,7 @@ export function createShellServices(options: {
   const embeddingUsage = EmbeddingUsageMeter.createFresh(
     !dependencies?.embeddingService,
   );
-  const embeddingService =
-    dependencies?.embeddingService ??
-    OnlineEmbeddingProvider.createFresh({
-      providerKeys: config.ai.providerKeys,
-      profile: resolveEmbeddingProfile(config.ai.embeddingModel),
-      runtimeUrl: config.ai.modelRuntimeUrl,
-      logger,
-      usage: embeddingUsage,
-    });
   const generationUsage = GenerationUsageMeter.createFresh();
-  const aiService =
-    dependencies?.aiService ??
-    AIService.createFresh(createAIModelConfig(config), logger, generationUsage);
   const entityRegistry =
     dependencies?.entityRegistry ?? EntityRegistry.createFresh(logger);
   const messageBus =
@@ -188,6 +177,37 @@ export function createShellServices(options: {
     runtimeStateContext,
     RuntimeStateServiceTag,
   );
+  const guard = createProviderKeyGuard({
+    state: runtimeStateService,
+    keys: config.ai.providerKeys,
+    logger,
+  });
+  disposables.push(
+    operationalHealthRegistry.register(
+      "shell",
+      "ai-credentials",
+      guard.health,
+      { onlyOnFailure: true },
+    ),
+  );
+  const embeddingService =
+    dependencies?.embeddingService ??
+    OnlineEmbeddingProvider.createFresh({
+      providerKeys: config.ai.providerKeys,
+      profile: resolveEmbeddingProfile(config.ai.embeddingModel),
+      runtimeUrl: config.ai.modelRuntimeUrl,
+      logger,
+      usage: embeddingUsage,
+      fetchFor: guard.fetchFor,
+    });
+  const aiService =
+    dependencies?.aiService ??
+    AIService.createFresh(
+      createAIModelConfig(config),
+      logger,
+      generationUsage,
+      guard.fetchFor,
+    );
   const projectionRuntimeSupervisor =
     dependencies?.projectionRuntimeSupervisor ??
     ProjectionRuntimeSupervisor.createFresh(operationContext, {

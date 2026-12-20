@@ -10,6 +10,7 @@ export type ChatHost = Pick<
   | "agent"
   | "conversations"
   | "permissions"
+  | "request"
   | "gather"
   | "spaces"
   | "entityReads"

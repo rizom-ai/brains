@@ -1,11 +1,12 @@
 {
   "name": "@brains/newsletter",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1108",
+  "version": "0.2.0-alpha.1115",
   "description": "Newsletter composite with selectable Buttondown and Resend delivery providers",
   "dependencies": {
     "@brains/atproto-contracts": "workspace:*",
     "@brains/contracts": "workspace:*",
+    "@brains/forms": "workspace:*",
     "@brains/sdk": "workspace:*",
     "@brains/site-composition": "workspace:*",
     "@brains/utils": "workspace:*",

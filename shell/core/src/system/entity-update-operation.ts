@@ -161,29 +161,23 @@ export function applyFieldUpdates(
       ? entity.visibility
       : contentVisibilitySchema.parse(visibility);
 
-  // A declared type read as its body carries its images in metadata (below);
-  // a header made of them alone would move them ahead of the stored ones.
-  const imagesInContent = !(
-    registry.getAdapter(entity.entityType).metadataFromFrontmatter === true &&
-    form === "body"
-  );
-  const withCoverImage =
-    imagesInContent && Object.hasOwn(fields, "coverImageId")
-      ? setCoverImageId(
-          entity,
-          typeof coverImageId === "string" ? coverImageId : null,
-        )
-      : entity;
+  const withCoverImage = Object.hasOwn(fields, "coverImageId")
+    ? setCoverImageId(
+        entity,
+        typeof coverImageId === "string" ? coverImageId : null,
+        form,
+      )
+    : entity;
 
-  const withOgImage =
-    imagesInContent && Object.hasOwn(fields, "ogImageId")
-      ? setOgImageId(
-          withCoverImage,
-          typeof ogImageId === "string" ? ogImageId : null,
-        )
-      : withCoverImage;
+  const withOgImage = Object.hasOwn(fields, "ogImageId")
+    ? setOgImageId(
+        withCoverImage,
+        typeof ogImageId === "string" ? ogImageId : null,
+        form,
+      )
+    : withCoverImage;
 
-  const nextMetadata = { ...entity.metadata };
+  const nextMetadata = { ...withOgImage.metadata };
   for (const [key, value] of Object.entries(metadataFields)) {
     if (value === null) {
       delete nextMetadata[key];
@@ -273,10 +267,9 @@ export function applyFieldUpdates(
     }
     nextEntity.metadata = metadata;
   }
-  // Where metadata is the frontmatter, covers and social cards are metadata
-  // too. Such a type is read back as its body alone, so a cleared one has no
-  // frontmatter to be removed from; the metadata carries the change.
-  if (registry.getAdapter(entity.entityType).metadataFromFrontmatter === true) {
+  // A declared type read as a document needs the changed image fields in
+  // metadata too. For body reads the setters already updated metadata.
+  if (form === "document" && adapter.metadataFromFrontmatter === true) {
     const metadata = { ...nextEntity.metadata };
     for (const key of ["coverImageId", "ogImageId"]) {
       if (!Object.hasOwn(fields, key)) continue;

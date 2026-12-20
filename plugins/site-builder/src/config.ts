@@ -58,7 +58,7 @@ export const siteBuilderConfigSchema: SiteBuilderConfigSchema = z.object({
   sharedImagesDir: z
     .string()
     .describe(
-      "Shared directory for optimized images (used by both preview and production)",
+      "Preview image directory, separate from the production site's own images",
     )
     .default("./dist/images"),
   workingDir: z

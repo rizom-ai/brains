@@ -10,6 +10,9 @@ import { defineChannel, type Channel } from "./channel";
  * caller treats an unavailable contract as refused.
  */
 
+/** Public Ask and platform Chat reserve $0.05 per turn by default. */
+export const DEFAULT_PUBLIC_TURN_MICRO_USD = 50_000;
+
 type SpendFeatureSchema = z.ZodObject<{
   id: z.ZodString;
   label: z.ZodString;
