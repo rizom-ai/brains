@@ -1,39 +1,13 @@
-import { AsyncLocalStorage } from "node:async_hooks";
-import { toolDefinition } from "../internal/tool-definition";
-import { unscopeTemplateName } from "@brains/content-service";
 import {
   bindServiceSlot,
   type PackageBinding,
 } from "./service-runtime-bindings";
-import {
-  SDK_ERROR_MESSAGE_MAX_LENGTH,
-  SdkError,
-  actorRefKey,
-  toSdkError,
-  type ActorRef,
-  type JsonObject,
-  type SdkErrorCode,
-} from "@brains/contracts";
-import type { Caller, CallerAccess } from "@brains/content-service";
-import { formatZodIssues } from "@brains/utils/zod-issues";
-import { createServiceContentTarget } from "./content-generation-target";
-import type { JobHandler } from "@brains/job-queue";
-import type { ProgressReporter } from "@brains/utils/progress";
-import {
-  createConfirmationGate,
-  type Prompt,
-  type Resource,
-  type Tool,
-  type ToolContext,
-  type ToolResponse,
-} from "@brains/mcp-service";
+import type { JsonObject } from "@brains/contracts";
+import type { Resource, Tool } from "@brains/mcp-service";
 import { type ComponentType } from "@brains/templates";
 import { getErrorMessage } from "@brains/utils/error";
-import {
-  CONSENT_STATE_LIFETIME,
-  SingleUseStore,
-} from "@brains/utils/single-use-store";
-import { z } from "@brains/utils/zod";
+import type { Logger } from "@brains/utils/logger";
+import type { z } from "@brains/utils/zod";
 import { emptyPluginState } from "../base/empty-state";
 import { SYSTEM_CHANNELS } from "../system-channels";
 import type {
@@ -42,27 +16,8 @@ import type {
   PluginRegistrationContext,
   IShell,
 } from "../interfaces";
-import {
-  sealAccountSettings,
-  type AnyAccountSettingsDefinition,
-  type SealedAccountSettingsValue,
-} from "../operator/account-settings-definition-contract";
+import type { AnyAccountSettingsDefinition } from "../operator/account-settings-definition-contract";
 import type { AccountSettingsRegistration } from "../operator/account-settings-registry";
-import { createDeclarativeStudioWorkspaceRegistration } from "../operator/studio-workspace-runtime";
-import {
-  createDeclarativeDashboardWidgetRegistration,
-  registerBuiltInDashboardWidget,
-} from "../operator/dashboard-widget-runtime";
-import type {
-  OperatorCallScope,
-  OperatorRunAs,
-} from "../operator/operator-context-runtime";
-import {
-  accessWithin,
-  callerVisibilityScope,
-  createOperatorContext,
-} from "../operator/operator-context-runtime";
-import { createPreparedConfirmationStore } from "../operator/prepared-confirmation-store";
 import { createActTool } from "./action-tool";
 import {
   accountSettingsRegistryFor,
@@ -77,50 +32,18 @@ import {
   serviceTemplateFormatter,
   type ErasedServiceTemplate,
 } from "./service-templates";
-import { corpusReadsOf, serveServiceDataSource } from "./service-data-sources";
-import {
-  createActionOperations,
-  type ActionRunContext,
-} from "./action-operation";
-import type { OperatorCaller } from "../operator/operator-context-contract";
-import {
-  getReadLoader,
-  type AnyReadDefinition,
-  type BoundRead,
-} from "../operator/read-definition-contract";
-import { createReadOperation } from "./read-operation";
-import type {
-  ActionOperation,
-  OperationCall,
-  ReadOperation,
-} from "../contracts/operation";
-import type {
-  AnyStudioWorkspaceDefinition,
-  AnyDashboardWidgetDefinition,
-  BoundStudioWorkspace,
-  BoundDashboardWidget,
-} from "../operator/operator-definition-contract";
+import { serveServiceDataSource } from "./service-data-sources";
+import type { ActionOperation, ReadOperation } from "../contracts/operation";
 import {
   identityConfigSchema,
   type InstalledPluginPackageMetadata,
 } from "../package-definition";
 import type { AnyEntityDefinition } from "../entity/entity-definition-contract";
-import {
-  assertOwnedWriteAllowed,
-  createOwnedEntityWriter,
-} from "../entity/owned-entity-writer-runtime";
 import { runPluginCleanups } from "../internal/plugin-cleanup";
 import { packageRuntimeState } from "../internal/state-namespace";
-import { eraseResponseType } from "../internal/first-party-runtime";
-import {
-  isBareNamedTool,
-  type ServiceDashboardWidget,
-  type ServiceRuntimeBinding,
-  type ServiceToolCall,
-} from "./service-runtime";
+import type { ServiceRuntimeBinding, ServiceToolCall } from "./service-runtime";
 import { PluginCore } from "../plugin-core";
 import {
-  firstPartyJobHandlerOf,
   noFirstPartyServiceDeclarations,
   type FirstPartyServiceDeclarations,
 } from "./first-party-service";
@@ -130,163 +53,40 @@ import {
   type ServicePluginContext,
 } from "./context";
 import type {
-  AnyServiceJobDefinition,
-  AnyServiceToolDefinition,
   NormalizedServiceDefinitionInput,
-  ServiceContentGeneration,
-  ServiceContentGenerationResult,
   ServiceEntityAccess,
-  ServiceAccountSettings,
-  ServiceAnswer,
-  ServiceJobBinding,
-  ServiceJobReference,
-  ServiceJobStatus,
-  ServiceJobs,
   ServiceMessaging,
-  ServiceResourceDefinition,
   ServiceSchemaMap,
   ServiceTemplateShapeMap,
-  ServiceSubscriptionBinding,
 } from "./service-definition-contract";
-import {
-  getServiceJobHandler,
-  parseServiceDeadline,
-} from "./service-definition-contract";
-import {
-  bindServiceJobRuntimeType,
-  unbindServiceJobRuntimeType,
-} from "./job-definition-runtime";
-import { serviceJobStatus } from "./job-status";
-import {
-  admitPackageJob,
-  anonymousCaller,
-  createPackageEntityReader,
-  packageReadScope,
-  packageSelfCall,
-  queuedJobCall,
-  serviceJobDataSchema,
-  toolCaller,
-  type PackageCall,
-  type ServiceJobData,
-} from "./job-authority";
+import { anonymousCaller } from "./job-authority";
 import {
   isReturnToRoute,
   type AnyDeclaredRouteDefinition,
-  type ReturnToWorkspace,
 } from "../interface/route-definition-contract";
 import { createDeclaredRoute } from "../internal/declared-route";
-import { onEvent } from "../internal/on-event";
 import type { WebRouteDefinition } from "../types/web-routes";
 import type { StaticSiteOutput } from "../internal/http-host";
 import type { ApiRouteDefinition } from "../types/api-routes";
-
-const confirmationTokenField = "_rizomConfirmationToken";
-
-/**
- * Who a slot's `entities` acts as right now: the access it reads and writes
- * at, and whom a write is attributed to.
- */
-interface ServiceCall extends PackageCall {
-  /** Who a job started now is admitted as; unset, the package itself. */
-  readonly caller?: Caller | undefined;
-  /** The account the caller signed in as, when it has one. */
-  account?(): Promise<AccountHolder | undefined>;
-  readonly eventContext: {
-    readonly actor: ActorRef;
-    readonly interfaceType?: string;
-  };
-}
-
-/** An account the runtime vouches for, and the browser session it came through. */
-interface AccountHolder {
-  readonly userId: string;
-  /** Set when the caller came through a browser session of this account. */
-  readonly sessionUserId?: string | undefined;
-}
-
-/** What a claim names: the account, and the session it was made in. */
-type AccountClaim = AccountHolder;
-
-const schemaRefusalShape = z.object({
-  issues: z.array(
-    z.object({ path: z.array(z.union([z.string(), z.number()])) }),
-  ),
-});
-
-/** A schema's refusal of account settings, named by its fields alone. */
-function refusedSettingsFields(error: unknown): string[] | undefined {
-  if (!(error instanceof Error) || error.name !== "ZodError") return undefined;
-  const parsed = schemaRefusalShape.safeParse(error);
-  if (!parsed.success) return undefined;
-  return [
-    ...new Set(
-      parsed.data.issues.map((issue) => issue.path.join(".") || "(root)"),
-    ),
-  ];
-}
-
-/**
- * A template with its schema type erased: `format` and the component bound
- * to that schema, so a value is parsed before either runs.
- */
-function toolConfirmationToken(input: unknown): string | undefined {
-  if (input === null || typeof input !== "object") return undefined;
-  const token = Reflect.get(input, confirmationTokenField);
-  return typeof token === "string" ? token : undefined;
-}
-
-function promptInput(value: string | undefined): unknown {
-  if (value === undefined) return {};
-  try {
-    return JSON.parse(value);
-  } catch {
-    return value;
-  }
-}
-
-function runtimeJobHandler(
-  binding: ServiceJobBinding,
-  context: ServicePluginContext,
-  withCall: <T>(call: ServiceCall, run: () => Promise<T>) => Promise<T>,
-): JobHandler<string, ServiceJobData, unknown> {
-  const definition = binding.definition;
-  const handler = getServiceJobHandler(binding);
-  // Queued data names who started the job; data without it is invalid.
-  const dataSchema = serviceJobDataSchema(definition.input);
-  return {
-    ...(definition.deadline
-      ? { executionTimeoutMs: parseServiceDeadline(definition.deadline) }
-      : {}),
-    validateAndParse(data): ServiceJobData | null {
-      const parsed = dataSchema.safeParse(data);
-      return parsed.success ? parsed.data : null;
-    },
-    async process(
-      job: ServiceJobData,
-      _jobId: string,
-      progress: ProgressReporter,
-      signal: AbortSignal,
-    ): Promise<unknown> {
-      // The job reads and writes with its requester's current access, never
-      // more than it was admitted at; a revoked requester's job is refused here.
-      // A job the package queued for itself runs as the package.
-      const call: ServiceCall = await queuedJobCall(context.jobAuthority, job);
-      const { input } = job;
-      const output = await withCall(call, () =>
-        handler({ input, signal, progress }),
-      );
-      const parsed = definition.output.safeParse(output);
-      if (!parsed.success) {
-        throw new SdkError("invalid_response", {
-          message: `Job "${definition.name}" answered outside its output schema`,
-          cause: parsed.error,
-        });
-      }
-      // Stored as the handler answered; a status read parses it, once.
-      return output;
-    },
-  };
-}
+import { ServiceCalls } from "./service-calls";
+import { ServiceAccountSettingsWriter } from "./service-account-settings";
+import { createServiceEntityAccess } from "./service-entity-access";
+import { ServiceJobRegistry } from "./service-job-registry";
+import { serviceContentGeneration } from "./service-content-generation";
+import {
+  registerServicePrompts,
+  runtimeServiceResource,
+} from "./service-prompts-and-resources";
+import {
+  runtimeServiceTool,
+  serviceReadTool,
+  serviceToolAsWritten,
+  type ToolOwner,
+} from "./service-tools";
+import { registerServiceSubscriptions } from "./service-subscriptions";
+import type { ServiceOperatorHost } from "./service-operator-host";
+import { ServiceOperations } from "./service-operations";
+import { ServiceOperatorSurfaces } from "./service-operator-surfaces";
 
 export type BoundServiceOperation = { readonly pluginId: string } & (
   | { readonly kind: "read"; readonly operation: ReadOperation }
@@ -325,16 +125,15 @@ class DeclarativeServicePlugin<
     TEntities
   >;
   /** The caller a slot's `entities` acts as inside a tool or a running job. */
-  private readonly calls = new AsyncLocalStorage<ServiceCall>();
+  private readonly calls: ServiceCalls;
   private entityAccessCache: ServiceEntityAccess<TEntities[number]> | undefined;
   private readonly publicId: string;
   /** What a first-party class declared beside the definition, as written. */
   private readonly declarations: FirstPartyServiceDeclarations;
   /** Registered before this plugin; a first-party class's, named by the composer. */
   public readonly dependencies: string[];
-  private readonly toolContext = new AsyncLocalStorage<ToolContext>();
   private readonly cleanups: Array<() => void | Promise<void>> = [];
-  private readonly registeredJobs = new Set<AnyServiceJobDefinition>();
+  private readonly jobRegistry: ServiceJobRegistry;
   /** Releases the contracts this package answers. */
   private readonly answered: Array<() => void> = [];
   /** What a first-party package runs once the brain is ready. */
@@ -345,36 +144,25 @@ class DeclarativeServicePlugin<
   private readonly registeringHandlers: Array<() => Promise<void>> = [];
   private routes: WebRouteDefinition[] = [];
   private readonly operatorAbortController = new AbortController();
-  /** What callers confirmed of the package's actions, until it shuts down. */
-  private readonly actionConfirmations = createPreparedConfirmationStore();
-  private readonly registeredStudioWorkspaceIds: string[] = [];
-  /** Where Studio serves each workspace this package registered. */
-  private readonly workspaceUrls = new Map<ReturnToWorkspace, string>();
-  /** The routes that return the browser to one of this package's workspaces. */
-  private readonly returnTargets: {
-    readonly route: AnyDeclaredRouteDefinition;
-    readonly workspace: ReturnToWorkspace;
-  }[] = [];
-  private readonly registeredDashboardWidgetIds: string[] = [];
-  private accountSettingsRegistration:
-    AccountSettingsRegistration<NonNullable<TAccountSettings>> | undefined;
-  private studioWorkspaceBindings: readonly BoundStudioWorkspace<
-    AnyStudioWorkspaceDefinition,
-    z.output<TConfigSchema>,
+  /** The package's reads and actions, and what callers confirmed of them. */
+  private readonly operations = new ServiceOperations<
+    TConfigSchema,
     TState,
     TAccountSettings,
     TEntities[number]
-  >[] = [];
-  private dashboardWidgetBindings: readonly BoundDashboardWidget<
-    AnyDashboardWidgetDefinition,
-    z.output<TConfigSchema>,
+  >();
+  /** The Studio workspaces and Dashboard widgets this package registered. */
+  private readonly surfaces = new ServiceOperatorSurfaces<
+    TConfigSchema,
     TState,
-    TAccountSettings
-  >[] = [];
+    TAccountSettings,
+    TEntities[number]
+  >();
+  private accountSettingsRegistration:
+    AccountSettingsRegistration<NonNullable<TAccountSettings>> | undefined;
+  private readonly accountSettingsWriter: ServiceAccountSettingsWriter<TAccountSettings>;
   private scopedShell: IShell | undefined;
   private state: TState | undefined;
-  private reads: ReadOperation[] = [];
-  private actions: ActionOperation[] = [];
   private tools: Tool[] | undefined;
   private resources: Resource[] | undefined;
 
@@ -399,6 +187,22 @@ class DeclarativeServicePlugin<
     this.declarations = declarations;
     this.publicId = definition.id;
     this.dependencies = [...dependencies];
+    this.calls = new ServiceCalls(id, () => this.getContext());
+    this.jobRegistry = new ServiceJobRegistry({
+      id,
+      publicId: this.publicId,
+      calls: this.calls,
+      logger: (): Logger => this.logger,
+      context: (): ServicePluginContext => this.getContext(),
+    });
+    this.accountSettingsWriter = new ServiceAccountSettingsWriter({
+      publicId: this.publicId,
+      calls: this.calls,
+      context: (): ServicePluginContext => this.getContext(),
+      registration: ():
+        | AccountSettingsRegistration<NonNullable<TAccountSettings>>
+        | undefined => this.accountSettingsRegistration,
+    });
   }
 
   /** The ids of the projection rules the package's own types declare. */
@@ -428,7 +232,7 @@ class DeclarativeServicePlugin<
     this.setupMessageHandlers(context);
     await this.onRegister();
     try {
-      this.bindOperations();
+      this.operations.bind(this.operatorHost());
     } catch (error) {
       throw new Error(
         `Service "${this.publicId}" package "${this.packageName}" could not bind operations: ${getErrorMessage(error)}`,
@@ -470,7 +274,12 @@ class DeclarativeServicePlugin<
       runtimeServiceTemplates(this.publicId, this.erasedTemplates()),
       this.id,
     );
-    this.registerPrompts();
+    registerServicePrompts(
+      this.requireShell(),
+      this.id,
+      this.publicId,
+      this.definition.prompts ?? {},
+    );
 
     const bindings =
       this.definition.jobs?.(
@@ -482,45 +291,14 @@ class DeclarativeServicePlugin<
           templates,
         }),
       ) ?? [];
-    const names = new Set<string>();
-    for (const binding of bindings) {
-      const job = binding.definition;
-      if (names.has(job.name)) {
-        throw new Error(
-          `Service "${this.publicId}" registers job "${job.name}" more than once`,
-        );
-      }
-      names.add(job.name);
-      this.registeredJobs.add(job);
-      bindServiceJobRuntimeType(job, `${this.id}:${job.name}`);
-      context.jobs.registerHandler(
-        job.name,
-        runtimeJobHandler(binding, context, (call, run) =>
-          this.calls.run(call, run),
-        ),
-      );
-    }
-    // As its class registered them, each run as the package.
-    const asWritten =
-      this.declarations.jobHandlers?.run(
-        this.withRuntime({ config: this.config, state: this.state }),
-      ) ?? [];
-    for (const job of asWritten) {
-      if (names.has(job.type)) {
-        throw new Error(
-          `Service "${this.publicId}" registers job "${job.type}" more than once`,
-        );
-      }
-      names.add(job.type);
-      context.jobs.registerHandler(
-        job.type,
-        firstPartyJobHandlerOf(job, {
-          logger: this.logger,
-          // As its class's handler ran: as the package.
-          run: (process) => this.calls.run(this.packageCall(), process),
-        }),
-      );
-    }
+    this.jobRegistry.register(
+      context,
+      bindings,
+      () =>
+        this.declarations.jobHandlers?.run(
+          this.withRuntime({ config: this.config, state: this.state }),
+        ) ?? [],
+    );
     this.registerSubscriptions();
     this.routes = (
       this.definition.routes?.(
@@ -528,9 +306,9 @@ class DeclarativeServicePlugin<
           config: this.config,
           state: this.state,
           entities: this.entityAccess(),
-          jobs: this.jobs(),
+          jobs: this.jobRegistry.jobs(),
           messaging: this.messaging(),
-          accountSettings: this.accountSettingsWriter(),
+          accountSettings: this.accountSettingsWriter.writer(),
         }),
       ) ?? []
     ).map((route) => this.runtimeRoute(route));
@@ -542,7 +320,7 @@ class DeclarativeServicePlugin<
     );
     // Where the rest of its class's onRegister ran, as the package.
     for (const handler of this.registeringHandlers.splice(0)) {
-      await this.calls.run(this.packageCall(), handler);
+      await this.calls.run(this.calls.packageCall(), handler);
     }
   }
 
@@ -574,7 +352,7 @@ class DeclarativeServicePlugin<
   /** A declared route, served as its caller. */
   private runtimeRoute(route: AnyDeclaredRouteDefinition): WebRouteDefinition {
     if (isReturnToRoute(route)) {
-      this.returnTargets.push({ route, workspace: route.returnTo });
+      this.surfaces.returnTargets.push({ route, workspace: route.returnTo });
     }
     const permissions = this.requireShell().getPermissionService();
     return createDeclaredRoute(route, {
@@ -587,9 +365,9 @@ class DeclarativeServicePlugin<
       },
       anonymous: anonymousCaller(this.id),
       runAs: (caller, request, run) =>
-        this.calls.run(this.routeCall(caller, request), run),
+        this.calls.run(this.calls.routeCall(caller, request), run),
       logger: this.logger,
-      workspaceUrl: (workspace) => this.workspaceUrls.get(workspace),
+      workspaceUrl: (workspace) => this.surfaces.workspaceUrls.get(workspace),
     });
   }
 
@@ -607,92 +385,7 @@ class DeclarativeServicePlugin<
     // In every process, as the class's onRegistrationComplete ran.
     for (const handler of this.registeredHandlers) await handler();
     if (context.executionOnly) return;
-    this.bindOperatorDefinitions();
-
-    const acquiredStudio: string[] = [];
-    const acquiredDashboard: string[] = [];
-    try {
-      for (const binding of this.studioWorkspaceBindings) {
-        const runtimeWorkspaceId = `${this.id}:${binding.definition.id}`;
-        const registration = createDeclarativeStudioWorkspaceRegistration({
-          publicServiceId: this.publicId,
-          packageName: this.packageName,
-          runtimeWorkspaceId,
-          config: this.config,
-          state: this.requireState(),
-          ...(this.accountSettingsRegistration
-            ? {
-                accountSettingsRegistration: this.accountSettingsRegistration,
-              }
-            : {}),
-          binding,
-          context,
-          runtimeSignal: this.operatorAbortController.signal,
-          entities: this.entityAccess(),
-          accountSettings: this.accountSettingsWriter(),
-          runAs: this.asOperator,
-        });
-        try {
-          const result = await context.studio.registerWorkspace(registration);
-          if (result === false) {
-            await this.rollbackStudioWorkspaces(acquiredStudio);
-            acquiredStudio.splice(0);
-            this.workspaceUrls.clear();
-            break;
-          }
-          // Only a mounted Studio serves it at a URL.
-          if (result.workspaceUrl !== undefined)
-            this.workspaceUrls.set(binding.definition, result.workspaceUrl);
-        } catch (error) {
-          throw new Error(
-            `Service "${this.publicId}" package "${this.packageName}" Studio workspace "${binding.definition.id}" host registration failed; correct the declaration or Studio configuration: ${getErrorMessage(error)}`,
-            { cause: error },
-          );
-        }
-        acquiredStudio.push(runtimeWorkspaceId);
-      }
-      this.registeredStudioWorkspaceIds.push(...acquiredStudio);
-
-      for (const binding of this.dashboardWidgetBindings) {
-        const registration = createDeclarativeDashboardWidgetRegistration({
-          publicServiceId: this.publicId,
-          packageName: this.packageName,
-          config: this.config,
-          state: this.requireState(),
-          ...(this.accountSettingsRegistration
-            ? {
-                accountSettingsRegistration: this.accountSettingsRegistration,
-              }
-            : {}),
-          binding,
-          context,
-          runtimeSignal: this.operatorAbortController.signal,
-          entities: this.entityAccess(),
-          accountSettings: this.accountSettingsWriter(),
-          runAs: this.asOperator,
-        });
-        try {
-          const registered =
-            await context.dashboard.registerWidget(registration);
-          if (!registered) {
-            await this.rollbackDashboardWidgets(acquiredDashboard);
-            acquiredDashboard.splice(0);
-            break;
-          }
-        } catch (error) {
-          throw new Error(
-            `Service "${this.publicId}" package "${this.packageName}" dashboard widget "${binding.definition.id}" host registration failed; correct the declaration or Dashboard configuration: ${getErrorMessage(error)}`,
-            { cause: error },
-          );
-        }
-        acquiredDashboard.push(binding.definition.id);
-      }
-      this.registeredDashboardWidgetIds.push(...acquiredDashboard);
-    } catch (error) {
-      await this.rollbackDashboardWidgets(acquiredDashboard);
-      await this.rollbackStudioWorkspaces(acquiredStudio);
-      throw error;
-    }
+    await this.surfaces.register(this.operatorHost());
   }
 
   public boundOperations(): BoundServiceOperation[] {
@@ -704,70 +397,17 @@ class DeclarativeServicePlugin<
       return [];
     const pluginId = this.publicId;
     return [
-      ...this.reads.map((operation): BoundServiceOperation => ({
+      ...this.operations.reads.map((operation): BoundServiceOperation => ({
         pluginId,
         kind: "read",
         operation,
       })),
-      ...this.actions.map((operation): BoundServiceOperation => ({
+      ...this.operations.actions.map((operation): BoundServiceOperation => ({
         pluginId,
         kind: "action",
         operation,
       })),
     ];
-  }
-
-  /** Bind once per registration, before any transport builds its catalogue. */
-  private bindOperations(): void {
-    const bindings =
-      this.definition.operations?.(
-        this.withRuntime({
-          config: this.config,
-          state: this.requireState(),
-          accountSettings: this.definition.accountSettings,
-        }),
-      ) ?? [];
-    this.actions = createActionOperations(
-      bindings.filter((binding) => binding.kind === "rizom-action-binding"),
-      {
-        publicId: this.publicId,
-        confirmations: this.actionConfirmations,
-        shutdownSignal: this.operatorAbortController.signal,
-        contextFor: (call, signal) => this.actionContext(call, signal),
-        entryOf: (call, entityType, id) =>
-          this.getContext().entityService.getEntity({
-            entityType,
-            id,
-            visibilityScope: callerVisibilityScope(operationCaller(call)),
-          }),
-        runAs: (call, work) =>
-          this.toolContext.run(call, () =>
-            this.calls.run(this.toolCall(call), work),
-          ),
-        logger: this.logger,
-      },
-    );
-    this.reads = bindings
-      .filter((binding) => binding.kind === "rizom-read-binding")
-      .map((binding) => this.bindRead(binding));
-    if (this.getContext().executionOnly) return;
-    const registry = this.requireShell().getAgentCapabilityRegistry();
-    const pluginId = this.publicId;
-    for (const operation of this.actions) {
-      const route = operation.agentRoute;
-      if (route)
-        registry.register({ kind: "action", pluginId, operation, route });
-    }
-    for (const operation of this.reads) {
-      const route = operation.agentRoute;
-      if (!route) continue;
-      registry.register({ kind: "read", pluginId, operation, route });
-      if (route.tool === "system_analytics") {
-        this.requireShell()
-          .getAnalyticsRegistry()
-          .register({ type: route.member, operation });
-      }
-    }
   }
 
   protected override async getTools(): Promise<Tool[]> {
@@ -779,31 +419,43 @@ class DeclarativeServicePlugin<
           config: this.config,
           state,
           entities: this.entityAccess(),
-          jobs: this.jobs(),
+          jobs: this.jobRegistry.jobs(),
           messaging: this.messaging(),
-          accountSettings: this.accountSettingsWriter(),
+          accountSettings: this.accountSettingsWriter.writer(),
           templates: serviceTemplateFormatter(this.erasedTemplates()),
-          content: this.content(),
+          content: serviceContentGeneration(
+            this.id,
+            this.getContext(),
+            this.erasedTemplates(),
+            this.calls,
+          ),
         }),
       ) ?? [];
+    const owner: ToolOwner = {
+      publicId: this.publicId,
+      calls: this.calls,
+      logger: (): Logger => this.logger,
+    };
     const declared = definitions.map((definition) =>
-      this.runtimeTool(definition),
+      runtimeServiceTool(owner, definition),
     );
     // As its class registered them, each run as its caller.
     const asWritten = (
       this.declarations.tools?.run(
         this.withRuntime({ config: this.config, state }),
       ) ?? []
-    ).map((tool) => this.toolAsWritten(tool));
+    ).map((tool) => serviceToolAsWritten(tool, this.calls));
     const tools = [
       ...declared,
       ...asWritten,
-      ...this.reads.map((operation) => this.readTool(operation)),
+      ...this.operations.reads.map((operation) =>
+        serviceReadTool(this.publicId, operation),
+      ),
     ];
     const actTool = createActTool(
       `${this.publicId}_act`,
-      this.actions,
-      this.actions.filter((operation) => !operation.agentRoute),
+      this.operations.actions,
+      this.operations.actions.filter((operation) => !operation.agentRoute),
     );
     if (actTool) tools.push(actTool);
     const names = new Set<string>();
@@ -827,7 +479,7 @@ class DeclarativeServicePlugin<
         state: this.requireState(),
       }) ?? {};
     this.resources = Object.entries(definitions).map(([name, definition]) =>
-      this.runtimeResource(name, definition),
+      runtimeServiceResource(name, definition),
     );
     return this.resources;
   }
@@ -847,26 +499,14 @@ class DeclarativeServicePlugin<
     this.operatorAbortController.abort(
       new Error(`Service "${this.publicId}" is shutting down`),
     );
-    this.actionConfirmations.clear();
-    await this.rollbackDashboardWidgets(
-      this.registeredDashboardWidgetIds.splice(0),
-    );
-    await this.rollbackStudioWorkspaces(
-      this.registeredStudioWorkspaceIds.splice(0),
-    );
-    this.studioWorkspaceBindings = [];
-    this.dashboardWidgetBindings = [];
-    this.workspaceUrls.clear();
-    this.returnTargets.splice(0);
+    this.operations.actionConfirmations.clear();
+    await this.surfaces.shutdown(this.operatorHost());
     this.tools = undefined;
-    this.reads = [];
-    this.actions = [];
+    this.operations.reads = [];
+    this.operations.actions = [];
     this.resources = undefined;
     this.routes = [];
-    for (const job of this.registeredJobs) {
-      unbindServiceJobRuntimeType(job, `${this.id}:${job.name}`);
-    }
-    this.registeredJobs.clear();
+    this.jobRegistry.release();
     this.readyHandlers.splice(0);
     this.registeredHandlers.splice(0);
     this.initialSyncAnswered = false;
@@ -876,315 +516,11 @@ class DeclarativeServicePlugin<
     ]);
   }
 
-  /**
-   * A route may return the browser only to a workspace this package binds;
-   * any other, another package's included, is refused here.
-   */
-  private assertReturnTargets(): void {
-    const bound = new Set<ReturnToWorkspace>(
-      this.studioWorkspaceBindings.map((binding) => binding.definition),
-    );
-    for (const { route, workspace } of this.returnTargets) {
-      if (!bound.has(workspace)) {
-        throw new Error(
-          `Service "${this.publicId}" route ${route.method} ${route.path} returns to Studio workspace "${workspace.id}", which this package does not declare`,
-        );
-      }
-    }
-  }
-
-  private bindOperatorDefinitions(): void {
-    const context = this.getContext();
-    if (this.definition.dashboardWidgets && context.dashboard.isAvailable()) {
-      const bindings = this.definition.dashboardWidgets(
-        this.withRuntime({
-          config: this.config,
-          state: this.requireState(),
-          accountSettings: this.definition.accountSettings,
-        }),
-      );
-      const ids = new Set<string>();
-      for (const binding of bindings) {
-        const id = binding.definition.id;
-        if (ids.has(id)) {
-          throw new Error(
-            `Service "${this.publicId}" package "${this.packageName}" registers dashboard widget "${id}" more than once; return each local widget definition once`,
-          );
-        }
-        ids.add(id);
-      }
-      this.dashboardWidgetBindings = Object.freeze([...bindings]);
-    }
-
-    if (this.definition.studioWorkspaces && context.studio.isAvailable()) {
-      const bindings = this.definition.studioWorkspaces(
-        this.withRuntime({
-          config: this.config,
-          state: this.requireState(),
-          accountSettings: this.definition.accountSettings,
-        }),
-      );
-      const ids = new Set<string>();
-      for (const binding of bindings) {
-        const id = binding.definition.id;
-        if (ids.has(id)) {
-          throw new Error(
-            `Service "${this.publicId}" package "${this.packageName}" registers Studio workspace "${id}" more than once; return each local workspace definition once`,
-          );
-        }
-        ids.add(id);
-      }
-      this.studioWorkspaceBindings = Object.freeze([...bindings]);
-      this.assertReturnTargets();
-    }
-  }
-
-  private async rollbackStudioWorkspaces(
-    workspaceIds: readonly string[],
-  ): Promise<void> {
-    const context = this.getContext();
-    for (const workspaceId of [...workspaceIds].reverse()) {
-      try {
-        await context.studio.unregisterWorkspace(workspaceId);
-      } catch (error) {
-        this.logger.error("Failed to unregister declarative Studio workspace", {
-          serviceId: this.publicId,
-          packageName: this.packageName,
-          workspaceId,
-          error: getErrorMessage(error),
-        });
-      }
-      const index = this.registeredStudioWorkspaceIds.lastIndexOf(workspaceId);
-      if (index >= 0) this.registeredStudioWorkspaceIds.splice(index, 1);
-    }
-  }
-
-  private async rollbackDashboardWidgets(
-    widgetIds: readonly string[],
-  ): Promise<void> {
-    const context = this.getContext();
-    for (const widgetId of [...widgetIds].reverse()) {
-      try {
-        await context.dashboard.unregisterWidget(widgetId);
-      } catch (error) {
-        this.logger.error("Failed to unregister declarative dashboard widget", {
-          serviceId: this.publicId,
-          packageName: this.packageName,
-          widgetId,
-          error: getErrorMessage(error),
-        });
-      }
-      const index = this.registeredDashboardWidgetIds.lastIndexOf(widgetId);
-      if (index >= 0) this.registeredDashboardWidgetIds.splice(index, 1);
-    }
-  }
-
   private requireState(): TState {
     if (this.state === undefined) {
       throw new Error(`Service "${this.publicId}" has not completed setup`);
     }
     return this.state;
-  }
-
-  /** A call as `caller`; its access is admitted once, when first used. */
-  private serviceCall(
-    caller: Caller,
-    call: Pick<ServiceCall, "account" | "eventContext">,
-  ): ServiceCall {
-    const context = this.getContext();
-    let admitted: Promise<CallerAccess> | undefined;
-    return {
-      access: () => (admitted ??= context.jobAuthority.access(caller)),
-      caller,
-      ...call,
-    };
-  }
-
-  /** A tool call acts as its caller. */
-  private toolCall(toolContext: ToolContext): ServiceCall {
-    const { actor } = toolContext;
-    return this.serviceCall(toolCaller(toolContext), {
-      // A tool call carries no browser session, so its account is unbound.
-      account: async () =>
-        actor.kind === "user" ? { userId: actor.userId } : undefined,
-      eventContext: {
-        actor: toolContext.actor,
-        interfaceType: toolContext.interfaceType,
-      },
-    });
-  }
-
-  /**
-   * An operator callback runs as the operator who called it, so every
-   * capability the package holds, its slots' `entities` included, acts as
-   * them; a Dashboard viewer nobody signed in is held to public.
-   */
-  private readonly asOperator: OperatorRunAs = (scope, run) =>
-    this.calls.run(this.operatorCall(scope), run);
-
-  /** An operator's call. */
-  private operatorCall(scope: OperatorCallScope): ServiceCall {
-    const caller: Caller = scope.caller
-      ? {
-          actor: scope.actor ?? scope.caller.ref,
-          permissionLevel: scope.caller.permission,
-        }
-      : anonymousCaller(this.id);
-    const userId = scope.caller?.actor.id;
-    return this.serviceCall(caller, {
-      // A Studio operator acts through a browser session of their own
-      // account, so a claim they make binds that session; a Dashboard
-      // viewer's account is theirs to read, with no session bound.
-      account: async () =>
-        userId === undefined
-          ? undefined
-          : scope.browserSession
-            ? { userId, sessionUserId: userId }
-            : { userId },
-      eventContext: { actor: caller.actor, interfaceType: scope.interfaceType },
-    });
-  }
-
-  /** A route call acts as its caller. */
-  private routeCall(caller: Caller, request: Request): ServiceCall {
-    const context = this.getContext();
-    let session: Promise<AccountHolder | undefined> | undefined;
-    return this.serviceCall(caller, {
-      // The browser session the request came with, resolved by the runtime;
-      // the package never sees sessions.
-      account: () =>
-        (session ??= (async (): Promise<AccountHolder | undefined> => {
-          const principal = await context.auth.get()?.resolveSession(request);
-          return principal
-            ? { userId: principal.userId, sessionUserId: principal.userId }
-            : undefined;
-        })()),
-      eventContext: { actor: caller.actor },
-    });
-  }
-
-  /** Single-use claims on this package's account settings. */
-  private readonly accountClaims = new SingleUseStore<AccountClaim>(
-    CONSENT_STATE_LIFETIME,
-  );
-
-  /**
-   * This package's own account settings, written for an account the runtime
-   * vouches for: the current caller's, or the one a claim names.
-   */
-  private accountSettingsWriter(): ServiceAccountSettings<
-    NonNullable<TAccountSettings>
-  > {
-    const holder = async (): Promise<AccountHolder> => {
-      const account = await this.calls.getStore()?.account?.();
-      if (!account) {
-        throw new SdkError("permission_denied", {
-          publicMessage: "Account settings need a signed-in account",
-        });
-      }
-      return account;
-    };
-    const write = async (userId: string, values: unknown): Promise<void> => {
-      const registration = this.accountSettingsRegistration;
-      if (!registration) {
-        throw new SdkError("permission_denied", {
-          message: `Service "${this.publicId}" keeps no account settings here`,
-        });
-      }
-      const input = z.record(z.string(), z.unknown()).safeParse(values);
-      if (!input.success) {
-        throw new SdkError("invalid_input", {
-          publicMessage: "Account settings must be an object",
-        });
-      }
-      try {
-        await this.getContext().accountSettings.save(
-          registration.id,
-          userId,
-          input.data,
-        );
-      } catch (error) {
-        // A refused value is named by its field; the value itself, which may
-        // be a secret, reaches neither the caller nor the log.
-        const fields = refusedSettingsFields(error);
-        if (!fields) throw error;
-        const refusal = `Invalid account settings: ${fields.join(", ")}`;
-        throw new SdkError("invalid_input", {
-          message: refusal,
-          publicMessage: refusal,
-        });
-      }
-    };
-    return {
-      read: async (): Promise<SealedAccountSettingsValue<
-        NonNullable<TAccountSettings>
-      > | null> => {
-        const account = await this.calls.getStore()?.account?.();
-        const registration = this.accountSettingsRegistration;
-        if (!account || !registration) return null;
-        // The caller's own account only; the package never names one.
-        const values = await this.getContext().accountSettings.getForActor(
-          registration,
-          account.userId,
-        );
-        return values
-          ? sealAccountSettings(registration.definition, values)
-          : null;
-      },
-      save: async (values) => write((await holder()).userId, values),
-      claim: async (): Promise<string> => {
-        const account = await holder();
-        return this.accountClaims.issue(account);
-      },
-      redeem: async (state, produce): Promise<void> => {
-        const redeemer = await this.calls.getStore()?.account?.();
-        // A claim made in a browser session is taken only by the same
-        // account's session; a refused one stays for its own.
-        const claim = this.accountClaims.take(
-          state,
-          (pending) =>
-            pending.sessionUserId === undefined ||
-            pending.sessionUserId === redeemer?.sessionUserId,
-        );
-        if (!claim) {
-          throw new SdkError("permission_denied", {
-            publicMessage: "This link has expired or was already used",
-          });
-        }
-        await write(claim.userId, await produce());
-      },
-    };
-  }
-
-  /** Inside a tool or a running job, its caller; anywhere else, this package. */
-  private currentCall(): ServiceCall {
-    return this.calls.getStore() ?? this.packageCall();
-  }
-
-  /** The package itself, at its own grant. */
-  private packageCall(): ServiceCall {
-    const context = this.getContext();
-    return {
-      ...packageSelfCall(context.jobAuthority),
-      eventContext: { actor: { kind: "service", serviceId: this.id } },
-    };
-  }
-
-  /** Whether the package declares this type in its header. */
-  private ownsType(entityType: string): boolean {
-    return this.definition.entities.some(({ type }) => type === entityType);
-  }
-
-  /**
-   * Where a read of a type looks: the package acting as itself sees its own
-   * types at every visibility, and everything else at the caller's.
-   */
-  private readScope(
-    call: ServiceCall,
-    entityType: string,
-    access: CallerAccess,
-  ): CallerAccess["visibilityScope"] {
-    return packageReadScope(call, this.ownsType(entityType), access);
   }
 
   /** Asking other packages over the bus, as this package. */
@@ -1218,82 +554,31 @@ class DeclarativeServicePlugin<
       context.messaging.subscribe(
         SYSTEM_CHANNELS.pluginsRegistered,
         async () => {
-          await this.calls.run(this.packageCall(), handler);
+          await this.calls.run(this.calls.packageCall(), handler);
           return { success: true };
         },
       ),
     );
   }
 
-  /**
-   * Answer the contracts the `subscriptions` slot binds. Each answer acts as
-   * the package, whoever asked, and is released when the package shuts down.
-   */
+  /** Answer the contracts the `subscriptions` slot binds, as the package. */
   private registerSubscriptions(): void {
     if (!this.definition.subscriptions) return;
-    const context = this.getContext();
-    const registrations = new WeakMap<
-      ServiceSubscriptionBinding,
-      () => () => void
-    >();
-    const answer: ServiceAnswer = (contract, handler) => {
-      const delivery: string = contract.delivery;
-      if (delivery !== "request" && delivery !== "command") {
-        throw new Error(
-          `Service "${this.publicId}" cannot answer "${contract.name}": a package answers requests and commands only`,
-        );
-      }
-      // A package answers only what its owner names, the same owner its
-      // runtime state is kept under; asking any owner's contract is open.
-      const owned = `${this.packageName}:`;
-      if (
-        !contract.name.startsWith(owned) ||
-        contract.name.length === owned.length
-      ) {
-        throw new Error(
-          `Service "${this.publicId}" answers only channels named "${owned}<name>", and "${contract.name}" is not one`,
-        );
-      }
-      const erased = eraseResponseType(contract);
-      const binding: ServiceSubscriptionBinding = Object.freeze({
-        kind: "rizom-service-subscription-binding",
-        contract: erased,
-      });
-      registrations.set(binding, () =>
-        context.messaging.answer(erased, (request, { sender }) =>
-          this.calls.run(this.packageCall(), async () =>
-            handler({ request, sender }),
-          ),
-        ),
-      );
-      return binding;
-    };
-    const bindings = this.definition.subscriptions(
-      this.withRuntime({
-        config: this.config,
-        state: this.requireState(),
-        entities: this.entityAccess(),
-        jobs: this.jobs(),
-        messaging: this.messaging(),
-        answer,
-      }),
+    registerServiceSubscriptions(
+      this.capabilityHolder(),
+      this.calls,
+      (answer) =>
+        this.definition.subscriptions?.(
+          this.withRuntime({
+            config: this.config,
+            state: this.requireState(),
+            entities: this.entityAccess(),
+            jobs: this.jobRegistry.jobs(),
+            messaging: this.messaging(),
+            answer,
+          }),
+        ) ?? [],
     );
-    const channels = new Set<string>();
-    for (const binding of bindings) {
-      const register = registrations.get(binding);
-      if (!register) {
-        throw new Error(
-          `Service "${this.publicId}" returns a subscription its own answer did not bind`,
-        );
-      }
-      if (channels.has(binding.contract.name)) {
-        throw new Error(
-          `Service "${this.publicId}" answers "${binding.contract.name}" more than once`,
-        );
-      }
-      channels.add(binding.contract.name);
-      this.answered.push(register());
-    }
   }
 
   /**
@@ -1338,8 +623,9 @@ class DeclarativeServicePlugin<
             declaration,
             options,
           ),
-        workspaceUrl: (workspace) => this.workspaceUrls.get(workspace),
-        dashboardWidget: (widget) => this.registerDashboardWidget(widget),
+        workspaceUrl: (workspace) => this.surfaces.workspaceUrls.get(workspace),
+        dashboardWidget: (widget) =>
+          this.surfaces.registerDashboardWidget(this.operatorHost(), widget),
       },
     );
   }
@@ -1352,7 +638,7 @@ class DeclarativeServicePlugin<
     return {
       logger: this.logger,
       pluginId: this.id,
-      asPackage: (run) => this.calls.run(this.packageCall(), run),
+      asPackage: (run) => this.calls.run(this.calls.packageCall(), run),
       onRelease: (release): void => {
         this.answered.push(release);
       },
@@ -1370,7 +656,7 @@ class DeclarativeServicePlugin<
       },
       retries: this.retries,
       toolCall: (): ServiceToolCall | undefined => {
-        const call = this.toolContext.getStore();
+        const call = this.calls.toolContext.getStore();
         return call
           ? Object.freeze({
               ...(call.conversationId !== undefined && {
@@ -1385,187 +671,19 @@ class DeclarativeServicePlugin<
     };
   }
 
-  /** A built-in Dashboard widget, once the Dashboard host has mounted, as the class registered it. */
-  private registerDashboardWidget<
-    TDefinition extends AnyDashboardWidgetDefinition,
-  >(widget: ServiceDashboardWidget<TDefinition>): void {
-    const context = this.getContext();
-    this.answered.push(
-      onEvent(context.messaging, SYSTEM_CHANNELS.pluginsRegistered, () =>
-        registerBuiltInDashboardWidget({
-          context,
-          definition: widget.definition,
-          render: widget.render,
-          load: ({ caller, visibilityScope, signal }) =>
-            widget.load({
-              corpus: corpusReadsOf(context.entityService),
-              visibilityScope,
-              caller,
-              signal,
-            }),
-          runtimeSignal: this.operatorAbortController.signal,
-        }),
-      ),
-    );
-  }
-  /** The declaration that grants a write, or a refusal. */
-  private ownedDefinition(
-    definition: AnyEntityDefinition,
-  ): AnyEntityDefinition {
-    const declared = this.definition.entities.find(
-      (entity) => entity === definition,
-    );
-    if (!declared) {
-      throw new SdkError("permission_denied", {
-        message: `Service "${this.publicId}" may only write the entity types its header declares, and "${definition.type}" is not one of them`,
-      });
-    }
-    return declared;
-  }
-
-  /**
-   * Held to the type's action policy at the caller's permission level. The
-   * policy governs callers: the package acting as itself writes its own
-   * types as a class plugin does, and a `never` rule closes a type to system
-   * tools, not to the package that owns it.
-   */
-  private async assertWriteAllowed(
-    entityType: string,
-    action: "create" | "update" | "delete",
-    call: ServiceCall,
-  ): Promise<void> {
-    await assertOwnedWriteAllowed(
-      this.requireShell()
-        .getPermissionService()
-        .getEntityActionRequiredLevel(entityType, action),
-      entityType,
-      action,
-      call,
-    );
-  }
-
   /**
    * The one `entities` a slot is given: definition-typed reads and writes to
    * the header's types, each as the current caller.
    */
   private entityAccess(): ServiceEntityAccess<TEntities[number]> {
-    if (this.entityAccessCache) return this.entityAccessCache;
-    const context = this.getContext();
-    const access: ServiceEntityAccess<AnyEntityDefinition> = {
-      ...createPackageEntityReader(
-        context.entityService,
-        () => this.currentCall(),
-        (entityType) => this.ownsType(entityType),
-      ),
-      ...createOwnedEntityWriter({
-        entityService: context.entityService,
-        owned: (definition) => this.ownedDefinition(definition),
-        currentCall: () => this.currentCall(),
-        assertWriteAllowed: (entityType, action, call) =>
-          this.assertWriteAllowed(entityType, action, call),
-        readScope: (call, entityType, callerAccess) =>
-          this.readScope(call, entityType, callerAccess),
-      }),
-    };
-    this.entityAccessCache = Object.freeze(access);
+    this.entityAccessCache ??= createServiceEntityAccess({
+      publicId: this.publicId,
+      entities: this.definition.entities,
+      calls: this.calls,
+      context: this.getContext(),
+      shell: () => this.requireShell(),
+    });
     return this.entityAccessCache;
-  }
-
-  private jobs(): ServiceJobs {
-    const context = this.getContext();
-    // Only this service's own job of that name; another job's result, even
-    // one the definition's output schema happens to parse, is not the package's.
-    const ownStatus = async <TDefinition extends AnyServiceJobDefinition>(
-      definition: TDefinition,
-      id: string,
-    ): Promise<ServiceJobStatus<z.output<TDefinition["output"]>> | null> => {
-      const job = await context.jobs.getStatus(id);
-      return job?.type === `${this.id}:${definition.name}`
-        ? serviceJobStatus(definition, job)
-        : null;
-    };
-    return {
-      enqueue: async <TDefinition extends AnyServiceJobDefinition>(
-        definition: TDefinition,
-        input: z.input<TDefinition["input"]>,
-      ): Promise<ServiceJobReference<TDefinition>> => {
-        if (!this.registeredJobs.has(definition)) {
-          throw new Error(
-            `Service "${this.publicId}" cannot enqueue unregistered job "${definition.name}"`,
-          );
-        }
-        // Refused here, but queued as written: the worker parses it, once.
-        definition.input.parse(input);
-        const toolContext = this.toolContext.getStore();
-        // A tool's or a route's caller starts the job; outside one, this
-        // service, and queued by the package acting as itself, the job runs
-        // as the package.
-        const data = await admitPackageJob(
-          context.jobAuthority,
-          this.calls.getStore()?.caller,
-          input,
-        );
-        const maxRetries = definition.retry
-          ? definition.retry.attempts - 1
-          : undefined;
-        const id = await context.jobs.enqueue({
-          type: definition.name,
-          data,
-          ...(toolContext ? { toolContext } : {}),
-          options: {
-            source: this.id,
-            metadata: {
-              operationType: "data_processing",
-              pluginId: this.id,
-            },
-            ...(maxRetries !== undefined ? { maxRetries } : {}),
-          },
-        });
-        return Object.freeze({
-          id,
-          status: () => ownStatus(definition, id),
-        });
-      },
-      status: ownStatus,
-    };
-  }
-
-  private content(): ServiceContentGeneration<string> {
-    const context = this.getContext();
-    const generationTemplates = this.erasedTemplates();
-    const canGenerate = (name: string): boolean =>
-      generationTemplates.get(name)?.generation !== undefined;
-    return {
-      target: (input) => createServiceContentTarget(input, canGenerate),
-      generate: async (input): Promise<ServiceContentGenerationResult> => {
-        const toolContext = this.toolContext.getStore();
-        const result = await context.content.generate({
-          targets: [...input.targets],
-          toolContext,
-          ...(input.force !== undefined && { force: input.force }),
-          ...(input.dryRun !== undefined && { dryRun: input.dryRun }),
-          ...(toolContext?.signal && { signal: toolContext.signal }),
-        });
-        // Authors see their local template keys; the result is built typed,
-        // and the public schema validates tool output, not this producer.
-        return {
-          ...result,
-          items: result.items.map(
-            ({ destination, templateName, ...decision }) => ({
-              // The stored ID travels with the path so authors read output
-              // back through entity readers without rebuilding an identifier.
-              destination: {
-                entityType: destination.entityType,
-                idPath: destination.idPath,
-                entityId: destination.entityId,
-              },
-              template: unscopeTemplateName(templateName, this.id),
-              ...decision,
-            }),
-          ),
-        };
-      },
-    };
   }
 
   /**
@@ -1624,300 +742,40 @@ class DeclarativeServicePlugin<
     };
   }
 
+  /** This service as the host of its operations and operator surfaces. */
+  private operatorHost(): ServiceOperatorHost<
+    TConfigSchema,
+    TState,
+    TAccountSettings,
+    TEntities[number]
+  > {
+    return {
+      pluginId: this.id,
+      publicId: this.publicId,
+      packageName: this.packageName,
+      config: this.config,
+      logger: this.logger,
+      context: () => this.getContext(),
+      shell: () => this.requireShell(),
+      state: () => this.requireState(),
+      calls: this.calls,
+      definition: this.definition,
+      accountSettingsRegistration: this.accountSettingsRegistration,
+      entities: () => this.entityAccess(),
+      accountSettings: () => this.accountSettingsWriter.writer(),
+      withRuntime: (slotContext) => this.withRuntime(slotContext),
+      runtimeSignal: this.operatorAbortController.signal,
+      release: (undo): void => {
+        this.answered.push(undo);
+      },
+    };
+  }
+
   private requireShell(): IShell {
     const shell = this.scopedShell;
     if (!shell) throw new Error(`Service "${this.publicId}" has no shell`);
     return shell;
   }
-
-  private registerPrompts(): void {
-    const shell = this.requireShell();
-    for (const [name, definition] of Object.entries(
-      this.definition.prompts ?? {},
-    )) {
-      const prompt: Prompt = {
-        name: `${this.publicId}_${name}`,
-        ...(definition.description
-          ? { description: definition.description }
-          : {}),
-        args: {
-          input: {
-            description: "JSON input",
-            required: true,
-          },
-        },
-        handler: async (args) => {
-          const input = definition.input.parse(promptInput(args["input"]));
-          return {
-            messages: [
-              {
-                role: "user",
-                content: {
-                  type: "text",
-                  text: definition.render({ input }),
-                },
-              },
-            ],
-          };
-        },
-      };
-      shell.registerPrompt(this.id, prompt);
-    }
-  }
-
-  private runtimeResource(
-    name: string,
-    definition: ServiceResourceDefinition,
-  ): Resource {
-    return {
-      uri: definition.uri,
-      name,
-      ...(definition.description
-        ? { description: definition.description }
-        : {}),
-      mimeType: definition.mimeType ?? "text/plain",
-      handler: async () => ({
-        contents: [
-          {
-            uri: definition.uri,
-            mimeType: definition.mimeType ?? "text/plain",
-            text: await definition.read(),
-          },
-        ],
-      }),
-    };
-  }
-
-  /** A tool its class built, run with the call the brain hands it, as its caller. */
-  private toolAsWritten(tool: Tool): Tool {
-    return {
-      ...tool,
-      handler: (input, toolContext): Promise<ToolResponse> =>
-        this.toolContext.run(toolContext, () =>
-          this.calls.run(this.toolCall(toolContext), () =>
-            Promise.resolve(tool.handler(input, toolContext)),
-          ),
-        ),
-    };
-  }
-
-  private runtimeTool(
-    definition: AnyServiceToolDefinition,
-  ): Tool & { [toolDefinition]: AnyServiceToolDefinition } {
-    const name = isBareNamedTool(definition)
-      ? definition.name
-      : `${this.publicId}_${definition.name}`;
-    const confirmations = createConfirmationGate({
-      label: definition.name,
-      requestNoun: "the operation",
-    });
-    return {
-      [toolDefinition]: definition,
-      name,
-      description: definition.description,
-      inputSchema: definition.confirmation
-        ? {
-            ...definition.input.shape,
-            [confirmationTokenField]: z.string().optional(),
-          }
-        : definition.input.shape,
-      outputSchema: definition.output,
-      visibility: definition.permission ?? "admin",
-      sideEffects:
-        definition.sideEffects ?? (definition.confirmation ? "writes" : "none"),
-      handler: async (rawInput, toolContext): Promise<ToolResponse> => {
-        // What a failure is, if nothing more specific says: refused input
-        // until the tool runs, a failed handler while it does, and an
-        // invalid response once it has answered.
-        let stage: SdkErrorCode = "invalid_input";
-        try {
-          if (toolContext.signal?.aborted) throw new SdkError("cancelled");
-          const token = toolConfirmationToken(rawInput);
-          if (token !== undefined) {
-            const gateError = confirmations.validateConfirmed(token, rawInput);
-            if (gateError) return gateError;
-            const record = {
-              ...z.record(z.string(), z.unknown()).parse(rawInput),
-            };
-            delete record[confirmationTokenField];
-            rawInput = record;
-          }
-          // Refused input says what to fix: the issues describe the caller's
-          // own call against the tool's published schema.
-          const parsedInput = definition.input.safeParse(rawInput);
-          if (!parsedInput.success) {
-            throw new SdkError("invalid_input", {
-              cause: parsedInput.error,
-              publicMessage: formatZodIssues(parsedInput.error, {
-                maxLength: SDK_ERROR_MESSAGE_MAX_LENGTH,
-              }),
-            });
-          }
-          const input = parsedInput.data;
-          if (token === undefined && definition.confirmation) {
-            return {
-              needsConfirmation: true,
-              toolName: name,
-              summary:
-                typeof definition.confirmation === "function"
-                  ? definition.confirmation(input)
-                  : definition.confirmation,
-              args: confirmations.buildArgs((confirmationToken) => ({
-                ...z.record(z.string(), z.unknown()).parse(input),
-                [confirmationTokenField]: confirmationToken,
-              })),
-            };
-          }
-
-          stage = "handler_failed";
-          const output = await this.toolContext.run(toolContext, () =>
-            this.calls.run(this.toolCall(toolContext), () =>
-              Promise.resolve(
-                definition.execute({
-                  input,
-                  signal: toolContext.signal ?? new AbortController().signal,
-                }),
-              ),
-            ),
-          );
-          stage = "invalid_response";
-          return {
-            success: true,
-            data: definition.output.parse(output),
-          };
-        } catch (error) {
-          // The caller is told the failure's public form, as an SdkError
-          // publishes it; the diagnostic stays with the brain.
-          const failure = toSdkError(
-            error,
-            toolContext.signal?.aborted ? "cancelled" : stage,
-          ).toJSON();
-          this.logger.debug("Declared tool failed", {
-            tool: name,
-            code: failure.code,
-            error: getErrorMessage(error),
-          });
-          return { success: false, error: failure.message, code: failure.code };
-        }
-      },
-    };
-  }
-
-  /** The caller's operator context for an action, its writes ended by `signal`. */
-  private async actionContext(
-    call: OperationCall,
-    signal: AbortSignal,
-  ): Promise<
-    ActionRunContext<
-      z.output<TConfigSchema>,
-      TState,
-      TAccountSettings,
-      TEntities[number]
-    >
-  > {
-    const base = await createOperatorContext({
-      config: this.config,
-      state: this.requireState(),
-      ...(this.accountSettingsRegistration
-        ? { accountSettingsRegistration: this.accountSettingsRegistration }
-        : {}),
-      provider: { caller: operationCaller(call), signal },
-      context: this.getContext(),
-      entities: this.entityAccess(),
-      accountSettings: this.accountSettingsWriter(),
-    });
-    return {
-      ...base,
-      entities: accessWithin(this.entityAccess(), signal),
-      accountSettings: this.accountSettingsWriter(),
-    };
-  }
-
-  private bindRead(
-    binding: BoundRead<
-      AnyReadDefinition,
-      z.output<TConfigSchema>,
-      TState,
-      TAccountSettings
-    >,
-  ): ReadOperation {
-    const load = getReadLoader(binding);
-    return createReadOperation(binding, {
-      publicId: this.publicId,
-      shutdown: this.operatorAbortController.signal,
-      logger: this.logger,
-      load: (input, toolContext, signal) =>
-        this.toolContext.run(toolContext, () =>
-          this.calls.run(this.toolCall(toolContext), async () => {
-            const base = await createOperatorContext({
-              config: this.config,
-              state: this.requireState(),
-              ...(this.accountSettingsRegistration
-                ? {
-                    accountSettingsRegistration:
-                      this.accountSettingsRegistration,
-                  }
-                : {}),
-              provider: { caller: operationCaller(toolContext), signal },
-              context: this.getContext(),
-              entities: this.entityAccess(),
-              accountSettings: this.accountSettingsWriter(),
-            });
-            signal.throwIfAborted();
-            return load({ ...base, input });
-          }),
-        ),
-    });
-  }
-
-  /** A contribution still has its own direct MCP tool, not a second agent route. */
-  private readTool(operation: ReadOperation): Tool {
-    const { definition } = operation;
-    return {
-      name: `${this.publicId}_${definition.name}`,
-      description: definition.description,
-      inputSchema: definition.input.shape,
-      outputSchema: definition.output,
-      visibility: definition.permission,
-      sideEffects: "none",
-      ...(operation.agentRoute && { agentTool: false }),
-      handler: async (input, context): Promise<ToolResponse> => {
-        try {
-          return { success: true, data: await operation.run(input, context) };
-        } catch (error) {
-          const failure = toSdkError(error).toJSON();
-          return { success: false, error: failure.message, code: failure.code };
-        }
-      },
-    };
-  }
-}
-
-/**
- * Who an operation runs as: a person by their account and a
- * caller with none, such as a chat speaker, by the key the brain knows them by.
- */
-function operationCaller(call: OperationCall): OperatorCaller {
-  const { actor, conversationId, channelId, channelName, interfaceType } = call;
-  return Object.freeze({
-    actor: Object.freeze({
-      id: actor.kind === "user" ? actor.userId : actorRefKey(actor),
-      ...(call.displayName ? { displayName: call.displayName } : {}),
-    }),
-    ref: actor,
-    permission: call.userPermissionLevel ?? "public",
-    isAnchor: call.isAnchor ?? false,
-    ...(conversationId && channelId
-      ? {
-          conversation: Object.freeze({
-            conversationId,
-            interfaceType,
-            channelId,
-            ...(channelName ? { channelName } : {}),
-          }),
-        }
-      : {}),
-  });
 }
 
 export function createDeclarativeServicePlugin<

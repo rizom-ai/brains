@@ -14,9 +14,9 @@ import {
 import {
   applyDirectorySyncStressPhase,
   listProbeFiles,
-  parseStressRuntimeSample,
   removeProbeFiles,
-} from "../src/directory-sync-stress-system";
+} from "../src/stress-probes";
+import { parseStressRuntimeSample } from "../src/stress-system-driver";
 
 describe("directory-sync stress profiles", () => {
   it("defines deterministic regression, load, and stress ramps", () => {

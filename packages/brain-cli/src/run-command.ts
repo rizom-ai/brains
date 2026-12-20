@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync } from "fs";
+import { existsSync } from "fs";
 import { join, resolve } from "path";
 import { execSync } from "child_process";
 import {
@@ -21,7 +21,19 @@ import { runtimeSignalProcess, spawnBunRunner } from "./lib/spawn-bun-runner";
 import pkg from "../package.json" with { type: "json" };
 // Each command's module is loaded when it runs, never by the dispatcher: a
 // process runs one command, and most of them load the brain's module graph.
-import type { ScaffoldOptions } from "./commands/init";
+import type { BrainCommand } from "./brain-command";
+import { initCommand } from "./init-command";
+import {
+  approveRecovery,
+  assetsMigrate,
+  assetsReconcile,
+  assetsVerify,
+  authReinitializeAccess,
+  authResetPasskeys,
+  backupCommand,
+  restoreCommand,
+  reviewExports,
+} from "./recovery-commands";
 import { sourceRunner } from "./lib/runner-type";
 import { holdMessage, onRecoveryHold } from "./lib/recovery-hold";
 import { operateRemote } from "./commands/operate-remote";
@@ -36,17 +48,8 @@ import { abortableFetch } from "@brains/vault-sync/folder";
 import { runSecretsPush } from "./commands/secrets-push";
 import { runSshKeyBootstrap } from "./commands/ssh-key-bootstrap";
 import type { CommandResult } from "./lib/command-result";
-import {
-  KEY_PROVIDER_IDS,
-  keyEnvVar,
-  PROVIDERS,
-  type KeyProviderId,
-} from "@brains/ai-service/providers";
-import { CANONICAL_CHAT_MODEL } from "./model/canonical-model";
 
 export type { CommandResult } from "./lib/command-result";
-
-type BrainCommand = CommandDefinition<string, CommandResult>;
 
 const pushToFlag: FlagDefinition = {
   type: "string",
@@ -54,157 +57,11 @@ const pushToFlag: FlagDefinition = {
   description: "Push target (`gh`, `github`, `bw`, or `bitwarden`)",
 };
 
-const authRecoveryFlags: FlagDefinitions = {
-  "storage-dir": {
-    type: "string",
-    placeholder: "<dir>",
-    description:
-      "Auth storage directory for recovery commands (default: ./data/auth)",
-  },
-  yes: {
-    type: "boolean",
-    description: "Confirm destructive local recovery commands",
-  },
-};
-
 const startupCheckFlag: FlagDefinition = {
   type: "boolean",
   description:
     "Boot through plugin ready hooks, then exit without daemons/jobs",
 };
-
-const initCommand: BrainCommand = defineCommand({
-  name: "init",
-  usage: "<dir>",
-  description: "Scaffold a new brain instance",
-  flags: {
-    recipe: {
-      type: "string",
-      placeholder: "<name>",
-      description:
-        "Scaffold recipe: headless, personal, professional, team (default: personal)",
-    },
-    domain: {
-      type: "string",
-      placeholder: "<domain>",
-      description: "Production domain (required to deploy; omit for local use)",
-    },
-    "content-repo": {
-      type: "string",
-      placeholder: "<repo>",
-      description: "Content repo (e.g. github:user/brain-data)",
-    },
-    backend: {
-      type: "string",
-      placeholder: "<name>",
-      description:
-        "Secret backend (default: none — env vars resolved by varlock)",
-    },
-    ...providerKeyFlagDefinitions(),
-    model: {
-      type: "string",
-      placeholder: "<model>",
-      description: `Chat model written to brain.yaml (default: ${CANONICAL_CHAT_MODEL})`,
-    },
-    "image-model": {
-      type: "string",
-      placeholder: "<model>",
-      description: "Image model written to brain.yaml (default: gpt-image-2)",
-    },
-    deploy: {
-      type: "boolean",
-      description: "Include Kamal deploy files (config/deploy.yml, CI, hooks)",
-    },
-    regen: {
-      type: "boolean",
-      description:
-        "Regenerate deploy scaffolding from current scaffold sources",
-    },
-    "no-interactive": {
-      type: "boolean",
-      description: "Skip interactive prompts (use flag values as-is)",
-    },
-  },
-  run: async ({ args, flags }, cwd): Promise<CommandResult> => {
-    const target = args[0];
-    if (!target) {
-      return {
-        success: false,
-        message:
-          "Usage: brain init <directory> [--recipe personal] [--backend none] [--deploy] [--regen]",
-      };
-    }
-
-    const model = getStringFlag(flags, "model");
-    const imageModel = getStringFlag(flags, "image-model");
-    const apiKeys = Object.fromEntries(
-      KEY_PROVIDER_IDS.flatMap((provider) => {
-        const key = getStringFlag(flags, providerKeyFlag(provider));
-        return key ? [[keyEnvVar(provider), key]] : [];
-      }),
-    );
-    const dir = resolve(cwd, target);
-
-    // Build the initial options from flags. These act as defaults / pre-filled
-    // values when prompting, and as the complete config when running
-    // non-interactively.
-    const { BRAIN_RECIPE_NAMES, isBrainRecipeName } =
-      await import("./lib/brain-recipes");
-    const rawRecipe = getStringFlag(flags, "recipe") ?? "personal";
-    if (!isBrainRecipeName(rawRecipe)) {
-      return {
-        success: false,
-        message: `Unknown recipe "${rawRecipe}". Available: ${BRAIN_RECIPE_NAMES.join(", ")}`,
-      };
-    }
-
-    const initialOptions: ScaffoldOptions = {
-      recipe: rawRecipe,
-      domain: getStringFlag(flags, "domain"),
-      contentRepo: getStringFlag(flags, "content-repo"),
-      backend: getStringFlag(flags, "backend"),
-      deploy: getBooleanFlag(flags, "deploy"),
-      regen: getBooleanFlag(flags, "regen"),
-      apiKeys: Object.keys(apiKeys).length > 0 ? apiKeys : undefined,
-      model,
-      imageModel,
-    };
-
-    // Prompt for missing values when running interactively. Tests and CI
-    // pass --no-interactive (or run in a non-TTY environment) to skip prompts.
-    const { promptInitOptions, isInteractive } =
-      await import("./lib/init-prompts");
-    const interactive =
-      !getBooleanFlag(flags, "no-interactive") && isInteractive();
-
-    const finalOptions = interactive
-      ? await promptInitOptions(initialOptions, dir)
-      : initialOptions;
-
-    // The keys, from flags or from the questions, must cover the models the
-    // brain runs, or init would write a brain that cannot start.
-    if (finalOptions.apiKeys) {
-      const { checkModelKeys } = await import("./lib/preflight");
-      const keyCheck = checkModelKeys(finalOptions.apiKeys, {
-        model: finalOptions.model ?? CANONICAL_CHAT_MODEL,
-        imageModel: finalOptions.imageModel,
-      });
-      for (const warning of keyCheck.warnings) console.warn(warning);
-      if (!keyCheck.ok) {
-        return { success: false, message: keyCheck.message ?? "" };
-      }
-    }
-
-    mkdirSync(dir, { recursive: true });
-    const { scaffold } = await import("./commands/init");
-    scaffold(dir, finalOptions);
-
-    return {
-      success: true,
-      message: `Brain instance ready in ${dir}`,
-    };
-  },
-});
 
 const packageApi: BrainCommand = defineCommand({
   name: "package:api",
@@ -319,32 +176,6 @@ const sshKeyBootstrap: BrainCommand = defineCommand({
     }),
 });
 
-const authResetPasskeys: BrainCommand = defineCommand({
-  name: "auth:reset-passkeys",
-  usage: "--yes",
-  description: "Clear local auth passkeys and active OAuth state",
-  flags: authRecoveryFlags,
-  run: async ({ flags }, dir): Promise<CommandResult> =>
-    (await import("./commands/auth-reset-passkeys")).resetAuthPasskeys(dir, {
-      storageDir: getStringFlag(flags, "storage-dir"),
-      yes: getBooleanFlag(flags, "yes"),
-    }),
-});
-
-const authReinitializeAccess: BrainCommand = defineCommand({
-  name: "auth:reinitialize-access",
-  usage: "--yes",
-  description: "Reapply exact access from brain.yaml",
-  flags: authRecoveryFlags,
-  run: async ({ flags }, dir): Promise<CommandResult> =>
-    (
-      await import("./commands/auth-reinitialize-access")
-    ).reinitializeAuthAccess(dir, {
-      storageDir: getStringFlag(flags, "storage-dir"),
-      yes: getBooleanFlag(flags, "yes"),
-    }),
-});
-
 const configMigrate: BrainCommand = defineCommand({
   name: "config:migrate",
   description: "Preview a reviewed bundle-contract migration (no writes)",
@@ -369,192 +200,6 @@ const configMigrate: BrainCommand = defineCommand({
     const { runConfigMigrationPreview } =
       await import("./commands/config-migrate");
     return runConfigMigrationPreview(dir, rawRecipe);
-  },
-});
-
-/** Shared by the offline asset commands, which all check database leases. */
-const STALE_HEARTBEAT_FLAG = {
-  type: "boolean",
-  description:
-    "Continue past leases a crash left (a fresh lease still refuses)",
-} as const;
-
-const recoveryFlags = {
-  domain: {
-    type: "string",
-    placeholder: "<domain>",
-    description: "Expected instance domain from brain.yaml",
-  },
-  store: {
-    type: "string",
-    placeholder: "<dir>",
-    description: "Existing encrypted snapshot store outside the instance",
-  },
-} satisfies FlagDefinitions;
-
-const backupCommand: BrainCommand = defineCommand({
-  name: "backup",
-  description:
-    "Capture a stopped standard local instance for an offline recovery drill",
-  flags: {
-    ...recoveryFlags,
-    stopped: {
-      type: "boolean",
-      description: "Confirm all writers and automatic restarts are stopped",
-    },
-  },
-  run: async ({ args, flags }, cwd) =>
-    (await import("./commands/backup")).runRecovery("backup", cwd, args, flags),
-});
-
-const restoreCommand: BrainCommand = defineCommand({
-  name: "restore",
-  usage: "<snapshot-id>",
-  description: "Restore a local recovery point without starting a brain",
-  flags: {
-    ...recoveryFlags,
-    to: {
-      type: "string",
-      placeholder: "<dir>",
-      description: "New isolated destination directory",
-    },
-  },
-  run: async ({ args, flags }, cwd) =>
-    (await import("./commands/backup")).runRecovery(
-      "restore",
-      cwd,
-      args,
-      flags,
-    ),
-});
-
-const reviewExports: BrainCommand = defineCommand({
-  name: "recovery:exports",
-  description:
-    "Compare pending exports with restored files and local Git without syncing",
-  run: async ({ args }, dir) =>
-    (await import("./commands/backup")).reviewExports(dir, args),
-});
-
-const approveRecovery: BrainCommand = defineCommand({
-  name: "recovery:approve",
-  usage: "<snapshot-id> --domain <domain> --reconciled",
-  description:
-    "Release the restored instance's startup hold without starting it",
-  flags: {
-    domain: recoveryFlags["domain"],
-    "reviewed-exports": {
-      type: "string",
-      placeholder: "<fingerprint>",
-      description:
-        "Confirm the current pending exports reviewed with brain recovery exports",
-    },
-    reconciled: {
-      type: "boolean",
-      description:
-        "Confirm the original is isolated and access, deletions, pending deliveries and Git changes are reconciled",
-    },
-  },
-  run: async ({ args, flags }, dir) =>
-    (await import("./commands/backup")).approveRestore(dir, args, flags),
-});
-
-const assetsMigrate: BrainCommand = defineCommand({
-  name: "assets:migrate",
-  usage:
-    "[--dry-run] [--database <path>] [--manifest <path>] [--ignore-stale-heartbeat]",
-  description:
-    "Move inline images and PDFs into durable assets (offline, app stopped)",
-  flags: {
-    "ignore-stale-heartbeat": STALE_HEARTBEAT_FLAG,
-    database: {
-      type: "string",
-      placeholder: "<path>",
-      description: "Entity database file (default: <data dir>/brain.db)",
-    },
-    "dry-run": {
-      type: "boolean",
-      description:
-        "Decode every inline image and PDF and report without writing",
-    },
-    manifest: {
-      type: "string",
-      placeholder: "<path>",
-      description:
-        "Run record to append to (default: binary-asset-migration.json beside the database)",
-    },
-  },
-  run: async ({ flags }, dir): Promise<CommandResult> => {
-    const { runAssetsMigrate } = await import("./commands/assets-migrate");
-    return runAssetsMigrate(dir, {
-      database: getStringFlag(flags, "database"),
-      dryRun: getBooleanFlag(flags, "dry-run"),
-      manifest: getStringFlag(flags, "manifest"),
-      ignoreStaleHeartbeat: getBooleanFlag(flags, "ignore-stale-heartbeat"),
-    });
-  },
-});
-
-const assetsVerify: BrainCommand = defineCommand({
-  name: "assets:verify",
-  usage: "[--database <path>] [--brain-data <dir>] [--ignore-stale-heartbeat]",
-  description:
-    "Check migrated images and PDFs resolve to intact assets (offline, app stopped)",
-  flags: {
-    "ignore-stale-heartbeat": STALE_HEARTBEAT_FLAG,
-    database: {
-      type: "string",
-      placeholder: "<path>",
-      description: "Entity database file (default: <data dir>/brain.db)",
-    },
-    "brain-data": {
-      type: "string",
-      placeholder: "<dir>",
-      description:
-        "Synced content directory whose image and PDF files to compare",
-    },
-  },
-  run: async ({ flags }, dir): Promise<CommandResult> => {
-    const { runAssetsVerify } = await import("./commands/assets-verify");
-    return runAssetsVerify(dir, {
-      database: getStringFlag(flags, "database"),
-      brainData: getStringFlag(flags, "brain-data"),
-      ignoreStaleHeartbeat: getBooleanFlag(flags, "ignore-stale-heartbeat"),
-    });
-  },
-});
-
-const assetsReconcile: BrainCommand = defineCommand({
-  name: "assets:reconcile",
-  usage:
-    "[--from <dir>] [--dry-run] [--database <path>] [--ignore-stale-heartbeat]",
-  description:
-    "Restore image and PDF rows and assets from brain-data (offline, app stopped)",
-  flags: {
-    "ignore-stale-heartbeat": STALE_HEARTBEAT_FLAG,
-    database: {
-      type: "string",
-      placeholder: "<path>",
-      description: "Entity database file (default: <data dir>/brain.db)",
-    },
-    from: {
-      type: "string",
-      placeholder: "<dir>",
-      description: "Synced content directory (default: brain-data)",
-    },
-    "dry-run": {
-      type: "boolean",
-      description: "Report what would be restored without writing",
-    },
-  },
-  run: async ({ flags }, dir): Promise<CommandResult> => {
-    const { runAssetsReconcile } = await import("./commands/assets-reconcile");
-    return runAssetsReconcile(dir, {
-      database: getStringFlag(flags, "database"),
-      from: getStringFlag(flags, "from"),
-      dryRun: getBooleanFlag(flags, "dry-run"),
-      ignoreStaleHeartbeat: getBooleanFlag(flags, "ignore-stale-heartbeat"),
-    });
   },
 });
 
@@ -895,24 +540,6 @@ export async function runCommand(
 function toolFlags(flags: CliFlags): CliFlags {
   return Object.fromEntries(
     Object.entries(flags).filter(([name]) => !(name in globalFlags)),
-  );
-}
-
-function providerKeyFlag(provider: KeyProviderId): string {
-  return `${provider}-api-key`;
-}
-
-/** One `--<provider>-api-key` init flag per key provider. */
-function providerKeyFlagDefinitions(): FlagDefinitions {
-  return Object.fromEntries(
-    KEY_PROVIDER_IDS.map((provider) => [
-      providerKeyFlag(provider),
-      {
-        type: "string",
-        placeholder: "<key>",
-        description: `${PROVIDERS[provider].label} key written to .env as ${keyEnvVar(provider)} (skips the prompt)`,
-      },
-    ]),
   );
 }
 

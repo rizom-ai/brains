@@ -12,12 +12,10 @@ export {
   createPaperstageAnswerPackage,
   createPaperstageClaimPackage,
   createPaperstagePastePackage,
-  applyClaim,
-  galleryActions,
-  removeExpired,
-  pastePageRoute,
 } from "./plugin";
-export type { IntakeReads, IntakeWrites, PageRuntime } from "./plugin";
+export { applyClaim, galleryActions, removeExpired } from "./intake-claims";
+export { pastePageRoute } from "./intake-pages";
+export type { IntakeReads, IntakeWrites, PageRuntime } from "./intake-reads";
 export { PASTE_FORM, pastedPaperstageTarget, pastedBody } from "./paste";
 export type { PastedPaperstage } from "./paste";
 export { createPaperstageDrawingsPackage } from "./shelf-tools";

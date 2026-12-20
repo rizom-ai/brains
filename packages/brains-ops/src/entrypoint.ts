@@ -3,7 +3,7 @@
 import { CliUsageError } from "@brains/deploy-support/cli-kit";
 import { parseArgs } from "./parse-args";
 import { runCommand } from "./run-command";
-import type { CommandResult } from "./run-command";
+import type { CommandResult } from "./ops-command";
 
 let result: CommandResult;
 try {
