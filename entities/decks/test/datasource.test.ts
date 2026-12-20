@@ -308,7 +308,7 @@ describe("the decks data source", () => {
     });
 
     it("should throw error when deck not found", async () => {
-      expect(
+      await expect(
         datasource.fetch(
           { entityType: "deck", query: { id: "nonexistent-slug" } },
           detailSchema,

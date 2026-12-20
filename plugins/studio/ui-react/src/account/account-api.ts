@@ -7,6 +7,7 @@ import type {
 import { z } from "@brains/utils/zod";
 import { isRecord } from "@brains/utils/is-record";
 import type { FetchLike } from "@brains/utils/fetch-like";
+import { jsonWrite } from "../api";
 
 export interface AccountMutationResponse {
   account?: AuthAccountSnapshot;
@@ -240,6 +241,11 @@ export class AccountClient {
     this.fetchFn = deps.fetch ?? globalFetch;
   }
 
+  /** A JSON write on the account's own credentials. */
+  private postJson(path: string, body: unknown): Promise<Response> {
+    return this.fetchFn(path, jsonWrite(body, { credentials: "same-origin" }));
+  }
+
   async fetchAccount(): Promise<AuthAccountSnapshot> {
     const response = await parseResponse(
       await this.fetchFn("/auth/account", {
@@ -255,12 +261,7 @@ export class AccountClient {
     mutation: AuthAccountPluginSettingsMutation,
   ): Promise<AuthAccountSnapshot> {
     const response = await parseResponse(
-      await this.fetchFn("/auth/account/plugin-settings", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(mutation),
-      }),
+      await this.postJson("/auth/account/plugin-settings", mutation),
       accountResponseSchema,
     );
     return response.account;
@@ -270,24 +271,14 @@ export class AccountClient {
     mutation: AuthAccountMutation,
   ): Promise<AccountMutationResponse> {
     return parseResponse(
-      await this.fetchFn("/auth/account/mutations", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(mutation),
-      }),
+      await this.postJson("/auth/account/mutations", mutation),
       accountMutationResponseSchema,
     );
   }
 
   async registerPasskey(): Promise<AuthAccountSnapshot> {
     const options = await parseResponse(
-      await this.fetchFn("/auth/account/passkeys/options", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: "{}",
-      }),
+      await this.postJson("/auth/account/passkeys/options", {}),
       registrationOptionsSchema,
     );
     const created = await navigator.credentials.create({
@@ -318,12 +309,7 @@ export class AccountClient {
       },
     };
     const result = await parseResponse(
-      await this.fetchFn("/auth/account/passkeys/verify", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      }),
+      await this.postJson("/auth/account/passkeys/verify", payload),
       accountResponseSchema.extend({ verified: z.literal(true) }),
     );
     return result.account;

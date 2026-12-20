@@ -197,6 +197,6 @@ describe("contact intake persistence", () => {
     ).toBe("saved");
     const controller = new AbortController();
     controller.abort();
-    expect(f.intake.maintain(controller.signal)).rejects.toThrow();
+    await expect(f.intake.maintain(controller.signal)).rejects.toThrow();
   });
 });

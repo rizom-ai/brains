@@ -184,7 +184,7 @@ describe("routeSourceOf", () => {
   it("rejects with a visit's failure", async () => {
     const source = routeSourceOf([createRoute()]);
 
-    expect(
+    await expect(
       source.each(async () => {
         throw new Error("render failed");
       }, new AbortController().signal),

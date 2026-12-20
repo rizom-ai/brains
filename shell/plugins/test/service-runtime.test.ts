@@ -564,7 +564,7 @@ describe("a first-party service's runtime, once every plugin has registered", ()
   it("fails registration when a handler fails", async () => {
     const plugin = await install(createMockShell(), finalizing([], true));
 
-    expect(plugin.finalizeRegistration?.()).rejects.toThrow(
+    await expect(plugin.finalizeRegistration?.()).rejects.toThrow(
       "Selected kind is not registered",
     );
   });
@@ -828,7 +828,7 @@ describe("a first-party service claiming a shell system type", () => {
     const [anchor] = captured;
     if (!anchor) throw new Error("No claim");
 
-    expect(
+    await expect(
       anchor.createEntity({
         entity: {
           id: "brain-character",
@@ -838,7 +838,7 @@ describe("a first-party service claiming a shell system type", () => {
         },
       }),
     ).rejects.toMatchObject({ code: "permission_denied" });
-    expect(
+    await expect(
       anchor.getEntity({
         entityType: "brain-character",
         id: "brain-character",
@@ -867,7 +867,7 @@ describe("a first-party service claiming a shell system type", () => {
     });
 
     expect(extended).toEqual(["anchor-profile:tagline"]);
-    expect(
+    await expect(
       shell.getEntityRegistry().getPersistValidator("anchor-profile")?.(
         {
           id: "anchor-profile",
@@ -895,7 +895,7 @@ describe("a first-party service claiming a shell system type", () => {
       { pluginId: "importer" },
     );
     if (!second) throw new Error("No plugin");
-    expect(second.register(shell)).rejects.toThrow(
+    await expect(second.register(shell)).rejects.toThrow(
       /already claimed by "probe"/,
     );
   });
@@ -916,7 +916,9 @@ describe("a first-party service claiming a shell system type", () => {
       { pluginId: "probe" },
     );
     if (!plugin) throw new Error("No plugin");
-    expect(plugin.register(shell)).rejects.toThrow(/not a shell system type/);
+    await expect(plugin.register(shell)).rejects.toThrow(
+      /not a shell system type/,
+    );
   });
 
   it("is refused for a shell system type nobody registered", async () => {
@@ -927,7 +929,7 @@ describe("a first-party service claiming a shell system type", () => {
       { pluginId: "probe" },
     );
     if (!plugin) throw new Error("No plugin");
-    expect(plugin.register(createMockShell())).rejects.toThrow(
+    await expect(plugin.register(createMockShell())).rejects.toThrow(
       /not registered/,
     );
   });

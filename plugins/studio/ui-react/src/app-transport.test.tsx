@@ -1,4 +1,5 @@
 /** @jsxImportSource react */
+import { AppFetchProvider, type AppFetch } from "@brains/app-ui-react";
 import { installDomGlobals, type RestoreGlobals } from "@brains/test-utils";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { act, createElement, useState, type ReactElement } from "react";
@@ -14,6 +15,9 @@ import { applyFieldChange } from "./editor-workflow";
 import { Field } from "./entity-fields";
 import { BodyEditor } from "./body-editor";
 import { StudioHomeView } from "./studio-home";
+import { askFields } from "./ask-panel-model";
+import { StudioAskPanel } from "./studio-ask-panel";
+import { StudioChatDraftStore } from "./studio-chat-drafts";
 import { NotePostDraft } from "./note-post-draft";
 import { draftAudiences } from "../../src/note-draft-contract";
 import { LifecycleActions, TAKE_PRIMARY_STEP_EVENT } from "./lifecycle-actions";
@@ -309,6 +313,79 @@ describe("System grouped field editing", () => {
 });
 
 describe("Studio App transport", () => {
+  it("keeps Ask’s edit receipt separate from the editor’s save status", async () => {
+    const client = createStudioQueryClient();
+    const draftStore = new StudioChatDraftStore();
+    const fetch: AppFetch = async (input) => {
+      if (String(input) === "/api/chat/context-sessions")
+        return Response.json({ conversationId: "sample" });
+      if (String(input).startsWith("/api/chat/messages?id=sample"))
+        return Response.json({
+          messages: [
+            {
+              id: "answer",
+              role: "assistant",
+              content:
+                "```proposal body\nNew body\n```\n```proposal selection\nReplacement\n```",
+            },
+          ],
+        });
+      throw new Error(`Unexpected Ask request: ${String(input)}`);
+    };
+    const render = async (
+      unsaved: boolean,
+      refusal: string | null = null,
+    ): Promise<void> =>
+      act(async () =>
+        root.render(
+          <AppFetchProvider fetch={fetch}>
+            <QueryClientProvider client={client}>
+              <StudioAskPanel
+                chatApiPath="/api/chat"
+                draftStore={draftStore}
+                entityType="post"
+                entityId="sample"
+                title="Sample"
+                typeLabel="post"
+                savedBody={unsaved ? "Old body" : "New body"}
+                unsaved={unsaved}
+                selection={null}
+                fields={askFields([])}
+                agents={[]}
+                onApply={() => refusal}
+                onClose={() => {}}
+                onClearSelection={() => {}}
+              />
+            </QueryClientProvider>
+          </AppFetchProvider>,
+        ),
+      );
+    const apply = async (field: string): Promise<void> => {
+      const button = document.querySelector<HTMLButtonElement>(
+        `[data-studio-chat-proposal="${field}"] button`,
+      );
+      if (!button) throw new Error(`Missing ${field} proposal`);
+      await act(async () => button.click());
+    };
+    const notice = (): string | null | undefined =>
+      document.querySelector('[data-studio-ask-panel] [role="status"]')
+        ?.textContent;
+    await render(true);
+    await waitFor(
+      () =>
+        document.querySelector('[data-studio-chat-proposal="body"]') !== null,
+    );
+    await apply("body");
+    expect(notice()).toBe("Updated the draft’s body.");
+    await render(false);
+    expect(notice()).toBe("Updated the draft’s body.");
+    await apply("selection");
+    expect(notice()).toBe("Replaced the selected text in the draft.");
+    await render(true, "The selected passage has changed.");
+    await apply("selection");
+    expect(notice()).toBe("The selected passage has changed.");
+  });
+
   it("requires an audience, sends no note text, and never retries an unconfirmed draft", async () => {
     const allowed = ["public", "shared", "restricted"];
     expect(draftAudiences("restricted", allowed)).toEqual(["restricted"]);

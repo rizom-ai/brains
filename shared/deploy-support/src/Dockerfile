@@ -1,4 +1,4 @@
-ARG BUN_VERSION=1.4.0
+ARG BUN_VERSION=1.5.0
 FROM oven/bun:${BUN_VERSION}-slim AS runtime
 
 LABEL ai.rizom.brain.watchdog="true"

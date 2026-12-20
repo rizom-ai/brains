@@ -10,7 +10,7 @@ import type {
   StudioRequestAccess,
 } from "./editor-contracts";
 import { splitEntityContent } from "./editor-content";
-import { entityDisplayTitle } from "./editor-entities";
+import { entityDisplayTitle } from "./entity-display-title";
 import { jsonResponse } from "./editor-response";
 import { editorValidationResponse } from "./editor-validation";
 import { checkAudience } from "./record-sharing";
@@ -147,16 +147,15 @@ export async function saveMediaMetadata(
     return denied;
   }
 
-  if (entityType === "document") {
-    const review = await checkAudience(
-      context,
-      access,
-      existing,
-      existing.visibility,
-      input.audience,
-    );
-    if (review) return review;
-  }
+  // Any shared file: its readers see the new title too.
+  const review = await checkAudience(
+    context,
+    access,
+    existing,
+    existing.visibility,
+    input.audience,
+  );
+  if (review) return review;
 
   let result;
   try {

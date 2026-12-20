@@ -58,6 +58,43 @@ describe("raw note writing", () => {
     });
     expect(action("public")?.label).toBe("Resume unfinished card");
   });
+  it("gives a card the same writing a post starts from", () => {
+    const card = (noteBody: string): unknown => {
+      const drafts = new StudioNoteDrafts();
+      noteCardAction(
+        {
+          id: "harbor",
+          contentHash: "abc",
+          body: noteBody,
+          frontmatter: { visibility: "shared" },
+        },
+        "Harbor",
+        false,
+        drafts,
+        () => {},
+      )?.open?.();
+      return drafts.readNewCard().fields["text"];
+    };
+    expect(
+      card(
+        "---\n---\n# Harbor\n\nNoon.\n\n## Source\n\n[Open the Inbox item](entity://inbox-item/m1)",
+      ),
+    ).toBe("Noon.");
+    expect(
+      noteCardAction(
+        {
+          id: "harbor",
+          contentHash: "abc",
+          body: "---\nprivateKey: unfinished",
+          frontmatter: { visibility: "shared" },
+        },
+        "Harbor",
+        false,
+        new StudioNoteDrafts(),
+        () => {},
+      ),
+    ).toEqual({ label: "Check the note's opening frontmatter first" });
+  });
   it("identifies the exact original header without serializing it", () => {
     for (const end of ["\n", "\r\n"]) {
       const prefix = header.replaceAll("\n", end);

@@ -1,21 +1,13 @@
 import {
   AttachmentCardDataSchema,
   StructuredChatCardSchema,
-  type AgentContextItem,
   type AssistantTurn,
 } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
-import { markdownBody } from "@brains/utils/markdown-frontmatter";
-import {
-  entitySourceCitation,
-  entityTitle,
-  metadataString,
-  type EntityLinks,
-} from "./entity-citation";
+import type { EntityLinks } from "./entity-citation";
 import { definedFields } from "@brains/utils/strip-undefined";
 import { isPeerMessageTool } from "@brains/contracts/chat";
 import { getErrorMessage } from "@brains/utils/error";
-import { SourceCitationSchema } from "@brains/contracts";
 import {
   toolConfirmationSchema,
   toolErrorSchema,
@@ -25,11 +17,19 @@ import {
 import type {
   BrainAgentResult,
   PendingConfirmation,
-  SourceCitation,
   StructuredChatCard,
   ToolResultData,
 } from "./agent-types";
-import { escapeRegExp } from "@brains/utils/string-utils";
+import { namedNoteIndex } from "./note-matching";
+import { searchToolDataSchema } from "./tool-data-schemas";
+import {
+  broadScope,
+  buildToolSourceCitations,
+  buildToolSourcesCard,
+  narrowSearchFallback,
+  selectAnswerSources,
+  type SourceCandidate,
+} from "./answer-sources";
 
 const toolCallArgsSchema = z.record(z.string(), z.unknown());
 const sdkToolErrorSchema = z.object({
@@ -40,69 +40,26 @@ const sdkToolErrorSchema = z.object({
   error: z.unknown(),
 });
 const jobIdSchema = z.looseObject({ jobId: z.string() });
-const sourceEntitySchema = z.looseObject({
-  id: z.string().min(1),
-  entityType: z.string().min(1),
-  content: z.string().optional(),
-  metadata: z.record(z.string(), z.unknown()).default({}),
-});
-const entitySearchResultSchema = z.looseObject({
-  entity: sourceEntitySchema,
-  score: z.number().finite().optional(),
-  excerpt: z.string().optional(),
-});
-const searchToolDataSchema = z.object({
-  results: z.array(entitySearchResultSchema),
-});
-
-// A tiny score difference is weak evidence for preferring a different topic.
-function closeScores(a: unknown, b: unknown): boolean {
-  return (
-    typeof a === "number" && typeof b === "number" && Math.abs(a - b) < 0.01
-  );
-}
 
 /** Choose a record for static guidance only. Never reorder the tool output. */
 export function searchRecordForReminder(
   output: unknown,
   question: string,
 ):
-  { id: string; entityType: string; content?: string | undefined } | undefined {
+  | {
+      entity: { id: string; entityType: string; content?: string | undefined };
+      index: number;
+    }
+  | undefined {
   const result = toolSuccessSchema.safeParse(output);
   if (!result.success) return undefined;
   const hits = searchToolDataSchema.safeParse(result.data.data).data?.results;
   const first = hits?.[0];
-  if (!hits || first?.entity.entityType !== "note" || !question)
-    return first?.entity;
-  // A search for e.g. a rehearsal may rank a dance lesson just above it.
-  // Only break a near tie for a distinctive whole word in one note.
-  const terms = new Set(
-    comparable(question)
-      .split(" ")
-      .filter((word) => word.length >= 8),
-  );
-  if (!terms.size) return first.entity;
-  const named = hits.filter(({ entity, score }) => {
-    if (
-      entity.entityType !== "note" ||
-      !entity.content ||
-      !closeScores(first.score, score)
-    )
-      return false;
-    return comparable(entity.content)
-      .split(" ")
-      .some((word) => terms.has(word));
-  });
-  return named.length === 1 ? named[0]?.entity : first.entity;
+  if (!hits || !first) return undefined;
+  const index = namedNoteIndex(hits, question);
+  return { entity: hits[index]?.entity ?? first.entity, index };
 }
 
-const getToolDataSchema = z.object({
-  entity: sourceEntitySchema,
-});
-/** A tool that attributes its own sources, such as the network's answers. */
-const toolSourcesDataSchema = z.object({
-  sources: z.array(z.unknown()),
-});
 const structuredChatCardParserSchema = z.custom<StructuredChatCard>(
   (value) => StructuredChatCardSchema.safeParse(value).success,
   "expected structured chat card",
@@ -114,9 +71,6 @@ const toolStatePromptDataSchema = z.object({
   currentState: z.object({
     prompt: z.string().min(1).optional(),
   }),
-});
-const listToolDataSchema = z.object({
-  entities: z.array(sourceEntitySchema),
 });
 const attachmentToolDataSchema = z
   .object({
@@ -219,418 +173,6 @@ export function buildAttachmentCardFromToolData(
       }),
     },
   };
-}
-
-const MAX_SOURCE_EXCERPT_LENGTH = 500;
-const MAX_SEARCH_SOURCES = 3;
-
-/** None when there is no text to quote, such as an all-frontmatter entity. */
-function truncateSourceExcerpt(content: string): string | undefined {
-  const trimmed = content.trim();
-  if (trimmed.length === 0) return undefined;
-  if (trimmed.length <= MAX_SOURCE_EXCERPT_LENGTH) return trimmed;
-  return `${trimmed.slice(0, MAX_SOURCE_EXCERPT_LENGTH - 1).trimEnd()}…`;
-}
-
-/** A citation that breaks the contract is left out, not sent to fail the answer. */
-function validCitation(citation: unknown): SourceCitation[] {
-  const parsed = SourceCitationSchema.safeParse(citation);
-  return parsed.success ? [parsed.data] : [];
-}
-
-function getStringProvenanceValue(
-  provenance: AgentContextItem["provenance"],
-  key: string,
-): string | undefined {
-  const value = provenance?.[key];
-  return typeof value === "string" && value.length > 0 ? value : undefined;
-}
-
-export function buildSourcesCardFromContextItems(
-  contextItems: AgentContextItem[] | undefined,
-): StructuredChatCard | undefined {
-  const sources = (contextItems ?? []).flatMap((item) =>
-    validCitation({
-      id: item.id,
-      source: item.source,
-      ...definedFields({
-        excerpt: truncateSourceExcerpt(item.content),
-        title: item.title,
-        url: getStringProvenanceValue(item.provenance, "url"),
-        entityType: getStringProvenanceValue(item.provenance, "entityType"),
-        entityId: getStringProvenanceValue(item.provenance, "entityId"),
-        provenance: item.provenance,
-      }),
-    }),
-  );
-  if (sources.length === 0) return undefined;
-
-  return {
-    kind: "sources",
-    id: "sources:agent-context",
-    title: "Retrieved context",
-    sources,
-  };
-}
-
-function buildSourceCitationFromEntity(params: {
-  toolName: string;
-  entity: z.infer<typeof sourceEntitySchema>;
-  excerpt?: string | undefined;
-  score?: number | undefined;
-  links: EntityLinks | undefined;
-}): SourceCitation[] {
-  const { entity, toolName, score } = params;
-  const excerpt =
-    params.excerpt !== undefined
-      ? truncateSourceExcerpt(params.excerpt)
-      : entity.content !== undefined
-        ? truncateSourceExcerpt(
-            markdownBody(entity.content, { trim: true, keepEmptyBlock: true }),
-          )
-        : undefined;
-  return validCitation({
-    ...entitySourceCitation(entity, params.links),
-    ...definedFields({ excerpt }),
-    provenance: {
-      toolName,
-      ...definedFields({ score }),
-    },
-  });
-}
-
-/** A source the turn saw; a search result keeps its rank within its search. */
-interface SourceCandidate {
-  citation: SourceCitation;
-  rank?: number;
-  requireCitation?: boolean;
-  namedTopic?: boolean;
-}
-
-const broadScope = z.object({ kind: z.literal("all") });
-
-function buildToolSourceCitations(params: {
-  toolName: string;
-  scope: unknown;
-  data: unknown;
-  links: EntityLinks | undefined;
-}): SourceCandidate[] {
-  if (params.toolName === "system_search") {
-    const parsed = searchToolDataSchema.safeParse(params.data);
-    if (!parsed.success) return [];
-    const broad = broadScope.safeParse(params.scope).success;
-    return [...parsed.data.results]
-      .sort(
-        (a, b) =>
-          (b.score ?? Number.NEGATIVE_INFINITY) -
-          (a.score ?? Number.NEGATIVE_INFINITY),
-      )
-      .flatMap((result, rank) =>
-        buildSourceCitationFromEntity({
-          toolName: params.toolName,
-          entity: result.entity,
-          excerpt: result.excerpt,
-          score: result.score,
-          links: params.links,
-        }).map((citation) => ({
-          rank,
-          citation,
-          // A general search can match the Brain's own background records.
-          // Rank alone doesn't make them evidence for the answer.
-          requireCitation:
-            broad &&
-            (citation.entityType === "anchor-profile" ||
-              citation.entityType === "brain-character"),
-        })),
-      );
-  }
-
-  if (params.toolName === "system_get") {
-    const parsed = getToolDataSchema.safeParse(params.data);
-    if (!parsed.success) return [];
-    return buildSourceCitationFromEntity({
-      toolName: params.toolName,
-      entity: parsed.data.entity,
-      links: params.links,
-    }).map((citation) => ({ citation }));
-  }
-
-  // A tool's own citations count like a direct read: kept whatever the answer names.
-  const own = toolSourcesDataSchema.safeParse(params.data);
-  if (own.success) {
-    return own.data.sources.flatMap((source) =>
-      validCitation(source).map((citation) => ({ citation })),
-    );
-  }
-
-  return [];
-}
-
-function comparable(text: string): string {
-  return ` ${text
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim()} `;
-}
-
-/** Whether the answer links the page at this address, by path or in full. */
-function linksTo(answer: string, url: string | undefined): boolean {
-  if (url === undefined) return false;
-  const { pathname } = new URL(url);
-  if (pathname.length < 2) return false;
-  const path = escapeRegExp(pathname.replace(/\/+$/, ""));
-  return new RegExp(`${path}(?![\\w-])`).test(answer);
-}
-
-/**
- * A note can be quoted without its title. Look for six consecutive words
- * from its bounded excerpt, ignoring punctuation and Markdown as for titles.
- * A shared topic or a couple of common words shouldn't displace other hits.
- */
-function quotesExcerpt(
-  text: string,
-  excerpt: string | undefined,
-  length = 6,
-): boolean {
-  if (!excerpt || !text) return false;
-  const words = comparable(excerpt).trim().split(" ");
-  for (let i = 0; i + length <= words.length; i++) {
-    if (text.includes(` ${words.slice(i, i + length).join(" ")} `)) return true;
-  }
-  return false;
-}
-
-/** A short list may repeat values but not the subject. Require two
- * independent matches in the leading note, one numeric and one textual.
- * Keep other records that supply even one value, and all explicit citations. */
-function narrowListedValues(hits: SourceCandidate[], answer: string): void {
-  const first = hits[0];
-  if (first?.citation.entityType !== "note" || !answer.includes("\n")) return;
-  // Keep currency signs: a $5 price is not a match for a 5:20 opening.
-  const literal = (text: string): string =>
-    text
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}\p{Sc}]+/gu, " ")
-      .trim();
-  const values: string[] = [];
-  for (const line of answer.trim().split(/\n+/u)) {
-    const value = literal(
-      /^\s*[-*] [^:]{1,64}:\s*(.+)$/u.exec(line)?.[1] ?? "",
-    );
-    if (!value) return;
-    values.push(value);
-  }
-  const matches = ({ citation }: SourceCandidate): string[] => {
-    const record = ` ${literal(citation.excerpt ?? "")} `;
-    return values.filter((value) => record.includes(` ${value} `));
-  };
-  const evidence = matches(first);
-  if (
-    !evidence.some((value) => /\d/u.test(value)) ||
-    !evidence.some((value) => !/\d/u.test(value) && /\p{L}{4}/u.test(value))
-  )
-    return;
-  for (const hit of hits.slice(1)) {
-    if (hit.citation.excerpt && !matches(hit).length)
-      hit.requireCitation = true;
-  }
-}
-
-/**
- * A broad search may also find the right kind of detail about a different
- * subject. When a leading title, search and answer all name the same
- * subject, rank alone shouldn't cite a record that mentions none of it.
- * This is local to one search; explicit citations still take precedence.
- */
-function narrowSearchFallback(
-  hits: SourceCandidate[],
-  query: unknown,
-  answer: string,
-): void {
-  const first = hits[0];
-  if (
-    !first?.citation.title ||
-    first.requireCitation ||
-    hits.length < 2 ||
-    typeof query !== "string"
-  )
-    return;
-  const searched = comparable(query);
-  const replied = comparable(answer);
-  const subjectOf = (hit: SourceCandidate): string[] => {
-    const { title } = hit.citation;
-    if (!title) return [];
-    // Short answers can quote directions instead of naming the event. Five
-    // quoted words only corroborate a topic also found in the search; they
-    // don't count as an explicit citation or override one.
-    const quoted = quotesExcerpt(replied, title, 5);
-    const shared = (phrase: string): boolean =>
-      searched.includes(` ${phrase} `) &&
-      (quoted || replied.includes(` ${phrase} `));
-    const words = comparable(title).trim().split(" ");
-    // A title derived from note prose can name the subject mid-sentence.
-    // Keep existing single-word matches as well, so a later pair doesn't
-    // displace another record about that subject.
-    const subject = new Set<string>();
-    for (const [i, word] of words.entries()) {
-      if (word.length < 4) continue;
-      const next = words[i + 1];
-      if (next && next.length >= 4 && shared(`${word} ${next}`)) {
-        subject.add(word);
-        subject.add(next);
-        if (replied.includes(` ${word} ${next} `)) hit.namedTopic = true;
-      } else if (word.length >= 8 && shared(word)) {
-        subject.add(word);
-      }
-    }
-    return [...subject];
-  };
-  const leading = hits.slice(0, MAX_SEARCH_SOURCES);
-  // An exact short topic can be more specific than its individual words.
-  // A distant match for just “workshop” isn't evidence about a different
-  // workshop. Retain close results and anything explicitly cited below.
-  const topScore = first.citation.provenance?.["score"];
-  if (
-    first.citation.entityType === "note" &&
-    typeof topScore === "number" &&
-    /^ (?:\p{L}{7,}|\p{L}{4,} \p{L}{4,}) $/u.test(searched) &&
-    comparable(first.citation.title).includes(searched) &&
-    replied.includes(searched)
-  ) {
-    for (const hit of leading) {
-      const { entityType, title, excerpt, provenance } = hit.citation;
-      const score = provenance?.["score"];
-      if (
-        entityType === "note" &&
-        typeof score === "number" &&
-        topScore - score > 0.2 &&
-        !comparable(`${title ?? ""} ${excerpt ?? ""}`).includes(searched)
-      )
-        hit.requireCitation = true;
-    }
-  }
-  let subject = subjectOf(first);
-  let preferred: SourceCandidate | undefined;
-  if (!subject.length && first.citation.entityType === "note") {
-    // Only prefer a lower-ranked note when the answer itself repeats a
-    // distinctive search term from its title, not just a short quotation.
-    const named = hits
-      .slice(1)
-      .filter(
-        ({ citation }) =>
-          citation.entityType === "note" &&
-          closeScores(
-            first.citation.provenance?.["score"],
-            citation.provenance?.["score"],
-          ),
-      )
-      .filter((hit) =>
-        subjectOf(hit).some(
-          (word) => word.length >= 8 && replied.includes(` ${word} `),
-        ),
-      );
-    if (named.length === 1 && named[0]) {
-      preferred = named[0];
-      subject = subjectOf(preferred);
-    }
-  }
-  if (subject.length === 0) return narrowListedValues(leading, answer);
-  for (const hit of leading) {
-    const { title, excerpt } = hit.citation;
-    // A comparison can name another subject in the same search.
-    if (subjectOf(hit).length > 0) continue;
-    const record = comparable(`${title ?? ""} ${excerpt ?? ""}`);
-    if (!subject.some((word) => record.includes(` ${word} `)))
-      hit.requireCitation = true;
-  }
-  // Reuse a discarded fallback slot if the named note was below the cutoff.
-  // The search order, scores, explicit citations and chip limit are unchanged.
-  if (preferred && !leading.includes(preferred)) {
-    const slot = leading.find((hit) => hit.requireCitation)?.rank;
-    if (slot !== undefined) preferred.rank = slot;
-  }
-}
-
-/**
- * What an answer drew on: results it names, links or quotes, however they
- * scored, and what it read directly. Otherwise keep each search's best hits.
- */
-function selectAnswerSources(
-  candidates: SourceCandidate[],
-  answer: string | undefined,
-): SourceCitation[] {
-  const text = answer === undefined ? "" : comparable(answer);
-  const searched = candidates.filter(
-    (candidate) => candidate.rank !== undefined,
-  );
-  const citedResults = searched.filter((candidate) => {
-    if (linksTo(answer ?? "", candidate.citation.url)) return true;
-    if (quotesExcerpt(text, candidate.citation.excerpt)) return true;
-    // Optional where the citation type is read through its public contract.
-    const cited: string | undefined = candidate.citation.title;
-    if (cited === undefined) return false;
-    const title = comparable(cited);
-    return title.trim().length >= 4 && text.includes(title);
-  });
-  // An answer can cite an update and quote a shorter detail from the old
-  // record. Retain both if it also names the topic in that search.
-  const chosen =
-    citedResults.length > 0
-      ? searched.filter(
-          (candidate) =>
-            citedResults.includes(candidate) ||
-            (candidate.namedTopic &&
-              !candidate.requireCitation &&
-              quotesExcerpt(text, candidate.citation.excerpt, 5)),
-        )
-      : searched.filter(
-          (candidate) =>
-            !candidate.requireCitation &&
-            (candidate.rank ?? 0) < MAX_SEARCH_SOURCES,
-        );
-  return [
-    ...chosen,
-    ...candidates.filter((candidate) => candidate.rank === undefined),
-  ].map((candidate) => candidate.citation);
-}
-
-function buildToolSourcesCard(
-  sources: SourceCitation[],
-): StructuredChatCard | undefined {
-  if (sources.length === 0) return undefined;
-
-  const uniqueSources: SourceCitation[] = [];
-  const seen = new Set<string>();
-  for (const source of sources) {
-    if (seen.has(source.id)) continue;
-    seen.add(source.id);
-    uniqueSources.push(source);
-  }
-
-  return {
-    kind: "sources",
-    id: "sources:tool-results",
-    title: "Retrieved sources",
-    sources: uniqueSources,
-  };
-}
-
-/**
- * Cards whose sources are the given ones in place of what the tools returned;
- * without any, the tools' sources stay.
- */
-export function withAnswerSources(
-  cards: StructuredChatCard[],
-  sources: SourceCitation[],
-): StructuredChatCard[] {
-  const card = buildToolSourcesCard(sources);
-  if (!card) return cards;
-  return [
-    ...cards.filter(
-      (existing) => existing.kind !== "sources" || existing.id !== card.id,
-    ),
-    card,
-  ];
 }
 
 export interface ExtractedResults {
@@ -886,233 +428,6 @@ export function extractToolResults(
   };
 }
 
-/** A save of several files, one entry per saved entity. */
-const savedItemsDataSchema = z.object({
-  items: z.array(
-    z.looseObject({
-      entityId: z.string().min(1),
-      entityType: z.string().min(1),
-      title: z.string().optional(),
-      status: z.string().optional(),
-    }),
-  ),
-});
-
-/** The entities a save of several files created, each as its own tool data. */
-export function savedItems(data: unknown): Array<Record<string, unknown>> {
-  const parsed = savedItemsDataSchema.safeParse(data);
-  return parsed.success ? parsed.data.items : [];
-}
-
-const entityRefDataSchema = z.object({
-  entityId: z.string().min(1).optional(),
-  updated: z.string().min(1).optional(),
-  deleted: z.string().min(1).optional(),
-  status: z.string().optional(),
-});
-/** Treat a blank string as absent, as an omitted field. */
-function nonEmpty(value: string | undefined): string | undefined {
-  return value === undefined || value === "" ? undefined : value;
-}
-
-const entityRefArgsSchema = z.object({
-  entityType: z.string().optional(),
-  id: z.string().optional(),
-  title: z.string().optional(),
-});
-
-export const entityMemoryRefSchema: z.ZodObject<{
-  entityType: z.ZodOptional<z.ZodString>;
-  entityId: z.ZodString;
-  operation: z.ZodOptional<z.ZodString>;
-  title: z.ZodOptional<z.ZodString>;
-  status: z.ZodOptional<z.ZodString>;
-  listIndex: z.ZodOptional<z.ZodNumber>;
-}> = z.object({
-  entityType: z.string().min(1).optional(),
-  entityId: z.string().min(1),
-  operation: z.string().min(1).optional(),
-  title: z.string().min(1).optional(),
-  status: z.string().min(1).optional(),
-  listIndex: z.number().int().positive().optional(),
-});
-
-export type EntityMemoryRef = z.infer<typeof entityMemoryRefSchema>;
-
-export const agentContactCandidateSchema: z.ZodObject<{
-  source: z.ZodObject<{
-    kind: z.ZodLiteral<"url">;
-    url: z.ZodString;
-  }>;
-}> = z.object({
-  source: z.object({
-    kind: z.literal("url"),
-    url: z.string().min(1),
-  }),
-});
-
-export type AgentContactCandidate = z.infer<typeof agentContactCandidateSchema>;
-
-const a2aCallArgsSchema = z.object({
-  agent: z.string().min(1),
-});
-
-const agentContactCandidateDataSchema = z.object({
-  agentContactCandidate: agentContactCandidateSchema,
-});
-
-export function buildAgentContactCandidates(
-  toolResults: ToolResultData[],
-): AgentContactCandidate[] {
-  const seen = new Set<string>();
-  const candidates: AgentContactCandidate[] = [];
-  for (const tr of toolResults) {
-    if (tr.toolName !== "agent_call") continue;
-
-    const dataCandidate = agentContactCandidateDataSchema.safeParse(tr.data);
-    if (dataCandidate.success) {
-      const { url } = dataCandidate.data.agentContactCandidate.source;
-      if (seen.has(url)) continue;
-      seen.add(url);
-      candidates.push(dataCandidate.data.agentContactCandidate);
-      continue;
-    }
-
-    if (
-      tr.error?.code !== "agent_not_saved" &&
-      tr.error?.code !== "agent_card_unavailable"
-    )
-      continue;
-    const args = a2aCallArgsSchema.safeParse(tr.args ?? {});
-    if (!args.success) continue;
-    const url = args.data.agent;
-    if (seen.has(url)) continue;
-    seen.add(url);
-    candidates.push({ source: { kind: "url", url } });
-  }
-  return candidates;
-}
-
-export function buildAgentContactCandidateContext(
-  candidates: AgentContactCandidate[],
-): string {
-  if (candidates.length === 0) return "";
-  const lines = candidates.map(
-    (candidate) =>
-      `- agent_connect candidate args: { source: { kind: "url", url: "${candidate.source.url}" } }`,
-  );
-  return `\n\nInternal agent contact candidates from previous assistant turns for follow-up resolution. These are typed runtime candidates, not visible user text. If the user confirms saving/adding/connecting one of these contacts, call agent_connect without confirmed using the exact candidate args. Do not auto-save from an agent_call; saving/connecting is explicit through agent_connect.\n${lines.join("\n")}`;
-}
-
-/**
- * Extract structured entity references from tool results so follow-up turns can
- * resolve phrases like "that post" without searching. These refs are stored in
- * message metadata, never appended to user-visible assistant text.
- */
-export function buildEntityMemoryRefs(
-  toolResults: ToolResultData[],
-): EntityMemoryRef[] {
-  const seen = new Set<string>();
-  const refs: EntityMemoryRef[] = [];
-  for (const tr of toolResults) {
-    const items = savedItemsDataSchema.safeParse(tr.data);
-    if (items.success) {
-      for (const item of items.data.items) {
-        if (seen.has(item.entityId)) continue;
-        seen.add(item.entityId);
-        refs.push({
-          entityType: item.entityType,
-          entityId: item.entityId,
-          operation: "created",
-          ...definedFields({
-            title: nonEmpty(item.title),
-            status: nonEmpty(item.status),
-          }),
-        });
-      }
-      continue;
-    }
-    const data = entityRefDataSchema.safeParse(tr.data);
-    const entityId = data.success
-      ? (data.data.entityId ?? data.data.updated ?? data.data.deleted)
-      : undefined;
-    if (data.success && entityId !== undefined) {
-      const { status } = data.data;
-      if (seen.has(entityId)) continue;
-      seen.add(entityId);
-
-      const args = entityRefArgsSchema.safeParse(tr.args ?? {});
-      const entityType = args.success ? args.data.entityType : undefined;
-      const title = args.success ? args.data.title : undefined;
-      const operation = data.data.updated
-        ? "updated"
-        : data.data.deleted
-          ? "deleted"
-          : "created";
-      refs.push({
-        entityId,
-        operation,
-        ...definedFields({
-          entityType: nonEmpty(entityType),
-          title: nonEmpty(title),
-          status: nonEmpty(status),
-        }),
-      });
-      continue;
-    }
-
-    if (tr.toolName !== "system_list") continue;
-    const listData = listToolDataSchema.safeParse(tr.data);
-    if (!listData.success) continue;
-    for (const entity of listData.data.entities) {
-      if (seen.has(entity.id)) continue;
-      seen.add(entity.id);
-      const title = entityTitle(entity);
-      const status = metadataString(entity.metadata, "status");
-      refs.push({
-        entityType: entity.entityType,
-        entityId: entity.id,
-        operation: "listed",
-        listIndex: refs.filter((ref) => ref.operation === "listed").length + 1,
-        ...definedFields({
-          title: title !== entity.id ? title : undefined,
-          status,
-        }),
-      });
-    }
-  }
-  return refs;
-}
-
-export function buildEntityMemoryContext(refs: EntityMemoryRef[]): string {
-  if (refs.length === 0) return "";
-  const lines = refs.map((ref) => {
-    const details = [
-      ref.entityType !== undefined
-        ? `entityType: ${ref.entityType}`
-        : undefined,
-      `entityId: ${ref.entityId}`,
-      ref.operation !== undefined ? `operation: ${ref.operation}` : undefined,
-      ref.listIndex !== undefined ? `item ${ref.listIndex}` : undefined,
-      ref.title !== undefined ? `title: ${ref.title}` : undefined,
-      ref.status !== undefined ? `status: ${ref.status}` : undefined,
-    ].filter(
-      (value): value is string => value !== undefined && value.length > 0,
-    );
-    return `- ${details.join("; ")}`;
-  });
-  return `\n\nInternal entity refs from previous assistant turns for follow-up resolution. These are typed runtime references, not visible user text. Use the canonical entityId when a follow-up refers to the same item (for example “it”, “that”, “that post”, “the draft”, “publish it”, or “a cover image to go with that”). Do not derive or rewrite IDs from titles; copy the exact entityId value from the matching ref. A ref with operation created and status generating/draft is already a valid target for follow-up operations such as cover-image generation; do not ask the user for its slug again.\n${lines.join("\n")}`;
-}
-
-const readEntitySchema = z.object({
-  id: z.string().min(1),
-  entityType: z.string().min(1),
-});
-const getReadSchema = z.object({ entity: readEntitySchema });
-const searchReadSchema = z.object({
-  results: z.array(z.object({ entity: readEntitySchema })),
-});
-
 /**
  * The tools a turn called, in call order, each by name and whether it
  * answered; a refused or failed call keeps its public error code. Arguments
@@ -1126,29 +441,4 @@ export function buildTurnToolCalls(
     ok: result.error === undefined,
     ...definedFields({ code: result.error?.code }),
   }));
-}
-
-/** Entities a turn's reads actually returned, once each, in read order. */
-export function buildRetrievedEntityRefs(
-  toolResults: ToolResultData[],
-): AssistantTurn["retrieved"] {
-  const entities = toolResults.flatMap((result) => {
-    if (result.error) return [];
-    if (result.toolName === "system_get") {
-      const read = getReadSchema.safeParse(result.data);
-      return read.success ? [read.data.entity] : [];
-    }
-    if (result.toolName === "system_search") {
-      const read = searchReadSchema.safeParse(result.data);
-      return read.success ? read.data.results.map((hit) => hit.entity) : [];
-    }
-    return [];
-  });
-  const refs = new Map(
-    entities.map((entity) => [
-      `${entity.entityType}/${entity.id}`,
-      { entityType: entity.entityType, entityId: entity.id },
-    ]),
-  );
-  return [...refs.values()].slice(0, 50);
 }

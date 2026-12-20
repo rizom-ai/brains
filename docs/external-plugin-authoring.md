@@ -86,7 +86,7 @@ calendar-plugin/
     }
   },
   "scripts": {
-    "check": "tsc --noEmit -p tsconfig.json",
+    "check": "bun check --no-script --declaration",
     "build": "tsc -p tsconfig.json",
     "prepack": "bun run build"
   },
@@ -95,7 +95,7 @@ calendar-plugin/
   },
   "devDependencies": {
     "@rizom/brain": "0.2.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   }
 }
 ```

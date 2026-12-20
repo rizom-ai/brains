@@ -51,11 +51,39 @@ export type {
   EntityExportIntent,
 } from "./entity-export-types";
 import { z } from "@brains/utils/zod";
+import type {
+  EntityContentForm,
+  EntityJobOptions,
+  EntityMutationResult,
+  EntityReadOptions,
+  EntityGetter,
+  EntityUpdater,
+  EntitySchema,
+  EntityWriteCondition,
+  GetEntityRequest,
+  SourceReadOption,
+  UpdateEntityOptions,
+  UpdateEntityRequest,
+} from "@brains/contracts";
+export type {
+  EntityJobOptions,
+  EntityMutationEventContext,
+  EntityMutationResult,
+  EntityPersistenceOrigin,
+  EntityReadOptions,
+  EntityGetter,
+  EntityUpdater,
+  EntitySchema,
+  GetEntityRequest,
+  SourceReadOption,
+  UpdateEntityOptions,
+  UpdateEntityRequest,
+} from "@brains/contracts";
 import {
-  contentVisibilitySchema,
+  type BaseEntity,
   type ContentVisibility,
   type RawContentVisibility,
-} from "./visibility";
+} from "@brains/contracts";
 
 /**
  * Entity type for unstructured notes (the "note" entity type).
@@ -83,9 +111,9 @@ export interface StoredFormRewrite {
   restated: RestatedEntity[];
 }
 
-/** What the retired-field rewrite did: the rows it rewrote, and those it could not. */
-export interface RetiredFieldRewrite {
-  rewritten: number;
+/** What a startup repair did: the stored rows it changed, and those it could not. */
+export interface StoredRecordRepair {
+  changed: number;
   skipped: number;
 }
 
@@ -105,27 +133,11 @@ export interface EmbeddingJobData {
   restated?: true | undefined;
 }
 
-/**
- * Options for entity mutation operations (create, update, upsert)
- */
-export interface EntityMutationEventContext {
-  conversationId?: string;
-  channelId?: string;
-  runId?: string;
-  toolCallId?: string;
-  actor?: ActorRef;
-  interfaceType?: string;
-}
-
 export type {
   EntityMutationAdmission,
   EntityMutationAdmissionTarget,
 } from "./mutation-admission";
 
-import type {
-  EntityContentForm,
-  EntityWriteCondition,
-} from "./entity-write-contracts";
 import type {
   EntityMutationReceipt,
   EntityMutationReceiptKey,
@@ -149,26 +161,6 @@ export interface EntityWriteSnapshot {
   revision: string;
 }
 
-export type EntityPersistenceOrigin = "ordinary" | "directory-sync";
-
-export interface EntityJobOptions {
-  priority?: number;
-  maxRetries?: number;
-  eventContext?: EntityMutationEventContext;
-  /**
-   * Identifies authoritative file imports/deletes so they clear, rather than
-   * create, an outbound directory-export intent.
-   */
-  persistenceOrigin?: EntityPersistenceOrigin;
-  /**
-   * What the written entity's `content` holds: its `body` (the default),
-   * never read for a header, or the whole `document`, header and body.
-   * A type whose reads hand back its stored document writes that document
-   * either way.
-   */
-  contentForm?: EntityContentForm | undefined;
-}
-
 export {
   canonicalContentVisibilitySchema,
   contentVisibilitySchema,
@@ -177,8 +169,14 @@ export {
   isVisibleWithinScope,
   permissionToVisibilityScope,
   canWriteVisibility,
-} from "./visibility";
-export type { ContentVisibility, RawContentVisibility } from "./visibility";
+} from "@brains/contracts";
+export {
+  baseEntityParserSchema,
+  baseEntitySchema,
+  type BaseEntity,
+  type ContentVisibility,
+  type RawContentVisibility,
+} from "@brains/contracts";
 
 /**
  * Options for entity creation (extends EntityJobOptions with deduplication)
@@ -191,31 +189,6 @@ export interface CreateEntityOptions extends EntityJobOptions {
   deduplicateId?: boolean;
   /** Atomic create-if-absent. Cannot deduplicate. */
   conditionalWrite?: EntityWriteCondition;
-}
-
-/** Options for updating an existing entity. */
-export interface UpdateEntityOptions extends EntityJobOptions {
-  /** An import replaced the record at this address, not an in-place edit. */
-  replaceInstance?: boolean;
-  /** Cancel before the atomic write boundary, not after a mutation commits. */
-  signal?: AbortSignal;
-  /** Runtime-only guard over the final persisted fields, immediately before writing. */
-  beforeWrite?: (entity: Readonly<BaseEntity>) => Promise<void>;
-  /** Apply only while the stored entity still has this content hash. */
-  expectedContentHash?: string | undefined;
-  /** Atomic full-revision replace. */
-  conditionalWrite?: EntityWriteCondition;
-}
-
-/**
- * Result of an entity mutation that triggers an embedding job.
- * When skipped is true, no DB write, event, or embedding job was produced.
- */
-export interface EntityMutationResult {
-  entityId: string;
-  jobId: string;
-  skipped: boolean;
-  skipReason?: "content-conflict" | undefined;
 }
 
 /**
@@ -239,97 +212,12 @@ export interface StoreEmbeddingData {
   contentHash: string;
 }
 
-/**
- * Base entity schema that all entities must extend
- */
-export const baseEntitySchema: z.ZodObject<{
-  id: z.ZodString;
-  entityType: z.ZodString;
-  content: z.ZodString;
-  created: z.ZodString;
-  updated: z.ZodString;
-  visibility: typeof contentVisibilitySchema;
-  metadata: z.ZodRecord<z.ZodString, z.ZodUnknown>;
-  contentHash: z.ZodString;
-}> = z.object({
-  id: z.string(),
-  entityType: z.string(),
-  content: z.string(),
-  created: z.string().datetime(),
-  updated: z.string().datetime(),
-  visibility: contentVisibilitySchema,
-  metadata: z.record(z.string(), z.unknown()),
-  contentHash: z.string(),
-});
-
-const canonicalContentVisibilityParserSchema: z.ZodEnum<{
-  public: "public";
-  shared: "shared";
-  restricted: "restricted";
-}> = z.enum(["public", "shared", "restricted"]);
-
-/** Zod 4-owned parser base for entity schemas whose registration slot is structural. */
-export const baseEntityParserSchema: z.ZodObject<{
-  id: z.ZodString;
-  entityType: z.ZodString;
-  content: z.ZodString;
-  created: z.ZodString;
-  updated: z.ZodString;
-  visibility: z.ZodPipe<
-    z.ZodOptional<
-      z.ZodUnion<
-        readonly [
-          typeof canonicalContentVisibilityParserSchema,
-          z.ZodLiteral<"private">,
-        ]
-      >
-    >,
-    z.ZodTransform<ContentVisibility, RawContentVisibility | undefined>
-  >;
-  metadata: z.ZodRecord<z.ZodString, z.ZodUnknown>;
-  contentHash: z.ZodString;
-}> = z.object({
-  id: z.string(),
-  entityType: z.string(),
-  content: z.string(),
-  created: z.string().datetime(),
-  updated: z.string().datetime(),
-  visibility: z
-    .union([canonicalContentVisibilityParserSchema, z.literal("private")])
-    .optional()
-    .transform((value): ContentVisibility => {
-      if (value === undefined) return "public";
-      if (value === "private") return "restricted";
-      return value;
-    }),
-  metadata: z.record(z.string(), z.unknown()),
-  contentHash: z.string(),
-});
-
 /** Shared empty frontmatter schema for entity types with no typed frontmatter. */
 export const emptyFrontmatterSchema: z.ZodObject<Record<string, never>> =
   z.object({});
 
-export type EntitySchema<T> = z.ZodType<T, unknown>;
-
 export type UnknownEntitySchema = EntitySchema<unknown>;
 export type FrontmatterSchema = z.ZodObject<z.ZodRawShape>;
-
-/**
- * Base entity type - generic to support typed metadata
- * TMetadata defaults to Record<string, unknown> for backward compatibility
- */
-export interface BaseEntity<TMetadata = Record<string, unknown>> {
-  id: string;
-  entityType: string;
-  content: string;
-  created: string;
-  updated: string;
-  visibility: ContentVisibility;
-  metadata: TMetadata;
-  /** SHA256 hash of content for change detection */
-  contentHash: string;
-}
 
 /**
  * Entity input type for creation - allows partial entities with optional system fields
@@ -625,6 +513,33 @@ export interface EntityTextReader {
 export type EntityReadText =
   FileText | { readonly status: "failed"; readonly error: string };
 
+/** One metadata field a reader sees, under the label people call it. */
+export interface EntityReaderField {
+  readonly key: string;
+  readonly label: string;
+  /** How a stored value reads, such as `doing` as "Doing". */
+  readonly values?: Readonly<Record<string, string>>;
+}
+
+/**
+ * A type's reader declaration. `exclude` keeps every record of the type out
+ * of sharing, with the reason a plugin author can read. Otherwise `fields`
+ * names the metadata a reader sees, in order and no other, and `body` picks
+ * the part of the stored record that is the reader's text.
+ */
+export type EntityReaderDeclaration =
+  | {
+      readonly exclude: string;
+      readonly fields?: undefined;
+      readonly body?: undefined;
+    }
+  | {
+      readonly exclude?: undefined;
+      readonly fields?: readonly EntityReaderField[];
+      /** From the stored record, frontmatter included: what a reader reads. */
+      readonly body?: (content: string) => string;
+    };
+
 export interface EntityAdapter<
   TEntity extends BaseEntity<TMetadata>,
   TMetadata = Record<string, unknown>,
@@ -771,6 +686,13 @@ export interface EntityAdapter<
    */
   readText?: EntityTextReader;
 
+  /**
+   * Optional: how a record reads to a person it is shared with. Ordinary
+   * content needs no declaration; a type whose records must never be shared
+   * says why.
+   */
+  reader?: EntityReaderDeclaration;
+
   /** Optional: Extract coverImageId from entity content/frontmatter */
   getCoverImageId?(entity: TEntity): string | undefined;
 
@@ -812,14 +734,6 @@ export interface SortField {
  * List entities options
  * Generic over metadata type for type-safe filtering
  */
-/**
- * How entities are read. An asset-backed record is read as stored: its
- * content is the asset reference, and its bytes are read separately.
- */
-export interface EntityReadOptions {
-  /** Cooperative boundary checks, not proof of remote SQL cancellation. */
-  signal?: AbortSignal;
-}
 
 export interface ListOptions<
   TMetadata = Record<string, unknown>,
@@ -833,6 +747,8 @@ export interface ListOptions<
     metadata?: Partial<TMetadata>;
     /** String metadata fields that start with a prefix, e.g. `{ slug: "book/" }`: an index range on an indexed field. */
     metadataPrefix?: Record<string, string> | undefined;
+    /** Array metadata fields holding one element with all these string fields, e.g. `{ assignedTo: { id: "ana" } }`. */
+    metadataIncludes?: Record<string, Record<string, string>> | undefined;
     /** Literal substring search through serialized content, including frontmatter. */
     contentContains?: string | undefined;
     /** Exact visibility, intersected with visibilityScope rather than widening it. */
@@ -843,13 +759,6 @@ export interface ListOptions<
   publishedOnly?: boolean;
   source?: SourceReadOption;
 }
-
-/**
- * Hand back each record's content as stored: the markdown document, its
- * frontmatter included, as an editor edits it. A declared type's ordinary
- * reads carry its body alone; every other type reads the same either way.
- */
-export type SourceReadOption = boolean | undefined;
 
 /**
  * A query's meaning as another brain embedded it: the vector of exactly
@@ -1033,23 +942,6 @@ export interface EntityTypeConfig {
   };
 }
 
-/**
- * Core entity service interface for read-only operations
- * Used by core plugins that need entity access but shouldn't modify entities
- */
-export interface GetEntityRequest extends EntityReadOptions {
-  entityType: string;
-  id: string;
-  /**
-   * Optional visibility scope. Undefined fails closed to "public" — callers
-   * with elevated access must opt up explicitly.
-   */
-  visibilityScope?: ContentVisibility | undefined;
-  /** Only an entity its type counts as published, as for published-only listings. */
-  publishedOnly?: boolean | undefined;
-  source?: SourceReadOption;
-}
-
 export type GetEntityRawRequest = GetEntityRequest;
 
 export interface ProjectionOwnedEntityRequest {
@@ -1112,13 +1004,6 @@ export interface CreateEntityRequest<T extends BaseEntity> {
 export interface CreateEntityFromMarkdownRequest {
   input: CreateEntityFromMarkdownInput;
   options?: CreateEntityOptions | undefined;
-}
-
-export interface UpdateEntityRequest<T extends BaseEntity> {
-  entity: T;
-  /** Staged bytes published in the same transaction as their entity reference. */
-  stagedAsset?: StagedAsset | undefined;
-  options?: UpdateEntityOptions | undefined;
 }
 
 /** Native-only atomic same-type, same-visibility update and removal.
@@ -1386,7 +1271,7 @@ export interface DataSourceCapabilities {
   canTransform: boolean;
 }
 
-export interface ICoreEntityService {
+export interface ICoreEntityService extends EntityGetter {
   /**
    * Stream a published asset's chunks in order. A reference is not access:
    * a caller that serves the bytes reads the owning entity at its own scope
@@ -1405,15 +1290,6 @@ export interface ICoreEntityService {
   fileTextOf(
     entity: Pick<BaseEntity, "entityType" | "contentHash" | "metadata">,
   ): Promise<EntityReadText | undefined>;
-
-  // Read-only operations. Without a schema these return the registered
-  // BaseEntity view; pass the entity schema you own to get a parsed,
-  // proven T instead of asserting one.
-  getEntity(request: GetEntityRequest): Promise<BaseEntity | null>;
-  getEntity<T extends BaseEntity>(
-    request: GetEntityRequest,
-    schema: EntitySchema<T>,
-  ): Promise<T | null>;
 
   /**
    * Get entity without content resolution (raw)
@@ -1644,7 +1520,7 @@ export interface IndexReadinessStatus extends EmbeddingIndexStats {
  * rather than Omit<EntityService, ...>: mapped types collapse overloaded
  * methods (like the schema-taking reads) down to one signature.
  */
-export interface EntityServiceClient extends ICoreEntityService {
+export interface EntityServiceClient extends ICoreEntityService, EntityUpdater {
   /** What an ordinary read returns in content. A source read always returns a document. */
   getEntityReadForm(type: string): EntityContentForm;
   /** Internal sharing bridge; ordinary entity reads never accept grants. */
@@ -1704,9 +1580,6 @@ export interface EntityServiceClient extends ICoreEntityService {
   createEntityFromMarkdown(
     request: CreateEntityFromMarkdownRequest,
   ): Promise<EntityMutationResult>;
-  updateEntity<T extends BaseEntity>(
-    request: UpdateEntityRequest<T>,
-  ): Promise<EntityMutationResult>;
   deleteEntity(request: DeleteEntityRequest): Promise<boolean>;
   /**
    * Delete every stored row of a type no plugin registers any more, with its
@@ -1737,7 +1610,12 @@ export interface EntityServiceClient extends ICoreEntityService {
    */
   searchTextOf(entity: BaseEntity): Promise<string | undefined>;
   /** Rewrite stored entities whose content still carries a retired frontmatter field. */
-  rewriteRetiredFields(): Promise<RetiredFieldRewrite>;
+  rewriteRetiredFields(): Promise<StoredRecordRepair>;
+  /**
+   * Move records stored before their type was given a fixed visibility to
+   * it, each through an ordinary update, so saves and imports are accepted.
+   */
+  applyFixedVisibility(): Promise<StoredRecordRepair>;
   /** Re-derive declared types' stored metadata from their stored markdown, the metadata column alone. */
   reconcileDeclaredMetadata(): Promise<{ reconciled: number }>;
   /**

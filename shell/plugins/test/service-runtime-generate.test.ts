@@ -63,7 +63,7 @@ describe("a first-party service generating through a template", () => {
     ).toEqual({ topics: ["tides"] });
     expect(asked).toEqual([{ config, signal }]);
     // What the schema refuses is refused, not handed on.
-    expect(
+    await expect(
       runtime.ai.generate(config, z.object({ titles: z.array(z.string()) })),
     ).rejects.toThrow();
   });
@@ -79,7 +79,7 @@ describe("a first-party service generating through a template", () => {
     const aborted = new AbortController();
     aborted.abort();
 
-    expect(
+    await expect(
       runtime.ai.generate(
         { templateName: "topics:votes", prompt: "Vote." },
         z.object({}),

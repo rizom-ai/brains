@@ -340,6 +340,12 @@ export function normalizeStudioBlock(
                 open: {
                   forId: block.open.forId,
                   title: block.open.title,
+                  ...(block.open.record && {
+                    record: {
+                      entityType: block.open.record.entityType,
+                      id: block.open.record.id,
+                    },
+                  }),
                   blocks: openBlocks,
                 },
               }

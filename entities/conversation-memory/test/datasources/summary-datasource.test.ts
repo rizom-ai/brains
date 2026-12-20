@@ -101,8 +101,8 @@ describe("the summary data source", () => {
     expect(result.summaries[0]?.latestEntry).toBe("Eval Plan");
   });
 
-  it("throws when requested summary is missing", () => {
-    expect(
+  it("throws when requested summary is missing", async () => {
+    await expect(
       datasource.fetch(
         { entityType: "summary", query: { id: "missing" } },
         summaryDetailSchema,

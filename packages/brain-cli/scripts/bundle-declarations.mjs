@@ -15,6 +15,10 @@ const declarationInlinePackages = [
   { name: "@brains/app", dir: "shell/app" },
   { name: "@brains/entity-service", dir: "shell/entity-service" },
   { name: "@brains/templates", dir: "shell/templates" },
+  {
+    name: "@brains/template-definitions",
+    dir: "shared/template-definitions",
+  },
   { name: "@brains/contracts", dir: "shared/contracts" },
   { name: "@brains/content-formatters", dir: "shared/content-formatters" },
   { name: "@brains/utils", dir: "shared/utils" },

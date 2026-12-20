@@ -105,13 +105,13 @@ import {
   type SharingRecord,
   type SharingTarget,
 } from "./entity-sharing";
-import { unwrittenFields } from "./frontmatter-extensions";
 import { EntityQueries } from "./entity-queries";
 import { EntityMutations, validatePersist } from "./entity-mutations";
+import { EntityMaintenance } from "./entity-maintenance";
 import type {
   EntityReadText,
   RestatedEntity,
-  RetiredFieldRewrite,
+  StoredRecordRepair,
   StoredFormRewrite,
 } from "./types";
 import { storedFileExtension } from "./yaml-storage";
@@ -182,6 +182,7 @@ export class EntityService implements IEntityService {
   private entitySerializer: EntitySerializer;
   private entityQueries: EntityQueries;
   private entityMutations: EntityMutations;
+  private maintenance: EntityMaintenance;
   private readonly projectionStore: ProjectionStore;
   private readonly assetRepository: SqliteAssetRepository;
   private readonly entityExportStore: EntityExportStore;
@@ -410,6 +411,21 @@ export class EntityService implements IEntityService {
         embeddingDb: this.embeddingDb,
         embeddingsEnabled,
         embeddingRetries: this.embeddingRetries,
+      });
+      this.maintenance = new EntityMaintenance({
+        entityRegistry: this.entityRegistry,
+        entityQueries: this.entityQueries,
+        entityMutations: this.entityMutations,
+        logger: this.logger,
+        read: (entityType, id, reason): Promise<BaseEntity | null> =>
+          this.getEntity({
+            entityType,
+            id,
+            visibilityScope: internalFullScope(reason),
+          }),
+        update: async (entity): Promise<void> => {
+          await this.updateEntity({ entity });
+        },
       });
       this.contentResolver = new ContentResolver(this.logger);
 
@@ -886,50 +902,14 @@ export class EntityService implements IEntityService {
     return fileText?.status === "read" ? fileText.text : undefined;
   }
 
-  public async rewriteRetiredFields(): Promise<RetiredFieldRewrite> {
+  public async rewriteRetiredFields(): Promise<StoredRecordRepair> {
     await this.initialize();
-    const types = this.entityRegistry
-      .getAllEntityTypes()
-      .filter(
-        (type) =>
-          unwrittenFields(this.entityRegistry.getEntityTypeConfig(type))
-            .length > 0,
-      );
-    return types.reduce<Promise<RetiredFieldRewrite>>(
-      async (total, type) => {
-        const sum = await total;
-        const one = await this.rewriteType(type);
-        return {
-          rewritten: sum.rewritten + one.rewritten,
-          skipped: sum.skipped + one.skipped,
-        };
-      },
-      Promise.resolve<RetiredFieldRewrite>({ rewritten: 0, skipped: 0 }),
-    );
+    return this.maintenance.rewriteRetiredFields();
   }
 
-  /**
-   * Re-derive the stored metadata of every type whose metadata is its
-   * frontmatter from the stored markdown, the metadata column alone. A type
-   * converted from an entity plugin class kept its fields in the content
-   * and may have stored other metadata; the declaration reads the
-   * frontmatter as metadata.
-   */
   public async reconcileDeclaredMetadata(): Promise<{ reconciled: number }> {
     await this.initialize();
-    const types = this.entityRegistry
-      .getAllEntityTypes()
-      .filter(
-        (type) =>
-          this.entityRegistry.getAdapter(type).metadataFromFrontmatter === true,
-      );
-    const reconciled = await types.reduce<Promise<number>>(
-      async (total, type) =>
-        (await total) +
-        (await this.entityQueries.reconcileDeclaredMetadata(type)),
-      Promise.resolve(0),
-    );
-    return { reconciled };
+    return this.maintenance.reconcileDeclaredMetadata();
   }
 
   public async restateEntity(request: {
@@ -943,53 +923,12 @@ export class EntityService implements IEntityService {
 
   public async rewriteStoredForms(): Promise<StoredFormRewrite> {
     await this.initialize();
-    return this.entityRegistry
-      .getAllEntityTypes()
-      .reduce<Promise<StoredFormRewrite>>(
-        async (total, type) => {
-          const sum = await total;
-          const one = await this.entityMutations.rewriteStoredForms(type);
-          return {
-            rewritten: sum.rewritten + one.rewritten,
-            restated: [...sum.restated, ...one.restated],
-          };
-        },
-        Promise.resolve<StoredFormRewrite>({ rewritten: 0, restated: [] }),
-      );
+    return this.maintenance.rewriteStoredForms();
   }
 
-  /** Entities of one type still carrying a retired field, rewritten one by one. */
-  private async rewriteType(type: string): Promise<RetiredFieldRewrite> {
-    const ids = await this.entityQueries.idsCarryingFrontmatterFields(
-      type,
-      unwrittenFields(this.entityRegistry.getEntityTypeConfig(type)),
-    );
-    const skipped = await ids.reduce<Promise<number>>(async (previous, id) => {
-      const count = await previous;
-      try {
-        const entity = await this.getEntity({
-          entityType: type,
-          id,
-          visibilityScope: internalFullScope(
-            "retired frontmatter field rewrite migration",
-          ),
-        });
-        // Reads already parse past retired fields; writing re-serializes without them.
-        if (entity) await this.updateEntity({ entity });
-        return count;
-      } catch (error) {
-        // An entity its type will not take back keeps its stored content:
-        // reads already parse past the retired fields, and an edit that the
-        // type accepts writes it without them. Logged so it can be found.
-        this.logger.warn("Stored entity keeps its retired fields", {
-          entityType: type,
-          id,
-          error: getErrorMessage(error),
-        });
-        return count + 1;
-      }
-    }, Promise.resolve(0));
-    return { rewritten: ids.length - skipped, skipped };
+  public async applyFixedVisibility(): Promise<StoredRecordRepair> {
+    await this.initialize();
+    return this.maintenance.applyFixedVisibility();
   }
 
   public isIndexReady(): boolean {

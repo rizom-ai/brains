@@ -103,7 +103,7 @@ context.messaging.observe(entityUpdatedChannel, async (change) => {
 - Every process raises entity events, so `subscribe` refuses their channels,
   at compile time and at registration. They take `observe` or
   `subscribeExecution`.
-- ESLint rejects type arguments on `subscribe`, `observe` and
+- Lint rejects type arguments on `subscribe`, `observe` and
   `subscribeExecution` in entity, plugin, interface, shared and shell source,
   this package aside: a type argument casts a payload nobody validated.
 

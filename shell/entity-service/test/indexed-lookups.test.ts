@@ -203,7 +203,7 @@ describe("metadata filter keys", () => {
   });
 
   test("refuses a key that is not a field name", async () => {
-    expect(
+    await expect(
       ctx.entityService.listEntities({
         entityType: "post",
         options: { filter: { metadata: { "slug') OR ('1": "x" } } },
@@ -287,7 +287,7 @@ describe("metadata prefix filter", () => {
   });
 
   test("refuses a key that is not a field name", async () => {
-    expect(
+    await expect(
       ctx.entityService.listEntities({
         entityType: "post",
         options: { filter: { metadataPrefix: { "slug') OR ('1": "x" } } },

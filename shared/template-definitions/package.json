@@ -1,0 +1,27 @@
+{
+  "name": "@brains/template-definitions",
+  "license": "AGPL-3.0-only",
+  "version": "0.2.0-alpha.1108",
+  "dependencies": {
+    "@brains/content-formatters": "workspace:*",
+    "@brains/contracts": "workspace:*",
+    "@brains/utils": "workspace:*",
+    "react": "^19.2.7"
+  },
+  "devDependencies": {
+    "@brains/typescript-config": "workspace:*",
+    "@types/react": "^19.2.17",
+    "bun-types": "^1.5.0",
+    "typescript": "^7.1.2"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "main": "./src/index.ts",
+  "private": true,
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "bun check --no-script --declaration"
+  },
+  "type": "module"
+}

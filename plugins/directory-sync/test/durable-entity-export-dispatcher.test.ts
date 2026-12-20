@@ -1,5 +1,10 @@
 import { createTestEntity } from "@brains/entity-service/test";
-import { describe, expect, it, mock } from "bun:test";
+import type { BaseEntity } from "@brains/plugins";
+import { describe, expect, it, mock, spyOn } from "bun:test";
+import {
+  createMockServicePluginContext,
+  createMockShell,
+} from "@brains/plugins/test";
 import { createSilentLogger } from "@brains/test-utils";
 import { Effect } from "@brains/utils/effect";
 import { TestClock } from "@brains/utils/effect/test";
@@ -10,6 +15,7 @@ import {
 } from "../src/lib/durable-entity-export-dispatcher";
 import type { DurableEntityExportIntent } from "../src/lib/durable-entity-export";
 import { DirectorySyncRuntime } from "../src/lib/directory-sync-runtime";
+import { DirectorySyncOperationStatusService } from "../src/lib/directory-sync-operation-status";
 
 function yieldToFibers(): Effect.Effect<void> {
   return Effect.yieldNow.pipe(Effect.andThen(Effect.yieldNow));
@@ -104,4 +110,72 @@ describe("DurableEntityExportDispatcher", () => {
       );
     },
   );
+
+  it("keeps draining sustained writes without reporting an export failure", async () => {
+    await Effect.runPromise(
+      Effect.gen(function* () {
+        const clock = yield* TestClock.testClockWith(Effect.succeed);
+        const runtime = new DirectorySyncRuntime({ clock });
+        // Each acknowledgement admits a newer write, as under steady use:
+        // more passes than one drain takes before it yields.
+        const writes = Array.from({ length: 150 }, (_, index) => ({
+          entityType: "note",
+          entityId: `note-${index}`,
+          operation: "upsert" as const,
+          revision: `revision-${index}`,
+          markedAt: index,
+        }));
+        let pending: DurableEntityExportIntent[] = writes.slice(0, 1);
+        const entityService: DurableEntityExportEntityService = {
+          getEntityRaw: async ({ id }): Promise<BaseEntity> =>
+            createTestEntity("note", { id }),
+          listPendingEntityExports: async (): Promise<
+            DurableEntityExportIntent[]
+          > => [...pending],
+          hasPendingEntityExports: async (): Promise<boolean> =>
+            pending.length > 0,
+          acknowledgeEntityExports: async ({ intents }): Promise<number> => {
+            const acknowledged = new Set(intents.map((i) => i.revision));
+            const next = writes[Number(pending[0]?.markedAt ?? 0) + 1];
+            pending = [
+              ...pending.filter((i) => !acknowledged.has(i.revision)),
+              ...(next ? [next] : []),
+            ];
+            return intents.length;
+          },
+        };
+        const context = createMockServicePluginContext();
+        const operationStatus = new DirectorySyncOperationStatusService(
+          createMockShell().getRuntimeState(),
+          context.jobs,
+          context.logger,
+          "/unused",
+        );
+        const recordIssue = spyOn(operationStatus, "recordIssue");
+        const dispatcher = new DurableEntityExportDispatcher({
+          runtime,
+          directorySync: {
+            isPendingDelete: (): boolean => false,
+            writeEntityFile: async (): Promise<void> => {},
+            removeEntityFiles: async (): Promise<void> => {},
+          },
+          entityService,
+          operationStatus,
+          logger: createSilentLogger("entity-export-dispatcher-test"),
+          debounceMs: 100,
+          reconciliationIntervalMs: 10_000,
+        });
+
+        yield* Effect.promise(() => dispatcher.start());
+        expect(pending).not.toEqual([]);
+
+        yield* TestClock.adjust(100);
+        yield* yieldToFibers();
+        yield* Effect.promise(() => runtime.close());
+
+        expect(pending).toEqual([]);
+        expect(recordIssue).not.toHaveBeenCalled();
+      }).pipe(Effect.provide(TestClock.layer())),
+    );
+  });
 });

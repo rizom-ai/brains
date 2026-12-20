@@ -97,7 +97,7 @@ describe("mail classifier wire schema", () => {
       "",
     );
 
-    expect(classify(email)).rejects.toThrow();
+    await expect(classify(email)).rejects.toThrow();
   });
 });
 

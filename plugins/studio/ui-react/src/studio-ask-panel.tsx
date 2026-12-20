@@ -359,11 +359,12 @@ export function StudioAskPanel(props: StudioAskPanelProps): ReactElement {
 
   const apply = (proposal: Proposal, selection: AskSelection | null): void => {
     const refusal = props.onApply(proposal, selection);
+    // Ask confirms the edit. Only the editor knows whether it needs a save.
     setNotice(
       refusal ??
         (proposal.field === "selection"
-          ? "Replaced in the draft. Save to keep it."
-          : `Put in the draft’s ${proposal.label.toLowerCase()}. Save to keep it.`),
+          ? "Replaced the selected text in the draft."
+          : `Updated the draft’s ${proposal.label.toLowerCase()}.`),
     );
   };
 

@@ -258,7 +258,7 @@ describe("TransactionalSiteBuildOutput", () => {
       "partial output",
     );
 
-    expect(
+    await expect(
       lifecycle.commit({
         target: invalidTarget,
         preparedBuild: invalidBuild,
@@ -411,7 +411,7 @@ describe("TransactionalSiteBuildOutput", () => {
     );
 
     try {
-      expect(
+      await expect(
         lifecycle.commit({
           target,
           preparedBuild,
@@ -472,7 +472,7 @@ describe("TransactionalSiteBuildOutput", () => {
     });
     await writeCompleteGeneration(secondTarget, "second output");
 
-    expect(
+    await expect(
       failingLifecycle.commit({
         target: secondTarget,
         preparedBuild: secondBuild,
@@ -517,7 +517,7 @@ describe("TransactionalSiteBuildOutput", () => {
     });
     await writeCompleteGeneration(secondTarget, "second output");
 
-    expect(
+    await expect(
       misreportingLifecycle.commit({
         target: secondTarget,
         preparedBuild: secondBuild,

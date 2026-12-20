@@ -493,7 +493,7 @@ describe("a stored create with bytes", () => {
         attachment: ({ entityId }) => attachment(entityId),
       });
 
-    expect(create(shell)).rejects.toThrow(
+    await expect(create(shell)).rejects.toThrow(
       "not registered for asset-backed storage",
     );
     expect(
