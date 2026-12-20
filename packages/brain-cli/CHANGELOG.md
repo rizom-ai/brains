@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1108
+
+### Patch Changes
+
+- [#1693](https://github.com/rizom-ai/brains/pull/1693) [`111f47a`](https://github.com/rizom-ai/brains/commit/111f47add9650235d7aad8bf18a8e90ea0899f89) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Group Inbox reminders per browser for ten minutes and avoid repeating reminders for recent items that are still open. Chat approvals remain immediate. On supported devices, a dot on the installed Studio icon signals a new reminder until you return to Studio.
+
 ## 0.2.0-alpha.1107
 
 ### Patch Changes
