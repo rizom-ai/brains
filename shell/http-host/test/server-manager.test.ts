@@ -1515,6 +1515,70 @@ describe("ServerManager (in-process)", () => {
     });
   });
 
+  it("admits tool routes using the host's visitor before reading the body or running the tool", async () => {
+    testDir = mkdtempSync(join(tmpdir(), "tool-admission-"));
+    let dispatch: Parameters<ServeFn>[0]["fetch"] | undefined;
+    const visitors: (string | undefined)[] = [];
+    const executeTool = mock(async () => ({
+      success: true,
+      data: { success: true, data: {} },
+    }));
+    manager = new ServerManager({
+      logger: createSilentLogger("test"),
+      productionDistDir: testDir,
+      sharedImagesDir: testDir,
+      productionPort: 0,
+      getRoutes: (): RegisteredHttpRoute[] => [
+        toolRoute("example", "/api/example/signup", {
+          path: "/signup",
+          method: "POST",
+          tool: "signup",
+          public: true,
+          admit: async (visitor) => {
+            visitors.push(visitor);
+            if (!visitor) throw new Error("store unavailable");
+            return visitor === "203.0.113.7"
+              ? null
+              : new Response(null, { status: 429 });
+          },
+        }),
+      ],
+      executeTool,
+      serve: (options): ReturnType<ServeFn> => {
+        dispatch = options.fetch;
+        return { port: 0, stop(): void {} };
+      },
+    });
+    await manager.start();
+    if (!dispatch) throw new Error("Fetch handler missing");
+    const post = (): Request =>
+      new Request("http://localhost/api/example/signup", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "CF-Connecting-IP": "203.0.113.7",
+        },
+        body: JSON.stringify({ visitorAddress: "203.0.113.7" }),
+      });
+    const refused = post();
+    expect(
+      (
+        await dispatch(refused, {
+          requestIP: () => ({ address: "198.51.100.1" }),
+        })
+      ).status,
+    ).toBe(429);
+    expect(refused.bodyUsed).toBe(false);
+    expect((await dispatch(post())).status).toBe(503);
+    expect(executeTool).not.toHaveBeenCalled();
+    expect(
+      (await dispatch(post(), { requestIP: () => ({ address: "172.18.0.2" }) }))
+        .status,
+    ).toBe(200);
+    expect(executeTool).toHaveBeenCalledTimes(1);
+    expect(visitors).toEqual(["198.51.100.1", undefined, "203.0.113.7"]);
+  });
+
   it("fails loudly when a tool route has no tool executor", async () => {
     testDir = mkdtempSync(join(tmpdir(), "webserver-api-no-bus-"));
     const prodDir = join(testDir, "dist", "production");

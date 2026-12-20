@@ -35,7 +35,8 @@ export interface FirstPartyServiceDeclarations {
   /** Where it writes the site the runtime's HTTP host serves. */
   readonly staticSiteOutput?: StaticSiteOutputSlot | undefined;
   /** The tool-backed API routes its class served under /api/<plugin id>. */
-  readonly apiRoutes?: ApiRoutesSlot | undefined;
+  readonly apiRoutes?:
+    FirstPartySlot<readonly ApiRouteDefinition[]> | undefined;
   /** The HTTP routes its class served, as written. */
   readonly webRoutes?:
     FirstPartySlot<readonly WebRouteDefinition[]> | undefined;
@@ -48,11 +49,6 @@ export interface FirstPartyServiceDeclarations {
 /** Whether a package imports startup content, from its config. */
 export interface StartupImportSlot {
   run(context: { readonly config: unknown }): boolean;
-}
-
-/** The API routes a class served, from its config, as the runtime keeps them. */
-export interface ApiRoutesSlot {
-  run(context: { readonly config: unknown }): readonly ApiRouteDefinition[];
 }
 
 /**
@@ -312,13 +308,17 @@ export function withJobHandlers<
 /**
  * The tool-backed API routes a service's class served, as written, from the
  * parsed config, added once: each names one of the package's tools, and the
- * HTTP host mounts it under /api/<plugin id>.
+ * HTTP host mounts it under /api/<plugin id>. Routes can be inspected before
+ * setup; only a registered service has state to admit requests with.
  */
-export function withApiRoutes<TConfigSchema extends z.ZodType<object, object>>(
+export function withApiRoutes<
+  TConfigSchema extends z.ZodType<object, object>,
+  TState extends object = object,
+>(
   definition: ServicePackage<TConfigSchema>,
-  routes: (context: {
-    readonly config: z.output<TConfigSchema>;
-  }) => readonly ApiRouteDefinition[],
+  routes: (
+    context: FirstPartySlotContext<z.output<TConfigSchema>, TState | undefined>,
+  ) => readonly ApiRouteDefinition[],
 ): ServicePackage<TConfigSchema> {
   return rebuildServiceWith(definition, "withApiRoutes", (declarations) => {
     if (declarations.apiRoutes) {

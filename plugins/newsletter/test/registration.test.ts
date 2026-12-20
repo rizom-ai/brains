@@ -158,6 +158,7 @@ describe("the newsletter package's registered surface", () => {
             method: "POST",
             tool: "newsletter_signup",
             public: true,
+            admit: expect.any(Function),
             successRedirect: "/subscribe/thanks",
             errorRedirect: "/subscribe/error",
           },
@@ -167,6 +168,20 @@ describe("the newsletter package's registered surface", () => {
     expect(
       plain.plugins.map((plugin) => plugin.getApiRoutes?.() ?? []),
     ).toEqual([[]]);
+  });
+
+  it("counts every signup POST against the shared forms submission limit, even across visitors", async () => {
+    const { plugins } = await installed(buttondown);
+    const provider = plugins.find((plugin) => plugin.id === "buttondown");
+    const route = provider?.getApiRoutes?.()[0];
+    if (!route?.admit) throw new Error("No signup admission");
+    expect((await route.admit())?.status).toBe(403);
+    const visitors = Array.from({ length: 100 }, (_, i) => `192.0.2.${i + 1}`);
+    for (const visitor of visitors) {
+      expect(await route.admit(visitor)).toBeNull();
+    }
+    const next = provider?.getApiRoutes?.()[0];
+    expect((await next?.admit?.("203.0.113.7"))?.status).toBe(429);
   });
 
   it("answers and hears its channels as the classes did, in the main process and in a worker", async () => {

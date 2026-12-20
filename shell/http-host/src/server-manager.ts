@@ -630,6 +630,7 @@ export class ServerManager {
           definition: toolRoute.definition,
         },
         this.options.executeTool,
+        this.transport.get(c.req.raw),
       )(c);
     }
 
