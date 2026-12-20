@@ -9,13 +9,15 @@ import type { IRuntimeStateNamespace } from "@brains/runtime-state";
 import { definedFields } from "@brains/utils/strip-undefined";
 import { z } from "@brains/utils/zod";
 import type {
-  AnyDataSourceDeclaration,
-  AnyEntityDataSourceDefinition,
   AnyEntityDefinition,
-  DataSourceDefinition,
-  DataSourceReadContext,
   EntityOf,
 } from "../entity/entity-definition-contract";
+import type {
+  AnyDataSourceDeclaration,
+  AnyEntityDataSourceDefinition,
+  DataSourceDefinition,
+  DataSourceReadContext,
+} from "../entity/entity-data-source-contract";
 import { createEntityReader, sortFields } from "../entity/entity-reader";
 import { withDataSourceRuntime } from "../entity/entity-runtime";
 import { entitySchema } from "../entity/entity-schema";
@@ -33,21 +35,23 @@ import {
 } from "../entity/entity-list-read";
 
 export type {
-  AnyDataSourceDeclaration,
-  AnyEntityDataSourceDefinition,
-  DataSourceDefinition,
   EntityBytes,
   EntityReader,
   DataSourceListOptions,
+  DataSourceSortField,
+} from "../entity/entity-definition-contract";
+export type {
+  AnyDataSourceDeclaration,
+  AnyEntityDataSourceDefinition,
+  DataSourceDefinition,
   DataSourceQuery,
   DataSourceReadContext,
-  DataSourceSortField,
   SharedStateReader,
   EntityDataSourceDefinition,
   EntityDataSourceInput,
   EntityDetailContext,
   EntityListContext,
-} from "../entity/entity-definition-contract";
+} from "../entity/entity-data-source-contract";
 
 export { defineDataSource } from "./define-data-source";
 

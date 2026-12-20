@@ -3,8 +3,8 @@ import { z } from "@brains/utils/zod";
 import type {
   AnyEntityDefinition,
   EntityCreateRoute,
-  EntityVisibility,
 } from "./entity-definition-contract";
+import type { EntityVisibility } from "./entity-storage-contract";
 
 /**
  * What a first-party definition carries under keys no public type names,

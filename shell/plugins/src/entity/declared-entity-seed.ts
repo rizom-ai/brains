@@ -4,11 +4,11 @@ import {
 } from "@brains/entity-service";
 import { onEvent } from "../internal/on-event";
 import { SYSTEM_CHANNELS } from "../system-channels";
+import type { AnyEntityDefinition } from "./entity-definition-contract";
 import type {
-  AnyEntityDefinition,
   EntitySeedDefinition,
   EntitySeedTrigger,
-} from "./entity-definition-contract";
+} from "./entity-storage-contract";
 import type { DeclaredEntityHost, Release } from "./declared-entity-host";
 
 /** A declared type's default record, planted before anyone authors one. */

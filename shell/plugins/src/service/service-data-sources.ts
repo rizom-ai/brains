@@ -11,10 +11,8 @@ import type {
   ProjectSemanticSpaceRequest,
   SemanticSpaceProjection,
 } from "@brains/entity-service";
-import type {
-  AnyEntityDefinition,
-  DataSourceReadContext,
-} from "../entity/entity-definition-contract";
+import type { AnyEntityDefinition } from "../entity/entity-definition-contract";
+import type { DataSourceReadContext } from "../entity/entity-data-source-contract";
 import {
   createDeclaredDataSource,
   sharedStateReader,

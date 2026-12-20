@@ -6,7 +6,7 @@ import type {
   MediaEntityListRequest,
   MediaEntityReads,
   MediaEntityRequest,
-} from "./entity-definition-contract";
+} from "./media-attachment-contract";
 import { createEntityReader } from "./entity-reader";
 import { withEntityRuntime } from "./entity-runtime";
 import { createScopedAssetReads } from "./owned-entity-writer-runtime";

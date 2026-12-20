@@ -75,16 +75,16 @@ import {
 import type { InstalledPluginPackageMetadata } from "../package-definition";
 import { createDeclaredDataSource } from "../public/entity-data-source";
 import type {
-  AnyDataSourceDeclaration,
   AnyEntityDefinition,
   AnyEntityJobDeclaration,
   EntityCreateRouting,
   EntityReader,
-  EntityFeedDeclaration,
   EntityOf,
-  EntitySeedDefinition,
-  ProjectionDefinition,
 } from "./entity-definition-contract";
+import type { EntitySeedDefinition } from "./entity-storage-contract";
+import type { EntityFeedDeclaration } from "./entity-publishing-contract";
+import type { AnyDataSourceDeclaration } from "./entity-data-source-contract";
+import type { ProjectionDefinition } from "./projection-definition-contract";
 import type { DeclaredEntityHost, Release } from "./declared-entity-host";
 import { answerFeedStaging, feedPathSchema } from "./declared-entity-feed";
 import { subscribeSeed } from "./declared-entity-seed";

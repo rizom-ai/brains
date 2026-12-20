@@ -8,7 +8,6 @@ import { createEntityPackagePlugins } from "../entity/declarative-entity-plugin"
 import type { EntityActionPolicyRuleInput, Template } from "@brains/templates";
 import { entityScheduledGenerationSchema } from "../entity/entity-definition-config";
 import type {
-  AnyDataSourceDeclaration,
   AnyEntityDefinition,
   EntityAgentContextProvider,
   EntityAnalyticsReportDeclaration,
@@ -21,19 +20,24 @@ import type {
   EntityGenerationResult,
   EntityJobDeclaration,
   EntityJobHandleContext,
-  EntityAttachmentDeclaration,
-  EntityReadTextDeclaration,
   EntityCreateRouting,
   EntityDefinition,
   EntityDefinitionConfig,
-  EntityFeedDeclaration,
+  EntityOf,
+} from "../entity/entity-definition-contract";
+import type {
+  EntityReadTextDeclaration,
   EntityMarkdownCodec,
   EntityMetadataSchema,
-  EntityOf,
-  EntityPublishAssetDeclaration,
   EntitySeedDefinition,
-  ProjectionDefinition,
-} from "../entity/entity-definition-contract";
+} from "../entity/entity-storage-contract";
+import type {
+  EntityFeedDeclaration,
+  EntityPublishAssetDeclaration,
+} from "../entity/entity-publishing-contract";
+import type { EntityAttachmentDeclaration } from "../entity/media-attachment-contract";
+import type { AnyDataSourceDeclaration } from "../entity/entity-data-source-contract";
+import type { ProjectionDefinition } from "../entity/projection-definition-contract";
 import {
   assertIdentifier as assertLocalId,
   createPluginPackageDefinition,
@@ -80,8 +84,6 @@ export type {
   EntityJobHandleContext,
   EntityJobMessaging,
   EntityJobProgress,
-  EntityAttachmentDeclaration,
-  EntityReadTextDeclaration,
   EntityCreateAttachment,
   EntityCreateCheck,
   EntityCreateContext,
@@ -89,28 +91,38 @@ export type {
   EntityCreateRoute,
   EntityCreateRouting,
   EntityCreateUploadReader,
+  EntityDefinition,
+  EntityDefinitionConfig,
+  EntityOf,
+} from "../entity/entity-definition-contract";
+export type {
+  EntityReadTextDeclaration,
+  EncodedEntityMarkdown,
+  EntityMarkdownCodec,
+  EntityMarkdownDocument,
+  EntityMetadataSchema,
+  EntitySeedDefinition,
+  EntitySeedTrigger,
+  EntityVisibility,
+} from "../entity/entity-storage-contract";
+export type {
+  EntityFeedBuild,
+  EntityFeedDeclaration,
+  EntityPublishAssetDeclaration,
+  EntityPublishDeclaration,
+} from "../entity/entity-publishing-contract";
+export type {
+  EntityAttachmentDeclaration,
   MediaAttachmentContext,
   MediaEntityListRequest,
   MediaEntityReads,
   MediaEntityRequest,
-  EncodedEntityMarkdown,
-  EntityDefinition,
-  EntityDefinitionConfig,
-  EntityFeedBuild,
-  EntityFeedDeclaration,
-  EntityMarkdownCodec,
-  EntityMarkdownDocument,
-  EntityMetadataSchema,
-  EntityOf,
-  EntityPublishAssetDeclaration,
-  EntityPublishDeclaration,
-  EntitySeedDefinition,
-  EntitySeedTrigger,
-  EntityVisibility,
+} from "../entity/media-attachment-contract";
+export type {
   EntityWriteInput,
   ProjectionDefinition,
   ProjectionTarget,
-} from "../entity/entity-definition-contract";
+} from "../entity/projection-definition-contract";
 
 /**
  * An Admin and a plugin author must see why a type never shares, and a

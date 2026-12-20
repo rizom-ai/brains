@@ -18,7 +18,7 @@ import type {
   IPermissionsNamespace,
 } from "../base/context-types";
 import type { IAttachmentsNamespace } from "./attachment-registry";
-import type { DataSourceReadContext } from "../entity/entity-definition-contract";
+import type { DataSourceReadContext } from "../entity/entity-data-source-contract";
 import type { IEntityAINamespace } from "../entity/ai-types";
 import type { OperatorCaller } from "../operator/operator-context-contract";
 import type { IViewsNamespace } from "../entity/namespaces";

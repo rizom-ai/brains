@@ -9,9 +9,9 @@ import { getErrorMessage } from "@brains/utils/error";
 import { z } from "@brains/utils/zod";
 import type {
   AnyEntityDefinition,
-  EntityFeedDeclaration,
   EntityOf,
 } from "./entity-definition-contract";
+import type { EntityFeedDeclaration } from "./entity-publishing-contract";
 import { parseDefinitionEntity } from "./entity-schema";
 import type { DeclaredEntityHost, Release } from "./declared-entity-host";
 

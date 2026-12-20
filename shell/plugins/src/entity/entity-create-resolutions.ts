@@ -1,7 +1,7 @@
 import type { JobContract } from "@brains/contracts";
 import type { CreateResultAttachment } from "@brains/entity-service";
 import type { z } from "@brains/utils/zod";
-import type { EntityVisibility } from "./entity-definition-contract";
+import type { EntityVisibility } from "./entity-storage-contract";
 
 /**
  * What a first-party create route answers through its runtime: the

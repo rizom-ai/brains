@@ -22,7 +22,7 @@ import type {
   ProjectionWaveInput,
   ProjectionWriteIntent,
 } from "../entity/projection-rule";
-import type { AnyEntityDataSourceDefinition } from "../entity/entity-definition-contract";
+import type { AnyEntityDataSourceDefinition } from "../entity/entity-data-source-contract";
 import type { IServiceContentNamespace } from "./context";
 import type { IPromptsNamespace } from "../entity/namespaces";
 import type { InboxSource } from "../inbox-registry";

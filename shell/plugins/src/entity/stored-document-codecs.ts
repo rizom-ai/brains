@@ -6,7 +6,7 @@ import type {
   EncodedEntityMarkdown,
   EntityMarkdownCodec,
   EntityMetadataSchema,
-} from "./entity-definition-contract";
+} from "./entity-storage-contract";
 
 /**
  * The codecs of first-party types whose stored document is not their

@@ -15,7 +15,7 @@ import {
   type TwoStageSlots,
 } from "../internal/two-stage-declaration";
 import { createEntityPackagePlugins } from "../entity/declarative-entity-plugin";
-import type { AnyDataSourceDeclaration } from "../entity/entity-definition-contract";
+import type { AnyDataSourceDeclaration } from "../entity/entity-data-source-contract";
 import { assertDataSources } from "./entity-definition";
 import type { AnyEntityDefinition } from "../entity/entity-definition-contract";
 import type { AnyAccountSettingsDefinition } from "../operator/account-settings-definition-contract";

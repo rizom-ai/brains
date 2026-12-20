@@ -27,12 +27,14 @@ import type {
   EntityGenerationAI,
   EntityGenerationLink,
   EntityGenerationResult,
-  EntityMetadataInput,
   EntityOf,
   EntityBytes,
   EntityReader,
-  EntityVisibility,
 } from "./entity-definition-contract";
+import type {
+  EntityMetadataInput,
+  EntityVisibility,
+} from "./entity-storage-contract";
 import {
   attachFirstPartyRuntime,
   firstPartyRuntimeOf,
