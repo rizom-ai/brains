@@ -93,6 +93,40 @@ function recordingSpawn(children: FakeChild[]): {
 }
 
 describe("servesMcpOverStdio", () => {
+  it("reserves the stream only for active MCP when HTTP defaults off", () => {
+    const core = { brain: "brain", bundles: ["core"] };
+    expect(servesMcpOverStdio(core)).toBe(true);
+    expect(servesMcpOverStdio({ bundles: ["core"] })).toBe(true);
+    expect(servesMcpOverStdio({ ...core, bundles: ["core", "web"] })).toBe(
+      false,
+    );
+    expect(servesMcpOverStdio({ ...core, bundles: ["core", "matrix"] })).toBe(
+      false,
+    );
+    expect(servesMcpOverStdio({ ...core, http: { enabled: true } })).toBe(
+      false,
+    );
+    expect(
+      servesMcpOverStdio({
+        ...core,
+        bundles: ["core", "web"],
+        http: { enabled: false },
+      }),
+    ).toBe(true);
+    expect(servesMcpOverStdio({ ...core, remove: ["mcp"] })).toBe(false);
+    expect(servesMcpOverStdio({ ...core, mode: "eval" })).toBe(false);
+    expect(servesMcpOverStdio({ ...core, mode: "eval", add: ["mcp"] })).toBe(
+      true,
+    );
+    expect(servesMcpOverStdio({ ...core, bundles: ["media"] })).toBe(false);
+    expect(
+      servesMcpOverStdio({ ...core, bundles: ["media"], add: ["mcp"] }),
+    ).toBe(true);
+    expect(servesMcpOverStdio({ ...core, brain: "@example/custom" })).toBe(
+      false,
+    );
+  });
+
   it("is what brain.yaml asks of the MCP interface", () => {
     expect(
       servesMcpOverStdio({ plugins: { mcp: { transport: "stdio" } } }),
@@ -318,6 +352,23 @@ describe("brain start on a brain that serves MCP over stdio", () => {
       stdout: [],
       stderr: ["Brain web runtime ready", "Brain worker runtime ready"],
     });
+  });
+
+  it("keeps logs and other children off a core-only brain's implicit MCP stream", async () => {
+    writeFileSync(
+      join(testDir, "brain.yaml"),
+      "brain: brain\nbundleContract: capability-bundles-v1\nbundles: [core]\n",
+    );
+    const { spawned, readyLines } = await superviseOnce();
+    expect(spawned.map(({ stdio }) => stdio)).toEqual([
+      ["ignore", 2, 2],
+      OWNS_THE_STREAM,
+      KEPT_OFF_THE_STREAM,
+    ]);
+    expect(readyLines.stdout).toEqual([]);
+    const web = await startChild("web");
+    expect(web.flags?.stopOnStdinEnd).toBe(true);
+    expect(web).toMatchObject({ stdout: 0, stderr: 1 });
   });
 
   it("leaves an HTTP brain's children on the supervisor's streams", async () => {
