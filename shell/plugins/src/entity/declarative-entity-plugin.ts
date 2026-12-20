@@ -50,12 +50,13 @@ import { createEntityPluginContext, type EntityPluginContext } from "./context";
 import { entityTypeConfigFor } from "./entity-definition-config";
 import { missingGroupingMembership } from "./grouping-placement";
 import { createEntityReader } from "./entity-reader";
+import { contractJobOf, entityAnswersOf } from "./entity-contract-answers";
 import {
-  contractJobOf,
-  entityAnswersOf,
   recordPersistValidatorOf,
   urlRouteOf,
-  builtProvider,
+} from "./entity-definition-marks";
+import { builtProvider } from "./logged-provider";
+import {
   withEntityRuntime,
   type AnyEntityBinding,
   type EntityRuntimeBinding,
