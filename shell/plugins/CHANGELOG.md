@@ -1,5 +1,28 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1112
+
+### Patch Changes
+
+- [#1590](https://github.com/rizom-ai/brains/pull/1590) [`919f784`](https://github.com/rizom-ai/brains/commit/919f784bf24a40f1a3ac1413cd9107a8c7273219) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Retrying a generation no longer treats its own failed placeholder as a competing record and asks AI to replace the requested title. Another record with the proposed title still triggers the usual collision check.
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1112
+  - @brains/content-formatters@0.2.0-alpha.1112
+  - @brains/contracts@0.2.0-alpha.1112
+  - @brains/site-composition@0.2.0-alpha.1112
+  - @brains/utils@0.2.0-alpha.1112
+  - @brains/ai-service@0.2.0-alpha.1112
+  - @brains/content-service@0.2.0-alpha.1112
+  - @brains/conversation-service@0.2.0-alpha.1112
+  - @brains/entity-service@0.2.0-alpha.1112
+  - @brains/identity-service@0.2.0-alpha.1112
+  - @brains/job-queue@0.2.0-alpha.1112
+  - @brains/mcp-service@0.2.0-alpha.1112
+  - @brains/messaging-service@0.2.0-alpha.1112
+  - @brains/recurring-checks@0.2.0-alpha.1112
+  - @brains/runtime-state@0.2.0-alpha.1112
+  - @brains/templates@0.2.0-alpha.1112
+
 ## 0.2.0-alpha.1111
 
 ### Patch Changes
