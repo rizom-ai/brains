@@ -1031,11 +1031,35 @@ export {
 // First-party entity callbacks reach their call's internal runtime here;
 // the public contexts never name it.
 export {
+  entityRuntime,
+  uniqueTitleContext,
+  type AnyEntityReads,
+  type EntityRuntime,
+  type EntityRuntimeAttachments,
+  type EntityRuntimeAssets,
+  type EntityRuntimeIdentity,
+  type EntityRuntimeImages,
+  type EntityCreateCaller,
+  type EvalGenerationOptions,
+  type EvalGenerationProgress,
+  type EvalGenerationResult,
+} from "./entity/entity-runtime";
+export {
+  type OrdinaryCreateDocument,
+  type OrdinaryCreateOptions,
+  type QueuedCreate,
+  type QueuedAttribution,
+  type QueuedPlaceholder,
+  type StoredCreate,
+} from "./entity/entity-create-resolutions";
+export {
   contractJob,
   answering,
   entityAnswer,
-  entityRuntime,
-  uniqueTitleContext,
+  type EntityAnswerContext,
+  type EntityAnswerDeclaration,
+} from "./entity/entity-contract-answers";
+export {
   restatingMetadata,
   withBodyTemplate,
   withFolderTitles,
@@ -1046,41 +1070,29 @@ export {
   withUnpublishedStatuses,
   type RecordDisplayTitle,
   withUrlRoute,
+  withFrontmatterSchema,
+  type RestateMetadata,
+  type FolderTitles,
+} from "./entity/entity-definition-marks";
+export {
   storedDocumentCodec,
   readingStoredDocument,
   bodyUnderHeader,
   type StoredDocument,
-  withFrontmatterSchema,
   storedFormCodec,
   bodyFieldsCodec,
   leadAndSections,
-  type EntityAnswerContext,
-  type EntityAnswerDeclaration,
-  type AnyEntityReads,
-  type EntityRuntime,
-  type EntityRuntimeAttachments,
-  type EntityRuntimeAssets,
-  type EntityRuntimeIdentity,
-  type EntityRuntimeImages,
-  type OrdinaryCreateDocument,
-  type OrdinaryCreateOptions,
-  type QueuedCreate,
-  type EntityCreateCaller,
-  type EvalGenerationOptions,
-  type EvalGenerationProgress,
-  type EvalGenerationResult,
-  type QueuedAttribution,
-  type QueuedPlaceholder,
-  type StoredCreate,
+} from "./entity/stored-document-codecs";
+export {
   afterGeneration,
-  loggedProvider,
-  type PublishProviderRuntime,
   type GenerationOutcome,
   type GenerationOutcomeContext,
   type GenerationStep,
-  type RestateMetadata,
-  type FolderTitles,
-} from "./entity/entity-runtime";
+} from "./entity/generation-outcome";
+export {
+  loggedProvider,
+  type PublishProviderRuntime,
+} from "./entity/logged-provider";
 // First-party services converted from a class reach what the public
 // service contract does not offer here.
 export { withOwnedDataSources } from "./public/service-definition";

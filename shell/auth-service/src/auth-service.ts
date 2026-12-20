@@ -1,5 +1,4 @@
-import { isLoopbackIssuer, normalizeIssuer } from "@brains/plugins";
-import type { Sealer } from "@brains/plugins";
+import { normalizeIssuer } from "@brains/plugins";
 import type {
   A2APeerTrustRecord,
   AppendAuthAuditEventInput,
@@ -31,7 +30,6 @@ import type {
   ActorRef,
   RuntimeInterfacePrincipalState,
 } from "@brains/contracts";
-import type { OnboardingDetails } from "./onboarding-emails";
 import type {
   AccountSettingsRegistry,
   ChannelDeliveryProvider,
@@ -48,7 +46,6 @@ import type {
   AuthAdminUserSummary,
   AuthIdentityProposalInput,
   AuthIdentityReconciliationResponse,
-  AuthBrainAnchorConfigKind,
   AuthBrainAnchorSummary,
   AuthIdentitySummary,
   AuthInvitationChannelSummary,
@@ -66,8 +63,6 @@ import type {
   ConfiguredInterfacePrincipals,
   ResolvedInterfacePrincipal,
 } from "./interface-principal-store";
-import type { AuthRuntimeReplicaOptions } from "./runtime-db";
-import type { ClientMetadataDocumentResolver } from "./client-metadata-document";
 import type { PersonExternalPeer } from "./runtime-schema";
 import type {
   AuthUserRole,
@@ -91,67 +86,17 @@ import type {
   RegisteredOAuthClient,
 } from "./types";
 import { getErrorMessage } from "@brains/utils/error";
+import {
+  authRuntimeOptions,
+  type AuthServiceOptions,
+} from "./auth-service-options";
+import {
+  authorizationServerMetadata,
+  protectedResourceMetadata,
+} from "./oauth-metadata";
+import { invitationChannelSummaries } from "./invitation-channel-summaries";
 
 export type { PasskeySetupRequired } from "./setup-flow";
-
-const DEFAULT_ANCHOR_PROFILE_ENTITY_ID = "anchor-profile/anchor-profile";
-
-export interface AuthServiceOptions {
-  /** Runtime auth storage directory. Must not be the content/brain-data directory. */
-  storageDir: string;
-  /** Private remote libSQL primary for embedded-replica backup and PITR. */
-  replica?: AuthRuntimeReplicaOptions;
-  /** Anchor profile flavor declared by brain configuration. */
-  anchor?: AuthBrainAnchorConfigKind;
-  /** Studio profile reference projected into auth runtime state. */
-  anchorProfileEntityId?: string;
-  /** Resolve the current Studio profile name without copying profile content into auth. */
-  resolveProfileDisplayName?: (
-    profileEntityId: string,
-  ) => Promise<string | undefined>;
-  /** Public issuer origin, for example https://brain.example.com. */
-  issuer?: string;
-  /** The site's preview origin. It does not become an OAuth issuer. */
-  previewUrl?: string;
-  /** Additional trusted issuer origins, for example a preview host. */
-  trustedIssuers?: string[];
-  /** Allow localhost/127.0.0.1 request issuers. Defaults to true only for localhost issuers. */
-  allowLocalhostIssuers?: boolean;
-  /** First-passkey setup token lifetime in seconds. Defaults to 24 hours. */
-  setupTokenTtlSeconds?: number;
-  /** Where a person lands after registering their first passkey; defaults to "/". */
-  resolveHomePath?: () => string;
-  /** Whether this process issues and logs the first-passkey setup link at startup. */
-  issuesSetupLinks?: boolean;
-  /** The brain's purpose and links for onboarding emails. */
-  getOnboardingDetails?: () => Promise<OnboardingDetails>;
-  /** Resolve the registered delivery provider for an invitation channel. */
-  getInvitationDeliveryProvider?: (
-    channelType: string,
-  ) => ChannelDeliveryProvider | undefined;
-  /** Resolve serializable metadata for a registered invitation channel. */
-  getChannelDescriptor?: (channelType: string) => ChannelDescriptor | undefined;
-  /** List serializable channel metadata for Admin presentation. */
-  listChannelDescriptors?: () => ChannelDescriptor[];
-  /** Validate channel identity types against the finalized app registry. */
-  isChannelTypeRegistered?: (channelType: string) => boolean;
-  /** Start invitation recovery during initialize. Plugins defer this until channel registration finalizes. */
-  autoStartInvitationDeliveryRecovery?: boolean;
-  /** Interrupted invitation-delivery recovery cadence. Defaults to one minute. */
-  invitationDeliveryRecoveryIntervalMs?: number;
-  /** Age after which an unfinished invitation delivery is recoverable. Defaults to five minutes. */
-  invitationDeliveryRecoveryStaleMs?: number;
-  /** Stale unconsented OAuth-client maintenance interval. Defaults to one hour. */
-  oauthClientMaintenanceIntervalMs?: number;
-  /** Package-private resolver override for deterministic CIMD tests. */
-  clientMetadataDocumentResolver?: ClientMetadataDocumentResolver;
-  /** The shell's sealer for per-account plugin settings at rest. */
-  accountSettingsSealer?: Sealer;
-  /** Notify the app-scoped registry after an account is permanently removed. */
-  onAccountDeleted?: (actorId: string) => void;
-  accountSettingsRegistry?: AccountSettingsRegistry;
-  logger?: Logger;
-}
 
 export class AuthService implements AuthBackend {
   private readonly issuer: string;
@@ -175,92 +120,11 @@ export class AuthService implements AuthBackend {
     this.listChannelDescriptors = options.listChannelDescriptors;
     this.accountSettingsRegistry = options.accountSettingsRegistry;
     this.logger = options.logger;
-    const isChannelTypeRegistered =
-      options.isChannelTypeRegistered ??
-      (options.getChannelDescriptor
-        ? (channelType: string): boolean =>
-            Boolean(options.getChannelDescriptor?.(channelType))
-        : undefined);
-    this.runtime = new AuthRuntime({
-      storageDir: options.storageDir,
-      runBackgroundOperation: (operation): Promise<void> =>
+    this.runtime = new AuthRuntime(
+      authRuntimeOptions(options, this.issuer, (operation): Promise<void> =>
         this.operations.runBackground(operation),
-      ...(options.replica ? { replica: options.replica } : {}),
-      issuer: this.issuer,
-      trustedIssuers: new Set([
-        this.issuer,
-        ...(options.trustedIssuers ?? []).map((issuer) =>
-          normalizeIssuer(issuer),
-        ),
-      ]),
-      allowLocalhostIssuers:
-        options.allowLocalhostIssuers ?? isLoopbackIssuer(this.issuer),
-      anchor: options.anchor ?? "person",
-      anchorProfileEntityId:
-        options.anchorProfileEntityId ?? DEFAULT_ANCHOR_PROFILE_ENTITY_ID,
-      ...(options.resolveProfileDisplayName
-        ? { resolveProfileDisplayName: options.resolveProfileDisplayName }
-        : {}),
-      ...(options.resolveHomePath
-        ? { resolveHomePath: options.resolveHomePath }
-        : {}),
-      ...(options.setupTokenTtlSeconds !== undefined
-        ? { setupTokenTtlSeconds: options.setupTokenTtlSeconds }
-        : {}),
-      ...(options.issuesSetupLinks !== undefined
-        ? { issuesSetupLinks: options.issuesSetupLinks }
-        : {}),
-      ...(options.getOnboardingDetails
-        ? { getOnboardingDetails: options.getOnboardingDetails }
-        : {}),
-      ...(options.getInvitationDeliveryProvider
-        ? {
-            getInvitationDeliveryProvider:
-              options.getInvitationDeliveryProvider,
-          }
-        : {}),
-      ...(options.getChannelDescriptor
-        ? { getChannelDescriptor: options.getChannelDescriptor }
-        : {}),
-      ...(isChannelTypeRegistered ? { isChannelTypeRegistered } : {}),
-      ...(options.autoStartInvitationDeliveryRecovery !== undefined
-        ? {
-            autoStartInvitationDeliveryRecovery:
-              options.autoStartInvitationDeliveryRecovery,
-          }
-        : {}),
-      ...(options.invitationDeliveryRecoveryIntervalMs !== undefined
-        ? {
-            invitationDeliveryRecoveryIntervalMs:
-              options.invitationDeliveryRecoveryIntervalMs,
-          }
-        : {}),
-      ...(options.invitationDeliveryRecoveryStaleMs !== undefined
-        ? {
-            invitationDeliveryRecoveryStaleMs:
-              options.invitationDeliveryRecoveryStaleMs,
-          }
-        : {}),
-      ...(options.oauthClientMaintenanceIntervalMs !== undefined
-        ? {
-            oauthClientMaintenanceIntervalMs:
-              options.oauthClientMaintenanceIntervalMs,
-          }
-        : {}),
-      ...(options.clientMetadataDocumentResolver
-        ? {
-            clientMetadataDocumentResolver:
-              options.clientMetadataDocumentResolver,
-          }
-        : {}),
-      ...(options.accountSettingsSealer
-        ? { accountSettingsSealer: options.accountSettingsSealer }
-        : {}),
-      ...(options.onAccountDeleted
-        ? { onAccountDeleted: options.onAccountDeleted }
-        : {}),
-      ...(options.logger ? { logger: options.logger } : {}),
-    });
+      ),
+    );
     this.previewLogin = new PreviewLogin({
       issuer: this.issuer,
       previewUrl: options.previewUrl,
@@ -408,51 +272,14 @@ export class AuthService implements AuthBackend {
   getAuthorizationServerMetadata(
     issuer: string = this.issuer,
   ): AuthorizationServerMetadata {
-    const normalized = normalizeIssuer(issuer);
-    return {
-      issuer: normalized,
-      authorization_endpoint: absoluteUrl(normalized, "/authorize"),
-      token_endpoint: absoluteUrl(normalized, "/token"),
-      userinfo_endpoint: absoluteUrl(normalized, "/userinfo"),
-      registration_endpoint: absoluteUrl(normalized, "/register"),
-      revocation_endpoint: absoluteUrl(normalized, "/revoke"),
-      jwks_uri: absoluteUrl(normalized, "/.well-known/jwks.json"),
-      response_types_supported: ["code"],
-      grant_types_supported: ["authorization_code", "refresh_token"],
-      code_challenge_methods_supported: ["S256"],
-      token_endpoint_auth_methods_supported: [
-        "none",
-        "client_secret_basic",
-        "client_secret_post",
-      ],
-      client_id_metadata_document_supported: true,
-      scopes_supported: ["openid", "profile", "email", "offline_access", "mcp"],
-      subject_types_supported: ["public"],
-      id_token_signing_alg_values_supported: ["ES256"],
-      claims_supported: [
-        "iss",
-        "sub",
-        "aud",
-        "exp",
-        "iat",
-        "nonce",
-        "name",
-        "preferred_username",
-      ],
-    };
+    return authorizationServerMetadata(issuer);
   }
 
   getProtectedResourceMetadata(
     resource: string,
     issuer: string = this.issuer,
   ): ProtectedResourceMetadata {
-    return {
-      resource,
-      authorization_servers: [normalizeIssuer(issuer)],
-      bearer_methods_supported: ["header"],
-      resource_signing_alg_values_supported: ["ES256"],
-      scopes_supported: ["mcp"],
-    };
+    return protectedResourceMetadata(resource, issuer);
   }
 
   async registerClient(input: unknown): Promise<RegisteredOAuthClient> {
@@ -666,35 +493,10 @@ export class AuthService implements AuthBackend {
     return this.operations.run(async () => {
       await this.runtime.ensureStarted();
       const descriptors = this.listChannelDescriptors?.() ?? [];
-      const channels = await Promise.all(
-        descriptors.map(async (descriptor) => {
-          const deliveryModes: AuthInvitationChannelSummary["deliveryModes"] =
-            [];
-          try {
-            const provider = this.getInvitationDeliveryProvider?.(
-              descriptor.type,
-            );
-            if (provider && (await provider.isAvailable())) {
-              deliveryModes.push("automatic");
-            }
-          } catch {
-            // Dynamic provider failures make automatic delivery unavailable.
-          }
-          if (descriptor.manualDelivery === true) {
-            deliveryModes.push("manual");
-          }
-          return {
-            type: descriptor.type,
-            displayName: descriptor.displayName,
-            subjectLabel: descriptor.subjectLabel,
-            ...(descriptor.subjectPattern
-              ? { subjectPattern: descriptor.subjectPattern }
-              : {}),
-            deliveryModes,
-          } satisfies AuthInvitationChannelSummary;
-        }),
+      return invitationChannelSummaries(
+        descriptors,
+        this.getInvitationDeliveryProvider,
       );
-      return channels;
     });
   }
 

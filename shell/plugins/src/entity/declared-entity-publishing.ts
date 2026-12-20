@@ -6,7 +6,7 @@ import {
 import { definedFields } from "@brains/utils/strip-undefined";
 import { onEvent } from "../internal/on-event";
 import { SYSTEM_CHANNELS } from "../system-channels";
-import { builtProvider } from "./entity-runtime";
+import { builtProvider } from "./logged-provider";
 import type { DeclaredEntityHost, Release } from "./declared-entity-host";
 
 /** How a declared type joins the brain's publish pipeline. */

@@ -125,7 +125,7 @@ describe("app control vocabulary", () => {
 
   it("casts overlay shadows in the climate's ink, not a paper-light halo", () => {
     const source = readFileSync(
-      new URL("../src/interactive.tsx", import.meta.url),
+      new URL("../src/interactive.styles.ts", import.meta.url),
       "utf8",
     );
     for (const surface of ["  dialog: {", "  popup: {"]) {

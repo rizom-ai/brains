@@ -35,10 +35,9 @@ import { declaredAtprotoProjection } from "./declared-atproto-projection";
 import { createEntityPluginContext, type EntityPluginContext } from "./context";
 import { entityTypeConfigFor } from "./entity-definition-config";
 import { createEntityReader } from "./entity-reader";
+import { contractJobOf, entityAnswersOf } from "./entity-contract-answers";
+import { urlRouteOf } from "./entity-definition-marks";
 import {
-  contractJobOf,
-  entityAnswersOf,
-  urlRouteOf,
   withEntityRuntime,
   type AnyEntityBinding,
   type EntityRuntimeBinding,
@@ -55,15 +54,16 @@ import {
 } from "../service/job-authority";
 import {
   DeclarativeGenerationHandler,
-  createEvalFixtures,
-  createGenerationAI,
-  contractJobHandler,
-  entityJobHandler,
+  generationSource,
+} from "./declarative-jobs";
+import { createEvalFixtures } from "./entity-eval-fixtures";
+import { createGenerationAI } from "./entity-job-context";
+import { contractJobHandler, entityJobHandler } from "./entity-job-handlers";
+import {
+  packageEntityWrites,
   type EntityJobWrites,
   type EntityRunAuthority,
-  generationSource,
-  packageEntityWrites,
-} from "./declarative-jobs";
+} from "./entity-run-authority";
 import type { JobHandler } from "@brains/job-queue";
 import { entitySchema } from "./entity-schema";
 import {

@@ -1,7 +1,7 @@
 import type { EntityTypeConfig } from "@brains/entity-service";
 import { z } from "@brains/utils/zod";
 import type { AnyEntityDefinition } from "./entity-definition-contract";
-import { recordPersistValidatorOf } from "./entity-runtime";
+import { recordPersistValidatorOf } from "./entity-definition-marks";
 import { missingGroupingMembership } from "./grouping-placement";
 import type { DeclaredEntityHost } from "./declared-entity-host";
 
