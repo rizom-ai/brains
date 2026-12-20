@@ -7,9 +7,10 @@ import {
   rmSync,
   writeFileSync,
 } from "fs";
-import { basename, join } from "path";
+import { join } from "path";
 import { tmpdir } from "os";
 import { scaffold } from "../src/commands/init";
+import { promptInitOptions } from "../src/lib/init-prompts";
 import cliPackage from "../package.json" with { type: "json" };
 import { buildInstanceEnvSchema } from "../src/lib/env-schema";
 import { renderDockerfile } from "@brains/deploy-support";
@@ -177,11 +178,52 @@ describe("brain init", () => {
       expect(yaml).not.toContain("kind:");
     });
 
-    it("should default domain from the target directory", () => {
-      scaffold(testDir, { recipe: "personal" });
+    it("asks for a domain only for a new brain with no domain flag", async () => {
+      const options = {
+        recipe: "personal",
+        apiKeys: {},
+        contentRepo: "org/content",
+      } as const;
+      const unexpected = async (): Promise<string> => {
+        throw new Error("Unexpected domain prompt");
+      };
+      const prompted = await promptInitOptions(
+        options,
+        testDir,
+        async () => " brain.example.com ",
+      );
+      expect(prompted.domain).toBe("brain.example.com");
+      const flagged = await promptInitOptions(
+        { ...options, domain: "chosen.example.com" },
+        testDir,
+        unexpected,
+      );
+      expect(flagged.domain).toBe("chosen.example.com");
+      scaffold(testDir, flagged);
+      const again = await promptInitOptions(options, testDir, unexpected);
+      scaffold(testDir, again);
+      expect(readFileSync(join(testDir, "brain.yaml"), "utf8")).toContain(
+        "domain: chosen.example.com",
+      );
+    });
 
+    it("leaves a local brain without a domain instead of inventing one", () => {
+      scaffold(testDir, { recipe: "personal" });
       const yaml = readFileSync(join(testDir, "brain.yaml"), "utf-8");
-      expect(yaml).toContain(`domain: ${basename(testDir)}.rizom.ai`);
+      expect(yaml).not.toMatch(/^domain:/m);
+      expect(yaml).not.toContain(".rizom.ai");
+    });
+
+    it("documents the encryption key and the Git sync credential without generating secrets", () => {
+      scaffold(testDir, { recipe: "personal", contentRepo: "org/content" });
+      const example = readFileSync(join(testDir, ".env.example"), "utf8");
+      expect(example).toMatch(/^BRAIN_ENCRYPTION_KEY=$/m);
+      expect(example).toContain("GIT_SYNC_TOKEN=");
+      const readme = readFileSync(join(testDir, "README.md"), "utf8");
+      expect(readme).toContain("BRAIN_ENCRYPTION_KEY");
+      expect(readme).toContain("32 characters");
+      expect(readme).toContain("GIT_SYNC_TOKEN");
+      expect(existsSync(join(testDir, ".env"))).toBe(false);
     });
 
     it("should include content repo when provided", () => {

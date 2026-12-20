@@ -380,6 +380,28 @@ echo "$ALIAS_CODE"
     );
   });
 
+  it("explains which Git credential the deployment needs and why", () => {
+    const cwd = createTempDirSync("deploy-token-");
+    writeFileSync(
+      join(cwd, ".env.schema"),
+      "# @required @sensitive\nGIT_SYNC_TOKEN=\n",
+    );
+    const result = Bun.spawnSync(
+      [process.execPath, resolveDeployScriptPath("validate-secrets.ts")],
+      {
+        cwd,
+        env: { GIT_SYNC_TOKEN: "" },
+      },
+    );
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr.toString()).toContain(
+      "Missing required secrets: GIT_SYNC_TOKEN",
+    );
+    expect(result.stderr.toString()).toContain(
+      "write access to the content repository",
+    );
+  });
+
   it("excludes the backend bootstrap token from runtime secret validation", () => {
     const script = readFileSync(
       resolveDeployScriptPath("validate-secrets.ts"),
