@@ -46,6 +46,7 @@ import { type RunCommand as OpsRunCommand } from "@brains/deploy-support/run-sub
 import { runPilotSshKeyBootstrap, type SshKeygen } from "./ssh-key-bootstrap";
 import { addPilotUser } from "./user-add";
 import type { PilotOffboardDriver } from "./user-offboard";
+import type { OffboardBackupStore } from "./offboard-backup";
 import type { UserRunner } from "./user-runner";
 import { verifyPilotUser } from "./verify-user";
 import type {
@@ -89,6 +90,7 @@ export interface CommandDependencies extends LoadPilotRegistryOptions {
   legacyProjectionJobRecoveryRunner?:
     typeof retireLegacyProjectionJob | undefined;
   pilotOffboardDriver?: PilotOffboardDriver | undefined;
+  offboardBackups?: OffboardBackupStore | undefined;
 }
 
 type OpsCommand = CommandDefinition<CommandDependencies, CommandResult>;
@@ -505,12 +507,51 @@ const userOffboard: OpsCommand = defineCommand({
       ...(dependencies.pilotOffboardDriver
         ? { driver: dependencies.pilotOffboardDriver }
         : {}),
+      ...(dependencies.offboardBackups
+        ? { backups: dependencies.offboardBackups }
+        : {}),
     });
     return {
       success: true,
       message: result.dryRun
         ? `Dry run: ${result.handles.length} pilot user(s); apply with --apply --confirm ${result.confirmation}`
         : `Offboarded ${result.handles.length} pilot user(s)`,
+    };
+  },
+});
+
+const offboardPruneBackups: OpsCommand = defineCommand({
+  name: "offboard:prune-backups",
+  usage: "[--dry-run]",
+  description:
+    "Delete offboarded brains' final backups once their deletion day has come",
+  flags: {
+    "dry-run": {
+      type: "boolean",
+      description: "Only name the expired backups",
+    },
+  },
+  run: async ({ flags }, dependencies): Promise<CommandResult> => {
+    const dryRun = getBooleanFlag(flags, "dry-run") ?? false;
+    const { createHetznerImageBackups, pruneOffboardBackups } =
+      await import("./offboard-backup");
+    const env = dependencies.env ?? process.env;
+    const backups =
+      dependencies.offboardBackups ??
+      createHetznerImageBackups({
+        token: hetznerToken(env),
+        fetchImpl: dependencies.fetchImpl,
+      });
+    const expired = await pruneOffboardBackups({
+      backups,
+      dryRun,
+      ...(dependencies.logger ? { logger: dependencies.logger } : {}),
+    });
+    return {
+      success: true,
+      message: dryRun
+        ? `Dry run: ${expired.length} expired offboard backup(s) to delete`
+        : `Deleted ${expired.length} expired offboard backup(s)`,
     };
   },
 });
@@ -1154,6 +1195,7 @@ export const commands: readonly CommandDefinition<
   userAdd,
   userProvision,
   userOffboard,
+  offboardPruneBackups,
   onboard,
   ageKeyBootstrap,
   sshKeyBootstrap,
@@ -1189,4 +1231,11 @@ export async function runCommand(
   }
 
   return command.run({ args: parsed.args, flags: parsed.flags }, dependencies);
+}
+
+function hetznerToken(env: NodeJS.ProcessEnv): string {
+  const token = env["HCLOUD_TOKEN"];
+  if (!token)
+    throw new Error("Missing required environment variable: HCLOUD_TOKEN");
+  return token;
 }
