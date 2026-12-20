@@ -351,7 +351,12 @@ describe("core release workflow", () => {
     expect(siteStep).toContain(
       'gh run watch "$site_release_run" --exit-status',
     );
-    expect(siteStep).toContain('npm view "@rizom/site@${expected_site}"');
+    // Skipped, and confirmed after Site Release, only when every site-lane
+    // package is on npm at its version: a published site with an unpublished
+    // theme is an unfinished site release.
+    expect(siteStep).toContain("bun scripts/site-lane-published.ts");
+    expect(siteStep).toContain("bun scripts/site-lane-published.ts --wait");
+    expect(siteStep).not.toContain('npm view "@rizom/site@${expected_site}"');
 
     const evidenceStep = workflowStep(
       "release.yml",
