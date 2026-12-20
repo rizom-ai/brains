@@ -6,6 +6,7 @@ import { z } from "@brains/utils/zod";
 import { and, eq, sql } from "drizzle-orm";
 import type { EntityDB } from "./db";
 import type { EmbeddingDB } from "./db/embedding-db";
+import type { EntityTransaction } from "./projection-transaction-runner";
 import { embeddings } from "./schema/embeddings";
 import { entities } from "./schema/entities";
 import { readHashes } from "./entity-read-text";
@@ -79,6 +80,7 @@ export interface EnqueueEmbeddingInput
 export interface EmbeddingIndexCoordinatorOptions {
   entityDb: EntityDB;
   embeddingDb: EmbeddingDB;
+  embeddingDbPath: string;
   entityRegistry: EntityRegistry;
   jobQueueService: IJobQueueService;
   logger: Logger;
@@ -94,6 +96,7 @@ export interface EmbeddingIndexCoordinatorOptions {
 export class EmbeddingIndexCoordinator {
   private readonly entityDb: EntityDB;
   private readonly embeddingDb: EmbeddingDB;
+  private readonly embeddingDbPath: string;
   private readonly entityRegistry: EntityRegistry;
   private readonly jobQueueService: IJobQueueService;
   private readonly logger: Logger;
@@ -103,6 +106,7 @@ export class EmbeddingIndexCoordinator {
   public constructor(options: EmbeddingIndexCoordinatorOptions) {
     this.entityDb = options.entityDb;
     this.embeddingDb = options.embeddingDb;
+    this.embeddingDbPath = options.embeddingDbPath;
     this.entityRegistry = options.entityRegistry;
     this.jobQueueService = options.jobQueueService;
     this.logger = options.logger;
@@ -132,11 +136,29 @@ export class EmbeddingIndexCoordinator {
       );
   }
 
+  /** The search connection's attachment isn't visible on the transaction's
+   * connection. Attach once here so the index rolls back with the rows. */
+  public async deleteInTransaction(
+    transaction: EntityTransaction,
+    targets: readonly { entityType: string; id: string }[],
+  ): Promise<void> {
+    await transaction.run(sql`ATTACH DATABASE ${this.embeddingDbPath} AS emb`);
+    for (const { entityType, id } of targets) {
+      await transaction.run(
+        sql`DELETE FROM emb.embeddings WHERE entity_type = ${entityType} AND entity_id = ${id}`,
+      );
+    }
+  }
+
+  public cancelRetry(entityType: string, entityId: string): void {
+    this.retries?.cancel(embeddingRetryKey(entityType, entityId));
+  }
+
   public async deleteEmbedding(
     entityType: string,
     entityId: string,
   ): Promise<void> {
-    this.retries?.cancel(embeddingRetryKey(entityType, entityId));
+    this.cancelRetry(entityType, entityId);
     await this.embeddingDb
       .delete(embeddings)
       .where(
