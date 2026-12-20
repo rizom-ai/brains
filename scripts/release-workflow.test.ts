@@ -87,6 +87,43 @@ const workflowFiles = readdirSync(
   join(repositoryRoot, ".github/workflows"),
 ).filter((fileName) => fileName.endsWith(".yml"));
 
+describe("CI on slow runners", () => {
+  test.each(["ci.yml", "site-ci.yml"])(
+    "%s saves partial Turbo results on reruns",
+    (file) => {
+      const jobs = Object.values(parseWorkflow(file).jobs);
+      const cached = jobs.filter(({ steps }) =>
+        steps.some((step) => step.with?.["path"] === ".turbo"),
+      );
+      expect(cached.length).toBe(file === "ci.yml" ? 3 : 1);
+      for (const { steps } of cached) {
+        const restore = steps.find(
+          ({ uses }) => uses === "actions/cache/restore@v5",
+        );
+        expect(restore?.with?.["key"]).toContain("github.run_attempt");
+        const save = steps.at(-1);
+        expect(save?.uses).toBe("actions/cache/save@v5");
+        expect(save?.if).toContain("always()");
+        expect(save?.with?.["key"]).toBe(
+          "${{ steps.turbo.outputs.cache-primary-key }}",
+        );
+        expect(save?.with?.["path"]).toBe(restore?.with?.["path"]);
+      }
+    },
+  );
+
+  test("the core type check limits concurrent compilers and stops before the job does", () => {
+    const job = parseWorkflow("ci.yml").jobs["typecheck"];
+    const check = job?.steps.find(({ run }) =>
+      run?.includes("turbo run typecheck"),
+    );
+    expect(check?.run).toContain("--concurrency=4");
+    expect(Number(check?.["timeout-minutes"])).toBeLessThan(
+      Number(job?.["timeout-minutes"]),
+    );
+  });
+});
+
 describe("workflows chained off another workflow's completion", () => {
   const chained = workflowFiles.filter(
     (fileName) => parseWorkflow(fileName).on.workflow_run !== undefined,
