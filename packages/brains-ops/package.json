@@ -73,7 +73,7 @@
     "prepublishOnly": "bun scripts/build.ts",
     "test": "bun test --timeout 20000",
     "test:smoke": "bun run build && RUN_SMOKE_TESTS=1 bun test --timeout 60000",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script --declaration"
   },
   "type": "module",
   "types": "./dist/index.d.ts"

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun check --no-script --declaration",
     "smoke": "bun smoke.ts"
   },
   "dependencies": {

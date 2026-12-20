@@ -111,7 +111,7 @@
     "test:unit": "turbo run test",
     "tests:assertions": "bun scripts/check-test-assertions.ts",
     "typecheck": "turbo run typecheck",
-    "typecheck:scripts": "tsc --noEmit -p scripts/tsconfig.json",
+    "typecheck:scripts": "bun check --no-script --declaration -p scripts/tsconfig.json",
     "visual:console": "bun scripts/console-visual-regression.ts",
     "workspace:affected": "turbo run test --filter=[HEAD^1]",
     "workspace:check": "manypkg check && bun test scripts/package-licenses.test.ts",

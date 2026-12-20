@@ -32,7 +32,7 @@
     "prepack": "publish-manifest prepare",
     "prepublishOnly": "bun scripts/build.ts",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script --declaration"
   },
   "dependencies": {
     "@rizom/theme-default": "0.2.0-alpha.239"

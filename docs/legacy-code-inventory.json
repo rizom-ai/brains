@@ -667,7 +667,8 @@
       "id": "pdfjs-legacy-build-subpath",
       "paths": [
         "shared/document/src/lib/pdf-markdown.ts",
-        "shared/paperstage-format/src/import-scripts.ts"
+        "shared/paperstage-format/src/import-scripts.ts",
+        "shared/paperstage-format/src/types.d.ts"
       ],
       "class": "third-party-naming",
       "reason": "pdfjs-dist/legacy is an upstream package export path and cannot be renamed locally."
