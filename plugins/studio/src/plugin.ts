@@ -34,7 +34,8 @@ import {
   studioWorkspacePath,
 } from "./studio-paths";
 import { createStudioCreatePrefillState } from "./create-prefill-contract";
-import { createEditorRoutes, resolveStudioChatApiPath } from "./editor-routes";
+import { createEditorRoutes } from "./editor-routes";
+import { resolveStudioChatApiPath } from "./chat-workspace";
 import { studioJumpDestinations } from "./jump-destinations";
 import { createStudioChatHandoffState } from "./chat-handoff-contract";
 import { registerGroupingDefinitions } from "./grouping-definitions";

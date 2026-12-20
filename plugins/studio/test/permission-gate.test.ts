@@ -827,6 +827,29 @@ describe("Studio active-session gate inversion", () => {
     expect(syncReads).toBe(0);
   });
 
+  it("requires a same-origin request on every API write and on no read", async () => {
+    const { plugin, sessions } = await setup();
+    const verdicts: string[] = [];
+    for (const routeCase of apiRouteRequests()) {
+      const method = routeCase.method ?? "GET";
+      const route = findRoute(plugin, routeCase.routePath, method);
+      const crossOrigin = routeCase.request(sessions.admin);
+      crossOrigin.headers.set("Origin", "https://evil.example.com");
+      const response = await route.handler(crossOrigin);
+      const refused =
+        response.status === 403 &&
+        (await response.json().catch(() => null))?.error ===
+          "Same-origin request required";
+      verdicts.push(`${method} ${routeCase.routePath} ${refused}`);
+    }
+    expect(verdicts).toEqual(
+      apiRouteRequests().map(
+        (routeCase) =>
+          `${routeCase.method ?? "GET"} ${routeCase.routePath} ${(routeCase.method ?? "GET") !== "GET"}`,
+      ),
+    );
+  });
+
   it("rejects cross-origin requests on every cookie-authenticated mutation", async () => {
     const { plugin, sessions } = await setup();
     const mutationRequests: Array<[WebRouteDefinition, Request]> = [

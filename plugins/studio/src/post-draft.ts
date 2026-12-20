@@ -2,6 +2,7 @@ import {
   canWriteVisibility,
   type BaseEntity,
 } from "@brains/sdk/internal/entity-runtime";
+import { canonicalContentVisibilitySchema } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import type {
   StudioRequestAccess,
@@ -9,7 +10,7 @@ import type {
 } from "./editor-contracts";
 import type { PostOrigin, StudioContext } from "./studio-context";
 import { jsonResponse } from "./editor-response";
-import { noteDraftVisibilities, type SourceNote } from "./note-draft-contract";
+import type { SourceNote } from "./note-draft-contract";
 
 // A Studio-only link, never an article field. Bind both ends to the original
 // creation so deleting and reusing a path cannot adopt another entry's link.
@@ -52,7 +53,7 @@ export function postDraftAudiences(
     context.shapes.isSingleton("post")
   )
     return undefined;
-  return noteDraftVisibilities.filter((value) =>
+  return canonicalContentVisibilitySchema.options.filter((value) =>
     canWriteVisibility(access.permissionLevel, value),
   );
 }

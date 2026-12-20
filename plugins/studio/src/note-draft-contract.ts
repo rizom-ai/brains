@@ -1,32 +1,30 @@
+import {
+  canonicalContentVisibilitySchema,
+  type ContentVisibility,
+} from "@brains/contracts";
 import { readMarkdownFrontmatter } from "@brains/utils/markdown-frontmatter";
 import { z } from "@brains/utils/zod";
 import { isVisibleWithinScope } from "@brains/sdk/internal/entity-runtime";
 
-/** Broadest to narrowest. A copy cannot start with a wider audience. */
-export const noteDraftVisibilities: readonly [
-  "public",
-  "shared",
-  "restricted",
-] = ["public", "shared", "restricted"];
-export type DraftVisibility = (typeof noteDraftVisibilities)[number];
 export interface SourceNote {
   id: string;
   contentHash: string;
-  visibility: DraftVisibility;
+  visibility: ContentVisibility;
 }
 export const sourceNoteSchema: z.ZodType<SourceNote> = z.strictObject({
   id: z.string().min(1),
   contentHash: z.string().min(1),
-  visibility: z.enum(noteDraftVisibilities),
+  visibility: canonicalContentVisibilitySchema,
 });
 
 export function draftAudiences(
   source: unknown,
   allowed: readonly string[] | undefined,
-): DraftVisibility[] {
-  const note = noteDraftVisibilities.find((value) => value === source);
+): ContentVisibility[] {
+  const audiences = canonicalContentVisibilitySchema.options;
+  const note = audiences.find((value) => value === source);
   if (!note) return [];
-  return noteDraftVisibilities.filter(
+  return audiences.filter(
     (value) => isVisibleWithinScope(note, value) && allowed?.includes(value),
   );
 }
