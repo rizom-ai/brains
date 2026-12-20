@@ -215,6 +215,26 @@ title: Test
   });
 });
 
+describe("image fields on a body-only read", () => {
+  it.each([
+    ["coverImageId", setCoverImageId],
+    ["ogImageId", setOgImageId],
+  ] as const)(
+    "sets and clears %s without rewriting the body's example",
+    (key, setId) => {
+      const body = `---\ntitle: Example\n${key}: illustration\n---\n\nInstructions`;
+      const entity = createMockEntity(body);
+      const set = setId(entity, "actual-image", "body");
+      expect(set.content).toBe(body);
+      expect(set.metadata[key]).toBe("actual-image");
+      expect(entity.metadata).not.toHaveProperty(key);
+      const cleared = setId(set, null, "body");
+      expect(cleared.content).toBe(body);
+      expect(cleared.metadata).not.toHaveProperty(key);
+    },
+  );
+});
+
 describe("setOgImageId", () => {
   it("sets OG image ID on entity", () => {
     const entity = createMockEntity(`---
@@ -223,7 +243,7 @@ title: Test Post
 
 Content here`);
 
-    const result = setOgImageId(entity, "new-og-image");
+    const result = setOgImageId(entity, "new-og-image", "document");
 
     expect(result.id).toBe("test-entity-1");
     expect(extractOgImageId(result)).toBe("new-og-image");
@@ -237,7 +257,7 @@ ogImageId: old-image
 
 Content here`);
 
-    const result = setOgImageId(entity, null);
+    const result = setOgImageId(entity, null, "document");
 
     expect(extractOgImageId(result)).toBeUndefined();
   });
@@ -251,7 +271,7 @@ title: Test Post
 
 Content here`);
 
-    const result = setCoverImageId(entity, "new-cover-image");
+    const result = setCoverImageId(entity, "new-cover-image", "document");
 
     expect(result.id).toBe("test-entity-1");
     expect(extractCoverImageId(result)).toBe("new-cover-image");
@@ -265,7 +285,7 @@ coverImageId: old-image
 
 Content here`);
 
-    const result = setCoverImageId(entity, null);
+    const result = setCoverImageId(entity, null, "document");
 
     expect(extractCoverImageId(result)).toBeUndefined();
   });
@@ -282,7 +302,7 @@ Content`,
       metadata: { slug: "test-post" },
     };
 
-    const result = setCoverImageId(entity, "cover-img");
+    const result = setCoverImageId(entity, "cover-img", "document");
 
     expect(result.id).toBe("test-123");
     expect(result.entityType).toBe("blog");
