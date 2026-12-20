@@ -382,8 +382,26 @@ describe("rover-pilot custom-domain deploy scripts", () => {
     const outputPath = join(root, "github-output.txt");
     const certificatePath = join(root, "origin.pem");
     const privateKeyPath = join(root, "origin.key");
-    const certificatePem = `-----BEGIN CERTIFICATE-----\n${"A".repeat(256)}\n-----END CERTIFICATE-----\n`;
-    const privateKeyPem = `-----BEGIN PRIVATE KEY-----\n${"B".repeat(256)}\n-----END PRIVATE KEY-----\n`;
+    await runProcessOrThrow([
+      "openssl",
+      "req",
+      "-x509",
+      "-newkey",
+      "rsa:2048",
+      "-nodes",
+      "-subj",
+      "/CN=alice.example.invalid",
+      "-days",
+      "60",
+      "-addext",
+      "basicConstraints=critical,CA:FALSE",
+      "-keyout",
+      privateKeyPath,
+      "-out",
+      certificatePath,
+    ]);
+    const certificatePem = await readFile(certificatePath, "utf8");
+    const privateKeyPem = await readFile(privateKeyPath, "utf8");
     const identity = await generateIdentity();
     const recipient = await identityToRecipient(identity);
 
@@ -400,12 +418,7 @@ describe("rover-pilot custom-domain deploy scripts", () => {
       join(repo, "users", "alice.yaml"),
       "handle: alice\ndiscord:\n  enabled: false\n",
     );
-    await Promise.all([
-      writeFile(certificatePath, certificatePem),
-      writeFile(privateKeyPath, privateKeyPem),
-    ]);
-
-    const runDecrypt = async (): Promise<string> => {
+    const runDecrypt = async (expectedError?: string): Promise<string> => {
       await Promise.all([writeFile(envPath, ""), writeFile(outputPath, "")]);
 
       const result = await runProcess(
@@ -414,6 +427,7 @@ describe("rover-pilot custom-domain deploy scripts", () => {
           cwd: repo,
           env: {
             ...process.env,
+            GITHUB_ACTIONS: "true",
             AGE_SECRET_KEY: identity,
             GITHUB_ENV: envPath,
             GITHUB_OUTPUT: outputPath,
@@ -422,26 +436,48 @@ describe("rover-pilot custom-domain deploy scripts", () => {
           },
         },
       );
-      if (result.exitCode !== 0) {
-        throw new Error(result.stderr);
+      expect(result.exitCode).toBe(expectedError ? 1 : 0);
+      if (expectedError) {
+        expect(result.stdout.length).toBe(0);
+        expect(result.stderr.includes(expectedError)).toBe(true);
+        expect(
+          /BEGIN (?:CERTIFICATE|PRIVATE KEY)|secret-sentinel/.test(
+            result.stderr,
+          ),
+        ).toBe(false);
       }
 
       return readFile(envPath, "utf8");
     };
 
-    await encryptPilotSecrets(repo, "alice", {
-      env: {
-        CERTIFICATE_PEM_FILE: certificatePath,
-        PRIVATE_KEY_PEM_FILE: privateKeyPath,
-      },
-      logger: () => {},
-    });
+    await writeFile(
+      join(repo, "users", "alice.secrets.yaml"),
+      JSON.stringify({ certificatePem, privateKeyPem }),
+    );
+    await encryptPilotSecrets(repo, "alice", { logger: () => {} });
     const customTlsEnv = await runDecrypt();
 
-    expect(customTlsEnv).toContain("CERTIFICATE_PEM<<EOF_CERTIFICATE_PEM_");
-    expect(customTlsEnv).toContain(certificatePem.trim());
-    expect(customTlsEnv).toContain("PRIVATE_KEY_PEM<<EOF_PRIVATE_KEY_PEM_");
-    expect(customTlsEnv).toContain(privateKeyPem.trim());
+    expect(customTlsEnv.includes("CERTIFICATE_PEM<<EOF_CERTIFICATE_PEM_")).toBe(
+      true,
+    );
+    expect(customTlsEnv.includes(certificatePem.trim())).toBe(true);
+    expect(customTlsEnv.includes("PRIVATE_KEY_PEM<<EOF_PRIVATE_KEY_PEM_")).toBe(
+      true,
+    );
+    expect(customTlsEnv.includes(privateKeyPem.trim())).toBe(true);
+
+    const chain = certificatePem + certificatePem;
+    await writeFile(
+      join(repo, "users", "alice.secrets.yaml.age"),
+      await encryptForRecipient(
+        JSON.stringify({
+          certificatePem: chain.replaceAll("\n", "\\n"),
+          privateKeyPem,
+        }),
+        recipient,
+      ),
+    );
+    expect((await runDecrypt()).includes(chain.trim())).toBe(true);
 
     await writeFile(
       join(repo, "users", "alice.secrets.yaml.age"),
@@ -456,25 +492,47 @@ describe("rover-pilot custom-domain deploy scripts", () => {
     expect(sharedTlsEnv).not.toContain("CERTIFICATE_PEM");
     expect(sharedTlsEnv).not.toContain("PRIVATE_KEY_PEM");
 
-    await writeFile(
-      join(repo, "users", "alice.secrets.yaml.age"),
-      await encryptForRecipient(
-        'certificatePem: "custom-certificate"\n',
-        recipient,
-      ),
-    );
-    let partialPairError: unknown;
-    try {
-      await runDecrypt();
-    } catch (error) {
-      partialPairError = error;
+    const otherKey = join(root, "other.key");
+    await runProcessOrThrow([
+      "openssl",
+      "genpkey",
+      "-algorithm",
+      "RSA",
+      "-out",
+      otherKey,
+    ]);
+    const wrongKey = await readFile(otherKey, "utf8");
+    for (const pair of [
+      { certificatePem, privateKeyPem: "  " },
+      { certificatePem: "\\n", privateKeyPem },
+      { certificatePem: null, privateKeyPem: false },
+      { certificatePem: "", privateKeyPem: "" },
+      { certificatePem },
+      { privateKeyPem: "" },
+      { certificatePem, privateKeyPem: wrongKey },
+      { certificatePem, privateKeyPem: privateKeyPem + wrongKey },
+      { certificatePem: certificatePem + wrongKey, privateKeyPem },
+      {
+        certificatePem:
+          certificatePem +
+          "-----BEGIN CERTIFICATE-----\nAA==\n-----END CERTIFICATE-----",
+        privateKeyPem,
+      },
+      {
+        certificatePem:
+          "-----BEGIN CERTIFICATE-----\nAA==\n-----END CERTIFICATE-----",
+        privateKeyPem,
+      },
+    ]) {
+      await writeFile(
+        join(repo, "users", "alice.secrets.yaml.age"),
+        await encryptForRecipient(
+          JSON.stringify({ atprotoAppPassword: "secret-sentinel", ...pair }),
+          recipient,
+        ),
+      );
+      expect((await runDecrypt("Custom-domain TLS")).length).toBe(0);
+      expect((await readFile(outputPath)).length).toBe(0);
     }
-    expect(partialPairError).toBeInstanceOf(Error);
-    if (!(partialPairError instanceof Error)) {
-      throw new Error("Expected partial TLS pair validation to fail");
-    }
-    expect(partialPairError.message).toContain(
-      "Custom-domain TLS secrets require both certificatePem and privateKeyPem",
-    );
   });
 });

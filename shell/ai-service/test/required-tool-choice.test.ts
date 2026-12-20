@@ -173,7 +173,7 @@ describe("a required tool call on the local runtime", () => {
   it("is still missing when the schema answer is not a call", async () => {
     const { fetch } = runtime([{ content: "not json" }]);
 
-    expect(generate(fetch, "required")).rejects.toThrow(
+    await expect(generate(fetch, "required")).rejects.toThrow(
       "did not contain a tool call",
     );
   });

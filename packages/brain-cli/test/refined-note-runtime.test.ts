@@ -142,7 +142,7 @@ describe("the declared refined notes on the entity store", () => {
   ])("refuses a file with %s", async (_case, markdown) => {
     const opened = await store();
 
-    expect(imported(opened, "push-beats-pull", markdown)).rejects.toThrow(
+    await expect(imported(opened, "push-beats-pull", markdown)).rejects.toThrow(
       "Invalid entity data for refined-note",
     );
     expect(await opened.stored("refined-note", "push-beats-pull")).toBeNull();
@@ -153,7 +153,7 @@ describe("a refined note where a grouping applies", () => {
   test("is refused when its file states a value in none", async () => {
     const opened = await store([projects]);
 
-    expect(imported(opened, "push-beats-pull", refined)).rejects.toThrow(
+    await expect(imported(opened, "push-beats-pull", refined)).rejects.toThrow(
       "A refined-note belongs to at least one of: Projects.",
     );
     expect(await opened.stored("refined-note", "push-beats-pull")).toBeNull();

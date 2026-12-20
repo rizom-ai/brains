@@ -3,6 +3,12 @@ import * as stylex from "@stylexjs/stylex";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactElement } from "react";
 import { Button, Input, Textarea } from "@brains/app-ui-react";
+import { audienceAcknowledgement, audienceField } from "./api";
+import {
+  AudienceReviewDialog,
+  RecordSharing,
+  useSharingState,
+} from "./record-sharing";
 import { formatByteSize } from "@brains/utils/string-utils";
 import type { DocumentDetails, DocumentLibraryEntry, StudioApi } from "./api";
 import { useStudioApi } from "./studio-api-context";
@@ -98,7 +104,7 @@ function DocumentPreview(props: { documentId: string }): ReactElement {
  * A book's table of contents, where a browser has no viewer for its file:
  * what is in it, in reading order, nested as the book nests it.
  */
-function DocumentContents(props: {
+export function DocumentContents(props: {
   contents: NonNullable<DocumentDetails["contents"]>;
 }): ReactElement {
   return (
@@ -242,14 +248,23 @@ export function StudioDocumentDetails(props: {
     if (storedTitle !== undefined) setTitle(storedTitle);
     setDescription(storedDescription);
   }, [version, storedTitle, storedDescription]);
+  const sharing = useSharingState(details.data, details.data?.audience);
   const save = useMutation({
-    mutationFn: (loaded: DocumentDetails) =>
-      api.saveDocumentDetails({
+    mutationFn: ({
+      loaded,
+      acknowledgement,
+    }: {
+      loaded: DocumentDetails;
+      acknowledgement?: string;
+    }) => {
+      return api.saveDocumentDetails({
         id: loaded.id,
         title,
         description,
         baseContentHash: loaded.contentHash,
-      }),
+        ...audienceField(acknowledgement, loaded.audience),
+      });
+    },
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey }),
@@ -266,6 +281,8 @@ export function StudioDocumentDetails(props: {
       </p>
     );
   const loaded = details.data;
+  const additional = sharing.additional;
+  const review = audienceAcknowledgement(save.error);
 
   return (
     <div {...stylex.props(shared.details)} data-studio-document-details="">
@@ -277,6 +294,13 @@ export function StudioDocumentDetails(props: {
         <DocumentPreview documentId={props.documentId} />
       )}
       <div {...stylex.props(shared.fields)}>
+        {(loaded?.audienceUnknown === true || additional) && (
+          <StudioStatus>
+            {loaded?.audienceUnknown
+              ? "Could not verify who else can read this document."
+              : "Shared with additional readers · They can see the title and download the file."}
+          </StudioStatus>
+        )}
         <label {...stylex.props(shared.label)}>
           <span {...stylex.props(f.label)}>Title</span>
           <Input
@@ -307,10 +331,27 @@ export function StudioDocumentDetails(props: {
             variant="outline"
             size="sm"
             disabled={!loaded || save.isPending}
-            onClick={() => loaded && save.mutate(loaded)}
+            onClick={() => loaded && save.mutate({ loaded })}
           >
             Save details
           </Button>
+          {loaded?.canShare && (
+            <RecordSharing
+              key={`${loaded.id}:${loaded.contentHash}`}
+              entity={{
+                ...loaded,
+                entityType: "document",
+                frontmatter: { visibility: loaded.visibility },
+                displayTitle: loaded.title || loaded.filename,
+              }}
+              dirty={
+                save.isPending ||
+                title !== loaded.title ||
+                description !== storedDescription
+              }
+              onChange={sharing.setAdditional}
+            />
+          )}
           <a
             href={api.documentDownloadPath(props.documentId)}
             download={loaded?.filename ?? ""}
@@ -319,8 +360,23 @@ export function StudioDocumentDetails(props: {
             Download
           </a>
         </div>
+        {review && save.variables && (
+          <AudienceReviewDialog
+            titleId="document-sharing-confirm"
+            confirmLabel="Save details"
+            onCancel={() => save.reset()}
+            onConfirm={() =>
+              save.mutate({
+                loaded: save.variables.loaded,
+                acknowledgement: review,
+              })
+            }
+          >
+            {errorMessage(save.error)}
+          </AudienceReviewDialog>
+        )}
         <div role="status" aria-live="polite">
-          {save.error ? (
+          {save.error && !review ? (
             <StudioStatus tone="error">{errorMessage(save.error)}</StudioStatus>
           ) : save.isSuccess ? (
             <StudioStatus tone="good">Details saved.</StudioStatus>

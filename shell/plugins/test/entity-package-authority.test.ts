@@ -16,7 +16,7 @@ import { PermissionService } from "@brains/templates";
 import { createMockProgressReporter } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
 import { createMockShell, type MockShell } from "../src/test/mock-shell";
-import { deriveProjectionUpserts } from "../src/entity/declarative-entity-plugin";
+import { deriveProjectionUpserts } from "../src/entity/declared-entity-projections";
 import {
   createServicePluginContext,
   defineEntity,

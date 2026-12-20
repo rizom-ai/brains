@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
+import { chmod, lstat, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -21,6 +21,7 @@ import {
   isPriorDeployHook,
   type DeployScriptName,
 } from "@brains/deploy-support";
+import { isErrnoException, isNotFoundError } from "@brains/utils/predicates";
 import { writeUsersTable } from "./render-users-table";
 import { fileExists } from "./fs-paths";
 
@@ -37,6 +38,7 @@ const starterFilePaths = [
   ".github/workflows/directory-sync-stress.yml",
   ".github/workflows/health-watchdog-smoke.yml",
   ".github/workflows/offboard.yml",
+  ".github/workflows/offboard-backups.yml",
   ".github/workflows/provision.yml",
   ".github/workflows/reconcile.yml",
   ".github/workflows/upgrade.yml",
@@ -44,10 +46,13 @@ const starterFilePaths = [
   "deploy/kamal/deploy.yml",
   "deploy/scripts/helpers.ts",
   "deploy/scripts/create-predeploy-backup.ts",
+  "deploy/scripts/cloudflare-api.ts",
+  "deploy/scripts/hetzner-api.ts",
   "deploy/scripts/install-health-watchdog.ts",
   "deploy/scripts/origin-firewall.ts",
   "deploy/scripts/provision-server.ts",
   "deploy/scripts/verify-host.ts",
+  "deploy/scripts/verify-origin.ts",
   "deploy/scripts/pull-local-models.ts",
   "deploy/scripts/reload-homeserver.ts",
   "deploy/scripts/update-dns.ts",
@@ -199,10 +204,29 @@ const decryptUserSecretsOptionalSnippets = [
   '// The brain\'s own encryption key, which secrets:ensure-keys generates.\nwriteSecretGitHubEnv(\n  "ACCOUNT_SETTINGS_ENCRYPTION_KEY",\n  secrets["accountSettingsEncryptionKey"],\n);\n',
 ];
 
+/**
+ * Exact stock copies generated before TLS pair validation, from the
+ * single-AI-key vintage to the BRAIN_ENCRYPTION_KEY one. A customized secret
+ * mapping is not replaced merely because it still has the old PEM shape check.
+ */
+const decryptUserSecretsPreTlsValidationSha256 = new Set([
+  "8b476946dec8f0e6e1af1c93a5e564b3d06c9b12f62fb09882e8ecbb0f52fdff",
+  "8b92f8ae72ae7de71344cec810e2c95f46f281e685823d0410b5e91b8126503c",
+  "48d388596cbbffcbf3c550d15058aac154d8657b69a7835ca5f395e9f9e81e42",
+  "90a43f4312675cdd31450cfd9b49e14c2dd0e62d821af1ffd991a9177153893d",
+  "b818859060fabdeea85c300f691fb066cf54fb877870b0dcdc3e2609641ac184",
+]);
+
 function isStaleDecryptUserSecretsScript(
   current: string,
   template: string,
 ): boolean {
+  if (
+    decryptUserSecretsPreTlsValidationSha256.has(
+      createHash("sha256").update(current).digest("hex"),
+    )
+  )
+    return true;
   const strip = (content: string): string =>
     decryptUserSecretsOptionalSnippets.reduce(
       (stripped, snippet) => stripped.replace(snippet, ""),
@@ -284,7 +308,32 @@ function isStaleVintage(
   return stalenessChecks[relativePath]?.(current, template) ?? false;
 }
 
+// The stock workflow has no mandatory snapshot receipt gate. A workflow
+// consuming that output owns its backup contract, even if it also contains
+// our old generated fingerprints. Protect the related scripts as a unit:
+// checking inside writeStarterFileIfMissing would race the other writes.
+export async function assertRefreshableScaffold(
+  rootDir: string,
+): Promise<void> {
+  for (const name of ["deploy.yml", "deploy.yaml"]) {
+    const workflow = join(rootDir, ".github/workflows", name);
+    const entry = await lstat(workflow).catch((error: unknown) => {
+      if (isNotFoundError(error)) return undefined;
+      throw error;
+    });
+    if (!entry) continue;
+    if (!entry.isFile())
+      throw new Error(`Expected a regular file: ${workflow}`);
+    if ((await readFile(workflow, "utf8")).includes("snapshot_id")) {
+      throw new Error(
+        "Deploy references an operator-owned snapshot receipt. Refusing in-place scaffold refresh. Generate a separate starter and review changes without removing the backup gate.",
+      );
+    }
+  }
+}
+
 export async function initPilotRepo(rootDir: string): Promise<void> {
+  await assertRefreshableScaffold(rootDir);
   await mkdir(rootDir, { recursive: true });
 
   const usersTablePath = join(rootDir, "views", "users.md");
@@ -326,7 +375,7 @@ async function writeStarterFileIfMissing(
     }
     return;
   } catch (err: unknown) {
-    if (!isErrnoExceptionWithCode(err, "EEXIST")) {
+    if (!(isErrnoException(err) && err.code === "EEXIST")) {
       throw err;
     }
   }
@@ -394,16 +443,4 @@ function renderTemplate(templateContent: string): string {
       "__PREDEPLOY_BACKUP_SKIP_CONDITION__",
       predeployBackupSkipCondition,
     );
-}
-
-function isErrnoExceptionWithCode(
-  err: unknown,
-  code: string,
-): err is NodeJS.ErrnoException {
-  return (
-    typeof err === "object" &&
-    err !== null &&
-    "code" in err &&
-    err.code === code
-  );
 }

@@ -1,5 +1,440 @@
 # @brains/conversation-memory
 
+## 0.2.0-alpha.1108
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1108
+  - @rizom/brain-ui@0.2.0-alpha.1108
+  - @brains/dashboard@0.2.0-alpha.1108
+  - @brains/action-items@0.2.0-alpha.1108
+  - @brains/content-formatters@0.2.0-alpha.1108
+  - @brains/contracts@0.2.0-alpha.1108
+  - @brains/utils@0.2.0-alpha.1108
+  - @brains/conversation-service@0.2.0-alpha.1108
+
+## 0.2.0-alpha.1107
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1107
+  - @rizom/brain-ui@0.2.0-alpha.1107
+  - @brains/dashboard@0.2.0-alpha.1107
+  - @brains/action-items@0.2.0-alpha.1107
+  - @brains/content-formatters@0.2.0-alpha.1107
+  - @brains/contracts@0.2.0-alpha.1107
+  - @brains/utils@0.2.0-alpha.1107
+  - @brains/conversation-service@0.2.0-alpha.1107
+
+## 0.2.0-alpha.1106
+
+### Patch Changes
+
+- Updated dependencies [[`1d199f9`](https://github.com/rizom-ai/brains/commit/1d199f9a9c43fde18dba1d131c73028c4e59e9bf)]:
+  - @rizom/brain-ui@0.2.0-alpha.1106
+  - @brains/dashboard@0.2.0-alpha.1106
+  - @brains/sdk@0.2.0-alpha.1106
+  - @brains/action-items@0.2.0-alpha.1106
+  - @brains/content-formatters@0.2.0-alpha.1106
+  - @brains/contracts@0.2.0-alpha.1106
+  - @brains/utils@0.2.0-alpha.1106
+  - @brains/conversation-service@0.2.0-alpha.1106
+
+## 0.2.0-alpha.1105
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1105
+  - @rizom/brain-ui@0.2.0-alpha.1105
+  - @brains/dashboard@0.2.0-alpha.1105
+  - @brains/action-items@0.2.0-alpha.1105
+  - @brains/content-formatters@0.2.0-alpha.1105
+  - @brains/contracts@0.2.0-alpha.1105
+  - @brains/utils@0.2.0-alpha.1105
+  - @brains/conversation-service@0.2.0-alpha.1105
+
+## 0.2.0-alpha.1104
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1104
+  - @rizom/brain-ui@0.2.0-alpha.1104
+  - @brains/dashboard@0.2.0-alpha.1104
+  - @brains/action-items@0.2.0-alpha.1104
+  - @brains/content-formatters@0.2.0-alpha.1104
+  - @brains/contracts@0.2.0-alpha.1104
+  - @brains/utils@0.2.0-alpha.1104
+  - @brains/conversation-service@0.2.0-alpha.1104
+
+## 0.2.0-alpha.1103
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1103
+  - @brains/dashboard@0.2.0-alpha.1103
+  - @brains/action-items@0.2.0-alpha.1103
+  - @rizom/brain-ui@0.2.0-alpha.1103
+  - @brains/content-formatters@0.2.0-alpha.1103
+  - @brains/contracts@0.2.0-alpha.1103
+  - @brains/utils@0.2.0-alpha.1103
+  - @brains/conversation-service@0.2.0-alpha.1103
+
+## 0.2.0-alpha.1102
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1102
+  - @rizom/brain-ui@0.2.0-alpha.1102
+  - @brains/dashboard@0.2.0-alpha.1102
+  - @brains/action-items@0.2.0-alpha.1102
+  - @brains/content-formatters@0.2.0-alpha.1102
+  - @brains/contracts@0.2.0-alpha.1102
+  - @brains/utils@0.2.0-alpha.1102
+  - @brains/conversation-service@0.2.0-alpha.1102
+
+## 0.2.0-alpha.1101
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1101
+  - @rizom/brain-ui@0.2.0-alpha.1101
+  - @brains/dashboard@0.2.0-alpha.1101
+  - @brains/action-items@0.2.0-alpha.1101
+  - @brains/content-formatters@0.2.0-alpha.1101
+  - @brains/contracts@0.2.0-alpha.1101
+  - @brains/utils@0.2.0-alpha.1101
+  - @brains/conversation-service@0.2.0-alpha.1101
+
+## 0.2.0-alpha.1100
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1100
+  - @rizom/brain-ui@0.2.0-alpha.1100
+  - @brains/dashboard@0.2.0-alpha.1100
+  - @brains/action-items@0.2.0-alpha.1100
+  - @brains/content-formatters@0.2.0-alpha.1100
+  - @brains/contracts@0.2.0-alpha.1100
+  - @brains/utils@0.2.0-alpha.1100
+  - @brains/conversation-service@0.2.0-alpha.1100
+
+## 0.2.0-alpha.1099
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1099
+  - @brains/dashboard@0.2.0-alpha.1099
+  - @brains/action-items@0.2.0-alpha.1099
+  - @rizom/brain-ui@0.2.0-alpha.1099
+  - @brains/content-formatters@0.2.0-alpha.1099
+  - @brains/contracts@0.2.0-alpha.1099
+  - @brains/utils@0.2.0-alpha.1099
+  - @brains/conversation-service@0.2.0-alpha.1099
+
+## 0.2.0-alpha.1098
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1098
+  - @rizom/brain-ui@0.2.0-alpha.1098
+  - @brains/dashboard@0.2.0-alpha.1098
+  - @brains/action-items@0.2.0-alpha.1098
+  - @brains/content-formatters@0.2.0-alpha.1098
+  - @brains/contracts@0.2.0-alpha.1098
+  - @brains/utils@0.2.0-alpha.1098
+  - @brains/conversation-service@0.2.0-alpha.1098
+
+## 0.2.0-alpha.1097
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1097
+  - @rizom/brain-ui@0.2.0-alpha.1097
+  - @brains/dashboard@0.2.0-alpha.1097
+  - @brains/action-items@0.2.0-alpha.1097
+  - @brains/content-formatters@0.2.0-alpha.1097
+  - @brains/contracts@0.2.0-alpha.1097
+  - @brains/utils@0.2.0-alpha.1097
+  - @brains/conversation-service@0.2.0-alpha.1097
+
+## 0.2.0-alpha.1096
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1096
+  - @rizom/brain-ui@0.2.0-alpha.1096
+  - @brains/dashboard@0.2.0-alpha.1096
+  - @brains/action-items@0.2.0-alpha.1096
+  - @brains/content-formatters@0.2.0-alpha.1096
+  - @brains/contracts@0.2.0-alpha.1096
+  - @brains/utils@0.2.0-alpha.1096
+  - @brains/conversation-service@0.2.0-alpha.1096
+
+## 0.2.0-alpha.1095
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1095
+  - @rizom/brain-ui@0.2.0-alpha.1095
+  - @brains/dashboard@0.2.0-alpha.1095
+  - @brains/action-items@0.2.0-alpha.1095
+  - @brains/content-formatters@0.2.0-alpha.1095
+  - @brains/contracts@0.2.0-alpha.1095
+  - @brains/utils@0.2.0-alpha.1095
+  - @brains/conversation-service@0.2.0-alpha.1095
+
+## 0.2.0-alpha.1094
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1094
+  - @rizom/brain-ui@0.2.0-alpha.1094
+  - @brains/dashboard@0.2.0-alpha.1094
+  - @brains/action-items@0.2.0-alpha.1094
+  - @brains/content-formatters@0.2.0-alpha.1094
+  - @brains/contracts@0.2.0-alpha.1094
+  - @brains/utils@0.2.0-alpha.1094
+  - @brains/conversation-service@0.2.0-alpha.1094
+
+## 0.2.0-alpha.1093
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1093
+  - @brains/dashboard@0.2.0-alpha.1093
+  - @brains/action-items@0.2.0-alpha.1093
+  - @rizom/brain-ui@0.2.0-alpha.1093
+  - @brains/content-formatters@0.2.0-alpha.1093
+  - @brains/contracts@0.2.0-alpha.1093
+  - @brains/utils@0.2.0-alpha.1093
+  - @brains/conversation-service@0.2.0-alpha.1093
+
+## 0.2.0-alpha.1092
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1092
+  - @rizom/brain-ui@0.2.0-alpha.1092
+  - @brains/dashboard@0.2.0-alpha.1092
+  - @brains/action-items@0.2.0-alpha.1092
+  - @brains/content-formatters@0.2.0-alpha.1092
+  - @brains/contracts@0.2.0-alpha.1092
+  - @brains/utils@0.2.0-alpha.1092
+  - @brains/conversation-service@0.2.0-alpha.1092
+
+## 0.2.0-alpha.1091
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1091
+  - @rizom/brain-ui@0.2.0-alpha.1091
+  - @brains/dashboard@0.2.0-alpha.1091
+  - @brains/action-items@0.2.0-alpha.1091
+  - @brains/content-formatters@0.2.0-alpha.1091
+  - @brains/contracts@0.2.0-alpha.1091
+  - @brains/utils@0.2.0-alpha.1091
+  - @brains/conversation-service@0.2.0-alpha.1091
+
+## 0.2.0-alpha.1090
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1090
+  - @rizom/brain-ui@0.2.0-alpha.1090
+  - @brains/dashboard@0.2.0-alpha.1090
+  - @brains/action-items@0.2.0-alpha.1090
+  - @brains/content-formatters@0.2.0-alpha.1090
+  - @brains/contracts@0.2.0-alpha.1090
+  - @brains/utils@0.2.0-alpha.1090
+  - @brains/conversation-service@0.2.0-alpha.1090
+
+## 0.2.0-alpha.1089
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1089
+  - @rizom/brain-ui@0.2.0-alpha.1089
+  - @brains/dashboard@0.2.0-alpha.1089
+  - @brains/action-items@0.2.0-alpha.1089
+  - @brains/content-formatters@0.2.0-alpha.1089
+  - @brains/contracts@0.2.0-alpha.1089
+  - @brains/utils@0.2.0-alpha.1089
+  - @brains/conversation-service@0.2.0-alpha.1089
+
+## 0.2.0-alpha.1088
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/dashboard@0.2.0-alpha.1088
+  - @brains/sdk@0.2.0-alpha.1088
+  - @rizom/brain-ui@0.2.0-alpha.1088
+  - @brains/action-items@0.2.0-alpha.1088
+  - @brains/content-formatters@0.2.0-alpha.1088
+  - @brains/contracts@0.2.0-alpha.1088
+  - @brains/utils@0.2.0-alpha.1088
+  - @brains/conversation-service@0.2.0-alpha.1088
+
+## 0.2.0-alpha.1087
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/dashboard@0.2.0-alpha.1087
+  - @brains/sdk@0.2.0-alpha.1087
+  - @rizom/brain-ui@0.2.0-alpha.1087
+  - @brains/action-items@0.2.0-alpha.1087
+  - @brains/content-formatters@0.2.0-alpha.1087
+  - @brains/contracts@0.2.0-alpha.1087
+  - @brains/utils@0.2.0-alpha.1087
+  - @brains/conversation-service@0.2.0-alpha.1087
+
+## 0.2.0-alpha.1086
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1086
+  - @rizom/brain-ui@0.2.0-alpha.1086
+  - @brains/dashboard@0.2.0-alpha.1086
+  - @brains/action-items@0.2.0-alpha.1086
+  - @brains/content-formatters@0.2.0-alpha.1086
+  - @brains/contracts@0.2.0-alpha.1086
+  - @brains/utils@0.2.0-alpha.1086
+  - @brains/conversation-service@0.2.0-alpha.1086
+
+## 0.2.0-alpha.1085
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1085
+  - @rizom/brain-ui@0.2.0-alpha.1085
+  - @brains/dashboard@0.2.0-alpha.1085
+  - @brains/action-items@0.2.0-alpha.1085
+  - @brains/content-formatters@0.2.0-alpha.1085
+  - @brains/contracts@0.2.0-alpha.1085
+  - @brains/utils@0.2.0-alpha.1085
+  - @brains/conversation-service@0.2.0-alpha.1085
+
+## 0.2.0-alpha.1084
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1084
+  - @rizom/brain-ui@0.2.0-alpha.1084
+  - @brains/dashboard@0.2.0-alpha.1084
+  - @brains/action-items@0.2.0-alpha.1084
+  - @brains/content-formatters@0.2.0-alpha.1084
+  - @brains/contracts@0.2.0-alpha.1084
+  - @brains/utils@0.2.0-alpha.1084
+  - @brains/conversation-service@0.2.0-alpha.1084
+
+## 0.2.0-alpha.1083
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/dashboard@0.2.0-alpha.1083
+  - @brains/sdk@0.2.0-alpha.1083
+  - @rizom/brain-ui@0.2.0-alpha.1083
+  - @brains/action-items@0.2.0-alpha.1083
+  - @brains/content-formatters@0.2.0-alpha.1083
+  - @brains/contracts@0.2.0-alpha.1083
+  - @brains/utils@0.2.0-alpha.1083
+  - @brains/conversation-service@0.2.0-alpha.1083
+
+## 0.2.0-alpha.1082
+
+### Patch Changes
+
+- [#1605](https://github.com/rizom-ai/brains/pull/1605) [`1f17b89`](https://github.com/rizom-ai/brains/commit/1f17b8915c79a253386e1b5e748605dcf6c07117) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Admins can share a note, reference page, PDF or EPUB with an individual reader without changing the reader’s role or the item’s visibility. Readers can open and search those items in **Account → Shared with me**. Readers who already have Chat access can ask about selected items in a separate private conversation when encryption is configured. Revoking access also hides replies and summaries that depended on it.
+- Updated dependencies [[`1f17b89`](https://github.com/rizom-ai/brains/commit/1f17b8915c79a253386e1b5e748605dcf6c07117)]:
+  - @brains/contracts@0.2.0-alpha.1082
+  - @brains/dashboard@0.2.0-alpha.1082
+  - @brains/sdk@0.2.0-alpha.1082
+  - @rizom/brain-ui@0.2.0-alpha.1082
+  - @brains/action-items@0.2.0-alpha.1082
+  - @brains/content-formatters@0.2.0-alpha.1082
+  - @brains/conversation-service@0.2.0-alpha.1082
+  - @brains/utils@0.2.0-alpha.1082
+
+## 0.2.0-alpha.1081
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/dashboard@0.2.0-alpha.1081
+  - @brains/sdk@0.2.0-alpha.1081
+  - @brains/action-items@0.2.0-alpha.1081
+  - @rizom/brain-ui@0.2.0-alpha.1081
+  - @brains/content-formatters@0.2.0-alpha.1081
+  - @brains/contracts@0.2.0-alpha.1081
+  - @brains/utils@0.2.0-alpha.1081
+  - @brains/conversation-service@0.2.0-alpha.1081
+
+## 0.2.0-alpha.1080
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1080
+  - @rizom/brain-ui@0.2.0-alpha.1080
+  - @brains/dashboard@0.2.0-alpha.1080
+  - @brains/action-items@0.2.0-alpha.1080
+  - @brains/content-formatters@0.2.0-alpha.1080
+  - @brains/contracts@0.2.0-alpha.1080
+  - @brains/utils@0.2.0-alpha.1080
+  - @brains/conversation-service@0.2.0-alpha.1080
+
+## 0.2.0-alpha.1079
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1079
+  - @rizom/brain-ui@0.2.0-alpha.1079
+  - @brains/dashboard@0.2.0-alpha.1079
+  - @brains/action-items@0.2.0-alpha.1079
+  - @brains/content-formatters@0.2.0-alpha.1079
+  - @brains/contracts@0.2.0-alpha.1079
+  - @brains/utils@0.2.0-alpha.1079
+  - @brains/conversation-service@0.2.0-alpha.1079
+
+## 0.2.0-alpha.1078
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/dashboard@0.2.0-alpha.1078
+  - @brains/sdk@0.2.0-alpha.1078
+  - @rizom/brain-ui@0.2.0-alpha.1078
+  - @brains/action-items@0.2.0-alpha.1078
+  - @brains/content-formatters@0.2.0-alpha.1078
+  - @brains/contracts@0.2.0-alpha.1078
+  - @brains/utils@0.2.0-alpha.1078
+  - @brains/conversation-service@0.2.0-alpha.1078
+
 ## 0.2.0-alpha.1077
 
 ### Patch Changes

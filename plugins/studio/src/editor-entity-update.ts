@@ -1,0 +1,490 @@
+import { recordConflictContract } from "@brains/contracts";
+import {
+  canWriteVisibility,
+  generateMarkdownWithFrontmatter,
+  preserveSourceFrontmatter,
+  requiredUpdateActions,
+  type BaseEntity,
+} from "@brains/sdk/internal/entity-runtime";
+import { getErrorMessage } from "@brains/utils/error";
+import { z } from "@brains/utils/zod";
+import { isRawEntityType, zodFieldToStudioWidget } from "./config";
+import {
+  studioMutationOptions,
+  recordStudioMutationAudit,
+  requireEntityAction,
+} from "./editor-access";
+import {
+  rejectBodyForBodylessType,
+  resolveStudioVisibility,
+  splitEntityContent,
+  stripStudioPolicyMetadata,
+  withStudioVisibility,
+} from "./editor-content";
+import {
+  type StudioRequestAccess,
+  type EditorRouteOptions,
+} from "./editor-contracts";
+import { jsonResponse } from "./editor-response";
+import { checkAudience, withSharingWrite } from "./record-sharing";
+import {
+  editorValidationResponse,
+  frontmatterIssueResponse,
+  validateAssignments,
+} from "./editor-validation";
+import { entryBodyFields } from "./section-fields";
+import type { StudioContext } from "./studio-context";
+import { readEditorEntity } from "./editor-entity-read";
+
+const updateEntityPayloadSchema = z.object({
+  audience: z.string().length(64).optional(),
+  entityType: z.string(),
+  id: z.string(),
+  frontmatter: z.record(z.string(), z.unknown()),
+  body: z.string().optional(),
+  /**
+   * Content hash of the version the edit started from. Required: a save
+   * over a newer version is kept as a conflict, never written blind.
+   */
+  baseContentHash: z.string().min(1),
+});
+
+const deleteEntityPayloadSchema = z.object({
+  confirmed: z.literal(true),
+});
+
+/**
+ * The stored values of the fields Studio's form hides, which a save from it
+ * leaves out: a value the save carries wins.
+ */
+function storedUnpresentedFields(
+  schema: z.ZodObject<z.ZodRawShape>,
+  stored: Record<string, unknown>,
+  saved: Record<string, unknown>,
+): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(stored).filter(
+      ([key]) =>
+        !Object.hasOwn(saved, key) &&
+        Object.hasOwn(schema.shape, key) &&
+        zodFieldToStudioWidget(key, schema.shape[key]).widget === "hidden",
+    ),
+  );
+}
+
+export async function handleUpdateEntity(
+  context: StudioContext,
+  request: Request,
+  access: StudioRequestAccess,
+  recordAuditEvent: EditorRouteOptions["recordAuditEvent"],
+): Promise<Response> {
+  let payload: z.infer<typeof updateEntityPayloadSchema>;
+  try {
+    payload = updateEntityPayloadSchema.parse(await request.json());
+  } catch {
+    return jsonResponse({ error: "Invalid update payload" }, 400);
+  }
+
+  return withSharingWrite(context, payload, () =>
+    saveStudioEntity(context, payload, access, recordAuditEvent),
+  );
+}
+
+async function saveStudioEntity(
+  context: StudioContext,
+  payload: z.infer<typeof updateEntityPayloadSchema>,
+  access: StudioRequestAccess,
+  recordAuditEvent: EditorRouteOptions["recordAuditEvent"],
+): Promise<Response> {
+  const { entityType, id } = payload;
+  const schema = context.entities.getEffectiveFrontmatterSchema(entityType);
+  if (!schema) {
+    return jsonResponse({ error: `Unknown entity type: ${entityType}` }, 404);
+  }
+
+  const existing = await readEditorEntity(context, {
+    entityType,
+    id,
+    visibilityScope: access.visibilityScope,
+  });
+  if (!existing) {
+    return jsonResponse({ error: `Entity not found: ${id}` }, 404);
+  }
+
+  const bodyError = rejectBodyForBodylessType(
+    context,
+    entityType,
+    payload.body,
+  );
+  if (bodyError) return bodyError;
+
+  const raw = isRawEntityType(entityType, context.entities);
+  const domainFrontmatter = stripStudioPolicyMetadata(payload.frontmatter);
+  if (raw && Object.keys(domainFrontmatter).length > 0) {
+    return jsonResponse(
+      {
+        error: `Entity type ${entityType} is raw markdown without frontmatter`,
+      },
+      400,
+    );
+  }
+
+  const visibility = resolveStudioVisibility(
+    payload.frontmatter,
+    existing.visibility,
+  );
+  if (!visibility.success) return visibility.response;
+
+  // Fields the type keeps in its body arrive beside its header's; each part
+  // is checked against its own schema.
+  const bodyFields = raw ? undefined : await entryBodyFields(context, existing);
+  const bodyKeys = new Set(Object.keys(bodyFields?.schema.shape ?? {}));
+  const [headerFrontmatter, bodyFrontmatter] = partitionFields(
+    domainFrontmatter,
+    bodyKeys,
+  );
+
+  const source = splitEntityContent(entityType, existing.content, context);
+  // Fields the form never presents are the brain's bookkeeping, such as a
+  // prepared suggestion: a save does not carry them, so they keep what the
+  // stored record holds.
+  const unpresented = raw
+    ? {}
+    : storedUnpresentedFields(schema, source.frontmatter, headerFrontmatter);
+
+  // Validate before anything is written — field-level errors go back to
+  // the form, the entity service is never called with invalid frontmatter.
+  const frontmatter = raw
+    ? z.object({}).safeParse({})
+    : // `visibility` is a system field in the editor projection. It is
+      // resolved above and must not reach a strict domain schema.
+      schema.safeParse({ ...unpresented, ...headerFrontmatter });
+  if (!frontmatter.success)
+    return frontmatterIssueResponse(frontmatter.error, domainFrontmatter);
+  const bodyValues = bodyFields?.schema.safeParse(bodyFrontmatter);
+  if (bodyValues && !bodyValues.success)
+    return frontmatterIssueResponse(bodyValues.error, domainFrontmatter);
+
+  // The type writes the fields it keeps in its body into the stored file;
+  // one a save leaves out goes, as a cleared header field does. A site
+  // text's template refuses what it would not read back.
+  let written: string | undefined;
+  try {
+    written = bodyValues
+      ? bodyFields?.write(existing.content, bodyValues.data)
+      : undefined;
+  } catch (error) {
+    return jsonResponse({ error: getErrorMessage(error) }, 400);
+  }
+  const body = bodyValues
+    ? splitEntityContent(entityType, written ?? existing.content, context).body
+    : (payload.body ?? source.body);
+  const claimedFields = Object.fromEntries(
+    Object.entries(frontmatter.data).filter(([key]) =>
+      Object.hasOwn(schema.shape, key),
+    ),
+  );
+  const serialized = raw
+    ? body
+    : generateMarkdownWithFrontmatter(
+        body,
+        withStudioVisibility(claimedFields, visibility.visibility),
+      );
+  // An unparseable definition document cannot supply unclaimed fields. Its
+  // full source was shown for explicit repair; the replacement passed strict
+  // validation above and still goes through permissions and stale-write checks.
+  const content =
+    raw || source.malformed
+      ? serialized
+      : preserveSourceFrontmatter(existing.content, serialized, schema, []);
+
+  // Re-derive adapter fields (metadata, visibility, etc.) from the finalized
+  // content before applying policy. Incoming form data is never the authority.
+  const parsed = deserializeStudioEntity(context, entityType, content);
+  if (parsed instanceof Response) return parsed;
+  const entity: BaseEntity = {
+    ...existing,
+    ...parsed,
+    id: existing.id,
+    entityType: existing.entityType,
+    content,
+    metadata: stripStudioPolicyMetadata(parsed.metadata ?? existing.metadata),
+    visibility: visibility.visibility,
+  };
+
+  // Every action the save needs: publishing is not permission to edit.
+  const deniedAction = (): Response | null =>
+    requiredUpdateActions(entityType, existing, entity, context.entityService)
+      .map((action) => requireEntityAction(context, entityType, action, access))
+      .find((denied) => denied !== null) ?? null;
+  const actionDenied = deniedAction();
+  if (actionDenied) {
+    await recordStudioMutationAudit(
+      recordAuditEvent,
+      access,
+      "update",
+      "denied",
+      entityType,
+      id,
+      "entity-action-policy",
+    );
+    return actionDenied;
+  }
+
+  if (!canWriteVisibility(access.permissionLevel, entity.visibility)) {
+    await recordStudioMutationAudit(
+      recordAuditEvent,
+      access,
+      "update",
+      "denied",
+      entityType,
+      id,
+      "visibility-policy",
+    );
+    return jsonResponse(
+      {
+        error: `Cannot set entity visibility to "${entity.visibility}" at ${access.permissionLevel} permission.`,
+      },
+      403,
+    );
+  }
+
+  const assignmentError = await validateAssignments(
+    context,
+    schema,
+    claimedFields,
+    source.frontmatter,
+  );
+  if (assignmentError) return assignmentError;
+
+  // Another writer (an agent, a drive, a file import) may have changed this
+  // entity since it was opened. The edit is then kept as a conflict before
+  // the save is refused: until now it lived only in the browser tab.
+  if (payload.baseContentHash !== existing.contentHash) {
+    // An edit that changes nothing is a save, whatever version it started
+    // from: a second click on Save, or a retry of one that went through.
+    if (
+      content === existing.content &&
+      entity.visibility === existing.visibility
+    ) {
+      return jsonResponse({ entityId: id, jobId: "", skipped: true });
+    }
+    return staleStudioSave(context, access, {
+      existing,
+      base: payload.baseContentHash,
+      text: content,
+      declared: entity.visibility,
+    });
+  }
+
+  const disclosure = await checkAudience(
+    context,
+    access,
+    existing,
+    entity.visibility,
+    payload.audience,
+  );
+  if (disclosure) return disclosure;
+
+  const persistenceDenied = deniedAction();
+  if (persistenceDenied) {
+    await recordStudioMutationAudit(
+      recordAuditEvent,
+      access,
+      "update",
+      "denied",
+      entityType,
+      id,
+      "entity-action-policy",
+    );
+    return persistenceDenied;
+  }
+
+  let result;
+  try {
+    result = await context.entityService.updateEntity({
+      entity,
+      options: {
+        ...studioMutationOptions(access),
+        // The check above and this write are one: a change made between
+        // them is not overwritten.
+        expectedContentHash: payload.baseContentHash,
+        // The editor saves the whole document: its fields above its body.
+        contentForm: "document",
+      },
+    });
+  } catch (error) {
+    const invalid = editorValidationResponse(error);
+    if (invalid) return invalid;
+    throw error;
+  }
+  if (result.skipReason === "content-conflict") {
+    return staleStudioSave(context, access, {
+      existing,
+      base: payload.baseContentHash,
+      text: content,
+      declared: entity.visibility,
+    });
+  }
+  await recordStudioMutationAudit(
+    recordAuditEvent,
+    access,
+    "update",
+    "allowed",
+    entityType,
+    id,
+  );
+  // skipped: the content was already stored byte-identically — no event is
+  // emitted, so nothing flows down the export/commit pipeline.
+  return jsonResponse({
+    entityId: result.entityId,
+    jobId: result.jobId,
+    skipped: result.skipped,
+  });
+}
+
+/**
+ * Refuse a save over a newer version, with its text kept as a conflict
+ * first. The 409 names the conflict when one holds the edit; when nothing
+ * can hold it, the editor still has it.
+ */
+async function staleStudioSave(
+  context: StudioContext,
+  access: StudioRequestAccess,
+  lost: {
+    existing: BaseEntity;
+    base: string;
+    text: string;
+    declared: BaseEntity["visibility"];
+  },
+): Promise<Response> {
+  const { existing, base, text, declared } = lost;
+  // The version to replace is read again: the one this request loaded may
+  // already be behind the one that overtook it.
+  const current =
+    (await readEditorEntity(context, {
+      entityType: existing.entityType,
+      id: existing.id,
+      visibilityScope: access.visibilityScope,
+    })) ?? existing;
+  const kept = await context.messaging.request(recordConflictContract, {
+    entityType: current.entityType,
+    entityId: current.id,
+    origin: "studio",
+    actor: access.principal.userId,
+    base,
+    current: current.contentHash,
+    text,
+    targetVisibility: current.visibility,
+    ...(declared !== current.visibility && { declaredVisibility: declared }),
+  });
+  return jsonResponse(
+    {
+      error:
+        kept.status === "answered"
+          ? "This entry changed since you opened it. Your version was kept separately. Choose Compare changes to review both."
+          : "This entry changed since you opened it. Copy your unsaved edits before leaving this page.",
+      currentContentHash: current.contentHash,
+      ...(kept.status === "answered" && { conflictId: kept.data.conflictId }),
+    },
+    409,
+  );
+}
+
+/** A save's fields split in two: those of the header, and those the type
+ * keeps in its body. */
+export function partitionFields(
+  fields: Record<string, unknown>,
+  bodyKeys: ReadonlySet<string>,
+): [Record<string, unknown>, Record<string, unknown>] {
+  const entries = Object.entries(fields);
+  return [
+    Object.fromEntries(entries.filter(([key]) => !bodyKeys.has(key))),
+    Object.fromEntries(entries.filter(([key]) => bodyKeys.has(key))),
+  ];
+}
+
+export function deserializeStudioEntity(
+  context: StudioContext,
+  entityType: string,
+  content: string,
+): Partial<BaseEntity> | Response {
+  try {
+    return context.entityService.deserializeEntity(content, entityType);
+  } catch (error) {
+    const invalid = editorValidationResponse(error);
+    if (invalid) return invalid;
+    throw error;
+  }
+}
+
+export async function handleDeleteEntity(
+  context: StudioContext,
+  request: Request,
+  access: StudioRequestAccess,
+  recordAuditEvent: EditorRouteOptions["recordAuditEvent"],
+): Promise<Response> {
+  try {
+    deleteEntityPayloadSchema.parse(await request.json());
+  } catch {
+    return jsonResponse(
+      { error: "Explicit delete confirmation required" },
+      400,
+    );
+  }
+
+  const params = new URL(request.url).searchParams;
+  const entityType = params.get("type");
+  const id = params.get("id");
+  if (!entityType || !id) {
+    return jsonResponse(
+      { error: "type and id query parameters are required" },
+      400,
+    );
+  }
+
+  const existing = await readEditorEntity(context, {
+    entityType,
+    id,
+    visibilityScope: access.visibilityScope,
+  });
+  if (!existing) {
+    return jsonResponse({ error: `Entity not found: ${id}` }, 404);
+  }
+
+  const actionDenied = requireEntityAction(
+    context,
+    entityType,
+    "delete",
+    access,
+  );
+  if (actionDenied) {
+    await recordStudioMutationAudit(
+      recordAuditEvent,
+      access,
+      "delete",
+      "denied",
+      entityType,
+      id,
+      "entity-action-policy",
+    );
+    return actionDenied;
+  }
+
+  const deleted = await context.entityService.deleteEntity({
+    entityType,
+    id,
+    options: studioMutationOptions(access),
+  });
+  if (deleted) {
+    await recordStudioMutationAudit(
+      recordAuditEvent,
+      access,
+      "delete",
+      "allowed",
+      entityType,
+      id,
+    );
+  }
+  return jsonResponse({ deleted });
+}

@@ -8,7 +8,7 @@ export type {
   MediaFormat,
   RuntimeScript,
   TemplateDataSchema,
-} from "./types";
+} from "@brains/template-definitions";
 export {
   TemplateSchema,
   createTypedComponent,
@@ -16,7 +16,7 @@ export {
   renderedLinkFields,
   templateRenderers,
   viewLinkFields,
-} from "./types";
+} from "@brains/template-definitions";
 export { InMemoryTemplateRegistry } from "./registry";
 export type { TemplateRegistry } from "./registry";
 export { TemplateCapabilities } from "./capabilities";

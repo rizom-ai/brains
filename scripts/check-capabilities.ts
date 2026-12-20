@@ -33,7 +33,25 @@ import { getPackages } from "@manypkg/get-packages";
 import parseChangesetFile from "@changesets/parse";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
-import ts from "typescript-legacy";
+import { API } from "typescript/async";
+import type {
+  Expression,
+  FunctionDeclaration,
+  Node,
+  ObjectLiteralExpression,
+  PropertyAssignment,
+  SourceFile,
+} from "typescript/ast";
+import {
+  isArrayLiteralExpression,
+  isCallExpression,
+  isFunctionDeclaration,
+  isIdentifier,
+  isNoSubstitutionTemplateLiteral,
+  isObjectLiteralExpression,
+  isPropertyAssignment,
+  isStringLiteral,
+} from "typescript/ast/is";
 
 import { canonicalBundles } from "../packages/brain-cli/src/model/canonical-bundles";
 import {
@@ -366,13 +384,32 @@ export function checkCapabilities(input: {
 
 const PACKAGE_NAME = /^@[a-z0-9-]+\/[a-z0-9-]+$/;
 
-function entryId(element: ts.Expression): string | undefined {
-  const first = ts.isCallExpression(element)
+function entryId(element: Expression): string | undefined {
+  const first = isCallExpression(element)
     ? element.arguments[0]
-    : ts.isArrayLiteralExpression(element)
+    : isArrayLiteralExpression(element)
       ? element.elements[0]
       : undefined;
-  return first && ts.isStringLiteral(first) ? first.text : undefined;
+  return first && isStringLiteral(first) ? first.text : undefined;
+}
+
+/**
+ * Parse a TypeScript source with the compiler's own parser. The compiler runs
+ * as a separate process; the parsed tree is copied over, so it stays usable
+ * once the process is closed.
+ */
+async function parseSource(
+  fileName: string,
+  source: string,
+): Promise<SourceFile> {
+  const api = new API({ cwd: process.cwd() });
+  try {
+    const retained = await api.createSourceFile(fileName, source);
+    await retained.dispose();
+    return retained.sourceFile;
+  } finally {
+    await api.close();
+  }
 }
 
 /**
@@ -380,23 +417,26 @@ function entryId(element: ts.Expression): string | undefined {
  * own functions (such as a factory that names its package).
  */
 function namedPackages(
-  node: ts.Node,
-  functions: ReadonlyMap<string, ts.FunctionDeclaration>,
+  node: Node,
+  functions: ReadonlyMap<string, FunctionDeclaration>,
 ): Set<string> {
   const found = new Set<string>();
   const followed = new Set<string>();
-  const visit = (current: ts.Node): void => {
-    if (ts.isStringLiteralLike(current) && PACKAGE_NAME.test(current.text)) {
+  const visit = (current: Node): void => {
+    if (
+      (isStringLiteral(current) || isNoSubstitutionTemplateLiteral(current)) &&
+      PACKAGE_NAME.test(current.text)
+    ) {
       found.add(current.text);
     }
-    if (ts.isIdentifier(current) && !followed.has(current.text)) {
+    if (isIdentifier(current) && !followed.has(current.text)) {
       const declaration = functions.get(current.text);
       if (declaration?.body) {
         followed.add(current.text);
         visit(declaration.body);
       }
     }
-    ts.forEachChild(current, visit);
+    current.forEachChild(visit);
   };
   visit(node);
   return found;
@@ -407,37 +447,32 @@ function namedPackages(
  * packages behind it, read from the source of its `defineBrain({...})` call
  * rather than by importing it, which would need every package built.
  */
-export function capabilityPackagesFromSource(
+export async function capabilityPackagesFromSource(
   source: string,
-): Map<string, Set<string>> {
-  const file = ts.createSourceFile(
-    "canonical-brain.ts",
-    source,
-    ts.ScriptTarget.Latest,
-    true,
-  );
-  const functions = new Map<string, ts.FunctionDeclaration>();
+): Promise<Map<string, Set<string>>> {
+  const file = await parseSource("canonical-brain.ts", source);
+  const functions = new Map<string, FunctionDeclaration>();
   for (const statement of file.statements) {
-    if (ts.isFunctionDeclaration(statement) && statement.name) {
+    if (isFunctionDeclaration(statement) && statement.name) {
       functions.set(statement.name.text, statement);
     }
   }
 
-  let brain: ts.ObjectLiteralExpression | undefined;
-  const find = (node: ts.Node): void => {
+  let brain: ObjectLiteralExpression | undefined;
+  const find = (node: Node): void => {
     if (brain) return;
     if (
-      ts.isCallExpression(node) &&
-      ts.isIdentifier(node.expression) &&
+      isCallExpression(node) &&
+      isIdentifier(node.expression) &&
       node.expression.text === "defineBrain"
     ) {
       const [argument] = node.arguments;
-      if (argument && ts.isObjectLiteralExpression(argument)) {
+      if (argument && isObjectLiteralExpression(argument)) {
         brain = argument;
         return;
       }
     }
-    ts.forEachChild(node, find);
+    node.forEachChild(find);
   };
   find(file);
   if (!brain) throw new Error("No defineBrain({...}) call found");
@@ -445,12 +480,12 @@ export function capabilityPackagesFromSource(
   const packagesById = new Map<string, Set<string>>();
   for (const key of ["capabilities", "interfaces"]) {
     const property = brain.properties.find(
-      (candidate): candidate is ts.PropertyAssignment =>
-        ts.isPropertyAssignment(candidate) &&
-        ts.isIdentifier(candidate.name) &&
+      (candidate): candidate is PropertyAssignment =>
+        isPropertyAssignment(candidate) &&
+        isIdentifier(candidate.name) &&
         candidate.name.text === key,
     );
-    if (!property || !ts.isArrayLiteralExpression(property.initializer)) {
+    if (!property || !isArrayLiteralExpression(property.initializer)) {
       throw new Error(`defineBrain({...}) has no ${key} array`);
     }
     for (const element of property.initializer.elements) {
@@ -474,7 +509,7 @@ export async function collectRepositoryFacts(
   root: string,
 ): Promise<CatalogFacts> {
   const { packages } = await getPackages(root);
-  const packagesById = capabilityPackagesFromSource(
+  const packagesById = await capabilityPackagesFromSource(
     readFileSync(path.join(root, CANONICAL_BRAIN), "utf8"),
   );
   const packagesOf = (bundleId: string, member: string): Set<string> => {

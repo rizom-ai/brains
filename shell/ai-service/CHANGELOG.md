@@ -1,5 +1,484 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1108
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1108
+  - @brains/document@0.2.0-alpha.1108
+  - @brains/utils@0.2.0-alpha.1108
+  - @brains/conversation-service@0.2.0-alpha.1108
+  - @brains/entity-service@0.2.0-alpha.1108
+  - @brains/identity-service@0.2.0-alpha.1108
+  - @brains/mcp-service@0.2.0-alpha.1108
+  - @brains/messaging-service@0.2.0-alpha.1108
+  - @brains/templates@0.2.0-alpha.1108
+
+## 0.2.0-alpha.1107
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1107
+  - @brains/document@0.2.0-alpha.1107
+  - @brains/utils@0.2.0-alpha.1107
+  - @brains/conversation-service@0.2.0-alpha.1107
+  - @brains/entity-service@0.2.0-alpha.1107
+  - @brains/identity-service@0.2.0-alpha.1107
+  - @brains/mcp-service@0.2.0-alpha.1107
+  - @brains/messaging-service@0.2.0-alpha.1107
+  - @brains/templates@0.2.0-alpha.1107
+
+## 0.2.0-alpha.1106
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1106
+  - @brains/document@0.2.0-alpha.1106
+  - @brains/utils@0.2.0-alpha.1106
+  - @brains/conversation-service@0.2.0-alpha.1106
+  - @brains/entity-service@0.2.0-alpha.1106
+  - @brains/identity-service@0.2.0-alpha.1106
+  - @brains/mcp-service@0.2.0-alpha.1106
+  - @brains/messaging-service@0.2.0-alpha.1106
+  - @brains/templates@0.2.0-alpha.1106
+
+## 0.2.0-alpha.1105
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1105
+  - @brains/document@0.2.0-alpha.1105
+  - @brains/utils@0.2.0-alpha.1105
+  - @brains/conversation-service@0.2.0-alpha.1105
+  - @brains/entity-service@0.2.0-alpha.1105
+  - @brains/identity-service@0.2.0-alpha.1105
+  - @brains/mcp-service@0.2.0-alpha.1105
+  - @brains/messaging-service@0.2.0-alpha.1105
+  - @brains/templates@0.2.0-alpha.1105
+
+## 0.2.0-alpha.1104
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1104
+  - @brains/document@0.2.0-alpha.1104
+  - @brains/utils@0.2.0-alpha.1104
+  - @brains/conversation-service@0.2.0-alpha.1104
+  - @brains/entity-service@0.2.0-alpha.1104
+  - @brains/identity-service@0.2.0-alpha.1104
+  - @brains/mcp-service@0.2.0-alpha.1104
+  - @brains/messaging-service@0.2.0-alpha.1104
+  - @brains/templates@0.2.0-alpha.1104
+
+## 0.2.0-alpha.1103
+
+### Patch Changes
+
+- Updated dependencies [[`2ebdae5`](https://github.com/rizom-ai/brains/commit/2ebdae567dee2d60291ef300987225b18503512e)]:
+  - @brains/entity-service@0.2.0-alpha.1103
+  - @brains/document@0.2.0-alpha.1103
+  - @brains/identity-service@0.2.0-alpha.1103
+  - @brains/contracts@0.2.0-alpha.1103
+  - @brains/utils@0.2.0-alpha.1103
+  - @brains/conversation-service@0.2.0-alpha.1103
+  - @brains/mcp-service@0.2.0-alpha.1103
+  - @brains/messaging-service@0.2.0-alpha.1103
+  - @brains/templates@0.2.0-alpha.1103
+
+## 0.2.0-alpha.1102
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1102
+  - @brains/document@0.2.0-alpha.1102
+  - @brains/utils@0.2.0-alpha.1102
+  - @brains/conversation-service@0.2.0-alpha.1102
+  - @brains/entity-service@0.2.0-alpha.1102
+  - @brains/identity-service@0.2.0-alpha.1102
+  - @brains/mcp-service@0.2.0-alpha.1102
+  - @brains/messaging-service@0.2.0-alpha.1102
+  - @brains/templates@0.2.0-alpha.1102
+
+## 0.2.0-alpha.1101
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1101
+  - @brains/document@0.2.0-alpha.1101
+  - @brains/utils@0.2.0-alpha.1101
+  - @brains/conversation-service@0.2.0-alpha.1101
+  - @brains/entity-service@0.2.0-alpha.1101
+  - @brains/identity-service@0.2.0-alpha.1101
+  - @brains/mcp-service@0.2.0-alpha.1101
+  - @brains/messaging-service@0.2.0-alpha.1101
+  - @brains/templates@0.2.0-alpha.1101
+
+## 0.2.0-alpha.1100
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1100
+  - @brains/document@0.2.0-alpha.1100
+  - @brains/utils@0.2.0-alpha.1100
+  - @brains/conversation-service@0.2.0-alpha.1100
+  - @brains/entity-service@0.2.0-alpha.1100
+  - @brains/identity-service@0.2.0-alpha.1100
+  - @brains/mcp-service@0.2.0-alpha.1100
+  - @brains/messaging-service@0.2.0-alpha.1100
+  - @brains/templates@0.2.0-alpha.1100
+
+## 0.2.0-alpha.1099
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1099
+  - @brains/document@0.2.0-alpha.1099
+  - @brains/utils@0.2.0-alpha.1099
+  - @brains/conversation-service@0.2.0-alpha.1099
+  - @brains/entity-service@0.2.0-alpha.1099
+  - @brains/identity-service@0.2.0-alpha.1099
+  - @brains/mcp-service@0.2.0-alpha.1099
+  - @brains/messaging-service@0.2.0-alpha.1099
+  - @brains/templates@0.2.0-alpha.1099
+
+## 0.2.0-alpha.1098
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1098
+  - @brains/document@0.2.0-alpha.1098
+  - @brains/utils@0.2.0-alpha.1098
+  - @brains/conversation-service@0.2.0-alpha.1098
+  - @brains/entity-service@0.2.0-alpha.1098
+  - @brains/identity-service@0.2.0-alpha.1098
+  - @brains/mcp-service@0.2.0-alpha.1098
+  - @brains/messaging-service@0.2.0-alpha.1098
+  - @brains/templates@0.2.0-alpha.1098
+
+## 0.2.0-alpha.1097
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1097
+  - @brains/document@0.2.0-alpha.1097
+  - @brains/utils@0.2.0-alpha.1097
+  - @brains/conversation-service@0.2.0-alpha.1097
+  - @brains/entity-service@0.2.0-alpha.1097
+  - @brains/identity-service@0.2.0-alpha.1097
+  - @brains/mcp-service@0.2.0-alpha.1097
+  - @brains/messaging-service@0.2.0-alpha.1097
+  - @brains/templates@0.2.0-alpha.1097
+
+## 0.2.0-alpha.1096
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1096
+  - @brains/document@0.2.0-alpha.1096
+  - @brains/utils@0.2.0-alpha.1096
+  - @brains/conversation-service@0.2.0-alpha.1096
+  - @brains/entity-service@0.2.0-alpha.1096
+  - @brains/identity-service@0.2.0-alpha.1096
+  - @brains/mcp-service@0.2.0-alpha.1096
+  - @brains/messaging-service@0.2.0-alpha.1096
+  - @brains/templates@0.2.0-alpha.1096
+
+## 0.2.0-alpha.1095
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1095
+  - @brains/document@0.2.0-alpha.1095
+  - @brains/utils@0.2.0-alpha.1095
+  - @brains/conversation-service@0.2.0-alpha.1095
+  - @brains/entity-service@0.2.0-alpha.1095
+  - @brains/identity-service@0.2.0-alpha.1095
+  - @brains/mcp-service@0.2.0-alpha.1095
+  - @brains/messaging-service@0.2.0-alpha.1095
+  - @brains/templates@0.2.0-alpha.1095
+
+## 0.2.0-alpha.1094
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1094
+  - @brains/document@0.2.0-alpha.1094
+  - @brains/utils@0.2.0-alpha.1094
+  - @brains/conversation-service@0.2.0-alpha.1094
+  - @brains/entity-service@0.2.0-alpha.1094
+  - @brains/identity-service@0.2.0-alpha.1094
+  - @brains/mcp-service@0.2.0-alpha.1094
+  - @brains/messaging-service@0.2.0-alpha.1094
+  - @brains/templates@0.2.0-alpha.1094
+
+## 0.2.0-alpha.1093
+
+### Patch Changes
+
+- [#1622](https://github.com/rizom-ai/brains/pull/1622) [`315ad99`](https://github.com/rizom-ai/brains/commit/315ad9900256ebab02d8c9ffd548008349d58a94) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Shorten three write-tool descriptions in local member Chat while keeping the same inputs, permissions and confirmations. Distinguish missing lesson times from venue opening hours in Dutch, check decision conditions against the requested action, and reduce unrelated note citations from similar schedules.
+
+- [#1622](https://github.com/rizom-ai/brains/pull/1622) [`ab1fd96`](https://github.com/rizom-ai/brains/commit/ab1fd96c42f48a1c0e02feff73ec3ac0c72a23fb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Shorten search and listing instructions for local member Chat and distinguish finding a topic from checking the latest publication date. Clarify that using an existing cover image does not require generation. Keep multipart schedule answers in the requested language and match times, places and costs to the named activity when another note scores slightly higher. Use a matching time and price to support the source link even when the answer omits the activity name. Preserve qualifiers in a decision rule and distinguish it from a condition for a different action.
+- Updated dependencies [[`315ad99`](https://github.com/rizom-ai/brains/commit/315ad9900256ebab02d8c9ffd548008349d58a94), [`ab1fd96`](https://github.com/rizom-ai/brains/commit/ab1fd96c42f48a1c0e02feff73ec3ac0c72a23fb)]:
+  - @brains/mcp-service@0.2.0-alpha.1093
+  - @brains/entity-service@0.2.0-alpha.1093
+  - @brains/document@0.2.0-alpha.1093
+  - @brains/identity-service@0.2.0-alpha.1093
+  - @brains/contracts@0.2.0-alpha.1093
+  - @brains/utils@0.2.0-alpha.1093
+  - @brains/conversation-service@0.2.0-alpha.1093
+  - @brains/messaging-service@0.2.0-alpha.1093
+  - @brains/templates@0.2.0-alpha.1093
+
+## 0.2.0-alpha.1092
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1092
+  - @brains/document@0.2.0-alpha.1092
+  - @brains/utils@0.2.0-alpha.1092
+  - @brains/conversation-service@0.2.0-alpha.1092
+  - @brains/entity-service@0.2.0-alpha.1092
+  - @brains/identity-service@0.2.0-alpha.1092
+  - @brains/mcp-service@0.2.0-alpha.1092
+  - @brains/messaging-service@0.2.0-alpha.1092
+  - @brains/templates@0.2.0-alpha.1092
+
+## 0.2.0-alpha.1091
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1091
+  - @brains/document@0.2.0-alpha.1091
+  - @brains/utils@0.2.0-alpha.1091
+  - @brains/conversation-service@0.2.0-alpha.1091
+  - @brains/entity-service@0.2.0-alpha.1091
+  - @brains/identity-service@0.2.0-alpha.1091
+  - @brains/mcp-service@0.2.0-alpha.1091
+  - @brains/messaging-service@0.2.0-alpha.1091
+  - @brains/templates@0.2.0-alpha.1091
+
+## 0.2.0-alpha.1090
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1090
+  - @brains/document@0.2.0-alpha.1090
+  - @brains/utils@0.2.0-alpha.1090
+  - @brains/conversation-service@0.2.0-alpha.1090
+  - @brains/entity-service@0.2.0-alpha.1090
+  - @brains/identity-service@0.2.0-alpha.1090
+  - @brains/mcp-service@0.2.0-alpha.1090
+  - @brains/messaging-service@0.2.0-alpha.1090
+  - @brains/templates@0.2.0-alpha.1090
+
+## 0.2.0-alpha.1089
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1089
+  - @brains/document@0.2.0-alpha.1089
+  - @brains/utils@0.2.0-alpha.1089
+  - @brains/conversation-service@0.2.0-alpha.1089
+  - @brains/entity-service@0.2.0-alpha.1089
+  - @brains/identity-service@0.2.0-alpha.1089
+  - @brains/mcp-service@0.2.0-alpha.1089
+  - @brains/messaging-service@0.2.0-alpha.1089
+  - @brains/templates@0.2.0-alpha.1089
+
+## 0.2.0-alpha.1088
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1088
+  - @brains/document@0.2.0-alpha.1088
+  - @brains/utils@0.2.0-alpha.1088
+  - @brains/conversation-service@0.2.0-alpha.1088
+  - @brains/entity-service@0.2.0-alpha.1088
+  - @brains/identity-service@0.2.0-alpha.1088
+  - @brains/mcp-service@0.2.0-alpha.1088
+  - @brains/messaging-service@0.2.0-alpha.1088
+  - @brains/templates@0.2.0-alpha.1088
+
+## 0.2.0-alpha.1087
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1087
+  - @brains/document@0.2.0-alpha.1087
+  - @brains/utils@0.2.0-alpha.1087
+  - @brains/conversation-service@0.2.0-alpha.1087
+  - @brains/entity-service@0.2.0-alpha.1087
+  - @brains/identity-service@0.2.0-alpha.1087
+  - @brains/mcp-service@0.2.0-alpha.1087
+  - @brains/messaging-service@0.2.0-alpha.1087
+  - @brains/templates@0.2.0-alpha.1087
+
+## 0.2.0-alpha.1086
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1086
+  - @brains/document@0.2.0-alpha.1086
+  - @brains/utils@0.2.0-alpha.1086
+  - @brains/conversation-service@0.2.0-alpha.1086
+  - @brains/entity-service@0.2.0-alpha.1086
+  - @brains/identity-service@0.2.0-alpha.1086
+  - @brains/mcp-service@0.2.0-alpha.1086
+  - @brains/messaging-service@0.2.0-alpha.1086
+  - @brains/templates@0.2.0-alpha.1086
+
+## 0.2.0-alpha.1085
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1085
+  - @brains/document@0.2.0-alpha.1085
+  - @brains/utils@0.2.0-alpha.1085
+  - @brains/conversation-service@0.2.0-alpha.1085
+  - @brains/entity-service@0.2.0-alpha.1085
+  - @brains/identity-service@0.2.0-alpha.1085
+  - @brains/mcp-service@0.2.0-alpha.1085
+  - @brains/messaging-service@0.2.0-alpha.1085
+  - @brains/templates@0.2.0-alpha.1085
+
+## 0.2.0-alpha.1084
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1084
+  - @brains/document@0.2.0-alpha.1084
+  - @brains/utils@0.2.0-alpha.1084
+  - @brains/conversation-service@0.2.0-alpha.1084
+  - @brains/entity-service@0.2.0-alpha.1084
+  - @brains/identity-service@0.2.0-alpha.1084
+  - @brains/mcp-service@0.2.0-alpha.1084
+  - @brains/messaging-service@0.2.0-alpha.1084
+  - @brains/templates@0.2.0-alpha.1084
+
+## 0.2.0-alpha.1083
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1083
+  - @brains/document@0.2.0-alpha.1083
+  - @brains/utils@0.2.0-alpha.1083
+  - @brains/conversation-service@0.2.0-alpha.1083
+  - @brains/entity-service@0.2.0-alpha.1083
+  - @brains/identity-service@0.2.0-alpha.1083
+  - @brains/mcp-service@0.2.0-alpha.1083
+  - @brains/messaging-service@0.2.0-alpha.1083
+  - @brains/templates@0.2.0-alpha.1083
+
+## 0.2.0-alpha.1082
+
+### Patch Changes
+
+- Updated dependencies [[`1f17b89`](https://github.com/rizom-ai/brains/commit/1f17b8915c79a253386e1b5e748605dcf6c07117)]:
+  - @brains/contracts@0.2.0-alpha.1082
+  - @brains/document@0.2.0-alpha.1082
+  - @brains/entity-service@0.2.0-alpha.1082
+  - @brains/conversation-service@0.2.0-alpha.1082
+  - @brains/identity-service@0.2.0-alpha.1082
+  - @brains/mcp-service@0.2.0-alpha.1082
+  - @brains/messaging-service@0.2.0-alpha.1082
+  - @brains/templates@0.2.0-alpha.1082
+  - @brains/utils@0.2.0-alpha.1082
+
+## 0.2.0-alpha.1081
+
+### Patch Changes
+
+- [#1602](https://github.com/rizom-ai/brains/pull/1602) [`e766eb5`](https://github.com/rizom-ai/brains/commit/e766eb50a42a513add92e2bd386764f78c38ac2f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep additional questions about an activity alongside its time and place in local note answers. Avoid attaching weak matches for different activities to an answer about a specific saved note.
+
+- [#1602](https://github.com/rizom-ai/brains/pull/1602) [`5d24b39`](https://github.com/rizom-ai/brains/commit/5d24b394b22eb8ccd6b8e1e97367f42273d19543) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Help local Chat answer time-and-place questions about saved notes without contradicting an explicit schedule. Keep times written in words, and distinguish an activity that starts at opening time from a venue's hours alone. When note search scores nearly tie, use the topic named in the question and answer to reduce unrelated source links.
+
+- [#1602](https://github.com/rizom-ai/brains/pull/1602) [`d232f85`](https://github.com/rizom-ai/brains/commit/d232f85844f74035dd8620038609514bab570c81) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Reduce repeated text in local search results and help local models distinguish missing details from facts about a different subject. Guide local models to search the site's public records for incoming peer questions and keep replies focused on the requested facts and sources.
+
+- [#1602](https://github.com/rizom-ai/brains/pull/1602) [`eea60ef`](https://github.com/rizom-ai/brains/commit/eea60ef5d3a06bac5c51d9693374ad64bd5f9fcc) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Help local Chat distinguish opening hours from meeting times when a saved note gives directions and someone asks when and where to meet in English or Dutch. Reduce unrelated fallback sources when the search topic appears partway through a note title.
+
+- [#1602](https://github.com/rizom-ai/brains/pull/1602) [`9b34189`](https://github.com/rizom-ai/brains/commit/9b34189703b4c75e7a147fe1ce4468276a26cd8f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add `modelRuntime.prepareAnchorChat` for dedicated loopback models with prompt caching. When enabled, the Brain prepares the Admin Anchor’s Chat instructions and tool definitions in the background at startup without submitting a question or running any tool. Off by default.
+
+- [#1602](https://github.com/rizom-ai/brains/pull/1602) [`cddd596`](https://github.com/rizom-ai/brains/commit/cddd596738562aa7e8382cdb233ee15606b3bb34) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Help local Chat distinguish a missing time from a missing place in English and Dutch notes. Preserve the reference for relative start times and answer separate questions about venue hours and event locations.
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1081
+  - @brains/document@0.2.0-alpha.1081
+  - @brains/utils@0.2.0-alpha.1081
+  - @brains/conversation-service@0.2.0-alpha.1081
+  - @brains/entity-service@0.2.0-alpha.1081
+  - @brains/identity-service@0.2.0-alpha.1081
+  - @brains/mcp-service@0.2.0-alpha.1081
+  - @brains/messaging-service@0.2.0-alpha.1081
+  - @brains/templates@0.2.0-alpha.1081
+
+## 0.2.0-alpha.1080
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1080
+  - @brains/document@0.2.0-alpha.1080
+  - @brains/utils@0.2.0-alpha.1080
+  - @brains/conversation-service@0.2.0-alpha.1080
+  - @brains/entity-service@0.2.0-alpha.1080
+  - @brains/identity-service@0.2.0-alpha.1080
+  - @brains/mcp-service@0.2.0-alpha.1080
+  - @brains/messaging-service@0.2.0-alpha.1080
+  - @brains/templates@0.2.0-alpha.1080
+
+## 0.2.0-alpha.1079
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1079
+  - @brains/document@0.2.0-alpha.1079
+  - @brains/utils@0.2.0-alpha.1079
+  - @brains/conversation-service@0.2.0-alpha.1079
+  - @brains/entity-service@0.2.0-alpha.1079
+  - @brains/identity-service@0.2.0-alpha.1079
+  - @brains/mcp-service@0.2.0-alpha.1079
+  - @brains/messaging-service@0.2.0-alpha.1079
+  - @brains/templates@0.2.0-alpha.1079
+
+## 0.2.0-alpha.1078
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1078
+  - @brains/document@0.2.0-alpha.1078
+  - @brains/utils@0.2.0-alpha.1078
+  - @brains/conversation-service@0.2.0-alpha.1078
+  - @brains/entity-service@0.2.0-alpha.1078
+  - @brains/identity-service@0.2.0-alpha.1078
+  - @brains/mcp-service@0.2.0-alpha.1078
+  - @brains/messaging-service@0.2.0-alpha.1078
+  - @brains/templates@0.2.0-alpha.1078
+
 ## 0.2.0-alpha.1077
 
 ### Patch Changes

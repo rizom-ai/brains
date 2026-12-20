@@ -1,6 +1,10 @@
 import { createPrefixedId } from "@brains/utils/id";
-import { and, eq, gt, isNotNull, isNull } from "drizzle-orm";
-import type { AuthIdentityRecord, AuthIdentityStore } from "./identity-store";
+import { and, eq, gt, isNull } from "drizzle-orm";
+import {
+  verifiedEvidence,
+  type AuthIdentityRecord,
+  type AuthIdentityStore,
+} from "./identity-store";
 import { authInvitations } from "./invitation-schema";
 import type { AuthRuntimeDB } from "./runtime-db";
 import { requireAuthUser } from "./user-store";
@@ -35,7 +39,7 @@ export class TargetedSetupService {
   }
 
   async validate(input: CompleteTargetedSetupInput): Promise<void> {
-    await requireTargetedSetupContext(this.db, input);
+    await requireTargetedSetupContext(this.db, this.identityStore, input);
   }
 
   async complete(
@@ -44,22 +48,22 @@ export class TargetedSetupService {
     const nowSeconds = Math.floor(Date.now() / 1000);
     const now = Date.now();
     const boundIdentityId = await this.db.transaction(async (tx) => {
-      const context = await requireTargetedSetupContext(tx, input);
+      const context = await requireTargetedSetupContext(
+        tx,
+        this.identityStore,
+        input,
+      );
       const claim = context.deliveryClaim;
 
       if (claim) {
-        const [verifiedEvidence] = await tx
+        const [existingEvidence] = await tx
           .select({ id: authIdentityEvidence.id })
           .from(authIdentityEvidence)
           .where(
-            and(
-              eq(authIdentityEvidence.claimId, claim.id),
-              eq(authIdentityEvidence.assurance, "verified"),
-              isNotNull(authIdentityEvidence.verifiedAt),
-            ),
+            and(eq(authIdentityEvidence.claimId, claim.id), verifiedEvidence()),
           )
           .limit(1);
-        if (!verifiedEvidence) {
+        if (!existingEvidence) {
           await tx.insert(authIdentityEvidence).values({
             id: createPrefixedId("aev"),
             claimId: claim.id,
@@ -130,6 +134,7 @@ export class TargetedSetupError extends Error {
 
 async function requireTargetedSetupContext(
   db: Pick<AuthRuntimeDB, "select">,
+  identities: AuthIdentityStore,
   input: CompleteTargetedSetupInput,
 ): Promise<{ user: AuthUser; deliveryClaim?: AuthIdentity }> {
   const nowSeconds = Math.floor(Date.now() / 1000);
@@ -187,30 +192,47 @@ async function requireTargetedSetupContext(
       "Setup delivery identity does not belong to target user",
     );
   }
-  if (
-    (claim.type !== "email" && claim.type !== "discord") ||
-    !claim.deliverySubject
-  ) {
+  if (!identities.isDeliveryClaim(claim)) {
     throw new TargetedSetupError(
       "delivery-identity-unavailable",
       "Setup delivery identity is unavailable",
     );
   }
 
+  // Standalone Admin setup links record a handoff, not a delivery attempt.
+  // Do not extend that authority beyond email and Discord: other channels
+  // require the exact invitation accepted by a provider or confirmed by hand.
   const [delivery] = await db
-    .select({ tokenHash: setupTokenDeliveries.tokenHash })
+    .select({ invitationId: authInvitations.id })
     .from(setupTokenDeliveries)
+    .leftJoin(
+      authInvitations,
+      and(
+        eq(
+          authInvitations.currentSetupTokenHash,
+          setupTokenDeliveries.tokenHash,
+        ),
+        eq(authInvitations.userId, user.id),
+        eq(authInvitations.deliveryClaimId, claim.id),
+        eq(authInvitations.state, "sent"),
+      ),
+    )
     .where(
       and(
         eq(setupTokenDeliveries.tokenHash, input.setupTokenId),
         eq(
           setupTokenDeliveries.recipientHash,
-          setupDeliveryRecipientHash(claim.deliverySubject),
+          setupDeliveryRecipientHash(claim.deliverySubject, claim.type),
         ),
       ),
     )
     .limit(1);
-  if (!delivery) {
+  if (
+    !delivery ||
+    (!delivery.invitationId &&
+      claim.type !== "email" &&
+      claim.type !== "discord")
+  ) {
     throw new TargetedSetupError(
       "delivery-unconfirmed",
       "Setup delivery was not confirmed",

@@ -25,6 +25,9 @@ export const faq: EntityDefinition<"faq", typeof faqMetadataSchema> =
       purpose:
         "A reusable question and answer captured from a chat conversation, kept at the visibility of the turn that answered it.",
       classification: "content",
+      reader: {
+        exclude: "Captured from chat conversations at each turn's visibility.",
+      },
       metadata: faqMetadataSchema,
       // It writes the body in the compact layout; a body in either layout
       // reads.

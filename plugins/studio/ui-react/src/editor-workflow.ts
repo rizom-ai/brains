@@ -14,6 +14,7 @@ export type SaveState =
   | {
       kind: "error";
       message: string;
+      acknowledgement?: string;
       issues?: ValidationIssue[];
       /** The language versions the save could not write, and why. */
       versions?: VersionError[];

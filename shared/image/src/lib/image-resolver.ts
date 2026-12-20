@@ -1,4 +1,7 @@
-import type { ICoreEntityService, BaseEntity } from "@brains/entity-service";
+import type {
+  ICoreEntityService,
+  BaseEntity,
+} from "@brains/sdk/internal/entity-runtime";
 import { updateFrontmatterField } from "@brains/utils/markdown";
 import { FRONTMATTER_BLOCK } from "@brains/utils/markdown-frontmatter";
 import { fromYaml } from "@brains/utils/yaml";

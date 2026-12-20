@@ -1,4 +1,4 @@
-import type { BaseEntity } from "@brains/entity-service";
+import type { BaseEntity } from "@brains/contracts";
 import { canonicalAtprotoLexicons } from "./lexicon";
 import type { CanonicalAtprotoLexiconId } from "./lexicon";
 import type {

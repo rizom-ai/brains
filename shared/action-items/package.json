@@ -1,7 +1,7 @@
 {
   "name": "@brains/action-items",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1077",
+  "version": "0.2.0-alpha.1108",
   "description": "Action-item schema, board ownership, and the one write path for moves, notes and tracking",
   "dependencies": {
     "@brains/contracts": "workspace:*",
@@ -10,24 +10,20 @@
   },
   "devDependencies": {
     "@brains/entity-service": "workspace:*",
-    "@brains/eslint-config": "workspace:*",
     "@brains/plugins": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
-    "@types/bun": "^1.4.0",
-    "bun-types": "^1.4.0",
-    "eslint": "^10.5.0",
-    "typescript": "^7.0.2"
+    "@types/bun": "^1.5.0",
+    "bun-types": "^1.5.0",
+    "typescript": "^7.1.2"
   },
   "exports": {
     ".": "./src/index.ts"
   },
   "private": true,
   "scripts": {
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script --declaration"
   },
   "type": "module"
 }

@@ -1,7 +1,7 @@
 {
   "name": "@brains/runtime-state",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1077",
+  "version": "0.2.0-alpha.1108",
   "dependencies": {
     "@brains/db": "workspace:*",
     "@brains/utils": "workspace:*",
@@ -9,13 +9,12 @@
     "drizzle-orm": "^0.45.2"
   },
   "devDependencies": {
-    "@brains/eslint-config": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
-    "@types/bun": "^1.4.0",
+    "@types/bun": "^1.5.0",
     "@types/node": "^24.13.3",
     "drizzle-kit": "^0.31.10",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "exports": {
     ".": "./src/index.ts",
@@ -29,10 +28,8 @@
     "db:migrate": "bun src/migrate.ts",
     "db:push": "drizzle-kit push:sqlite",
     "db:studio": "drizzle-kit studio",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script --declaration"
   },
   "type": "module",
   "types": "./src/index.ts"

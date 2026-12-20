@@ -2,7 +2,7 @@ import {
   assetRefSchema,
   readAssetBytes,
   type AssetOpener,
-} from "@brains/entity-service";
+} from "@brains/sdk/internal/service-runtime";
 import { imageFormatSchema } from "../schemas/image";
 import { imageMediaType, tryParseDataUrl, toImageFormat } from "./image-utils";
 

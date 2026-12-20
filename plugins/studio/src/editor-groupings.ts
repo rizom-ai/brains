@@ -14,7 +14,7 @@ import type {
   StudioRequestAccess,
 } from "./editor-contracts";
 import { splitEntityContent } from "./editor-content";
-import { entityDisplayTitle } from "./editor-entities";
+import { entityDisplayTitle } from "./entity-display-title";
 import { jsonResponse } from "./editor-response";
 import type {
   GroupingDefinitionsFrontmatter,

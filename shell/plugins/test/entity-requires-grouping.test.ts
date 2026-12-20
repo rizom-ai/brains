@@ -97,7 +97,7 @@ describe("a type that requires a grouping membership", () => {
   it("is refused without one where a grouping applies, naming the groupings", async () => {
     const harness = await install([brief], [projects, clients, areas]);
 
-    expect(check(harness, stored("brief", ""))).rejects.toThrow(
+    await expect(check(harness, stored("brief", ""))).rejects.toThrow(
       "A brief belongs to at least one of: Projects, Clients.",
     );
   });
@@ -109,7 +109,7 @@ describe("a type that requires a grouping membership", () => {
   ])("is refused with %s", async (_case, frontmatter) => {
     const harness = await install([brief], [projects, clients, areas]);
 
-    expect(check(harness, stored("brief", frontmatter))).rejects.toThrow(
+    await expect(check(harness, stored("brief", frontmatter))).rejects.toThrow(
       "A brief belongs to at least one of",
     );
   });

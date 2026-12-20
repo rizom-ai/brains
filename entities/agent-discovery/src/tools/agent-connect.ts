@@ -1,3 +1,7 @@
+import {
+  refreshTrustedSkills,
+  waitForConnectRefresh,
+} from "../lib/trusted-skills";
 import { authenticatedUserId } from "@brains/contracts";
 import {
   agentFromMarkdown,
@@ -40,7 +44,10 @@ const agentConnectInputSchema = z.object({
 
 type AgentConnectInput = z.infer<typeof agentConnectInputSchema>;
 
-type AgentConnectContext = Pick<AgentContext, "entityService" | "permissions">;
+type AgentConnectContext = Pick<
+  AgentContext,
+  "entityService" | "permissions" | "logger" | "messaging" | "runtimeState"
+>;
 
 /**
  * The host an agent is connected under: the one its card is fetched from,
@@ -150,7 +157,7 @@ export function createAgentConnectTool(
   return {
     name: toolName,
     description:
-      "Verify and connect a remote A2A agent by fetching its Agent Card from /.well-known/agent-card.json, then save the verified contact in the local agent directory as approved for future outbound calls. Never use this tool for a request to approve or archive an existing saved contact; update that contact's status with system_update instead. This adds a directory contact; it does not message the remote agent or grant it inbound trusted access. Requires confirmation before verification and persistence. Call this tool without confirmed on the initial request; the tool returns confirmation args for the user to approve.",
+      "Verify and connect a remote A2A agent by fetching its Agent Card from /.well-known/agent-card.json, then save the verified contact in the local agent directory as approved for future outbound calls. Never use this tool for a request to approve or archive an existing saved contact; use agent_set_standing instead. This adds a directory contact; it does not message the remote agent or grant it inbound trusted access. Requires confirmation before verification and persistence. Call this tool without confirmed on the initial request; the tool returns confirmation args for the user to approve.",
     inputSchema: agentConnectInputSchema.shape,
     visibility: "trusted",
     sideEffects: "external",
@@ -261,6 +268,13 @@ export function createAgentConnectTool(
           existing,
           card,
         });
+        // What the peer shows only the brains it trusts, should it already
+        // trust this one; the daily refresh hears it once it does.
+        await waitForConnectRefresh(
+          refreshTrustedSkills(context, entity.id),
+          context.logger,
+          entity.id,
+        );
 
         return {
           success: true,

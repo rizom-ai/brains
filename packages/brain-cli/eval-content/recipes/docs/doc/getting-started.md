@@ -21,6 +21,8 @@ A Brain is an AI agent that works with files you control. Imagine someone asks w
 
 Open the invitation link your team sent you. Register a passkey using your device’s usual unlock method. Then open **Studio**, the place where you write notes, browse files and ask questions.
 
+If the page says delivery hasn’t been confirmed, ask the sender to confirm it. Then reopen the same link. You don’t need a new invitation.
+
 Each Brain has its own address. Bookmark yours. If your team already has a Brain but you haven’t received a link, ask the person who runs it for an invitation. This handbook doesn’t sign you in.
 
 ## <a name="save-your-first-note"></a>Save your first note
@@ -41,7 +43,7 @@ Write a note. Here’s an example you can try:
 
 To run your own Brain, you’ll need a computer with a terminal. You don’t need a server to try it locally.
 
-- [Bun](https://bun.sh/) 1.4.0 or newer. Check with `bun --version`.
+- [Bun](https://bun.sh/) 1.5.0 or newer. Check with `bun --version`.
 - An OpenAI API key for the default setup. For other providers or local models, see [Model keys](#model-keys).
 
 ## Quick start
@@ -90,7 +92,7 @@ Start the Brain and check **Brain → Intelligence → Models** if available. Te
 
 To receive setup links and invitations by email instead, set `MAIL_TO` (the address to send the first setup link to), `MAIL_API_KEY` (a Resend API key), and `MAIL_FROM` (a verified Resend sender). The personal, professional, and team recipes wire these into `brain.yaml`. People are added in Studio under Brain → Administration → Invitations → Add a person; the invitation is emailed only once setup email is configured, and otherwise you copy the invite link and send it yourself.
 
-For manual delivery, choose **Copy** before closing the result. Send the single-use link privately, then open **Review → Confirm delivered**. Lost the link? **Review → Resend** creates a replacement after confirmation. Pass on the new link instead of the old one.
+For manual delivery, choose **Copy** before closing the result. Send the single-use link privately, then open **Review → Confirm delivered**. The person can’t register until you confirm. Lost the link? **Review → Resend** creates a replacement after confirmation. Pass on the new link instead of the old one.
 
 ## Recipes
 

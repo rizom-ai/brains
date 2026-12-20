@@ -15,6 +15,7 @@ import {
 } from "./agent-network-rows";
 import { type ContentVisibility } from "@brains/sdk/internal/service-runtime";
 import type { AgentContext } from "./agent-context";
+import { trustedSkillsByAgent } from "./trusted-skills";
 
 export {
   AGENT_NETWORK_KINDS,
@@ -32,10 +33,10 @@ export type {
 } from "./agent-network-schema";
 
 export async function buildAgentNetworkWidgetData(
-  context: Pick<AgentContext, "entityService">,
+  context: Pick<AgentContext, "entityService" | "runtimeState">,
   visibilityScope: ContentVisibility,
 ): Promise<AgentNetworkWidgetData> {
-  const [agents, skills] = await Promise.all([
+  const [agents, skills, trusted] = await Promise.all([
     context.entityService.listEntities(
       {
         entityType: AGENT_ENTITY_TYPE,
@@ -50,12 +51,18 @@ export async function buildAgentNetworkWidgetData(
       },
       skillEntitySchema,
     ),
+    trustedSkillsByAgent(context, visibilityScope),
   ]);
 
-  const parsedAgents: ParsedAgentForNetwork[] = agents.map((entity) => ({
-    entity,
-    ...parseAgentEntity(entity),
-  }));
+  const parsedAgents: ParsedAgentForNetwork[] = agents.map((entity) => {
+    const parsed = parseAgentEntity(entity);
+    const shown = trusted.get(entity.id) ?? [];
+    return {
+      entity,
+      ...parsed,
+      body: { ...parsed.body, skills: [...parsed.body.skills, ...shown] },
+    };
+  });
   const agentRows: AgentNetworkAgentRow[] = buildAgentRows(parsedAgents);
   const skillRows: AgentNetworkSkillRow[] = buildSkillRows(
     skills,

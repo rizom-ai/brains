@@ -157,7 +157,7 @@ describe("withTools on a service", () => {
         },
       ],
     );
-    expect(install(service)).rejects.toThrow(
+    await expect(install(service)).rejects.toThrow(
       'Service "probe" defines tool "probe_twice" more than once',
     );
   });

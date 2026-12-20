@@ -159,9 +159,9 @@ describe("FAQ inbox", () => {
 
   it("acts only for the owner", async () => {
     const trusted: InboxActor = { permissionLevel: "trusted" };
-    expect(source.act("visitor-draft", "publish", trusted)).rejects.toThrow(
-      "admin",
-    );
+    await expect(
+      source.act("visitor-draft", "publish", trusted),
+    ).rejects.toThrow("admin");
     expect((await read("visitor-draft"))?.status).toBe("draft");
   });
 });

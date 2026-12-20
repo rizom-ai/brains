@@ -1,4 +1,5 @@
 import { broadcastChannel, collectContract } from "@brains/messaging-service";
+import { prepareAnchorChat } from "@brains/ai-service";
 import {
   projectionWaveReadyContract,
   storedContentRestateContract,
@@ -14,6 +15,7 @@ import {
   type ProjectionExecutionContext,
   type ProjectionInputContext,
 } from "@brains/plugins";
+import type { StoredRecordRepair } from "@brains/entity-service";
 import type { ShellConfig } from "../config";
 import type { ShellInitializer } from "./shellInitializer";
 import type { ShellServices } from "../types/shell-types";
@@ -258,6 +260,7 @@ export class ShellBootloader {
     // knowledge base stays gated, since an empty index reads as ready.
     let pendingStartupContent: Promise<void> | undefined;
     let startupContentClosed = false;
+    let imported = false;
     if (options?.mode !== "startup-check") {
       await this.startHttpHost();
 
@@ -266,19 +269,20 @@ export class ShellBootloader {
       // Existing membership becomes queryable before grouping reads are admitted.
       await this.services.entityService.reprojectRegisteredGroupings();
       // Stored entities lose frontmatter fields their type has retired.
-      const retired = await this.services.entityService.rewriteRetiredFields();
-      if (retired.rewritten > 0) {
-        this.services.logger.info("Rewrote entities carrying retired fields", {
-          rewritten: retired.rewritten,
-        });
-      }
-      // Each is logged by type and id; they read past the fields as before.
-      if (retired.skipped > 0) {
-        this.services.logger.warn(
-          "Entities keep retired fields their types would not rewrite",
-          { skipped: retired.skipped },
-        );
-      }
+      // Skipped rows are logged by type and id; they read past the fields as before.
+      this.logRepair(
+        await this.services.entityService.rewriteRetiredFields(),
+        "Rewrote entities carrying retired fields",
+        "Entities keep retired fields their types would not rewrite",
+      );
+      // Records stored before their type was pinned to one visibility move to
+      // it, so saves of them and the initial import are not refused. Skipped
+      // rows are logged by type and id; saves of them stay refused until moved.
+      this.logRepair(
+        await this.services.entityService.applyFixedVisibility(),
+        "Moved stored entities to their types' fixed visibility",
+        "Entities keep a visibility their types refuse",
+      );
       // A type converted from an entity plugin class to a declaration reads
       // its frontmatter as metadata; rows the class wrote get it before the
       // import reads them and seeds look for them.
@@ -343,7 +347,11 @@ export class ShellBootloader {
             // After a failed import, content it never imported may still be
             // on disk; a default would be exported over it. The next start
             // imports again.
-            if (succeeded) return this.settleStartupContent();
+            if (succeeded) {
+              await this.settleStartupContent();
+              imported = true;
+              return;
+            }
             this.services.logger.warn(
               "Startup content was not imported; ready-state defaults are not created",
             );
@@ -372,22 +380,35 @@ export class ShellBootloader {
     if (pendingStartupContent) {
       pendingStartupContent = pendingStartupContent
         .then(async () => {
-          if (!startupContentClosed) await this.startIndexReadinessMonitor();
+          if (startupContentClosed) return;
+          await this.startIndexReadinessMonitor();
+          // A failed import must not prepare a stale identity.
+          if (imported) await this.startChatPreparation();
         })
         .catch((error: unknown) => {
-          this.services.logger.warn(
-            "Semantic index readiness monitor did not start",
-            error,
-          );
+          this.services.logger.warn("Background tasks did not start", error);
         });
     } else {
       await this.startIndexReadinessMonitor();
+      await this.startChatPreparation();
     }
 
     this.services.logger.debug("Shell boot complete");
   }
 
   /** The HTTP host serves before initial sync, so a brain answers while it imports. */
+  /** One line for what a startup repair changed, one for what it left. */
+  private logRepair(
+    repair: StoredRecordRepair,
+    changedMessage: string,
+    skippedMessage: string,
+  ): void {
+    if (repair.changed > 0)
+      this.services.logger.info(changedMessage, { changed: repair.changed });
+    if (repair.skipped > 0)
+      this.services.logger.warn(skippedMessage, { skipped: repair.skipped });
+  }
+
   private async startHttpHost(): Promise<void> {
     if (!this.services.daemonRegistry.has(HTTP_HOST_DAEMON)) return;
 
@@ -565,6 +586,22 @@ export class ShellBootloader {
     }
     this.services.jobProgressMonitor.start();
     await this.services.batchJobManager.start();
+  }
+
+  /** Only serving boots reach this point. The scoped request never gates readiness. */
+  private async startChatPreparation(): Promise<void> {
+    if (!this.config.ai.prepareAnchorChat) return;
+    await this.lifecycle.fork(
+      Effect.tryPromise({
+        try: (signal) =>
+          prepareAnchorChat(this.config.ai, this.services, signal),
+        catch: () => "Local chat preparation failed",
+      }).pipe(
+        Effect.catch((message) =>
+          Effect.sync(() => this.services.logger.debug(message)),
+        ),
+      ),
+    );
   }
 
   private async startIndexReadinessMonitor(): Promise<void> {

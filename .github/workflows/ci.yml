@@ -67,8 +67,7 @@ env:
 jobs:
   lint:
     name: Lint
-    # Cold lint plus a full main-branch format can exceed 15 minutes.
-    timeout-minutes: 25
+    timeout-minutes: 15
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
@@ -91,25 +90,10 @@ jobs:
       - name: Install dependencies
         run: bun install
 
-      # Cache entries are immutable. Each attempt restores the last one's
-      # completed tasks and saves its own progress, even after a failed step.
-      - name: Restore Turbo
-        id: turbo
-        uses: actions/cache/restore@v5
-        with:
-          path: .turbo
-          key: turbo-lint-${{ runner.os }}-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: |
-            turbo-lint-${{ runner.os }}-${{ github.sha }}-
-            turbo-lint-${{ runner.os }}-
-            turbo-${{ runner.os }}-
-
-      # Each eslint may grow to the 8 GB heap scripts/lint.mjs gives it; turbo's
-      # default of ten at once runs a 16 GB runner out of memory whenever the
-      # restored cache leaves several large packages to lint, and the runner is
-      # shut down mid-run.
-      - name: Lint core packages
-        run: bun scripts/lint.mjs --concurrency=2 --filter='!@rizom/site*' --filter='!@rizom/theme*'
+      # One bun lint run covers every workspace and the root scripts in a few
+      # seconds, so it needs neither turbo nor its cache.
+      - name: Lint
+        run: bun run lint
 
       - name: Check legacy code inventory
         run: bun run legacy:check
@@ -120,22 +104,15 @@ jobs:
       - name: Check silent catches are explained
         run: bun run catches:check
 
-      # The PR checkout is a merge commit; depth 2 includes its base parent.
-      # Main and manual runs still check every file after toolchain changes.
+      # Runs here rather than as its own job so it reuses this job's checkout,
+      # install and cache. lint-staged only formats staged files, so without
+      # this nothing ever re-checks a file that stops matching bun fmt after a
+      # Bun upgrade.
       - name: Format core files
-        env:
-          FORMAT_BASE: ${{ github.event.pull_request.base.sha }}
         run: bun run format:check:core
 
       - name: Validate release queues
         run: bun run changeset:check
-
-      - name: Save Turbo
-        if: always() && steps.turbo.outcome == 'success'
-        uses: actions/cache/save@v5
-        with:
-          path: .turbo
-          key: ${{ steps.turbo.outputs.cache-primary-key }}
 
   typecheck:
     name: Type check
@@ -173,17 +150,14 @@ jobs:
             turbo-typecheck-${{ runner.os }}-
             turbo-${{ runner.os }}-
 
-      # Bound simultaneous compilers on 16 GB runners. Leave time before
-      # the job deadline to report memory and save completed tasks.
+      # Four at once matches the cores; each bun check already uses them all.
+      # With tsc each check peaked near 2 GB, and turbo's default of ten at
+      # once ran a 16 GB runner out of memory, shutting it down mid-run, often
+      # without a log. Keep the cap if a package ever goes back to tsc. The
+      # step limit leaves time before the job's to save completed tasks.
       - name: Type check core packages
         timeout-minutes: 38
-        run: |
-          free -m
-          bunx turbo run typecheck --concurrency=2 --filter='!@rizom/site*' --filter='!@rizom/theme*'
-
-      - name: Memory after type check
-        if: always()
-        run: free -m
+        run: bunx turbo run typecheck --concurrency=4 --filter='!@rizom/site*' --filter='!@rizom/theme*'
 
       # Repo scripts sit outside the workspaces glob, so turbo never reaches
       # them. Without this they carry no type coverage at all.

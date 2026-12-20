@@ -429,7 +429,7 @@ export async function exerciseStudioPublishing(
 }
 
 /**
- * Account's four choices fit without horizontal scrolling. Check that
+ * Account's five choices fit without horizontal scrolling. Check that
  * switching panels reveals the requested form without losing other edits.
  */
 export async function exerciseStudioAccount({
@@ -457,6 +457,7 @@ export async function exerciseStudioAccount({
       if (
         !jump?.parentElement ||
         jump.options.length !== 4 ||
+        jump.options[1]?.text !== "Security" ||
         jump.getBoundingClientRect().height < 44 ||
         getComputedStyle(jump.parentElement).position !== "sticky"
       )

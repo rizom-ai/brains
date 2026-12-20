@@ -258,7 +258,7 @@ describe("ContentService.planGeneration", () => {
         ...(invalid === "unsafe-path" && { idPath: ["../chapter"] as const }),
       },
     };
-    expect(
+    await expect(
       service.planGeneration({
         caller,
         targets: invalid === "duplicate" ? [target, target] : [target],
@@ -296,7 +296,7 @@ describe("ContentGenerationJobHandler", () => {
       service,
       entityService,
     );
-    expect(
+    await expect(
       handler.process(
         jobData,
         "cancelled",
@@ -331,7 +331,7 @@ describe("ContentGenerationJobHandler", () => {
         service,
         entityService,
       );
-      expect(
+      await expect(
         handler.process(
           jobData,
           "cancelled",
@@ -368,7 +368,7 @@ describe("ContentGenerationJobHandler", () => {
         service,
         entityService,
       );
-      expect(
+      await expect(
         handler.process(jobData, "invalid", createMockProgressReporter()),
       ).rejects.toBe(error);
     },
@@ -381,7 +381,7 @@ describe("ContentGenerationJobHandler", () => {
       service,
       entityService,
     );
-    expect(
+    await expect(
       handler.process(
         { ...jobData, templateName: "books:removed" },
         "invalid",
@@ -419,9 +419,9 @@ describe("ContentGenerationJobHandler", () => {
         createMockProgressReporter(),
       );
       if (stage === "formatting") {
-        expect(result).rejects.toMatchObject({ cause: error });
+        await expect(result).rejects.toMatchObject({ cause: error });
       } else {
-        expect(result).rejects.toBe(error);
+        await expect(result).rejects.toBe(error);
       }
       if (stage !== "persistence") expect(create).not.toHaveBeenCalled();
     },
@@ -559,7 +559,7 @@ describe("ContentGenerationJobHandler", () => {
       service,
       entityService,
     );
-    expect(
+    await expect(
       handler.process(
         { ...jobData, expectedRevision: "observed" },
         "job",

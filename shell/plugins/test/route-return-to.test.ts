@@ -278,7 +278,7 @@ describe("a route that returns the browser to its package's workspace", () => {
       },
     );
 
-    expect(install(stray)).rejects.toThrow(
+    await expect(install(stray)).rejects.toThrow(
       'returns to Studio workspace "elsewhere", which this package does not declare',
     );
   });
@@ -361,7 +361,7 @@ describe("a route that returns the browser to its package's workspace", () => {
     );
     if (!plugin) throw new Error("No interface plugin");
 
-    expect(plugin.register(createMockShell())).rejects.toThrow(
+    await expect(plugin.register(createMockShell())).rejects.toThrow(
       'returns to Studio workspace "connections", which only a service that declares it can do',
     );
   });

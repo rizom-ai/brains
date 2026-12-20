@@ -1,5 +1,6 @@
 import { isGroupingContributor } from "@brains/sdk/internal/entity-runtime";
 import type {
+  IRuntimeStateStore,
   ServiceAI,
   ServiceClassMessaging,
   ServiceEntityReads,
@@ -57,12 +58,22 @@ export interface StudioEntities extends Pick<
   getUploadSaveHandler: ServiceRuntime["uploadSaveHandler"];
 }
 
+/** Studio-only provenance, never part of the published article. */
+export interface PostOrigin {
+  postCreated: string;
+  noteCreated: string;
+  noteId: string;
+  noteHash: string;
+}
+type PostOrigins = Pick<IRuntimeStateStore<PostOrigin>, "get" | "set">;
+
 /**
  * What Studio's editor, workspaces and jump destinations read, write and
  * ask through, as its class did through its context, built from its
  * service runtime.
  */
 export interface StudioContext {
+  readonly postOrigins?: PostOrigins | undefined;
   readonly entityService: StudioEntityService;
   readonly entities: StudioEntities;
   /** How each type's records are shaped, as the class read its adapter. */
@@ -90,6 +101,7 @@ export interface StudioContext {
   readonly ownerSurfaces: ServiceRuntime["ownerSurfaces"];
   readonly sharedUploads: ServiceRuntime["sharedUploads"];
   readonly auth: ServiceRuntime["auth"];
+  readonly entitySharing: ServiceRuntime["entitySharing"];
   readonly assignableMembers: ServiceRuntime["assignableMembers"];
   readonly hasPlugin: ServiceRuntime["hasPlugin"];
   /** A template's content as fields, for a site text's section. */
@@ -99,10 +111,14 @@ export interface StudioContext {
 }
 
 /** Studio's context, from its service runtime. */
-export function studioContextOf(runtime: ServiceRuntime): StudioContext {
+export function studioContextOf(
+  runtime: ServiceRuntime,
+  postOrigins?: PostOrigins,
+): StudioContext {
   const { entityReads, entityWrites, entityShapes } = runtime;
   const groupings = runtime.groupings();
   return Object.freeze({
+    postOrigins,
     entityService: Object.freeze({
       getEntityTypes: () => entityReads.getEntityTypes(),
       // The palette finds entries at the caller's scope.
@@ -152,6 +168,7 @@ export function studioContextOf(runtime: ServiceRuntime): StudioContext {
     ownerSurfaces: () => runtime.ownerSurfaces(),
     sharedUploads: (options) => runtime.sharedUploads(options),
     auth: () => runtime.auth(),
+    entitySharing: () => runtime.entitySharing(),
     assignableMembers: () => runtime.assignableMembers(),
     hasPlugin: (pluginId) => runtime.hasPlugin(pluginId),
     templateFields: (templateName) => runtime.templateFields(templateName),

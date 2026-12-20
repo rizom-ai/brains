@@ -1,5 +1,444 @@
 # @brains/agent-discovery
 
+## 0.2.0-alpha.1108
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1108
+  - @rizom/brain-ui@0.2.0-alpha.1108
+  - @brains/dashboard@0.2.0-alpha.1108
+  - @brains/atproto-contracts@0.2.0-alpha.1108
+  - @brains/content-formatters@0.2.0-alpha.1108
+  - @brains/contracts@0.2.0-alpha.1108
+  - @brains/http-signatures@0.2.0-alpha.1108
+  - @brains/utils@0.2.0-alpha.1108
+
+## 0.2.0-alpha.1107
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1107
+  - @rizom/brain-ui@0.2.0-alpha.1107
+  - @brains/dashboard@0.2.0-alpha.1107
+  - @brains/atproto-contracts@0.2.0-alpha.1107
+  - @brains/content-formatters@0.2.0-alpha.1107
+  - @brains/contracts@0.2.0-alpha.1107
+  - @brains/http-signatures@0.2.0-alpha.1107
+  - @brains/utils@0.2.0-alpha.1107
+
+## 0.2.0-alpha.1106
+
+### Patch Changes
+
+- Updated dependencies [[`1d199f9`](https://github.com/rizom-ai/brains/commit/1d199f9a9c43fde18dba1d131c73028c4e59e9bf)]:
+  - @rizom/brain-ui@0.2.0-alpha.1106
+  - @brains/dashboard@0.2.0-alpha.1106
+  - @brains/sdk@0.2.0-alpha.1106
+  - @brains/atproto-contracts@0.2.0-alpha.1106
+  - @brains/content-formatters@0.2.0-alpha.1106
+  - @brains/contracts@0.2.0-alpha.1106
+  - @brains/http-signatures@0.2.0-alpha.1106
+  - @brains/utils@0.2.0-alpha.1106
+
+## 0.2.0-alpha.1105
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1105
+  - @rizom/brain-ui@0.2.0-alpha.1105
+  - @brains/dashboard@0.2.0-alpha.1105
+  - @brains/atproto-contracts@0.2.0-alpha.1105
+  - @brains/content-formatters@0.2.0-alpha.1105
+  - @brains/contracts@0.2.0-alpha.1105
+  - @brains/http-signatures@0.2.0-alpha.1105
+  - @brains/utils@0.2.0-alpha.1105
+
+## 0.2.0-alpha.1104
+
+### Patch Changes
+
+- [#1676](https://github.com/rizom-ai/brains/pull/1676) [`c308aaf`](https://github.com/rizom-ai/brains/commit/c308aaf4ba74077a9b3fd6f500269079faf44289) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Archiving a contact now also revokes its trusted inbound A2A access, whether it is archived with `agent_set_standing` or dismissed from the Inbox. The confirmation says so when the peer was trusted. Restoring the contact later does not give that trust back; grant it again with `agent_set_standing` level `trusted`.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1104
+  - @rizom/brain-ui@0.2.0-alpha.1104
+  - @brains/dashboard@0.2.0-alpha.1104
+  - @brains/atproto-contracts@0.2.0-alpha.1104
+  - @brains/content-formatters@0.2.0-alpha.1104
+  - @brains/contracts@0.2.0-alpha.1104
+  - @brains/http-signatures@0.2.0-alpha.1104
+  - @brains/utils@0.2.0-alpha.1104
+
+## 0.2.0-alpha.1103
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1103
+  - @brains/dashboard@0.2.0-alpha.1103
+  - @rizom/brain-ui@0.2.0-alpha.1103
+  - @brains/atproto-contracts@0.2.0-alpha.1103
+  - @brains/content-formatters@0.2.0-alpha.1103
+  - @brains/contracts@0.2.0-alpha.1103
+  - @brains/http-signatures@0.2.0-alpha.1103
+  - @brains/utils@0.2.0-alpha.1103
+
+## 0.2.0-alpha.1102
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1102
+  - @rizom/brain-ui@0.2.0-alpha.1102
+  - @brains/dashboard@0.2.0-alpha.1102
+  - @brains/atproto-contracts@0.2.0-alpha.1102
+  - @brains/content-formatters@0.2.0-alpha.1102
+  - @brains/contracts@0.2.0-alpha.1102
+  - @brains/http-signatures@0.2.0-alpha.1102
+  - @brains/utils@0.2.0-alpha.1102
+
+## 0.2.0-alpha.1101
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1101
+  - @rizom/brain-ui@0.2.0-alpha.1101
+  - @brains/dashboard@0.2.0-alpha.1101
+  - @brains/atproto-contracts@0.2.0-alpha.1101
+  - @brains/content-formatters@0.2.0-alpha.1101
+  - @brains/contracts@0.2.0-alpha.1101
+  - @brains/http-signatures@0.2.0-alpha.1101
+  - @brains/utils@0.2.0-alpha.1101
+
+## 0.2.0-alpha.1100
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1100
+  - @rizom/brain-ui@0.2.0-alpha.1100
+  - @brains/dashboard@0.2.0-alpha.1100
+  - @brains/atproto-contracts@0.2.0-alpha.1100
+  - @brains/content-formatters@0.2.0-alpha.1100
+  - @brains/contracts@0.2.0-alpha.1100
+  - @brains/http-signatures@0.2.0-alpha.1100
+  - @brains/utils@0.2.0-alpha.1100
+
+## 0.2.0-alpha.1099
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1099
+  - @brains/dashboard@0.2.0-alpha.1099
+  - @rizom/brain-ui@0.2.0-alpha.1099
+  - @brains/atproto-contracts@0.2.0-alpha.1099
+  - @brains/content-formatters@0.2.0-alpha.1099
+  - @brains/contracts@0.2.0-alpha.1099
+  - @brains/http-signatures@0.2.0-alpha.1099
+  - @brains/utils@0.2.0-alpha.1099
+
+## 0.2.0-alpha.1098
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1098
+  - @rizom/brain-ui@0.2.0-alpha.1098
+  - @brains/dashboard@0.2.0-alpha.1098
+  - @brains/atproto-contracts@0.2.0-alpha.1098
+  - @brains/content-formatters@0.2.0-alpha.1098
+  - @brains/contracts@0.2.0-alpha.1098
+  - @brains/http-signatures@0.2.0-alpha.1098
+  - @brains/utils@0.2.0-alpha.1098
+
+## 0.2.0-alpha.1097
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1097
+  - @rizom/brain-ui@0.2.0-alpha.1097
+  - @brains/dashboard@0.2.0-alpha.1097
+  - @brains/atproto-contracts@0.2.0-alpha.1097
+  - @brains/content-formatters@0.2.0-alpha.1097
+  - @brains/contracts@0.2.0-alpha.1097
+  - @brains/http-signatures@0.2.0-alpha.1097
+  - @brains/utils@0.2.0-alpha.1097
+
+## 0.2.0-alpha.1096
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1096
+  - @rizom/brain-ui@0.2.0-alpha.1096
+  - @brains/dashboard@0.2.0-alpha.1096
+  - @brains/atproto-contracts@0.2.0-alpha.1096
+  - @brains/content-formatters@0.2.0-alpha.1096
+  - @brains/contracts@0.2.0-alpha.1096
+  - @brains/http-signatures@0.2.0-alpha.1096
+  - @brains/utils@0.2.0-alpha.1096
+
+## 0.2.0-alpha.1095
+
+### Patch Changes
+
+- [#1631](https://github.com/rizom-ai/brains/pull/1631) [`180bede`](https://github.com/rizom-ai/brains/commit/180bede14a0a0c85bd1c517975a1a26a07242f39) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `agent_connect` waits at most 5 seconds for the new peer's trusted skills and reports the connect on its own. A slow peer finishes in the background or is asked again by the daily refresh, and a failed refresh is logged instead of failing a connect that already succeeded.
+
+- [#1627](https://github.com/rizom-ai/brains/pull/1627) [`c4e21cf`](https://github.com/rizom-ai/brains/commit/c4e21cfcdeb3e3bb3a65f4118adcd5346fe75d6e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Withdraw derived skills once no topic is left to describe at their visibility. Narrowing or deleting a brain's last shared topic now removes the shared skills trusted peers saw, and the same holds for public skills and public topics. Authored skills are never removed, and no model call is made.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1095
+  - @rizom/brain-ui@0.2.0-alpha.1095
+  - @brains/dashboard@0.2.0-alpha.1095
+  - @brains/atproto-contracts@0.2.0-alpha.1095
+  - @brains/content-formatters@0.2.0-alpha.1095
+  - @brains/contracts@0.2.0-alpha.1095
+  - @brains/http-signatures@0.2.0-alpha.1095
+  - @brains/utils@0.2.0-alpha.1095
+
+## 0.2.0-alpha.1094
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1094
+  - @rizom/brain-ui@0.2.0-alpha.1094
+  - @brains/dashboard@0.2.0-alpha.1094
+  - @brains/atproto-contracts@0.2.0-alpha.1094
+  - @brains/content-formatters@0.2.0-alpha.1094
+  - @brains/contracts@0.2.0-alpha.1094
+  - @brains/http-signatures@0.2.0-alpha.1094
+  - @brains/utils@0.2.0-alpha.1094
+
+## 0.2.0-alpha.1093
+
+### Patch Changes
+
+- [#1622](https://github.com/rizom-ai/brains/pull/1622) [`ab1fd96`](https://github.com/rizom-ai/brains/commit/ab1fd96c42f48a1c0e02feff73ec3ac0c72a23fb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Direct approval and archiving of saved contacts to the standing tool, not a generic record update or another connection request. Shorten local member Chat guidance for peer questions while keeping drafts separate from requests to send.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1093
+  - @brains/dashboard@0.2.0-alpha.1093
+  - @brains/atproto-contracts@0.2.0-alpha.1093
+  - @rizom/brain-ui@0.2.0-alpha.1093
+  - @brains/content-formatters@0.2.0-alpha.1093
+  - @brains/contracts@0.2.0-alpha.1093
+  - @brains/http-signatures@0.2.0-alpha.1093
+  - @brains/utils@0.2.0-alpha.1093
+
+## 0.2.0-alpha.1092
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1092
+  - @rizom/brain-ui@0.2.0-alpha.1092
+  - @brains/dashboard@0.2.0-alpha.1092
+  - @brains/atproto-contracts@0.2.0-alpha.1092
+  - @brains/content-formatters@0.2.0-alpha.1092
+  - @brains/contracts@0.2.0-alpha.1092
+  - @brains/http-signatures@0.2.0-alpha.1092
+  - @brains/utils@0.2.0-alpha.1092
+
+## 0.2.0-alpha.1091
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1091
+  - @rizom/brain-ui@0.2.0-alpha.1091
+  - @brains/dashboard@0.2.0-alpha.1091
+  - @brains/atproto-contracts@0.2.0-alpha.1091
+  - @brains/content-formatters@0.2.0-alpha.1091
+  - @brains/contracts@0.2.0-alpha.1091
+  - @brains/http-signatures@0.2.0-alpha.1091
+  - @brains/utils@0.2.0-alpha.1091
+
+## 0.2.0-alpha.1090
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1090
+  - @rizom/brain-ui@0.2.0-alpha.1090
+  - @brains/dashboard@0.2.0-alpha.1090
+  - @brains/atproto-contracts@0.2.0-alpha.1090
+  - @brains/content-formatters@0.2.0-alpha.1090
+  - @brains/contracts@0.2.0-alpha.1090
+  - @brains/http-signatures@0.2.0-alpha.1090
+  - @brains/utils@0.2.0-alpha.1090
+
+## 0.2.0-alpha.1089
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1089
+  - @rizom/brain-ui@0.2.0-alpha.1089
+  - @brains/dashboard@0.2.0-alpha.1089
+  - @brains/atproto-contracts@0.2.0-alpha.1089
+  - @brains/content-formatters@0.2.0-alpha.1089
+  - @brains/contracts@0.2.0-alpha.1089
+  - @brains/http-signatures@0.2.0-alpha.1089
+  - @brains/utils@0.2.0-alpha.1089
+
+## 0.2.0-alpha.1088
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/dashboard@0.2.0-alpha.1088
+  - @brains/sdk@0.2.0-alpha.1088
+  - @rizom/brain-ui@0.2.0-alpha.1088
+  - @brains/atproto-contracts@0.2.0-alpha.1088
+  - @brains/content-formatters@0.2.0-alpha.1088
+  - @brains/contracts@0.2.0-alpha.1088
+  - @brains/http-signatures@0.2.0-alpha.1088
+  - @brains/utils@0.2.0-alpha.1088
+
+## 0.2.0-alpha.1087
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/dashboard@0.2.0-alpha.1087
+  - @brains/sdk@0.2.0-alpha.1087
+  - @rizom/brain-ui@0.2.0-alpha.1087
+  - @brains/atproto-contracts@0.2.0-alpha.1087
+  - @brains/content-formatters@0.2.0-alpha.1087
+  - @brains/contracts@0.2.0-alpha.1087
+  - @brains/http-signatures@0.2.0-alpha.1087
+  - @brains/utils@0.2.0-alpha.1087
+
+## 0.2.0-alpha.1086
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1086
+  - @rizom/brain-ui@0.2.0-alpha.1086
+  - @brains/dashboard@0.2.0-alpha.1086
+  - @brains/atproto-contracts@0.2.0-alpha.1086
+  - @brains/content-formatters@0.2.0-alpha.1086
+  - @brains/contracts@0.2.0-alpha.1086
+  - @brains/http-signatures@0.2.0-alpha.1086
+  - @brains/utils@0.2.0-alpha.1086
+
+## 0.2.0-alpha.1085
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1085
+  - @rizom/brain-ui@0.2.0-alpha.1085
+  - @brains/dashboard@0.2.0-alpha.1085
+  - @brains/atproto-contracts@0.2.0-alpha.1085
+  - @brains/content-formatters@0.2.0-alpha.1085
+  - @brains/contracts@0.2.0-alpha.1085
+  - @brains/http-signatures@0.2.0-alpha.1085
+  - @brains/utils@0.2.0-alpha.1085
+
+## 0.2.0-alpha.1084
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1084
+  - @rizom/brain-ui@0.2.0-alpha.1084
+  - @brains/dashboard@0.2.0-alpha.1084
+  - @brains/atproto-contracts@0.2.0-alpha.1084
+  - @brains/content-formatters@0.2.0-alpha.1084
+  - @brains/contracts@0.2.0-alpha.1084
+  - @brains/http-signatures@0.2.0-alpha.1084
+  - @brains/utils@0.2.0-alpha.1084
+
+## 0.2.0-alpha.1083
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/dashboard@0.2.0-alpha.1083
+  - @brains/sdk@0.2.0-alpha.1083
+  - @rizom/brain-ui@0.2.0-alpha.1083
+  - @brains/atproto-contracts@0.2.0-alpha.1083
+  - @brains/content-formatters@0.2.0-alpha.1083
+  - @brains/contracts@0.2.0-alpha.1083
+  - @brains/http-signatures@0.2.0-alpha.1083
+  - @brains/utils@0.2.0-alpha.1083
+
+## 0.2.0-alpha.1082
+
+### Patch Changes
+
+- Updated dependencies [[`1f17b89`](https://github.com/rizom-ai/brains/commit/1f17b8915c79a253386e1b5e748605dcf6c07117)]:
+  - @brains/contracts@0.2.0-alpha.1082
+  - @brains/dashboard@0.2.0-alpha.1082
+  - @brains/sdk@0.2.0-alpha.1082
+  - @rizom/brain-ui@0.2.0-alpha.1082
+  - @brains/atproto-contracts@0.2.0-alpha.1082
+  - @brains/content-formatters@0.2.0-alpha.1082
+  - @brains/http-signatures@0.2.0-alpha.1082
+  - @brains/utils@0.2.0-alpha.1082
+
+## 0.2.0-alpha.1081
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/dashboard@0.2.0-alpha.1081
+  - @brains/sdk@0.2.0-alpha.1081
+  - @rizom/brain-ui@0.2.0-alpha.1081
+  - @brains/atproto-contracts@0.2.0-alpha.1081
+  - @brains/content-formatters@0.2.0-alpha.1081
+  - @brains/contracts@0.2.0-alpha.1081
+  - @brains/http-signatures@0.2.0-alpha.1081
+  - @brains/utils@0.2.0-alpha.1081
+
+## 0.2.0-alpha.1080
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1080
+  - @rizom/brain-ui@0.2.0-alpha.1080
+  - @brains/dashboard@0.2.0-alpha.1080
+  - @brains/atproto-contracts@0.2.0-alpha.1080
+  - @brains/content-formatters@0.2.0-alpha.1080
+  - @brains/contracts@0.2.0-alpha.1080
+  - @brains/http-signatures@0.2.0-alpha.1080
+  - @brains/utils@0.2.0-alpha.1080
+
+## 0.2.0-alpha.1079
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1079
+  - @rizom/brain-ui@0.2.0-alpha.1079
+  - @brains/dashboard@0.2.0-alpha.1079
+  - @brains/atproto-contracts@0.2.0-alpha.1079
+  - @brains/content-formatters@0.2.0-alpha.1079
+  - @brains/contracts@0.2.0-alpha.1079
+  - @brains/http-signatures@0.2.0-alpha.1079
+  - @brains/utils@0.2.0-alpha.1079
+
+## 0.2.0-alpha.1078
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/dashboard@0.2.0-alpha.1078
+  - @brains/sdk@0.2.0-alpha.1078
+  - @rizom/brain-ui@0.2.0-alpha.1078
+  - @brains/atproto-contracts@0.2.0-alpha.1078
+  - @brains/content-formatters@0.2.0-alpha.1078
+  - @brains/contracts@0.2.0-alpha.1078
+  - @brains/http-signatures@0.2.0-alpha.1078
+  - @brains/utils@0.2.0-alpha.1078
+
 ## 0.2.0-alpha.1077
 
 ### Patch Changes

@@ -31,3 +31,8 @@ export function extractDomain(input: string): string {
 
   return "";
 }
+
+/** The lowercase domain an agent id, domain or URL names, as trust keys it. */
+export function normalizeAgentLookup(input: string): string {
+  return (extractDomain(input) || input.trim()).toLowerCase();
+}

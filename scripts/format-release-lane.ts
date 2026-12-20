@@ -3,7 +3,7 @@ import {
   packageMatchesReleaseLane,
   type ReleaseLane,
 } from "@brains/build-tools";
-import { runProcessOrThrow } from "@brains/utils/run-process";
+import { runProcess } from "@brains/utils/run-process";
 import { getPackages } from "@manypkg/get-packages";
 import { existsSync } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -17,27 +17,15 @@ const siteDirectories = packages.packages
   )
   .map(({ dir }) => relative(repositoryRoot, dir).split(sep).join("/"));
 
-// The PR merge tree already includes the base branch. Comparing the two
-// trees directly works in CI's shallow checkout, even for a multi-commit PR.
-const base = process.env["FORMAT_BASE"];
-const list = base
-  ? [
-      "diff",
-      "--name-only",
-      "--no-renames",
-      "--diff-filter=d",
-      "-z",
-      "--end-of-options",
-      base,
-      "HEAD",
-    ]
-  : ["ls-files", "-z"];
-const tracked = await runProcessOrThrow(
-  ["git", ...list, "--", "*.ts", "*.tsx", "*.md"],
+const tracked = await runProcess(
+  ["git", "ls-files", "-z", "--", "*.ts", "*.tsx", "*.md"],
   { cwd: repositoryRoot },
 );
+if (tracked.exitCode !== 0) {
+  process.exit(tracked.exitCode);
+}
 
-const files = tracked
+const files = tracked.stdout
   .split("\0")
   .filter(Boolean)
   .filter((file) => existsSync(join(repositoryRoot, file)))
@@ -50,7 +38,13 @@ const files = tracked
 
 for (let index = 0; index < files.length; index += 200) {
   const child = Bun.spawn(
-    ["bunx", "prettier", "--check", "--", ...files.slice(index, index + 200)],
+    [
+      "bun",
+      "fmt",
+      "--check",
+      "--no-script",
+      ...files.slice(index, index + 200),
+    ],
     {
       cwd: repositoryRoot,
       env: process.env,

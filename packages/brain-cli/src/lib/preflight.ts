@@ -19,7 +19,7 @@ interface PreflightResult {
   message?: string;
 }
 
-const MIN_BUN_VERSION = "1.3.3";
+const MIN_BUN_VERSION = "1.5.0";
 
 /** The models brain.yaml names; the definition's chat model when it names none. */
 export interface ConfiguredModels extends ModelSelection {

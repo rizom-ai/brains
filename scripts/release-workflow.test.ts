@@ -18,7 +18,7 @@ function workflowStep(fileName: string, name: string): string {
   const escapedName = escapeRegExp(name);
   const step = readWorkflow(fileName).match(
     new RegExp(
-      ` {6}- name: ${escapedName}\\n[\\s\\S]*?(?=\\n {6}- name:|$)`,
+      ` {6}- name: ${escapedName}\\n[\\s\\S]*?(?=\\n {6}- |\\n {2}[\\w-]+:|$)`,
       "u",
     ),
   );
@@ -89,13 +89,13 @@ const workflowFiles = readdirSync(
 
 describe("CI on slow runners", () => {
   test.each(["ci.yml", "site-ci.yml"])(
-    "%s saves partial Turbo results on reruns and formats against the PR base",
+    "%s saves partial Turbo results on reruns",
     (file) => {
       const jobs = Object.values(parseWorkflow(file).jobs);
       const cached = jobs.filter(({ steps }) =>
         steps.some((step) => step.with?.["path"] === ".turbo"),
       );
-      expect(cached.length).toBe(file === "ci.yml" ? 4 : 1);
+      expect(cached.length).toBe(file === "ci.yml" ? 3 : 1);
       for (const { steps } of cached) {
         const restore = steps.find(
           ({ uses }) => uses === "actions/cache/restore@v5",
@@ -109,25 +109,18 @@ describe("CI on slow runners", () => {
         );
         expect(save?.with?.["path"]).toBe(restore?.with?.["path"]);
       }
-      const format = jobs
-        .flatMap(({ steps }) => steps)
-        .find(({ run }) => run?.includes("format:check:"));
-      expect(format?.env?.["FORMAT_BASE"]).toBe(
-        "${{ github.event.pull_request.base.sha }}",
-      );
     },
   );
 
-  test("the core type check limits concurrent compilers and records runner memory", () => {
-    const steps = parseWorkflow("ci.yml").jobs["typecheck"]?.steps ?? [];
-    const check = steps.find(({ run }) => run?.includes("turbo run typecheck"));
-    expect(check?.run).toContain("--concurrency=2");
-    expect(check?.run).toContain("free -m");
-    expect(
-      steps.some(
-        (step) => step.if?.includes("always()") && step.run === "free -m",
-      ),
-    ).toBe(true);
+  test("the core type check limits concurrent compilers and stops before the job does", () => {
+    const job = parseWorkflow("ci.yml").jobs["typecheck"];
+    const check = job?.steps.find(({ run }) =>
+      run?.includes("turbo run typecheck"),
+    );
+    expect(check?.run).toContain("--concurrency=4");
+    expect(Number(check?.["timeout-minutes"])).toBeLessThan(
+      Number(job?.["timeout-minutes"]),
+    );
   });
 });
 
@@ -442,9 +435,38 @@ describe("site release workflow", () => {
 });
 
 describe("docs content sync", () => {
-  test("stages the doc and guide folders it writes", () => {
-    const step = workflowStep("release.yml", "Sync docs content repo");
-    expect(step).toContain("bun scripts/sync-docs-content.ts");
-    expect(step).toContain('git -C "$workdir/content" add -A doc guide');
+  test("keeps the docs credential out of the release runner and renderer", () => {
+    const workflow = parseWorkflow("release.yml");
+    const docs = workflow.jobs["docs"];
+    expect(docs?.needs).toEqual(["source", "release"]);
+    expect(docs?.["permissions"]).toEqual({ contents: "read" });
+    expect(jobCondition(workflow, "docs")).toContain(
+      "github.ref == 'refs/heads/main'",
+    );
+    expect(checkoutRef(workflow, "docs")).toBe(
+      "${{ needs.source.outputs.sha }}",
+    );
+    expect(docs?.steps[0]?.with?.["persist-credentials"]).toBe(false);
+    expect(
+      docs?.steps.some(
+        (s) => s.run === "bun install --frozen-lockfile --ignore-scripts",
+      ),
+    ).toBe(true);
+    expect(docs?.steps.at(-2)?.run).toContain(
+      "bun --no-env-file scripts/sync-docs-content.ts",
+    );
+    const publish = docs?.steps.at(-1);
+    expect(publish?.name).toBe("Sync docs content repo");
+    expect(publish?.env).toEqual({
+      GH_TOKEN: "${{ secrets.DOCS_CONTENT_SYNC_TOKEN }}",
+    });
+    expect(
+      readWorkflow("release.yml").match(/DOCS_CONTENT_SYNC_TOKEN/g),
+    ).toHaveLength(1);
+    expect(publish?.run).not.toContain("bun ");
+    expect(publish?.run).toContain('if [[ -z "${GH_TOKEN:-}" ]]');
+    expect(publish?.run).toContain(
+      'git -C "$workdir/content" add -A doc guide',
+    );
   });
 });

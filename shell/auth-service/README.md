@@ -50,6 +50,12 @@ Request authorization follows one path:
 
 Exact grants from `brain.yaml` are first-start bootstrap and explicit recovery input, not a request-time authorization fallback. Reversible channel destinations remain private person claims and are omitted from public responses, model context, logs, invitation attempts, and audit metadata.
 
+## Individual read grants
+
+Ordinary invitations can create Public readers. Peer invitations still require Trusted or Admin. Activation verifies the delivery identity but grants no record access. A separate active Admin action grants read access to an active person and one entity instance. Grants, retry receipts and content-free audit events are private to `auth.db`. Studio rechecks the current instance in the entity store; ordinary role-scoped reads never consult these grants.
+
+Only the transaction that creates a grant triggers a private notice after commit. Delivery rechecks the account, grant, instance and verified destination and uses the grant ID for deduplication. There is no default recipient, automatic resend or rollback on delivery failure. See [Studio sharing](../../plugins/studio/README.md#share-a-note-file-or-reference-page).
+
 ## Channel identities
 
 A channel is an explicitly registered, app-scoped type owned by exactly one message-interface plugin. This is an operator decision; revising it requires operator sign-off.
@@ -75,6 +81,8 @@ Two destructive or deliberate local recovery commands operate directly on `auth.
 
 - `brain auth reset-passkeys --yes` clears passkeys and active authentication/setup state while preserving users, non-passkey identities, OAuth clients, and signing keys;
 - `brain auth reinitialize-access --yes` reapplies exact bootstrap grants and Anchor bindings from configuration.
+
+`brain restore` instead calls `@brains/auth-service/restore` on the verified private copy, without starting the runtime. A single transaction revokes sessions, browser notification bindings, Drive app passwords and refresh tokens, invalidates setup links, challenges and authorization codes, and retires the OAuth signing key in favor of a new one. The same transaction marks unfinished invitations and delivery attempts failed (`delivery_unconfirmed_after_restore`) so the interruption supervisor cannot issue replacement links. An Admin can review and resend one invitation at a time. It keeps the separate A2A identity, people, passkeys and client registrations. This does not reconcile changes to durable trust since capture.
 
 See the [CLI reference](../../packages/brain-cli/docs/cli-reference.md) for flags and operational cautions.
 

@@ -1,3 +1,4 @@
+import { AUTH_USER_ROLES, studioSharedHref } from "@brains/contracts";
 import {
   MAIL_FONT,
   MAIL_INK,
@@ -44,7 +45,7 @@ const invitationEmailInputSchema: z.ZodObject<{
   setupUrl: z.ZodURL;
   expiresAt: z.ZodNumber;
   brainName: z.ZodString;
-  role: z.ZodEnum<{ admin: "admin"; trusted: "trusted" }>;
+  role: z.ZodEnum<{ admin: "admin"; trusted: "trusted"; public: "public" }>;
   inviterName: z.ZodOptional<z.ZodString>;
   purpose: z.ZodOptional<z.ZodString>;
   links: typeof onboardingLinksSchema;
@@ -54,7 +55,7 @@ const invitationEmailInputSchema: z.ZodObject<{
   /** Unix seconds, as stored on the setup token. */
   expiresAt: z.number().int().positive(),
   brainName: z.string().trim().min(1),
-  role: z.enum(["admin", "trusted"]),
+  role: z.enum(AUTH_USER_ROLES),
   inviterName: z.string().trim().min(1).optional(),
   /** The brain character's purpose, and where the brain serves chat, Studio and AI tools. */
   ...onboardingDetailsSchema.shape,
@@ -134,6 +135,7 @@ const PASSKEY_NOTE =
 const ROLE_PHRASES = {
   admin: "an admin",
   trusted: "a trusted member",
+  public: "a Public reader",
 } as const;
 
 export function renderOnboardingEmail(
@@ -159,14 +161,17 @@ export function renderOnboardingEmail(
       PASSKEY_NOTE,
       `This link works once and expires on ${formatExpiry(parsed.expiresAt)}. ${opening.forwardNote}`,
     ],
-    sections: onboardingSections(
-      {
-        chat: resolve(parsed.links.chat),
-        studio: resolve(parsed.links.studio),
-        aiTools: resolve(parsed.links.aiTools),
-      },
-      parsed.kind === "anchor-setup" ? "your brain" : "the brain",
-    ),
+    sections:
+      parsed.kind === "invitation" && parsed.role === "public"
+        ? readerSections(sharedWithMeUrl(url.origin, parsed.links.studio))
+        : onboardingSections(
+            {
+              chat: resolve(parsed.links.chat),
+              studio: resolve(parsed.links.studio),
+              aiTools: resolve(parsed.links.aiTools),
+            },
+            parsed.kind === "anchor-setup" ? "your brain" : "the brain",
+          ),
     footer: [
       "Lost access to your passkey? Ask whoever runs this brain for a new setup link.",
       "Didn’t expect this email? Ignore it — the link expires on its own.",
@@ -217,9 +222,10 @@ function invitationOpening(
       { strong: url.host },
       ` as ${ROLE_PHRASES[input.role]}. Set up your passkey to accept.`,
     ],
-    purpose: input.purpose
-      ? `What it’s for: ${sentence(input.purpose)}`
-      : undefined,
+    purpose:
+      input.role !== "public" && input.purpose
+        ? `What it’s for: ${sentence(input.purpose)}`
+        : undefined,
     buttonLabel: "Accept and set up your passkey",
     forwardNote: "Don’t forward it — it’s tied to you.",
   };
@@ -230,7 +236,32 @@ function sentence(text: string): string {
   return /[.!?…]$/.test(text) ? text : `${text}.`;
 }
 
-/** The onboarding both recipients get once they are signed in. */
+/** Only point readers to a mounted Studio on this brain, never an external host. */
+export function sharedWithMeUrl(
+  issuer: string,
+  studio?: string,
+): string | undefined {
+  if (!studio?.startsWith("/") || /[?#]/.test(studio)) return undefined;
+  const url = new URL(studioSharedHref(studio), issuer);
+  return url.origin === new URL(issuer).origin ? url.href : undefined;
+}
+
+function readerSections(href: string | undefined): Section[] {
+  const label = "Library → Shared with me";
+  return [
+    {
+      heading: "After you sign in",
+      paragraphs: [
+        [
+          "This invitation sets up your account. Nothing has been shared with you yet. An Admin can share individual items with you after you accept.",
+        ],
+        ...(href ? [["Find them in ", { link: { label, href } }, "."]] : []),
+      ],
+    },
+  ];
+}
+
+/** Onboarding for the anchor and team members. */
 function onboardingSections(
   links: {
     chat?: string | undefined;

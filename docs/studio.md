@@ -17,11 +17,19 @@ Any signed-in person can open Studio, but what they see depends on their role:
 
 | Role    | What Studio shows                                                                                                                                        |
 | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public  | Only **Account**: profile, sign-in and sessions, linked identities.                                                                                      |
+| Public  | **Library**, read-only: items shared with you and the brain’s published public content. **Account**: profile, sign-in, sessions and linked identities.   |
 | Trusted | Home, Library, Publish, Chat and Brain, with the pages Trusted people may use, and Account. Entries are shown at Trusted visibility (public and shared). |
 | Admin   | Everything, including restricted entries and the Admin-only pages: Inbox, Visitor questions, Traffic, Content sync and Administration.                   |
 
 On a personal brain the owner is also the **Anchor**, the person the brain speaks for. A few pages, such as **LinkedIn** in Library, appear only to the Anchor.
+
+### Shared with me
+
+An Admin can open any saved content record, such as a note, post, Board card, opportunity, image, PDF or EPUB, choose **Share** and give an active account read access. An invitation alone does not share anything. Open **Library → Shared with me** to read and search items shared with you individually. They open read-only and formatted, and do not become editable or appear on other shelves just because someone shared them.
+
+A Public account’s Library also lists the brain’s published public content by type, read-only. Drafts and records that are not public never appear there.
+
+If you already have Chat access and the brain supports encrypted conversations, choose **Private chat** here to ask about up to four items at a time. The brain’s AI provider receives your question, selected text and up to eight prior exchanges. Leave items unchecked to ask a follow-up. Choose **Text summary** for a downloadable answer. These exchanges stay separate from regular Chat. When access ends, replies and summaries based on the item disappear, including follow-ups. Copies already downloaded stay on your device.
 
 ## Install Studio as an app
 
@@ -33,7 +41,9 @@ Studio opens in its own window and uses the same passkey sign-in. It needs a con
 
 In **Account → Preferences → Notifications**, select **Turn on** and allow notifications in your browser. On iPhone or iPad, open Studio from the Home Screen first. The control appears only when the browser and the brain support notifications.
 
-You can get reminders for your own Chat approval requests. Admins also get reminders for new Inbox items. The preview hides the details. Tap it to open Chat or Inbox and review the request. Tapping never approves anything.
+You can get reminders for your own Chat approval requests. Admins also get reminders for new Inbox items. The first Inbox reminder covers the next ten minutes of arrivals on that device. Studio doesn’t send a catch-up alert when the ten minutes end. Chat approval requests don’t wait for this window.
+
+On supported devices, a dot on the installed Studio icon means a reminder arrived since your last visit. It clears when you return to Studio, without marking anything done. The preview hides the details. Tap it to open Chat or Inbox and review the request. Tapping never approves anything.
 
 Notifications stay on in this browser for up to a year, even when your session expires. You still need to sign in to see the details. Select **Turn off** or sign out to stop them. To disconnect a different browser, go to **Sign-in & sessions** and select **End** beside it, even if it’s listed as notifications only.
 
@@ -104,6 +114,10 @@ Opening an entry shows it as a document with its properties beside it:
 
 In a collection whose entries can be combined (notes into a refined note), pick rows by their number and choose **Refine**. Studio asks the brain to write one refined entry from them and says when it is written; the picked entries are removed.
 
+**Create a post without replacing the note.** If you can create, edit and publish posts, open a saved note and choose **More document actions → Create draft from note**. Review the title, choose the same or a narrower audience, then choose **Create draft**. A Public draft is readable by everyone in the Brain even before publication. An existing post is never overwritten. If Studio can’t confirm the save, check Posts before trying again.
+
+Edit the new post directly or use **Ask** to suggest a rewrite. Review suggestions before applying them. **More document actions → Open source note** returns to the original while you have access. Studio keeps that link outside the article. Review the copied text and links before sharing. To change the draft audience, use **Details → Visibility** and explicitly **Save**. Publishing is a separate confirmation.
+
 ### <a name="publish"></a>Publish
 
 Publish holds the pages that get content out. Which ones appear depends on the bundles and add-ons installed.
@@ -115,7 +129,7 @@ On a ready draft, choose **Schedule or queue**:
 - For a specific time, enter the date and time in your local time zone and choose **Schedule**. Check **Scheduled** or the calendar. **Schedule options** lets you change the time or return the entry to drafts.
 - **Queue for next run** (or dragging to **Queued**) allows automatic publication, potentially immediately. Don’t queue first if you need a specific time. Queue positions exclude scheduled entries.
 
-In the editor, **Publish now** asks for confirmation. **This Brain** marks the entry published here. That doesn’t publish the website. If the Brain has a site, choose **Open Site** on the published post to check what’s live. **Publish site** is a separate action. Other destinations use their registered provider. If confirmation fails, the dialog shows the error instead of offering the same confirmation again. Choose **Review again** and check the current publication status before retrying.
+In the editor, **Publish now** asks for confirmation. **This Brain** marks the entry published here. That doesn’t publish the website. If the Brain has a site, choose **Open Site** on the published post to check what’s live. **Publish site** is a separate action. Other destinations use their registered provider. If confirmation fails, the dialog shows the error instead of offering the same confirmation again. Choose **Review again** and check the current publication status before retrying. If the entry changed elsewhere, reopen it and review the latest version. The editor won’t publish, queue or retry a version you haven’t seen.
 
 A new entry of a publishable type starts as a draft. Studio asks only for what the entry needs to exist (for a post, its title and body); fields needed to publish are left empty until you fill them. A type can name the fields it needs before it publishes. Posts need an excerpt and an author, and the pipeline refuses to queue or publish a post without them, saying what to add ("Add excerpt and author before publishing."). For types the board handles, the status field in the editor is read-only: the board moves it.
 

@@ -123,15 +123,15 @@ describe("a first-party service keeping its account settings as its class did", 
       .save(other.id, "u-ada", { accessToken: "mail-token" });
     const runtime = await probeRuntime(shell, { id: "linkedin-import" });
     const refusal = `Service "linkedin-import" reaches only the account settings it registered`;
-    expect(runtime.accountSettings.getForActor(other, "u-ada")).rejects.toThrow(
-      refusal,
-    );
-    expect(
+    await expect(
+      runtime.accountSettings.getForActor(other, "u-ada"),
+    ).rejects.toThrow(refusal);
+    await expect(
       runtime.accountSettings.save(other.id, "u-ada", { accessToken: "x" }),
     ).rejects.toThrow(refusal);
-    expect(runtime.accountSettings.delete(other.id, "u-ada")).rejects.toThrow(
-      refusal,
-    );
+    await expect(
+      runtime.accountSettings.delete(other.id, "u-ada"),
+    ).rejects.toThrow(refusal);
     expect(
       await shell.getAccountSettingsRegistry().getForActor(other, "u-ada"),
     ).toEqual({ accessToken: "mail-token" });

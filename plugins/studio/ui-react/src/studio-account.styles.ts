@@ -17,6 +17,13 @@ type Name =
   | "pillCurrent"
   | "section"
   | "sectionTitle"
+  | "reading"
+  | "sharedSearch"
+  | "sharedQuery"
+  | "chatSources"
+  | "chatSource"
+  | "chatTurn"
+  | "chatAnswer"
   | "disclosure"
   | "connectionBody"
   | "connectionPage"
@@ -208,6 +215,69 @@ export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
     paddingBlock: 16,
   },
   connectionBody: { paddingBottom: 24, overflowWrap: "anywhere" },
+  sharedSearch: {
+    display: "grid",
+    gridTemplateColumns: {
+      default: "minmax(0, 1fr) auto auto",
+      [PHONE]: "minmax(0, 1fr) auto",
+    },
+    gap: 8,
+    alignItems: "center",
+    marginTop: 20,
+    marginBottom: 12,
+  },
+  sharedQuery: {
+    gridColumn: { default: "auto", [PHONE]: "1 / -1" },
+    minWidth: 0,
+  },
+  chatSources: {
+    margin: 0,
+    padding: 0,
+    minWidth: 0,
+    borderWidth: 0,
+    display: "grid",
+    gap: 4,
+    maxHeight: 190,
+    overflowY: "auto",
+  },
+  chatSource: {
+    display: "flex",
+    alignItems: "baseline",
+    gap: 10,
+    paddingBlock: 6,
+    cursor: "pointer",
+    color: "var(--console-text)",
+    fontFamily: "var(--console-ui)",
+    fontSize: 14,
+    overflowWrap: "anywhere",
+  },
+  chatTurn: {
+    marginBlock: 20,
+    paddingInlineStart: 16,
+    borderLeftWidth: 2,
+    borderLeftStyle: "solid",
+    borderLeftColor: "var(--console-rule-strong)",
+    overflowWrap: "anywhere",
+  },
+  chatAnswer: {
+    marginBlock: 8,
+    fontFamily: "var(--console-display)",
+    fontSize: 18,
+    lineHeight: 1.6,
+    whiteSpace: "pre-wrap",
+  },
+  reading: {
+    marginTop: 24,
+    paddingBlock: 24,
+    borderTopWidth: 1,
+    borderTopStyle: "solid",
+    borderTopColor: "var(--console-rule)",
+    overflowWrap: "anywhere",
+    fontFamily: "var(--console-display)",
+    fontSize: 18,
+    lineHeight: 1.7,
+    color: "var(--console-text)",
+  },
   sectionTitle: {
     margin: "0 0 16px",
     color: "var(--console-text)",

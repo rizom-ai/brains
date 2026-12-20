@@ -137,7 +137,7 @@ function sectionHtml(html: string, id: string): string {
 }
 
 describe("Account page", () => {
-  it("keeps all forms mounted behind a four-part index", () => {
+  it("keeps all forms mounted behind the account index", () => {
     const html = render({ ...account, pluginSettings: [mailbox] });
 
     expect(html).not.toContain('role="tab"');

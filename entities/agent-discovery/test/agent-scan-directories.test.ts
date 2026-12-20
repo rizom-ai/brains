@@ -230,6 +230,8 @@ describe("agent_scan_directories", () => {
     expect(tool?.visibility).toBe("trusted");
     expect(tool?.sideEffects).toBe("external");
     expect(tool?.description).toContain("/.well-known/agent-directory.json");
+    expect(tool?.description).toContain("agent_set_standing");
+    expect(tool?.description).not.toContain("agent_connect");
 
     await harness.reset();
   });
@@ -271,7 +273,7 @@ describe("agent_scan_directories", () => {
 
     controller.abort(abortReason);
 
-    expect(run).rejects.toBe(abortReason);
+    await expect(run).rejects.toBe(abortReason);
     await run.catch(() => undefined);
     await harness.reset();
   });

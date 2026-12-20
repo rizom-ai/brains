@@ -1,5 +1,195 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1108
+
+### Patch Changes
+
+- [#1693](https://github.com/rizom-ai/brains/pull/1693) [`111f47a`](https://github.com/rizom-ai/brains/commit/111f47add9650235d7aad8bf18a8e90ea0899f89) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Group Inbox reminders per browser for ten minutes and avoid repeating reminders for recent items that are still open. Chat approvals remain immediate. On supported devices, a dot on the installed Studio icon signals a new reminder until you return to Studio.
+
+## 0.2.0-alpha.1107
+
+### Patch Changes
+
+- [#1691](https://github.com/rizom-ai/brains/pull/1691) [`660d367`](https://github.com/rizom-ai/brains/commit/660d3672917252cbf5cc65ea9b62e21789648e44) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain init` scaffolds projects with TypeScript 7.1 (`typescript ^7.1.2`).
+
+## 0.2.0-alpha.1106
+
+### Patch Changes
+
+- [#1688](https://github.com/rizom-ai/brains/pull/1688) [`1d199f9`](https://github.com/rizom-ai/brains/commit/1d199f9a9c43fde18dba1d131c73028c4e59e9bf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Brains now need Bun 1.5.0 or later. Every `brain` command stops on an older Bun and names the version it found, and the packages declare `bun >=1.5.0` in `engines`. Packages from `brain package create` typecheck with `bun check`, Bun's built-in type checker: their `check` script is `bun check --no-script --declaration && bun check --no-script --declaration -p tsconfig.test.json`. Their `build` still runs `tsc`, which writes the declarations. To move an existing package over, copy the new `check` script.
+
+## 0.2.0-alpha.1105
+
+No changes in this release.
+
+## 0.2.0-alpha.1104
+
+### Patch Changes
+
+- [#1669](https://github.com/rizom-ai/brains/pull/1669) [`0fa6e9f`](https://github.com/rizom-ai/brains/commit/0fa6e9f87625501b4a8003729147d24684ec9153) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Run on Bun 1.5. The generated standalone and fleet Docker images, the repository toolchain and the rover-pilot build workflow move to Bun 1.5.0, and runtime dependency locks must now be generated with it. A bundled Brain keeps Zod's English validation messages: Bun 1.5's bundler drops the side effect that installs them, which turned every refused value into a bare "Invalid input", so the Brain now installs them itself.
+
+  Studio's link search stays by the cursor: it no longer stays where the line sat before it redrew as the search took focus.
+
+## 0.2.0-alpha.1103
+
+No changes in this release.
+
+## 0.2.0-alpha.1102
+
+No changes in this release.
+
+## 0.2.0-alpha.1101
+
+### Patch Changes
+
+- [#1667](https://github.com/rizom-ai/brains/pull/1667) [`1a838e1`](https://github.com/rizom-ai/brains/commit/1a838e1f5d46e00d2efb637bcddbd361af177ff4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - File sync keeps up while notes are being edited and deleted quickly. Deleting a note while its earlier change was being written to files no longer fails the whole sync pass, and a steady stream of edits no longer shows up as a "did not settle" sync failure: the brain carries on in the next pass instead.
+
+- [#1668](https://github.com/rizom-ai/brains/pull/1668) [`f4a9b47`](https://github.com/rizom-ai/brains/commit/f4a9b47be1210318d25f5c1d46374a3abb8d9ef9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A new brain starts when its content folder is still empty, including when that folder is its own disk or sits inside another Git project. Startup no longer fails with "not a git repository" or "HEAD" before the folder is first cloned; the brain clones it and carries on.
+
+## 0.2.0-alpha.1100
+
+### Patch Changes
+
+- [#1650](https://github.com/rizom-ai/brains/pull/1650) [`b4161de`](https://github.com/rizom-ai/brains/commit/b4161de98564ec7ca03aeb50da5e0bee66b47838) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An Admin can share any saved content record with one person, not just notes, reference pages, PDFs and EPUBs: refined notes, posts, links, Board cards, opportunities, images and records of new plugins, with no sharing code in the plugin. Private memory such as summaries, decisions, insights, mail and drafts is never shared. Readers find shared items under **Library → Shared with me** instead of Account, each opened read-only and formatted. A Board card or opportunity shows only the fields its type declares for readers. A Public account's Library also lists the brain's published public content by type, read-only. Studio offers **Share** beside an open Board card and on image details, and says when a record's readers will see your changes.
+
+## 0.2.0-alpha.1099
+
+### Patch Changes
+
+- [#1649](https://github.com/rizom-ai/brains/pull/1649) [`caf3cf6`](https://github.com/rizom-ai/brains/commit/caf3cf692a0cf3d7e178331725315fffdcfc286d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - File sync no longer stops for good once more than about a thousand saved changes are waiting to be written to files. Before, the brain kept rewriting the files but could never record them as written, so the backlog never cleared and every pass slowed the brain down.
+
+- [#1661](https://github.com/rizom-ai/brains/pull/1661) [`1a51345`](https://github.com/rizom-ai/brains/commit/1a513452f2631e9cf1087a737c7872d0eb956aca) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `deploy/scripts/provision-server.ts` now waits at most five minutes of real time for a new server to come up, instead of a fixed count of polls that slow responses could stretch. The wait is shared with operator provisioning through `waitForHetzner` in `deploy/scripts/hetzner-api.ts`.
+
+## 0.2.0-alpha.1098
+
+No changes in this release.
+
+## 0.2.0-alpha.1097
+
+### Patch Changes
+
+- [#1648](https://github.com/rizom-ai/brains/pull/1648) [`6bd9a41`](https://github.com/rizom-ai/brains/commit/6bd9a41c10342cdc836bad5dfd3d6e18d34d01dd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Deploy scripts and operator commands now reach the Cloudflare API through one client, `deploy/scripts/cloudflare-api.ts`, which `brain init` and `brains-ops init` add to generated projects. DNS updates during deploys now have a timeout and refuse redirects, as does setting a zone's SSL mode to strict. A failed Cloudflare request reports the step, the status and Cloudflare's own error messages, and no longer echoes the raw response.
+
+- [#1643](https://github.com/rizom-ai/brains/pull/1643) [`13adda6`](https://github.com/rizom-ai/brains/commit/13adda676a6ffd8d1ff598c84dc939aca544bf01) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Deploy scripts and operator commands now reach the Hetzner API through one client, `deploy/scripts/hetzner-api.ts`, which `brain init` and `brains-ops init` add to generated projects. Every Hetzner request now has a timeout and refuses redirects, including server provisioning and SSH key registration, which had neither. Failure messages name the step and status but never echo the response body.
+
+- [#1645](https://github.com/rizom-ai/brains/pull/1645) [`cb2579e`](https://github.com/rizom-ai/brains/commit/cb2579eb88e4d8dea2c4b4b8624fc73129533554) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Sharing confirmations no longer fail when a record's stored metadata lists the same fields in another order. Studio digests use one shared, key-order-independent `digestJson`.
+
+- [#1616](https://github.com/rizom-ai/brains/pull/1616) [`78f0c01`](https://github.com/rizom-ai/brains/commit/78f0c01c609ff0f21b43a62953bd193cf689937c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ship an opt-in `verify-origin.ts` check for dedicated origin certificates. Check the TLS listener through verified SSH for every configured hostname, with independently pinned CA and leaf fingerprints, exact names and an expiry margin. This does not issue certificates or activate the check on existing deployments.
+
+## 0.2.0-alpha.1096
+
+### Patch Changes
+
+- [#1638](https://github.com/rizom-ai/brains/pull/1638) [`d0b0767`](https://github.com/rizom-ai/brains/commit/d0b076729ae7f61e36ee3aaf03aeb2b24fcd59de) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Studio now directs writers to compare conflicting edits in the editor instead of reloading. It explains when to copy unsaved work and when replacing a local draft also dismisses the conflict in the Admin Inbox.
+
+- [#1638](https://github.com/rizom-ai/brains/pull/1638) [`d0b0767`](https://github.com/rizom-ai/brains/commit/d0b076729ae7f61e36ee3aaf03aeb2b24fcd59de) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On a phone turned sideways, Studio Search puts the filters beside the search field and group labels beside the results. More matches fit above the keyboard without shrinking the buttons.
+
+- [#1638](https://github.com/rizom-ai/brains/pull/1638) [`d0b0767`](https://github.com/rizom-ai/brains/commit/d0b076729ae7f61e36ee3aaf03aeb2b24fcd59de) Thanks [@yeehaa123](https://github.com/yeehaa123)! - If an entry changes elsewhere, Studio asks you to reopen it before you publish, queue or retry from the editor. A new confirmation can no longer approve text you haven’t seen.
+
+## 0.2.0-alpha.1095
+
+### Patch Changes
+
+- [#1629](https://github.com/rizom-ai/brains/pull/1629) [`e59b704`](https://github.com/rizom-ai/brains/commit/e59b7046e4024950e7d14067327f4f4451fe7d2d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain character stored as shared or restricted before it became always public is now moved to public at startup, through an ordinary update, and its file is rewritten to match. Before, Studio saves and imports of that record were refused until someone edited the file by hand. The same applies to any entity type with a `fixedVisibility`.
+
+## 0.2.0-alpha.1094
+
+No changes in this release.
+
+## 0.2.0-alpha.1093
+
+No changes in this release.
+
+## 0.2.0-alpha.1092
+
+### Patch Changes
+
+- [#1621](https://github.com/rizom-ai/brains/pull/1621) [`ed7ee81`](https://github.com/rizom-ai/brains/commit/ed7ee818398e72efacefe49f354d81d7b1ce61ed) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Time out each Hetzner request in `verify-host.ts --refresh-firewall` and server provisioning after 10 seconds. A hung provider call now fails the step instead of holding the deploy until the job limit.
+
+## 0.2.0-alpha.1091
+
+### Patch Changes
+
+- [#1619](https://github.com/rizom-ai/brains/pull/1619) [`2fbf281`](https://github.com/rizom-ai/brains/commit/2fbf2812e3e129a298747881047d27c142f980ee) Thanks [@yeehaa123](https://github.com/yeehaa123)! - After you apply a suggestion, Studio Ask confirms what changed in the draft. It no longer tells you to save after the editor has already saved your changes.
+
+## 0.2.0-alpha.1090
+
+No changes in this release.
+
+## 0.2.0-alpha.1089
+
+### Patch Changes
+
+- [#1613](https://github.com/rizom-ai/brains/pull/1613) [`1a95c0d`](https://github.com/rizom-ai/brains/commit/1a95c0d3072d7cca77f851b615420e7ad51d707c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add `verify-host.ts --check-firewall` for operators who maintain Hetzner firewalls separately. Verify the authenticated server's dedicated firewall and current Cloudflare ranges without changing provider resources. Existing workflows do not switch modes automatically.
+
+- [#1614](https://github.com/rizom-ai/brains/pull/1614) [`81917fc`](https://github.com/rizom-ai/brains/commit/81917fc53590fc0476c14dfdfb6e7b93d81586e3) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Run `brain recovery exports` to review pending file writes and deletions against a restored checkout before startup. When exports are pending, `brain recovery approve` requires the current `--reviewed-exports` fingerprint. Review leaves files, Git and pending exports unchanged.
+
+## 0.2.0-alpha.1088
+
+### Patch Changes
+
+- [#1612](https://github.com/rizom-ai/brains/pull/1612) [`ae3ad16`](https://github.com/rizom-ai/brains/commit/ae3ad161556d61bd3167735d69b67736df6e1a47) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Fix passkey setup for invitations delivered through Matrix and other registered channels. Registration checks that the channel is still registered and the delivery address matches the invited identity. Resend older invitations to mixed-case non-email addresses so their delivery receipts preserve the original case.
+
+## 0.2.0-alpha.1087
+
+### Patch Changes
+
+- [#1611](https://github.com/rizom-ai/brains/pull/1611) [`e0a6a45`](https://github.com/rizom-ai/brains/commit/e0a6a45cdc499460e994d69f6a722ceb2b542814) Thanks [@yeehaa123](https://github.com/yeehaa123)! - After a local restore, approving startup no longer restarts queued publications or unfinished invitation emails. Saved publication receipts are recorded without resending. Check the provider before retrying a failed publication or resending an invitation individually.
+
+## 0.2.0-alpha.1086
+
+### Patch Changes
+
+- [#1610](https://github.com/rizom-ai/brains/pull/1610) [`ca09f6b`](https://github.com/rizom-ai/brains/commit/ca09f6b504fa5588eb8d0daf919b0129ef7e27c4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain restore` now blocks startup, workers, tools and Git transfers in the new copy. After isolating the original and reconciling access, deletions, deliveries and Git changes, run `brain recovery approve <snapshot-id> --domain <domain> --reconciled` in the restored directory. Approval does not start the brain.
+
+## 0.2.0-alpha.1085
+
+No changes in this release.
+
+## 0.2.0-alpha.1084
+
+### Patch Changes
+
+- [#1607](https://github.com/rizom-ai/brains/pull/1607) [`c1c60bc`](https://github.com/rizom-ai/brains/commit/c1c60bc22b8615add5486534f3c74ec547ad28ee) Thanks [@yeehaa123](https://github.com/yeehaa123)! - On publishing-enabled Brains, create an editable post draft from a saved note. Choose its audience, keep the original intact and return to the source from Studio without adding a link to the article.
+
+## 0.2.0-alpha.1083
+
+### Patch Changes
+
+- [#1604](https://github.com/rizom-ai/brains/pull/1604) [`f6f4f56`](https://github.com/rizom-ai/brains/commit/f6f4f56769204125190504dbff97c5a004db7435) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain restore` invalidates old sessions, setup links, Drive app passwords and OAuth tokens before publishing the restored directory. Sign in again after reviewing access, reconnect OAuth clients and create new Drive passwords. Passkeys, accounts and the A2A peer identity are preserved. The original brain and its encrypted backup are not changed.
+
+## 0.2.0-alpha.1082
+
+### Patch Changes
+
+- [#1605](https://github.com/rizom-ai/brains/pull/1605) [`1f17b89`](https://github.com/rizom-ai/brains/commit/1f17b8915c79a253386e1b5e748605dcf6c07117) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Admins can share a note, reference page, PDF or EPUB with an individual reader without changing the reader’s role or the item’s visibility. Readers can open and search those items in **Account → Shared with me**. Readers who already have Chat access can ask about selected items in a separate private conversation when encryption is configured. Revoking access also hides replies and summaries that depended on it.
+
+- [#1606](https://github.com/rizom-ai/brains/pull/1606) [`2af4e0d`](https://github.com/rizom-ai/brains/commit/2af4e0d5a5188059d2148d732477deaf73eda85e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain describes itself more fully to the brains it trusts. Besides its public skills, it derives shared skills from its shared topics, and serves them to trusted peers on a fuller Agent Card (`agent/getAuthenticatedExtendedCard`); everyone else gets the public card. It also asks the peers it approved for their fuller cards and keeps what they show it as runtime state, never in the agent file: `network_ask` uses those skills to pick peers for trusted and admin askers, and the agent network widget lists them for the same people.
+
+## 0.2.0-alpha.1081
+
+No changes in this release.
+
+## 0.2.0-alpha.1080
+
+### Patch Changes
+
+- [#1600](https://github.com/rizom-ai/brains/pull/1600) [`245d428`](https://github.com/rizom-ai/brains/commit/245d428c781d0c63c91b73a27a33b888d3fad417) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Operators can rehearse recovery of a stopped, standard local brain with `brain backup` and `brain restore`. The encrypted point includes five durable databases, local files, configuration and any self-contained Git history. Restore checks the domain, software version, keys and file integrity before publishing a new directory. It never starts the brain. This local drill does not replace off-server backups or change deployment policy.
+
+- [#1601](https://github.com/rizom-ai/brains/pull/1601) [`ff6e05a`](https://github.com/rizom-ai/brains/commit/ff6e05a358759a501a7cce6510e9bcc777f75e22) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Skills can be shared or restricted again. Only the brain character is always public. A skill takes the visibility of the content it describes: shared skills are left off the public dashboard and agent card, and Studio offers the visibility choice for skills once more.
+
+## 0.2.0-alpha.1079
+
+### Patch Changes
+
+- [#1598](https://github.com/rizom-ai/brains/pull/1598) [`5a625dc`](https://github.com/rizom-ai/brains/commit/5a625dcce7fe6b486ce3ccba3c3b43bd1be859eb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep New card beside the assignment filter on wider Studio Boards instead of wrapping the button onto a second line.
+
+## 0.2.0-alpha.1078
+
+### Patch Changes
+
+- [#1585](https://github.com/rizom-ai/brains/pull/1585) [`c53253a`](https://github.com/rizom-ai/brains/commit/c53253a7383761cbee96e4ce7a800897d22090c2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An admin sets where the brain's notifications go in Studio, under Brain → Notifications: an email address, or a Matrix user when the brain has Matrix. The address set there wins over `notifications.defaultRecipient` until it is removed, and is kept in runtime state, so a restart keeps it. The page also sends a test alert and says when no address is set or nothing can deliver to it. The agent reaches the same page through its workspace tools.
+
 ## 0.2.0-alpha.1077
 
 ### Patch Changes

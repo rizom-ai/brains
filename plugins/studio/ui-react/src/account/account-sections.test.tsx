@@ -41,7 +41,9 @@ const snapshot: AuthAccountSnapshot = {
 beforeEach(() => {
   windowInstance = new Window({ url: "http://brain.test/studio" });
   restoreGlobals = installDomGlobals(windowInstance, {
+    NodeFilter: windowInstance.NodeFilter,
     HTMLInputElement: windowInstance.HTMLInputElement,
+    HTMLTextAreaElement: windowInstance.HTMLTextAreaElement,
     HTMLFormElement: windowInstance.HTMLFormElement,
     FormData: windowInstance.FormData,
     Event: windowInstance.Event,
@@ -62,14 +64,21 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await act(async () => root.unmount());
+  // Radix dispatches its focus-restoration event on the next task.
+  await Bun.sleep(1);
   windowInstance.close();
   restoreGlobals();
 });
 /** Types into an input the way a person does, so React sees the change. */
-async function type(input: HTMLInputElement, value: string): Promise<void> {
+async function type(
+  input: HTMLInputElement | HTMLTextAreaElement,
+  value: string,
+): Promise<void> {
   await act(async () => {
     Object.getOwnPropertyDescriptor(
-      windowInstance.HTMLInputElement.prototype,
+      input instanceof HTMLTextAreaElement
+        ? windowInstance.HTMLTextAreaElement.prototype
+        : windowInstance.HTMLInputElement.prototype,
       "value",
     )?.set?.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));

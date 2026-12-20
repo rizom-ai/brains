@@ -1,7 +1,7 @@
 {
   "name": "@brains/quiz",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1077",
+  "version": "0.2.0-alpha.1108",
   "description": "Quizzes on a Brain's site, their results kept as quiz-result records",
   "dependencies": {
     "@brains/content-formatters": "workspace:*",
@@ -12,27 +12,23 @@
   },
   "devDependencies": {
     "@brains/contracts": "workspace:*",
-    "@brains/eslint-config": "workspace:*",
     "@brains/notifications": "workspace:*",
     "@brains/plugins": "workspace:*",
     "@brains/site-composition": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/translation": "workspace:*",
     "@brains/typescript-config": "workspace:*",
-    "@types/bun": "^1.4.0",
-    "bun-types": "^1.4.0",
-    "eslint": "^10.5.0",
-    "typescript": "^7.0.2"
+    "@types/bun": "^1.5.0",
+    "bun-types": "^1.5.0",
+    "typescript": "^7.1.2"
   },
   "exports": {
     ".": "./src/index.ts"
   },
   "private": true,
   "scripts": {
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script --declaration"
   },
   "type": "module"
 }

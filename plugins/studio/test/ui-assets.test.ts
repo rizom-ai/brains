@@ -135,7 +135,12 @@ describe("Studio split UI assets", () => {
     ].join("\n");
 
     expect(entrySource).toContain(chatEntry[0]);
-    expect(entrySource).not.toContain("/api/chat");
+    // The route's path is a shared contract the entry may carry; the client's
+    // own text is what must stay out of it.
+    expect(entrySource).not.toContain("Conversation details and options");
+    expect(entrySource).not.toContain(
+      "No messages yet. Your draft stays in the composer until you send it.",
+    );
     expect(chatClientSource).toContain("/api/chat");
     // The thread is shared with Ask beside the editor, so it may sit in a
     // chunk the Chat page imports.

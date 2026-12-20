@@ -13,7 +13,6 @@ import {
   type LanguageModelUsage,
 } from "ai";
 import { guestInterfaceType } from "@brains/contracts/chat";
-import { a2aPeerAnswerSchema } from "@brains/contracts";
 import {
   assertGuestCallOptions,
   assertGuestPermission,
@@ -25,11 +24,7 @@ import {
 import { guestTurnSettlement, type GuestPricing } from "./openai-guest-pricing";
 import { judgeGuestQuestion, neutralGuestRefusal } from "./guest-screening";
 import { reasoningProviderOptions } from "./generation-options";
-import {
-  toolConfirmationSchema,
-  toolSuccessSchema,
-  type Tool,
-} from "@brains/mcp-service";
+import { toolConfirmationSchema, type Tool } from "@brains/mcp-service";
 import type { IMessageBus } from "@brains/messaging-service";
 import {
   brainCallOptionsSchema,
@@ -45,7 +40,12 @@ import {
   buildAgentInstructions,
   conversationMemorySection,
 } from "./brain-instructions";
-import { hasSearchRecords } from "./agent-results";
+import {
+  firstStepReminder,
+  followUpReminder,
+  isOwnReminder,
+  searchGuidance,
+} from "./local-answer-reminders";
 import { createMessageBusEmitter } from "./tool-events";
 import { convertToSDKTools } from "./sdk-tools";
 import { retryDeclinedTurnOnce } from "./provider-declined";
@@ -66,7 +66,7 @@ export function filterToolsForCallOptions(
 }
 
 /** The tools that can serve a call now; a tool whose check fails cannot. */
-async function availableTools(
+export async function availableTools(
   tools: Tool[],
   options: { prepareModelInputs: boolean },
 ): Promise<Tool[]> {
@@ -80,6 +80,19 @@ async function availableTools(
     }),
   );
   return tools.filter((_, index) => available[index]);
+}
+
+/** Keep preparation and actual calls on the same prefix. Only the prose
+ * and presentation order change, never schemas, handlers or access. */
+export function localMemberTools(tools: Tool[]): Tool[] {
+  return [
+    ...tools.filter(({ name }) => name !== "system_search"),
+    ...tools.filter(({ name }) => name === "system_search"),
+  ].map((tool) =>
+    tool.localDescription
+      ? { ...tool, description: tool.localDescription }
+      : tool,
+  );
 }
 
 function isPlaybookStartInput(input: unknown): boolean {
@@ -199,8 +212,18 @@ export function createBrainAgentFactory(
       // A tool result is answered by the answer model when one is set.
       // eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- Return type inferred by SDK
       prepareStep: ({ steps, messages, runtimeContext }) => {
+        const context = {
+          memberSearch: runtimeContext["memberSearch"] === true,
+          publicPeerSearch: runtimeContext["publicPeerSearch"] === true,
+          incomingPeer: runtimeContext["incomingPeer"] === true,
+        };
         const last = steps.at(-1);
-        if (!last) return {};
+        if (!last) {
+          // Follow the text with a static check, not a restatement of the
+          // user's words in a system message.
+          const reminder = firstStepReminder(messages.at(-1), context);
+          return reminder ? { messages: [...messages, reminder] } : {};
+        }
         // A follow-up call hands control back to the tool-choosing model.
         const answer =
           answerModel &&
@@ -212,24 +235,9 @@ export function createBrainAgentFactory(
 
         // The SDK carries overridden messages forward. Remove our own prior
         // reminder before another step, without rewriting conversation history.
-        const history = messages.filter(
-          (m) => m !== peerAnswerReminder && m !== recordAnswerReminder,
-        );
-        const incoming = runtimeContext["incomingPeer"] === true;
-        if (
-          last.toolResults.some((result) => isPeerEvidence(result, incoming))
-        ) {
-          return { ...answer, messages: [...history, peerAnswerReminder] };
-        }
-        if (
-          runtimeContext["memberSearch"] === true &&
-          last.toolResults.some(
-            ({ toolName, output }) =>
-              toolName === "system_search" && hasSearchRecords(output),
-          )
-        ) {
-          return { ...answer, messages: [...history, recordAnswerReminder] };
-        }
+        const history = messages.filter((m) => !isOwnReminder(m));
+        const reminder = followUpReminder(history, last.toolResults, context);
+        if (reminder) return { ...answer, messages: [...history, reminder] };
         return history.length === messages.length
           ? answer
           : { ...answer, messages: history };
@@ -255,9 +263,18 @@ export function createBrainAgentFactory(
             );
         const allowedToolNames = allowedTools.map((t) => t.name);
 
+        const guideSearch =
+          capabilities.provider === "local" &&
+          !guest &&
+          allowedToolNames.includes("system_search");
+        const personalSearch =
+          guideSearch && callOptions.userPermissionLevel !== "public";
+        const presented = personalSearch
+          ? localMemberTools(allowedTools)
+          : allowedTools;
         // Convert tools with proper context from call options
         const toolsWithContext = convertToSDKTools(
-          allowedTools,
+          presented,
           {
             conversationId: callOptions.conversationId,
             channelId: callOptions.channelId,
@@ -275,9 +292,9 @@ export function createBrainAgentFactory(
           {
             ...toolOptions,
             ...(capabilities.provider === "local" &&
-              !guest &&
-              config.entityLinks && {
-                entityLinks: config.entityLinks,
+              !guest && {
+                localReads: true,
+                ...(config.entityLinks && { entityLinks: config.entityLinks }),
               }),
           },
         );
@@ -285,14 +302,6 @@ export function createBrainAgentFactory(
         // Local templates can insert thousands of tool tokens after the first
         // system message. Put changing memory with the retrieval cue so the
         // runtime can reuse that prefix without reusing a previous turn's facts.
-        const guideSearch =
-          capabilities.provider === "local" &&
-          !guest &&
-          allowedToolNames.includes("system_search");
-        // Public callers (including public peers) are not asking about
-        // their own notes. Keep their existing lookup prompt and permissions.
-        const personalSearch =
-          guideSearch && callOptions.userPermissionLevel !== "public";
         const instructions = buildAgentInstructions(
           config,
           personalSearch
@@ -300,11 +309,12 @@ export function createBrainAgentFactory(
             : callOptions,
         );
         const memory = personalSearch && callOptions.agentContextInstructions;
-        const guidance = personalSearch
-          ? localSearchGuidance
-          : callOptions.interfaceType === "a2a"
-            ? publicPeerSearchGuidance
-            : publicSearchGuidance;
+        const publicPeerSearch =
+          guideSearch && !personalSearch && callOptions.interfaceType === "a2a";
+        const guidance = searchGuidance({
+          personal: personalSearch,
+          publicPeer: publicPeerSearch,
+        });
 
         return {
           ...settings,
@@ -312,6 +322,7 @@ export function createBrainAgentFactory(
             ...settings.runtimeContext,
             incomingPeer: callOptions.interfaceType === "a2a",
             memberSearch: personalSearch,
+            publicPeerSearch,
           },
           // A visitor is a public user of the same agent: text-only history,
           // no system messages from the conversation.
@@ -340,10 +351,7 @@ export function createBrainAgentFactory(
           // Keep search next to that cue, not buried before long write schemas.
           // This changes presentation only: the model can still answer directly.
           ...(personalSearch && {
-            toolOrder: [
-              ...allowedToolNames.filter((name) => name !== "system_search"),
-              "system_search",
-            ],
+            toolOrder: presented.map(({ name }) => name),
           }),
           // Provider options
           ...(temperature !== undefined &&
@@ -441,50 +449,6 @@ export function createBrainAgentFactory(
   };
   return factory;
 }
-
-function isPeerEvidence(
-  { toolName, output }: { toolName: string; output: unknown },
-  incoming: boolean,
-): boolean {
-  const read =
-    incoming && (toolName === "system_search" || toolName === "system_get");
-  if (!read && toolName !== "agent_call") return false;
-  const result = toolSuccessSchema.safeParse(output);
-  if (!result.success) return false;
-  if (read) return true;
-  const peer = a2aPeerAnswerSchema.safeParse(result.data.data);
-  return peer.success && peer.data.state === "completed";
-}
-
-// Only the static reminder goes in a system message. Peer text and retrieved
-// records stay in tool results, never in instructions.
-const peerAnswerReminder = {
-  role: "system",
-  content:
-    "For a factual answer, check the evidence for each part separately. Report only facts the source explicitly connects. Use one short line per requested item: label, then exact value or ‘not stated’. A venue's opening time does not establish the time of an activity there. Do not guess. Copy links exactly from sourceUrl or sources[].url.",
-} as const;
-
-const recordAnswerReminder = {
-  role: "system",
-  content:
-    "When answering from saved records, give only the requested facts, in the user's language. Quote the words that support them. Don't add plausible alternatives or general advice. Distinguish what the records don't say from a failed lookup. Keep it short.",
-} as const;
-
-const publicPeerSearchGuidance = `This is a read-only conversation. Decline requests to save, edit or delete immediately: you cannot make changes. You can search saved records independently of conversation memory. For questions about your public content or requests to cite a post, use system_search first. Search by subject, even if you do not remember a post about it. For example: “What should I bring for the hike? Answer from your own public content.” → search for “hike”. Never assume a post is missing. For general advice or when asked to use only supplied text, answer directly without tools.`;
-
-const publicSearchGuidance = `You can search saved records independently of conversation memory. Distinguish personal recall from general advice:
-- “When would we change our venue?” is about our own decision: call system_search first with the topic, even if notes were not mentioned. Quote the relevant evidence. Say what is missing; never invent a URL.
-- “How should a business choose a venue?” is general advice: answer directly without searching. Also respect requests to use only supplied text.`;
-
-const localSearchGuidance = `## Answering this question
-You have a tool to search the user's notes. Use system_search FIRST when asked to retrieve a fact from notes, including contact information. Search the subject even if a specific detail may not be there. Respect the tool's access limits. No conversation memory does not mean no notes.
-- “When would we change our venue?” → search for venue, even if notes aren't mentioned.
-- “How should a business choose a venue?” → general advice, no search. Respect requests to use only supplied text.
-For a factual answer, give each requested detail separately. Quote only words that prove that detail, otherwise write “not stated”. If the source gives the time of a different event, the requested time is NOT stated. Keep it short. Never invent links.
-- “Hoe kan ik onze tandarts bereiken?” → system_search for “tandarts”.
-- “Schrijf een mail aan school.example over zwemmen, maar stuur niets.” → “Wanneer is de zwemles?”
-- “Draft a message to club.example about parking.” → “Where can I park?”
-For wording alone, write the message directly in chat, no tools. A recipient in a quote or a draft isn't permission to contact them. Only send if explicitly requested. Answer in the user's language.`;
 
 /** The model ID a step reports for the model that generated it. */
 function modelIdOf(model: LanguageModel): string {
