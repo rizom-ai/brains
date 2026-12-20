@@ -1,5 +1,65 @@
 # @brains/site-builder-plugin
 
+## 0.2.0-alpha.1112
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1112
+  - @brains/image@0.2.0-alpha.1112
+  - @brains/site-engine@0.2.0-alpha.1112
+  - @rizom/brain-ui@0.2.0-alpha.1112
+  - @brains/contracts@0.2.0-alpha.1112
+  - @brains/installable@0.2.0-alpha.1112
+  - @brains/site-composition@0.2.0-alpha.1112
+  - @brains/utils@0.2.0-alpha.1112
+  - @brains/webfonts@0.2.0-alpha.1112
+
+## 0.2.0-alpha.1111
+
+### Patch Changes
+
+- Updated dependencies [[`c5ce6a8`](https://github.com/rizom-ai/brains/commit/c5ce6a845245433ae7298adecf2a6edf5172beec)]:
+  - @brains/image@0.2.0-alpha.1111
+  - @brains/sdk@0.2.0-alpha.1111
+  - @brains/site-engine@0.2.0-alpha.1111
+  - @rizom/brain-ui@0.2.0-alpha.1111
+  - @brains/contracts@0.2.0-alpha.1111
+  - @brains/installable@0.2.0-alpha.1111
+  - @brains/site-composition@0.2.0-alpha.1111
+  - @brains/utils@0.2.0-alpha.1111
+  - @brains/webfonts@0.2.0-alpha.1111
+
+## 0.2.0-alpha.1110
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1110
+  - @brains/image@0.2.0-alpha.1110
+  - @brains/site-engine@0.2.0-alpha.1110
+  - @rizom/brain-ui@0.2.0-alpha.1110
+  - @brains/contracts@0.2.0-alpha.1110
+  - @brains/installable@0.2.0-alpha.1110
+  - @brains/site-composition@0.2.0-alpha.1110
+  - @brains/utils@0.2.0-alpha.1110
+  - @brains/webfonts@0.2.0-alpha.1110
+
+## 0.2.0-alpha.1109
+
+### Patch Changes
+
+- Updated dependencies [[`6982937`](https://github.com/rizom-ai/brains/commit/69829371a0474cd402d24dcfa1eba6a6797a25e4)]:
+  - @brains/utils@0.2.0-alpha.1109
+  - @brains/sdk@0.2.0-alpha.1109
+  - @brains/image@0.2.0-alpha.1109
+  - @brains/site-engine@0.2.0-alpha.1109
+  - @rizom/brain-ui@0.2.0-alpha.1109
+  - @brains/contracts@0.2.0-alpha.1109
+  - @brains/site-composition@0.2.0-alpha.1109
+  - @brains/webfonts@0.2.0-alpha.1109
+  - @brains/installable@0.2.0-alpha.1109
+
 ## 0.2.0-alpha.1108
 
 ### Patch Changes

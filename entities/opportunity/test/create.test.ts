@@ -43,10 +43,10 @@ describe("creating an opportunity", () => {
 
   it("creates a watch record for the brain's applicant", async () => {
     const result = await create({
-      title: "NLnet NGI Zero Commons",
+      title: "Juniper Cartography Fund",
       visibility: "restricted",
-      content: "Open call for commons infrastructure.",
-      fields: { kind: "grant", deadline: "2027-02-01", amount: "€50k" },
+      content: "Open call for community maps.",
+      fields: { kind: "grant", deadline: "2027-06-12", amount: "€20k" },
     });
 
     expect(result).toMatchObject({
@@ -54,21 +54,21 @@ describe("creating an opportunity", () => {
       result: { success: true, data: { status: "created" } },
     });
     const [record] = await stored();
-    expect(record?.id).toBe("nlnet-ngi-zero-commons");
+    expect(record?.id).toBe("juniper-cartography-fund");
     expect(record?.metadata).toMatchObject({
-      title: "NLnet NGI Zero Commons",
+      title: "Juniper Cartography Fund",
       kind: "grant",
       status: "watch",
       applicant: "foundation",
-      deadline: "2027-02-01",
-      amount: "€50k",
+      deadline: "2027-06-12",
+      amount: "€20k",
     });
-    expect(record?.content).toContain("Open call for commons infrastructure.");
+    expect(record?.content).toContain("Open call for community maps.");
   });
 
   it("keeps the applicant and status the caller names", async () => {
     await create({
-      title: "Sequoia OSS Fellowship",
+      title: "Hazel Lantern Fellowship",
       content: "Why it fits.",
       visibility: "restricted",
       fields: {
@@ -118,14 +118,14 @@ describe("creating an opportunity", () => {
 
   it("does not create a second record with the same title", async () => {
     const input = {
-      title: "Mozilla Human-Scale AI",
+      title: "Juniper Small-Scale Maps",
       content: "Why it fits.",
       visibility: "restricted" as const,
       fields: { kind: "programme" },
     };
     await create(input);
     const again = await create(input);
-    expect(JSON.stringify(again)).toContain("mozilla-human-scale-ai");
+    expect(JSON.stringify(again)).toContain("juniper-small-scale-maps");
     expect(await stored()).toHaveLength(1);
   });
 

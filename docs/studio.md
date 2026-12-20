@@ -151,7 +151,7 @@ Build details, routes and automation follow under **Technical**.
 - Ask from Home or search opens the question in the composer. If you already had an unsent message, choose **Switch draft** to go back to it. Its attachments stay with it.
 - A new conversation offers up to four ways to start, drawn from what the brain has: its inbox, its publishing, its posts and notes. Choosing one fills the composer; nothing is sent until you send it.
 - An answer that names an entry it drew on links that name to the entry in Studio, and its sources are chips that open each entry. A source from another brain opens on that brain.
-- Actions the brain proposes, such as saving or changing an entry, wait for your approval in the conversation.
+- Actions the brain proposes, such as saving or changing an entry, wait for your approval in the conversation. Each request expires after 15 minutes. Ask again if you still want the action. If you disconnect after approving, check the conversation for the result before trying again.
 - **History** lists past conversations. A conversation can be renamed, archived or deleted.
 
 Chat opens your own conversations. Admins monitor [Guest Ask](#guest-ask) separately in **Brain → Access & visitors → Visitor questions**.

@@ -123,6 +123,8 @@ describe("ServerManager (in-process)", () => {
 
   function setup(options?: {
     preview?: boolean;
+    previewRequiresLogin?: boolean;
+    authorizePreview?: ServerManagerOptions["authorizePreview"];
     getRoutes?: ServerManagerOptions["getRoutes"];
     getOperationalInfo?: ServerManagerOptions["getOperationalInfo"];
     getReadinessData?: () => Promise<RuntimeReadiness>;
@@ -157,6 +159,10 @@ describe("ServerManager (in-process)", () => {
       mkdirSync(previewDir, { recursive: true });
       writeFileSync(join(previewDir, "index.html"), "<h1>Preview</h1>");
       opts.previewDistDir = previewDir;
+      if (options.previewRequiresLogin !== undefined)
+        opts.previewRequiresLogin = options.previewRequiresLogin;
+      if (options.authorizePreview)
+        opts.authorizePreview = options.authorizePreview;
     }
 
     manager = new ServerManager(opts);
@@ -386,12 +392,52 @@ describe("ServerManager (in-process)", () => {
     expect(page.headers.get("cdn-cache-control")).toBeNull();
   });
 
+  it("never serves preview originals or variants on production, even at a formerly shared URL", async () => {
+    // What production serves is the subject here, not preview login.
+    const m = setup({ preview: true, previewRequiresLogin: false });
+    const preview = join(testDir, "dist", "images");
+    const production = join(testDir, "dist", "production", "images");
+    mkdirSync(production);
+    writeFileSync(join(production, "shared.png"), "published");
+    writeFileSync(join(preview, "shared.png"), "replacement");
+    const draftFiles = ["draft.png", "0123456789abcdef-480w.webp"];
+    for (const name of draftFiles) writeFileSync(join(preview, name), "draft");
+    await m.start();
+    const base = `${m.getStatus().productionUrl}/images`;
+    const headers = { host: "preview.localhost" };
+    for (const name of draftFiles) {
+      const url = `${base}/${name}`;
+      expect(await (await fetch(url, { headers })).text()).toBe("draft");
+      const response = await fetch(url);
+      expect(response.status).toBe(404);
+      expect(response.headers.get("cache-control")).toBe("no-cache");
+    }
+    expect(await (await fetch(`${base}/shared.png`)).text()).toBe("published");
+    expect(await (await fetch(`${base}/shared.png`, { headers })).text()).toBe(
+      "replacement",
+    );
+  });
+
+  it("does not treat a preview-shaped host as preview when preview is off", async () => {
+    const m = setup();
+    writeFileSync(join(testDir, "dist", "images", "draft.png"), "draft");
+    await m.start();
+    const result = await fetch(
+      `${m.getStatus().productionUrl}/images/draft.png`,
+      {
+        headers: { host: "preview.localhost" },
+      },
+    );
+    expect(result.status).toBe(404);
+  });
+
   it("keeps an image for good only when its name holds its content's hash", async () => {
     // An image's original is written at /images/<id>.<format>, where pages
     // name it: replaced in the brain, it changes at that URL. The resized
     // variants are named by their bytes' hash and never change.
     const m = setup();
-    const imagesDir = join(testDir, "dist", "images");
+    const imagesDir = join(testDir, "dist", "production", "images");
+    mkdirSync(imagesDir);
     writeFileSync(join(imagesDir, "les-sun.png"), "png");
     writeFileSync(join(imagesDir, "0123456789abcdef-480w.webp"), "webp");
     await m.start();
@@ -414,7 +460,8 @@ describe("ServerManager (in-process)", () => {
     // An image is a brain's own content, so its original may be an SVG: shown
     // in a page it is a picture, opened by its address it is a document.
     const m = setup();
-    const imagesDir = join(testDir, "dist", "images");
+    const imagesDir = join(testDir, "dist", "production", "images");
+    mkdirSync(imagesDir);
     writeFileSync(join(imagesDir, "photo.png"), "png");
     writeFileSync(join(imagesDir, "mark.svg"), "<svg/>");
     await m.start();
@@ -497,10 +544,78 @@ describe("ServerManager (in-process)", () => {
     expect(res.status).toBe(404);
   });
 
+  it("keeps preview files, images and admitted handlers behind the same session check", async () => {
+    let calls = 0;
+    const m = setup({
+      preview: true,
+      authorizePreview: async (request) =>
+        request.headers.get("cookie") === "session=active"
+          ? null
+          : new Response("Sign in", { status: 401 }),
+      getRoutes: () => [
+        handlerRoute(
+          "guest",
+          "/ask",
+          () => {
+            calls++;
+            return new Response("guest");
+          },
+          { preview: true },
+        ),
+      ],
+    });
+    writeFileSync(join(testDir, "dist", "images", "pic.webp"), "image");
+    await m.start();
+    const base = m.getStatus().productionUrl;
+    for (const host of [
+      "PREVIEW.localhost:8080",
+      "brain-preview.example.test",
+    ]) {
+      for (const path of [
+        "/",
+        "/index.html",
+        "/images/pic.webp",
+        "/ask",
+        "/missing",
+      ]) {
+        const denied = await fetch(`${base}${path}`, {
+          headers: { host },
+          redirect: "manual",
+        });
+        expect(denied.status).toBe(401);
+        expect(denied.headers.get("cache-control")).toContain("no-store");
+        expect(await denied.text()).toBe("Sign in");
+      }
+      const headers = { host, cookie: "session=active" };
+      const page = await fetch(`${base}/`, { headers });
+      expect(await page.text()).toBe("<h1>Preview</h1>");
+      expect(page.headers.get("cache-control")).toContain("no-store");
+      const image = await fetch(`${base}/images/pic.webp`, { headers });
+      expect(await image.text()).toBe("image");
+      expect(image.headers.get("cache-control")).toContain("no-store");
+      expect(await (await fetch(`${base}/ask`, { headers })).text()).toBe(
+        "guest",
+      );
+    }
+    expect(calls).toBe(2);
+    expect(await (await fetch(`${base}/`)).text()).toBe("<h1>Hello</h1>");
+  });
+
+  it("keeps drafts closed by default without an auth backend", async () => {
+    const m = setup({ preview: true });
+    await m.start();
+    const denied = await fetch(`${m.getStatus().productionUrl}/`, {
+      headers: { host: "preview.localhost" },
+    });
+    expect(denied.status).toBe(503);
+    expect(await denied.text()).not.toContain("<h1>Preview");
+  });
+
   it("serves only explicitly declared preview handlers without granting admission", async () => {
     let calls = 0;
     const m = setup({
       preview: true,
+      previewRequiresLogin: false,
       getRoutes: () => [
         handlerRoute(
           "guest",
@@ -550,8 +665,24 @@ describe("ServerManager (in-process)", () => {
     expect(await (await fetch(`${base}/admin`)).text()).toBe("admin");
   });
 
-  it("should expose preview on the shared host when configured", async () => {
-    const m = setup({ preview: true });
+  it("does not expose drafts or internal errors when the session check fails", async () => {
+    const m = setup({
+      preview: true,
+      authorizePreview: async () => {
+        throw new Error("backend detail");
+      },
+    });
+    await m.start();
+    const denied = await fetch(`${m.getStatus().productionUrl}/`, {
+      headers: { host: "preview.localhost" },
+    });
+    expect(denied.status).toBe(503);
+    expect(denied.headers.get("cache-control")).toContain("no-store");
+    expect(await denied.text()).toBe("Preview login unavailable");
+  });
+
+  it("allows a shared preview only when login is explicitly off", async () => {
+    const m = setup({ preview: true, previewRequiresLogin: false });
     await m.start();
 
     const status = m.getStatus();
@@ -582,8 +713,8 @@ describe("ServerManager (in-process)", () => {
     expect(await res.json()).toMatchObject({ status: "alive" });
   });
 
-  it("should serve preview content on the shared host when the request host matches preview", async () => {
-    const m = setup({ preview: true });
+  it("serves the preview on its host with an active session", async () => {
+    const m = setup({ preview: true, authorizePreview: async () => null });
     await m.start();
 
     const status = m.getStatus();
@@ -788,6 +919,7 @@ describe("ServerManager (in-process)", () => {
     });
     const m = setup({
       preview: true,
+      previewRequiresLogin: false,
       getRoutes: () => [
         handlerRoute("chat", "/ask", () => response, { preview: true }),
       ],
@@ -1227,6 +1359,7 @@ describe("ServerManager (in-process)", () => {
       logger: createSilentLogger("test"),
       productionDistDir: prodDir,
       previewDistDir: previewDir,
+      authorizePreview: async (): Promise<null> => null,
       sharedImagesDir: imagesDir,
       productionPort: 0,
       getRoutes: (): readonly RegisteredHttpRoute[] => [

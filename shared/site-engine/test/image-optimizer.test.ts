@@ -124,6 +124,25 @@ describe("ImageOptimizer", () => {
       expect(result).toBeNull();
     });
 
+    test("reuses only matching variants from the last generation", async () => {
+      const previous = join(imagesDir, "..", "previous");
+      await fs.mkdir(previous);
+      const source = await createTestPng(480, 240);
+      const hash = createHash("sha256")
+        .update(source)
+        .digest("hex")
+        .slice(0, 16);
+      const name = `${hash}-480w.webp`;
+      await fs.writeFile(join(previous, name), "cached variant");
+      await fs.writeFile(join(previous, "stale.png"), "unpublished");
+      const optimizer = new ImageOptimizer(imagesDir, logger, previous);
+      await optimizer.optimize(source, "/images/photo.png");
+      expect(await fs.readdir(imagesDir)).toEqual([name]);
+      expect(await fs.readFile(join(imagesDir, name), "utf8")).toBe(
+        "cached variant",
+      );
+    });
+
     test("should use filesystem cache on second call", async () => {
       const buffer = await createTestPng(2000, 1000);
       const optimizer = new ImageOptimizer(imagesDir, logger);

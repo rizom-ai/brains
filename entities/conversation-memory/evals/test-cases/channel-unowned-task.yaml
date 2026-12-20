@@ -12,8 +12,8 @@ handler: extractChannelActionItems
 
 input:
   messages:
-    - speaker: Niels
-      userId: usr_niels
+    - speaker: Oren
+      userId: usr_oren
       content: We should update the pitch deck with the new numbers before the board meeting.
     - speaker: Jo
       userId: usr_jo

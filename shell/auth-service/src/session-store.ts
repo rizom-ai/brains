@@ -163,14 +163,16 @@ export class RuntimeAuthSessionStore implements AuthSessionPersistence {
     request: Request,
   ): Promise<AuthSessionRecord | undefined> {
     const token = getSessionTokenFromRequest(request);
-    if (!token) return undefined;
+    return token ? this.getSessionById(hashToken(token)) : undefined;
+  }
 
+  async getSessionById(id: string): Promise<AuthSessionRecord | undefined> {
     const [row] = await this.database.db
       .select()
       .from(authSessions)
       .where(
         and(
-          eq(authSessions.tokenHash, hashToken(token)),
+          eq(authSessions.tokenHash, id),
           isNull(authSessions.revokedAt),
           gt(authSessions.expiresAt, nowSeconds()),
         ),
@@ -364,7 +366,7 @@ function getSessionTokenFromRequest(request: Request): string | undefined {
   return getCookie(request.headers.get("cookie"), AUTH_SESSION_COOKIE);
 }
 
-function getCookie(
+export function getCookie(
   cookieHeader: string | null,
   name: string,
 ): string | undefined {

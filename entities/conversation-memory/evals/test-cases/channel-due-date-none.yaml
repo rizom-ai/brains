@@ -12,10 +12,10 @@ handler: extractChannelActionItems
 input:
   members:
     - Jo
-    - Niels
+    - Oren
   messages:
-    - speaker: Niels
-      userId: usr_niels
+    - speaker: Oren
+      userId: usr_oren
       content: The pitch deck still has last year's numbers.
     - speaker: Jo
       userId: usr_jo

@@ -9,7 +9,9 @@ export interface PrepareSiteImagesOptions {
   pipelineContext: BuildPipelineContext;
   /** The routes being built, whose fallback copy may name images too. */
   routes: Parameters<typeof collectFallbackImageIds>[0];
-  sharedImagesDir: string;
+  imagesDir: string;
+  publishedOnly: boolean;
+  previousImagesDir?: string;
   signal: AbortSignal;
 }
 
@@ -20,7 +22,8 @@ export async function prepareSiteImages(
   const imageBuildService = new ImageBuildService(
     options.pipelineContext.services.entityService,
     options.pipelineContext.logger,
-    options.sharedImagesDir,
+    options.imagesDir,
+    options.previousImagesDir,
   );
 
   const imageIds = [
@@ -28,6 +31,7 @@ export async function prepareSiteImages(
       ...(await collectAllImageIds(
         options.pipelineContext.services.entityService,
         options.pipelineContext.logger,
+        options.publishedOnly,
       )),
       ...collectFallbackImageIds(options.routes),
     ]),

@@ -24,6 +24,18 @@ function readPackageFile(relativePath: string): string {
 }
 
 describe("@rizom/brain package metadata", () => {
+  it("ships third-party license notices with the minified bundles", () => {
+    expect(packageJson.files).toContain("dist");
+    const notices = readPackageFile("dist/THIRD-PARTY-NOTICES.txt");
+    expect(notices).toContain("zod@");
+    expect(notices).toMatch(/Copyright \(c\) \d{4} Colin McDonnell/u);
+    expect(notices).toContain("Permission is hereby granted, free of charge");
+    // React is external to the CLI but bundled in the copied browser UIs.
+    expect(notices).toMatch(/^react-dom@\d/mu);
+    expect(notices).toMatch(/^@codemirror\/view@\d/mu);
+    expect(notices).not.toContain(packageDir);
+  });
+
   it("uses Bun-native media rendering without browser wrapper dependencies", () => {
     expect(packageJson.optionalDependencies).not.toHaveProperty(
       "playwright-core",

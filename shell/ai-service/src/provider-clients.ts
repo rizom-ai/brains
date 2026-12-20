@@ -16,6 +16,7 @@ import {
   PROVIDER_IDS,
   PROVIDERS,
   type ProviderId,
+  type KeyProviderId,
   type ProviderKeys,
 } from "./providers";
 import {
@@ -33,12 +34,18 @@ import {
   type LocalRuntimeOptions,
 } from "./local-runtime-model";
 
+export type ProviderFetch = (
+  provider: KeyProviderId,
+  key: string,
+) => typeof fetch;
+
 /** What the brain can reach its providers with. */
 export interface ProviderAccess {
   providerKeys?: ProviderKeys | undefined;
   /** The model runtime serving `local:` models. */
   modelRuntimeUrl?: string | undefined;
   fetch?: typeof fetch | undefined;
+  fetchFor?: ProviderFetch | undefined;
 }
 
 /** The AI SDK registry of every provider the brain can reach. */
@@ -110,7 +117,12 @@ export function createProviderClients(access: ProviderAccess): ProviderClients {
   return createProviderRegistry(
     Object.fromEntries(
       PROVIDER_IDS.flatMap((id) => {
-        const provider = PROVIDER_FACTORIES[id](access);
+        const key = id === "local" ? undefined : access.providerKeys?.[id];
+        const provider = PROVIDER_FACTORIES[id](
+          id !== "local" && key && access.fetchFor
+            ? { ...access, fetch: access.fetchFor(id, key) }
+            : access,
+        );
         return provider ? [[id, provider]] : [];
       }),
     ),
