@@ -8,7 +8,6 @@ import { dirname, join } from "node:path";
 import { resolveDirectorySyncStressPlan } from "../src/directory-sync-stress";
 import {
   cleanupDirectorySyncStress,
-  listProbeFiles,
   runDeployedDirectorySyncStress,
   verifyDirectorySyncStressAccess,
   type DeployedDirectorySyncStressResult,
@@ -16,6 +15,7 @@ import {
   type StressCommandResult,
   type StressCommandRunner,
 } from "../src/directory-sync-stress-system";
+import { listProbeFiles } from "../src/stress-probes";
 
 interface CommandCall {
   command: string;
