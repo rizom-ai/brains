@@ -1,6 +1,7 @@
 ---
 "@brains/chat": patch
 "@brains/contracts": patch
+"@brains/public-spend": patch
 "@brains/web-chat": patch
 "@rizom/brain": patch
 ---

@@ -67,6 +67,16 @@ describe("public spend", () => {
     });
   });
 
+  it("says that without a budget public chat is refused too", async () => {
+    const data = await new SpendLedger(
+      createPluginHarness().getMockShell().getRuntimeState(),
+    ).status();
+    const view = spendingWidget.view({ data });
+    expect(JSON.stringify(view)).toContain(
+      "Set a budget to turn on drawing, public Ask and public chat.",
+    );
+  });
+
   it("refuses over the bus while no budget is set", async () => {
     const harness = createPluginHarness();
     await harness.installPlugin(publicSpendPlugin());
