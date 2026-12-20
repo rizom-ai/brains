@@ -8,6 +8,7 @@ import {
   optionLabel,
   entityTitle,
   sentenceLabel,
+  studioPrincipalId,
 } from "./ui-utils";
 
 test("sentence labels lowercase ordinary words and keep acronyms and brands", () => {
@@ -132,5 +133,17 @@ describe("an entry's title", () => {
     ).toBe("Fieldwork Collective");
     expect(entityTitle(entry("swot", {}), "SWOT")).toBe("SWOT");
     expect(entityTitle(entry("swot", {}))).toBe("swot");
+  });
+});
+
+describe("studioPrincipalId", () => {
+  it("reads the signed-in principal from the Studio root, and nothing without one", () => {
+    document.body.innerHTML =
+      '<div data-studio-root data-studio-principal-id="person-1"></div>';
+    expect(studioPrincipalId()).toBe("person-1");
+    document.body.innerHTML = "<div data-studio-root></div>";
+    expect(studioPrincipalId()).toBeUndefined();
+    document.body.innerHTML = "";
+    expect(studioPrincipalId()).toBeUndefined();
   });
 });

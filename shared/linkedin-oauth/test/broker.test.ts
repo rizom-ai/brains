@@ -128,22 +128,22 @@ describe("LinkedInBrokerClient", () => {
     );
   });
 
-  it("refuses a credential that is not a LinkedIn token", () => {
+  it("refuses a credential that is not a LinkedIn token", async () => {
     const { fetch } = answering(
       Response.json({ provider: "linkedin", credential: { token: "x" } }),
     );
 
-    expect(
+    await expect(
       new LinkedInBrokerClient(broker, fetch).redeem(grant),
     ).rejects.toThrow();
   });
 
-  it("reports the broker's refusal by status", () => {
+  it("reports the broker's refusal by status", async () => {
     const { fetch } = answering(
       Response.json({ error: "Invalid or expired grant" }, { status: 400 }),
     );
 
-    expect(
+    await expect(
       new LinkedInBrokerClient(broker, fetch).redeem(grant),
     ).rejects.toThrow("OAuth broker refused grant redemption (400)");
   });

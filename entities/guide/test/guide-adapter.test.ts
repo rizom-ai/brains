@@ -39,6 +39,8 @@ describe("the guide type's markdown", () => {
   });
 
   it("rejects markdown whose frontmatter is not a guide", async () => {
-    expect(read(writerMarkdown.replace("order: 10", ""))).rejects.toThrow();
+    await expect(
+      read(writerMarkdown.replace("order: 10", "")),
+    ).rejects.toThrow();
   });
 });

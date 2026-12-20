@@ -7,7 +7,8 @@ import type {
   StudioChatDraftStore,
   StudioChatNavigationState,
 } from "./studio-chat-drafts";
-import { createChatClient, isPeerMessageTool } from "@brains/contracts/chat";
+import { createChatClient } from "@brains/contracts/chat";
+import { resolvedApprovalRequests } from "./chat-workspace-model";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useEffect,
@@ -239,19 +240,9 @@ export function StudioChatWorkspace(
     pendingMessages,
     stream,
   });
+  const resolvedApprovals = resolvedApprovalRequests(visibleMessages);
   // A missing citation is not proof that no search was made. Offer a
   // separate lookup of the person's own words, never the model's reply.
-  const resolvedApprovals = new Set(
-    visibleMessages.flatMap((message) =>
-      (message.cards ?? []).flatMap((card) =>
-        card.kind === "tool-approval" &&
-        isPeerMessageTool(card.toolName) &&
-        card.state.startsWith("output-")
-          ? [card.id]
-          : [],
-      ),
-    ),
-  );
   const reply = visibleMessages.at(-1);
   const previous = visibleMessages.at(-2);
   const lookup =

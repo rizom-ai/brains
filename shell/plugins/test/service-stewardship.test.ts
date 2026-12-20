@@ -221,7 +221,7 @@ describe("a stewarded type", () => {
       entities: [readerProfile],
     });
 
-    expect(install(shell, usurper, "@fixture/usurper")).rejects.toThrow(
+    await expect(install(shell, usurper, "@fixture/usurper")).rejects.toThrow(
       "already registered",
     );
   });

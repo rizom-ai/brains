@@ -15,7 +15,7 @@ import {
   type PeerReply,
 } from "../lib/network-ask";
 import { normalizeCosineDistance } from "../lib/proximity-map";
-import { agentEntitySchema, type AgentSkill } from "../schemas/agent";
+import { agentEntitySchema } from "../schemas/agent";
 import { trustedSkillsByAgent } from "../lib/trusted-skills";
 import {
   createConfirmationGate,
@@ -83,9 +83,7 @@ async function listPeers(
       agentEntitySchema,
     ),
     peerDistances(context),
-    permissionToVisibilityScope(callerLevel) === "public"
-      ? new Map<string, AgentSkill[]>()
-      : trustedSkillsByAgent(context),
+    trustedSkillsByAgent(context, permissionToVisibilityScope(callerLevel)),
   ]);
   return agents.map((agent) => {
     const { frontmatter, body } = parseAgentEntity(agent);

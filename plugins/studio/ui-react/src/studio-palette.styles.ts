@@ -14,6 +14,14 @@ export const paletteStyles: Record<
   | "touchItem"
   | "touchTitle"
   | "touchSub"
+  | "shortField"
+  | "inlineScopes"
+  | "inlineScope"
+  | "shortMessage"
+  | "shortList"
+  | "shortSection"
+  | "shortLabel"
+  | "shortItem"
   | "field"
   | "input"
   | "list"
@@ -101,6 +109,29 @@ export const paletteStyles: Record<
     fontSize: 16,
   },
   touchInput: { minWidth: 0, flex: 1, height: 44 },
+  shortField: { paddingBlock: 0, paddingInline: 12 },
+  inlineScopes: { paddingInline: 0, borderBottomWidth: 0 },
+  inlineScope: { flex: "0 0 auto", paddingInline: "clamp(4px, 1.5vw, 16px)" },
+  // Only the list gives up space to the keyboard, never Retry or the
+  // explanation of what a search from Chat found.
+  shortMessage: {
+    paddingBlock: 2,
+    flexShrink: 0,
+    maxHeight: "max(48px, 25dvh)",
+  },
+  shortList: { paddingBlock: 0, flex: "1 1 0%", minHeight: 0 },
+  // Put the section name beside its first match instead of taking a row.
+  shortSection: {
+    display: "grid",
+    gridTemplateColumns: "min(21%, 120px) minmax(0, 1fr)",
+    paddingBlock: 0,
+  },
+  shortLabel: {
+    display: "flex",
+    alignItems: "center",
+    paddingInline: 12,
+  },
+  shortItem: { gridColumn: "2" },
   list: {
     overscrollBehavior: "contain",
     overflowY: "auto",

@@ -79,19 +79,19 @@ describe("checkModelKeys", () => {
 
 describe("checkBunVersion", () => {
   it("should pass for valid version", () => {
-    const result = checkBunVersion("1.3.3");
+    const result = checkBunVersion("1.5.0");
     expect(result.ok).toBe(true);
   });
 
   it("should pass for higher version", () => {
-    const result = checkBunVersion("1.4.0");
+    const result = checkBunVersion("1.5.1");
     expect(result.ok).toBe(true);
   });
 
   it("should fail for lower version", () => {
-    const result = checkBunVersion("1.2.0");
+    const result = checkBunVersion("1.4.3");
     expect(result.ok).toBe(false);
-    expect(result.message).toContain("1.3.3");
+    expect(result.message).toContain("1.5.0");
   });
 
   it("should pass for major version bump", () => {

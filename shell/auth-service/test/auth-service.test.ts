@@ -2005,7 +2005,9 @@ describe("AuthService", () => {
       issuer: "https://brain.example.com",
     });
 
-    expect(service.createAuthSession("single-operator")).rejects.toThrow();
+    await expect(
+      service.createAuthSession("single-operator"),
+    ).rejects.toThrow();
   });
 
   it("marks the auth session cookie Secure outside loopback", async () => {

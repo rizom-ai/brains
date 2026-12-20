@@ -57,6 +57,15 @@ describe("system tool descriptions carry their own guidance", () => {
     );
   });
 
+  it("local generation distinguishes an existing image ID from a new cover", () => {
+    const generate = createSystemTools(createMockSystemServices()).find(
+      (tool) => tool.name === "system_generate",
+    );
+    expect(generate?.localDescription).toContain(
+      "system_update fields.coverImageId, never generate",
+    );
+  });
+
   it("system_generate: says each rule once", () => {
     const generate = description("system_generate");
     const count = (phrase: string): number => generate.split(phrase).length - 1;
@@ -154,6 +163,17 @@ describe("system tool descriptions carry their own guidance", () => {
     expect(status).toContain(
       "Report only the paths it lists; when a surface the user asks about is not listed, say its path was not reported",
     );
+  });
+
+  it("local search and list distinguish topic matches from publication order", () => {
+    const tools = createSystemTools(createMockSystemServices());
+    const search = tools.find((tool) => tool.name === "system_search");
+    const list = tools.find((tool) => tool.name === "system_list");
+    expect(search?.localDescription).toContain("system_list");
+    expect(search?.localDescription).toContain("belowThreshold");
+    expect(search?.localDescription).toContain("one type-scope call per type");
+    expect(list?.localDescription).toContain("publishedAt");
+    expect(list?.localDescription).toContain("system_search");
   });
 
   it("system_get: a requested read reads storage, not the conversation", () => {

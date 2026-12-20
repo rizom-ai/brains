@@ -38,16 +38,18 @@ describe("SerialQueue", () => {
 
   it("returns the operation's result and propagates rejections", async () => {
     const queue = new SerialQueue();
-    expect(queue.run(() => Promise.resolve(42))).resolves.toBe(42);
-    expect(queue.run(() => Promise.reject(new Error("boom")))).rejects.toThrow(
-      "boom",
-    );
+    await expect(queue.run(() => Promise.resolve(42))).resolves.toBe(42);
+    await expect(
+      queue.run(() => Promise.reject(new Error("boom"))),
+    ).rejects.toThrow("boom");
   });
 
   it("keeps serving after a rejected operation", async () => {
     const queue = new SerialQueue();
     await queue.run(() => Promise.reject(new Error("boom"))).catch(() => {});
-    expect(queue.run(() => Promise.resolve("next"))).resolves.toBe("next");
+    await expect(queue.run(() => Promise.resolve("next"))).resolves.toBe(
+      "next",
+    );
   });
 
   it("idle resolves once all enqueued operations settle", async () => {
@@ -71,7 +73,7 @@ describe("SerialQueue", () => {
     controller.abort(reason);
 
     let ran = false;
-    expect(
+    await expect(
       queue.run(() => {
         ran = true;
         return Promise.resolve();
@@ -104,7 +106,9 @@ describe("SerialQueue", () => {
 
     gate.resolve();
     await first;
-    expect(queue.run(() => Promise.resolve("after"))).resolves.toBe("after");
+    await expect(queue.run(() => Promise.resolve("after"))).resolves.toBe(
+      "after",
+    );
   });
 
   it("lets an admitted operation finish despite abort", async () => {
@@ -118,7 +122,7 @@ describe("SerialQueue", () => {
     }, controller.signal);
 
     gate.resolve();
-    expect(running).resolves.toBe("done");
+    await expect(running).resolves.toBe("done");
   });
 });
 
@@ -159,7 +163,7 @@ describe("KeyedSerialQueue", () => {
     await queue
       .run("a", () => Promise.reject(new Error("boom")))
       .catch(() => {});
-    expect(queue.run("a", () => Promise.resolve(7))).resolves.toBe(7);
+    await expect(queue.run("a", () => Promise.resolve(7))).resolves.toBe(7);
   });
 });
 

@@ -443,7 +443,7 @@ describe("Shell projection runtime lifecycle", () => {
     ]);
     // Nothing is written: the run is select and derive only.
     expect(await projectedContent(shell)).toBeNull();
-    expect(shell.runProjectionRule("no-such-rule")).rejects.toThrow(
+    await expect(shell.runProjectionRule("no-such-rule")).rejects.toThrow(
       'Unknown projection rule "no-such-rule"',
     );
   });

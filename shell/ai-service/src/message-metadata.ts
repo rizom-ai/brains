@@ -9,7 +9,10 @@ import type {
   ChatAttachment,
   StructuredChatCard,
 } from "./agent-types";
-import type { AgentContactCandidate, EntityMemoryRef } from "./agent-results";
+import type {
+  AgentContactCandidate,
+  EntityMemoryRef,
+} from "./entity-memory-refs";
 import {
   ASSISTANT_TURN_METADATA_KEY,
   type AssistantTurn,

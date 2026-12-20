@@ -300,8 +300,9 @@ describe("parseArchiveOcrWork on notes left out", () => {
   });
 
   it("stops on a note left out that names no note", async () => {
-    expect(async () =>
-      parseArchiveOcrWork(await fixture(), {
+    const hocr = await fixture();
+    expect(() =>
+      parseArchiveOcrWork(hocr, {
         ...work,
         skipNotes: [{ page: 3, opens: "¹) Vgl. Zur Psychoanalyse" }],
       }),

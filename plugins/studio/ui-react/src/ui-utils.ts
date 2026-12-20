@@ -3,6 +3,30 @@ import { ApiError, type EntitySummary, type FieldDescriptor } from "./api";
 import { getErrorMessage } from "@brains/utils/error";
 import { capitalize } from "@brains/utils/string-utils";
 
+/** An attribute the server rendered on the Studio root, if any. */
+export function studioRootAttribute(name: string): string | undefined {
+  if (typeof document === "undefined") return undefined;
+  return (
+    document.querySelector("[data-studio-root]")?.getAttribute(name) ??
+    undefined
+  );
+}
+
+/** The signed-in person Studio was rendered for. */
+export function studioPrincipalId(): string | undefined {
+  return studioRootAttribute("data-studio-principal-id");
+}
+
+/** Hand the browser a text file to save. */
+export function saveTextFile(name: string, text: string, type: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 /** Prefer an authored title, then the supplied display fallback or durable ID. */
 export function entityTitle(entity: EntitySummary, fallback?: string): string {
   const projected = entity.displayTitle?.trim();

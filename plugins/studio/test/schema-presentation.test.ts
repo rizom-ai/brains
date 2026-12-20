@@ -7,7 +7,7 @@ import {
 } from "@brains/plugins";
 import { createMockShell } from "@brains/plugins/test";
 import { z } from "@brains/utils/zod";
-import { entityDisplayTitle } from "../src/editor-entities";
+import { entityDisplayTitle } from "../src/entity-display-title";
 import { studioActivityDescriber } from "../src/overview-workspace";
 import { createEditorRoutes } from "../src/editor-routes";
 import { StudioWorkspaceRegistry } from "@brains/sdk/internal/service-runtime";

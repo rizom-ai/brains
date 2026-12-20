@@ -696,7 +696,7 @@ describe("the home page's paperstage", () => {
   });
 
   it("says so when no published paperstage is marked as home", async () => {
-    expect(homeOf([talk("tutorial", {})])).rejects.toThrow(
+    await expect(homeOf([talk("tutorial", {})])).rejects.toThrow(
       "No published paperstage is marked home: true",
     );
   });

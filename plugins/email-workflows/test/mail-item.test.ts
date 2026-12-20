@@ -352,15 +352,17 @@ describe("mail-item entity", () => {
 
     expect(registeredEntityType).toBe("mail-item");
     if (!validator) throw new Error("Persist validator was not registered");
-    expect(
+    await expect(
       validator({ ...entity, visibility: "public" }, { operation: "create" }),
     ).rejects.toThrow("Mail items must have restricted visibility");
-    expect(validator(entity, { operation: "create" })).resolves.toBeUndefined();
+    await expect(
+      validator(entity, { operation: "create" }),
+    ).resolves.toBeUndefined();
     const invalidUnclassifiedContent = mailItemAdapter.createMailItemContent(
       { ...frontmatter, category: null },
       classification.summary,
     );
-    expect(
+    await expect(
       validator(
         { ...entity, content: invalidUnclassifiedContent },
         { operation: "create" },

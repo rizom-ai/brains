@@ -27,6 +27,7 @@ export const contactRequestEntity: EntityDefinition<
     type: "contact-request",
     purpose:
       "A restricted contact request for the owner. Never public knowledge or model input.",
+    reader: { exclude: "Holds a visitor's contact details and message." },
     metadata: contactMetadataSchema,
     markdown: storedDocumentCodec({
       header: contactFrontmatterSchema,

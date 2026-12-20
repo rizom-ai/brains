@@ -12,6 +12,7 @@ import {
   type StudioMediaType,
 } from "./editor-media";
 import { jsonResponse } from "./editor-response";
+import { sharingDisclosure, withSharingWrite } from "./record-sharing";
 import type { StudioContext } from "./studio-context";
 
 const IMAGE: StudioMediaType = { entityType: "image", noun: "image" };
@@ -24,6 +25,7 @@ const detailsPayloadSchema = z.object({
   alt: z.string().trim(),
   /** Content hash the edit was based on; stale writes are rejected. */
   baseContentHash: z.string().optional(),
+  audience: z.string().length(64).optional(),
 });
 
 const storedMetadataSchema = z.looseObject({
@@ -56,6 +58,9 @@ export async function handleGetImageDetails(
     alt: metadata.alt ?? "",
     altSource: metadata.altSource ?? "fallback",
     contentHash: image.contentHash,
+    visibility: image.visibility,
+    updated: image.updated,
+    ...(await sharingDisclosure(context, access, image)),
     // Only an actual cover or image link counts as a use.
     usedIn: await mediaUses(
       context,
@@ -84,13 +89,21 @@ export async function handleUpdateImageDetails(
   );
   if (!payload.success)
     return jsonResponse({ error: "Invalid image details" }, 400);
-  const { id, title, alt, baseContentHash } = payload.data;
-  return saveMediaMetadata(
-    context,
-    IMAGE,
-    { id, baseContentHash, metadata: { title, alt, altSource: "owner" } },
-    access,
-    recordAuditEvent,
+  const { id, title, alt, baseContentHash, audience } = payload.data;
+  // Read, review who will see it, and write as one step per image.
+  return withSharingWrite(context, { entityType: IMAGE.entityType, id }, () =>
+    saveMediaMetadata(
+      context,
+      IMAGE,
+      {
+        id,
+        baseContentHash,
+        audience,
+        metadata: { title, alt, altSource: "owner" },
+      },
+      access,
+      recordAuditEvent,
+    ),
   );
 }
 

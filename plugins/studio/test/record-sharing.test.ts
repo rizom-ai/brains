@@ -38,6 +38,7 @@ const original = createTestEntity("note", {
 describe("Studio sharing with real auth and entity databases", () => {
   let dir: string;
   let service: EntityService;
+  let registry: EntityRegistry;
   let shell: ReturnType<typeof createMockShell>;
   let prompts: string[];
   let duringGeneration: (() => Promise<void>) | undefined;
@@ -54,7 +55,7 @@ describe("Studio sharing with real auth and entity databases", () => {
   beforeEach(async () => {
     dir = await mkdtemp(join(tmpdir(), "studio-sharing-"));
     const logger = createSilentLogger();
-    const registry = EntityRegistry.createFresh(logger);
+    registry = EntityRegistry.createFresh(logger);
     registry.registerEntityType(
       "note",
       baseEntitySchema,
@@ -70,6 +71,44 @@ describe("Studio sharing with real auth and entity databases", () => {
       baseEntitySchema,
       createTestEntityAdapter("document"),
       { binaryStorage: "asset", embeddable: false, fullTextSearchable: false },
+    );
+    registry.registerEntityType(
+      "image",
+      baseEntitySchema,
+      createTestEntityAdapter("image", { hasBody: false }),
+      { binaryStorage: "asset", embeddable: false, fullTextSearchable: false },
+    );
+    registry.registerEntityType(
+      "refined-note",
+      baseEntitySchema,
+      createTestEntityAdapter("refined-note", { hasBody: true }),
+    );
+    registry.registerEntityType(
+      "summary",
+      baseEntitySchema,
+      Object.assign(createTestEntityAdapter("summary", { hasBody: true }), {
+        reader: { exclude: "Distilled from private conversations." },
+      }),
+    );
+    registry.registerEntityType(
+      "card",
+      baseEntitySchema,
+      Object.assign(createTestEntityAdapter("card", { hasBody: true }), {
+        reader: {
+          fields: [
+            { key: "status", label: "Status", values: { doing: "Doing" } },
+            { key: "assignedTo", label: "Assigned to" },
+          ],
+          body: (content: string): string =>
+            content.split("## People")[0]?.split("---").at(-1)?.trim() ?? "",
+        },
+      }),
+    );
+    registry.registerEntityType(
+      "prompt",
+      baseEntitySchema,
+      createTestEntityAdapter("prompt", { hasBody: true }),
+      { classification: "system" },
     );
     const dbConfig = { url: `file:${dir}/entities.db` };
     await migrateEntities(dbConfig, logger);
@@ -216,7 +255,7 @@ describe("Studio sharing with real auth and entity databases", () => {
     expect(
       (await api("record-sharing", admin, { ...input, entityType: "image" }))
         .status,
-    ).toBe(400);
+    ).toBe(404);
     const prepared = await prepare();
     expect(prepared.candidates).toHaveLength(3);
     await service.deleteEntity(address);
@@ -236,6 +275,166 @@ describe("Studio sharing with real auth and entity databases", () => {
     expect(await (await api("shared-records", alice)).json()).toMatchObject({
       records: [],
     });
+  });
+  it("shares any content type by default and never an excluded or system one", async () => {
+    const pilot = { entityType: "refined-note", id: "pilot" };
+    await service.createEntity({
+      entity: createTestEntity("refined-note", {
+        ...pilot,
+        visibility: "restricted",
+        metadata: { title: "Pilot findings" },
+        content:
+          "---\ntitle: Pilot findings\nsource: note/hidden-source\n---\n\nSix teams stayed.",
+      }),
+    });
+    target = { ...pilot, contentHash: (await stored(pilot)).contentHash };
+    const grant = await give(personId);
+    expect(await (await api("shared-records", alice)).json()).toMatchObject({
+      records: [
+        {
+          grantId: grant.grantId,
+          entityType: "refined-note",
+          label: "Refined note",
+          format: "text",
+          title: "Pilot findings",
+        },
+      ],
+    });
+    const detail = await (
+      await api(`shared-records?grant=${grant.grantId}`, alice)
+    ).text();
+    expect(detail).toContain("Six teams stayed.");
+    expect(detail).not.toContain("hidden-source");
+    for (const entityType of ["summary", "prompt"]) {
+      const key = { entityType, id: "private" };
+      await service.createEntity({
+        entity: createTestEntity(entityType, {
+          ...key,
+          visibility: "restricted",
+          content: "Private memory",
+        }),
+      });
+      const response = await api("record-sharing", admin, {
+        action: "prepare",
+        ...key,
+        contentHash: (await stored(key)).contentHash,
+      });
+      expect(response.status).toBe(404);
+    }
+  });
+  it("shares a structured record as its declared fields and text, never its People ids", async () => {
+    const card = { entityType: "card", id: "renew" };
+    await service.createEntity({
+      entity: createTestEntity("card", {
+        ...card,
+        visibility: "restricted",
+        metadata: {
+          title: "Renew the contract",
+          status: "doing",
+          assignedTo: [{ id: "user:usr_ana", name: "Ana" }],
+          conversationId: "conv_private",
+        },
+        content:
+          "---\ntitle: Renew the contract\n---\n\nCompare the offers.\n\n## People\n\n- user:usr_ana — Ana",
+      }),
+    });
+    target = { ...card, contentHash: (await stored(card)).contentHash };
+    const prepared = await api("record-sharing", admin, {
+      action: "prepare",
+      ...target,
+    });
+    expect(await prepared.json()).toMatchObject({ label: "Card", file: false });
+    const grant = await give(personId);
+    const detail = await api(`shared-records?grant=${grant.grantId}`, alice);
+    const text = await detail.text();
+    expect(JSON.parse(text)).toMatchObject({
+      record: {
+        entityType: "card",
+        label: "Card",
+        facts: [
+          { label: "Status", value: "Doing" },
+          { label: "Assigned to", value: "Ana" },
+        ],
+        body: "Compare the offers.",
+      },
+    });
+    expect(text).not.toMatch(/usr_ana|conv_private|## People/);
+    const hit = await api("shared-search", alice, {
+      query: "Doing",
+      mode: "keyword",
+    });
+    expect(await hit.json()).toMatchObject({
+      records: [{ grantId: grant.grantId }],
+    });
+  });
+  it("shares an image as its own bytes, inline, through the parent grant only", async () => {
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    const asset = await service.stageAsset(png);
+    const key = { entityType: "image", id: "cover" };
+    await service.createEntity({
+      entity: createTestEntity("image", {
+        ...key,
+        visibility: "restricted",
+        content: asset.ref,
+        metadata: {
+          title: "Cover",
+          mediaType: "image/png",
+          sizeBytes: png.byteLength,
+        },
+      }),
+      stagedAsset: asset,
+    });
+    target = { ...key, contentHash: (await stored(key)).contentHash };
+    const prepared = await api("record-sharing", admin, {
+      action: "prepare",
+      ...target,
+    });
+    expect(await prepared.json()).toMatchObject({ label: "Image", file: true });
+    const grant = await give(personId);
+    expect(
+      await (await api(`shared-records?grant=${grant.grantId}`, alice)).json(),
+    ).toMatchObject({ record: { entityType: "image", format: "image" } });
+    const file = await api(`shared-file?grant=${grant.grantId}`, alice);
+    expect(file.headers.get("content-type")).toBe("image/png");
+    expect(file.headers.get("content-disposition")).toContain("inline");
+    expect(Buffer.from(await file.arrayBuffer()).equals(png)).toBe(true);
+    expect((await api(`shared-file?grant=${grant.grantId}`, bob)).status).toBe(
+      404,
+    );
+    expect(
+      await (await api("image-details?id=cover", admin)).json(),
+    ).toMatchObject({ canShare: true, visibility: "restricted" });
+    const update = {
+      id: "cover",
+      baseContentHash: target.contentHash,
+      title: "New cover",
+      alt: "A harbor at dawn",
+    };
+    const challenge = await api("image-details", admin, update);
+    expect(challenge.status).toBe(412);
+    const { acknowledgement } = z
+      .object({ acknowledgement: z.string() })
+      .parse(await challenge.json());
+    const saved = await api("image-details", admin, {
+      ...update,
+      audience: acknowledgement,
+    });
+    expect(saved.status).toBe(200);
+  });
+  it("stops reading a grant once its type is excluded from sharing", async () => {
+    const grant = await give(personId);
+    Object.assign(registry.getAdapter("note"), {
+      reader: { exclude: "No longer authored content." },
+    });
+    expect(await (await api("shared-records", alice)).json()).toMatchObject({
+      records: [],
+    });
+    expect(
+      (await api(`shared-records?grant=${grant.grantId}`, alice)).status,
+    ).toBe(404);
   });
   it("the grant is not a link, a Library read, an edit, or access after revocation", async () => {
     const grant = await give(personId);
@@ -696,6 +895,33 @@ describe("Studio sharing with real auth and entity databases", () => {
     expect((await history()).turns).toEqual([]);
   });
 
+  it("keeps an over-long reply, cut at a word, and names an empty one", async () => {
+    const note = await give(personId);
+    let reply = `${"forecast ".repeat(600)}end`;
+    shell.generateObject = async <T>(
+      prompt: string,
+      schema: z.ZodType<T>,
+    ): Promise<{ object: T }> => {
+      prompts.push(prompt);
+      return { object: schema.parse({ text: reply }) };
+    };
+    const start = await history();
+    const long = await ask(start.revision, [note.grantId], "summary");
+    expect(long.status).toBe(200);
+    const [turn] = chatView.parse(await long.json()).turns;
+    expect(turn?.text.length).toBeLessThanOrEqual(4000);
+    expect(turn?.text).toStartWith("forecast forecast");
+    expect(turn?.text).toEndWith("forecast...");
+    reply = "  ";
+    const kept = await history();
+    const empty = await ask(kept.revision, [note.grantId]);
+    expect(empty.status).toBe(502);
+    expect(await empty.json()).toEqual({
+      error: "The AI returned an empty answer. Rephrase the question.",
+    });
+    expect((await history()).turns).toHaveLength(1);
+  });
+
   it("does not deliver a delayed reply across a clear or logout", async () => {
     const note = await give(personId);
     const { revision } = await history();
@@ -768,7 +994,9 @@ describe("Studio sharing with real auth and entity databases", () => {
       records: [
         {
           grantId: grant.grantId,
-          kind: "note",
+          entityType: "note",
+          label: "Note",
+          format: "text",
           title: expect.any(String),
           updated: expect.any(String),
           snippet: "Quarterly forecast",
@@ -863,6 +1091,23 @@ describe("Studio sharing with real auth and entity databases", () => {
     expect(await result.text()).not.toContain("Quarterly forecast");
   });
 
+  it("returns no search results when the reader's role changes while comparing text", async () => {
+    const account = await auth.createUser({
+      displayName: "Carol",
+      role: "trusted",
+      status: "active",
+    });
+    const carol = (await auth.createAuthSession(account.userId)).cookie;
+    await give(account.personId);
+    spyOn(service, "textSimilarity").mockImplementationOnce(async () => {
+      await auth.updateUserRole(account.userId, "public");
+      return [1];
+    });
+    const result = await search(carol, "prediction", "semantic");
+    expect(result.status).toBe(401);
+    expect(await result.text()).not.toContain("Quarterly forecast");
+  });
+
   it("matches extracted file text, never the source, and drops a replacement before returning snippets", async () => {
     await storeFile(pdf);
     const grant = await give(guestId);
@@ -882,7 +1127,8 @@ describe("Studio sharing with real auth and entity databases", () => {
       records: [
         {
           grantId: grant.grantId,
-          kind: "pdf",
+          entityType: "document",
+          format: "pdf",
           snippet: expect.stringMatching(/^….{0,60}cove near the pier$/),
         },
       ],
@@ -917,7 +1163,7 @@ describe("Studio sharing with real auth and entity databases", () => {
       api(file, cookie, undefined, undefined, value);
     const details = await api(`shared-records?grant=${grant.grantId}`, alice);
     expect(await details.json()).toMatchObject({
-      record: { kind: "pdf", title: "Field report" },
+      record: { entityType: "document", format: "pdf", title: "Field report" },
     });
     const list = await (await api("shared-records", alice)).text();
     expect(list).not.toMatch(
@@ -1032,7 +1278,8 @@ describe("Studio sharing with real auth and entity databases", () => {
     const section = `${detail}&section=2`;
     expect(await (await api(detail, guest)).json()).toMatchObject({
       record: {
-        kind: "epub",
+        entityType: "document",
+        format: "epub",
         book: {
           sectionCount: 3,
           contents: expect.arrayContaining([{ title: "Afterword", depth: 0 }]),
@@ -1080,7 +1327,7 @@ describe("Studio sharing with real auth and entity databases", () => {
     expect((await api(detail, bob)).status).toBe(404);
     expect((await api("entities?type=doc&id=budget", guest)).status).toBe(403);
     expect(await (await api("shared-records", guest)).json()).toMatchObject({
-      records: [{ kind: "doc", grantId: grant.grantId }],
+      records: [{ entityType: "doc", format: "text", grantId: grant.grantId }],
     });
     for (const query of [
       "Hidden section",
@@ -1095,7 +1342,7 @@ describe("Studio sharing with real auth and entity databases", () => {
     expect(
       await (await search(guest, "manual", "semantic")).json(),
     ).toMatchObject({
-      records: [{ kind: "doc", snippet: "Page text [[note:budget]]" }],
+      records: [{ entityType: "doc", snippet: "Page text [[note:budget]]" }],
     });
     expect(compare.mock.calls[0]?.[1]).toEqual([
       { title: "Reference", content: "Page text [[note:budget]]" },
@@ -1142,5 +1389,29 @@ describe("Studio sharing with real auth and entity databases", () => {
       ).status,
     ).toBe(200);
     expect((await api(url, guest)).status).toBe(404);
+  });
+  it("tells a Trusted editor that only an Admin can narrow an individually shared record", async () => {
+    await service.updateEntity({
+      entity: { ...original, visibility: "shared" },
+    });
+    target.contentHash = (await stored()).contentHash;
+    await give(guestId);
+    await service.updateEntity({
+      entity: { ...(await stored()), visibility: "public" },
+    });
+    const narrow = {
+      ...address,
+      baseContentHash: (await stored()).contentHash,
+      body: "Draft",
+      frontmatter: { visibility: "shared" },
+    };
+    // Retrying cannot change the answer, so this is not a temporary failure.
+    const refused = await api("entities", alice, narrow);
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toEqual({
+      error:
+        "Only an Admin can narrow who sees this record, because it is shared with individual readers.",
+    });
+    expect((await stored()).visibility).toBe("public");
   });
 });

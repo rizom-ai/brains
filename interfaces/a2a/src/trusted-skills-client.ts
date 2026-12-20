@@ -1,17 +1,12 @@
-import type { TrustedSkillsAskResponse } from "@brains/contracts";
 import {
-  fetchVerifiedAgentCard,
-  parseAgentCard,
-} from "@brains/sdk/internal/interface-runtime";
-import { getErrorMessage } from "@brains/utils/error";
+  A2A_EXTENDED_CARD_METHOD,
+  type TrustedSkillsAskResponse,
+} from "@brains/contracts";
+import { parseAgentCard } from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
 import type { A2AClientDeps } from "./client";
-import { askablePeer, refused } from "./shared-entity-client";
-
-const DEFAULT_TIMEOUT_MS = 30_000;
-
-/** The JSON-RPC method a brain asks a peer's fuller card with. */
-const EXTENDED_CARD_METHOD = "agent/getAuthenticatedExtendedCard";
+import { httpRefusal, postToPeer, refused } from "./peer-request";
+import { askablePeer } from "./shared-entity-client";
 
 const cardAnswerSchema = z.looseObject({ result: z.unknown() });
 
@@ -30,53 +25,18 @@ export async function fetchTrustedSkills(
     return { status: "refused", code: askable.code, error: askable.error };
   }
   const { agentId } = askable;
-  const fetchFn = deps.fetch ?? fetch;
-  const timeoutMs = deps.requestTimeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const verified = await fetchVerifiedAgentCard(agentId, {
-    fetch: fetchFn,
-    timeoutMs,
-  });
-  if (!verified.ok) {
-    return refused("agent_card_unavailable", verified.error);
-  }
-  const publicCard = verified.card;
-  if (!publicCard.offersExtendedCard) return { status: "found", skills: [] };
-
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-  };
-  const body = JSON.stringify({
-    jsonrpc: "2.0",
-    id: crypto.randomUUID(),
-    method: EXTENDED_CARD_METHOD,
-  });
-  await deps.requestSigner?.({
-    method: "POST",
-    url: publicCard.url,
-    headers,
-    body,
-  });
-
-  let response: Response;
-  try {
-    response = await fetchFn(publicCard.url, {
-      method: "POST",
-      headers,
-      body,
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-  } catch (error) {
-    return refused(
-      "peer_failed",
-      getErrorMessage(error, `${agentId} did not answer`),
-    );
-  }
-  if (!response.ok) {
-    return refused(
-      "peer_failed",
-      `${agentId} answered HTTP ${response.status}`,
-    );
-  }
+  const posted = await postToPeer(
+    {
+      agentId,
+      method: A2A_EXTENDED_CARD_METHOD,
+      beforeSend: (card): TrustedSkillsAskResponse | undefined =>
+        card.offersExtendedCard ? undefined : { status: "found", skills: [] },
+    },
+    deps,
+  );
+  if (posted.status !== "responded") return posted;
+  const { card: publicCard, response } = posted;
+  if (!response.ok) return httpRefusal(agentId, response);
   const answer = cardAnswerSchema.safeParse(
     await response.json().catch(() => null),
   );

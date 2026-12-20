@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-import { derivePreviewDomain, loadPilotRegistry } from "@rizom/ops";
+import { derivePilotAliases, loadPilotRegistry } from "@rizom/ops";
 
 import {
   ghcrImageRepository,
@@ -52,21 +52,12 @@ const user = registry.users.find((entry) => entry.handle === handle);
 if (!user) {
   throw new Error(`Unknown user handle: ${handle}`);
 }
-const previewDomain = derivePreviewDomain(brainDomain, {
-  sharedDomain: registry.pilot.domainSuffix,
-});
 const sharedZoneId = process.env["CF_ZONE_ID"] ?? "";
 const cloudflareZoneId = user.cloudflareZoneId ?? sharedZoneId;
-const sharedDomain = registry.pilot.domainSuffix
-  .replace(/^\./, "")
-  .toLowerCase();
-// The shared wildcard covers team.example.org, not www.team.example.org.
-// A handle override doesn't change that. The apex and delegated zones keep www.
-const wwwDomain =
-  cloudflareZoneId === sharedZoneId &&
-  brainDomain.toLowerCase().endsWith(`.${sharedDomain}`)
-    ? ""
-    : `www.${brainDomain}`;
+const { previewDomain, wwwDomain } = derivePilotAliases(brainDomain, {
+  sharedDomain: registry.pilot.domainSuffix,
+  sharedZone: cloudflareZoneId === sharedZoneId,
+});
 
 const brainVersion = envEntries["BRAIN_VERSION"] ?? "";
 

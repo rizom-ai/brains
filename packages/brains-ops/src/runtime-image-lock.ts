@@ -10,6 +10,21 @@ import {
   type RunCommand,
 } from "@brains/deploy-support/run-subprocess";
 
+/** The Bun that resolves runtime dependency locks and runs the image. */
+const RUNTIME_BUN_VERSION = "1.5.0";
+/**
+ * Bun versions earlier images were resolved with and run. Their locks stay as
+ * the record of those images, but a new image is built only from a lock the
+ * current Bun resolved.
+ */
+const EARLIER_RUNTIME_BUN_VERSIONS = ["1.4.0"] as const;
+const packageManagerSchema = z.enum([
+  `bun@${RUNTIME_BUN_VERSION}`,
+  ...EARLIER_RUNTIME_BUN_VERSIONS.map((version) => `bun@${version}` as const),
+]);
+type PackageManager = z.infer<typeof packageManagerSchema>;
+const CURRENT_PACKAGE_MANAGER: PackageManager = `bun@${RUNTIME_BUN_VERSION}`;
+
 const imageTagSchema = z.string().regex(/^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$/);
 const packageNameSchema = z
   .string()
@@ -17,7 +32,7 @@ const packageNameSchema = z
 const manifestSchema = z.strictObject({
   name: z.literal("rover-pilot-runtime"),
   private: z.literal(true),
-  packageManager: z.literal("bun@1.4.0"),
+  packageManager: packageManagerSchema,
   dependencies: z.record(packageNameSchema, exactVersionSchema),
   overrides: z.strictObject({
     "postcss-selector-parser": z.literal("7.1.6"),
@@ -30,7 +45,10 @@ export function runtimeImageLockDirectory(image: RequiredImage): string {
   return join("deploy", "runtime", imageTagSchema.parse(image.tag));
 }
 
-function expectedManifest(image: RequiredImage): RuntimeManifest {
+function expectedManifest(
+  image: RequiredImage,
+  packageManager: PackageManager = CURRENT_PACKAGE_MANAGER,
+): RuntimeManifest {
   const dependencies: Record<string, string> = {
     "@rizom/brain": exactVersionSchema.parse(image.brainVersion),
   };
@@ -46,7 +64,7 @@ function expectedManifest(image: RequiredImage): RuntimeManifest {
   return manifestSchema.parse({
     name: "rover-pilot-runtime",
     private: true,
-    packageManager: "bun@1.4.0",
+    packageManager,
     dependencies,
     overrides: { "postcss-selector-parser": "7.1.6" },
   });
@@ -87,6 +105,7 @@ async function assertExistingParents(rootDir: string): Promise<void> {
 async function assertLockFiles(
   directory: string,
   image: RequiredImage,
+  use: "build" | "record",
 ): Promise<void> {
   const manifestPath = join(directory, "package.json");
   const lockPath = join(directory, "bun.lock");
@@ -95,8 +114,16 @@ async function assertLockFiles(
   const actual = manifestSchema.parse(
     JSON.parse(await readFile(manifestPath, "utf8")),
   );
-  if (!isDeepStrictEqual(actual, expectedManifest(image))) {
+  if (
+    !isDeepStrictEqual(actual, expectedManifest(image, actual.packageManager))
+  ) {
     throw new Error(`Runtime dependency manifest does not match ${image.tag}`);
+  }
+  if (use === "build" && actual.packageManager !== CURRENT_PACKAGE_MANAGER) {
+    const resolvedWith = actual.packageManager.slice("bun@".length);
+    throw new Error(
+      `Runtime dependency lock ${directory} was resolved with Bun ${resolvedWith}, but images run Bun ${RUNTIME_BUN_VERSION}. Remove it and run brains-ops images:lock with Bun ${RUNTIME_BUN_VERSION} before building.`,
+    );
   }
   if (!(await readFile(lockPath, "utf8")).trim()) {
     throw new Error(`Empty runtime dependency lock: ${lockPath}`);
@@ -108,13 +135,21 @@ export async function assertRuntimeImageLock(
   rootDir: string,
   image: RequiredImage,
 ): Promise<void> {
+  await assertCompleteLock(rootDir, image, "build");
+}
+
+async function assertCompleteLock(
+  rootDir: string,
+  image: RequiredImage,
+  use: "build" | "record",
+): Promise<void> {
   await assertExistingParents(rootDir);
   const directory = join(rootDir, runtimeImageLockDirectory(image));
   await assertDirectory(directory);
   if (await exists(join(directory, ".incomplete"))) {
     throw new Error(`Incomplete runtime dependency lock: ${directory}`);
   }
-  await assertLockFiles(directory, image);
+  await assertLockFiles(directory, image, use);
 }
 
 /**
@@ -127,16 +162,17 @@ export async function lockRuntimeImage(
   image: RequiredImage,
   run: RunCommand = runSubprocess,
 ): Promise<"created" | "existing"> {
-  if (Bun.version !== "1.4.0") {
+  if (Bun.version !== RUNTIME_BUN_VERSION) {
     throw new Error(
-      "Runtime dependency locks must be generated with Bun 1.4.0",
+      `Runtime dependency locks must be generated with Bun ${RUNTIME_BUN_VERSION}`,
     );
   }
   const manifest = expectedManifest(image);
   await assertExistingParents(rootDir);
   const directory = join(rootDir, runtimeImageLockDirectory(image));
   if (await exists(directory)) {
-    await assertRuntimeImageLock(rootDir, image);
+    // An earlier Bun's entry is kept: it records the image built from it.
+    await assertCompleteLock(rootDir, image, "record");
     return "existing";
   }
   await mkdir(join(rootDir, "deploy", "runtime"), { recursive: true });
@@ -162,13 +198,13 @@ export async function lockRuntimeImage(
   );
   // Validate with the incomplete marker still present, then publish by removing
   // only the marker owned by this invocation. No failed evidence is cleaned up.
-  await assertLockFiles(directory, image);
+  await assertLockFiles(directory, image, "build");
   await run(
     process.execPath,
     ["install", "--frozen-lockfile", "--ignore-scripts", "--dry-run"],
     { cwd: directory },
   );
-  await assertLockFiles(directory, image);
+  await assertLockFiles(directory, image, "build");
   await unlink(marker);
   return "created";
 }

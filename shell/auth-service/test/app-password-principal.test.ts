@@ -212,7 +212,7 @@ describe("AuthPrincipalService app passwords", () => {
         await service.resolveBearerGrant(proxiedRequest(issued)),
       ).toBeUndefined();
       // A bearer token is a signed JWT; an app password in its place is not one.
-      expect(
+      await expect(
         service.resolveBearerGrant(
           new Request("https://brain.example/mcp", {
             headers: { authorization: `Bearer ${issued.password}` },

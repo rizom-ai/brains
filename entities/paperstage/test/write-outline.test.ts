@@ -195,7 +195,7 @@ describe("writing an outline for a visitor", () => {
       outline: `${OUTLINE}\n<!-- .remove: nowhere -->\n`,
     };
     const write = await writing([broken, broken]);
-    expect(write.run(INPUT)).rejects.toThrow("could not be written");
+    await expect(write.run(INPUT)).rejects.toThrow("could not be written");
     await Promise.resolve();
     expect(write.prompts).toHaveLength(2);
   });
@@ -203,7 +203,7 @@ describe("writing an outline for a visitor", () => {
   it("fails on an outline with too few screens", async () => {
     const thin = { ...WRITTEN, outline: "# Only a curtain\n\nNothing more.\n" };
     const write = await writing([thin, thin]);
-    expect(write.run(INPUT)).rejects.toThrow("could not be written");
+    await expect(write.run(INPUT)).rejects.toThrow("could not be written");
   });
 });
 

@@ -17,6 +17,7 @@ import {
 import {
   CodeBlockCopyButton,
   Streamdown,
+  defaultRehypePlugins,
   defaultRemarkPlugins,
   type Components,
 } from "streamdown";
@@ -361,6 +362,53 @@ const documentComponents: Components = {
     <li {...props} className={classes(className ?? "", s.item)} />
   ),
 };
+/**
+ * A record shared or published to this reader: an image is its alt text, a
+ * wikilink or Studio link its label, and only a web link stays a link, showing
+ * where it goes.
+ */
+function ReaderLink({
+  href,
+  children,
+}: MarkdownElementProps<"a">): ReactElement {
+  if (
+    typeof href !== "string" ||
+    !EXTERNAL_LINK.test(href) ||
+    href.startsWith(WIKI_LINK_MARKER)
+  )
+    return <>{children}</>;
+  const address = href.replace(EXTERNAL_LINK, "");
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={classes("", s.link)}
+      data-streamdown="link"
+    >
+      {children}
+      {children !== href && (
+        <span className={classes("", s.linkAddress)}> ({address})</span>
+      )}
+    </a>
+  );
+}
+
+const readerComponents: Components = {
+  ...documentComponents,
+  a: ReaderLink,
+  img: ({ alt }) =>
+    alt ? <span className={classes("", s.imageAlt)}>{alt}</span> : <></>,
+};
+// Raw HTML stays inert text; only the sanitizing passes run.
+const readerRehypePlugins = [
+  defaultRehypePlugins["sanitize"],
+  defaultRehypePlugins["harden"],
+].filter((plugin) => plugin !== undefined);
+const readerRemarkPlugins = [
+  ...Object.values(defaultRemarkPlugins),
+  wikiLinkRemarkPlugin(getStudioRouterBasePath),
+];
 const chatComponents: Components = structuralComponents;
 const chatProseComponents: Components = { a: MarkdownLink };
 const assistComponents: Components = {
@@ -421,13 +469,15 @@ export function withoutRepeatedTitle(
 export function StudioMarkdown(props: {
   children: string;
   className?: string | undefined;
-  presentation?: "document" | "assist" | "chat";
+  presentation?: "document" | "reader" | "assist" | "chat";
   sources?: readonly CitedSource[];
   /** A document's own title, which its preview need not repeat. */
   documentTitle?: string | undefined;
 }): ReactElement {
-  const components =
-    props.presentation === "document"
+  const reader = props.presentation === "reader";
+  const components = reader
+    ? readerComponents
+    : props.presentation === "document"
       ? documentComponents
       : props.presentation === "chat"
         ? CHAT_STRUCTURE_PATTERN.test(props.children)
@@ -440,19 +490,22 @@ export function StudioMarkdown(props: {
       components={components}
       controls={false}
       linkSafety={{ enabled: false }}
+      {...(reader && { rehypePlugins: readerRehypePlugins })}
       remarkPlugins={
-        props.presentation === "chat" && props.sources?.length
-          ? [
-              ...previewRemarkPlugins,
-              [
-                chatSourceLinks,
-                citationTargets(props.sources, getStudioRouterBasePath()),
-              ],
-            ]
-          : previewRemarkPlugins
+        reader
+          ? readerRemarkPlugins
+          : props.presentation === "chat" && props.sources?.length
+            ? [
+                ...previewRemarkPlugins,
+                [
+                  chatSourceLinks,
+                  citationTargets(props.sources, getStudioRouterBasePath()),
+                ],
+              ]
+            : previewRemarkPlugins
       }
     >
-      {props.presentation === "document"
+      {reader || props.presentation === "document"
         ? fenceLeadingFrontmatter(
             withoutRepeatedTitle(props.children, props.documentTitle),
           )

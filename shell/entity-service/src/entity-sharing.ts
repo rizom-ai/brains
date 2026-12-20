@@ -11,7 +11,7 @@ import { entities } from "./schema/entities";
 import {
   getVisibleContentVisibilities,
   type ContentVisibility,
-} from "./visibility";
+} from "@brains/contracts";
 
 interface RecordAddress {
   entityType: string;

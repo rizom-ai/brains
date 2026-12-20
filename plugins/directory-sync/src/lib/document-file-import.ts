@@ -11,6 +11,7 @@ import {
   type ServiceEntityMirrorClient,
 } from "@brains/sdk/internal/service-runtime";
 import type { ImportResult, RawEntity } from "../types";
+import { statAdmittedFile } from "./admitted-file";
 import {
   fileDigest,
   storedBytesDigest,
@@ -55,12 +56,12 @@ export async function importDocumentFile(
   snapshot: WriteSnapshot,
   result: ImportResult,
 ): Promise<void> {
-  const file = await deps.fileOperations.statEntityFile(
+  const file = await statAdmittedFile(
+    deps.fileOperations,
     filePath,
     deps.maxAssetImportBytes,
+    admission,
   );
-  if (file.entityType !== admission.entityType || file.id !== admission.id)
-    throw new Error("Directory import destination changed after admission");
 
   // The bytes must be the format the file's name says: the document is
   // stored, and written back, under that format's extension.

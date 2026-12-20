@@ -3,8 +3,8 @@ import {
   type NotificationRecipient,
 } from "@brains/contracts";
 import type { ChannelDeliveryProvider } from "@brains/plugins";
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
-import { hashIdentityKey, normalizeIdentityKey } from "./identity-store";
+import { and, eq, isNull } from "drizzle-orm";
+import { ownsDeliveryAddress, verifiedEvidence } from "./identity-store";
 import type { AuthRuntimeDB } from "./runtime-db";
 import {
   authIdentities,
@@ -41,8 +41,7 @@ async function recipients(
         eq(entityReadGrants.id, grantId),
         eq(authUsers.status, "active"),
         isNull(authIdentities.revokedAt),
-        eq(authIdentityEvidence.assurance, "verified"),
-        isNotNull(authIdentityEvidence.verifiedAt),
+        verifiedEvidence(),
       ),
     )
     .orderBy(authIdentities.createdAt, authIdentities.id);
@@ -51,9 +50,11 @@ async function recipients(
     const recipient = notificationRecipientSchema.safeParse({ type, address });
     if (
       recipient.success &&
-      hashIdentityKey(
-        normalizeIdentityKey({ type, subject: recipient.data.address }),
-      ) === hash
+      ownsDeliveryAddress({
+        type,
+        deliverySubject: recipient.data.address,
+        identityKeyHash: hash,
+      })
     ) {
       destinations.push(recipient.data);
     }
@@ -81,7 +82,7 @@ export async function sendGrantNotice(
     const result = await provider.send({
       recipient: address,
       subject: "Something was shared with you",
-      text: `Sign in to view Account → Shared with me:\n${href}`,
+      text: `Sign in to view Library → Shared with me:\n${href}`,
       idempotencyKey: grantId,
       sensitivity: "secret",
     });

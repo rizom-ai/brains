@@ -72,10 +72,10 @@ describe("Studio workspace permission floors", () => {
     }
     expect(await workspace.entityTypes(publicActor)).toEqual([]);
     expect(await workspace.badgeProvider?.(publicActor)).toBeUndefined();
-    expect(workspace.dataProvider(publicActor)).rejects.toThrow(
+    await expect(workspace.dataProvider(publicActor)).rejects.toThrow(
       "requires trusted permission",
     );
-    expect(workspace.actionHandler?.({}, publicActor)).rejects.toThrow(
+    await expect(workspace.actionHandler?.({}, publicActor)).rejects.toThrow(
       "requires trusted permission",
     );
     expect(await registry.listDescriptors(publicActor)).toEqual([]);

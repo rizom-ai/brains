@@ -172,8 +172,8 @@ describe("loadPluginEvalConfig", () => {
     expect(config.plugins?.map((plugin) => plugin.id)).toEqual(["default"]);
   });
 
-  it("refuses a module without a default export when eval.yaml names none", () => {
-    expect(
+  it("refuses a module without a default export when eval.yaml names none", async () => {
+    await expect(
       loadPluginEvalConfig({ plugin: namedExportsModule }),
     ).rejects.toThrow(`${namedExportsModule} has no export "default"`);
   });
@@ -215,8 +215,8 @@ describe("loadPluginEvalConfig", () => {
     ]);
   });
 
-  it("refuses an owned type's plugin id without a plugin id", () => {
-    expect(
+  it("refuses an owned type's plugin id without a plugin id", async () => {
+    await expect(
       loadPluginEvalConfig({
         plugin: packageDefinitionModule,
         export: "shelvingPackage",
@@ -227,16 +227,16 @@ describe("loadPluginEvalConfig", () => {
     );
   });
 
-  it("refuses a plugin id for an export that is not a package definition", () => {
-    expect(
+  it("refuses a plugin id for an export that is not a package definition", async () => {
+    await expect(
       loadPluginEvalConfig({ plugin: defaultExportModule, pluginId: "other" }),
     ).rejects.toThrow(
       `${defaultExportModule} export "default" is not a package definition; \`pluginId\` names the id a package definition is installed under`,
     );
   });
 
-  it("refuses a named export that does not provide a plugin", () => {
-    expect(
+  it("refuses a named export that does not provide a plugin", async () => {
+    await expect(
       loadPluginEvalConfig({
         plugin: namedExportsModule,
         export: "fixtureAdapter",

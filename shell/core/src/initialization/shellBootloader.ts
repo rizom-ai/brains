@@ -15,6 +15,7 @@ import {
   type ProjectionExecutionContext,
   type ProjectionInputContext,
 } from "@brains/plugins";
+import type { StoredRecordRepair } from "@brains/entity-service";
 import type { ShellConfig } from "../config";
 import type { ShellInitializer } from "./shellInitializer";
 import type { ShellServices } from "../types/shell-types";
@@ -268,19 +269,20 @@ export class ShellBootloader {
       // Existing membership becomes queryable before grouping reads are admitted.
       await this.services.entityService.reprojectRegisteredGroupings();
       // Stored entities lose frontmatter fields their type has retired.
-      const retired = await this.services.entityService.rewriteRetiredFields();
-      if (retired.rewritten > 0) {
-        this.services.logger.info("Rewrote entities carrying retired fields", {
-          rewritten: retired.rewritten,
-        });
-      }
-      // Each is logged by type and id; they read past the fields as before.
-      if (retired.skipped > 0) {
-        this.services.logger.warn(
-          "Entities keep retired fields their types would not rewrite",
-          { skipped: retired.skipped },
-        );
-      }
+      // Skipped rows are logged by type and id; they read past the fields as before.
+      this.logRepair(
+        await this.services.entityService.rewriteRetiredFields(),
+        "Rewrote entities carrying retired fields",
+        "Entities keep retired fields their types would not rewrite",
+      );
+      // Records stored before their type was pinned to one visibility move to
+      // it, so saves of them and the initial import are not refused. Skipped
+      // rows are logged by type and id; saves of them stay refused until moved.
+      this.logRepair(
+        await this.services.entityService.applyFixedVisibility(),
+        "Moved stored entities to their types' fixed visibility",
+        "Entities keep a visibility their types refuse",
+      );
       // A type converted from an entity plugin class to a declaration reads
       // its frontmatter as metadata; rows the class wrote get it before the
       // import reads them and seeds look for them.
@@ -395,6 +397,18 @@ export class ShellBootloader {
   }
 
   /** The HTTP host serves before initial sync, so a brain answers while it imports. */
+  /** One line for what a startup repair changed, one for what it left. */
+  private logRepair(
+    repair: StoredRecordRepair,
+    changedMessage: string,
+    skippedMessage: string,
+  ): void {
+    if (repair.changed > 0)
+      this.services.logger.info(changedMessage, { changed: repair.changed });
+    if (repair.skipped > 0)
+      this.services.logger.warn(skippedMessage, { skipped: repair.skipped });
+  }
+
   private async startHttpHost(): Promise<void> {
     if (!this.services.daemonRegistry.has(HTTP_HOST_DAEMON)) return;
 

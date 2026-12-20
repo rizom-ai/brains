@@ -630,7 +630,7 @@ describe("guest HTTP Chat integration (mocked agent)", () => {
     expect(state.calls).toHaveLength(2);
     // The $0.10 is spent: a new visitor gets no session, so no question runs.
     const other = state.browser();
-    expect(other.client.openGuestSession()).rejects.toThrow("(503)");
+    await expect(other.client.openGuestSession()).rejects.toThrow("(503)");
     expect((await post(browser, message("Third", id))).status).toBe(429);
     expect(state.calls).toHaveLength(2);
     expect(
@@ -1892,7 +1892,7 @@ describe("guest chat monitor in Studio", () => {
   it("has no switch: the door follows the brain's budget, and the tab says why", async () => {
     const state = await setup(managed);
     for (const actionId of ["switch-on", "switch-off"])
-      expect(act(state, { actionId, input: {} })).rejects.toThrow();
+      await expect(act(state, { actionId, input: {} })).rejects.toThrow();
     openWithBudget(state, 0.05);
     const browser = state.browser();
     expect((await browser.client.openGuestSession()).canSend).toBe(true);
@@ -1979,9 +1979,9 @@ describe("guest chat monitor in Studio", () => {
     const [record] = await state.records();
     if (!record) throw new Error("Question was not recorded");
     const input = { recordId: record.id };
-    expect(act(state, { actionId: "save-question", input })).rejects.toThrow(
-      "prepared confirmation is invalid or stale",
-    );
+    await expect(
+      act(state, { actionId: "save-question", input }),
+    ).rejects.toThrow("prepared confirmation is invalid or stale");
     expect(await state.notes()).toEqual([]);
     const prepared = z
       .object({ token: z.string(), summary: z.string() })

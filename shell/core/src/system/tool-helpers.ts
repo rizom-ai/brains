@@ -52,6 +52,7 @@ export function createSystemTool<TSchema extends z.ZodObject<z.ZodRawShape>>(
     context: ToolContext,
   ) => Promise<ToolResponse>,
   options: {
+    localDescription?: string;
     visibility?: Tool["visibility"];
     sideEffects?: Tool["sideEffects"];
     outputSchema: NonNullable<Tool["outputSchema"]>;
@@ -61,6 +62,9 @@ export function createSystemTool<TSchema extends z.ZodObject<z.ZodRawShape>>(
   return {
     name: `${PLUGIN_ID}_${name}`,
     description,
+    ...(options.localDescription && {
+      localDescription: options.localDescription,
+    }),
     inputSchema: inputSchema.shape,
     outputSchema: options.outputSchema,
     handler: async (input, context): Promise<ToolResponse> => {
