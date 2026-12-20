@@ -17,7 +17,6 @@ import {
 import { OPPORTUNITY_ENTITY_TYPE } from "@brains/opportunity-pipeline";
 import { agendaContextOf, type AgendaContext } from "./agenda-context";
 import {
-  OPPORTUNITY_AGENDA_WORKSPACE_ID,
   agendaBack,
   agendaDecideBy,
   agendaDone,
@@ -28,9 +27,12 @@ import {
   agendaRead,
   agendaSubmit,
   agendaWin,
+  type AgendaHandlers,
+} from "./agenda-actions";
+import {
+  OPPORTUNITY_AGENDA_WORKSPACE_ID,
   createAgendaHandlers,
   registerOpportunityAgenda,
-  type AgendaHandlers,
 } from "./agenda-workspace";
 import {
   ASSIGN_PASS_THEME_JOB,
