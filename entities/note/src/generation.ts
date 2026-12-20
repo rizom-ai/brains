@@ -63,6 +63,7 @@ export const noteGeneration: EntityGenerationDeclaration<
     });
     // Ensure title doesn't collide with an existing entity
     const finalTitle = await ensureUniqueTitle({
+      allocatedId: context.entityId,
       entityType: "note",
       title,
       deriveId: slugify,
