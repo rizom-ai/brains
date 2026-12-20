@@ -137,7 +137,7 @@ Trust changes stay operator decisions outside the train: pins, workflows, hooks,
 - Replace the fleet's Hetzner token with a read-only one and revoke the old write tokens. The `yeehaa-io` server shares the fleet's Hetzner project, so its deploy credential still grants writes there.
 - Split the fleet Cloudflare token: DNS edit for Deploy, Origin CA for issuance and revocation.
 - Load only each step's secrets instead of exporting the full shared environment to every Deploy step.
-- Remove the unused repository secret copies in `rover-pilot` and `brains`, and rotate what past writers could read.
+- Rotate what past repository writers could read. The unused repository secret copies in `rover-pilot` and `brains` are removed; each repository now holds only the secrets its workflows use.
 
 **Fleet-wide exit:** reconcile the same tracker against current deployments and every hostname covered by the shared certificate, including aliases and standalone sites. Record certificate and permission evidence for each instance, including those already using separate credentials. Resolve any missing rows or unexplained exceptions before revoking the wildcard. A still-served wildcard or wrong hostname fails verification even when Cloudflare serves the page. Every origin presents its own certificate, and the wildcard is revoked. An ordinary deployment cannot modify Hetzner resources. Demonstrate with two disposable brains that neither origin certificate authenticates the other’s hostnames and neither application server receives the operator’s Hetzner token. The inventory is complete, and each remaining cross-brain grant names the plan that removes it. Full credential isolation is not claimed while any such grant remains.
 
