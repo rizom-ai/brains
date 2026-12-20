@@ -8,7 +8,6 @@ import type {
   OperatorNoticeBlock,
   OperatorWebpageBlock,
   OperatorProgressBlock,
-  OperatorScalar,
   OperatorSeriesBlock,
   OperatorSeriesPoint,
   OperatorTimelineBlock,
@@ -16,8 +15,8 @@ import type {
   OperatorStatItem,
   OperatorStatsBlock,
   OperatorTextBlock,
-  OperatorTone,
-} from "./operator-view-contract";
+} from "./operator-display-blocks";
+import type { OperatorScalar, OperatorTone } from "./operator-view-bounds";
 
 // The renderer's names for the contract's types. A plugin authors an
 // OperatorStatsBlock and studio renders a RuntimeOperatorStatsBlock; they
