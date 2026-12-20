@@ -76,6 +76,7 @@ export {
 export {
   baseEntitySchema,
   canWriteVisibility,
+  isVisibleWithinScope,
   decodeEntityIdPath,
   encodeEntityIdPath,
   entityIdPathSchema,
