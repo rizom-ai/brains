@@ -39,13 +39,14 @@ import { collectionMembersPage, collectionMemberCounts } from "./collections";
 import { handleGroupingRead } from "./editor-groupings";
 import {
   handleCreateEntity,
-  handleDeleteEntity,
+  handlePreviewDestination,
+} from "./editor-entity-create";
+import {
   handleGetEntities,
   handleGetEntityHierarchy,
   handleGetImagePreview,
-  handlePreviewDestination,
-  handleUpdateEntity,
-} from "./editor-entities";
+} from "./editor-entity-read";
+import { handleDeleteEntity, handleUpdateEntity } from "./editor-entity-update";
 import { handleSaveVersion } from "./editor-translations";
 import { handleResolveConflict } from "./editor-conflicts";
 import { handleUpload } from "./editor-upload";

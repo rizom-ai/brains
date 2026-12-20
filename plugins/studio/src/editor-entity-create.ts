@@ -1,0 +1,430 @@
+import {
+  encodeEntityIdPath,
+  canWriteVisibility,
+  generateMarkdownWithFrontmatter,
+  entityIdPathSchema,
+  type BaseEntity,
+} from "@brains/sdk/internal/entity-runtime";
+import {
+  directorySyncPathContract,
+  type directorySyncPathResponseSchema,
+} from "@brains/contracts";
+import { z } from "@brains/utils/zod";
+import { isRawEntityType } from "./config";
+import {
+  studioMutationOptions,
+  recordStudioMutationAudit,
+  requireEntityAction,
+} from "./editor-access";
+import {
+  rejectBodyForBodylessType,
+  resolveStudioVisibility,
+  splitEntityContent,
+  stripStudioPolicyMetadata,
+  withStudioVisibility,
+} from "./editor-content";
+import {
+  type StudioRequestAccess,
+  type EditorRouteOptions,
+} from "./editor-contracts";
+import { jsonResponse } from "./editor-response";
+import {
+  editorValidationResponse,
+  frontmatterIssueResponse,
+  validateAssignments,
+} from "./editor-validation";
+import type { StudioContext } from "./studio-context";
+import {
+  prepareNoteDraft,
+  readDraftSource,
+  recordPostOrigin,
+} from "./post-draft";
+import { sourceNoteSchema } from "./note-draft-contract";
+import {
+  partitionFields,
+  deserializeStudioEntity,
+} from "./editor-entity-update";
+
+const createEntityPayloadSchema = z.object({
+  fromNote: sourceNoteSchema.optional(),
+  entityType: z.string(),
+  idPath: entityIdPathSchema.optional(),
+  frontmatter: z.record(z.string(), z.unknown()),
+  body: z.string().optional(),
+});
+
+const destinationPayloadSchema = createEntityPayloadSchema.extend({
+  idPath: entityIdPathSchema,
+});
+
+function invalidCreatePayload(error: unknown, input: unknown): Response {
+  const candidate =
+    typeof input === "object" && input !== null && "idPath" in input
+      ? input.idPath
+      : null;
+  const leafIndex = Array.isArray(candidate) ? candidate.length - 1 : 0;
+  return jsonResponse(
+    {
+      error: "Invalid destination or entry fields",
+      ...(error instanceof z.ZodError && {
+        issues: error.issues.map((issue) => ({
+          ...issue,
+          path:
+            issue.path[0] === "idPath"
+              ? [
+                  issue.path.length < 2 || issue.path[1] === leafIndex
+                    ? "segment"
+                    : "prefix",
+                ]
+              : issue.path,
+        })),
+      }),
+    },
+    400,
+  );
+}
+
+/** Directory-sync is optional; only an explicit placement denial blocks creation. */
+async function resolvePlacement(
+  context: StudioContext,
+  entityType: string,
+  entityId: string,
+  entity: Pick<BaseEntity, "metadata" | "content">,
+): Promise<z.output<typeof directorySyncPathResponseSchema> | null> {
+  const placement = await context.messaging.request(directorySyncPathContract, {
+    entityType,
+    entityId,
+    metadata: entity.metadata,
+    content: entity.content,
+  });
+  return placement.status === "answered" ? placement.data : null;
+}
+
+export async function handlePreviewDestination(
+  context: StudioContext,
+  request: Request,
+  access: StudioRequestAccess,
+): Promise<Response> {
+  let input: unknown;
+  let payload: z.infer<typeof destinationPayloadSchema>;
+  try {
+    input = await request.json();
+    payload = destinationPayloadSchema.parse(input);
+  } catch (error) {
+    return invalidCreatePayload(error, input);
+  }
+  if (!context.entities.getEffectiveFrontmatterSchema(payload.entityType))
+    return jsonResponse({ error: "Unknown entity type" }, 404);
+  const denied = requireEntityAction(
+    context,
+    payload.entityType,
+    "create",
+    access,
+  );
+  if (denied) return denied;
+  await context.entities.ensureGroupingsCurrent();
+  const entity = prepareStudioCreation(context, payload);
+  if (entity instanceof Response) return entity;
+  if (!canWriteVisibility(access.permissionLevel, entity.visibility))
+    return jsonResponse({ error: "Cannot create at this visibility" }, 403);
+  const entityId = encodeEntityIdPath(payload.idPath);
+  const placement = await resolvePlacement(
+    context,
+    payload.entityType,
+    entityId,
+    entity,
+  );
+  const [first, ...rest] = payload.idPath;
+  const encodedLeaf = encodeEntityIdPath([rest.at(-1) ?? first]);
+  return jsonResponse({
+    idPath: payload.idPath,
+    entityId,
+    entityLeaf: {
+      start: entityId.length - encodedLeaf.length,
+      end: entityId.length,
+    },
+    filePath: placement?.relativePath ?? null,
+    fileLeaf: placement?.leaf ?? null,
+    fileWritable: placement?.writable ?? null,
+    fileOwner: placement?.owner ?? null,
+  });
+}
+
+function prepareStudioCreation(
+  context: StudioContext,
+  payload: z.infer<typeof createEntityPayloadSchema>,
+):
+  | (Partial<BaseEntity> &
+      Pick<BaseEntity, "entityType" | "content" | "metadata" | "visibility">)
+  | Response {
+  const { entityType } = payload;
+  const schema = context.entities.getEffectiveFrontmatterSchema(entityType);
+  if (!schema)
+    return jsonResponse({ error: `Unknown entity type: ${entityType}` }, 404);
+  const bodyError = rejectBodyForBodylessType(
+    context,
+    entityType,
+    payload.body,
+  );
+  if (bodyError) return bodyError;
+  const raw = isRawEntityType(entityType, context.entities);
+  const domainFrontmatter = stripStudioPolicyMetadata(payload.frontmatter);
+  if (raw && Object.keys(domainFrontmatter).length > 0)
+    return jsonResponse(
+      {
+        error: `Entity type ${entityType} is raw markdown without frontmatter`,
+      },
+      400,
+    );
+  const visibility = resolveStudioVisibility(
+    payload.frontmatter,
+    context.entityService.getEntityTypeConfig(entityType).fixedVisibility ??
+      "public",
+  );
+  if (!visibility.success) return visibility.response;
+  const bodyFields = raw ? undefined : context.shapes.bodyFields(entityType);
+  const [headerFrontmatter, bodyFrontmatter] = partitionFields(
+    domainFrontmatter,
+    new Set(Object.keys(bodyFields?.schema.shape ?? {})),
+  );
+  // System visibility is validated separately, never by a strict domain schema.
+  const frontmatter = raw
+    ? z.object({}).safeParse({})
+    : schema.safeParse(headerFrontmatter);
+  if (!frontmatter.success)
+    return frontmatterIssueResponse(frontmatter.error, domainFrontmatter);
+  const bodyValues = bodyFields?.schema.safeParse(bodyFrontmatter);
+  if (bodyValues && !bodyValues.success)
+    return frontmatterIssueResponse(bodyValues.error, domainFrontmatter);
+  const header = Object.fromEntries(
+    Object.entries(frontmatter.data).filter(([key]) =>
+      Object.hasOwn(schema.shape, key),
+    ),
+  );
+  // The type writes the fields it keeps in its body into the new file.
+  const body =
+    bodyFields && bodyValues && Object.keys(bodyValues.data).length > 0
+      ? splitEntityContent(
+          entityType,
+          bodyFields.write(
+            generateMarkdownWithFrontmatter(payload.body ?? "", header),
+            bodyValues.data,
+          ),
+          context,
+        ).body
+      : (payload.body ?? "");
+  const content = raw
+    ? (payload.body ?? "")
+    : generateMarkdownWithFrontmatter(
+        body,
+        withStudioVisibility(header, visibility.visibility),
+      );
+  const parsed = deserializeStudioEntity(context, entityType, content);
+  if (parsed instanceof Response) return parsed;
+  return {
+    ...parsed,
+    ...(payload.idPath && { id: encodeEntityIdPath(payload.idPath) }),
+    entityType,
+    content,
+    metadata: stripStudioPolicyMetadata(parsed.metadata ?? {}),
+    visibility: visibility.visibility,
+  };
+}
+
+export async function handleCreateEntity(
+  context: StudioContext,
+  request: Request,
+  access: StudioRequestAccess,
+  recordAuditEvent: EditorRouteOptions["recordAuditEvent"],
+  workspaceRegistry: EditorRouteOptions["workspaceRegistry"],
+): Promise<Response> {
+  let payload: z.infer<typeof createEntityPayloadSchema>;
+  let input: unknown;
+  try {
+    input = await request.json();
+    payload = createEntityPayloadSchema.parse(input);
+  } catch (error) {
+    return invalidCreatePayload(error, input);
+  }
+
+  const { entityType } = payload;
+  const schema = context.entities.getEffectiveFrontmatterSchema(entityType);
+  if (!schema) {
+    return jsonResponse({ error: `Unknown entity type: ${entityType}` }, 404);
+  }
+
+  const actionDenied = requireEntityAction(
+    context,
+    entityType,
+    "create",
+    access,
+  );
+  if (actionDenied) {
+    await recordStudioMutationAudit(
+      recordAuditEvent,
+      access,
+      "create",
+      "denied",
+      entityType,
+      undefined,
+      "entity-action-policy",
+    );
+    return actionDenied;
+  }
+
+  await context.entities.ensureGroupingsCurrent();
+  let source: BaseEntity | undefined;
+  if (payload.fromNote) {
+    const draft = await prepareNoteDraft(context, access, workspaceRegistry, {
+      ...payload,
+      fromNote: payload.fromNote,
+    });
+    if (draft instanceof Response) return draft;
+    source = draft.source;
+    payload = { ...payload, body: draft.body, frontmatter: draft.frontmatter };
+  }
+  const entity = prepareStudioCreation(context, payload);
+  if (entity instanceof Response) return entity;
+  if (!canWriteVisibility(access.permissionLevel, entity.visibility)) {
+    await recordStudioMutationAudit(
+      recordAuditEvent,
+      access,
+      "create",
+      "denied",
+      entityType,
+      undefined,
+      "visibility-policy",
+    );
+    return jsonResponse(
+      {
+        error: `Cannot set entity visibility to "${entity.visibility}" at ${access.permissionLevel} permission.`,
+      },
+      403,
+    );
+  }
+
+  const assignmentError = await validateAssignments(
+    context,
+    schema,
+    payload.frontmatter,
+  );
+  if (assignmentError) return assignmentError;
+
+  // Recheck at the persistence boundary after adapter-derived policy fields.
+  const persistenceDenied = requireEntityAction(
+    context,
+    entityType,
+    "create",
+    access,
+  );
+  if (persistenceDenied) {
+    await recordStudioMutationAudit(
+      recordAuditEvent,
+      access,
+      "create",
+      "denied",
+      entityType,
+      undefined,
+      "entity-action-policy",
+    );
+    return persistenceDenied;
+  }
+
+  if (payload.idPath) {
+    const placement = await resolvePlacement(
+      context,
+      entityType,
+      encodeEntityIdPath(payload.idPath),
+      entity,
+    );
+    if (placement?.writable === false) {
+      await recordStudioMutationAudit(
+        recordAuditEvent,
+        access,
+        "create",
+        "denied",
+        entityType,
+        undefined,
+        "invalid-placement",
+      );
+      const nested = payload.idPath.length > 1;
+      const reason = placement.owner
+        ? `reads as ${placement.owner.entityType}/${placement.owner.id}`
+        : "was refused by directory-sync";
+      return jsonResponse(
+        {
+          error: `This destination cannot be exported: ${placement.relativePath} ${reason}.`,
+          issues: [
+            {
+              path: [nested ? "prefix" : "segment"],
+              message: nested
+                ? "Choose a different folder for this entry."
+                : "Choose a different segment.",
+            },
+          ],
+        },
+        400,
+      );
+    }
+  }
+
+  if (source) {
+    // Placement may have waited on another plugin. Recheck before writing.
+    const current = await readDraftSource(context, access, source);
+    if (current instanceof Response) return current;
+    entity.created = new Date().toISOString();
+  }
+  // Explicit paths are create-if-absent; other creation flows retain server-derived IDs.
+  let result;
+  try {
+    result = await context.entityService.createEntity({
+      entity,
+      options: {
+        ...studioMutationOptions(access),
+        ...(payload.idPath && { conditionalWrite: { expectedRevision: null } }),
+        // The editor saves the whole document: its fields above its body.
+        contentForm: "document",
+      },
+    });
+  } catch (error) {
+    const invalid = editorValidationResponse(error);
+    if (invalid) return invalid;
+    // The packed plugin and source runtime can carry separate class copies.
+    // Match the entity-service error's stable name, not constructor identity.
+    if (error instanceof Error && error.name === "EntityWriteConflictError")
+      return jsonResponse(
+        {
+          error: "An entry already exists at this destination.",
+          issues: [
+            { path: ["segment"], message: "Choose a different segment." },
+          ],
+        },
+        409,
+      );
+    throw error;
+  }
+  await recordStudioMutationAudit(
+    recordAuditEvent,
+    access,
+    "create",
+    "allowed",
+    entityType,
+    result.entityId,
+  );
+
+  if (
+    source &&
+    entity.created &&
+    !(await recordPostOrigin(context, result.entityId, entity.created, source))
+  )
+    // The post is already saved. Do not invite a second create.
+    return jsonResponse(
+      {
+        entityId: result.entityId,
+        jobId: result.jobId,
+        sourceLinkFailed: true,
+      },
+      201,
+    );
+  return jsonResponse({ entityId: result.entityId, jobId: result.jobId }, 201);
+}
