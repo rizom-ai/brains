@@ -25,7 +25,6 @@ import { subscribeToMessages } from "./lib/message-handlers";
 import { createScheduler } from "./lib/create-scheduler";
 import { registerDashboardWidget } from "./lib/dashboard-widget";
 import {
-  createPublishingHandlers,
   publishingList,
   publishingPublish,
   publishingQueue,
@@ -34,6 +33,9 @@ import {
   publishingRetry,
   publishingSchedule,
   publishingUnschedule,
+} from "./lib/publishing-actions";
+import {
+  createPublishingHandlers,
   registerStudioWorkspace,
   type PublishingHandlers,
 } from "./lib/studio-workspace";

@@ -319,7 +319,7 @@ describe("Drawn pieces in Studio", () => {
 
   it("refuses a shelf that does not exist", async () => {
     const state = await studio();
-    expect(
+    await expect(
       state.act({
         actionId: "add-to-shelf",
         input: { pieceId: LIGHTHOUSE, setId: "nowhere" },

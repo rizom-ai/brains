@@ -1,7 +1,7 @@
 {
   "name": "@brains/chat",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1087",
+  "version": "0.2.0-alpha.1108",
   "description": "Multi-platform Chat SDK interface for Brains",
   "dependencies": {
     "@beeper/chat-adapter-matrix": "^0.2.0",
@@ -15,11 +15,10 @@
   },
   "devDependencies": {
     "@brains/core": "workspace:*",
-    "@brains/eslint-config": "workspace:*",
     "@brains/plugins": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
-    "@types/bun": "^1.4.0"
+    "@types/bun": "^1.5.0"
   },
   "exports": {
     ".": "./src/index.ts",
@@ -27,11 +26,9 @@
   },
   "private": true,
   "scripts": {
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "slack:preflight": "bun scripts/slack-preflight.ts",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script --declaration"
   },
   "type": "module"
 }

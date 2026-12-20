@@ -1,6 +1,6 @@
 {
   "name": "@rizom/brain",
-  "version": "0.2.0-alpha.1087",
+  "version": "0.2.0-alpha.1108",
   "description": "Brain runtime + CLI — scaffold, run, and manage AI brain instances",
   "keywords": [
     "brain",
@@ -72,7 +72,6 @@
     "@brains/email": "workspace:*",
     "@brains/email-workflows": "workspace:*",
     "@brains/entity-service": "workspace:*",
-    "@brains/eslint-config": "workspace:*",
     "@brains/faq": "workspace:*",
     "@brains/form": "workspace:*",
     "@brains/forms": "workspace:*",
@@ -126,6 +125,7 @@
     "@brains/stock-photo": "workspace:*",
     "@brains/studio": "workspace:*",
     "@brains/style-guide": "workspace:*",
+    "@brains/template-definitions": "workspace:*",
     "@brains/templates": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/theme-rizom": "workspace:*",
@@ -142,15 +142,15 @@
     "@libsql/client": "^0.17.4",
     "@manypkg/get-packages": "^3.1.0",
     "@rizom/theme-default": "workspace:*",
-    "@types/bun": "^1.4.0",
+    "@types/bun": "^1.5.0",
     "@types/react-dom": "^19.0.3",
     "reflect-metadata": "^0.2.2",
     "rolldown": "^1.0.0",
     "rolldown-plugin-dts": "^0.27.4",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "engines": {
-    "bun": ">=1.4.0"
+    "bun": ">=1.5.0"
   },
   "exports": {
     ".": {
@@ -218,21 +218,19 @@
     "eval:professional": "bun run eval --suite professional",
     "eval:team": "bun run eval --suite team",
     "eval:git": "bun run eval --suite professional --tags requires-supervised-git --mcp-basic --url http://localhost:8080 --token $MCP_AUTH_TOKEN",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "prepublishOnly": "bun scripts/build.ts",
     "start:minimal": "sh scripts/start-test-app.sh minimal",
     "start:unified-inbox": "sh scripts/start-test-app.sh unified-inbox",
     "start:personal": "sh scripts/start-test-app.sh personal",
     "start:publishing": "sh scripts/start-test-app.sh publishing",
     "start:team": "sh scripts/start-test-app.sh team",
-    "test": "bun test --parallel=4 --path-ignore-patterns='**/{boot-smoke,mcp-stdio,served-surface,canonical-eval-suites,public-plugin-api,public-authoring-golden,public-authoring-docs,public-chat-contract,package-metadata}.test.ts'",
+    "test": "bun test --parallel=4 --timeout=20000 --path-ignore-patterns='**/{boot-smoke,mcp-stdio,served-surface,canonical-eval-suites,public-plugin-api,public-authoring-golden,public-authoring-docs,public-chat-contract,package-metadata}.test.ts'",
     "test:boot-smoke": "bun run build && bun run test:boot-smoke:prebuilt",
     "test:boot-smoke:prebuilt": "bun test test/boot-smoke.test.ts test/mcp-stdio.test.ts test/served-surface.test.ts",
     "test:evals": "bun test test/canonical-eval-suites.test.ts",
     "test:surface": "bun test test/public-plugin-api.test.ts test/public-authoring-golden.test.ts test/public-authoring-docs.test.ts test/public-chat-contract.test.ts test/package-metadata.test.ts && bun run test:boot-smoke:prebuilt",
     "test:packed:compat": "bun scripts/run-packed-compatibility.ts",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.model.json"
+    "typecheck": "bun check --no-script --declaration && bun check --no-script --declaration -p tsconfig.model.json"
   },
   "type": "module"
 }

@@ -1,12 +1,12 @@
 {
   "name": "@brains/site-engine",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1087",
+  "version": "0.2.0-alpha.1108",
   "description": "Renderer-agnostic site build engine utilities",
   "dependencies": {
     "@brains/contracts": "workspace:*",
-    "@brains/entity-service": "workspace:*",
     "@brains/image": "workspace:*",
+    "@brains/sdk": "workspace:*",
     "@brains/site-composition": "workspace:*",
     "@brains/utils": "workspace:*",
     "@rizom/brain-ui": "workspace:*",
@@ -16,12 +16,11 @@
     "tailwindcss": "^4.3.1"
   },
   "devDependencies": {
-    "@brains/eslint-config": "workspace:*",
+    "@brains/entity-service": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
-    "@types/bun": "^1.4.0",
-    "eslint": "^10.5.0",
-    "typescript": "^7.0.2"
+    "@types/bun": "^1.5.0",
+    "typescript": "^7.1.2"
   },
   "exports": {
     ".": "./src/index.ts"
@@ -31,10 +30,8 @@
   ],
   "private": true,
   "scripts": {
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script --declaration"
   },
   "type": "module"
 }

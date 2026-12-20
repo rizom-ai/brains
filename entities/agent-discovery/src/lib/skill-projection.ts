@@ -176,7 +176,8 @@ async function deriveSkillIntents(
   input: SkillProjectionInput,
   context: Parameters<ProjectionRule["derive"]>[1],
 ): Promise<readonly ProjectionWriteIntent[]> {
-  if (input.topicTitles.length === 0) return [];
+  // Nothing left to describe: withdraw what was derived, never authored skills.
+  if (input.topicTitles.length === 0) return withdrawals(input, new Set());
 
   const generated = await context.ai.generate(
     {
@@ -217,16 +218,20 @@ async function deriveSkillIntents(
         visibility: input.targetVisibility,
       },
     }));
-  for (const existing of input.existingSkills) {
-    if (existing.projectionOwned && !desired.has(existing.id)) {
-      intents.push({
-        operation: "delete",
-        entityType: SKILL_ENTITY_TYPE,
-        id: existing.id,
-      });
-    }
-  }
-  return intents;
+  return [...intents, ...withdrawals(input, new Set(desired.keys()))];
+}
+
+function withdrawals(
+  input: SkillProjectionInput,
+  keep: ReadonlySet<string>,
+): ProjectionWriteIntent[] {
+  return input.existingSkills
+    .filter((existing) => existing.projectionOwned && !keep.has(existing.id))
+    .map((existing) => ({
+      operation: "delete",
+      entityType: SKILL_ENTITY_TYPE,
+      id: existing.id,
+    }));
 }
 
 /** The rule that derives a brain's skills at one visibility. */

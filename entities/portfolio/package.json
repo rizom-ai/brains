@@ -1,7 +1,7 @@
 {
   "name": "@brains/portfolio",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1087",
+  "version": "0.2.0-alpha.1108",
   "description": "Portfolio showcase for projects and case studies",
   "dependencies": {
     "@brains/atproto-contracts": "workspace:*",
@@ -15,13 +15,12 @@
   "devDependencies": {
     "@brains/app": "workspace:*",
     "@brains/entity-service": "workspace:*",
-    "@brains/eslint-config": "workspace:*",
     "@brains/plugins": "workspace:*",
     "@brains/style-guide": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
-    "@types/bun": "^1.4.0",
-    "typescript": "^7.0.2"
+    "@types/bun": "^1.5.0",
+    "typescript": "^7.1.2"
   },
   "exports": {
     ".": "./src/index.ts"
@@ -29,10 +28,8 @@
   "private": true,
   "scripts": {
     "eval": "cd evals && bun run brain-eval",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script --declaration"
   },
   "type": "module"
 }

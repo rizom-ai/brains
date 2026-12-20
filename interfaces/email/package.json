@@ -1,7 +1,7 @@
 {
   "name": "@brains/email",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1087",
+  "version": "0.2.0-alpha.1108",
   "description": "Email transport with Resend delivery, threaded replies, IMAP intake, and private bounded source reads",
   "dependencies": {
     "@brains/contracts": "workspace:*",
@@ -12,16 +12,14 @@
     "nodemailer": "^10.0.16"
   },
   "devDependencies": {
-    "@brains/eslint-config": "workspace:*",
     "@brains/plugins": "workspace:*",
     "@brains/test-utils": "workspace:*",
     "@brains/typescript-config": "workspace:*",
-    "@types/bun": "^1.4.0",
+    "@types/bun": "^1.5.0",
     "@types/mailparser": "^3.4.6",
     "@types/nodemailer": "^8.0.2",
-    "bun-types": "^1.4.0",
-    "eslint": "^10.5.0",
-    "typescript": "^7.0.2"
+    "bun-types": "^1.5.0",
+    "typescript": "^7.1.2"
   },
   "exports": {
     ".": "./src/index.ts",
@@ -29,10 +27,8 @@
   },
   "private": true,
   "scripts": {
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script --declaration"
   },
   "type": "module"
 }

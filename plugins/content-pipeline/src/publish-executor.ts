@@ -17,6 +17,7 @@ import {
 } from "./publish-attempts";
 import {
   missingPublishFields,
+  PUBLICATION_CHANGED,
   publishRequirementMessage,
 } from "./publish-requirements";
 import type { PipelineContext } from "./lib/pipeline-context";
@@ -25,6 +26,7 @@ export interface PublishEntityInput {
   entityType: string;
   id?: string | undefined;
   slug?: string | undefined;
+  expectedContentHash?: string | undefined;
 }
 
 export interface PublishEntitySuccess {
@@ -128,6 +130,13 @@ export class PublishExecutor implements PublishEntityExecutor {
       return {
         error: `Cannot publish ${entityType}:${entity.id} to a public provider because visibility is ${entity.visibility}`,
       };
+    }
+
+    if (
+      input.expectedContentHash !== undefined &&
+      entity.contentHash !== input.expectedContentHash
+    ) {
+      return { error: PUBLICATION_CHANGED };
     }
 
     if (entity.metadata.status === "published") {

@@ -1,16 +1,15 @@
 {
   "name": "@brains/assets",
   "license": "Apache-2.0",
-  "version": "0.2.0-alpha.1087",
+  "version": "0.2.0-alpha.1108",
   "description": "Content-addressed binary asset contracts",
   "dependencies": {
     "@brains/utils": "workspace:*"
   },
   "devDependencies": {
-    "@brains/eslint-config": "workspace:*",
     "@brains/typescript-config": "workspace:*",
     "@types/node": "^24.13.3",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "exports": {
     ".": "./src/index.ts"
@@ -18,10 +17,8 @@
   "main": "./src/index.ts",
   "private": true,
   "scripts": {
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --max-warnings 0 --fix",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "bun check --no-script --declaration"
   },
   "type": "module",
   "types": "./src/index.ts"

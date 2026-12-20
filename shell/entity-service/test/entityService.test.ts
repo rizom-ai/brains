@@ -843,7 +843,7 @@ describe("EntityService > initialize", () => {
     });
 
     try {
-      expect(service.initialize()).rejects.toThrow();
+      await expect(service.initialize()).rejects.toThrow();
     } finally {
       service.close();
       await testDb.cleanup();
@@ -873,9 +873,9 @@ describe("EntityService > updateEntity", () => {
       ),
     );
 
-    expect(ctx.entityService.updateEntity({ entity: missing })).rejects.toThrow(
-      "Entity not found: note:missing-entity",
-    );
+    await expect(
+      ctx.entityService.updateEntity({ entity: missing }),
+    ).rejects.toThrow("Entity not found: note:missing-entity");
 
     // Nothing should have been persisted for the phantom row
     const after = await ctx.entityService.getEntity({

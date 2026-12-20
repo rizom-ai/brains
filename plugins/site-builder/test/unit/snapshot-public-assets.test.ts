@@ -48,7 +48,7 @@ describe("snapshotPublicAssets", () => {
     await fs.writeFile(join(testDir, "outside.txt"), "outside");
     await fs.symlink(join(testDir, "outside.txt"), join(publicDir, "link.txt"));
 
-    expect(snapshotPublicAssets(publicDir, signal())).rejects.toThrow(
+    await expect(snapshotPublicAssets(publicDir, signal())).rejects.toThrow(
       "Public asset cannot be a symbolic link: link.txt",
     );
   });
@@ -56,7 +56,9 @@ describe("snapshotPublicAssets", () => {
   it("refuses to snapshot a tree larger than the configured budget", async () => {
     await fs.writeFile(join(publicDir, "big.bin"), Buffer.alloc(2_048));
 
-    expect(snapshotPublicAssets(publicDir, signal(), 1_024)).rejects.toThrow(
+    await expect(
+      snapshotPublicAssets(publicDir, signal(), 1_024),
+    ).rejects.toThrow(
       /App public assets exceed the 1024 byte snapshot budget at "big\.bin"/,
     );
   });
@@ -66,9 +68,9 @@ describe("snapshotPublicAssets", () => {
     await fs.writeFile(join(publicDir, "a.bin"), Buffer.alloc(600));
     await fs.writeFile(join(publicDir, "nested", "b.bin"), Buffer.alloc(600));
 
-    expect(snapshotPublicAssets(publicDir, signal(), 1_024)).rejects.toThrow(
-      "App public assets exceed the 1024 byte snapshot budget",
-    );
+    await expect(
+      snapshotPublicAssets(publicDir, signal(), 1_024),
+    ).rejects.toThrow("App public assets exceed the 1024 byte snapshot budget");
   });
 
   it("defaults to a budget far above a realistic site's public directory", () => {

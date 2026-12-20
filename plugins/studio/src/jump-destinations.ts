@@ -9,6 +9,7 @@ import {
   STUDIO_ACCOUNT_WORKSPACE_ID,
   STUDIO_CAPABILITIES_ID,
   STUDIO_CONNECTIONS_ID,
+  STUDIO_SHARED_WORKSPACE_ID,
   studioConnections,
   studioCapabilities,
 } from "./account-workspace";
@@ -23,6 +24,7 @@ import type { StudioContext } from "./studio-context";
 
 const BUILT_IN_KEYWORDS = {
   [STUDIO_ACCOUNT_WORKSPACE_ID]: ["Personal settings", "Passkeys"],
+  [STUDIO_SHARED_WORKSPACE_ID]: ["Shared items", "Read access"],
   [STUDIO_APPEARANCE_ID]: [
     "Dashboard",
     "Logo",

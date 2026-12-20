@@ -6,39 +6,17 @@ import {
   type PackageBinding,
 } from "./service-runtime-bindings";
 import {
-  createDeclaredDataSource,
-  sharedStateReader,
-} from "../public/entity-data-source";
-import {
   SDK_ERROR_MESSAGE_MAX_LENGTH,
   SdkError,
-  jsonObjectSchema,
   actorRefKey,
   toSdkError,
   type ActorRef,
   type JsonObject,
-  type RuntimeInterfacePrincipalState,
   type SdkErrorCode,
 } from "@brains/contracts";
-import type { AuthBackend } from "../contracts/auth";
 import type { Caller, CallerAccess } from "@brains/content-service";
 import { formatZodIssues } from "@brains/utils/zod-issues";
 import { createServiceContentTarget } from "./content-generation-target";
-import type {
-  BaseDataSourceContext,
-  BaseEntity,
-  CountEntitiesRequest,
-  DataSource,
-  DataSourceSchema,
-  EntityMutationResult,
-  GetEntityRequest,
-  ListEntitiesRequest,
-  NearestEntity,
-  NearestToEntityRequest,
-  ProjectSemanticSpaceRequest,
-  SemanticSpaceProjection,
-} from "@brains/entity-service";
-import { isGroupingContributor } from "@brains/entity-service";
 import type { JobHandler } from "@brains/job-queue";
 import type { ProgressReporter } from "@brains/utils/progress";
 import {
@@ -49,11 +27,7 @@ import {
   type ToolContext,
   type ToolResponse,
 } from "@brains/mcp-service";
-import {
-  createTemplate,
-  type ComponentType,
-  type Template,
-} from "@brains/templates";
+import { type ComponentType } from "@brains/templates";
 import { getErrorMessage } from "@brains/utils/error";
 import {
   CONSENT_STATE_LIFETIME,
@@ -70,17 +44,11 @@ import type {
 } from "../interfaces";
 import {
   sealAccountSettings,
-  type AccountSettingsValue,
   type AnyAccountSettingsDefinition,
   type SealedAccountSettingsValue,
 } from "../operator/account-settings-definition-contract";
-import type {
-  AccountSettingsBackend,
-  AccountSettingsRegistration,
-  RegisterAccountSettingsInput,
-} from "../operator/account-settings-registry";
+import type { AccountSettingsRegistration } from "../operator/account-settings-registry";
 import { createDeclarativeStudioWorkspaceRegistration } from "../operator/studio-workspace-runtime";
-import type { StudioWorkspaceRegistry } from "../operator/studio-workspace-registry";
 import {
   createDeclarativeDashboardWidgetRegistration,
   registerBuiltInDashboardWidget,
@@ -96,6 +64,20 @@ import {
 } from "../operator/operator-context-runtime";
 import { createPreparedConfirmationStore } from "../operator/prepared-confirmation-store";
 import { createActTool } from "./action-tool";
+import {
+  accountSettingsRegistryFor,
+  authAuthorityFor,
+  claimSystemTypeFor,
+  studioGroupingsFor,
+  studioWorkspaceRegistryFor,
+  type CapabilityHolder,
+} from "./first-party-capabilities";
+import {
+  runtimeServiceTemplates,
+  serviceTemplateFormatter,
+  type ErasedServiceTemplate,
+} from "./service-templates";
+import { corpusReadsOf, serveServiceDataSource } from "./service-data-sources";
 import {
   createActionOperations,
   type ActionRunContext,
@@ -122,10 +104,7 @@ import {
   identityConfigSchema,
   type InstalledPluginPackageMetadata,
 } from "../package-definition";
-import type {
-  AnyEntityDefinition,
-  DataSourceReadContext,
-} from "../entity/entity-definition-contract";
+import type { AnyEntityDefinition } from "../entity/entity-definition-contract";
 import {
   assertOwnedWriteAllowed,
   createOwnedEntityWriter,
@@ -134,16 +113,8 @@ import { runPluginCleanups } from "../internal/plugin-cleanup";
 import { packageRuntimeState } from "../internal/state-namespace";
 import { eraseResponseType } from "../internal/first-party-runtime";
 import {
-  claimableSystemTypes,
   isBareNamedTool,
-  type ClaimedSystemType,
-  type ServiceCorpusReads,
   type ServiceDashboardWidget,
-  type ServiceDataSourceDeclaration,
-  type ServiceDataSourceOptions,
-  type ServiceGroupings,
-  type ServiceAccountSettingsRegistry,
-  type ServiceAuthAuthority,
   type ServiceRuntimeBinding,
   type ServiceToolCall,
 } from "./service-runtime";
@@ -173,10 +144,7 @@ import type {
   ServiceJobs,
   ServiceMessaging,
   ServiceResourceDefinition,
-  ServiceSchema,
   ServiceSchemaMap,
-  ServiceTemplateFormatter,
-  ServiceTemplateGenerationDefinition,
   ServiceTemplateShapeMap,
   ServiceSubscriptionBinding,
 } from "./service-definition-contract";
@@ -261,14 +229,6 @@ function refusedSettingsFields(error: unknown): string[] | undefined {
  * A template with its schema type erased: `format` and the component bound
  * to that schema, so a value is parsed before either runs.
  */
-interface ErasedServiceTemplate {
-  readonly schema: ServiceSchema;
-  readonly description?: string | undefined;
-  readonly generation?: ServiceTemplateGenerationDefinition | undefined;
-  readonly format?: ((value: unknown) => string) | undefined;
-  readonly component?: ComponentType<JsonObject> | undefined;
-}
-
 function toolConfirmationToken(input: unknown): string | undefined {
   if (input === null || typeof input !== "object") return undefined;
   const token = Reflect.get(input, confirmationTokenField);
@@ -505,8 +465,11 @@ class DeclarativeServicePlugin<
         )
       : emptyPluginState<TState>();
 
-    const templates = this.templateFormatter();
-    context.templates.register(this.runtimeTemplates(), this.id);
+    const templates = serviceTemplateFormatter(this.erasedTemplates());
+    context.templates.register(
+      runtimeServiceTemplates(this.publicId, this.erasedTemplates()),
+      this.id,
+    );
     this.registerPrompts();
 
     const bindings =
@@ -819,7 +782,7 @@ class DeclarativeServicePlugin<
           jobs: this.jobs(),
           messaging: this.messaging(),
           accountSettings: this.accountSettingsWriter(),
-          templates: this.templateFormatter(),
+          templates: serviceTemplateFormatter(this.erasedTemplates()),
           content: this.content(),
         }),
       ) ?? [];
@@ -1238,110 +1201,6 @@ class DeclarativeServicePlugin<
     };
     return Object.freeze(messaging);
   }
-
-  /**
-   * The package's own account settings, as its class kept them: registered
-   * under its plugin id, and only the registrations it made reached.
-   */
-  private classAccountSettingsOf(): ServiceAccountSettingsRegistry {
-    const registry = this.getContext().accountSettings;
-    const owned = new Set<string>();
-    const refusal = (): Error =>
-      new Error(
-        `Service "${this.id}" reaches only the account settings it registered`,
-      );
-    const own = (registrationId: string): void => {
-      if (!owned.has(registrationId)) throw refusal();
-    };
-    const pluginId = this.id;
-    function register<TDefinition extends AnyAccountSettingsDefinition>(
-      input: RegisterAccountSettingsInput<TDefinition>,
-    ): AccountSettingsRegistration<TDefinition> {
-      if (input.ownerPluginId !== pluginId) {
-        throw new Error(
-          `Service "${pluginId}" registers account settings only under its own plugin id`,
-        );
-      }
-      const registration = registry.register(input);
-      owned.add(registration.id);
-      return registration;
-    }
-    async function getForActor<
-      TDefinition extends AnyAccountSettingsDefinition,
-    >(
-      registration: AccountSettingsRegistration<TDefinition>,
-      actorId: string,
-    ): Promise<AccountSettingsValue<TDefinition> | null> {
-      own(registration.id);
-      return registry.getForActor(registration, actorId);
-    }
-    return Object.freeze({
-      register,
-      getForActor,
-      save: async (registrationId, actorId, values): Promise<void> => {
-        own(registrationId);
-        await registry.save(registrationId, actorId, values);
-      },
-      delete: async (registrationId, actorId): Promise<boolean> => {
-        own(registrationId);
-        return registry.delete(registrationId, actorId);
-      },
-    } satisfies ServiceAccountSettingsRegistry);
-  }
-
-  /** The brain's workspace registry, which Studio hosts; refused to any other package. */
-  private workspaceRegistryOf(): StudioWorkspaceRegistry {
-    if (this.id !== "studio") {
-      throw new Error(
-        `Service "${this.id}" cannot host the brain's workspaces: Studio does; register through studio`,
-      );
-    }
-    return this.getContext().studioWorkspaceRegistry;
-  }
-
-  /** The brain's groupings, which Studio owns; refused to any other package. */
-  private groupingsOf(): ServiceGroupings {
-    if (this.id !== "studio") {
-      throw new Error(
-        `Service "${this.id}" cannot reach the brain's groupings: Studio owns them`,
-      );
-    }
-    const { entities, entityService } = this.getContext();
-    const sourceTypes = new Set<string>();
-    return Object.freeze({
-      validateGroupings: (groupings) => entities.validateGroupings(groupings),
-      replaceGroupings: (groupings, options) =>
-        entities.replaceGroupings(groupings, options),
-      registerGroupingSource: (source): void => {
-        entities.registerGroupingSource(source);
-        sourceTypes.add(source.entityType);
-      },
-      registerPersistValidator: (type, validator): void => {
-        if (
-          !sourceTypes.has(type) &&
-          !isGroupingContributor(
-            entities.getAdapter(type),
-            entityService.getEntityTypeConfig(type),
-          )
-        ) {
-          throw new Error(
-            `Studio enforces groupings only on a contributing type or its grouping source: ${type} is neither`,
-          );
-        }
-        entities.registerPersistValidator(type, validator);
-      },
-      getGroupings: () => entities.getGroupings(),
-      ensureGroupingsCurrent: () => entities.ensureGroupingsCurrent(),
-      ensureGroupingsReady: () => entityService.ensureGroupingsReady(),
-      queryGroupingUsage: (request) =>
-        entityService.queryGroupingUsage(request),
-      queryGroupingMembers: (request) =>
-        entityService.queryGroupingMembers(request),
-      queryGroupingCatalog: (request) =>
-        entityService.queryGroupingCatalog(request),
-    } satisfies ServiceGroupings);
-  }
-
   /**
    * Start the startup import once every plugin has registered, as the
    * package, in the main process only and once.
@@ -1451,11 +1310,15 @@ class DeclarativeServicePlugin<
       this.packageBinding(),
       {
         authAuthority: () =>
-          this.declarations.authAuthority ? this.authAuthorityOf() : undefined,
-        accountSettings: () => this.classAccountSettingsOf(),
-        groupings: () => this.groupingsOf(),
-        workspaceRegistry: () => this.workspaceRegistryOf(),
-        claim: (type) => this.claimSystemType(type),
+          this.declarations.authAuthority
+            ? authAuthorityFor(this.capabilityHolder())
+            : undefined,
+        accountSettings: () =>
+          accountSettingsRegistryFor(this.capabilityHolder()),
+        groupings: () => studioGroupingsFor(this.capabilityHolder()),
+        workspaceRegistry: () =>
+          studioWorkspaceRegistryFor(this.capabilityHolder()),
+        claim: (type) => claimSystemTypeFor(this.capabilityHolder(), type),
         runProjectionRule: async (
           ruleId,
           options,
@@ -1469,7 +1332,12 @@ class DeclarativeServicePlugin<
           return shell.runProjectionRule(ruleId, options);
         },
         dataSource: (declaration, options = {}) =>
-          this.serveDataSource(declaration, options),
+          serveServiceDataSource(
+            this.capabilityHolder(),
+            this.definition.entities,
+            declaration,
+            options,
+          ),
         workspaceUrl: (workspace) => this.workspaceUrls.get(workspace),
         dashboardWidget: (widget) => this.registerDashboardWidget(widget),
       },
@@ -1517,45 +1385,6 @@ class DeclarativeServicePlugin<
     };
   }
 
-  /**
-   * Serve a data source under `<plugin id>:<id>`, or its id as written: one
-   * declared over a type the package declares with the runtime's own
-   * reads, any other through the fetch it declares.
-   */
-  private serveDataSource(
-    declaration: Parameters<ServiceRuntimeBinding["dataSource"]>[0],
-    options: ServiceDataSourceOptions,
-  ): void {
-    const context = this.getContext();
-    const id =
-      options.asWritten === true
-        ? declaration.id
-        : `${this.id}:${declaration.id}`;
-    if ("kind" in declaration) {
-      const type = declaration.entity.type;
-      if (!this.definition.entities.some((entity) => entity.type === type))
-        throw new Error(
-          `Data source "${declaration.id}" reads "${type}", which the package does not declare`,
-        );
-      context.entities.registerDataSource(
-        createDeclaredDataSource(declaration, id, {
-          publicId: `${this.packageName}:${declaration.id}`,
-          runtimeState: context.runtimeState,
-          dataSources: this.requireShell().getDataSourceRegistry(),
-        }),
-      );
-      return;
-    }
-    context.entities.registerDataSource(
-      firstPartyDataSource(
-        id,
-        `${this.packageName}:${declaration.id}`,
-        declaration,
-        sharedStateReader(context.runtimeState),
-      ),
-    );
-  }
-
   /** A built-in Dashboard widget, once the Dashboard host has mounted, as the class registered it. */
   private registerDashboardWidget<
     TDefinition extends AnyDashboardWidgetDefinition,
@@ -1579,113 +1408,6 @@ class DeclarativeServicePlugin<
       ),
     );
   }
-
-  /**
-   * What the brain's auth authority binds through this service, which holds
-   * the authority for its shell: one service per brain, released with it.
-   */
-  private authAuthorityOf(): ServiceAuthAuthority {
-    const context = this.getContext();
-    const shell = this.requireShell();
-    const holder = `${this.packageName}:${this.publicId}`;
-    const held = authAuthorities.get(shell);
-    if (held !== undefined && held !== holder) {
-      throw new Error(
-        `Service "${holder}" claims the auth authority, which "${held}" holds`,
-      );
-    }
-    if (held === undefined) {
-      authAuthorities.set(shell, holder);
-      this.answered.push(() => {
-        if (authAuthorities.get(shell) === holder)
-          authAuthorities.delete(shell);
-      });
-    }
-    return Object.freeze({
-      bind: (backend: AuthBackend): void => {
-        this.answered.push(context.auth.bindBackend(backend));
-      },
-      accountSettings: Object.freeze({
-        registry: context.accountSettings,
-        bindBackend: (backend: AccountSettingsBackend): void => {
-          this.answered.push(context.accountSettings.bindBackend(backend));
-        },
-        accountDeleted: (actorId: string): void => {
-          context.accountSettings.accountDeleted(actorId);
-        },
-      }),
-      principals: Object.freeze({
-        configuredSeeds: () =>
-          context.permissions.getConfiguredPrincipalSeeds(),
-        replaceRuntimeState: (state: RuntimeInterfacePrincipalState): void => {
-          context.permissions.replaceRuntimePrincipalState(state);
-        },
-      }),
-    });
-  }
-
-  /**
-   * Claim a shell system type for this package, as the class kept it: one
-   * package per type, released when it shuts down.
-   */
-  private claimSystemType(type: string): ClaimedSystemType {
-    const context = this.getContext();
-    if (!claimableSystemTypes.has(type)) {
-      throw new Error(
-        `Service "${this.publicId}" cannot claim entity type "${type}": it is not a shell system type`,
-      );
-    }
-    const { entityService } = context;
-    if (!entityService.hasEntityType(type)) {
-      throw new Error(
-        `Service "${this.publicId}" cannot claim shell system type "${type}": it is not registered`,
-      );
-    }
-    const claims = claimsOf(this.requireShell());
-    const owner = claims.get(type);
-    if (owner !== undefined && owner !== this.id) {
-      throw new Error(
-        `Service "${this.publicId}" cannot claim shell system type "${type}": it is already claimed by "${owner}"`,
-      );
-    }
-    claims.set(type, this.id);
-    this.answered.push(() => {
-      if (claims.get(type) === this.id) claims.delete(type);
-    });
-    const claimed = (requested: string): void => {
-      if (requested !== type) {
-        throw new SdkError("permission_denied", {
-          message: `Service "${this.publicId}" claimed "${type}", not "${requested}"`,
-        });
-      }
-    };
-    return Object.freeze({
-      type,
-      getEntity: async (request): Promise<BaseEntity | null> => {
-        claimed(request.entityType);
-        return entityService.getEntity(request);
-      },
-      listEntities: async (request): Promise<BaseEntity[]> => {
-        claimed(request.entityType);
-        return entityService.listEntities(request);
-      },
-      createEntity: async (request): Promise<EntityMutationResult> => {
-        claimed(request.entity.entityType);
-        return entityService.createEntity(request);
-      },
-      updateEntity: async (request): Promise<EntityMutationResult> => {
-        claimed(request.entity.entityType);
-        return entityService.updateEntity(request);
-      },
-      extendFrontmatterSchema: (extension): void => {
-        context.entities.extendFrontmatterSchema(type, extension);
-      },
-      registerPersistValidator: (validator): void => {
-        context.entities.registerPersistValidator(type, validator);
-      },
-    } satisfies ClaimedSystemType);
-  }
-
   /** The declaration that grants a write, or a refusal. */
   private ownedDefinition(
     definition: AnyEntityDefinition,
@@ -1846,17 +1568,6 @@ class DeclarativeServicePlugin<
     };
   }
 
-  private templateFormatter(): ServiceTemplateFormatter {
-    const formatters = this.erasedTemplates();
-    return {
-      format(name, value): string {
-        const format = formatters.get(name)?.format;
-        if (!format) throw new Error(`No template formats as ${name}`);
-        return format(value);
-      },
-    };
-  }
-
   /**
    * Erase each template's schema type where it is still known, binding format
    * to the schema it belongs to. Reading the definition's mapped type as a
@@ -1899,57 +1610,18 @@ class DeclarativeServicePlugin<
     return this.erasedTemplateCache;
   }
 
-  private runtimeTemplates(): Record<string, Template> {
-    const result: Record<string, Template> = {};
-    for (const [name, template] of this.erasedTemplates()) {
-      const { format, component, generation } = template;
-      if (generation && !generation.prompt.trim()) {
-        throw new Error(
-          `Service "${this.publicId}" generation template "${name}" requires a non-empty prompt`,
-        );
-      }
-      if (generation && !format) {
-        throw new Error(
-          `Service "${this.publicId}" generation template "${name}" must format what it generates`,
-        );
-      }
-      const base = {
-        name,
-        description: template.description ?? `${this.publicId} ${name}`,
-        schema: template.schema,
-        requiredPermission: "admin" as const,
-        ...(format
-          ? {
-              formatter: {
-                format,
-                parse: (): never => {
-                  throw new Error(`Template "${name}" is format-only`);
-                },
-              },
-              ...(generation
-                ? {
-                    basePrompt: generation.prompt,
-                    dataSourceId: "shell:ai-content",
-                    ...(generation.useKnowledgeContext !== undefined
-                      ? { useKnowledgeContext: generation.useKnowledgeContext }
-                      : {}),
-                  }
-                : {}),
-            }
-          : {}),
-      };
-      result[name] = component
-        ? createTemplate<JsonObject>({
-            ...base,
-            // The registry stores and serializes what renders, so it is held
-            // to JSON; the author's schema stays on the input side, which is
-            // what a generation's structured output is derived from.
-            schema: template.schema.pipe(jsonObjectSchema),
-            layout: { component },
-          })
-        : createTemplate(base);
-    }
-    return result;
+  /** This service as the holder of a first-party capability. */
+  private capabilityHolder(): CapabilityHolder {
+    return {
+      pluginId: this.id,
+      publicId: this.publicId,
+      packageName: this.packageName,
+      context: this.getContext(),
+      shell: () => this.requireShell(),
+      release: (undo): void => {
+        this.answered.push(undo);
+      },
+    };
   }
 
   private requireShell(): IShell {
@@ -2246,72 +1918,6 @@ function operationCaller(call: OperationCall): OperatorCaller {
         }
       : {}),
   });
-}
-
-/** The corpus reads a map draws from, each bound on its own so no write rides along. */
-function corpusReadsOf(
-  entityService: ServicePluginContext["entityService"],
-): ServiceCorpusReads {
-  return Object.freeze({
-    listEntities: (request: ListEntitiesRequest): Promise<BaseEntity[]> =>
-      entityService.listEntities(request),
-    getEntity: (request: GetEntityRequest): Promise<BaseEntity | null> =>
-      entityService.getEntity(request),
-    countEntities: (request: CountEntitiesRequest): Promise<number> =>
-      entityService.countEntities(request),
-    nearestToEntity: (
-      request: NearestToEntityRequest,
-    ): Promise<NearestEntity[]> => entityService.nearestToEntity(request),
-    projectSemanticSpace: (
-      request: ProjectSemanticSpaceRequest,
-    ): Promise<SemanticSpaceProjection> =>
-      entityService.projectSemanticSpace(request),
-  });
-}
-
-/**
- * A first-party data source as the registry serves it: reading the corpus
- * through the entity service the build hands it, validated against the
- * caller's schema.
- */
-function firstPartyDataSource(
-  id: string,
-  publicId: string,
-  declaration: ServiceDataSourceDeclaration,
-  sharedState: DataSourceReadContext["sharedState"],
-): DataSource {
-  return {
-    id,
-    publicId,
-    name: declaration.name,
-    description: declaration.description,
-    fetch: async <T>(
-      query: unknown,
-      outputSchema: DataSourceSchema<T>,
-      context: BaseDataSourceContext,
-    ): Promise<T> =>
-      outputSchema.parse(
-        await declaration.fetch(query, {
-          corpus: corpusReadsOf(context.entityService),
-          publishedOnly: context.publishedOnly === true,
-          sharedState,
-        }),
-      ),
-  };
-}
-
-/** Which service holds each shell's auth authority. */
-const authAuthorities = new WeakMap<IShell, string>();
-
-/** Which package claimed each shell system type, per shell. */
-const systemTypeClaims = new WeakMap<IShell, Map<string, string>>();
-
-function claimsOf(shell: IShell): Map<string, string> {
-  const existing = systemTypeClaims.get(shell);
-  if (existing) return existing;
-  const claims = new Map<string, string>();
-  systemTypeClaims.set(shell, claims);
-  return claims;
 }
 
 export function createDeclarativeServicePlugin<

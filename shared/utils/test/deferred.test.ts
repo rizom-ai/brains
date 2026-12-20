@@ -17,11 +17,11 @@ describe("deferred", () => {
     expect(settled).toBe("through");
   });
 
-  it("rejects with the given reason", () => {
+  it("rejects with the given reason", async () => {
     const gate = deferred();
     gate.reject(new Error("closed"));
 
-    expect(gate.promise).rejects.toThrow("closed");
+    await expect(gate.promise).rejects.toThrow("closed");
   });
 
   it("orders work that would otherwise race", async () => {

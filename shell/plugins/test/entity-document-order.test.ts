@@ -210,7 +210,7 @@ describe("a codec's header", () => {
       },
     });
     const { service } = await store(nesting);
-    expect(
+    await expect(
       service.createEntity({
         entity: {
           id: "one",

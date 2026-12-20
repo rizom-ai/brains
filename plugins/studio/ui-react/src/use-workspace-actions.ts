@@ -34,6 +34,7 @@ export interface WorkspaceActionsInput {
   activeWorkspaceId: string | null;
   entityType: string | null;
   mode: EditorMode;
+  publishable: boolean;
   declarativeWorkspaceActionMutation: UseMutationResult<
     unknown,
     Error,
@@ -67,6 +68,7 @@ export function useWorkspaceActions(
     activeWorkspaceId,
     entityType,
     mode,
+    publishable,
     declarativeWorkspaceActionMutation,
     openEntity,
   } = input;
@@ -75,10 +77,23 @@ export function useWorkspaceActions(
     async (request: LifecycleStepRequest): Promise<LifecycleStepResult> => {
       const workspace = lifecycleWorkspaceFor(workspaces, request.entityType);
       if (!workspace) throw new Error("No workspace moves this entry along");
+      const openEntry =
+        mode.kind === "edit" &&
+        entityType === request.entityType &&
+        mode.entity.id === request.entityId
+          ? mode.entity
+          : undefined;
       const action = {
         actionId: request.step.action,
         label: request.step.label,
-        input: { entityType: request.entityType, entityId: request.entityId },
+        input: {
+          entityType: request.entityType,
+          entityId: request.entityId,
+          // A confirmation protects changes after preparation. Also bind the
+          // request to what the person actually saw before pressing the button.
+          ...(publishable &&
+            openEntry && { expectedContentHash: openEntry.contentHash }),
+        },
       };
       // A fixed question needs no server: the operator answers it here.
       if (request.step.asks && !request.confirmed) {
@@ -128,18 +143,13 @@ export function useWorkspaceActions(
         };
       }
       await invalidateAfterWorkspaceAction(queryClient, workspace.id);
-      if (
-        mode.kind === "edit" &&
-        entityType === request.entityType &&
-        mode.entity.id === request.entityId
-      ) {
-        openEntity(request.entityId);
-      }
+      if (openEntry) openEntity(request.entityId);
       return { success: true };
     },
     [
       entityType,
       mode,
+      publishable,
       openEntity,
       queryClient,
       declarativeWorkspaceActionMutation,

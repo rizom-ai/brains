@@ -1,6 +1,7 @@
 import { isRecord } from "@brains/utils/is-record";
 import type { EntityDetail } from "./api";
 import type { StudioNoteDrafts } from "./studio-note-drafts";
+import { noteWritingBody } from "../../src/note-draft-contract";
 import {
   FRONTMATTER_BLOCK,
   readMarkdownFrontmatter,
@@ -47,6 +48,10 @@ export function noteCardAction(
   // The Board can only link back to ids within its link target limit.
   if (note.id.length > 120)
     return { label: "Note ID too long for a card link" };
+  // The same writing a post starts from, cut where the brain cuts the header.
+  const text = noteWritingBody(note.body, title);
+  if (text === undefined)
+    return { label: "Check the note's opening frontmatter first" };
   const existing = drafts.readNewCard();
   return {
     label:
@@ -54,10 +59,6 @@ export function noteCardAction(
         ? "Resume unfinished card"
         : "Create card from note",
     open: (): void => {
-      const content = note.body.slice(noteHeader(note.body).length).trim();
-      const text = opensWithTitle(content, title)
-        ? content.replace(/^#[^\n]*(?:\n|$)/, "").trim()
-        : content;
       drafts.openCard(
         { id: note.id, hash: note.contentHash, title, visibility },
         text,

@@ -49,15 +49,16 @@ function useCatalog(
       setError(false);
       setCatalog(empty);
       try {
-        const response = await api.fetch(modelsPath, {
-          mode: "same-origin",
-          cache: "no-store",
-          redirect: "error",
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: controller.signal,
-          body: JSON.stringify({ action: "catalog", role, revision }),
-        });
+        const response = await api.postJson(
+          modelsPath,
+          { action: "catalog", role, revision },
+          {
+            mode: "same-origin",
+            cache: "no-store",
+            redirect: "error",
+            signal: controller.signal,
+          },
+        );
         if (!response.ok) throw new Error("Unavailable");
         const result = modelCatalogSchema.parse(await response.json());
         if (!controller.signal.aborted) setCatalog(result);

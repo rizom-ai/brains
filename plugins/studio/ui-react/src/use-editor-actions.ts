@@ -9,7 +9,12 @@ import { studioCollectionPath } from "../../src/studio-paths";
 import { GROUPING_DEFINITIONS_TYPE } from "../../src/grouping-definitions-contract";
 import type { StudioCollectionQuery } from "../../src/collection-query";
 import { type MobileEditorPane } from "./app-view";
-import { ApiError, type FieldAssistResponse } from "./api";
+import {
+  ApiError,
+  audienceAcknowledgement,
+  audienceField,
+  type FieldAssistResponse,
+} from "./api";
 import {
   visibleFieldValues,
   type FieldAssistState,
@@ -251,9 +256,7 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
             id: mode.entity.id,
             frontmatter,
             baseContentHash: mode.entity.contentHash,
-            ...((ack ?? mode.entity.audience) && {
-              audience: ack ?? mode.entity.audience,
-            }),
+            ...audienceField(ack, mode.entity.audience),
             ...bodyPayload,
             ...versionsToSave,
           };
@@ -264,7 +267,7 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
           // A workspace can list any entry. Returning to Publishing right
           // after a save must not reuse its pre-edit draft list or audience.
           queryClient.invalidateQueries({
-            queryKey: ["studio", "workspace"],
+            queryKey: studioKeys.workspaces(),
           }),
           queryClient.invalidateQueries({
             queryKey: ["studio", "groupings"],
@@ -353,6 +356,7 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
           if (presentation === "split")
             setMobilePane(!inHeading && inProperties ? "details" : "write");
         }
+        const acknowledgement = audienceAcknowledgement(error);
         dispatchEditor({
           type: "saveFailed",
           save:
@@ -372,11 +376,7 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
                     error instanceof ApiError && error.issues.length > 0
                       ? error.message || "Validation failed"
                       : errorMessage(error),
-                  ...(error instanceof ApiError &&
-                    error.code === "sharing-audience" &&
-                    error.acknowledgement && {
-                      acknowledgement: error.acknowledgement,
-                    }),
+                  ...(acknowledgement && { acknowledgement }),
                   ...(error instanceof ApiError
                     ? { issues: error.issues }
                     : {}),
@@ -430,7 +430,7 @@ export function useEditorActions(input: EditorActionsInput): EditorActions {
               queryKey: studioKeys.entityLists(),
             }),
             queryClient.invalidateQueries({
-              queryKey: ["studio", "workspace"],
+              queryKey: studioKeys.workspaces(),
             }),
             queryClient.invalidateQueries({
               queryKey: studioKeys.syncStatus(),

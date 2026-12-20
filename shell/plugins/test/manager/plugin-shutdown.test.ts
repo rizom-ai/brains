@@ -54,7 +54,7 @@ describe("Plugin shutdown lifecycle", () => {
     await pluginManager.initializePlugins();
     mockShell.getInboxFollowUpRegistry().finalize();
 
-    expect(pluginManager.readyPlugins()).rejects.toThrow(
+    await expect(pluginManager.readyPlugins()).rejects.toThrow(
       "Inbox follow-up registration is closed",
     );
   });

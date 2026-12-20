@@ -12,11 +12,9 @@ import {
   type WorkspaceActionDefinition,
 } from "@brains/sdk/services";
 
-/** The channel types a notification recipient can name. */
-const RECIPIENT_TYPES = [
-  "email",
-  "matrix",
-] as const satisfies readonly NotificationRecipient["type"][];
+/** The channel types a notification recipient can name, from its schema. */
+const RECIPIENT_TYPES: readonly NotificationRecipient["type"][] =
+  notificationRecipientSchema.options.map((option) => option.shape.type.value);
 
 const channelSchema: z.ZodObject<{
   type: z.ZodEnum<{ email: "email"; matrix: "matrix" }>;

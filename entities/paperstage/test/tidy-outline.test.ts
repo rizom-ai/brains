@@ -221,7 +221,7 @@ describe("a detail's heading", () => {
     expect(tidied.outline).toBe(TIDIED);
     expect(asked[1]).toContain('It adds the heading "### Hiring time"');
 
-    expect(
+    await expect(
       tidyOutline(async () => ({ outline: invented }), {
         outline: IMPORTED,
         stage: "paper",
@@ -286,7 +286,7 @@ describe("the screens a tidying keeps", () => {
   });
 
   it("refuses a second try that still merges screens", async () => {
-    expect(
+    await expect(
       tidyOutline(async () => ({ outline: SWALLOWED }), {
         outline: IMPORTED,
         stage: "paper",
@@ -325,7 +325,7 @@ describe("what tidying asks and refuses", () => {
     expect(asked).toHaveLength(2);
     expect(asked[1]).toContain('It drops "Churn held under 2%"');
 
-    expect(
+    await expect(
       tidyOutline(async () => ({ outline: "# Quarterly review\n" }), {
         outline: IMPORTED,
         stage: "paper",

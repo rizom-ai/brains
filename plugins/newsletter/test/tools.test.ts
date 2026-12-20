@@ -326,7 +326,7 @@ describe("Buttondown Tools", () => {
       await harness.installPlugin(createButtondownPlugin({}));
 
       // Tools should not be registered, so executing should throw
-      expect(
+      await expect(
         harness.executeTool("newsletter_subscribers", {
           action: "subscribe",
           email: "test@example.com",

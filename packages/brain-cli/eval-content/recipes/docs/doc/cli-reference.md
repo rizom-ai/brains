@@ -113,7 +113,7 @@ brain init mybrain --no-interactive
 | `.github/workflows/deploy.yml`        | —                                     | Yes                                   |
 | `.github/workflows/provision.yml`     | —                                     | Yes                                   |
 
-The `deploy/scripts/` helpers are the ones the deploy and provision workflows run: `create-predeploy-backup.ts`, `install-health-watchdog.ts`, `origin-firewall.ts`, `provision-server.ts`, `pull-local-models.ts`, `reload-homeserver.ts`, `update-dns.ts`, `verify-host.ts`, `write-ssh-key.ts`, and the shared `helpers.ts`.
+The `deploy/scripts/` helpers are the ones the deploy and provision workflows run: `create-predeploy-backup.ts`, `install-health-watchdog.ts`, `origin-firewall.ts`, `provision-server.ts`, `pull-local-models.ts`, `reload-homeserver.ts`, `update-dns.ts`, `verify-host.ts`, `write-ssh-key.ts`, the shared Hetzner and Cloudflare clients `hetzner-api.ts` and `cloudflare-api.ts`, and the shared `helpers.ts`.
 
 Running `brain init` on an existing directory creates only missing files, and refreshes generated deployment files it recognizes as stale; an existing `brain.yaml` keeps its selection and domain.
 
@@ -185,9 +185,22 @@ The printed ID names one encrypted directory. Keep the whole directory together.
 
 Before the new directory becomes visible, `restore` invalidates browser sessions, notification bindings, pending WebAuthn challenges, setup links, Drive app passwords, authorization codes and refresh tokens in the verified copy. It replaces the active OAuth signing key so the restored brain rejects old access tokens. External verifiers may still cache the original public key. The source, encrypted point, users, passkeys, OAuth client registrations and A2A peer key are unchanged. If any step fails, no destination is published. Review account suspensions, passkeys, grants and integrations against current records before enabling access.
 
+### <a name="brain-recovery-exports"></a>`brain recovery exports`
+
+Run this read-only command in the restored directory while it is on hold. It compares pending writes and deletions with standard Markdown files, their last synced bytes when available, staged changes and the saved local Git checkpoint. It never contacts the remote, starts the app, writes an export or clears an intent. A match is evidence, not a choice of which version wins.
+
+The report numbers entries instead of printing private names or content. To identify them, run this query privately against `data/brain.db` in a read-only SQLite client:
+
+```sql
+SELECT entity_type, entity_id, operation, revision
+FROM entity_export_intents ORDER BY entity_type, entity_id;
+```
+
+Inspect the actual files, index and history. Check binary files, sidecars, YAML, translations and custom placements manually; the offline command cannot load the live registry. Preserve any divergent edits outside the checkout and reconcile them before allowing normal sync. Resolve interrupted Git operations in isolation. Check the remote separately before reconnecting it.
+
 ### <a name="brain-recovery-approve"></a>`brain recovery approve`
 
-`brain restore` places the new copy on **recovery hold** before publishing it. The matching CLI blocks startup, workers, chat, tools and the Git broker. Static help, version and `brain assets verify` remain available. Inspect the files and databases offline. Keep the old host isolated and automatic restarts disabled. A job marked pending at capture may already have been delivered; check provider records, not just expired leases. Leave the startup hold in place for unresolved access, deletions, Git exports or external work that can still run automatically.
+`brain restore` places the new copy on **recovery hold** before publishing it. The matching CLI blocks startup, workers, chat, tools and the Git broker. Static help, version, `brain assets verify` and `brain recovery exports` remain available. Inspect the files and databases offline. Keep the old host isolated and automatic restarts disabled. A job marked pending at capture may already have been delivered; check provider records, not just expired leases. Leave the startup hold in place for unresolved access, deletions, Git exports or external work that can still run automatically.
 
 Two kinds of delivery stay suspended individually **after** startup approval:
 
@@ -201,6 +214,8 @@ For an approved replacement only, run this from the restored directory with the 
 ```bash
 brain recovery approve <snapshot-id> --domain example.org --reconciled
 ```
+
+When exports are pending, run `brain recovery exports` again after your edits and add the reported `--reviewed-exports <fingerprint>` to the approval command. Approval recomputes the fingerprint over this snapshot, pending revisions and source, sync bases, configuration, checkout bytes and local Git state. A stale review cannot release the hold. No fingerprint is needed with an empty queue.
 
 `--reconciled` is your confirmation, not an automated check. The command checks the snapshot ID, domain, configuration and version, then removes the local hold without starting anything. The next normal start may run jobs and transfer Git changes. Keep network controls in place until cutover. Do not delete `data/restore-hold.json` by hand or run other software against the copy: this CLI guard does not stop external programs. If the hold is damaged, restore again to a new directory.
 

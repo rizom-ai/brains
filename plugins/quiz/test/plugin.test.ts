@@ -329,10 +329,10 @@ describe("a quiz result in the Inbox", () => {
       text: "Quiz: brand-test\nEmail: ada@example.com\n\nIdentity: Seeking\n\nWho are you?: Seeking",
       truncated: false,
     });
-    expect(source.act(item.id, "publish", admin)).rejects.toThrow(
+    await expect(source.act(item.id, "publish", admin)).rejects.toThrow(
       new Error("Invalid quiz inbox action"),
     );
-    expect(
+    await expect(
       source.resolveDetail?.(
         "brand-test:missing",
         admin,
@@ -394,7 +394,7 @@ describe("a quiz result in the Inbox", () => {
       });
       return update(request);
     };
-    expect(source.act(id, "mark-handled", admin)).rejects.toThrow(
+    await expect(source.act(id, "mark-handled", admin)).rejects.toThrow(
       new Error("Quiz result unavailable"),
     );
     expect(

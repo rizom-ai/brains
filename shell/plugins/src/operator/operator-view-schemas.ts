@@ -806,6 +806,10 @@ const studioDetailBlockSchema = z
       .object({
         forId: rowIdentifierSchema,
         title: labelSchema,
+        record: z
+          .object({ entityType: identifierSchema, id: rowIdentifierSchema })
+          .strict()
+          .optional(),
         blocks: z
           .array(z.union([studioPanelBlockSchema, studioCardBlockSchema]))
           .max(30),

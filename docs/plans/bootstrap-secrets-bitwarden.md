@@ -49,4 +49,4 @@ Each phase is one PR with its changeset; tests are written first.
 
 - No change to `--push-to gh` anywhere: same secrets, same GitHub names, same workflows.
 - Existing Bitwarden-backed brains keep working: schema entries already mapped are rewritten to the new secret ids on the next bootstrap, exactly as `secrets:push` does today.
-- Per-phase gates: `@rizom/brain`, `@rizom/ops` and `@brains/deploy-support` tests; `bun run typecheck`; `bun scripts/lint.mjs --force --filter` for each touched workspace; phases 1 and 2 add the recorded test-brain deploy.
+- Per-phase gates: `@rizom/brain`, `@rizom/ops` and `@brains/deploy-support` tests; `bun run typecheck`; `bun run lint`; phases 1 and 2 add the recorded test-brain deploy.

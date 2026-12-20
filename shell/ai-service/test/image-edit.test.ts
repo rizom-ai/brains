@@ -140,7 +140,7 @@ describe("editing an image", () => {
       clients,
       createSilentLogger(),
     );
-    expect(editing).rejects.toBeInstanceOf(ImageEditUnavailableError);
+    await expect(editing).rejects.toBeInstanceOf(ImageEditUnavailableError);
     await editing.catch(() => undefined);
     expect(sent).toHaveLength(0);
   });

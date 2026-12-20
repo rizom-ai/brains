@@ -15,6 +15,7 @@ export {
   type RunResolveMissingImagesOptions,
 } from "./images";
 export {
+  derivePilotAliases,
   derivePreviewDomain,
   type PreviewDomainOptions,
 } from "./preview-domain";
