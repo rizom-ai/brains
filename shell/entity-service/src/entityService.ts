@@ -106,7 +106,8 @@ import {
   type SharingTarget,
 } from "./entity-sharing";
 import { EntityQueries } from "./entity-queries";
-import { EntityMutations, validatePersist } from "./entity-mutations";
+import { EntityMutations } from "./entity-mutations";
+import { validatePersist } from "./entity-write-planner";
 import { EntityMaintenance } from "./entity-maintenance";
 import type {
   EntityReadText,
