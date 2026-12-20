@@ -159,10 +159,10 @@ jobs:
             turbo-typecheck-${{ runner.os }}-
             turbo-${{ runner.os }}-
 
-      # Each tsc peaks near 2 GB; turbo's default of ten at once runs a 16 GB
-      # runner out of memory whenever the restored cache leaves many packages
-      # to check (a change to a widely shared package), and the runner is shut
-      # down mid-run, often without a log. Four fits, and matches the cores.
+      # Four at once matches the cores; each bun check already uses them all.
+      # With tsc each check peaked near 2 GB, and turbo's default of ten at
+      # once ran a 16 GB runner out of memory, shutting it down mid-run, often
+      # without a log. Keep the cap if a package ever goes back to tsc.
       - name: Type check core packages
         run: bunx turbo run typecheck --concurrency=4 --filter='!@rizom/site*' --filter='!@rizom/theme*'
 

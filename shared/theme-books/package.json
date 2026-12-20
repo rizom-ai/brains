@@ -34,7 +34,7 @@
     "lint:fix": "eslint . --max-warnings 0 --fix",
     "prepack": "publish-manifest prepare",
     "test": "bun test",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun check --no-script --declaration",
     "prepublishOnly": "bun scripts/build.ts"
   },
   "devDependencies": {

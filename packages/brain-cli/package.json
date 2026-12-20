@@ -233,7 +233,7 @@
     "test:evals": "bun test test/canonical-eval-suites.test.ts",
     "test:surface": "bun test test/public-plugin-api.test.ts test/public-authoring-golden.test.ts test/public-authoring-docs.test.ts test/public-chat-contract.test.ts test/package-metadata.test.ts && bun run test:boot-smoke:prebuilt",
     "test:packed:compat": "bun scripts/run-packed-compatibility.ts",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.model.json"
+    "typecheck": "bun check --no-script --declaration && bun check --no-script --declaration -p tsconfig.model.json"
   },
   "type": "module"
 }
