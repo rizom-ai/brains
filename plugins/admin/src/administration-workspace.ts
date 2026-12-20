@@ -24,12 +24,8 @@ import {
   selectPeerTabSections,
   type PeerHandlers,
 } from "./peer-tab-provider";
-import {
-  composePeopleTabSections,
-  createPeopleHandlers,
-  createPeopleTabSource,
-  type PeopleHandlers,
-} from "./people-workspace";
+import { composePeopleTabSections, createPeopleTabSource } from "./people-tab";
+import { createPeopleHandlers, type PeopleHandlers } from "./people-workspace";
 import {
   requireAuthBackend,
   type AdminWorkspaceSource,
