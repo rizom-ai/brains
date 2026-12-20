@@ -1,8 +1,8 @@
 id: channel-action-items-owner-member-not-speaking
 name: Gives a card to a member the messages name, though they did not speak
 description: >-
-  Jo reports that Niels will send the proposal. Niels says nothing in these
-  messages, but is a member of the brain: the owner is Niels.
+  Jo reports that Oren will send the proposal. Oren says nothing in these
+  messages, but is a member of the brain: the owner is Oren.
 type: plugin
 tags:
   - conversation-memory
@@ -13,11 +13,11 @@ handler: extractChannelActionItems
 input:
   members:
     - Jo
-    - Niels
+    - Oren
   messages:
     - speaker: Jo
       userId: usr_jo
-      content: Niels told me this morning he will send INC the proposal on Monday.
+      content: Oren told me this morning he will send Juniper the proposal on Monday.
     - speaker: Jo
       userId: usr_jo
       content: So that is covered.
@@ -27,4 +27,4 @@ expectedOutput:
     - path: count
       equals: 1
     - path: items[0].owner
-      equals: Niels
+      equals: Oren

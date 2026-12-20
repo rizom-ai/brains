@@ -232,6 +232,8 @@ export interface AgentConfig {
   generationUsage?: GenerationUsageMeter;
   /** Idle TTL before stopping and removing an unused conversation actor. */
   conversationActorIdleTtlMs?: number;
+  /** Lifetime of a pending action, independent of activity in its conversation. */
+  pendingApprovalTtlMs?: number;
   /** Where each finished turn is announced; without it, none is. */
   turnEvents?: ToolEventEmitter;
 }

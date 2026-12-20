@@ -19,6 +19,7 @@ import type {
 } from "@brains/conversation-service";
 import {
   actorKey,
+  buildCancelledResponse,
   emptyUsage,
   type agentMachine,
   type AgentMachineContext,
@@ -91,7 +92,17 @@ export function resolveConfirmationContext(
   };
 }
 
+const DEFAULT_PENDING_APPROVAL_TTL_MS = 15 * 60_000;
+
+function expiredResponse(): AgentResponse {
+  return {
+    text: "That approval has expired. Please request the action again.",
+    usage: emptyUsage,
+  };
+}
+
 export class ConfirmationCoordinator {
+  private readonly approvalTtlMs: number;
   private readonly actors: {
     peek(conversationId: string): ConversationActor | undefined;
     scheduleEviction(conversationId: string): void;
@@ -112,9 +123,56 @@ export class ConfirmationCoordinator {
       response: AgentResponse,
       context: ConfirmationContext,
     ) => Promise<void>,
+    approvalTtlMs?: number,
   ) {
+    this.approvalTtlMs = approvalTtlMs ?? DEFAULT_PENDING_APPROVAL_TTL_MS;
     this.actors = actors;
     this.persistCancelledAction = persistCancelledAction;
+  }
+
+  /** Never let a message or the resolution of a sibling extend an approval. */
+  public remainingLifetime(actor: ConversationActor): number {
+    const ttl = this.approvalTtlMs;
+    const now = Date.now();
+    return actor
+      .getSnapshot()
+      .context.pendingConfirmations.reduce(
+        (remaining, action) =>
+          Math.min(remaining, action.requestedAt + ttl - now),
+        Infinity,
+      );
+  }
+
+  /** Runs inside the conversation queue, before interpreting a click or a reply. */
+  public async expire(actor: ConversationActor): Promise<void> {
+    const ttl = this.approvalTtlMs;
+    const snapshot = actor.getSnapshot();
+    if (!snapshot.matches("awaitingConfirmation")) return;
+    const context = snapshot.context;
+    const cutoff = Date.now() - ttl;
+    const expired = context.pendingConfirmations.filter(
+      (action) => action.requestedAt <= cutoff,
+    );
+    if (!expired.length) return;
+
+    // Expiration isn't a caller's decision: keep the conversation's routing
+    // and never send the previous action's arguments back to a late caller.
+    actor.send({ type: "EXPIRE", ids: expired.map(({ id }) => id) });
+    const cards = expired.flatMap(
+      (action) => buildCancelledResponse(action).cards ?? [],
+    );
+    await this.persistCancelledAction(
+      context.conversationId,
+      { ...expiredResponse(), cards },
+      context,
+    );
+  }
+
+  /** A bare yes must not be silently redirected to a younger sibling. */
+  public expiredReply(actor: ConversationActor): AgentResponse | undefined {
+    return actor.getSnapshot().context.expiredApprovalIds.length > 0
+      ? expiredResponse()
+      : undefined;
   }
 
   /**
@@ -137,7 +195,10 @@ export class ConfirmationCoordinator {
       };
     }
 
+    await this.expire(actor);
     const snapshotBeforeConfirm = actor.getSnapshot();
+    if (snapshotBeforeConfirm.context.expiredApprovalIds.includes(approvalId))
+      return expiredResponse();
 
     if (!snapshotBeforeConfirm.matches("awaitingConfirmation")) {
       return {
@@ -218,6 +279,15 @@ export class ConfirmationCoordinator {
         ...(signal ? { signal } : {}),
       };
       if (confirmed) {
+        // Saving another expired card may have awaited storage. Check the
+        // selected action at dispatch too, not just when the call was queued.
+        if (
+          pendingConfirmation.requestedAt + this.approvalTtlMs <=
+          Date.now()
+        ) {
+          await this.expire(actor);
+          return expiredResponse();
+        }
         actor.send({ type: "CONFIRM", ...event });
       } else {
         actor.send({ type: "CANCEL", ...event });
