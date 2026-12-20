@@ -162,7 +162,7 @@ describe("createPoliteFetch", () => {
       },
     });
 
-    expect(get("https://example.org/missing")).rejects.toThrow(
+    await expect(get("https://example.org/missing")).rejects.toThrow(
       "404 https://example.org/missing",
     );
     await Bun.sleep(5);
@@ -210,7 +210,7 @@ describe("createPoliteFetch", () => {
     expect((calls[1] ?? 0) - (calls[0] ?? 0)).toBeGreaterThanOrEqual(15);
   });
 
-  it("gives up with the network's error when the request keeps failing", () => {
+  it("gives up with the network's error when the request keeps failing", async () => {
     const get = createPoliteFetch({
       cacheDir,
       userAgent: "book-import (test@example.org)",
@@ -221,12 +221,12 @@ describe("createPoliteFetch", () => {
       },
     });
 
-    expect(get("https://example.org/gone")).rejects.toThrow(
+    await expect(get("https://example.org/gone")).rejects.toThrow(
       "getaddrinfo ETIMEOUT example.org",
     );
   });
 
-  it("gives up with the URL when the source stays unavailable", () => {
+  it("gives up with the URL when the source stays unavailable", async () => {
     const get = createPoliteFetch({
       cacheDir,
       userAgent: "book-import (test@example.org)",
@@ -235,7 +235,7 @@ describe("createPoliteFetch", () => {
       fetchFn: async () => new Response("down", { status: 503 }),
     });
 
-    expect(get("https://example.org/down")).rejects.toThrow(
+    await expect(get("https://example.org/down")).rejects.toThrow(
       "503 https://example.org/down",
     );
   });

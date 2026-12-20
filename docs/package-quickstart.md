@@ -109,7 +109,7 @@ memos/
     }
   },
   "scripts": {
-    "check": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.test.json",
+    "check": "bun check --no-script --declaration && bun check --no-script --declaration -p tsconfig.test.json",
     "build": "tsc -p tsconfig.json",
     "prepack": "bun run build",
     "test": "bun test"
@@ -119,8 +119,8 @@ memos/
   },
   "devDependencies": {
     "@rizom/brain": "0.2.0",
-    "@types/bun": "^1.4.0",
-    "typescript": "^7.0.2"
+    "@types/bun": "^1.5.0",
+    "typescript": "^7.1.2"
   }
 }
 ```

@@ -139,7 +139,7 @@ Secrets stay in `.env`; everything else goes in `brain.yaml`. Full reference: [p
 
 | Requirement      | Version                                            |
 | ---------------- | -------------------------------------------------- |
-| **Bun**          | ≥ 1.4.0                                            |
+| **Bun**          | ≥ 1.5.0                                            |
 | **OS**           | macOS 13+, Linux (x64 and arm64), Windows via WSL2 |
 | **Node**         | not supported as a runtime — Bun-only              |
 | **Architecture** | x64, arm64                                         |

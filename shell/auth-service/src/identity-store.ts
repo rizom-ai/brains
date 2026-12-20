@@ -4,7 +4,7 @@ import type {
 } from "@brains/contracts";
 import { sha256Hex } from "@brains/utils/hash";
 import { createPrefixedId } from "@brains/utils/id";
-import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import type { AuthRuntimeDB } from "./runtime-db";
 import { requireAuthUser } from "./user-store";
 import {
@@ -19,6 +19,31 @@ import {
 export type AuthIdentityType = AuthIdentity["type"];
 export type AuthIdentitySourceKind = AuthIdentityEvidence["sourceKind"];
 export type AuthIdentityVisibility = AuthIdentity["visibility"];
+
+/** Evidence that verified an identity claim, not one that only asserted it. */
+export function verifiedEvidence(): SQL | undefined {
+  return and(
+    eq(authIdentityEvidence.assurance, "verified"),
+    isNotNull(authIdentityEvidence.verifiedAt),
+  );
+}
+
+/** Whether a claim’s delivery address is the one its identity key was made from. */
+export function ownsDeliveryAddress(claim: {
+  type: string;
+  deliverySubject: string;
+  identityKeyHash: string;
+}): boolean {
+  return (
+    claim.identityKeyHash ===
+    hashIdentityKey(
+      normalizeIdentityKey({
+        type: claim.type,
+        subject: claim.deliverySubject,
+      }),
+    )
+  );
+}
 
 export const AUTH_RESERVED_IDENTITY_TYPES = [
   "passkey",
@@ -71,10 +96,7 @@ export class AuthIdentityStore {
     ) {
       return false;
     }
-    return (
-      claim.identityKeyHash ===
-      hashIdentityKey(normalizeIdentityKey({ type, subject: deliverySubject }))
-    );
+    return ownsDeliveryAddress({ ...claim, deliverySubject });
   }
 
   async ensureIdentity(
@@ -282,8 +304,7 @@ export class AuthIdentityStore {
         and(
           eq(authIdentities.identityKeyHash, identityKeyHash),
           isNull(authIdentities.revokedAt),
-          eq(authIdentityEvidence.assurance, "verified"),
-          isNotNull(authIdentityEvidence.verifiedAt),
+          verifiedEvidence(),
           eq(authUsers.status, "active"),
         ),
       )

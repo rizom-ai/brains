@@ -84,7 +84,7 @@ describe("a first-party type's persist check that reads the record's id", () => 
 
   it("refuses a write whose id the check refuses", async () => {
     const validator = await validatorOf(form);
-    expect(
+    await expect(
       validator({ ...entity, id: "Work With Us" }, { operation: "update" }),
     ).rejects.toThrow("Invalid form");
   });

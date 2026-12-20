@@ -150,10 +150,10 @@ describe("the action-items Inbox source", () => {
     ]);
     const source = new ActionItemInboxSource(context);
 
-    expect(source.act("venue", "archive", admin)).rejects.toThrow(
+    await expect(source.act("venue", "archive", admin)).rejects.toThrow(
       "Invalid action-items inbox action",
     );
-    expect(source.act("invite", "done", admin)).rejects.toThrow(
+    await expect(source.act("invite", "done", admin)).rejects.toThrow(
       "Action item unavailable",
     );
     expect((await stored(context, "invite"))?.status).toBe("doing");

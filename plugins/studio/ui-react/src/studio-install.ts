@@ -13,6 +13,16 @@ function isOffer(event: Event): event is InstallOffer {
   return "prompt" in event && typeof event.prompt === "function";
 }
 
+/** The icon signals a reminder since the last visit, not unread items. */
+export async function clearStudioBadge(): Promise<void> {
+  try {
+    if (typeof navigator.clearAppBadge === "function")
+      await navigator.clearAppBadge();
+  } catch {
+    // Some browsers expose the API but refuse it outside an installed app.
+  }
+}
+
 /** Account loads lazily, usually long after the browser offers installation. */
 export function listenForStudioInstall(): void {
   window.addEventListener("beforeinstallprompt", (event) => {

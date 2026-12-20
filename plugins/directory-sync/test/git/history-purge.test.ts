@@ -4,6 +4,7 @@ import { tmpdir } from "os";
 import { join } from "path";
 import { caughtError, createSilentLogger } from "@brains/test-utils";
 import type { IGitSync } from "../../src/types";
+import { checkpointOf } from "../fixtures";
 import { createBrokerGitSync } from "./broker-git-sync";
 import { runGit } from "./real-git";
 
@@ -144,7 +145,7 @@ describe("purging deleted files from history", () => {
   it("carries the reconciliation checkpoint onto the rewritten history", async () => {
     await write("talk/gone.md", "GONE\n");
     await remove("talk/gone.md");
-    const { checkpoint } = await gitSync.getReconciliationDelta();
+    const checkpoint = checkpointOf(await gitSync.getReconciliationDelta());
 
     const result = await gitSync.purgeDeletedHistory({
       directories: ["talk/"],

@@ -1,3 +1,5 @@
+# Paths bun fmt skips; it reads this file by default.
+
 # Dependencies
 node_modules/
 

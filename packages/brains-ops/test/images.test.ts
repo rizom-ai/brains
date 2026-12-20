@@ -366,8 +366,8 @@ describe("resolveImageBuilds", () => {
   // build. Published tags stay immutable — an existing tag refuses to be
   // rebuilt unless overwrite is explicitly confirmed, because a same-tag
   // rebuild from a newer Dockerfile can strand the tag boot-broken.
-  it("refuses to force-rebuild an existing tag without overwrite", () => {
-    void expect(
+  it("refuses to force-rebuild an existing tag without overwrite", async () => {
+    await expect(
       resolveImageBuilds({
         users,
         verifyImage: async () => {},
@@ -407,8 +407,8 @@ describe("resolveImageBuilds", () => {
     ]);
   });
 
-  it("rejects dispatched pins that name one package twice", () => {
-    void expect(
+  it("rejects dispatched pins that name one package twice", async () => {
+    await expect(
       resolveImageBuilds({
         users,
         verifyImage: async () => {},

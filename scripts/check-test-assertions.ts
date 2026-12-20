@@ -23,6 +23,10 @@
  *   only failure left is a throw the test does not claim. A looked-up value
  *   can be absent, so existence checks on one are left alone.
  *
+ *   unawaited — `expect(p).rejects…`, `expect(p).resolves…` or
+ *   `expect(async () => …).toThrow()` as a bare or `void` statement. The assertion
+ *   settles after the test has moved on, so its failure never fails the test.
+ *
  * The first two shapes have legitimate uses, so `docs/test-assertion-exemptions.json`
  * records the accepted ones with a reason. Anything not listed fails.
  */
@@ -55,6 +59,7 @@ const ruleSchema = z.enum([
   "unasserted",
   "tautological",
   "instantiation",
+  "unawaited",
 ]);
 
 type Rule = z.output<typeof ruleSchema>;
@@ -96,6 +101,10 @@ const EXISTENCE_ONLY =
 /** A right-hand side that constructs its value and so cannot yield nothing. */
 const CONSTRUCTION =
   /^(?:await\s+)?(?:new\s+([\w$.]+)|(create[A-Z][\w$]*))\s*[(<]/;
+
+/** An assertion that settles later, so it only counts when awaited. */
+const ASYNC_ASSERTION =
+  /^expect\(\s*async\b[\s\S]*\)\s*\.(?:not\.)?toThrow(?:Error)?\(|^expect\([\s\S]*\)\s*\.(?:not\.)?(?:resolves|rejects)\./;
 
 export interface Finding {
   file: string;
@@ -250,6 +259,59 @@ function findTautological(block: TestBlock, file: string): Finding[] {
   );
 }
 
+/** `text` with every string literal emptied, so only code is left. */
+function withoutStrings(text: string): string {
+  return text.replace(
+    /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`/g,
+    '""',
+  );
+}
+
+/** Brackets opened minus closed, outside string literals. */
+function bracketDepth(text: string): number {
+  const code = withoutStrings(text);
+  return (
+    (code.match(/[({[]/g)?.length ?? 0) - (code.match(/[)}\]]/g)?.length ?? 0)
+  );
+}
+
+/** The statement that starts at `body[start]`, joined onto one line. */
+function statementAt(body: string[], start: number): string {
+  const parts: string[] = [];
+  for (let i = start; i < body.length; i++) {
+    parts.push((body[i] ?? "").trim());
+    const joined = parts.join(" ");
+    if (bracketDepth(joined) <= 0 && joined.endsWith(";")) return joined;
+  }
+  return parts.join(" ");
+}
+
+/** The code line before `body[index]` ends mid-expression, so that line continues it. */
+function continuesExpression(body: string[], index: number): boolean {
+  const previous = body.slice(0, index).filter(isCode).at(-1)?.trim() ?? "";
+  return /(?:=>|[(,=?:]|&&|\|\||\breturn)$/.test(previous);
+}
+
+function findUnawaited(block: TestBlock, file: string): Finding[] {
+  return block.body.flatMap((line, offset) => {
+    // `void` silences the floating-promise lint; it does not await.
+    if (!/^(?:void\s+)?expect\(/.test(line.trimStart())) return [];
+    if (continuesExpression(block.body, offset)) return [];
+    const statement = statementAt(block.body, offset);
+    const code = withoutStrings(statement).replace(/^void\s+/, "");
+    if (!ASYNC_ASSERTION.test(code)) return [];
+    return [
+      {
+        file,
+        line: block.startLine + 1 + offset,
+        test: block.title,
+        rule: "unawaited" as const,
+        detail: statement,
+      },
+    ];
+  });
+}
+
 function loadExemptions(): Exemption[] {
   try {
     const parsed = exemptionsSchema.parse(
@@ -284,6 +346,7 @@ export function findTestAssertionsInSource(
     ...findUnasserted(block, file),
     ...findTautological(block, file),
     ...findInstantiationOnly(block, file, outsideTests),
+    ...findUnawaited(block, file),
   ]);
 }
 
@@ -319,7 +382,9 @@ function describe(finding: Finding): string {
         ? "asserts nothing"
         : finding.rule === "tautological"
           ? "asserts over a literal"
-          : "only asserts that a value it constructed exists";
+          : finding.rule === "instantiation"
+            ? "only asserts that a value it constructed exists"
+            : "is an async assertion nobody awaits";
   return [
     `${finding.file}:${finding.line}`,
     `  test: "${finding.test}"`,

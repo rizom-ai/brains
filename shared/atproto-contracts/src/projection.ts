@@ -1,4 +1,8 @@
-import type { BaseEntity, IEntityService } from "@brains/entity-service";
+import type {
+  BaseEntity,
+  EntityGetter,
+  EntityUpdater,
+} from "@brains/contracts";
 import type { AtprotoLexicon } from "./lexicon";
 import type { AtprotoBlobRef, AtprotoBrainPostRecord } from "./records";
 
@@ -67,7 +71,7 @@ export interface AtprotoPdsClientLike {
  * ServicePluginContext (which satisfies this interface structurally).
  */
 export interface AtprotoProjectionContext {
-  entityService: Pick<IEntityService, "getEntity" | "updateEntity">;
+  entityService: EntityGetter & EntityUpdater;
 }
 
 export interface AtprotoProjectionBuildInput {

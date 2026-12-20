@@ -1,5 +1,225 @@
 # @brains/job-queue
 
+## 0.2.0-alpha.1108
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1108
+  - @brains/db@0.2.0-alpha.1108
+  - @brains/operation-context@0.2.0-alpha.1108
+  - @brains/utils@0.2.0-alpha.1108
+  - @brains/mcp-service@0.2.0-alpha.1108
+
+## 0.2.0-alpha.1107
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1107
+  - @brains/db@0.2.0-alpha.1107
+  - @brains/operation-context@0.2.0-alpha.1107
+  - @brains/utils@0.2.0-alpha.1107
+  - @brains/mcp-service@0.2.0-alpha.1107
+
+## 0.2.0-alpha.1106
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1106
+  - @brains/db@0.2.0-alpha.1106
+  - @brains/operation-context@0.2.0-alpha.1106
+  - @brains/utils@0.2.0-alpha.1106
+  - @brains/mcp-service@0.2.0-alpha.1106
+
+## 0.2.0-alpha.1105
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1105
+  - @brains/db@0.2.0-alpha.1105
+  - @brains/operation-context@0.2.0-alpha.1105
+  - @brains/utils@0.2.0-alpha.1105
+  - @brains/mcp-service@0.2.0-alpha.1105
+
+## 0.2.0-alpha.1104
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1104
+  - @brains/db@0.2.0-alpha.1104
+  - @brains/operation-context@0.2.0-alpha.1104
+  - @brains/utils@0.2.0-alpha.1104
+  - @brains/mcp-service@0.2.0-alpha.1104
+
+## 0.2.0-alpha.1103
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1103
+  - @brains/db@0.2.0-alpha.1103
+  - @brains/operation-context@0.2.0-alpha.1103
+  - @brains/utils@0.2.0-alpha.1103
+  - @brains/mcp-service@0.2.0-alpha.1103
+
+## 0.2.0-alpha.1102
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1102
+  - @brains/db@0.2.0-alpha.1102
+  - @brains/operation-context@0.2.0-alpha.1102
+  - @brains/utils@0.2.0-alpha.1102
+  - @brains/mcp-service@0.2.0-alpha.1102
+
+## 0.2.0-alpha.1101
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1101
+  - @brains/db@0.2.0-alpha.1101
+  - @brains/operation-context@0.2.0-alpha.1101
+  - @brains/utils@0.2.0-alpha.1101
+  - @brains/mcp-service@0.2.0-alpha.1101
+
+## 0.2.0-alpha.1100
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1100
+  - @brains/db@0.2.0-alpha.1100
+  - @brains/operation-context@0.2.0-alpha.1100
+  - @brains/utils@0.2.0-alpha.1100
+  - @brains/mcp-service@0.2.0-alpha.1100
+
+## 0.2.0-alpha.1099
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1099
+  - @brains/db@0.2.0-alpha.1099
+  - @brains/operation-context@0.2.0-alpha.1099
+  - @brains/utils@0.2.0-alpha.1099
+  - @brains/mcp-service@0.2.0-alpha.1099
+
+## 0.2.0-alpha.1098
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1098
+  - @brains/db@0.2.0-alpha.1098
+  - @brains/operation-context@0.2.0-alpha.1098
+  - @brains/utils@0.2.0-alpha.1098
+  - @brains/mcp-service@0.2.0-alpha.1098
+
+## 0.2.0-alpha.1097
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1097
+  - @brains/db@0.2.0-alpha.1097
+  - @brains/operation-context@0.2.0-alpha.1097
+  - @brains/utils@0.2.0-alpha.1097
+  - @brains/mcp-service@0.2.0-alpha.1097
+
+## 0.2.0-alpha.1096
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1096
+  - @brains/db@0.2.0-alpha.1096
+  - @brains/operation-context@0.2.0-alpha.1096
+  - @brains/utils@0.2.0-alpha.1096
+  - @brains/mcp-service@0.2.0-alpha.1096
+
+## 0.2.0-alpha.1095
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1095
+  - @brains/db@0.2.0-alpha.1095
+  - @brains/operation-context@0.2.0-alpha.1095
+  - @brains/utils@0.2.0-alpha.1095
+  - @brains/mcp-service@0.2.0-alpha.1095
+
+## 0.2.0-alpha.1094
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1094
+  - @brains/db@0.2.0-alpha.1094
+  - @brains/operation-context@0.2.0-alpha.1094
+  - @brains/utils@0.2.0-alpha.1094
+  - @brains/mcp-service@0.2.0-alpha.1094
+
+## 0.2.0-alpha.1093
+
+### Patch Changes
+
+- Updated dependencies [[`315ad99`](https://github.com/rizom-ai/brains/commit/315ad9900256ebab02d8c9ffd548008349d58a94), [`ab1fd96`](https://github.com/rizom-ai/brains/commit/ab1fd96c42f48a1c0e02feff73ec3ac0c72a23fb)]:
+  - @brains/mcp-service@0.2.0-alpha.1093
+  - @brains/contracts@0.2.0-alpha.1093
+  - @brains/db@0.2.0-alpha.1093
+  - @brains/operation-context@0.2.0-alpha.1093
+  - @brains/utils@0.2.0-alpha.1093
+
+## 0.2.0-alpha.1092
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1092
+  - @brains/db@0.2.0-alpha.1092
+  - @brains/operation-context@0.2.0-alpha.1092
+  - @brains/utils@0.2.0-alpha.1092
+  - @brains/mcp-service@0.2.0-alpha.1092
+
+## 0.2.0-alpha.1091
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1091
+  - @brains/db@0.2.0-alpha.1091
+  - @brains/operation-context@0.2.0-alpha.1091
+  - @brains/utils@0.2.0-alpha.1091
+  - @brains/mcp-service@0.2.0-alpha.1091
+
+## 0.2.0-alpha.1090
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1090
+  - @brains/db@0.2.0-alpha.1090
+  - @brains/operation-context@0.2.0-alpha.1090
+  - @brains/utils@0.2.0-alpha.1090
+  - @brains/mcp-service@0.2.0-alpha.1090
+
+## 0.2.0-alpha.1089
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1089
+  - @brains/db@0.2.0-alpha.1089
+  - @brains/operation-context@0.2.0-alpha.1089
+  - @brains/utils@0.2.0-alpha.1089
+  - @brains/mcp-service@0.2.0-alpha.1089
+
 ## 0.2.0-alpha.1088
 
 ### Patch Changes

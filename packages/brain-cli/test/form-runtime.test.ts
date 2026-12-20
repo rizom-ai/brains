@@ -307,7 +307,7 @@ describe("the declared form on the entity store", () => {
 
   test("refuses a form whose id is not a slug, as main did", async () => {
     const opened = await store();
-    expect(
+    await expect(
       opened.service.createEntityFromMarkdown({
         input: {
           entityType: "form",

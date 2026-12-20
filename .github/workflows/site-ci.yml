@@ -117,11 +117,8 @@ jobs:
       - name: Validate release queues
         run: bun run changeset:check
 
-      - name: Lint release tooling
-        run: bun scripts/lint.mjs --filter='@brains/build-tools'
-
-      - name: Lint site and theme packages
-        run: bun scripts/lint.mjs --filter='@rizom/site*' --filter='@rizom/theme*'
+      - name: Lint release tooling, site and theme packages
+        run: bun lint --no-script --max-warnings 0 packages/build-tools packages/site sites shared/theme-books shared/theme-default shared/theme-rizom-ai shared/theme-thefourth
 
       - name: Format site and theme files
         run: bun run format:check:site

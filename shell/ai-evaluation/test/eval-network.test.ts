@@ -156,10 +156,10 @@ describe("the eval network", () => {
   });
 
   it("refuses every other external host, naming it", async () => {
-    expect(network("https://unknown-agent.example/a2a")).rejects.toThrow(
+    await expect(network("https://unknown-agent.example/a2a")).rejects.toThrow(
       "An eval reached the network: unknown-agent.example is not answered here",
     );
-    expect(network("https://anthropic.com/research")).rejects.toThrow(
+    await expect(network("https://anthropic.com/research")).rejects.toThrow(
       "anthropic.com",
     );
     expect(reached).toEqual([]);
@@ -199,7 +199,7 @@ describe("serveEvalNetwork", () => {
 
     const unsplash = await fetch("https://api.unsplash.com/search/photos");
     expect(unsplash.status).toBe(401);
-    expect(fetch("https://example.org/")).rejects.toThrow(
+    await expect(fetch("https://example.org/")).rejects.toThrow(
       "An eval reached the network: example.org is not answered here",
     );
   });

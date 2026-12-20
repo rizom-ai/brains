@@ -147,12 +147,7 @@ export default function StudioModels({
   }
   const back = (): void => go({ page: "overview" });
   const post = (body: unknown): Promise<Response> =>
-    api.fetch(modelsPath, {
-      ...transport,
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
+    api.postJson(modelsPath, body, transport);
   async function checkLocal(): Promise<string> {
     try {
       if ((await post({ action: "check-local" })).ok)

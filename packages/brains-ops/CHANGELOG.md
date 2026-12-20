@@ -1,5 +1,115 @@
 # @brains/ops
 
+## 0.2.0-alpha.1108
+
+No changes in this release.
+
+## 0.2.0-alpha.1107
+
+No changes in this release.
+
+## 0.2.0-alpha.1106
+
+### Patch Changes
+
+- [#1688](https://github.com/rizom-ai/brains/pull/1688) [`1d199f9`](https://github.com/rizom-ai/brains/commit/1d199f9a9c43fde18dba1d131c73028c4e59e9bf) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Brains now need Bun 1.5.0 or later. Every `brain` command stops on an older Bun and names the version it found, and the packages declare `bun >=1.5.0` in `engines`. Packages from `brain package create` typecheck with `bun check`, Bun's built-in type checker: their `check` script is `bun check --no-script --declaration && bun check --no-script --declaration -p tsconfig.test.json`. Their `build` still runs `tsc`, which writes the declarations. To move an existing package over, copy the new `check` script.
+
+## 0.2.0-alpha.1105
+
+### Patch Changes
+
+- [#1678](https://github.com/rizom-ai/brains/pull/1678) [`3c01ebb`](https://github.com/rizom-ai/brains/commit/3c01ebb82c224a7e30e8bf52eea18ff80746f9c8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Offboarding now keeps a final backup of each server before it destroys anything. `user:offboard --apply` shuts the server down through the Hetzner API and keeps a snapshot image, labeled with the handle, server ID and a deletion day 30 days out. If the shutdown or image fails, nothing is archived or deleted, and a rerun keeps the image an earlier run took. The log names each image and its deletion day. Restore an image only without public networking or behind a deny-all firewall, because the brain starts on boot. The new `brains-ops offboard:prune-backups` command deletes expired images. A new scheduled `offboard-backups.yml` workflow runs it, and every offboarding runs it too.
+
+- [#1679](https://github.com/rizom-ai/brains/pull/1679) [`be8d9fd`](https://github.com/rizom-ai/brains/commit/be8d9fde8b220ce764f278026ec8b393d254bcc9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brains-ops images:lock` keeps a runtime lock an earlier Bun resolved as the record of the image built from it, instead of failing the run on the fleet's Bun 1.4.0 locks. A build from such a lock is refused with the remedy: remove it and lock it again with Bun 1.5.0.
+
+## 0.2.0-alpha.1104
+
+### Patch Changes
+
+- [#1669](https://github.com/rizom-ai/brains/pull/1669) [`0fa6e9f`](https://github.com/rizom-ai/brains/commit/0fa6e9f87625501b4a8003729147d24684ec9153) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Run on Bun 1.5. The generated standalone and fleet Docker images, the repository toolchain and the rover-pilot build workflow move to Bun 1.5.0, and runtime dependency locks must now be generated with it. A bundled Brain keeps Zod's English validation messages: Bun 1.5's bundler drops the side effect that installs them, which turned every refused value into a bare "Invalid input", so the Brain now installs them itself.
+
+  Studio's link search stays by the cursor: it no longer stays where the line sat before it redrew as the search took focus.
+
+## 0.2.0-alpha.1103
+
+No changes in this release.
+
+## 0.2.0-alpha.1102
+
+No changes in this release.
+
+## 0.2.0-alpha.1101
+
+No changes in this release.
+
+## 0.2.0-alpha.1100
+
+No changes in this release.
+
+## 0.2.0-alpha.1099
+
+### Patch Changes
+
+- [#1661](https://github.com/rizom-ai/brains/pull/1661) [`1a51345`](https://github.com/rizom-ai/brains/commit/1a513452f2631e9cf1087a737c7872d0eb956aca) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `deploy/scripts/provision-server.ts` now waits at most five minutes of real time for a new server to come up, instead of a fixed count of polls that slow responses could stretch. The wait is shared with operator provisioning through `waitForHetzner` in `deploy/scripts/hetzner-api.ts`.
+
+## 0.2.0-alpha.1098
+
+No changes in this release.
+
+## 0.2.0-alpha.1097
+
+### Patch Changes
+
+- [#1648](https://github.com/rizom-ai/brains/pull/1648) [`6bd9a41`](https://github.com/rizom-ai/brains/commit/6bd9a41c10342cdc836bad5dfd3d6e18d34d01dd) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Deploy scripts and operator commands now reach the Cloudflare API through one client, `deploy/scripts/cloudflare-api.ts`, which `brain init` and `brains-ops init` add to generated projects. DNS updates during deploys now have a timeout and refuse redirects, as does setting a zone's SSL mode to strict. A failed Cloudflare request reports the step, the status and Cloudflare's own error messages, and no longer echoes the raw response.
+
+- [#1643](https://github.com/rizom-ai/brains/pull/1643) [`13adda6`](https://github.com/rizom-ai/brains/commit/13adda676a6ffd8d1ff598c84dc939aca544bf01) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Deploy scripts and operator commands now reach the Hetzner API through one client, `deploy/scripts/hetzner-api.ts`, which `brain init` and `brains-ops init` add to generated projects. Every Hetzner request now has a timeout and refuses redirects, including server provisioning and SSH key registration, which had neither. Failure messages name the step and status but never echo the response body.
+
+- [#1635](https://github.com/rizom-ai/brains/pull/1635) [`a296041`](https://github.com/rizom-ai/brains/commit/a2960412d4873a1296ff59b8a931ddd37040cd44) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Validate a pilot's decrypted TLS override before exporting any deployment secrets. Only a record with neither field can use shared defaults. Reject empty, malformed, mismatched or mixed-key pairs before Kamal can receive them.
+
+- [#1616](https://github.com/rizom-ai/brains/pull/1616) [`78f0c01`](https://github.com/rizom-ai/brains/commit/78f0c01c609ff0f21b43a62953bd193cf689937c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Ship an opt-in `verify-origin.ts` check for dedicated origin certificates. Check the TLS listener through verified SSH for every configured hostname, with independently pinned CA and leaf fingerprints, exact names and an expiry margin. This does not issue certificates or activate the check on existing deployments.
+
+## 0.2.0-alpha.1096
+
+No changes in this release.
+
+## 0.2.0-alpha.1095
+
+No changes in this release.
+
+## 0.2.0-alpha.1094
+
+### Patch Changes
+
+- [#1620](https://github.com/rizom-ai/brains/pull/1620) [`8219d30`](https://github.com/rizom-ai/brains/commit/8219d30db2b3e9ddd38dfe4235bad435385acb15) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `cert:bootstrap --handle` now requests only the pilot user's deployed names and verifies the returned certificate against the new key and a pinned RSA Origin CA. Supply the shared `CF_ZONE_ID`, `ORIGIN_CA_FILE` and `ORIGIN_CA_SHA256`. A per-user request no longer changes zone settings or overwrites a previous attempt. Shared and standalone bootstrap still request wildcards.
+
+## 0.2.0-alpha.1093
+
+### Patch Changes
+
+- [#1622](https://github.com/rizom-ai/brains/pull/1622) [`315ad99`](https://github.com/rizom-ai/brains/commit/315ad9900256ebab02d8c9ffd548008349d58a94) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Allow contact forms to take a single choice as the message. Operators can stage verified ownership and a setup and notification email together for a new pilot user without creating a server or sending mail.
+
+## 0.2.0-alpha.1092
+
+### Patch Changes
+
+- [#1621](https://github.com/rizom-ai/brains/pull/1621) [`ed7ee81`](https://github.com/rizom-ai/brains/commit/ed7ee818398e72efacefe49f354d81d7b1ce61ed) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Time out each Hetzner request in `verify-host.ts --refresh-firewall` and server provisioning after 10 seconds. A hung provider call now fails the step instead of holding the deploy until the job limit.
+
+## 0.2.0-alpha.1091
+
+No changes in this release.
+
+## 0.2.0-alpha.1090
+
+### Patch Changes
+
+- [#1617](https://github.com/rizom-ai/brains/pull/1617) [`8e2dffe`](https://github.com/rizom-ai/brains/commit/8e2dffedf8a9e06d7141e85a97ffcb8b2caf22e2) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Keep pilot TLS overrides scoped to one user. Stage `certificatePem` and `privateKeyPem` together in the user's local secrets file instead of using fleet environment variables or `_FILE` inputs. Unrelated edits preserve an existing pair. `cert:bootstrap --handle` cannot publish to fleet secrets.
+
+## 0.2.0-alpha.1089
+
+### Patch Changes
+
+- [#1613](https://github.com/rizom-ai/brains/pull/1613) [`1a95c0d`](https://github.com/rizom-ai/brains/commit/1a95c0d3072d7cca77f851b615420e7ad51d707c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add `verify-host.ts --check-firewall` for operators who maintain Hetzner firewalls separately. Verify the authenticated server's dedicated firewall and current Cloudflare ranges without changing provider resources. Existing workflows do not switch modes automatically.
+
 ## 0.2.0-alpha.1088
 
 No changes in this release.

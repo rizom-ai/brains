@@ -42,7 +42,7 @@ describe("AnalyticsRegistry", () => {
     const registry = new AnalyticsRegistry();
     registry.register(notes);
 
-    expect(
+    await expect(
       registry.run({
         type: "notes",
         params: { limit: 0 },
@@ -56,7 +56,7 @@ describe("AnalyticsRegistry", () => {
     const registry = new AnalyticsRegistry();
     registry.register({ ...notes, type: "owner-only", minVisibility: "admin" });
 
-    expect(
+    await expect(
       registry.run({
         type: "owner-only",
         entityService,
@@ -79,14 +79,14 @@ describe("AnalyticsRegistry", () => {
     registry.register(notes);
     registry.register({ ...notes, type: "links" });
 
-    expect(
+    await expect(
       registry.run({ type: "absent", entityService, permission: "admin" }),
     ).rejects.toThrow(
       /Unknown analytics report: absent\. Available: notes, links/,
     );
   });
 
-  it("reserves a bound read's name until it is unregistered, on the agent only", () => {
+  it("reserves a bound read's name until it is unregistered, on the agent only", async () => {
     const registry = new AnalyticsRegistry();
     const read = {
       type: "notes",
@@ -107,7 +107,7 @@ describe("AnalyticsRegistry", () => {
     ]);
     expect(registry.getDefinitions("trusted", true)).toEqual([]);
     expect(registry.getDefinitions("admin")).toEqual([]);
-    expect(
+    await expect(
       registry.run({ type: "notes", permission: "admin", entityService }),
     ).rejects.toThrow("Unknown analytics report");
     expect(() => registry.register(notes)).toThrow(

@@ -336,7 +336,7 @@ describe("publish requirements", () => {
       context,
       QueueManager.createFresh(),
     );
-    expect(service.enqueue("post", "unready")).rejects.toThrow(
+    await expect(service.enqueue("post", "unready")).rejects.toThrow(
       "Add excerpt and author before publishing.",
     );
     const unready = await context.entityService.getEntity({
@@ -389,7 +389,7 @@ describe("PublicationQueueService with a publish time", () => {
     await context.entityService.updateEntity({
       entity: { ...draft, visibility: "restricted" },
     });
-    expect(
+    await expect(
       service.schedule("social-post", "first", "2999-01-01T09:00:00.000Z"),
     ).rejects.toThrow("draft changed");
     expect(await queueManager.getNext("social-post")).toBeNull();

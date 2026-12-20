@@ -34,7 +34,8 @@ import {
   studioWorkspacePath,
 } from "./studio-paths";
 import { createStudioCreatePrefillState } from "./create-prefill-contract";
-import { createEditorRoutes, resolveStudioChatApiPath } from "./editor-routes";
+import { createEditorRoutes } from "./editor-routes";
+import { resolveStudioChatApiPath } from "./chat-workspace";
 import { studioJumpDestinations } from "./jump-destinations";
 import { createStudioChatHandoffState } from "./chat-handoff-contract";
 import { registerGroupingDefinitions } from "./grouping-definitions";
@@ -47,6 +48,7 @@ import { studioContextOf, type StudioContext } from "./studio-context";
 
 import {
   STUDIO_ACCOUNT_WORKSPACE_ID,
+  STUDIO_SHARED_WORKSPACE_ID,
   STUDIO_CONNECTIONS_ID,
   STUDIO_CAPABILITIES_ID,
   STUDIO_MODELS_ID,
@@ -213,6 +215,7 @@ const studioService = defineServicePlugin({
       workspaceUrl: (id) => studioWorkspacePath(routePath, id),
       reservedIds: [
         STUDIO_ACCOUNT_WORKSPACE_ID,
+        STUDIO_SHARED_WORKSPACE_ID,
         STUDIO_CONNECTIONS_ID,
         STUDIO_CAPABILITIES_ID,
         STUDIO_APPEARANCE_ID,

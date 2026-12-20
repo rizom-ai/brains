@@ -108,7 +108,7 @@ describe("ProjectionRuntimeSupervisor", () => {
     );
     await supervisor.initialize(graph());
 
-    void expect(
+    await expect(
       supervisor.reserveJobAdmission(
         provenance({
           projectionLineage: ["topics-projection", "topics-projection"],
@@ -137,7 +137,7 @@ describe("ProjectionRuntimeSupervisor", () => {
     );
     await supervisor.initialize(graph());
 
-    void expect(
+    await expect(
       supervisor.reserveJobAdmission(
         provenance({
           projectionLineage: ["topics-projection", "topics-projection"],
@@ -157,7 +157,7 @@ describe("ProjectionRuntimeSupervisor", () => {
     const current = provenance();
 
     await commitJobAdmission(supervisor, current);
-    void expect(supervisor.reserveJobAdmission(current)).rejects.toThrow(
+    await expect(supervisor.reserveJobAdmission(current)).rejects.toThrow(
       "exceeded projection job budget 1",
     );
 
@@ -172,7 +172,7 @@ describe("ProjectionRuntimeSupervisor", () => {
         entityType: "topic",
         entityId: "one",
       });
-      void expect(
+      await expect(
         mutationSupervisor.assertMutationAdmission({
           operation: "update",
           entityType: "topic",
@@ -196,7 +196,7 @@ describe("ProjectionRuntimeSupervisor", () => {
     const committed = await supervisor.reserveJobAdmission(provenance());
     committed.commit();
     committed.commit();
-    void expect(supervisor.reserveJobAdmission(provenance())).rejects.toThrow(
+    await expect(supervisor.reserveJobAdmission(provenance())).rejects.toThrow(
       "exceeded projection job budget 1",
     );
   });
@@ -217,7 +217,7 @@ describe("ProjectionRuntimeSupervisor", () => {
           entityId: "same-target",
         });
       }
-      void expect(
+      await expect(
         supervisor.assertMutationAdmission({
           operation: "update",
           entityType: "topic",
@@ -236,7 +236,7 @@ describe("ProjectionRuntimeSupervisor", () => {
     );
     await first.initialize(graph());
 
-    void expect(
+    await expect(
       Promise.resolve().then(() =>
         first.reserveJobAdmission(
           provenance({

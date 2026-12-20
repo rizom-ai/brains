@@ -75,8 +75,8 @@ describe("fetchSiteInfo", () => {
     expect(body.themeMode).toBe("system");
   });
 
-  it("throws when no site-info entity exists", () => {
-    void expect(
+  it("throws when no site-info entity exists", async () => {
+    await expect(
       fetchSiteInfo({ listEntities: () => Promise.resolve([]) }),
     ).rejects.toThrow("Site info not found");
   });
