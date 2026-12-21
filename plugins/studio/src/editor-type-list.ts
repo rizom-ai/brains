@@ -29,6 +29,7 @@ import type {
 } from "./editor-contracts";
 import { studioGroupDescriptors } from "./editor-groupings";
 import { refineTargetOf } from "./editor-refine";
+import { hasBodyText } from "./editor-content";
 import { jsonResponse } from "./editor-response";
 import { entityStarters } from "./editor-schema";
 import { postDraftAudiences } from "./post-draft";
@@ -97,7 +98,7 @@ export async function handleListTypes(
         label: labels.pluralLabel,
         singularLabel: labels.label,
         isSingleton: context.shapes.isSingleton(entityType),
-        hasBody: context.shapes.hasBody(entityType),
+        hasBody: hasBodyText(context, entityType),
         count,
         capabilities,
         collection: collections.has(entityType),

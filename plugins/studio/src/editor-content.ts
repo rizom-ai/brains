@@ -41,6 +41,21 @@ export function withStudioVisibility(
   return visibility === "public" ? fields : { ...fields, visibility };
 }
 
+/**
+ * Whether a type's entries have a body edited as text: none for a type
+ * without a body, and none for a type that presents its body as fields,
+ * whose save writes the body from them.
+ */
+export function hasBodyText(
+  context: StudioContext,
+  entityType: string,
+): boolean {
+  return (
+    context.shapes.hasBody(entityType) &&
+    context.shapes.bodyFields(entityType) === undefined
+  );
+}
+
 export function rejectBodyForBodylessType(
   context: StudioContext,
   entityType: string,

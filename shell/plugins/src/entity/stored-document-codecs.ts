@@ -31,6 +31,19 @@ export function bodyUnderHeader(document: StoredDocument): StoredDocument {
 }
 
 /**
+ * The fields a type read as its stored document keeps in its body, for a
+ * type whose metadata does not hold them: the schema an editor presents
+ * them by, and how they are read from a document's body and written into it.
+ */
+export interface DocumentBodyFields {
+  readonly schema: z.ZodObject;
+  /** Their values in a stored body. */
+  read(body: string): Record<string, unknown>;
+  /** The body with these values, written as the type writes it. */
+  write(body: string, values: Readonly<Record<string, unknown>>): string;
+}
+
+/**
  * The codec of a first-party declared type whose read is its stored
  * document and whose metadata is derived from part of its header, as an
  * entity plugin class kept one (its adapter's toMarkdown over existing
@@ -53,6 +66,8 @@ export function bodyUnderHeader(document: StoredDocument): StoredDocument {
  * whose class read it differently (a body written from the line under its
  * header, a retired section dropped). `encode` replaces the write, for a
  * type whose class wrote more than the header fields metadata names.
+ * `bodyFields` states the fields its body holds, which an editor presents
+ * beside the header in place of the body as text.
  */
 export function storedDocumentCodec<
   THeader extends z.ZodObject,
@@ -65,6 +80,7 @@ export function storedDocumentCodec<
   readonly readAsWritten?: boolean | undefined;
   readonly prepare?: ((document: StoredDocument) => StoredDocument) | undefined;
   readonly encode?: EntityMarkdownCodec<TMetadataSchema>["encode"] | undefined;
+  readonly bodyFields?: DocumentBodyFields | undefined;
 }): EntityMarkdownCodec<TMetadataSchema> {
   const headerKeys = new Set(Object.keys(options.header.shape));
   const codec: EntityMarkdownCodec<TMetadataSchema> = {
@@ -91,6 +107,11 @@ export function storedDocumentCodec<
         ),
       })),
   };
+  if (options.bodyFields)
+    storedForms.set(codec, {
+      bodyFieldsSchema: options.bodyFields.schema,
+      documentBodyFields: options.bodyFields,
+    });
   if (options.readAsWritten === true) readAsWrittenCodecs.add(codec);
   if (!options.encode) documentEncodingCodecs.add(codec);
   documentDecoders.add(codec.decode);
@@ -104,6 +125,8 @@ interface StoredForms {
   readonly places?: readonly (readonly string[])[] | undefined;
   readonly bodyFields?: readonly string[] | undefined;
   readonly bodyFieldsSchema?: z.ZodObject | undefined;
+  /** How the body fields are read and written, when they are not metadata. */
+  readonly documentBodyFields?: DocumentBodyFields | undefined;
 }
 
 const storedForms = new WeakMap<object, StoredForms>();
@@ -165,7 +188,10 @@ export function storedFormCodec<
   return codec;
 }
 
-/** What a codec states about the two stored forms it reads, if it reads two. */
+/**
+ * What a codec states about the two stored forms it reads, if it reads two,
+ * and about the fields its body holds.
+ */
 export function storedFormsOf(
   codec: object | undefined,
 ): StoredForms | undefined {

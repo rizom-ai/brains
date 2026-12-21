@@ -544,7 +544,8 @@ function storesBindingOf(
 /**
  * The body fields a type presents beside its header, read and written
  * through its own adapter: a document is read into its metadata, and the
- * metadata with the new values is written back as the type writes it.
+ * metadata with the new values is written back as the type writes it; or,
+ * for a type whose metadata does not hold them, as its adapter states.
  */
 function storedBodyFieldsOf(
   context: ServicePluginContext,
@@ -553,6 +554,9 @@ function storedBodyFieldsOf(
   const adapter = context.entities.getAdapter(type);
   const schema = adapter?.bodyFieldsSchema;
   if (!adapter || !schema) return undefined;
+  // A type whose metadata does not hold them reads and writes them itself.
+  if (adapter.documentBodyFields)
+    return Object.freeze({ schema, ...adapter.documentBodyFields });
   const keys = Object.keys(schema.shape);
   const metadataOf = (document: string): Record<string, unknown> => {
     const metadata = adapter.fromMarkdown(document).metadata;
