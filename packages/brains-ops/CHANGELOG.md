@@ -1,5 +1,11 @@
 # @brains/ops
 
+## 0.2.0-alpha.1121
+
+### Patch Changes
+
+- [#1734](https://github.com/rizom-ai/brains/pull/1734) [`017c3e7`](https://github.com/rizom-ai/brains/commit/017c3e7e5e9177fe1df2c30dbbbcda6517e6bdbb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Generated deploy repos get the predeploy backup as four scripts: `create-predeploy-backup.ts` plus its `predeploy-backup-capture.ts`, `predeploy-backup-remote-steps.ts` and `predeploy-backup-report.ts` parts. `brain init --deploy` and `brains-ops init`/reconcile write all four. The backup itself behaves as before; the program it sends into the runtime is now the standalone `predeploy-backup-capture.ts` rather than the whole script.
+
 ## 0.2.0-alpha.1120
 
 No changes in this release.
