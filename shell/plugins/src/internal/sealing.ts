@@ -38,6 +38,7 @@ function sealerFor(secret: string, purpose: string): Sealer {
       ]);
       return `${SEALED_PREFIX}${Buffer.concat([iv, body, cipher.getAuthTag()]).toString("base64url")}`;
     },
+    isSealed: (stored): boolean => stored.startsWith(SEALED_PREFIX),
     open: (stored, context): string => {
       if (!stored.startsWith(SEALED_PREFIX)) {
         throw new Error(`A value for "${purpose}" is not sealed`);
