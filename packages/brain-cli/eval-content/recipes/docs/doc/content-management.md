@@ -205,6 +205,8 @@ plugins:
       authToken: ${GIT_SYNC_TOKEN}
 ```
 
+A brain that already has content connects to an empty repository. Given one that already has commits, it refuses to connect and keeps running on its own content until you [choose which content to keep](/docs/directory-sync-git#when-the-brain-and-the-repository-both-have-content).
+
 For the git-command-oriented lifecycle and conflict policy, see [Directory Sync Git Overview](/docs/directory-sync-git).
 
 `directory-sync` also handles recipe-owned seed content on first run. Seed content is copied only when the target `brain-data/` directory is effectively empty. For local `file://` git remotes, `git.bootstrapFromSeed` defaults to `true` and can create/seed a missing or empty bare remote from `seedContentPath`.
