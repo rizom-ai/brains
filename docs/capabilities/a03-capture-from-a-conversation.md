@@ -17,5 +17,5 @@ maturity:
     tag: Production
   - part: several people, with a who-added-what record
     tag: Pilot
-checkedAt: 0.2.0-alpha.1127
+checkedAt: 0.2.0-alpha.1129 # Agent card review: Studio keeps read-only fields on save; editing other fields is unchanged.
 ---

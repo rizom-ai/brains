@@ -11,5 +11,5 @@ bundles: [web]
 docs: [docs/studio]
 maturity: Shipped
 note: actively evolving
-checkedAt: 0.2.0-alpha.1127
+checkedAt: 0.2.0-alpha.1129 # Agent card review: Studio keeps read-only fields on save; editing other fields is unchanged.
 ---

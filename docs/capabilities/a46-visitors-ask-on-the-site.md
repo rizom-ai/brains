@@ -14,5 +14,5 @@ bundles: [chat, web]
 docs: [docs/studio]
 maturity: Shipped
 note: Off by default. The task center, memory review and draft playbooks are only in signed-in Studio Chat.
-checkedAt: 0.2.0-alpha.1127 # Dashboard theme selection does not change the site's public Ask policy.
+checkedAt: 0.2.0-alpha.1129 # Agent card review: Studio keeps read-only fields on save; editing other fields is unchanged.
 ---

@@ -12,5 +12,5 @@ packages:
 bundles: [core, web]
 docs: [docs/interface-setup]
 maturity: Production
-checkedAt: 0.2.0-alpha.1128 # Dashboard styling and Studio Chat tools leave MCP access and connection instructions unchanged.
+checkedAt: 0.2.0-alpha.1129 # Agent card review: Studio keeps read-only fields on save; editing other fields is unchanged.
 ---
