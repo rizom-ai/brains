@@ -169,41 +169,36 @@ export const commonSenseParts: SectionDefinitionInput[] = [
 
 export const supportParts: SectionDefinitionInput[] = [
   {
-    id: "head",
-    template: "reading:head",
-    content: {
-      title: "Become a founding supporter",
-      subtitle: "Rizom Foundation",
-    },
-  },
-  {
     id: "opening",
-    template: "reading:prose",
+    template: "support:opening",
     content: {
-      heading: "",
+      label: "Rizom Foundation",
+      title: "Become a founding supporter",
+      lede: "We are looking first for funds that back trustworthy AI in the public interest. Organizations and individuals are welcome as well, with any amount.",
       body: [
-        "Most organizations keep what they know in the heads of a few people, and more and more in AI tools owned by one company. When those people leave, or that company changes its terms, the knowledge goes with them, and everyone else is left patching the gaps by hand. The Rizom Foundation works on the alternative: organizations that hold their own memory (who knows what, why decisions were made, whose judgment counts), so that it no longer depends on who is still in the room. It researches how that works, tests it in public with hubs and partners, and builds the open tools that make it last.",
+        "The Foundation works on memory that does not depend on a few indispensable people, or on AI tools owned by one company. It starts with hubs and networks, where every introduction runs through the same few people. It researches how that works, tests it in public with hubs and partners, and builds the open tools that make it last.",
       ],
-    },
-  },
-  {
-    id: "why-now",
-    template: "reading:prose",
-    content: {
-      heading: "Why founding supporters, and why now",
-      body: [
-        "The Foundation takes no investors, so that its work stays open for good and belongs to no one. Its first year is started instead by people and organizations who care how institutions remember and decide: its founding supporters. They make it possible to do this work in public from the first day, and because every result is published, they can see what their support made possible.",
-        "The timing is good. As organizations start working with AI, they are rethinking how they share knowledge and make decisions, and the habits formed in this period will last for years. Founding support lets the Foundation help shape those habits while they are still being formed.",
-      ],
+      ask: {
+        label: "The ask",
+        sum: "€50,000",
+        text: "in founding support, to start the Foundation’s first year. Anything beyond that takes the work further.",
+        pledge: { label: "Pledge as a founding supporter ↓", href: "#pledge" },
+        note: "The form is not a payment and commits you to nothing.",
+        more: { label: "What it pays for ↓", href: "#goals" },
+      },
     },
   },
   {
     id: "goals",
-    template: "reading:goals",
+    template: "support:promises",
     content: {
       heading: "What your support makes happen",
-      lede: "By the end of 2027, in public.",
+      lede: "By the end of 2027, in public",
       items: [
+        {
+          term: "An ecosystem that remembers",
+          text: "A first public program at a hub, whose memory its participants still use six months later. [What the Foundation offers hubs →](/hubs)",
+        },
         {
           term: "Organizations that hold their own memory",
           text: "At least three organizations keeping who knows what and why for six months or more without the founder's help, with the effect measured before and after.",
@@ -211,10 +206,6 @@ export const supportParts: SectionDefinitionInput[] = [
         {
           term: "A method that no longer depends on its author",
           text: "At least two practitioners certified by the Foundation, one of whom has done the work for an organization on their own, as well as the founder does.",
-        },
-        {
-          term: "An ecosystem that remembers",
-          text: "A first public program at a hub, whose memory its participants still use six months later.",
         },
         {
           term: "Research anyone can check",
@@ -225,59 +216,145 @@ export const supportParts: SectionDefinitionInput[] = [
     },
   },
   {
-    id: "gets",
-    template: "reading:prose",
+    id: "why",
+    template: "support:statement",
     content: {
-      heading: "What founding supporters get",
+      label: "Why",
+      heading: "Why founding supporters",
+      statement:
+        "The Foundation takes no investors, so that its work stays open for good and belongs to no one.",
       body: [
+        "Its first year is started instead by funds, organizations and people who care how institutions remember and decide: its founding supporters. They make it possible to do this work in public from the first day, and because every result is published, they can see what their support made possible.",
+      ],
+    },
+  },
+  {
+    id: "gets",
+    template: "support:rows",
+    content: {
+      label: "In return",
+      heading: "What founding supporters get",
+      intro:
         "A pledge is a gift: it buys no stake and no vote, which keeps the Foundation independent. What founding supporters get is a view from the inside and a place in the record.",
-        "**The founders' letter.** Every quarter, a letter on what was tried, what worked and what did not, with the numbers and the reasons.",
-        "**A pledge you can trace.** The Foundation's own Brain links each pledge to the essays, software and register entries it helped pay for.",
-        "**Your name among the founders,** if you want it there, in the founding charter and the Foundation's public list of founding supporters. Organizations that want to be named publicly do so as sponsors.",
-        "**A place in the network.** The Foundation brings together the people around the work (partners, researchers, hubs and supporters) at roundtables, dinners and public programs, and founding supporters are part of that circle from the start.",
+      items: [
+        {
+          glyph: "file",
+          term: "The founders' letter",
+          text: "Every quarter, a letter on what was tried, what worked and what did not, with the numbers and the reasons.",
+        },
+        {
+          glyph: "link",
+          term: "A pledge you can trace",
+          text: "The Foundation's own Brain links each pledge to the essays, software and register entries it helped pay for.",
+        },
+        {
+          glyph: "person",
+          term: "Your name among the founders",
+          text: "If you want it there, in the founding charter and the Foundation's public list of founding supporters. Organizations that want to be named publicly do so as sponsors.",
+        },
+        {
+          glyph: "network",
+          term: "A place in the network",
+          text: "The Foundation brings together the people around the work (partners, researchers, hubs and supporters) at roundtables, dinners and public programs, and founding supporters are part of that circle from the start.",
+        },
       ],
     },
   },
   {
     id: "trust",
-    template: "reading:prose",
+    template: "support:proof",
     content: {
+      label: "Check it yourself",
       heading: "Why you can trust it",
-      body: [
+      intro:
         "The Foundation is new, so you are backing people and work rather than a track record. Here is what you can check for yourself.",
-        "The work is already running. More than fifteen Brains are in use today, each owned by the person or organization that runs it, and for now five of them run without the founder's help. Every line of the code is public at github.com/rizom-ai/brains, with more than 10,000 changes so far, and the Foundation's own board keeps its memory the same way.",
-        "The structure protects what you fund. The Foundation owns the code, the method and the name, so no company, Rizom's own included, can take them, and an independent majority of its board decides anything that touches them. It publishes what it sets out to achieve before it starts, and reports the results whether they are good or not.",
+      figures: [
+        {
+          figure: "15+",
+          label: "Brains in use",
+          note: "Each owned by whoever runs it.",
+        },
+        {
+          figure: "5",
+          label: "Run without the founder",
+          note: "Of those, so far.",
+        },
+        {
+          figure: "1",
+          label: "Lab committed",
+          note: "An organization has promised to pay for it. It has not started yet.",
+        },
+      ],
+      items: [
+        {
+          term: "The work is already running.",
+          text: "More than fifteen Brains are in use today, each owned by the person or organization that runs it, and for now five of them run without the founder's help. Every line of the code is public at github.com/rizom-ai/brains, and the Foundation's own board keeps its memory the same way.",
+        },
+        {
+          term: "The structure protects what you fund.",
+          text: "The Foundation owns the code, the method and the name, so no company, Rizom's own included, can take them, and an independent majority of its board decides anything that touches them. It publishes what it sets out to achieve before it starts, and reports the results whether they are good or not.",
+        },
+      ],
+      doors: [
+        {
+          label: "Read the code on GitHub ↗",
+          href: "https://github.com/rizom-ai/brains",
+        },
+        { label: "Ask the Foundation’s Brain →", href: "/ask" },
+        { label: "Meet the board →", href: "/#board" },
       ],
     },
   },
   {
     id: "ways",
-    template: "reading:steps",
+    template: "support:cards",
     content: {
+      label: "Giving",
       heading: "Two ways to give",
-      lede: "",
+      intro: "",
       items: [
         {
+          glyph: "person",
           term: "As a gift",
           text: "Anyone, a person or an organization, can give once or commit to a fixed amount each year for five years. The five-year form is a periodic gift: it is set down in a short written agreement with the Foundation, and for Dutch taxpayers it is fully deductible, without the threshold that applies to one-off gifts. The Foundation is applying for recognition as a public-benefit institution (ANBI), effective from its founding date. Once that is granted, gifts made from the start are deductible, and companies can deduct a gift from their corporate tax within the usual limits.",
         },
         {
+          glyph: "team",
           term: "As a sponsor",
           text: "An organization that wants to be seen supporting the work can become a founding sponsor instead. Sponsors get everything founding supporters get, and what a gift cannot carry: their name on the Foundation's site, in its code repository and at its public programs, seats for their people at the roundtables and dinners, and the chance to host a roundtable of their own. They get no say over the research, the code or the name. Sponsorship is invoiced with VAT and treated as a business expense rather than a gift, so a VAT-registered company can usually reclaim the VAT.",
         },
       ],
-      closing: "",
     },
   },
   {
     id: "pledge",
-    template: "reading:mission",
+    template: "support:pledge",
     content: {
-      heading: "How to pledge",
-      text: "We ask €50,000 in founding support to start the Foundation's first year, and anything beyond that takes the work further.",
+      label: "How to pledge",
+      heading: "Tell us what you have in mind.",
       body: [
-        "Any amount is welcome, from individuals and from organizations. Write to yeehaa@rizom.ai, or join one of the small sessions first, where the work is shown live, in person or online, and decide after you have seen it.",
+        "Any amount is welcome, from individuals and from organizations. Tell us what you have in mind through this form, or join one of the small sessions first, where the work is shown live, in person or online, and decide after you have seen it.",
+        "This is not a payment and it commits you to nothing. We reply by email with the next step.",
       ],
+      privacy:
+        "The people who run the Rizom Foundation’s Brain can read what you send.",
+      form: {
+        kind: "You are writing for",
+        kinds: ["A fund", "An organization", "Yourself"],
+        name: "Your name",
+        organization: "Fund or organization",
+        email: "Email address",
+        message: "What you have in mind",
+        placeholder:
+          "A grant, a gift, a sponsorship or a first conversation. An amount helps but is not needed.",
+        submit: "Send",
+        topic: "Founding pledge",
+        confirmation:
+          "The Foundation received what you sent. We reply by email with the next step.",
+        error:
+          "We couldn’t confirm that this was sent. Please try again or use the contact form.",
+        contact: "Open the contact form",
+      },
     },
   },
   {
@@ -286,10 +363,6 @@ export const supportParts: SectionDefinitionInput[] = [
     content: {
       text: "Jan Hein Hoogstad, founder and chair",
       doors: [
-        {
-          label: "Pledge as a founding supporter →",
-          href: "mailto:yeehaa@rizom.ai?subject=Founding%20pledge",
-        },
         {
           label: "Read Common Sense",
           href: "/common-sense",

@@ -34,6 +34,7 @@ describe("@rizom/site-rizom-ai", () => {
       "hubs",
       "foundation",
       "reading",
+      "support",
     ]);
   });
 

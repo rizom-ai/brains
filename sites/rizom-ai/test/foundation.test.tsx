@@ -11,6 +11,7 @@ import site, { foundationOrganism } from "../src";
 import { AiLayout } from "../src/layout";
 import { foundationSections } from "../src/foundation/home";
 import { readingSections } from "../src/foundation/reading";
+import { supportSections } from "../src/foundation/support";
 import {
   WritingChapter,
   writingChapterSchema,
@@ -30,6 +31,7 @@ const route = (id: string): RouteDefinitionInput => {
 const groups: Record<string, SiteSectionGroup> = {
   foundation: foundationSections,
   reading: readingSections,
+  support: supportSections,
 };
 
 /** The writing chapter, from what the archive's datasource reads. */
@@ -231,10 +233,90 @@ describe("the Foundation's pages on rizom.ai", () => {
     expect(html).toContain('href="/support"');
   });
 
-  test("the founding-supporters page ends on the pledge and a way back to Common Sense", () => {
+  test("the founding-supporters page opens on the ask and leads down to the pledge", () => {
     const html = renderRoute("support");
+    expect(html.match(/<h1>/g)).toHaveLength(1);
     expect(html).toContain("<h1>Become a founding supporter</h1>");
-    expect(html).toContain("mailto:yeehaa@rizom.ai?subject=Founding%20pledge");
+    expect(html).toContain(
+      '<p class="sup-ask__sum">€50,000</p><p>in founding support, to start the Foundation’s first year. Anything beyond that takes the work further.</p><a class="sup-button" href="#pledge">Pledge as a founding supporter ↓</a>',
+    );
+    expect(html).toContain('<a href="#goals">What it pays for ↓</a>');
+    expect(html).toContain('<section class="sup-goals" id="goals">');
+    expect(html).toContain('<section class="sup-pledge" id="pledge">');
+  });
+
+  test("the four promises are numbered, the hub's first, with the way to what hubs are offered", () => {
+    const html = renderRoute("support");
+    expect(
+      [...html.matchAll(/<span>(\d\d)<\/span><dt>([^<]+)<\/dt>/g)].map(
+        ([, number, term]) => `${number} ${term}`,
+      ),
+    ).toEqual([
+      "01 An ecosystem that remembers",
+      "02 Organizations that hold their own memory",
+      "03 A method that no longer depends on its author",
+      "04 Research anyone can check",
+    ]);
+    expect(html).toContain(
+      '<a href="/hubs">What the Foundation offers hubs →</a></dd>',
+    );
+  });
+
+  test("the parts of the founding-supporters page carry pictograms, figures and links to check", () => {
+    const html = renderRoute("support");
+    expect(html).toContain(
+      '<p class="sup-statement">The Foundation takes no investors, so that its work stays open for good and belongs to no one.</p>',
+    );
+    expect(html).not.toMatch(/why now|The timing is good/i);
+    expect(
+      [...html.matchAll(/data-glyph="([a-z]+)"/g)].map(([, name]) => name),
+    ).toEqual(["file", "link", "person", "network", "person", "team"]);
+    expect(html).toContain(
+      "<div><b>15+</b><span>Brains in use</span><small>Each owned by whoever runs it.</small></div>",
+    );
+    expect(html).toContain("<h3>The work is already running.</h3>");
+    expect(html).toContain("<h3>The structure protects what you fund.</h3>");
+    expect(html).not.toContain("10,000");
+    expect(html).toContain(
+      '<p class="sup-links"><a href="https://github.com/rizom-ai/brains">Read the code on GitHub ↗</a><a href="/ask">Ask the Foundation’s Brain →</a><a href="/#board">Meet the board →</a></p>',
+    );
+    expect(html).toContain("public-benefit institution (ANBI)");
+  });
+
+  test("the founding-supporters page ends on the pledge form, the signature and a way back to Common Sense", () => {
+    const html = renderRoute("support");
+    expect(html).not.toContain("mailto:");
+    expect(html).toContain(
+      '<h2 id="pledge-title">Tell us what you have in mind.</h2>',
+    );
+    expect(html).toMatch(
+      /<form id="pledge-form"[^>]* hidden="" action="\/contact" method="post">/,
+    );
+    expect(
+      [...html.matchAll(/<label for="pledge-[a-z]+">([^<]+)<\/label>/g)].map(
+        ([, label]) => label,
+      ),
+    ).toEqual([
+      "You are writing for",
+      "Your name",
+      "Fund or organization",
+      "Email address",
+      "What you have in mind",
+    ]);
+    expect(html).toContain(
+      "<option>A fund</option><option>An organization</option><option>Yourself</option>",
+    );
+    expect(html).toContain(
+      '<button type="submit" class="sup-button">Send</button>',
+    );
+    // Without the script the form stays closed and /contact takes the pledge.
+    expect(html).toContain(
+      '<p class="sup-pledge__fallback"><a class="sup-button" href="/contact?topic=Founding%20pledge">Open the contact form</a></p>',
+    );
+    expect(html).toContain('<script src="/support.js" defer=""></script>');
+    expect(html.indexOf('id="pledge"')).toBeLessThan(
+      html.indexOf("Jan Hein Hoogstad, founder and chair"),
+    );
     expect(html).toContain('<a href="/common-sense">Read Common Sense</a>');
   });
 
