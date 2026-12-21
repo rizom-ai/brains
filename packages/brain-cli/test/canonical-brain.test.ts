@@ -61,6 +61,7 @@ const expectedCatalogIds = [
   "faq",
   "docs",
   "guides",
+  "method",
   "book",
   "seminar",
   "email-workflows",
@@ -139,10 +140,12 @@ describe("canonical brain core", () => {
     expect(canonicalBrain.agentInstructions).toBeUndefined();
   });
 
-  test("offers guides only through explicit addition, as it offers docs", () => {
+  test("offers guides and methods only through explicit addition, as it offers docs", () => {
     expect(
       canonicalBrain.bundles?.some((bundle) =>
-        bundle.members.some((member) => member === "guides"),
+        bundle.members.some(
+          (member) => member === "guides" || member === "method",
+        ),
       ),
     ).toBe(false);
     const ids = (add: string[]): string[] =>
@@ -152,6 +155,8 @@ describe("canonical brain core", () => {
       ).map((plugin) => plugin.id);
 
     expect(ids([])).not.toContain("guides");
+    expect(ids([])).not.toContain("method");
+    expect(ids(["method"])).toContain("method");
     expect(ids(["docs", "guides"])).toEqual(
       expect.arrayContaining(["docs", "guides"]),
     );
