@@ -12,8 +12,8 @@ import {
 } from "./proximity-map-schema";
 import {
   AgentProximityWidget,
-  proximityMapScript,
-  proximityMapWidgetStyles,
+  askNetworkScript,
+  askNetworkStyles,
 } from "../widgets/proximity-map";
 import type { ServiceRuntime } from "@brains/sdk/internal/service-runtime";
 import {
@@ -74,9 +74,9 @@ const agentNetworkWidget = defineDashboardWidget({
                   filterValues: [agent.kind],
                   ...(agent.status === "discovered"
                     ? { badges: [{ label: "review", tone: "warn" }] }
-                    : agent.status === "archived"
-                      ? { badges: [{ label: "archived", tone: "neutral" }] }
-                      : {}),
+                    : agent.status === "approved"
+                      ? { badges: [{ label: "approved", tone: "good" }] }
+                      : { badges: [{ label: "archived", tone: "neutral" }] }),
                   ...(data.canInvite && agent.status === "approved"
                     ? {
                         links: [
@@ -327,8 +327,8 @@ export function registerAgentNetworkDashboardWidget(
     // view above stays as the map's text detail and digest.
     render: {
       component: AgentProximityWidget,
-      clientStyles: proximityMapWidgetStyles,
-      clientScript: proximityMapScript,
+      clientStyles: askNetworkStyles,
+      clientScript: askNetworkScript,
     },
     load: async ({ visibilityScope, signal }) => {
       signal.throwIfAborted();

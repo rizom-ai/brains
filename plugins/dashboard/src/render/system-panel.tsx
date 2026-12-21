@@ -4,7 +4,6 @@ import { endpointsWithoutInteraction } from "./doors";
 import type { JSX } from "react";
 import {
   OperatorSection,
-  OperatorSectionHeading,
   OperatorPanel,
   OperatorColumns,
   OperatorFacts,
@@ -170,186 +169,184 @@ export function SystemPanel({
   const verdict = healthVerdict(readiness);
 
   return (
-    <OperatorSection
-      id="system"
-      className="dashboard-tab-panel"
-      data-dashboard-tab-panel
-      data-dashboard-group="system"
-      data-ui-panel="system"
-      role="tabpanel"
-      aria-labelledby="dashboard-tab-system"
-    >
-      <OperatorSectionHeading>System</OperatorSectionHeading>
-      <OperatorColumns
-        density="compact"
-        presentation="panels"
-        primary={
-          <>
-            <OperatorPanel
-              className="card system-health-card"
-              fullWidth
-              heading="System health"
-              source="public snapshot · just now"
-              inset="flush-bottom"
-            >
-              <OperatorStatusSummary
-                tone={verdict.tone}
-                title={verdict.title}
-                description={verdict.description}
-                status={verdict.status}
-              />
-              <OperatorStats
-                density="compact"
-                presentation="band"
-                items={[
-                  {
-                    label: "Public surfaces",
-                    value: onlineCount,
-                    caption: "online",
-                    captionTone: "good",
-                  },
-                  // An empty map is a state, not a fault: it reads plainly.
-                  {
-                    label: "Knowledge map",
-                    value: hasKnowledgeMap ? "Up to date" : "Empty",
-                    ...(hasKnowledgeMap
-                      ? {
-                          caption: `${knowledgeMapZones} ${knowledgeMapZones === 1 ? "topic" : "topics"}`,
-                        }
-                      : {}),
-                  },
-                  {
-                    label: "Network map",
-                    value: hasNetworkMap ? "Up to date" : "No agents yet",
-                  },
-                ]}
-              />
-            </OperatorPanel>
+    <details className="brain-health">
+      <summary id="health-heading">System status</summary>
+      <OperatorSection
+        id="system"
+        data-dashboard-group="system"
+        aria-labelledby="health-heading"
+      >
+        <OperatorColumns
+          density="compact"
+          presentation="panels"
+          primary={
+            <>
+              <OperatorPanel
+                className="card system-health-card"
+                fullWidth
+                heading="System health"
+                source="public snapshot · just now"
+                inset="flush-bottom"
+              >
+                <OperatorStatusSummary
+                  tone={verdict.tone}
+                  title={verdict.title}
+                  description={verdict.description}
+                  status={verdict.status}
+                />
+                <OperatorStats
+                  density="compact"
+                  presentation="band"
+                  items={[
+                    {
+                      label: "Public surfaces",
+                      value: onlineCount,
+                      caption: "online",
+                      captionTone: "good",
+                    },
+                    // An empty map is a state, not a fault: it reads plainly.
+                    {
+                      label: "Knowledge map",
+                      value: hasKnowledgeMap ? "Up to date" : "Empty",
+                      ...(hasKnowledgeMap
+                        ? {
+                            caption: `${knowledgeMapZones} ${knowledgeMapZones === 1 ? "topic" : "topics"}`,
+                          }
+                        : {}),
+                    },
+                    {
+                      label: "Network map",
+                      value: hasNetworkMap ? "Up to date" : "No agents yet",
+                    },
+                  ]}
+                />
+              </OperatorPanel>
 
-            <OperatorPanel
-              className="card system-checks-card"
-              fullWidth
-              heading="Public system checks"
-              source="this render"
-            >
-              <OperatorChecks
-                label="Public system checks"
-                headings={["Operation", "Updated", "Status"]}
-                items={[
-                  {
-                    name: "runtime-readiness",
-                    description: "brain · readiness and operation",
-                    updated: input.readiness ? (
-                      <time dateTime={input.readiness.checkedAt}>
-                        {formatClock(new Date(input.readiness.checkedAt))}
-                      </time>
-                    ) : null,
-                    status: readiness,
-                    tone: READINESS_TONES[readiness],
-                  },
-                  {
-                    name: "public-card-render",
-                    description: "dashboard · this page",
-                    updated: "now",
-                    status: "current",
-                    tone: "good",
-                  },
-                  {
-                    // The map carries no time of its own.
-                    name: "knowledge-map-refresh",
-                    description: "knowledge map",
-                    updated: null,
-                    status: hasKnowledgeMap ? "current" : "empty",
-                    tone: hasKnowledgeMap ? "good" : "neutral",
-                  },
-                  {
-                    name: "agent-proximity-scan",
-                    description: "network map",
-                    updated: null,
-                    status: hasNetworkMap ? "current" : "no agents yet",
-                    tone: hasNetworkMap ? "good" : "neutral",
-                  },
-                ]}
-              />
-            </OperatorPanel>
-          </>
-        }
-        aside={
-          <>
-            <OperatorPanel
-              className="card system-runtime-card"
-              wash="neutral"
-              heading="Runtime"
-              source="public metadata"
-            >
-              <OperatorFacts
-                density="compact"
-                presentation="reference"
-                items={[
-                  { label: "Version", value: `v${input.appInfo.version}` },
-                  {
-                    label: "Uptime",
-                    value: formatUptime(input.appInfo.uptime),
-                  },
-                  {
-                    label: "Entities",
-                    value: `${input.appInfo.entities} public`,
-                  },
-                  {
-                    label: "Rendered",
-                    value: (
-                      <time dateTime={now.toISOString()}>
-                        {formatRendered(now)}
-                      </time>
-                    ),
-                  },
-                ]}
-              />
-            </OperatorPanel>
+              <OperatorPanel
+                className="card system-checks-card"
+                fullWidth
+                heading="Public system checks"
+                source="this render"
+              >
+                <OperatorChecks
+                  label="Public system checks"
+                  headings={["Operation", "Updated", "Status"]}
+                  items={[
+                    {
+                      name: "runtime-readiness",
+                      description: "brain · readiness and operation",
+                      updated: input.readiness ? (
+                        <time dateTime={input.readiness.checkedAt}>
+                          {formatClock(new Date(input.readiness.checkedAt))}
+                        </time>
+                      ) : null,
+                      status: readiness,
+                      tone: READINESS_TONES[readiness],
+                    },
+                    {
+                      name: "public-card-render",
+                      description: "dashboard · this page",
+                      updated: "now",
+                      status: "current",
+                      tone: "good",
+                    },
+                    {
+                      // The map carries no time of its own.
+                      name: "knowledge-map-refresh",
+                      description: "knowledge map",
+                      updated: null,
+                      status: hasKnowledgeMap ? "current" : "empty",
+                      tone: hasKnowledgeMap ? "good" : "neutral",
+                    },
+                    {
+                      name: "agent-proximity-scan",
+                      description: "network map",
+                      updated: null,
+                      status: hasNetworkMap ? "current" : "no agents yet",
+                      tone: hasNetworkMap ? "good" : "neutral",
+                    },
+                  ]}
+                />
+              </OperatorPanel>
+            </>
+          }
+          aside={
+            <>
+              <OperatorPanel
+                className="card system-runtime-card"
+                wash="neutral"
+                heading="Runtime"
+                source="public metadata"
+              >
+                <OperatorFacts
+                  density="compact"
+                  presentation="reference"
+                  items={[
+                    { label: "Version", value: `v${input.appInfo.version}` },
+                    {
+                      label: "Uptime",
+                      value: formatUptime(input.appInfo.uptime),
+                    },
+                    {
+                      label: "Entities",
+                      value: `${input.appInfo.entities} public`,
+                    },
+                    {
+                      label: "Rendered",
+                      value: (
+                        <time dateTime={now.toISOString()}>
+                          {formatRendered(now)}
+                        </time>
+                      ),
+                    },
+                  ]}
+                />
+              </OperatorPanel>
 
-            <OperatorPanel
-              className="card system-surfaces-card"
-              heading="Public surfaces"
-              source={<>{onlineCount} online</>}
-            >
-              <OperatorStatusList
-                items={surfaces.slice(0, 5).map((surface) => ({
-                  id: surface.key,
-                  label: surface.label,
-                  status:
-                    surface.state === "online"
-                      ? "Online"
-                      : surface.state === "soon"
-                        ? "Soon"
-                        : "Off",
-                  tone:
-                    surface.state === "online"
-                      ? "good"
-                      : surface.state === "soon"
-                        ? "warn"
-                        : "neutral",
-                }))}
-              />
-            </OperatorPanel>
+              <OperatorPanel
+                className="card system-surfaces-card"
+                heading="Public surfaces"
+                source={<>{onlineCount} online</>}
+              >
+                <OperatorStatusList
+                  items={surfaces.slice(0, 5).map((surface) => ({
+                    id: surface.key,
+                    label: surface.label,
+                    status:
+                      surface.state === "online"
+                        ? "Online"
+                        : surface.state === "soon"
+                          ? "Soon"
+                          : "Off",
+                    tone:
+                      surface.state === "online"
+                        ? "good"
+                        : surface.state === "soon"
+                          ? "warn"
+                          : "neutral",
+                  }))}
+                />
+              </OperatorPanel>
 
-            <OperatorPanel
-              className="card system-scope-card"
-              wash="good"
-              heading="Visibility"
-              accessory={
-                <OperatorStatusPill className="system-scope-mark" tone="good">
-                  Public
-                </OperatorStatusPill>
-              }
-            >
-              <OperatorPanelParagraph presentation="note">
-                This view reports public service health only. Private memory,
-                internal paths, and operator activity remain in Studio.
-              </OperatorPanelParagraph>
-            </OperatorPanel>
-          </>
-        }
-      />
-    </OperatorSection>
+              <OperatorPanel
+                className="card system-scope-card"
+                wash="good"
+                heading="Visibility"
+                accessory={
+                  <OperatorStatusPill className="system-scope-mark" tone="good">
+                    Public
+                  </OperatorStatusPill>
+                }
+              >
+                <OperatorPanelParagraph presentation="note">
+                  This view reports public service health only. Private memory,
+                  internal paths, and operator activity remain in Studio.
+                </OperatorPanelParagraph>
+              </OperatorPanel>
+            </>
+          }
+        />
+      </OperatorSection>
+    </details>
   );
 }

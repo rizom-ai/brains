@@ -49,9 +49,8 @@ const topicsWidget = defineDashboardWidget({
 });
 
 /**
- * The topic list on the Dashboard, as the class's built-in widget drew it:
- * the ten most recently updated topics the viewer may read, registered once
- * every plugin has registered.
+ * The public explorer also works before a spatial projection is available.
+ * Supply up to the declarative list limit, newest first.
  */
 export function registerTopicsDashboardWidget(
   runtime: Pick<ServiceRuntime, "dashboardWidget">,
@@ -64,7 +63,7 @@ export function registerTopicsDashboardWidget(
         await corpus.listEntities({
           entityType: TOPIC_ENTITY_TYPE,
           options: {
-            limit: 10,
+            limit: 200,
             sortFields: [{ field: "updated", direction: "desc" }],
             filter: { visibilityScope },
           },
@@ -74,10 +73,10 @@ export function registerTopicsDashboardWidget(
       return {
         items: topics.map((topic) => {
           const projected = toTopicContentProjection(topic);
-          const description = firstSentence(projected.content);
+          const description = firstSentence(projected.content)?.slice(0, 4000);
           return {
             id: topic.id,
-            name: projected.title || topic.id,
+            name: (projected.title || topic.id).slice(0, 500),
             ...(description ? { description } : {}),
           };
         }),

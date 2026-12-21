@@ -9,9 +9,6 @@ import {
 import type { JSX } from "react";
 import {
   OperatorSection,
-  OperatorPanel,
-  OperatorPanelGrid,
-  OperatorPanelParagraph,
   OperatorPanelStatus,
   OperatorPanelEmpty,
   OperatorPanelList,
@@ -52,31 +49,28 @@ const ALIVE_LABELS: Record<ReadinessState, string> = {
   unknown: "status unknown",
 };
 
-function IdentityCard({ input }: { input: DashboardRenderInput }): JSX.Element {
-  const identityStatement = input.character.role || "A shared digital brain";
+function Identity({ input }: { input: DashboardRenderInput }): JSX.Element {
   const alive = readinessState(input.readiness);
   return (
-    <OperatorPanel
-      className="card public-identity-card"
-      heading="What is this"
-      source={identitySource(input)}
-    >
-      <OperatorPanelParagraph lead={input.title}>
-        {
-          " is a brain: a public memory that collects what its owner chooses to share, links it, and answers questions from it. "
-        }
-        {identityStatement}.
-        {input.character.purpose ? ` ${input.character.purpose}` : ""}
-      </OperatorPanelParagraph>
-      <OperatorPanelParagraph>
-        It belongs to {input.profile.name || "its owner"}. Ask it anything:
-        answers come only from what is public here. Private notes and the
-        owner's own work stay in Studio.
-      </OperatorPanelParagraph>
-      <OperatorPanelStatus tone={READINESS_TONES[alive]}>
-        {ALIVE_LABELS[alive]} · public only
-      </OperatorPanelStatus>
-    </OperatorPanel>
+    <div className="brain-about">
+      <h3>{identitySource(input)}</h3>
+      {input.character.role && <strong>{input.character.role}</strong>}
+      {input.character.purpose && <p>{input.character.purpose}</p>}
+      <p>
+        {input.title === input.profile.name
+          ? `This is ${input.title}’s public brain.`
+          : `${input.title} belongs to ${input.profile.name || "its owner"}.`}{" "}
+        Only what the owner shares publicly appears here.
+      </p>
+      <a
+        href="#system"
+        aria-label={`${ALIVE_LABELS[alive]} · public only — System status`}
+      >
+        <OperatorPanelStatus tone={READINESS_TONES[alive]}>
+          {ALIVE_LABELS[alive]} · public only
+        </OperatorPanelStatus>
+      </a>
+    </div>
   );
 }
 
@@ -147,7 +141,7 @@ function profileDoors(input: DashboardRenderInput): ProfileDoor[] {
   });
 }
 
-function ContactCard({ input }: { input: DashboardRenderInput }): JSX.Element {
+function Contacts({ input }: { input: DashboardRenderInput }): JSX.Element {
   // A door that is switched off or not open yet is no way to connect.
   const shownInteractions = input.appInfo.interactions
     .filter(
@@ -179,10 +173,8 @@ function ContactCard({ input }: { input: DashboardRenderInput }): JSX.Element {
     Math.max(0, 5 - shownInteractions.length - shownEndpoints.length),
   );
   return (
-    <OperatorPanel
-      className="card public-contact-card"
-      heading="Ways to connect"
-    >
+    <div className="public-contact-card">
+      <h3>Ways to connect</h3>
       {shownInteractions.length === 0 &&
       shownEndpoints.length === 0 &&
       publicProfileDoors.length === 0 ? (
@@ -229,7 +221,7 @@ function ContactCard({ input }: { input: DashboardRenderInput }): JSX.Element {
           ))}
         </OperatorPanelList>
       )}
-    </OperatorPanel>
+    </div>
   );
 }
 
@@ -260,7 +252,11 @@ function holdingItems(
   ];
 }
 
-function HoldingsCard({ input }: { input: DashboardRenderInput }): JSX.Element {
+export function Holdings({
+  input,
+}: {
+  input: DashboardRenderInput;
+}): JSX.Element {
   const counts = [...input.appInfo.entityCounts]
     .filter((entry) => entry.count > 0)
     .sort(
@@ -269,11 +265,8 @@ function HoldingsCard({ input }: { input: DashboardRenderInput }): JSX.Element {
         left.entityType.localeCompare(right.entityType),
     );
   return (
-    <OperatorPanel
-      className="card public-holdings-card"
-      heading="What I hold"
-      source="public"
-    >
+    <div className="brain-holdings">
+      <h3>What I hold</h3>
       {counts.length === 0 ? (
         <OperatorPanelEmpty>Nothing public yet.</OperatorPanelEmpty>
       ) : (
@@ -283,38 +276,34 @@ function HoldingsCard({ input }: { input: DashboardRenderInput }): JSX.Element {
           items={holdingItems(counts)}
         />
       )}
-    </OperatorPanel>
+    </div>
   );
 }
 
-function SkillsCard({ input }: { input: DashboardRenderInput }): JSX.Element {
+function Skills({
+  input,
+}: {
+  input: DashboardRenderInput;
+}): JSX.Element | null {
   const skills = findSkills(input.widgets);
+  if (!skills.length) return null;
   return (
-    <OperatorPanel
-      className="card public-skills-card"
-      heading="Skills"
-      source="the moss marks on the map"
-    >
-      {skills.length === 0 ? (
-        <OperatorPanelEmpty>
-          No public skills advertised yet.
-        </OperatorPanelEmpty>
-      ) : (
-        <OperatorPanelList>
-          {skills.slice(0, 3).map((skill) => (
-            <OperatorPanelListItem
-              key={skill.id}
-              label={skill.title}
-              description={
-                skill.description === "" ? undefined : skill.description
-              }
-              badge="Skill"
-              tone="good"
-            />
-          ))}
-        </OperatorPanelList>
-      )}
-    </OperatorPanel>
+    <div className="public-skills-card">
+      <h3>Skills</h3>
+      <OperatorPanelList>
+        {skills.slice(0, 3).map((skill) => (
+          <OperatorPanelListItem
+            key={skill.id}
+            label={skill.title}
+            description={
+              skill.description === "" ? undefined : skill.description
+            }
+            badge="Skill"
+            tone="good"
+          />
+        ))}
+      </OperatorPanelList>
+    </div>
   );
 }
 
@@ -324,20 +313,15 @@ export function OverviewPanel({
   input: DashboardRenderInput;
 }): JSX.Element {
   return (
-    <OperatorSection
-      id="overview"
-      className="dashboard-tab-panel is-active"
-      data-dashboard-tab-panel
-      data-ui-panel="overview"
-      role="tabpanel"
-      aria-labelledby="dashboard-tab-overview"
-    >
-      <OperatorPanelGrid className="public-card-grid">
-        <IdentityCard input={input} />
-        <ContactCard input={input} />
-        <HoldingsCard input={input} />
-        <SkillsCard input={input} />
-      </OperatorPanelGrid>
+    <OperatorSection id="connect" aria-labelledby="connect-heading">
+      <h2 className="brain-heading" id="connect-heading">
+        Connect
+      </h2>
+      <div className="brain-directory">
+        <Identity input={input} />
+        <Contacts input={input} />
+        <Skills input={input} />
+      </div>
     </OperatorSection>
   );
 }

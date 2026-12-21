@@ -58,7 +58,7 @@ test("System reference facts preserve exact time, zero counts, uptime, waiting m
     window.document.body.innerHTML = html;
     const doc = window.document;
     expect(doc.querySelector("#system")?.getAttribute("aria-labelledby")).toBe(
-      "dashboard-tab-system",
+      "health-heading",
     );
     expect(doc.querySelectorAll("article")).toHaveLength(5);
     expect(doc.querySelector('[data-status-summary="good"]')).not.toBeNull();

@@ -402,12 +402,11 @@ test("map summaries keep full source totals, every territory is drawn, and the i
       ),
     ).toEqual(["2", "20"]);
     expect(doc.querySelector(".knowledge-atlas-summary dt")?.textContent).toBe(
-      "of 236 public entries on the map",
+      "of 236 public entries mapped",
     );
-    expect(
-      doc.querySelector('.knowledge-atlas-summary p[data-tone="good"]')
-        ?.textContent,
-    ).toBe("Current");
+    expect(doc.querySelectorAll(".atlas-terrain path").length).toBeGreaterThan(
+      0,
+    );
     expect(doc.querySelectorAll("[data-knowledge-zone]")).toHaveLength(20);
     expect(doc.querySelectorAll("[data-knowledge-zone-ref]")).toHaveLength(8);
     expect(doc.querySelectorAll(".knowledge-zone-label")).toHaveLength(7);
@@ -439,7 +438,7 @@ test("map summaries keep full source totals, every territory is drawn, and the i
   }
 });
 
-test("absent maps remain truthful empty states while a supplied empty projection remains current", async () => {
+test("absent maps remain truthful empty states while a supplied empty projection reports zero", async () => {
   const window = new Window();
   try {
     const doc = window.document;
@@ -462,10 +461,9 @@ test("absent maps remain truthful empty states while a supplied empty projection
     doc.body.innerHTML = renderToStaticMarkup(
       <KnowledgeMapPanel block={block} entityTotal={0} />,
     );
-    expect(
-      doc.querySelector('.knowledge-atlas-summary p[data-tone="good"]')
-        ?.textContent,
-    ).toBe("Current");
+    expect(doc.querySelector(".knowledge-atlas-summary dd")?.textContent).toBe(
+      "0",
+    );
     expect(doc.querySelector('svg[role="img"]')).not.toBeNull();
     expect(doc.querySelector(".map-empty")).toBeNull();
   } finally {

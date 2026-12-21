@@ -11,5 +11,5 @@ bundles: [core]
 docs: [docs/connect-brains, docs/agent-discovery]
 maturity: Shipped
 note: real links exist, all between Rizom's own brains so far
-checkedAt: 0.2.0-alpha.1103
+checkedAt: 0.2.0-alpha.1122
 ---
