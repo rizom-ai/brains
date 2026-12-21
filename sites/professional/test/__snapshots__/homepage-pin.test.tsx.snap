@@ -1177,7 +1177,14 @@ exports[`professional homepage pin ships the atlas script with the opted-in home
       var byId = keyed(all, source.id);
       if (byId.length) return { source: source, key: source.id, marks: byId };
       var brain = source.brain;
-      if (!brain) return null;
+      if (!brain) {
+        // A directory profile references a mark by its exact agent id. Keep
+        // the full source key for the row; this is not a peer byline.
+        if (!source.id.startsWith("agent:")) return null;
+        var id = source.id.slice(6);
+        var profiles = id ? keyed(all, id) : [];
+        return profiles.length ? { source: source, key: id, marks: profiles } : null;
+      }
       var address = "";
       if (brain.url) { try { address = new URL(brain.url).host; } catch (e) { address = ""; } }
       var byAddress = address ? keyed(all, address) : [];

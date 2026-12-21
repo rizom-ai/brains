@@ -372,6 +372,30 @@ describe("the Ask room listens to the network's answer", () => {
     ).toBe(true);
   });
 
+  test("traces a directory citation by its id, even in an earlier reply, never by a guessed byline", () => {
+    opening();
+    const doc = window.document;
+    const host = doc.querySelector("[data-ask-box]");
+    if (!host) throw new Error("Missing box");
+    host.innerHTML = `<article class="guest-assistant"><li data-ask-source="agent:jo.rizom.ai">Jo</li></article>`;
+    answer([{ id: "agent:jo.rizom.ai" }, { id: "agent:unknown.test" }]);
+    expect(lit()).toEqual(["jo.rizom.ai"]);
+    expect(layer().contains("is-rizom")).toBe(false);
+    host.insertAdjacentHTML(
+      "beforeend",
+      '<article class="guest-assistant">Next</article>',
+    );
+    answer([{ id: "agent:unknown.test" }]);
+    expect(lit()).toEqual([]);
+    expect(layer().contains("is-rizom")).toBe(false);
+    host
+      .querySelector("li")
+      ?.dispatchEvent(new window.MouseEvent("mousemove", { bubbles: true }));
+    expect(
+      doc.querySelector(".net-mark.is-hot")?.getAttribute("data-brain"),
+    ).toBe("jo.rizom.ai");
+  });
+
   test("lights the center for Rizom's own pieces, by name when a brain has no address", () => {
     opening();
     answer([
