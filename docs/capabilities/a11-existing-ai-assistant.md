@@ -12,5 +12,5 @@ packages:
 bundles: [core, web]
 docs: [docs/interface-setup]
 maturity: Production
-checkedAt: 0.2.0-alpha.1131 # Drafts are not MCP context. Dashboard navigation and the Appearance label do not change MCP access or connection instructions. Agent card review: read-only fields keep their stored value on save. Agent body review: a save keeps the stored value of read-only body fields too.
+checkedAt: 0.2.0-alpha.1132 # Drafts are not MCP context. Dashboard navigation and the Appearance label do not change MCP access or connection instructions. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save.
 ---

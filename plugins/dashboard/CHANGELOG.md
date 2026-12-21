@@ -1,5 +1,20 @@
 # @brains/dashboard
 
+## 0.2.0-alpha.1131
+
+### Patch Changes
+
+- [#1772](https://github.com/rizom-ai/brains/pull/1772) [`7935bb5`](https://github.com/rizom-ai/brains/commit/7935bb50888ac201c1da9b8c88d88290670865f7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open the public Dashboard on a mobile-first overview with direct paths to Knowledge, Network and Skills. Ask stays within reach when available, and Knowledge shows where public records share a word. Studio’s existing featured choices carry over to the overview.
+- Updated dependencies [[`8577cc7`](https://github.com/rizom-ai/brains/commit/8577cc7dccc17516011e4a1dfd5b5c2db7216f54), [`fc15364`](https://github.com/rizom-ai/brains/commit/fc15364400d7064c7dee6750833197b5d54dbfbe), [`4390df3`](https://github.com/rizom-ai/brains/commit/4390df39df87dd07ee33bfa26535d443b5ea4d49)]:
+  - @brains/utils@0.2.0-alpha.1131
+  - @brains/contracts@0.2.0-alpha.1131
+  - @brains/site-atlas@0.2.0-alpha.1131
+  - @brains/sdk@0.2.0-alpha.1131
+  - @brains/operator-view-react@0.2.0-alpha.1131
+  - @brains/site-composition@0.2.0-alpha.1131
+  - @brains/console-theme@0.2.0-alpha.1131
+  - @brains/brand-rizom@0.2.0-alpha.1131
+
 ## 0.2.0-alpha.1130
 
 ### Patch Changes

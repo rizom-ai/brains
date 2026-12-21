@@ -1,5 +1,25 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1131
+
+### Patch Changes
+
+- [#1756](https://github.com/rizom-ai/brains/pull/1756) [`8577cc7`](https://github.com/rizom-ai/brains/commit/8577cc7dccc17516011e4a1dfd5b5c2db7216f54) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Your Brain now fetches another brain's Agent Card, signing key and directory only from a public address. A host on a private, loopback or link-local address is refused, and so is a name that resolves to one or a redirect that points to one. A link to another brain's entry is checked when it is saved, and again each day, only when you are connected with that brain, so text a visitor sends through a form no longer makes your Brain contact anyone. A directory scan checks and saves at most 100 new agents, and reads at most 100 entries from each peer's directory.
+
+- [#1767](https://github.com/rizom-ai/brains/pull/1767) [`9362e48`](https://github.com/rizom-ai/brains/commit/9362e48da46239fd88c9c5ca9a391205f70cb434) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A saved agent's name, kind, organization, brain name and endpoint now come only from that brain's verified card. Studio shows them read-only and `system_update` refuses to set them; the name you show the agent under, its status and your notes stay yours to edit. A Studio save also keeps the stored value of every read-only field, whatever the request carries.
+
+- [#1771](https://github.com/rizom-ai/brains/pull/1771) [`fc15364`](https://github.com/rizom-ai/brains/commit/fc15364400d7064c7dee6750833197b5d54dbfbe) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Link guest citations to public directory profiles instead of messaging endpoints. Label profiles separately from Brains that answered, and preserve peer credits when a lookup and reply share an ID.
+
+- [#1780](https://github.com/rizom-ai/brains/pull/1780) [`47cd4e2`](https://github.com/rizom-ai/brains/commit/47cd4e2f6740ebc68c034e816afe92c76c873fb8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add `method` to a Brain to keep reusable instructions in Studio and chat. Numbered Markdown headings define the steps. Each method has a version and maturity, separate from who can read it. Completed work stays outside the method.
+
+- [#1772](https://github.com/rizom-ai/brains/pull/1772) [`7935bb5`](https://github.com/rizom-ai/brains/commit/7935bb50888ac201c1da9b8c88d88290670865f7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Open the public Dashboard on a mobile-first overview with direct paths to Knowledge, Network and Skills. Ask stays within reach when available, and Knowledge shows where public records share a word. Studio’s existing featured choices carry over to the overview.
+
+- [#1783](https://github.com/rizom-ai/brains/pull/1783) [`14db51c`](https://github.com/rizom-ai/brains/commit/14db51cb1d8fd170ab3f1f0a525fd1b25806e92b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Playbook steps that finish with a chat reply now check only the outcomes under “Done when”. Advice about how to help no longer adds hidden requirements, and the assistant no longer sees an automatic step change as an action to take. When a guide calls for a choice after the result, the assistant is prompted to offer it once, separately from the work.
+
+- [#1782](https://github.com/rizom-ai/brains/pull/1782) [`4390df3`](https://github.com/rizom-ai/brains/commit/4390df39df87dd07ee33bfa26535d443b5ea4d49) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Reopen a private document draft alongside its Studio Chat conversation after a reload or on another device. Review conflicting drafts before choosing one. The library entry changes only when you save it.
+
+- [#1779](https://github.com/rizom-ai/brains/pull/1779) [`b41d892`](https://github.com/rizom-ai/brains/commit/b41d892e28b59fab2adb503557a0e216b6cfab7e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Restore the `getGuestSourceCards` import in the turn processor, which the merge of the turn-processor split dropped, so `@brains/ai-service` typechecks again.
+
 ## 0.2.0-alpha.1130
 
 ### Patch Changes

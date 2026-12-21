@@ -11,5 +11,5 @@ packages:
 bundles: [core]
 docs: [docs/content-management, docs/entity-types-reference]
 maturity: Production
-checkedAt: 0.2.0-alpha.1131 # Agent body review: an agent's stored file keeps its format.
+checkedAt: 0.2.0-alpha.1132 # Agent card body review: read-only body fields keep their stored value on save.
 ---

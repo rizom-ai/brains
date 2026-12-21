@@ -10,5 +10,5 @@ bundles: [core]
 docs: [docs/agent-discovery]
 maturity: Shipped
 note: few real peer brains exist yet
-checkedAt: 0.2.0-alpha.1131 # Agent card review: read-only fields keep their stored value on save. Agent body review: a peer's about and skills are read-only in Studio, notes stay editable; the list and standing are unchanged.
+checkedAt: 0.2.0-alpha.1132 # Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save.
 ---

@@ -11,5 +11,5 @@ bundles: [web]
 docs: [docs/studio]
 maturity: Shipped
 note: actively evolving
-checkedAt: 0.2.0-alpha.1131 # Canvas drafts sync separately from explicit entry saves. Only the featured selection heading changes in Studio Appearance. Agent card review: read-only fields keep their stored value on save. Agent body review: an agent's body is edited as fields, its about and skills read-only; other entries edit as before.
+checkedAt: 0.2.0-alpha.1132 # Canvas drafts sync separately from explicit entry saves. Only the featured selection heading changes in Studio Appearance. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save.
 ---
