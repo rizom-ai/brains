@@ -55,6 +55,7 @@ import { StudioPlaybookProgress } from "./studio-playbook-progress";
 import { StudioChatInterruption } from "./studio-chat-interruption";
 import { StudioChatThreadHead } from "./studio-chat-thread-head";
 import { STUDIO_ACCOUNT_WORKSPACE_ID } from "../../src/account-workspace";
+import { studioChatDraftKey } from "./studio-chat-draft-key";
 import { useChatDraft } from "./use-chat-draft";
 import { useChatSessions } from "./use-chat-sessions";
 import { useChatStream } from "./use-chat-stream";
@@ -544,6 +545,12 @@ export function StudioChatWorkspace(
               <SessionRail
                 {...chatSessions.sessionControls}
                 activeSessionId={props.sessionId}
+                hasDraft={(id) => {
+                  const local = draftStore.read(
+                    studioChatDraftKey(props.apiPath, id),
+                  );
+                  return Boolean(local.text || local.uploads.length);
+                }}
                 activeStatus={
                   sending
                     ? "In progress"
@@ -1011,6 +1018,7 @@ export function StudioChatWorkspace(
                       current.filter((upload) => upload.id !== id),
                     )
                   }
+                  voiceKey={draftKey}
                   onFiles={uploadFiles}
                   onSubmit={submit}
                   onStop={hasActiveStream() ? stopActiveStream : undefined}

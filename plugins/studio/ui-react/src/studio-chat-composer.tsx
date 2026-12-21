@@ -2,6 +2,7 @@
 import { messageUploadAccept } from "@brains/sdk/internal/message-display";
 import { Button } from "@brains/app-ui-react";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
+import { Dictation } from "./studio-chat-dictation";
 import { StudioPhoneIcon } from "./studio-phone-icon";
 import { ChatReference, type ReferenceContext } from "./studio-chat-reference";
 import { usePhoneLayout } from "./use-phone-layout";
@@ -10,7 +11,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type ChangeEvent,
   type FormEvent,
   type KeyboardEvent,
   type ReactElement,
@@ -43,7 +43,8 @@ export function Composer(props: {
   sending: boolean;
   uploading: boolean;
   onDraft: (value: string) => void;
-  onFiles: (event: ChangeEvent<HTMLInputElement>) => Promise<void>;
+  voiceKey?: string;
+  onFiles: (files: File[]) => Promise<void>;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onStop?: (() => void) | undefined;
   onJumpToLatest?: (() => void) | undefined;
@@ -86,6 +87,12 @@ export function Composer(props: {
       event.currentTarget.form?.requestSubmit();
     }
   };
+  const canUpload =
+    props.allowFiles !== false &&
+    !props.locked &&
+    !props.sending &&
+    !props.uploading;
+  const [dragging, setDragging] = useState(false);
   const attach = props.allowFiles !== false && (
     <label
       className={chatClass(
@@ -108,8 +115,12 @@ export function Composer(props: {
         type="file"
         accept={messageUploadAccept}
         multiple
-        disabled={props.locked || props.sending || props.uploading}
-        onChange={(event) => void props.onFiles(event)}
+        disabled={!canUpload}
+        onChange={(event) => {
+          const files = Array.from(event.currentTarget.files ?? []);
+          event.currentTarget.value = "";
+          void props.onFiles(files);
+        }}
       />
     </label>
   );
@@ -149,6 +160,26 @@ export function Composer(props: {
     <footer className={chatClass("studio-chat-composer", chatLayout.composer)}>
       {props.above}
       <form
+        onDragOver={(event) => {
+          if (!event.dataTransfer.types.includes("Files")) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = canUpload ? "copy" : "none";
+          setDragging(canUpload);
+        }}
+        onDragLeave={(event) => {
+          if (!(
+            event.relatedTarget instanceof Node &&
+            event.currentTarget.contains(event.relatedTarget)
+          ))
+            setDragging(false);
+        }}
+        onDrop={(event) => {
+          setDragging(false);
+          if (!event.dataTransfer.files.length) return;
+          event.preventDefault();
+          if (canUpload)
+            void props.onFiles(Array.from(event.dataTransfer.files));
+        }}
         className={chatClass(
           "studio-chat-composer-form",
           chatLayout.form,
@@ -157,6 +188,11 @@ export function Composer(props: {
         )}
         onSubmit={props.onSubmit}
       >
+        {dragging && canUpload && (
+          <span role="status" className={chatClass("", chatLayout.uploadStrip)}>
+            Drop to attach files
+          </span>
+        )}
         {(props.uploadAttempts.length > 0 || props.uploads.length > 0) && (
           <div
             className={chatClass(
@@ -274,6 +310,15 @@ export function Composer(props: {
           value={props.draft}
           disabled={props.locked}
           onChange={(event) => props.onDraft(event.target.value)}
+          onPaste={(event) => {
+            if (!canUpload) return;
+            const files = Array.from(event.clipboardData.files).filter((file) =>
+              file.type.startsWith("image/"),
+            );
+            if (!files.length) return;
+            event.preventDefault();
+            void props.onFiles(files);
+          }}
           onKeyDown={keyDown}
         />
         <div
@@ -323,6 +368,18 @@ export function Composer(props: {
                   if (field.current === input && input.value === prefix + after)
                     input.setSelectionRange(prefix.length, prefix.length);
                 });
+              }}
+            />
+          )}
+          {props.voiceKey && (
+            <Dictation
+              key={`voice:${props.voiceKey}`}
+              disabled={props.locked || props.sending}
+              insert={(text) => {
+                props.onDraft(
+                  `${props.draft}${props.draft && !/\s$/.test(props.draft) ? " " : ""}${text}`,
+                );
+                requestAnimationFrame(() => field.current?.focus());
               }}
             />
           )}

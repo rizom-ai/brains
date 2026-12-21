@@ -124,6 +124,23 @@ export function StudioChatAttachment(props: {
             )}
           </details>
         )}
+      {available &&
+        card.attachment.mediaType === "video/mp4" &&
+        (failedPreview === card.attachment.url ? (
+          <p role="status">
+            Video preview unavailable. Open or download the file instead.
+          </p>
+        ) : (
+          <video
+            controls
+            playsInline
+            preload="none"
+            aria-label={card.title}
+            className={chatClass("", chatLayout.attachmentPreview)}
+            src={card.attachment.url}
+            onError={() => setFailedPreview(card.attachment.url)}
+          />
+        ))}
       {available && card.attachment.mediaType.startsWith("image/") ? (
         failedPreview === previewUrl ? (
           <p role="status">

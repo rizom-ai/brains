@@ -1744,6 +1744,94 @@ describe("native Studio Chat workspace", () => {
     });
   }
 
+  it("only adds reviewed speech to the draft and ignores results after cancellation", async () => {
+    const store = new StudioChatDraftStore();
+    const key = studioChatDraftKey("/api/chat", "conversation-1");
+    store.update(key, { text: "Already typed" });
+    let finish = (): void => {
+      throw new Error("Not listening");
+    };
+    let cancelled = 0;
+    window.SpeechRecognition = class {
+      onresult = (_event: {
+        results: ArrayLike<ArrayLike<{ transcript: string }>>;
+      }): void => {};
+      onend = (): void => {};
+      onerror = (): void => {};
+      start(): void {
+        finish = (): void => {
+          this.onresult({ results: [[{ transcript: "voice text" }]] });
+          this.onend();
+        };
+      }
+      abort(): void {
+        cancelled++;
+      }
+    };
+    await mountChat(store);
+    const choose = (name: string): void =>
+      click(
+        [...document.querySelectorAll("button")].find(
+          (el) => el.textContent.trim() === name,
+        ),
+        name,
+      );
+    click(document.querySelector('[aria-label="Dictate message"]'), "Dictate");
+    await settle();
+    choose("Start listening");
+    await settle();
+    choose("Cancel listening");
+    await act(async () => finish());
+    expect(cancelled).toBe(1);
+    expect(
+      document.querySelector<HTMLTextAreaElement>('[aria-label="Transcript"]')
+        ?.value,
+    ).toBe("");
+    choose("Start listening");
+    await act(async () => finish());
+    expect(store.read(key).text).toBe("Already typed");
+    choose("Add to draft");
+    await settle();
+    expect(store.read(key).text).toBe("Already typed voice text");
+  });
+
+  it("passes dropped files and clipboard images through upload without sending", async () => {
+    const transport = chatFetch;
+    const names: string[] = [];
+    chatFetch = async (input, init): Promise<Response> => {
+      if (String(input) !== "/api/chat/uploads") return transport(input, init);
+      const file =
+        init?.body instanceof FormData ? init.body.get("file") : null;
+      if (!(file instanceof File)) throw new Error("No file");
+      names.push(file.name);
+      return Response.json({ error: "Upload refused" }, { status: 400 });
+    };
+    await mountChat(new StudioChatDraftStore());
+    const field = document.querySelector("textarea");
+    if (!field) throw new Error("No composer");
+    for (const type of ["drop", "paste"]) {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(
+        event,
+        type === "drop" ? "dataTransfer" : "clipboardData",
+        {
+          value: {
+            files: [new File(["file"], `${type}.png`, { type: "image/png" })],
+          },
+        },
+      );
+      await act(async () => {
+        field.dispatchEvent(event);
+      });
+      await settle();
+      expect(event.defaultPrevented).toBe(true);
+    }
+    expect(names).toEqual(["drop.png", "paste.png"]);
+    expect(
+      document.querySelector('[aria-label="Retry uploading paste.png"]'),
+    ).not.toBeNull();
+  });
+
   it("keeps successful uploads when another file fails and retries only that file", async () => {
     const store = new StudioChatDraftStore();
     const key = studioChatDraftKey("/api/chat", "conversation-1");
