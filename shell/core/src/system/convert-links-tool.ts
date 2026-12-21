@@ -14,7 +14,6 @@ import {
 } from "@brains/utils/wiki-link";
 import { getErrorMessage } from "@brains/utils/error";
 import { headerlessDocument } from "@brains/utils/markdown-frontmatter";
-import { readContentForm } from "./entity-update-operation";
 import { z } from "@brains/utils/zod";
 import type { SystemServices } from "./types";
 import { createConfirmationGate, createSystemTool } from "./tool-helpers";
@@ -97,7 +96,7 @@ function readsBack(
 ): boolean {
   try {
     const document =
-      readContentForm(entity.entityType, services.entityRegistry) === "document"
+      services.entityService.getEntityReadForm(entity.entityType) === "document"
         ? content
         : services.entityService.serializeEntity({
             ...entity,

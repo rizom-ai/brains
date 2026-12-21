@@ -136,6 +136,7 @@ export const refinedNoteGeneration: EntityGenerationDeclaration<
       message: `Wrote refined note: "${title}"`,
     });
     const finalTitle = await ensureUniqueTitle({
+      allocatedId: context.entityId,
       entityType: "refined-note",
       title,
       deriveId: slugify,

@@ -182,11 +182,18 @@ echo "$ALIAS_CODE"
   });
 
   it("ships one canonical verified predeploy backup command", () => {
-    expect(deployScriptNames).toContain("create-predeploy-backup.ts");
-    const snapshotCommand = readFileSync(
-      resolveDeployScriptPath("create-predeploy-backup.ts"),
-      "utf8",
-    );
+    const snapshotScripts = [
+      "create-predeploy-backup.ts",
+      "predeploy-backup-capture.ts",
+      "predeploy-backup-remote-steps.ts",
+      "predeploy-backup-report.ts",
+    ] as const;
+    for (const script of snapshotScripts) {
+      expect(deployScriptNames).toContain(script);
+    }
+    const snapshotCommand = snapshotScripts
+      .map((script) => readFileSync(resolveDeployScriptPath(script), "utf8"))
+      .join("\n");
 
     for (const marker of [
       "VACUUM INTO",
@@ -377,6 +384,28 @@ echo "$ALIAS_CODE"
     expect(deployScriptNames).toContain("provision-server.ts");
     expect(resolveDeployScriptPath("provision-server.ts")).toContain(
       "deploy-scripts/provision-server.ts",
+    );
+  });
+
+  it("explains which Git credential the deployment needs and why", () => {
+    const cwd = createTempDirSync("deploy-token-");
+    writeFileSync(
+      join(cwd, ".env.schema"),
+      "# @required @sensitive\nGIT_SYNC_TOKEN=\n",
+    );
+    const result = Bun.spawnSync(
+      [process.execPath, resolveDeployScriptPath("validate-secrets.ts")],
+      {
+        cwd,
+        env: { GIT_SYNC_TOKEN: "" },
+      },
+    );
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr.toString()).toContain(
+      "Missing required secrets: GIT_SYNC_TOKEN",
+    );
+    expect(result.stderr.toString()).toContain(
+      "write access to the content repository",
     );
   });
 

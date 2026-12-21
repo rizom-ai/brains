@@ -16,7 +16,8 @@ import { z } from "@brains/utils/zod";
 import { formPolicyOverridesSchema, type FormPolicyOverrides } from "./policy";
 import type { FormDefinition } from "./definition";
 import type { FormInboxActions } from "./inbox";
-import { FormService, type FormServiceOptions } from "./service";
+import { FormService } from "./service";
+import type { FormServiceOptions } from "./service-options";
 
 /** A target package's configuration: the values its owner wants different
  * from the forms engine's policy. */

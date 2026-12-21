@@ -305,6 +305,35 @@ async function verifyWritingTools(
 }
 
 /**
+ * Scroll the writing to its end and keep it there until its height has held
+ * for three frames. When focus leaves the writing, the cursor's line is drawn
+ * again without its Markdown and the writing gets shorter; CodeMirror then
+ * re-anchors the scroll, landing at the end or a line short of it depending
+ * on when it measures.
+ */
+async function scrollWritingToEnd(page: Bun.WebView): Promise<void> {
+  await evaluatePage(page, async () => {
+    const scroller = document.querySelector<HTMLElement>(".cm-scroller");
+    if (!scroller) throw new Error("No writing to scroll");
+    const frame = (): Promise<void> =>
+      new Promise((resolve) => requestAnimationFrame(() => resolve()));
+    const settle = async (
+      last: number,
+      steady: number,
+      left: number,
+    ): Promise<void> => {
+      scroller.scrollTop = scroller.scrollHeight;
+      await frame();
+      const now = scroller.scrollHeight;
+      if (now === last && steady >= 2) return;
+      if (left === 0) throw new Error("The writing never settled at its end");
+      await settle(now, now === last ? steady + 1 : 0, left - 1);
+    };
+    await settle(scroller.scrollHeight, 0, 120);
+  });
+}
+
+/**
  * The bar's link button opens Link to: searching finds an entry, and
  * choosing it writes [[type/id|words]], drawn as a link to that entry; undo
  * takes it out again.
@@ -348,6 +377,15 @@ async function verifyLinkPicker(
   await waitForSelector(page, '[data-link-picker] input[aria-label="Link to"]');
   await fillLabel(page, "Link to", "field");
   await waitForText(page, "Field notes from the rhizome");
+  // The search has taken focus from the writing; once its line is drawn
+  // again, settle the writing at its end so the capture is one picture.
+  await waitForPage("the writing has let go of focus", () =>
+    evaluatePage(
+      page,
+      () => document.querySelector(".cm-editor.cm-focused") === null,
+    ),
+  );
+  await scrollWritingToEnd(page);
   await waitForVisualStability(page);
   await recordVisualCapture(
     `studio-editor-link-picker-${capture}.png`,

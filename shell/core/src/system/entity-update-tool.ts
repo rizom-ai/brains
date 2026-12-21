@@ -16,7 +16,6 @@ import {
 } from "./entity-action-policy";
 import {
   applyUpdateOperation,
-  readContentForm,
   buildUpdateDiff,
   describeStoredChange,
   requiredUpdateActionsOf,
@@ -68,12 +67,13 @@ async function normalizeOperation(
   context: ToolContext,
 ): Promise<NormalizedOperation | ToolFailure> {
   if (
-    input.confirmed &&
-    input.contentHash &&
+    input.contentHash !== undefined &&
     entity.contentHash !== input.contentHash
   )
     return failure(
-      "Entity was modified since you reviewed the changes. Please try again.",
+      input.confirmed
+        ? "Entity was modified since you reviewed the changes. Please try again."
+        : "Entity was modified since you read it. Read it again before requesting an update.",
     );
 
   const requested = input.operation;
@@ -85,7 +85,7 @@ async function normalizeOperation(
       operation: {
         kind: "content",
         content: applyContentEdits(entity.content, requested.edits),
-        form: readContentForm(entity.entityType, services.entityRegistry),
+        form: services.entityService.getEntityReadForm(entity.entityType),
       },
     };
   if (requested.content !== undefined)
@@ -124,12 +124,7 @@ function withReplacementContent(
   form: EntityContentForm,
   source?: UserMessageSource,
 ): NormalizedOperation | ToolFailure {
-  const operation = resolveReplacementContent(
-    entity,
-    text,
-    form,
-    services.entityRegistry,
-  );
+  const operation = resolveReplacementContent(entity, text, form, services);
   if ("success" in operation) return operation;
   return { operation, ...(source ? { source } : {}) };
 }
@@ -215,7 +210,7 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
     operation: UpdateOperation,
     visibilityScope: ReturnType<typeof permissionToVisibilityScope>,
   ): Promise<UpdateTarget> => {
-    const form = readContentForm(entity.entityType, entityRegistry);
+    const form = entityService.getEntityReadForm(entity.entityType);
     if (operation.kind !== "fields") return { entity, form };
     if (
       entityRegistry.getAdapter(entity.entityType).metadataFromFrontmatter !==

@@ -37,7 +37,7 @@ import {
 import { PasskeySetupCoordinator } from "./passkey-setup-coordinator";
 import { PersonExternalPeerStore } from "./person-external-peer-store";
 import { resolveProfileDisplayNameSafely } from "./profile-display-name";
-import type { OnboardingContext } from "./invitation-service";
+import type { OnboardingContext } from "./invitation-delivery";
 import { sharedWithMeUrl, type OnboardingDetails } from "./onboarding-emails";
 import { RuntimeA2APeerTrustStore } from "./peer-trust-store";
 import { AuthPrincipalService } from "./principal-service";

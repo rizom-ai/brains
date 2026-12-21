@@ -4,14 +4,10 @@ import type { BasePluginContext } from "../base/context";
 import {
   DECLARATIVE_STUDIO_WORKSPACE_RENDERER,
   type StudioAttentionItem,
-  type StudioPaletteAction,
   type StudioWorkspaceActor,
   type StudioWorkspaceRegistration,
 } from "../types/studio-workspace";
-import {
-  studioAttentionItemSchema,
-  type StudioWorkspaceAgentAction,
-} from "../contracts/studio-workspace-contracts";
+import { studioAttentionItemSchema } from "../contracts/studio-workspace-contracts";
 import type {
   AnyAccountSettingsDefinition,
   ServiceAccountSettings,
@@ -37,10 +33,7 @@ import {
 } from "./entity-lifecycle";
 import type {
   OperatorBaseContext,
-  OperatorBindingContext,
-  OperatorCaller,
   OperatorQueryReader,
-  OperatorSchema,
 } from "./operator-context-contract";
 import {
   getStudioWorkspaceExecutor,
@@ -64,10 +57,25 @@ import {
 import {
   getWorkspaceActionExecutor,
   isLaunchDestination,
-  type AnyWorkspaceActionDefinition,
-  type BoundWorkspaceAction,
   type WorkspaceActionLaunch,
 } from "./workspace-action-definition-contract";
+import {
+  jsonValueSchema,
+  createOperatorQueryReader,
+  operatorCaller,
+  requestSignal,
+} from "./studio-workspace-request";
+import {
+  executeActionBinding,
+  prepareActionBinding,
+  redeemsPreparedConfirmation,
+} from "./studio-workspace-action-calls";
+import {
+  offeredToAgent,
+  agentActionOf,
+  agentJsonSchema,
+  paletteActionsOf,
+} from "./studio-workspace-agent-catalog";
 
 /** The most items one workspace lists under Home's "Needs you". */
 const MAX_ATTENTION_ITEMS = 10;
@@ -88,128 +96,7 @@ const preparedConfirmationSchema = z.object({
   summary: z.string().trim().min(1).max(500),
   revision: z.string().trim().min(1).max(500),
 });
-const jsonValueSchema: ReturnType<typeof z.json> = z.json();
 const launchOutputSchema = z.object({ url: z.string() });
-
-/**
- * Whether a run must redeem a prepared confirmation: always for a prepared
- * action, and for a conditional one when a token came with it. A
- * conditional run without one goes on unconfirmed, and its `execute` is
- * told so.
- */
-function redeemsPreparedConfirmation(
-  action: AnyWorkspaceActionDefinition,
-  confirmationToken: string | undefined,
-): boolean {
-  if (action.confirmation?.kind !== "prepared") return false;
-  return (
-    action.confirmation.conditional !== true || confirmationToken !== undefined
-  );
-}
-
-function createOperatorQueryReader(
-  schema: OperatorSchema | undefined,
-  rawQuery: unknown,
-  identity: OperatorRuntimeIdentity,
-): OperatorQueryReader {
-  const parsed = schema?.safeParse(rawQuery ?? {});
-  if (parsed && !parsed.success) {
-    throw refusedInput(identity, "received invalid query state", parsed.error);
-  }
-  const value = parsed?.data;
-  if (schema && !jsonValueSchema.safeParse(value).success) {
-    throw runtimeError(identity, "query state must be JSON-native");
-  }
-  return Object.freeze({
-    get<TSchema extends OperatorSchema>(requested: TSchema): z.output<TSchema> {
-      if (requested !== schema) {
-        throw runtimeError(
-          identity,
-          "query reader was called with a schema not declared by the workspace",
-        );
-      }
-      return requested.parse(value);
-    },
-  });
-}
-
-function operatorCaller(actor: StudioWorkspaceActor): OperatorCaller {
-  return Object.freeze({
-    actor: Object.freeze({
-      id: actor.userId,
-      ...(actor.displayName ? { displayName: actor.displayName } : {}),
-    }),
-    ref: actor.actor,
-    permission: actor.userPermissionLevel,
-    isAnchor: actor.isAnchor,
-    ...(actor.conversation
-      ? { conversation: Object.freeze({ ...actor.conversation }) }
-      : {}),
-  });
-}
-
-function requestSignal(
-  runtimeSignal: AbortSignal,
-  signal: AbortSignal | undefined,
-): AbortSignal {
-  return signal ? AbortSignal.any([signal, runtimeSignal]) : runtimeSignal;
-}
-
-async function prepareActionBinding<
-  TDefinition extends AnyWorkspaceActionDefinition,
-  TConfig,
-  TState extends object,
-  TAccountSettings extends AnyAccountSettingsDefinition | undefined,
-  TOwned extends AnyEntityDefinition,
->(
-  binding: BoundWorkspaceAction<
-    TDefinition,
-    TConfig,
-    TState,
-    TAccountSettings,
-    TOwned
-  >,
-  context: OperatorBaseContext<TConfig, TState, TAccountSettings>,
-  input: z.output<TDefinition["input"]>,
-): Promise<unknown> {
-  // Admission parsed the input once; a callback is handed that value.
-  const prepare = getWorkspaceActionExecutor(binding).prepare;
-  if (!prepare) {
-    throw new Error("Prepared confirmation callback is unavailable");
-  }
-  return prepare({ ...context, input });
-}
-
-async function executeActionBinding<
-  TDefinition extends AnyWorkspaceActionDefinition,
-  TConfig,
-  TState extends object,
-  TAccountSettings extends AnyAccountSettingsDefinition | undefined,
-  TOwned extends AnyEntityDefinition,
->(
-  binding: BoundWorkspaceAction<
-    TDefinition,
-    TConfig,
-    TState,
-    TAccountSettings,
-    TOwned
-  >,
-  context: OperatorBaseContext<TConfig, TState, TAccountSettings>,
-  writes: {
-    readonly entities: EntityReader & OwnedEntityWriter<TOwned>;
-    readonly accountSettings: ServiceAccountSettings<
-      NonNullable<TAccountSettings>
-    >;
-    readonly confirmed: boolean;
-  },
-  input: z.output<TDefinition["input"]>,
-): Promise<unknown> {
-  return getWorkspaceActionExecutor(binding).execute({
-    ...context,
-    ...writes,
-    input,
-  });
-}
 
 export function createDeclarativeStudioWorkspaceRegistration<
   TDefinition extends AnyStudioWorkspaceDefinition,
@@ -982,186 +869,4 @@ export function createDeclarativeStudioWorkspaceRegistration<
     }
     return badge;
   }
-}
-
-const builtInBindingContext = Object.freeze({
-  config: Object.freeze({}),
-  state: Object.freeze({}),
-  accountSettings: undefined,
-});
-
-type BuiltInBindingContext = OperatorBindingContext<
-  Readonly<Record<string, never>>,
-  Readonly<Record<string, never>>,
-  undefined
->;
-
-interface BuiltInStudioWorkspaceInput<
-  TDefinition extends AnyStudioWorkspaceDefinition,
-> {
-  readonly context: BasePluginContext;
-  readonly definition: TDefinition;
-  readonly aliases?:
-    | readonly {
-        readonly id: string;
-        readonly query: Readonly<Record<string, string>>;
-      }[]
-    | undefined;
-  readonly bind: (
-    context: BuiltInBindingContext,
-  ) => BoundStudioWorkspace<
-    TDefinition,
-    Readonly<Record<string, never>>,
-    Readonly<Record<string, never>>,
-    undefined
-  >;
-  readonly runtimeSignal?: AbortSignal | undefined;
-}
-
-/**
- * A first-party workspace a service builds through its runtime: the
- * definition and its binding, without the plugin context the runtime
- * supplies.
- */
-export type BuiltInStudioWorkspaceSource<
-  TDefinition extends AnyStudioWorkspaceDefinition,
-> = Omit<BuiltInStudioWorkspaceInput<TDefinition>, "context" | "runtimeSignal">;
-
-/** Bind a first-party definition without exposing its executor to providers. */
-export function createBuiltInStudioWorkspaceRegistration<
-  TDefinition extends AnyStudioWorkspaceDefinition,
->(
-  input: BuiltInStudioWorkspaceInput<TDefinition>,
-): Omit<StudioWorkspaceRegistration, "pluginId"> {
-  const binding = input.bind(builtInBindingContext);
-  if (binding.definition !== input.definition) {
-    throw new Error(
-      `Built-in Studio binding for "${input.definition.id}" returned a different definition`,
-    );
-  }
-  const runtimeWorkspaceId = `${input.context.pluginId}:${input.definition.id}`;
-  const registration = createDeclarativeStudioWorkspaceRegistration({
-    publicServiceId: input.context.pluginId,
-    packageName: input.context.pluginId,
-    runtimeWorkspaceId,
-    ...(input.aliases
-      ? {
-          aliases: input.aliases.map((alias) => ({
-            id: `${input.context.pluginId}:${alias.id}`,
-            query: alias.query,
-          })),
-        }
-      : {}),
-    config: builtInBindingContext.config,
-    state: builtInBindingContext.state,
-    binding,
-    context: input.context,
-    runtimeSignal: input.runtimeSignal ?? new AbortController().signal,
-  });
-  return registration;
-}
-
-/**
- * The Studio a first-party package composes workspaces for, as its class
- * registered them: a declared workspace built under the plugin's id as a
- * source, and a composed one registered once, never from a worker.
- */
-export interface FirstPartyStudio {
-  /**
-   * Whether workspaces register in this process: in every serving process,
-   * Studio or not, and never in a worker.
-   */
-  isAvailable(): boolean;
-  source<TDefinition extends AnyStudioWorkspaceDefinition>(
-    input: BuiltInStudioWorkspaceSource<TDefinition>,
-  ): Omit<StudioWorkspaceRegistration, "pluginId">;
-  /**
-   * Register it for Studio and the agent: the URL a mounted Studio serves it
-   * at, or none without a Studio or in a worker.
-   */
-  register(
-    registration: Omit<StudioWorkspaceRegistration, "pluginId">,
-  ): Promise<string | undefined>;
-  /**
-   * Withdraw a workspace this plugin registered, as a class did when it shut
-   * down: whether it was registered.
-   */
-  unregister(workspaceId: string): Promise<boolean>;
-}
-
-/** The Studio a plugin context reaches, for a first-party runtime. */
-export function firstPartyStudioOf(
-  context: BasePluginContext,
-): FirstPartyStudio {
-  return Object.freeze<FirstPartyStudio>({
-    isAvailable: (): boolean =>
-      !context.executionOnly && context.studio.isAvailable(),
-    source: (input) =>
-      createBuiltInStudioWorkspaceRegistration({ ...input, context }),
-    register: async (registration): Promise<string | undefined> => {
-      const result = await context.studio.registerWorkspace(registration);
-      return result === false ? undefined : result.workspaceUrl;
-    },
-    unregister: (workspaceId): Promise<boolean> =>
-      context.studio.unregisterWorkspace(workspaceId),
-  });
-}
-
-/**
- * Whether the brain's agent may run an action: not one that sends a browser
- * away, and not one its package keeps from the agent.
- */
-function offeredToAgent(action: AnyWorkspaceActionDefinition): boolean {
-  return action.agent !== false && action.launch === undefined;
-}
-
-/** An action as the agent reads it in a workspace's catalog. */
-function agentActionOf(
-  action: AnyWorkspaceActionDefinition,
-): StudioWorkspaceAgentAction {
-  return {
-    name: action.name,
-    label: action.label,
-    ...(action.permission ? { permission: action.permission } : {}),
-    confirmation: action.confirmation?.kind ?? "none",
-    ...(action.confirmation?.kind === "static"
-      ? { confirmationMessage: action.confirmation.message }
-      : {}),
-    ...(action.destructive ? { destructive: true as const } : {}),
-    inputSchema: agentJsonSchema(action.input),
-  };
-}
-
-/**
- * A schema as the agent is told it: the JSON schema of what it accepts. A
- * part JSON schema cannot say is left open, for the schema itself to judge.
- */
-function agentJsonSchema(schema: OperatorSchema): Record<string, unknown> {
-  try {
-    const { $schema: _dialect, ...described } = z.toJSONSchema(schema, {
-      io: "input",
-      unrepresentable: "any",
-    });
-    return described;
-  } catch {
-    return {};
-  }
-}
-
-/** The actions a workspace offers in Studio's ⌘K palette, as Studio lists them. */
-function paletteActionsOf(actions: readonly AnyWorkspaceActionDefinition[]): {
-  paletteActions?: StudioPaletteAction[];
-} {
-  const offered = actions
-    .filter((action) => action.palette === true)
-    .map((action) => ({
-      name: action.name,
-      label: action.label,
-      ...(action.permission ? { permission: action.permission } : {}),
-      // One that needs input or a confirmation opens its page with its form.
-      ...(!action.input.safeParse({}).success || action.confirmation
-        ? { opens: true as const }
-        : {}),
-    }));
-  return offered.length > 0 ? { paletteActions: offered } : {};
 }

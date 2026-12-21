@@ -51,6 +51,57 @@ describe("ChatInterface message routing", () => {
     expect(thread.post).toHaveBeenCalledWith("Agent response text.");
   });
 
+  it("adds a playbook line to Discord only on step changes", async () => {
+    authState.resolveIdentityAccess = mock(async () => ({
+      state: "resolved" as const,
+      principal: {
+        userId: "usr_mira",
+        personId: "per_mira",
+        displayName: "Mira",
+        role: "admin" as const,
+        status: "active" as const,
+        permissionLevel: "admin" as const,
+        isAnchor: true,
+        canonicalId: "user:mira",
+      },
+    }));
+    let completed = false;
+    suite.harness.subscribe("playbooks:progress", async () => ({
+      success: true,
+      data: {
+        runId: "first",
+        title: "Welcome",
+        currentState: completed ? "finish" : "idea",
+        linear: true,
+        completed,
+        canSkip: false,
+        steps: [
+          {
+            id: "idea",
+            title: "Capture an idea",
+            optional: false,
+            skipped: false,
+            done: completed,
+          },
+        ],
+      },
+    }));
+    await suite.harness.installPlugin(createPlugin());
+    const mention = MockChatSdk.instances[0]?.handlers.mentions[0];
+    const thread = createThread();
+    await mention?.(thread, createMessage());
+    expect(thread.post).toHaveBeenLastCalledWith(
+      "Agent response text.\n\nWelcome · 1/1 · Capture an idea",
+    );
+    await mention?.(thread, createMessage({ id: "second" }));
+    expect(thread.post).toHaveBeenLastCalledWith("Agent response text.");
+    completed = true;
+    await mention?.(thread, createMessage({ id: "third" }));
+    expect(thread.post).toHaveBeenLastCalledWith(
+      "Agent response text.\n\n✓ Welcome · Complete",
+    );
+  });
+
   it("routes Slack mentions with Slack conversation and permission context", async () => {
     const plugin = createChatPlugin({ adapters: { slack: baseSlackConfig } });
     await suite.harness.installPlugin(plugin);

@@ -51,6 +51,7 @@ import { chatStarters } from "./chat-mentions";
 import { searchSavedEntries } from "./palette-events";
 import { StudioLinkNavigationProvider } from "./studio-markdown";
 import { Composer } from "./studio-chat-composer";
+import { StudioPlaybookProgress } from "./studio-playbook-progress";
 import { StudioChatInterruption } from "./studio-chat-interruption";
 import { StudioChatThreadHead } from "./studio-chat-thread-head";
 import { STUDIO_ACCOUNT_WORKSPACE_ID } from "../../src/account-workspace";
@@ -257,6 +258,7 @@ export function StudioChatWorkspace(
 
   const {
     visibleMessages,
+    playbook,
     contextCards,
     uploads: sentFiles,
     historyFailed,
@@ -278,6 +280,7 @@ export function StudioChatWorkspace(
   const previous = visibleMessages.at(-2);
   const lookup =
     props.canSearchEntries &&
+    !playbook &&
     !sending &&
     !historyFailed &&
     !interrupted &&
@@ -690,6 +693,7 @@ export function StudioChatWorkspace(
                               }}
                               onRegenerate={
                                 needsApproval ||
+                                playbook ||
                                 draftPending ||
                                 message.cards?.some(
                                   (card) => card.kind === "tool-approval",
@@ -905,6 +909,19 @@ export function StudioChatWorkspace(
                           </strong>
                         </button>
                       )}
+                      {playbook && (
+                        <StudioPlaybookProgress
+                          key={playbook.runId}
+                          progress={playbook}
+                          busy={
+                            sending ||
+                            uploading ||
+                            archiving ||
+                            deletion.deleting
+                          }
+                          onAction={runAction}
+                        />
+                      )}
                       {draftStore.hasOtherDrafts(draftKey) ? (
                         <Button
                           type="button"
@@ -916,7 +933,9 @@ export function StudioChatWorkspace(
                         >
                           {composerHasContent ? "Switch draft" : "Resume draft"}
                         </Button>
-                      ) : starters.length > 0 && !composerHasContent ? (
+                      ) : !playbook &&
+                        starters.length > 0 &&
+                        !composerHasContent ? (
                         <div
                           data-studio-chat-starters=""
                           className={chatClass(

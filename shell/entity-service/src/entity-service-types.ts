@@ -1,0 +1,437 @@
+import type {
+  AssetRef,
+  AssetSource,
+  AssetStat,
+  StageAssetOptions,
+  StagedAsset,
+} from "@brains/assets";
+import type {
+  BaseEntity,
+  ContentVisibility,
+  EntityContentForm,
+  EntityGetter,
+  EntityMutationResult,
+  EntitySchema,
+  EntitySharingTarget,
+  EntityUpdater,
+  GetEntityRequest,
+} from "@brains/contracts";
+import type { EmbeddingDocument } from "./embedding-types";
+import type { EntityReadText } from "./entity-adapter-types";
+import type {
+  AcknowledgeEntityExportsRequest,
+  EntityExportIntent,
+} from "./entity-export-types";
+import type {
+  EntityGroupingCatalog,
+  EntityGroupingUsage,
+  QueryGroupingCatalogRequest,
+  QueryGroupingMembersRequest,
+  QueryGroupingUsageRequest,
+} from "./entity-grouping";
+import type {
+  EntityMutationReceipt,
+  EntityMutationReceiptKey,
+} from "./entity-mutation-receipt";
+import type {
+  CountEntitiesRequest,
+  EntityHierarchyPage,
+  EntitySearchRequest,
+  GetEntityRawRequest,
+  ListEntitiesRequest,
+  NearestEntity,
+  NearestToEntityRequest,
+  ProjectionOwnedEntityRequest,
+  ProjectSemanticSpaceRequest,
+  QueryEntityHierarchyRequest,
+  SearchQueryVector,
+  SearchResult,
+  SearchWithDistancesRequest,
+  SemanticSpaceProjection,
+} from "./entity-read-types";
+import type { SharingRecord } from "./entity-sharing";
+import type { EntityTypeConfig } from "./entity-type-config";
+import type {
+  ApplyEntityMutationOnceRequest,
+  CreateEntityFromMarkdownRequest,
+  CreateEntityRequest,
+  DeleteEntityRequest,
+  EntityWriteSnapshot,
+  FoldEntityRequest,
+  RenameEntityRequest,
+  RenameEntityResult,
+  RestatedEntity,
+  StoreEmbeddingData,
+  StoredFormRewrite,
+  StoredRecordRepair,
+  UpsertEntityRequest,
+} from "./entity-write-types";
+import type {
+  BulkMutationInput,
+  DurableBulkMutationChildInput,
+  DurableBulkMutationRootInput,
+  ProjectionBatchRecoveryResult,
+  ProjectionBatchRootReader,
+  SettleDurableBulkMutationChildInput,
+} from "./projection-batch-contracts";
+import type { ProjectionStore } from "./projection-store";
+import type { ProjectionChangedTarget } from "./schema/projection-state";
+
+export interface ICoreEntityService extends EntityGetter {
+  /**
+   * Stream a published asset's chunks in order. A reference is not access:
+   * a caller that serves the bytes reads the owning entity at its own scope
+   * first and opens only that entity's reference.
+   */
+  openAsset(ref: AssetRef): Promise<AsyncIterable<Uint8Array>>;
+  /** A published asset's whole bytes, under the same rule as `openAsset`. */
+  readAsset(ref: AssetRef): Promise<Uint8Array>;
+  /** A published asset's header, or null when it is not published. */
+  statAsset(ref: AssetRef): Promise<AssetStat | null>;
+  /**
+   * What is known of the text read from an entry's file: nothing for an
+   * entry its type does not find by its file's text. Read the entry at the
+   * caller's scope first: the text is the file's, and so is access to it.
+   */
+  fileTextOf(
+    entity: Pick<BaseEntity, "entityType" | "contentHash" | "metadata">,
+  ): Promise<EntityReadText | undefined>;
+
+  /**
+   * Get entity without content resolution (raw)
+   * Used internally to avoid recursion when resolving image references
+   */
+  getEntityRaw(request: GetEntityRawRequest): Promise<BaseEntity | null>;
+  getEntityRaw<T extends BaseEntity>(
+    request: GetEntityRawRequest,
+    schema: EntitySchema<T>,
+  ): Promise<T | null>;
+
+  listEntities(request: ListEntitiesRequest): Promise<BaseEntity[]>;
+  listEntities<T extends BaseEntity>(
+    request: ListEntitiesRequest,
+    schema: EntitySchema<T>,
+  ): Promise<T[]>;
+
+  /** Immediate folders and paginated direct children; no filesystem interpretation. */
+  queryEntityHierarchy(
+    request: QueryEntityHierarchyRequest,
+  ): Promise<EntityHierarchyPage>;
+
+  queryGroupingCatalog(
+    request: QueryGroupingCatalogRequest,
+  ): Promise<EntityGroupingCatalog>;
+  queryGroupingMembers(
+    request: QueryGroupingMembersRequest,
+  ): Promise<EntityGroupingMembers>;
+  queryGroupingUsage(
+    request: QueryGroupingUsageRequest,
+  ): Promise<EntityGroupingUsage>;
+
+  search(request: EntitySearchRequest): Promise<SearchResult<BaseEntity>[]>;
+  search<T extends BaseEntity>(
+    request: EntitySearchRequest,
+    schema: EntitySchema<T>,
+  ): Promise<SearchResult<T>[]>;
+
+  /**
+   * A query's vector as this brain's search embeds it, with the model
+   * that made it, to send to another brain beside the query; none when the
+   * brain indexes no meaning.
+   */
+  embedSearchQuery(query: string): Promise<SearchQueryVector | undefined>;
+
+  /** Return embedded entities with raw cosine distance to a query. */
+  searchWithDistances(
+    request: SearchWithDistancesRequest,
+  ): Promise<Array<{ entityId: string; entityType: string; distance: number }>>;
+
+  /**
+   * Visible entities of the given types nearest an entity's stored embedding,
+   * closest first, by raw cosine distance. It reads one vector and asks the
+   * store for the rest, so it costs no API call and stays linear.
+   */
+  nearestToEntity(request: NearestToEntityRequest): Promise<NearestEntity[]>;
+
+  /** Project visible entities into a provider-independent semantic space. */
+  projectSemanticSpace(
+    request: ProjectSemanticSpaceRequest,
+  ): Promise<SemanticSpaceProjection>;
+
+  // Entity type information
+  getEntityTypes(): string[];
+  hasEntityType(type: string): boolean;
+
+  // Entity counts
+  countEntities(request: CountEntitiesRequest): Promise<number>;
+  /**
+   * Group counts by entity type. Fails closed: undefined visibilityScope
+   * filters to public-only counts so aggregate reports cannot reveal
+   * non-public entity existence.
+   */
+  getEntityCounts(
+    visibilityScope?: ContentVisibility,
+  ): Promise<Array<{ entityType: string; count: number }>>;
+
+  /** Get configuration for a specific entity type */
+  getEntityTypeConfig(type: string): EntityTypeConfig;
+
+  /**
+   * The extension a text type's files take in the form this store writes:
+   * `.yaml` for a YAML type once it writes the next form, else `.md`.
+   */
+  fileExtension(type: string): ".md" | ".yaml";
+
+  /** Get weight map for all registered entity types with non-default weights */
+  getWeightMap(): Record<string, number>;
+}
+
+/** One visibility-scoped, mixed-type member page. */
+export interface EntityGroupingMembers {
+  entities: BaseEntity[];
+  total: number;
+}
+
+export interface EmbeddingBackfillResult {
+  queued: number;
+  skipped: number;
+}
+
+export interface EmbeddingFailureReference {
+  entityId: string;
+  entityType: string;
+  contentHash: string;
+}
+
+export interface EmbeddingIndexStats {
+  missingEmbeddings: number;
+  staleEmbeddings: number;
+  failedEmbeddings: number;
+  /** Entities whose type generates embeddings (non-embeddable types excluded). */
+  embeddableEntities: number;
+  /** Embeddable entities whose embedding is present and current. */
+  embeddedEntities: number;
+}
+
+export interface IndexReadinessOptions {
+  /** Stop polling after this duration. Omit for an owning runtime monitor. */
+  timeoutMs?: number;
+  intervalMs?: number;
+  /** Cancels readiness polling when the owning runtime shuts down. */
+  signal?: AbortSignal;
+}
+
+export interface IndexReadinessStatus extends EmbeddingIndexStats {
+  ready: boolean;
+  degraded: boolean;
+  activeEmbeddingJobs: number;
+}
+
+/**
+ * The entity-service surface ordinary plugins receive. A real interface
+ * rather than Omit<EntityService, ...>: mapped types collapse overloaded
+ * methods (like the schema-taking reads) down to one signature.
+ */
+export interface EntityServiceClient extends ICoreEntityService, EntityUpdater {
+  /** What an ordinary read returns in content. A source read always returns a document. */
+  getEntityReadForm(type: string): EntityContentForm;
+  /** Internal sharing bridge; ordinary entity reads never accept grants. */
+  sharingTarget(
+    record: SharingRecord,
+    prepare?: boolean,
+  ): Promise<EntitySharingTarget | null>;
+  readGrantedEntity(grant: EntitySharingTarget): Promise<BaseEntity | null>;
+  /** Compare just the supplied reader-visible projections, not the source index. */
+  textSimilarity(
+    query: string,
+    documents: readonly EmbeddingDocument[],
+    signal: AbortSignal,
+    authorizeBatch: () => Promise<boolean>,
+  ): Promise<number[] | undefined>;
+  /** Durably stage bytes for one later create, update or upsert to publish. */
+  stageAsset(
+    source: AssetSource,
+    options?: StageAssetOptions,
+  ): Promise<StagedAsset>;
+  /** Discard a staged upload no mutation will publish; a published asset stays. */
+  discardStagedAsset(asset: StagedAsset): Promise<void>;
+  /** Visibility-scoped read and revision for atomic conditional writes. */
+  getEntityWriteSnapshot(
+    request: GetEntityRequest,
+  ): Promise<EntityWriteSnapshot | null>;
+  /** Local admission state; grouping endpoints must not serve partial bootstrap results. */
+  areGroupingsReady(): boolean;
+  /** Refresh definitions and start missing scans outside write transactions. */
+  ensureGroupingsReady(): Promise<boolean>;
+  /** Internal source-authority check used by persistence integrations. */
+  isProjectionOwnedEntity(
+    request: ProjectionOwnedEntityRequest,
+  ): Promise<boolean>;
+  /** Release a retired rule's entity ownership without deleting its content. */
+  releaseProjectionOwnership(
+    request: ProjectionOwnedEntityRequest,
+  ): Promise<void>;
+
+  // Durable entity-to-directory export coordination
+  listPendingEntityExports(): Promise<EntityExportIntent[]>;
+  hasPendingEntityExports(): Promise<boolean>;
+  acknowledgeEntityExports(
+    request: AcknowledgeEntityExportsRequest,
+  ): Promise<number>;
+
+  // Callback-scoped bulk mutation coordination
+  runBulkMutation<TResult>(
+    input: BulkMutationInput,
+    mutation: () => Promise<TResult>,
+  ): Promise<TResult>;
+
+  // Mutations
+  createEntity<T extends BaseEntity>(
+    request: CreateEntityRequest<T>,
+  ): Promise<EntityMutationResult>;
+  createEntityFromMarkdown(
+    request: CreateEntityFromMarkdownRequest,
+  ): Promise<EntityMutationResult>;
+  deleteEntity(request: DeleteEntityRequest): Promise<boolean>;
+  /**
+   * Delete every stored row of a type no plugin registers any more, with its
+   * search index, embeddings and files. Refuses a registered type.
+   */
+  purgeEntityType(entityType: string): Promise<number>;
+  foldEntity(request: FoldEntityRequest): Promise<EntityMutationResult>;
+  renameEntity(request: RenameEntityRequest): Promise<RenameEntityResult>;
+  getEntityMutationReceipt(
+    key: EntityMutationReceiptKey,
+  ): Promise<EntityMutationReceipt | null>;
+  applyEntityMutationOnce(
+    request: ApplyEntityMutationOnceRequest,
+  ): Promise<EntityMutationReceipt>;
+  upsertEntity<T extends BaseEntity>(
+    request: UpsertEntityRequest<T>,
+  ): Promise<EntityMutationResult & { created: boolean }>;
+  storeEmbedding(data: StoreEmbeddingData): Promise<void>;
+  reconcileProjectionTargets(
+    targets: readonly ProjectionChangedTarget[],
+  ): Promise<void>;
+  backfillMissingEmbeddings(): Promise<EmbeddingBackfillResult>;
+  /** Ask once for a reading of every file an entry is found by that has none. */
+  backfillMissingReads(): Promise<{ queued: number }>;
+  /**
+   * The text an entry is found by: its content, or for a type found by its
+   * file's text, the text read from it; nothing when there is none yet.
+   */
+  searchTextOf(entity: BaseEntity): Promise<string | undefined>;
+  /** Rewrite stored entities whose content still carries a retired frontmatter field. */
+  rewriteRetiredFields(): Promise<StoredRecordRepair>;
+  /**
+   * Move records stored before their type was given a fixed visibility to
+   * it, each through an ordinary update, so saves and imports are accepted.
+   */
+  applyFixedVisibility(): Promise<StoredRecordRepair>;
+  /** Re-derive declared types' stored metadata from their stored markdown, the metadata column alone. */
+  reconcileDeclaredMetadata(): Promise<{ reconciled: number }>;
+  /**
+   * Rewrite stored rows whose document differs from the form their type
+   * writes now, quietly: content and hash only, no event, marked for export.
+   */
+  rewriteStoredForms(): Promise<StoredFormRewrite>;
+  /**
+   * Restate one entity with a new body, quietly, as the rewrite on start
+   * writes; for a body its codec passes through and something outside it
+   * lays out. Nothing when the stored document would not change.
+   */
+  restateEntity(request: {
+    entityType: string;
+    id: string;
+    body: string;
+  }): Promise<RestatedEntity | null>;
+  isIndexReady(): boolean;
+  getIndexReadinessStatus(): Promise<IndexReadinessStatus>;
+  awaitIndexReady(
+    options: IndexReadinessOptions,
+  ): Promise<IndexReadinessStatus>;
+
+  // Serialization
+  serializeEntity(entity: BaseEntity): string;
+  deserializeEntity(markdown: string, entityType: string): Partial<BaseEntity>;
+  /** The header keys a document holds that its type does not name, as `key` or `parent.key`. */
+  unknownFrontmatterKeys(markdown: string, entityType: string): string[];
+
+  // Counts
+  countEmbeddings(): Promise<number>;
+
+  // Lifecycle
+  initialize(): Promise<void>;
+
+  // Job status
+  getAsyncJobStatus(jobId: string): Promise<{
+    status: "pending" | "processing" | "completed" | "failed";
+    error?: string;
+  } | null>;
+}
+
+/**
+ * The durable bulk-mutation coordination surface, kept out of
+ * EntityServiceClient so ordinary plugins cannot reach it by accident.
+ *
+ * Projection-owning plugins genuinely need it. Publishing it as its own
+ * capability makes that dependency explicit and checkable — the alternative
+ * was asserting the narrowed client back up to the full EntityService, which
+ * also silently re-granted everything else the client omits.
+ */
+export type DurableBulkMutationCoordinator = Pick<
+  EntityService,
+  | "prepareDurableBulkMutation"
+  | "finalizeDurableBulkMutationEnqueue"
+  | "failDurableBulkMutationEnqueue"
+  | "runDurableBulkMutationChild"
+  | "settleDurableBulkMutationChild"
+>;
+
+export interface EntityService extends EntityServiceClient {
+  /** Normal web/combined boot only, after initial sync; not an ordinary mutation. */
+  reprojectRegisteredGroupings(): Promise<void>;
+  // Scheduler-owned projection coordination
+  getProjectionStore(): ProjectionStore;
+  setProjectionWakeup(wakeup: () => Promise<void>): () => void;
+
+  // Durable bulk mutation coordination
+  prepareDurableBulkMutation(
+    input: DurableBulkMutationRootInput,
+  ): Promise<void>;
+  finalizeDurableBulkMutationEnqueue(operationId: string): Promise<void>;
+  failDurableBulkMutationEnqueue(operationId: string): Promise<void>;
+  runDurableBulkMutationChild<TResult>(
+    input: DurableBulkMutationChildInput,
+    mutation: () => Promise<TResult>,
+  ): Promise<TResult>;
+  settleDurableBulkMutationChild(
+    input: SettleDurableBulkMutationChildInput,
+  ): Promise<boolean>;
+  recoverProjectionBatches(
+    readRoot: ProjectionBatchRootReader,
+  ): Promise<ProjectionBatchRecoveryResult>;
+}
+
+/**
+ * The read-only projection of the entity service.
+ *
+ * What a plugin is handed when it has no business writing: analytics reports
+ * compute over entities and return a summary. A projection of
+ * `ICoreEntityService` rather than a hand-written parallel interface, so a
+ * method that changes shape fails to compile here instead of drifting.
+ */
+export type ReadOnlyEntityService = Pick<
+  ICoreEntityService,
+  | "getEntity"
+  | "getEntityRaw"
+  | "listEntities"
+  | "search"
+  | "searchWithDistances"
+  | "getEntityTypes"
+  | "hasEntityType"
+  | "countEntities"
+  | "getEntityCounts"
+  | "getEntityTypeConfig"
+  | "readAsset"
+>;

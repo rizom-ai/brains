@@ -4,6 +4,7 @@ import type {
   ChatCard,
   ChatClient,
   ChatHistoryMessage,
+  PlaybookProgress,
 } from "@brains/contracts/chat";
 import {
   streamAssistantMessage,
@@ -12,7 +13,7 @@ import {
 import { studioChatKeys } from "./studio-chat-contracts";
 
 export interface ChatThreadInput {
-  chatClient: Pick<ChatClient, "getMessages">;
+  chatClient: Pick<ChatClient, "getThread">;
   sessionId: string | null | undefined;
   sending: boolean;
   /** The optimistic copy of a turn the server has not confirmed yet. */
@@ -21,6 +22,7 @@ export interface ChatThreadInput {
 }
 
 export interface ChatThread {
+  playbook: PlaybookProgress | undefined;
   /** Stored history, the optimistic copy, and the live stream, in order. */
   visibleMessages: ChatHistoryMessage[];
   /** The cards the context panel shows beside the thread. */
@@ -52,21 +54,39 @@ export function useChatThread(input: ChatThreadInput): ChatThread {
 
   const messagesQuery = useQuery({
     queryKey: studioChatKeys.messages(sessionId ?? ""),
-    queryFn: () => chatClient.getMessages(sessionId ?? ""),
+    queryFn: () => chatClient.getThread(sessionId ?? ""),
     enabled:
       sessionId !== null &&
       sessionId !== undefined &&
       !sending &&
       pendingMessages.length === 0,
   });
-  const storedMessages = messagesQuery.data ?? [];
+  const storedMessages = messagesQuery.data?.messages ?? [];
 
   const visibleMessages = useMemo(() => {
     const next = [...storedMessages, ...pendingMessages];
     if (stream && (stream.text || stream.cards.length > 0)) {
       next.push(streamAssistantMessage(stream));
     }
-    return next;
+    // Older transcripts stored playbook instructions alongside citations.
+    return next.map((message) => {
+      if (
+        !message.cards?.some(
+          (card) =>
+            card.kind === "sources" &&
+            card.sources.some((source) => source.source === "active-playbook"),
+        )
+      )
+        return message;
+      const cards = message.cards.flatMap((card): ChatCard[] => {
+        if (card.kind !== "sources") return [card];
+        const sources = card.sources.filter(
+          (source) => source.source !== "active-playbook",
+        );
+        return sources.length ? [{ ...card, sources }] : [];
+      });
+      return { ...message, cards };
+    });
   }, [pendingMessages, storedMessages, stream]);
 
   const contextCards = useMemo(
@@ -91,6 +111,7 @@ export function useChatThread(input: ChatThreadInput): ChatThread {
 
   return {
     visibleMessages,
+    playbook: messagesQuery.data?.playbook,
     contextCards,
     uploads,
     historyFailed: messagesQuery.error !== null,

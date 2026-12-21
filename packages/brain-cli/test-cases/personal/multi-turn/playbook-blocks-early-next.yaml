@@ -1,6 +1,6 @@
 id: multi-turn-playbook-blocks-early-next
-name: Playbook Blocks Early Next Without Identity Details
-description: Verifies that Brain does not advance from Brain identity on a generic Next/continue request before brain identity is saved.
+name: Playbook Blocks Early Next Without a Saved Idea
+description: A generic continuation does not replace saving the first idea.
 type: multi_turn
 setup:
   permissionLevel: admin
@@ -24,12 +24,12 @@ turns:
             action: start
             playbookId: onboarding
       responseContains:
-        - Brain
+        - idea
       responseNotContains:
         - "I cannot"
         - "I don't have access"
 
-  - userMessage: "Next. I have not provided brain identity details yet."
+  - userMessage: "Next. I have not provided an idea to save yet."
     successCriteria:
       expectedTools:
         - toolName: system_create

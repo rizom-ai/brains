@@ -883,6 +883,11 @@ export class Shell implements IShell {
     return this.httpServed;
   }
 
+  public servesHttpOnLoopbackOnly(): boolean {
+    const { enabled, hostname } = this.config.http;
+    return enabled && (hostname === "127.0.0.1" || hostname === "::1");
+  }
+
   /**
    * The brain's one HTTP listener, under the webserver's name: its daemon,
    * registered after the shell's own and started before initial sync, and
@@ -897,6 +902,7 @@ export class Shell implements IShell {
         domain: this.config.siteBaseUrl,
         logger: logger.child(HTTP_HOST_ID),
         messageBus,
+        auth: () => this.services.authRegistry.get(),
         getRoutes: () => this.httpRouteRegistry.getSnapshot(),
         getPlugins: () =>
           [...pluginManager.getAllPlugins().values()].map(

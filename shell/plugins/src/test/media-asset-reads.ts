@@ -1,6 +1,6 @@
 import type { IEntityService } from "@brains/entity-service";
 import { createEntityReader } from "../entity/entity-reader";
-import type { MediaAttachmentContext } from "../entity/entity-definition-contract";
+import type { MediaAttachmentContext } from "../entity/media-attachment-contract";
 import { withEntityRuntime } from "../entity/entity-runtime";
 import { createScopedAssetReads } from "../entity/owned-entity-writer-runtime";
 

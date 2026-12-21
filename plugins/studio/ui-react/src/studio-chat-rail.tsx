@@ -2,7 +2,7 @@
 import { Button, NativeSelect } from "@brains/app-ui-react";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import {
-  type ChatHistoryMessage,
+  type ChatMessagesResponse,
   type ChatSession,
 } from "@brains/contracts/chat";
 import { useQueryClient } from "@tanstack/react-query";
@@ -23,11 +23,11 @@ import { conversationNote, groupConversations } from "./chat-conversations";
 
 // Only use already visited conversations. Never fetch a thread per rail row.
 function threadStatus(
-  thread: ChatHistoryMessage[] | undefined,
+  thread: ChatMessagesResponse | undefined,
 ): string | undefined {
   if (!thread) return undefined;
-  if (pendingApprovalCount(thread) > 0) return "Needs approval";
-  const cards = thread.at(-1)?.cards;
+  if (pendingApprovalCount(thread.messages) > 0) return "Needs approval";
+  const cards = thread.messages.at(-1)?.cards;
   if (
     cards?.some(
       (card) => card.kind === "tool-approval" && card.state === "output-error",
@@ -260,7 +260,7 @@ export function SessionRail(props: {
                 (!active && session.pendingApprovals
                   ? "Needs approval"
                   : threadStatus(
-                      queryClient.getQueryData<ChatHistoryMessage[]>(
+                      queryClient.getQueryData<ChatMessagesResponse>(
                         studioChatKeys.messages(session.id),
                       ),
                     ));

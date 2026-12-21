@@ -32,6 +32,7 @@ describe("public authoring testing entry packed", () => {
       );
       for (const family of ["service", "entity", "interface", "site"]) {
         const id = `my-${family}`;
+        const name = family === "site" ? `@example/${id}` : id;
         await runCommand(
           [
             "bun",
@@ -39,7 +40,7 @@ describe("public authoring testing entry packed", () => {
             "package",
             "create",
             family,
-            id,
+            name,
           ],
           root,
         );
@@ -55,6 +56,7 @@ describe("public authoring testing entry packed", () => {
         );
         expect(files).toContain("package/dist/index.d.ts");
         expect(files).toContain("package/dist/index.js");
+        const project = join(staging, name.replaceAll("/", "__"));
         if (family === "site") {
           // A non-React brain can import site types with no JSX setting.
           await runCommand(
@@ -73,10 +75,9 @@ describe("public authoring testing entry packed", () => {
               "es2022",
               "dist/index.d.ts",
             ],
-            join(staging, id),
+            project,
           );
         }
-        const project = join(staging, id);
         await runCommand(["bun", "run", "check"], project);
         const result = await runCommand(["bun", "test"], project);
         expect(combinedOutput(result)).toContain(" 1 pass");

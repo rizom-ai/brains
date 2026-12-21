@@ -168,6 +168,19 @@ async function requestSurface(
     },
     ...(request.body !== undefined ? { body: request.body } : {}),
   });
+  const headers = new Headers(response.headers);
+  if (request.path === "/login" && response.status === 200) {
+    // The nonce changes on every request. Check the full header against this
+    // response's own script and style instead of recording it in a fixture.
+    const html = await response.clone().text();
+    const nonce = /<script nonce="([\w-]{36})">/.exec(html)?.[1];
+    expect(nonce).toBeDefined();
+    expect(html).toContain(`<style nonce="${nonce}">`);
+    expect(headers.get("content-security-policy")).toBe(
+      `default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; connect-src 'self'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:`,
+    );
+    headers.delete("content-security-policy");
+  }
   const body = await readBody(response, request.read ?? "none", port);
   if (request.path === "/.well-known/agent-card.json") {
     // The public card lists analytics but must not advertise Admin reports.
@@ -180,7 +193,7 @@ async function requestSurface(
       request.headers ? ` ${JSON.stringify(request.headers)}` : ""
     }`,
     status: response.status,
-    headers: normalizeHeaders(response.headers, port, {
+    headers: normalizeHeaders(headers, port, {
       // A JSON body is compared with its run-specific values replaced, so
       // its byte length, which those values change, is not recorded.
       lengthVaries: request.read === "json",
@@ -191,7 +204,7 @@ async function requestSurface(
 
 interface SurfaceCase {
   name: string;
-  brainYaml: (port: number) => string;
+  brainYaml: (port: number, options?: { sharePreview: boolean }) => string;
   seed?: (instanceDir: string) => void;
   requests: SurfaceRequest[];
 }
@@ -286,7 +299,7 @@ const cases: SurfaceCase[] = [
   {
     // A deployed site brain: production and preview output on one port.
     name: "site",
-    brainYaml: (port) =>
+    brainYaml: (port, options) =>
       [
         "brain: brain",
         "bundleContract: capability-bundles-v1",
@@ -300,6 +313,9 @@ const cases: SurfaceCase[] = [
         "  - publishing",
         "domain: brain.example.test",
         `port: ${port}`,
+        ...(options?.sharePreview
+          ? ["http:", "  previewRequiresLogin: false"]
+          : []),
         "embedding:",
         "  enabled: false",
         "plugins:",
@@ -336,6 +352,7 @@ const cases: SurfaceCase[] = [
       seedFile(preview, "assets/main.css", "body{color:blue}");
       seedFile(preview, "logo.png", "preview-png-bytes");
       seedFile(preview, "404.html", "<h1>Preview missing</h1>");
+      seedFile(production, "images/pic.webp", "webp-bytes");
       seedFile(images, "pic.webp", "webp-bytes");
     },
     requests: [
@@ -399,10 +416,16 @@ const cases: SurfaceCase[] = [
   },
 ];
 
-async function bootAndRecord(surface: SurfaceCase): Promise<SurfaceRecord[]> {
+async function bootAndRecord(
+  surface: SurfaceCase,
+  options?: { sharePreview: boolean },
+): Promise<SurfaceRecord[]> {
   const instanceDir = mkdtempSync(join(tmpdir(), "brain-served-surface-"));
   const port = freePort();
-  writeFileSync(join(instanceDir, "brain.yaml"), surface.brainYaml(port));
+  writeFileSync(
+    join(instanceDir, "brain.yaml"),
+    surface.brainYaml(port, options),
+  );
   surface.seed?.(instanceDir);
   const proc = Bun.spawn(
     ["bun", join(packageDir, "dist", "brain.js"), "start"],
@@ -472,7 +495,10 @@ async function bootAndRecord(surface: SurfaceCase): Promise<SurfaceRecord[]> {
 describe("served surface", () => {
   for (const surface of cases) {
     it(`serves the ${surface.name} brain's surface as recorded`, async () => {
-      const records = await bootAndRecord(surface);
+      // Keep checking the bytes a deliberately shared preview serves.
+      const records = await bootAndRecord(surface, {
+        sharePreview: surface.name === "site",
+      });
       const fixture = join(fixtureDir, `${surface.name}.json`);
       if (capture) {
         mkdirSync(fixtureDir, { recursive: true });
@@ -482,4 +508,30 @@ describe("served surface", () => {
       expect(records).toEqual(JSON.parse(readFileSync(fixture, "utf8")));
     }, 300_000);
   }
+
+  it("requires login on the same site by default, including assets and missing pages", async () => {
+    const site = cases.find(({ name }) => name === "site");
+    if (!site) throw new Error("Missing site surface");
+    const records = await bootAndRecord({
+      ...site,
+      requests: site.requests
+        .filter(({ host }) => host?.includes("preview"))
+        .map((request) => ({ ...request, host: "preview.brain.example.test" })),
+    });
+    expect(records.length).toBeGreaterThan(1);
+    for (const record of records) {
+      if (record.request.endsWith("/health/live")) {
+        expect(record.status).toBe(200);
+        continue;
+      }
+      if (record.request.startsWith("GET ")) {
+        expect(record.status).toBe(303);
+        expect(record.headers["location"]).toStartWith(
+          "https://brain.example.test/auth/preview?",
+        );
+        expect(record.headers["set-cookie"]).toBe("<cookie>");
+      } else expect(record.status).toBe(401);
+      expect(record.headers["cache-control"]).toContain("no-store");
+    }
+  }, 300_000);
 });

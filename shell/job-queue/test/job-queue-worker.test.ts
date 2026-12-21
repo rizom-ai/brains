@@ -29,6 +29,7 @@ import {
 } from "@brains/test-utils";
 import { createId } from "@brains/utils/id";
 import type { Logger } from "@brains/utils/logger";
+import { ReportedError } from "@brains/utils/error";
 import type {
   IJobProgressMonitor,
   ProgressReporter,
@@ -37,7 +38,7 @@ import { Effect } from "@brains/utils/effect";
 import type { Clock } from "@brains/utils/effect";
 import { TestClock } from "@brains/utils/effect/test";
 import { OperationContext } from "@brains/operation-context";
-import type { ResettableAmbientScope } from "../src/job-queue-worker";
+import type { ResettableAmbientScope } from "../src/job-attempt-runner";
 
 const mockProgressReporter = createMockProgressReporter();
 
@@ -1939,6 +1940,27 @@ describe("JobQueueWorker", () => {
     function reportedFailure(error: string): unknown[] {
       return ["Job failed", { jobId: testJob.id, type: testJob.type, error }];
     }
+
+    it("records a reported failure and runs callbacks without logging the incident again", async () => {
+      const handler = createMockHandler();
+      const error = new ReportedError("Provider credentials rejected");
+      handler.process.mockRejectedValue(error);
+      const { service, logger } = startLoggedSingleJob(
+        handler,
+        terminallyFailed,
+      );
+      await worker.start();
+      await jobSettled();
+      expect(service.fail).toHaveBeenCalledWith(
+        testJob.id,
+        error,
+        testJob.attemptId,
+      );
+      expect(worker.getStats().failedJobs).toBe(1);
+      expect(handler.onError).toHaveBeenCalledTimes(1);
+      expect(handler.onTerminalError).toHaveBeenCalledTimes(1);
+      expect(logger.warn).not.toHaveBeenCalled();
+    });
 
     it("reports a claim without a fencing token as failed", async () => {
       const { logger } = startLoggedSingleJob(

@@ -11,17 +11,19 @@ import { isPlainRecord } from "@brains/utils/predicates";
 import { z } from "@brains/utils/zod";
 import {
   bodyTemplateOf,
-  decodesWholeDocument,
-  encodesWholeDocument,
   folderTitlesOf,
   frontmatterSchemaOf,
   publishedStatusesOf,
-  readsAsWritten,
   recordDisplayTitleOf,
   restatedMetadataOf,
-  storedFormsOf,
   unpublishedStatusesOf,
-} from "./entity-runtime";
+} from "./entity-definition-marks";
+import {
+  decodesWholeDocument,
+  encodesWholeDocument,
+  readsAsWritten,
+  storedFormsOf,
+} from "./stored-document-codecs";
 import { currentMetadata, entitySchema } from "./entity-schema";
 import type {
   AnyEntityDefinition,

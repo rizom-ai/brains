@@ -1,5 +1,203 @@
 # @brains/entity-service
 
+## 0.2.0-alpha.1122
+
+### Patch Changes
+
+- Updated dependencies [[`143a1f9`](https://github.com/rizom-ai/brains/commit/143a1f9712905c54aa6e147626777ff6cbc6033b)]:
+  - @brains/contracts@0.2.0-alpha.1122
+  - @brains/content-formatters@0.2.0-alpha.1122
+  - @brains/job-queue@0.2.0-alpha.1122
+  - @brains/messaging-service@0.2.0-alpha.1122
+  - @brains/assets@0.2.0-alpha.1122
+  - @brains/db@0.2.0-alpha.1122
+  - @brains/utils@0.2.0-alpha.1122
+
+## 0.2.0-alpha.1121
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1121
+  - @brains/content-formatters@0.2.0-alpha.1121
+  - @brains/contracts@0.2.0-alpha.1121
+  - @brains/db@0.2.0-alpha.1121
+  - @brains/utils@0.2.0-alpha.1121
+  - @brains/job-queue@0.2.0-alpha.1121
+  - @brains/messaging-service@0.2.0-alpha.1121
+
+## 0.2.0-alpha.1120
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1120
+  - @brains/content-formatters@0.2.0-alpha.1120
+  - @brains/contracts@0.2.0-alpha.1120
+  - @brains/db@0.2.0-alpha.1120
+  - @brains/utils@0.2.0-alpha.1120
+  - @brains/job-queue@0.2.0-alpha.1120
+  - @brains/messaging-service@0.2.0-alpha.1120
+
+## 0.2.0-alpha.1119
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1119
+  - @brains/content-formatters@0.2.0-alpha.1119
+  - @brains/contracts@0.2.0-alpha.1119
+  - @brains/db@0.2.0-alpha.1119
+  - @brains/utils@0.2.0-alpha.1119
+  - @brains/job-queue@0.2.0-alpha.1119
+  - @brains/messaging-service@0.2.0-alpha.1119
+
+## 0.2.0-alpha.1118
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1118
+  - @brains/content-formatters@0.2.0-alpha.1118
+  - @brains/contracts@0.2.0-alpha.1118
+  - @brains/db@0.2.0-alpha.1118
+  - @brains/utils@0.2.0-alpha.1118
+  - @brains/job-queue@0.2.0-alpha.1118
+  - @brains/messaging-service@0.2.0-alpha.1118
+
+## 0.2.0-alpha.1117
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1117
+  - @brains/content-formatters@0.2.0-alpha.1117
+  - @brains/contracts@0.2.0-alpha.1117
+  - @brains/db@0.2.0-alpha.1117
+  - @brains/utils@0.2.0-alpha.1117
+  - @brains/job-queue@0.2.0-alpha.1117
+  - @brains/messaging-service@0.2.0-alpha.1117
+
+## 0.2.0-alpha.1116
+
+### Patch Changes
+
+- Updated dependencies [[`74c4996`](https://github.com/rizom-ai/brains/commit/74c49968932f9957858d3a8c3e9c32e7704ae0ec)]:
+  - @brains/contracts@0.2.0-alpha.1116
+  - @brains/content-formatters@0.2.0-alpha.1116
+  - @brains/job-queue@0.2.0-alpha.1116
+  - @brains/messaging-service@0.2.0-alpha.1116
+  - @brains/assets@0.2.0-alpha.1116
+  - @brains/db@0.2.0-alpha.1116
+  - @brains/utils@0.2.0-alpha.1116
+
+## 0.2.0-alpha.1115
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1115
+  - @brains/content-formatters@0.2.0-alpha.1115
+  - @brains/contracts@0.2.0-alpha.1115
+  - @brains/db@0.2.0-alpha.1115
+  - @brains/utils@0.2.0-alpha.1115
+  - @brains/job-queue@0.2.0-alpha.1115
+  - @brains/messaging-service@0.2.0-alpha.1115
+
+## 0.2.0-alpha.1114
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1114
+  - @brains/content-formatters@0.2.0-alpha.1114
+  - @brains/contracts@0.2.0-alpha.1114
+  - @brains/db@0.2.0-alpha.1114
+  - @brains/utils@0.2.0-alpha.1114
+  - @brains/job-queue@0.2.0-alpha.1114
+  - @brains/messaging-service@0.2.0-alpha.1114
+
+## 0.2.0-alpha.1113
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1113
+  - @brains/content-formatters@0.2.0-alpha.1113
+  - @brains/contracts@0.2.0-alpha.1113
+  - @brains/db@0.2.0-alpha.1113
+  - @brains/utils@0.2.0-alpha.1113
+  - @brains/job-queue@0.2.0-alpha.1113
+  - @brains/messaging-service@0.2.0-alpha.1113
+
+## 0.2.0-alpha.1112
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1112
+  - @brains/content-formatters@0.2.0-alpha.1112
+  - @brains/contracts@0.2.0-alpha.1112
+  - @brains/db@0.2.0-alpha.1112
+  - @brains/utils@0.2.0-alpha.1112
+  - @brains/job-queue@0.2.0-alpha.1112
+  - @brains/messaging-service@0.2.0-alpha.1112
+
+## 0.2.0-alpha.1111
+
+### Patch Changes
+
+- [#1572](https://github.com/rizom-ai/brains/pull/1572) [`c5ce6a8`](https://github.com/rizom-ai/brains/commit/c5ce6a845245433ae7298adecf2a6edf5172beec) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Publishing an entry, changing its queue status or setting a cover or social image now leaves a block of example fields at the start of the body untouched. Only the entry's own fields change.
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1111
+  - @brains/content-formatters@0.2.0-alpha.1111
+  - @brains/contracts@0.2.0-alpha.1111
+  - @brains/db@0.2.0-alpha.1111
+  - @brains/utils@0.2.0-alpha.1111
+  - @brains/job-queue@0.2.0-alpha.1111
+  - @brains/messaging-service@0.2.0-alpha.1111
+
+## 0.2.0-alpha.1110
+
+### Patch Changes
+
+- [#1569](https://github.com/rizom-ai/brains/pull/1569) [`ef5b9b7`](https://github.com/rizom-ai/brains/commit/ef5b9b7415a4cd4d1c86e43d59f6842a1f579a90) Thanks [@yeehaa123](https://github.com/yeehaa123)! - If an entry changes after you read or review it, the Brain asks you to review the new version instead of applying a stale edit or deletion. A failed deletion leaves the entry's contents, translations and search index intact.
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1110
+  - @brains/content-formatters@0.2.0-alpha.1110
+  - @brains/contracts@0.2.0-alpha.1110
+  - @brains/db@0.2.0-alpha.1110
+  - @brains/utils@0.2.0-alpha.1110
+  - @brains/job-queue@0.2.0-alpha.1110
+  - @brains/messaging-service@0.2.0-alpha.1110
+
+## 0.2.0-alpha.1109
+
+### Patch Changes
+
+- [#1589](https://github.com/rizom-ai/brains/pull/1589) [`6982937`](https://github.com/rizom-ai/brains/commit/69829371a0474cd402d24dcfa1eba6a6797a25e4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When an AI provider rejects a key, the brain logs one actionable warning, backs off requests using that credential, and reports degraded operational health without taking the site offline. A replacement key can be used immediately, and a successful retry clears the warning.
+- Updated dependencies [[`6982937`](https://github.com/rizom-ai/brains/commit/69829371a0474cd402d24dcfa1eba6a6797a25e4)]:
+  - @brains/job-queue@0.2.0-alpha.1109
+  - @brains/utils@0.2.0-alpha.1109
+  - @brains/assets@0.2.0-alpha.1109
+  - @brains/content-formatters@0.2.0-alpha.1109
+  - @brains/contracts@0.2.0-alpha.1109
+  - @brains/db@0.2.0-alpha.1109
+  - @brains/messaging-service@0.2.0-alpha.1109
+
+## 0.2.0-alpha.1108
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1108
+  - @brains/content-formatters@0.2.0-alpha.1108
+  - @brains/contracts@0.2.0-alpha.1108
+  - @brains/db@0.2.0-alpha.1108
+  - @brains/utils@0.2.0-alpha.1108
+  - @brains/job-queue@0.2.0-alpha.1108
+  - @brains/messaging-service@0.2.0-alpha.1108
+
 ## 0.2.0-alpha.1107
 
 ### Patch Changes

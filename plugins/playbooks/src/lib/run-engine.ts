@@ -274,7 +274,19 @@ export class RunEngine {
       data: {
         conversationId,
         messageId,
-        retrieved: turn.retrieved,
+        // The judge only sees this step. Link exact reads to earlier saves
+        // without leaking the earlier steps' content into the judge prompt.
+        retrieved: turn.retrieved.map((ref) => {
+          const saved = run.evidence.find(
+            (event) =>
+              event.kind === "entity_event" &&
+              event.stateId &&
+              event.stateId !== state.id &&
+              event.data["entityType"] === ref.entityType &&
+              event.data["entityId"] === ref.entityId,
+          );
+          return saved ? { ...ref, savedEarlierInRun: true } : ref;
+        }),
         reply: content.slice(0, MAX_REPLY_EVIDENCE_CHARACTERS),
       },
     });
@@ -304,14 +316,36 @@ export class RunEngine {
     }
 
     const evidence = evidenceForState(run, state.id);
+    const proofs = state.provenBy;
     let result: GoalCheckResult;
     try {
-      result = await this.deps.goalCheck.evaluate({
-        run,
-        state,
-        goal: state.doneWhen,
-        evidence,
-      });
+      if (proofs?.length && !proofs.includes("reply")) {
+        const matched = proofs.find((proof) => {
+          const [operation, type, id] = proof.split(":");
+          return evidence.some(
+            ({ kind, stateId, data, observedAt }) =>
+              kind === "entity_event" &&
+              stateId === state.id &&
+              (!run.stateEnteredAt || observedAt >= run.stateEnteredAt) &&
+              data["entityType"] === type &&
+              (id === "*" || data["entityId"] === id) &&
+              (operation === "saved"
+                ? data["operation"] === "created" ||
+                  data["operation"] === "updated"
+                : data["operation"] === operation),
+          );
+        });
+        result = matched
+          ? { met: true, reason: `Observed ${matched}.` }
+          : { met: false, reason: `Waiting for ${proofs.join(" or ")}.` };
+      } else {
+        result = await this.deps.goalCheck.evaluate({
+          run,
+          state,
+          goal: state.doneWhen,
+          evidence,
+        });
+      }
     } catch (error) {
       result = {
         met: false,

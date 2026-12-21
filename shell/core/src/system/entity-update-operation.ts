@@ -39,22 +39,6 @@ export type UpdateOperation =
       form: EntityContentForm;
     };
 
-/**
- * What a read hands back as an entity's content: the body alone, for a type
- * whose metadata is its frontmatter and whose codec decodes the body, or the
- * stored document, for every other type.
- */
-export function readContentForm(
-  entityType: string,
-  registry: SystemServices["entityRegistry"],
-): EntityContentForm {
-  const adapter = registry.getAdapter(entityType);
-  return adapter.metadataFromFrontmatter === true &&
-    adapter.contentIsDocument !== true
-    ? "body"
-    : "document";
-}
-
 /** An entity as an adapter serializes it: its content a document. */
 function asDocument(entity: BaseEntity, form: EntityContentForm): BaseEntity {
   return form === "document"
@@ -161,29 +145,23 @@ export function applyFieldUpdates(
       ? entity.visibility
       : contentVisibilitySchema.parse(visibility);
 
-  // A declared type read as its body carries its images in metadata (below);
-  // a header made of them alone would move them ahead of the stored ones.
-  const imagesInContent = !(
-    registry.getAdapter(entity.entityType).metadataFromFrontmatter === true &&
-    form === "body"
-  );
-  const withCoverImage =
-    imagesInContent && Object.hasOwn(fields, "coverImageId")
-      ? setCoverImageId(
-          entity,
-          typeof coverImageId === "string" ? coverImageId : null,
-        )
-      : entity;
+  const withCoverImage = Object.hasOwn(fields, "coverImageId")
+    ? setCoverImageId(
+        entity,
+        typeof coverImageId === "string" ? coverImageId : null,
+        form,
+      )
+    : entity;
 
-  const withOgImage =
-    imagesInContent && Object.hasOwn(fields, "ogImageId")
-      ? setOgImageId(
-          withCoverImage,
-          typeof ogImageId === "string" ? ogImageId : null,
-        )
-      : withCoverImage;
+  const withOgImage = Object.hasOwn(fields, "ogImageId")
+    ? setOgImageId(
+        withCoverImage,
+        typeof ogImageId === "string" ? ogImageId : null,
+        form,
+      )
+    : withCoverImage;
 
-  const nextMetadata = { ...entity.metadata };
+  const nextMetadata = { ...withOgImage.metadata };
   for (const [key, value] of Object.entries(metadataFields)) {
     if (value === null) {
       delete nextMetadata[key];
@@ -273,10 +251,9 @@ export function applyFieldUpdates(
     }
     nextEntity.metadata = metadata;
   }
-  // Where metadata is the frontmatter, covers and social cards are metadata
-  // too. Such a type is read back as its body alone, so a cleared one has no
-  // frontmatter to be removed from; the metadata carries the change.
-  if (registry.getAdapter(entity.entityType).metadataFromFrontmatter === true) {
+  // A declared type read as a document needs the changed image fields in
+  // metadata too. For body reads the setters already updated metadata.
+  if (form === "document" && adapter.metadataFromFrontmatter === true) {
     const metadata = { ...nextEntity.metadata };
     for (const key of ["coverImageId", "ogImageId"]) {
       if (!Object.hasOwn(fields, key)) continue;
@@ -501,9 +478,10 @@ export function resolveReplacementContent(
   entity: BaseEntity,
   text: string,
   form: EntityContentForm,
-  registry: SystemServices["entityRegistry"],
+  services: Pick<SystemServices, "entityRegistry" | "entityService">,
 ): Extract<UpdateOperation, { kind: "content" }> | UpdateError {
-  const held = readContentForm(entity.entityType, registry);
+  const registry = services.entityRegistry;
+  const held = services.entityService.getEntityReadForm(entity.entityType);
   if (form === "document" || held === "body" || !text.trim())
     return { kind: "content", content: text, form };
   const storedFrontmatter = FRONTMATTER_BLOCK.exec(entity.content)?.[0];

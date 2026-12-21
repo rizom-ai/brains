@@ -31,6 +31,7 @@ import { setupJobProgressListener } from "./handlers";
  * daemon connects it, and the stdio or shared-HTTP transport it serves.
  */
 interface MCPHost {
+  readonly localWithoutAuth: boolean;
   mcpTransport: InterfaceRuntime["mcpTransport"] | undefined;
   stdioServer: StdioMCPServer | undefined;
   httpServer: StreamableHTTPServer | undefined;
@@ -41,7 +42,7 @@ type MCPSlotContext = FirstPartySlotContext<MCPConfig, MCPHost>;
 /**
  * The HTTP transport over the shared webserver, created once: a static
  * bearer token when configured, the auth backend's bearer grants when the
- * brain has one, and none otherwise.
+ * brain has one, or explicitly local requests on a loopback-only brain.
  */
 function httpServerOf(
   host: MCPHost,
@@ -53,6 +54,9 @@ function httpServerOf(
   }
 
   const authService = runtime.auth();
+  if (!config.authToken && !authService && !host.localWithoutAuth) {
+    throw missingHttpAuth();
+  }
 
   host.httpServer = StreamableHTTPServer.createFresh({
     logger: runtime.logger,
@@ -88,6 +92,34 @@ function httpServerOf(
   return host.httpServer;
 }
 
+function missingHttpAuth(): FatalPluginConfigurationError {
+  return new FatalPluginConfigurationError(
+    "mcp",
+    "MCP over HTTP requires auth-service. Enable it, use stdio, or for local-only access bind http.hostname to 127.0.0.1 or ::1.",
+  );
+}
+
+// A local reverse proxy is not a local client. Check the socket peer, reject
+// forwarded requests, and don't grant a foreign browser origin local access.
+function directLoopbackRequest(
+  request: Request,
+  peer: string | undefined,
+): boolean {
+  if (peer !== "127.0.0.1" && peer !== "::1" && peer !== "::ffff:127.0.0.1")
+    return false;
+  const url = new URL(request.url);
+  if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) return false;
+  const origin = request.headers.get("origin");
+  if (origin !== null && origin !== url.origin) return false;
+  return ![
+    "forwarded",
+    "x-forwarded-for",
+    "x-forwarded-host",
+    "x-forwarded-proto",
+    "x-real-ip",
+  ].some((name) => request.headers.has(name));
+}
+
 /**
  * MCP: the Model Context Protocol server, with transport-based permissions.
  * Over stdio it serves the process's own client as admin; over HTTP it
@@ -113,6 +145,10 @@ const mcp = defineInterface({
         "MCP HTTP transport requires the brain to serve HTTP (http.enabled). Standalone HTTP listeners have been removed.",
       );
     }
+
+    const localWithoutAuth =
+      config.transport === "http" && !config.authToken && !runtime.auth();
+    if (localWithoutAuth && !runtime.httpLoopbackOnly) throw missingHttpAuth();
 
     runtime.logger.debug(
       `MCP interface initialized with ${config.transport} transport`,
@@ -143,6 +179,7 @@ const mcp = defineInterface({
     setupJobProgressListener(runtime, runtime.logger);
 
     return {
+      localWithoutAuth,
       mcpTransport: undefined,
       stdioServer: undefined,
       httpServer: undefined,
@@ -157,8 +194,17 @@ const withRoutes = withWebRoutes(mcp, (context: MCPSlotContext) => {
     return [];
   }
   const runtime = interfaceRuntime(context);
-  const handleWithSharedTransport = (request: Request): Promise<Response> =>
-    httpServerOf(state, config, runtime).handleRequest(request);
+  const handleWithSharedTransport: WebRouteDefinition["handler"] = (
+    request,
+    transport,
+  ) => {
+    if (
+      state.localWithoutAuth &&
+      !directLoopbackRequest(request, transport?.remoteAddress)
+    )
+      return new Response("Local MCP requests only", { status: 403 });
+    return httpServerOf(state, config, runtime).handleRequest(request);
+  };
   const route = (
     path: string,
     method: NonNullable<WebRouteDefinition["method"]>,
@@ -249,7 +295,6 @@ const withServer = withDaemon(withRoutes, (context: MCPSlotContext) => {
       await state.stdioServer.start();
       logger.debug("MCP STDIO transport started");
     } else {
-      // HTTP transport — auth required unless token is absent
       const httpServer = httpServerOf(state, config, runtime);
       httpServer.connectMCPServer(mcpTransport.getMcpServer(), mcpTransport);
       logger.debug("MCP HTTP transport mounted on shared webserver host");

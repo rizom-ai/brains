@@ -14,16 +14,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { z } from "@brains/utils/zod";
 
+import { renderPredeployBackupRemoteScript } from "../src/deploy-scripts/create-predeploy-backup";
 import {
   capturePredeployBackup,
+  type PredeployCaptureConfig,
+} from "../src/deploy-scripts/predeploy-backup-capture";
+import { renderPredeployReadinessProgram } from "../src/deploy-scripts/predeploy-backup-remote-steps";
+import {
   parsePredeployBackupOutput,
   predeployBackupFailureLines,
   predeployBackupLogLines,
-  renderPredeployBackupRemoteScript,
   predeployBackupNotices,
-  renderPredeployReadinessProgram,
-  type PredeployCaptureConfig,
-} from "../src/deploy-scripts/create-predeploy-backup";
+} from "../src/deploy-scripts/predeploy-backup-report";
 
 // The capture verifies its archives with GNU `tar --compare`. It runs only
 // on the Linux deploy host, so its tests run only on Linux; BSD tar on macOS
@@ -142,6 +144,12 @@ VERIFICATION=passed
     expect(script).not.toMatch(/cp\s+[^\n]*\.db/);
     const syntax = await runProcess(["bash", "-n"], { stdin: script });
     expect(syntax.exitCode).toBe(0);
+  });
+
+  it("requires the mounted content directory, not a Git checkout, on the host", () => {
+    const script = renderPredeployBackupRemoteScript();
+    expect(script).not.toContain("$content_root/.git");
+    expect(script).toContain('if [ ! -d "$content_root" ]; then');
   });
 
   it("runs the readiness gate inside the current runtime", () => {
@@ -314,7 +322,150 @@ describe("predeploy readiness gate", () => {
   });
 });
 
+describe.skipIf(!LINUX)("predeploy backup without a content repo", () => {
+  async function localBrain(
+    yaml = "bundles: [core]\n",
+  ): Promise<PredeployCaptureConfig> {
+    const root = await mkdtemp(join(tmpdir(), "predeploy-local-"));
+    temporaryDirectories.push(root);
+    const backupDir = join(root, "backup");
+    const contentRoot = join(root, "brain-data");
+    await Bun.$`mkdir -p ${backupDir} ${contentRoot}`.quiet();
+    await writeFile(join(backupDir, "brain.yaml"), yaml);
+    const source = join(root, "source.db");
+    const db = new Database(source, { create: true });
+    db.run("CREATE TABLE entries(value TEXT)");
+    db.run("INSERT INTO entries VALUES ('saved')");
+    db.close(false);
+    return {
+      backupDir,
+      contentRoot,
+      databases: [
+        {
+          source,
+          name: "brain.db",
+          method: "vacuum",
+          quickCheck: "bun",
+          logicalVector: false,
+        },
+      ],
+      metadata: {
+        snapshotId: "predeploy-local",
+        targetHandle: "test",
+        host: "test-host",
+        startedAt: new Date().toISOString(),
+        sourceVersion: "source",
+        targetVersion: "target",
+        toolVersion: "test",
+        containerId: "container",
+        imageId: "image",
+        imageDigest: "digest",
+      },
+    };
+  }
+
+  it("verifies the database even with an empty content directory", async () => {
+    const config = await localBrain();
+    await capturePredeployBackup(config);
+    const snapshot = new Database(join(config.backupDir, "brain.db"), {
+      readonly: true,
+    });
+    expect(snapshot.query("SELECT value FROM entries").get()).toEqual({
+      value: "saved",
+    });
+    snapshot.close(false);
+    expect(
+      await Bun.file(join(config.backupDir, "manifest.json")).json(),
+    ).toMatchObject({
+      outcome: "verified",
+      git: null,
+      contentArchive: "content.tar",
+      databases: [{ quickCheck: "ok" }],
+    });
+  });
+
+  it("round-trips local content, including hidden files and symlinks", async () => {
+    const config = await localBrain(
+      "plugins:\n  directory-sync:\n    autoSync: true\n",
+    );
+    const { contentRoot, backupDir } = config;
+    await Bun.write(join(contentRoot, "notes/first.md"), "keep this\n");
+    await writeFile(join(contentRoot, ".hidden"), "also saved");
+    await Bun.$`ln -s notes/first.md ${join(contentRoot, "link")}`.quiet();
+    await capturePredeployBackup(config);
+    const restored = join(backupDir, "restored");
+    await Bun.$`mkdir ${restored} && tar -xf ${join(backupDir, "content.tar")} -C ${restored}`.quiet();
+    expect(await readFile(join(restored, "notes/first.md"), "utf8")).toBe(
+      "keep this\n",
+    );
+    expect(await readFile(join(restored, ".hidden"), "utf8")).toBe(
+      "also saved",
+    );
+    expect(await readlink(join(restored, "link"))).toBe("notes/first.md");
+  });
+
+  it("does not silently downgrade a missing configured checkout to a local backup", async () => {
+    const config = await localBrain(
+      "plugins:\n  directory-sync:\n    git:\n      repo: example/content\n",
+    );
+    const failure = await capturePredeployBackup(config).catch(
+      (error: unknown) => error,
+    );
+    expect(String(failure)).toContain("Content checkout missing");
+    expect(
+      await Bun.file(join(config.backupDir, "manifest.json")).exists(),
+    ).toBe(false);
+  });
+
+  it("never treats a broken checkout as a plain directory", async () => {
+    const config = await localBrain();
+    await git(config.contentRoot, ["init", "-b", "main"]);
+    const failure = await capturePredeployBackup(config).catch(
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(Error);
+    expect(
+      await Bun.file(join(config.backupDir, "manifest.json")).exists(),
+    ).toBe(false);
+  });
+});
+
 describe("predeploy backup capture program", () => {
+  it("ships the standalone capture file to the runtime", async () => {
+    const root = await mkdtemp(join(tmpdir(), "predeploy-backup-ship-"));
+    temporaryDirectories.push(root);
+    const shipped = join(root, "shipped.ts");
+    const ssh = join(root, "ssh");
+    await writeFile(
+      ssh,
+      `#!/usr/bin/env bash
+grep '^CAPTURE_PROGRAM_BASE64=' | sed 's/^CAPTURE_PROGRAM_BASE64="//; s/"$//' | base64 -d > ${JSON.stringify(shipped)}
+echo "pre-deploy snapshot: not applicable (new server)"
+`,
+    );
+    await chmod(ssh, 0o755);
+    const scripts = join(import.meta.dir, "..", "src", "deploy-scripts");
+
+    const run = await runProcess(
+      [process.execPath, join(scripts, "create-predeploy-backup.ts")],
+      {
+        env: {
+          PATH: `${root}:${process.env["PATH"] ?? ""}`,
+          SERVER_IP: "192.0.2.1",
+          TARGET_HANDLE: "smoke",
+          TARGET_VERSION: "v1",
+          SERVICE_NAME: "rover",
+          BRAIN_SSH_CONFIG: "/dev/null",
+        },
+      },
+    );
+
+    expect(run.exitCode).toBe(0);
+    expect(await readFile(shipped, "utf8")).toBe(
+      await readFile(join(scripts, "predeploy-backup-capture.ts"), "utf8"),
+    );
+  });
+
   it("does not finalize after a required database failure", async () => {
     const root = await mkdtemp(join(tmpdir(), "predeploy-backup-missing-"));
     temporaryDirectories.push(root);

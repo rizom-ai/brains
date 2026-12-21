@@ -457,6 +457,7 @@ export function createMockShell(options: MockShellOptions = {}): MockShell {
     shouldPreferLocalUrls: (): boolean => options.preferLocalUrls ?? false,
     isProduction: (): boolean => options.production ?? false,
     servesHttp: (): boolean => servesHttp,
+    servesHttpOnLoopbackOnly: (): boolean => false,
     getThemeCSS: (): string => options.themeCSS ?? "",
     getSpaces: (): string[] => options.spaces ?? [],
 

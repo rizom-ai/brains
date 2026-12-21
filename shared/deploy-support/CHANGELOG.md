@@ -1,5 +1,112 @@
 # @brains/deploy-support
 
+## 0.2.0-alpha.1122
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1122
+
+## 0.2.0-alpha.1121
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1121
+
+## 0.2.0-alpha.1120
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1120
+
+## 0.2.0-alpha.1119
+
+### Patch Changes
+
+- [#1588](https://github.com/rizom-ai/brains/pull/1588) [`025fbd6`](https://github.com/rizom-ai/brains/commit/025fbd639edf89d5def68715da049cade84c20f8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain without a Git content repository can redeploy after a verified backup. The snapshot includes the local content directory in `content.tar`, even when empty. A missing configured checkout or a failed Git verification still stops the deploy.
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1119
+
+## 0.2.0-alpha.1118
+
+### Patch Changes
+
+- [#1586](https://github.com/rizom-ai/brains/pull/1586) [`3334a36`](https://github.com/rizom-ai/brains/commit/3334a3671c62448ed6a37ae0746276de37c9cb4a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain init` asks for a production domain instead of inventing one from the directory name. You can leave it blank for local use. Setup now explains the encryption key and Git sync token, `brain package create site` requires a scoped name that the brain can load, and diagnostics help lists both `search` and `usage`.
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1118
+
+## 0.2.0-alpha.1117
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1117
+
+## 0.2.0-alpha.1116
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1116
+
+## 0.2.0-alpha.1115
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1115
+
+## 0.2.0-alpha.1114
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1114
+
+## 0.2.0-alpha.1113
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1113
+
+## 0.2.0-alpha.1112
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1112
+
+## 0.2.0-alpha.1111
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1111
+
+## 0.2.0-alpha.1110
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1110
+
+## 0.2.0-alpha.1109
+
+### Patch Changes
+
+- Updated dependencies [[`6982937`](https://github.com/rizom-ai/brains/commit/69829371a0474cd402d24dcfa1eba6a6797a25e4)]:
+  - @brains/utils@0.2.0-alpha.1109
+
+## 0.2.0-alpha.1108
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/utils@0.2.0-alpha.1108
+
 ## 0.2.0-alpha.1107
 
 ### Patch Changes

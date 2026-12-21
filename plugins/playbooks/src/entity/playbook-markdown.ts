@@ -12,15 +12,16 @@ import {
 import { assertValidPlaybookBody } from "./validation";
 
 /**
- * A playbook's body, as its file writes it: authored `## Steps`, compiled
- * into states and transitions, or the structured sections the body
- * formatter writes. A body that is not a valid playbook throws.
+ * Compile a short guide ending in `## Finish`, authored `## Steps`, or
+ * the structured sections the body formatter writes into the same machine.
  */
 export function parsePlaybookBody(bodyMarkdown: string): PlaybookBody {
   const markdown = bodyMarkdown.trim();
-  const body = hasAuthoredSteps(markdown)
-    ? parseAuthoredStepsBody(markdown)
-    : playbookBodyFormatter.parse(markdown);
+  const body = /^##[ \t]+Finish[ \t]*$/im.test(markdown)
+    ? compileGuide(markdown)
+    : hasAuthoredSteps(markdown)
+      ? parseAuthoredStepsBody(markdown)
+      : playbookBodyFormatter.parse(markdown);
   assertValidPlaybookBody(body);
   return body;
 }
@@ -68,6 +69,120 @@ function hasAuthoredSteps(markdown: string): boolean {
 
 function parseAuthoredStepsBody(markdown: string): PlaybookBody {
   const steps = parseAuthoredSteps(extractHeadingSection(markdown, "Steps"));
+  return compileSteps(
+    steps,
+    textSection(markdown, "Purpose"),
+    listSection(markdown, "Operating Rules"),
+    listSection(markdown, "Next Prompts"),
+  );
+}
+
+// A named write is a complete gate, never a hint to the language model.
+// Example: `Created: note or link`. Plain prose remains a semantic goal.
+function guideProof(
+  title: string,
+  goals: string[],
+  explicit?: PlaybookProofSource[],
+): PlaybookProofSource[] {
+  const write = goals.find((goal) => /^(created|updated|saved):/i.test(goal));
+  if (!write) return explicit ?? ["reply"];
+  if (explicit || goals.length !== 1)
+    throw new Error(`Step '${title}' must use a write condition on its own.`);
+  const colon = write.indexOf(":");
+  const operation = write.slice(0, colon).toLowerCase();
+  return write
+    .slice(colon + 1)
+    .trim()
+    .split(/\s+or\s+/i)
+    .map((target) => {
+      const match = /^([a-z][a-z0-9-]*)(?:\/([^\s/:,]+))?$/.exec(target);
+      if (!match)
+        throw new Error(
+          `Invalid write target '${target}' in '${title}'. Use type or type/id.`,
+        );
+      return playbookProofSourceSchema.parse(
+        `${operation}:${match[1]}:${match[2] ?? "*"}`,
+      );
+    });
+}
+
+function compileGuide(markdown: string): PlaybookBody {
+  const [intro, ...sections] = markdown.split(/^##[ \t]+/m);
+  const purpose = intro?.replace(/^#[ \t]+.*$/m, "").trim();
+  if (!purpose || sections.length < 2)
+    throw new Error(
+      "A guide needs a purpose, a step and a final ## Finish section.",
+    );
+  const steps = sections.map((section, index): AuthoredStep => {
+    const [heading, ...lines] = section.split(/\r?\n/);
+    const title = heading?.trim() ?? "";
+    const terminal = index === sections.length - 1;
+    if (!slugify(title) || terminal !== (title.toLowerCase() === "finish"))
+      throw new Error("The last guide heading must be ## Finish.");
+    const content = lines.join("\n").trim();
+    const [paragraphs = "", conditions, duplicate] =
+      content.split(/^Done when:[ \t]*$/im);
+    const optional = /^This step is optional\.[ \t]*$/im.test(paragraphs);
+    const explicit = parseProvenBy(
+      title,
+      prefixedLine(paragraphs, "Proven by"),
+    );
+    if (terminal && (optional || explicit || /^Done when:/im.test(content)))
+      throw new Error(
+        "Finish cannot have a completion condition or be optional.",
+      );
+    const doneWhen = extractListItems(conditions ?? "");
+    if (
+      !terminal &&
+      (!doneWhen.length ||
+        duplicate !== undefined ||
+        conditions
+          ?.split("\n")
+          .some((line) => line.trim() && !/^-\s+\S/.test(line)))
+    )
+      throw new Error(
+        `Step '${title}' must end with one Done when: bullet list.`,
+      );
+    const instructions = paragraphs
+      .replace(
+        /^(?:(?:Say|Proven by):.*|This step is optional\.[ \t]*)$/gim,
+        "",
+      )
+      .trim()
+      .split(/\n\s*\n/)
+      .map((text) => text.replace(/\s+/g, " ").trim())
+      .filter(Boolean);
+    const prompt =
+      prefixedLine(content, "Say") ??
+      (terminal ? instructions.join(" ") : undefined);
+    if (!prompt && !instructions.length)
+      throw new Error(`Step '${title}' needs a prompt or instructions.`);
+    return {
+      id: slugify(title),
+      title,
+      prompt,
+      instructions,
+      requiredDetails: [],
+      choices: [],
+      doneWhen,
+      provenBy: terminal ? undefined : guideProof(title, doneWhen, explicit),
+      skip: optional
+        ? {
+            label: "Skip",
+            target: sections[index + 1]?.split(/\r?\n/)[0]?.trim() ?? "",
+          }
+        : undefined,
+    };
+  });
+  return compileSteps(steps, purpose, [], []);
+}
+
+function compileSteps(
+  steps: AuthoredStep[],
+  purpose: string,
+  operatingRules: string[],
+  nextPrompts: string[],
+): PlaybookBody {
   if (steps.length === 0) {
     throw new Error("Playbook must declare at least one step.");
   }
@@ -118,12 +233,12 @@ function parseAuthoredStepsBody(markdown: string): PlaybookBody {
   });
 
   return {
-    purpose: textSection(markdown, "Purpose"),
-    operatingRules: listSection(markdown, "Operating Rules"),
+    purpose,
+    operatingRules,
     initialState: steps[0]?.id ?? "",
     states,
     finalStates: [steps.at(-1)?.id ?? ""],
-    nextPrompts: listSection(markdown, "Next Prompts"),
+    nextPrompts,
   };
 }
 
@@ -168,18 +283,12 @@ function parseProvenBy(
   line: string | undefined,
 ): PlaybookProofSource[] | undefined {
   if (line === undefined) return undefined;
-  return line
-    .split(",")
-    .map((source) => source.trim())
-    .filter((source) => source.length > 0)
-    .map((source) => {
-      const parsed = playbookProofSourceSchema.safeParse(source);
-      if (!parsed.success)
-        throw new Error(
-          `Playbook step '${stepTitle}' has an unknown Proven by source: ${source}.`,
-        );
-      return parsed.data;
-    });
+  const parsed = playbookProofSourceSchema.safeParse(line.trim());
+  if (!parsed.success)
+    throw new Error(
+      `Playbook step '${stepTitle}' has an unknown Proven by source: ${line}.`,
+    );
+  return [parsed.data];
 }
 
 function extractHeadingSection(markdown: string, label: string): string {

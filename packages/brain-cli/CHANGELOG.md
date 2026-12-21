@@ -1,5 +1,101 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1122
+
+### Patch Changes
+
+- [#1738](https://github.com/rizom-ai/brains/pull/1738) [`143a1f9`](https://github.com/rizom-ai/brains/commit/143a1f9712905c54aa6e147626777ff6cbc6033b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Write playbooks as short Markdown guides, track confirmed saves, and let people skip optional steps or leave a guide. New onboarding guides start with a real idea and make personalization optional. Existing saved guides are not overwritten.
+
+  Studio shows progress above the composer and presents sources as footnotes. Discord, Slack and Matrix report step changes. Confirmation replies offer the next task without asking for the saved content again.
+
+- [#1738](https://github.com/rizom-ai/brains/pull/1738) [`a504826`](https://github.com/rizom-ai/brains/commit/a504826da681bfc38d39d5b0f6f03960c1e7600f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When several brains share localhost, the sign-in prompt now asks only for passkeys registered with the current brain. Hosted sign-in stays unchanged.
+
+## 0.2.0-alpha.1121
+
+### Patch Changes
+
+- [#1734](https://github.com/rizom-ai/brains/pull/1734) [`017c3e7`](https://github.com/rizom-ai/brains/commit/017c3e7e5e9177fe1df2c30dbbbcda6517e6bdbb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Generated deploy repos get the predeploy backup as four scripts: `create-predeploy-backup.ts` plus its `predeploy-backup-capture.ts`, `predeploy-backup-remote-steps.ts` and `predeploy-backup-report.ts` parts. `brain init --deploy` and `brains-ops init`/reconcile write all four. The backup itself behaves as before; the program it sends into the runtime is now the standalone `predeploy-backup-capture.ts` rather than the whole script.
+
+## 0.2.0-alpha.1120
+
+### Patch Changes
+
+- [#1591](https://github.com/rizom-ai/brains/pull/1591) [`e64652c`](https://github.com/rizom-ai/brains/commit/e64652c543620aabba56c6672b5f1f6bfa37e5f4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - HTTP MCP now requires authentication unless you explicitly bind the brain to loopback for direct local access. Passkey login and setup pages restrict which scripts can run, expired challenges are cleaned up, and signing out requires a same-origin POST instead of following a link.
+
+## 0.2.0-alpha.1119
+
+### Patch Changes
+
+- [#1588](https://github.com/rizom-ai/brains/pull/1588) [`025fbd6`](https://github.com/rizom-ai/brains/commit/025fbd639edf89d5def68715da049cade84c20f8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain without a Git content repository can redeploy after a verified backup. The snapshot includes the local content directory in `content.tar`, even when empty. A missing configured checkout or a failed Git verification still stops the deploy.
+
+## 0.2.0-alpha.1118
+
+### Patch Changes
+
+- [#1586](https://github.com/rizom-ai/brains/pull/1586) [`3334a36`](https://github.com/rizom-ai/brains/commit/3334a3671c62448ed6a37ae0746276de37c9cb4a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain init` asks for a production domain instead of inventing one from the directory name. You can leave it blank for local use. Setup now explains the encryption key and Git sync token, `brain package create site` requires a scoped name that the brain can load, and diagnostics help lists both `search` and `usage`.
+
+## 0.2.0-alpha.1117
+
+### Patch Changes
+
+- [#1593](https://github.com/rizom-ai/brains/pull/1593) [`f7224ae`](https://github.com/rizom-ai/brains/commit/f7224ae59e9d4662095daa23639e72414498e020) Thanks [@yeehaa123](https://github.com/yeehaa123)! - MCP clients can launch a core-only brain without setting the transport explicitly. When MCP defaults to stdio, startup logs stay off the protocol stream, only the MCP process reads the client's requests, and closing stdin ends the session.
+
+## 0.2.0-alpha.1116
+
+### Patch Changes
+
+- [#1599](https://github.com/rizom-ai/brains/pull/1599) [`74c4996`](https://github.com/rizom-ai/brains/commit/74c49968932f9957858d3a8c3e9c32e7704ae0ec) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Public requests on Discord, Slack and Matrix now share the site's public Ask budget. Each turn reserves $0.05 and counts the full amount when the cost is unknown. Without credit the brain declines instead of calling the agent. Owners and people with a trusted or admin role are unaffected.
+
+## 0.2.0-alpha.1115
+
+### Patch Changes
+
+- [#1581](https://github.com/rizom-ai/brains/pull/1581) [`2fca348`](https://github.com/rizom-ai/brains/commit/2fca348baaf9a2742fa04482656a346f756cf4fa) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Newsletter signup now gives new and existing subscribers the same response, without revealing an address, subscriber ID or membership status. The public form limits signup attempts to 100 per hour across all visitors. Admins can still see subscriber details and manage the list.
+
+## 0.2.0-alpha.1114
+
+### Patch Changes
+
+- [#1573](https://github.com/rizom-ai/brains/pull/1573) [`9e2c451`](https://github.com/rizom-ai/brains/commit/9e2c4517c7808e3859eeb6ab7a8234bdf4277f97) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Site previews now require login by default. Sign in with your usual passkey to return to the page you opened. Signing out also closes preview access. To share the entire preview, including drafts, set `http.previewRequiresLogin: false` in `brain.yaml` and restart the brain.
+
+## 0.2.0-alpha.1113
+
+### Patch Changes
+
+- [#1580](https://github.com/rizom-ai/brains/pull/1580) [`39ef813`](https://github.com/rizom-ai/brains/commit/39ef81364995e4fd535ffe8be9a3dffe7d30ab99) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Production sites now publish images with their pages. Draft-only images stay off the live site, and an image used by both a draft and published content stays public until the last published reference is removed and the site is rebuilt. A production site is rebuilt when the brain starts after upgrading, which fills its image directory.
+
+## 0.2.0-alpha.1112
+
+### Patch Changes
+
+- [#1590](https://github.com/rizom-ai/brains/pull/1590) [`919f784`](https://github.com/rizom-ai/brains/commit/919f784bf24a40f1a3ac1413cd9107a8c7273219) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Retrying a generation no longer treats its own failed placeholder as a competing record and asks AI to replace the requested title. Another record with the proposed title still triggers the usual collision check.
+
+## 0.2.0-alpha.1111
+
+### Patch Changes
+
+- [#1572](https://github.com/rizom-ai/brains/pull/1572) [`c5ce6a8`](https://github.com/rizom-ai/brains/commit/c5ce6a845245433ae7298adecf2a6edf5172beec) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Publishing an entry, changing its queue status or setting a cover or social image now leaves a block of example fields at the start of the body untouched. Only the entry's own fields change.
+
+## 0.2.0-alpha.1110
+
+### Patch Changes
+
+- [#1569](https://github.com/rizom-ai/brains/pull/1569) [`ef5b9b7`](https://github.com/rizom-ai/brains/commit/ef5b9b7415a4cd4d1c86e43d59f6842a1f579a90) Thanks [@yeehaa123](https://github.com/yeehaa123)! - If an entry changes after you read or review it, the Brain asks you to review the new version instead of applying a stale edit or deletion. A failed deletion leaves the entry's contents, translations and search index intact.
+
+## 0.2.0-alpha.1109
+
+### Patch Changes
+
+- [#1596](https://github.com/rizom-ai/brains/pull/1596) [`a04001b`](https://github.com/rizom-ai/brains/commit/a04001b17e612982af12548050cd54a1fcab4d4c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Chat approval requests expire after 15 minutes. Ask again to get a fresh request. If you disconnect after an approved action starts, the conversation still records whether it succeeded or failed.
+
+- [#1589](https://github.com/rizom-ai/brains/pull/1589) [`6982937`](https://github.com/rizom-ai/brains/commit/69829371a0474cd402d24dcfa1eba6a6797a25e4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When an AI provider rejects a key, the brain logs one actionable warning, backs off requests using that credential, and reports degraded operational health without taking the site offline. A replacement key can be used immediately, and a successful retry clears the warning.
+
+## 0.2.0-alpha.1108
+
+### Patch Changes
+
+- [#1693](https://github.com/rizom-ai/brains/pull/1693) [`111f47a`](https://github.com/rizom-ai/brains/commit/111f47add9650235d7aad8bf18a8e90ea0899f89) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Group Inbox reminders per browser for ten minutes and avoid repeating reminders for recent items that are still open. Chat approvals remain immediate. On supported devices, a dot on the installed Studio icon signals a new reminder until you return to Studio.
+
 ## 0.2.0-alpha.1107
 
 ### Patch Changes

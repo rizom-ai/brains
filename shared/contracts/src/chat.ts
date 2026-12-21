@@ -4,6 +4,8 @@ import { assistantTurnSchema } from "./assistant-turn";
 import { askedBeforeSchema } from "./agent-response";
 import { askContentSchema } from "./ask-content";
 import { agentEventActionSchema, type AgentEventAction } from "./agent-action";
+import { playbookProgressSchema } from "./playbook-progress";
+export type { PlaybookProgress } from "./playbook-progress";
 
 export {
   guestExecutionLimitsSchema,
@@ -682,8 +684,10 @@ export type ChatHistoryMessage = z.output<typeof chatHistoryMessageSchema>;
 
 export const chatMessagesResponseSchema: Loose<{
   messages: z.ZodArray<typeof chatHistoryMessageSchema>;
+  playbook: z.ZodOptional<typeof playbookProgressSchema>;
 }> = z.looseObject({
   messages: z.array(chatHistoryMessageSchema).max(100),
+  playbook: playbookProgressSchema.optional(),
 });
 
 export type ChatMessagesResponse = z.output<typeof chatMessagesResponseSchema>;
@@ -1411,6 +1415,7 @@ export interface ChatClientOptions {
 }
 
 export interface ChatClient {
+  getThread(conversationId: string): Promise<ChatMessagesResponse>;
   readonly version: typeof CHAT_API_VERSION;
   readonly paths: ChatApiPaths;
   /** Use a guest API base path. Establishes a credential, not a conversation. */
@@ -1581,9 +1586,18 @@ export function createChatClient(options: ChatClientOptions = {}): ChatClient {
     return download ? `${base}&download=1` : base;
   }
 
+  function getThread(conversationId: string): Promise<ChatMessagesResponse> {
+    return requestJson(
+      "load messages",
+      withId(paths.messages, conversationId),
+      chatMessagesResponseSchema,
+    );
+  }
+
   return {
     version: CHAT_API_VERSION,
     paths,
+    getThread,
     async openGuestSession(): Promise<GuestChatSessionResponse> {
       return requestJson(
         "open guest session",
@@ -1652,12 +1666,7 @@ export function createChatClient(options: ChatClientOptions = {}): ChatClient {
       return response.sessions;
     },
     async getMessages(conversationId: string): Promise<ChatHistoryMessage[]> {
-      const response = await requestJson(
-        "load messages",
-        withId(paths.messages, conversationId),
-        chatMessagesResponseSchema,
-      );
-      return response.messages;
+      return (await getThread(conversationId)).messages;
     },
     async getGuestHistory(
       conversationId: string,

@@ -1,5 +1,236 @@
 # @brains/studio
 
+## 0.2.0-alpha.1122
+
+### Patch Changes
+
+- [#1738](https://github.com/rizom-ai/brains/pull/1738) [`143a1f9`](https://github.com/rizom-ai/brains/commit/143a1f9712905c54aa6e147626777ff6cbc6033b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Write playbooks as short Markdown guides, track confirmed saves, and let people skip optional steps or leave a guide. New onboarding guides start with a real idea and make personalization optional. Existing saved guides are not overwritten.
+
+  Studio shows progress above the composer and presents sources as footnotes. Discord, Slack and Matrix report step changes. Confirmation replies offer the next task without asking for the saved content again.
+
+- Updated dependencies [[`143a1f9`](https://github.com/rizom-ai/brains/commit/143a1f9712905c54aa6e147626777ff6cbc6033b)]:
+  - @brains/contracts@0.2.0-alpha.1122
+  - @brains/sdk@0.2.0-alpha.1122
+  - @brains/document@0.2.0-alpha.1122
+  - @brains/operator-view-react@0.2.0-alpha.1122
+  - @brains/app-ui-react@0.2.0-alpha.1122
+  - @brains/brand-rizom@0.2.0-alpha.1122
+  - @brains/console-theme@0.2.0-alpha.1122
+  - @brains/installable@0.2.0-alpha.1122
+  - @brains/utils@0.2.0-alpha.1122
+
+## 0.2.0-alpha.1121
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1121
+  - @brains/app-ui-react@0.2.0-alpha.1121
+  - @brains/brand-rizom@0.2.0-alpha.1121
+  - @brains/console-theme@0.2.0-alpha.1121
+  - @brains/contracts@0.2.0-alpha.1121
+  - @brains/document@0.2.0-alpha.1121
+  - @brains/installable@0.2.0-alpha.1121
+  - @brains/operator-view-react@0.2.0-alpha.1121
+  - @brains/utils@0.2.0-alpha.1121
+
+## 0.2.0-alpha.1120
+
+### Patch Changes
+
+- [#1591](https://github.com/rizom-ai/brains/pull/1591) [`e64652c`](https://github.com/rizom-ai/brains/commit/e64652c543620aabba56c6672b5f1f6bfa37e5f4) Thanks [@yeehaa123](https://github.com/yeehaa123)! - HTTP MCP now requires authentication unless you explicitly bind the brain to loopback for direct local access. Passkey login and setup pages restrict which scripts can run, expired challenges are cleaned up, and signing out requires a same-origin POST instead of following a link.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1120
+  - @brains/operator-view-react@0.2.0-alpha.1120
+  - @brains/app-ui-react@0.2.0-alpha.1120
+  - @brains/brand-rizom@0.2.0-alpha.1120
+  - @brains/console-theme@0.2.0-alpha.1120
+  - @brains/contracts@0.2.0-alpha.1120
+  - @brains/document@0.2.0-alpha.1120
+  - @brains/installable@0.2.0-alpha.1120
+  - @brains/utils@0.2.0-alpha.1120
+
+## 0.2.0-alpha.1119
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1119
+  - @brains/app-ui-react@0.2.0-alpha.1119
+  - @brains/brand-rizom@0.2.0-alpha.1119
+  - @brains/console-theme@0.2.0-alpha.1119
+  - @brains/contracts@0.2.0-alpha.1119
+  - @brains/document@0.2.0-alpha.1119
+  - @brains/installable@0.2.0-alpha.1119
+  - @brains/operator-view-react@0.2.0-alpha.1119
+  - @brains/utils@0.2.0-alpha.1119
+
+## 0.2.0-alpha.1118
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1118
+  - @brains/app-ui-react@0.2.0-alpha.1118
+  - @brains/brand-rizom@0.2.0-alpha.1118
+  - @brains/console-theme@0.2.0-alpha.1118
+  - @brains/contracts@0.2.0-alpha.1118
+  - @brains/document@0.2.0-alpha.1118
+  - @brains/installable@0.2.0-alpha.1118
+  - @brains/operator-view-react@0.2.0-alpha.1118
+  - @brains/utils@0.2.0-alpha.1118
+
+## 0.2.0-alpha.1117
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1117
+  - @brains/app-ui-react@0.2.0-alpha.1117
+  - @brains/brand-rizom@0.2.0-alpha.1117
+  - @brains/console-theme@0.2.0-alpha.1117
+  - @brains/contracts@0.2.0-alpha.1117
+  - @brains/document@0.2.0-alpha.1117
+  - @brains/installable@0.2.0-alpha.1117
+  - @brains/operator-view-react@0.2.0-alpha.1117
+  - @brains/utils@0.2.0-alpha.1117
+
+## 0.2.0-alpha.1116
+
+### Patch Changes
+
+- Updated dependencies [[`74c4996`](https://github.com/rizom-ai/brains/commit/74c49968932f9957858d3a8c3e9c32e7704ae0ec)]:
+  - @brains/contracts@0.2.0-alpha.1116
+  - @brains/sdk@0.2.0-alpha.1116
+  - @brains/document@0.2.0-alpha.1116
+  - @brains/operator-view-react@0.2.0-alpha.1116
+  - @brains/app-ui-react@0.2.0-alpha.1116
+  - @brains/brand-rizom@0.2.0-alpha.1116
+  - @brains/console-theme@0.2.0-alpha.1116
+  - @brains/installable@0.2.0-alpha.1116
+  - @brains/utils@0.2.0-alpha.1116
+
+## 0.2.0-alpha.1115
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1115
+  - @brains/operator-view-react@0.2.0-alpha.1115
+  - @brains/app-ui-react@0.2.0-alpha.1115
+  - @brains/brand-rizom@0.2.0-alpha.1115
+  - @brains/console-theme@0.2.0-alpha.1115
+  - @brains/contracts@0.2.0-alpha.1115
+  - @brains/document@0.2.0-alpha.1115
+  - @brains/installable@0.2.0-alpha.1115
+  - @brains/utils@0.2.0-alpha.1115
+
+## 0.2.0-alpha.1114
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1114
+  - @brains/operator-view-react@0.2.0-alpha.1114
+  - @brains/app-ui-react@0.2.0-alpha.1114
+  - @brains/brand-rizom@0.2.0-alpha.1114
+  - @brains/console-theme@0.2.0-alpha.1114
+  - @brains/contracts@0.2.0-alpha.1114
+  - @brains/document@0.2.0-alpha.1114
+  - @brains/installable@0.2.0-alpha.1114
+  - @brains/utils@0.2.0-alpha.1114
+
+## 0.2.0-alpha.1113
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1113
+  - @brains/app-ui-react@0.2.0-alpha.1113
+  - @brains/brand-rizom@0.2.0-alpha.1113
+  - @brains/console-theme@0.2.0-alpha.1113
+  - @brains/contracts@0.2.0-alpha.1113
+  - @brains/document@0.2.0-alpha.1113
+  - @brains/installable@0.2.0-alpha.1113
+  - @brains/operator-view-react@0.2.0-alpha.1113
+  - @brains/utils@0.2.0-alpha.1113
+
+## 0.2.0-alpha.1112
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1112
+  - @brains/operator-view-react@0.2.0-alpha.1112
+  - @brains/app-ui-react@0.2.0-alpha.1112
+  - @brains/brand-rizom@0.2.0-alpha.1112
+  - @brains/console-theme@0.2.0-alpha.1112
+  - @brains/contracts@0.2.0-alpha.1112
+  - @brains/document@0.2.0-alpha.1112
+  - @brains/installable@0.2.0-alpha.1112
+  - @brains/utils@0.2.0-alpha.1112
+
+## 0.2.0-alpha.1111
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1111
+  - @brains/document@0.2.0-alpha.1111
+  - @brains/operator-view-react@0.2.0-alpha.1111
+  - @brains/app-ui-react@0.2.0-alpha.1111
+  - @brains/brand-rizom@0.2.0-alpha.1111
+  - @brains/console-theme@0.2.0-alpha.1111
+  - @brains/contracts@0.2.0-alpha.1111
+  - @brains/installable@0.2.0-alpha.1111
+  - @brains/utils@0.2.0-alpha.1111
+
+## 0.2.0-alpha.1110
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1110
+  - @brains/document@0.2.0-alpha.1110
+  - @brains/operator-view-react@0.2.0-alpha.1110
+  - @brains/app-ui-react@0.2.0-alpha.1110
+  - @brains/brand-rizom@0.2.0-alpha.1110
+  - @brains/console-theme@0.2.0-alpha.1110
+  - @brains/contracts@0.2.0-alpha.1110
+  - @brains/installable@0.2.0-alpha.1110
+  - @brains/utils@0.2.0-alpha.1110
+
+## 0.2.0-alpha.1109
+
+### Patch Changes
+
+- Updated dependencies [[`6982937`](https://github.com/rizom-ai/brains/commit/69829371a0474cd402d24dcfa1eba6a6797a25e4)]:
+  - @brains/utils@0.2.0-alpha.1109
+  - @brains/sdk@0.2.0-alpha.1109
+  - @brains/document@0.2.0-alpha.1109
+  - @brains/contracts@0.2.0-alpha.1109
+  - @brains/operator-view-react@0.2.0-alpha.1109
+  - @brains/app-ui-react@0.2.0-alpha.1109
+  - @brains/console-theme@0.2.0-alpha.1109
+  - @brains/brand-rizom@0.2.0-alpha.1109
+  - @brains/installable@0.2.0-alpha.1109
+
+## 0.2.0-alpha.1108
+
+### Patch Changes
+
+- [#1693](https://github.com/rizom-ai/brains/pull/1693) [`111f47a`](https://github.com/rizom-ai/brains/commit/111f47add9650235d7aad8bf18a8e90ea0899f89) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Group Inbox reminders per browser for ten minutes and avoid repeating reminders for recent items that are still open. Chat approvals remain immediate. On supported devices, a dot on the installed Studio icon signals a new reminder until you return to Studio.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1108
+  - @brains/app-ui-react@0.2.0-alpha.1108
+  - @brains/brand-rizom@0.2.0-alpha.1108
+  - @brains/console-theme@0.2.0-alpha.1108
+  - @brains/contracts@0.2.0-alpha.1108
+  - @brains/document@0.2.0-alpha.1108
+  - @brains/installable@0.2.0-alpha.1108
+  - @brains/operator-view-react@0.2.0-alpha.1108
+  - @brains/utils@0.2.0-alpha.1108
+
 ## 0.2.0-alpha.1107
 
 ### Patch Changes

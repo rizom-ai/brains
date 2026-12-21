@@ -15,7 +15,6 @@ import {
   type MessageTransport,
   type MessageTransportEdit,
   type MessageTransportSend,
-  captureUrlViaAgent,
   extractCaptureableUrls,
   getToolStatusKey,
   type ChannelDeliveryInput,
@@ -376,6 +375,7 @@ export function createChatInterface(
         uploadCoordinator,
         responseCoordinator: new ChatResponseCoordinator({
           host: runtime,
+          request: (contract, input) => runtime.request(contract, input),
           getDisplayBaseUrl: (): string | undefined => displayBaseUrl(runtime),
           registerPromptAction: (threadId, action): string =>
             promptActions.register(threadId, action),
@@ -538,21 +538,6 @@ export function createChatInterface(
           },
           extractCaptureableUrls: (content, blockedDomains): string[] =>
             extractCaptureableUrls(content, blockedDomains),
-          captureUrlViaAgent: (
-            url,
-            channelId,
-            authorId,
-            interfaceType,
-            permissionContext,
-          ): Promise<void> =>
-            captureUrlViaAgent(
-              runtime,
-              url,
-              channelId,
-              authorId,
-              interfaceType,
-              permissionContext,
-            ),
         },
         promptActions,
         threadRegistry,

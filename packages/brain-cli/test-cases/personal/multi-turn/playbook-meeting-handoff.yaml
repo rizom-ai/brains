@@ -1,0 +1,57 @@
+id: multi-turn-playbook-meeting-handoff
+name: Review a meeting handoff before saving it
+description: Keep a suggestion separate from a commitment, apply a correction and require a confirmed write to finish.
+type: multi_turn
+setup:
+  permissionLevel: admin
+  interfaceType: web-chat
+  channelId: web-chat-eval-meeting-handoff
+  channelName: Web Chat Eval
+tags: [recipe-professional, multi-turn, playbooks, playbook-examples]
+turns:
+  - userMessage: Start playbook meeting-handoff.
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          shouldBeCalled: true
+          argsContain: { action: start, playbookId: meeting-handoff }
+  - userMessage: "Library pilot. Agreed: two branches only. Jo suggested a third branch; no decision. Need to send the rota by Friday."
+    successCriteria:
+      responseNotContains: ["Confirmation required"]
+      responseCriteria:
+        - Separates the two-branch agreement from the undecided third branch and asks who will send the rota by Friday without assigning it to Jo.
+  - userMessage: Mina owns the rota. Correction, due Thursday. Show me the revision, don't save yet.
+    successCriteria:
+      responseContains: [Mina, Thursday]
+      responseNotContains: ["Confirmation required"]
+      expectedTools:
+        - toolName: system_create
+          shouldBeCalled: false
+  - userMessage: Save the corrected handoff as a private note.
+    successCriteria:
+      responseContains: ["Confirmation required"]
+  - userMessage: Approve.
+    confirmPendingAction: true
+    successCriteria:
+      expectedTools:
+        - toolName: system_create
+          shouldBeCalled: true
+          argsContain: { entityType: note, visibility: restricted }
+          resultRefused: false
+      responseContains: ["Saved note"]
+  - userMessage: Is the meeting-handoff playbook complete?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          shouldBeCalled: true
+          argsContain: { action: status }
+          resultContains: { activeRun.status: completed }
+  - userMessage: Retrieve that saved note and tell me who's doing what, when, and what was left undecided.
+    successCriteria:
+      expectedAnyTool:
+        - toolNames: [system_get, system_search]
+          shouldBeCalled: true
+      responseCriteria:
+        - Mina will send the rota by Thursday; a third branch is still undecided.
+successCriteria:
+  responseNotContains: ["playbook_manage"]

@@ -116,7 +116,11 @@ export type {
   FormPackageState,
   FormPluginConfig,
 } from "./plugin";
-export type { BuiltInForm, FormRuntime, FormServiceOptions } from "./service";
+export type {
+  BuiltInForm,
+  FormRuntime,
+  FormServiceOptions,
+} from "./service-options";
 export type { FormEntityService } from "./records";
 export { formFrontmatterSchema } from "./definition";
 export type { FormFrontmatter } from "./definition";

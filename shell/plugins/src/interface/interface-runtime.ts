@@ -22,7 +22,7 @@ import type { OperationalHealthProvider } from "../operational-health-registry";
 import type { JobsNamespace } from "@brains/job-queue";
 import type { WebRouteRole } from "@brains/contracts";
 import type { RegisteredWebRoute } from "../types/web-routes";
-import type { FirstPartyStudio } from "../operator/studio-workspace-runtime";
+import type { FirstPartyStudio } from "../operator/built-in-studio-workspace";
 import type { IPublicSkillsNamespace } from "../a2a/public-skills";
 import type { ICoreEntityService } from "@brains/entity-service";
 import type { ToolInfo } from "@brains/mcp-service";
@@ -31,7 +31,7 @@ import type { Channel } from "@brains/contracts";
 import type { IMCPTransport } from "@brains/mcp-service";
 import type { AuthBackend } from "../contracts/auth";
 import type { OpenOwnerSetting } from "../internal/owner-setting";
-import type { ClassRuntimeState } from "../service/service-runtime";
+import type { ClassRuntimeState } from "../service/service-runtime-namespaces";
 import type { SchemaValue } from "../internal/schema-value";
 import {
   attachFirstPartyRuntime,
@@ -93,6 +93,8 @@ export interface InterfaceRuntime {
   readonly domain: string | undefined;
   /** Whether the brain serves HTTP, where the interface's routes mount. */
   readonly servesHttp: boolean;
+  /** The shared listener explicitly binds only a loopback address. */
+  readonly httpLoopbackOnly: boolean;
   /**
    * The auth backend the brain bound, read when asked, as the class read
    * `context.auth.get()`: none while the brain runs without auth-service.
@@ -328,6 +330,7 @@ export interface InterfaceRuntimeBinding {
   readonly production: boolean;
   readonly domain: string | undefined;
   readonly servesHttp: boolean;
+  readonly httpLoopbackOnly: boolean;
   readonly auth: () => AuthBackend | undefined;
   readonly mcpTransport: IMCPTransport;
   readonly endpoints: Pick<IEndpointsNamespace, "register">;
@@ -444,6 +447,7 @@ function bindInterfaceRuntime(
     production: binding.production,
     domain: binding.domain,
     servesHttp: binding.servesHttp,
+    httpLoopbackOnly: binding.httpLoopbackOnly,
     auth: () => binding.auth(),
     mcpTransport: binding.mcpTransport,
     endpoint(endpoint): void {

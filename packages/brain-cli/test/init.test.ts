@@ -7,9 +7,10 @@ import {
   rmSync,
   writeFileSync,
 } from "fs";
-import { basename, join } from "path";
+import { join } from "path";
 import { tmpdir } from "os";
 import { scaffold } from "../src/commands/init";
+import { promptInitOptions } from "../src/lib/init-prompts";
 import cliPackage from "../package.json" with { type: "json" };
 import { buildInstanceEnvSchema } from "../src/lib/env-schema";
 import { renderDockerfile } from "@brains/deploy-support";
@@ -177,11 +178,52 @@ describe("brain init", () => {
       expect(yaml).not.toContain("kind:");
     });
 
-    it("should default domain from the target directory", () => {
-      scaffold(testDir, { recipe: "personal" });
+    it("asks for a domain only for a new brain with no domain flag", async () => {
+      const options = {
+        recipe: "personal",
+        apiKeys: {},
+        contentRepo: "org/content",
+      } as const;
+      const unexpected = async (): Promise<string> => {
+        throw new Error("Unexpected domain prompt");
+      };
+      const prompted = await promptInitOptions(
+        options,
+        testDir,
+        async () => " brain.example.com ",
+      );
+      expect(prompted.domain).toBe("brain.example.com");
+      const flagged = await promptInitOptions(
+        { ...options, domain: "chosen.example.com" },
+        testDir,
+        unexpected,
+      );
+      expect(flagged.domain).toBe("chosen.example.com");
+      scaffold(testDir, flagged);
+      const again = await promptInitOptions(options, testDir, unexpected);
+      scaffold(testDir, again);
+      expect(readFileSync(join(testDir, "brain.yaml"), "utf8")).toContain(
+        "domain: chosen.example.com",
+      );
+    });
 
+    it("leaves a local brain without a domain instead of inventing one", () => {
+      scaffold(testDir, { recipe: "personal" });
       const yaml = readFileSync(join(testDir, "brain.yaml"), "utf-8");
-      expect(yaml).toContain(`domain: ${basename(testDir)}.rizom.ai`);
+      expect(yaml).not.toMatch(/^domain:/m);
+      expect(yaml).not.toContain(".rizom.ai");
+    });
+
+    it("documents the encryption key and the Git sync credential without generating secrets", () => {
+      scaffold(testDir, { recipe: "personal", contentRepo: "org/content" });
+      const example = readFileSync(join(testDir, ".env.example"), "utf8");
+      expect(example).toMatch(/^BRAIN_ENCRYPTION_KEY=$/m);
+      expect(example).toContain("GIT_SYNC_TOKEN=");
+      const readme = readFileSync(join(testDir, "README.md"), "utf8");
+      expect(readme).toContain("BRAIN_ENCRYPTION_KEY");
+      expect(readme).toContain("32 characters");
+      expect(readme).toContain("GIT_SYNC_TOKEN");
+      expect(existsSync(join(testDir, ".env"))).toBe(false);
     });
 
     it("should include content repo when provided", () => {
@@ -1260,11 +1302,16 @@ volumes:
       expect(existsSync(join(testDir, "deploy", "scripts", "helpers.ts"))).toBe(
         true,
       );
-      expect(
-        existsSync(
-          join(testDir, "deploy", "scripts", "create-predeploy-backup.ts"),
-        ),
-      ).toBe(true);
+      for (const script of [
+        "create-predeploy-backup.ts",
+        "predeploy-backup-capture.ts",
+        "predeploy-backup-remote-steps.ts",
+        "predeploy-backup-report.ts",
+      ]) {
+        expect(existsSync(join(testDir, "deploy", "scripts", script))).toBe(
+          true,
+        );
+      }
       expect(
         existsSync(
           join(testDir, "deploy", "scripts", "install-health-watchdog.ts"),
@@ -1279,6 +1326,38 @@ volumes:
       expect(
         existsSync(join(testDir, "deploy", "scripts", "write-ssh-key.ts")),
       ).toBe(true);
+    });
+
+    it("resolves the generated predeploy backup and its standalone capture program", () => {
+      scaffold(testDir, { recipe: "personal", deploy: true });
+      const env = { PATH: process.env["PATH"] ?? "" };
+
+      const backup = Bun.spawnSync(
+        [process.execPath, "deploy/scripts/create-predeploy-backup.ts"],
+        { cwd: testDir, env, stdout: "pipe", stderr: "pipe" },
+      );
+      expect(backup.exitCode).not.toBe(0);
+      expect(backup.stderr.toString()).toContain(
+        "SERVER_IP contains unsupported characters",
+      );
+
+      // The container receives only the capture program's source on stdin.
+      const capture = Bun.spawnSync(
+        [process.execPath, "run", "-", "--capture"],
+        {
+          cwd: tmpdir(),
+          env,
+          stdin: Buffer.from(
+            readFileSync(
+              join(testDir, "deploy", "scripts", "predeploy-backup-capture.ts"),
+            ),
+          ),
+          stdout: "pipe",
+          stderr: "pipe",
+        },
+      );
+      expect(capture.exitCode).not.toBe(0);
+      expect(capture.stderr.toString()).toContain("Missing BACKUP_DIR");
     });
 
     it("should map every generated env schema key into the deploy workflow", () => {

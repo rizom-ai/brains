@@ -94,6 +94,9 @@ export async function start(
 
   if (runner) {
     const args = ["run", runner.path];
+    if (stdioProtocol && !flags.chat && flags.mode === undefined) {
+      args.push("--mcp-stdio");
+    }
     if (flags.chat) args.push("--cli");
     if (flags.mode === "startup-check") args.push("--startup-check");
 

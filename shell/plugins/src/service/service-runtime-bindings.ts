@@ -16,23 +16,27 @@ import {
 } from "../internal/first-party-runtime";
 import { ownerSurfaces } from "../internal/owner-connection";
 import { ownerSettingsFor } from "../internal/owner-setting";
-import { firstPartyStudioOf } from "../operator/studio-workspace-runtime";
+import { firstPartyStudioOf } from "../operator/built-in-studio-workspace";
 import type { ServicePluginContext } from "./context";
 import { entityMirrorOf } from "./entity-mirror";
 import { entitySharingOf } from "./entity-sharing";
 import {
   withServiceRuntime,
+  type ServiceRuntimeBinding,
+} from "./service-runtime";
+import {
   type ServiceAI,
   type ServiceConversations,
   type ServiceEntityMutations,
   type ServiceEntityReads,
-  type ServiceEntityShapes,
   type ServiceEntityWrites,
   type ServiceGroupingReads,
-  type ServiceRuntimeBinding,
+} from "./service-runtime-namespaces";
+import {
+  type ServiceEntityShapes,
   type StoredBodyFields,
   type TemplateFields,
-} from "./service-runtime";
+} from "./service-entity-shapes";
 
 /** The adapter owns the package's lifetime, call scope and registrations. */
 export type PackageBinding = Pick<
@@ -380,6 +384,7 @@ function entityReadsOf(context: ServicePluginContext): ServiceEntityReads {
     queryEntityHierarchy: (request) =>
       entityService.queryEntityHierarchy(request),
     getEntityTypeConfig: (type) => entityService.getEntityTypeConfig(type),
+    getEntityReadForm: (type) => entityService.getEntityReadForm(type),
     fileExtension: (type) => entityService.fileExtension(type),
     deserializeEntity: (markdown, entityType) =>
       entityService.deserializeEntity(markdown, entityType),

@@ -24,6 +24,18 @@ function readPackageFile(relativePath: string): string {
 }
 
 describe("@rizom/brain package metadata", () => {
+  it("ships third-party license notices with the minified bundles", () => {
+    expect(packageJson.files).toContain("dist");
+    const notices = readPackageFile("dist/THIRD-PARTY-NOTICES.txt");
+    expect(notices).toContain("zod@");
+    expect(notices).toMatch(/Copyright \(c\) \d{4} Colin McDonnell/u);
+    expect(notices).toContain("Permission is hereby granted, free of charge");
+    // React is external to the CLI but bundled in the copied browser UIs.
+    expect(notices).toMatch(/^react-dom@\d/mu);
+    expect(notices).toMatch(/^@codemirror\/view@\d/mu);
+    expect(notices).not.toContain(packageDir);
+  });
+
   it("uses Bun-native media rendering without browser wrapper dependencies", () => {
     expect(packageJson.optionalDependencies).not.toHaveProperty(
       "playwright-core",
@@ -227,11 +239,9 @@ describe("@rizom/brain package metadata", () => {
       "playbook",
     );
 
-    for (const fileName of ["onboarding.md", "first-knowledge-loop.md"]) {
-      expect(readPackageFile(join("dist", "onboarding", fileName))).toBe(
-        readFileSync(join(sourceDir, fileName), "utf8"),
-      );
-    }
+    expect(readPackageFile(join("dist", "onboarding", "onboarding.md"))).toBe(
+      readFileSync(join(sourceDir, "onboarding.md"), "utf8"),
+    );
   });
 
   it("declares deploy helper scripts in the package files contract", () => {
@@ -240,6 +250,9 @@ describe("@rizom/brain package metadata", () => {
 
     for (const relativePath of [
       "templates/deploy/scripts/create-predeploy-backup.ts",
+      "templates/deploy/scripts/predeploy-backup-capture.ts",
+      "templates/deploy/scripts/predeploy-backup-remote-steps.ts",
+      "templates/deploy/scripts/predeploy-backup-report.ts",
       "templates/deploy/scripts/install-health-watchdog.ts",
       "templates/deploy/scripts/provision-server.ts",
       "templates/deploy/scripts/update-dns.ts",

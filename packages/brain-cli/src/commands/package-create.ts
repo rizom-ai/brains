@@ -166,6 +166,13 @@ export function createPackage(
         "Usage: brain package create <service|entity|interface|site> <name> (e.g. my-calendar or @example/my-calendar)",
     };
   }
+  const isSite = parsed.data === "site";
+  if (isSite && !name.startsWith("@")) {
+    return {
+      success: false,
+      message: `Site packages need an npm scope so brain.yaml can load them. Try: brain package create site @example/${id}`,
+    };
+  }
   const dir = join(cwd, id);
   if (existsSync(dir)) {
     return {
@@ -173,7 +180,6 @@ export function createPackage(
       message: `${id} already exists. Choose a new package name or run the command in a different directory.`,
     };
   }
-  const isSite = parsed.data === "site";
   const json = (value: object): string => JSON.stringify(value, null, 2) + "\n";
   try {
     // Exclusive creation: never merge a starter into an existing project.

@@ -3,18 +3,20 @@ import type {
   JwksResponse,
   ProtectedResourceMetadata,
 } from "./types";
+import { requireSameOriginRequest } from "@brains/plugins";
 import type { OAuthEndpoints } from "./oauth-endpoints";
 import type { SetupFlow } from "./setup-flow";
 import type { WebAuthnEndpoints } from "./webauthn-endpoints";
 import {
   corsPreflightResponse,
-  htmlResponse,
+  passkeyPageResponse,
   jsonResponse,
   safeRelativeReturnTo,
   withCors,
 } from "./http-responses";
 import { isSecureRequest } from "./issuer";
 import { renderLoginPage } from "./pages";
+import { PREVIEW_LOGIN_PATH, type PreviewLogin } from "./preview-login";
 import { AuthRouteTable, type AuthRoute } from "./route-table";
 import {
   clearAuthSessionCookie,
@@ -32,6 +34,7 @@ interface AuthRequestRoute extends AuthRoute<AuthRouteContext> {
 
 export interface AuthRequestRouterOptions {
   setupFlow: SetupFlow;
+  previewLogin: PreviewLogin;
   oauthEndpoints: OAuthEndpoints;
   webauthnEndpoints: WebAuthnEndpoints;
   handleAdminRequest: (request: Request) => Promise<Response>;
@@ -141,9 +144,9 @@ export class AuthRequestRouter {
       },
       {
         method: "GET",
-        path: "/logout",
-        handler: (request): Promise<Response> =>
-          handleLogout(request, options.revokeSession),
+        path: PREVIEW_LOGIN_PATH,
+        handler: (request, context): Promise<Response> =>
+          options.previewLogin.approve(request, context.issuer),
       },
       {
         method: "POST",
@@ -276,13 +279,15 @@ function handleLoginPage(request: Request): Response {
   const returnTo = safeRelativeReturnTo(
     new URL(request.url).searchParams.get("return_to"),
   );
-  return htmlResponse(renderLoginPage(returnTo));
+  return passkeyPageResponse((nonce) => renderLoginPage(returnTo, nonce));
 }
 
 async function handleLogout(
   request: Request,
   revokeSession: (request: Request) => Promise<void>,
 ): Promise<Response> {
+  const originError = requireSameOriginRequest(request);
+  if (originError) return originError;
   await revokeSession(request);
   const returnTo = safeRelativeReturnTo(
     new URL(request.url).searchParams.get("return_to"),

@@ -238,7 +238,9 @@
       "paths": [
         "packages/brain-sdk/src/internal/entity-runtime.ts",
         "packages/brain-sdk/src/internal/presentation.ts",
-        "shell/plugins/src/entity/entity-runtime.ts"
+        "shell/plugins/src/entity/entity-definition-marks.ts",
+        "shell/plugins/src/entity/entity-runtime.ts",
+        "shell/plugins/src/entity/stored-document-codecs.ts"
       ],
       "symbol": "entityRuntime(context), storedDocumentCodec, withFrontmatterSchema, withFolderTitles, withDisplayTitle, withPublishedStatuses, withPersistValidator",
       "owner": "@brains/plugins",
@@ -253,9 +255,13 @@
       "id": "first-party-service-runtime",
       "paths": [
         "packages/brain-sdk/src/internal/service-runtime.ts",
+        "shell/plugins/src/service/claimed-system-types.ts",
         "shell/plugins/src/service/class-entity-service.ts",
         "shell/plugins/src/service/entity-mirror.ts",
         "shell/plugins/src/service/first-party-service.ts",
+        "shell/plugins/src/service/first-party-tool.ts",
+        "shell/plugins/src/service/service-entity-shapes.ts",
+        "shell/plugins/src/service/service-runtime-namespaces.ts",
         "shell/plugins/src/service/service-runtime.ts"
       ],
       "symbol": "serviceRuntime(context), serviceRuntime(context).conversations, serviceRuntime(context).spaces, serviceRuntime(context).runProjectionRule, serviceRuntime(context).entityMutations, serviceRuntime(context).ai.generate, firstPartyTool, withOwnedDataSources, claimableSystemTypes, withTools on a service, withJobHandlers, firstPartyJobHandler, withStaticSiteOutput, ServiceTemplateOptions, serviceRuntime(context).generateContent, ServicePermissions, ServiceAttachments, withApiRoutes, ServiceAtprotoProjections, withWebRoutes on a service, classEntityServiceOf, ServiceEntityMirror, serviceRuntime(context).groupingReads, serviceRuntime(context).accountSettings, withAuthAuthority, serviceRuntime(context).authAuthority, serviceRuntime(context).channelDescriptor, BunSchedulerBackend, ScheduledJob, SchedulerBackend",
@@ -401,6 +407,7 @@
       "id": "retired-projection-job-recovery",
       "paths": [
         "packages/brains-ops/src/legacy-projection-job-recovery.ts",
+        "packages/brains-ops/src/ops-command.ts",
         "shell/job-queue/src/job-queue-repository.ts"
       ],
       "symbol": "recover:retire-legacy-projection-job",
@@ -550,6 +557,7 @@
       "id": "stored-form-sectioned-body-layout",
       "paths": [
         "shared/content-formatters/src/formatters/structured-content.ts",
+        "shared/content-formatters/src/formatters/compact-layout.ts",
         "entities/faq/src/lib/faq-body.ts",
         "entities/series/src/series.ts"
       ],
@@ -624,7 +632,10 @@
     },
     {
       "id": "route-copy-option",
-      "paths": ["packages/site/src/definition.ts"],
+      "paths": [
+        "packages/site/src/site-types.ts",
+        "packages/site/src/site-schema.ts"
+      ],
       "symbol": "RouteDefinitionInput.copy",
       "owner": "@rizom/site",
       "class": "runtime-compatibility",

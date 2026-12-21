@@ -13,7 +13,7 @@ import {
   EntityValidationError,
   type BaseEntity,
 } from "@brains/sdk/internal/entity-runtime";
-import type { DavRoutesOptions } from "../src/dav-routes";
+import type { DavRoutesOptions } from "../src/dav-request";
 import { fakeReader } from "./fake-reader";
 import { z } from "@brains/utils/zod";
 

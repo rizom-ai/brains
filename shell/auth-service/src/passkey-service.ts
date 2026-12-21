@@ -148,6 +148,15 @@ export class PasskeyService {
     const options = await generateAuthenticationOptions({
       rpID: context.rpID,
       userVerification: "required",
+      // Local brains share a relying party even on different ports. Limit the
+      // picker there without listing credential IDs on a public login page.
+      ...(context.rpID === "localhost"
+        ? {
+            allowCredentials: (await this.store.listCredentials()).map(
+              ({ id }) => ({ id }),
+            ),
+          }
+        : {}),
     });
 
     await this.store.saveAuthenticationChallenge(options.challenge);

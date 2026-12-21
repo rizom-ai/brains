@@ -158,6 +158,8 @@ Build details, routes and automation follow under **Technical**.
 - Choose **Review together** to select proposed actions, then confirm your selection. Unselected actions stay pending. Review messages to other Brains individually. **Stop** ends the response, not background jobs or actions already completed.
 - Pin conversations or filter by unread messages and pending approvals. Press `/` to search, `Alt+N` to start a conversation or `Alt+A` to jump to a pending approval.
 - Studio saves pins, reading position and the active draft’s text to your account on the brain, even before you send the message. Attachments do not sync with drafts. If two devices edit the draft, choose which version to keep.
+- Actions the brain proposes, such as saving or changing an entry, wait for your approval in the conversation. Each request expires after 15 minutes. Ask again if you still want the action. If you disconnect after approving, check the conversation for the result before trying again.
+- **History** lists past conversations. A conversation can be renamed, archived or deleted.
 
 Chat opens your own conversations. Admins monitor [Guest Ask](#guest-ask) separately in **Brain → Access & visitors → Visitor questions**.
 

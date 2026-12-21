@@ -4,6 +4,7 @@ import { getKind, unwrapField } from "@brains/utils/zod-introspect";
 import { parseMarkdown } from "@brains/utils/markdown";
 import {
   createPlaybookContent,
+  parsePlaybookBody,
   parsePlaybookContent,
   playbookEntity,
   playbookBodyFormatter,
@@ -47,6 +48,72 @@ const body = {
   finalStates: ["complete"],
   nextPrompts: ["Save this idea as a note..."],
 };
+
+describe("short guide authoring", () => {
+  const guide = `# Review
+
+Help a writer review a draft.
+
+## Save a draft
+
+Say: What are you working on?
+
+Keep their wording
+intact.
+
+Done when:
+- Saved: post/intro or note
+
+## Finish
+
+Your draft is ready.`;
+
+  it("compiles prose and write alternatives into a round-trippable execution plan", () => {
+    const plan = parsePlaybookBody(guide);
+    expect(plan.purpose).toBe("Help a writer review a draft.");
+    expect(plan.states[0]).toMatchObject({
+      prompt: "What are you working on?",
+      instructions: ["Keep their wording intact."],
+      provenBy: ["saved:post:intro", "saved:note:*"],
+      transitions: [{ event: "NEXT", target: "finish" }],
+    });
+    expect(
+      playbookBodyFormatter.parse(playbookBodyFormatter.format(plan)),
+    ).toEqual(plan);
+  });
+
+  it.each([
+    "Saved: post or",
+    "Created: ",
+    "Updated: note/one/two",
+    "Created: note\n- The text is clear.",
+  ])("rejects malformed or ambiguous write gates: %s", (condition) => {
+    expect(() =>
+      parsePlaybookBody(guide.replace("Saved: post/intro or note", condition)),
+    ).toThrow();
+  });
+
+  it("rejects a second condition block instead of silently dropping it", () => {
+    expect(() =>
+      parsePlaybookBody(
+        guide.replace(
+          "## Finish",
+          "Done when:\n- Also publish it.\n\n## Finish",
+        ),
+      ),
+    ).toThrow("one Done when: bullet list");
+  });
+
+  it("does not interpret a sentence about a save as a write proof", () => {
+    const plan = parsePlaybookBody(
+      guide.replace(
+        "Saved: post/intro or note",
+        "The writer has agreed on what to save.",
+      ),
+    );
+    expect(plan.states[0]?.provenBy).toEqual(["reply"]);
+  });
+});
 
 describe("playbookAdapter", () => {
   it("compiles authored steps and choices into runtime transitions", () => {

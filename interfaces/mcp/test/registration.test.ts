@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { createPluginHarness } from "@brains/plugins/test";
+import {
+  createMockAuthBackend,
+  createPluginHarness,
+} from "@brains/plugins/test";
 import type { Plugin, WebRouteDefinition } from "@brains/plugins";
 import { createSilentLogger } from "@brains/test-utils";
 import { createMcpPlugin } from "./mcp-plugin";
@@ -45,7 +48,13 @@ describe("the MCP interface's registered surface", () => {
   it.each(["http", "stdio"] as const)(
     "registers plugin mcp with the chat and confirm tools over %s",
     async (transport) => {
-      if (transport === "http") harness.getMockShell().serveHttp();
+      if (transport === "http") {
+        harness.getMockShell().serveHttp();
+        harness
+          .getMockShell()
+          .getAuthRegistry()
+          .bindBackend(createMockAuthBackend());
+      }
       const plugin = createMcpPlugin({ transport });
       const capabilities = await harness.installPlugin(plugin);
 
@@ -89,6 +98,10 @@ describe("the MCP interface's registered surface", () => {
 
   it("over http: the shared-host routes, the MCP endpoint and its way in", async () => {
     harness.getMockShell().serveHttp();
+    harness
+      .getMockShell()
+      .getAuthRegistry()
+      .bindBackend(createMockAuthBackend());
     const plugin = createMcpPlugin({ transport: "http" });
     await harness.installPlugin(plugin);
     const shell = harness.getMockShell();

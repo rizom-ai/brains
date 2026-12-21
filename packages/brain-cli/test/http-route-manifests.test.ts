@@ -12,6 +12,7 @@ import {
 } from "@brains/plugins";
 import {
   baseEntitySchema,
+  createMockAuthBackend,
   createMockShell,
   createTestEntityAdapter,
 } from "@brains/plugins/test";
@@ -134,6 +135,14 @@ async function resolveTestApp(name: string): Promise<Plugin[]> {
     if (isPackageDefinitionPlugin(plugin)) {
       const shell = shellWithIdentityTypes(resolved.http.enabled === true);
       for (const other of plugins) shell.addPlugin(other);
+      // Each plugin here gets a separate shell, so the auth-service that
+      // registered on its own shell cannot have bound MCP's backend.
+      if (
+        plugin.id === "mcp" &&
+        plugins.some((other) => other.id === "auth-service")
+      ) {
+        shell.getAuthRegistry().bindBackend(createMockAuthBackend());
+      }
       await plugin.register(shell);
     }
   }

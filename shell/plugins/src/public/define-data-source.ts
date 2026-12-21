@@ -1,11 +1,13 @@
 import type {
-  AnyDataSourceDeclaration,
   AnyEntityDefinition,
+  EntityOf,
+} from "../entity/entity-definition-contract";
+import type {
+  AnyDataSourceDeclaration,
   DataSourceDefinition,
   EntityDataSourceDefinition,
   EntityDataSourceInput,
-  EntityOf,
-} from "../entity/entity-definition-contract";
+} from "../entity/entity-data-source-contract";
 import type { JsonObject } from "@brains/contracts";
 import { assertIdentifier as assertLocalId } from "../package-definition";
 

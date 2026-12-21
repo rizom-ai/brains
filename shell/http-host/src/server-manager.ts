@@ -38,6 +38,9 @@ export interface ServerManagerOptions {
   logger: Logger;
   hostname?: string;
   previewDistDir?: string;
+  previewRequiresLogin?: boolean;
+  /** Only an explicit null admits a request to a protected preview. */
+  authorizePreview?: (request: Request) => Promise<Response | null | undefined>;
   productionDistDir: string;
   sharedImagesDir: string;
   productionPort: number;
@@ -275,19 +278,20 @@ export class ServerManager {
               ...(visitor ? { visitorAddress: visitor } : {}),
             }),
           );
-          const fastResponse = await this.serveImageFastPath(req);
-          if (fastResponse) return fastResponse;
-
           const requestPath = new URL(req.url).pathname;
           if (requestPath === "/health" || requestPath.startsWith("/health/")) {
             return productionApp.fetch(req);
           }
 
-          if (previewApp && this.isPreviewHost(req.headers.get("host"))) {
-            return previewApp.fetch(req);
+          const preview =
+            previewApp && this.isPreviewHost(req.headers.get("host"));
+          if (preview && this.options.previewRequiresLogin !== false) {
+            return this.servePrivatePreview(req, previewApp);
           }
-
-          return productionApp.fetch(req);
+          return (
+            (await this.serveImageFastPath(req)) ??
+            (preview ? previewApp : productionApp).fetch(req)
+          );
         },
       });
     } catch (error) {
@@ -626,10 +630,35 @@ export class ServerManager {
           definition: toolRoute.definition,
         },
         this.options.executeTool,
+        this.transport.get(c.req.raw),
       )(c);
     }
 
     return null;
+  }
+
+  private async servePrivatePreview(
+    req: Request,
+    app: Hono,
+  ): Promise<Response> {
+    // Check before even the shared image fast path or the preview's 404 page.
+    let result: Response | null | undefined;
+    try {
+      result = await this.options.authorizePreview?.(req);
+    } catch (error) {
+      this.logger.warn("Preview session check failed", {
+        error: getErrorMessage(error),
+      });
+    }
+    if (result === null) {
+      result = (await this.serveImageFastPath(req)) ?? (await app.fetch(req));
+    }
+    result ??= new Response("Preview login unavailable", { status: 503 });
+    // A handler or image may otherwise opt into a public, immutable cache.
+    const response = new Response(result.body, result);
+    response.headers.set("Cache-Control", "private, no-store");
+    response.headers.delete("CDN-Cache-Control");
+    return response;
   }
 
   private async serveImageFastPath(req: Request): Promise<Response | null> {
@@ -641,10 +670,15 @@ export class ServerManager {
     }
     if (!url.pathname.startsWith("/images/")) return null;
 
+    // The preview cache can contain drafts and obsolete files. Production
+    // follows the same active generation as its pages, never that cache.
+    const imagesDir =
+      this.options.previewDistDir && this.isPreviewHost(req.headers.get("host"))
+        ? this.options.sharedImagesDir
+        : join(this.options.productionDistDir, "images");
     const fileName = url.pathname.slice("/images/".length);
-    const filePath = resolve(this.options.sharedImagesDir, fileName);
-    // Prevent directory traversal
-    if (!isPathContained(filePath, this.options.sharedImagesDir)) return null;
+    const filePath = resolve(imagesDir, fileName);
+    if (!isPathContained(filePath, imagesDir)) return null;
 
     const file = Bun.file(filePath);
     if (!(await file.exists())) return null;

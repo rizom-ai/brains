@@ -49,20 +49,23 @@ function getStringProvenanceValue(
 export function buildSourcesCardFromContextItems(
   contextItems: AgentContextItem[] | undefined,
 ): StructuredChatCard | undefined {
-  const sources = (contextItems ?? []).flatMap((item) =>
-    validCitation({
-      id: item.id,
-      source: item.source,
-      ...definedFields({
-        excerpt: truncateSourceExcerpt(item.content),
-        title: item.title,
-        url: getStringProvenanceValue(item.provenance, "url"),
-        entityType: getStringProvenanceValue(item.provenance, "entityType"),
-        entityId: getStringProvenanceValue(item.provenance, "entityId"),
-        provenance: item.provenance,
+  // Instructions for an active run are not evidence for the answer.
+  const sources = (contextItems ?? [])
+    .filter((item) => item.source !== "active-playbook")
+    .flatMap((item) =>
+      validCitation({
+        id: item.id,
+        source: item.source,
+        ...definedFields({
+          excerpt: truncateSourceExcerpt(item.content),
+          title: item.title,
+          url: getStringProvenanceValue(item.provenance, "url"),
+          entityType: getStringProvenanceValue(item.provenance, "entityType"),
+          entityId: getStringProvenanceValue(item.provenance, "entityId"),
+          provenance: item.provenance,
+        }),
       }),
-    }),
-  );
+    );
   if (sources.length === 0) return undefined;
 
   return {

@@ -844,6 +844,23 @@ describe("rich dialogue in Studio Chat", () => {
     expect(navigations).toHaveLength(0);
   });
 
+  it("omits old playbook instructions from citations", async () => {
+    serveCard({
+      kind: "sources",
+      id: "sources:agent-context",
+      sources: [
+        {
+          id: "run",
+          source: "active-playbook",
+          excerpt: "Current state id (tool use only)",
+        },
+      ],
+    });
+    await mountChat(new StudioChatDraftStore());
+    expect(document.querySelector(".studio-chat-sources")).toBeNull();
+    expect(document.body.textContent).not.toContain("tool use only");
+  });
+
   it("expands and collapses a long footnote in place without navigating", async () => {
     const excerpt =
       "Two missed watering shifts. The tomatoes and climbing beans wilted in the afternoon sun. Next time we should arrange cover before the weekend and leave the gate unlocked.";
@@ -1498,6 +1515,74 @@ describe("native Studio Chat workspace", () => {
     expect(document.querySelector(".studio-chat-rename")).toBeNull();
   });
 
+  it("shows the current guide, sends the scoped skip and refreshes completion", async () => {
+    const previous = chatFetch;
+    let action: unknown;
+    chatFetch = async (input, init): Promise<Response> => {
+      if (String(input).startsWith("/api/chat/messages?id="))
+        return Response.json({
+          messages: [],
+          playbook: {
+            runId: "run-1",
+            title: "First idea",
+            completed: Boolean(action),
+            linear: true,
+            canSkip: !action,
+            currentState: action ? "finish" : "personalize",
+            steps: [
+              {
+                id: "save",
+                title: "Save a thought",
+                done: true,
+                skipped: false,
+                optional: false,
+              },
+              {
+                id: "personalize",
+                title: "Personalize",
+                done: Boolean(action),
+                skipped: Boolean(action),
+                optional: true,
+              },
+            ],
+          },
+        });
+      if (String(input) === "/api/chat/actions") {
+        action = JSON.parse(String(init?.body));
+        return Response.json({
+          text: "All set.",
+          usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+        });
+      }
+      return previous(input, init);
+    };
+    await mountChat(new StudioChatDraftStore());
+    await settle();
+    const panel = document.querySelector(".studio-playbook");
+    expect(panel?.textContent).toContain("2 / 2 · Personalize · Optional");
+    click(panel?.querySelector("button[aria-expanded]"), "Expand guide");
+    await settle();
+    expect(panel?.textContent).toContain("Save a thought");
+    click(
+      [...document.querySelectorAll(".studio-playbook button")].find(
+        (button) => button.textContent === "Skip",
+      ),
+      "Skip",
+    );
+    await settle();
+    expect(action).toMatchObject({
+      conversationId: "conversation-1",
+      action: {
+        type: "event",
+        event: "SKIP",
+        runId: "run-1",
+        fromState: "personalize",
+      },
+    });
+    expect(panel?.textContent).toContain("Complete");
+    expect(panel?.textContent).toContain("Skipped");
+  });
+
   it("preserves a reader's scroll position until Jump to latest is selected", async () => {
     await mountChat(new StudioChatDraftStore());
     const scroll = document.querySelector<HTMLElement>(
@@ -1512,16 +1597,17 @@ describe("native Studio Chat workspace", () => {
     });
     const historyKey = ["studio", "chat", "messages", "conversation-1"];
     const first = { id: "a", role: "assistant", content: "First answer" };
-    await act(async () => queryClient.setQueryData(historyKey, [first]));
+    await act(async () =>
+      queryClient.setQueryData(historyKey, { messages: [first] }),
+    );
     await settle();
     expect(scroll.scrollTop).toBe(1200);
     scroll.scrollTop = 100;
     await act(async () => scroll.dispatchEvent(new Event("scroll")));
     await act(async () =>
-      queryClient.setQueryData(historyKey, [
-        first,
-        { ...first, id: "b", content: "New answer" },
-      ]),
+      queryClient.setQueryData(historyKey, {
+        messages: [first, { ...first, id: "b", content: "New answer" }],
+      }),
     );
     await settle();
     expect(scroll.scrollTop).toBe(100);

@@ -1,22 +1,16 @@
-import { getErrorMessage, toError } from "@brains/utils/error";
+import { getErrorMessage } from "@brains/utils/error";
 import { createId } from "@brains/utils/id";
 import type { Logger } from "@brains/utils/logger";
-import type {
-  IJobProgressMonitor,
-  ProgressReporter,
-} from "@brains/utils/progress";
-import { HandlerFailureSchema, type JobResult } from "./schemas";
+import type { IJobProgressMonitor } from "@brains/utils/progress";
 import {
   DEFAULT_WORKER_SESSION_TIMEOUT_MS,
   DEFAULT_WORKER_SHUTDOWN_DRAIN_MS,
   type IJobQueueService,
-  type JobHandler,
   type JobInfo,
   type JobLane,
   type JobQueueWorkerConfig,
   type JobQueueWorkerStats,
 } from "./types";
-import { JOB_STATUS } from "./schemas";
 import {
   Effect,
   Exit,
@@ -29,24 +23,15 @@ import {
 import type { Clock } from "@brains/utils/effect";
 import { OperationContext } from "@brains/operation-context";
 import {
-  createRenewableDeadline,
-  renewOnAdvance,
-  type RenewableDeadline,
-} from "./progress-deadline";
-
-/**
- * Anything that can force its own ambient async context to empty for the
- * duration of a callback. Jobs are dispatched as Effect fibers, which have
- * no relationship to Node's AsyncLocalStorage tracking, so a job handler's
- * ambient context (e.g. entity-service's projection-batch scope) can appear
- * to carry over from an unrelated, previously-processed job. The worker
- * resets every registered scope before running each job so that can't
- * happen; see ProjectionBatchCoordinator.runFreshBatchScope for the concrete
- * case this exists for.
- */
-export interface ResettableAmbientScope {
-  runFreshBatchScope<T>(fn: () => T): T;
-}
+  JobAttemptRunner,
+  WorkerShutdownError,
+  type ResettableAmbientScope,
+} from "./job-attempt-runner";
+import {
+  raceOutcome,
+  startHeartbeatLoop,
+  type OperationOutcome,
+} from "./worker-timers";
 
 export interface JobQueueWorkerRuntimeOptions {
   /** Internal clock boundary used for deterministic polling tests. */
@@ -57,33 +42,8 @@ export interface JobQueueWorkerRuntimeOptions {
   projectionBatchScope?: ResettableAmbientScope;
 }
 
-class JobDeadlineExceededError extends Error {
-  constructor(jobType: string, timeoutMs: number) {
-    super(`Job ${jobType} exceeded its ${timeoutMs}ms execution deadline`);
-    this.name = "JobDeadlineExceededError";
-  }
-}
-
-/**
- * The reason a stopping worker aborts the jobs still running at its drain
- * deadline. A job that settles with it goes back to the queue untouched.
- */
-class WorkerShutdownError extends Error {
-  constructor() {
-    super("The worker stopped before the job finished");
-    this.name = "WorkerShutdownError";
-  }
-}
-
 /** How long interrupted jobs get to settle before the worker stops anyway. */
 const SHUTDOWN_INTERRUPT_GRACE_MS = 1_000;
-
-/** A job's run: its result, or handed back to the queue at shutdown. */
-type ProcessOutcome =
-  JobResult | { jobId: string; type: string; status: "released" };
-
-type OperationOutcome<T> =
-  { kind: "success"; value: T } | { kind: "failure"; error: unknown };
 
 type WorkerTransitionKind = "start" | "stop";
 
@@ -131,6 +91,7 @@ export class JobQueueWorker {
   private readonly projectionBatchScope: ResettableAmbientScope | undefined;
   private workerSessionId: string | null = null;
   private workerHeartbeatStop: (() => Promise<void>) | null = null;
+  private readonly attempts: JobAttemptRunner;
 
   public static createFresh(
     jobQueueService: IJobQueueService,
@@ -190,6 +151,16 @@ export class JobQueueWorker {
         config?.shutdownDrainMs ?? DEFAULT_WORKER_SHUTDOWN_DRAIN_MS,
       onUnhealthy: config?.onUnhealthy ?? ((): void => undefined),
     };
+    this.attempts = new JobAttemptRunner({
+      jobQueueService: this.jobQueueService,
+      progressMonitor: this.progressMonitor,
+      config: this.config,
+      logger: this.logger,
+      operationContext: this.operationContext,
+      projectionBatchScope: this.projectionBatchScope,
+      jobControllers: this.jobControllers,
+      markUnhealthy: (reason): void => this.markUnhealthy(reason),
+    });
 
     this.stats = {
       processedJobs: 0,
@@ -323,8 +294,7 @@ export class JobQueueWorker {
       (): OperationOutcome<void> => ({ kind: "success", value: undefined }),
     );
     if (
-      (await this.raceOutcome(empty, this.config.shutdownDrainMs)).kind !==
-      "timeout"
+      (await raceOutcome(empty, this.config.shutdownDrainMs)).kind !== "timeout"
     ) {
       return true;
     }
@@ -339,8 +309,7 @@ export class JobQueueWorker {
       controller.abort(reason);
     }
     if (
-      (await this.raceOutcome(empty, SHUTDOWN_INTERRUPT_GRACE_MS)).kind !==
-      "timeout"
+      (await raceOutcome(empty, SHUTDOWN_INTERRUPT_GRACE_MS)).kind !== "timeout"
     ) {
       return true;
     }
@@ -476,7 +445,7 @@ export class JobQueueWorker {
       leaseDurationMs: this.config.leaseDurationMs,
       executingJobIds: [...this.activeJobs.keys()],
       onTerminalReclaim: (failed: JobInfo): Promise<void> =>
-        this.emitTerminalReclaim(failed),
+        this.attempts.emitTerminalReclaim(failed),
     };
     const job = lane.lane
       ? await this.jobQueueService.dequeue(claim, lane.lane)
@@ -509,7 +478,7 @@ export class JobQueueWorker {
       });
 
       // Process the job
-      const result = await this.processJob(job);
+      const result = await this.attempts.processJob(job);
 
       if (result.status === "released") {
         this.logger.debug("Job returned to the queue at shutdown", {
@@ -524,6 +493,7 @@ export class JobQueueWorker {
         });
       } else {
         this.stats.failedJobs++;
+        if (result.alreadyReported) return;
         this.logger.warn("Job failed", {
           jobId,
           type: result.type,
@@ -650,45 +620,8 @@ export class JobQueueWorker {
     }
   }
 
-  /**
-   * Start a guarded heartbeat interval: at most one beat in flight, a false
-   * beat reports staleness, and the returned stop function awaits the last
-   * in-flight beat.
-   */
-  private startHeartbeatLoop(options: {
-    intervalMs: number;
-    beat: () => Promise<boolean>;
-    onStale: () => void;
-    onError: (error: unknown) => void;
-  }): () => Promise<void> {
-    let inFlight: Promise<void> | null = null;
-    let stopped = false;
-    const timer = setInterval(
-      () => {
-        if (stopped || inFlight) return;
-        inFlight = options
-          .beat()
-          .then((current) => {
-            if (!current) options.onStale();
-          })
-          .catch(options.onError)
-          .finally(() => {
-            inFlight = null;
-          });
-      },
-      Math.max(1, options.intervalMs),
-    );
-
-    return async (): Promise<void> => {
-      if (stopped) return;
-      stopped = true;
-      clearInterval(timer);
-      await inFlight;
-    };
-  }
-
   private startWorkerHeartbeat(): void {
-    this.workerHeartbeatStop = this.startHeartbeatLoop({
+    this.workerHeartbeatStop = startHeartbeatLoop({
       intervalMs: this.config.workerHeartbeatIntervalMs,
       beat: async (): Promise<boolean> => {
         const workerSessionId = this.workerSessionId;
@@ -712,36 +645,6 @@ export class JobQueueWorker {
     this.workerHeartbeatStop = null;
   }
 
-  private startAttemptHeartbeat(
-    job: JobInfo,
-    controller: AbortController,
-  ): () => Promise<void> {
-    const attemptId = job.attemptId;
-    if (!attemptId) return async () => undefined;
-
-    return this.startHeartbeatLoop({
-      intervalMs: this.config.attemptHeartbeatIntervalMs,
-      beat: () =>
-        this.jobQueueService.renewAttemptLease(
-          job.id,
-          attemptId,
-          this.config.leaseDurationMs,
-        ),
-      onStale: () => {
-        const error = new Error("Job attempt was superseded");
-        controller.abort(error);
-        this.markUnhealthy(error.message);
-      },
-      onError: (error) => {
-        const heartbeatError = toError(error);
-        controller.abort(heartbeatError);
-        this.markUnhealthy(
-          `Attempt lease heartbeat failed: ${heartbeatError.message}`,
-        );
-      },
-    });
-  }
-
   private markUnhealthy(reason: string): void {
     if (!this.stats.isHealthy) return;
     this.stats.isHealthy = false;
@@ -756,453 +659,6 @@ export class JobQueueWorker {
         reason,
         error: getErrorMessage(error),
       });
-    }
-  }
-
-  private async raceOutcome<T>(
-    outcome: Promise<OperationOutcome<T>>,
-    timeoutMs: number,
-  ): Promise<OperationOutcome<T> | { kind: "timeout" }> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<{ kind: "timeout" }>((resolve) => {
-      timer = setTimeout(
-        () => resolve({ kind: "timeout" }),
-        Math.max(1, timeoutMs),
-      );
-    });
-    try {
-      return await Promise.race([outcome, timeout]);
-    } finally {
-      if (timer) clearTimeout(timer);
-    }
-  }
-
-  /**
-   * Run `operation` until it settles or its deadline passes. A renewable
-   * deadline is pushed back by the job's progress, so it catches a stuck job
-   * rather than a long one.
-   */
-  private async executeWithDeadline<T>(
-    jobType: string,
-    timeoutMs: number,
-    controller: AbortController,
-    operation: () => Promise<T>,
-    deadline: RenewableDeadline = createRenewableDeadline(timeoutMs),
-  ): Promise<T> {
-    const outcome: Promise<OperationOutcome<T>> = Promise.resolve()
-      .then(operation)
-      .then(
-        (value): OperationOutcome<T> => ({ kind: "success", value }),
-        (error: unknown): OperationOutcome<T> => ({
-          kind: "failure",
-          error,
-        }),
-      );
-
-    const first = await Promise.race([outcome, deadline.expired]).finally(() =>
-      deadline.cancel(),
-    );
-    if (first.kind !== "timeout") {
-      if (first.kind === "failure") throw first.error;
-      return first.value;
-    }
-
-    const deadlineError = new JobDeadlineExceededError(jobType, timeoutMs);
-    controller.abort(deadlineError);
-
-    const afterCancellation = await this.raceOutcome(
-      outcome,
-      this.config.cancellationGraceMs,
-    );
-    if (afterCancellation.kind !== "timeout") {
-      throw deadlineError;
-    }
-
-    this.markUnhealthy(
-      `${deadlineError.message}; handler ignored cancellation grace`,
-    );
-    // Do not release this capacity or schedule a retry while user code can
-    // still mutate state. Process supervision must terminate a handler that
-    // never settles.
-    await outcome;
-    throw deadlineError;
-  }
-
-  /** Process a job using its registered handler. */
-  private processJob(job: JobInfo): Promise<ProcessOutcome> {
-    const provenance = job.metadata.provenance ?? {
-      rootJobId: job.metadata.rootJobId,
-      causationId: job.id,
-      projectionLineage: [],
-      derivationDepth: 0,
-    };
-    return this.operationContext.run(provenance, job.id, () => {
-      const scope = this.projectionBatchScope;
-      return scope
-        ? scope.runFreshBatchScope(() => this.processJobWithinContext(job))
-        : this.processJobWithinContext(job);
-    });
-  }
-
-  private async processJobWithinContext(job: JobInfo): Promise<ProcessOutcome> {
-    const attemptId = job.attemptId;
-    if (!attemptId) {
-      const error = new Error(
-        `Claimed job ${job.id} has no attempt fencing token`,
-      );
-      this.markUnhealthy(error.message);
-      return this.failed(job, error.message);
-    }
-
-    const handler = this.jobQueueService.getHandler(job.type);
-    if (!handler) {
-      const error = new Error(
-        `No handler registered for job type: ${job.type}`,
-      );
-      await this.jobQueueService.fail(job.id, error, attemptId);
-      return this.failed(job, error.message);
-    }
-
-    return this.runAttempt(job, handler, attemptId);
-  }
-
-  /**
-   * Run a claimed attempt under its own cancellation and lease heartbeat,
-   * then settle what the handler returned or threw.
-   */
-  private async runAttempt(
-    job: JobInfo,
-    handler: JobHandler,
-    attemptId: string,
-  ): Promise<ProcessOutcome> {
-    const controller = new AbortController();
-    this.jobControllers.set(job.id, controller);
-    const stopAttemptHeartbeat = this.startAttemptHeartbeat(job, controller);
-    let heartbeatStopped = false;
-    const stopHeartbeat = async (): Promise<void> => {
-      if (heartbeatStopped) return;
-      heartbeatStopped = true;
-      await stopAttemptHeartbeat();
-    };
-
-    try {
-      this.logger.debug("Processing job", {
-        jobId: job.id,
-        type: job.type,
-        attemptId,
-      });
-      const result = await this.executeHandler(
-        job,
-        handler,
-        attemptId,
-        controller,
-      );
-      await stopHeartbeat();
-      return await this.settleReturned(
-        job,
-        handler,
-        attemptId,
-        controller,
-        result,
-      );
-    } catch (error) {
-      const processError = toError(error);
-      await stopHeartbeat();
-      return await this.settleThrown(
-        job,
-        handler,
-        attemptId,
-        controller,
-        processError,
-      );
-    } finally {
-      this.jobControllers.delete(job.id);
-    }
-  }
-
-  /** Parse the job's data and run its handler under the job deadline. */
-  private executeHandler(
-    job: JobInfo,
-    handler: JobHandler,
-    attemptId: string,
-    controller: AbortController,
-  ): Promise<unknown> {
-    const rawData = JSON.parse(job.data);
-    const parsedData = handler.validateAndParse(rawData);
-    if (parsedData === null) {
-      throw new Error(`Invalid job data for type: ${job.type}`);
-    }
-
-    const progressReporter = this.progressMonitor.createProgressReporter(
-      job.id,
-      attemptId,
-    );
-    const timeoutMs =
-      handler.executionTimeoutMs ?? this.config.defaultExecutionTimeoutMs;
-    const deadline = createRenewableDeadline(timeoutMs);
-    return this.executeWithDeadline(
-      job.type,
-      timeoutMs,
-      controller,
-      () =>
-        handler.process(
-          parsedData,
-          job.id,
-          renewOnAdvance(progressReporter, deadline.renew),
-          controller.signal,
-        ),
-      deadline,
-    );
-  }
-
-  /** Settle a handler's return value: a failure result fails the job. */
-  private async settleReturned(
-    job: JobInfo,
-    handler: JobHandler,
-    attemptId: string,
-    controller: AbortController,
-    result: unknown,
-  ): Promise<ProcessOutcome> {
-    const failure = HandlerFailureSchema.safeParse(result);
-    // A handler that answers the interruption with a failure result goes
-    // back to the queue, as one that throws does. One that still succeeds
-    // completes: its effects are committed.
-    if (failure.success && this.interruptedAtShutdown(job, controller)) {
-      return this.releaseInterrupted(job, attemptId);
-    }
-    if (!failure.success) {
-      return this.completeAttempt(job, handler, attemptId, result);
-    }
-
-    // Unlike a thrown error, a returned failure does not run onError.
-    const errorMessage = failure.data.error ?? "Handler returned failure";
-    await this.settleFailure(job, new Error(errorMessage), handler, attemptId);
-    return this.failed(job, errorMessage);
-  }
-
-  /** Persist the completion, then run the success callback and report it. */
-  private async completeAttempt(
-    job: JobInfo,
-    handler: JobHandler,
-    attemptId: string,
-    result: unknown,
-  ): Promise<ProcessOutcome> {
-    const applied = await this.jobQueueService.complete(
-      job.id,
-      result,
-      attemptId,
-    );
-    if (!applied) {
-      return this.failed(job, "Job attempt no longer owns the claim");
-    }
-
-    await this.runHandlerSuccessCallback(handler, job, attemptId);
-    await this.progressMonitor.handleJobStatusChange(
-      job.id,
-      "completed",
-      job.metadata,
-    );
-    return {
-      jobId: job.id,
-      type: job.type,
-      status: JOB_STATUS.COMPLETED,
-      result,
-    };
-  }
-
-  /** Settle an attempt that threw, after running the handler's onError. */
-  private async settleThrown(
-    job: JobInfo,
-    handler: JobHandler,
-    attemptId: string,
-    controller: AbortController,
-    error: Error,
-  ): Promise<ProcessOutcome> {
-    // Interrupted by the stopping worker.
-    if (this.interruptedAtShutdown(job, controller)) {
-      return this.releaseInterrupted(job, attemptId);
-    }
-
-    await this.runHandlerErrorCallback(
-      "onError",
-      handler,
-      job,
-      error,
-      attemptId,
-    );
-    await this.settleFailure(job, error, handler, attemptId);
-    return this.failed(job, error.message);
-  }
-
-  /** Fail the attempt; when the write applies, emit any terminal failure. */
-  private async settleFailure(
-    job: JobInfo,
-    error: Error,
-    handler: JobHandler,
-    attemptId: string,
-  ): Promise<void> {
-    const applied = await this.jobQueueService.fail(job.id, error, attemptId);
-    if (applied) {
-      await this.emitTerminalFailure(job, error, handler, attemptId);
-    }
-  }
-
-  private failed(job: JobInfo, error: string): JobResult {
-    return { jobId: job.id, type: job.type, status: JOB_STATUS.FAILED, error };
-  }
-
-  /**
-   * Stopped by the worker's drain deadline, for a job that may run again. A
-   * job enqueued without retries runs at most once, so it fails as it would
-   * when its worker dies.
-   */
-  private interruptedAtShutdown(
-    job: JobInfo,
-    controller: AbortController,
-  ): boolean {
-    return (
-      job.maxRetries > 0 &&
-      controller.signal.reason instanceof WorkerShutdownError
-    );
-  }
-
-  /** No failure callbacks and no retry spent: the next worker runs it again. */
-  private async releaseInterrupted(
-    job: JobInfo,
-    attemptId: string,
-  ): Promise<ProcessOutcome> {
-    await this.jobQueueService.release(job.id, attemptId);
-    return { jobId: job.id, type: job.type, status: "released" };
-  }
-
-  private async runHandlerSuccessCallback(
-    handler: JobHandler,
-    job: JobInfo,
-    attemptId: string,
-  ): Promise<void> {
-    const callback = handler.onTerminalSuccess;
-    if (!callback) return;
-    await this.runCallback(
-      "onTerminalSuccess",
-      handler,
-      job,
-      attemptId,
-      (data, progressReporter, signal) =>
-        callback.call(handler, data, job.id, progressReporter, signal),
-      (error) =>
-        this.logger.error("Terminal job success callback failed", {
-          jobId: job.id,
-          type: job.type,
-          error,
-        }),
-    );
-  }
-
-  private async emitTerminalFailure(
-    job: JobInfo,
-    error: Error,
-    handler: JobHandler,
-    attemptId: string,
-  ): Promise<void> {
-    const status = await this.jobQueueService.getStatus(job.id);
-    if (status?.status !== JOB_STATUS.FAILED) return;
-
-    await this.runHandlerErrorCallback(
-      "onTerminalError",
-      handler,
-      job,
-      error,
-      attemptId,
-    );
-
-    await this.progressMonitor.handleJobStatusChange(
-      job.id,
-      "failed",
-      job.metadata,
-    );
-  }
-
-  /**
-   * A claim failed an expired attempt terminally: the attempt's process died
-   * before its handler settled, so no handler callback has run for it yet.
-   */
-  private async emitTerminalReclaim(job: JobInfo): Promise<void> {
-    const handler = this.jobQueueService.getHandler(job.type);
-    if (handler) {
-      await this.runHandlerErrorCallback(
-        "onTerminalError",
-        handler,
-        job,
-        new Error(job.lastError ?? "Attempt lease expired"),
-        job.attemptId ?? job.id,
-      );
-    }
-    await this.progressMonitor.handleJobStatusChange(
-      job.id,
-      "failed",
-      job.metadata,
-    );
-  }
-
-  /** Run a handler's failure callback under the callback deadline, logging errors. */
-  private async runHandlerErrorCallback(
-    kind: "onError" | "onTerminalError",
-    handler: JobHandler,
-    job: JobInfo,
-    error: Error,
-    attemptId: string,
-  ): Promise<void> {
-    const callback = handler[kind];
-    if (!callback) return;
-    await this.runCallback(
-      kind,
-      handler,
-      job,
-      attemptId,
-      (data, progressReporter, signal) =>
-        callback.call(handler, error, data, job.id, progressReporter, signal),
-      (callbackError) =>
-        this.logger.error(
-          kind === "onError"
-            ? "Job handler error callback failed"
-            : "Job handler terminal error callback failed",
-          { jobId: job.id, error: callbackError },
-        ),
-    );
-  }
-
-  /**
-   * Run a handler callback on the job's parsed data under the callback
-   * deadline. Data that no longer parses skips it; a failure is logged.
-   */
-  private async runCallback(
-    label: string,
-    handler: JobHandler,
-    job: JobInfo,
-    attemptId: string,
-    invoke: (
-      data: unknown,
-      progressReporter: ProgressReporter,
-      signal: AbortSignal,
-    ) => Promise<void>,
-    logFailure: (error: unknown) => void,
-  ): Promise<void> {
-    try {
-      const parsedData = handler.validateAndParse(JSON.parse(job.data));
-      if (parsedData === null) return;
-      const progressReporter = this.progressMonitor.createProgressReporter(
-        job.id,
-        attemptId,
-      );
-      const controller = new AbortController();
-      await this.executeWithDeadline(
-        `${job.type}:${label}`,
-        this.config.errorCallbackTimeoutMs,
-        controller,
-        () => invoke(parsedData, progressReporter, controller.signal),
-      );
-    } catch (error) {
-      logFailure(error);
     }
   }
 }

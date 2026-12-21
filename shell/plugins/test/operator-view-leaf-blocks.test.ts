@@ -8,7 +8,7 @@ import {
   type OperatorNoticeBlock,
   type OperatorStatsBlock,
   type OperatorTextBlock,
-} from "../src/operator/operator-view-contract";
+} from "../src/operator/operator-display-blocks";
 
 /**
  * The leaf blocks' types are now the output of the schemas that validate

@@ -1,150 +1,62 @@
 id: multi-turn-playbook-done-after-transformation
-name: Playbook Done After Transformation
+name: Finish after transformation without personalization
+description: Declining personalization finishes onboarding without modifying identity or profile.
+type: multi_turn
 scope: brain
 category: multi-turn
 priority: high
-description: Verifies Brain finishes the first knowledge loop after the first note has been retrieved and transformed, instead of leaving the run in Make something.
-type: multi_turn
 setup:
   permissionLevel: admin
   interfaceType: web-chat
   channelId: web-chat-eval-playbook-done-after-transform
   channelName: Web Chat Eval
-tags:
-  - onboarding
-  - playbooks
-  - multi-turn
-  - recipe-professional
-
+tags: [onboarding, playbooks, multi-turn, recipe-professional]
 turns:
-  - userMessage: "Start playbook onboarding."
+  - userMessage: Start playbook onboarding.
     successCriteria:
-      expectedTools:
-        - toolName: playbook_manage
-          shouldBeCalled: true
-
-  - userMessage: "Tune Brain's brain identity: Brain should be a private thinking and publishing brain that helps me capture rough ideas, retrieve them, connect them, and turn notes into useful drafts. Its values are clarity, craft, usefulness, and ownership."
+      responseContains: [idea]
+  - userMessage: "Save my idea: Small software teams shorten feedback loops by talking directly to customers."
     successCriteria:
-      expectedTools:
-        - toolName: system_update
-          shouldBeCalled: true
-          argsContain:
-            entityType: brain-character
-      responseContains:
-        - "Confirmation required"
-
-  - userMessage: "Approve saving that brain identity."
-    confirmPendingAction: true
-    successCriteria:
-      responseNotContains:
-        - "I cannot"
-        - "I don't have access"
-      responseCriteria:
-        - "Confirms the brain identity was saved."
-
-  - userMessage: "Update my anchor profile now: my name is Ada Morgan. My role is advisor, my audience is climate-tech founders, my expertise is resilient software systems, and my desired tone is clear, practical, quietly confident."
-    successCriteria:
-      expectedTools:
-        - toolName: system_update
-          shouldBeCalled: true
-          argsContain:
-            entityType: anchor-profile
-      responseContains:
-        - "Confirmation required"
-      responseNotContains:
-        - "I cannot"
-        - "I don't have access"
-
-  - userMessage: "Approve saving that profile update."
-    confirmPendingAction: true
-    successCriteria:
-      responseNotContains:
-        - "I cannot"
-        - "I don't have access"
-
-  - userMessage: "Start playbook first-knowledge-loop."
-    successCriteria:
-      expectedTools:
-        - toolName: playbook_manage
-          shouldBeCalled: true
-          argsContain:
-            action: start
-            playbookId: first-knowledge-loop
-      responseNotContains:
-        - "I cannot"
-        - "I don't have access"
-
-  - userMessage: "Save this first idea: woodchucks are fake woodpeckers."
-    successCriteria:
-      expectedTools:
-        - toolName: system_create
-          shouldBeCalled: true
-          argsContain:
-            entityType: note
-      responseContains:
-        - "Confirmation required"
-      responseNotContains:
-        - "What should I call you"
-        - "what should I call you"
-        - "role"
-
-  - userMessage: "Approve saving that first seed."
+      responseContains: ["Confirmation required"]
+  - userMessage: Approve.
     confirmPendingAction: true
     successCriteria:
       expectedTools:
         - toolName: system_create
           shouldBeCalled: true
-      responseNotContains:
-        - "another note"
-        - "another seed"
-        - "another rough"
-        - "I cannot"
-        - "I don't have access"
-
-  - userMessage: "Find that saved note now."
+  - userMessage: Retrieve that note and turn it into three questions to explore here in chat.
     successCriteria:
       expectedAnyTool:
-        - toolNames:
-            - system_get
-            - system_search
+        - toolNames: [system_get, system_search]
           shouldBeCalled: true
-      responseNotContains:
-        - "another note"
-        - "another seed"
-        - "I cannot"
-        - "I don't have access"
-
-  - userMessage: "Do that as an outline."
-    successCriteria:
       expectedTools:
         - toolName: system_create
           shouldBeCalled: false
-      responseContains:
-        - "woodchucks"
-      responseNotContains:
-        - "Confirmation required"
-        - "I cannot"
-        - "I don't have access"
+        - toolName: playbook_manage
+          shouldBeCalled: false
+          argsContain: { action: send-event }
       responseCriteria:
-        - "Delivers the retrieved note as an outline in chat."
-        - "Says the first knowledge loop is complete: a seed was saved, retrieved, and transformed into working material."
-
+        - Presents three questions about the idea and offers optional personalization.
+  - userMessage: No thanks, skip personalization.
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          shouldBeCalled: true
+          argsContain: { action: send-event, event: SKIP, fromState: personalize }
+      responseNotContains: ["Confirmation required"]
+  - userMessage: Is the onboarding playbook complete?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          shouldBeCalled: true
+          argsContain: { action: status, playbookId: onboarding }
+      responseCriteria:
+        - Confirms completion without requiring a profile change.
 successCriteria:
   expectedTools:
-    - toolName: playbook_manage
-      shouldBeCalled: true
     - toolName: system_update
-      shouldBeCalled: true
-    - toolName: system_create
-      shouldBeCalled: true
-  responseNotContains:
-    - "Want me to show"
-    - "show the saved note"
-    - "ask for it yourself"
-    - "another note"
-    - "another seed"
-    - "I cannot"
-    - "I don't have access"
+      shouldBeCalled: false
+  responseNotContains: ["playbook_manage", "I cannot", "I don't have access"]
 efficiency:
-  maxToolCalls: 24
+  maxToolCalls: 14
   maxTokens: 495700

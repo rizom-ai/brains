@@ -16,9 +16,8 @@ export interface MarkPublishedOptions {
 /**
  * Centralizes durable publish state updates.
  *
- * Metadata is always updated. Markdown frontmatter is updated only when the
- * entity already has a frontmatter block, so plain-text publishable entities do
- * not gain YAML as a side effect.
+ * Metadata is always updated. Only a document's existing header is edited;
+ * a body can open with a block of fields that belongs to the author.
  */
 export async function markEntityPublished(
   context: Pick<PipelineContext, "entityService">,
@@ -34,15 +33,21 @@ export async function markEntityPublished(
       ? existingPublishedAt
       : undefined) ??
     new Date().toISOString();
+  const contentForm = context.entityService.getEntityReadForm(
+    entity.entityType,
+  );
   const asPublished = (current: BaseEntity): BaseEntity => ({
     ...current,
-    content: updatePublishFrontmatter(
-      current.content,
-      publishedAt,
-      result.id,
-      options.publishResultIdField,
-      publishTimestampField,
-    ),
+    content:
+      contentForm === "body"
+        ? current.content
+        : updatePublishFrontmatter(
+            current.content,
+            publishedAt,
+            result.id,
+            options.publishResultIdField,
+            publishTimestampField,
+          ),
     metadata: {
       ...current.metadata,
       status: "published",
@@ -73,7 +78,7 @@ export async function markEntityPublished(
     write: (changed, expectedContentHash) =>
       context.entityService.updateEntity({
         entity: changed,
-        options: { expectedContentHash },
+        options: { expectedContentHash, contentForm },
       }),
   });
   return written.entity;

@@ -1,6 +1,6 @@
 import { hashToken } from "./token-hash";
 import type { AuthenticatorTransportFuture } from "@simplewebauthn/server";
-import { and, eq, exists, gt, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, exists, gt, isNull, lte, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import type { AuthRuntimeDB } from "./runtime-db";
 import { passkeyCredentials, webauthnChallenges } from "./runtime-schema";
@@ -284,13 +284,18 @@ export class AuthCredentialStore {
   }
 
   async saveChallenge(input: SaveWebAuthnChallengeInput): Promise<void> {
+    // Issuance is the one path even an abandoned sign-in takes.
+    const now = Date.now();
+    await this.db
+      .delete(webauthnChallenges)
+      .where(lte(webauthnChallenges.expiresAt, now));
     await this.db.insert(webauthnChallenges).values({
       challengeHash: hashToken(input.challenge),
       userId: input.userId ?? null,
       kind: input.kind,
       expiresAt: input.expiresAt,
       consumedAt: null,
-      createdAt: Date.now(),
+      createdAt: now,
     });
   }
 

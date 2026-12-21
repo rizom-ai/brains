@@ -6,6 +6,7 @@ import {
   type ChatCard,
   type ChatClient,
   type ChatHistoryMessage,
+  type ChatMessagesResponse,
   type ChatMessage,
   type ChatUploadResponse,
 } from "@brains/contracts/chat";
@@ -33,7 +34,7 @@ export interface InterruptedResponse {
 }
 
 export interface ChatStreamInput {
-  chatClient: Pick<ChatClient, "streamMessages" | "getMessages" | "runAction">;
+  chatClient: Pick<ChatClient, "streamMessages" | "getThread" | "runAction">;
   queryClient: QueryClient;
   sessionId: string | null;
   apiPath: string | undefined;
@@ -160,7 +161,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
       retry?: InterruptedResponse["retry"],
     ): Promise<boolean> => {
       activeStreamRef.current?.abort();
-      const stored = queryClient.getQueryData<ChatHistoryMessage[]>(
+      const stored = queryClient.getQueryData<ChatMessagesResponse>(
         studioChatKeys.messages(conversationId),
       );
       const controller = new AbortController();
@@ -256,7 +257,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
         }
         try {
           const authoritativeMessages =
-            await chatClient.getMessages(conversationId);
+            await chatClient.getThread(conversationId);
           if (activeStreamRef.current !== controller) return accepted;
           queryClient.setQueryData(
             studioChatKeys.messages(conversationId),
@@ -267,7 +268,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
           // Keep the live state only when this read fails.
           // Stored replies can have a different ID than the live stream. Never
           // move activity onto an older answer if the new one isn't stored yet.
-          const history = authoritativeMessages;
+          const history = authoritativeMessages.messages;
           const last = history.at(-1);
           const reply =
             history.find(
@@ -275,7 +276,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
                 message.role === "assistant" && message.id === next.messageId,
             ) ??
             (last?.role === "assistant" &&
-            !stored?.some((message) => message.id === last.id)
+            !stored?.messages.some((message) => message.id === last.id)
               ? last
               : undefined);
           if (reply && next.activity.length) {
@@ -460,6 +461,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
           action: {
             type: "event",
             event: action.event,
+            ...(action.runId ? { runId: action.runId } : {}),
             ...(action.fromState ? { fromState: action.fromState } : {}),
           },
         });
@@ -477,6 +479,19 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
         if (mountedRef.current && currentDraftKey.current === draftKey)
           setError(errorMessage(cause, "Chat action failed"));
       } finally {
+        // A button can advance the run without appending a stored message.
+        const refreshed = await chatClient
+          .getThread(sessionId)
+          .catch(() => undefined);
+        if (
+          refreshed &&
+          mountedRef.current &&
+          currentDraftKey.current === draftKey
+        )
+          queryClient.setQueryData(
+            studioChatKeys.messages(sessionId),
+            refreshed,
+          );
         if (mountedRef.current && currentDraftKey.current === draftKey)
           setSending(false);
       }
@@ -486,6 +501,7 @@ export function useChatStream(input: ChatStreamInput): ChatStream {
       sessionId,
       sending,
       submitPrompt,
+      queryClient,
       draftKey,
       currentDraftKey,
       mountedRef,

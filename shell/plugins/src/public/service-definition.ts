@@ -15,7 +15,7 @@ import {
   type TwoStageSlots,
 } from "../internal/two-stage-declaration";
 import { createEntityPackagePlugins } from "../entity/declarative-entity-plugin";
-import type { AnyDataSourceDeclaration } from "../entity/entity-definition-contract";
+import type { AnyDataSourceDeclaration } from "../entity/entity-data-source-contract";
 import { assertDataSources } from "./entity-definition";
 import type { AnyEntityDefinition } from "../entity/entity-definition-contract";
 import type { AnyAccountSettingsDefinition } from "../operator/account-settings-definition-contract";
@@ -69,15 +69,11 @@ export type {
   WorkspaceActionDefinition,
   WorkspacePreparedConfirmation,
 } from "../operator/workspace-action-definition-contract";
-export { defineEntityCatalog } from "../operator/operator-view-contract";
+export { defineEntityCatalog } from "../operator/operator-link-contract";
 export type {
   StudioWorkspaceView,
   StudioWorkspaceViewBlock,
-  DashboardDigest,
-  DashboardOperatorView,
-  DashboardOperatorViewBlock,
   OperatorCapabilityDefinition,
-  OperatorEntityCatalogDefinition,
   OperatorView,
   OperatorCardBlock,
   OperatorColumnsBlock,
@@ -93,6 +89,12 @@ export type {
   WorkspaceActionResultFieldDefinition,
   WorkspaceActionResultFieldMap,
 } from "../operator/operator-view-contract";
+export type {
+  DashboardDigest,
+  DashboardOperatorView,
+  DashboardOperatorViewBlock,
+} from "../operator/dashboard-operator-view-contract";
+export type { OperatorEntityCatalogDefinition } from "../operator/operator-link-contract";
 export {
   defineBusContract,
   defineJob,

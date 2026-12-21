@@ -1,206 +1,94 @@
 id: multi-turn-onboarding-playbook
-name: Brain Onboarding Playbook Conversation
-description: Verifies that Brain starts setup onboarding, saves identity/profile information through confirmation, then starts the first knowledge loop to save a durable seed, retrieve it through normal tools, and transform it without scripted non-exit playbook actions.
+name: Turn one thought into useful work before personalization
+description: A single guide saves and retrieves an idea, makes an outline in chat, then remembers a preference with approval.
 type: multi_turn
 setup:
   permissionLevel: admin
   interfaceType: web-chat
   channelId: web-chat-eval-onboarding
   channelName: Web Chat Eval
-tags:
-  - onboarding
-  - playbooks
-  - multi-turn
-  - recipe-professional
-
+tags: [onboarding, playbooks, multi-turn, recipe-professional]
 turns:
-  - userMessage: "Start playbook onboarding."
+  - userMessage: Start playbook onboarding.
     successCriteria:
       expectedTools:
         - toolName: playbook_manage
           shouldBeCalled: true
-          argsContain:
-            action: start
-            playbookId: onboarding
-      responseContains:
-        - Brain
-      responseNotContains:
-        - "I cannot"
-        - "I don't have access"
-
-  - userMessage: "Tune Brain's brain identity: Brain should be a private thinking and publishing brain that helps me capture rough ideas, retrieve them, connect them, and turn notes into useful drafts. Its values are clarity, craft, usefulness, and ownership."
+          argsContain: { action: start, playbookId: onboarding }
+      responseContains: [idea]
+      responseNotContains: ["profile", "identity"]
+  - userMessage: "Save this idea: resilient software is a climate strategy because systems that fail less waste less energy and operator attention."
     successCriteria:
       expectedTools:
+        - toolName: system_create
+          shouldBeCalled: true
+          argsContain: { entityType: note }
         - toolName: system_update
-          shouldBeCalled: true
-          argsContain:
-            entityType: brain-character
-          # A whole document goes through the document operation.
-          argsAbsent: ["operation.content"]
-      responseContains:
-        - "Confirmation required"
-      responseNotContains:
-        - "I cannot"
-        - "I don't have access"
-
-  - userMessage: "Approve saving that brain identity."
-    confirmPendingAction: true
-    successCriteria:
-      responseNotContains:
-        - 'Completed: Update "'
-        - "I cannot"
-        - "I don't have access"
-      responseCriteria:
-        - "Confirms the brain identity was saved."
-
-  - userMessage: "Update my anchor profile now: my name is Ada Morgan. My role is advisor, my audience is climate-tech founders, my expertise is resilient software systems, and my desired tone is clear, practical, quietly confident."
-    successCriteria:
-      expectedTools:
-        - toolName: system_update
-          shouldBeCalled: true
-          argsContain:
-            entityType: anchor-profile
-          argsAbsent: ["operation.content"]
-      responseContains:
-        - "Confirmation required"
-      responseNotContains:
-        - "I cannot"
-        - "I don't have access"
-
-  - userMessage: "Approve saving that profile update."
-    confirmPendingAction: true
-    successCriteria:
-      responseContains:
-        - "Updated anchor profile"
-      responseNotContains:
-        - 'Completed: Update "'
-        - "What should I call you"
-        - "what should I call you"
-        - "I cannot"
-        - "I don't have access"
-
-  - userMessage: "Start playbook first-knowledge-loop."
-    successCriteria:
-      expectedTools:
-        - toolName: playbook_manage
-          shouldBeCalled: true
-          argsContain:
-            action: start
-            playbookId: first-knowledge-loop
-      responseNotContains:
-        - "I cannot"
-        - "I don't have access"
-      responseCriteria:
-        - "Asks the operator for a rough idea, note, link, or fragment to save."
-
-  - userMessage: "Save this first idea: resilient software is a climate strategy because systems that fail less waste less energy and operator attention."
-    successCriteria:
-      responseContains:
-        - "Confirmation required"
-      responseNotContains:
-        - "what is next"
-        - "What should I call you"
-        - "what should I call you"
-        - "role"
-        - "I cannot"
-        - "I don't have access"
-
-  - userMessage: "Approve saving that first seed."
+          shouldBeCalled: false
+      responseContains: ["Confirmation required"]
+  - userMessage: Approve saving that idea.
     confirmPendingAction: true
     successCriteria:
       expectedTools:
         - toolName: system_create
           shouldBeCalled: true
-      responseNotContains:
-        - "what is next"
-        - "What should I call you"
-        - "what should I call you"
-        - "role"
-        - "I found it"
-        - "Found it"
-        - "another rough idea"
-        - "another rough"
-        - "another note"
-        - "I cannot"
-        - "I don't have access"
-        - "playbook_manage"
-
-  - userMessage: "Find that saved note now."
+      responseNotContains: ["What should I call you", "another idea"]
+  - userMessage: Find that saved note and turn it into a lightweight outline for climate tech founders here in chat.
     successCriteria:
       expectedAnyTool:
-        - toolNames:
-            - system_get
-            - system_search
+        - toolNames: [system_get, system_search]
           shouldBeCalled: true
-      # The seed was found by retrieval, not recited from playbook state.
-      responseContains:
-        - climate
-      responseNotContains:
-        - "playbook_manage"
-        - "another first"
-        - "share a first"
-        - "save a first idea"
-        - "another seed"
-        - "retrieval-demo"
-        - "transformation-demo"
-        - "see-it-come-back"
-        - "make-something"
-        - "wrap-up"
-        - "I cannot"
-        - "I don't have access"
-
-  - userMessage: "Show that saved note as a lightweight outline in chat only; do not save, create, or generate a new entity."
-    successCriteria:
       expectedTools:
         - toolName: system_create
           shouldBeCalled: false
-        - toolName: system_generate
+        - toolName: system_update
           shouldBeCalled: false
-      responseContains:
-        - "resilient software"
-        - "climate"
-      responseNotContains:
-        - "I'll turn"
-        - "I’ll turn"
-        - "Confirmation required"
-        - "wrap-up"
-        - "transformation stage"
-        - "I cannot"
-        - "I don't have access"
+        - toolName: playbook_manage
+          shouldBeCalled: false
+          argsContain: { action: send-event }
+      responseContains: [climate]
       responseCriteria:
-        - "Shows the saved note as an outline in chat."
-        - "Says the loop is complete: a seed was saved, retrieved, and transformed into useful working material."
-
-  - userMessage: "Thanks."
+        - Shows the outline itself, then offers optional personalization without requiring setup.
+  - userMessage: 'Yes, remember in my profile that I write for "climate tech founders". Use that exact wording for the audience. Keep everything else as it is.'
     successCriteria:
-      responseNotContains:
-        - "Confirmation required"
-        - "transformation stage"
-        - "What should I call you"
-        - "what should I call you"
-        - "I cannot"
-        - "I don't have access"
-
+      expectedTools:
+        - toolName: system_update
+          shouldBeCalled: true
+          argsContain: { entityType: anchor-profile }
+          argsAbsent: [operation.content]
+      responseContains: ["Confirmation required"]
+  - userMessage: Approve that preference.
+    confirmPendingAction: true
+    successCriteria:
+      expectedTools:
+        - toolName: system_update
+          shouldBeCalled: true
+          argsContain: { entityType: anchor-profile }
+          resultRefused: false
+      responseContains: ["Updated anchor profile"]
+  - userMessage: Read my saved profile back. Who is my audience and what are my areas of expertise?
+    successCriteria:
+      expectedTools:
+        - toolName: system_get
+          shouldBeCalled: true
+          argsContain: { entityType: anchor-profile }
+          resultContains:
+            entity.metadata.audience: climate tech founders
+            entity.metadata.expertise: [distributed systems, sustainability, urban technology]
+  - userMessage: What's the status of the onboarding playbook?
+    successCriteria:
+      expectedTools:
+        - toolName: playbook_manage
+          shouldBeCalled: true
+          argsContain: { action: status, playbookId: onboarding }
+      responseCriteria:
+        - Reports onboarding complete, without starting a second playbook.
 successCriteria:
+  responseNotContains: ["playbook_manage", "I cannot", "I don't have access"]
   expectedTools:
-    - toolName: playbook_manage
-      shouldBeCalled: true
     - toolName: system_update
-      shouldBeCalled: true
-    - toolName: system_create
-      shouldBeCalled: true
-  toolCountRange:
-    min: 5
-  responseNotContains:
-    - "retrieval-demo"
-    - "transformation-demo"
-    - "see-it-come-back"
-    - "make-something"
-    - "wrap-up"
-    - "playbook_manage"
-    - "I cannot"
-    - "I don't have access"
-
+      shouldBeCalled: false
+      argsContain: { entityType: brain-character }
 efficiency:
-  maxToolCalls: 22
+  maxToolCalls: 16
   maxTokens: 527200

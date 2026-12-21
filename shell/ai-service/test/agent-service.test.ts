@@ -2957,6 +2957,138 @@ describe("AgentService", () => {
       expect(deleteHandler).not.toHaveBeenCalled();
     });
 
+    const requestShortApproval = async (
+      idleTtlMs?: number,
+    ): Promise<{
+      service: AgentService;
+      handler: ReturnType<typeof mock>;
+    }> => {
+      setupConfirmationResponse();
+      const handler = mock(async () => ({ success: true as const }));
+      const tool: Tool = {
+        name: "delete_note",
+        description: "Delete note",
+        inputSchema: { noteId: z.string() },
+        visibility: "trusted",
+        handler,
+      };
+      mockMCPService.listAgentToolsForPermissionLevel = mock(() => [
+        { pluginId: "test", tool },
+      ]);
+      const service = AgentService.createFresh(
+        mockMCPService,
+        mockConversationService,
+        mockCharacterService,
+        mockProfileService,
+        logger,
+        {
+          agentFactory: mockAgentFactory,
+          pendingApprovalTtlMs: IDLE_ACTOR_TTL_MS,
+          ...(idleTtlMs !== undefined
+            ? { conversationActorIdleTtlMs: idleTtlMs }
+            : {}),
+        },
+      );
+      const request = await service.chat(
+        "delete my note",
+        "test-conversation",
+        adminConfirmationContext,
+      );
+      expect(request.pendingConfirmations?.[0]?.id).toBe("approval:call-1");
+      return { service, handler };
+    };
+
+    for (const route of ["button", "yes"] as const) {
+      it(`refuses an expired approval via ${route} without executing or asking the model`, async () => {
+        const { service, handler } = await requestShortApproval();
+        await pastIdleActorTtl();
+        const response =
+          route === "button"
+            ? await service.confirmPendingAction(
+                "test-conversation",
+                true,
+                "approval:call-1",
+                adminConfirmationContext,
+              )
+            : await service.chat(
+                "yes",
+                "test-conversation",
+                adminConfirmationContext,
+              );
+        expect(handler).not.toHaveBeenCalled();
+        expect(mockGenerate).toHaveBeenCalledTimes(1);
+        expect(response.text).toContain("expired");
+        expect(mockConversationService.addMessage).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            metadata: expect.objectContaining({
+              cards: [
+                expect.objectContaining({
+                  id: "approval:call-1",
+                  state: "output-denied",
+                }),
+              ],
+            }),
+          }),
+        );
+        expect(
+          service
+            .getConversationActors()
+            .peek("test-conversation")
+            ?.getSnapshot()
+            .matches("idle"),
+        ).toBe(true);
+      });
+    }
+
+    it("records expiry at the approval deadline, before normal actor eviction", async () => {
+      const addMessage = mock(mockConversationService.addMessage);
+      mockConversationService.addMessage = addMessage;
+      const { service, handler } = await requestShortApproval();
+      await waitUntil(
+        () =>
+          addMessage.mock.calls.some(([message]) =>
+            message.content.includes("expired"),
+          ),
+        "the deadline to close the card without waiting for a reply or idle eviction",
+      );
+      expect(getConversationActorCount(service)).toBe(1);
+      const response = await service.chat(
+        "yes",
+        "test-conversation",
+        adminConfirmationContext,
+      );
+      expect(response.text).toContain("expired");
+      expect(handler).not.toHaveBeenCalled();
+      expect(mockGenerate).toHaveBeenCalledTimes(1);
+      expect(
+        addMessage.mock.calls.filter(([message]) =>
+          message.content.includes("expired"),
+        ),
+      ).toHaveLength(1);
+    });
+
+    it("releases an abandoned approval even when the idle timeout comes first", async () => {
+      const { service, handler } = await requestShortApproval(1);
+      await waitUntil(
+        () => getConversationActorCount(service) === 0,
+        "the abandoned approval to expire and its actor to be evicted",
+      );
+      expect(handler).not.toHaveBeenCalled();
+      expect(mockConversationService.addMessage).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          content: expect.stringContaining("expired"),
+          metadata: expect.objectContaining({
+            cards: [
+              expect.objectContaining({
+                id: "approval:call-1",
+                state: "output-denied",
+              }),
+            ],
+          }),
+        }),
+      );
+    });
+
     it("rejects confirmation when the explicit approval id does not match", async () => {
       setupConfirmationResponse("Deleted.");
 
@@ -3832,11 +3964,10 @@ describe("AgentService", () => {
           expect(params.options.disableTools).toBe(true);
           expect(params.messages.at(-1)).toEqual({
             role: "user",
-            content:
-              "The operator approved the pending action. The system executed it successfully: Completed: Updated note. Continue the conversation naturally. If an active playbook is underway, use the current playbook context as the source of truth, ask only for what is missing in the current playbook state, and give the next immediate action or question. Do not skip ahead or imply uncompleted playbook steps are done. Do not ask for the same confirmation again. Do not suggest repeating the same collection, save, or create task unless the current playbook context explicitly asks for another item. If the approved action saved, created, or updated an item for a completed playbook collection step, do not ask for another item; follow the refreshed current state instead. Do not offer a completed prior-state task as an alternative to the current playbook task. Do not say you found, retrieved, or showed an entity unless the approved action or latest tool result actually performed retrieval or display; after a save or update, say it was saved or updated.",
+            content: expect.stringContaining("Completed: Updated note."),
           });
           return {
-            text: "Updated. Next, I can show you how I retrieve that note when you need it.",
+            text: "Would you like an outline or a short draft?",
             steps: [],
             usage: { inputTokens: 20, outputTokens: 30, totalTokens: 50 },
           };
@@ -3855,6 +3986,13 @@ describe("AgentService", () => {
         { pluginId: "test", tool: updateTool },
       ]);
 
+      const agentContextProvider = mock(async () => [
+        {
+          id: "guide",
+          source: "active-playbook",
+          content: "Offer an outline or a draft.",
+        },
+      ]);
       const service = AgentService.createFresh(
         mockMCPService,
         mockConversationService,
@@ -3863,15 +4001,7 @@ describe("AgentService", () => {
         logger,
         {
           agentFactory: mockAgentFactory,
-          agentContextProvider: mock(async () => [
-            {
-              id: "active-playbook",
-              source: "playbooks",
-              title: "Active playbook",
-              content:
-                "An active playbook is underway. Current state title: Retrieval demonstration.",
-            },
-          ]),
+          agentContextProvider,
         },
       );
 
@@ -3884,8 +4014,14 @@ describe("AgentService", () => {
       );
 
       expect(mockGenerate).toHaveBeenCalledTimes(2);
+      expect(agentContextProvider).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          phase: "confirmation",
+          conversationId: "test-conversation",
+        }),
+      );
       expect(response.text).toBe(
-        "Completed: Updated note.\n\nUpdated. Next, I can show you how I retrieve that note when you need it.",
+        "Completed: Updated note.\n\nWould you like an outline or a short draft?",
       );
       expect(response.toolResults).toEqual([
         {
@@ -3915,12 +4051,14 @@ describe("AgentService", () => {
     });
 
     const confirmSaveNote = async (
-      followUp: (params: {
-        abortSignal?: AbortSignal;
-      }) => Promise<BrainAgentResult>,
+      followUp:
+        | ((params: { abortSignal?: AbortSignal }) => Promise<BrainAgentResult>)
+        | undefined,
       signal?: AbortSignal,
+      save: () => Promise<{ success: true }> = async () => ({ success: true }),
     ): Promise<{
       response: Promise<AgentResponse>;
+      service: AgentService;
       saveHandler: ReturnType<typeof mock>;
     }> => {
       mockGenerate.mockImplementationOnce(async () => ({
@@ -3951,9 +4089,9 @@ describe("AgentService", () => {
         ],
         usage: { inputTokens: 50, outputTokens: 100, totalTokens: 150 },
       }));
-      mockGenerate.mockImplementationOnce(followUp);
+      if (followUp) mockGenerate.mockImplementationOnce(followUp);
 
-      const saveHandler = mock(async () => ({ success: true as const }));
+      const saveHandler = mock(save);
       const saveTool: Tool = {
         name: "save_note",
         description: "Save note",
@@ -3986,6 +4124,7 @@ describe("AgentService", () => {
 
       await service.chat("save my note", "test-conversation");
       return {
+        service,
         response: service.confirmPendingAction(
           "test-conversation",
           true,
@@ -4029,10 +4168,53 @@ describe("AgentService", () => {
       });
     }
 
+    for (const state of ["output-available", "output-error"] as const) {
+      it(`records ${state} when the caller leaves during the confirmed action`, async () => {
+        const controller = new AbortController();
+        const disconnected = new Error("caller disconnected");
+        const { response, service, saveHandler } = await confirmSaveNote(
+          undefined,
+          controller.signal,
+          async () => {
+            controller.abort(disconnected);
+            if (state === "output-error") throw new Error("Storage is full");
+            return { success: true };
+          },
+        );
+        expect(await response.catch((error: unknown) => error)).toBe(
+          disconnected,
+        );
+        // The client returns immediately; the serialized turn still has to drain.
+        await service
+          .getConversationActors()
+          .enqueue("test-conversation", async () => undefined);
+        expect(saveHandler).toHaveBeenCalledTimes(1);
+        expect(mockGenerate).toHaveBeenCalledTimes(1);
+        expect(mockConversationService.addMessage).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            role: "assistant",
+            content: expect.stringContaining(
+              state === "output-error"
+                ? "Storage is full"
+                : 'Saved note "Roadmap".',
+            ),
+            metadata: expect.objectContaining({
+              cards: [
+                expect.objectContaining({
+                  id: "approval:call-save-note",
+                  state,
+                }),
+              ],
+            }),
+          }),
+        );
+      });
+    }
+
     it("still stops a confirmed action's turn stopped during its follow-up reply", async () => {
       const controller = new AbortController();
       const stopReason = new Error("caller disconnected");
-      const { response } = await confirmSaveNote(async (params) => {
+      const { response, service } = await confirmSaveNote(async (params) => {
         controller.abort(stopReason);
         throw params.abortSignal?.reason;
       }, controller.signal);
@@ -4044,6 +4226,23 @@ describe("AgentService", () => {
         receivedError = error;
       }
       expect(receivedError).toBe(stopReason);
+      await service
+        .getConversationActors()
+        .enqueue("test-conversation", async () => undefined);
+      expect(mockConversationService.addMessage).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          role: "assistant",
+          content: 'Completed: Saved note "Roadmap".',
+          metadata: expect.objectContaining({
+            cards: [
+              expect.objectContaining({
+                id: "approval:call-save-note",
+                state: "output-available",
+              }),
+            ],
+          }),
+        }),
+      );
     });
 
     it("surfaces and saves the confirmed action failure result", async () => {

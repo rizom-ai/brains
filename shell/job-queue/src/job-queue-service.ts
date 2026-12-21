@@ -29,9 +29,9 @@ import { HandlerRegistry } from "./handler-registry";
 import { BatchStore } from "./batch-store";
 import {
   JobQueueRepository,
-  type AtomicJobData,
   type RetireUnownedActiveJobRequest,
 } from "./job-queue-repository";
+import type { AtomicJobData } from "./job-queue-writes";
 import { getErrorMessage } from "@brains/utils/error";
 import {
   OperationProvenanceSchema,

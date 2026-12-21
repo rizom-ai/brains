@@ -1,5 +1,71 @@
 # @brains/ops
 
+## 0.2.0-alpha.1122
+
+No changes in this release.
+
+## 0.2.0-alpha.1121
+
+### Patch Changes
+
+- [#1734](https://github.com/rizom-ai/brains/pull/1734) [`017c3e7`](https://github.com/rizom-ai/brains/commit/017c3e7e5e9177fe1df2c30dbbbcda6517e6bdbb) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Generated deploy repos get the predeploy backup as four scripts: `create-predeploy-backup.ts` plus its `predeploy-backup-capture.ts`, `predeploy-backup-remote-steps.ts` and `predeploy-backup-report.ts` parts. `brain init --deploy` and `brains-ops init`/reconcile write all four. The backup itself behaves as before; the program it sends into the runtime is now the standalone `predeploy-backup-capture.ts` rather than the whole script.
+
+## 0.2.0-alpha.1120
+
+No changes in this release.
+
+## 0.2.0-alpha.1119
+
+### Patch Changes
+
+- [#1588](https://github.com/rizom-ai/brains/pull/1588) [`025fbd6`](https://github.com/rizom-ai/brains/commit/025fbd639edf89d5def68715da049cade84c20f8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain without a Git content repository can redeploy after a verified backup. The snapshot includes the local content directory in `content.tar`, even when empty. A missing configured checkout or a failed Git verification still stops the deploy.
+
+## 0.2.0-alpha.1118
+
+### Patch Changes
+
+- [#1586](https://github.com/rizom-ai/brains/pull/1586) [`3334a36`](https://github.com/rizom-ai/brains/commit/3334a3671c62448ed6a37ae0746276de37c9cb4a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain init` asks for a production domain instead of inventing one from the directory name. You can leave it blank for local use. Setup now explains the encryption key and Git sync token, `brain package create site` requires a scoped name that the brain can load, and diagnostics help lists both `search` and `usage`.
+
+## 0.2.0-alpha.1117
+
+No changes in this release.
+
+## 0.2.0-alpha.1116
+
+No changes in this release.
+
+## 0.2.0-alpha.1115
+
+No changes in this release.
+
+## 0.2.0-alpha.1114
+
+No changes in this release.
+
+## 0.2.0-alpha.1113
+
+No changes in this release.
+
+## 0.2.0-alpha.1112
+
+No changes in this release.
+
+## 0.2.0-alpha.1111
+
+No changes in this release.
+
+## 0.2.0-alpha.1110
+
+No changes in this release.
+
+## 0.2.0-alpha.1109
+
+No changes in this release.
+
+## 0.2.0-alpha.1108
+
+No changes in this release.
+
 ## 0.2.0-alpha.1107
 
 No changes in this release.

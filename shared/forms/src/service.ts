@@ -4,7 +4,6 @@ import {
   capacityReportContract,
   formTrialContract,
   notificationsSendContract,
-  type WebRouteRole,
 } from "@brains/contracts";
 import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import type {
@@ -22,7 +21,6 @@ import {
   entityUpdatedChannel,
   firstPartyJobHandler,
   type FirstPartyJobHandler,
-  type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
 import {
   siteBuilderPagesContract,
@@ -36,116 +34,35 @@ import {
   parseMarkdown,
 } from "@brains/utils/markdown-frontmatter";
 import { isRecord } from "@brains/utils/is-record";
-import { decodeEntityIdPath } from "@brains/sdk/internal/entity-runtime";
+import { readContentForms, readStoredVersions } from "./content-forms";
 import { z } from "@brains/utils/zod";
 import { FormAdmission } from "./admission";
 import { formAlertHtml, formAlertText } from "./alert";
 import { FORM_COPY, formCopyFor, type FormCopy } from "./copy";
-import {
-  formDefinitionSchema,
-  type FormDefinition,
-  type FormDefinitionInput,
-} from "./definition";
+import { formDefinitionSchema, type FormDefinition } from "./definition";
 import { FormDelivery, type FormAlertOutcome } from "./delivery";
-import { parseFormMarkdown } from "./form-markdown";
 import {
   formVersionsOf,
   legacyFormVersions,
   localizeForm,
   type FormVersions,
 } from "./localize";
-import {
-  FormHttpHandlers,
-  previewOriginFor,
-  type FormSectionRenderer,
-} from "./http";
-import { FormInboxSource, type FormInboxActions } from "./inbox";
+import { FormHttpHandlers, previewOriginFor } from "./http";
+import { FormInboxSource } from "./inbox";
 import { FormIntake, type FormMaintenanceReport } from "./intake";
 import { formPageTemplate, formSitePages } from "./page";
-import {
-  resolveFormPolicy,
-  type FormEnginePolicy,
-  type FormPolicyOverrides,
-} from "./policy";
+import { resolveFormPolicy, type FormEnginePolicy } from "./policy";
 import { FormReceipts } from "./receipts";
 import { FormRecords, type FormEntityService } from "./records";
-import type { FormDraft } from "./render";
 import { FormStorageSlots, type FormStorageOptions } from "./storage-slots";
-import { formEntityStarters, type FormStarter } from "./starters";
+import type {
+  BuiltInForm,
+  FormRuntime,
+  FormServiceOptions,
+} from "./service-options";
+import { formEntityStarters } from "./starters";
 import { trialOf } from "./trial";
 import type { FormInboxTarget, FormTarget } from "./target";
-
-/** A form a target package ships. */
-export interface BuiltInForm {
-  definition: FormDefinitionInput;
-  /** What the engine says around it, in the package's own words. */
-  copy?: FormCopy | undefined;
-  /** A draft from the link that opened it. */
-  prefill?: ((url: URL) => FormDraft) | undefined;
-  /** Where its state lives, when not under `forms.<id>`. */
-  state?: { admission: string; storage: string } | undefined;
-  /** Its entry in the brain's list of endpoints. */
-  endpoint?: { label: string; priority: number } | undefined;
-  /** The well-known role its page and post claim. */
-  role?: WebRouteRole | undefined;
-  /** Where a saved post sends the visitor instead of its thanks page, such as
-   * the page of the record it became. Given the record's id; a path on the
-   * brain's own origin. */
-  saved?: ((id: string) => string) | undefined;
-  /** Its own section in place of the engine's, such as an editor around its
-   * one field; the engine still issues the token and handles the post. */
-  render?: FormSectionRenderer | undefined;
-  /** When a visitor is issued its token; see `FormHttpOptions.tokenAt`. */
-  tokenAt?: "page" | "save" | undefined;
-}
-
-export interface FormServiceOptions<E extends BaseEntity> {
-  /** Names the service in its errors and health, such as "Contact". */
-  label: string;
-  target: FormTarget<E>;
-  forms: BuiltInForm[];
-  /** New forms for the target that Studio offers to start from. */
-  starters?: readonly FormStarter[] | undefined;
-  overrides?: FormPolicyOverrides | undefined;
-  /** What the package does with a form's record once it is stored, such as
-   * queueing a job of its own; the queue holds ids, never submitted content. */
-  stored?: ((form: FormDefinition, id: string) => Promise<void>) | undefined;
-  /** What the package offers on its records in the Inbox, beside Done. */
-  inboxActions?: FormInboxActions<E> | undefined;
-  /** The package's own recovery, run with the engine's maintenance: at
-   * start and daily. A failure fails the maintenance. */
-  maintain?: ((signal: AbortSignal) => Promise<void>) | undefined;
-}
-
-/** What the engine runs on: a target package's service runtime, as the
- * forms engine's service class read its context. */
-export type FormRuntime = Pick<
-  ServiceRuntime,
-  | "pluginId"
-  | "executionOnly"
-  | "logger"
-  | "siteUrl"
-  | "localSiteUrl"
-  | "preferLocalUrls"
-  | "previewUrl"
-  | "themeCSS"
-  | "entityReads"
-  | "entityWrites"
-  | "permissions"
-  | "classRuntimeState"
-  | "identity"
-  | "hasPlugin"
-  | "routeByRole"
-  | "inboxSource"
-  | "template"
-  | "messaging"
-  | "answer"
-  | "listen"
-  | "jobs"
-  | "recurringCheck"
-  | "operationalHealth"
-  | "endpoint"
->;
 
 function declaresInbox<E extends BaseEntity>(
   target: FormTarget<E>,
@@ -293,7 +210,7 @@ export class FormService<E extends BaseEntity = BaseEntity> {
     runtime.answer(
       siteBuilderPagesContract,
       async () => {
-        const stored = await this.storedVersions(entities);
+        const stored = await readStoredVersions(entities);
         return (await this.contentForms(runtime, entities))
           .filter(({ id }) => !this.isBuiltIn(id))
           .flatMap((definition) =>
@@ -495,87 +412,15 @@ export class FormService<E extends BaseEntity = BaseEntity> {
     }
   }
 
-  /**
-   * The language versions content holds for forms, by form id and language:
-   * each a `translation` entry `form:<form id>:<language>`, its texts in
-   * the form's shape. A brain without the translation type holds none.
-   */
-  private async storedVersions(
-    entityService: FormEntityService,
-  ): Promise<Map<string, Record<string, unknown>>> {
-    const entities = await entityService
-      .listEntities({
-        entityType: "translation",
-        options: { limit: 1000, filter: { visibilityScope: "public" } },
-      })
-      .catch(() => []);
-    const versions = new Map<string, Record<string, unknown>>();
-    for (const entity of entities) {
-      const [type, form, language, ...rest] = decodeEntityIdPath(entity.id);
-      if (type !== "form" || !form || !language || rest.length > 0) continue;
-      versions.set(form, {
-        ...versions.get(form),
-        [language]: parseMarkdown(entity.content).frontmatter,
-      });
-    }
-    return versions;
-  }
-
-  /** The forms content defines for this target, each as the engine runs it.
-   * One its target cannot hold, or that takes a
-   * built-in form's path is left out, and said so in the log. */
-  private async contentForms(
+  /** The forms content defines for this target; see `readContentForms`. */
+  private contentForms(
     runtime: FormRuntime,
     entityService: FormEntityService,
   ): Promise<FormDefinition[]> {
-    const target = this.options.target;
-    const entities = await entityService
-      .listEntities({
-        entityType: "form",
-        options: {
-          limit: 1000,
-          filter: {
-            visibilityScope: "public",
-            metadata: { target: target.entityType },
-          },
-        },
-      })
-      .catch(() => {
-        // A brain without the form type holds no forms in its content.
-        return [];
-      });
-    const builtInPaths = new Set(
-      this.builtIns.flatMap(({ definition }) => [
-        definition.path,
-        `${definition.path}/thanks`,
-        `${definition.path}/token`,
-      ]),
-    );
-    return entities.flatMap((entity): FormDefinition[] => {
-      try {
-        const definition = parseFormMarkdown(entity.id, entity.content);
-        if (definition.target !== target.entityType) return [];
-        const refusal = target.refuse(definition);
-        if (refusal) throw new Error(refusal);
-        if (
-          !this.isBuiltIn(definition.id) &&
-          [definition.path, `${definition.path}/thanks`].some((path) =>
-            builtInPaths.has(path),
-          )
-        )
-          throw new Error(
-            `Form "${definition.id}" takes a built-in form's path`,
-          );
-        return [definition];
-      } catch (error) {
-        // One broken form must not take the others down: it is left out,
-        // and the log says which and why; the owner fixes it in content.
-        runtime.logger.warn("A form in content is not served", {
-          form: entity.id,
-          reason: getErrorMessage(error, "invalid"),
-        });
-        return [];
-      }
+    return readContentForms(runtime, entityService, {
+      target: this.options.target,
+      builtIns: this.builtIns,
+      isBuiltIn: (id) => this.isBuiltIn(id),
     });
   }
 
@@ -595,7 +440,7 @@ export class FormService<E extends BaseEntity = BaseEntity> {
     const records = this.records;
     if (!runtime || !entities || !policy || !records) return;
     const content = await this.contentForms(runtime, entities);
-    const stored = await this.storedVersions(entities);
+    const stored = await readStoredVersions(entities);
     const versionsOf = (definition: FormDefinition): FormVersions =>
       formVersionsOf(definition, stored.get(definition.id) ?? {});
     const byId = new Map(
@@ -657,7 +502,7 @@ export class FormService<E extends BaseEntity = BaseEntity> {
     );
     if (!runtime.executionOnly && unmoved.length > 0)
       this.moving = this.moving.then(async () => {
-        const current = await this.storedVersions(entities);
+        const current = await readStoredVersions(entities);
         for (const definition of unmoved)
           await this.moveTranslations(
             runtime,

@@ -58,6 +58,7 @@ export function renderAgentContextItem(input: {
     source: "active-playbook",
     title: `${playbookTitle} — state: ${state.title}`,
     content: `Current playbook: ${playbookTitle}
+Purpose: ${body.purpose}
 Run ID: ${run.id}
 Current state title: ${state.title}
 Current state id (tool use only): ${state.id}
@@ -65,12 +66,15 @@ ${state.prompt ? `Operator-facing prompt: ${state.prompt}\n` : ""}
 For current-conversation playbook tools, omit runId and let the runtime infer the active run; only include runId when a tool explicitly asks after an ambiguity error.
 When you call playbook_manage action=send-event, pass fromState set to the current state id shown above; if the run has advanced past that state in the meantime, the event is rejected as stale instead of being applied to the wrong state.
 Treat this current state as the source of truth. Do not redo completed states or ask for evidence already captured; ask only for what is missing in the current state.
+When the operator explicitly says they haven't supplied the required input, ask for it directly without any tool calls, including status. A generic "next" is not a progress question.
+${state.provenBy?.includes("reply") ? "The saved reply is evaluated after this turn. Deliver the result in chat; do not send NEXT or poll status to verify this reply." : ""}
 Do not mention raw playbook state IDs to the operator; use the state title or natural-language task description instead.
 Avoid state-machine phrasing like stage, state, or run progress in operator-facing chat; describe the task or outcome in natural language instead.
 Call playbook tools silently; never write tool names like playbook_manage in operator-facing text.
 After meaningful tool actions, refresh playbook_manage action=status before your final answer when the run may have advanced, then end the turn with the next immediate question or action for the current state. If runtime evidence already advanced the run, do not send an extra NEXT for the new state.
 If the immediately prior assistant turn completed a confirmed create/update action and the operator now asks for playbook-related next-step work or provides details for the likely next step, call playbook_manage action=status before any non-playbook domain tool so the runtime can apply satisfied gated transitions first.
 If exactly one non-operator continuation event is available and the operator clearly accepts it, send that event instead of starting the playbook again. If the current state has exactly one non-operator continuation event, its Done When has already been satisfied by runtime evidence, and the operator asks for the next playbook task, names an action from the next task, names the continuation target, or provides the requested work/details for the continuation target, send the continuation event before doing the requested next-task work. Operator actions and choices are not generic continuation events; even if only one operator action is available, generic continuation like "yes", "next", or "continue" is not a valid selection. If multiple events are available, ask the operator to pick one labeled action. If the operator explicitly says they have not chosen, selected, asked for, or used one of the available actions, do not send any event.
+If the operator explicitly asks to end or exit the entire playbook, send EXIT_PLAYBOOK from the current state. Never exit for a skipped step or an ambiguous refusal.
 A Skip-style operator action is never a default continuation. Send a Skip event only when the operator positively selects or asks to skip.
 If the operator names or selects a valid event label or operator action (for example, "Use the X action"), call playbook_manage action=send-event for that matching event before doing related work or answering. Do not ask the operator for the raw event code when a matching labeled action is available; translate the label to its event yourself. If the operator message only selects the playbook action, do not also call unrelated domain mutation tools such as system_create or system_update in the same turn.
 A playbook event does not replace ordinary domain tools requested in the same operator message. If the operator also asks to find, show, retrieve, save, create, update, or transform something, call the relevant non-playbook tool before the final answer; do not claim that work happened from conversation memory, playbook evidence, or a playbook event alone. For find/show/retrieve requests, system_get or system_search is mandatory in the same turn even when you also send a playbook event.
@@ -131,7 +135,7 @@ export function buildInstructions(
 
   return `When the operator asks to start a configured playbook or lifecycle, call playbook_manage action=start with the configured playbookId and lifecycle before continuing. If the operator names a playbook by title and no configured lifecycle entry is listed below, still call playbook_manage action=start with the stable slug/id form when known instead of claiming the playbook is unavailable without trying the tool.
 When active-playbook context is present, follow its current state instructions, Done When conditions, valid events, and operating guidance.
-If the recent conversation involved a playbook and the operator asks what is next, what to do next, whether setup is done, or a similar progress question, call playbook_manage action=status before answering and use the returned run status/current state as source of truth.
+If the recent conversation involved a playbook and the operator asks what is next, what to do next, whether setup is done, or a similar progress question, call playbook_manage action=status before answering and use the returned run status/current state as source of truth. If the operator merely says to continue but explicitly lacks required input, ask for it directly without tools.
 A playbook event does not replace ordinary domain tools requested in the same operator message; if the operator also asks to find, show, retrieve, save, create, update, or transform something, call the relevant non-playbook tool before the final answer.
 Do not publish content unless the operator explicitly asks and confirms the publishing action.
 

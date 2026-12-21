@@ -67,6 +67,11 @@ it("a registered publisher follows the current key, refuses a cross-provider cre
     },
   );
   await harness.installPlugin(plugin);
+  const signup = plugin
+    .getApiRoutes?.()
+    .find((route) => route.path === "/subscribe");
+  expect(await signup?.admit?.("192.0.2.1")).toBeNull();
+  expect((await signup?.admit?.())?.status).toBe(403);
   await harness.sendMessage(
     SYSTEM_CHANNELS.pluginsRegistered,
     { timestamp: new Date().toISOString(), pluginCount: 1 },

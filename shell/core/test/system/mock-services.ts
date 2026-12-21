@@ -19,6 +19,7 @@ import {
   parseMarkdownWithFrontmatter,
   editableFieldsOf,
   type BaseEntity,
+  type EntityContentForm,
   type EntityJobOptions,
   type EntitySearchRequest,
   type ListEntitiesRequest,
@@ -369,6 +370,15 @@ export function createMockSystemServices(
   };
 
   const entityServiceBehaviour = {
+    // As the entity service decides it: by the registered adapter, read at
+    // each call so a test that swaps an adapter is answered by it.
+    getEntityReadForm: (type: string): EntityContentForm => {
+      const adapter = entityRegistry.getAdapter(type);
+      return adapter.metadataFromFrontmatter === true &&
+        adapter.contentIsDocument !== true
+        ? "body"
+        : "document";
+    },
     search: async (request: EntitySearchRequest) => {
       const scope = request.options?.visibilityScope;
       const allowed = scope

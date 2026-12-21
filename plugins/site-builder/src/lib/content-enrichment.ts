@@ -307,6 +307,7 @@ async function resolveCoverImage(
 export async function collectAllImageIds(
   entityService: SiteEntityReads,
   logger: Logger,
+  publishedOnly: boolean,
 ): Promise<string[]> {
   const imageIds = new Set<string>();
 
@@ -317,24 +318,28 @@ export async function collectAllImageIds(
     for (const entityType of entityTypes) {
       if (entityType === "image") continue; // Skip image entities themselves
 
-      await forEachEntityPage(entityService, entityType, (entities) =>
-        entities.forEach((entity) => {
-          const coverImageId = extractCoverImageId(entity);
-          if (coverImageId) {
-            imageIds.add(coverImageId);
-          }
-          const ogImageId = extractOgImageId(entity);
-          if (ogImageId) {
-            imageIds.add(ogImageId);
-          }
-          if (entity.content.includes("entity://image/")) {
-            mapMarkdownImageUrls(entity.content, (url) => {
-              const match = /^entity:\/\/image\/(.+)$/.exec(url);
-              if (match?.[1]) imageIds.add(match[1]);
-              return url;
-            });
-          }
-        }),
+      await forEachEntityPage(
+        entityService,
+        entityType,
+        publishedOnly,
+        (entities) =>
+          entities.forEach((entity) => {
+            const coverImageId = extractCoverImageId(entity);
+            if (coverImageId) {
+              imageIds.add(coverImageId);
+            }
+            const ogImageId = extractOgImageId(entity);
+            if (ogImageId) {
+              imageIds.add(ogImageId);
+            }
+            if (entity.content.includes("entity://image/")) {
+              mapMarkdownImageUrls(entity.content, (url) => {
+                const match = /^entity:\/\/image\/(.+)$/.exec(url);
+                if (match?.[1]) imageIds.add(match[1]);
+                return url;
+              });
+            }
+          }),
       );
     }
   } catch (error) {
@@ -393,6 +398,7 @@ const SCAN_PAGE_SIZE = 1000;
 async function forEachEntityPage(
   entityService: SiteEntityReads,
   entityType: string,
+  publishedOnly: boolean,
   visit: (entities: BaseEntity[]) => void,
   offset = 0,
 ): Promise<void> {
@@ -401,6 +407,8 @@ async function forEachEntityPage(
     options: {
       limit: SCAN_PAGE_SIZE,
       offset,
+      publishedOnly,
+      filter: { visibilityScope: "public" },
       sortFields: [{ field: "id", direction: "asc" }],
       // The stored record: a declared type reads back its body alone, and
       // its cover and OG images are named in its frontmatter.
@@ -412,6 +420,7 @@ async function forEachEntityPage(
   await forEachEntityPage(
     entityService,
     entityType,
+    publishedOnly,
     visit,
     offset + page.length,
   );
