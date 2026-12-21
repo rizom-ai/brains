@@ -13,7 +13,7 @@ Included content typically covers:
 - `site-info/` — site title, metadata, and presentation defaults
 - `site-content/` — editable homepage and about-page sections for the default site
 
-The sample brand book, business brief and essay are in `../examples/`, outside the team's knowledge base. To include one, review its contents and visibility before copying it here. Notes are Public by default.
+The sample brand book and business brief for a fictional company, and a sample essay, are in `../examples/`, outside the team's knowledge base. To include one, review its contents and visibility before copying it here. Notes are Public by default.
 
 ## How it is used
 
