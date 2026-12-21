@@ -10,5 +10,5 @@ packages:
 bundles: [web]
 docs: [docs/studio]
 maturity: Shipped
-checkedAt: 0.2.0-alpha.1123 # Account review: personal theme selection remains separate from Dashboard content.
+checkedAt: 0.2.0-alpha.1124 # Account review: personal theme selection remains separate from Dashboard content.
 ---
