@@ -1112,6 +1112,84 @@ describe("rich dialogue in Studio Chat", () => {
     expect(document.querySelector(".studio-chat-card img")).not.toBeNull();
   });
 
+  it("does not poll after an expired session or expose a stale attachment", async () => {
+    environmentManager.setIsServer(() => false);
+    let calls = 0;
+    serveCard({ ...image, jobId: "job-image" }, () =>
+      ++calls === 1
+        ? Response.json({ id: "job-image", status: "processing" })
+        : new Response("Sign in", { status: 401 }),
+    );
+    await mountChat(new StudioChatDraftStore());
+    await waitForAttachmentStatus("generating");
+    await act(async () => {
+      await queryClient.refetchQueries({
+        queryKey: ["studio", "chat", "attachment-job"],
+      });
+    });
+    await waitForAttachmentStatus("Status unavailable");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 2200));
+    });
+    expect(calls).toBe(2);
+    expect(document.querySelector(".studio-chat-card img")).toBeNull();
+    expect(document.querySelectorAll(".studio-chat-card button")).toHaveLength(
+      1,
+    );
+  });
+
+  it("does not reuse a completed task result when the signed-in account changes", async () => {
+    const host = document.createElement("div");
+    host.setAttribute("data-studio-root", "");
+    host.setAttribute("data-studio-principal-id", "one");
+    document.body.append(host);
+    serveCard({ ...image, jobId: "job-image" });
+    const store = new StudioChatDraftStore();
+    await mountChat(store);
+    await waitForAttachmentStatus("ready");
+    const transport = chatFetch;
+    chatFetch = async (input, init): Promise<Response> =>
+      String(input).includes("/jobs/status")
+        ? new Response("Forbidden", { status: 403 })
+        : transport(input, init);
+    host.setAttribute("data-studio-principal-id", "two");
+    await mountChat(store);
+    await waitForAttachmentStatus("Status unavailable");
+    expect(document.querySelector(".studio-chat-card img")).toBeNull();
+    expect(
+      queryClient.getQueryData([
+        "studio",
+        "chat",
+        "attachment-job",
+        "one",
+        "/api/chat/jobs/status",
+        "job-image",
+      ]),
+    ).toMatchObject({ status: "completed" });
+  });
+
+  for (const url of [
+    "/api/chat/attachments/video?id=launch",
+    "https://example.org/external.mp4",
+  ])
+    it(`only embeds an authorized video route: ${url}`, async () => {
+      serveCard({ ...image, attachment: { mediaType: "video/mp4", url } });
+      await mountChat(new StudioChatDraftStore());
+      const video = document.querySelector(".studio-chat-card video");
+      if (url.startsWith("/")) {
+        expect(video?.getAttribute("src")).toBe(url);
+        expect(video?.getAttribute("preload")).toBe("none");
+        await act(async () => video?.dispatchEvent(new Event("error")));
+        expect(document.body.textContent).toContain(
+          "Video preview unavailable",
+        );
+      }
+      expect(document.querySelector(".studio-chat-card video")).toBeNull();
+      expect(
+        document.querySelector(".studio-chat-card a")?.getAttribute("href"),
+      ).toBe(url);
+    });
+
   it("keeps non-image attachments downloadable without an image element", async () => {
     serveCard({
       ...image,
@@ -1793,6 +1871,89 @@ describe("native Studio Chat workspace", () => {
     choose("Add to draft");
     await settle();
     expect(store.read(key).text).toBe("Already typed voice text");
+  });
+
+  it("keeps typed text when microphone access is denied and never sends a message", async () => {
+    const store = new StudioChatDraftStore();
+    const key = studioChatDraftKey("/api/chat", "conversation-1");
+    store.update(key, { text: "Keep me" });
+    window.SpeechRecognition = class {
+      onresult = (): void => {};
+      onend = (): void => {};
+      onerror = (): void => {};
+      start(): void {
+        throw new Error("Denied");
+      }
+      abort(): void {}
+    };
+    await mountChat(store);
+    click(document.querySelector('[aria-label="Dictate message"]'), "Dictate");
+    await settle();
+    click(
+      [...document.querySelectorAll("button")].find(
+        (b) => b.textContent === "Start listening",
+      ),
+      "Start",
+    );
+    await settle();
+    expect(document.body.textContent).toContain("Voice input is unavailable");
+    expect(store.read(key).text).toBe("Keep me");
+    expect(document.querySelector('[data-role="user"]')).toBeNull();
+  });
+
+  it("keeps an unresolved file with its original draft when reviewing a memory", async () => {
+    const transport = chatFetch;
+    chatFetch = async (input, init): Promise<Response> => {
+      if (String(input).startsWith("/api/chat/messages?"))
+        return Response.json({
+          messages: [
+            { role: "user", id: "one", content: "We agreed to plant trees." },
+          ],
+        });
+      if (String(input) === "/api/chat/uploads")
+        return new Response("Offline", { status: 503 });
+      return transport(input, init);
+    };
+    const store = new StudioChatDraftStore();
+    const key = studioChatDraftKey("/api/chat", "conversation-1");
+    store.update(key, { text: "Private draft" });
+    await mountChat(store);
+    const picker = document.querySelector("input[type=file]");
+    if (!picker) throw Error("Missing file picker");
+    Object.defineProperty(picker, "files", {
+      value: [new File(["private"], "private.txt")],
+    });
+    await act(async () => {
+      picker.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await settle();
+    await openDetails();
+    const section = [...document.querySelectorAll("details")].find(
+      (el) =>
+        el.querySelector("summary")?.textContent === "Conversation memory",
+    );
+    if (!section) throw Error("Missing memory section");
+    await act(async () => {
+      section.open = true;
+      section.dispatchEvent(new Event("toggle"));
+    });
+    await settle();
+    const buttons = [...section.querySelectorAll("button")];
+    click(
+      buttons.find((b) => b.textContent === "Use quote"),
+      "Use quote",
+    );
+    await settle();
+    expect(section.querySelector("textarea")?.value).toBe(
+      "We agreed to plant trees.",
+    );
+    expect(
+      buttons.find((b) => b.textContent === "Draft restricted memory request")
+        ?.disabled,
+    ).toBe(true);
+    expect(section.textContent).not.toContain("Turn this chat into a playbook");
+    expect(store.read(key).text).toBe("Private draft");
+    expect(store.hasOtherDrafts(key)).toBe(false);
   });
 
   it("passes dropped files and clipboard images through upload without sending", async () => {

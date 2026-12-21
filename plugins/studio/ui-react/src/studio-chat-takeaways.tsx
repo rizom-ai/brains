@@ -20,10 +20,12 @@ import { errorMessage } from "./studio-chat-errors";
 export function Takeaways({
   messages,
   stage,
+  stageBlocked,
   canCreateGuide,
 }: {
   messages: ChatHistoryMessage[];
   stage: (prompt: string) => void;
+  stageBlocked: boolean;
   canCreateGuide: boolean;
 }): ReactElement | null {
   const [text, setText] = useState("");
@@ -95,11 +97,17 @@ export function Takeaways({
         <Button
           type="button"
           variant="outline"
-          disabled={!text.trim()}
+          disabled={stageBlocked || !text.trim()}
           onClick={() => stage(memoryRequest(kind, text))}
         >
           Draft restricted memory request
         </Button>
+        {stageBlocked && (
+          <small>
+            Finish the current action or resolve pending uploads before
+            switching drafts.
+          </small>
+        )}
         {canCreateGuide && <Guide messages={messages} />}
       </div>
     </details>

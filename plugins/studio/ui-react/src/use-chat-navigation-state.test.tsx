@@ -84,6 +84,19 @@ describe("useChatNavigationState", () => {
     }
   });
 
+  it("reports unsaved canvas edits separately from an empty composer and clears the warning after save", async () => {
+    const reported: StudioChatNavigationState[] = [];
+    await render(reported, { dirtyCanvas: true });
+    expect(reported.at(-1)).toEqual({
+      dirtyCanvas: true,
+      hasDraft: true,
+      busy: false,
+    });
+    await render(reported, { dirtyCanvas: false });
+    expect(reported.at(-1)).toEqual({ hasDraft: false, busy: false });
+    await act(async () => root.unmount());
+  });
+
   it("is busy while a turn is in flight or a file is uploading", async () => {
     const sendingReports: StudioChatNavigationState[] = [];
     await render(sendingReports, { sending: true });

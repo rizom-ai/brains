@@ -86,7 +86,7 @@ export function DocumentEditor({
   onDirty,
 }: CanvasDocument & {
   close: () => void;
-  review: (text: string) => void;
+  review: ((text: string) => void) | undefined;
   onDirty: (value: boolean) => void;
 }): ReactElement {
   const [expanded, setExpanded] = useState(true);
@@ -102,10 +102,6 @@ export function DocumentEditor({
   const changed = body !== entry.body;
   useEffect(() => {
     onDirty(changed);
-    if (!changed) return;
-    const warn = (event: BeforeUnloadEvent): void => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return (): void => window.removeEventListener("beforeunload", warn);
   }, [changed, onDirty]);
   const save = async (): Promise<void> => {
     if (!changed || busy) return;
@@ -173,8 +169,9 @@ export function DocumentEditor({
             type="button"
             size="sm"
             variant="ghost"
-            disabled={!body.trim() || body.length > 30000}
+            disabled={!review || !body.trim() || body.length > 30000}
             onClick={() => {
+              if (!review) return;
               review(
                 `Suggest edits to the following draft of ${title}. Reply in chat only. Do not change the saved entry.\n\n${body}`,
               );
@@ -187,6 +184,12 @@ export function DocumentEditor({
         {!folded && (
           <>
             <strong>{title}</strong>
+            {body.length > 30000 && (
+              <small>
+                Ask for edits supports up to 30,000 characters. You can still
+                compare and save this entry.
+              </small>
+            )}
             <textarea
               aria-label="Canvas draft"
               className={chatClass(

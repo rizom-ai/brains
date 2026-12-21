@@ -32,6 +32,7 @@ export function useChatNavigationState(input: ChatNavigationStateInput): void {
 
   useEffect(() => {
     onChange?.({
+      ...(dirtyCanvas && { dirtyCanvas }),
       hasDraft: Boolean(
         draft || dirtyCanvas || uploadCount || uploadAttemptCount,
       ),

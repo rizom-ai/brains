@@ -363,9 +363,16 @@ export function StudioChatWorkspace(
   const focusComposer = (): void => {
     threadScrollRef.current
       ?.closest(".studio-chat-thread")
-      ?.querySelector<HTMLTextAreaElement>("textarea")
+      ?.querySelector<HTMLTextAreaElement>(".studio-chat-message")
       ?.focus();
   };
+  // Pending uploads belong to the current draft, not to the next staged request.
+  const stageBlocked =
+    sending ||
+    uploading ||
+    uploadAttempts.length > 0 ||
+    archiving ||
+    deletion.deleting;
   const stagePrompt = (text: string): void => {
     if (currentDraftKey.current !== draftKey) return;
     draftStore.offerQuestion(draftKey, text);
@@ -608,6 +615,7 @@ export function StudioChatWorkspace(
                             type.capabilities.canCreate &&
                             type.hasBody,
                         )}
+                        stageBlocked={stageBlocked}
                         stage={(prompt) => leave(() => stagePrompt(prompt))}
                       />
                     </>
@@ -635,7 +643,7 @@ export function StudioChatWorkspace(
                 {canvas && (
                   <DocumentEditor
                     {...canvas}
-                    review={stagePrompt}
+                    review={stageBlocked ? undefined : stagePrompt}
                     onDirty={setDirtyCanvas}
                     close={() => {
                       setCanvas(undefined);
@@ -722,11 +730,7 @@ export function StudioChatWorkspace(
                             <MessageActions
                               message={message}
                               previous={visibleMessages[index - 1]}
-                              disabled={
-                                sending ||
-                                uploading ||
-                                uploadAttempts.length > 0
-                              }
+                              disabled={stageBlocked}
                               onDraft={stagePrompt}
                               bookmarked={bookmarks.includes(message.id)}
                               toggleBookmark={() => {
@@ -812,10 +816,7 @@ export function StudioChatWorkspace(
                         onRestore={(retry) => {
                           setDraft(retry.text);
                           setUploads([...retry.uploads]);
-                          threadScrollRef.current
-                            ?.closest(".studio-chat-thread")
-                            ?.querySelector<HTMLTextAreaElement>("textarea")
-                            ?.focus();
+                          focusComposer();
                         }}
                       />
                     )}

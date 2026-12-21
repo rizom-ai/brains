@@ -5,6 +5,7 @@ import { Button } from "@brains/app-ui-react";
 import type { ChatClient, ChatSession } from "@brains/contracts/chat";
 import { z } from "@brains/utils/zod";
 import { studioPrincipalId } from "./ui-utils";
+import { useChatJob } from "./use-chat-job";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 
 const idsSchema = z.array(z.string().min(1).max(256)).max(12);
@@ -37,20 +38,53 @@ export async function taskThreads(
       archived: false,
       query: "",
     });
+    signal.throwIfAborted();
     const before = seen.size;
     for (const thread of page) seen.set(thread.id, thread);
     if (page.length < 25 || before === seen.size) return [...seen.values()];
   }
 }
 
-export function TaskCenter({
-  client,
-  visit,
-}: {
+// Limit mounted status observers, not just the number of conversation rows.
+export function taskPages(
+  threads: readonly ChatSession[],
+  read: (id: string) => string[],
+): { thread: ChatSession; ids: string[] }[][] {
+  const pages: { thread: ChatSession; ids: string[] }[][] = [];
+  let used = 0;
+  for (const thread of threads) {
+    const ids = read(thread.id);
+    if (!thread.pendingApprovals && !ids.length) continue;
+    const cost = Math.max(1, ids.length);
+    if (!pages.length || used + cost > 12) {
+      pages.push([]);
+      used = 0;
+    }
+    pages.at(-1)?.push({ thread, ids });
+    used += cost;
+  }
+  return pages;
+}
+
+interface TaskCenterProps {
   client: ChatClient;
   visit: (session: string) => void;
-}): ReactElement {
+}
+export function TaskCenter(props: TaskCenterProps): ReactElement {
   const [open, setOpen] = useState(false);
+  return (
+    <details onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className={chatClass("", chatLayout.disclosure)}>
+        Task center
+      </summary>
+      {open && <TaskList {...props} />}
+    </details>
+  );
+}
+
+// Unmount the query on collapse so an in-flight session scan stops paging.
+function TaskList({ client, visit }: TaskCenterProps): ReactElement {
+  const [page, setPage] = useState(0);
   const query = useQuery({
     queryKey: [
       "studio",
@@ -59,71 +93,86 @@ export function TaskCenter({
       client.paths.stream,
       studioPrincipalId(),
     ],
-    queryFn: ({ signal }) => taskThreads(client, signal),
-    enabled: open,
+    queryFn: async ({ signal }) =>
+      taskPages(await taskThreads(client, signal), (id) =>
+        load(jobKey(client, id)),
+      ),
     retry: false,
   });
-  const groups = open
-    ? query.data
-        ?.map((thread) => ({ thread, ids: load(jobKey(client, thread.id)) }))
-        .filter(
-          ({ thread, ids }) =>
-            Boolean(thread.pendingApprovals) || ids.length > 0,
-        )
-    : [];
+  const count = query.data?.length ?? 0;
+  const current = Math.max(0, Math.min(page, count - 1));
+  const groups = query.data?.[current];
   return (
-    <details onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className={chatClass("", chatLayout.disclosure)}>
-        Task center
-      </summary>
-      {open && (
-        <div className={chatClass("", chatLayout.details)}>
-          <small>
-            Active conversations · Approvals and jobs tracked on this browser.
-            Pausing tracking does not stop work.
-          </small>
-          {query.isFetching ? (
-            <span role="status">Checking conversations…</span>
-          ) : (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => void query.refetch()}
-            >
-              Refresh tasks
-            </Button>
-          )}
-          {query.isError ? (
-            <p role="alert">Could not load tasks.</p>
-          ) : groups?.length === 0 ? (
-            <p>No tracked jobs or approvals.</p>
-          ) : (
-            groups?.map(({ thread, ids }) => (
-              <div key={thread.id} className={chatClass("", chatLayout.impact)}>
-                <strong>{thread.title || "Untitled conversation"}</strong>
-                {Boolean(thread.pendingApprovals) && (
-                  <span>Awaiting approval · {thread.pendingApprovals}</span>
-                )}
-                {ids.map((id, index) => (
-                  <Watch key={id} client={client} id={id} index={index} />
-                ))}
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => visit(thread.id)}
-                >
-                  {thread.pendingApprovals
-                    ? "Review in conversation"
-                    : "Open conversation"}
-                </Button>
-              </div>
-            ))
-          )}
+    <div className={chatClass("", chatLayout.details)}>
+      <small>
+        Active conversations · Approvals and jobs tracked on this browser.
+        Pausing tracking does not stop work.
+      </small>
+      {query.isFetching ? (
+        <span role="status">Checking conversations…</span>
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => void query.refetch()}
+        >
+          Refresh tasks
+        </Button>
+      )}
+      {count > 1 && !query.isError && (
+        <div className={chatClass("", chatLayout.actions)}>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={!current}
+            onClick={() => setPage(current - 1)}
+          >
+            Previous tasks
+          </Button>
+          <span role="status">
+            {current + 1} / {count}
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={current + 1 >= count}
+            onClick={() => setPage(current + 1)}
+          >
+            Next tasks
+          </Button>
         </div>
       )}
-    </details>
+      {query.isError ? (
+        <p role="alert">Could not load tasks.</p>
+      ) : !query.isPending && !count ? (
+        <p>No tracked jobs or approvals.</p>
+      ) : (
+        groups?.map(({ thread, ids }) => (
+          <div key={thread.id} className={chatClass("", chatLayout.impact)}>
+            <strong>{thread.title || "Untitled conversation"}</strong>
+            {Boolean(thread.pendingApprovals) && (
+              <span>Awaiting approval · {thread.pendingApprovals}</span>
+            )}
+            {ids.map((id, index) => (
+              <Watch key={id} client={client} id={id} index={index} />
+            ))}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => visit(thread.id)}
+            >
+              {thread.pendingApprovals
+                ? "Review in conversation"
+                : "Open conversation"}
+            </Button>
+          </div>
+        ))
+      )}
+    </div>
   );
 }
 
@@ -138,19 +187,7 @@ function Watch({
   remove?: () => void;
   index: number;
 }): ReactElement {
-  const [paused, setPaused] = useState(false);
-  const job = useQuery({
-    queryKey: ["studio", "chat", "attachment-job", client.paths.jobStatus, id],
-    queryFn: () => client.getJobStatus(id),
-    enabled: !paused,
-    retry: false,
-    refetchInterval: (q) =>
-      !paused &&
-      !q.state.error &&
-      ["pending", "processing"].includes(q.state.data?.status ?? "")
-        ? 4000
-        : false,
-  });
+  const { job, paused, toggle } = useChatJob(client, id, 4000);
   const status = job.data?.status;
   const done = status === "completed" || status === "failed";
   return (
@@ -163,20 +200,20 @@ function Watch({
             ? "Status unavailable"
             : (status ?? "Checking…")}
       </span>
-      {!done && (
+      {(!done || paused || job.isError) && (
         <Button
           type="button"
           size="sm"
           variant="ghost"
           onClick={() => {
-            if (job.isError) void job.refetch();
-            else setPaused(!paused);
+            if (job.isError && !paused) void job.refetch();
+            else toggle();
           }}
         >
-          {job.isError
-            ? "Reconnect"
-            : paused
-              ? "Resume tracking"
+          {paused
+            ? "Resume tracking"
+            : job.isError
+              ? "Reconnect"
               : "Pause tracking"}
         </Button>
       )}
@@ -199,6 +236,24 @@ export function ChatTasks({
   jobs: readonly string[];
 }): ReactElement | null {
   const key = jobKey(client, session);
+  return (
+    <TrackedJobs
+      key={key ?? session}
+      storageKey={key}
+      client={client}
+      jobs={jobs}
+    />
+  );
+}
+function TrackedJobs({
+  storageKey: key,
+  client,
+  jobs,
+}: {
+  storageKey: string | null;
+  client: ChatClient;
+  jobs: readonly string[];
+}): ReactElement | null {
   const [ids, setIds] = useState(() => load(key));
   const seen = useRef(new Set<string>());
   useEffect(() => {
