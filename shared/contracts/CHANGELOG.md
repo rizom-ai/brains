@@ -1,5 +1,14 @@
 # @brains/contracts
 
+## 0.2.0-alpha.1126
+
+### Patch Changes
+
+- [#1758](https://github.com/rizom-ai/brains/pull/1758) [`1efdb89`](https://github.com/rizom-ai/brains/commit/1efdb894973da76825f1fc0af3404fef9701b201) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The public Dashboard now follows the site’s colors and typography across Canopy, Threads and both maps. Brains without a site theme keep the Rizom design. Studio keeps its own styling and removes the separate accent picker without changing saved introductions, images or featured records.
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1126
+  - @brains/utils@0.2.0-alpha.1126
+
 ## 0.2.0-alpha.1125
 
 ### Patch Changes

@@ -1,5 +1,17 @@
 # @brains/web-chat
 
+## 0.2.0-alpha.1126
+
+### Patch Changes
+
+- [#1752](https://github.com/rizom-ai/brains/pull/1752) [`4e97425`](https://github.com/rizom-ai/brains/commit/4e97425d636c13c5254aa0b031d01fe621b7c6a9) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A page on another site can no longer start a chat turn, upload a file or change a conversation as the person signed in to the brain. The chat endpoints now refuse a signed-in browser request that does not come from the brain's own address.
+- Updated dependencies [[`1efdb89`](https://github.com/rizom-ai/brains/commit/1efdb894973da76825f1fc0af3404fef9701b201)]:
+  - @brains/contracts@0.2.0-alpha.1126
+  - @brains/sdk@0.2.0-alpha.1126
+  - @brains/app-ui-react@0.2.0-alpha.1126
+  - @brains/console-theme@0.2.0-alpha.1126
+  - @brains/utils@0.2.0-alpha.1126
+
 ## 0.2.0-alpha.1125
 
 ### Patch Changes
