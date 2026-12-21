@@ -1,5 +1,54 @@
 # @brains/content-pipeline
 
+## 0.2.0-alpha.1137
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1137
+  - @brains/contracts@0.2.0-alpha.1137
+  - @brains/utils@0.2.0-alpha.1137
+
+## 0.2.0-alpha.1136
+
+### Patch Changes
+
+- Updated dependencies [[`1c1efd4`](https://github.com/rizom-ai/brains/commit/1c1efd4f76e2bfc6f198cee0447dddd9df067ea6)]:
+  - @brains/contracts@0.2.0-alpha.1136
+  - @brains/sdk@0.2.0-alpha.1136
+  - @brains/utils@0.2.0-alpha.1136
+
+## 0.2.0-alpha.1135
+
+### Patch Changes
+
+- Updated dependencies [[`354aefd`](https://github.com/rizom-ai/brains/commit/354aefdd72cb9d89e828a57803dbcb3344bbb357)]:
+  - @brains/contracts@0.2.0-alpha.1135
+  - @brains/sdk@0.2.0-alpha.1135
+  - @brains/utils@0.2.0-alpha.1135
+
+## 0.2.0-alpha.1134
+
+### Patch Changes
+
+- [#1763](https://github.com/rizom-ai/brains/pull/1763) [`63f5069`](https://github.com/rizom-ai/brains/commit/63f506925767745c48d45d25c50724f1965fc70d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A post scheduled for a later time no longer publishes at once when the brain loses its queue records, as when it is rebuilt from its content repo or loses its runtime state. The brain cannot tell when such a post was meant to go out, so on startup it marks it failed with a note that its place in the queue and any scheduled time were lost. It shows under failures in Publishing, where Retry queues it again and a time can be set once more.
+
+  An entry set to queued while the brain runs, by an edit, a form, its file or a generation, now joins the queue at once and publishes in turn, instead of waiting for the next restart. A new entry that arrives already queued, such as a new file with `status: queued`, is shown as failed with the same note, because it cannot be told from a rebuilt brain's entry.
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1134
+  - @brains/contracts@0.2.0-alpha.1134
+  - @brains/utils@0.2.0-alpha.1134
+
+## 0.2.0-alpha.1133
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1133
+  - @brains/contracts@0.2.0-alpha.1133
+  - @brains/utils@0.2.0-alpha.1133
+
 ## 0.2.0-alpha.1132
 
 ### Patch Changes

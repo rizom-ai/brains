@@ -1,5 +1,97 @@
 # @brains/core
 
+## 0.2.0-alpha.1137
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1137
+  - @brains/contracts@0.2.0-alpha.1137
+  - @brains/image@0.2.0-alpha.1137
+  - @brains/operation-context@0.2.0-alpha.1137
+  - @brains/site-composition@0.2.0-alpha.1137
+  - @brains/utils@0.2.0-alpha.1137
+  - @brains/http-host@0.2.0-alpha.1137
+  - @brains/plugins@0.2.0-alpha.1137
+  - @brains/recurring-checks@0.2.0-alpha.1137
+  - @brains/runtime-state@0.2.0-alpha.1137
+  - @brains/scheduler@0.2.0-alpha.1137
+  - @brains/templates@0.2.0-alpha.1137
+
+## 0.2.0-alpha.1136
+
+### Patch Changes
+
+- [#1761](https://github.com/rizom-ai/brains/pull/1761) [`1c1efd4`](https://github.com/rizom-ai/brains/commit/1c1efd4f76e2bfc6f198cee0447dddd9df067ea6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The login-protected site preview, which includes drafts, now opens only for admins. Anyone else who signs in sees a page saying the preview is for admins, with the choice to sign out and sign in as an admin. The role is checked on every preview request, so an account that is no longer an admin loses preview access straight away. Admins sign in as before. Studio's Site page offers **Open preview** only to those who can open it: admins when the preview requires login, and everyone who opens Site when it is public. Trusted members can still build the preview.
+- Updated dependencies [[`1c1efd4`](https://github.com/rizom-ai/brains/commit/1c1efd4f76e2bfc6f198cee0447dddd9df067ea6)]:
+  - @brains/contracts@0.2.0-alpha.1136
+  - @brains/plugins@0.2.0-alpha.1136
+  - @brains/atproto-contracts@0.2.0-alpha.1136
+  - @brains/operation-context@0.2.0-alpha.1136
+  - @brains/site-composition@0.2.0-alpha.1136
+  - @brains/http-host@0.2.0-alpha.1136
+  - @brains/templates@0.2.0-alpha.1136
+  - @brains/image@0.2.0-alpha.1136
+  - @brains/recurring-checks@0.2.0-alpha.1136
+  - @brains/utils@0.2.0-alpha.1136
+  - @brains/runtime-state@0.2.0-alpha.1136
+  - @brains/scheduler@0.2.0-alpha.1136
+
+## 0.2.0-alpha.1135
+
+### Patch Changes
+
+- Updated dependencies [[`354aefd`](https://github.com/rizom-ai/brains/commit/354aefdd72cb9d89e828a57803dbcb3344bbb357)]:
+  - @brains/contracts@0.2.0-alpha.1135
+  - @brains/atproto-contracts@0.2.0-alpha.1135
+  - @brains/operation-context@0.2.0-alpha.1135
+  - @brains/site-composition@0.2.0-alpha.1135
+  - @brains/http-host@0.2.0-alpha.1135
+  - @brains/plugins@0.2.0-alpha.1135
+  - @brains/templates@0.2.0-alpha.1135
+  - @brains/image@0.2.0-alpha.1135
+  - @brains/recurring-checks@0.2.0-alpha.1135
+  - @brains/utils@0.2.0-alpha.1135
+  - @brains/runtime-state@0.2.0-alpha.1135
+  - @brains/scheduler@0.2.0-alpha.1135
+
+## 0.2.0-alpha.1134
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1134
+  - @brains/contracts@0.2.0-alpha.1134
+  - @brains/image@0.2.0-alpha.1134
+  - @brains/operation-context@0.2.0-alpha.1134
+  - @brains/site-composition@0.2.0-alpha.1134
+  - @brains/utils@0.2.0-alpha.1134
+  - @brains/http-host@0.2.0-alpha.1134
+  - @brains/plugins@0.2.0-alpha.1134
+  - @brains/recurring-checks@0.2.0-alpha.1134
+  - @brains/runtime-state@0.2.0-alpha.1134
+  - @brains/scheduler@0.2.0-alpha.1134
+  - @brains/templates@0.2.0-alpha.1134
+
+## 0.2.0-alpha.1133
+
+### Patch Changes
+
+- [#1790](https://github.com/rizom-ai/brains/pull/1790) [`0a740b1`](https://github.com/rizom-ai/brains/commit/0a740b14fb70cdc63250a2a1ab050757c90c4c61) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `system_update` now leaves the fields the brain owns as stored in every operation. A fields operation already refused one; an `edits`, `content`, `document` or `source` operation is now refused too when the text it would store changes a field a schema marks as provenance or hidden, in the frontmatter or in a body read as fields, such as an agent's about and skills. The refusal names the fields and nothing is written. An update that leaves them as stored, such as a rewrite of an agent's notes, is saved as before.
+- Updated dependencies [[`4f2b27d`](https://github.com/rizom-ai/brains/commit/4f2b27de12ee90c7ace0ac7580d3c8d19d0f06c1), [`0a740b1`](https://github.com/rizom-ai/brains/commit/0a740b14fb70cdc63250a2a1ab050757c90c4c61)]:
+  - @brains/plugins@0.2.0-alpha.1133
+  - @brains/image@0.2.0-alpha.1133
+  - @brains/http-host@0.2.0-alpha.1133
+  - @brains/atproto-contracts@0.2.0-alpha.1133
+  - @brains/contracts@0.2.0-alpha.1133
+  - @brains/operation-context@0.2.0-alpha.1133
+  - @brains/site-composition@0.2.0-alpha.1133
+  - @brains/utils@0.2.0-alpha.1133
+  - @brains/recurring-checks@0.2.0-alpha.1133
+  - @brains/runtime-state@0.2.0-alpha.1133
+  - @brains/scheduler@0.2.0-alpha.1133
+  - @brains/templates@0.2.0-alpha.1133
+
 ## 0.2.0-alpha.1132
 
 ### Patch Changes

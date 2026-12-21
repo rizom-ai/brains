@@ -1,5 +1,43 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1137
+
+### Patch Changes
+
+- [#1769](https://github.com/rizom-ai/brains/pull/1769) [`51276da`](https://github.com/rizom-ai/brains/commit/51276da9d951df529c0589121dd7c35c881245b8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Deleting an entry or an image in Studio no longer removes a newer version you have not seen. If an agent, a sync or another person changed it after you opened it, Studio refuses the delete and says the entry changed, as it does for a save. Review the latest version, then delete again if you still want to. Clearing a language version that changed since you opened it is refused the same way.
+
+## 0.2.0-alpha.1136
+
+### Patch Changes
+
+- [#1761](https://github.com/rizom-ai/brains/pull/1761) [`1c1efd4`](https://github.com/rizom-ai/brains/commit/1c1efd4f76e2bfc6f198cee0447dddd9df067ea6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The login-protected site preview, which includes drafts, now opens only for admins. Anyone else who signs in sees a page saying the preview is for admins, with the choice to sign out and sign in as an admin. The role is checked on every preview request, so an account that is no longer an admin loses preview access straight away. Admins sign in as before. Studio's Site page offers **Open preview** only to those who can open it: admins when the preview requires login, and everyone who opens Site when it is public. Trusted members can still build the preview.
+
+## 0.2.0-alpha.1135
+
+### Patch Changes
+
+- [#1778](https://github.com/rizom-ai/brains/pull/1778) [`354aefd`](https://github.com/rizom-ai/brains/commit/354aefdd72cb9d89e828a57803dbcb3344bbb357) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A person can sign in to a brain through another brain they have an account on, with no passkey there. On the Account page they link their brain by its domain: that brain asks "Sign in to <host> as <name>?", and the link records their account there. Afterwards, the login page's "Sign in with your brain" signs them in, and Studio and Claude continue from that sign-in. The brain they sign in through remembers each approval and lists it on their Account page, where they can remove it. A sign-in starts only toward a brain someone here has linked, every request goes to a public address only, and the ID token's issuer, audience, nonce, signature and expiry are verified.
+
+## 0.2.0-alpha.1134
+
+### Patch Changes
+
+- [#1763](https://github.com/rizom-ai/brains/pull/1763) [`63f5069`](https://github.com/rizom-ai/brains/commit/63f506925767745c48d45d25c50724f1965fc70d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A post scheduled for a later time no longer publishes at once when the brain loses its queue records, as when it is rebuilt from its content repo or loses its runtime state. The brain cannot tell when such a post was meant to go out, so on startup it marks it failed with a note that its place in the queue and any scheduled time were lost. It shows under failures in Publishing, where Retry queues it again and a time can be set once more.
+
+  An entry set to queued while the brain runs, by an edit, a form, its file or a generation, now joins the queue at once and publishes in turn, instead of waiting for the next restart. A new entry that arrives already queued, such as a new file with `status: queued`, is shown as failed with the same note, because it cannot be told from a rebuilt brain's entry.
+
+## 0.2.0-alpha.1133
+
+### Patch Changes
+
+- [#1777](https://github.com/rizom-ai/brains/pull/1777) [`4f2b27d`](https://github.com/rizom-ai/brains/commit/4f2b27de12ee90c7ace0ac7580d3c8d19d0f06c1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain whose Matrix keys were stored before it encrypted them, as on releases from alpha.875 to alpha.888, works again. Its Matrix page and account lookup failed, its people got no "your brain" device, and its bot ran without encryption, because the brain refused every row that wasn't encrypted. matrix-server now reads such a row once and saves it back encrypted straight away. The shell's sealer gains `isSealed`, so the owner of stored data can find rows written before encryption. Opening a value that isn't sealed still fails.
+
+- [#1766](https://github.com/rizom-ai/brains/pull/1766) [`d233195`](https://github.com/rizom-ai/brains/commit/d23319576bc4e8ab420add5fdc2b91ae4a92088e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The pre-deploy snapshot now keeps the five most recent verified snapshots by capture time. Before, it sorted them by name, which starts with the target commit hash, so it could delete the newest snapshots and keep older ones. A capture that fails or is interrupted now removes its own `.incomplete` copy, and the next capture removes any copy left by a run that crashed. A second capture started on a server while one is running now stops with "another capture is running on this server".
+
+- [#1792](https://github.com/rizom-ai/brains/pull/1792) [`4e39f9d`](https://github.com/rizom-ai/brains/commit/4e39f9dadfc2c34692109613f9954759ac7353d8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Select a passage in the Studio Chat canvas and ask for a rewrite. Review each change and apply only the ones you accept to the working draft. Saving the library entry remains a separate step.
+
+- [#1790](https://github.com/rizom-ai/brains/pull/1790) [`0a740b1`](https://github.com/rizom-ai/brains/commit/0a740b14fb70cdc63250a2a1ab050757c90c4c61) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `system_update` now leaves the fields the brain owns as stored in every operation. A fields operation already refused one; an `edits`, `content`, `document` or `source` operation is now refused too when the text it would store changes a field a schema marks as provenance or hidden, in the frontmatter or in a body read as fields, such as an agent's about and skills. The refusal names the fields and nothing is written. An update that leaves them as stored, such as a rewrite of an agent's notes, is saved as before.
+
 ## 0.2.0-alpha.1132
 
 ### Patch Changes

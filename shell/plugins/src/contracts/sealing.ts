@@ -11,6 +11,11 @@ export interface Sealer {
    * purpose, deployment or context, or was changed.
    */
   open(stored: string, context?: string): string;
+  /**
+   * Whether a stored value was sealed, without opening it: for the owner of
+   * stored data to find values written before encryption and seal them.
+   */
+  isSealed(stored: string): boolean;
 }
 
 export interface ISealingNamespace {

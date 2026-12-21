@@ -1,5 +1,83 @@
 # @brains/studio
 
+## 0.2.0-alpha.1137
+
+### Patch Changes
+
+- [#1769](https://github.com/rizom-ai/brains/pull/1769) [`51276da`](https://github.com/rizom-ai/brains/commit/51276da9d951df529c0589121dd7c35c881245b8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Deleting an entry or an image in Studio no longer removes a newer version you have not seen. If an agent, a sync or another person changed it after you opened it, Studio refuses the delete and says the entry changed, as it does for a save. Review the latest version, then delete again if you still want to. Clearing a language version that changed since you opened it is refused the same way.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1137
+  - @brains/app-ui-react@0.2.0-alpha.1137
+  - @brains/brand-rizom@0.2.0-alpha.1137
+  - @brains/console-theme@0.2.0-alpha.1137
+  - @brains/contracts@0.2.0-alpha.1137
+  - @brains/document@0.2.0-alpha.1137
+  - @brains/installable@0.2.0-alpha.1137
+  - @brains/operator-view-react@0.2.0-alpha.1137
+  - @brains/utils@0.2.0-alpha.1137
+
+## 0.2.0-alpha.1136
+
+### Patch Changes
+
+- Updated dependencies [[`1c1efd4`](https://github.com/rizom-ai/brains/commit/1c1efd4f76e2bfc6f198cee0447dddd9df067ea6)]:
+  - @brains/contracts@0.2.0-alpha.1136
+  - @brains/sdk@0.2.0-alpha.1136
+  - @brains/document@0.2.0-alpha.1136
+  - @brains/operator-view-react@0.2.0-alpha.1136
+  - @brains/app-ui-react@0.2.0-alpha.1136
+  - @brains/brand-rizom@0.2.0-alpha.1136
+  - @brains/console-theme@0.2.0-alpha.1136
+  - @brains/installable@0.2.0-alpha.1136
+  - @brains/utils@0.2.0-alpha.1136
+
+## 0.2.0-alpha.1135
+
+### Patch Changes
+
+- [#1778](https://github.com/rizom-ai/brains/pull/1778) [`354aefd`](https://github.com/rizom-ai/brains/commit/354aefdd72cb9d89e828a57803dbcb3344bbb357) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A person can sign in to a brain through another brain they have an account on, with no passkey there. On the Account page they link their brain by its domain: that brain asks "Sign in to <host> as <name>?", and the link records their account there. Afterwards, the login page's "Sign in with your brain" signs them in, and Studio and Claude continue from that sign-in. The brain they sign in through remembers each approval and lists it on their Account page, where they can remove it. A sign-in starts only toward a brain someone here has linked, every request goes to a public address only, and the ID token's issuer, audience, nonce, signature and expiry are verified.
+- Updated dependencies [[`354aefd`](https://github.com/rizom-ai/brains/commit/354aefdd72cb9d89e828a57803dbcb3344bbb357)]:
+  - @brains/contracts@0.2.0-alpha.1135
+  - @brains/sdk@0.2.0-alpha.1135
+  - @brains/document@0.2.0-alpha.1135
+  - @brains/operator-view-react@0.2.0-alpha.1135
+  - @brains/app-ui-react@0.2.0-alpha.1135
+  - @brains/brand-rizom@0.2.0-alpha.1135
+  - @brains/console-theme@0.2.0-alpha.1135
+  - @brains/installable@0.2.0-alpha.1135
+  - @brains/utils@0.2.0-alpha.1135
+
+## 0.2.0-alpha.1134
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1134
+  - @brains/app-ui-react@0.2.0-alpha.1134
+  - @brains/brand-rizom@0.2.0-alpha.1134
+  - @brains/console-theme@0.2.0-alpha.1134
+  - @brains/contracts@0.2.0-alpha.1134
+  - @brains/document@0.2.0-alpha.1134
+  - @brains/installable@0.2.0-alpha.1134
+  - @brains/operator-view-react@0.2.0-alpha.1134
+  - @brains/utils@0.2.0-alpha.1134
+
+## 0.2.0-alpha.1133
+
+### Patch Changes
+
+- [#1792](https://github.com/rizom-ai/brains/pull/1792) [`4e39f9d`](https://github.com/rizom-ai/brains/commit/4e39f9dadfc2c34692109613f9954759ac7353d8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Select a passage in the Studio Chat canvas and ask for a rewrite. Review each change and apply only the ones you accept to the working draft. Saving the library entry remains a separate step.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1133
+  - @brains/document@0.2.0-alpha.1133
+  - @brains/operator-view-react@0.2.0-alpha.1133
+  - @brains/app-ui-react@0.2.0-alpha.1133
+  - @brains/brand-rizom@0.2.0-alpha.1133
+  - @brains/console-theme@0.2.0-alpha.1133
+  - @brains/contracts@0.2.0-alpha.1133
+  - @brains/installable@0.2.0-alpha.1133
+  - @brains/utils@0.2.0-alpha.1133
+
 ## 0.2.0-alpha.1132
 
 ### Patch Changes

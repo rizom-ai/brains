@@ -190,18 +190,22 @@ function subscribeToEntityChangeMessages(
   context: PipelineContext,
   deps: MessageHandlerDeps,
 ): void {
-  const handler = async ({
-    payload,
-  }: {
-    readonly payload: EntityChangePayload;
-  }): Promise<void> => {
-    releaseFromQueue(deps, payload);
-    await handleEntityChange(context, deps, payload);
-  };
+  const handlerFor =
+    (change: "created" | "updated") =>
+    async ({
+      payload,
+    }: {
+      readonly payload: EntityChangePayload;
+    }): Promise<void> => {
+      releaseFromQueue(deps, payload);
+      admitToQueue(deps, payload, change);
+      await handleEntityChange(context, deps, payload);
+    };
 
-  // Observed: an entity the worker publishes needs its assets too.
-  bus.listen(entityCreatedChannel, handler, { mode: "observe" });
-  bus.listen(entityUpdatedChannel, handler, { mode: "observe" });
+  // Observed: an entity the worker publishes needs its assets too, and one
+  // it generates as queued needs its place in this process's queue.
+  bus.listen(entityCreatedChannel, handlerFor("created"), { mode: "observe" });
+  bus.listen(entityUpdatedChannel, handlerFor("updated"), { mode: "observe" });
 
   deps.logger.debug("Subscribed to entity change messages for publish assets");
 }
@@ -250,6 +254,38 @@ function releaseFromQueue(
     .releaseIfNotQueued(payload.entityType, payload.entityId)
     .catch((error: unknown) => {
       deps.logger.warn("Failed to release a changed entity from the queue", {
+        entityType: payload.entityType,
+        entityId: payload.entityId,
+        error: getErrorMessage(error),
+      });
+    });
+}
+
+/**
+ * An entity that became queued by any route besides the queue's own requests
+ * gets its place now, so the next start never mistakes it for one whose
+ * record was lost. Not awaited, as a release is not.
+ */
+function admitToQueue(
+  deps: MessageHandlerDeps,
+  payload: EntityChangePayload,
+  change: "created" | "updated",
+): void {
+  if (!deps.providerRegistry.has(payload.entityType)) return;
+  if (payload.entity?.metadata["status"] !== "queued") return;
+  // An update with no prior fields is a projection's write, not a move.
+  if (
+    change === "updated" &&
+    (payload.previousMetadata === undefined ||
+      payload.previousMetadata["status"] === "queued")
+  )
+    return;
+  void deps.publicationQueueService
+    .admitQueued(payload.entityType, payload.entityId, {
+      arrivedQueued: change === "created",
+    })
+    .catch((error: unknown) => {
+      deps.logger.warn("Failed to admit a queued entity to the queue", {
         entityType: payload.entityType,
         entityId: payload.entityId,
         error: getErrorMessage(error),

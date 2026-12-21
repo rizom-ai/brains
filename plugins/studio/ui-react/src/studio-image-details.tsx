@@ -53,15 +53,28 @@ export function StudioImageDetails(props: {
   const [shared, setShared] = useState<boolean>();
   const [deleting, setDeleting] = useState(false);
   const remove = async (): Promise<void> => {
+    if (!details) return;
     setDeleting(true);
     setStatus(undefined);
     try {
-      await api.deleteEntity("image", props.imageId);
+      // The version shown: a newer one is refused, never deleted unseen.
+      await api.deleteEntity("image", props.imageId, details.contentHash);
       setConfirmDelete(false);
       props.onDeleted?.();
     } catch (error) {
       setConfirmDelete(false);
       setStatus({ tone: "error", text: errorMessage(error) });
+      // Changed since it was shown: show the latest, so a second delete is
+      // of the version the person now sees.
+      if (error instanceof ApiError && error.status === 409)
+        await api.fetchImageDetails(details.id).then(
+          (latest) => {
+            setDetails(latest);
+            setTitle(latest.title);
+            setAlt(latest.alt);
+          },
+          () => undefined,
+        );
     } finally {
       setDeleting(false);
     }

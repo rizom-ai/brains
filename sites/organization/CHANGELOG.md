@@ -1,5 +1,80 @@
 # @brains/site-organization
 
+## 0.2.0-alpha.1137
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/agent-discovery@0.2.0-alpha.1137
+  - @brains/faq@0.2.0-alpha.1137
+  - @brains/sdk@0.2.0-alpha.1137
+  - @rizom/brain-ui@0.2.0-alpha.1137
+  - @brains/profile@0.2.0-alpha.1137
+  - @brains/contracts@0.2.0-alpha.1137
+  - @brains/site-atlas@0.2.0-alpha.1137
+  - @brains/site-composition@0.2.0-alpha.1137
+  - @brains/utils@0.2.0-alpha.1137
+
+## 0.2.0-alpha.1136
+
+### Patch Changes
+
+- Updated dependencies [[`1c1efd4`](https://github.com/rizom-ai/brains/commit/1c1efd4f76e2bfc6f198cee0447dddd9df067ea6)]:
+  - @brains/contracts@0.2.0-alpha.1136
+  - @brains/agent-discovery@0.2.0-alpha.1136
+  - @brains/faq@0.2.0-alpha.1136
+  - @brains/sdk@0.2.0-alpha.1136
+  - @rizom/brain-ui@0.2.0-alpha.1136
+  - @brains/profile@0.2.0-alpha.1136
+  - @brains/site-atlas@0.2.0-alpha.1136
+  - @brains/site-composition@0.2.0-alpha.1136
+  - @brains/utils@0.2.0-alpha.1136
+
+## 0.2.0-alpha.1135
+
+### Patch Changes
+
+- Updated dependencies [[`354aefd`](https://github.com/rizom-ai/brains/commit/354aefdd72cb9d89e828a57803dbcb3344bbb357)]:
+  - @brains/contracts@0.2.0-alpha.1135
+  - @brains/agent-discovery@0.2.0-alpha.1135
+  - @brains/faq@0.2.0-alpha.1135
+  - @brains/sdk@0.2.0-alpha.1135
+  - @rizom/brain-ui@0.2.0-alpha.1135
+  - @brains/profile@0.2.0-alpha.1135
+  - @brains/site-atlas@0.2.0-alpha.1135
+  - @brains/site-composition@0.2.0-alpha.1135
+  - @brains/utils@0.2.0-alpha.1135
+
+## 0.2.0-alpha.1134
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/agent-discovery@0.2.0-alpha.1134
+  - @brains/faq@0.2.0-alpha.1134
+  - @brains/sdk@0.2.0-alpha.1134
+  - @rizom/brain-ui@0.2.0-alpha.1134
+  - @brains/profile@0.2.0-alpha.1134
+  - @brains/contracts@0.2.0-alpha.1134
+  - @brains/site-atlas@0.2.0-alpha.1134
+  - @brains/site-composition@0.2.0-alpha.1134
+  - @brains/utils@0.2.0-alpha.1134
+
+## 0.2.0-alpha.1133
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/agent-discovery@0.2.0-alpha.1133
+  - @brains/faq@0.2.0-alpha.1133
+  - @brains/sdk@0.2.0-alpha.1133
+  - @brains/profile@0.2.0-alpha.1133
+  - @brains/site-atlas@0.2.0-alpha.1133
+  - @rizom/brain-ui@0.2.0-alpha.1133
+  - @brains/contracts@0.2.0-alpha.1133
+  - @brains/site-composition@0.2.0-alpha.1133
+  - @brains/utils@0.2.0-alpha.1133
+
 ## 0.2.0-alpha.1132
 
 ### Patch Changes

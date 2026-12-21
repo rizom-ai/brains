@@ -64,6 +64,35 @@ export function renderSetupSessionConflictPage(
 </html>`;
 }
 
+/** The sign-out choice exists only on the main site, where `/logout` lives. */
+export function renderPreviewAdminsOnlyPage(
+  nonce: string,
+  siteHref: string,
+  signInAgainPath?: string,
+): string {
+  const switchAccount = signInAgainPath
+    ? `<form method="post" action="${escapeHtml(`/logout?return_to=${encodeURIComponent(signInAgainPath)}`)}"><button type="submit">Sign out and sign in as an admin</button></form>`
+    : "";
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Preview for admins</title>
+    ${authPageHeadAssets(nonce)}
+  </head>
+  <body>
+    <main class="card">
+      <h1>The preview is for admins</h1>
+      <p>The preview includes drafts, so only this brain’s admins can open it. The account you’re signed in with isn’t an admin.</p>
+      <p>The published site is open to everyone.</p>
+      <a class="button-link" href="${escapeHtml(siteHref)}">Go to the site</a>
+      ${switchAccount}
+    </main>
+  </body>
+</html>`;
+}
+
 export function renderSetupPage(
   setupToken: string,
   nonce: string,
@@ -126,6 +155,13 @@ export function renderLoginPage(
       <p>This brain uses passkeys, not passwords. Choose the passkey saved for this brain on your device or in your password manager.</p>
       <button type="button" id="login">Choose passkey</button>
       <p id="status" role="status"></p>
+      <form id="brain-sign-in" class="brain-sign-in">
+        <p>Or sign in with your brain, if you linked it to your account here.</p>
+        <label for="brain-domain">Your brain's domain</label>
+        <input id="brain-domain" name="domain" type="text" inputmode="url" autocomplete="url" placeholder="yourbrain.example" required />
+        <button type="submit">Sign in with your brain</button>
+      </form>
+      <p id="brain-status" role="status"></p>
       <p>Can’t access your passkey? Ask your brain administrator for a replacement setup link.</p>
     </main>
     <script nonce="${nonce}">${webauthnBrowserHelpers()}
@@ -141,6 +177,25 @@ export function renderLoginPage(
           body: JSON.stringify(credentialToJSON(credential)),
         });
         location.href = ${inlineScriptValue(returnTo)};
+      } catch (error) {
+        status.textContent = error instanceof Error ? error.message : String(error);
+      }
+    });
+    document.getElementById('brain-sign-in').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const status = document.getElementById('brain-status');
+      try {
+        status.textContent = 'Finding your brain...';
+        const answer = await fetchJSON('/auth/brain-sign-in/start', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            mode: 'sign-in',
+            domain: document.getElementById('brain-domain').value,
+            returnTo: ${inlineScriptValue(returnTo)},
+          }),
+        });
+        location.href = answer.location;
       } catch (error) {
         status.textContent = error instanceof Error ? error.message : String(error);
       }
@@ -259,6 +314,16 @@ function authPageHeadAssets(nonce: string): string {
         background: var(--accent-soft);
         border: 1px solid var(--rule-strong);
         padding: 0.08rem 0.3rem;
+      }
+      .brain-sign-in { margin-top: 28px; display: grid; gap: 8px; }
+      .brain-sign-in label { color: var(--paper-mute); font-size: 0.85rem; }
+      .brain-sign-in input {
+        font: inherit;
+        color: var(--paper);
+        background: var(--ink-deep);
+        border: 1px solid var(--rule-strong);
+        border-radius: 8px;
+        padding: 10px 12px;
       }
       .scope-list { margin: 18px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
       .scope-list li { border: 1px solid var(--rule-strong); border-radius: 3px; padding: 10px 12px; background: rgba(255, 255, 255, 0.025); }
@@ -414,10 +479,17 @@ function getScopeCopy(scope: string): { title: string; description: string } {
   }
 }
 
+/** How a sign-in for another brain is put: its host and the person. */
+export interface SignInPrompt {
+  host: string;
+  name: string;
+}
+
 export function renderAuthorizePage(
   params: ValidAuthorizationRequest,
   approvalToken: string,
   nonce: string,
+  signIn?: SignInPrompt,
 ): string {
   const scopeItems = renderScopeItems(params.scope);
   const hidden = {
@@ -437,19 +509,24 @@ export function renderAuthorizePage(
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Authorize ${escapeHtml(params.clientName)}</title>
+    <title>${signIn ? `Sign in to ${escapeHtml(signIn.host)}` : `Authorize ${escapeHtml(params.clientName)}`}</title>
     ${authPageHeadAssets(nonce)}
   </head>
   <body>
     <main class="card">
-      <h1>Authorize ${escapeHtml(params.clientName)}?</h1>
+      ${
+        signIn
+          ? `<h1>Sign in to ${escapeHtml(signIn.host)} as ${escapeHtml(signIn.name)}?</h1>
+      <p><b>${escapeHtml(signIn.host)}</b> will know you as your account on this brain, and nothing else. This brain remembers your answer; you can remove it on your Account page.</p>`
+          : `<h1>Authorize ${escapeHtml(params.clientName)}?</h1>
       <p><b>${escapeHtml(params.clientName)}</b> is requesting access to this brain.</p>
       <p>After approval, the client will return to:</p>
       <p><code>${escapeHtml(params.redirectUri)}</code></p>
       <p>Requested permissions:</p>
       <ul class="scope-list">
         ${scopeItems}
-      </ul>
+      </ul>`
+      }
       <form method="post" action="/authorize">
         ${Object.entries(hidden)
           .map(
@@ -459,6 +536,41 @@ export function renderAuthorizePage(
           .join("\n        ")}
         <button type="submit">Approve and continue</button>
       </form>
+    </main>
+  </body>
+</html>`;
+}
+
+/**
+ * A round trip through another brain that did not end in a link or a
+ * sign-in: what went wrong, and the passkey as the way in.
+ */
+export function renderBrainSignInFailurePage(
+  input: {
+    message: string;
+    mode: "link" | "sign-in" | undefined;
+    returnTo: string;
+  },
+  nonce: string,
+): string {
+  const next =
+    input.mode === "link"
+      ? `<a class="button-link" href="${escapeHtml(input.returnTo)}">Back to your account</a>`
+      : `<a class="button-link" href="/login?return_to=${encodeURIComponent(input.returnTo)}">Sign in with your passkey</a>`;
+  const title = input.mode === "link" ? "Linking failed" : "Sign-in failed";
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>${title}</title>
+    ${authPageHeadAssets(nonce)}
+  </head>
+  <body>
+    <main class="card">
+      <h1>${title}</h1>
+      <p>${escapeHtml(input.message)}</p>
+      ${next}
     </main>
   </body>
 </html>`;

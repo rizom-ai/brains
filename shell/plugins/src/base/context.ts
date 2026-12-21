@@ -165,6 +165,8 @@ export interface BasePluginContext {
   /** Whether this process serves the brain's HTTP surface. */
   readonly servesHttp: boolean;
   readonly httpLoopbackOnly: boolean;
+  /** Whether the preview opens only after a login, as the HTTP host serves it. */
+  readonly previewRequiresLogin: boolean;
 
   /** Entity display metadata from the active site package, if any */
   readonly entityDisplay: Record<string, EntityDisplayEntry> | undefined;
@@ -369,6 +371,7 @@ export function createBasePluginContext(
     production,
     servesHttp: shell.servesHttp(),
     httpLoopbackOnly: shell.servesHttpOnLoopbackOnly(),
+    previewRequiresLogin: shell.previewRequiresLogin(),
     themeCSS,
     entityDisplay: registrationContext?.entityDisplay,
     spaces: shell.getSpaces(),

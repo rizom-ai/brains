@@ -229,7 +229,7 @@ describe("JSON writes", () => {
         }),
       (): Promise<unknown> => api.fetchRelatedEntries("commons"),
       (): Promise<unknown> => api.refine({ entityType: "note", ids: ["a"] }),
-      (): Promise<unknown> => api.deleteEntity("note", "a"),
+      (): Promise<unknown> => api.deleteEntity("note", "a", "hash-a"),
     ];
     // Responses are not what each schema expects; only the requests matter.
     await Promise.all(writes.map((write) => write().catch(() => undefined)));

@@ -37,6 +37,8 @@ export type SaveEntityInput =
 export interface DeleteEntityInput {
   entityType: string;
   id: string;
+  /** Content hash of the version the person saw when they chose delete. */
+  baseContentHash: string;
 }
 
 export interface DeclarativeWorkspaceActionInput {
@@ -126,7 +128,7 @@ export function removeEntity(
   api: StudioApi,
   input: DeleteEntityInput,
 ): Promise<{ deleted: boolean }> {
-  return api.deleteEntity(input.entityType, input.id);
+  return api.deleteEntity(input.entityType, input.id, input.baseContentHash);
 }
 
 export function saveEntity(

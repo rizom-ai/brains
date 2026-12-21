@@ -64,7 +64,8 @@ describe("DurableEntityExportDispatcher", () => {
             },
           };
           const directorySync: DurableEntityExportDirectory = {
-            isPendingDelete: () => false,
+            pendingDelete: async (): Promise<undefined> => undefined,
+            completePendingDelete: async (): Promise<void> => {},
             writeEntityFile: writeEntity,
             removeEntityFiles: async () => {},
           };
@@ -155,7 +156,8 @@ describe("DurableEntityExportDispatcher", () => {
         const dispatcher = new DurableEntityExportDispatcher({
           runtime,
           directorySync: {
-            isPendingDelete: (): boolean => false,
+            pendingDelete: async (): Promise<undefined> => undefined,
+            completePendingDelete: async (): Promise<void> => {},
             writeEntityFile: async (): Promise<void> => {},
             removeEntityFiles: async (): Promise<void> => {},
           },

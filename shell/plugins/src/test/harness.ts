@@ -45,6 +45,8 @@ export interface HarnessOptions {
   production?: boolean;
   /** Serve the brain's HTTP surface, as a web brain's serving process does */
   servesHttp?: boolean;
+  /** Open the preview only after a login (default true, as the HTTP host) */
+  previewRequiresLogin?: boolean;
   /** Optional composition-selected semantic profile kind */
   profileKind?: string;
   /** Broker endpoint supplied to service-plugin contexts in integration tests. */
@@ -81,6 +83,7 @@ export class PluginTestHarness<TPlugin extends Plugin = Plugin> {
       preferLocalUrls?: boolean;
       production?: boolean;
       servesHttp?: boolean;
+      previewRequiresLogin?: boolean;
       profileKind?: string;
       gitBrokerSocket?: string;
       gitBrokerCheckout?: string;
@@ -107,6 +110,9 @@ export class PluginTestHarness<TPlugin extends Plugin = Plugin> {
     }
     if (options.servesHttp !== undefined) {
       mockShellOptions.servesHttp = options.servesHttp;
+    }
+    if (options.previewRequiresLogin !== undefined) {
+      mockShellOptions.previewRequiresLogin = options.previewRequiresLogin;
     }
     if (options.profileKind !== undefined) {
       mockShellOptions.profileKind = options.profileKind;

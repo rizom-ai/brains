@@ -57,10 +57,10 @@ export function createDirectorySyncFacade(
     ignorePulledWatchPaths: (paths, matchesHead) =>
       getActive().ignorePulledWatchPaths(paths, matchesHead),
     withoutStoredEchoes: (paths) => getActive().withoutStoredEchoes(paths),
-    recordPendingPullDeletes: (paths) =>
-      getActive().recordPendingPullDeletes(paths),
-    isPendingDelete: (entityType, entityId) =>
-      getActive().isPendingDelete(entityType, entityId),
+    recordPendingPullDeletes: (paths, batchId) =>
+      getActive().recordPendingPullDeletes(paths, batchId),
+    pendingDelete: (entityType, entityId) =>
+      getActive().pendingDelete(entityType, entityId),
     completePendingDelete: (entityType, entityId, filePath) =>
       getActive().completePendingDelete(entityType, entityId, filePath),
     setWatchCallback: (callback) => getActive().setWatchCallback(callback),

@@ -105,6 +105,32 @@ describe("batch operations should not include exports (regression)", () => {
     });
   });
 
+  it("queues a batch under the id its caller recorded deletions for", async () => {
+    const context = createMockServicePluginContext();
+    const enqueueBatch = mock(async () => "pull-batch");
+    context.jobs.enqueueBatch = enqueueBatch;
+
+    await makeManager().queueSyncBatch(
+      context,
+      "test",
+      [],
+      { batchId: "pull-batch" },
+      false,
+      [
+        {
+          entityType: "note",
+          entityId: "gone",
+          filePath: "/tmp/test/note/gone.md",
+        },
+      ],
+    );
+
+    expect(enqueueBatch).toHaveBeenCalledWith(
+      [expect.objectContaining({ type: "directory-delete" })],
+      expect.objectContaining({ rootJobId: "pull-batch" }),
+    );
+  });
+
   it("preserves the enqueue error when recording batch failure also fails", async () => {
     const entityService = createMockEntityService();
     const context = createMockServicePluginContext({ entityService });

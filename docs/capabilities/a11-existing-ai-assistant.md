@@ -12,5 +12,5 @@ packages:
 bundles: [core, web]
 docs: [docs/interface-setup]
 maturity: Production
-checkedAt: 0.2.0-alpha.1132 # Drafts are not MCP context. Dashboard navigation and the Appearance label do not change MCP access or connection instructions. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save.
+checkedAt: 0.2.0-alpha.1136 # Rewrite requests use Studio Chat, not an MCP operation. Drafts are not MCP context. Dashboard navigation and the Appearance label do not change MCP access or connection instructions. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save. Brain sign-in review: Claude's /authorize on this brain can start with a sign-in through the person's own brain; the tokens Claude gets are still this brain's.
 ---

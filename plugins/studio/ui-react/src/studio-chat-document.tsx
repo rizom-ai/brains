@@ -24,6 +24,16 @@ import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import { errorMessage } from "./studio-chat-errors";
 import type { CanvasDocument, CanvasSession } from "./chat-canvas-session";
 import { ApiError } from "./api-errors";
+import type { ChatHistoryMessage } from "@brains/contracts/chat";
+import {
+  canvasRange,
+  replyLimit,
+  rewritePrompt,
+  rewriteReply,
+  selectionLimit,
+  type RewriteRequest,
+} from "./chat-selection";
+import { RewriteReview } from "./studio-chat-rewrite";
 
 interface EntryTools {
   types: EntityTypeInfo[];
@@ -79,12 +89,16 @@ export function EntryActions({
 }
 
 interface EditorProps {
+  messages: ChatHistoryMessage[];
+  settled: boolean;
   canvas: CanvasSession;
   review: ((text: string) => void) | undefined;
 }
 export function DocumentEditor({
   canvas,
   types,
+  messages,
+  settled,
   review,
 }: EditorProps & { types: EntityTypeInfo[] }): ReactElement | null {
   const { document, status } = useSyncExternalStore(
@@ -120,6 +134,8 @@ export function DocumentEditor({
     <Editor
       key={JSON.stringify([document.entry.entityType, document.entry.id])}
       canvas={canvas}
+      messages={messages}
+      settled={settled}
       review={review}
       {...document}
     />
@@ -131,6 +147,8 @@ function Editor({
   answer,
   draft,
   restored,
+  messages,
+  settled,
   review,
 }: CanvasDocument & EditorProps): ReactElement {
   const [expanded, setExpanded] = useState(!restored);
@@ -155,6 +173,60 @@ function Editor({
   const [error, setError] = useState("");
   const { entityType, id } = entry;
   const changed = body !== current.body;
+  const [selection, setSelection] = useState<ReturnType<typeof canvasRange>>();
+  useLayoutEffect(() => {
+    const input = field.current;
+    setSelection(undefined);
+    if (!input) return;
+    const select = (): void =>
+      setSelection(canvasRange(body, input.selectionStart, input.selectionEnd));
+    input.addEventListener("select", select);
+    return (): void => input.removeEventListener("select", select);
+  }, [body, expanded, folded]);
+  const [request, setRequest] = useState<RewriteRequest>();
+  const [proposal, setProposal] = useState<string>();
+  const selected =
+    selection?.body === body ? body.slice(selection.from, selection.to) : "";
+  const stale =
+    request &&
+    (request.body !== body ||
+      request.baseContentHash !== draft.baseContentHash);
+  const replacement =
+    request && settled && !stale ? rewriteReply(request, messages) : undefined;
+  const finishReview = (): void => {
+    setRequest(undefined);
+    setProposal(undefined);
+    setSelection(undefined);
+  };
+  const rewrite =
+    selection &&
+    selected.trim() &&
+    !request &&
+    (selected.length > selectionLimit ? (
+      <small role="status">Select up to 8,000 characters to rewrite.</small>
+    ) : (
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={!review || !settled || busy || !!conflict || committed}
+        onClick={() => {
+          if (!review || canvas.snapshot().document?.draft !== draft) return;
+          setRequest({
+            ...selection,
+            text: selected,
+            baseContentHash: draft.baseContentHash,
+            existing: new Set(messages.map((m) => m.id)),
+          });
+          setSelection(undefined);
+          setExpanded(false);
+          canvas.edit({ folded: true });
+          review(rewritePrompt(selected));
+        }}
+      >
+        Rewrite selection
+      </Button>
+    ));
   const close = async (): Promise<void> => {
     setBusy(true);
     if (!(await canvas.close(draft)))
@@ -299,6 +371,10 @@ function Editor({
   );
   const input = {
     ref: field,
+    onSelect: (event: React.SyntheticEvent<HTMLTextAreaElement>): void => {
+      const { selectionStart: from, selectionEnd: to } = event.currentTarget;
+      if (from === to) setSelection(undefined);
+    },
     disabled: busy || committed,
     value: body,
     onChange: (event: React.ChangeEvent<HTMLTextAreaElement>): void => {
@@ -337,11 +413,14 @@ function Editor({
           >
             Compare &amp; save
           </Button>
+          {rewrite}
           <Button
             type="button"
             size="sm"
             variant="ghost"
-            disabled={!review || !body.trim() || body.length > 30000}
+            disabled={
+              !review || !body.trim() || body.length > 30000 || !!request
+            }
             onClick={() => {
               if (!review) return;
               review(
@@ -353,6 +432,67 @@ function Editor({
             Ask for edits
           </Button>
         </div>
+        {request && (
+          <div className={chatClass("", chatLayout.actions)}>
+            <small role="status">
+              {stale
+                ? "Draft changed. Select the passage again."
+                : !replacement
+                  ? "Review and send the request in chat. Keep the quoted passage intact."
+                  : replacement === request.text
+                    ? "No changes suggested."
+                    : replacement.length > replyLimit
+                      ? "Reply too long to compare."
+                      : "Rewrite ready."}
+            </small>
+            {replacement &&
+              replacement !== request.text &&
+              replacement.length <= replyLimit && (
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={!!conflict || busy || committed}
+                  onClick={() => setProposal(replacement)}
+                >
+                  Review rewrite
+                </Button>
+              )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={finishReview}
+            >
+              Dismiss rewrite
+            </Button>
+            {proposal &&
+              proposal === replacement &&
+              !stale &&
+              !conflict &&
+              !committed && (
+                <RewriteReview
+                  original={request.text}
+                  reply={proposal}
+                  cancel={() => setProposal(undefined)}
+                  apply={(text) => {
+                    const snapshot = canvas.snapshot();
+                    if (snapshot.conflict || snapshot.document?.draft !== draft)
+                      return;
+                    canvas.edit({
+                      body:
+                        body.slice(0, request.from) +
+                        text +
+                        body.slice(request.to),
+                      cursor: request.from + text.length,
+                      folded: false,
+                    });
+                    finishReview();
+                    requestAnimationFrame(() => field.current?.focus());
+                  }}
+                />
+              )}
+          </div>
+        )}
         {notice}
         {!folded && (
           <>
@@ -469,6 +609,7 @@ function Editor({
                 >
                   Close canvas
                 </Button>
+                {rewrite}
                 <Button
                   type="button"
                   variant="outline"

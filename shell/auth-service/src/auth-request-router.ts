@@ -3,19 +3,30 @@ import type {
   JwksResponse,
   ProtectedResourceMetadata,
 } from "./types";
-import { requireSameOriginRequest } from "@brains/plugins";
+import {
+  requireSameOriginJson,
+  requireSameOriginRequest,
+} from "@brains/plugins";
 import type { OAuthEndpoints } from "./oauth-endpoints";
 import type { SetupFlow } from "./setup-flow";
 import type { WebAuthnEndpoints } from "./webauthn-endpoints";
 import {
+  BRAIN_SIGN_IN_CALLBACK_PATH,
+  BRAIN_SIGN_IN_CLIENT_PATH,
+  BRAIN_SIGN_IN_START_PATH,
+  BrainSignInError,
+  type BrainSignIn,
+} from "./brain-sign-in";
+import {
   corsPreflightResponse,
   htmlResponse,
   jsonResponse,
+  privateJsonResponse,
   safeRelativeReturnTo,
   withCors,
 } from "./http-responses";
 import { isSecureRequest } from "./issuer";
-import { renderLoginPage } from "./pages";
+import { renderBrainSignInFailurePage, renderLoginPage } from "./pages";
 import { PREVIEW_LOGIN_PATH, type PreviewLogin } from "./preview-login";
 import { AuthRouteTable, type AuthRoute } from "./route-table";
 import {
@@ -37,6 +48,7 @@ export interface AuthRequestRouterOptions {
   previewLogin: PreviewLogin;
   oauthEndpoints: OAuthEndpoints;
   webauthnEndpoints: WebAuthnEndpoints;
+  brainSignIn: BrainSignIn;
   handleAdminRequest: (request: Request) => Promise<Response>;
   handleAccountRequest: (request: Request) => Promise<Response>;
   revokeSession: (request: Request) => Promise<void>;
@@ -130,6 +142,26 @@ export class AuthRequestRouter {
               context.issuer,
             ),
           ),
+      },
+      {
+        method: "GET",
+        path: BRAIN_SIGN_IN_CLIENT_PATH,
+        handler: (_request, context): Response =>
+          jsonResponse(
+            options.brainSignIn.clientMetadataDocument(context.issuer),
+          ),
+      },
+      {
+        method: "POST",
+        path: BRAIN_SIGN_IN_START_PATH,
+        handler: (request, context): Promise<Response> =>
+          handleBrainSignInStart(request, context.issuer, options.brainSignIn),
+      },
+      {
+        method: "GET",
+        path: BRAIN_SIGN_IN_CALLBACK_PATH,
+        handler: (request): Promise<Response> =>
+          handleBrainSignInCallback(request, options.brainSignIn),
       },
       {
         method: "GET",
@@ -280,6 +312,51 @@ function handleLoginPage(request: Request): Response {
     new URL(request.url).searchParams.get("return_to"),
   );
   return htmlResponse((nonce) => renderLoginPage(returnTo, nonce));
+}
+
+async function handleBrainSignInStart(
+  request: Request,
+  issuer: string,
+  brainSignIn: BrainSignIn,
+): Promise<Response> {
+  const originError = requireSameOriginJson(request);
+  if (originError) return originError;
+  const body: unknown = await request.json().catch(() => undefined);
+  try {
+    const started = await brainSignIn.start(request, issuer, body);
+    const response = privateJsonResponse({ location: started.location });
+    response.headers.append("Set-Cookie", started.cookie);
+    return response;
+  } catch (error) {
+    if (!(error instanceof BrainSignInError)) throw error;
+    return privateJsonResponse(
+      { error: error.reason, error_description: error.message },
+      error.status,
+    );
+  }
+}
+
+async function handleBrainSignInCallback(
+  request: Request,
+  brainSignIn: BrainSignIn,
+): Promise<Response> {
+  const outcome = await brainSignIn.callback(request);
+  if (outcome.ok) {
+    const headers = new Headers({
+      Location: outcome.location,
+      "Cache-Control": "no-store",
+    });
+    for (const cookie of outcome.cookies) headers.append("Set-Cookie", cookie);
+    return new Response(null, { status: 302, headers });
+  }
+  const response = htmlResponse(
+    (nonce) => renderBrainSignInFailurePage(outcome, nonce),
+    400,
+  );
+  for (const cookie of outcome.cookies) {
+    response.headers.append("Set-Cookie", cookie);
+  }
+  return response;
 }
 
 async function handleLogout(

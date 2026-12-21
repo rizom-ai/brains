@@ -328,11 +328,27 @@ export async function handleSaveVersion(
   // A version with no text left goes.
   if (Object.keys(version).length === 0) {
     if (!existing) return jsonResponse({ entityId: versionId, skipped: true });
+    // A version changed since it was opened, or written since, is not
+    // cleared unseen.
+    if (payload.baseContentHash !== existing.contentHash)
+      return staleVersion(existing);
     const deleted = await context.entityService.deleteEntity({
       entityType: TRANSLATION_TYPE,
       id: versionId,
-      options: studioMutationOptions(access),
+      options: {
+        ...studioMutationOptions(access),
+        expectedContentHash: existing.contentHash,
+      },
     });
+    if (!deleted) {
+      const current = await context.entityService.getEntityRaw({
+        entityType: TRANSLATION_TYPE,
+        id: versionId,
+        visibilityScope: access.visibilityScope,
+        source: true,
+      });
+      if (current) return staleVersion(current);
+    }
     if (deleted) await allowed("delete");
     return jsonResponse({ entityId: versionId, deleted });
   }

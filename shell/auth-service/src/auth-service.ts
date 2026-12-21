@@ -76,7 +76,11 @@ import type {
   CreateAuthSessionResult,
 } from "./session-store";
 import { absoluteUrl } from "./issuer";
-import { PreviewLogin } from "./preview-login";
+import {
+  PreviewLogin,
+  previewAccess,
+  type PreviewAccess,
+} from "./preview-login";
 import { unauthorizedHtmlResponse } from "./pages";
 import type { PasskeySetupRequired } from "./setup-flow";
 import type {
@@ -128,13 +132,25 @@ export class AuthService implements AuthBackend {
     this.previewLogin = new PreviewLogin({
       issuer: this.issuer,
       previewUrl: options.previewUrl,
-      activeSession: async (request): Promise<AuthSessionRecord | undefined> =>
-        (await this.runtime.resolveActiveSession(request))?.session,
-      isActive: async (id): Promise<boolean> => {
-        const session = await this.runtime.sessionStore.getSessionById(id);
-        return Boolean(
-          await this.runtime.getPrincipalService().activeSession(session),
+      activeSession: async (
+        request,
+      ): Promise<
+        { session: AuthSessionRecord; access: PreviewAccess } | undefined
+      > => {
+        const active = await this.runtime.resolveActiveSession(request);
+        return (
+          active && {
+            session: active.session,
+            access: previewAccess(active.user.role),
+          }
         );
+      },
+      sessionAccess: async (id): Promise<PreviewAccess | undefined> => {
+        const session = await this.runtime.sessionStore.getSessionById(id);
+        const active = await this.runtime
+          .getPrincipalService()
+          .activeSession(session);
+        return active && previewAccess(active.user.role);
       },
     });
     this.requestRouter = new AuthRequestRouter({
@@ -142,6 +158,7 @@ export class AuthService implements AuthBackend {
       setupFlow: this.runtime.setupFlow,
       oauthEndpoints: this.runtime.oauthEndpoints,
       webauthnEndpoints: this.runtime.webauthnEndpoints,
+      brainSignIn: this.runtime.brainSignIn,
       handleAdminRequest: (request): Promise<Response> =>
         this.handleAdminRequest(request),
       handleAccountRequest: (request): Promise<Response> =>

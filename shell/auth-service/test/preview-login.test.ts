@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AuthService } from "../src";
-import { PreviewLogin } from "../src/preview-login";
+import { PreviewLogin, type PreviewAccess } from "../src/preview-login";
 
 const site = "https://tenant.rizom.ai";
 const preview = "https://tenant-preview.rizom.ai";
@@ -27,6 +27,13 @@ function logout(url: string, cookie: string): Request {
     method: "POST",
     headers: { cookie, origin: new URL(url).origin },
   });
+}
+
+async function adminSession(): Promise<{
+  session: { id: string; expiresAt: number };
+  access: PreviewAccess;
+}> {
+  return { session: { id: "session", expiresAt: 3600 }, access: "admin" };
 }
 
 function redirect(response: Response | null): string {
@@ -164,6 +171,80 @@ describe("preview login", () => {
     ).toBe(403);
   });
 
+  it.each(["public", "trusted"] as const)(
+    "keeps the draft build from an active %s account",
+    async (role) => {
+      await start();
+      await service.createAuthSession();
+      const member = await service.createUser({
+        displayName: "Member",
+        role,
+        status: "active",
+      });
+      const { cookie } = await service.createAuthSession(member.userId, {
+        secure: true,
+      });
+      const initial = await service.authorizePreview(request(preview + draft));
+      const answer = await service.handleRequest(
+        request(redirect(initial), cookie),
+      );
+      expect(answer.headers.get("location")).toBeNull();
+      expect(answer.status).toBe(403);
+      expect(answer.headers.get("x-frame-options")).toBe("DENY");
+      expect(answer.headers.get("referrer-policy")).toBe("no-referrer");
+      expect(answer.headers.get("content-security-policy")).toContain(
+        "frame-ancestors 'none'",
+      );
+      const page = await answer.text();
+      expect(page).toContain("The preview is for admins");
+      expect(
+        redirect(
+          await service.authorizePreview(
+            request(preview + draft, cookieOf(initial)),
+          ),
+        ),
+      ).toStartWith(`${site}/auth/preview?`);
+
+      // Switching accounts returns to this approval, now signed out.
+      const action = /action="([^"]+)"/.exec(page)?.[1]?.replace(/&amp;/g, "&");
+      expect(action).toStartWith("/logout?return_to=");
+      const signedOut = await service.handleRequest(
+        logout(`${site}${action}`, cookie),
+      );
+      expect(signedOut.status).toBe(302);
+      const back = signedOut.headers.get("location") ?? "";
+      expect(`${site}${back}`).toBe(redirect(initial));
+      expect(
+        redirect(await service.handleRequest(request(`${site}${back}`))),
+      ).toStartWith("/login?");
+    },
+  );
+
+  it("stops serving an admin who is demoted while holding the preview", async () => {
+    await start();
+    await service.createAuthSession();
+    const second = await service.createUser({
+      displayName: "Second admin",
+      role: "admin",
+      status: "active",
+    });
+    const { cookie } = await service.createAuthSession(second.userId);
+    const initial = await service.authorizePreview(request(preview + draft));
+    const callback = redirect(
+      await service.handleRequest(request(redirect(initial), cookie)),
+    );
+    const grant = cookieOf(
+      await service.authorizePreview(request(callback, cookieOf(initial))),
+    );
+    expect(
+      await service.authorizePreview(request(preview + draft, grant)),
+    ).toBeNull();
+    await service.updateUserRole(second.userId, "trusted");
+    expect(
+      redirect(await service.authorizePreview(request(preview + draft, grant))),
+    ).toStartWith(`${site}/auth/preview?`);
+  });
+
   it("refuses suspended accounts and a session revoked before code redemption", async () => {
     await start();
     const { cookie } = await service.createAuthSession();
@@ -218,13 +299,10 @@ it("expires pending logins after five minutes and codes after one minute, includ
   const login = new PreviewLogin({
     issuer: site,
     previewUrl: preview,
-    activeSession: async (): Promise<{ id: string; expiresAt: number }> => ({
-      id: "session",
-      expiresAt: 3600,
-    }),
-    isActive: async (): Promise<boolean> => {
+    activeSession: adminSession,
+    sessionAccess: async (): Promise<PreviewAccess> => {
       now += delay;
-      return true;
+      return "admin";
     },
     now: (): number => now,
   });
@@ -244,4 +322,51 @@ it("expires pending logins after five minutes and codes after one minute, includ
     expect(expired?.status).toBe(400);
     expect(expired?.headers.has("set-cookie")).toBe(false);
   }
+});
+
+it("re-reads the role at code redemption and on every preview request", async () => {
+  let access: PreviewAccess | undefined = "admin";
+  const login = new PreviewLogin({
+    issuer: site,
+    previewUrl: preview,
+    activeSession: adminSession,
+    sessionAccess: async (): Promise<PreviewAccess | undefined> => access,
+    now: (): number => 0,
+  });
+  const adminsOnly = async (response: Response | null): Promise<void> => {
+    expect(response?.status).toBe(403);
+    expect(response?.headers.has("set-cookie")).toBe(false);
+    expect(response?.headers.get("x-frame-options")).toBe("DENY");
+    expect(response?.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(response?.headers.get("content-security-policy")).toContain(
+      "frame-ancestors 'none'",
+    );
+    const page = (await response?.text()) ?? "";
+    expect(page).toContain("The preview is for admins");
+    expect(page).toContain(`href="${site}/"`);
+    expect(page).not.toContain("/logout");
+  };
+
+  const initial = await login.authorize(request(preview + draft));
+  const callback = redirect(
+    await login.approve(request(redirect(initial)), site),
+  );
+  access = "member";
+  await adminsOnly(await login.authorize(request(callback, cookieOf(initial))));
+
+  access = "admin";
+  const grantInitial = await login.authorize(request(preview + draft));
+  const grantCallback = redirect(
+    await login.approve(request(redirect(grantInitial)), site),
+  );
+  const grant = cookieOf(
+    await login.authorize(request(grantCallback, cookieOf(grantInitial))),
+  );
+  expect(await login.authorize(request(preview + draft, grant))).toBeNull();
+  access = "member";
+  await adminsOnly(await login.authorize(request(preview + draft, grant)));
+  access = "admin";
+  expect(
+    redirect(await login.authorize(request(preview + draft, grant))),
+  ).toStartWith(`${site}/auth/preview?`);
 });

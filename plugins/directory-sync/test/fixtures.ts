@@ -159,8 +159,8 @@ export function createMockDirectorySync(
     ignorePulledWatchPaths: mock(() => {}),
     withoutStoredEchoes: mock(async (paths: string[]) => paths),
     recordPendingPullDeletes: mock(async () => {}),
-    isPendingDelete: mock(() => false),
-    completePendingDelete: mock(() => {}),
+    pendingDelete: mock(async () => undefined),
+    completePendingDelete: mock(async () => {}),
     setWatchCallback: mock(() => {}),
   };
   return Object.assign(base, overrides);

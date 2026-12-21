@@ -1,5 +1,71 @@
 # @brains/entity-service
 
+## 0.2.0-alpha.1137
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1137
+  - @brains/content-formatters@0.2.0-alpha.1137
+  - @brains/contracts@0.2.0-alpha.1137
+  - @brains/db@0.2.0-alpha.1137
+  - @brains/utils@0.2.0-alpha.1137
+  - @brains/job-queue@0.2.0-alpha.1137
+  - @brains/messaging-service@0.2.0-alpha.1137
+
+## 0.2.0-alpha.1136
+
+### Patch Changes
+
+- Updated dependencies [[`1c1efd4`](https://github.com/rizom-ai/brains/commit/1c1efd4f76e2bfc6f198cee0447dddd9df067ea6)]:
+  - @brains/contracts@0.2.0-alpha.1136
+  - @brains/content-formatters@0.2.0-alpha.1136
+  - @brains/job-queue@0.2.0-alpha.1136
+  - @brains/messaging-service@0.2.0-alpha.1136
+  - @brains/assets@0.2.0-alpha.1136
+  - @brains/db@0.2.0-alpha.1136
+  - @brains/utils@0.2.0-alpha.1136
+
+## 0.2.0-alpha.1135
+
+### Patch Changes
+
+- Updated dependencies [[`354aefd`](https://github.com/rizom-ai/brains/commit/354aefdd72cb9d89e828a57803dbcb3344bbb357)]:
+  - @brains/contracts@0.2.0-alpha.1135
+  - @brains/content-formatters@0.2.0-alpha.1135
+  - @brains/job-queue@0.2.0-alpha.1135
+  - @brains/messaging-service@0.2.0-alpha.1135
+  - @brains/assets@0.2.0-alpha.1135
+  - @brains/db@0.2.0-alpha.1135
+  - @brains/utils@0.2.0-alpha.1135
+
+## 0.2.0-alpha.1134
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1134
+  - @brains/content-formatters@0.2.0-alpha.1134
+  - @brains/contracts@0.2.0-alpha.1134
+  - @brains/db@0.2.0-alpha.1134
+  - @brains/utils@0.2.0-alpha.1134
+  - @brains/job-queue@0.2.0-alpha.1134
+  - @brains/messaging-service@0.2.0-alpha.1134
+
+## 0.2.0-alpha.1133
+
+### Patch Changes
+
+- [#1790](https://github.com/rizom-ai/brains/pull/1790) [`0a740b1`](https://github.com/rizom-ai/brains/commit/0a740b14fb70cdc63250a2a1ab050757c90c4c61) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `system_update` now leaves the fields the brain owns as stored in every operation. A fields operation already refused one; an `edits`, `content`, `document` or `source` operation is now refused too when the text it would store changes a field a schema marks as provenance or hidden, in the frontmatter or in a body read as fields, such as an agent's about and skills. The refusal names the fields and nothing is written. An update that leaves them as stored, such as a rewrite of an agent's notes, is saved as before.
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1133
+  - @brains/content-formatters@0.2.0-alpha.1133
+  - @brains/contracts@0.2.0-alpha.1133
+  - @brains/db@0.2.0-alpha.1133
+  - @brains/utils@0.2.0-alpha.1133
+  - @brains/job-queue@0.2.0-alpha.1133
+  - @brains/messaging-service@0.2.0-alpha.1133
+
 ## 0.2.0-alpha.1132
 
 ### Patch Changes

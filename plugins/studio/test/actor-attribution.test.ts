@@ -155,6 +155,11 @@ describe("Studio mutation actor attribution", () => {
         baseContentHash: stored.contentHash,
       }),
     );
+    const saved = await entityService.getEntity({
+      entityType: "post",
+      id: entityId,
+    });
+    if (!saved) throw new Error("Updated entity missing");
     const deleted = await route(
       routes,
       "/studio/api/entities",
@@ -163,7 +168,7 @@ describe("Studio mutation actor attribution", () => {
       jsonRequest(
         `/studio/api/entities?type=post&id=${encodeURIComponent(entityId)}`,
         "DELETE",
-        { confirmed: true },
+        { confirmed: true, baseContentHash: saved.contentHash },
       ),
     );
 
@@ -172,7 +177,10 @@ describe("Studio mutation actor attribution", () => {
     expect(deleted.status).toBe(200);
     expect(deleteSpy).toHaveBeenCalledWith(
       expect.objectContaining({
-        options: { eventContext: expectedEventContext },
+        options: {
+          eventContext: expectedEventContext,
+          expectedContentHash: saved.contentHash,
+        },
       }),
     );
     // The editor saves whole documents, and says so.

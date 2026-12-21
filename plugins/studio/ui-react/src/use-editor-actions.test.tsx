@@ -18,6 +18,7 @@ import {
 } from "./api";
 import { studioCollectionQuerySchema } from "../../src/collection-query";
 import {
+  editorWorkflowReducer,
   initialEditorWorkflowState,
   type EditorWorkflowAction,
   type EditorWorkflowState,
@@ -27,6 +28,7 @@ import type {
   SaveEntityInput,
   SaveEntityResult,
 } from "./mutations";
+import { SaveStateNotice } from "./editor-status";
 import { createStudioQueryClient } from "./query-client";
 import { studioKeys } from "./queries";
 import type { FieldAssistState } from "./entity-fields";
@@ -105,6 +107,7 @@ interface Harness {
   requestId: { current: number };
   saveGate: Deferred;
   saveError: Error | null;
+  deleteError: Error | null;
   /** What a save answers beyond the entry's own write. */
   saveResult: Partial<SaveEntityResult>;
   actions: () => EditorActions;
@@ -127,6 +130,7 @@ async function renderActions(
     requestId: { current: 1 },
     saveGate: deferred(),
     saveError: null,
+    deleteError: null,
     saveResult: {},
     actions: (): EditorActions => {
       throw new Error("hook did not render");
@@ -170,6 +174,7 @@ async function renderActions(
         deleteInput: DeleteEntityInput,
       ): Promise<{ deleted: boolean }> => {
         harness.deletes.push(deleteInput);
+        if (harness.deleteError) throw harness.deleteError;
         return { deleted: true };
       },
     });
@@ -331,7 +336,9 @@ describe("useEditorActions", () => {
     const harness = await renderActions({ groupReturnPath });
     await act(async () => harness.actions().remove());
     await settle();
-    expect(harness.deletes).toEqual([{ entityType: "note", id: "n1" }]);
+    expect(harness.deletes).toEqual([
+      { entityType: "note", id: "n1", baseContentHash: "hash-1" },
+    ]);
     expect(harness.history.location.href).toBe(groupReturnPath);
   });
   it("keeps the draft on an audience change and submits the review only on confirmation", async () => {
@@ -483,11 +490,54 @@ describe("useEditorActions", () => {
     await act(async () => allowed.actions().remove());
     await settle();
 
-    expect(allowed.deletes).toEqual([{ entityType: "note", id: "n1" }]);
+    expect(allowed.deletes).toEqual([
+      { entityType: "note", id: "n1", baseContentHash: "hash-1" },
+    ]);
     expect(allowed.dispatches.map((action) => action.type)).toContain(
       "deleteSucceeded",
     );
     expect(allowed.history.location.pathname).toBe("/studio/entities/note");
+  });
+
+  it("shows a delete refused over a newer version as a stale save is shown", async () => {
+    const harness = await renderActions();
+    harness.deleteError = new ApiError(
+      409,
+      "This entry changed since you opened it. Nothing was deleted. Review the latest version before deleting it.",
+    );
+    await act(async () => harness.actions().remove());
+    await settle();
+
+    // The version shown is the one the delete names.
+    expect(harness.deletes).toEqual([
+      { entityType: "note", id: "n1", baseContentHash: "hash-1" },
+    ]);
+    // The entry stays open, its delete dialog closed, in the conflict state.
+    const state = harness.dispatches.reduce(editorWorkflowReducer, {
+      ...editing(openNote),
+      deleteOpen: true,
+    });
+    expect(state.mode).toEqual({ kind: "edit", entity: openNote });
+    expect(state.deleteOpen).toBe(false);
+    expect(state.save).toEqual({
+      kind: "conflict",
+      message:
+        "This entry changed since you opened it. Nothing was deleted. Review the latest version before deleting it.",
+    });
+    expect(harness.history.location.pathname).toBe("/studio/entities/note/n1");
+
+    await act(async () =>
+      root.render(
+        createElement(SaveStateNotice, {
+          state: state.save,
+          conflictActions: createElement("button", {}, "Use latest version"),
+        }),
+      ),
+    );
+    const notice = document.querySelector("[data-studio-conflict]");
+    expect(notice?.textContent).toContain("This entry changed elsewhere");
+    expect(notice?.textContent).toContain("Nothing was deleted.");
+    expect(notice?.textContent).toContain("Use latest version");
   });
 
   it("returns a deleted contained entry to its container's collection", async () => {
@@ -498,7 +548,9 @@ describe("useEditorActions", () => {
     await act(async () => harness.actions().remove());
     await settle();
 
-    expect(harness.deletes).toEqual([{ entityType: "memo", id: "n1" }]);
+    expect(harness.deletes).toEqual([
+      { entityType: "memo", id: "n1", baseContentHash: "hash-1" },
+    ]);
     expect(harness.history.location.pathname).toBe("/studio/entities/note");
   });
 

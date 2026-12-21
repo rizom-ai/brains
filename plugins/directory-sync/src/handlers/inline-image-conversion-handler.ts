@@ -116,6 +116,12 @@ export class InlineImageConversionJobHandler {
       // Step 3: Convert images using the converter
       const result = await this.converter.convert(fileContent, postSlug);
 
+      if (!result.converted && result.failures.length > 0) {
+        const error = `No inline image could be converted: ${result.failures.join("; ")}`;
+        this.logger.warn(error, { filePath });
+        return { success: false, error };
+      }
+
       if (!result.converted) {
         this.logger.debug("No images were converted", { filePath });
         await reportProgress(progressReporter, {

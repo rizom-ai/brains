@@ -522,6 +522,84 @@ describe("SiteBuilderTestPlugin", () => {
     ).rejects.toThrow("minimum permission");
   });
 
+  it.each([
+    { previewRequiresLogin: true, trustedSeesPreview: false },
+    { previewRequiresLogin: false, trustedSeesPreview: true },
+  ])(
+    "offers Open preview only to who can open it (login required: $previewRequiresLogin)",
+    async ({ previewRequiresLogin, trustedSeesPreview }) => {
+      await harness.reset();
+      harness = createPluginHarness<SiteBuilderTestPlugin>({
+        domain: "tenant.rizom.ai",
+        previewRequiresLogin,
+      });
+      let dashboardWidget: DashboardWidgetRegistration | undefined;
+      harness.subscribe<DashboardWidgetRegistration, { success: boolean }>(
+        "dashboard:register-widget",
+        async (message) => {
+          dashboardWidget = message.payload;
+          return { success: true };
+        },
+      );
+      const studio = recordStudioWorkspaces(harness.getMockShell(), {
+        host: () => "/studio/workspaces/site",
+      });
+      const permissionService = harness.getMockShell().getPermissionService();
+      const originalAssert =
+        permissionService.assertEntityActionAllowed.bind(permissionService);
+      permissionService.assertEntityActionAllowed = (
+        entityType,
+        action,
+        userPermissionLevel,
+      ): void => {
+        if (
+          entityType === "site-info" &&
+          action === "update" &&
+          userPermissionLevel === "trusted"
+        ) {
+          return;
+        }
+        originalAssert(entityType, action, userPermissionLevel);
+      };
+      plugin = createSiteBuilderPlugin(createTestConfig({ routes: [] }));
+      await harness.installPlugin(plugin);
+      await harness.sendMessage(SYSTEM_CHANNELS.pluginsRegistered, {}, "shell");
+      await plugin.ready();
+      const registration = studio.registered.at(-1);
+      if (!registration) throw new Error("Expected Studio workspace");
+      const previewUrl = "https://tenant-preview.rizom.ai";
+      const offersPreview = (data: unknown): boolean =>
+        JSON.stringify(data).includes(previewUrl);
+      const widgetFor = (
+        permission: "admin" | "trusted",
+      ): Promise<unknown> | undefined =>
+        dashboardWidget?.dataProvider({
+          caller: {
+            actor: { id: permission },
+            ref: { kind: "user", userId: permission },
+            permission,
+            isAnchor: false,
+          },
+          signal: new AbortController().signal,
+        });
+
+      const admin = await registration.dataProvider(adminWorkspaceActor);
+      expect(offersPreview(admin)).toBe(true);
+      expect(JSON.stringify(admin)).toContain('"label":"Open preview"');
+      expect(offersPreview(await widgetFor("admin"))).toBe(true);
+
+      const trusted = await registration.dataProvider(trustedWorkspaceActor);
+      expect(offersPreview(trusted)).toBe(trustedSeesPreview);
+      expect(JSON.stringify(trusted).includes('"label":"Open preview"')).toBe(
+        trustedSeesPreview,
+      );
+      // The build stays theirs either way.
+      expect(JSON.stringify(trusted)).toContain('"actionId":"build-preview"');
+      // Site health is an admin widget: a Trusted viewer gets none of it.
+      await expect(widgetFor("trusted")).rejects.toThrow("minimum permission");
+    },
+  );
+
   it("should provide site builder tools", async () => {
     plugin = createSiteBuilderPlugin(
       createTestConfig({

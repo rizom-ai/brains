@@ -1,5 +1,13 @@
 import { createMockServicePluginContext } from "@brains/plugins/test";
-import { describe, it, expect, beforeEach, afterEach, mock } from "bun:test";
+import {
+  describe,
+  it,
+  expect,
+  beforeEach,
+  afterEach,
+  mock,
+  spyOn,
+} from "bun:test";
 import {
   chmodSync,
   mkdtempSync,
@@ -211,6 +219,67 @@ No image after all.
       expect(result.skipped).toBe(true);
       expect(result.convertedCount).toBe(0);
       expect(savedPost()).toBe(editedWhileFetching);
+    });
+
+    it("converts an image added after the post's first image took its ID", async () => {
+      // As the entity service does: a taken ID refuses the create unless the
+      // caller asks for one of its own, which takes the next free suffix.
+      const taken = new Set(["test-post-inline-0"]);
+      const freeId = (base: string, suffix = 1): string => {
+        const id = suffix === 1 ? base : `${base}-${suffix}`;
+        return taken.has(id) ? freeId(base, suffix + 1) : id;
+      };
+      spyOn(context.entityService, "createEntity").mockImplementation(
+        async (request) => {
+          const base = request.entity.id ?? "";
+          if (!request.options?.deduplicateId && taken.has(base)) {
+            throw new Error("UNIQUE constraint failed: entities.id");
+          }
+          const entityId = request.options?.deduplicateId ? freeId(base) : base;
+          taken.add(entityId);
+          return { entityId, jobId: "job-1", skipped: false };
+        },
+      );
+      givenPost(`---
+title: Test Post
+---
+
+![First](entity://image/test-post-inline-0)
+
+![Second](https://example.com/second.png)
+`);
+
+      const result = await handler.process(
+        { filePath: postPath, postSlug: "test-post" },
+        "job-123",
+        progressReporter,
+      );
+
+      expect(result).toEqual({ success: true, convertedCount: 1 });
+      expect(savedPost()).toContain(
+        "![Second](entity://image/test-post-inline-0-2)",
+      );
+    });
+
+    it("fails when none of the post's images could be converted", async () => {
+      mockFetcher.mockRejectedValue(new Error("Network error"));
+      const content = `---
+title: Test Post
+---
+
+![Unreachable](https://example.com/unreachable.png)
+`;
+      givenPost(content);
+
+      const result = await handler.process(
+        { filePath: postPath, postSlug: "test-post" },
+        "job-123",
+        progressReporter,
+      );
+
+      expect(result.success).toBe(false);
+      expect(result.error).toContain("Network error");
+      expect(savedPost()).toBe(content);
     });
 
     it("should handle file read errors gracefully", async () => {

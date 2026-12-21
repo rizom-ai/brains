@@ -50,6 +50,14 @@ const CONFIRMED_MUTATIONS = {
     pending: "Revoking app password…",
     complete: "App password revoked.",
   },
+  forgetSignInApproval: {
+    title: "Ask again next time?",
+    message:
+      "That brain will need your approval here the next time you sign in to it through this brain.",
+    confirmLabel: "Remove approval",
+    pending: "Removing approval…",
+    complete: "Approval removed.",
+  },
   revokeOtherSessions: {
     title: "End every other browser session?",
     message: "Your current browser will remain signed in.",
@@ -69,6 +77,8 @@ export interface AccountActionsInput {
   initialDisplayName: string;
   /** Where to come back to after signing out everywhere. */
   routePath: string;
+  /** Sends the browser to another brain; the page's location by default. */
+  navigate?: (url: string) => void;
 }
 
 export interface AccountActions {
@@ -99,6 +109,9 @@ export interface AccountActions {
   createAppPassword: (label: string, access: AuthAppPasswordAccess) => void;
   dismissCreatedAppPassword: () => void;
   revokeAppPassword: (appPasswordId: string) => void;
+  /** Sends the person to the brain at this domain to link it. */
+  linkBrain: (domain: string) => void;
+  forgetSignInApproval: (clientId: string) => void;
 }
 
 /**
@@ -289,6 +302,21 @@ export function useAccountActions(input: AccountActionsInput): AccountActions {
       });
     },
     dismissCreatedAppPassword: () => setCreatedAppPassword(null),
+    linkBrain: (domain): void => {
+      void run("Finding your brain…", "Opening your brain…", async () => {
+        const location = await client.startBrainLink(domain, input.routePath);
+        (input.navigate ?? ((url): void => globalThis.location.assign(url)))(
+          location,
+        );
+        return undefined;
+      });
+    },
+    forgetSignInApproval: (clientId) =>
+      confirmMutation(CONFIRMED_MUTATIONS.forgetSignInApproval, {
+        action: AUTH_ACCOUNT_MUTATION_ACTIONS.forgetSignInApproval,
+        confirmation: AUTH_ACCOUNT_MUTATION_ACTIONS.forgetSignInApproval,
+        clientId,
+      }),
     revokeAppPassword: (appPasswordId) =>
       confirmMutation(CONFIRMED_MUTATIONS.revokeAppPassword, {
         action: AUTH_ACCOUNT_MUTATION_ACTIONS.revokeAppPassword,

@@ -65,7 +65,7 @@ The handover is a worked example. The people, suppliers and documents are fictio
 - **Research:** state what would count as evidence. Two groups independently retaining an agreement for six months is a research question, not a customer result.
 - **Ownership:** distinguish readable files, backups, hosting and model processing. Never promise that cloud requests stay on a local server.
 
-Verify rights against the [public repository](https://github.com/rizom-ai/brains) and governance against the [Foundation](https://rizom.ai/foundation). Never cite private drafts as policy. Collapsed text, alt text, screenshots and their metadata are all public when shipped.
+Verify rights against the [public repository](https://github.com/rizom-ai/brains) and governance against the [Foundation](https://rizom.ai/#board). Never cite private drafts as policy. Collapsed text, alt text, screenshots and their metadata are all public when shipped.
 
 ## 05 / The open joint
 
