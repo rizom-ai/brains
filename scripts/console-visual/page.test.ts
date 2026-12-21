@@ -1,5 +1,59 @@
 import { describe, expect, it } from "bun:test";
-import { boundPageCall, describeLiveness, scriptExcerpt } from "./page";
+import {
+  boundPageCall,
+  describeLiveness,
+  scriptExcerpt,
+  watchNavigation,
+} from "./page";
+
+describe("navigation idle", () => {
+  it("ignores outgoing pagehide requests before and after the new document, not its own delayed fetches", () => {
+    const page = new EventTarget();
+    const url = "http://localhost/chat?session=cards";
+    let time = 0;
+    const watch = watchNavigation(page, `${url}#messages`, () => time);
+    const start = (
+      requestId: string,
+      loaderId: string,
+      type = "Fetch",
+      href = "/api/chat/continuity",
+    ): void => {
+      page.dispatchEvent(
+        new MessageEvent("Network.requestWillBeSent", {
+          data: { requestId, loaderId, type, request: { url: href } },
+        }),
+      );
+    };
+    const finish = (
+      requestId: string,
+      event = "Network.loadingFinished",
+    ): void => {
+      page.dispatchEvent(new MessageEvent(event, { data: { requestId } }));
+    };
+    start("before", "previous");
+    start("document", "current", "Document", url);
+    start("after", "previous");
+    start("frame", "child", "Document", "http://localhost/preview");
+    start("draft", "current");
+    start("image", "current", "Image", "/fixture/verdigris.png");
+    finish("document");
+    time += 500;
+    expect(watch.idle()).toBe(false);
+    finish("image", "Network.loadingFailed");
+    time += 500;
+    expect(watch.idle()).toBe(false);
+    finish("draft");
+    time += 499;
+    expect(watch.idle()).toBe(false);
+    time += 1;
+    expect(watch.idle()).toBe(true);
+    finish("after");
+    expect(watch.idle()).toBe(true);
+    watch.dispose();
+    start("next", "current");
+    expect(watch.idle()).toBe(true);
+  });
+});
 
 const hung = (): Promise<never> => new Promise<never>(() => {});
 
