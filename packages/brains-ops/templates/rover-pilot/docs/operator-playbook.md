@@ -284,6 +284,8 @@ the offboarding commit cannot route those handles back through onboarding/deploy
 
 The pilot repository pins `@rizom/ops` in `package.json`. The scheduled and manually dispatched Upgrade workflow owns routine upgrades to that pin. It refreshes the scaffold on a branch and opens a reviewable PR; it does not change runtime desired state or authorize a deployment.
 
+A refresh rewrites a scaffold file only when it is a copy that this or an earlier version generated. Any other copy is kept as it is, because it may hold your edits; so is `packageManager` in `package.json`. A kept file takes none of the new version's changes. `brains-ops upgrade` and `brains-ops init` print every kept file, and a `packageManager` that differs from the scaffold's; in CI the list is in the log of the **Upgrade operator tooling** step. To see the new copies, run `bun x brains-ops init <empty-dir>` and diff each listed file against its copy there; carry over what you need by hand. `pilot.yaml` and the example cohort, user and crossover record are yours and never listed.
+
 Because scaffold refreshes can update `.github/workflows/*`, the workflow must not push with its Actions `GITHUB_TOKEN`. Configure a dedicated GitHub App:
 
 1. Install it only on this pilot repository.
