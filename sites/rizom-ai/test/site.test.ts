@@ -8,6 +8,8 @@ describe("@rizom/site-rizom-ai", () => {
     expect(site.routes.map((route) => route.id)).toEqual([
       "foundation",
       "method",
+      "hubs",
+      "challenge",
       "public-ask",
       "writing",
       "common-sense",
@@ -29,6 +31,7 @@ describe("@rizom/site-rizom-ai", () => {
       "brain",
       "work",
       "method",
+      "hubs",
       "foundation",
       "reading",
     ]);

@@ -130,6 +130,10 @@ describe("the footer's columns", () => {
       "rizom.ai",
       "Rizom Foundation",
     ]);
+    expect(columns[0]?.links[0]).toEqual({
+      label: "Hubs and networks",
+      href: "/hubs",
+    });
     for (const column of columns) {
       expect(
         column.links.every(
@@ -154,6 +158,7 @@ describe("the footer's columns", () => {
   test("on rizom.work, rizom.ai's homepage, its docs and the Foundation's pages", () => {
     const [ai, foundation] = rizomFooter("work");
     expect(ai?.links.map((link) => link.href)).toEqual([
+      "https://rizom.ai/hubs",
       "https://docs.rizom.ai",
       "https://rizom.ai/ask",
       "https://github.com/rizom-ai",

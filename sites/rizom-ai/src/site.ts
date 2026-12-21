@@ -15,6 +15,7 @@ import { workSections } from "./work";
 import { methodSections } from "./method/sections";
 import methodStyles from "./method/method.css" with { type: "text" };
 import methodScript from "./method/method.boot.js" with { type: "text" };
+import { hubsSections } from "./hubs/sections";
 import { foundationSections } from "./foundation/home";
 import { foundationWritingTemplate } from "./foundation/writing-chapter";
 import { foundationOrganism } from "./foundation/organism";
@@ -64,6 +65,7 @@ export const rizomAiSite: SitePackage = createRizomSite({
     brainSections,
     workSections,
     methodSections,
+    hubsSections,
     foundationSections,
     readingSections,
   ],

@@ -19,6 +19,7 @@ export const homeCopy: Record<string, JsonObject> = {
     ],
     doors: [
       { label: "Read Common Sense →", href: "/common-sense" },
+      { label: "For hubs and networks →", href: "/hubs" },
       { label: "Become a founding supporter", href: "#support" },
     ],
   },
