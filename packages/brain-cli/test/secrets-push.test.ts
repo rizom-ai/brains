@@ -10,6 +10,7 @@ import {
 import { join } from "path";
 import { tmpdir } from "os";
 import { pushSecrets } from "../src/commands/secrets-push";
+import { scaffold } from "../src/commands/init";
 
 describe("secrets push", () => {
   let testDir: string;
@@ -337,6 +338,44 @@ describe("secrets push", () => {
     expect(withKey).toContain("Required before first deploy (2):");
     expect(withKey).toContain("  - MAIL_TO");
     expect(withKey).toContain("  - MAIL_FROM");
+  });
+
+  it("names the encryption key as required before the first deploy of a brain with Studio settings", async () => {
+    const dryRunScaffolded = async (
+      recipe: "personal" | "headless",
+    ): Promise<string[]> => {
+      const dir = join(testDir, recipe);
+      scaffold(dir, { recipe });
+      const logs: string[] = [];
+      await pushSecrets(dir, {
+        env: { OPENAI_API_KEY: "sk-local" },
+        dryRun: true,
+        pushTo: "gh",
+        logger: (message) => logs.push(message),
+      });
+      return logs;
+    };
+    const group = (logs: string[], header: string): string[] => {
+      const start = logs.findIndex((line) => line.startsWith(header));
+      if (start === -1) return [];
+      const rest = logs.slice(start + 1);
+      const end = rest.findIndex((line) => !line.startsWith("  - "));
+      return rest.slice(0, end === -1 ? undefined : end);
+    };
+
+    const personal = await dryRunScaffolded("personal");
+    expect(group(personal, "Required before first deploy")).toContain(
+      "  - BRAIN_ENCRYPTION_KEY",
+    );
+    expect(group(personal, "Safe to ignore for now")).not.toContain(
+      "  - BRAIN_ENCRYPTION_KEY",
+    );
+
+    // A headless brain enables no Studio settings, so nothing needs the key.
+    const headless = await dryRunScaffolded("headless");
+    expect(group(headless, "Safe to ignore for now")).toContain(
+      "  - BRAIN_ENCRYPTION_KEY",
+    );
   });
 
   it("dry-runs Bitwarden push without contacting a backend", async () => {

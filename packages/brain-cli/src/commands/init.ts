@@ -113,7 +113,7 @@ export function scaffold(dir: string, options: ScaffoldOptions): void {
     writeSiteSource(dir);
     writeThemeCss(dir);
   }
-  writeEnvSchema(dir, options.backend);
+  writeEnvSchema(dir, recipe, options.backend);
 
   // Real .env only when keys were supplied (interactive prompt or key flags)
   if (options.apiKeys && Object.keys(options.apiKeys).length > 0) {
@@ -216,6 +216,15 @@ function shouldScaffoldLocalSiteTheme(recipe: BrainRecipeName): boolean {
   return expandBrainRecipe(recipe).site !== undefined;
 }
 
+/**
+ * Whether the recipe's brain.yaml lets the owner manage connections, models
+ * and automation in Studio. Those settings are sealed with
+ * BRAIN_ENCRYPTION_KEY; without it they stay read-only.
+ */
+function enablesStudioSettings(recipe: BrainRecipeName): boolean {
+  return recipe !== "headless";
+}
+
 function writeBrainYaml(
   dir: string,
   recipe: BrainRecipeName,
@@ -232,7 +241,7 @@ function writeBrainYaml(
   // may stay unset: the brain then logs the setup link and offers manual
   // invitation links instead. Once MAIL_API_KEY is set, the env schema
   // requires MAIL_TO and MAIL_FROM too.
-  if (recipe !== "headless") {
+  if (enablesStudioSettings(recipe)) {
     plugins["chat"] = { ownerDiscord: true, ownerSlack: true };
     for (const id of ["topics", "faq", "conversation-memory"]) {
       plugins[id] = { ...plugins[id], ownerAutomation: "enabled" };
@@ -276,7 +285,7 @@ function writeBrainYaml(
       ...(domain ? { domain } : {}),
       ...(model ? { model } : {}),
       ...(imageModel ? { imageModel } : {}),
-      ...(recipe !== "headless" && {
+      ...(enablesStudioSettings(recipe) && {
         ownerModels: {
           allowRestart: true,
           model: ["openai:*", "anthropic:*", "google:*", "local:*"],
@@ -392,11 +401,20 @@ KAMAL_SSH_PRIVATE_KEY=
   writeScaffoldFile(join(dir, ".env.example"), content);
 }
 
-function writeEnvSchema(dir: string, backend?: string): void {
+function writeEnvSchema(
+  dir: string,
+  recipe: BrainRecipeName,
+  backend?: string,
+): void {
   const instanceName = basename(pathResolve(dir));
+  // Without the key the Studio settings brain.yaml enables cannot be saved,
+  // so a deploy must not go out without it.
+  const required = enablesStudioSettings(recipe)
+    ? ["BRAIN_ENCRYPTION_KEY"]
+    : [];
   writeScaffoldFile(
     join(dir, ".env.schema"),
-    buildInstanceEnvSchema("brain", instanceName, backend),
+    buildInstanceEnvSchema("brain", instanceName, backend, required),
   );
 }
 

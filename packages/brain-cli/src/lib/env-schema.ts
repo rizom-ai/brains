@@ -75,15 +75,48 @@ export function resolveDefinitionEnvSchema(
   return definition === "brain" ? canonicalEnvSchema : "";
 }
 
+const ANNOTATION_RE = /^# @/;
+const ASSIGNMENT_RE = /^([A-Z][A-Z0-9_]*)=/;
+
+/**
+ * Marks each named variable `@required`: a definition declares what any
+ * brain may use, and an instance's own configuration can need more of it.
+ */
+export function requireEnvVars(
+  schema: string,
+  names: readonly string[],
+): string {
+  if (names.length === 0) return schema;
+  const required = new Set(names);
+  const isRequiredKey = (line: string | undefined): boolean =>
+    required.has(ASSIGNMENT_RE.exec(line ?? "")?.[1] ?? "");
+  const lines = schema.split("\n");
+  return lines
+    .flatMap((line, index) => {
+      const previous = lines[index - 1] ?? "";
+      if (ANNOTATION_RE.test(line) && isRequiredKey(lines[index + 1])) {
+        return line.includes("@required")
+          ? [line]
+          : [`# @required ${line.slice(2)}`];
+      }
+      if (isRequiredKey(line) && !ANNOTATION_RE.test(previous)) {
+        return ["# @required", line];
+      }
+      return [line];
+    })
+    .join("\n");
+}
+
 export function buildInstanceEnvSchema(
   definition: string,
   instanceName: string = definition,
   backend?: string,
+  required: readonly string[] = [],
 ): string {
   const selectedBackend = normalizeSecretBackend(backend);
   const sections = [
     secretBackendPrelude(instanceName, selectedBackend).trimEnd(),
-    resolveDefinitionEnvSchema(definition),
+    requireEnvVars(resolveDefinitionEnvSchema(definition), required),
     deployProvisionEnvSchema.trimEnd(),
     tlsCertEnvSchema.trimEnd(),
     backendBootstrapEnvSchema(selectedBackend).trimEnd(),

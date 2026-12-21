@@ -96,6 +96,13 @@ describe("deploy env validation of a scaffolded brain", () => {
     expect(exitCode).toBe(0);
   });
 
+  it("requires the encryption key the scaffolded Studio settings seal their secrets with", () => {
+    const { BRAIN_ENCRYPTION_KEY: _key, ...withoutKey } = deployEnv;
+    const { exitCode, output } = validate(withoutKey);
+    expect(exitCode).not.toBe(0);
+    expect(output).toContain("BRAIN_ENCRYPTION_KEY");
+  });
+
   it("tells the deploy tooling which mail variables turn on with the key", () => {
     const entries = parseEnvSchemaFile(join(dir, ".env.schema"));
     const mail = entries.filter((entry) => entry.key.startsWith("MAIL_"));
