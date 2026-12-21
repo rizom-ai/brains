@@ -9,7 +9,11 @@ import {
 } from "@brains/utils/drain-server";
 import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
-import { visitorAddress } from "@brains/utils/network";
+import {
+  DEFAULT_TRUSTED_PROXY,
+  visitorAddress,
+  type TrustedProxy,
+} from "@brains/utils/network";
 import type { RouteToolExecutor } from "./route-tool-executor";
 import {
   toPublicRuntimeReadiness,
@@ -48,6 +52,11 @@ export interface ServerManagerOptions {
   productionDistDir: string;
   sharedImagesDir: string;
   productionPort: number;
+  /**
+   * What is in front of the brain, so which header names the visitor.
+   * Defaults to {@link DEFAULT_TRUSTED_PROXY}.
+   */
+  proxy?: TrustedProxy;
   /** Returns app metadata for operational diagnostics. */
   getOperationalInfo?: () => Promise<PublicHealthInfo>;
   /** Returns dependency and resource state for readiness checks. */
@@ -274,9 +283,13 @@ export class ServerManager {
             });
           }
           // Capture Bun's socket peer before routing. Headers are not peer
-          // identity; behind a private proxy they name the visitor.
+          // identity; behind the configured proxy one of them names the visitor.
           const remoteAddress = server?.requestIP(req)?.address;
-          const visitor = visitorAddress(remoteAddress, req.headers);
+          const visitor = visitorAddress(
+            remoteAddress,
+            req.headers,
+            this.options.proxy ?? DEFAULT_TRUSTED_PROXY,
+          );
           this.transport.set(
             req,
             Object.freeze({

@@ -252,6 +252,48 @@ describe("ServerManager (in-process)", () => {
     });
   });
 
+  it("reads the visitor from the configured proxy's header only", async () => {
+    testDir = mkdtempSync(join(tmpdir(), "visitor-proxy-"));
+    const visitorFor = async (
+      proxy: NonNullable<ServerManagerOptions["proxy"]>,
+    ): Promise<unknown> => {
+      let dispatch: Parameters<ServeFn>[0]["fetch"] | undefined;
+      const configured = new ServerManager({
+        logger: createSilentLogger("test"),
+        productionDistDir: testDir,
+        sharedImagesDir: testDir,
+        productionPort: 0,
+        proxy,
+        getRoutes: (): RegisteredHttpRoute[] => [
+          handlerRoute("test", "/peer", (_request, transport) =>
+            Response.json(transport?.visitorAddress ?? null),
+          ),
+        ],
+        serve: (options): ReturnType<ServeFn> => {
+          dispatch = options.fetch;
+          return { port: 0, stop(): void {} };
+        },
+      });
+      await configured.start();
+      if (!dispatch) throw new Error("Fetch handler missing");
+      const response = await dispatch(
+        new Request("http://127.0.0.1/peer", {
+          headers: {
+            "CF-Connecting-IP": "203.0.113.7",
+            "X-Forwarded-For": "198.51.100.9, 203.0.113.8",
+          },
+        }),
+        { requestIP: () => ({ address: "172.18.0.2" }) },
+      );
+      await configured.stop();
+      return response.json();
+    };
+
+    expect(await visitorFor("cloudflare")).toBe("203.0.113.7");
+    expect(await visitorFor("reverse-proxy")).toBe("203.0.113.8");
+    expect(await visitorFor("none")).toBe("172.18.0.2");
+  });
+
   it("passes the actual Bun socket peer through a running listener", async () => {
     testDir = mkdtempSync(join(tmpdir(), "peer-listener-"));
     manager = new ServerManager({
