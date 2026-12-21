@@ -9,6 +9,7 @@ function sealerFor(
 ): {
   seal(plaintext: string, context?: string): string;
   open(stored: string, context?: string): string;
+  isSealed(stored: string): boolean;
 } {
   const sealer = createSealing(secret).forPurpose(purpose);
   if (!sealer) throw new Error("expected a sealer");
@@ -51,6 +52,12 @@ describe("the shell's sealing", () => {
 
     expect(sealer.open(sealed, "account 1, revision 2")).toBe("a token");
     expect(() => sealer.open(sealed, "account 1, revision 3")).toThrow();
+  });
+
+  it("tells a sealed value from one that is not", () => {
+    const sealer = sealerFor("account-settings");
+    expect(sealer.isSealed(sealer.seal("secret"))).toBe(true);
+    expect(sealer.isSealed("plain")).toBe(false);
   });
 
   it("refuses a value that is not sealed", () => {
