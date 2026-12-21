@@ -160,6 +160,30 @@ export async function unfinishedGraduation(options: {
   return (await options.isPublished(version)) ? undefined : removal;
 }
 
+/**
+ * What Site Release publishes when the Site CI run that triggered it was
+ * pinned to a commit instead of checking main's tip.
+ *
+ * Core Release pins Site CI to the stable version commit, so that a
+ * graduation resumed after main has moved still checks and publishes that
+ * commit. Nothing else may be pinned: a pin that is not the unfinished
+ * graduation is refused, and outside one every run releases what
+ * releaseSource chooses.
+ */
+export async function graduationSource(options: {
+  git: Git;
+  main: string;
+  pinned: string;
+  isPublished: (brainVersion: string) => Promise<boolean>;
+}): Promise<ReleaseSource> {
+  const { pinned } = options;
+  if ((await unfinishedGraduation(options)) !== pinned)
+    throw new Error(
+      `Site CI was pinned to ${pinned}, which is not an unfinished stable graduation on ${options.main}.`,
+    );
+  return { release: true, sha: pinned, verified: pinned };
+}
+
 async function commits(
   git: Git,
   range: readonly string[],
