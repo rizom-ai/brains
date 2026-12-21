@@ -277,6 +277,11 @@ jobs:
       - name: Build core packages
         run: bunx turbo run build --filter='!@rizom/site*' --filter='!@rizom/theme*'
 
+      # The hoisted workspace install resolves any import, so only the
+      # published manifest says whether a consumer can.
+      - name: Check published declarations declare their imports
+        run: bun scripts/check-published-declarations.ts core
+
       # What we publish, checked against the build we just made: every public
       # subpath resolves, generated declarations leak no internals, the docs'
       # examples compile, the built binary boots. These compile the whole

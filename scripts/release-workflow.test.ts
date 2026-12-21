@@ -263,6 +263,26 @@ describe("packed and publication gates", () => {
     },
   );
 
+  test.each([
+    ["ci.yml", "Build core packages", "core"],
+    ["site-ci.yml", "Build site and theme packages", "site"],
+  ])(
+    "%s checks the declarations it builds declare their imports",
+    (fileName, buildStep, lane) => {
+      const workflow = readWorkflow(fileName);
+      const name = "Check published declarations declare their imports";
+      expect(workflow.indexOf(`- name: ${name}`)).toBeGreaterThan(
+        workflow.indexOf(`- name: ${buildStep}`),
+      );
+      const step = workflowStep(fileName, name);
+      expect(step).toContain(
+        `bun scripts/check-published-declarations.ts ${lane}`,
+      );
+      expect(step).not.toContain("continue-on-error");
+      expect(step).not.toContain("if:");
+    },
+  );
+
   test("core publication is followed by exact registry/archive/smoke verification", () => {
     const workflow = readWorkflow("release.yml");
     const step = workflowStep("release.yml", "Verify published core artifacts");

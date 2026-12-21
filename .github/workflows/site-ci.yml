@@ -43,6 +43,7 @@ on:
       - "scripts/lib/release-source.ts"
       - "scripts/format-release-lane.ts"
       - "scripts/publish-packages.ts"
+      - "scripts/check-published-declarations.ts"
       - "scripts/verify-site-publish-metadata.ts"
       - "scripts/verify-published-peer-metadata.ts"
       - "scripts/lib/site-publish-targets.ts"
@@ -76,6 +77,7 @@ on:
       - "scripts/lib/release-source.ts"
       - "scripts/format-release-lane.ts"
       - "scripts/publish-packages.ts"
+      - "scripts/check-published-declarations.ts"
       - "scripts/verify-site-publish-metadata.ts"
       - "scripts/verify-published-peer-metadata.ts"
       - "scripts/lib/site-publish-targets.ts"
@@ -166,6 +168,11 @@ jobs:
 
       - name: Build site and theme packages
         run: bunx turbo run build --filter='@rizom/site*' --filter='@rizom/theme*'
+
+      # The hoisted workspace install resolves any import, so only the
+      # published manifest says whether a consumer can.
+      - name: Check published declarations declare their imports
+        run: bun scripts/check-published-declarations.ts site
 
       - name: Install and import site packages from packed tarballs
         run: bun run test:packed:sites
