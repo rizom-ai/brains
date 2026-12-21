@@ -260,6 +260,23 @@ describe("@rizom/ops package metadata", () => {
       );
       expect(init.exitCode).toBe(0);
       expect(existsSync(join(projectDir, "demo", "pilot.yaml"))).toBeTrue();
+
+      // Every scaffolded workflow starts with `bun install`, so the generated
+      // repo must install outside the monorepo. Its @rizom/ops pin is this
+      // unreleased version: point it at the tarball, keep everything else.
+      const demoManifestPath = join(projectDir, "demo", "package.json");
+      const demoManifest = z
+        .looseObject({
+          devDependencies: z.record(z.string(), z.string()),
+        })
+        .parse(JSON.parse(readFileSync(demoManifestPath, "utf8")));
+      demoManifest.devDependencies["@rizom/ops"] = join(packDir, tarball);
+      writeFileSync(demoManifestPath, JSON.stringify(demoManifest, null, 2));
+      const demoInstall = await runProcess(["bun", "install"], {
+        cwd: join(projectDir, "demo"),
+      });
+      expect(demoInstall.stderr).not.toContain("failed to resolve");
+      expect(demoInstall.exitCode).toBe(0);
       expect(
         existsSync(
           join(projectDir, "demo", "docs", "canonical-crossover-record.md"),

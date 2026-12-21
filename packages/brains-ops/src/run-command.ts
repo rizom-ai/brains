@@ -11,7 +11,7 @@ import {
   type FlagDefinitions,
   type ParsedCliArgs,
 } from "@brains/deploy-support/cli-kit";
-import { initPilotRepo } from "./init";
+import { describeKeptScaffold, initPilotRepo } from "./init";
 import { loadPilotRegistry } from "./load-registry";
 import { resolveImageBuilds } from "./images";
 import { lockRuntimeImage } from "./runtime-image-lock";
@@ -70,10 +70,12 @@ const init: OpsCommand = defineCommand({
       return usageFailure(init);
     }
 
-    await initPilotRepo(repo);
+    const result = await initPilotRepo(repo);
     return {
       success: true,
-      message: `Initialized ${repo}`,
+      message: [`Initialized ${repo}`, ...describeKeptScaffold(result)].join(
+        "\n",
+      ),
     };
   },
 });

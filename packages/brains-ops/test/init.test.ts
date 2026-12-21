@@ -15,7 +15,7 @@ import { dirname, join } from "node:path";
 import { parse as parseYaml } from "yaml";
 
 import packageJson from "../package.json";
-import { initPilotRepo } from "../src/init";
+import { describeKeptScaffold, initPilotRepo } from "../src/init";
 import { z } from "@brains/utils/zod";
 
 /**
@@ -287,6 +287,10 @@ describe("initPilotRepo", () => {
     const repoPackageJson = await readFile(join(repo, "package.json"), "utf8");
     expect(repoPackageJson).toContain(`"@rizom/ops": "${packageJson.version}"`);
     expect(repoPackageJson).toContain('"private": true');
+    // The scaffold installs from npm: nothing it names may resolve only
+    // inside this monorepo.
+    expect(repoPackageJson).not.toContain("workspace:");
+    expect(repoPackageJson).not.toContain("@brains/");
 
     const buildWorkflow = await readFile(
       join(repo, ".github", "workflows", "build.yml"),
@@ -1214,6 +1218,70 @@ describe("initPilotRepo", () => {
     }
     // Infrastructure files are still restored when missing.
     expect(existsSync(workflowPath)).toBeTrue();
+  });
+
+  it("reports nothing kept when a rerun finds the scaffold as generated", async () => {
+    const root = await createTempDir("brains-ops-init-");
+    const repo = join(root, "rover-pilot");
+
+    expect(await initPilotRepo(repo)).toEqual({ keptFiles: [] });
+    expect(await initPilotRepo(repo)).toEqual({ keptFiles: [] });
+    expect(describeKeptScaffold({ keptFiles: [] })).toEqual([]);
+  });
+
+  it("names each edited scaffold file a rerun keeps, and packageManager drift", async () => {
+    const root = await createTempDir("brains-ops-init-");
+    const repo = join(root, "rover-pilot");
+    await initPilotRepo(repo);
+
+    // Files with no known earlier vintage: once edited, a rerun keeps them.
+    const edited = [
+      ".github/actions/varlock-env/action.yml",
+      ".github/workflows/offboard-backups.yml",
+      "deploy/scripts/verify-runtime-image.ts",
+      "docs/operator-playbook.md",
+    ];
+    const edits = await Promise.all(
+      edited.map(async (path) => {
+        const content = `${await readFile(join(repo, path), "utf8")}\n# operator edit\n`;
+        await writeFile(join(repo, path), content);
+        return [path, content] as const;
+      }),
+    );
+    // The operator's own configuration is expected to differ.
+    await writeFile(
+      join(repo, "pilot.yaml"),
+      `${await readFile(join(repo, "pilot.yaml"), "utf8")}# tuned\n`,
+    );
+    const manifestPath = join(repo, "package.json");
+    const manifest = await readFile(manifestPath, "utf8");
+    const scaffoldPackageManager = `bun@${Bun.version}`;
+    await writeFile(
+      manifestPath,
+      manifest.replace(scaffoldPackageManager, "bun@1.4.0"),
+    );
+
+    const result = await initPilotRepo(repo);
+
+    expect(result).toEqual({
+      keptFiles: edited,
+      packageManager: {
+        current: "bun@1.4.0",
+        scaffold: scaffoldPackageManager,
+      },
+    });
+    for (const [path, content] of edits) {
+      expect(await readFile(join(repo, path), "utf8")).toBe(content);
+    }
+    expect(await readFile(manifestPath, "utf8")).toContain('"bun@1.4.0"');
+
+    const report = describeKeptScaffold(result);
+    for (const path of edited) expect(report).toContain(`  ${path}`);
+    expect(report.join("\n")).toContain(
+      `packageManager bun@1.4.0; this version scaffolds ${scaffoldPackageManager}`,
+    );
+    expect(report.join("\n")).toContain("bun x brains-ops init <empty-dir>");
+    expect(report.join("\n")).not.toContain("pilot.yaml");
   });
 
   it("scaffolds an Upgrade workflow that stages tooling bumps as PRs", async () => {
