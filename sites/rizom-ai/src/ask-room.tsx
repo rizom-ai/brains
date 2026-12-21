@@ -92,6 +92,8 @@ function NetworkLayer({
                   b && (
                     <path
                       key={`${from}:${to}`}
+                      data-from={from}
+                      data-to={to}
                       d={`M${a.x} ${a.y} Q${(a.x + b.x) / 2} 50 ${b.x} ${b.y}`}
                     />
                   )

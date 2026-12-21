@@ -640,7 +640,17 @@ export class TurnProcessor {
     const find = this.deps.guestAnswerSources;
     if (!find || answer.trim().length === 0) return cards;
     try {
-      return withAnswerSources(cards, await find({ answer }));
+      const pages = await find({ answer });
+      if (!pages.length) return cards;
+      // A nearby directory profile is not evidence that a peer answered.
+      // Keep explicit peer credits ahead of local pages, not inferred peers.
+      const peers = getGuestSourceCards(cards).flatMap((card) =>
+        card.sources.filter((source) => source.brain),
+      );
+      return withAnswerSources(cards, [
+        ...peers,
+        ...pages.filter((page) => !peers.length || page.entityType !== "agent"),
+      ]);
     } catch (error) {
       // The answer stands without them; its lookups' sources remain.
       this.deps.logger.warn("Guest answer sources unavailable", {

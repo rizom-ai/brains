@@ -544,6 +544,73 @@ describe("guest runtime boundary", () => {
       expect(stored).not.toContain("social-post:announcement");
     });
 
+    it("keeps a responding peer rather than replacing it with nearby directory profiles", async () => {
+      const profile = {
+        id: "agent:jo.example",
+        source: "agent",
+        entityType: "agent",
+        entityId: "jo.example",
+        title: "Jo",
+        url: "https://example.org/agents/jo",
+      };
+      const peer = {
+        ...profile,
+        url: "https://jo.example/",
+        brain: { name: "Jo", url: "https://jo.example/" },
+      };
+      const h = harness(conversation, [], {
+        guestAnswerSources: async () => [
+          profile,
+          { ...profile, id: "agent:other.example", entityId: "other.example" },
+          essay,
+        ],
+      });
+      const call = { toolName: "network_ask", toolCallId: "ask" };
+      h.generate.mockResolvedValue({
+        text: "Jo recommends the essay.",
+        usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+        steps: [
+          {
+            toolCalls: [
+              { toolName: "system_get", toolCallId: "lookup", input: {} },
+            ],
+            toolResults: [
+              {
+                toolName: "system_get",
+                toolCallId: "lookup",
+                output: {
+                  success: true,
+                  data: {
+                    entity: {
+                      id: profile.entityId,
+                      entityType: "agent",
+                      metadata: { name: "Jo", url: "https://jo.example/a2a" },
+                    },
+                  },
+                },
+              },
+            ],
+          },
+          {
+            toolCalls: [{ ...call, input: {} }],
+            toolResults: [
+              { ...call, output: { success: true, data: { sources: [peer] } } },
+            ],
+          },
+        ],
+      });
+      const reply = await h.service.chat(
+        "What does Jo suggest?",
+        conversation.id,
+        guestContext,
+      );
+      expect(sourceIds(reply.cards)).toEqual([peer.id, essay.id]);
+      expect(reply.cards?.[0]).toMatchObject({ sources: [peer, essay] });
+      expect(JSON.stringify(h.conversations.addMessage.mock.calls)).toContain(
+        '"brain":{"name":"Jo"',
+      );
+    });
+
     it("keeps the lookups' sources when the closest pages cannot be found", async () => {
       const guestAnswerSources = mock(async () => {
         throw new Error("index unavailable");
