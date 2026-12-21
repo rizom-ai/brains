@@ -122,6 +122,8 @@ export class DynamicRouteGenerator {
         limit: ROUTE_LISTING_PAGE_SIZE,
         offset,
         sortFields: [{ field: "id", direction: "asc" }],
+        // As stored, so a title is read from a header, never from a body.
+        source: true,
       }),
     });
     const visible = this.filterVisibleEntities(page, entityType);
@@ -346,7 +348,7 @@ export class DynamicRouteGenerator {
       // An entry can name its page; otherwise its title, then the type and slug.
       title:
         readString(entity.metadata, "pageTitle") ??
-        entityTitle(entity) ??
+        entityTitle(entity, "document") ??
         `${this.capitalize(entityType)}: ${urlSlug}`,
       // An entry describes its own page; otherwise a line naming its type.
       description:
