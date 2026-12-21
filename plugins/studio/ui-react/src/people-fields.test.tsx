@@ -217,6 +217,62 @@ test("a provenance field reads time ranges and lists of sources", async () => {
   expect(text).not.toContain("{");
 });
 
+test("a peer's card reads as facts beside the owner's editable notes", async () => {
+  await act(async () =>
+    root.render(
+      <>
+        <Field
+          descriptor={{ name: "about", label: "About", widget: "provenance" }}
+          value="Studies how coastal towns plan for rising water."
+          onChange={() => {}}
+        />
+        <Field
+          descriptor={{ name: "skills", label: "Skills", widget: "provenance" }}
+          value={[
+            {
+              name: "Flood mapping",
+              description: "Reads elevation data into flood maps",
+              tags: ["maps", "water"],
+            },
+          ]}
+          onChange={() => {}}
+        />
+        <Field
+          descriptor={{
+            name: "notes",
+            label: "Notes",
+            widget: "text",
+            required: false,
+          }}
+          value="Met at the harbor session."
+          onChange={() => {}}
+        />
+      </>,
+    ),
+  );
+
+  const facts = [
+    ...document.querySelectorAll('[data-studio-field="provenance"]'),
+  ].map((fact) => fact.textContent);
+  expect(facts).toHaveLength(2);
+  expect(facts[0]).toContain("Studies how coastal towns plan");
+  expect(facts[1]).toContain("Flood mapping");
+  expect(facts[1]).toContain("Reads elevation data into flood maps");
+  expect(facts[1]).toContain("maps");
+  // The card's facts hold nothing to type into; the notes are the one field.
+  expect(
+    document.querySelector(
+      '[data-studio-field="provenance"] :is(input, textarea)',
+    ),
+  ).toBeNull();
+  const editable = [...document.querySelectorAll("input, select, textarea")];
+  expect(editable).toHaveLength(1);
+  expect(editable[0]?.tagName).toBe("TEXTAREA");
+  expect(Reflect.get(editable[0] ?? {}, "value")).toBe(
+    "Met at the harbor session.",
+  );
+});
+
 test("an empty people field shows nothing rather than claiming nobody", async () => {
   await act(async () =>
     root.render(

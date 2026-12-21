@@ -9,7 +9,15 @@ import type { AgentNetwork } from "./lib/agent-context";
 import { agentMetadataOf } from "./lib/agent-content";
 import { agentGeneration } from "./lib/agent-generation";
 import { AGENT_ENTITY_TYPE } from "./lib/constants";
-import { agentFrontmatterSchema, agentMetadataSchema } from "./schemas/agent";
+import {
+  agentBodyFieldsSchema,
+  agentFrontmatterSchema,
+  agentMetadataSchema,
+} from "./schemas/agent";
+import {
+  formatAgentBody,
+  parseAgentBody,
+} from "@brains/sdk/internal/service-runtime";
 import { agentSightingsInbox } from "./agent-sightings-inbox";
 import {
   BoundContactApprovals,
@@ -26,6 +34,23 @@ const storedAgent = storedDocumentCodec<
   readAsWritten: true,
   // The agent adapter wrote an agent's body from the line under its header.
   prepare: bodyUnderHeader,
+  // Its body is its about, skills and notes, each a field: an editor
+  // presents them beside the header, the card's read-only, and never the
+  // body as text. A field a write leaves out is written empty.
+  bodyFields: {
+    schema: agentBodyFieldsSchema,
+    read: (body) => parseAgentBody(body),
+    write: (_body, values) => {
+      const { about, skills, notes } = agentBodyFieldsSchema
+        .partial()
+        .parse(values);
+      return formatAgentBody({
+        about: about ?? "",
+        skills: skills ?? [],
+        notes: notes ?? "",
+      });
+    },
+  },
 });
 
 /**
