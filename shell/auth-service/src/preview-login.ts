@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { previewLoginAdmits } from "@brains/contracts";
 import { nowSeconds } from "@brains/utils/date";
 import { passkeyPageResponse, safeRelativeReturnTo } from "./http-responses";
 import { renderPreviewAdminsOnlyPage } from "./pages";
@@ -26,7 +27,7 @@ interface Code extends Pending {
 export type PreviewAccess = "admin" | "member";
 
 export function previewAccess(role: AuthUserRole): PreviewAccess {
-  return role === "admin" ? "admin" : "member";
+  return previewLoginAdmits(role) ? "admin" : "member";
 }
 
 interface PreviewLoginOptions {

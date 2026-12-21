@@ -259,6 +259,8 @@ export interface ServiceRuntime {
   readonly domain: string | undefined;
   /** Whether this process serves the brain's HTTP surface, as the class read it. */
   readonly servesHttp: boolean;
+  /** Whether the preview, which includes drafts, opens only after a login. */
+  readonly previewRequiresLogin: boolean;
   /**
    * The public skills the brain advertises, as the class read them through
    * `context.publicSkills`: its public skill entities, or its public tools.

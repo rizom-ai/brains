@@ -450,9 +450,9 @@ export function registerSiteHealthWidget(
 ): void {
   runtime.dashboardWidget({
     definition: siteHealthWidget,
-    load: async ({ signal }): Promise<SiteHealthWidgetData> => {
+    load: async ({ caller, signal }): Promise<SiteHealthWidgetData> => {
       signal.throwIfAborted();
-      const snapshot = await provider.getSnapshot();
+      const snapshot = await provider.getSnapshot(caller);
       signal.throwIfAborted();
       return snapshot;
     },

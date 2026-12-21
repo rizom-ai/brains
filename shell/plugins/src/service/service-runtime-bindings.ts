@@ -463,6 +463,7 @@ function brainFactsOf(
   | "dataDir"
   | "domain"
   | "servesHttp"
+  | "previewRequiresLogin"
   | "executionOnly"
   | "themeCSS"
   | "spaces"
@@ -480,6 +481,7 @@ function brainFactsOf(
     dataDir: context.dataDir,
     domain: context.domain,
     servesHttp: context.servesHttp,
+    previewRequiresLogin: context.previewRequiresLogin,
     executionOnly: context.executionOnly,
     themeCSS: context.themeCSS,
     spaces: context.spaces,
