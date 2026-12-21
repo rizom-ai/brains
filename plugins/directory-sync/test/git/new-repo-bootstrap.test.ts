@@ -40,7 +40,10 @@ describe("GitSync new-repo bootstrap regression", () => {
     }
   });
 
-  async function createGitSync(branch = "main"): Promise<IGitSync> {
+  async function createGitSync(
+    branch = "main",
+    whenBothHaveContent?: "keep-repository",
+  ): Promise<IGitSync> {
     gitSync = await createBrokerGitSync({
       logger: createSilentLogger(),
       dataDir,
@@ -48,6 +51,7 @@ describe("GitSync new-repo bootstrap regression", () => {
       branch,
       authorName: "Test",
       authorEmail: "test@example.com",
+      ...(whenBothHaveContent ? { whenBothHaveContent } : {}),
     });
     return gitSync;
   }
@@ -120,7 +124,7 @@ describe("GitSync new-repo bootstrap regression", () => {
     expect(await listTracked(remoteDir, "trunk")).toContain("default.md");
   });
 
-  it("prefers remote content over preexisting local defaults when the remote already has history", async () => {
+  it("replaces preexisting local files with a remote that has history when the repository is chosen", async () => {
     const seedDir = join(testDir, "seed");
     await runGit(["clone", remoteDir, seedDir], testDir);
     await runGit(["config", "user.name", "Seed"], seedDir);
@@ -133,7 +137,7 @@ describe("GitSync new-repo bootstrap regression", () => {
 
     writeDefault();
 
-    const gs = await createGitSync();
+    const gs = await createGitSync("main", "keep-repository");
     await gs.initialize();
     await gs.pull();
 
@@ -162,7 +166,7 @@ describe("GitSync new-repo bootstrap regression", () => {
     // never replaced. Its inode stays the same across the bootstrap.
     const inodeBefore = statSync(dataDir).ino;
 
-    const gs = await createGitSync();
+    const gs = await createGitSync("main", "keep-repository");
     await gs.initialize();
 
     expect(statSync(dataDir).ino).toBe(inodeBefore);

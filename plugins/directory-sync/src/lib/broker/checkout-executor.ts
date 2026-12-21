@@ -22,6 +22,7 @@ import {
 import { parseGitOperationResult } from "./operations";
 import type { GitOperation, GitOperationResult } from "./operations";
 import type { GitReconciliationCheckpoint } from "../../types";
+import type { WhenBothHaveContent } from "../../types/config";
 
 /**
  * Runs semantic Git operations for exactly one checkout.
@@ -59,6 +60,8 @@ export interface CheckoutExecutorOptions {
   timeoutMs: number;
   authorName?: string | undefined;
   authorEmail?: string | undefined;
+  /** See `git.whenBothHaveContent`; refuses when absent. */
+  whenBothHaveContent?: WhenBothHaveContent | undefined;
   /**
    * Runs inside the turn once the operation itself has returned. In-process
    * tests hold it to keep a turn owned after its work has landed.
@@ -157,8 +160,8 @@ export class CheckoutOperationExecutor {
     const { logger, branch, remoteUrl } = this.#options;
 
     switch (operation.name) {
-      case "initialize":
-        this.#git = await initializeGitRepository({
+      case "initialize": {
+        const prepared = await initializeGitRepository({
           logger,
           dataDir: this.#options.dataDir,
           remoteUrl,
@@ -176,8 +179,14 @@ export class CheckoutOperationExecutor {
           ...(this.#options.authorEmail
             ? { authorEmail: this.#options.authorEmail }
             : {}),
+          ...(this.#options.whenBothHaveContent
+            ? { whenBothHaveContent: this.#options.whenBothHaveContent }
+            : {}),
         });
+        if ("refused" in prepared) return prepared;
+        this.#git = prepared.git;
         return undefined;
+      }
 
       case "get-status":
         return getGitStatus(this.#client, logger, branch, remoteUrl);
