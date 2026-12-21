@@ -59,6 +59,7 @@ interface AuthoredStep {
   instructions: string[];
   doneWhen: string[];
   provenBy?: PlaybookProofSource[] | undefined;
+  verifyWrite?: boolean;
   choices: Array<{ label: string; target: string }>;
   skip?: { label: string; target: string } | undefined;
 }
@@ -77,20 +78,25 @@ function parseAuthoredStepsBody(markdown: string): PlaybookBody {
   );
 }
 
-// A named write is a complete gate, never a hint to the language model.
-// Example: `Created: note or link`. Plain prose remains a semantic goal.
+// A leading write is mandatory. Further bullets describe the content of
+// that same write, not separate tasks or evidence from the conversation.
 function guideProof(
   title: string,
   goals: string[],
   explicit?: PlaybookProofSource[],
-): PlaybookProofSource[] {
-  const write = goals.find((goal) => /^(created|updated|saved):/i.test(goal));
-  if (!write) return explicit ?? ["reply"];
-  if (explicit || goals.length !== 1)
-    throw new Error(`Step '${title}' must use a write condition on its own.`);
+): Pick<AuthoredStep, "provenBy" | "verifyWrite"> {
+  const writes = goals.filter((goal) =>
+    /^(created|updated|saved):/i.test(goal),
+  );
+  const [write] = writes;
+  if (!write) return { provenBy: explicit ?? ["reply"] };
+  if (explicit || writes.length !== 1 || goals[0] !== write)
+    throw new Error(
+      `Step '${title}' needs one write condition first, followed only by outcomes for that write.`,
+    );
   const colon = write.indexOf(":");
   const operation = write.slice(0, colon).toLowerCase();
-  return write
+  const provenBy = write
     .slice(colon + 1)
     .trim()
     .split(/\s+or\s+/i)
@@ -104,6 +110,7 @@ function guideProof(
         `${operation}:${match[1]}:${match[2] ?? "*"}`,
       );
     });
+  return { provenBy, ...(goals.length > 1 ? { verifyWrite: true } : {}) };
 }
 
 function compileGuide(markdown: string): PlaybookBody {
@@ -165,7 +172,7 @@ function compileGuide(markdown: string): PlaybookBody {
       requiredDetails: [],
       choices: [],
       doneWhen,
-      provenBy: terminal ? undefined : guideProof(title, doneWhen, explicit),
+      ...(terminal ? {} : guideProof(title, doneWhen, explicit)),
       skip: optional
         ? {
             label: "Skip",
@@ -208,6 +215,7 @@ function compileSteps(
       instructions: step.instructions,
       doneWhen: step.doneWhen,
       ...(step.provenBy ? { provenBy: step.provenBy } : {}),
+      ...(step.verifyWrite ? { verifyWrite: true } : {}),
       transitions: [
         ...(step.doneWhen.length > 0 && !isTerminal
           ? [{ event: "NEXT", target: steps[index + 1]?.id ?? step.id }]

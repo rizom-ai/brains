@@ -6,6 +6,7 @@ import { fetchVerifiedAgentCard } from "@brains/plugins";
 import {
   createFakePeerFetch,
   readSeedPeers,
+  SEED_PEER_ADDRESS,
   type FakePeer,
 } from "../src/fake-a2a-peers";
 import { serveSeedPeers } from "../src/eval-environment";
@@ -110,7 +111,10 @@ describe("fake A2A peers for evals", () => {
 
   it("serves an Agent Card the A2A client verifies", async () => {
     const fetch = createFakePeerFetch([peer], unreachable);
-    const verified = await fetchVerifiedAgentCard("yeehaa.example", { fetch });
+    const verified = await fetchVerifiedAgentCard("yeehaa.example", {
+      fetch,
+      resolveHostname: async () => [SEED_PEER_ADDRESS],
+    });
     expect(verified).toMatchObject({
       ok: true,
       card: {

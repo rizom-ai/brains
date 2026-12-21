@@ -30,6 +30,7 @@ type EntityChangePayloadSchema = z.ZodObject<{
   conversationId: z.ZodOptional<z.ZodString>;
   channelId: z.ZodOptional<z.ZodString>;
   runId: z.ZodOptional<z.ZodString>;
+  playbookStep: z.ZodOptional<z.ZodString>;
   toolCallId: z.ZodOptional<z.ZodString>;
   actor: z.ZodOptional<typeof actorRefSchema>;
   interfaceType: z.ZodOptional<z.ZodString>;
@@ -49,6 +50,7 @@ export const entityChangePayloadSchema: EntityChangePayloadSchema = z.object({
   conversationId: z.string().optional(),
   channelId: z.string().optional(),
   runId: z.string().optional(),
+  playbookStep: z.string().optional(),
   toolCallId: z.string().optional(),
   actor: actorRefSchema.optional(),
   interfaceType: z.string().optional(),

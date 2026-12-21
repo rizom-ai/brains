@@ -664,7 +664,7 @@
     "status": 200,
     "headers": {
       "cache-control": "private, no-store",
-      "content-length": "23673 + 2 × <version>",
+      "content-length": "23572 + 2 × <version>",
       "content-type": "text/html; charset=utf-8",
       "date": "<date>"
     }

@@ -16,8 +16,10 @@ import {
 } from "./entity-action-policy";
 import {
   applyUpdateOperation,
+  brainOwnedChangeError,
   buildUpdateDiff,
   describeStoredChange,
+  hasBrainOwnedFields,
   requiredUpdateActionsOf,
   resolveReplacementContent,
   sourceFieldKeys,
@@ -236,6 +238,38 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
       : { entity, form };
   };
 
+  /**
+   * Why a replacement would change a field the brain owns, if it would. A
+   * type read as its body alone is compared as the file storage holds.
+   */
+  const brainOwnedChange = async (
+    { entity, form }: UpdateTarget,
+    operation: UpdateOperation,
+    visibilityScope: ReturnType<typeof permissionToVisibilityScope>,
+  ): Promise<ToolFailure | undefined> => {
+    if (
+      operation.kind !== "content" ||
+      !hasBrainOwnedFields(entity.entityType, entityRegistry)
+    )
+      return undefined;
+    const stored =
+      form === "body" && operation.form === "document"
+        ? await entityService.getEntity({
+            entityType: entity.entityType,
+            id: entity.id,
+            visibilityScope,
+            source: true,
+          })
+        : undefined;
+    return brainOwnedChangeError(
+      entity,
+      operation,
+      entityRegistry,
+      form,
+      stored?.content,
+    );
+  };
+
   const proposeUpdate = (
     input: UpdateInput,
     entity: BaseEntity,
@@ -326,6 +360,14 @@ export function createEntityUpdateTool(services: SystemServices): Tool {
         )
         .find((refusal) => refusal !== undefined);
       if (policyError) return policyError;
+
+      // A replacement leaves the fields the brain owns as stored.
+      const brainOwned = await brainOwnedChange(
+        target,
+        operation,
+        permissionToVisibilityScope(context.userPermissionLevel),
+      );
+      if (brainOwned) return brainOwned;
 
       return input.confirmed
         ? commitUpdate(input, target, operation, context)

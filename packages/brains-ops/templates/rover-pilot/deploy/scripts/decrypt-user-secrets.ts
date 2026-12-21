@@ -40,11 +40,7 @@ writeSecretGitHubEnv("ATPROTO_APP_PASSWORD", secrets["atprotoAppPassword"]);
 // secrets file). It grants its whole Resend account, so it is never shared.
 writeSecretGitHubEnv("RESEND_API_KEY", secrets["resendApiKey"]);
 // The brain's own encryption key, which secrets:ensure-keys generates.
-writeSecretGitHubEnv(
-  "BRAIN_ENCRYPTION_KEY",
-  // Its earlier name, until secrets:ensure-keys rewrites the file.
-  secrets["brainEncryptionKey"] ?? secrets["accountSettingsEncryptionKey"],
-);
+writeSecretGitHubEnv("BRAIN_ENCRYPTION_KEY", secrets["brainEncryptionKey"]);
 writeSecretGitHubEnv("CERTIFICATE_PEM", tls?.certificatePem);
 writeSecretGitHubEnv("PRIVATE_KEY_PEM", tls?.privateKeyPem);
 

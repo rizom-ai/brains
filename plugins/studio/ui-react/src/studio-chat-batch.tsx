@@ -36,6 +36,7 @@ export function reviewQueue(
       items.set(card.id, {
         approval: {
           approvalId: card.id,
+          playbookLabel: card.playbookLabel,
           toolName: card.toolName,
           toolCallId: card.toolCallId ?? card.id,
           ...(card.input ? { input: card.input } : {}),
@@ -90,6 +91,12 @@ export function BatchReview({
             Unselected requests stay pending. Actions run separately and may
             have different outcomes.
           </p>
+          {items.some(({ approval }) => approval.playbookLabel) && (
+            <p>
+              Batch approval saves without advancing a guide. To save for a
+              guide, use its button in the conversation.
+            </p>
+          )}
           <div className={chatClass("", chatLayout.batchList)}>
             {(confirm === undefined ? items : selected).map(
               ({ approval, preview }) => {

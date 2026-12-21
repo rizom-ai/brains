@@ -8,6 +8,22 @@ type Conversation = Pick<ChatSession, "lastActiveAt" | "contextHandoff">;
 
 const DAY = 24 * 60 * 60 * 1000;
 
+/** One reason to return, using only visible session data and local drafts. */
+export function pickUpNext(
+  sessions: readonly ChatSession[],
+  hasDraft: (id: string) => boolean,
+  isUnread: (session: ChatSession) => boolean,
+): { thread: ChatSession; action: string } | undefined {
+  const active = sessions.filter((thread) => !thread.archived);
+  const approval = active.find((thread) => thread.pendingApprovals);
+  if (approval) return { thread: approval, action: "Review a request" };
+  const draft = active.find((thread) => hasDraft(thread.id));
+  if (draft) return { thread: draft, action: "Finish your draft" };
+  const unread = active.find(isUnread);
+  if (unread) return { thread: unread, action: "Read what changed" };
+  return undefined;
+}
+
 /** The calendar day of a moment, where the reader is, as `YYYY-MM-DD`. */
 function dayOf(at: number, timeZone: string | undefined): string {
   return new Intl.DateTimeFormat("en-CA", {

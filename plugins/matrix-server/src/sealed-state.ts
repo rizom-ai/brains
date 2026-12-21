@@ -7,8 +7,10 @@ interface KeyedStore<T> {
 }
 
 /**
- * A store that keeps the named string fields sealed by the shell. Reading a
- * value whose field is not sealed throws, as the sealer refuses it.
+ * A store that keeps the named string fields sealed by the shell. A row
+ * written before the brain encrypted its Matrix keys is read as it is once
+ * and saved back sealed straight away, so it never stays in plain text; a
+ * field sealed for another purpose or deployment still throws.
  */
 export function sealedFields<T extends object>(
   store: KeyedStore<T>,
@@ -30,9 +32,23 @@ export function sealedFields<T extends object>(
   return {
     get: async (key): Promise<T | null> => {
       const value = await store.get(key);
-      return value === null
-        ? null
-        : mapFields(value, (field) => sealer.open(field));
+      if (value === null) return null;
+      const earlier = Object.entries(value).some(
+        ([name, field]) =>
+          fields.includes(name) &&
+          typeof field === "string" &&
+          !sealer.isSealed(field),
+      );
+      if (!earlier) return mapFields(value, (field) => sealer.open(field));
+      // Written before encryption: plain fields are taken as they are.
+      const opened = mapFields(value, (field) =>
+        sealer.isSealed(field) ? sealer.open(field) : field,
+      );
+      await store.set(
+        key,
+        mapFields(opened, (field) => sealer.seal(field)),
+      );
+      return opened;
     },
     set: (key, value): Promise<void> =>
       store.set(

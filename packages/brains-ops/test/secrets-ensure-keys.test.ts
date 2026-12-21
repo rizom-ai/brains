@@ -125,33 +125,23 @@ describe("ensureBrainEncryptionKeys", () => {
     expect(String(error)).toContain("age identity");
   });
 
-  it("moves a key stored under its earlier name to brainEncryptionKey, keeping its value", async () => {
+  it("refuses a secrets file that still uses the key's earlier name", async () => {
     const identity = await generateIdentity();
     const agePublicKey = await identityToRecipient(identity);
     const root = await pilotRepo(agePublicKey);
-    const earlier = "the-key-alice-had-before-0123456789-0123456789";
     await encryptTo(
       join(root, "users/alice.secrets.yaml.age"),
       agePublicKey,
-      `accountSettingsEncryptionKey: ${earlier}\nresendApiKey: re_alice\n`,
-    );
-    await encryptTo(
-      join(root, "users/bob.secrets.yaml.age"),
-      agePublicKey,
-      "brainEncryptionKey: bob-key-0123456789-0123456789-0123456789\n",
+      "accountSettingsEncryptionKey: the-key-alice-had-before-0123456789-0123456789\n",
     );
 
-    const updated = await ensureBrainEncryptionKeys(root, {
+    const error = await ensureBrainEncryptionKeys(root, {
       env: { AGE_SECRET_KEY: identity },
-    });
-
-    expect(updated).toEqual(["alice"]);
-    const alice = await decrypt(
-      join(root, "users/alice.secrets.yaml.age"),
-      identity,
+    }).then(
+      () => undefined,
+      (failure: unknown) => failure,
     );
-    expect(alice).toContain(`brainEncryptionKey: ${earlier}`);
-    expect(alice).not.toContain("accountSettingsEncryptionKey");
-    expect(alice).toContain("resendApiKey: re_alice");
+
+    expect(String(error)).toContain("accountSettingsEncryptionKey");
   });
 });

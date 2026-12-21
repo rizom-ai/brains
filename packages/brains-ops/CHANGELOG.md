@@ -1,5 +1,33 @@
 # @brains/ops
 
+## 0.2.0-alpha.1133
+
+### Patch Changes
+
+- [#1766](https://github.com/rizom-ai/brains/pull/1766) [`d233195`](https://github.com/rizom-ai/brains/commit/d23319576bc4e8ab420add5fdc2b91ae4a92088e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The pre-deploy snapshot now keeps the five most recent verified snapshots by capture time. Before, it sorted them by name, which starts with the target commit hash, so it could delete the newest snapshots and keep older ones. A capture that fails or is interrupted now removes its own `.incomplete` copy, and the next capture removes any copy left by a run that crashed. A second capture started on a server while one is running now stops with "another capture is running on this server".
+
+## 0.2.0-alpha.1132
+
+No changes in this release.
+
+## 0.2.0-alpha.1131
+
+### Patch Changes
+
+- [#1773](https://github.com/rizom-ai/brains/pull/1773) [`71bd37e`](https://github.com/rizom-ai/brains/commit/71bd37ef360e9a8c0c5e80ed411fb6ecf5ebbe83) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `@rizom/ops` no longer reads a brain's encryption key under its earlier name, `accountSettingsEncryptionKey`. Every brain's key moved to `brainEncryptionKey`, and the deploy script now passes `BRAIN_ENCRYPTION_KEY` from that field alone. A secrets file that still uses the old name is refused. Fleets with the deploy script that fell back to the old name are upgraded to the current one.
+
+## 0.2.0-alpha.1130
+
+No changes in this release.
+
+## 0.2.0-alpha.1129
+
+No changes in this release.
+
+## 0.2.0-alpha.1128
+
+No changes in this release.
+
 ## 0.2.0-alpha.1127
 
 No changes in this release.

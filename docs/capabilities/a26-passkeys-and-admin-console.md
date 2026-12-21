@@ -4,6 +4,7 @@ theme: Multiple people on one brain
 title: Passkey login + admin console
 canDo: Sign in with a passkey, and manage people, invitations, peers and an access trail from Studio
 feature: "`web` bundle — passkey sign-in at `/login`, Account → Security for passkeys and sessions, Studio → Brain → Access & visitors → Administration; app passwords for the brain's drive"
+# Guide review: a guide choice does not replace sign-in or grant admin access.
 packages:
   - "@brains/auth-service"
   - "@brains/admin"
@@ -12,5 +13,5 @@ bundles: [web]
 docs: [docs/studio]
 maturity: Shipped
 note: A Public invitation sets up an account, not access to an item. Keep the delivery channel, such as Matrix, connected until the recipient registers. For manual delivery, copy the single-use setup link before closing and send it privately. The recipient can register only after you confirm delivery.
-checkedAt: 0.2.0-alpha.1128 # Appearance remains admin-only and does not restyle Studio.
+checkedAt: 0.2.0-alpha.1132 # Selection review uses the signed-in editor. Recovery requires the same signed-in account. Sign in moved into the public menu. Appearance remains admin-only. Chat playbooks are restricted admin drafts. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save.
 ---

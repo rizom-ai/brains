@@ -303,7 +303,7 @@ describe("renderDashboardPageHtml", () => {
     const index = html.match(/<nav class="brain-index".*?<\/nav>/s)?.[0] ?? "";
     expect(
       [...index.matchAll(/href="#([^"]+)"/g)].map((match) => match[1]),
-    ).toEqual(["knowledge", "network", "connect"]);
+    ).toEqual(["overview", "knowledge", "network", "connect"]);
     expect(html).not.toContain('role="tabpanel"');
     expect(html).not.toContain('href="#publishing"');
     expect(html).toContain('href="#system"');
@@ -803,11 +803,14 @@ describe("renderDashboardPageHtml", () => {
       html.indexOf('class="public-header '),
       html.indexOf("</header>"),
     );
+    expect(publicHeader).toContain('aria-label="Menu"');
+    expect(publicHeader).not.toContain('href="#threads"');
+    expect(publicHeader).not.toContain("Canopy");
     expect(publicHeader).toContain('id="climateToggle"');
     expect(publicHeader).toContain('class="public-header-climate ');
     const masthead = html.slice(
       html.indexOf('id="overview"'),
-      html.indexOf('class="brain-index"'),
+      html.indexOf('id="knowledge"'),
     );
     expect(masthead).not.toContain('id="climateToggle"');
     expect(html).toContain('href="/login?return_to=%2Fdashboard"');

@@ -4,13 +4,15 @@ import {
   saveArtifactScreenshot,
 } from "./capture";
 import {
-  verifyDashboardChrome,
   verifyDashboardSummary,
   verifyDashboardTextFloor,
+} from "./dashboard-checks";
+import { verifyDashboardChrome } from "./dashboard-chrome-checks";
+import {
   verifyMapAccessibility,
   verifyMapLabels,
   verifyMapMotion,
-} from "./dashboard-checks";
+} from "./dashboard-map-checks";
 import {
   clickSelector,
   evaluatePage,
@@ -35,6 +37,8 @@ export async function exerciseDashboard({
   if (surface === "dashboard") {
     await verifyDashboardTextFloor(page, `${context} overview`);
     await verifyExplorer(page, context);
+    await clickSelector(page, ".brain-menu summary");
+    await clickSelector(page, '.brain-index a[href="#connect"]');
     await clickSelector(page, ".brain-health summary");
     await evaluatePage(page, () =>
       document.getElementById("system")?.scrollIntoView(),
@@ -71,13 +75,13 @@ export async function exerciseDashboard({
       );
     }
     await clickSelector(page, ".brain-health summary");
-    await evaluatePage(page, () => window.scrollTo(0, 0));
+    await clickSelector(page, ".brain-home");
   }
   if (surface === "dashboard-knowledge" || surface === "dashboard-network") {
     const tab = surface === "dashboard-knowledge" ? "knowledge" : "network";
-    await clickSelector(page, `.brain-index a[href="#${tab}"]`);
-    await verifyDashboardTextFloor(page, context);
+    await clickSelector(page, `.brain-branch[href="#${tab}"]`);
     await verifyMapLabels(page, context);
+    await verifyDashboardTextFloor(page, context);
     await verifyMapAccessibility(page, context, tab);
   }
 }
@@ -86,7 +90,7 @@ async function verifyExplorer(
   page: Bun.WebView,
   context: string,
 ): Promise<void> {
-  await clickSelector(page, '.brain-lead a[href="#questions-0"]');
+  await clickSelector(page, '.brain-features a[href="#questions-0"]');
   await waitForPage("published answer and its two source groups", () =>
     evaluatePage(
       page,
@@ -113,7 +117,8 @@ async function verifyExplorer(
       throw new Error("A source branch must select exactly its own citations");
   });
   await clickSelector(page, ".brain-reading:target .brain-back");
-  await clickSelector(page, '.brain-tab[href="#threads"]');
+  await clickSelector(page, '.brain-branch[href="#knowledge"]');
+  await clickSelector(page, '.brain-follow[href="#threads"]');
   await waitForPage("trace shared words", () =>
     evaluatePage(
       page,
@@ -138,12 +143,13 @@ async function verifyExplorer(
         throw new Error("Threads must show matching excerpts");
     }
   });
-  await clickSelector(page, '.brain-tab[href="#overview"]');
-  await clickSelector(page, '.branch-heading[href="#topics"]');
+  await clickSelector(page, "#threads .brain-back");
   await waitForPage("open topic index", () =>
     evaluatePage(
       page,
-      () => document.querySelector("#topics:target input") !== null,
+      () =>
+        location.hash === "#knowledge" &&
+        !!document.querySelector("#topics input")?.checkVisibility(),
     ),
   );
   await evaluatePage(page, () => {
@@ -159,7 +165,28 @@ async function verifyExplorer(
     filter.value = "";
     filter.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  await clickSelector(page, "#topics .brain-back");
+  await clickSelector(page, "#topics .brain-results a");
+  await clickSelector(page, ".brain-reading:target [data-topic-link]");
+  await waitForPage("selected topic and backlink", () =>
+    evaluatePage(
+      page,
+      () =>
+        document
+          .querySelector('[data-selected-topic][href="#topics-0"]')
+          ?.checkVisibility() === true,
+    ),
+  );
+  await clickSelector(page, ".brain-screen:has(#knowledge) .brain-back");
+  await clickSelector(page, '.brain-branch[href="#skills"]');
+  await waitForPage("editable skill example", () =>
+    evaluatePage(
+      page,
+      () =>
+        document.querySelector("#skills:target textarea")?.checkVisibility() ===
+        true,
+    ),
+  );
+  await clickSelector(page, "#skills .brain-back");
   await waitForPage("return to profile", () =>
     evaluatePage(
       page,
@@ -235,6 +262,7 @@ async function verifyEmptyMaps({
   climate,
 }: VisualCase): Promise<void> {
   for (const tab of ["knowledge", "network"] as const) {
+    await clickSelector(page, ".brain-menu summary");
     await clickSelector(page, `.brain-index a[href="#${tab}"]`);
     await evaluatePageWith(
       page,
@@ -339,6 +367,8 @@ async function verifyDenseAtlas({
   await evaluatePage(page, async () => {
     await document.fonts.ready;
     const index = document.querySelector<HTMLElement>("[data-map-index]");
+    const controlsPanel = index?.closest("details");
+    if (controlsPanel) controlsPanel.open = true;
     const remainder = index?.querySelector("[data-map-index-remainder]");
     const note = index?.querySelector("[data-map-index-note]");
     const controls = index?.querySelectorAll("button");

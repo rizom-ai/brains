@@ -2,6 +2,9 @@ import { describe, expect, it } from "bun:test";
 import type { A2AClientDeps, FetchFn } from "../src/client";
 import { postToPeer } from "../src/peer-request";
 
+/** A test's peers are in no DNS; each resolves to a public address. */
+const resolvePublicHost = async (): Promise<string[]> => ["93.184.216.34"];
+
 const CARD_URL = "https://peer.example/.well-known/agent-card.json";
 const ENDPOINT = "https://peer.example/a2a";
 
@@ -30,6 +33,7 @@ describe("postToPeer", () => {
     const signed: Record<string, string>[] = [];
     const deps: A2AClientDeps = {
       fetch,
+      resolveHostname: resolvePublicHost,
       requestSigner: async ({ headers }) => {
         signed.push({ ...headers });
         headers["Signature"] = "sig";
@@ -67,7 +71,10 @@ describe("postToPeer", () => {
 
   it("omits params when the method takes none", async () => {
     const { fetch, sent } = network(async () => Response.json({}));
-    await postToPeer({ agentId: "peer.example", method: "m" }, { fetch });
+    await postToPeer(
+      { agentId: "peer.example", method: "m" },
+      { fetch, resolveHostname: resolvePublicHost },
+    );
     expect(JSON.parse(String(sent[0]?.init?.body))).not.toHaveProperty(
       "params",
     );
@@ -81,10 +88,43 @@ describe("postToPeer", () => {
         method: "m",
         beforeSend: (card) => (card.brainName === "Peer" ? "early" : undefined),
       },
-      { fetch },
+      { fetch, resolveHostname: resolvePublicHost },
     );
     expect(posted).toBe("early");
     expect(sent).toHaveLength(0);
+  });
+
+  it("follows no redirect from the endpoint, so a public peer cannot bounce the request inside", async () => {
+    const { fetch, sent } = network(async () => Response.json({}));
+
+    await postToPeer(
+      { agentId: "peer.example", method: "m" },
+      { fetch, resolveHostname: resolvePublicHost },
+    );
+
+    expect(sent[0]?.init?.redirect).toBe("error");
+  });
+
+  it("refuses a peer whose host is on a private address before any request", async () => {
+    const asked: string[] = [];
+    const fetch: FetchFn = async (input) => {
+      asked.push(String(input));
+      return Response.json({
+        name: "Inside",
+        url: "https://inside.example/a2a",
+      });
+    };
+
+    const posted = await postToPeer(
+      { agentId: "inside.example", method: "m" },
+      { fetch, resolveHostname: async () => ["169.254.169.254"] },
+    );
+
+    expect(posted).toMatchObject({
+      status: "refused",
+      code: "agent_card_unavailable",
+    });
+    expect(asked).toEqual([]);
   });
 
   it("refuses an unreadable card and a failed transport", async () => {
@@ -95,6 +135,7 @@ describe("postToPeer", () => {
       await postToPeer(
         { agentId: "peer.example", method: "m" },
         {
+          resolveHostname: resolvePublicHost,
           fetch: unreachable,
         },
       ),
@@ -104,7 +145,10 @@ describe("postToPeer", () => {
       throw new Error("reset");
     });
     expect(
-      await postToPeer({ agentId: "peer.example", method: "m" }, { fetch }),
+      await postToPeer(
+        { agentId: "peer.example", method: "m" },
+        { fetch, resolveHostname: resolvePublicHost },
+      ),
     ).toMatchObject({ status: "refused", code: "peer_failed" });
   });
 });

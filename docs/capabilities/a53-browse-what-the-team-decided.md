@@ -4,11 +4,12 @@ theme: Shared team memory
 title: Browse what the team decided
 canDo: List and search the decisions, insights and action items that still hold, and ask the brain about them
 feature: "Studio Home → Memory (`conversation-memory`): sources and replacement history"
+# Guide review: memory matches alone no longer trigger a follow-up after a save.
 packages:
   - "@brains/studio"
   - "@brains/conversation-memory"
 bundles: [web, chat]
 docs: [docs/studio]
 maturity: Pilot
-checkedAt: 0.2.0-alpha.1126
+checkedAt: 0.2.0-alpha.1132 # Selection reviews create no memory. Private drafts are not team memories. Follow a word reads public records, not Studio Memory. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save.
 ---

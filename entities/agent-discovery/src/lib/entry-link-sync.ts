@@ -31,6 +31,8 @@ import {
   type LostLink,
 } from "./entry-links";
 import { sharedCopyId } from "./shared-copies";
+import { connectedBrains } from "./connected-brains";
+import type { ContactApprovals } from "./contact-approvals";
 import { sharedCopyMetadataSchema } from "../schemas/shared-copy";
 
 const everyEntry = internalFullScope(
@@ -137,8 +139,8 @@ function lostLinkAlert(lost: LostLink): {
 
 /**
  * Links to other brains' entries, resolved to their pages: when an entry
- * that links to one is saved, again every day, and handed to the site when
- * it builds.
+ * that links to a brain this brain is connected with is saved, again every
+ * day, and handed to the site when it builds.
  */
 export function registerEntryLinks(
   runtime: Pick<
@@ -150,6 +152,7 @@ export function registerEntryLinks(
     | "classRuntimeState"
     | "recurringCheck"
   >,
+  approvals: Pick<ContactApprovals, "isApproved">,
 ): void {
   const deps: EntryLinksDeps = {
     store: runtime.classRuntimeState.scoped({
@@ -160,6 +163,10 @@ export function registerEntryLinks(
     requestRebuild: async (reason) => {
       await runtime.messaging.command(siteBuildRequestContract, { reason });
     },
+    connectedBrains: async () =>
+      (await connectedBrains(runtime, approvals, "admin")).map(
+        ({ domain }) => domain,
+      ),
   };
 
   for (const channel of [entityCreatedChannel, entityUpdatedChannel]) {

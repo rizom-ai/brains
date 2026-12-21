@@ -1,0 +1,155 @@
+import { expect, it } from "bun:test";
+import {
+  ChatApiError,
+  type ChatCanvasRequest,
+  type ChatCanvasResponse,
+  type ChatCanvasState,
+} from "@brains/contracts/chat";
+import { CanvasSession } from "./chat-canvas-session";
+const entry = {
+  entityType: "note",
+  id: "one",
+  contentHash: "initial",
+  body: "original",
+  created: "",
+  updated: "",
+  frontmatter: {},
+};
+function fixture(): {
+  device: () => CanvasSession;
+  server: {
+    offline: boolean;
+    denied: boolean;
+    hash: string;
+    delay: Promise<void>;
+  };
+} {
+  let saved: ChatCanvasState = { revision: "", value: null };
+  const server = {
+    offline: false,
+    denied: false,
+    hash: "initial",
+    delay: Promise.resolve(),
+  };
+  const sync = async ({
+    canvas,
+  }: ChatCanvasRequest): Promise<ChatCanvasResponse> => {
+    await server.delay;
+    if (server.offline) throw new Error("Offline");
+    if (server.denied) throw new ChatApiError("sync canvas", 403);
+    const conflict = !!canvas && canvas.revision !== saved.revision;
+    if (canvas && !conflict)
+      saved = { revision: crypto.randomUUID(), value: canvas.value };
+    return { ...saved, conflict };
+  };
+  const device = (): CanvasSession =>
+    new CanvasSession({
+      session: "one",
+      expectedUserId: "owner",
+      sync,
+      load: async () => ({ ...entry, contentHash: server.hash }),
+    });
+  return { device, server };
+}
+it("restores the working copy independently of the saved entry, including fold, cursor and base revision", async () => {
+  const { device, server } = fixture();
+  const a = device();
+  a.open(entry, "private reply");
+  a.edit({ body: "a".repeat(105000), cursor: 85000, folded: true });
+  expect(a.atRisk()).toBe(true);
+  expect(await a.flush()).toBe(true);
+  expect(a.atRisk()).toBe(false);
+  server.hash = "changed";
+  const b = device();
+  await b.flush();
+  expect(b.snapshot().document).toMatchObject({
+    restored: true,
+    answer: "",
+    draft: {
+      body: "a".repeat(105000),
+      baseContentHash: "initial",
+      cursor: 85000,
+      folded: true,
+    },
+    entry: { body: "original", contentHash: "changed" },
+  });
+});
+it("keeps edits made during a slow write and retries after interruption", async () => {
+  const { device, server } = fixture();
+  const a = device();
+  await a.flush();
+  a.open(entry, "");
+  const delay = Promise.withResolvers<void>();
+  server.delay = delay.promise;
+  const wait = a.flush();
+  a.edit({ body: "newest" });
+  delay.resolve();
+  await wait;
+  const b = device();
+  await b.flush();
+  expect(b.snapshot().document?.draft.body).toBe("newest");
+  server.offline = true;
+  a.edit({ body: "offline" });
+  expect(await a.flush()).toBe(false);
+  expect(a.atRisk()).toBe(true);
+  expect(a.snapshot().document?.draft.body).toBe("offline");
+  server.offline = false;
+  expect(await a.flush()).toBe(true);
+  await b.flush(true);
+  expect(b.snapshot().document?.draft.body).toBe("offline");
+});
+it("requires an explicit choice when devices race or another device clears a canvas", async () => {
+  const { device } = fixture();
+  const a = device();
+  const b = device();
+  a.open(entry, "");
+  await a.flush();
+  await b.flush();
+  a.edit({ body: "mine" });
+  b.edit({ body: "theirs" });
+  await b.flush();
+  expect(await a.flush()).toBe(false);
+  expect(a.snapshot().conflict?.value?.body).toBe("theirs");
+  expect(a.snapshot().document?.draft.body).toBe("mine");
+  expect(await a.close()).toBe(false);
+  await a.resolve(false);
+  await b.flush(true);
+  expect(b.snapshot().document?.draft.body).toBe("mine");
+  expect(await a.close()).toBe(true);
+  b.edit({ body: "stale" });
+  expect(await b.flush()).toBe(false);
+  expect(b.snapshot().conflict?.value).toBeNull();
+  await b.resolve(true);
+  expect(b.hasDocument()).toBe(false);
+});
+it("never clears a newer draft when an older entry save finishes after a focus refresh", async () => {
+  const { device } = fixture();
+  const a = device();
+  a.open(entry, "");
+  await a.flush();
+  const saving = a.snapshot().document?.draft;
+  const b = device();
+  await b.flush();
+  b.edit({ body: "newer" });
+  await b.flush();
+  await a.flush(true);
+  expect(await a.close(saving)).toBe(false);
+  const c = device();
+  await c.flush();
+  expect(c.snapshot().document?.draft.body).toBe("newer");
+});
+it("does not restore inaccessible text or silently truncate oversized drafts", async () => {
+  const { device, server } = fixture();
+  const a = device();
+  a.open(entry, "");
+  await a.flush();
+  a.edit({ body: "x".repeat(250001) });
+  expect(await a.flush()).toBe(false);
+  expect(a.snapshot().status).toBe("too-large");
+  expect(a.snapshot().document?.draft.body.length).toBe(250001);
+  a.edit({ body: "edited" });
+  server.denied = true;
+  await a.flush();
+  expect(a.hasDocument()).toBe(false);
+  expect(a.snapshot().status).toBe("failed");
+});

@@ -629,6 +629,14 @@ describe("sources from other brains", () => {
               title: "Who to ask",
               brain: { name: "Jo" },
             },
+            {
+              id: "agent:docs.example",
+              source: "agent",
+              entityType: "agent",
+              entityId: "docs.example",
+              title: "Docs",
+              url: "https://brain.test/agents/docs-example",
+            },
           ],
         },
       ],
@@ -643,6 +651,12 @@ describe("sources from other brains", () => {
     expect(host.querySelector(".brain-box-answered-by")?.textContent).toBe(
       "Rizom, with Becca and Jo",
     );
+    const profile = host.querySelector(
+      `[${ASK_SOURCE_ATTRIBUTE}="agent:docs.example"]`,
+    );
+    expect(profile?.hasAttribute("data-ask-brain")).toBe(false);
+    expect(profile?.textContent).toContain("Profile");
+    expect(profile?.querySelector("a")?.textContent).toBe("Docs");
     const row = host.querySelector(`[${ASK_SOURCE_ATTRIBUTE}="post:handoffs"]`);
     expect(row?.getAttribute("data-ask-brain")).toBe("Becca");
     expect(row?.querySelector(".brain-box-source-brain")?.textContent).toBe(

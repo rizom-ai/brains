@@ -1,5 +1,115 @@
 # @brains/core
 
+## 0.2.0-alpha.1133
+
+### Patch Changes
+
+- [#1790](https://github.com/rizom-ai/brains/pull/1790) [`0a740b1`](https://github.com/rizom-ai/brains/commit/0a740b14fb70cdc63250a2a1ab050757c90c4c61) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `system_update` now leaves the fields the brain owns as stored in every operation. A fields operation already refused one; an `edits`, `content`, `document` or `source` operation is now refused too when the text it would store changes a field a schema marks as provenance or hidden, in the frontmatter or in a body read as fields, such as an agent's about and skills. The refusal names the fields and nothing is written. An update that leaves them as stored, such as a rewrite of an agent's notes, is saved as before.
+- Updated dependencies [[`4f2b27d`](https://github.com/rizom-ai/brains/commit/4f2b27de12ee90c7ace0ac7580d3c8d19d0f06c1), [`0a740b1`](https://github.com/rizom-ai/brains/commit/0a740b14fb70cdc63250a2a1ab050757c90c4c61)]:
+  - @brains/plugins@0.2.0-alpha.1133
+  - @brains/image@0.2.0-alpha.1133
+  - @brains/http-host@0.2.0-alpha.1133
+  - @brains/atproto-contracts@0.2.0-alpha.1133
+  - @brains/contracts@0.2.0-alpha.1133
+  - @brains/operation-context@0.2.0-alpha.1133
+  - @brains/site-composition@0.2.0-alpha.1133
+  - @brains/utils@0.2.0-alpha.1133
+  - @brains/recurring-checks@0.2.0-alpha.1133
+  - @brains/runtime-state@0.2.0-alpha.1133
+  - @brains/scheduler@0.2.0-alpha.1133
+  - @brains/templates@0.2.0-alpha.1133
+
+## 0.2.0-alpha.1132
+
+### Patch Changes
+
+- Updated dependencies [[`1c08192`](https://github.com/rizom-ai/brains/commit/1c08192d9e5f5352ed79292cda8455b145042a3a)]:
+  - @brains/plugins@0.2.0-alpha.1132
+  - @brains/image@0.2.0-alpha.1132
+  - @brains/http-host@0.2.0-alpha.1132
+  - @brains/atproto-contracts@0.2.0-alpha.1132
+  - @brains/contracts@0.2.0-alpha.1132
+  - @brains/operation-context@0.2.0-alpha.1132
+  - @brains/site-composition@0.2.0-alpha.1132
+  - @brains/utils@0.2.0-alpha.1132
+  - @brains/recurring-checks@0.2.0-alpha.1132
+  - @brains/runtime-state@0.2.0-alpha.1132
+  - @brains/scheduler@0.2.0-alpha.1132
+  - @brains/templates@0.2.0-alpha.1132
+
+## 0.2.0-alpha.1131
+
+### Patch Changes
+
+- Updated dependencies [[`8577cc7`](https://github.com/rizom-ai/brains/commit/8577cc7dccc17516011e4a1dfd5b5c2db7216f54), [`fc15364`](https://github.com/rizom-ai/brains/commit/fc15364400d7064c7dee6750833197b5d54dbfbe), [`4390df3`](https://github.com/rizom-ai/brains/commit/4390df39df87dd07ee33bfa26535d443b5ea4d49)]:
+  - @brains/plugins@0.2.0-alpha.1131
+  - @brains/utils@0.2.0-alpha.1131
+  - @brains/contracts@0.2.0-alpha.1131
+  - @brains/image@0.2.0-alpha.1131
+  - @brains/http-host@0.2.0-alpha.1131
+  - @brains/atproto-contracts@0.2.0-alpha.1131
+  - @brains/site-composition@0.2.0-alpha.1131
+  - @brains/recurring-checks@0.2.0-alpha.1131
+  - @brains/runtime-state@0.2.0-alpha.1131
+  - @brains/scheduler@0.2.0-alpha.1131
+  - @brains/templates@0.2.0-alpha.1131
+  - @brains/operation-context@0.2.0-alpha.1131
+
+## 0.2.0-alpha.1130
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1130
+  - @brains/contracts@0.2.0-alpha.1130
+  - @brains/image@0.2.0-alpha.1130
+  - @brains/operation-context@0.2.0-alpha.1130
+  - @brains/site-composition@0.2.0-alpha.1130
+  - @brains/utils@0.2.0-alpha.1130
+  - @brains/http-host@0.2.0-alpha.1130
+  - @brains/plugins@0.2.0-alpha.1130
+  - @brains/recurring-checks@0.2.0-alpha.1130
+  - @brains/runtime-state@0.2.0-alpha.1130
+  - @brains/scheduler@0.2.0-alpha.1130
+  - @brains/templates@0.2.0-alpha.1130
+
+## 0.2.0-alpha.1129
+
+### Patch Changes
+
+- [#1751](https://github.com/rizom-ai/brains/pull/1751) [`8fa17ec`](https://github.com/rizom-ai/brains/commit/8fa17ec9e1ac7a1069534746719f9eccc976285d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Choose **Save only** to keep a side note separate, or **Save for** the named guide to check the saved record against its requirements. If the record falls short, it stays saved and the guide stays open. Authors can opt in by adding outcome bullets after a write condition. A write condition on its own still advances without an AI check.
+- Updated dependencies [[`8fa17ec`](https://github.com/rizom-ai/brains/commit/8fa17ec9e1ac7a1069534746719f9eccc976285d)]:
+  - @brains/contracts@0.2.0-alpha.1129
+  - @brains/plugins@0.2.0-alpha.1129
+  - @brains/atproto-contracts@0.2.0-alpha.1129
+  - @brains/operation-context@0.2.0-alpha.1129
+  - @brains/site-composition@0.2.0-alpha.1129
+  - @brains/http-host@0.2.0-alpha.1129
+  - @brains/templates@0.2.0-alpha.1129
+  - @brains/image@0.2.0-alpha.1129
+  - @brains/recurring-checks@0.2.0-alpha.1129
+  - @brains/utils@0.2.0-alpha.1129
+  - @brains/runtime-state@0.2.0-alpha.1129
+  - @brains/scheduler@0.2.0-alpha.1129
+
+## 0.2.0-alpha.1128
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/atproto-contracts@0.2.0-alpha.1128
+  - @brains/contracts@0.2.0-alpha.1128
+  - @brains/image@0.2.0-alpha.1128
+  - @brains/operation-context@0.2.0-alpha.1128
+  - @brains/site-composition@0.2.0-alpha.1128
+  - @brains/utils@0.2.0-alpha.1128
+  - @brains/http-host@0.2.0-alpha.1128
+  - @brains/plugins@0.2.0-alpha.1128
+  - @brains/recurring-checks@0.2.0-alpha.1128
+  - @brains/runtime-state@0.2.0-alpha.1128
+  - @brains/scheduler@0.2.0-alpha.1128
+  - @brains/templates@0.2.0-alpha.1128
+
 ## 0.2.0-alpha.1127
 
 ### Patch Changes

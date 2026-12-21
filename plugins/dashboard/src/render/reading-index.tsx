@@ -3,6 +3,7 @@ import { stripMarkdown } from "@brains/utils/markdown";
 import type { JSX } from "react";
 import type { Collection, Reading } from "./explorer-data";
 import { Glyph } from "./public-header";
+import { AnswerExcerpt } from "./masthead";
 
 const symbols = {
   topics: "network",
@@ -76,6 +77,49 @@ function Answer({ text }: { text: string }): JSX.Element {
   );
 }
 
+export function OverviewLink(): JSX.Element {
+  return (
+    <a href="#overview" className="brain-back">
+      ← Overview
+    </a>
+  );
+}
+
+export function SharedWords(): JSX.Element {
+  return (
+    <section className="brain-screen" id="threads" tabIndex={-1} hidden>
+      <a className="brain-back" href="#knowledge">
+        ← Knowledge
+      </a>
+      <h2>Follow a word</h2>
+      <details>
+        <summary>How matches work</summary>
+        <p>
+          Each excerpt contains the selected word or its regular plural. A
+          shared word doesn’t imply a relationship or endorsement.
+        </p>
+      </details>
+      <div
+        className="thread-words"
+        aria-label="Words in public records"
+        role="group"
+      />
+      <div className="thread-results" aria-live="polite" />
+    </section>
+  );
+}
+
+function Example({ text }: { text: string }): JSX.Element {
+  return (
+    <div className="brain-example">
+      <p>{text}</p>
+      <button hidden type="button">
+        Copy question
+      </button>
+    </div>
+  );
+}
+
 interface IndexProps {
   collection: Collection;
   askHref: string | undefined;
@@ -93,12 +137,22 @@ function ReadingPanel({
       className="brain-screen brain-reading"
       id={`${id}-${index}`}
       data-collection={id}
+      data-label={label}
       data-peer-id={id === "peers" ? item.id : undefined}
       tabIndex={-1}
     >
       <div>
-        <a className="brain-back" href="#overview">
-          ← Canopy
+        <a
+          className="brain-back"
+          href={
+            id === "topics"
+              ? "#knowledge"
+              : id === "peers"
+                ? "#network"
+                : `#${id}`
+          }
+        >
+          ← {id === "topics" ? "Knowledge" : id === "peers" ? "Network" : label}
         </a>
         <div className="brain-byline">
           <Glyph name={symbols[id]} />
@@ -120,12 +174,7 @@ function ReadingPanel({
           </a>
         )}
         {item.examples?.map((text, i) => (
-          <div className="brain-example" key={i}>
-            <p>{text}</p>
-            <button hidden type="button">
-              Copy question
-            </button>
-          </div>
+          <Example key={i} text={text} />
         ))}
         {askHref && (
           <a className="brain-option" href={askHref}>
@@ -162,53 +211,119 @@ function ReadingPanel({
         <a className="brain-option" href={`#${id}`}>
           All {label.toLowerCase()}
         </a>
-        <a className="brain-option" data-threads-link="" href="#threads" hidden>
-          Follow a word
-        </a>
+        {id === "topics" && (
+          <a
+            className="brain-option"
+            data-threads-link=""
+            href="#threads"
+            hidden
+          >
+            Follow a word
+          </a>
+        )}
       </div>
     </article>
   );
 }
 
-export function ReadingIndex({ collection, askHref }: IndexProps): JSX.Element {
+export function Directory({
+  collection,
+  featured,
+}: {
+  collection: Collection;
+  featured?: string | undefined;
+}): JSX.Element {
+  const { id, label, items } = collection;
+  return (
+    <section
+      className="brain-collection"
+      id={id === "topics" || id === "peers" ? id : undefined}
+      aria-label={label}
+    >
+      {items.length > 1 && (
+        <input
+          type="search"
+          placeholder={`Find ${label.toLowerCase()}…`}
+          aria-label={`Find ${label.toLowerCase()}`}
+        />
+      )}
+      <div className="brain-results">
+        {items.map((item, index) => (
+          <a
+            key={index}
+            className="brain-option"
+            href={`#${id}-${index}`}
+            data-featured={item.id === featured || undefined}
+          >
+            <span>
+              {item.title}
+              {(!!item.work || id === "skills") && item.description && (
+                <small>{item.description}</small>
+              )}
+            </span>
+          </a>
+        ))}
+        <p hidden role="status">
+          No matches. Try a shorter search.
+        </p>
+      </div>
+    </section>
+  );
+}
+
+export function ReadingIndex({
+  collection,
+  askHref,
+  pick,
+}: IndexProps & {
+  pick: (Reading & { href: string }) | undefined;
+}): JSX.Element {
   const { id, label, items } = collection;
   return (
     <>
-      <section
-        id={id}
-        className="brain-screen brain-collection"
-        data-collection={id}
-        data-label={label}
-        tabIndex={-1}
-      >
-        <div>
-          <a href="#overview" className="brain-back">
-            ← Canopy
-          </a>
+      {id !== "topics" && id !== "peers" && (
+        <section className="brain-screen" id={id} tabIndex={-1}>
+          <OverviewLink />
           <h2>
             {label} <sup>{items.length}</sup>
           </h2>
-          {items.length > 6 && (
-            <input
-              type="search"
-              placeholder={`Find ${label.toLowerCase()}…`}
-              aria-label={`Find ${label.toLowerCase()}`}
-            />
-          )}
-        </div>
-        <div className="brain-results">
-          {items.map((item, index) => (
-            <a key={index} className="brain-option" href={`#${id}-${index}`}>
-              <Glyph name={symbols[id]} />
-              <span>{item.title}</span>
-              {item.work && <small>{item.description}</small>}
-            </a>
-          ))}
-          <p hidden role="status">
-            No matches. Try a shorter search.
-          </p>
-        </div>
-      </section>
+          <div className="brain-split">
+            {pick && (
+              <div className="brain-feature">
+                <h3>
+                  {id === "skills"
+                    ? "Featured skill"
+                    : id === "works"
+                      ? "Published work"
+                      : "Published answer"}
+                </h3>
+                <a className="brain-quote" href={pick.href}>
+                  {pick.title}
+                </a>
+                {id === "questions" ? (
+                  <AnswerExcerpt item={pick} />
+                ) : (
+                  <p>{pick.description}</p>
+                )}
+                {pick.examples?.[0] && (
+                  <>
+                    <h3>Try asking</h3>
+                    <Example text={pick.examples[0]} />
+                    {askHref && (
+                      <a href={askHref} className="brain-option">
+                        Ask a question
+                      </a>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+            {items.length > 1 && (
+              <Directory collection={collection} featured={pick?.id} />
+            )}
+          </div>
+        </section>
+      )}
       {items.map((item, index) => (
         <ReadingPanel
           key={index}

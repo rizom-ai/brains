@@ -2,6 +2,8 @@ import * as stylex from "@stylexjs/stylex";
 
 /** The Chat page's frame: the room that holds the conversations and the open one, and the starters on an empty page. */
 export const chatFrameStyles: Record<
+  | "canvas"
+  | "canvasBody"
   | "shell"
   | "root"
   | "frame"
@@ -13,6 +15,19 @@ export const chatFrameStyles: Record<
   | "picker",
   stylex.StyleXStyles
 > = stylex.create({
+  canvas: {
+    display: "grid",
+    gap: 6,
+    gridTemplateColumns: "minmax(0,1fr)",
+    paddingBlock: 8,
+    paddingInline: 14,
+    backgroundColor: "var(--console-card-soft)",
+    maxHeight: "38dvh",
+    overflowY: "auto",
+    overflowWrap: "anywhere",
+    flexShrink: 0,
+  },
+  canvasBody: { height: "20dvh", resize: "vertical", lineHeight: 1.6 },
   shell: {
     display: "grid",
     flex: 1,

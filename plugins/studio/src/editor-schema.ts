@@ -14,6 +14,7 @@ import type {
   EditorRouteOptions,
   StudioRequestAccess,
 } from "./editor-contracts";
+import { hasBodyText } from "./editor-content";
 import { jsonResponse } from "./editor-response";
 import { GROUPING_DEFINITIONS_TYPE } from "./grouping-definitions-contract";
 import { sectionFields } from "./section-fields";
@@ -165,7 +166,7 @@ export async function handleGetSchema(
     entityType,
     format: raw ? "raw" : "frontmatter",
     isSingleton: context.shapes.isSingleton(entityType),
-    hasBody: raw || (!section && context.shapes.hasBody(entityType)),
+    hasBody: raw || (!section && hasBodyText(context, entityType)),
     fields,
   });
 }

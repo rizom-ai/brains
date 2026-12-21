@@ -10,7 +10,7 @@ Help someone test a decision before committing. Keep the whole exercise in chat.
 
 Say: What are you leaning toward, and what's the alternative? Staying put counts.
 
-If the choice is unclear, ask for the missing option. Otherwise make the strongest case for the alternative. Name one assumption that would tip the decision the other way if it proved false. Ask whether that's the right assumption to test.
+If the choice is unclear, ask for the missing option. Otherwise name the option they favor as you make the strongest case for the other one. Identify one assumption that could change their mind and ask whether that's the right assumption to test.
 
 Done when:
 

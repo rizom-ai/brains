@@ -1,3 +1,4 @@
+import { httpUrlSchema } from "@brains/utils/http-url";
 import {
   formatEntryAddress,
   parseEntryAddress,
@@ -58,6 +59,28 @@ export interface EntryLinksDeps {
     options?: { shared?: boolean },
   ): Promise<EntryResolution>;
   requestRebuild(reason: string): Promise<void>;
+  /**
+   * The brains this brain is connected with, by domain. A link is asked
+   * about when it is saved and again daily only when its brain is one of
+   * them: what anyone writes here, a visitor's form included, sends no
+   * request to a brain this brain does not know.
+   */
+  connectedBrains(): Promise<readonly string[]>;
+}
+
+/** The addresses among these whose brain this brain is connected with. */
+async function ofConnectedBrains<T extends { address: string }>(
+  deps: Pick<EntryLinksDeps, "connectedBrains">,
+  links: readonly T[],
+): Promise<T[]> {
+  if (links.length === 0) return [];
+  const connected = new Set(
+    (await deps.connectedBrains()).map((brain) => brain.toLowerCase()),
+  );
+  return links.filter(({ address }) => {
+    const brain = parseEntryAddress(address)?.brain?.toLowerCase();
+    return brain !== undefined && connected.has(brain);
+  });
 }
 
 /**
@@ -74,9 +97,13 @@ export function linkedAddresses(markdown: string): string[] {
   return [...new Set(addresses)];
 }
 
-/** The page a link shows: the last one given, even by a brain now silent. */
+/**
+ * The page a link shows: the last one given, even by a brain now silent.
+ * Only a web page: one kept from before brains' answers were checked is none.
+ */
 function pageOf(link: EntryLink | null): string | undefined {
-  return link?.status === "not-found" ? undefined : link?.url;
+  if (link?.status === "not-found") return undefined;
+  return httpUrlSchema.safeParse(link?.url).data;
 }
 
 /**
@@ -176,17 +203,21 @@ async function resolveAll(
 }
 
 /**
- * Resolve what a saved body links to on other brains, asking only about an
- * address not yet answered, or one whose brain did not answer. The site is
- * rebuilt when a link gains a page.
+ * Resolve what a saved body links to on the brains this brain is connected
+ * with, asking only about an address not yet answered, or one whose brain
+ * did not answer. The site is rebuilt when a link gains a page.
  */
 export async function resolveNewLinks(
   deps: EntryLinksDeps,
   markdown: string,
   now: string,
 ): Promise<void> {
+  const linked = await ofConnectedBrains(
+    deps,
+    linkedAddresses(markdown).map((address) => ({ address })),
+  );
   const pending = await Promise.all(
-    linkedAddresses(markdown).map(async (address) => ({
+    linked.map(async ({ address }) => ({
       address,
       before: await deps.store.get(address),
     })),
@@ -202,9 +233,10 @@ export async function resolveNewLinks(
 }
 
 /**
- * Ask again about every address once linked, so a page that moved or went
- * is followed. The site is rebuilt when a page changed. Returns the links
- * that resolved before and do not now, each once, when it stops.
+ * Ask again about every address once linked to a brain still connected, so
+ * a page that moved or went is followed. The site is rebuilt when a page
+ * changed. Returns the links that resolved before and do not now, each
+ * once, when it stops.
  */
 export async function reresolveLinks(
   deps: EntryLinksDeps,
@@ -213,7 +245,10 @@ export async function reresolveLinks(
   const stored = await deps.store.list();
   return resolveAll(
     deps,
-    stored.map(({ key, value }) => ({ address: key, before: value })),
+    await ofConnectedBrains(
+      deps,
+      stored.map(({ key, value }) => ({ address: key, before: value })),
+    ),
     now,
     "Links to other brains' entries changed",
   );
@@ -302,8 +337,9 @@ export async function resolveForFollowing(
     return { status: "copy", ...copy, path: `${address}.md` };
   }
   const before = await deps.store.get(address);
-  if (before?.status === "found" && before.url !== undefined) {
-    return { status: "found", title: before.title ?? address, url: before.url };
+  const page = pageOf(before);
+  if (before?.status === "found" && page !== undefined) {
+    return { status: "found", title: before.title ?? address, url: page };
   }
   // What a brain shares with this one is for those here who see what is shared.
   const sharedToo = asker.readable && asker.level !== "public";
@@ -318,11 +354,11 @@ export async function resolveForFollowing(
     return { status: "shared", title: answer.title, text: answer.text };
   }
   if (answer.status !== "unreachable") return { status: "not-found" };
-  return before?.url !== undefined
+  return page !== undefined
     ? {
         status: "found",
-        title: before.title ?? address,
-        url: before.url,
+        title: before?.title ?? address,
+        url: page,
         stale: true,
       }
     : { status: "not-answering" };

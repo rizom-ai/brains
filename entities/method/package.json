@@ -1,0 +1,25 @@
+{
+  "name": "@brains/method",
+  "license": "AGPL-3.0-only",
+  "version": "0.2.0-alpha.1133",
+  "description": "Reusable methods with versioned instructions in Markdown",
+  "dependencies": {
+    "@brains/sdk": "workspace:*",
+    "mdast-util-to-string": "^4.0.0",
+    "remark": "^15.0.1"
+  },
+  "devDependencies": {
+    "@brains/typescript-config": "workspace:*",
+    "bun-types": "^1.5.0",
+    "typescript": "^7.1.2"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "private": true,
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "bun check --no-script --declaration"
+  },
+  "type": "module"
+}

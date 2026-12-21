@@ -1,5 +1,21 @@
 # @rizom/site-rizom-ai
 
+## 0.2.0-alpha.331
+
+### Patch Changes
+
+- [#1789](https://github.com/rizom-ai/brains/pull/1789) [`7f5eba9`](https://github.com/rizom-ai/brains/commit/7f5eba98fecd316cb4b78391bfb279f8d6c6d2e0) Thanks [@yeehaa123](https://github.com/yeehaa123)! - rizom.ai's homepage is now the Rizom Foundation's home. It opens with "Independent by nature. Connected by choice." in the mark's two brackets, beside the fourteen Brains standing apart; they join as the case begins. The product page and the `/foundation` address are gone, the bar leads with the Foundation and links the code on GitHub, and every page asks for founding support. The homepage closes with the newsletter as a section of its own. On a phone the drawing appears once the case is reached, and the menu is the icon alone.
+
+- [#1793](https://github.com/rizom-ai/brains/pull/1793) [`77681f6`](https://github.com/rizom-ai/brains/commit/77681f682a2537ae9194fbc7f058c4551d279475) Thanks [@yeehaa123](https://github.com/yeehaa123)! - rizom.ai has a page for hubs and networks at `/hubs`: how a hub remembers, drawn as members around a staff desk, with a two-minute hub memory check, a hub exercise to download, what a Knowledge Audit shows a hub and what a lab at a hub is. Its "Bring a challenge" button opens a form at `/challenge`, where an organization describes what it depends on. Both the audit request and the challenge arrive as contact requests in the Inbox; the challenge's message opens with the organization's name. A new site starts with Hubs in the bar after Foundation, "Hubs and networks" first in the footer's rizom.ai column and a door to the page on the homepage. A site that already saved its menu, footer or homepage words keeps them, so add the three links in Studio.
+
+- [#1794](https://github.com/rizom-ai/brains/pull/1794) [`b1ab761`](https://github.com/rizom-ai/brains/commit/b1ab761009f79f2a0fa124606aa9ce2ebc337d8c) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The founding-supporters page (`/support`) is rebuilt around the ask: the €50,000 beside the opening, the four promises as a numbered row, each further part with its heading on the left, and a pledge form at the foot of the page in place of the email link. The form sends a contact request through the brain's `/contact`, with who the visitor writes for and their fund or organization as the first lines of the message, so a brain serving this site needs the `contact` plugin; without script the page links to `/contact` instead. The page's sections use new `support:*` templates: `opening`, `goals`, `gets`, `trust`, `ways` and `pledge` keep their ids with a new shape, `why` replaces `why-now`, and `head` is gone, so copy already kept in the brain under `site-content/support/` has to be rewritten to match.
+
+## 0.2.0-alpha.330
+
+### Patch Changes
+
+- [#1771](https://github.com/rizom-ai/brains/pull/1771) [`fc15364`](https://github.com/rizom-ai/brains/commit/fc15364400d7064c7dee6750833197b5d54dbfbe) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Show cited profiles separately from responding Brains in Ask, repair saved profile links, and keep crowded network labels and tap targets clear on small screens.
+
 ## 0.2.0-alpha.329
 
 ### Patch Changes

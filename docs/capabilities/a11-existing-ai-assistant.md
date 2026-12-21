@@ -4,6 +4,7 @@ theme: Find answers and ask questions
 title: Use it from an existing AI assistant
 canDo: Connect the knowledge base to any AI assistant that supports MCP (the open standard for this, e.g. Claude, ChatGPT, Cursor, Copilot), signing in with a passkey, and ask it questions from the tool they already use
 feature: MCP over stdio and HTTP, OAuth; Studio → Account → Apps & devices → AI tools for the HTTP address and setup
+# Guide review: MCP caller routing cannot supply the server's guide step identifier.
 packages:
   - "@brains/mcp"
   - "@brains/auth-service"
@@ -11,5 +12,5 @@ packages:
 bundles: [core, web]
 docs: [docs/interface-setup]
 maturity: Production
-checkedAt: 0.2.0-alpha.1128 # Dashboard styling leaves MCP access and connection instructions unchanged.
+checkedAt: 0.2.0-alpha.1132 # Rewrite requests use Studio Chat, not an MCP operation. Drafts are not MCP context. Dashboard navigation and the Appearance label do not change MCP access or connection instructions. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save.
 ---

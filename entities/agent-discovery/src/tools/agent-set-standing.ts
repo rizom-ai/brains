@@ -5,7 +5,7 @@ import {
 import { keyFingerprint } from "@brains/http-signatures";
 import { z } from "@brains/utils/zod";
 import { AGENT_ENTITY_TYPE } from "../lib/constants";
-import type { FetchLike } from "@brains/utils/fetch-like";
+import { createSafePublicFetch } from "@brains/utils/safe-public-fetch";
 import { normalizeAgentLookup } from "../lib/extract-domain";
 import { inboundTrustOf } from "../lib/inbound-trust";
 import { agentEntitySchema, type AgentEntity } from "../schemas/agent";
@@ -16,7 +16,7 @@ import {
   type Tool,
   type ToolResponse,
 } from "@brains/sdk/internal/service-runtime";
-import type { AgentContext } from "../lib/agent-context";
+import type { AgentContext, AgentNetwork } from "../lib/agent-context";
 import { parseAgentEntity, rewriteAgentContent } from "../lib/agent-content";
 import type { ContactApprovals } from "../lib/contact-approvals";
 
@@ -90,10 +90,21 @@ async function resolveAgentDomain(
   return { domain, entity };
 }
 
+/**
+ * The peer's key set is fetched as the A2A key resolver fetches one: from a
+ * public address only, each redirect checked, the wait and the size capped.
+ */
 async function fetchA2AKeyFingerprint(
   domain: string,
-  fetchFn: FetchLike,
+  network: AgentNetwork,
 ): Promise<string | null> {
+  const fetchFn = createSafePublicFetch({
+    fetchFn: network.fetch,
+    resolveHostname: network.resolveHostname,
+    timeoutMs: 5_000,
+    maxResponseBytes: 64 * 1024,
+    maxRedirects: 3,
+  });
   try {
     const response = await fetchFn(`https://${domain}/.well-known/jwks.json`);
     if (!response.ok) return null;
@@ -152,7 +163,7 @@ export interface CopiesOfPeer {
 export function createAgentSetStandingTool(
   context: AgentSetStandingContext,
   approvals: ContactApprovals,
-  fetchFn: FetchLike = globalThis.fetch,
+  network: AgentNetwork = {},
   copies?: CopiesOfPeer,
 ): Tool {
   const toolName = "agent_set_standing";
@@ -335,7 +346,7 @@ export function createAgentSetStandingTool(
 
       const keyFingerprintForTrust =
         input.level === "trusted"
-          ? await fetchA2AKeyFingerprint(resolved.domain, fetchFn)
+          ? await fetchA2AKeyFingerprint(resolved.domain, network)
           : undefined;
       if (input.level === "trusted" && !keyFingerprintForTrust) {
         return {

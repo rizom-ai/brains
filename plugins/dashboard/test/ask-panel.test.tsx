@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { ASK_STYLED_ATTRIBUTE } from "@brains/contracts";
+import {
+  ASK_BOX_ATTRIBUTE,
+  ASK_NAME_ATTRIBUTE,
+  ASK_STYLED_ATTRIBUTE,
+} from "@brains/contracts";
 import { createMockAppInfo } from "@brains/plugins/test";
 import {
   renderDashboardPageHtml,
@@ -27,6 +31,8 @@ describe("optional public Ask invitation", () => {
     expect(html).toContain('id="ask"');
     expect(html).toContain("data-guest-dashboard");
     expect(html).toContain(`${ASK_STYLED_ATTRIBUTE}=""`);
+    expect(html).toContain(`${ASK_BOX_ATTRIBUTE}=""`);
+    expect(html).toContain(`${ASK_NAME_ATTRIBUTE}="Test Brain"`);
     expect(html).toContain("/ask/assets/dashboard.js");
     expect(html).toContain("/ask/assets/dashboard.css");
     expect(html).not.toContain("mock-enable");

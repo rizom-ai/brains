@@ -46,6 +46,13 @@ function deps(answers: Record<string, EntryResolution>): FollowDeps &
     requestRebuild: async (reason): Promise<void> => {
       rebuilds.push(reason);
     },
+    connectedBrains: async () => [
+      "yeehaa.io",
+      "gone.example",
+      "other.example",
+      "peer.example",
+      "slow.example",
+    ],
     copyOf: async () => undefined,
   };
 }
@@ -100,6 +107,26 @@ describe("resolving links to other brains", () => {
     expect(await entryLinkPages(brain.store)).toEqual({
       "@yeehaa.io/post/scale": "https://yeehaa.io/essays/scale",
     });
+  });
+
+  it("asks no brain this brain is not connected with, when saved or daily", async () => {
+    const brain = {
+      ...deps({}),
+      connectedBrains: async (): Promise<string[]> => ["yeehaa.io"],
+    };
+    await brain.store.set("@169.254.169.254/note/x", {
+      status: "unreachable",
+      resolvedAt: "2026-12-06T00:00:00.000Z",
+    });
+
+    await resolveNewLinks(
+      brain,
+      "[[@127.0.0.1:8443/note/x]] [[@stranger.example/note/y]]",
+      "2026-12-07T00:00:00.000Z",
+    );
+    await reresolveLinks(brain, "2026-12-07T01:00:00.000Z");
+
+    expect(brain.asked).toEqual([]);
   });
 
   it("asks again for an address it could not reach", async () => {
@@ -234,6 +261,23 @@ describe("following a link to another brain's entry", () => {
       title: "Late",
       url: "https://yeehaa.io/essays/late",
     });
+  });
+
+  it("gives no page that is not a web page, even one kept from before", async () => {
+    const brain = deps({});
+    // Kept before brains' answers were checked: never opened, never linked.
+    await brain.store.set("@evil.example/note/x", {
+      status: "found",
+      url: "javascript:alert(document.cookie)",
+      title: "Bait",
+      resolvedAt: "2026-12-07T00:00:00.000Z",
+    });
+
+    expect(await resolveForFollowing(brain, "@evil.example/note/x")).toEqual({
+      status: "not-answering",
+    });
+    expect(brain.asked).toEqual(["@evil.example/note/x"]);
+    expect(await entryLinkPages(brain.store)).toEqual({});
   });
 
   it("finds no page for what is not another brain's address", async () => {

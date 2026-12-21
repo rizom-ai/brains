@@ -522,14 +522,6 @@ export function readAgeIdentity(
   }
 }
 
-/**
- * Secrets stored under an earlier name, read under the current one.
- * `secrets:ensure-keys` rewrites each file under the current name.
- */
-export const EARLIER_SECRET_NAMES: Readonly<Record<string, string>> = {
-  accountSettingsEncryptionKey: "brainEncryptionKey",
-};
-
 export function parseUserSecrets(
   contents: string,
 ): Partial<EncryptedUserSecrets> {
@@ -539,7 +531,7 @@ export function parseUserSecrets(
     for (const [key, value] of Object.entries(parsed)) {
       // Tolerate template keys left blank (`key: ` parses to null).
       if (typeof value === "string") {
-        mapping[EARLIER_SECRET_NAMES[key] ?? key] = value;
+        mapping[key] = value;
       } else if (
         value !== null &&
         (key === "certificatePem" || key === "privateKeyPem")

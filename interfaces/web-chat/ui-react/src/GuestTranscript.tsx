@@ -88,9 +88,11 @@ function SourceLinks({
           {...(source.brain ? { "data-ask-brain": source.brain.name } : {})}
         >
           <span className="brain-box-source-mark" aria-hidden="true" />
-          {source.brain && (
+          {source.brain ? (
             <b className="brain-box-source-brain">{source.brain.name}</b>
-          )}
+          ) : source.entityType === "agent" ? (
+            <span className="brain-box-source-brain">Profile</span>
+          ) : null}
           {source.url ? (
             <a href={source.url} target="_blank" rel="noopener noreferrer">
               {source.title}
