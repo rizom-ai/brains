@@ -9,6 +9,8 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { escapeRegExp } from "@brains/utils/string-utils";
+import pkg from "../package.json" with { type: "json" };
 
 /**
  * What a running brain serves, request by request: the status, the headers
@@ -113,17 +115,52 @@ const VOLATILE_HEADERS: Record<string, string> = {
   "last-modified": "<last-modified>",
 };
 
+/**
+ * The brain's version where a page names it (`v0.2.0` too), not as part of
+ * a longer version: `0.2.0` is not found in `10.2.0` or `0.2.0-alpha.1`.
+ */
+const versionPattern = new RegExp(
+  `(?<![\\d.])${escapeRegExp(pkg.version)}(?!\\.?\\d|[-+][0-9A-Za-z])`,
+  "gu",
+);
+
+/**
+ * A page that names the brain's version changes length with it: `0.2.0` is
+ * shorter than `0.2.0-alpha.1123`. Such a length is recorded apart from the
+ * version, as the rest of the page's bytes and how often it names the
+ * version, so a release keeps the recorded surface as it is.
+ */
+async function lengthApartFromVersion(
+  response: Response,
+): Promise<string | undefined> {
+  const length = response.headers.get("content-length");
+  if (length === null || response.headers.has("content-encoding")) {
+    return undefined;
+  }
+  const bytes = new Uint8Array(await response.clone().arrayBuffer());
+  if (bytes.byteLength === 0) return undefined;
+  expect(bytes.byteLength).toBe(Number(length));
+  const named = new TextDecoder().decode(bytes).match(versionPattern) ?? [];
+  if (named.length === 0) return undefined;
+  const rest = bytes.byteLength - named.length * Buffer.byteLength(pkg.version);
+  return `${rest} + ${named.length} × <version>`;
+}
+
 function normalizeHeaders(
   headers: Headers,
   port: number,
-  { lengthVaries }: { lengthVaries: boolean },
+  {
+    lengthVaries,
+    versionedLength,
+  }: { lengthVaries: boolean; versionedLength: string | undefined },
 ): Record<string, string> {
+  const contentLength = lengthVaries ? "<length>" : versionedLength;
   return Object.fromEntries(
     [...headers.entries()]
       .map(([name, value]): [string, string] => [
         name,
-        lengthVaries && name === "content-length"
-          ? "<length>"
+        name === "content-length" && contentLength !== undefined
+          ? contentLength
           : (VOLATILE_HEADERS[name] ??
             value.replaceAll(String(port), "<port>")),
       ])
@@ -181,6 +218,7 @@ async function requestSurface(
     );
     headers.delete("content-security-policy");
   }
+  const versionedLength = await lengthApartFromVersion(response);
   const body = await readBody(response, request.read ?? "none", port);
   if (request.path === "/.well-known/agent-card.json") {
     // The public card lists analytics but must not advertise Admin reports.
@@ -197,6 +235,7 @@ async function requestSurface(
       // A JSON body is compared with its run-specific values replaced, so
       // its byte length, which those values change, is not recorded.
       lengthVaries: request.read === "json",
+      versionedLength,
     }),
     ...(body !== undefined ? { body } : {}),
   };
