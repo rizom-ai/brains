@@ -88,12 +88,25 @@ describe("a summary body", () => {
     expect(content).not.toContain("### Action Items");
   });
 
-  it("parses entries from markdown, with or without its header", () => {
-    const content = composeSummaryBody([entry]);
+  it("parses entries from its body", () => {
+    expect(parseSummaryBody(composeSummaryBody([entry])).entries).toEqual([
+      entry,
+    ]);
+  });
 
-    expect(parseSummaryBody(content).entries).toEqual([entry]);
+  // A body is never read for a header, whatever it opens with.
+  it.each([
+    ["a block of key: value lines", "---\nkey: value\n---\n"],
+    [
+      "a block naming a title and a status",
+      "---\ntitle: T\nstatus: draft\n---\n",
+    ],
+    ["a horizontal rule and a later rule", "---\n\nPart one.\n\n---\n\n"],
+    ["a ---js line", "---js\nconsole.log(1)\n---\n"],
+    ["an empty block", "---\n---\n"],
+  ])("parses entries from a body that opens with %s", (_case, opening) => {
     expect(
-      parseSummaryBody(`---\nchannelId: test-channel\n---\n${content}`).entries,
+      parseSummaryBody(`${opening}${composeSummaryBody([entry])}`).entries,
     ).toEqual([entry]);
   });
 });

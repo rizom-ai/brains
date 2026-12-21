@@ -36,6 +36,7 @@ describe("raw note writing", () => {
         () => {
           visits++;
         },
+        "document",
       );
     expect(action("restricted")).toBeUndefined();
     expect(action("unknown")).toBeUndefined();
@@ -72,6 +73,7 @@ describe("raw note writing", () => {
         false,
         drafts,
         () => {},
+        "document",
       )?.open?.();
       return drafts.readNewCard().fields["text"];
     };
@@ -92,8 +94,41 @@ describe("raw note writing", () => {
         false,
         new StudioNoteDrafts(),
         () => {},
+        "document",
       ),
     ).toEqual({ label: "Check the note's opening frontmatter first" });
+  });
+  // A note in a grouping is edited as its body: whatever it opens with is
+  // writing, never a header to cut or refuse.
+  it.each([
+    ["a block of key: value lines", "---\nkey: value\n---\nAfter the block."],
+    [
+      "a block naming a title and a status",
+      "---\ntitle: Smuggled\nstatus: published\n---\nAfter the block.",
+    ],
+    [
+      "a horizontal rule and a later rule",
+      "---\n\nPart one.\n\n---\n\nPart two.",
+    ],
+    ["a ---js line", "---js\nconsole.log(1)\n---\nAfter."],
+    ["an empty block", "---\n---\nAfter the empty block."],
+  ])("gives a card a body that opens with %s whole", (_case, noteBody) => {
+    const drafts = new StudioNoteDrafts();
+    noteCardAction(
+      {
+        id: "harbor",
+        contentHash: "abc",
+        body: noteBody,
+        frontmatter: { visibility: "shared" },
+      },
+      "Harbor",
+      false,
+      drafts,
+      () => {},
+      "body",
+    )?.open?.();
+
+    expect(drafts.readNewCard().fields["text"]).toBe(noteBody);
   });
   it("identifies the exact original header without serializing it", () => {
     for (const end of ["\n", "\r\n"]) {

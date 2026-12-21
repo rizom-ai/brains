@@ -228,3 +228,53 @@ test("refuses to write a header key the type does not write from its fields", as
   });
   expect(await stored()).toBe(before);
 });
+
+/**
+ * A memo read as its body alone whose header presents a layout its fields
+ * never write: a field update says it cannot set it, whatever the body
+ * opens with, as the body is never read for a header.
+ */
+const bodyLayoutMemo = withFrontmatterSchema(
+  defineEntity({
+    type: "memo",
+    purpose: "A memo read as its body, whose header presents a layout.",
+    metadata: z.object({ title: z.string() }),
+  }),
+  z.object({ title: z.string(), layout: z.string().optional() }),
+);
+
+test.each([
+  ["a block of key: value lines", "---\nkey: value\n---\nAfter the block."],
+  [
+    "a block naming a title and a status",
+    "---\ntitle: Smuggled\nstatus: published\n---\nAfter the block.",
+  ],
+  [
+    "a horizontal rule and a later rule",
+    "---\n\nPart one.\n\n---\n\nPart two.",
+  ],
+  ["a ---js line", "---js\nconsole.log(1)\n---\nAfter."],
+  ["an empty block", "---\n---\nAfter the empty block."],
+])(
+  "refuses a field its type does not write on a body that opens with %s",
+  async (_case, body) => {
+    const { stored, exec } = await fixture(
+      bodyLayoutMemo,
+      `---\ntitle: Member\n---\n${body}\n`,
+    );
+    const before = await stored();
+    expect(
+      await exec({
+        entityType: "memo",
+        id: "member",
+        operation: { fields: { layout: "narrow" } },
+      }),
+    ).toMatchObject({
+      success: false,
+      error: expect.stringContaining(
+        "does not persist layout through 'fields'",
+      ),
+    });
+    expect(await stored()).toBe(before);
+  },
+);

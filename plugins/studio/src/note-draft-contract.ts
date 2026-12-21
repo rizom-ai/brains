@@ -1,6 +1,7 @@
 import {
   canonicalContentVisibilitySchema,
   type ContentVisibility,
+  type EntityContentForm,
 } from "@brains/contracts";
 import { readMarkdownFrontmatter } from "@brains/utils/markdown-frontmatter";
 import { z } from "@brains/utils/zod";
@@ -35,15 +36,18 @@ const INBOX_LINK =
 /**
  * A note's writing, as a post or a Board card starts from it: the body the
  * brain reads, without Studio's Inbox link or an opening H1 that repeats the
- * title. The header is cut exactly where the brain cuts it. A header that is
- * unreadable, or an opening rule nothing closes, may hold private fields the
- * author meant as metadata: refused, never copied.
+ * title. A document's header is cut exactly where the brain cuts it. A
+ * header that is unreadable, or an opening rule nothing closes, may hold
+ * private fields the author meant as metadata: refused, never copied. A
+ * body states no header: whatever it opens with is writing.
  */
 export function noteWritingBody(
   markdown: string,
   title: string,
+  form: EntityContentForm,
 ): string | undefined {
   const source = markdown.replace(/^\uFEFF/, "");
+  if (form === "body") return writingOf(source, title);
   const opensBlock = source.startsWith("---") && source[3] !== "-";
   const firstLineEnd = source.search(/\r?\n/);
   if (
@@ -60,6 +64,11 @@ export function noteWritingBody(
     }
   })();
   if (read === undefined) return undefined;
+  return writingOf(read, title);
+}
+
+/** A body without Studio's Inbox link or an opening H1 that repeats the title. */
+function writingOf(read: string, title: string): string {
   const body = read.replace(INBOX_LINK, "").trim();
   const heading = /^#[ \t]+([^\r\n]+)/.exec(body);
   return heading?.[1]?.trim() === title.trim()

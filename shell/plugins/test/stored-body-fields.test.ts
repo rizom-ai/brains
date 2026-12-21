@@ -213,3 +213,85 @@ describe("body fields a stored document's codec states", () => {
     );
   });
 });
+
+/**
+ * A type whose body holds its fields and, after them, its writing: the
+ * writing is a body, never a header, whatever it opens with.
+ */
+
+const noteMetadata = z.object({
+  title: z.string(),
+  mood: z.string().optional(),
+});
+
+/** Its title in the header; its mood on the body's first line, then its writing. */
+const moodCodec = storedFormCodec<typeof noteMetadata>({
+  decode: ({ content, frontmatter }) => {
+    const [first = "", ...rest] = content.split("\n");
+    const mood = first.startsWith("mood: ") ? first.slice(6) : undefined;
+    return {
+      content: mood === undefined ? content : rest.join("\n"),
+      metadata: noteMetadata.parse({
+        ...frontmatter,
+        ...(mood !== undefined && { mood }),
+      }),
+    };
+  },
+  encode: ({ metadata: values, content }) => ({
+    frontmatter: { title: values.title },
+    content:
+      values.mood === undefined ? content : `mood: ${values.mood}\n${content}`,
+  }),
+  header: z.object({ title: z.string() }),
+  bodyFieldsSchema: z.object({ mood: z.string().optional() }),
+});
+
+async function moodShapes(): Promise<
+  Awaited<ReturnType<typeof probeService>>["runtime"]["entityShapes"]
+> {
+  const harness = createPluginHarness();
+  for (const plugin of instantiatePluginPackageDefinition(
+    defineEntityPackage({
+      id: "moods",
+      entities: [
+        defineEntity({
+          type: "mood-note",
+          purpose: "A note whose mood is kept in its body, over its writing.",
+          metadata: noteMetadata,
+          markdown: moodCodec,
+        }),
+      ],
+    }),
+    {},
+    { name: "@fixture/moods", version: "0.1.0" },
+  )) {
+    await harness.installPlugin(plugin);
+  }
+  return (await probeService(harness.getMockShell())).runtime.entityShapes;
+}
+
+describe("body fields over writing that opens with a block", () => {
+  it.each([
+    ["a block of key: value lines", "---\nkey: value\n---\nAfter the block."],
+    [
+      "a block naming a title and a status",
+      "---\ntitle: Smuggled\nstatus: published\n---\nAfter the block.",
+    ],
+    [
+      "a horizontal rule and a later rule",
+      "---\n\nPart one.\n\n---\n\nPart two.",
+    ],
+    ["a ---js line", "---js\nconsole.log(1)\n---\nAfter."],
+    ["an empty block", "---\n---\nAfter the empty block."],
+  ])(
+    "are written over writing that opens with %s, the writing whole",
+    async (_case, writing) => {
+      const fields = (await moodShapes()).bodyFields("mood-note");
+      const document = `---\ntitle: Moods\n---\nmood: calm\n${writing}\n`;
+
+      expect(fields?.write(document, { mood: "bright" })).toBe(
+        `---\ntitle: Moods\n---\nmood: bright\n${writing}\n`,
+      );
+    },
+  );
+});

@@ -7,6 +7,7 @@ import {
 import { z } from "@brains/utils/zod";
 import { objectKeys } from "@brains/utils/object-keys";
 import { isPlainRecord } from "@brains/utils/predicates";
+import type { EntityContentForm } from "@brains/contracts";
 import type { BaseEntity, ContentVisibility } from "./types";
 
 /**
@@ -201,14 +202,18 @@ export function parseMarkdownWithFrontmatter<T>(
 const titledFrontmatterSchema = z.object({ title: z.string().optional() });
 
 /**
- * An entity's own name: its metadata title, else the title in its
- * frontmatter, as on types that keep metadata empty; null when neither names it.
+ * An entity's own name: its metadata title, else, for content held as a
+ * document, the title in its frontmatter, as on types that keep metadata
+ * empty; null when neither names it. Content held as a body states no
+ * header, whatever it opens with: its fields are its metadata.
  */
 export function entityTitle(
   entity: Pick<BaseEntity, "metadata" | "content">,
+  form: EntityContentForm,
 ): string | null {
   const metadataTitle = entity.metadata["title"];
   if (typeof metadataTitle === "string") return metadataTitle;
+  if (form === "body") return null;
   return (
     parseMarkdownWithFrontmatter(entity.content, titledFrontmatterSchema)
       .metadata.title ?? null

@@ -188,8 +188,14 @@ export class PublishAssetPreflight {
       return hasValue(entity.metadata[targetField.field]);
     }
 
-    // A record's fields are its metadata, whatever form its file is in.
-    return hasValue(recordFields(entity).fields[targetField.field]);
+    // A record's fields are its metadata, whatever form its file is in; a
+    // body read is text, never read for a header.
+    return hasValue(
+      recordFields(
+        entity,
+        this.deps.context.entityService.getEntityReadForm(entity.entityType),
+      ).fields[targetField.field],
+    );
   }
 
   private getPredictedMediaId(

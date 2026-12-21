@@ -262,6 +262,105 @@ describe("converting a brain's links to the one form", () => {
     expect(response.preview).not.toContain("would no longer read as a essay");
   });
 
+  // A body states no header: an untitled entry is named by its id, whatever
+  // its body opens with.
+  it.each([
+    ["a block of key: value lines", "---\nkey: value\n---\nAfter the block."],
+    [
+      "a block naming a title and a status",
+      "---\ntitle: Smuggled\nstatus: published\n---\nAfter the block.",
+    ],
+    [
+      "a horizontal rule and a later rule",
+      "---\n\nPart one.\n\n---\n\nPart two.",
+    ],
+    ["a ---js line", "---js\nconsole.log(1)\n---\nAfter."],
+    ["an empty block", "---\n---\nAfter the empty block."],
+  ])(
+    "names an untitled entry read as its body that opens with %s by its id",
+    async (_case, body) => {
+      const adapterOf = services.entityRegistry.getAdapter.bind(
+        services.entityRegistry,
+      );
+      Object.assign(services.entityRegistry, {
+        getAdapter: (type: string) =>
+          type === "essay"
+            ? { ...adapterOf(type), metadataFromFrontmatter: true }
+            : adapterOf(type),
+      });
+      services.addEntities([
+        { ...entry("essay", "untitled", "", body), metadata: {} },
+        entry("note", "plan", "A plan", "See [[Smuggled]] and [[untitled]]."),
+      ]);
+      const response = toolResponseSchema.parse(
+        await tool.handler({}, as("admin")),
+      );
+      if (!("needsConfirmation" in response))
+        throw new Error(`Expected a report, got ${JSON.stringify(response)}`);
+
+      expect(response.preview).toContain(
+        "note/plan: [[Smuggled]] names no entry",
+      );
+      expect(response.preview).toContain(
+        "note/plan: [[untitled]] → [[essay/untitled|untitled]]",
+      );
+    },
+  );
+
+  // Whether an entry still reads as its type is asked of the document its
+  // write frames: its body, whatever it opens with, is never read for a header.
+  it.each([
+    ["no block", "See [[notes]]."],
+    ["a block of key: value lines", "---\nkey: value\n---\nSee [[notes]]."],
+    [
+      "a block naming a title and a status",
+      "---\ntitle: Smuggled\nstatus: published\n---\nSee [[notes]].",
+    ],
+    [
+      "a horizontal rule and a later rule",
+      "---\n\nSee [[notes]].\n\n---\n\nPart two.",
+    ],
+    ["a ---js line", "---js\nconsole.log(1)\n---\nSee [[notes]]."],
+    ["an empty block", "---\n---\nSee [[notes]]."],
+  ])(
+    "converts an entry read as its body that opens with %s",
+    async (_case, body) => {
+      // As the registry validates it: the content's header is read for the
+      // fields it projects into metadata.
+      services.entityRegistry.validateEntity = (type, entity): BaseEntity => {
+        const parsed = baseEntitySchema.parse(entity);
+        return {
+          ...parsed,
+          metadata: services.entityRegistry.projectMetadata(
+            type,
+            parsed.content,
+            parsed.metadata,
+          ),
+        };
+      };
+      const adapterOf = services.entityRegistry.getAdapter.bind(
+        services.entityRegistry,
+      );
+      Object.assign(services.entityRegistry, {
+        getAdapter: (type: string) =>
+          type === "essay"
+            ? { ...adapterOf(type), metadataFromFrontmatter: true }
+            : adapterOf(type),
+      });
+      services.addEntities([entry("essay", "foam", "Foam", body)]);
+      const response = toolResponseSchema.parse(
+        await tool.handler({}, as("admin")),
+      );
+      if (!("needsConfirmation" in response))
+        throw new Error(`Expected a report, got ${JSON.stringify(response)}`);
+
+      expect(response.preview).toContain(
+        "essay/foam: [[notes]] → [[post/notes|Notes from the rhizome]]",
+      );
+      expect(response.preview).not.toContain("would no longer read");
+    },
+  );
+
   it("names an entry that refuses its rewrite, and writes the others", async () => {
     const update = services.entityService.updateEntity.bind(
       services.entityService,

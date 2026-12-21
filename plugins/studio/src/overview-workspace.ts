@@ -695,8 +695,9 @@ async function storedTitle(
   // A missing or unreadable entry keeps its id in the feed; activity is
   // informational and must not fail the event it observes.
   // Only its title is read: binary content stays its stored reference.
+  // Read as stored, as Studio names an entry from its stored document.
   const entity = await context.entityService
-    .getEntity({ entityType, id: entityId })
+    .getEntity({ entityType, id: entityId, source: true })
     .catch(() => null);
   return entity ? entityDisplayTitle(context, entity) : undefined;
 }

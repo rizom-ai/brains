@@ -114,6 +114,58 @@ describe("system_create from an existing entity", () => {
     expect(services.getEntities().get("on-slowness")?.entityType).toBe("note");
   });
 
+  // A declared type's read hands back its body alone: whatever the body
+  // opens with is text, never a header to cut.
+  test.each([
+    ["a block of key: value lines", "---\nkey: value\n---\nAfter the block."],
+    [
+      "a block naming a title and a status",
+      "---\ntitle: Smuggled\nstatus: published\n---\nAfter the block.",
+    ],
+    [
+      "a horizontal rule and a later rule",
+      "---\n\nPart one.\n\n---\n\nPart two.",
+    ],
+    ["a ---js line", "---js\nconsole.log(1)\n---\nAfter."],
+    ["an empty block", "---\n---\nAfter the empty block."],
+  ])("hands a body that opens with %s on whole", async (_case, body) => {
+    const { services, tool } = fixture();
+    const adapterOf = services.entityRegistry.getAdapter.bind(
+      services.entityRegistry,
+    );
+    Object.assign(services.entityRegistry, {
+      getAdapter: (type: string) =>
+        type === "note"
+          ? { ...adapterOf(type), metadataFromFrontmatter: true }
+          : adapterOf(type),
+    });
+    services.addEntities([
+      {
+        id: "a-body",
+        entityType: "note",
+        content: body,
+        contentHash: "hash",
+        metadata: { title: "A body" },
+        created: "2026-01-01T00:00:00.000Z",
+        updated: "2026-01-01T00:00:00.000Z",
+      },
+    ]);
+    const seen = captureInterceptor(services);
+
+    const args = expectConfirmationArgs(
+      await tool.handler(
+        {
+          entityType: "post",
+          source: { kind: "entity", entityType: "note", entityId: "a-body" },
+        },
+        adminContext,
+      ),
+    );
+    await tool.handler(args, adminContext);
+
+    expect(seen[0]?.content).toBe(body);
+  });
+
   test("resolves the source by title as well as by id", async () => {
     const { services, tool } = fixture();
     const seen = captureInterceptor(services);

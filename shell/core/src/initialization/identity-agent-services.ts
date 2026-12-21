@@ -263,6 +263,9 @@ export function initializeIdentityAndAgentServices(
       canonicalIdentityResolver: canonicalIdentityService,
       // A turn's sources link to the pages the site shows them on.
       entityLinks,
+      // and quote a found entity's text in the form its reads hand it back.
+      entityReadForm: (entityType) =>
+        entityService.getEntityReadForm(entityType),
       ...(options.generationUsage
         ? { generationUsage: options.generationUsage }
         : {}),

@@ -531,6 +531,8 @@ export abstract class BaseGenerationJobHandler<
       visibilityScope: internalFullScope(
         "pre-allocated generation stub update",
       ),
+      // As stored: the stub's fields, memberships included, are its header's.
+      source: true,
     });
     if (!existing) {
       throw new Error(
@@ -567,10 +569,10 @@ export abstract class BaseGenerationJobHandler<
     existing: BaseEntity,
     generated: GeneratedContent,
   ): Pick<BaseEntity, "content" | "metadata"> {
-    // A stub read as its body alone states its fields in its metadata.
-    const existingFrontmatter = withoutStubLifecycleFields(
-      this.readsDocument() ? parseMarkdown(existing.content).frontmatter : {},
-    );
+    // The stub is read as stored, so its header states its fields, in the
+    // order the filled record keeps; its lifecycle fields keep their place
+    // but take the generated values alone.
+    const existingFrontmatter = parseMarkdown(existing.content).frontmatter;
     const existingMetadata = withoutStubLifecycleFields(existing.metadata);
     const generatedMetadata = withoutUndefined(generated.metadata);
     const generatedParsed = parseMarkdown(generated.content);
@@ -578,6 +580,8 @@ export abstract class BaseGenerationJobHandler<
 
     const mergedFrontmatter = withoutUndefined({
       ...existingFrontmatter,
+      status: undefined,
+      error: undefined,
       ...generatedMetadata,
       ...generatedFrontmatter,
     });

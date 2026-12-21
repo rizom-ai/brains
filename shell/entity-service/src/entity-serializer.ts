@@ -712,8 +712,13 @@ export class EntitySerializer {
     if (!isPlainRecord(document.data)) return entity;
     const written = writtenOver(document.data, stored);
     if (Object.keys(written).length === 0) return entity;
+    // The adapter writes a document: the body is framed as one stating no
+    // header, so nothing it opens with is read as one.
     const encoded = readMarkdownFrontmatter(
-      adapter.toMarkdown({ ...entity, content: document.content }),
+      adapter.toMarkdown({
+        ...entity,
+        content: headerlessDocument(document.content),
+      }),
     );
     let decoded: Partial<BaseEntity>;
     try {

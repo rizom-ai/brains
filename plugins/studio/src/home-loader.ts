@@ -64,6 +64,8 @@ async function recentEntries(
               visibilityScope: access.visibilityScope,
               metadata: { status },
             },
+            // As stored, as Studio names an entry from its stored document.
+            source: true,
           },
         })
         .catch((): BaseEntity[] => []),

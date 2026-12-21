@@ -134,7 +134,10 @@ export class EmbeddingJobHandler implements JobHandler<"embedding"> {
       }
 
       // Embed the fresh content as a document, titled when the entity is
-      const title = entityTitle(currentEntity);
+      const title = entityTitle(
+        currentEntity,
+        this.entityService.getEntityReadForm(currentEntity.entityType),
+      );
       const {
         embeddings: [embedding],
         usage,

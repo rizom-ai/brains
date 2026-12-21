@@ -8,6 +8,7 @@ import { RouteRegistry } from "../src/route-registry";
 import type { BaseEntity, ListEntitiesRequest } from "@brains/entity-service";
 import { createSilentLogger } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
+import { headerlessDocument } from "@brains/utils/markdown-frontmatter";
 
 interface TestViewTemplate {
   name: string;
@@ -313,6 +314,44 @@ describe("DynamicRouteGenerator", () => {
       expect(routeRegistry.get("/books/b/3")?.title).toBe("Aus der Vorrede");
       expect(routeRegistry.get("/books/b/2")?.title).toBe("Book: b/2");
     });
+
+    // A type read as its body: an ordinary read hands back the body, a
+    // source read the stored document, which frames it under an empty header.
+    test.each([
+      ["a block of key: value lines", "---\nkey: value\n---\nAfter the block."],
+      [
+        "a block naming a title and a status",
+        "---\ntitle: Smuggled\nstatus: published\n---\nAfter the block.",
+      ],
+      [
+        "a horizontal rule and a later rule",
+        "---\n\nPart one.\n\n---\n\nPart two.",
+      ],
+      ["a ---js line", "---js\nconsole.log(1)\n---\nAfter."],
+      ["an empty block", "---\n---\nAfter the empty block."],
+    ])(
+      "titles the page of a body that opens with %s from its fields alone",
+      async (_case, body) => {
+        entityTypes.push("note");
+        services.entityService.listEntities = async ({
+          entityType,
+          options,
+        }): Promise<BaseEntity[]> =>
+          entityType === "note"
+            ? [
+                {
+                  ...createMockEntity("n1", "note", "n1"),
+                  content: options?.source ? headerlessDocument(body) : body,
+                },
+              ]
+            : [];
+        templates.push({ name: "note:note-detail", pluginId: "note" });
+
+        await generator.generateEntityRoutes();
+
+        expect(routeRegistry.get("/notes/n1")?.title).toBe("Note: n1");
+      },
+    );
 
     test("renders an entity type's pages with the template its site names", async () => {
       entityTypes.push("topic");

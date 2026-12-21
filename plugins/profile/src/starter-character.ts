@@ -6,7 +6,7 @@ import {
   internalFullScope,
   type ProfileCategory,
 } from "@brains/sdk/internal/service-runtime";
-import { recordFields } from "@brains/contracts";
+import { recordFields, type EntityContentForm } from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { isRecord } from "@brains/utils/is-record";
 
@@ -159,13 +159,15 @@ function anchorProfileFields(content: string): Record<string, unknown> | null {
 
 /**
  * A declared record's fields: its metadata, whatever form its file is in
- * (docs/external-plugin-authoring.md, The stored format).
+ * (docs/external-plugin-authoring.md, The stored format). A body read is
+ * text, never read for a header.
  */
 function recordFrontmatter(
   entity: Pick<BaseEntity, "content" | "metadata">,
+  form: EntityContentForm,
 ): Record<string, unknown> | null {
   try {
-    const { fields } = recordFields(entity);
+    const { fields } = recordFields(entity, form);
     return isRecord(fields) ? { ...fields } : null;
   } catch {
     // Unparseable authored frontmatter gives no signals, as parseFrontmatter
@@ -200,9 +202,12 @@ function collectPathSignals(
   return signals;
 }
 
-function extractContentSignal(entity: BaseEntity): string | null {
+function extractContentSignal(
+  entity: BaseEntity,
+  form: EntityContentForm,
+): string | null {
   // A record's fields in whatever form its file is in.
-  const metadata = recordFrontmatter(entity);
+  const metadata = recordFrontmatter(entity, form);
   if (!metadata) return null;
 
   const parts: string[] = [];
@@ -254,7 +259,10 @@ async function collectContentSignals(
     });
 
     for (const entity of entities) {
-      const label = extractContentSignal(entity);
+      const label = extractContentSignal(
+        entity,
+        entityService.getEntityReadForm(entityType),
+      );
       if (!label || NON_IDENTITY_MODEL_LABEL_PATTERN.test(label)) continue;
       signals.push({ entityType, label });
       if (signals.length >= MAX_CONTENT_SIGNALS) return signals;
@@ -304,7 +312,12 @@ export async function buildStarterCharacterBrief(options: {
       "starter character brief reads the owner's style guide",
     ),
   });
-  const styleMetadata = styleEntity ? recordFrontmatter(styleEntity) : null;
+  const styleMetadata = styleEntity
+    ? recordFrontmatter(
+        styleEntity,
+        entityService.getEntityReadForm(styleEntity.entityType),
+      )
+    : null;
   const styleSignals = styleMetadata
     ? collectPathSignals(styleMetadata, STYLE_SIGNAL_PATHS)
     : [];

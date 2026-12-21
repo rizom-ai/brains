@@ -309,6 +309,56 @@ describe("starter character generation", () => {
     });
   });
 
+  // A type read as its body: its fields are its metadata, and the body is
+  // text whatever it opens with.
+  test.each([
+    ["a block of key: value lines", "---\nkey: value\n---\nAfter the block."],
+    [
+      "a block naming a title and a status",
+      "---\ntitle: Smuggled\nstatus: published\n---\nAfter the block.",
+    ],
+    [
+      "a horizontal rule and a later rule",
+      "---\n\nPart one.\n\n---\n\nPart two.",
+    ],
+    ["a ---js line", "---js\nconsole.log(1)\n---\nAfter."],
+    ["an empty block", "---\n---\nAfter the empty block."],
+  ])(
+    "reads a content signal from the fields of a body that opens with %s",
+    async (_case, body) => {
+      const harness = createHarness();
+      harness.addEntities([
+        {
+          id: "titled",
+          entityType: "memo",
+          content: body,
+          metadata: { title: "Knowledge graph design" },
+        },
+        { id: "untitled", entityType: "memo", content: body, metadata: {} },
+      ]);
+      const entityService = harness.getEntityService();
+
+      const brief = await buildStarterCharacterBrief({
+        entityService: {
+          ...entityService,
+          listEntities: entityService.listEntities.bind(entityService),
+          getEntityCounts: entityService.getEntityCounts.bind(entityService),
+          getEntityTypes: entityService.getEntityTypes.bind(entityService),
+          getEntity: entityService.getEntity.bind(entityService),
+          getEntityReadForm: () => "body",
+        },
+        profileKind: "professional",
+        profileCategory: "person",
+        anchorEntity: null,
+        includeAnchor: false,
+      });
+
+      expect(brief.contentSignals).toEqual([
+        { entityType: "memo", label: "title: Knowledge graph design" },
+      ]);
+    },
+  );
+
   test("excludes content signals containing non-identity model labels", async () => {
     const harness = createHarness();
     harness.addEntities([

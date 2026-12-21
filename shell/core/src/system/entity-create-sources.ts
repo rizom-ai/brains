@@ -101,10 +101,11 @@ async function resolveEntitySource(
   );
   if (!result.ok) return guardError(result.error);
   const { entity } = result;
-  const content = markdownBody(entity.content, {
-    trim: true,
-    keepEmptyBlock: true,
-  });
+  // A type read as its body hands back text alone, whatever it opens with.
+  const content =
+    services.entityService.getEntityReadForm(entity.entityType) === "body"
+      ? entity.content.trim()
+      : markdownBody(entity.content, { trim: true, keepEmptyBlock: true });
   if (!content) {
     return guardError(
       `Source entity ${entity.entityType}/${entity.id} has no text to use.`,

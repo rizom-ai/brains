@@ -948,6 +948,78 @@ describe("a tool's result", () => {
     ]);
   });
 
+  // Whatever a body opens with is text, never a header to cut from its quote.
+  const bodies = [
+    ["a block of key: value lines", "---\nkey: value\n---\nAfter the block."],
+    [
+      "a block naming a title and a status",
+      "---\ntitle: Smuggled\nstatus: published\n---\nAfter the block.",
+    ],
+    [
+      "a horizontal rule and a later rule",
+      "---\n\nPart one.\n\n---\n\nPart two.",
+    ],
+    ["a ---js line", "---js\nconsole.log(1)\n---\nAfter."],
+    ["an empty block", "---\n---\nAfter the empty block."],
+  ] as const;
+  const excerptOf = (
+    outcome: ReturnType<typeof toolResultFrom>,
+  ): string | undefined => outcome?.sources[0]?.citation.excerpt;
+
+  it.each(bodies)(
+    "quotes a body read alone that opens with %s whole",
+    (_case, body) => {
+      const outcome = toolResultFrom({
+        toolResult: {
+          toolCallId: "call-1",
+          toolName: "system_get",
+          output: {
+            success: true,
+            data: {
+              entity: { id: "a-note", entityType: "note", content: body },
+            },
+          },
+        },
+        args: { entityType: "note", id: "a-note", part: "body" },
+        links: undefined,
+      });
+
+      expect(excerptOf(outcome)).toBe(body);
+    },
+  );
+
+  it.each(bodies)(
+    "quotes a search hit of a type read as its body that opens with %s whole",
+    (_case, body) => {
+      const outcome = toolResultFrom({
+        toolResult: {
+          toolCallId: "call-1",
+          toolName: "system_search",
+          output: {
+            success: true,
+            data: {
+              results: [
+                {
+                  entity: {
+                    id: "a-note",
+                    entityType: "note",
+                    content: body,
+                    metadata: {},
+                  },
+                },
+              ],
+            },
+          },
+        },
+        args: { query: "anything", scope: { kind: "all" } },
+        links: undefined,
+        readForm: () => "body",
+      });
+
+      expect(excerptOf(outcome)).toBe(body);
+    },
+  );
+
   it("has no data when a success carries none", () => {
     expect(resultFrom({ success: true }, { id: "x" })).toEqual({
       result: { toolName: "system_get", args: { id: "x" } },

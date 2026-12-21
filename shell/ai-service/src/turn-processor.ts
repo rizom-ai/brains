@@ -100,6 +100,7 @@ export interface TurnProcessorDeps {
   uploadAttachmentResolver: AgentConfig["uploadAttachmentResolver"];
   guestAnswerSources: AgentConfig["guestAnswerSources"];
   entityLinks: AgentConfig["entityLinks"];
+  entityReadForm: AgentConfig["entityReadForm"];
   guestAskedBefore: AgentConfig["guestAskedBefore"];
   embeddingUsage: AgentConfig["embeddingUsage"];
   generationUsage: AgentConfig["generationUsage"];
@@ -595,6 +596,7 @@ export class TurnProcessor {
       result.steps,
       result.text,
       this.deps.entityLinks,
+      this.deps.entityReadForm,
     );
     return turn.guest
       ? this.recordGuestResponse(turn, result, extracted)

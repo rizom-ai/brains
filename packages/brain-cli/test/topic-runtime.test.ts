@@ -169,26 +169,28 @@ describe("the declared topic on the entity store", () => {
     )?.updated;
     const exportsBefore = await opened.service.listPendingEntityExports();
 
+    // A topic is read as its stored document.
+    const topicForm = opened.service.getEntityReadForm("topic");
     const expectReadable = async (): Promise<void> => {
       const read = await opened.service.getEntity({
         entityType: "topic",
         id: "distributed-systems",
       });
       expect(read?.content).toBe(main.plain.stored.content);
-      expect(read && entityTitle(read)).toBe("Distributed Systems");
+      expect(read && entityTitle(read, topicForm)).toBe("Distributed Systems");
       const listed = await opened.service.listEntities({
         entityType: "topic",
       });
-      expect(listed.map((topic) => [topic.id, entityTitle(topic)])).toEqual([
-        ["distributed-systems", "Distributed Systems"],
-      ]);
+      expect(
+        listed.map((topic) => [topic.id, entityTitle(topic, topicForm)]),
+      ).toEqual([["distributed-systems", "Distributed Systems"]]);
       const found = await opened.service.search({
         query: "machines",
         options: { types: ["topic"] },
       });
-      expect(found.map(({ entity }) => entityTitle(entity))).toEqual([
-        "Distributed Systems",
-      ]);
+      expect(found.map(({ entity }) => entityTitle(entity, topicForm))).toEqual(
+        ["Distributed Systems"],
+      );
       const rendered = await opened.fetchData(
         "topics:entities",
         { query: {} },

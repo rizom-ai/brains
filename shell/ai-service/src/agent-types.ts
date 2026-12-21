@@ -5,6 +5,7 @@ import {
   type AgentContextItem,
   type AgentContextRequest,
   type AgentResponse,
+  type EntityContentForm,
   type SourceCitation,
 } from "@brains/contracts";
 import type { EntityLinks } from "./entity-citation";
@@ -41,6 +42,9 @@ import {
   type GuestScreeningOutcome,
   type GuestTurnSettlement,
 } from "@brains/contracts/chat";
+
+/** The form a read hands an entity type's content back in, as the brain answers it. */
+export type EntityReadForm = (entityType: string) => EntityContentForm;
 
 /**
  * Schema for runtime call options
@@ -214,6 +218,8 @@ export interface AgentConfig {
   }) => Promise<SourceCitation[]>;
   /** Where the site shows entities, so a turn's sources link to their pages. */
   entityLinks?: EntityLinks;
+  /** How an entity type's reads hand its content back, so a source quotes its text. */
+  entityReadForm?: EntityReadForm;
   /**
    * Optional finder of a published FAQ that already answers a visitor's
    * question. A hit answers the turn in the model's place, with the FAQ's

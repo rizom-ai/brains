@@ -1,11 +1,22 @@
 /** Which records an answer rests on: the sources card, narrowed to the hits the answer uses. */
-import { SourceCitationSchema, type AgentContextItem } from "@brains/contracts";
+import {
+  SourceCitationSchema,
+  type AgentContextItem,
+  type EntityContentForm,
+} from "@brains/contracts";
 import { z } from "@brains/utils/zod";
 import { httpUrlSchema } from "@brains/utils/http-url";
-import { markdownBody } from "@brains/utils/markdown-frontmatter";
+import {
+  markdownBody,
+  type MarkdownBodyOptions,
+} from "@brains/utils/markdown-frontmatter";
 import { entitySourceCitation, type EntityLinks } from "./entity-citation";
 import { definedFields } from "@brains/utils/strip-undefined";
-import type { SourceCitation, StructuredChatCard } from "./agent-types";
+import type {
+  EntityReadForm,
+  SourceCitation,
+  StructuredChatCard,
+} from "./agent-types";
 import { escapeRegExp } from "@brains/utils/string-utils";
 import {
   closeScores,
@@ -31,6 +42,17 @@ function truncateSourceExcerpt(content: string): string | undefined {
   if (trimmed.length === 0) return undefined;
   if (trimmed.length <= MAX_SOURCE_EXCERPT_LENGTH) return trimmed;
   return `${trimmed.slice(0, MAX_SOURCE_EXCERPT_LENGTH - 1).trimEnd()}…`;
+}
+
+/** An entity's text: a body is text whatever it opens with; a document loses its header. */
+function textOf(
+  content: string,
+  form: EntityContentForm,
+  options: MarkdownBodyOptions,
+): string {
+  return form === "body"
+    ? content.trim()
+    : markdownBody(content, { ...options, trim: true });
 }
 
 /** A citation that breaks the contract is left out, not sent to fail the answer. */
@@ -80,6 +102,8 @@ export function buildSourcesCardFromContextItems(
 function buildSourceCitationFromEntity(params: {
   toolName: string;
   entity: z.infer<typeof sourceEntitySchema>;
+  /** The form the tool handed the entity's content back in. */
+  form: EntityContentForm;
   excerpt?: string | undefined;
   score?: number | undefined;
   links: EntityLinks | undefined;
@@ -90,7 +114,7 @@ function buildSourceCitationFromEntity(params: {
       ? truncateSourceExcerpt(params.excerpt)
       : entity.content !== undefined
         ? truncateSourceExcerpt(
-            markdownBody(entity.content, { trim: true, keepEmptyBlock: true }),
+            textOf(entity.content, params.form, { keepEmptyBlock: true }),
           )
         : undefined;
   return validCitation({
@@ -120,14 +144,19 @@ export const broadScope: z.ZodObject<
 
 export function buildToolSourceCitations(params: {
   toolName: string;
-  scope: unknown;
+  args: Record<string, unknown> | undefined;
   data: unknown;
   links: EntityLinks | undefined;
+  /** How a search hit's content reads; without it, as a document. */
+  readForm?: EntityReadForm | undefined;
 }): SourceCandidate[] {
   if (params.toolName === "system_search") {
     const parsed = searchToolDataSchema.safeParse(params.data);
     if (!parsed.success) return [];
-    const broad = broadScope.safeParse(params.scope).success;
+    const broad = broadScope.safeParse(params.args?.["scope"]).success;
+    // A hit carries its content as its type's reads hand it back.
+    const formOf = (entityType: string): EntityContentForm =>
+      params.readForm?.(entityType) ?? "document";
     return [...parsed.data.results]
       .sort(
         (a, b) =>
@@ -138,6 +167,7 @@ export function buildToolSourceCitations(params: {
         buildSourceCitationFromEntity({
           toolName: params.toolName,
           entity: result.entity,
+          form: formOf(result.entity.entityType),
           excerpt: result.excerpt,
           score: result.score,
           links: params.links,
@@ -150,7 +180,11 @@ export function buildToolSourceCitations(params: {
             result.entity.content.length <= MAX_SOURCE_EXCERPT_LENGTH &&
             result.excerpt?.endsWith("...") &&
             result.entity.content.includes(result.excerpt.slice(0, -3))
-              ? markdownBody(result.entity.content, { trim: true })
+              ? textOf(
+                  result.entity.content,
+                  formOf(result.entity.entityType),
+                  {},
+                )
               : undefined,
           // A general search can match the Brain's own background records.
           // Rank alone doesn't make them evidence for the answer.
@@ -168,6 +202,8 @@ export function buildToolSourceCitations(params: {
     return buildSourceCitationFromEntity({
       toolName: params.toolName,
       entity: parsed.data.entity,
+      // system_get hands back the stored document, or its body when asked.
+      form: params.args?.["part"] === "body" ? "body" : "document",
       links: params.links,
     }).map((citation) => ({ citation }));
   }

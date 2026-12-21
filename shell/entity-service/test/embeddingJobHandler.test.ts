@@ -251,6 +251,53 @@ describe("EmbeddingJobHandler documents", () => {
     ]);
   });
 
+  // A type read as its body: its fields are its metadata, whatever it opens with.
+  test.each([
+    ["a block of key: value lines", "---\nkey: value\n---\nAfter the block."],
+    [
+      "a block naming a title and a status",
+      "---\ntitle: Smuggled\nstatus: published\n---\nAfter the block.",
+    ],
+    [
+      "a horizontal rule and a later rule",
+      "---\n\nPart one.\n\n---\n\nPart two.",
+    ],
+    ["a ---js line", "---js\nconsole.log(1)\n---\nAfter."],
+    ["an empty block", "---\n---\nAfter the empty block."],
+  ])(
+    "embeds an untitled body that opens with %s without a title",
+    async (_case, body) => {
+      const entity = createTestEntity<BaseEntity>("note", {
+        id: "untitled-body",
+        content: body,
+        metadata: {},
+      });
+      const embedDocuments = spyOn(mockEmbeddingService, "embedDocuments");
+      try {
+        const service = createEntityServiceStub(async () => entity);
+        service.getEntityReadForm = (): "body" => "body";
+        await EmbeddingJobHandler.createFresh(
+          service,
+          mockEmbeddingService,
+        ).process(
+          {
+            id: entity.id,
+            entityType: entity.entityType,
+            contentHash: entity.contentHash,
+            operation: "update",
+          },
+          "job-body",
+          mockProgressReporter,
+        );
+        expect(
+          embedDocuments.mock.calls.map(([documents]) => documents),
+        ).toEqual([[{ content: body }]]);
+      } finally {
+        embedDocuments.mockRestore();
+      }
+    },
+  );
+
   test("embeds an entry found by its file's text from that text", async () => {
     const entity = createTestEntity<BaseEntity>("document", {
       id: "survey",
