@@ -276,9 +276,10 @@ describe("the Foundation's pages in rizom.ai's chrome", () => {
         (m) => `${m[2]} ${m[1]}`,
       );
     };
-    for (const path of ["/", "/ask", ...FOUNDATION_PAGES]) {
-      expect(barLinks(path).slice(0, 4)).toEqual([
+    for (const path of ["/", "/method", "/ask", ...FOUNDATION_PAGES]) {
+      expect(barLinks(path).slice(0, 5)).toEqual([
         "The Brain /",
+        "Method /method",
         "Foundation /foundation",
         "Writing /writing",
         "Docs https://docs.rizom.ai",
