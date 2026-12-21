@@ -667,6 +667,15 @@ export function StudioChatWorkspace(
                   <DocumentEditor
                     key={draftKey}
                     canvas={canvas}
+                    messages={visibleMessages}
+                    settled={
+                      !sending &&
+                      !stream &&
+                      !interrupted &&
+                      !error &&
+                      !historyOpening &&
+                      !playbook
+                    }
                     types={props.types}
                     review={stageBlocked ? undefined : stagePrompt}
                   />
