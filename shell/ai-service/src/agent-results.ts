@@ -28,6 +28,7 @@ import {
   buildToolSourcesCard,
   narrowSearchFallback,
   selectAnswerSources,
+  type EntityReadForm,
   type SourceCandidate,
 } from "./answer-sources";
 
@@ -309,6 +310,8 @@ export function toolResultFrom(params: {
   toolResult: StepToolResult;
   args: Record<string, unknown> | undefined;
   links: EntityLinks | undefined;
+  /** How an entity type's reads hand its content back. */
+  readForm?: EntityReadForm | undefined;
 }): ToolOutcome | undefined {
   const { toolName, output } = params.toolResult;
   const parsed = toolResponseSchema.safeParse(output);
@@ -350,8 +353,9 @@ export function toolResultFrom(params: {
     sources: buildToolSourceCitations({
       toolName,
       data,
-      scope: params.args?.["scope"],
+      args: params.args,
       links: params.links,
+      readForm: params.readForm,
     }),
   };
 }
@@ -362,6 +366,8 @@ export function extractToolResults(
   answer?: string,
   /** Where the site shows entities, so a source links to its page. */
   links?: EntityLinks,
+  /** How an entity type's reads hand its content back, so a source quotes its text. */
+  readForm?: EntityReadForm,
 ): ExtractedResults {
   const toolResults: ToolResultData[] = [];
   const cards: StructuredChatCard[] = [];
@@ -398,7 +404,12 @@ export function extractToolResults(
         continue;
       }
 
-      const outcome = toolResultFrom({ toolResult, args: callArgs, links });
+      const outcome = toolResultFrom({
+        toolResult,
+        args: callArgs,
+        links,
+        readForm,
+      });
       if (!outcome) continue;
       cards.push(...outcome.cards);
       if (

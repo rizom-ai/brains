@@ -8,6 +8,7 @@ import {
   type SourceCitation,
 } from "@brains/contracts";
 import type { EntityLinks } from "./entity-citation";
+import type { EntityReadForm } from "./answer-sources";
 import type { ToolEventEmitter } from "./tool-events";
 export type {
   ActionsCard,
@@ -214,6 +215,8 @@ export interface AgentConfig {
   }) => Promise<SourceCitation[]>;
   /** Where the site shows entities, so a turn's sources link to their pages. */
   entityLinks?: EntityLinks;
+  /** How an entity type's reads hand its content back, so a source quotes its text. */
+  entityReadForm?: EntityReadForm;
   /**
    * Optional finder of a published FAQ that already answers a visitor's
    * question. A hit answers the turn in the model's place, with the FAQ's

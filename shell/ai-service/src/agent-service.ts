@@ -178,6 +178,7 @@ export class AgentService implements IAgentService {
       guestAnswerSources: config.guestAnswerSources,
       guestAskedBefore: config.guestAskedBefore,
       entityLinks: config.entityLinks,
+      entityReadForm: config.entityReadForm,
       embeddingUsage: config.embeddingUsage,
       generationUsage: config.generationUsage,
     });
