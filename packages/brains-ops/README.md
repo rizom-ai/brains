@@ -1,4 +1,4 @@
-# brains-ops
+# @rizom/ops
 
 Operator CLI package for managing pilot brain fleet registry repos.
 
