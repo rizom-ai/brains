@@ -266,16 +266,17 @@ describe("Create draft from note", () => {
       noteWritingBody(
         "\uFEFF---\r\ntitle: Friday\r\n---\r\n# Friday\r\n\r\n" + prose,
         "Friday",
+        "document",
       ),
     ).toBe(prose);
-    expect(noteWritingBody("# Other\n\nText", "Friday")).toBe(
+    expect(noteWritingBody("# Other\n\nText", "Friday", "document")).toBe(
       "# Other\n\nText",
     );
-    expect(noteWritingBody(note.content + "\n\nAn update.", "Friday")).toBe(
-      "Keep **four** afternoons free.\n\nAn update.",
-    );
     expect(
-      noteWritingBody("---\nprivate: unfinished", "Friday"),
+      noteWritingBody(note.content + "\n\nAn update.", "Friday", "document"),
+    ).toBe("Keep **four** afternoons free.\n\nAn update.");
+    expect(
+      noteWritingBody("---\nprivate: unfinished", "Friday", "document"),
     ).toBeUndefined();
   });
 });

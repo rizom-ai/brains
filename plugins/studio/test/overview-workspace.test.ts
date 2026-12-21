@@ -5,6 +5,9 @@ import { ENTITY_CHANNELS, JOB_CHANNELS } from "@brains/contracts";
 import {
   DECLARATIVE_DASHBOARD_WIDGET_RENDERER,
   createServicePluginContext,
+  defineEntity,
+  defineEntityPackage,
+  instantiatePluginPackageDefinition,
   studioOverviewContributionRegisterContract,
   studioOverviewContributionUnregisterContract,
   type DashboardWidgetProviderContext,
@@ -24,6 +27,7 @@ import {
 
 import { afterEach, describe, expect, it } from "bun:test";
 import { isRecord } from "@brains/utils/is-record";
+import { z } from "@brains/utils/zod";
 import {
   studioPlugin,
   type StudioPlugin,
@@ -37,6 +41,7 @@ import {
   createStudioHomeWorkspace,
   overviewActivitySchema,
   overviewStatusFacts,
+  studioActivityDescriber,
   type OverviewActivity,
 } from "../src/overview-workspace";
 
@@ -917,4 +922,69 @@ describe("Dashboard namespace on the Overview contracts", () => {
       }),
     ).toBe(false);
   });
+});
+
+/** A memo read as its body, named by its body's first line, as a note names an untitled one. */
+const memo = defineEntity({
+  type: "memo",
+  purpose: "A memo read as its body.",
+  metadata: z.object({ status: z.string().optional() }),
+  displayTitle: ({ content }) => content.split("\n")[0],
+});
+
+describe("how Home and History name an entry read as its body", () => {
+  // Studio names an entry from its stored document; its body, whatever it
+  // opens with, is never read for a header.
+  it.each([
+    ["a block of key: value lines", "---\nkey: value\n---\nAfter the block."],
+    [
+      "a block naming a title and a status",
+      "---\ntitle: Smuggled\nstatus: published\n---\nAfter the block.",
+    ],
+    [
+      "a horizontal rule and a later rule",
+      "---\n\nPart one.\n\n---\n\nPart two.",
+    ],
+    ["a ---js line", "---js\nconsole.log(1)\n---\nAfter."],
+    ["an empty block", "---\n---\nAfter the empty block."],
+  ])(
+    "names one whose body opens with %s by its first line",
+    async (_case, body) => {
+      const shell = createMockShell({ domain: "brain.test" });
+      for (const plugin of instantiatePluginPackageDefinition(
+        defineEntityPackage({ id: "memos", entities: [memo] }),
+        {},
+        { name: "@fixture/memos", version: "0.1.0" },
+      )) {
+        await plugin.register(shell);
+      }
+      const cookie = await createSession(shell, "trusted");
+      const plugin = studioPlugin();
+      await plugin.register(shell);
+      await shell.getEntityService().createEntity({
+        entity: {
+          id: "draft-memo",
+          entityType: "memo",
+          content: body,
+          metadata: { status: "draft" },
+          visibility: "public",
+        },
+      });
+      const firstLine = body.split("\n")[0];
+
+      const describeActivity = studioActivityDescriber(
+        await studioContextOn(shell),
+        () => undefined,
+      );
+      expect(
+        (await describeActivity("memo", undefined, "draft-memo")).title,
+      ).toBe(firstLine);
+      const home = await findRoute(plugin, "/studio/api/home").handler(
+        request("/studio/api/home", cookie),
+      );
+      expect(await home.json()).toMatchObject({
+        drafts: [{ id: "draft-memo", title: firstLine }],
+      });
+    },
+  );
 });

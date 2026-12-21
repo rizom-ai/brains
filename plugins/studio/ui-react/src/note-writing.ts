@@ -1,3 +1,4 @@
+import type { EntityContentForm } from "@brains/contracts";
 import { isRecord } from "@brains/utils/is-record";
 import type { EntityDetail } from "./api";
 import type { StudioNoteDrafts } from "./studio-note-drafts";
@@ -41,6 +42,8 @@ export function noteCardAction(
   unsaved: boolean,
   drafts: StudioNoteDrafts,
   showBoard: () => void,
+  /** A raw note's body is its whole document; any other note's is a body. */
+  form: EntityContentForm,
 ): { label: string; open?: () => void } | undefined {
   const visibility = note.frontmatter["visibility"];
   if (visibility !== "public" && visibility !== "shared") return undefined;
@@ -49,7 +52,7 @@ export function noteCardAction(
   if (note.id.length > 120)
     return { label: "Note ID too long for a card link" };
   // The same writing a post starts from, cut where the brain cuts the header.
-  const text = noteWritingBody(note.body, title);
+  const text = noteWritingBody(note.body, title, form);
   if (text === undefined)
     return { label: "Check the note's opening frontmatter first" };
   const existing = drafts.readNewCard();

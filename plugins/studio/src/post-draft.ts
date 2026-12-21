@@ -170,9 +170,11 @@ export async function prepareNoteDraft(
       403,
     );
   // Never trust client copy, metadata, or publication state for this handoff.
+  // Read as stored: the note's document, whose header is cut.
   const body = noteWritingBody(
     note.content,
     entityDisplayTitle(context, note) ?? title,
+    "document",
   );
   if (body === undefined)
     return jsonResponse(

@@ -435,8 +435,13 @@ export function StudioEditorPane(
       : undefined,
     card:
       note && props.workspaces.some(({ id }) => id === board)
-        ? noteCardAction(note, editorHead.title, unsavedNote, notes, () =>
-            props.selectWorkspace(board),
+        ? noteCardAction(
+            note,
+            editorHead.title,
+            unsavedNote,
+            notes,
+            () => props.selectWorkspace(board),
+            rawNote ? "document" : "body",
           )
         : undefined,
     view:
