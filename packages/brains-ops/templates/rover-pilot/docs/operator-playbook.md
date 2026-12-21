@@ -32,7 +32,7 @@ brains-ops bump . <cohort> --brain <exact-version> [--contains <brains-sha>]
 brains-ops bump . <handle> --site <exact-version>
 ```
 
-`bump` works in its own worktree of `origin/main`, so it is safe while another session uses this checkout. It refuses a version that is not published or does not contain `--contains`, locks the runtime images with a fresh Bun cache, merges the PR once it is clean, and reports Build, Reconcile and Deploy with each instance's readiness. Brain versions are pinned per cohort, site versions per user.
+`bump` works in its own worktree of `origin/main`, so it is safe while another session uses this checkout. It refuses a version that is not published or does not contain `--contains` (checked in the brains checkout at `--brains <dir>`, by default `../brains`). It locks the runtime images with a fresh Bun cache, commits the pin and any new locks, pushes `work/bump-<target>-<brain|site>-<version>` and opens a PR against `main`. It refuses when `main` moved during the run or that branch already exists. Success prints `Proposed <url> at <head>. Not merged or deployed.`: `bump` never merges or deploys. Review the PR's exact head and any new runtime dependencies, then merge it. The merge to `main` starts Build and Reconcile, and Reconcile starts Deploy, as for any change to the pins. Brain versions are pinned per cohort, site versions per user.
 
 ## Reviewed runtime dependencies
 
@@ -245,8 +245,10 @@ Normal reconcile/deploy changes never imply destruction.
 1. Enter a comma-separated handle list. The command sorts and deduplicates it.
 2. Run with `apply: false` and review the exact servers, DNS records, and content
    repositories in the plan.
-3. Enter the canonical confirmation printed by the dry run, for example
-   `sunset:alice,bob`.
+3. Enter the exact confirmation printed by the dry run. It names the Hetzner
+   project and each handle's server ID, in handle order:
+   `sunset:<project>:<handle>=<server-id>,...`, for example
+   `sunset:pilot:alice=41,bob=42`. A handles-only confirmation is refused.
 4. Rerun with `apply: true`.
 5. Verify the workflow's bot commit removes user YAML, encrypted secrets, generated
    user directories, cohort membership, and rows from `views/users.md`.
@@ -264,13 +266,16 @@ firewall:** the brain starts on boot and would otherwise act again. The schedule
 **Prune offboard backups** workflow deletes images whose deletion day has come;
 offboarding prunes them too.
 
-The equivalent operator-local commands are:
+The equivalent operator-local commands, with `HCLOUD_PROJECT` set to the enrolled
+project, are:
 
 ```sh
 bunx brains-ops user:offboard . alice bob
 bunx brains-ops user:offboard . alice bob \
-  --apply --confirm sunset:alice,bob
+  --apply --confirm sunset:pilot:alice=41,bob=42
 ```
+
+Use the confirmation the preview printed, not this example.
 
 The deploy handle resolver ignores deleted users, so the generated-file deletions in
 the offboarding commit cannot route those handles back through onboarding/deploy.

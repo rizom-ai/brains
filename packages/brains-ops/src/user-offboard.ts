@@ -98,6 +98,18 @@ export interface OffboardPilotUsersResult {
   plans: OffboardPilotUserPlan[];
 }
 
+/**
+ * The exact text an apply run must be confirmed with: the Hetzner project and
+ * each handle's server ID, in handle order. Naming the IDs ties the approval
+ * to the servers the preview showed, not only to the handles.
+ */
+export function offboardConfirmation(
+  project: string,
+  targets: ReadonlyArray<Pick<PilotOffboardTarget, "handle" | "serverId">>,
+): string {
+  return `sunset:${project}:${targets.map((t) => `${t.handle}=${t.serverId}`).join(",")}`;
+}
+
 export async function offboardPilotUsers(
   rootDir: string,
   options: OffboardPilotUsersOptions,
@@ -126,7 +138,7 @@ export async function offboardPilotUsers(
       return resolveTarget(registry, handle, env, project, id);
     }),
   );
-  const confirmation = `sunset:${project}:${targets.map((t) => `${t.handle}=${t.serverId}`).join(",")}`;
+  const confirmation = offboardConfirmation(project, targets);
   if (!dryRun && options.confirmation !== confirmation) {
     throw new Error(`Exact confirmation required: ${confirmation}`);
   }
