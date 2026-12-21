@@ -230,7 +230,8 @@ function writeBrainYaml(
 
   // First-passkey setup and invitation email. Every MAIL_* reference
   // may stay unset: the brain then logs the setup link and offers manual
-  // invitation links instead.
+  // invitation links instead. Once MAIL_API_KEY is set, the env schema
+  // requires MAIL_TO and MAIL_FROM too.
   if (recipe !== "headless") {
     plugins["chat"] = { ownerDiscord: true, ownerSlack: true };
     for (const id of ["topics", "faq", "conversation-memory"]) {
@@ -368,6 +369,9 @@ MCP_AUTH_TOKEN=
 
 # Optional
 DISCORD_BOT_TOKEN=
+
+# Optional mail: without it the brain logs the first setup link.
+# Setting MAIL_API_KEY requires MAIL_TO and MAIL_FROM too.
 MAIL_TO=
 MAIL_API_KEY=
 MAIL_FROM=

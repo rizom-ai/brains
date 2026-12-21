@@ -297,6 +297,48 @@ describe("secrets push", () => {
     expect(logs).toContain("  - LINKEDIN_ACCESS_TOKEN");
   });
 
+  it("counts mail variables as required only once the mail API key is set", async () => {
+    writeFileSync(
+      join(testDir, ".env.schema"),
+      [
+        "# @required=not(isEmpty($MAIL_API_KEY)) @sensitive",
+        "MAIL_TO=",
+        "",
+        "# @sensitive",
+        "MAIL_API_KEY=",
+        "",
+        "# @required=not(isEmpty($MAIL_API_KEY)) @sensitive",
+        "MAIL_FROM=",
+        "",
+        "# @required @sensitive",
+        "HCLOUD_TOKEN=",
+        "",
+      ].join("\n"),
+    );
+    const dryRun = async (env: Record<string, string>): Promise<string[]> => {
+      const logs: string[] = [];
+      await pushSecrets(testDir, {
+        env,
+        dryRun: true,
+        pushTo: "gh",
+        logger: (message) => logs.push(message),
+      });
+      return logs;
+    };
+
+    const withoutMail = await dryRun({ HCLOUD_TOKEN: "hcloud" });
+    expect(withoutMail).toContain("Safe to ignore for now (3):");
+    expect(withoutMail).not.toContain("Required before first deploy (2):");
+
+    const withKey = await dryRun({
+      HCLOUD_TOKEN: "hcloud",
+      MAIL_API_KEY: "re_test",
+    });
+    expect(withKey).toContain("Required before first deploy (2):");
+    expect(withKey).toContain("  - MAIL_TO");
+    expect(withKey).toContain("  - MAIL_FROM");
+  });
+
   it("dry-runs Bitwarden push without contacting a backend", async () => {
     writeFileSync(
       join(testDir, ".env.schema"),

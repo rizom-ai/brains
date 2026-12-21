@@ -44,6 +44,18 @@ describe("renderEnvSchemaSection", () => {
     );
   });
 
+  it("makes a variable required only once the variable it depends on has a value", () => {
+    expect(
+      renderEnvSchemaSection([
+        { name: "MAIL_FROM", requiredWhenSet: "MAIL_API_KEY", sensitive: true },
+      ]),
+    ).toBe(
+      ["# @required=not(isEmpty($MAIL_API_KEY)) @sensitive", "MAIL_FROM="].join(
+        "\n",
+      ),
+    );
+  });
+
   it("exposes the varlock header used at the top of every schema", () => {
     expect(ENV_SCHEMA_HEADER).toBe(
       [
