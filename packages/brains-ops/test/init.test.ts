@@ -287,6 +287,10 @@ describe("initPilotRepo", () => {
     const repoPackageJson = await readFile(join(repo, "package.json"), "utf8");
     expect(repoPackageJson).toContain(`"@rizom/ops": "${packageJson.version}"`);
     expect(repoPackageJson).toContain('"private": true');
+    // The scaffold installs from npm: nothing it names may resolve only
+    // inside this monorepo.
+    expect(repoPackageJson).not.toContain("workspace:");
+    expect(repoPackageJson).not.toContain("@brains/");
 
     const buildWorkflow = await readFile(
       join(repo, ".github", "workflows", "build.yml"),
