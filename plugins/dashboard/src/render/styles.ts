@@ -5,7 +5,6 @@
  * @brains/console-theme sheet. Shared compiled components own chrome, panels,
  * maps and widgets. The public portrait and chapter layout are local.
  */
-import { RIZOM_BRAND_ASSETS } from "@brains/brand-rizom";
 import { CONSOLE_THEME_CSS } from "@brains/console-theme";
 import { operatorViewStylexCSS } from "@brains/operator-view-react";
 import foundationStyles from "./styles/foundation.css" with { type: "text" };
@@ -21,6 +20,4 @@ ${operatorViewStylexCSS}
 
 ${portraitStyles}
 
-${atlasStyles}
-#network {--brand-mark:url("data:image/svg+xml,${encodeURIComponent(RIZOM_BRAND_ASSETS.markInverse)}")}
-[data-climate="paper"] #network {--brand-mark:url("data:image/svg+xml,${encodeURIComponent(RIZOM_BRAND_ASSETS.mark)}")}`;
+${atlasStyles}`;
