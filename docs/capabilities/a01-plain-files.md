@@ -11,5 +11,5 @@ packages:
 bundles: [core]
 docs: [docs/content-management, docs/entity-types-reference]
 maturity: Production
-checkedAt: 0.2.0-alpha.1143 # Agent card body review: read-only body fields keep their stored value on save. Update review: a replacement leaves brain-owned fields as stored.
+checkedAt: 0.2.0-alpha.1143 # Agent card body review: read-only body fields keep their stored value on save. Update review: a replacement leaves brain-owned fields as stored. Read form review: interface and projection reads offer the read form, and the unused base entity display template is gone; this capability's surface is unchanged.
 ---
