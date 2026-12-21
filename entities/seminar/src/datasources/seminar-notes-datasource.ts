@@ -1,7 +1,8 @@
-import { parseMarkdownWithFrontmatter } from "@brains/sdk/internal/entity-runtime";
+import type { EntityContentForm } from "@brains/contracts";
 import type { ServiceDataSourceDeclaration } from "@brains/sdk/internal/service-runtime";
 import { z } from "@brains/utils/zod";
 import { firstSentence } from "../templates/seminar-design";
+import { noteTitleAndText, type StoredNote } from "../lib/chair-notes";
 
 /*
  * The brain's own notes as its site reads them. The note type has no pages
@@ -49,27 +50,10 @@ export const noteListPageSchema: z.ZodObject<{
 
 export type NoteListPage = z.output<typeof noteListPageSchema>;
 
-/** A stored note, as far as its pages read it. */
-interface StoredNote {
-  id: string;
-  content: string;
-  metadata: Record<string, unknown>;
-}
-
-const titled = z.object({ title: z.string().min(1) });
-
-/** A note's page: its title and its body, without the header. */
-export function notePage(note: StoredNote): NotePage {
-  const title = titled.safeParse(note.metadata);
-  const { content } = parseMarkdownWithFrontmatter(
-    note.content,
-    z.record(z.string(), z.unknown()),
-  );
-  return {
-    id: note.id,
-    title: title.success ? title.data.title : note.id,
-    body: content.trim(),
-  };
+/** A note's page: its title and its text, in the form its reads hand it back. */
+export function notePage(note: StoredNote, form: EntityContentForm): NotePage {
+  const { title, text } = noteTitleAndText(note, form);
+  return { id: note.id, title, body: text };
 }
 
 /** A note's first paragraph of text: no heading, quote or list. */
@@ -92,10 +76,13 @@ function plain(markdown: string): string {
 }
 
 /** The notes' index: every note by title, each with its opening sentence. */
-export function noteListPage(notes: readonly StoredNote[]): NoteListPage {
+export function noteListPage(
+  notes: readonly StoredNote[],
+  form: EntityContentForm,
+): NoteListPage {
   return {
     notes: notes
-      .map(notePage)
+      .map((note) => notePage(note, form))
       .map(({ id, title, body }) => ({
         id,
         title,
@@ -116,6 +103,8 @@ export interface NoteReads {
     entityType: string;
     id: string;
   }): Promise<StoredNote | null>;
+  /** What an ordinary read of the type hands back in content. */
+  getEntityReadForm(entityType: string): EntityContentForm;
 }
 
 /** What a page asks of the notes: all of them, or the one its query names. */
@@ -124,14 +113,16 @@ export async function readNotes(
   query: unknown,
 ): Promise<NoteListPage | NoteDetailPage> {
   const id = notesQuerySchema.parse(query).query?.id;
+  // Asked once a note is read, so a brain with no note type reads none.
+  const form = (): EntityContentForm =>
+    reads.getEntityReadForm(NOTE_ENTITY_TYPE);
   if (id === undefined) {
-    return noteListPage(
-      await reads.listEntities({ entityType: NOTE_ENTITY_TYPE }),
-    );
+    const notes = await reads.listEntities({ entityType: NOTE_ENTITY_TYPE });
+    return notes.length > 0 ? noteListPage(notes, form()) : { notes: [] };
   }
   const note = await reads.getEntity({ entityType: NOTE_ENTITY_TYPE, id });
   if (!note) throw new Error(`No note ${id}`);
-  return { note: notePage(note) };
+  return { note: notePage(note, form()) };
 }
 
 /** The notes' source as the brain registers it: `seminar:notes`. */
