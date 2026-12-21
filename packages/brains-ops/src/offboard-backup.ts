@@ -34,7 +34,7 @@ export interface OffboardBackup {
 export interface OffboardBackupStore {
   /** What a backup taken now is, for the plan: "Hetzner image". */
   kind: string;
-  /** This server's finished backup, so a rerun does not take another. */
+  /** This server's finished backup deleted last, so a rerun does not take another. */
   find(subject: OffboardBackupSubject): Promise<OffboardBackup | undefined>;
   /** Stops the server and keeps a backup of it. Throws having deleted nothing. */
   capture(
@@ -187,13 +187,24 @@ export function createHetznerImageBackups(
   return {
     kind: "Hetzner image",
     async find(subject): Promise<OffboardBackup | undefined> {
-      const images = (
-        await listImages(`${SERVER_LABEL}=${subject.serverId}`)
-      ).filter(({ backup }) => backup.handle === subject.handle);
-      const ready = images.find(({ status }) => status === "available");
-      if (ready) return ready.backup;
-      const pending = images.find(({ status }) => status === "creating");
-      return pending ? untilAvailable(pending) : undefined;
+      // The image deleted last: an expired one may outlive its replacement until pruned.
+      const [latest] = (await listImages(`${SERVER_LABEL}=${subject.serverId}`))
+        .filter(
+          ({ backup, status }) =>
+            backup.handle === subject.handle &&
+            backup.serverId === subject.serverId &&
+            (status === "available" || status === "creating"),
+        )
+        .sort(
+          (left, right) =>
+            right.backup.deleteAfter.localeCompare(left.backup.deleteAfter) ||
+            Number(right.status === "available") -
+              Number(left.status === "available"),
+        );
+      if (!latest) return undefined;
+      return latest.status === "available"
+        ? latest.backup
+        : untilAvailable(latest);
     },
 
     async capture(subject, deleteAfter): Promise<OffboardBackup> {

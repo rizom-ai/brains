@@ -11,9 +11,10 @@ import {
   type PilotOffboardServer,
   type PilotOffboardTarget,
 } from "../src/user-offboard";
-import type {
-  OffboardBackup,
-  OffboardBackupStore,
+import {
+  pruneOffboardBackups,
+  type OffboardBackup,
+  type OffboardBackupStore,
 } from "../src/offboard-backup";
 
 const pin = {
@@ -151,21 +152,30 @@ brainVersionOverride: 0.2.0-alpha.2
       stateful.server = undefined;
     },
   };
+  let captures = 0;
   const backups: OffboardBackupStore = {
     kind: "Hetzner image",
     async find(subject) {
-      return stateful.backups.find(
-        (backup) => backup.serverId === subject.serverId,
-      );
+      // Like the Hetzner store: the image of this server deleted last.
+      return stateful.backups
+        .filter(
+          (backup) =>
+            backup.serverId === subject.serverId &&
+            backup.handle === subject.handle,
+        )
+        .sort((left, right) =>
+          right.deleteAfter.localeCompare(left.deleteAfter),
+        )[0];
     },
     async capture(subject, deleteAfter) {
       writes.push(`backup:${subject.serverId}`);
+      captures += 1;
       const backup = {
-        id: "img-1",
+        id: `img-${captures}`,
         handle: subject.handle,
         serverId: subject.serverId,
         deleteAfter,
-        location: "Hetzner image img-1",
+        location: `Hetzner image img-${captures}`,
       };
       stateful.backups.push(backup);
       return backup;
@@ -381,9 +391,170 @@ brainVersionOverride: 0.2.0-alpha.2
     expect(lines).toContain(
       "[bob] keeping Hetzner image img-0 from an earlier run; it will be deleted after 2027-01-18. Restore it only without public networking or behind a deny-all firewall: the brain starts on boot.",
     );
+    expect(lines).toContain(
+      "[bob] confirmed Hetzner image img-0 before deleting rover-bob; it will be deleted after 2027-01-18",
+    );
   });
 
-  it("previews the backup and expired backups without taking or deleting one", async () => {
+  it("does not back up twice when a rerun finds the earlier backup still current", async () => {
+    const { root, driver, backups, writes } = await fixture();
+    const archive = driver.archiveContentRepo;
+    driver.archiveContentRepo = async (): Promise<void> => {
+      throw new Error("GitHub repository archive failed (502)");
+    };
+    await expect(
+      offboardPilotUsers(root, { ...apply, driver, backups }),
+    ).rejects.toThrow("archive failed");
+    driver.archiveContentRepo = archive;
+    await offboardPilotUsers(root, {
+      ...apply,
+      driver,
+      backups,
+      now: (): Date => new Date("2027-01-18T08:00:00Z"),
+    });
+    expect(writes).toEqual([
+      "backup:42",
+      "archive:rizom-ai/rover-bob-content",
+      "dns:bob.rizom.ai",
+      "dns:bob-preview.rizom.ai",
+      "server:42",
+    ]);
+  });
+
+  it("takes a fresh backup when a rerun finds the earlier one due for deletion", async () => {
+    const { root, driver, backups, writes, stateful } = await fixture();
+    const archive = driver.archiveContentRepo;
+    driver.archiveContentRepo = async (): Promise<void> => {
+      throw new Error("GitHub repository archive failed (502)");
+    };
+    await expect(
+      offboardPilotUsers(root, {
+        ...apply,
+        driver,
+        backups,
+        now: (): Date => new Date("2026-11-20T08:00:00Z"),
+      }),
+    ).rejects.toThrow("archive failed");
+    expect(stateful.backups).toMatchObject([
+      { id: "img-1", deleteAfter: "2026-12-20" },
+    ]);
+    driver.archiveContentRepo = archive;
+    const preview: string[] = [];
+    await offboardPilotUsers(root, {
+      handles: ["bob"],
+      driver,
+      backups,
+      env,
+      now: apply.now,
+      logger: (line) => preview.push(line),
+    });
+    expect(preview.join("\n")).toContain(
+      "backup: Hetzner image of rover-bob before deletion, deleted after 2027-01-19, replacing Hetzner image img-1 due 2026-12-20",
+    );
+    const remove = driver.deleteServer;
+    const heldAtDeletion: string[] = [];
+    driver.deleteServer = async (target, server): Promise<void> => {
+      heldAtDeletion.push(
+        ...stateful.backups
+          .filter(
+            (backup) =>
+              backup.serverId === server.id &&
+              backup.deleteAfter > "2026-12-20",
+          )
+          .map((backup) => backup.id),
+      );
+      await remove(target, server);
+    };
+    const lines: string[] = [];
+    await offboardPilotUsers(root, {
+      ...apply,
+      driver,
+      backups,
+      logger: (line) => lines.push(line),
+    });
+    expect(writes).toEqual([
+      "backup:42",
+      "backup:42",
+      "archive:rizom-ai/rover-bob-content",
+      "dns:bob.rizom.ai",
+      "dns:bob-preview.rizom.ai",
+      "server:42",
+    ]);
+    expect(heldAtDeletion).toEqual(["img-2"]);
+    expect(lines).toContain(
+      "[bob] Hetzner image img-1 is due for deletion on 2026-12-20; taking a fresh backup",
+    );
+    expect(lines.join("\n")).toContain(
+      "[bob] backed up to Hetzner image img-2; it will be deleted after 2027-01-19.",
+    );
+    // The scheduled prune removes the expired image once its server is gone.
+    await pruneOffboardBackups({
+      backups,
+      now: apply.now,
+      logger: apply.logger,
+    });
+    expect(stateful.backups.map((backup) => backup.id)).toEqual(["img-2"]);
+  });
+
+  it("changes nothing when the backup cannot be confirmed", async () => {
+    const { root, driver, backups, writes } = await fixture();
+    // The plan's lookup succeeds; the lookup right before any change fails.
+    let lookups = 0;
+    backups.find = async (): Promise<undefined> => {
+      lookups += 1;
+      if (lookups > 1) throw new Error("Hetzner image lookup failed (503)");
+      return undefined;
+    };
+    await expect(
+      offboardPilotUsers(root, { ...apply, driver, backups }),
+    ).rejects.toThrow("image lookup failed");
+    const capture = backups.capture;
+    backups.find = async (): Promise<undefined> => undefined;
+    backups.capture = async (
+      subject,
+      deleteAfter,
+    ): Promise<OffboardBackup> => ({
+      ...(await capture(subject, deleteAfter)),
+      serverId: 43,
+    });
+    await expect(
+      offboardPilotUsers(root, { ...apply, driver, backups }),
+    ).rejects.toThrow("not a current backup of rover-bob");
+    expect(writes).toEqual(["backup:42"]);
+  });
+
+  it("backs up again right before deleting the server when the backup is gone, and deletes nothing if it cannot", async () => {
+    const { root, driver, backups, writes, stateful } = await fixture();
+    const remove = driver.deleteDnsRecord;
+    driver.deleteDnsRecord = async (target, record): Promise<void> => {
+      await remove(target, record);
+      stateful.backups = [];
+    };
+    const capture = backups.capture;
+    backups.capture = async (subject, deleteAfter): Promise<OffboardBackup> => {
+      if (stateful.records.length === 0)
+        throw new Error("Hetzner image creation failed (422)");
+      return capture(subject, deleteAfter);
+    };
+    await expect(
+      offboardPilotUsers(root, { ...apply, driver, backups }),
+    ).rejects.toThrow("image creation failed");
+    expect(writes).not.toContain("server:42");
+    expect(stateful.server).toBeDefined();
+    backups.capture = capture;
+    await offboardPilotUsers(root, { ...apply, driver, backups });
+    expect(writes).toEqual([
+      "backup:42",
+      "archive:rizom-ai/rover-bob-content",
+      "dns:bob.rizom.ai",
+      "dns:bob-preview.rizom.ai",
+      "backup:42",
+      "server:42",
+    ]);
+    expect(stateful.backups.map((backup) => backup.id)).toEqual(["img-2"]);
+  });
+
+  it("previews the backup without taking or deleting one", async () => {
     const { root, driver, backups, writes, stateful } = await fixture("active");
     stateful.backups.push({
       id: "img-old",
@@ -405,33 +576,21 @@ brainVersionOverride: 0.2.0-alpha.2
     expect(lines.join("\n")).toContain(
       "backup: Hetzner image of rover-bob before deletion, deleted after 2027-01-19",
     );
-    expect(lines).toContain(
-      "Would delete expired offboard backup Hetzner image img-old (alice, due 2026-12-19)",
-    );
   });
 
-  it("deletes expired backups before offboarding and keeps current ones", async () => {
+  it("leaves expired backups to the scheduled prune", async () => {
     const { root, driver, backups, writes, stateful } = await fixture();
-    stateful.backups.push(
-      {
-        id: "img-old",
-        handle: "alice",
-        serverId: 7,
-        deleteAfter: "2026-12-20",
-        location: "Hetzner image img-old",
-      },
-      {
-        id: "img-new",
-        handle: "carol",
-        serverId: 8,
-        deleteAfter: "2026-12-21",
-        location: "Hetzner image img-new",
-      },
-    );
+    stateful.backups.push({
+      id: "img-old",
+      handle: "alice",
+      serverId: 7,
+      deleteAfter: "2026-12-20",
+      location: "Hetzner image img-old",
+    });
     await offboardPilotUsers(root, { ...apply, driver, backups });
-    expect(writes.slice(0, 2)).toEqual(["prune:img-old", "backup:42"]);
+    expect(writes.some((write) => write.startsWith("prune:"))).toBe(false);
     expect(stateful.backups.map((backup) => backup.id)).toEqual([
-      "img-new",
+      "img-old",
       "img-1",
     ]);
   });
