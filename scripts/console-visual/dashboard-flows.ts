@@ -4,13 +4,15 @@ import {
   saveArtifactScreenshot,
 } from "./capture";
 import {
-  verifyDashboardChrome,
   verifyDashboardSummary,
   verifyDashboardTextFloor,
+} from "./dashboard-checks";
+import { verifyDashboardChrome } from "./dashboard-chrome-checks";
+import {
   verifyMapAccessibility,
   verifyMapLabels,
   verifyMapMotion,
-} from "./dashboard-checks";
+} from "./dashboard-map-checks";
 import {
   clickSelector,
   evaluatePage,
