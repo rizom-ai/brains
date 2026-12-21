@@ -78,6 +78,7 @@ import {
 } from "./studio-chat-document";
 import { wikiLinkMarkdown } from "@brains/utils/wiki-link";
 import { ChatTasks, TaskCenter } from "./studio-chat-tasks";
+import { Takeaways } from "./studio-chat-takeaways";
 import { SessionRail } from "./studio-chat-rail";
 
 /** Studio's address for an entry, under its base path. */
@@ -586,10 +587,23 @@ export function StudioChatWorkspace(
                   sessionId={props.sessionId}
                   sessions={chatSessions}
                   tools={(leave) => (
-                    <TaskCenter
-                      client={chatClient}
-                      visit={(id) => leave(() => navigateToSession(id))}
-                    />
+                    <>
+                      <TaskCenter
+                        client={chatClient}
+                        visit={(id) => leave(() => navigateToSession(id))}
+                      />
+                      <Takeaways
+                        key={draftKey}
+                        messages={visibleMessages}
+                        canCreateGuide={props.types.some(
+                          (type) =>
+                            type.entityType === "playbook" &&
+                            type.capabilities.canCreate &&
+                            type.hasBody,
+                        )}
+                        stage={(prompt) => leave(() => stagePrompt(prompt))}
+                      />
+                    </>
                   )}
                   archiving={archiving}
                   archiveBlocked={archiveBlocked}
