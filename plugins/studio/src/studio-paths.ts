@@ -1,3 +1,5 @@
+import { STUDIO_ACCOUNT_WORKSPACE_ID } from "@brains/contracts";
+
 export type StudioPathTarget =
   | { kind: "home" }
   | { kind: "grouping"; grouping: string }
@@ -69,6 +71,20 @@ export function studioWorkspacePath(
   workspaceId: string,
 ): string {
   return `${normalizeStudioBasePath(routePath)}/workspaces/${encodeURIComponent(workspaceId)}`;
+}
+
+/**
+ * Where Studio serves a workspace: a workspace placed on the Account is one
+ * of its sections; any other has its own page.
+ */
+export function studioPlacedWorkspacePath(
+  routePath: string,
+  workspaceId: string,
+  section: string,
+): string {
+  return section === "account"
+    ? `${studioWorkspacePath(routePath, STUDIO_ACCOUNT_WORKSPACE_ID)}?section=${encodeURIComponent(workspaceId)}`
+    : studioWorkspacePath(routePath, workspaceId);
 }
 
 /** Parse one canonical Studio pathname, decoding every route value exactly once. */

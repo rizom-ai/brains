@@ -1,4 +1,5 @@
 import {
+  DEFAULT_TRUSTED_PROXY,
   isPrivatePeer,
   peerNetwork,
   visitorAddress,
@@ -148,8 +149,10 @@ export function visitorNetwork(
     request.headers.get("sec-fetch-site") === "cross-site"
   )
     return answer(403, { error: "denied" });
+  // Paperstage runs behind Cloudflare, the deployment's default; it reads the
+  // headers itself rather than the host's resolved visitor address.
   return (
-    peerNetwork(visitorAddress(peer, request.headers)) ??
+    peerNetwork(visitorAddress(peer, request.headers, DEFAULT_TRUSTED_PROXY)) ??
     answer(403, { error: "denied" })
   );
 }

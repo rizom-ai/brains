@@ -10,6 +10,7 @@ import {
 } from "../contracts/studio-workspace-contracts";
 import type { UserPermissionLevel } from "@brains/templates";
 import type { StudioWorkspaceDescriptor } from "../types/studio-workspace";
+import type { StudioSection } from "../contracts/studio-workspace-contracts";
 
 export interface StoredStudioWorkspace extends Omit<
   StudioWorkspaceDescriptor,
@@ -80,8 +81,8 @@ function assertFloor(
  */
 export interface StudioWorkspaceHost {
   pluginId: string;
-  /** Where the host serves a workspace. */
-  workspaceUrl(workspaceId: string): string;
+  /** Where the host serves a workspace, in the section it belongs to. */
+  workspaceUrl(workspaceId: string, section: StudioSection): string;
   /** Ids only the host registers, such as its own Home. */
   reservedIds: readonly string[];
 }
@@ -110,8 +111,10 @@ export class StudioWorkspaceRegistry {
 
   /** Where the mounted host serves a workspace; none without a host. */
   workspaceUrlOf(id: string): string | undefined {
-    return this.host && this.workspaces.has(id)
-      ? this.host.workspaceUrl(id)
+    const workspace = this.workspaces.get(id);
+    return this.host && workspace
+      ? // A workspace that names no section belongs to Brain.
+        this.host.workspaceUrl(id, workspace.section ?? "brain")
       : undefined;
   }
 

@@ -75,7 +75,8 @@ const BOT_RETRY_DELAY_MS = 15_000;
 const LINK_TTL_MS = 30 * 60_000;
 
 /** Where Studio serves the Matrix workspace, until it says otherwise. */
-const MATRIX_WORKSPACE_PATH = "/studio/workspaces/matrix-server%3Amatrix";
+const MATRIX_WORKSPACE_PATH =
+  "/studio/workspaces/studio%3Aaccount?section=matrix-server%3Amatrix";
 
 /** The auth backend as a service plugin reaches it. */
 type ServiceAuth = NonNullable<

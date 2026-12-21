@@ -250,6 +250,18 @@ describe("the runtime's HTTP host configuration", () => {
       port: 8080,
     });
   });
+
+  test("brain.yaml names the proxy in front, and only a known one", () => {
+    const overrides = parseInstanceOverrides(
+      "brain: test\nbundles: [web]\nhttp:\n  proxy: reverse-proxy\n",
+    );
+    expect(shellHttp(resolve(brain, {}, overrides))).toMatchObject({
+      proxy: "reverse-proxy",
+    });
+    expect(() =>
+      parseInstanceOverrides("brain: test\nhttp:\n  proxy: nginx\n"),
+    ).toThrow();
+  });
 });
 
 describe("brain.yaml's retired webserver settings", () => {

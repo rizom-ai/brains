@@ -15,6 +15,7 @@ import {
   renderDockerfile,
   renderExtractBrainConfigScript,
   renderKamalDeploy,
+  renderProvisionWorkflow,
   resolveDeployScriptPath,
   tlsCertEnvSchema,
   writeGitHubEnv,
@@ -46,6 +47,20 @@ describe("deploy templates", () => {
       "bun install --production --frozen-lockfile --ignore-scripts",
     );
     expect(dockerfile).not.toContain("bun add");
+    const standalone = dockerfile.slice(
+      dockerfile.indexOf("FROM runtime AS standalone"),
+      dockerfile.indexOf("# --- fleet:"),
+    );
+    // The image installs what the commit's lockfile pins, as the Deploy job
+    // does, and refuses to resolve afresh without one.
+    expect(standalone).toContain("COPY package.json bun.lock* ./");
+    expect(standalone).toContain("test -f bun.lock");
+    expect(standalone).toContain(
+      "bun install --production --frozen-lockfile --ignore-scripts",
+    );
+    expect(standalone.indexOf("COPY . .")).toBeGreaterThan(
+      standalone.indexOf("--frozen-lockfile"),
+    );
     const labelIndex = dockerfile.indexOf(
       'LABEL ai.rizom.brain.watchdog="true"',
     );
@@ -76,6 +91,22 @@ describe("deploy templates", () => {
     expect(deploy).toContain("path: /health/ready");
     expect(deploy).toContain("- DISCORD_PUBLIC_KEY");
     expect(deploy).toContain("- DISCORD_APPLICATION_ID");
+  });
+
+  it("gives every job of the generated Deploy and Provision workflows a time limit", () => {
+    const options = { secretNames: ["OPENAI_API_KEY"], bootstrapSecrets: [] };
+    const jobs = z.object({
+      jobs: z.record(z.string(), z.object({ "timeout-minutes": z.unknown() })),
+    });
+    for (const workflow of [
+      renderDeployWorkflow(options),
+      renderProvisionWorkflow(options),
+    ]) {
+      const parsed = jobs.parse(Bun.YAML.parse(workflow));
+      for (const job of Object.values(parsed.jobs)) {
+        expect(job["timeout-minutes"]).toBeNumber();
+      }
+    }
   });
 
   it("recognizes only the previous generated Docker runtime", () => {
@@ -112,8 +143,24 @@ RUN test -n "$BRAIN_VERSION" \\
     fi
 `;
     const current = renderDockerfile();
+    const standaloneStart = current.indexOf("# --- standalone:");
+    const fleetStart = current.indexOf("# --- fleet:");
+    const priorUnlockedStandalone = `${current.slice(0, standaloneStart)}# --- standalone: bake full project into image (brain-cli deploy) ---
+FROM runtime AS standalone
+COPY package.json ./package.json
+RUN bun install --production --ignore-scripts
+COPY . .
+
+${current.slice(fleetStart)}`;
     const priorUnlockedFleet =
-      current.slice(0, current.indexOf("# --- fleet:")) + priorFleetSection;
+      priorUnlockedStandalone.slice(
+        0,
+        priorUnlockedStandalone.indexOf("# --- fleet:"),
+      ) + priorFleetSection;
+    expect(isStaleDeployDockerfile(priorUnlockedStandalone)).toBe(true);
+    expect(
+      isStaleDeployDockerfile(`${priorUnlockedStandalone}\nRUN echo custom\n`),
+    ).toBe(false);
     expect(isStaleDeployDockerfile(priorUnlockedFleet)).toBe(true);
     expect(
       isStaleDeployDockerfile(`${priorUnlockedFleet}\nRUN echo custom\n`),

@@ -546,6 +546,37 @@ describe("predeploy readiness gate", () => {
     );
   });
 
+  it("gives up on a runtime that does not answer its readiness check", async () => {
+    const server = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch: () => new Promise<Response>(() => {}),
+    });
+    try {
+      const result = await runProcess([
+        process.execPath,
+        "-e",
+        renderPredeployReadinessProgram(
+          `http://127.0.0.1:${server.port}/health/ready`,
+          200,
+        ),
+      ]);
+
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain(
+        "pre-deploy snapshot: current runtime did not answer its readiness check",
+      );
+    } finally {
+      await server.stop(true);
+    }
+  });
+
+  it("bounds the readiness check the deploy runs in the container", () => {
+    expect(renderPredeployReadinessProgram()).toContain(
+      "AbortSignal.timeout(15000)",
+    );
+  });
+
   it("refuses a runtime that is not ready", async () => {
     const result = await gate(503, {
       status: "not_ready",
@@ -703,6 +734,37 @@ echo "pre-deploy snapshot: not applicable (new server)"
     expect(await readFile(shipped, "utf8")).toBe(
       await readFile(join(scripts, "predeploy-backup-capture.ts"), "utf8"),
     );
+  });
+
+  it("stops an SSH session that outlives its time limit", async () => {
+    const root = await mkdtemp(join(tmpdir(), "predeploy-backup-hung-"));
+    temporaryDirectories.push(root);
+    const ssh = join(root, "ssh");
+    await writeFile(ssh, "#!/usr/bin/env bash\nexec sleep 30\n");
+    await chmod(ssh, 0o755);
+    const scripts = join(import.meta.dir, "..", "src", "deploy-scripts");
+    const started = Date.now();
+
+    const run = await runProcess(
+      [process.execPath, join(scripts, "create-predeploy-backup.ts")],
+      {
+        env: {
+          PATH: `${root}:${process.env["PATH"] ?? ""}`,
+          SERVER_IP: "192.0.2.1",
+          TARGET_HANDLE: "smoke",
+          TARGET_VERSION: "v1",
+          SERVICE_NAME: "rover",
+          BRAIN_SSH_CONFIG: "/dev/null",
+          PREDEPLOY_BACKUP_TIMEOUT_SECONDS: "1",
+        },
+      },
+    );
+
+    expect(run.exitCode).not.toBe(0);
+    expect(run.stderr).toContain(
+      "Predeploy backup did not finish within 1 seconds",
+    );
+    expect(Date.now() - started).toBeLessThan(15_000);
   });
 
   it("does not finalize after a required database failure", async () => {

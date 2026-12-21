@@ -66,17 +66,38 @@ const isAddress = (value: string | undefined): value is string =>
   (ipv4.safeParse(value).success ||
     (ipv6.safeParse(value).success && !value.includes("%")));
 
-/** The visitor's own address. Behind the brain's proxy (a private peer) it is
- * the address Cloudflare saw, else the last forwarded address, which that
- * proxy added; earlier forwarded entries are the client's to forge. A public
- * peer's headers are never read. */
+/**
+ * What is in front of the brain, so which one header names the visitor:
+ * `cloudflare` (the deployment path: Cloudflare, through the brain's own
+ * Kamal proxy) trusts `CF-Connecting-IP`; `reverse-proxy` (a proxy that sets
+ * `X-Forwarded-For`, without Cloudflare) trusts the last forwarded entry;
+ * `none` (exposed directly) trusts no header.
+ */
+export const trustedProxySchema: z.ZodEnum<{
+  cloudflare: "cloudflare";
+  "reverse-proxy": "reverse-proxy";
+  none: "none";
+}> = z.enum(["cloudflare", "reverse-proxy", "none"]);
+
+export type TrustedProxy = z.output<typeof trustedProxySchema>;
+
+/** The generated deployment puts Cloudflare in front. */
+export const DEFAULT_TRUSTED_PROXY: TrustedProxy = "cloudflare";
+
+/** The visitor's own address. Only a private peer, where the configured proxy
+ * connects from, has its headers read, and only the one header that proxy
+ * sets: a client's copy of another header passes through it unchanged.
+ * Earlier forwarded entries are the client's to forge. A public peer, or any
+ * peer with no proxy configured, is the visitor itself. */
 export function visitorAddress(
   peer: string | undefined,
   headers: Headers,
+  proxy: TrustedProxy,
 ): string | undefined {
-  if (!peer || !isPrivatePeer(peer)) return peer;
-  const cloudflare = headers.get("cf-connecting-ip")?.trim();
-  if (isAddress(cloudflare)) return cloudflare;
-  const forwarded = headers.get("x-forwarded-for")?.split(",").at(-1)?.trim();
-  return isAddress(forwarded) ? forwarded : peer;
+  if (!peer || proxy === "none" || !isPrivatePeer(peer)) return peer;
+  const claimed =
+    proxy === "cloudflare"
+      ? headers.get("cf-connecting-ip")?.trim()
+      : headers.get("x-forwarded-for")?.split(",").at(-1)?.trim();
+  return isAddress(claimed) ? claimed : peer;
 }
