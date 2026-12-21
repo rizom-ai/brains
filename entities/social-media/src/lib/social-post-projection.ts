@@ -7,7 +7,6 @@ import {
 } from "@brains/sdk/entities";
 import {
   formatVoiceGuidance,
-  recordBody,
   recordFields,
   styleGuideFromRecord,
 } from "@brains/contracts";
@@ -53,10 +52,14 @@ const sourceFieldsSchema = z.looseObject({
 });
 
 /**
- * A queued blog post to share: its title and its text. A declared post
- * reads back as its body, its frontmatter its metadata; a stored document
- * carries its frontmatter in its content.
+ * The projection reads posts, social posts and the style guide through
+ * reads that do not say their form. Each is a declared type whose ordinary
+ * read hands back its body, its fields its metadata: the text is the body
+ * whatever it opens with.
  */
+const READ_FORM = "body";
+
+/** A queued blog post to share: its title and its text. */
 function toSourcePost(
   entity: BaseEntity,
 ): z.output<typeof sourcePostSchema> | null {
@@ -64,7 +67,7 @@ function toSourcePost(
   if (metadata.status !== "queued") return null;
   return {
     id: entity.id,
-    content: recordBody(entity),
+    content: recordFields(entity, READ_FORM).body,
     title: metadata.title ?? entity.id,
     slug: metadata.slug ?? entity.id,
     visibility: entity.visibility,
@@ -73,7 +76,9 @@ function toSourcePost(
 
 /** The post a social post was written from, as its file or record names it. */
 function sourceEntityIdOf(entity: BaseEntity): string | undefined {
-  const fields = sourceFieldsSchema.safeParse(recordFields(entity).fields);
+  const fields = sourceFieldsSchema.safeParse(
+    recordFields(entity, READ_FORM).fields,
+  );
   return fields.success ? fields.data.sourceEntityId : undefined;
 }
 
@@ -110,7 +115,7 @@ async function selectSocialPostInput(
     })
     .sort();
   const voiceGuidance = styleGuideEntity
-    ? formatVoiceGuidance(styleGuideFromRecord(styleGuideEntity))
+    ? formatVoiceGuidance(styleGuideFromRecord(styleGuideEntity, READ_FORM))
     : "";
 
   return {
