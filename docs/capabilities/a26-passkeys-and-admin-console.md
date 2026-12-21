@@ -13,5 +13,5 @@ bundles: [web]
 docs: [docs/studio]
 maturity: Shipped
 note: A Public invitation sets up an account, not access to an item. Keep the delivery channel, such as Matrix, connected until the recipient registers. For manual delivery, copy the single-use setup link before closing and send it privately. The recipient can register only after you confirm delivery.
-checkedAt: 0.2.0-alpha.1130 # Recovery requires the same signed-in account. Sign in moved into the public menu. Appearance remains admin-only. Chat playbooks are restricted admin drafts.
+checkedAt: 0.2.0-alpha.1131 # Recovery requires the same signed-in account. Sign in moved into the public menu. Appearance remains admin-only. Chat playbooks are restricted admin drafts. Agent card review: read-only fields keep their stored value on save.
 ---

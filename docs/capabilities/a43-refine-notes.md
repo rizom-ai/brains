@@ -11,5 +11,5 @@ packages:
 bundles: [core, web]
 docs: [docs/studio]
 maturity: Shipped
-checkedAt: 0.2.0-alpha.1130 # No automatic refinement on recovery. Public reading screens do not expose Studio’s Refine action.
+checkedAt: 0.2.0-alpha.1131 # No automatic refinement on recovery. Public reading screens do not expose Studio’s Refine action. Agent card review: read-only fields keep their stored value on save.
 ---
