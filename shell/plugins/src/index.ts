@@ -1068,6 +1068,7 @@ export {
   type RecordPersistValidator,
   withPublishedStatuses,
   withUnpublishedStatuses,
+  withUnpublishedDashboardReads,
   type RecordDisplayTitle,
   withUrlRoute,
   withFrontmatterSchema,

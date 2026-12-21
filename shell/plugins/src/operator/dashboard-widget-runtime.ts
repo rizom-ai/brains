@@ -114,6 +114,12 @@ export function createDeclarativeDashboardWidgetRegistration<
     AccountSettingsReader<NonNullable<TAccountSettings>> | undefined;
   /** Runs the loader as its caller, in the declaring package's context. */
   readonly runAs?: OperatorRunAs | undefined;
+  /**
+   * What a viewer nobody signed in reads with, in place of what the
+   * production site publishes: set only for a type marked
+   * `withUnpublishedDashboardReads`.
+   */
+  readonly anonymousEntities?: EntityReader | undefined;
 }): DashboardWidgetRegistration {
   const definition = input.binding.definition;
   const identity: OperatorRuntimeIdentity = {
@@ -198,10 +204,11 @@ export function createDeclarativeDashboardWidgetRegistration<
       // whatever reader the widget's package brings.
       entities: runtimeProvider.caller
         ? input.entities
-        : createEntityReader(
+        : (input.anonymousEntities ??
+          createEntityReader(
             viewerEntityReads(input.context.entityService, null),
             "public",
-          ),
+          )),
       accountSettings: input.accountSettings,
     });
     runtimeProvider.signal.throwIfAborted();
