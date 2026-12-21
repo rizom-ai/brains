@@ -1,5 +1,6 @@
 import { parseMarkdown } from "@brains/utils/markdown-frontmatter";
 import { z } from "@brains/utils/zod";
+import type { EntityContentForm } from "./entity-requests";
 
 export type StyleGuideMessagingSchema = z.ZodObject<{
   audiences: z.ZodOptional<z.ZodArray<z.ZodString>>;
@@ -178,11 +179,22 @@ export function recordBody(record: Pick<FrontmatterRecord, "content">): string {
  * the file lays them out. Only a record with no metadata at all (a document
  * decoded before it is stored, or a row from before its type was declared)
  * is read from the header its content carries.
+ *
+ * A reader that knows its record's content is a body (the type's read form,
+ * `getEntityReadForm`) says so with `form`: a body is text, whatever it
+ * opens with, so no part of it is read as a header and its fields are its
+ * metadata alone. Without `form` the content is read as a document.
  */
-export function recordFields(record: FrontmatterRecord): {
+export function recordFields(
+  record: FrontmatterRecord,
+  form: EntityContentForm = "document",
+): {
   fields: Readonly<Record<string, unknown>>;
   body: string;
 } {
+  if (form === "body") {
+    return { fields: record.metadata ?? {}, body: record.content.trim() };
+  }
   const parsed = parseMarkdown(record.content);
   const metadata = record.metadata ?? {};
   return {
