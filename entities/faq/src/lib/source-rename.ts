@@ -3,8 +3,10 @@ import {
   type ServiceEntityReads,
   type ServiceEntityWrites,
 } from "@brains/sdk/internal/service-runtime";
-import { faqSchema } from "../schemas/faq";
-import { faqRecord, readFaq } from "./faq-body";
+import { getErrorMessage } from "@brains/utils/error";
+import type { Logger } from "@brains/utils/logger";
+import { faqSchema, type FaqEntity } from "../schemas/faq";
+import { faqRecord, readFaq, type FaqParts } from "./faq-body";
 
 const SCOPE = internalFullScope(
   "a renamed entry is cited by FAQs of every visibility",
@@ -15,6 +17,31 @@ const LIMIT = 500;
 export interface SourceRenameDeps {
   entityService: Pick<ServiceEntityReads, "listEntities"> &
     Pick<ServiceEntityWrites, "updateEntity">;
+  logger: Pick<Logger, "warn">;
+}
+
+/**
+ * A FAQ and its parts, or none when it cannot be read: it is logged and
+ * left as it is, so one unreadable FAQ does not stop a rename for the rest.
+ */
+function readable(
+  deps: SourceRenameDeps,
+  entity: unknown,
+): { faq: FaqEntity; parts: FaqParts } | undefined {
+  try {
+    const faq = faqSchema.parse(entity);
+    return { faq, parts: readFaq(faq) };
+  } catch (error) {
+    const id =
+      typeof entity === "object" && entity !== null && "id" in entity
+        ? String(entity.id)
+        : "unknown";
+    deps.logger.warn(
+      `FAQ ${id} cannot be read, so the renamed source it may cite is left as it is`,
+      { faqId: id, error: getErrorMessage(error) },
+    );
+    return undefined;
+  }
 }
 
 /**
@@ -37,8 +64,10 @@ export async function followSourceRename(
   });
   const updated: string[] = [];
   for (const entity of citing) {
-    const faq = faqSchema.parse(entity);
-    const { frontmatter, answer, alternatives, sources } = readFaq(faq);
+    const read = readable(deps, entity);
+    if (!read) continue;
+    const { faq } = read;
+    const { frontmatter, answer, alternatives, sources } = read.parts;
     if (
       !sources.some(
         (source) => source.id === previous && source.brain === undefined,

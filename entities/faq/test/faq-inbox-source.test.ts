@@ -25,6 +25,7 @@ const owner: InboxActor = { permissionLevel: "admin" };
 describe("FAQ inbox", () => {
   let context: EntityPluginContext;
   let source: InboxSource;
+  let harness: ReturnType<typeof createPluginHarness>;
 
   async function seed(
     id: string,
@@ -68,7 +69,7 @@ describe("FAQ inbox", () => {
   }
 
   beforeEach(async () => {
-    const harness = createPluginHarness({
+    harness = createPluginHarness({
       dataDir: `/tmp/test-faq-inbox-${randomUUID()}`,
     });
     for (const plugin of createFaqPlugins())
@@ -114,6 +115,28 @@ describe("FAQ inbox", () => {
         { id: "keep-current", label: "Keep current answer" },
       ],
     });
+  });
+
+  it("lists the others past a FAQ whose body does not read", async () => {
+    // Stored before its body was checked: a section the layout does not name.
+    harness.addEntities([
+      {
+        id: "unreadable",
+        entityType: "faq",
+        content:
+          "---\nquestion: Unreadable?\nstatus: draft\nasked: 1\n---\n## Answer\n\nText.\n\n## Notes\n\nHand-written.\n",
+        metadata: faqMetadata({
+          question: "Unreadable?",
+          status: "draft",
+          asked: 1,
+        }),
+      },
+    ]);
+
+    const ids = (await source.list()).map((item) => item.id);
+
+    expect(ids).toContain("visitor-draft");
+    expect(ids).not.toContain("unreadable");
   });
 
   it("shows the answer and its alternatives", async () => {

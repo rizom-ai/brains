@@ -14,10 +14,30 @@ export const recordSchema: z.ZodRecord<z.ZodString, z.ZodUnknown> = z.record(
 /**
  * Escape line-leading '#' in string values so they stay paragraph text
  * when parsed back, instead of being re-read as section headings
- * (e.g. shell comments like "# install").
+ * (e.g. shell comments like "# install"). A line that opens with escaped
+ * hashes already gains one more backslash, so every value reads back as
+ * written.
  */
 export function escapeBlockMarkup(value: string): string {
-  return value.replace(/^(\s*)#/gm, "$1\\#");
+  return value.replace(/^(\s*)(\\*#)/gm, "$1\\$2");
+}
+
+/** An ATX heading line: up to three spaces, one to six `#`, then a space or the end. */
+const ATX_HEADING = /^ {0,3}#{1,6}(?:[ \t]|$)/u;
+
+/**
+ * Whether a node is a heading the layout writes (`## Label`), the only
+ * kind that opens or closes a section. A setext heading, a line over a
+ * `---` or `===` underline, is text a value holds: a block of fields
+ * between rules reads as one, and stays the value's.
+ */
+export function isLayoutHeading(
+  node: RootContent,
+  source: string,
+): node is Heading {
+  if (node.type !== "heading") return false;
+  const start = node.position?.start.offset;
+  return start !== undefined && ATX_HEADING.test(source.slice(start));
 }
 
 /**
@@ -121,7 +141,7 @@ export function isPlaceholderComment(node: RootContent): boolean {
 
 /** Undo {@link escapeBlockMarkup} on read. */
 export function unescapeBlockMarkup(value: string): string {
-  return value.replace(/^(\s*)\\#/gm, "$1#");
+  return value.replace(/^(\s*)\\(\\*#)/gm, "$1$2");
 }
 
 /**

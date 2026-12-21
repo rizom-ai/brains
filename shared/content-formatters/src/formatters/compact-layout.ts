@@ -7,6 +7,7 @@ import {
   getHeadingText,
   getTextFromSection,
   getValueByPath,
+  isLayoutHeading,
   isPlaceholderComment,
   recordSchema,
   setValueByPath,
@@ -181,9 +182,11 @@ export class CompactLayout {
    * A document in the sectioned layout opens on its title line; a compact
    * document never has one.
    */
-  private isSectionedDocument(tree: Root): boolean {
+  private isSectionedDocument(tree: Root, source: string): boolean {
     const first = tree.children.find((node) => !isPlaceholderComment(node));
-    return first?.type === "heading" && first.depth === 1;
+    return (
+      first !== undefined && isLayoutHeading(first, source) && first.depth === 1
+    );
   }
 
   readCompact(markdown: string, strict = false): Record<string, unknown> {
@@ -191,12 +194,12 @@ export class CompactLayout {
     // A file in the sectioned layout reads as the sectioned reader read it:
     // a heading the type does not name is ignored, so no file a brain holds
     // is refused by a check it did not have. Laying it out anew is strict.
-    const lenient = !strict && this.isSectionedDocument(tree);
+    const lenient = !strict && this.isSectionedDocument(tree, markdown);
     // The title line the sectioned layout wrote is read past; anything else
     // above the first section would be lost on the next write.
-    const lead = this.leadNodes(tree.children, 2).filter(
+    const lead = this.leadNodes(tree.children, 2, markdown).filter(
       (node) =>
-        !(node.type === "heading" && node.depth === 1) &&
+        !(isLayoutHeading(node, markdown) && node.depth === 1) &&
         !isPlaceholderComment(node),
     );
     if (lead.length > 0) {
@@ -210,13 +213,14 @@ export class CompactLayout {
     }
   }
 
-  /** The nodes before the first heading of `depth` or shallower. */
+  /** The nodes before the first layout heading of `depth` or shallower. */
   private leadNodes(
     nodes: readonly RootContent[],
     depth: number,
+    source: string,
   ): RootContent[] {
     const first = nodes.findIndex(
-      (node) => node.type === "heading" && node.depth <= depth,
+      (node) => isLayoutHeading(node, source) && node.depth <= depth,
     );
     return first === -1 ? [...nodes] : nodes.slice(0, first);
   }
@@ -225,13 +229,14 @@ export class CompactLayout {
   private headedSections(
     nodes: readonly RootContent[],
     depth: number,
+    source: string,
   ): { label: string; nodes: RootContent[] }[] {
     const sections: { label: string; nodes: RootContent[] }[] = [];
     for (const node of nodes) {
-      if (node.type === "heading" && node.depth === depth) {
+      if (isLayoutHeading(node, source) && node.depth === depth) {
         sections.push({ label: getHeadingText(node).trim(), nodes: [] });
       } else if (
-        node.type === "heading" &&
+        isLayoutHeading(node, source) &&
         node.depth < depth &&
         sections.length > 0
       ) {
@@ -261,7 +266,7 @@ export class CompactLayout {
     const byLabel = new Map(
       mappings.map((mapping) => [mapping.label.toLowerCase(), mapping]),
     );
-    const sections = this.headedSections(nodes, depth);
+    const sections = this.headedSections(nodes, depth, source);
     const seen = new Set<string>();
     for (const section of sections) {
       const mapping = byLabel.get(section.label.toLowerCase());
@@ -281,7 +286,7 @@ export class CompactLayout {
     }
     if (top) return result;
 
-    const lead = this.leadNodes(nodes, depth).filter(
+    const lead = this.leadNodes(nodes, depth, source).filter(
       (node) => !isPlaceholderComment(node),
     );
     // Labeled lines are written as a bulleted list only: a numbered list of
@@ -364,7 +369,7 @@ export class CompactLayout {
         );
       case "record": {
         const record: Record<string, unknown> = {};
-        for (const entry of this.headedSections(content, depth + 1)) {
+        for (const entry of this.headedSections(content, depth + 1, source)) {
           if (Object.hasOwn(record, entry.label)) {
             throw new Error(`"${entry.label}" is stated twice`);
           }
@@ -386,10 +391,12 @@ export class CompactLayout {
             (item) => item.key !== itemTitle,
           );
           // A numbered item's heading is its place; a titled one's, its title.
-          return this.headedSections(content, depth + 1).map((item) => ({
-            ...(itemTitle !== undefined && { [itemTitle]: item.label }),
-            ...this.readGroup(item.nodes, fields, depth + 2, source),
-          }));
+          return this.headedSections(content, depth + 1, source).map(
+            (item) => ({
+              ...(itemTitle !== undefined && { [itemTitle]: item.label }),
+              ...this.readGroup(item.nodes, fields, depth + 2, source),
+            }),
+          );
         }
         return mapping.itemType === "number"
           ? extractSimpleArrayItems(content, source).map(Number)

@@ -83,7 +83,7 @@ describe("FAQ sources when a cited entry is renamed", () => {
     await seed("brewing", [{ id: "note:coffee", title: "Coffee" }]);
 
     const updated = await followSourceRename(
-      { entityService: service },
+      { entityService: service, logger: createSilentLogger() },
       { entityType: "note", previousId: "tea", entityId: "green-tea" },
     );
 
@@ -108,7 +108,7 @@ describe("FAQ sources when a cited entry is renamed", () => {
 
     expect(
       await followSourceRename(
-        { entityService: service },
+        { entityService: service, logger: createSilentLogger() },
         { entityType: "note", previousId: "tea", entityId: "green-tea" },
       ),
     ).toEqual([]);

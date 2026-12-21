@@ -11,6 +11,7 @@ import {
   getHeadingText,
   getTextFromSection,
   getValueByPath,
+  isLayoutHeading,
   setValueByPath,
 } from "./markdown-fields";
 
@@ -138,7 +139,7 @@ export class StructuredContentFormatter<T> implements ContentFormatter<T> {
     if (this.config.layout === "compact")
       return this.compact.readCompact(markdown);
     const tree = this.processor.parse(markdown);
-    const sections = this.extractSections(tree, 2);
+    const sections = this.extractSections(tree, 2, markdown);
     return this.buildDataFromSections(sections, this.config.mappings, markdown);
   }
 
@@ -245,13 +246,14 @@ export class StructuredContentFormatter<T> implements ContentFormatter<T> {
   private extractSections(
     tree: Root,
     targetDepth: number,
+    source: string,
   ): Map<string, RootContent[]> {
     const sections = new Map<string, RootContent[]>();
     let currentSection: string | null = null;
     let currentContent: RootContent[] = [];
 
     for (const node of tree.children) {
-      if (node.type === "heading" && node.depth === targetDepth) {
+      if (isLayoutHeading(node, source) && node.depth === targetDepth) {
         // Save previous section if exists
         if (currentSection) {
           sections.set(currentSection.toLowerCase(), currentContent);
@@ -279,13 +281,14 @@ export class StructuredContentFormatter<T> implements ContentFormatter<T> {
   private extractSubsections(
     content: RootContent[],
     targetDepth: number,
+    source: string,
   ): Map<string, RootContent[]> {
     const subsections = new Map<string, RootContent[]>();
     let currentSubsection: string | null = null;
     let currentContent: RootContent[] = [];
 
     for (const node of content) {
-      if (node.type === "heading" && node.depth === targetDepth) {
+      if (isLayoutHeading(node, source) && node.depth === targetDepth) {
         // Save previous subsection if exists
         if (currentSubsection) {
           subsections.set(currentSubsection.toLowerCase(), currentContent);
@@ -328,7 +331,7 @@ export class StructuredContentFormatter<T> implements ContentFormatter<T> {
         setValueByPath(result, mapping.key, value);
       } else if (mapping.type === "object" && mapping.children && section) {
         // Extract subsections for object type
-        const subsections = this.extractSubsections(section, depth + 1);
+        const subsections = this.extractSubsections(section, depth + 1, source);
         const objectValue = this.buildDataFromSections(
           subsections,
           mapping.children,
@@ -381,12 +384,13 @@ export class StructuredContentFormatter<T> implements ContentFormatter<T> {
     let inItem = false;
 
     for (const node of content) {
-      if (node.type === "heading" && node.depth === targetDepth) {
+      if (isLayoutHeading(node, source) && node.depth === targetDepth) {
         // Save previous item if exists
         if (inItem && currentItemContent.length > 0) {
           const subsections = this.extractSubsections(
             currentItemContent,
             targetDepth + 1,
+            source,
           );
           const item = this.buildDataFromSections(
             subsections,
@@ -410,6 +414,7 @@ export class StructuredContentFormatter<T> implements ContentFormatter<T> {
       const subsections = this.extractSubsections(
         currentItemContent,
         targetDepth + 1,
+        source,
       );
       const item = this.buildDataFromSections(
         subsections,
