@@ -55,6 +55,7 @@ import { StudioPlaybookProgress } from "./studio-playbook-progress";
 import { StudioChatInterruption } from "./studio-chat-interruption";
 import { StudioChatThreadHead } from "./studio-chat-thread-head";
 import { STUDIO_ACCOUNT_WORKSPACE_ID } from "../../src/account-workspace";
+import { studioChatDraftKey } from "./studio-chat-draft-key";
 import { useChatDraft } from "./use-chat-draft";
 import { useChatSessions } from "./use-chat-sessions";
 import { useChatStream } from "./use-chat-stream";
@@ -71,9 +72,14 @@ import type { LibraryNavigation } from "./grouping-url-query";
 import { ChatDraftSync } from "./studio-chat-sync";
 import { ReplyContext } from "./studio-chat-result";
 import { BatchReview, reviewQueue } from "./studio-chat-batch";
-import { ChatEntryTools } from "./studio-chat-document";
+import {
+  ChatEntryTools,
+  DocumentEditor,
+  type CanvasDocument,
+} from "./studio-chat-document";
 import { wikiLinkMarkdown } from "@brains/utils/wiki-link";
-import { ChatTasks } from "./studio-chat-tasks";
+import { ChatTasks, TaskCenter } from "./studio-chat-tasks";
+import { Takeaways } from "./studio-chat-takeaways";
 import { SessionRail } from "./studio-chat-rail";
 
 /** Studio's address for an entry, under its base path. */
@@ -247,9 +253,12 @@ export function StudioChatWorkspace(
       abortActiveStream();
     };
   }, [abortActiveStream]);
+  const [canvas, setCanvas] = useState<CanvasDocument>();
+  const [dirtyCanvas, setDirtyCanvas] = useState(false);
   useChatNavigationState({
     onChange: props.onNavigationStateChange,
     draft,
+    dirtyCanvas,
     uploadCount: uploads.length,
     uploadAttemptCount: uploadAttempts.length,
     sending,
@@ -354,9 +363,16 @@ export function StudioChatWorkspace(
   const focusComposer = (): void => {
     threadScrollRef.current
       ?.closest(".studio-chat-thread")
-      ?.querySelector<HTMLTextAreaElement>("textarea")
+      ?.querySelector<HTMLTextAreaElement>(".studio-chat-message")
       ?.focus();
   };
+  // Pending uploads belong to the current draft, not to the next staged request.
+  const stageBlocked =
+    sending ||
+    uploading ||
+    uploadAttempts.length > 0 ||
+    archiving ||
+    deletion.deleting;
   const stagePrompt = (text: string): void => {
     if (currentDraftKey.current !== draftKey) return;
     draftStore.offerQuestion(draftKey, text);
@@ -536,6 +552,12 @@ export function StudioChatWorkspace(
               <SessionRail
                 {...chatSessions.sessionControls}
                 activeSessionId={props.sessionId}
+                hasDraft={(id) => {
+                  const local = draftStore.read(
+                    studioChatDraftKey(props.apiPath, id),
+                  );
+                  return Boolean(local.text || local.uploads.length);
+                }}
                 activeStatus={
                   sending
                     ? "In progress"
@@ -578,6 +600,26 @@ export function StudioChatWorkspace(
                 <StudioChatThreadHead
                   sessionId={props.sessionId}
                   sessions={chatSessions}
+                  tools={(leave) => (
+                    <>
+                      <TaskCenter
+                        client={chatClient}
+                        visit={(id) => leave(() => navigateToSession(id))}
+                      />
+                      <Takeaways
+                        key={draftKey}
+                        messages={visibleMessages}
+                        canCreateGuide={props.types.some(
+                          (type) =>
+                            type.entityType === "playbook" &&
+                            type.capabilities.canCreate &&
+                            type.hasBody,
+                        )}
+                        stageBlocked={stageBlocked}
+                        stage={(prompt) => leave(() => stagePrompt(prompt))}
+                      />
+                    </>
+                  )}
                   archiving={archiving}
                   archiveBlocked={archiveBlocked}
                   draftPending={draftPending}
@@ -598,6 +640,17 @@ export function StudioChatWorkspace(
                   }
                   phoneShown={!chatSessions.conversationsOpen}
                 />
+                {canvas && (
+                  <DocumentEditor
+                    {...canvas}
+                    review={stageBlocked ? undefined : stagePrompt}
+                    onDirty={setDirtyCanvas}
+                    close={() => {
+                      setCanvas(undefined);
+                      setDirtyCanvas(false);
+                    }}
+                  />
+                )}
                 <div
                   ref={threadScrollRef}
                   tabIndex={0}
@@ -677,11 +730,7 @@ export function StudioChatWorkspace(
                             <MessageActions
                               message={message}
                               previous={visibleMessages[index - 1]}
-                              disabled={
-                                sending ||
-                                uploading ||
-                                uploadAttempts.length > 0
-                              }
+                              disabled={stageBlocked}
                               onDraft={stagePrompt}
                               bookmarked={bookmarks.includes(message.id)}
                               toggleBookmark={() => {
@@ -767,10 +816,7 @@ export function StudioChatWorkspace(
                         onRestore={(retry) => {
                           setDraft(retry.text);
                           setUploads([...retry.uploads]);
-                          threadScrollRef.current
-                            ?.closest(".studio-chat-thread")
-                            ?.querySelector<HTMLTextAreaElement>("textarea")
-                            ?.focus();
+                          focusComposer();
                         }}
                       />
                     )}
@@ -973,6 +1019,7 @@ export function StudioChatWorkspace(
                       current.filter((upload) => upload.id !== id),
                     )
                   }
+                  voiceKey={draftKey}
                   onFiles={uploadFiles}
                   onSubmit={submit}
                   onStop={hasActiveStream() ? stopActiveStream : undefined}
@@ -988,6 +1035,8 @@ export function StudioChatWorkspace(
     <ChatEntryTools.Provider
       value={{
         types: props.types,
+        canvasOpen: Boolean(canvas),
+        openCanvas: (entry, answer) => setCanvas({ entry, answer }),
         reference: (type, id, words) => {
           setDraft(
             `${draft}${draft && !/\s$/.test(draft) ? " " : ""}${wikiLinkMarkdown({ type, id, words })} `,

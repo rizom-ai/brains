@@ -49,6 +49,8 @@ const chatControls: Record<
 });
 
 export const chatLayout: Record<
+  | "canvas"
+  | "canvasBody"
   | "newChat"
   | "avatar"
   | "sessionRow"
