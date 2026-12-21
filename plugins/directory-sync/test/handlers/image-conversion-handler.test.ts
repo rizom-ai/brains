@@ -314,6 +314,7 @@ Some content here.
       // Verify createEntity was called with custom alt
       expect(context.entityService.createEntity).toHaveBeenCalledWith({
         stagedAsset: expect.objectContaining({ ref: PNG_ASSET_REF }),
+        options: { deduplicateId: true },
         entity: expect.objectContaining({
           metadata: expect.objectContaining({
             alt: "My custom alt text",
@@ -331,12 +332,51 @@ Some content here.
       // Verify createEntity was called with title-based alt
       expect(context.entityService.createEntity).toHaveBeenCalledWith({
         stagedAsset: expect.objectContaining({ ref: PNG_ASSET_REF }),
+        options: { deduplicateId: true },
         entity: expect.objectContaining({
           metadata: expect.objectContaining({
             alt: "Cover image for Test Post",
           }),
         }),
       });
+    });
+
+    it("converts a new cover URL once the post's earlier cover took its ID", async () => {
+      // As the entity service does: a taken ID refuses the create unless the
+      // caller asks for one of its own, which takes the next free suffix.
+      const taken = new Set(["test-post-cover"]);
+      const freeId = (base: string, suffix = 1): string => {
+        const id = suffix === 1 ? base : `${base}-${suffix}`;
+        return taken.has(id) ? freeId(base, suffix + 1) : id;
+      };
+      spyOn(context.entityService, "createEntity").mockImplementation(
+        async (request) => {
+          const base = request.entity.id ?? "";
+          if (!request.options?.deduplicateId && taken.has(base)) {
+            throw new Error("UNIQUE constraint failed: entities.id");
+          }
+          const entityId = request.options?.deduplicateId ? freeId(base) : base;
+          taken.add(entityId);
+          return { entityId, jobId: "job-1", skipped: false };
+        },
+      );
+      // The post's cover was converted before; its URL has changed since.
+      givenPost(`---
+title: Test Post
+slug: test-post
+coverImageUrl: https://example.com/new-cover.jpg
+---
+Some content here.
+`);
+
+      const result = await handler.process(
+        createValidJobData({ sourceUrl: "https://example.com/new-cover.jpg" }),
+        "job-123",
+        progressReporter,
+      );
+
+      expect(result).toEqual({ success: true, imageId: "test-post-cover-2" });
+      expect(savedPost()).toContain("coverImageId: test-post-cover-2");
     });
 
     it("should skip if file already has coverImageId", async () => {
@@ -423,6 +463,7 @@ Some content here.
 
       expect(context.entityService.createEntity).toHaveBeenCalledWith({
         stagedAsset: expect.objectContaining({ ref: PNG_ASSET_REF }),
+        options: { deduplicateId: true },
         entity: expect.objectContaining({
           id: "test-post-cover",
           entityType: "image",

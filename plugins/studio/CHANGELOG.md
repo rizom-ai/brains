@@ -1,5 +1,21 @@
 # @brains/studio
 
+## 0.2.0-alpha.1137
+
+### Patch Changes
+
+- [#1769](https://github.com/rizom-ai/brains/pull/1769) [`51276da`](https://github.com/rizom-ai/brains/commit/51276da9d951df529c0589121dd7c35c881245b8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Deleting an entry or an image in Studio no longer removes a newer version you have not seen. If an agent, a sync or another person changed it after you opened it, Studio refuses the delete and says the entry changed, as it does for a save. Review the latest version, then delete again if you still want to. Clearing a language version that changed since you opened it is refused the same way.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1137
+  - @brains/app-ui-react@0.2.0-alpha.1137
+  - @brains/brand-rizom@0.2.0-alpha.1137
+  - @brains/console-theme@0.2.0-alpha.1137
+  - @brains/contracts@0.2.0-alpha.1137
+  - @brains/document@0.2.0-alpha.1137
+  - @brains/installable@0.2.0-alpha.1137
+  - @brains/operator-view-react@0.2.0-alpha.1137
+  - @brains/utils@0.2.0-alpha.1137
+
 ## 0.2.0-alpha.1136
 
 ### Patch Changes

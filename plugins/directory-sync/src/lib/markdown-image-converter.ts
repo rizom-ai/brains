@@ -36,6 +36,8 @@ export interface InlineConversionResult {
   convertedCount: number;
   /** What each converted image was written as, and what replaced it */
   replacements: ImageReplacement[];
+  /** Why each image that could not be converted failed */
+  failures: string[];
 }
 
 /** One image in the markdown, and the entity reference that takes its place. */
@@ -154,10 +156,17 @@ export class MarkdownImageConverter {
     const detections = this.detectInlineImages(content, postSlug);
 
     if (detections.length === 0) {
-      return { content, converted: false, convertedCount: 0, replacements: [] };
+      return {
+        content,
+        converted: false,
+        convertedCount: 0,
+        replacements: [],
+        failures: [],
+      };
     }
 
     const replacements: ImageReplacement[] = [];
+    const failures: string[] = [];
     let imageIndex = 0;
 
     for (const detection of detections) {
@@ -176,9 +185,11 @@ export class MarkdownImageConverter {
           imageId,
         });
       } catch (error) {
+        const message = getErrorMessage(error);
+        failures.push(`${detection.sourceUrl}: ${message}`);
         this.logger.warn("Failed to convert inline image", {
           sourceUrl: detection.sourceUrl,
-          error: getErrorMessage(error),
+          error: message,
         });
         // Continue with other images - don't fail entire conversion
       }
@@ -193,6 +204,7 @@ export class MarkdownImageConverter {
       converted: applied > 0,
       convertedCount: applied,
       replacements,
+      failures,
     };
   }
 

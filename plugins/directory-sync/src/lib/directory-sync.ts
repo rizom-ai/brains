@@ -32,7 +32,11 @@ import {
   createDirectorySyncDependencies,
 } from "./directory-dependencies";
 import type { DirectoryOperationDeps } from "./directory-operation-deps";
-import { PendingDeleteRegistry } from "./pending-delete-registry";
+import {
+  memoryPendingDeletes,
+  type PendingDelete,
+  type PendingDeleteRegistry,
+} from "./pending-delete-registry";
 import { captureImportPlan } from "./import-plan";
 import { withoutStoredEchoes } from "./stored-echoes";
 import type { DirectoryImportPlan } from "../types/jobs";
@@ -86,7 +90,7 @@ export class DirectorySync implements IDirectorySync {
 
   constructor(
     options: DirectorySyncOptions,
-    pendingDeletes: PendingDeleteRegistry = new PendingDeleteRegistry(),
+    pendingDeletes: PendingDeleteRegistry = memoryPendingDeletes(),
   ) {
     const normalizedOptions = normalizeDirectorySyncOptions(options);
 
@@ -419,7 +423,10 @@ export class DirectorySync implements IDirectorySync {
     );
   }
 
-  async recordPendingPullDeletes(paths: string[]): Promise<void> {
+  async recordPendingPullDeletes(
+    paths: string[],
+    batchId: string,
+  ): Promise<void> {
     if (!this.deleteOnFileRemoval) return;
 
     for (const path of paths) {
@@ -431,24 +438,27 @@ export class DirectorySync implements IDirectorySync {
       ) {
         continue;
       }
-      this.pendingDeletes.record(target);
+      await this.pendingDeletes.record(target, batchId);
     }
   }
 
-  isPendingDelete(entityType: string, entityId: string): boolean {
-    return this.pendingDeletes.has(entityType, entityId);
+  pendingDelete(
+    entityType: string,
+    entityId: string,
+  ): Promise<PendingDelete | undefined> {
+    return this.pendingDeletes.get(entityType, entityId);
   }
 
-  completePendingDelete(
+  async completePendingDelete(
     entityType: string,
     entityId: string,
     filePath: string,
-  ): void {
+  ): Promise<void> {
     const target = this.fileOperations.getPendingDeleteTarget(filePath);
     if (target?.entityType !== entityType || target.entityId !== entityId) {
       return;
     }
-    this.pendingDeletes.complete(entityType, entityId, target.filePath);
+    await this.pendingDeletes.complete(entityType, entityId, target.filePath);
   }
 
   setWatchCallback(callback: (event: string, path: string) => void): void {

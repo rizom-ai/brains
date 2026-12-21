@@ -170,7 +170,7 @@ export class CoverImageConversionJobHandler {
         });
 
         // Step 5: Stage the fetched bytes and create the image entity
-        imageId = `${postSlug}-cover`;
+        const coverId = `${postSlug}-cover`;
         const imageTitle = `Cover image for ${postTitle}`;
         let staged: Awaited<ReturnType<typeof stageImageEntity>>;
         try {
@@ -187,10 +187,14 @@ export class CoverImageConversionJobHandler {
           return JobResult.failure(error);
         }
 
-        await this.context.entityService.createEntity({
-          entity: { id: imageId, ...staged.entity },
+        // An earlier cover of this post may hold the ID, when the cover's
+        // URL changed: that image keeps it, this one takes the next suffix.
+        const created = await this.context.entityService.createEntity({
+          entity: { id: coverId, ...staged.entity },
           stagedAsset: staged.stagedAsset,
+          options: { deduplicateId: true },
         });
+        imageId = created.entityId;
 
         this.logger.debug("Created image entity", { imageId, sourceUrl });
 

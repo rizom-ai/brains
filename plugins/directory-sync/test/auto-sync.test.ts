@@ -16,7 +16,7 @@ import { join } from "path";
 import { tmpdir } from "os";
 import { createSilentLogger, waitUntil } from "@brains/test-utils";
 import type { DirectorySync } from "../src/lib/directory-sync";
-import type { BaseEntity } from "@brains/plugins";
+import type { BaseEntity, BatchJobStatus } from "@brains/plugins";
 import { MockEntityAdapter } from "./fixtures";
 
 describe("DirectorySync AutoSync", () => {
@@ -207,6 +207,17 @@ describe("Export echo suppression", () => {
       initialSync: false,
       commitDebounce: 100,
     });
+    // The pulled deletions these tests record wait on a batch still running.
+    harness.getMockShell().jobs.getBatchStatus = async (
+      batchId,
+    ): Promise<BatchJobStatus> => ({
+      batchId,
+      totalOperations: 1,
+      completedOperations: 0,
+      failedOperations: 0,
+      errors: [],
+      status: "processing",
+    });
     await harness.installPlugin(plugin);
     // The watcher starts with the brain's background work; here, by hand.
     await plugin.getDirectorySync()?.startWatching();
@@ -315,7 +326,10 @@ describe("Export echo suppression", () => {
       id: "remote-deleted-create",
       content: "---\n---\nLate create event",
     });
-    await dirSync.recordPendingPullDeletes(["remote-deleted-create.md"]);
+    await dirSync.recordPendingPullDeletes(
+      ["remote-deleted-create.md"],
+      "pull-batch",
+    );
 
     await harness.sendMessage(
       "entity:created",
@@ -338,8 +352,8 @@ describe("Export echo suppression", () => {
     });
     const entityService = harness.getEntityService();
     entityService.getEntity = async (): Promise<BaseEntity> => entity;
-    await dirSync.recordPendingPullDeletes(["remote-deleted.md"]);
-    expect(dirSync.isPendingDelete("note", "remote-deleted")).toBe(true);
+    await dirSync.recordPendingPullDeletes(["remote-deleted.md"], "pull-batch");
+    expect(await dirSync.pendingDelete("note", "remote-deleted")).toBeDefined();
     expect(existsSync(join(testDir, "remote-deleted.md"))).toBe(false);
 
     await harness.sendMessage(
@@ -353,7 +367,7 @@ describe("Export echo suppression", () => {
 
   it("still exports unrelated entities while a pull deletion is pending", async () => {
     const dirSync = dirSyncOrFail();
-    await dirSync.recordPendingPullDeletes(["remote-deleted.md"]);
+    await dirSync.recordPendingPullDeletes(["remote-deleted.md"], "pull-batch");
     const entity = createTestEntity("note", {
       id: "unrelated",
       content: "---\n---\nConcurrent local edit",
