@@ -82,11 +82,33 @@ Your draft is ready.`;
     ).toEqual(plan);
   });
 
+  it("retains the write requirement when further bullets describe its content", () => {
+    const plan = parsePlaybookBody(
+      guide.replace(
+        "Saved: post/intro or note",
+        "Created: note\n- The note identifies the decision.\n- It names an owner.",
+      ),
+    );
+    expect(plan.states[0]).toMatchObject({
+      provenBy: ["created:note:*"],
+      verifyWrite: true,
+      doneWhen: [
+        "Created: note",
+        "The note identifies the decision.",
+        "It names an owner.",
+      ],
+    });
+    expect(
+      playbookBodyFormatter.parse(playbookBodyFormatter.format(plan)),
+    ).toEqual(plan);
+  });
+
   it.each([
     "Saved: post or",
     "Created: ",
     "Updated: note/one/two",
-    "Created: note\n- The text is clear.",
+    "Created: note\n- Updated: post",
+    "The text is clear.\n- Created: note",
   ])("rejects malformed or ambiguous write gates: %s", (condition) => {
     expect(() =>
       parsePlaybookBody(guide.replace("Saved: post/intro or note", condition)),

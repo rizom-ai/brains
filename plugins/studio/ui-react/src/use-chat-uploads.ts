@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import type { ChangeEvent, RefObject } from "react";
+import type { RefObject } from "react";
 import type { ChatClient, ChatUploadResponse } from "@brains/contracts/chat";
 import type { ChatUploadAttempt } from "./studio-chat-contracts";
 import { errorMessage } from "./studio-chat-errors";
@@ -21,7 +21,7 @@ export interface ChatUploads {
   /** Files still in flight, and the ones that failed and are still on screen. */
   uploadAttempts: ChatUploadAttempt[];
   runUploads: (attempts: ChatUploadAttempt[]) => Promise<void>;
-  uploadFiles: (event: ChangeEvent<HTMLInputElement>) => Promise<void>;
+  uploadFiles: (files: File[]) => Promise<void>;
   dismissAttempt: (id: string) => void;
   /** Abandon the batch in flight and clear what it left behind. */
   reset: () => void;
@@ -100,9 +100,8 @@ export function useChatUploads(input: ChatUploadsInput): ChatUploads {
   );
 
   const uploadFiles = useCallback(
-    async (event: ChangeEvent<HTMLInputElement>): Promise<void> => {
-      const files = Array.from(event.target.files ?? []);
-      event.target.value = "";
+    async (files: File[]): Promise<void> => {
+      if (!files.length) return;
       await runUploads(
         files.map((file) => ({
           id: crypto.randomUUID(),

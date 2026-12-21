@@ -53,8 +53,8 @@ function sources(
     void request;
     return results;
   });
-  // What yeehaa.io marks citable: its essays, presentations and projects.
-  const citable = new Set(["post", "deck", "project"]);
+  // Public pieces and directory profiles this test site marks citable.
+  const citable = new Set(["post", "deck", "project", "agent"]);
   return {
     search,
     find: createGuestAnswerSources({
@@ -96,6 +96,32 @@ describe("a visitor's answer's sources", () => {
       entityType: "post",
       entityId: "hiding",
       url: "https://yeehaa.io/posts/hiding-in-plain-sight",
+    });
+  });
+
+  it("links a directory match to its published profile, not its RPC endpoint or a peer byline", async () => {
+    const profile = result("agent", "docs.example", 0.8, {
+      name: "Docs",
+      slug: "docs-example",
+      url: "https://docs.example/a2a",
+    });
+    const request = { answer: "Read the documentation." };
+    const [source] = await sources([profile]).find(request);
+    expect(source).toEqual({
+      id: "agent:docs.example",
+      title: "Docs",
+      source: "agent",
+      entityType: "agent",
+      entityId: "docs.example",
+      url: "https://yeehaa.io/agents/docs-example",
+    });
+    const [unlinked] = await sources([profile], {}).find(request);
+    expect(unlinked).toEqual({
+      id: "agent:docs.example",
+      title: "Docs",
+      source: "agent",
+      entityType: "agent",
+      entityId: "docs.example",
     });
   });
 

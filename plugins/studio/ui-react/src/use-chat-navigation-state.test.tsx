@@ -27,6 +27,7 @@ afterEach(async () => {
 
 interface Props {
   draft?: string;
+  dirtyCanvas?: boolean;
   uploadCount?: number;
   uploadAttemptCount?: number;
   sending?: boolean;
@@ -43,6 +44,7 @@ async function render(
         reported.push(state);
       },
       draft: inner.draft ?? "",
+      dirtyCanvas: inner.dirtyCanvas ?? false,
       uploadCount: inner.uploadCount ?? 0,
       uploadAttemptCount: inner.uploadAttemptCount ?? 0,
       sending: inner.sending ?? false,
@@ -68,6 +70,7 @@ describe("useChatNavigationState", () => {
   it("counts an unsent draft, attached uploads and uploads still arriving", async () => {
     for (const props of [
       { draft: "Unsent" },
+      { dirtyCanvas: true },
       { uploadCount: 1 },
       { uploadAttemptCount: 1 },
     ]) {
@@ -79,6 +82,19 @@ describe("useChatNavigationState", () => {
       document.body.append(container);
       root = createRoot(container);
     }
+  });
+
+  it("reports unsaved canvas edits separately from an empty composer and clears the warning after save", async () => {
+    const reported: StudioChatNavigationState[] = [];
+    await render(reported, { dirtyCanvas: true });
+    expect(reported.at(-1)).toEqual({
+      dirtyCanvas: true,
+      hasDraft: true,
+      busy: false,
+    });
+    await render(reported, { dirtyCanvas: false });
+    expect(reported.at(-1)).toEqual({ hasDraft: false, busy: false });
+    await act(async () => root.unmount());
   });
 
   it("is busy while a turn is in flight or a file is uploading", async () => {

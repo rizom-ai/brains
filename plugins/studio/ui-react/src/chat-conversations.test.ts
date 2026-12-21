@@ -3,6 +3,7 @@ import {
   conversationEntry,
   conversationNote,
   groupConversations,
+  pickUpNext,
 } from "./chat-conversations";
 
 // Saturday 11 July 2026, late afternoon in UTC.
@@ -32,6 +33,27 @@ function session(
       : {}),
   };
 }
+
+it("prioritizes reviews, drafts and unread conversations without resurfacing archives", () => {
+  const threads = ["updated", "draft", "review", "old"].map((id, index) => ({
+    ...session(id, new Date(NOW).toISOString()),
+    pendingApprovals: index >= 2 ? 1 : 0,
+    archived: id === "old",
+  }));
+  const next = (): string | undefined =>
+    pickUpNext(
+      threads,
+      (id) => id === "draft",
+      (thread) => thread.id === "updated",
+    )?.thread.id;
+  expect(next()).toBe("review");
+  threads.splice(2, 1);
+  expect(next()).toBe("draft");
+  threads.splice(1, 1);
+  expect(next()).toBe("updated");
+  threads.shift();
+  expect(next()).toBeUndefined();
+});
 
 describe("conversations by day", () => {
   it("groups them as today, yesterday, this week and earlier, newest first", () => {

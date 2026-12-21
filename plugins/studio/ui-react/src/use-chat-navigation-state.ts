@@ -4,6 +4,7 @@ import type { StudioChatNavigationState } from "./studio-chat-drafts";
 export interface ChatNavigationStateInput {
   onChange: ((state: StudioChatNavigationState) => void) | undefined;
   draft: string;
+  dirtyCanvas?: boolean;
   uploadCount: number;
   uploadAttemptCount: number;
   sending: boolean;
@@ -22,6 +23,7 @@ export function useChatNavigationState(input: ChatNavigationStateInput): void {
   const {
     onChange,
     draft,
+    dirtyCanvas = false,
     uploadCount,
     uploadAttemptCount,
     sending,
@@ -30,10 +32,21 @@ export function useChatNavigationState(input: ChatNavigationStateInput): void {
 
   useEffect(() => {
     onChange?.({
-      hasDraft: Boolean(draft || uploadCount || uploadAttemptCount),
+      ...(dirtyCanvas && { dirtyCanvas }),
+      hasDraft: Boolean(
+        draft || dirtyCanvas || uploadCount || uploadAttemptCount,
+      ),
       busy: sending || uploading,
     });
-  }, [draft, uploadCount, uploadAttemptCount, sending, uploading, onChange]);
+  }, [
+    draft,
+    dirtyCanvas,
+    uploadCount,
+    uploadAttemptCount,
+    sending,
+    uploading,
+    onChange,
+  ]);
 
   useEffect(
     () => (): void => onChange?.({ hasDraft: false, busy: false }),

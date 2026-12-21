@@ -76,6 +76,9 @@ export function publishedSourceUrl(
 }
 
 function recordedUrl(entity: CitableEntity): string | undefined {
+  // An agent records its RPC endpoint, not a page. Cite the directory
+  // profile only when this site publishes it, never the transport address.
+  if (entity.entityType === "agent") return undefined;
   return (
     metadataString(entity.metadata, "url") ??
     metadataString(entity.metadata, "permalink") ??

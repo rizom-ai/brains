@@ -74,7 +74,17 @@ const opportunityFrontmatterSchema = z.object({
   suggestionPreparedAt: z.string().optional().meta(brainOwned),
 });
 
+// Mirrors a record of another party: where it lives is a fact the brain
+// reads from that party, shown read-only; the name it is shown under is the
+// owner's.
+const contactFrontmatterSchema = z.object({
+  shownAs: z.string().optional(),
+  endpoint: z.string().meta({ studioWidget: "provenance" }),
+  cardCid: z.string().optional().meta(brainOwned),
+});
+
 const frontmatterSchemas: Record<string, z.ZodObject<z.ZodRawShape>> = {
+  contact: contactFrontmatterSchema,
   opportunity: opportunityFrontmatterSchema,
   post: postFrontmatterSchema,
   "site-info": siteInfoFrontmatterSchema,
@@ -212,6 +222,16 @@ function createEditorTestShell(): MockShell {
     new TestAdapter({
       entityType: "opportunity",
       frontmatterSchema: opportunityFrontmatterSchema,
+      isSingleton: false,
+      hasBody: true,
+    }),
+  );
+  registry.registerEntityType(
+    "contact",
+    baseEntitySchema,
+    new TestAdapter({
+      entityType: "contact",
+      frontmatterSchema: contactFrontmatterSchema,
       isSingleton: false,
       hasBody: true,
     }),
@@ -1959,6 +1979,59 @@ describe("studio editor api", () => {
     expect(content).toContain("title: Open Knowledge Fellowship 2027");
     expect(content).toContain("Why it fits, rewritten.");
     for (const kept of header.slice(1)) expect(content).toContain(kept);
+  });
+
+  it("keeps the stored value of a field the brain owns when a save carries another", async () => {
+    const shell = createEditorTestShell();
+    const cookie = await createSessionCookie(shell);
+    await shell.getEntityService().createEntity({
+      entity: {
+        id: "peer",
+        entityType: "contact",
+        content:
+          "---\nshownAs: Peer\nendpoint: https://peer.example\ncardCid: stored-cid\n---\n\nNotes.\n",
+        metadata: {},
+        visibility: "restricted",
+        created: "2026-07-01T00:00:00.000Z",
+        updated: "2026-07-01T00:00:00.000Z",
+      },
+    });
+    const plugin = await registerPlugin(shell);
+
+    const update = await findRoute(
+      plugin,
+      "/studio/api/entities",
+      "PUT",
+    ).handler(
+      apiRequest("/studio/api/entities", {
+        cookie,
+        method: "PUT",
+        body: {
+          entityType: "contact",
+          id: "peer",
+          baseContentHash: await versionOf(shell, "contact", "peer"),
+          frontmatter: {
+            shownAs: "The peer",
+            endpoint: "https://elsewhere.example",
+            cardCid: "sent-cid",
+          },
+          body: "Notes.\n",
+        },
+      }),
+    );
+    expect(update.status).toBe(200);
+
+    const stored = await shell.getEntityService().getEntity({
+      entityType: "contact",
+      id: "peer",
+      visibilityScope: "restricted",
+    });
+    const content = stored?.content ?? "";
+    expect(content).toContain("shownAs: The peer");
+    expect(content).toContain("https://peer.example");
+    expect(content).toContain("cardCid: stored-cid");
+    expect(content).not.toContain("elsewhere.example");
+    expect(content).not.toContain("sent-cid");
   });
 
   it("projects authoritative visibility into the editor and keeps it after reload", async () => {

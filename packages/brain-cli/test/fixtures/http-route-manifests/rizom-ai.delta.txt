@@ -28,6 +28,8 @@
 + auth-service|handler|GET|/auth/admin/audit|exact|true
 + auth-service|handler|GET|/auth/admin/channels|exact|true
 + auth-service|handler|GET|/auth/admin/users|exact|true
++ auth-service|handler|GET|/auth/brain-sign-in/callback|exact|true
++ auth-service|handler|GET|/auth/brain-sign-in/client.json|exact|true
 + auth-service|handler|GET|/auth/preview|exact|true
 + auth-service|handler|GET|/authorize|exact|true
 + auth-service|handler|GET|/login|exact|true
@@ -47,6 +49,7 @@
 + auth-service|handler|POST|/auth/account/plugin-settings|exact|true
 + auth-service|handler|POST|/auth/admin/mutations|exact|true
 + auth-service|handler|POST|/auth/admin/reconciliation|exact|true
++ auth-service|handler|POST|/auth/brain-sign-in/start|exact|true
 + auth-service|handler|POST|/authorize|exact|true
 + auth-service|handler|POST|/logout|exact|true
 + auth-service|handler|POST|/register|exact|true

@@ -475,19 +475,23 @@ export function buildToolSourcesCard(
 ): StructuredChatCard | undefined {
   if (sources.length === 0) return undefined;
 
-  const uniqueSources: SourceCitation[] = [];
-  const seen = new Set<string>();
+  const uniqueSources = new Map<string, SourceCitation>();
   for (const source of sources) {
-    if (seen.has(source.id)) continue;
-    seen.add(source.id);
-    uniqueSources.push(source);
+    const prior = uniqueSources.get(source.id);
+    // A directory lookup and the peer's own reply share an agent id.
+    // Prefer the actual reply even if the lookup happened first.
+    if (
+      !prior ||
+      (prior.entityType === "agent" && !prior.brain && source.brain)
+    )
+      uniqueSources.set(source.id, source);
   }
 
   return {
     kind: "sources",
     id: "sources:tool-results",
     title: "Retrieved sources",
-    sources: uniqueSources,
+    sources: [...uniqueSources.values()],
   };
 }
 

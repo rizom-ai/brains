@@ -8,6 +8,7 @@ import type {
   AuthAccountAppPassword,
   AuthAccountAppPasswordSecret,
   AuthAccountConnectedChannel,
+  AuthAccountLinkedBrain,
   AuthAccountSnapshot,
   AuthAccountSessionSummary,
   AuthAppPasswordAccess,
@@ -30,6 +31,7 @@ import type {
 import type { AuthUser } from "./runtime-schema";
 import type { AuthUserStore } from "./user-store";
 import { nowSeconds } from "@brains/utils/date";
+import type { SignInApprovalStore } from "./sign-in-approval-store";
 
 export interface AuthAccountContext {
   userId: string;
@@ -45,6 +47,7 @@ export interface AuthAccountServiceOptions {
   appPasswords: AppPasswordPersistence;
   passkeys: PasskeyService;
   audit: AuthAuditStore;
+  signInApprovals: Pick<SignInApprovalStore, "list" | "forget">;
   isChannelTypeRegistered?: (channelType: string) => boolean;
 }
 
@@ -57,6 +60,10 @@ export class AuthAccountService {
   private readonly appPasswords: AppPasswordPersistence;
   private readonly passkeys: PasskeyService;
   private readonly audit: AuthAuditStore;
+  private readonly signInApprovals: Pick<
+    SignInApprovalStore,
+    "list" | "forget"
+  >;
   private readonly isChannelTypeRegistered:
     ((channelType: string) => boolean) | undefined;
 
@@ -69,19 +76,27 @@ export class AuthAccountService {
     this.appPasswords = options.appPasswords;
     this.passkeys = options.passkeys;
     this.audit = options.audit;
+    this.signInApprovals = options.signInApprovals;
     this.isChannelTypeRegistered = options.isChannelTypeRegistered;
   }
 
   async getSnapshot(context: AuthAccountContext): Promise<AuthAccountSnapshot> {
     const user = await this.requireActiveUser(context.userId);
-    const [identities, passkeys, sessions, profileEntityId, appPasswords] =
-      await Promise.all([
-        this.identities.listIdentities(user.id),
-        this.credentials.listPasskeys(user.id),
-        this.sessions.listAccountSessionsForSubject(user.id),
-        this.anchorProfileEntityId(user.personId),
-        this.appPasswords.list(user.id),
-      ]);
+    const [
+      identities,
+      passkeys,
+      sessions,
+      profileEntityId,
+      appPasswords,
+      signInApprovals,
+    ] = await Promise.all([
+      this.identities.listIdentities(user.id),
+      this.credentials.listPasskeys(user.id),
+      this.sessions.listAccountSessionsForSubject(user.id),
+      this.anchorProfileEntityId(user.personId),
+      this.appPasswords.list(user.id),
+      this.signInApprovals.list(user.id),
+    ]);
     return {
       displayName: user.displayName,
       role: user.role,
@@ -91,6 +106,12 @@ export class AuthAccountService {
       connectedChannels: identities.flatMap((identity) =>
         connectedChannelSummary(identity, this.isChannelTypeRegistered),
       ),
+      linkedBrains: identities.flatMap(linkedBrainSummary),
+      signInApprovals: signInApprovals.map((approval) => ({
+        clientId: approval.clientId,
+        host: hostOf(approval.clientId),
+        approvedAt: approval.approvedAt,
+      })),
       pluginSettings: [],
       sessions: sessions.map((session) =>
         sessionSummary(session, context.sessionId),
@@ -223,6 +244,23 @@ export class AuthAccountService {
       action: "auth.account.app_password_revoked",
       targetType: "app_password",
       targetId: appPasswordId,
+    });
+    return this.getSnapshot(context);
+  }
+
+  async forgetSignInApproval(
+    context: AuthAccountContext,
+    clientId: string,
+  ): Promise<AuthAccountSnapshot> {
+    await this.requireActiveUser(context.userId);
+    if (!(await this.signInApprovals.forget(context.userId, clientId))) {
+      throw new Error("Sign-in approval not found");
+    }
+    await this.audit.append({
+      actorUserId: context.userId,
+      action: "auth.account.sign_in_approval_forgotten",
+      targetType: "oauth_client",
+      targetId: clientId,
     });
     return this.getSnapshot(context);
   }
@@ -373,11 +411,40 @@ export function accountSessionId(internalSessionId: string): string {
   return sha256Base64Url(internalSessionId);
 }
 
+/** A verified brain the person linked, as their Account page lists it. */
+function linkedBrainSummary(
+  identity: AuthIdentityRecord,
+): AuthAccountLinkedBrain[] {
+  if (
+    identity.type !== "oauth" ||
+    !identity.issuer ||
+    identity.revokedAt !== null ||
+    identity.verifiedAt === null
+  ) {
+    return [];
+  }
+  const host = hostOf(identity.issuer);
+  return [
+    {
+      issuer: identity.issuer,
+      host,
+      label: identity.label?.trim() ? identity.label.trim() : host,
+      linkedAt: identity.verifiedAt,
+    },
+  ];
+}
+
+function hostOf(url: string): string {
+  return URL.canParse(url) ? new URL(url).host : url;
+}
+
 function connectedChannelSummary(
   identity: AuthIdentityRecord,
   isChannelTypeRegistered?: (channelType: string) => boolean,
 ): AuthAccountConnectedChannel[] {
   if (
+    // A linked brain is listed with the linked brains.
+    identity.type === "oauth" ||
     identity.revokedAt !== null ||
     identity.verifiedAt === null ||
     (isChannelTypeRegistered

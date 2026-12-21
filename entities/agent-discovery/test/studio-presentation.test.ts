@@ -9,7 +9,7 @@ function widget(field: { meta(): unknown }): unknown {
 }
 
 describe("an agent in Studio", () => {
-  it("shows where it came from as facts", () => {
+  it("shows what its card states and where it came from as facts", () => {
     const shape = agentFrontmatterSchema.shape;
     expect(
       Object.fromEntries(
@@ -18,6 +18,11 @@ describe("an agent in Studio", () => {
           .filter(([, value]) => value !== undefined),
       ),
     ).toEqual({
+      name: "provenance",
+      kind: "provenance",
+      organization: "provenance",
+      brainName: "provenance",
+      url: "provenance",
       repoDid: "provenance",
       brainDid: "provenance",
       cardUri: "provenance",

@@ -1,5 +1,101 @@
 # @brains/guide
 
+## 0.2.0-alpha.1135
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1135
+  - @rizom/brain-ui@0.2.0-alpha.1135
+  - @brains/atproto-contracts@0.2.0-alpha.1135
+  - @brains/content-formatters@0.2.0-alpha.1135
+  - @brains/docs-chrome@0.2.0-alpha.1135
+  - @brains/utils@0.2.0-alpha.1135
+
+## 0.2.0-alpha.1134
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1134
+  - @rizom/brain-ui@0.2.0-alpha.1134
+  - @brains/atproto-contracts@0.2.0-alpha.1134
+  - @brains/content-formatters@0.2.0-alpha.1134
+  - @brains/docs-chrome@0.2.0-alpha.1134
+  - @brains/utils@0.2.0-alpha.1134
+
+## 0.2.0-alpha.1133
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1133
+  - @rizom/brain-ui@0.2.0-alpha.1133
+  - @brains/atproto-contracts@0.2.0-alpha.1133
+  - @brains/content-formatters@0.2.0-alpha.1133
+  - @brains/docs-chrome@0.2.0-alpha.1133
+  - @brains/utils@0.2.0-alpha.1133
+
+## 0.2.0-alpha.1132
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1132
+  - @rizom/brain-ui@0.2.0-alpha.1132
+  - @brains/atproto-contracts@0.2.0-alpha.1132
+  - @brains/content-formatters@0.2.0-alpha.1132
+  - @brains/docs-chrome@0.2.0-alpha.1132
+  - @brains/utils@0.2.0-alpha.1132
+
+## 0.2.0-alpha.1131
+
+### Patch Changes
+
+- Updated dependencies [[`8577cc7`](https://github.com/rizom-ai/brains/commit/8577cc7dccc17516011e4a1dfd5b5c2db7216f54)]:
+  - @brains/utils@0.2.0-alpha.1131
+  - @brains/sdk@0.2.0-alpha.1131
+  - @rizom/brain-ui@0.2.0-alpha.1131
+  - @brains/atproto-contracts@0.2.0-alpha.1131
+  - @brains/content-formatters@0.2.0-alpha.1131
+  - @brains/docs-chrome@0.2.0-alpha.1131
+
+## 0.2.0-alpha.1130
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1130
+  - @rizom/brain-ui@0.2.0-alpha.1130
+  - @brains/atproto-contracts@0.2.0-alpha.1130
+  - @brains/content-formatters@0.2.0-alpha.1130
+  - @brains/docs-chrome@0.2.0-alpha.1130
+  - @brains/utils@0.2.0-alpha.1130
+
+## 0.2.0-alpha.1129
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1129
+  - @rizom/brain-ui@0.2.0-alpha.1129
+  - @brains/atproto-contracts@0.2.0-alpha.1129
+  - @brains/content-formatters@0.2.0-alpha.1129
+  - @brains/docs-chrome@0.2.0-alpha.1129
+  - @brains/utils@0.2.0-alpha.1129
+
+## 0.2.0-alpha.1128
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1128
+  - @rizom/brain-ui@0.2.0-alpha.1128
+  - @brains/atproto-contracts@0.2.0-alpha.1128
+  - @brains/content-formatters@0.2.0-alpha.1128
+  - @brains/docs-chrome@0.2.0-alpha.1128
+  - @brains/utils@0.2.0-alpha.1128
+
 ## 0.2.0-alpha.1127
 
 ### Patch Changes

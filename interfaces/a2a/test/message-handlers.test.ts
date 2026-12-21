@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
 import { createPluginHarness } from "@brains/plugins/test";
-import { createA2APlugin } from "./a2a-plugin";
+import { createA2APlugin, resolvePublicHost } from "./a2a-plugin";
 import type { A2AConfigInput } from "../src/config";
 import { z } from "@brains/utils/zod";
 import {
@@ -70,7 +70,14 @@ describe("A2A call message handlers", () => {
     // The handlers get their fetch from the interface's deps, so the fake goes
     // in there rather than over the global.
     await harness.installPlugin(
-      createA2APlugin({}, { fetch: fetchFn, isContactApproved: approvedPeer }),
+      createA2APlugin(
+        {},
+        {
+          fetch: fetchFn,
+          resolveHostname: resolvePublicHost,
+          isContactApproved: approvedPeer,
+        },
+      ),
     );
   });
 
@@ -357,6 +364,7 @@ describe("A2A network ask channel", () => {
     ]);
     await harness.installPlugin(
       createA2APlugin(config, {
+        resolveHostname: resolvePublicHost,
         fetch: fetchFn,
         isContactApproved: approvedPeer,
       }),
@@ -652,7 +660,11 @@ describe("A2A network ask channel", () => {
       ]);
       const plugin = createA2APlugin(
         {},
-        { fetch: fetchFn, isContactApproved: approvedPeer },
+        {
+          fetch: fetchFn,
+          resolveHostname: resolvePublicHost,
+          isContactApproved: approvedPeer,
+        },
       );
 
       await plugin.registerChannelsForExecution?.(harness.getMockShell(), {

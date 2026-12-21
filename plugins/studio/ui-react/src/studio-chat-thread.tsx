@@ -312,6 +312,7 @@ function MessageCard(props: {
   const pending = card.state === "approval-requested" && !props.resolved;
   const approval: StudioChatApproval = {
     approvalId: card.id,
+    playbookLabel: card.playbookLabel,
     toolCallId: card.toolCallId ?? card.id,
     toolName: card.toolName,
     ...(card.input ? { input: card.input } : {}),
@@ -615,6 +616,10 @@ export function ApprovalCard(props: {
       : [props.approval.title];
   const preview = props.preview ?? rest.join("\n\n");
   const action = approvalLabel(toolName, input);
+  const guideSave =
+    toolName === "system_create" || toolName === "system_update"
+      ? props.approval.playbookLabel
+      : undefined;
   const destructive = action === "Delete";
   const target = [input?.["entityType"], input?.["id"]]
     .filter((value) => typeof value === "string" && value)
@@ -622,6 +627,23 @@ export function ApprovalCard(props: {
   const message = props.approval.input?.["message"];
   const canReview = Boolean(
     props.approval.title && typeof message === "string" && message.trim(),
+  );
+  const confirmButton = (
+    <button
+      className={chatClass(
+        "studio-chat-approval-action",
+        chatLayout.button,
+        chatLayout.primaryButton,
+        chatLayout.confirmButton,
+        destructive && chatLayout.deleteButton,
+      )}
+      data-primary="true"
+      type="button"
+      disabled={props.disabled || (peer && !canReview)}
+      onClick={() => void props.onDecision?.(props.approval, true)}
+    >
+      {guideSave ? "Save only" : action}
+    </button>
   );
   return (
     <section
@@ -707,7 +729,7 @@ export function ApprovalCard(props: {
             disabled={props.disabled}
             onClick={() => void props.onDecision?.(props.approval, false)}
           >
-            {destructive ? "Keep" : "Decline"}
+            {destructive ? "Keep" : guideSave ? "Cancel" : "Decline"}
           </button>
           {props.onRevise && !destructive && (
             <button
@@ -722,21 +744,30 @@ export function ApprovalCard(props: {
               Ask for changes
             </button>
           )}
-          <button
-            className={chatClass(
-              "studio-chat-approval-action",
-              chatLayout.button,
-              chatLayout.primaryButton,
-              chatLayout.confirmButton,
-              destructive && chatLayout.deleteButton,
-            )}
-            data-primary="true"
-            type="button"
-            disabled={props.disabled || (peer && !canReview)}
-            onClick={() => void props.onDecision?.(props.approval, true)}
-          >
-            {action}
-          </button>
+          {guideSave ? (
+            <div className={chatClass("", chatLayout.saveChoices)}>
+              <button
+                className={chatClass(
+                  "studio-chat-approval-action",
+                  chatLayout.button,
+                  chatLayout.saveForGuide,
+                )}
+                type="button"
+                disabled={props.disabled}
+                onClick={() =>
+                  void props.onDecision?.(
+                    { ...props.approval, forPlaybook: true },
+                    true,
+                  )
+                }
+              >
+                {guideSave}
+              </button>
+              {confirmButton}
+            </div>
+          ) : (
+            confirmButton
+          )}
         </div>
       )}
     </section>

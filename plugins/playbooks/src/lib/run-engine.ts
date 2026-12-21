@@ -31,14 +31,23 @@ import {
   evidenceForState,
   getState,
   hasSatisfiedGateVerdicts,
+  playbookStepKey,
   transitionRequiresGateVerdict,
 } from "./run-machine";
+
+// The event's snapshot travels only to this check, never into run history.
+interface GateTrigger {
+  evidenceId: string;
+  playbookStep?: string | undefined;
+  entity?: EntityChangePayload["entity"];
+}
 
 export interface GoalCheckInput {
   run: PlaybookRun;
   state: PlaybookState;
   goal: string[];
   evidence: PlaybookRunEvidence[];
+  written?: { content: string; visibility: string };
 }
 
 export interface GoalCheckResult {
@@ -89,6 +98,27 @@ function upsertGateVerdicts(
 
 function gateVerdictKey(verdict: PlaybookGateVerdict): string {
   return [verdict.stateId, ...verdict.goal].join("\u0000");
+}
+
+function matchingWriteProof(
+  proofs: string[],
+  evidence: PlaybookRunEvidence[],
+  run: PlaybookRun,
+): string | undefined {
+  return proofs.find((proof) => {
+    const [operation, type, id] = proof.split(":");
+    return evidence.some(
+      ({ kind, stateId, data, observedAt }) =>
+        kind === "entity_event" &&
+        stateId === run.currentState &&
+        (!run.stateEnteredAt || observedAt >= run.stateEnteredAt) &&
+        data["entityType"] === type &&
+        (id === "*" || data["entityId"] === id) &&
+        (operation === "saved"
+          ? data["operation"] === "created" || data["operation"] === "updated"
+          : data["operation"] === operation),
+    );
+  });
 }
 
 const MAX_REPLY_EVIDENCE_CHARACTERS = 4000;
@@ -217,6 +247,16 @@ export class RunEngine {
         ? await this.deps.store.findActiveByConversation(conversationId)
         : undefined;
     if (run?.status !== "active") return { recorded: false };
+    if (change.playbookStep) {
+      if (change.playbookStep !== playbookStepKey(run))
+        return { recorded: false };
+    } else {
+      // Save only does not add the detour to the guide's history. A later
+      // step must not treat that note as something the guide had saved.
+      const playbook = await this.deps.getPlaybook(run.playbookId);
+      if (playbook && getState(playbook.body, run.currentState)?.verifyWrite)
+        return { recorded: false };
+    }
 
     const evidence: PlaybookRunEvidence = {
       id: createPrefixedId("playbook_evidence"),
@@ -228,12 +268,17 @@ export class RunEngine {
         entityId,
         operation,
         ...entityEvidenceDetails(change.entity),
+        ...(change.playbookStep ? { forPlaybook: true } : {}),
         ...(conversationId ? { conversationId } : {}),
         ...(toolCallId ? { toolCallId } : {}),
       },
     };
     const updatedRun = await this.deps.store.appendEvidence(run.id, evidence);
-    await this.evaluateGateAfterEvidence(updatedRun.id);
+    await this.evaluateGateAfterEvidence(updatedRun.id, {
+      evidenceId: evidence.id,
+      playbookStep: change.playbookStep,
+      entity: change.entity,
+    });
     return { recorded: true };
   }
 
@@ -266,8 +311,9 @@ export class RunEngine {
     const state = getState(playbook.body, run.currentState);
     if (!state?.provenBy?.includes("reply")) return { recorded: false };
 
+    const evidenceId = createPrefixedId("playbook_evidence");
     const updatedRun = await this.deps.store.appendEvidence(run.id, {
-      id: createPrefixedId("playbook_evidence"),
+      id: evidenceId,
       kind: "assistant_reply",
       stateId: run.currentState,
       observedAt: new Date().toISOString(),
@@ -290,13 +336,16 @@ export class RunEngine {
         reply: content.slice(0, MAX_REPLY_EVIDENCE_CHARACTERS),
       },
     });
-    await this.evaluateGateAfterEvidence(updatedRun.id);
+    await this.evaluateGateAfterEvidence(updatedRun.id, { evidenceId });
     return { recorded: true };
   }
 
-  public async evaluateGateAfterEvidence(runId: string): Promise<void> {
+  private async evaluateGateAfterEvidence(
+    runId: string,
+    trigger: GateTrigger,
+  ): Promise<void> {
     await this.deps.withRunLock(runId, () =>
-      this.evaluateGateAfterEvidenceLocked(runId),
+      this.evaluateGateAfterEvidenceLocked(runId, trigger),
     );
   }
 
@@ -304,6 +353,7 @@ export class RunEngine {
     run: PlaybookRun,
     state: PlaybookState,
     event: string,
+    trigger?: GateTrigger,
   ): Promise<
     | { success: true; gateVerdicts: PlaybookGateVerdict[] }
     | { success: false; error: string }
@@ -317,24 +367,50 @@ export class RunEngine {
 
     const evidence = evidenceForState(run, state.id);
     const proofs = state.provenBy;
+    // A manual NEXT or a different event must not re-judge old evidence.
+    const candidate =
+      trigger && evidence.find((item) => item.id === trigger.evidenceId);
     let result: GoalCheckResult;
     try {
-      if (proofs?.length && !proofs.includes("reply")) {
-        const matched = proofs.find((proof) => {
-          const [operation, type, id] = proof.split(":");
-          return evidence.some(
-            ({ kind, stateId, data, observedAt }) =>
-              kind === "entity_event" &&
-              stateId === state.id &&
-              (!run.stateEnteredAt || observedAt >= run.stateEnteredAt) &&
-              data["entityType"] === type &&
-              (id === "*" || data["entityId"] === id) &&
-              (operation === "saved"
-                ? data["operation"] === "created" ||
-                  data["operation"] === "updated"
-                : data["operation"] === operation),
-          );
+      if (proofs?.includes("reply")) {
+        if (candidate?.kind !== "assistant_reply")
+          return { success: true, gateVerdicts: run.gateVerdicts };
+        result = await this.deps.goalCheck.evaluate({
+          run,
+          state,
+          goal: state.doneWhen,
+          evidence: [candidate],
         });
+      } else if (state.verifyWrite) {
+        if (
+          !candidate ||
+          trigger.playbookStep !== playbookStepKey(run) ||
+          !proofs ||
+          !matchingWriteProof(proofs, [candidate], run)
+        ) {
+          return { success: true, gateVerdicts: run.gateVerdicts };
+        }
+        const entity = trigger.entity;
+        if (
+          !entity?.content.trim() ||
+          entity.id !== candidate.data["entityId"] ||
+          entity.entityType !== candidate.data["entityType"]
+        ) {
+          result = {
+            met: false,
+            reason: "No matching saved content to verify.",
+          };
+        } else {
+          result = await this.deps.goalCheck.evaluate({
+            run,
+            state,
+            goal: state.doneWhen.slice(1),
+            evidence: [candidate],
+            written: { content: entity.content, visibility: entity.visibility },
+          });
+        }
+      } else if (proofs?.length) {
+        const matched = matchingWriteProof(proofs, evidence, run);
         result = matched
           ? { met: true, reason: `Observed ${matched}.` }
           : { met: false, reason: `Waiting for ${proofs.join(" or ")}.` };
@@ -364,7 +440,10 @@ export class RunEngine {
     return { success: true, gateVerdicts: nextVerdicts };
   }
 
-  private async evaluateGateAfterEvidenceLocked(runId: string): Promise<void> {
+  private async evaluateGateAfterEvidenceLocked(
+    runId: string,
+    trigger: GateTrigger,
+  ): Promise<void> {
     const run = await this.deps.store.findById(runId);
     if (run?.status !== "active") return;
     if (this.hasSatisfiedGateForCurrentState(run)) return;
@@ -377,7 +456,7 @@ export class RunEngine {
     );
     if (nextTransitions.length !== 1) return;
 
-    const result = await this.prepareGateVerdicts(run, state, "NEXT");
+    const result = await this.prepareGateVerdicts(run, state, "NEXT", trigger);
     if (!result.success) return;
 
     const candidateRun = { ...run, gateVerdicts: result.gateVerdicts };

@@ -27,6 +27,15 @@ export const AUTH_ADMIN_MUTATION_ACTIONS = {
 } as const;
 
 export type AuthAdminRole = (typeof AUTH_USER_ROLES)[number];
+
+/**
+ * Whether the login-protected site preview, which includes drafts, opens for
+ * an account of this role. The preview login admits by it, and every link to
+ * that preview is offered by it, so the two cannot disagree.
+ */
+export function previewLoginAdmits(role: AuthAdminRole | undefined): boolean {
+  return role === "admin";
+}
 export type AuthAdminStatus = (typeof AUTH_USER_STATUSES)[number];
 export type AuthBrainAnchorKind = (typeof AUTH_BRAIN_ANCHOR_KINDS)[number];
 export type AuthBrainAnchorConfigKind =

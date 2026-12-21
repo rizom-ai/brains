@@ -268,7 +268,7 @@ describe("PublicationQueueService", () => {
     ).toEqual(["members-only"]);
   });
 
-  it("repairs missing and orphaned runtime records from entity intent", async () => {
+  it("holds a queued entity whose runtime record is missing and drops orphaned records", async () => {
     const { context, queueManager, service } = await createFixture();
     await service.enqueue("social-post", "first");
     await service.enqueue("social-post", "second");
@@ -291,12 +291,15 @@ describe("PublicationQueueService", () => {
 
     await service.reconcile(["social-post"]);
 
-    expect(
-      (await queueManager.list("social-post")).map((entry) => entry.entityId),
-    ).toEqual(["second"]);
-    expect(await service.listStored("social-post")).toEqual([
-      expect.objectContaining({ entityId: "second", rank: 1024 }),
-    ]);
+    // Without its record, second's chosen time (if any) is unknown.
+    expect(await queueManager.list("social-post")).toEqual([]);
+    expect(await service.listStored("social-post")).toEqual([]);
+    const second = await context.entityService.getEntity({
+      entityType: "social-post",
+      id: "second",
+    });
+    expect(second?.metadata).toMatchObject({ status: "failed" });
+    expect(second?.content).toContain("status: failed");
   });
 });
 

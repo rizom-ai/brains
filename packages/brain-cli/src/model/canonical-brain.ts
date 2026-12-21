@@ -63,6 +63,7 @@ import {
 import directorySyncPackage from "@brains/directory-sync";
 import docsPackage from "@brains/doc";
 import guidesPackage from "@brains/guide";
+import methodPackage from "@brains/method";
 import bookPackage from "@brains/book";
 import documentPackage, {
   documentDescriptionPackage,
@@ -675,6 +676,9 @@ export const canonicalBrain: BrainDefinition = defineBrain({
     }),
     packageCapability("guides", "@brains/guide", guidesPackage, {
       pluginId: "guides",
+    }),
+    packageCapability("method", "@brains/method", methodPackage, {
+      pluginId: "method",
     }),
     packageCapability("book", "@brains/book", bookPackage, {
       // Under the id its class had, which registered book and book-section

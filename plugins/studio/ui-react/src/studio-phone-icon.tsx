@@ -4,6 +4,7 @@ import type { ReactElement } from "react";
 // A common 22px drawing box. The two isolated strokes of the chevron
 // need a little more weight than the enclosed conversation bubble.
 type PhoneIcon =
+  | "microphone"
   | "back"
   | "next"
   | "down"
@@ -25,6 +26,12 @@ type PhoneIcon =
   | "apps"
   | "saved";
 const glyphs: Record<PhoneIcon, ReactElement> = {
+  microphone: (
+    <>
+      <rect x="8" y="2" width="6" height="12" rx="3" />
+      <path d="M4 10a7 7 0 0 0 14 0M11 17v3M8 20h6" />
+    </>
+  ),
   back: <path d="M14.5 3.5 7 11l7.5 7.5" strokeWidth="2.25" />,
   next: <path d="m7.5 3.5 7.5 7.5-7.5 7.5" strokeWidth="2.25" />,
   down: <path d="m3.5 7.5 7.5 7.5 7.5-7.5" strokeWidth="2.5" />,

@@ -4,6 +4,7 @@ theme: Find answers and ask questions
 title: Ask where you work
 canDo: "Ask about what is open in front of them: in Studio (side panel, ⌘K, a text selection, a Memory search), in Obsidian or in Neovim"
 feature: Studio Ask panel on open Library entries and selection actions, ⌘K for Trusted members; Obsidian and Neovim plugins
+# Guide review: applying a field suggestion in Ask is not a guide submission.
 packages:
   - "@brains/studio"
   - "@brains/obsidian-plugin"
@@ -16,5 +17,5 @@ maturity:
   - part: Obsidian and Neovim
     tag: Pilot
     note: installed by hand
-checkedAt: 0.2.0-alpha.1127
+checkedAt: 0.2.0-alpha.1136 # Rewrite review targets the Chat selection only. Canvas drafts stay in Chat, outside the Ask panel. Public Ask navigation is separate from the signed-in Ask panel. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save. Brain sign-in review: Studio's Account → Security gains linked brains; this capability's surface is unchanged.
 ---

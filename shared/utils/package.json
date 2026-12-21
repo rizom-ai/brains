@@ -1,7 +1,7 @@
 {
   "name": "@brains/utils",
   "license": "AGPL-3.0-only",
-  "version": "0.2.0-alpha.1127",
+  "version": "0.2.0-alpha.1135",
   "dependencies": {
     "@effect/platform-bun": "4.0.1",
     "effect": "4.0.1",
@@ -43,6 +43,7 @@
     "./hash": "./src/hash.ts",
     "./http-response": "./src/http-response.ts",
     "./http-utils": "./src/http-utils.ts",
+    "./http-url": "./src/http-url.ts",
     "./network": "./src/network.ts",
     "./id": "./src/id.ts",
     "./logger": "./src/logger.ts",

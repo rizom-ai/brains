@@ -1,0 +1,37 @@
+# @brains/method
+
+## 0.2.0-alpha.1135
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1135
+
+## 0.2.0-alpha.1134
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1134
+
+## 0.2.0-alpha.1133
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1133
+
+## 0.2.0-alpha.1132
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1132
+
+## 0.2.0-alpha.1131
+
+### Patch Changes
+
+- [#1780](https://github.com/rizom-ai/brains/pull/1780) [`47cd4e2`](https://github.com/rizom-ai/brains/commit/47cd4e2f6740ebc68c034e816afe92c76c873fb8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add `method` to a Brain to keep reusable instructions in Studio and chat. Numbered Markdown headings define the steps. Each method has a version and maturity, separate from who can read it. Completed work stays outside the method.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1131

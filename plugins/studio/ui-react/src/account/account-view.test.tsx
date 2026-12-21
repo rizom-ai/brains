@@ -24,6 +24,8 @@ const account: AuthAccountSnapshot = {
   role: "trusted",
   pluginSettings: [],
   appPasswords: [],
+  linkedBrains: [],
+  signInApprovals: [],
   connectedChannels: [
     {
       type: "email",
@@ -147,6 +149,7 @@ describe("Account page", () => {
       "Profile",
       "Appearance",
       "Security",
+      "Linked brains",
       "Linked identities",
       "Mailbox",
     ]);
@@ -555,6 +558,7 @@ describe("Account page", () => {
         "Profile",
         "Appearance",
         "Security",
+        "Linked brains",
         "Linked identities",
         "AI tools",
         "Drive",
@@ -736,6 +740,7 @@ describe("Account page", () => {
         "Profile",
         "Appearance",
         "Security",
+        "Linked brains",
         "Linked identities",
         "AI tools",
       ]);

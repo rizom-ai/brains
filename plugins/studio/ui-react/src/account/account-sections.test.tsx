@@ -19,6 +19,8 @@ const snapshot: AuthAccountSnapshot = {
   passkeys: [],
   appPasswords: [],
   sessions: [],
+  linkedBrains: [],
+  signInApprovals: [],
   connectedChannels: [],
   pluginSettings: [
     {
@@ -820,4 +822,75 @@ it("keeps the name editor open when the server refuses the rename", async () => 
     "Passkey not found",
   );
   expect(renameInput()?.value).toBe("Work laptop");
+});
+
+it("lists linked brains and starts linking the one whose domain is typed", async () => {
+  const sent: Array<{ path: string; body: unknown }> = [];
+  await mountAccount(
+    {
+      ...snapshot,
+      linkedBrains: [
+        {
+          issuer: "https://home.example",
+          host: "home.example",
+          label: "mira@home.example",
+          linkedAt: 1,
+        },
+      ],
+    },
+    sent,
+  );
+  expect(document.body.textContent).toContain("mira@home.example");
+
+  const input = document.querySelector<HTMLInputElement>(
+    "#account-link-brain-domain",
+  );
+  if (!input) throw Error("Missing domain input");
+  await type(input, "work.example");
+  await press("Link a brain");
+
+  expect(sent).toEqual([
+    {
+      path: "/auth/brain-sign-in/start",
+      body: {
+        mode: "link",
+        domain: "work.example",
+        returnTo: "/studio/workspaces/studio%3Aaccount",
+      },
+    },
+  ]);
+});
+
+it("removes a remembered sign-in approval only once it is confirmed", async () => {
+  const sent: Array<{ path: string; body: unknown }> = [];
+  await mountAccount(
+    {
+      ...snapshot,
+      signInApprovals: [
+        {
+          clientId: "https://team.example/auth/brain-sign-in/client.json",
+          host: "team.example",
+          approvedAt: 1,
+        },
+      ],
+    },
+    sent,
+  );
+  expect(document.body.textContent).toContain("team.example");
+
+  await press("Remove");
+  expect(document.body.textContent).toContain("Ask again next time?");
+  expect(sent).toEqual([]);
+
+  await press("Remove approval");
+  expect(sent).toEqual([
+    {
+      path: "/auth/account/mutations",
+      body: {
+        action: "forgetSignInApproval",
+        confirmation: "forgetSignInApproval",
+        clientId: "https://team.example/auth/brain-sign-in/client.json",
+      },
+    },
+  ]);
 });

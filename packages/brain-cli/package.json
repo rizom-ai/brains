@@ -1,6 +1,6 @@
 {
   "name": "@rizom/brain",
-  "version": "0.2.0-alpha.1127",
+  "version": "0.2.0-alpha.1135",
   "description": "Brain runtime + CLI — scaffold, run, and manage AI brain instances",
   "keywords": [
     "brain",
@@ -88,6 +88,7 @@
     "@brains/matrix-server": "workspace:*",
     "@brains/mcp": "workspace:*",
     "@brains/mcp-service": "workspace:*",
+    "@brains/method": "workspace:*",
     "@brains/newsletter": "workspace:*",
     "@brains/note": "workspace:*",
     "@brains/notifications": "workspace:*",

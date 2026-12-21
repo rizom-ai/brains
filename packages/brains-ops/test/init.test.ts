@@ -1457,7 +1457,7 @@ describe("initPilotRepo", () => {
     await without(deployConfigPath, "    - BRAIN_ENCRYPTION_KEY\n");
     await without(
       decryptScriptPath,
-      '// The brain\'s own encryption key, which secrets:ensure-keys generates.\nwriteSecretGitHubEnv(\n  "BRAIN_ENCRYPTION_KEY",\n  // Its earlier name, until secrets:ensure-keys rewrites the file.\n  secrets["brainEncryptionKey"] ?? secrets["accountSettingsEncryptionKey"],\n);\n',
+      '// The brain\'s own encryption key, which secrets:ensure-keys generates.\nwriteSecretGitHubEnv("BRAIN_ENCRYPTION_KEY", secrets["brainEncryptionKey"]);\n',
     );
 
     await initPilotRepo(repo);

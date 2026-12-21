@@ -1,5 +1,129 @@
 # @brains/ai-service
 
+## 0.2.0-alpha.1135
+
+### Patch Changes
+
+- Updated dependencies [[`354aefd`](https://github.com/rizom-ai/brains/commit/354aefdd72cb9d89e828a57803dbcb3344bbb357)]:
+  - @brains/contracts@0.2.0-alpha.1135
+  - @brains/document@0.2.0-alpha.1135
+  - @brains/conversation-service@0.2.0-alpha.1135
+  - @brains/entity-service@0.2.0-alpha.1135
+  - @brains/identity-service@0.2.0-alpha.1135
+  - @brains/mcp-service@0.2.0-alpha.1135
+  - @brains/messaging-service@0.2.0-alpha.1135
+  - @brains/templates@0.2.0-alpha.1135
+  - @brains/utils@0.2.0-alpha.1135
+
+## 0.2.0-alpha.1134
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1134
+  - @brains/document@0.2.0-alpha.1134
+  - @brains/utils@0.2.0-alpha.1134
+  - @brains/conversation-service@0.2.0-alpha.1134
+  - @brains/entity-service@0.2.0-alpha.1134
+  - @brains/identity-service@0.2.0-alpha.1134
+  - @brains/mcp-service@0.2.0-alpha.1134
+  - @brains/messaging-service@0.2.0-alpha.1134
+  - @brains/templates@0.2.0-alpha.1134
+
+## 0.2.0-alpha.1133
+
+### Patch Changes
+
+- Updated dependencies [[`0a740b1`](https://github.com/rizom-ai/brains/commit/0a740b14fb70cdc63250a2a1ab050757c90c4c61)]:
+  - @brains/entity-service@0.2.0-alpha.1133
+  - @brains/document@0.2.0-alpha.1133
+  - @brains/identity-service@0.2.0-alpha.1133
+  - @brains/contracts@0.2.0-alpha.1133
+  - @brains/utils@0.2.0-alpha.1133
+  - @brains/conversation-service@0.2.0-alpha.1133
+  - @brains/mcp-service@0.2.0-alpha.1133
+  - @brains/messaging-service@0.2.0-alpha.1133
+  - @brains/templates@0.2.0-alpha.1133
+
+## 0.2.0-alpha.1132
+
+### Patch Changes
+
+- Updated dependencies [[`1c08192`](https://github.com/rizom-ai/brains/commit/1c08192d9e5f5352ed79292cda8455b145042a3a)]:
+  - @brains/entity-service@0.2.0-alpha.1132
+  - @brains/document@0.2.0-alpha.1132
+  - @brains/identity-service@0.2.0-alpha.1132
+  - @brains/contracts@0.2.0-alpha.1132
+  - @brains/utils@0.2.0-alpha.1132
+  - @brains/conversation-service@0.2.0-alpha.1132
+  - @brains/mcp-service@0.2.0-alpha.1132
+  - @brains/messaging-service@0.2.0-alpha.1132
+  - @brains/templates@0.2.0-alpha.1132
+
+## 0.2.0-alpha.1131
+
+### Patch Changes
+
+- [#1771](https://github.com/rizom-ai/brains/pull/1771) [`fc15364`](https://github.com/rizom-ai/brains/commit/fc15364400d7064c7dee6750833197b5d54dbfbe) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Link guest citations to public directory profiles instead of messaging endpoints. Label profiles separately from Brains that answered, and preserve peer credits when a lookup and reply share an ID.
+
+- [#1779](https://github.com/rizom-ai/brains/pull/1779) [`b41d892`](https://github.com/rizom-ai/brains/commit/b41d892e28b59fab2adb503557a0e216b6cfab7e) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Restore the `getGuestSourceCards` import in the turn processor, which the merge of the turn-processor split dropped, so `@brains/ai-service` typechecks again.
+- Updated dependencies [[`8577cc7`](https://github.com/rizom-ai/brains/commit/8577cc7dccc17516011e4a1dfd5b5c2db7216f54), [`fc15364`](https://github.com/rizom-ai/brains/commit/fc15364400d7064c7dee6750833197b5d54dbfbe), [`4390df3`](https://github.com/rizom-ai/brains/commit/4390df39df87dd07ee33bfa26535d443b5ea4d49)]:
+  - @brains/utils@0.2.0-alpha.1131
+  - @brains/contracts@0.2.0-alpha.1131
+  - @brains/document@0.2.0-alpha.1131
+  - @brains/conversation-service@0.2.0-alpha.1131
+  - @brains/entity-service@0.2.0-alpha.1131
+  - @brains/identity-service@0.2.0-alpha.1131
+  - @brains/mcp-service@0.2.0-alpha.1131
+  - @brains/messaging-service@0.2.0-alpha.1131
+  - @brains/templates@0.2.0-alpha.1131
+
+## 0.2.0-alpha.1130
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1130
+  - @brains/document@0.2.0-alpha.1130
+  - @brains/utils@0.2.0-alpha.1130
+  - @brains/conversation-service@0.2.0-alpha.1130
+  - @brains/entity-service@0.2.0-alpha.1130
+  - @brains/identity-service@0.2.0-alpha.1130
+  - @brains/mcp-service@0.2.0-alpha.1130
+  - @brains/messaging-service@0.2.0-alpha.1130
+  - @brains/templates@0.2.0-alpha.1130
+
+## 0.2.0-alpha.1129
+
+### Patch Changes
+
+- [#1751](https://github.com/rizom-ai/brains/pull/1751) [`8fa17ec`](https://github.com/rizom-ai/brains/commit/8fa17ec9e1ac7a1069534746719f9eccc976285d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Choose **Save only** to keep a side note separate, or **Save for** the named guide to check the saved record against its requirements. If the record falls short, it stays saved and the guide stays open. Authors can opt in by adding outcome bullets after a write condition. A write condition on its own still advances without an AI check.
+- Updated dependencies [[`8fa17ec`](https://github.com/rizom-ai/brains/commit/8fa17ec9e1ac7a1069534746719f9eccc976285d)]:
+  - @brains/contracts@0.2.0-alpha.1129
+  - @brains/mcp-service@0.2.0-alpha.1129
+  - @brains/entity-service@0.2.0-alpha.1129
+  - @brains/document@0.2.0-alpha.1129
+  - @brains/conversation-service@0.2.0-alpha.1129
+  - @brains/identity-service@0.2.0-alpha.1129
+  - @brains/messaging-service@0.2.0-alpha.1129
+  - @brains/templates@0.2.0-alpha.1129
+  - @brains/utils@0.2.0-alpha.1129
+
+## 0.2.0-alpha.1128
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/contracts@0.2.0-alpha.1128
+  - @brains/document@0.2.0-alpha.1128
+  - @brains/utils@0.2.0-alpha.1128
+  - @brains/conversation-service@0.2.0-alpha.1128
+  - @brains/entity-service@0.2.0-alpha.1128
+  - @brains/identity-service@0.2.0-alpha.1128
+  - @brains/mcp-service@0.2.0-alpha.1128
+  - @brains/messaging-service@0.2.0-alpha.1128
+  - @brains/templates@0.2.0-alpha.1128
+
 ## 0.2.0-alpha.1127
 
 ### Patch Changes

@@ -29,11 +29,13 @@ import type { ChatDelete } from "./use-chat-delete";
 export function StudioChatThreadHead(props: {
   sessionId: string | null;
   sessions: ChatSessions;
+  tools: (leave: (action: () => void) => void) => ReactElement;
   archiving: boolean;
   /** Archiving waits while anything is sending, uploading or drafted. */
   archiveBlocked: boolean;
   /** The composer holds text or uploads the archive would strand. */
   draftPending: boolean;
+  canvasOpen: boolean;
   onArchive: () => void;
   deletion: ChatDelete;
   contextCards: ChatCard[];
@@ -61,9 +63,11 @@ export function StudioChatThreadHead(props: {
   const detailsTrigger = useRef<HTMLSpanElement>(null);
   // Why Archive and Delete wait, on screen rather than in a tooltip.
   const blockedId = useId();
-  const blockedReason = props.draftPending
-    ? "Send or clear the draft before archiving or deleting."
-    : undefined;
+  const blockedReason = props.canvasOpen
+    ? "Close the canvas before archiving or deleting."
+    : props.draftPending
+      ? "Send or clear the draft before archiving or deleting."
+      : undefined;
   const entry = currentSession ? conversationEntry(currentSession) : null;
   const about =
     entry?.title ?? currentSession?.contextHandoff?.titleSeed ?? undefined;
@@ -208,6 +212,7 @@ export function StudioChatThreadHead(props: {
           <DialogTitle>Conversation details</DialogTitle>
           <div className={chatClass("studio-chat-details", chatLayout.details)}>
             <p>{currentSession?.title ?? "New conversation"}</p>
+            {props.tools(leaveDetails)}
             <ConversationIndex
               messages={props.messages}
               bookmarks={props.bookmarks}
