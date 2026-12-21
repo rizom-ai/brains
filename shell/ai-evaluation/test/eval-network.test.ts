@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it } from "bun:test";
+import { promises as dns } from "node:dns";
+import { fetchVerifiedAgentCard } from "@brains/plugins";
 import {
   createEvalNetworkFetch,
   evalProviderHosts,
   serveEvalNetwork,
 } from "../src/eval-network";
-import type { FakePeer } from "../src/fake-a2a-peers";
+import { SEED_PEER_ADDRESS, type FakePeer } from "../src/fake-a2a-peers";
 
 const reached: string[] = [];
 const realNetwork = (input: string | URL | Request): Promise<Response> => {
@@ -189,9 +191,29 @@ describe("the eval network", () => {
 
 describe("serveEvalNetwork", () => {
   const original = globalThis.fetch;
+  const originalLookup = dns.lookup;
 
   afterEach(() => {
     globalThis.fetch = original;
+    Object.assign(dns, { lookup: originalLookup });
+  });
+
+  it("answers a seed peer's name too, so the public-address guard lets its card through", async () => {
+    serveEvalNetwork({ peers: [peer] });
+
+    const verified = await fetchVerifiedAgentCard("yeehaa.example", {
+      fetch: globalThis.fetch,
+    });
+
+    expect(verified).toMatchObject({
+      ok: true,
+      card: { url: "https://yeehaa.example/a2a" },
+    });
+    // Every other name is still looked up as before.
+    expect(await dns.lookup("localhost", { all: true })).not.toContainEqual({
+      address: SEED_PEER_ADDRESS,
+      family: 4,
+    });
   });
 
   it("routes the process fetch through the eval network", async () => {

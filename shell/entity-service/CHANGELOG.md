@@ -1,5 +1,32 @@
 # @brains/entity-service
 
+## 0.2.0-alpha.1132
+
+### Patch Changes
+
+- [#1786](https://github.com/rizom-ai/brains/pull/1786) [`1c08192`](https://github.com/rizom-ai/brains/commit/1c08192d9e5f5352ed79292cda8455b145042a3a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A saved agent's about and skills now come only from that brain's verified card. Studio edits an agent's body as three fields instead of markdown text: it shows about and skills read-only, keeps their stored values on save whatever the request carries, and leaves your notes yours to edit.
+- Updated dependencies []:
+  - @brains/assets@0.2.0-alpha.1132
+  - @brains/content-formatters@0.2.0-alpha.1132
+  - @brains/contracts@0.2.0-alpha.1132
+  - @brains/db@0.2.0-alpha.1132
+  - @brains/utils@0.2.0-alpha.1132
+  - @brains/job-queue@0.2.0-alpha.1132
+  - @brains/messaging-service@0.2.0-alpha.1132
+
+## 0.2.0-alpha.1131
+
+### Patch Changes
+
+- Updated dependencies [[`8577cc7`](https://github.com/rizom-ai/brains/commit/8577cc7dccc17516011e4a1dfd5b5c2db7216f54), [`fc15364`](https://github.com/rizom-ai/brains/commit/fc15364400d7064c7dee6750833197b5d54dbfbe), [`4390df3`](https://github.com/rizom-ai/brains/commit/4390df39df87dd07ee33bfa26535d443b5ea4d49)]:
+  - @brains/utils@0.2.0-alpha.1131
+  - @brains/contracts@0.2.0-alpha.1131
+  - @brains/assets@0.2.0-alpha.1131
+  - @brains/content-formatters@0.2.0-alpha.1131
+  - @brains/db@0.2.0-alpha.1131
+  - @brains/job-queue@0.2.0-alpha.1131
+  - @brains/messaging-service@0.2.0-alpha.1131
+
 ## 0.2.0-alpha.1130
 
 ### Patch Changes

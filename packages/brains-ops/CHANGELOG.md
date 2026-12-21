@@ -1,5 +1,15 @@
 # @brains/ops
 
+## 0.2.0-alpha.1132
+
+No changes in this release.
+
+## 0.2.0-alpha.1131
+
+### Patch Changes
+
+- [#1773](https://github.com/rizom-ai/brains/pull/1773) [`71bd37e`](https://github.com/rizom-ai/brains/commit/71bd37ef360e9a8c0c5e80ed411fb6ecf5ebbe83) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `@rizom/ops` no longer reads a brain's encryption key under its earlier name, `accountSettingsEncryptionKey`. Every brain's key moved to `brainEncryptionKey`, and the deploy script now passes `BRAIN_ENCRYPTION_KEY` from that field alone. A secrets file that still uses the old name is refused. Fleets with the deploy script that fell back to the old name are upgraded to the current one.
+
 ## 0.2.0-alpha.1130
 
 No changes in this release.

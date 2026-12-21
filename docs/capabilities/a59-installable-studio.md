@@ -11,5 +11,5 @@ bundles: [web]
 docs: [docs/studio]
 maturity: Shipped
 note: See Account → Apps & devices for installation and Account → Notifications for this device. Inbox reminders are grouped for ten minutes per device. The app icon shows a reminder dot where supported. Requires a connection and a supported browser.
-checkedAt: 0.2.0-alpha.1130 # The site theme applies to the public Dashboard, not the installed Studio.
+checkedAt: 0.2.0-alpha.1132 # Canvas recovery requires connectivity, not installation. The new mobile navigation applies to the public Dashboard, not the installed Studio. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save.
 ---

@@ -11,5 +11,5 @@ packages:
 bundles: [web, chat]
 docs: [docs/studio]
 maturity: Production
-checkedAt: 0.2.0-alpha.1130 # Site styling leaves Ask admission and session checks unchanged.
+checkedAt: 0.2.0-alpha.1132 # Canvas recovery is signed-in only. Ask distinguishes profile links from peer bylines. Dashboard Ask still delegates admission and sessions to Web Chat. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save.
 ---

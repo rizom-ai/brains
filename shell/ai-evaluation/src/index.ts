@@ -57,6 +57,7 @@ export {
   createFakePeerFetch,
   isSafeSeedAgentUrl,
   readSeedPeers,
+  SEED_PEER_ADDRESS,
   type FakePeer,
 } from "./fake-a2a-peers";
 export {

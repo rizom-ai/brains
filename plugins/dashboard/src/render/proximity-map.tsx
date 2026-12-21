@@ -105,9 +105,11 @@ function proximityStatusLabel(status: string): string {
 export function ProximityMapPanel({
   block,
   widget,
+  count,
 }: {
   block: RadialMapBlock | undefined;
   widget?: RenderableWidgetData | undefined;
+  count?: number;
 }): JSX.Element {
   if (!widget?.component) {
     return <DeclarativeProximityMapPanel block={block} />;
@@ -121,7 +123,10 @@ export function ProximityMapPanel({
       aria-labelledby="network-heading"
     >
       <h2 className="brain-heading" id="network-heading">
-        Network
+        Network{" "}
+        {count !== undefined && (
+          <sup aria-label={`${count} approved connections`}>{count}</sup>
+        )}
       </h2>
       <RegisteredVisualization data={widgetSourceData(widget.data)} />
     </OperatorSection>

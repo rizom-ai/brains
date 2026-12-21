@@ -1383,6 +1383,40 @@
         "sourceLabel"
       ]
     },
+    "method": {
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1 },
+        "purpose": {
+          "type": "string",
+          "minLength": 1,
+          "studioWidget": "text",
+          "studioColumn": "excerpt"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$"
+        },
+        "maturity": {
+          "type": "string",
+          "enum": ["draft", "pilot", "ready", "retired"],
+          "description": "Stage of development, separate from visibility."
+        },
+        "steward": { "type": "string", "minLength": 1 },
+        "audience": {
+          "minItems": 1,
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "timeRequired": { "type": "string", "minLength": 1 },
+        "outputs": {
+          "minItems": 1,
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      },
+      "required": ["title", "purpose", "version", "maturity"]
+    },
     "note": {
       "type": "object",
       "properties": {
@@ -2547,18 +2581,22 @@
       "type": "object",
       "properties": {
         "name": {
+          "studioWidget": "provenance",
           "type": "string"
         },
         "kind": {
-          "type": "string",
-          "enum": ["person", "team", "organization"]
+          "enum": ["person", "team", "organization"],
+          "studioWidget": "provenance",
+          "type": "string"
         },
         "organization": {
+          "studioWidget": "provenance",
           "type": "string"
         },
         "brainName": {
-          "type": "string",
-          "description": "Name of the brain instance"
+          "description": "Name of the brain instance",
+          "studioWidget": "provenance",
+          "type": "string"
         },
         "shownAs": {
           "type": "string",
@@ -2566,9 +2604,10 @@
           "description": "The name this brain shows the agent under, in place of its own name"
         },
         "url": {
-          "type": "string",
+          "description": "Brain endpoint URL",
           "format": "uri",
-          "description": "Brain endpoint URL"
+          "studioWidget": "provenance",
+          "type": "string"
         },
         "repoDid": {
           "description": "ATProto repo DID",

@@ -3,7 +3,7 @@ import {
   fetchVerifiedAgentCard,
   isEndpointRefusal,
 } from "@brains/sdk/internal/service-runtime";
-import type { FetchLike } from "@brains/utils/fetch-like";
+import type { AgentNetwork } from "./agent-context";
 import { z } from "@brains/utils/zod";
 import type { agentMetadataSchema } from "../schemas/agent";
 import { buildAgentFromCard } from "./build-agent-content";
@@ -36,7 +36,7 @@ export const agentGenerationJobSchema: z.ZodObject<{
  * content comes from the card.
  */
 export function agentGeneration(
-  fetch: FetchLike | undefined,
+  network: AgentNetwork = {},
 ): EntityGenerationDeclaration<
   typeof agentGenerationJobSchema,
   typeof agentMetadataSchema
@@ -61,7 +61,8 @@ export function agentGeneration(
       }
       // The job carries no cancellation; the card fetch's timeout bounds it.
       const verified = await fetchVerifiedAgentCard(domain, {
-        fetch: fetch ?? globalThis.fetch,
+        fetch: network.fetch ?? globalThis.fetch,
+        resolveHostname: network.resolveHostname,
       });
       if (!verified.ok) {
         return {

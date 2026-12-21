@@ -23,6 +23,7 @@ import {
   encodesWholeDocument,
   readsAsWritten,
   storedFormsOf,
+  type DocumentBodyFields,
 } from "./stored-document-codecs";
 import { currentMetadata, entitySchema } from "./entity-schema";
 import type {
@@ -139,6 +140,29 @@ function readableHeader(
   }
 }
 
+/**
+ * A stored-document codec's body fields over a whole document: read from
+ * the body under its header, and written there under the header it has.
+ */
+function documentBodyFieldsOf(
+  fields: DocumentBodyFields,
+): NonNullable<DeclaredAdapter["documentBodyFields"]> {
+  const parts = (document: string): { header: unknown; body: string } => {
+    const read = readMarkdownFrontmatter(document);
+    return { header: read.data, body: read.content };
+  };
+  return {
+    read: (document) => fields.read(parts(document).body),
+    write: (document, values): string => {
+      const { header, body } = parts(document);
+      return generateMarkdownWithFrontmatter(
+        fields.write(body, values),
+        isPlainRecord(header) ? header : {},
+      );
+    },
+  };
+}
+
 export type DeclaredAdapter = EntityAdapter<
   EntityOf<AnyEntityDefinition>,
   Record<string, unknown>
@@ -160,6 +184,7 @@ function markdownStorage(
   | "headerKeyPlaces"
   | "bodyFieldKeys"
   | "bodyFieldsSchema"
+  | "documentBodyFields"
   | "headerWrittenByCodec"
 > {
   // A type that reads the old stored form as well states the header it
@@ -244,6 +269,9 @@ function markdownStorage(
     ...(forms?.bodyFields && { bodyFieldKeys: forms.bodyFields }),
     ...(forms?.bodyFieldsSchema && {
       bodyFieldsSchema: forms.bodyFieldsSchema,
+    }),
+    ...(forms?.documentBodyFields && {
+      documentBodyFields: documentBodyFieldsOf(forms.documentBodyFields),
     }),
   };
 }
