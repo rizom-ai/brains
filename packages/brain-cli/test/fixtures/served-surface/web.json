@@ -543,7 +543,8 @@
       "content-length": "9490",
       "content-type": "text/html; charset=utf-8",
       "date": "<date>",
-      "x-content-type-options": "nosniff"
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "DENY"
     }
   },
   {
