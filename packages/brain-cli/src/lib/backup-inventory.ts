@@ -9,6 +9,11 @@ import { pathToFileURL } from "node:url";
 import { holdRestoredPublications } from "@brains/content-pipeline/restore";
 import { RuntimeStateService } from "@brains/runtime-state";
 import { captureDatabases } from "@brains/deploy-support/database-snapshot";
+import {
+  isDatabaseLeaseFresh,
+  readDatabaseLeases,
+} from "@brains/entity-service";
+import { sharedUploadScope } from "@brains/plugins";
 import { createSealing } from "@brains/plugins/internal/sealing";
 import { runProcess } from "@brains/utils/run-process";
 import { z } from "@brains/utils/zod";
@@ -30,7 +35,7 @@ import {
 const instance = z.object({
   brain: z.literal("brain"),
   database: z.never().optional(),
-  domain: z.string().min(1),
+  domain: z.string().min(1).optional(),
   bundles: z.array(z.string()),
   add: z.array(z.string()).optional(),
   plugins: z
@@ -44,7 +49,8 @@ const instance = z.object({
       "directory-sync": z
         .object({
           syncPath: z.never().optional(),
-          seedContentPath: z.never().optional(),
+          // Only the standard seed-content/ tree, which the inventory holds.
+          seedContentPath: z.string().optional(),
         })
         .optional(),
       "matrix-server": z.never().optional(),
@@ -52,22 +58,45 @@ const instance = z.object({
     .optional(),
 });
 
+const supported =
+  "Offline backup covers standard local storage without Matrix, replicas or custom paths.";
+
+/** Name the setting at fault, never its value. */
+function unsupported(setting: string): RecoveryError {
+  return new RecoveryError(
+    `brain.yaml ${setting} is not supported. ${supported}`,
+  );
+}
+
+/**
+ * The domain in brain.yaml names the brain; one without a domain is named by
+ * its key fingerprints alone, so `domain` must then be absent too.
+ */
 export async function verifyConfig(
   root: string,
-  domain: string,
+  domain: string | undefined,
 ): Promise<void> {
   const config = instance.safeParse(parseBrainYaml(root));
-  if (
-    !config.success ||
-    config.data.domain !== domain ||
-    [...config.data.bundles, ...(config.data.add ?? [])].some((id) =>
-      id.includes("matrix"),
-    )
-  ) {
-    throw new RecoveryError(
-      "Expected the named domain and standard local storage without Matrix, replicas or custom paths.",
-    );
+  if (!config.success) {
+    const path = config.error.issues[0]?.path ?? [];
+    throw unsupported(path.length > 0 ? path.join(".") : "content");
   }
+  const { data } = config;
+  const seed = data.plugins?.["directory-sync"]?.seedContentPath;
+  if (seed !== undefined && resolve(root, seed) !== join(root, "seed-content"))
+    throw unsupported("plugins.directory-sync.seedContentPath");
+  const matrix = [...data.bundles, ...(data.add ?? [])].find((id) =>
+    id.includes("matrix"),
+  );
+  if (matrix) throw unsupported(`bundle ${matrix}`);
+  if (data.domain !== domain)
+    throw new RecoveryError(
+      data.domain === undefined
+        ? "brain.yaml names no domain: omit --domain."
+        : domain === undefined
+          ? "Pass the domain from brain.yaml with --domain."
+          : "--domain does not match the domain in brain.yaml.",
+    );
   const dependencies = z.object({
     dependencies: z.object({ "@rizom/brain": z.literal(pkg.version) }),
   });
@@ -151,7 +180,7 @@ function checkOwnerKeys(db: Database, secret: string | undefined): void {
 
 export async function verifyInventory(
   root: string,
-  domain: string,
+  domain: string | undefined,
   secret: string | undefined,
   files: string[],
   directories: string[],
@@ -210,6 +239,22 @@ interface Inventory {
   files: string[];
   directories: string[];
   stamps: string[];
+}
+
+// The temporary upload store is never archived (backup plan, section 1). The
+// exception for inputs of unfinished jobs is not built here.
+const uploadStore = join("data", sharedUploadScope.namespace);
+
+/** Regular files the backup leaves out of the snapshot. */
+async function countUploads(root: string): Promise<number> {
+  const info = await lstat(join(root, uploadStore));
+  if (!info.isDirectory())
+    throw new RecoveryError(`Expected a directory: ${uploadStore}.`);
+  const entries = await readdir(join(root, uploadStore), {
+    recursive: true,
+    withFileTypes: true,
+  });
+  return entries.filter((entry) => entry.isFile()).length;
 }
 
 /** Never follow a link out of the instance. Include dotfiles, empty directories,
@@ -316,29 +361,40 @@ export async function reviewExportQueue(
   }
 }
 
+/** Answers how many uploaded files the snapshot leaves out. */
 async function checkStorage(
   root: string,
   deps: OfflineDatabaseDeps & { env: NodeJS.ProcessEnv },
-): Promise<void> {
-  if (
-    deps.env["DATABASE_URL"] ||
-    resolve(root, deps.env["XDG_DATA_HOME"] ?? "data") !== join(root, "data") ||
-    deps.env["MATRIX_DATA_DIR"]
-  )
-    throw new RecoveryError("Only standard local data paths are supported.");
+): Promise<number> {
+  const custom = [
+    deps.env["DATABASE_URL"] && "DATABASE_URL",
+    resolve(root, deps.env["XDG_DATA_HOME"] ?? "data") !== join(root, "data") &&
+      "XDG_DATA_HOME",
+    deps.env["MATRIX_DATA_DIR"] && "MATRIX_DATA_DIR",
+  ].find(Boolean);
+  if (custom)
+    throw new RecoveryError(
+      `Only standard local data paths are supported: unset ${custom}.`,
+    );
   const missing = new Set(Object.keys(databases));
+  let uploads = 0;
   for (const path of ["data", "data/auth"]) {
-    if (!(await lstat(join(root, path))).isDirectory())
+    const info = await lstat(join(root, path)).catch(() => undefined);
+    if (!info?.isDirectory())
       throw new RecoveryError(`Expected a local ${path} directory.`);
     for (const name of await readdir(join(root, path))) {
       const file = join(path, name);
       if (file === "data/auth") continue;
+      if (file === uploadStore) {
+        uploads = await countUploads(root);
+        continue;
+      }
       missing.delete(file);
       const base = file.replace(/-(wal|shm)$/, "");
       if (!(base in databases) && base !== "data/embeddings.db")
-        throw new RecoveryError(`Unsupported storage in ${path}.`);
+        throw new RecoveryError(`Unsupported storage: ${file}.`);
       if (!(await lstat(join(root, file))).isFile())
-        throw new RecoveryError(`Expected regular files in ${path}.`);
+        throw new RecoveryError(`Expected a regular file: ${file}.`);
     }
   }
   if (missing.size)
@@ -352,24 +408,47 @@ async function checkStorage(
         `${path} is in use by process(es) ${holders.join(", ")}.`,
       );
   }
+  return uploads;
+}
+
+export interface StageOptions {
+  /** Continue past leases a crash left; a fresh lease still refuses. */
+  ignoreStaleHeartbeat?: boolean | undefined;
 }
 
 export async function stageOfflineBrain(
   root: string,
   stage: string,
-  domain: string,
+  domain: string | undefined,
   deps: OfflineDatabaseDeps & { env: NodeJS.ProcessEnv },
-): Promise<Inventory> {
-  await checkStorage(root, deps);
-  const offline = await resolveOfflineDatabase(root, "data/brain.db", deps);
+  options: StageOptions = {},
+): Promise<Inventory & { uploadsLeftOut: number }> {
+  const uploadsLeftOut = await checkStorage(root, deps);
+  const offline = await resolveOfflineDatabase(
+    root,
+    "data/brain.db",
+    deps,
+    options,
+  );
   if ("success" in offline)
     throw new RecoveryError(
-      "Cannot confirm data/brain.db is offline: database in use, unreadable or a lease remains.",
+      offline.message ?? "Cannot confirm data/brain.db is offline.",
     );
   const run = await openOfflineRun(offline.path, { command: "backup" });
   if ("success" in run)
-    throw new RecoveryError("Could not acquire the maintenance lease.");
+    throw new RecoveryError(
+      run.message ?? "Could not acquire the maintenance lease.",
+    );
   try {
+    // Our fresh lease now excludes every writer, so any other lease is one a
+    // crash left, which only the operator's override lets through.
+    const stale = (await readDatabaseLeases(run.connection.client))
+      .filter((lease) => !isDatabaseLeaseFresh(lease))
+      .map((lease) => lease.id);
+    if (stale.length && !options.ignoreStaleHeartbeat)
+      throw new RecoveryError(
+        "data/brain.db holds a lease a crash left. If no brain runs on this database, rerun with --ignore-stale-heartbeat.",
+      );
     const before = await inventory(root, stage);
     await verifyConfig(stage, domain);
     await mkdir(join(stage, "data/auth"), { recursive: true, mode: 0o700 });
@@ -393,15 +472,21 @@ export async function stageOfflineBrain(
       },
     );
     // Only our own maintenance lease may have appeared during the copy. Do
-    // not turn it into a stale writer on the replacement.
+    // not turn it, or a dead writer's lease, into a stale writer on the
+    // replacement; the source keeps the dead lease untouched.
     const copy = new Database(join(stage, "data/brain.db"));
     try {
       const removed = copy.run(
         "DELETE FROM database_leases WHERE role='maintenance' AND command='backup' AND pid=?",
         [process.pid],
       );
+      const retired = copy.run(
+        "DELETE FROM database_leases WHERE id IN (SELECT value FROM json_each(?))",
+        [JSON.stringify(stale)],
+      );
       if (
         removed.changes !== 1 ||
+        retired.changes !== stale.length ||
         copy.query("SELECT 1 FROM database_leases").get()
       )
         throw new RecoveryError("Unexpected writer during capture.");
@@ -413,7 +498,7 @@ export async function stageOfflineBrain(
     if (JSON.stringify(before.stamps) !== JSON.stringify(after.stamps))
       throw new RecoveryError("Files changed during capture.");
     before.files.push(...Object.keys(databases));
-    return before;
+    return { ...before, uploadsLeftOut };
   } finally {
     await run.finish();
   }
