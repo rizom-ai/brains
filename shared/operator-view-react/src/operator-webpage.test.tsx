@@ -24,8 +24,11 @@ describe("the webpage block", () => {
     expect(html).toContain('title="Preview of alex.example.com"');
   });
 
-  it("runs the page apart from the host, and out of the tab order", () => {
-    expect(html).toContain('sandbox="allow-scripts"');
+  it("keeps the preview origin for protected assets without allowing scripts", () => {
+    expect(html).toContain('sandbox="allow-same-origin"');
+  });
+
+  it("stays out of the tab order and sends no referrer", () => {
     expect(html).toContain('referrerPolicy="no-referrer"');
     expect(html).toContain('tabindex="-1"');
     expect(html).toContain('loading="lazy"');

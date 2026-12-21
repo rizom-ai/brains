@@ -6,12 +6,18 @@ import {
   handleStreamMessage,
   type JsonRpcResponse,
 } from "../src/jsonrpc-handler";
+import type { PublicAskAllowance, PublicAskHold } from "../src/public-asks";
 import type { AgentNamespace, AgentResponse } from "@brains/plugins";
 import type { Task } from "@a2a-js/sdk";
 import { waitUntil } from "@brains/test-utils";
 
 const OK_USAGE = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
 const OK_RESPONSE: AgentResponse = { text: "ok", usage: OK_USAGE };
+const HOLD: PublicAskHold = {
+  day: "2026-10-09",
+  caller: "jo.example",
+  tokens: 1_000,
+};
 
 function createMockAgentService(
   response?: Partial<AgentResponse>,
@@ -358,6 +364,7 @@ describe("JSON-RPC Handler", () => {
           callerDomain: "jo.example",
           publicAsks: {
             admit: async () => ({ ok: false, reason: "Over for today." }),
+            count: async () => ({ ok: true }),
             settle: async () => {},
           },
         },
@@ -386,8 +393,9 @@ describe("JSON-RPC Handler", () => {
           publicAsks: {
             admit: async () => {
               admits += 1;
-              return { ok: true };
+              return { ok: true, hold: HOLD };
             },
+            count: async () => ({ ok: true }),
             settle: async () => {},
           },
         },
@@ -413,10 +421,11 @@ describe("JSON-RPC Handler", () => {
           publicAsks: {
             admit: async (caller) => {
               calls.push(["admit", caller]);
-              return { ok: true };
+              return { ok: true, hold: HOLD };
             },
-            settle: async (caller, tokens) => {
-              calls.push(["settle", caller, tokens]);
+            count: async () => ({ ok: true }),
+            settle: async (hold, tokens) => {
+              calls.push(["settle", hold.caller, tokens]);
             },
           },
         },
@@ -428,6 +437,61 @@ describe("JSON-RPC Handler", () => {
         ["admit", "jo.example"],
         ["settle", "jo.example", 30],
       ]);
+    });
+
+    it("releases an admitted public caller's hold when its turn fails without an answer", async () => {
+      const settled: Array<[PublicAskHold, number]> = [];
+      const response = await handleJsonRpc(
+        rpcRequest("message/send", userMessage("Hello")),
+        {
+          taskManager,
+          turnSupervisor,
+          agentService: createCustomAgentService({
+            chat: async () => {
+              throw new Error("LLM provider unavailable");
+            },
+          }),
+          callerPermissionLevel: "public",
+          callerDomain: "jo.example",
+          publicAsks: {
+            admit: async () => ({ ok: true, hold: HOLD }),
+            count: async () => ({ ok: true }),
+            settle: async (hold, tokens) => {
+              settled.push([hold, tokens]);
+            },
+          },
+        },
+      );
+      const task = expectSuccess(response);
+      await waitForTaskState(taskManager, task.id, "failed");
+      await waitUntil(() => settled.length === 1, "the hold to be released");
+      expect(settled).toEqual([[HOLD, 0]]);
+    });
+
+    it("releases the hold of a caller admitted just as the task store filled", async () => {
+      const full = new TaskManager(60 * 60 * 1000, 5 * 60 * 1000, 1);
+      const settled: Array<[PublicAskHold, number]> = [];
+      const response = await handleJsonRpc(
+        rpcRequest("message/send", userMessage("Hello")),
+        {
+          taskManager: full,
+          turnSupervisor,
+          agentService,
+          callerPermissionLevel: "public",
+          publicAsks: {
+            admit: async () => {
+              full.updateState(full.createTask("held").task.id, "working");
+              return { ok: true, hold: HOLD };
+            },
+            count: async () => ({ ok: true }),
+            settle: async (hold, tokens) => {
+              settled.push([hold, tokens]);
+            },
+          },
+        },
+      );
+      expect(expectError(response).code).toBe(-32000);
+      expect(settled).toEqual([[HOLD, 0]]);
     });
 
     it("leaves trusted callers outside the public allowance", async () => {
@@ -445,6 +509,7 @@ describe("JSON-RPC Handler", () => {
               admits += 1;
               return { ok: false, reason: "never" };
             },
+            count: async () => ({ ok: true }),
             settle: async () => {},
           },
         },
@@ -475,7 +540,8 @@ describe("JSON-RPC Handler", () => {
               ],
             }),
             publicAsks: {
-              admit: async () => ({ ok: true }),
+              admit: async () => ({ ok: true, hold: HOLD }),
+              count: async () => ({ ok: true }),
               settle: async (_, tokens) => {
                 settled.push(tokens);
               },
@@ -1369,6 +1435,7 @@ describe("JSON-RPC Handler", () => {
             callerDomain: "jo.example",
             publicAsks: {
               admit: async () => ({ ok: false, reason: "Over for today." }),
+              count: async () => ({ ok: true }),
               settle: async () => {},
             },
           },
@@ -1385,6 +1452,51 @@ describe("JSON-RPC Handler", () => {
       expect(events).toHaveLength(1);
       expect(taskManager.size).toBe(0);
       expect(taskManager.getTask(result.taskId)).toBeUndefined();
+    });
+
+    it("settles a public caller streamed answer, and releases the hold of one that fails", async () => {
+      const settled: Array<[PublicAskHold, number]> = [];
+      const publicAsks: PublicAskAllowance = {
+        admit: async () => ({ ok: true, hold: HOLD }),
+        count: async () => ({ ok: true }),
+        settle: async (hold, tokens) => {
+          settled.push([hold, tokens]);
+        },
+      };
+      const stream = async (service: AgentNamespace): Promise<void> => {
+        const result = expectStream(
+          await handleStreamMessage(
+            1,
+            { kind: "message", parts: [{ kind: "text", text: "Hello" }] },
+            {
+              taskManager,
+              turnSupervisor,
+              agentService: service,
+              callerPermissionLevel: "public",
+              callerDomain: "jo.example",
+              publicAsks,
+            },
+          ),
+        );
+        await collectEvents(result.stream);
+      };
+      await stream(
+        createMockAgentService({
+          usage: { promptTokens: 10, completionTokens: 20, totalTokens: 30 },
+        }),
+      );
+      await stream(
+        createCustomAgentService({
+          chat: async () => {
+            throw new Error("LLM provider unavailable");
+          },
+        }),
+      );
+      await waitUntil(() => settled.length === 2, "both holds to be settled");
+      expect(settled).toEqual([
+        [HOLD, 30],
+        [HOLD, 0],
+      ]);
     });
 
     it("streams an explicit failure instead of a completed answer", async () => {

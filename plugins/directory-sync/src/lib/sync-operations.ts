@@ -132,6 +132,8 @@ export interface SyncOperationsDeps {
   readonly context: DirectorySyncCore;
   readonly pluginId: string;
   readonly gitSync?: IGitSync | undefined;
+  /** Why the configured repository is not connected, when it was refused. */
+  readonly gitConnectRefusal?: (() => string | undefined) | undefined;
   readonly operationStatus?: DirectorySyncOperationStatusService | undefined;
 }
 
@@ -192,6 +194,7 @@ export async function readStatus(
     : undefined;
   const startup = snapshot?.lastStartupRun;
   const git = deps.gitSync ? await deps.gitSync.getStatus() : undefined;
+  const refusal = deps.gitConnectRefusal?.();
   return {
     syncPath: syncStatus.syncPath,
     ...(syncStatus.lastSync
@@ -228,7 +231,9 @@ export async function readStatus(
           behind: git.behind,
           remote: git.remote,
         }
-      : { configured: false },
+      : refusal
+        ? { configured: true, connected: false, refused: refusal }
+        : { configured: false },
   };
 }
 
