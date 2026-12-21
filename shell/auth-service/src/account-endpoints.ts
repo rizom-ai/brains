@@ -69,6 +69,11 @@ const accountMutationSchema = z.union([
     confirmation: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.revokeAppPassword),
     appPasswordId: z.string().trim().min(1).max(200),
   }),
+  z.strictObject({
+    action: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.forgetSignInApproval),
+    confirmation: z.literal(AUTH_ACCOUNT_MUTATION_ACTIONS.forgetSignInApproval),
+    clientId: z.string().trim().min(1).max(2_000),
+  }),
 ]);
 
 const pluginSettingsMutationSchema = z.union([
@@ -206,6 +211,12 @@ async function handleAccountMutation(
       await context.service.revokeAppPassword(
         context.account,
         parsed.data.appPasswordId,
+      );
+      return accountResponse(await accountSnapshot(context));
+    case "forgetSignInApproval":
+      await context.service.forgetSignInApproval(
+        context.account,
+        parsed.data.clientId,
       );
       return accountResponse(await accountSnapshot(context));
     case "revokeAllSessions": {

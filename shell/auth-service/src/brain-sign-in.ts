@@ -1,0 +1,592 @@
+import { createHash, randomBytes } from "node:crypto";
+import { lookup } from "node:dns/promises";
+import { createLocalJWKSet, jwtVerify } from "jose";
+import { z } from "@brains/utils/zod";
+import type { ClientMetadataFetch } from "./client-metadata-document";
+import { safeRelativeReturnTo } from "./http-responses";
+import { isSecureRequest } from "./issuer";
+import {
+  isPublicDestination,
+  type ResolvedAddress,
+} from "./public-destination";
+import { getCookie } from "./session-store";
+
+export const BRAIN_SIGN_IN_CLIENT_PATH = "/auth/brain-sign-in/client.json";
+export const BRAIN_SIGN_IN_START_PATH = "/auth/brain-sign-in/start";
+export const BRAIN_SIGN_IN_CALLBACK_PATH = "/auth/brain-sign-in/callback";
+
+const BINDING_COOKIE = "brains_brain_sign_in";
+const PENDING_TTL_MS = 10 * 60 * 1000;
+const REQUEST_TIMEOUT_MS = 5_000;
+const MAX_RESPONSE_BYTES = 64 * 1024;
+const SIGN_IN_SCOPE = "openid profile";
+
+/** How this brain reaches another brain. Tests replace both. */
+export interface BrainSignInNetwork {
+  fetch: ClientMetadataFetch;
+  resolveAddresses: (hostname: string) => Promise<ResolvedAddress[]>;
+}
+
+export type BrainSignInMode = "link" | "sign-in";
+
+/** What the brain the person signed in through says about them. */
+export interface LinkedBrainAccount {
+  issuer: string;
+  subject: string;
+  /** How the account reads on the Account page, e.g. ada@a.example. */
+  label: string;
+}
+
+export interface BrainSignInOptions {
+  network?: BrainSignInNetwork;
+  /** The person signed in to this brain, if any. */
+  resolveSessionUserId(request: Request): Promise<string | undefined>;
+  /** Whether some person on this brain linked the brain at this issuer. */
+  hasLinkedIssuer(issuer: string): Promise<boolean>;
+  /** Records the account as the person's linked brain. Throws when refused. */
+  link(userId: string, account: LinkedBrainAccount): Promise<void>;
+  /** The active person who linked this account, or why there is none. */
+  resolveLinked(
+    issuer: string,
+    subject: string,
+  ): Promise<{ userId: string } | { refused: "unlinked" | "inactive" }>;
+  /** Starts this brain's own session for the person. */
+  createSession(userId: string, request: Request): Promise<{ cookie: string }>;
+  recordFailure(reason: string, issuer: string | undefined): Promise<void>;
+  now?: () => number;
+}
+
+interface PendingSignIn {
+  mode: BrainSignInMode;
+  issuer: string;
+  /** The person linking; absent for a sign-in. */
+  userId?: string;
+  returnTo: string;
+  bindingHash: string;
+  codeVerifier: string;
+  nonce: string;
+  clientId: string;
+  redirectUri: string;
+  endpoints: BrainEndpoints;
+  expiresAt: number;
+}
+
+interface BrainEndpoints {
+  authorization: string;
+  token: string;
+  jwks: string;
+  revocation?: string | undefined;
+}
+
+/** A refusal the person sees, with where to go next. */
+export class BrainSignInError extends Error {
+  readonly status: 400 | 401;
+  readonly reason: string;
+
+  constructor(message: string, status: 400 | 401, reason: string) {
+    super(message);
+    this.name = "BrainSignInError";
+    this.status = status;
+    this.reason = reason;
+  }
+}
+
+export type BrainSignInOutcome =
+  | { ok: true; location: string; cookies: string[] }
+  | {
+      ok: false;
+      message: string;
+      mode: BrainSignInMode | undefined;
+      returnTo: string;
+      cookies: string[];
+    };
+
+const startRequestSchema = z.strictObject({
+  mode: z.enum(["link", "sign-in"]),
+  domain: z.string().trim().min(1).max(255),
+  returnTo: z.string().max(2_000).optional(),
+});
+
+const discoverySchema = z.looseObject({
+  issuer: z.string(),
+  authorization_endpoint: z.url(),
+  token_endpoint: z.url(),
+  jwks_uri: z.url(),
+  revocation_endpoint: z.url().optional(),
+});
+
+const tokenResponseSchema = z.looseObject({
+  id_token: z.string().min(1),
+  access_token: z.string().optional(),
+  refresh_token: z.string().optional(),
+});
+
+const jwksSchema = z.object({
+  keys: z.array(z.looseObject({ kty: z.string() })),
+});
+
+const idTokenClaimsSchema = z.looseObject({
+  sub: z.string().min(1),
+  nonce: z.string().optional(),
+  name: z.string().optional(),
+  preferred_username: z.string().optional(),
+});
+
+/**
+ * Signing in through another brain. This brain is an OpenID Connect client
+ * of whichever brain a person names: it publishes its client metadata
+ * document, sends the person to the other brain with PKCE, a state and a
+ * nonce, and verifies the ID token that comes back. A link records that
+ * brain's account on the signed-in person; a sign-in finds the person who
+ * linked it and starts this brain's own session. Every request to the other
+ * brain goes only to a public address.
+ */
+export class BrainSignIn {
+  private readonly options: BrainSignInOptions;
+  private readonly network: BrainSignInNetwork;
+  private readonly now: () => number;
+  private readonly pending = new Map<string, PendingSignIn>();
+
+  constructor(options: BrainSignInOptions) {
+    this.options = options;
+    this.network = options.network ?? {
+      fetch: (input, init): Promise<Response> => globalThis.fetch(input, init),
+      resolveAddresses: async (hostname): Promise<ResolvedAddress[]> =>
+        lookup(hostname, { all: true, verbatim: true }),
+    };
+    this.now = options.now ?? Date.now;
+  }
+
+  /** This brain as a client: the document another brain resolves. */
+  clientMetadataDocument(issuer: string): Record<string, unknown> {
+    return {
+      client_id: clientId(issuer),
+      client_name: new URL(issuer).host,
+      client_uri: issuer,
+      redirect_uris: [redirectUri(issuer)],
+      application_type: "web",
+      token_endpoint_auth_method: "none",
+      grant_types: ["authorization_code"],
+      response_types: ["code"],
+      scope: SIGN_IN_SCOPE,
+    };
+  }
+
+  /**
+   * Starts a round trip to the brain the person named. Answers where to send
+   * the browser, and the cookie that ties the answer to this browser.
+   */
+  async start(
+    request: Request,
+    issuer: string,
+    body: unknown,
+  ): Promise<{ location: string; cookie: string }> {
+    const parsed = startRequestSchema.safeParse(body);
+    if (!parsed.success) {
+      throw new BrainSignInError(
+        "Enter the domain of your brain",
+        400,
+        "invalid_request",
+      );
+    }
+    const { mode, domain } = parsed.data;
+    const returnTo = safeRelativeReturnTo(parsed.data.returnTo ?? null);
+
+    const userId =
+      mode === "link"
+        ? await this.options.resolveSessionUserId(request)
+        : undefined;
+    if (mode === "link" && !userId) {
+      throw new BrainSignInError(
+        "Sign in to this brain before linking another one",
+        401,
+        "no_session",
+      );
+    }
+
+    const otherIssuer = issuerFromDomain(domain);
+    if (!otherIssuer) {
+      throw new BrainSignInError(
+        `${domain} is not a brain's domain. Sign in with your passkey instead.`,
+        400,
+        "invalid_domain",
+      );
+    }
+    if (otherIssuer === issuer) {
+      throw new BrainSignInError(
+        "That is this brain. Sign in with your passkey instead.",
+        400,
+        "same_brain",
+      );
+    }
+    // A signed-out visitor can only send this brain to a brain someone here
+    // linked, so the login page cannot make it fetch arbitrary hosts.
+    if (
+      mode === "sign-in" &&
+      !(await this.options.hasLinkedIssuer(otherIssuer))
+    ) {
+      await this.options.recordFailure("unlinked_issuer", otherIssuer);
+      throw new BrainSignInError(
+        `No account on this brain is linked to ${new URL(otherIssuer).host}. Sign in with your passkey instead.`,
+        400,
+        "unlinked_issuer",
+      );
+    }
+
+    const endpoints = await this.discover(otherIssuer);
+    const binding = randomToken();
+    const state = randomToken();
+    const nonce = randomToken();
+    const codeVerifier = randomToken();
+    this.prune();
+    this.pending.set(state, {
+      mode,
+      issuer: otherIssuer,
+      ...(userId ? { userId } : {}),
+      returnTo,
+      bindingHash: sha256(binding),
+      codeVerifier,
+      nonce,
+      clientId: clientId(issuer),
+      redirectUri: redirectUri(issuer),
+      endpoints,
+      expiresAt: this.now() + PENDING_TTL_MS,
+    });
+
+    const location = new URL(endpoints.authorization);
+    location.search = new URLSearchParams({
+      response_type: "code",
+      client_id: clientId(issuer),
+      redirect_uri: redirectUri(issuer),
+      scope: SIGN_IN_SCOPE,
+      state,
+      nonce,
+      code_challenge: sha256(codeVerifier),
+      code_challenge_method: "S256",
+    }).toString();
+    return {
+      location: location.toString(),
+      cookie: bindingCookie(binding, isSecureRequest(request)),
+    };
+  }
+
+  /** The other brain's answer: link the account, or sign the person in. */
+  async callback(request: Request): Promise<BrainSignInOutcome> {
+    const url = new URL(request.url);
+    const state = url.searchParams.get("state") ?? "";
+    const pending = this.takePending(state);
+    const clear = [bindingCookie("", isSecureRequest(request), 0)];
+    if (!pending) {
+      await this.options.recordFailure("invalid_state", undefined);
+      return failure(
+        "This sign-in link expired or was not started here. Try again, or sign in with your passkey.",
+        undefined,
+        "/",
+        clear,
+      );
+    }
+    const fail = async (
+      reason: string,
+      message: string,
+    ): Promise<BrainSignInOutcome> => {
+      await this.options.recordFailure(reason, pending.issuer);
+      return failure(message, pending.mode, pending.returnTo, clear);
+    };
+    const otherHost = new URL(pending.issuer).host;
+
+    const binding = getCookie(request.headers.get("cookie"), BINDING_COOKIE);
+    if (!binding || sha256(binding) !== pending.bindingHash) {
+      return fail(
+        "invalid_binding",
+        "This sign-in was started in another browser. Try again here, or sign in with your passkey.",
+      );
+    }
+    const error = url.searchParams.get("error");
+    if (error) {
+      return fail(
+        `declined:${error.slice(0, 64)}`,
+        `${otherHost} did not sign you in${error === "access_denied" ? ": the sign-in was declined" : ""}.`,
+      );
+    }
+    const code = url.searchParams.get("code");
+    if (!code) {
+      return fail("missing_code", `${otherHost} sent no sign-in back.`);
+    }
+
+    let account: LinkedBrainAccount;
+    try {
+      account = await this.exchange(pending, code);
+    } catch (exchangeError) {
+      return fail(
+        exchangeError instanceof BrainSignInError
+          ? exchangeError.reason
+          : "exchange_failed",
+        `${otherHost} could not be verified. Try again, or sign in with your passkey.`,
+      );
+    }
+
+    if (pending.mode === "link") {
+      const userId = await this.options.resolveSessionUserId(request);
+      if (!userId || userId !== pending.userId) {
+        return fail(
+          "session_changed",
+          "You are no longer signed in as the person who started the link.",
+        );
+      }
+      try {
+        await this.options.link(userId, account);
+      } catch {
+        return fail(
+          "already_linked",
+          `This ${otherHost} account is already linked to another account here.`,
+        );
+      }
+      return { ok: true, location: pending.returnTo, cookies: clear };
+    }
+
+    const linked = await this.options.resolveLinked(
+      account.issuer,
+      account.subject,
+    );
+    if ("refused" in linked) {
+      return fail(
+        linked.refused,
+        linked.refused === "inactive"
+          ? "Your account on this brain is not active."
+          : `This ${otherHost} account is not linked to an account here.`,
+      );
+    }
+    const session = await this.options.createSession(linked.userId, request);
+    return {
+      ok: true,
+      location: pending.returnTo,
+      cookies: [...clear, session.cookie],
+    };
+  }
+
+  private async discover(issuer: string): Promise<BrainEndpoints> {
+    const response = await this.request(
+      `${issuer}/.well-known/openid-configuration`,
+      { method: "GET", headers: { accept: "application/json" } },
+    );
+    const metadata = discoverySchema.safeParse(await readJson(response));
+    if (!response.ok || !metadata.success || metadata.data.issuer !== issuer) {
+      throw new BrainSignInError(
+        `${new URL(issuer).host} could not be reached as a brain. Sign in with your passkey instead.`,
+        400,
+        "discovery_failed",
+      );
+    }
+    const endpoints: BrainEndpoints = {
+      authorization: metadata.data.authorization_endpoint,
+      token: metadata.data.token_endpoint,
+      jwks: metadata.data.jwks_uri,
+      revocation: metadata.data.revocation_endpoint,
+    };
+    // Every endpoint lives at the brain the person named, so a brain cannot
+    // point this one at another host.
+    const sameOrigin = Object.values(endpoints).every(
+      (endpoint) =>
+        endpoint === undefined || new URL(endpoint).origin === issuer,
+    );
+    if (!sameOrigin) {
+      throw new BrainSignInError(
+        `${new URL(issuer).host} could not be reached as a brain. Sign in with your passkey instead.`,
+        400,
+        "discovery_failed",
+      );
+    }
+    return endpoints;
+  }
+
+  private async exchange(
+    pending: PendingSignIn,
+    code: string,
+  ): Promise<LinkedBrainAccount> {
+    const tokenResponse = await this.request(pending.endpoints.token, {
+      method: "POST",
+      headers: {
+        accept: "application/json",
+        "content-type": "application/x-www-form-urlencoded",
+      },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        client_id: pending.clientId,
+        code,
+        redirect_uri: pending.redirectUri,
+        code_verifier: pending.codeVerifier,
+      }).toString(),
+    });
+    const tokens = tokenResponseSchema.safeParse(await readJson(tokenResponse));
+    if (!tokenResponse.ok || !tokens.success) {
+      throw new BrainSignInError("No ID token", 400, "token_failed");
+    }
+    // This brain keeps nothing from the other brain but the claim.
+    await this.revoke(pending, tokens.data.refresh_token);
+
+    const jwksResponse = await this.request(pending.endpoints.jwks, {
+      method: "GET",
+      headers: { accept: "application/json" },
+    });
+    const jwks = jwksSchema.safeParse(await readJson(jwksResponse));
+    if (!jwksResponse.ok || !jwks.success) {
+      throw new BrainSignInError("No signing keys", 400, "jwks_failed");
+    }
+    let claims: z.output<typeof idTokenClaimsSchema>;
+    try {
+      const { payload } = await jwtVerify(
+        tokens.data.id_token,
+        createLocalJWKSet(jwks.data),
+        {
+          issuer: pending.issuer,
+          audience: pending.clientId,
+          algorithms: ["ES256"],
+          currentDate: new Date(this.now()),
+        },
+      );
+      claims = idTokenClaimsSchema.parse(payload);
+    } catch {
+      throw new BrainSignInError("Invalid ID token", 400, "invalid_id_token");
+    }
+    if (claims.nonce !== pending.nonce) {
+      throw new BrainSignInError("Invalid nonce", 400, "invalid_nonce");
+    }
+    const host = new URL(pending.issuer).host;
+    return {
+      issuer: pending.issuer,
+      subject: claims.sub,
+      label: claims.preferred_username
+        ? `${claims.preferred_username}@${host}`
+        : host,
+    };
+  }
+
+  private async revoke(
+    pending: PendingSignIn,
+    refreshToken: string | undefined,
+  ): Promise<void> {
+    if (!refreshToken || !pending.endpoints.revocation) return;
+    try {
+      await this.request(pending.endpoints.revocation, {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          token: refreshToken,
+          token_type_hint: "refresh_token",
+          client_id: pending.clientId,
+        }).toString(),
+      });
+    } catch {
+      // The other brain's refresh token lapses on its own; the sign-in stands.
+      await this.options.recordFailure("revoke_failed", pending.issuer);
+    }
+  }
+
+  /** A request to another brain: to a public address, without redirects. */
+  private async request(url: string, init: RequestInit): Promise<Response> {
+    const target = new URL(url);
+    if (
+      target.protocol !== "https:" ||
+      !(await isPublicDestination(target, this.network.resolveAddresses))
+    ) {
+      throw new BrainSignInError(
+        `${target.host} is not on the public internet. Sign in with your passkey instead.`,
+        400,
+        "private_destination",
+      );
+    }
+    try {
+      return await this.network.fetch(target, {
+        ...init,
+        redirect: "manual",
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+    } catch {
+      throw new BrainSignInError(
+        `${target.host} could not be reached. Sign in with your passkey instead.`,
+        400,
+        "unreachable",
+      );
+    }
+  }
+
+  private takePending(state: string): PendingSignIn | undefined {
+    this.prune();
+    const pending = this.pending.get(state);
+    // Single use: a state is gone once its callback arrives.
+    this.pending.delete(state);
+    return pending;
+  }
+
+  private prune(): void {
+    const now = this.now();
+    for (const [state, pending] of this.pending) {
+      if (pending.expiresAt <= now) this.pending.delete(state);
+    }
+  }
+}
+
+function failure(
+  message: string,
+  mode: BrainSignInMode | undefined,
+  returnTo: string,
+  cookies: string[],
+): BrainSignInOutcome {
+  return { ok: false, message, mode, returnTo, cookies };
+}
+
+export function clientId(issuer: string): string {
+  return `${issuer}${BRAIN_SIGN_IN_CLIENT_PATH}`;
+}
+
+function redirectUri(issuer: string): string {
+  return `${issuer}${BRAIN_SIGN_IN_CALLBACK_PATH}`;
+}
+
+/** The issuer of the brain at a domain a person typed, or none. */
+export function issuerFromDomain(domain: string): string | undefined {
+  const trimmed = domain.trim().toLowerCase();
+  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//u.test(trimmed)
+    ? trimmed
+    : `https://${trimmed}`;
+  if (!URL.canParse(withScheme)) return undefined;
+  const url = new URL(withScheme);
+  if (
+    url.protocol !== "https:" ||
+    url.username !== "" ||
+    url.password !== "" ||
+    (url.pathname !== "/" && url.pathname !== "") ||
+    url.search !== "" ||
+    url.hash !== "" ||
+    !url.hostname.includes(".")
+  ) {
+    return undefined;
+  }
+  return url.origin;
+}
+
+function bindingCookie(value: string, secure: boolean, maxAge = 600): string {
+  return `${BINDING_COOKIE}=${value}; Path=/auth/brain-sign-in; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
+}
+
+function randomToken(): string {
+  return randomBytes(32).toString("base64url");
+}
+
+function sha256(value: string): string {
+  return createHash("sha256").update(value).digest("base64url");
+}
+
+async function readJson(response: Response): Promise<unknown> {
+  const contentLength = Number(response.headers.get("content-length"));
+  if (Number.isFinite(contentLength) && contentLength > MAX_RESPONSE_BYTES) {
+    return undefined;
+  }
+  const text = await response.text().catch(() => "");
+  if (text.length > MAX_RESPONSE_BYTES) return undefined;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}

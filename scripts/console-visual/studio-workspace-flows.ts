@@ -445,7 +445,7 @@ export async function exerciseStudioAccount({
     ].map((heading) => heading.textContent.trim());
     if (
       titles.join("/") !==
-      "Profile/Appearance/Security/Linked identities/Mailbox"
+      "Profile/Appearance/Security/Linked brains/Linked identities/Mailbox"
     )
       throw new Error(`Account sections out of order: ${titles.join("/")}`);
     const index = document.querySelector<HTMLElement>("[data-account-index]");
