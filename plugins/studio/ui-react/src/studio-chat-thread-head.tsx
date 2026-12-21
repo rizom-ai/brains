@@ -29,6 +29,7 @@ import type { ChatDelete } from "./use-chat-delete";
 export function StudioChatThreadHead(props: {
   sessionId: string | null;
   sessions: ChatSessions;
+  tools: (leave: (action: () => void) => void) => ReactElement;
   archiving: boolean;
   /** Archiving waits while anything is sending, uploading or drafted. */
   archiveBlocked: boolean;
@@ -208,6 +209,7 @@ export function StudioChatThreadHead(props: {
           <DialogTitle>Conversation details</DialogTitle>
           <div className={chatClass("studio-chat-details", chatLayout.details)}>
             <p>{currentSession?.title ?? "New conversation"}</p>
+            {props.tools(leaveDetails)}
             <ConversationIndex
               messages={props.messages}
               bookmarks={props.bookmarks}

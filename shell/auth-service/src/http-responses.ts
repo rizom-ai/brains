@@ -36,39 +36,63 @@ export async function readJsonRequest(request: Request): Promise<unknown> {
   }
 }
 
-export function htmlResponse(body: string, status = 200): Response {
-  return new Response(body, {
+export interface HtmlPageOptions {
+  /** Sources a form post may land on besides this origin, redirects included. */
+  formActionSources?: readonly string[];
+}
+
+/**
+ * Every auth page refuses framing, so no other site can overlay a click on
+ * it. Only the page's own script and stylesheet receive the nonce.
+ */
+export function htmlResponse(
+  render: (nonce: string) => string,
+  status = 200,
+  options: HtmlPageOptions = {},
+): Response {
+  const nonce = crypto.randomUUID();
+  return new Response(render(nonce), {
     status,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Content-Security-Policy": [
+        "default-src 'none'",
+        "base-uri 'none'",
+        "frame-ancestors 'none'",
+        ["form-action 'self'", ...(options.formActionSources ?? [])].join(" "),
+        "connect-src 'self'",
+        `script-src 'nonce-${nonce}'`,
+        `style-src 'nonce-${nonce}' https://fonts.googleapis.com`,
+        "font-src https://fonts.gstatic.com",
+        "img-src data:",
+      ].join("; "),
     },
   });
 }
 
-/** Only the passkey page's own script and stylesheet receive the nonce. */
-export function passkeyPageResponse(
-  render: (nonce: string) => string,
-  status = 200,
-): Response {
-  const nonce = crypto.randomUUID();
-  const response = htmlResponse(render(nonce), status);
-  response.headers.set(
-    "Content-Security-Policy",
-    [
-      "default-src 'none'",
-      "base-uri 'none'",
-      "frame-ancestors 'none'",
-      "form-action 'self'",
-      "connect-src 'self'",
-      `script-src 'nonce-${nonce}'`,
-      `style-src 'nonce-${nonce}' https://fonts.googleapis.com`,
-      "font-src https://fonts.gstatic.com",
-      "img-src data:",
-    ].join("; "),
-  );
-  return response;
+const HOST_SOURCE = /^https?:\/\/(?:[a-z0-9.-]+|\[[0-9a-f:.]+\])(?::\d+)?$/;
+const SCHEME_SOURCE = /^[a-z][a-z0-9+.-]*:$/;
+// Browsers never follow a redirect into these, so no flow needs them allowed.
+const UNREDIRECTABLE_SCHEMES = new Set(["javascript:", "data:", "blob:"]);
+
+/**
+ * The CSP source matching a redirect URI: its origin for HTTP(S), its scheme
+ * for an app's custom scheme. Undefined when the value would not read as a
+ * single source, so a crafted host can never add a directive.
+ */
+export function redirectTargetSource(redirectUri: string): string | undefined {
+  const url = URL.canParse(redirectUri) ? new URL(redirectUri) : undefined;
+  if (!url || UNREDIRECTABLE_SCHEMES.has(url.protocol)) return undefined;
+  const source =
+    url.protocol === "http:" || url.protocol === "https:"
+      ? url.origin
+      : url.protocol;
+  return HOST_SOURCE.test(source) || SCHEME_SOURCE.test(source)
+    ? source
+    : undefined;
 }
 
 const CORS_MACHINE_ENDPOINTS = new Set([

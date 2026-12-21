@@ -31,6 +31,8 @@ export const chatThreadStyles: Record<
   | "removed"
   | "preview"
   | "reviewActions"
+  | "saveChoices"
+  | "saveForGuide"
   | "confirmButton"
   | "deleteButton"
   | "success"
@@ -330,6 +332,17 @@ export const chatThreadStyles: Record<
     paddingTop: 14,
     marginTop: 4,
     gap: 6,
+  },
+  saveChoices: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr) max-content",
+    gap: 6,
+    minWidth: 0,
+    marginInlineStart: "auto",
+  },
+  saveForGuide: {
+    overflowWrap: "anywhere",
+    justifyContent: "center",
   },
   confirmButton: {
     marginInlineStart: "auto",

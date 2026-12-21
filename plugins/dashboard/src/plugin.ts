@@ -4,6 +4,7 @@ import {
   dashboardWidgetUnregisterContract,
   hasPermission,
   serviceRuntime,
+  viewerEntityReads,
   withWebRoutes,
   type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
@@ -102,14 +103,16 @@ export function createDashboardPackage(
       const { config } = context;
       const { logger } = runtime;
       const assetRegistry = new DashboardAssetRegistry(config.routePath);
-      const assetUrls = assetRegistry.createRenderUrls();
+      const assetUrls = assetRegistry.createRenderUrls(runtime.themeCSS);
       const widgetRegistry = new DashboardWidgetRegistry(logger);
       const datasource = new DashboardDataSource(widgetRegistry, logger);
       const appearance = new DashboardAppearanceService(
         runtime,
         context.runtimeState({
           namespace: "appearance",
-          schema: dashboardAppearanceSchema,
+          // Read the editorial fields of existing cards without the retired accent.
+          // The settings endpoint still accepts only the strict public contract.
+          schema: dashboardAppearanceSchema.strip(),
         }),
         config.routePath,
         async (signal) =>
@@ -226,7 +229,9 @@ function dashboardRoutes(
             appearance.artwork(),
             loadPortrait(runtime, widgetRegistry, datasource, request.signal),
             runtime.identity.getAppInfo(),
-            runtime.entityReads.getEntityCounts("public"),
+            // The page's viewer is nobody signed in: what the production
+            // site publishes, never a draft.
+            viewerEntityReads(runtime.entityReads, null).getEntityCounts(),
             // What /health/ready says publicly, without its checks. Unread,
             // the page says it does not know rather than that all is well.
             runtime.readiness().then(

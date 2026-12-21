@@ -31,6 +31,7 @@ import {
   requireGuestExecutionPolicy,
 } from "./guest-execution";
 import { getErrorMessage } from "@brains/utils/error";
+import { isRecord } from "@brains/utils/is-record";
 import { type Logger } from "@brains/utils/logger";
 import type { IMCPService, ToolContext } from "@brains/mcp-service";
 import type {
@@ -145,6 +146,7 @@ interface PreparedTurn {
 }
 
 interface PostConfirmationFollowUpParams {
+  playbookStep?: string | undefined;
   conversationId: string;
   resultText: string;
   interfaceType: string;
@@ -157,6 +159,40 @@ interface PostConfirmationFollowUpParams {
 
 type GenerateResult = Awaited<ReturnType<BrainAgent["generate"]>>;
 type ExtractedToolResults = ReturnType<typeof extractToolResults>;
+
+/** Bind the choice to the server's pending action, not the model's input or a later client response. */
+function offerPlaybookSave(
+  pending: ExtractedToolResults["pendingConfirmations"],
+  cards: StructuredChatCard[],
+  items: AgentContextItem[] | undefined,
+): void {
+  const offer = items?.find(
+    (item) => item.source === "active-playbook",
+  )?.writeApproval;
+  if (!offer) return;
+  for (const action of pending) {
+    const args = action.args;
+    if (
+      !isRecord(args) ||
+      !offer.targets.some(
+        (target) =>
+          target.toolName === action.toolName &&
+          target.entityType === args["entityType"] &&
+          (!target.id || target.id === args["id"]),
+      )
+    )
+      continue;
+    const card = cards.find(
+      (item) => item.kind === "tool-approval" && item.id === action.id,
+    );
+    if (card?.kind !== "tool-approval" || card.state !== "approval-requested")
+      continue;
+    // A provider can reuse tool-call ids. A stale button must never approve a new write.
+    action.id = card.id = `approval:${crypto.randomUUID()}`;
+    action.playbookStep = offer.step;
+    action.playbookLabel = card.playbookLabel = offer.label;
+  }
+}
 
 interface MemberMessageMetadataParams {
   actor: ConversationMessageActor | null;
@@ -681,6 +717,22 @@ export class TurnProcessor {
     const { conversationId, channelId, channelName, userPermissionLevel } =
       turn.input;
     const awaitingConfirmation = pendingConfirmations.length > 0;
+    if (awaitingConfirmation && userPermissionLevel === "admin") {
+      // A guide may have started or advanced in this very turn.
+      const items = toolResults.some(
+        (result) => result.toolName === "playbook_manage",
+      )
+        ? await this.fetchAgentContext({
+            conversationId,
+            channelId,
+            channelName,
+            userPermissionLevel,
+            interfaceType: turn.input.interfaceType,
+            message: turn.input.message,
+          })
+        : prepared.contextItems;
+      offerPlaybookSave(pendingConfirmations, cards, items);
+    }
     const sourcesCard = buildSourcesCardFromContextItems(prepared.contextItems);
     const responseCards = sourcesCard ? [...cards, sourcesCard] : cards;
 
@@ -809,6 +861,9 @@ export class TurnProcessor {
         ...(channelId ? { channelId } : {}),
         channelName,
         userPermissionLevel,
+        ...(pendingConfirmation.playbookStep
+          ? { playbookStep: pendingConfirmation.playbookStep }
+          : {}),
         // The confirmed run acts for the same caller the request did.
         isAnchor,
         ...(signal ? { signal } : {}),
@@ -834,12 +889,15 @@ export class TurnProcessor {
     );
     // A peer reply is already an answer. Don't interpolate it into a
     // follow-up prompt or invite the model to send a second message.
+    const saveOnly =
+      pendingConfirmation.playbookLabel && !pendingConfirmation.playbookStep;
     const response =
-      failed || peer || signal?.aborted
+      failed || peer || saveOnly || signal?.aborted
         ? undefined
         : await this.followUpAfterConfirmedAction({
             conversationId,
             toolName: pendingConfirmation.toolName,
+            playbookStep: pendingConfirmation.playbookStep,
             resultText: outcome.resultText,
             interfaceType,
             channelId,
@@ -852,8 +910,9 @@ export class TurnProcessor {
       pendingConfirmation.toolName,
       result,
     );
-    const responseText = response?.text.trim()
-      ? `${outcome.resultText}\n\n${response.text}`
+    const confirmationFollowUp = response?.text.trim();
+    const responseText = confirmationFollowUp
+      ? `${outcome.resultText}\n\n${confirmationFollowUp}`
       : fallbackText
         ? `${outcome.resultText}\n\n${fallbackText}`
         : outcome.resultText;
@@ -883,6 +942,7 @@ export class TurnProcessor {
 
     return {
       text: responseText,
+      ...(confirmationFollowUp ? { confirmationFollowUp } : {}),
       toolResults,
       cards,
       ...(response?.pendingConfirmations
@@ -963,7 +1023,7 @@ export class TurnProcessor {
     // The receipt is already shown. This is a handoff, not a new user turn:
     // the next user message gets the ordinary tools and execution context.
     const followUpPrompt = `The approved action succeeded. The user will see this receipt: ${params.resultText}
-Do not repeat the receipt. If a guide is active, write just one short question offering concrete options for its immediate next step. Otherwise ask a relevant next question only if it helps, or leave the reply empty. Leave all further work for the user's next message.
+Do not repeat the receipt. Write just one short question offering concrete options for the guide's immediate next step. Leave all further work for the user's next message.
 For a successful save, use the saved item as the starting point. Never ask the user to paste, upload, save or confirm it again. Do not discuss tools or access, or claim that an unattempted action succeeded or failed.`;
     const contextItems = await this.fetchAgentContext({
       phase: "confirmation",
@@ -975,7 +1035,17 @@ For a successful save, use the saved item as the starting point. Never ask the u
       userPermissionLevel: params.userPermissionLevel,
     });
     params.signal?.throwIfAborted();
-    if (!contextItems || contextItems.length === 0) return undefined;
+    const receipt = contextItems?.find(
+      (item) =>
+        item.source === "playbook-receipt" && item.id === params.playbookStep,
+    );
+    if (receipt) return { text: receipt.content, usage: emptyUsage };
+    // A memory match is not a request for another turn. Without an explicit
+    // handoff, the successful action's receipt is the complete reply.
+    const handoff = contextItems?.filter(
+      (item) => item.source === "active-playbook",
+    );
+    if (!handoff?.length) return undefined;
 
     const storedHistoryMessages =
       await this.deps.conversationService.getMessages(params.conversationId, {
@@ -986,8 +1056,7 @@ For a successful save, use the saved item as the starting point. Never ask the u
       params.userPermissionLevel,
     );
     const messages = buildModelMessages(historyMessages, followUpPrompt);
-    const agentContextInstructions =
-      buildAgentContextInstructions(contextItems);
+    const agentContextInstructions = buildAgentContextInstructions(handoff);
     const result = await this.deps.getAgent(params.interfaceType).generate({
       messages,
       options: {

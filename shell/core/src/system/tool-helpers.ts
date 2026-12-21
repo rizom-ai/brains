@@ -193,6 +193,7 @@ export function buildEntityMutationEventContext(
       : {}),
     ...(context.channelId ? { channelId: context.channelId } : {}),
     ...(context.runId ? { runId: context.runId } : {}),
+    ...(context.playbookStep ? { playbookStep: context.playbookStep } : {}),
     ...(context.toolCallId ? { toolCallId: context.toolCallId } : {}),
   };
   return Object.keys(eventContext).length > 0 ? eventContext : undefined;

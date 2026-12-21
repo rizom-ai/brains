@@ -164,6 +164,7 @@ const chatLinkUrlSchema: z.ZodString = z
 
 const chatToolApprovalCardSchema: Loose<{
   kind: z.ZodLiteral<"tool-approval">;
+  playbookLabel: z.ZodOptional<z.ZodString>;
   id: z.ZodString;
   toolCallId: z.ZodOptional<z.ZodString>;
   toolName: z.ZodString;
@@ -182,6 +183,7 @@ const chatToolApprovalCardSchema: Loose<{
   error: z.ZodOptional<z.ZodString>;
 }> = z.looseObject({
   kind: z.literal("tool-approval"),
+  playbookLabel: z.string().optional(),
   id: chatIdSchema,
   toolCallId: chatIdSchema.optional(),
   toolName: z.string().trim().min(1).max(256),
@@ -757,6 +759,7 @@ export type ChatUploadPartData = ChatUploadPart["data"];
 export const chatApprovalResponseSchema: z.ZodObject<{
   id: z.ZodString;
   approved: z.ZodBoolean;
+  forPlaybook: z.ZodOptional<z.ZodBoolean>;
   toolCallId: z.ZodOptional<z.ZodString>;
   toolName: z.ZodOptional<z.ZodString>;
   input: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>;
@@ -764,6 +767,7 @@ export const chatApprovalResponseSchema: z.ZodObject<{
 }> = z.object({
   id: chatIdSchema,
   approved: z.boolean(),
+  forPlaybook: z.boolean().optional(),
   toolCallId: chatIdSchema.optional(),
   toolName: z.string().trim().min(1).max(256).optional(),
   input: z.record(z.string(), z.unknown()).optional(),
@@ -993,6 +997,7 @@ export const chatProtocolEventSchema: z.ZodDiscriminatedUnion<
     }>,
     Loose<{
       type: z.ZodLiteral<"tool-approval-request">;
+      playbookLabel: z.ZodOptional<z.ZodString>;
       approvalId: z.ZodString;
       toolCallId: z.ZodString;
     }>,
@@ -1149,6 +1154,7 @@ export const chatProtocolEventSchema: z.ZodDiscriminatedUnion<
   }),
   z.looseObject({
     type: z.literal("tool-approval-request"),
+    playbookLabel: z.string().optional(),
     approvalId: chatIdSchema,
     toolCallId: chatIdSchema,
   }),

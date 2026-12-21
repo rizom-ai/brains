@@ -11,5 +11,5 @@ bundles: [federation, core]
 docs: [docs/agent-discovery]
 maturity: Pilot
 note: not yet run between live brains
-checkedAt: 0.2.0-alpha.1125 # Agent card review: a peer's card fields are read-only; the list, standing and calls are unchanged.
+checkedAt: 0.2.0-alpha.1126
 ---

@@ -1293,6 +1293,10 @@ describe("auth admin API", () => {
       new Request(registration.setupUrl, { headers: { cookie } }),
     );
     expect(setupPage.status).toBe(409);
+    expect(setupPage.headers.get("x-frame-options")).toBe("DENY");
+    expect(setupPage.headers.get("content-security-policy")).toContain(
+      "frame-ancestors 'none'",
+    );
     const setupPageHtml = await setupPage.text();
     expect(setupPageHtml).toContain("Another account is already signed in");
     expect(setupPageHtml).toContain("private window");

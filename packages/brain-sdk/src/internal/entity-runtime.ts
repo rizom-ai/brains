@@ -24,6 +24,7 @@ export {
   withPersistValidator,
   withPublishedStatuses,
   withUnpublishedStatuses,
+  withUnpublishedDashboardReads,
   withUrlRoute,
   storedDocumentCodec,
   readingStoredDocument,

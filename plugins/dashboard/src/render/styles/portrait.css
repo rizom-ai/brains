@@ -12,8 +12,6 @@
   color: var(--color-text);
 }
 :is(.brain-bar, .brain-visit) [hidden],
-[data-climate="paper"] .brain-night,
-[data-climate="instrument"] .brain-day,
 .brain-menu {
   display: none !important;
 }
@@ -81,9 +79,15 @@
   padding-right: 20px;
   border-right: 1px solid var(--color-border);
 }
-.brain-home img {
+.brain-home span {
+  content: var(--brand-wordmark, normal);
   width: 106px;
-  height: auto;
+  max-height: 40px;
+  object-fit: contain;
+  font: 600 19px/1.2 var(--font-display);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .brain-tab {
   height: 100%;
@@ -92,7 +96,7 @@
 }
 html:not(:has(#threads:target)) .brain-tab[href="#overview"],
 html:has(#threads:target) .brain-tab[href="#threads"] {
-  border-bottom-color: var(--rizom-artwork);
+  border-bottom-color: var(--color-artwork);
   color: var(--color-text);
 }
 .brain-mode,
@@ -231,7 +235,7 @@ html:has(#threads:target) .brain-tab[href="#threads"] {
   background: var(--console-accent);
   color: var(--console-on-accent);
   padding: 9px 16px;
-  border-radius: var(--rizom-radius-control);
+  border-radius: var(--rizom-radius-control, 3px);
 }
 .brain-invite:hover {
   background: var(--color-brand-hover);
@@ -314,7 +318,7 @@ html:has(#threads:target) .brain-tab[href="#threads"] {
   overflow: visible;
 }
 .fibres {
-  stroke: var(--rizom-artwork);
+  stroke: var(--color-artwork);
   fill: none;
   pointer-events: none;
 }
@@ -361,7 +365,7 @@ html:has(#threads:target) .brain-tab[href="#threads"] {
   bottom: -34px;
   left: 10%;
   font-size: 15px;
-  color: var(--color-secondary);
+  color: var(--console-secondary-text);
   background: var(--color-bg);
   pointer-events: none;
   z-index: 1;
@@ -545,7 +549,7 @@ html:has(#threads:target) .brain-tab[href="#threads"] {
   margin: 6px auto 0;
 }
 .thread-pack mark {
-  color: var(--color-secondary);
+  color: var(--console-secondary-text);
   background: none;
   font-weight: 600;
 }
@@ -596,7 +600,7 @@ html:has(#threads:target) .brain-tab[href="#threads"] {
   font: inherit;
   min-height: 44px;
   border: 1px solid var(--color-rule-strong);
-  border-radius: var(--rizom-radius-control);
+  border-radius: var(--rizom-radius-control, 3px);
   padding: 10px 12px;
   margin-top: 16px;
 }
@@ -800,8 +804,9 @@ html:has(#threads:target) .brain-tab[href="#threads"] {
     padding-right: 0;
     border: 0;
   }
-  .brain-home img {
+  .brain-home span {
     width: clamp(68px, 20vw, 98px);
+    font-size: 16px;
   }
   .brain-voice h1 {
     font-size: clamp(24px, 6.5vw, 32px);
@@ -910,7 +915,7 @@ html:has(#threads:target) .brain-tab[href="#threads"] {
   .brain-tab {
     min-width: 44px;
   }
-  .brain-home img {
+  .brain-home span {
     width: 62px;
   }
 }

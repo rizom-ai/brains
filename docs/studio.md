@@ -148,13 +148,18 @@ Build details, routes and automation follow under **Technical**.
 
 - On a phone, tap the speech bubble with a plus to start a new conversation. Use Back to return to the list. If the conversation is about an entry, open it from **•••**.
 - The phone composer grows as you write. Tap **+** to attach files. Swipe across the attachments to review them, retry a failed upload or remove a file. Scroll up to read earlier messages; **Jump to latest** resumes following replies.
+- Drop files on the composer or paste an image into **Message**. Uploaded files stay attached to the draft until you send or remove them. MP4 results have playback controls. **Dictate message** uses browser speech recognition where available. The browser may send audio to its speech service. Choose **Start listening**, then review the transcript and choose **Add to draft**. This does not send the message.
 - Ask from Home or search opens the question in the composer. If you already had an unsent message, choose **Switch draft** to go back to it. Its attachments stay with it.
 - A new conversation offers up to four ways to start, drawn from what the brain has: its inbox, its publishing, its posts and notes. Choosing one fills the composer; nothing is sent until you send it.
 - Use **@** to reference a saved entry. **Reply context** distinguishes references and files you supplied from sources cited in the answer. Preview a local entry to see its current text, which may have changed since the reply. A source from another brain opens on that brain.
 - Open a message’s **•••** menu to bookmark it, copy text, edit a question, regenerate an answer or branch at that message. A branch copies text, not attachments or pending approvals.
 - Search conversations by title or message text. A matching excerpt opens at the message when it’s in the loaded history. In **Conversation details → Summary & find messages**, review the opening question and latest reply, search the messages in view or jump to a bookmark. Use **Has bookmarks** to find conversations with saved messages.
 - Expand **Preview current entry** on a local source or saved result. Choose **Reference in draft** to add a link, or **Edit beside reply** to change the entry’s body if you have permission. **Save entry** checks that the original hasn’t changed.
-- **Background tasks** reconnects to recent jobs on this browser when you reopen the conversation. Pausing or dismissing tracking doesn’t cancel or repeat the job.
+- Choose **Keep beside chat** to write in the canvas while you continue talking. **Ask for edits** copies the draft into a message for review. Like other message drafts, that text can sync before you send. **Compare & save** shows the original alongside your changes. Unsaved canvas edits stay in the current Chat workspace, not across reloads.
+- **Background tasks** reconnects to recent jobs on this browser when you reopen the conversation. In **••• → Task center**, see tracked jobs and pending approvals across active conversations. Pausing or dismissing tracking doesn’t cancel or repeat the job. Open the conversation to decide on a request.
+- Open **••• → Conversation memory** (or **Memory & playbooks**) to review possible decisions, commitments and insights quoted from messages. Edit a quote or write your own. **Draft restricted memory request** prepares a message; it does not save a memory. Send it and review the proposed action and visibility before approving.
+- If you can create playbooks, choose **Turn this chat into a playbook**. Review the steps generated from your last eight requests, replace private details, and name the playbook. **Save draft playbook** creates a restricted admin draft, not an active run.
+- When no conversation is open, the conversation list can suggest a pending review, an unfinished draft in this workspace or an unread conversation. **Not now** hides the suggestion without changing that conversation.
 - Choose **Review together** to select proposed actions, then confirm your selection. Unselected actions stay pending. Review messages to other Brains individually. **Stop** ends the response, not background jobs or actions already completed.
 - Pin conversations or filter by unread messages and pending approvals. Press `/` to search, `Alt+N` to start a conversation or `Alt+A` to jump to a pending approval.
 - Studio saves pins, reading position and the active draft’s text to your account on the brain, even before you send the message. Attachments do not sync with drafts. If two devices edit the draft, choose which version to keep.
@@ -244,9 +249,9 @@ Visitors use `/ask` or a site's Ask box. **Setting a budget in Brain → Spendin
 
 ## <a name="the-public-dashboard"></a>The public dashboard
 
-Studio and Dashboard use the same Rizom type, controls and light and dark palettes on every brain. Changing a public website theme does not restyle either one.
+The public Dashboard uses your website’s colors and fonts across Canopy, Threads and both maps. Without a site theme, it uses Rizom’s design. Studio always uses Rizom’s design.
 
-On a brain with a Dashboard, admins can open **Brain → Appearance** to preview its public heading. Choose an accent, write an introduction of up to 280 characters, and optionally choose a logo or avatar and cover from public Library images. A blank introduction uses the profile description. The name still comes from the profile. Covers crop to fit, so keep important details near the centre.
+On a brain with a Dashboard, admins can open **Brain → Appearance** to preview its content. Write an introduction of up to 280 characters and optionally choose a logo or avatar and cover from public Library images. A blank introduction uses the profile description. The name still comes from the profile. Covers crop to fit, so keep important details near the centre.
 
 Under **Featured on Canopy**, choose a published work, published answer, topic, skill or connected Brain to feature, or leave the selection on **Automatic**. The picker only offers records available to visitors. If a selection stops being public, the dashboard falls back to an available record.
 

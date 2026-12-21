@@ -11,5 +11,5 @@ bundles: [core]
 docs: [docs/connect-brains, docs/agent-discovery]
 maturity: Shipped
 note: real links exist, all between Rizom's own brains so far
-checkedAt: 0.2.0-alpha.1125 # Agent card review: a peer's card fields are read-only; the list, standing and calls are unchanged.
+checkedAt: 0.2.0-alpha.1126 # Network styling does not change peer approval or query review.
 ---
