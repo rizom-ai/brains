@@ -402,6 +402,19 @@ describe("initPilotRepo", () => {
       join(repo, ".github", "workflows", "deploy.yml"),
       "utf8",
     );
+    // A hung SSH or registry wait must not hold a job for GitHub's six hours.
+    for (const job of Object.values(
+      z
+        .object({
+          jobs: z.record(
+            z.string(),
+            z.object({ "timeout-minutes": z.number() }),
+          ),
+        })
+        .parse(Bun.YAML.parse(deployWorkflow)).jobs,
+    )) {
+      expect(job["timeout-minutes"]).toBeGreaterThan(0);
+    }
     expect(deployWorkflow).toContain("workflow_dispatch:");
     expect(deployWorkflow).toContain("push:");
     expect(deployWorkflow).toContain("workflow_run:");

@@ -17,6 +17,8 @@ import {
 } from "./predeploy-backup-report";
 
 export const DEFAULT_PREDEPLOY_BACKUP_RETENTION_COUNT = 5;
+/** Four times the longest capture seen on the fleet (about five minutes). */
+export const DEFAULT_PREDEPLOY_BACKUP_TIMEOUT_SECONDS = 1200;
 export const PREDEPLOY_BACKUP_TOOL_VERSION = "brains-predeploy-backup-v1";
 
 function shellSafe(value: string, name: string): string {
@@ -261,6 +263,22 @@ export async function runPredeployBackup(): Promise<PredeployBackupResult> {
     );
   }
 
+  // The whole session, homeserver backup and capture included; a hung SSH
+  // connection or container command would otherwise hold the deploy job.
+  const timeoutSeconds = Number(
+    process.env["PREDEPLOY_BACKUP_TIMEOUT_SECONDS"] ??
+      DEFAULT_PREDEPLOY_BACKUP_TIMEOUT_SECONDS,
+  );
+  if (
+    !Number.isInteger(timeoutSeconds) ||
+    timeoutSeconds < 1 ||
+    timeoutSeconds > 3600
+  ) {
+    throw new Error(
+      "PREDEPLOY_BACKUP_TIMEOUT_SECONDS must be between 1 and 3600",
+    );
+  }
+
   const sshConfig = process.env["BRAIN_SSH_CONFIG"];
   if (!sshConfig) throw new Error("Verify the deployment host before backup");
   // The capture program runs in the container, where only its own source is.
@@ -284,15 +302,31 @@ export async function runPredeployBackup(): Promise<PredeployBackupResult> {
       serviceName,
       String(retention),
     ],
-    { stdin: "pipe", stdout: "pipe", stderr: "pipe" },
+    {
+      stdin: "pipe",
+      stdout: "pipe",
+      stderr: "pipe",
+      timeout: timeoutSeconds * 1000,
+      killSignal: "SIGTERM",
+    },
   );
   await child.stdin.write(remoteScript);
   await child.stdin.end();
-  const [exitCode, stdout, stderr] = await Promise.all([
-    child.exited,
+  const output = Promise.all([
     new Response(child.stdout).text(),
     new Response(child.stderr).text(),
   ]);
+  const exitCode = await child.exited;
+  if (child.signalCode !== null) {
+    // Nothing is finalized: the next capture removes a half-written
+    // snapshot, and refuses while a capture left behind still holds the
+    // server's lock. Output is not awaited: a process the session started
+    // may still hold it open.
+    throw new Error(
+      `Predeploy backup did not finish within ${timeoutSeconds} seconds; its SSH session was stopped`,
+    );
+  }
+  const [stdout, stderr] = await output;
   if (exitCode !== 0) {
     for (const line of predeployBackupFailureLines(stdout, stderr)) {
       console.log(line);

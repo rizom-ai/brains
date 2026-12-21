@@ -425,6 +425,7 @@ The workflow updates DNS before Kamal deploys, because `kamal-proxy` healthcheck
 - installs the container health watchdog
 - finishes with `Verify origin TLS` for every served hostname
 - runs remote diagnostics only after successful verification, using the same isolated trust configuration
+- stops after 40 minutes; Provision stops after 15
 
 ### <a name="pre-deploy-rollback-snapshot"></a>Pre-deploy rollback snapshot
 
@@ -432,7 +433,7 @@ Existing stateful targets are captured under `/opt/brain-state/backups/` before 
 
 With a content repository, the snapshot preserves exact Git refs plus staged, unstaged, untracked, and ignored state. Without one, it archives the local `brain-data` directory in `content.tar` and compares the archive with the original files. A missing configured checkout still stops deployment.
 
-The default retention is the five most recent verified snapshots per target, by capture time. Snapshot files are private (`0600`) and completed directories use `0700`; `.incomplete` directories are never rollback points. A capture that fails or is interrupted removes its own `.incomplete` directory, and the next capture removes any left by a run that crashed. One capture runs on a server at a time; a second one stops with "another capture is running on this server". These snapshots remain on the same server and therefore do not replace encrypted off-host disaster recovery. Restore is deliberately manual and requires separate approval.
+The default retention is the five most recent verified snapshots per target, by capture time. Snapshot files are private (`0600`) and completed directories use `0700`; `.incomplete` directories are never rollback points. A capture that fails or is interrupted removes its own `.incomplete` directory, and the next capture removes any left by a run that crashed. One capture runs on a server at a time; a second one stops with "another capture is running on this server". The capture refuses a runtime that does not answer its readiness check within 15 seconds, and its SSH session stops after 20 minutes; set `PREDEPLOY_BACKUP_TIMEOUT_SECONDS` on the step (up to 3600) for a brain whose capture takes longer, and raise the job's `timeout-minutes` with it. These snapshots remain on the same server and therefore do not replace encrypted off-host disaster recovery. Restore is deliberately manual and requires separate approval.
 
 The [offline recovery drill](../../../docs/guides/self-hosting.md#rehearse-an-encrypted-local-restore) is for a stopped local instance with the standard layout. It does not read these rollback snapshots, cover deployed volumes or change the deployment gate.
 

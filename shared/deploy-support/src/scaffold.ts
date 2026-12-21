@@ -209,6 +209,8 @@ jobs:
   provision:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # Server creation waits at most five minutes for the machine to run.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2
@@ -253,6 +255,9 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    # A deploy takes about four minutes; the predeploy backup's SSH session
+    # stops at twenty, and a first model pull needs the rest.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
         with:

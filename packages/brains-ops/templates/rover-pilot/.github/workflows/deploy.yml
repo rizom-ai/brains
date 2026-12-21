@@ -37,6 +37,7 @@ jobs:
       github.event_name != 'workflow_run' ||
       github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       handles_json: ${{ steps.resolve.outputs.handles_json }}
     steps:
@@ -61,6 +62,7 @@ jobs:
     needs: resolve_handles
     if: needs.resolve_handles.outputs.handles_json == '[]'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Skip when no user configs changed
         run: echo "No affected user configs; skipping deploy."
@@ -69,6 +71,9 @@ jobs:
     needs: resolve_handles
     if: needs.resolve_handles.outputs.handles_json != '[]'
     runs-on: ubuntu-latest
+    # The image wait gives up after twenty minutes and the predeploy backup's
+    # SSH session after twenty; the rest of a deploy takes about four.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -289,6 +294,7 @@ __PREDEPLOY_BACKUP_SKIP_CONDITION__
     needs: [resolve_handles, deploy]
     if: needs.resolve_handles.outputs.handles_json != '[]'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
         with:

@@ -15,6 +15,7 @@ import {
   renderDockerfile,
   renderExtractBrainConfigScript,
   renderKamalDeploy,
+  renderProvisionWorkflow,
   resolveDeployScriptPath,
   tlsCertEnvSchema,
   writeGitHubEnv,
@@ -90,6 +91,22 @@ describe("deploy templates", () => {
     expect(deploy).toContain("path: /health/ready");
     expect(deploy).toContain("- DISCORD_PUBLIC_KEY");
     expect(deploy).toContain("- DISCORD_APPLICATION_ID");
+  });
+
+  it("gives every job of the generated Deploy and Provision workflows a time limit", () => {
+    const options = { secretNames: ["OPENAI_API_KEY"], bootstrapSecrets: [] };
+    const jobs = z.object({
+      jobs: z.record(z.string(), z.object({ "timeout-minutes": z.unknown() })),
+    });
+    for (const workflow of [
+      renderDeployWorkflow(options),
+      renderProvisionWorkflow(options),
+    ]) {
+      const parsed = jobs.parse(Bun.YAML.parse(workflow));
+      for (const job of Object.values(parsed.jobs)) {
+        expect(job["timeout-minutes"]).toBeNumber();
+      }
+    }
   });
 
   it("recognizes only the previous generated Docker runtime", () => {
