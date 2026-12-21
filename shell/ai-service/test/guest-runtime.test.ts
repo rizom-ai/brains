@@ -22,7 +22,7 @@ import { GenerationUsageMeter } from "../src/generation-usage-meter";
 import { noModelCallPricing } from "../src/openai-guest-pricing";
 import { filterToolsForCallOptions } from "../src/brain-agent";
 import { convertToSDKTools } from "../src/sdk-tools";
-import type { AgentConversationStore } from "../src/turn-processor";
+import type { AgentConversationStore } from "../src/turn-message-recorder";
 import type {
   BrainAgent,
   BrainAgentConfig,

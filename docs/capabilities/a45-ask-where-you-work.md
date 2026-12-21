@@ -17,5 +17,5 @@ maturity:
   - part: Obsidian and Neovim
     tag: Pilot
     note: installed by hand
-checkedAt: 0.2.0-alpha.1129
+checkedAt: 0.2.0-alpha.1129 # Public Ask navigation is separate from the signed-in Ask panel.
 ---

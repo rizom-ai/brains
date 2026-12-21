@@ -150,9 +150,11 @@ function Terrain({
 export function KnowledgeMapPanel({
   block,
   entityTotal,
+  featuredZone,
 }: {
   block: CartesianMapBlock | undefined;
   entityTotal: number;
+  featuredZone?: string | undefined;
 }): JSX.Element {
   const zones = sortTerritories(block?.zones ?? []);
   const indexed = zones.slice(0, INDEX_TERRITORIES);
@@ -169,15 +171,26 @@ export function KnowledgeMapPanel({
       <h2 className="brain-heading" id="knowledge-heading">
         Knowledge
       </h2>
-      {zones.length > 0 && (
-        <a data-selected-topic="" className="brain-selected-topic" hidden />
-      )}
       <div
         className="knowledge-map-field map-field public-atlas"
         data-knowledge-atlas
+        data-featured-zone={featuredZone}
       >
         {block ? (
           <>
+            <div className="atlas-sheet">
+              <Terrain block={block} zones={zones} />
+              <div
+                role="group"
+                className="map-legend atlas-key"
+                aria-label="Knowledge map legend"
+              >
+                <MapLegendItems
+                  categories={KNOWLEDGE_CATEGORIES}
+                  drawn={drawn}
+                />
+              </div>
+            </div>
             <div className="atlas-copy">
               <dl
                 className="knowledge-atlas-summary atlas-stats"
@@ -196,52 +209,46 @@ export function KnowledgeMapPanel({
                   </dd>
                 </div>
               </dl>
-              {indexed.length > 0 && (
-                <aside
-                  className="atlas-topics"
-                  data-map-index=""
-                  aria-label="Largest topics by number of entries"
-                >
-                  <ol>
-                    {indexed.map((zone, index) => (
-                      <li key={zone.id}>
-                        <button
-                          type="button"
-                          data-knowledge-zone-ref={zone.id}
-                          aria-pressed={index === 0}
-                          title={zone.label}
-                        >
-                          <strong>{zone.label}</strong>
-                          <span>{zone.memberIds.length}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ol>
-                  {zones.length > indexed.length && (
-                    <p data-map-index-remainder="">
-                      <a href="#topics">
-                        + {zones.length - indexed.length} more topics
-                      </a>
-                    </p>
-                  )}
-                  <p data-map-index-note="">
-                    Choose a topic to highlight its entries.
-                  </p>
-                </aside>
-              )}
-            </div>
-            <div className="atlas-sheet">
-              <Terrain block={block} zones={zones} />
-              <div
-                role="group"
-                className="map-legend atlas-key"
-                aria-label="Knowledge map legend"
-              >
-                <MapLegendItems
-                  categories={KNOWLEDGE_CATEGORIES}
-                  drawn={drawn}
-                />
+              <div className="atlas-selection" aria-live="polite">
+                <a data-selected-topic="" className="brain-quote" hidden />
+                <p data-selected-description="" />
               </div>
+              {indexed.length > 0 && (
+                <details>
+                  <summary>Highlight a topic on the map</summary>
+                  <aside
+                    className="atlas-topics"
+                    data-map-index=""
+                    aria-label="Largest topics by number of entries"
+                  >
+                    <ol>
+                      {indexed.map((zone, index) => (
+                        <li key={zone.id}>
+                          <button
+                            type="button"
+                            data-knowledge-zone-ref={zone.id}
+                            aria-pressed={index === 0}
+                            title={zone.label}
+                          >
+                            <strong>{zone.label}</strong>
+                            <span>{zone.memberIds.length}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ol>
+                    {zones.length > indexed.length && (
+                      <p data-map-index-remainder="">
+                        <a href="#topics">
+                          + {zones.length - indexed.length} more topics
+                        </a>
+                      </p>
+                    )}
+                    <p data-map-index-note="">
+                      Choose a topic to highlight its entries.
+                    </p>
+                  </aside>
+                </details>
+              )}
             </div>
           </>
         ) : (

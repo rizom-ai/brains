@@ -11,5 +11,5 @@ packages:
 bundles: [web, chat]
 docs: [docs/studio]
 maturity: Pilot
-checkedAt: 0.2.0-alpha.1129
+checkedAt: 0.2.0-alpha.1129 # Follow a word reads public records, not Studio Memory.
 ---
