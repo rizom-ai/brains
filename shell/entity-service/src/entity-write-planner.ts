@@ -296,9 +296,6 @@ export class EntityWritePlanner {
       updatedEntity,
     );
 
-    await validatePersist(this.entityRegistry, validatedEntity, "update");
-    options?.signal?.throwIfAborted();
-
     const stored = this.entitySerializer.keepsStoredFrontmatter(
       validatedEntity,
       form,
@@ -311,6 +308,17 @@ export class EntityWritePlanner {
         validatedEntity.entityType,
         stored,
       );
+
+    // Checked as it is stored: a body sent back alone keeps the stored
+    // header, so what that header states, such as a membership, is there.
+    await validatePersist(
+      this.entityRegistry,
+      stored === undefined
+        ? validatedEntity
+        : { ...validatedEntity, content: markdown },
+      "update",
+    );
+    options?.signal?.throwIfAborted();
 
     const contentHash = computeContentHash(markdown);
 

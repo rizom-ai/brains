@@ -1,4 +1,7 @@
-import { readMarkdownFrontmatter } from "@brains/utils/markdown-frontmatter";
+import {
+  headerlessDocument,
+  readMarkdownFrontmatter,
+} from "@brains/utils/markdown-frontmatter";
 import { isPlainRecord } from "@brains/utils/predicates";
 import { z } from "@brains/utils/zod";
 import { editableFieldsOf } from "./editable-fields";
@@ -66,7 +69,9 @@ export function bodyFieldsOfAdapter(
         created: "",
         updated: "",
         ...read,
-        content: read.content ?? "",
+        // The adapter writes a document; the body read is framed as one
+        // stating no header, so nothing it opens with is read as one.
+        content: headerlessDocument(read.content ?? ""),
         metadata,
       });
     },
