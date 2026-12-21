@@ -44,11 +44,13 @@ Progress belongs to the conversation, not the person across platforms. Linear gu
 ## How a step ends
 
 - **A write:** use one bullet, such as `Created: note or link`, `Updated: anchor-profile`, or `Saved: post/intro`. `Saved` accepts creation or update. Use `type/id` to require a specific record; a type alone accepts any ID. Only a matching write recorded in this step counts. A proposed change isn't a write. The model doesn't decide whether it happened.
-- **An outcome in words:** describe what a good result looks like. A model checks the saved reply and runtime evidence against the list. A sentence like “The note was saved” is prose, not a write rule.
+- **An outcome in words:** list what the reply must show under `Done when:`. The check uses the reply, what that turn retrieved and excerpts of items saved earlier in the run and read back. Advice above the list guides the conversation but is not a completion requirement. The step advances automatically when the reply meets the list. A sentence like “The note was saved” is prose, not a write rule.
 - **A write with a specific outcome:** put a single write rule first, then describe what that one record must show. The write is mandatory. Only its saved content and visibility are checked against the remaining bullets, not earlier notes or the assistant's claims. A failed check leaves the guide open without undoing the save. Use `Saved:` if a later correction should count.
 - **An optional step:** put `This step is optional.` on its own line before `Done when:`. Still provide a completion condition. The user can explicitly skip instead.
 
 `Say:` gives exact wording, useful for the opening question. Other paragraphs before `Done when:` guide the assistant. Use the final section for closing words, not more tasks. To branch, use the more detailed `## Steps` format with `###` headings and `Choices:`.
+
+The reply check doesn't see the whole conversation. If the outcome calls for a case against someone's preferred option, ask the assistant to name that preference as it makes the counterargument. Otherwise a reader of the reply alone may not know which side is the alternative.
 
 The compiler (`parsePlaybookBody`) produces the same states and transitions as the structured format. It validates syntax and transitions, not whether a given brain has each named entity type installed. Inspect the returned `states` to review proofs and skip targets before enabling a guide.
 

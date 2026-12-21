@@ -62,13 +62,18 @@ export type AgentFrontmatterSchema = z.ZodObject<{
  * Skills live in the body as markdown sections to keep frontmatter short.
  */
 export const agentFrontmatterSchema: AgentFrontmatterSchema = z.object({
+  // The fields below marked as provenance are the peer's card: read from
+  // it, refreshed from it, never set by a caller.
   // Anchor fields
-  name: z.string(),
-  kind: agentKindSchema,
-  organization: z.string().optional(),
+  name: z.string().meta({ studioWidget: "provenance" }),
+  kind: agentKindSchema.meta({ studioWidget: "provenance" }),
+  organization: z.string().optional().meta({ studioWidget: "provenance" }),
 
   // Brain (what)
-  brainName: z.string().describe("Name of the brain instance"),
+  brainName: z.string().meta({
+    description: "Name of the brain instance",
+    studioWidget: "provenance",
+  }),
 
   // The owner's own
   shownAs: z
@@ -78,7 +83,12 @@ export const agentFrontmatterSchema: AgentFrontmatterSchema = z.object({
     .describe(
       "The name this brain shows the agent under, in place of its own name",
     ),
-  url: z.string().url().describe("Brain endpoint URL"),
+
+  // The peer's card: where the brain answers
+  url: z
+    .string()
+    .url()
+    .meta({ description: "Brain endpoint URL", studioWidget: "provenance" }),
   repoDid: z
     .string()
     .optional()

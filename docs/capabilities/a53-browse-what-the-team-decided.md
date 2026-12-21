@@ -11,5 +11,5 @@ packages:
 bundles: [web, chat]
 docs: [docs/studio]
 maturity: Pilot
-checkedAt: 0.2.0-alpha.1130 # Private drafts are not team memories. Follow a word reads public records, not Studio Memory.
+checkedAt: 0.2.0-alpha.1131 # Private drafts are not team memories. Follow a word reads public records, not Studio Memory. Agent card review: read-only fields keep their stored value on save.
 ---
