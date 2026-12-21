@@ -213,7 +213,6 @@ describe("renderDashboardPageHtml", () => {
       appInfo: createMockAppInfo({ uptime: 100 }),
       widgets: {},
       artwork: {
-        accent: "pine",
         introduction: "Hello <script>!",
         logo: "/logo.png",
         cover: "/cover.png",
@@ -223,7 +222,8 @@ describe("renderDashboardPageHtml", () => {
     const html = renderDashboardPageHtml(input);
 
     expect(html).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
-    expect(html).toContain('data-profile-accent="pine"');
+    expect(html).not.toContain("data-profile-accent");
+    expect(html).toContain('aria-label="Test Owner · Public brain home"');
     expect(html).toContain('src="/logo.png"');
     expect(html).toContain('src="/cover.png"');
     expect(html).toContain("Hello &lt;script&gt;!");
