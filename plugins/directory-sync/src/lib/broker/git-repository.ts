@@ -1,5 +1,5 @@
 import { simpleGit, type SimpleGit } from "simple-git";
-import { mkdir, readFile, rm, writeFile } from "fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "fs/promises";
 import { join } from "path";
 import type { Logger } from "@brains/utils/logger";
 import { pathExists } from "../fs-utils";
@@ -8,11 +8,27 @@ import {
   checkoutBound,
   type OwnerGitTarget,
 } from "../owner-git-policy";
+import type { GitConnectRefusal } from "../../types/results";
+import type { WhenBothHaveContent } from "../../types/config";
 import { MANAGED_GIT_CONFIG_ARGS } from "./git-credentials";
 import { runGitCommandWithStallTimeout } from "./git-stall";
 
-/** Present in `.git` while a bootstrap checkout is unfinished. */
+/**
+ * Present in `.git` while a bootstrap checkout is unfinished. It holds how
+ * the checkout was decided to be built, so a restart finishes that decision
+ * rather than making another over a half-built directory.
+ */
 const CHECKOUT_IN_PROGRESS = "brains-checkout-in-progress";
+
+/** The marker's text while the brain's content is being kept. */
+const KEEPING_BRAIN = "keep-brain";
+
+/**
+ * How a checkout came to be: `adopted` is the remote's history under the
+ * brain's own files, which are still to be committed over it.
+ */
+export type PreparedRepository =
+  { git: SimpleGit; adopted: boolean } | GitConnectRefusal;
 
 /** Every local Git process here runs under the managed rules. */
 function managedGit(dataDir: string): SimpleGit {
@@ -31,13 +47,15 @@ export interface PrepareGitRepositoryOptions {
   credentialEnv: Record<string, string>;
   branch: string;
   timeoutMs: number;
+  /** See `git.whenBothHaveContent`; refuses when absent. */
+  whenBothHaveContent?: WhenBothHaveContent | undefined;
   onProgress?: (() => void) | undefined;
   signal?: AbortSignal | undefined;
 }
 
 export async function prepareGitRepository(
   options: PrepareGitRepositoryOptions,
-): Promise<SimpleGit> {
+): Promise<PreparedRepository> {
   const {
     logger,
     dataDir,
@@ -68,9 +86,10 @@ export async function prepareGitRepository(
         { flag: "wx", mode: 0o600 },
       );
     }
-    return git;
+    return { git, adopted: false };
   }
 
+  let adopted = false;
   // A fresh directory is built; so is a checkout whose bootstrap a crash
   // interrupted, which still carries its marker.
   if (
@@ -78,16 +97,19 @@ export async function prepareGitRepository(
     (await pathExists(join(gitDir, CHECKOUT_IN_PROGRESS)))
   ) {
     if (remoteUrl) {
-      await prepareRepositoryFromRemote({
+      const built = await prepareRepositoryFromRemote({
         logger,
         dataDir,
         remoteUrl,
         credentialEnv,
         branch,
         timeoutMs,
+        whenBothHaveContent: options.whenBothHaveContent ?? "refuse",
         ...(onProgress ? { onProgress } : {}),
         ...(signal ? { signal } : {}),
       });
+      if (built === "refused") return { refused: "both-have-content" };
+      adopted = built === "adopted";
     } else {
       await gitInit(dataDir, branch);
     }
@@ -102,7 +124,21 @@ export async function prepareGitRepository(
     await ensureUpstream(git, branch);
   }
 
-  return git;
+  return { git, adopted };
+}
+
+/**
+ * Whether a directory that is not a checkout yet holds anything a forced
+ * checkout and clean would remove. Any file counts, whatever its name: the
+ * brain's entries, seed content and files nothing recognizes are all gone
+ * the same way. Empty folders are not content.
+ */
+async function holdsFiles(dataDir: string): Promise<boolean> {
+  const entries = await readdir(dataDir, {
+    recursive: true,
+    withFileTypes: true,
+  });
+  return entries.some((entry) => !entry.isDirectory());
 }
 
 async function prepareRepositoryFromRemote(options: {
@@ -112,9 +148,10 @@ async function prepareRepositoryFromRemote(options: {
   credentialEnv: Record<string, string>;
   branch: string;
   timeoutMs: number;
+  whenBothHaveContent: WhenBothHaveContent;
   onProgress?: (() => void) | undefined;
   signal?: AbortSignal | undefined;
-}): Promise<void> {
+}): Promise<"built" | "adopted" | "refused"> {
   const {
     logger,
     dataDir,
@@ -126,9 +163,10 @@ async function prepareRepositoryFromRemote(options: {
     signal,
   } = options;
 
-  const initLocally = async (reason: string): Promise<void> => {
+  const initLocally = async (reason: string): Promise<"built"> => {
     logger.info(reason, { gitUrl: remoteUrl });
     await gitInit(dataDir, branch);
+    return "built";
   };
 
   let remoteHasHistory: boolean;
@@ -153,15 +191,38 @@ async function prepareRepositoryFromRemote(options: {
     return initLocally("Remote is empty, initializing locally");
   }
 
+  // The remote has content. A checkout an earlier start left unfinished is
+  // finished as it was decided then. Otherwise the directory is not a
+  // checkout yet, and if it holds content too, only the owner can say which
+  // side stays: replacing it here deleted every file, and the startup cleanup
+  // then deleted every entity whose file was gone.
+  const marker = join(dataDir, ".git", CHECKOUT_IN_PROGRESS);
+  const unfinished = await readFile(marker, "utf8").then(
+    (text) => text.trim(),
+    () => undefined,
+  );
+  const bothHaveContent =
+    unfinished === undefined && (await holdsFiles(dataDir));
+  if (bothHaveContent && options.whenBothHaveContent === "refuse") {
+    return "refused";
+  }
+  const keepBrain =
+    unfinished === KEEPING_BRAIN ||
+    (bothHaveContent && options.whenBothHaveContent === "keep-brain");
+
   // Built in place: a deployed data directory is a mount point, which can
   // be written into but never removed or renamed onto. Git's own state makes
   // this resumable — until the checkout below names a commit, the next start
   // builds it again.
-  logger.info("Checking out repository", { gitUrl: remoteUrl });
+  logger.info(
+    keepBrain
+      ? "Connecting repository under the brain's content"
+      : "Checking out repository",
+    { gitUrl: remoteUrl },
+  );
   await gitInit(dataDir, branch);
   await configureRemote(managedGit(dataDir), remoteUrl);
-  const marker = join(dataDir, ".git", CHECKOUT_IN_PROGRESS);
-  await writeFile(marker, "");
+  await writeFile(marker, keepBrain ? KEEPING_BRAIN : "");
   try {
     await runGitCommandWithStallTimeout(
       {
@@ -182,8 +243,23 @@ async function prepareRepositoryFromRemote(options: {
     throw error;
   }
   const git = managedGit(dataDir);
+  if (keepBrain) {
+    // The branch takes the remote's history and the files stay as they are:
+    // the commit that follows records the brain's content over it, so the
+    // repository's earlier content remains in its history.
+    await git.raw([
+      "update-ref",
+      `refs/heads/${branch}`,
+      `refs/remotes/origin/${branch}`,
+    ]);
+    // An index left empty would make the next checkout of the branch an
+    // initial one, which writes the repository's files into the directory.
+    await git.raw(["read-tree", "HEAD"]);
+    await rm(marker);
+    return "adopted";
+  }
   // The remote's content replaces whatever the directory held before it was
-  // a checkout.
+  // a checkout: an empty directory, or content the owner chose to give up.
   await git.raw([
     "checkout",
     "-f",
@@ -194,6 +270,7 @@ async function prepareRepositoryFromRemote(options: {
   ]);
   await git.raw(["clean", "-fd"]);
   await rm(marker);
+  return "built";
 }
 
 /**

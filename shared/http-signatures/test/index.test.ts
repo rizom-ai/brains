@@ -4,6 +4,7 @@ import {
   HttpSignatureVerificationError,
   JwksResolver,
   keyFingerprint,
+  SignatureReplayGuard,
   signRequest,
   signStatement,
   verifyRequest,
@@ -160,6 +161,72 @@ describe("HTTP message signatures", () => {
 
     expect(verified?.domain).toBe("peer.example");
     expect(calls).toBe(2);
+  });
+});
+
+describe("replayed signatures", () => {
+  const now = new Date("2026-07-07T00:00:00Z");
+
+  it("accepts a signature once and refuses the same bytes again", async () => {
+    const { privateJwk, publicJwk, keyId } = createKeys();
+    const req = request();
+    await signRequest(req, privateJwk, keyId, { now });
+    const resolver = resolverFor(publicJwk);
+    const replayGuard = new SignatureReplayGuard();
+
+    const first = await verifyRequest(req, resolver, { now, replayGuard });
+    expect(first?.domain).toBe("peer.example");
+    await expectVerificationError(
+      verifyRequest(req, resolver, {
+        now: new Date("2026-07-07T00:00:30Z"),
+        replayGuard,
+      }),
+      "already used",
+    );
+  });
+
+  it("does not spend a signature that failed to verify", async () => {
+    const { privateJwk, publicJwk, keyId } = createKeys();
+    const req = request("original");
+    await signRequest(req, privateJwk, keyId, { now });
+    const replayGuard = new SignatureReplayGuard();
+
+    await expectVerificationError(
+      verifyRequest(
+        { ...req, url: "https://other.example/a2a" },
+        resolverFor(publicJwk),
+        {
+          now,
+          replayGuard,
+        },
+      ),
+    );
+    expect(replayGuard.size).toBe(0);
+    expect(
+      await verifyRequest(req, resolverFor(publicJwk), { now, replayGuard }),
+    ).not.toBeNull();
+  });
+
+  it("forgets a signature once the freshness window would refuse it", () => {
+    const replayGuard = new SignatureReplayGuard();
+
+    expect(replayGuard.claim("sig", 1_000, 0)).toBe(true);
+    expect(replayGuard.claim("sig", 1_000, 999)).toBe(false);
+    expect(replayGuard.claim("sig", 2_000, 1_000)).toBe(true);
+  });
+
+  it("keeps no more signatures than its bound, expired ones first", () => {
+    const replayGuard = new SignatureReplayGuard({ maxEntries: 2 });
+    replayGuard.claim("expired", 10, 0);
+    replayGuard.claim("live", 1_000, 0);
+
+    expect(replayGuard.claim("new", 1_000, 20)).toBe(true);
+    expect(replayGuard.size).toBe(2);
+    expect(replayGuard.claim("live", 1_000, 20)).toBe(false);
+
+    expect(replayGuard.claim("newer", 1_000, 30)).toBe(true);
+    expect(replayGuard.size).toBe(2);
+    expect(replayGuard.claim("new", 1_000, 30)).toBe(false);
   });
 });
 

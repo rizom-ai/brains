@@ -10,5 +10,5 @@ packages:
 bundles: [core, web]
 docs: [docs/studio]
 maturity: Shipped
-checkedAt: 0.2.0-alpha.1125
+checkedAt: 0.2.0-alpha.1125 # Account review: Library selection and Refine remain outside Account navigation.
 ---

@@ -68,28 +68,29 @@ plugins:
 
 ## Config reference
 
-| Field                   | Default           | Notes                                                             |
-| ----------------------- | ----------------- | ----------------------------------------------------------------- |
-| `syncPath`              | shell data dir    | Directory to sync, usually `brain-data/`                          |
-| `autoSync`              | `true`            | Watch files and export entity changes                             |
-| `watchInterval`         | `1000`            | File watcher polling interval in ms                               |
-| `includeMetadata`       | `true`            | Include frontmatter metadata                                      |
-| `entityTypes`           | unset             | Optional list of entity types to sync                             |
-| `initialSync`           | `true`            | Run startup import during shell coordination                      |
-| `syncBatchSize`         | `10`              | Batch size for sync jobs                                          |
-| `syncPriority`          | `3`               | Job priority, 1–10                                                |
-| `seedContent`           | `true`            | Copy seed content when the target directory is effectively empty  |
-| `seedContentPath`       | cwd seed path     | Seed content directory                                            |
-| `deleteOnFileRemoval`   | `true`            | Delete entities when synced files are removed                     |
-| `syncInterval`          | `2`               | Periodic git pull/import interval in minutes                      |
-| `commitDebounce`        | `5000`            | Debounce before auto-commit after entity changes                  |
-| `git.repo`              | unset             | GitHub-style `owner/name` repo                                    |
-| `git.gitUrl`            | unset             | Full remote URL; overrides `repo`                                 |
-| `git.branch`            | `main`            | Branch to sync                                                    |
-| `git.authToken`         | unset             | Token for private remotes                                         |
-| `git.authorName`        | `Brain`           | Commit author name                                                |
-| `git.authorEmail`       | `brain@localhost` | Commit author email                                               |
-| `git.bootstrapFromSeed` | `true`            | Seed missing/empty local `file://` remotes from `seedContentPath` |
+| Field                     | Default           | Notes                                                                                                              |
+| ------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `syncPath`                | shell data dir    | Directory to sync, usually `brain-data/`                                                                           |
+| `autoSync`                | `true`            | Watch files and export entity changes                                                                              |
+| `watchInterval`           | `1000`            | File watcher polling interval in ms                                                                                |
+| `includeMetadata`         | `true`            | Include frontmatter metadata                                                                                       |
+| `entityTypes`             | unset             | Optional list of entity types to sync                                                                              |
+| `initialSync`             | `true`            | Run startup import during shell coordination                                                                       |
+| `syncBatchSize`           | `10`              | Batch size for sync jobs                                                                                           |
+| `syncPriority`            | `3`               | Job priority, 1–10                                                                                                 |
+| `seedContent`             | `true`            | Copy seed content when the target directory is effectively empty                                                   |
+| `seedContentPath`         | cwd seed path     | Seed content directory                                                                                             |
+| `deleteOnFileRemoval`     | `true`            | Delete entities when synced files are removed                                                                      |
+| `syncInterval`            | `2`               | Periodic git pull/import interval in minutes                                                                       |
+| `commitDebounce`          | `5000`            | Debounce before auto-commit after entity changes                                                                   |
+| `git.repo`                | unset             | GitHub-style `owner/name` repo                                                                                     |
+| `git.gitUrl`              | unset             | Full remote URL; overrides `repo`                                                                                  |
+| `git.branch`              | `main`            | Branch to sync                                                                                                     |
+| `git.authToken`           | unset             | Token for private remotes                                                                                          |
+| `git.authorName`          | `Brain`           | Commit author name                                                                                                 |
+| `git.authorEmail`         | `brain@localhost` | Commit author email                                                                                                |
+| `git.bootstrapFromSeed`   | `true`            | Seed missing/empty local `file://` remotes from `seedContentPath`                                                  |
+| `git.whenBothHaveContent` | `refuse`          | First connection, when the directory and the remote both hold content: `refuse`, `keep-brain` or `keep-repository` |
 
 ## Tools
 
@@ -129,3 +130,7 @@ On startup, scaffolded instances configure `seedContentPath` to recipe-owned see
 When `git.gitUrl` is a local `file://` remote, `git.bootstrapFromSeed` defaults to `true`. If the bare remote is missing or does not yet have the configured branch, directory-sync creates/seeds it from `seedContentPath`. Existing remote branches are left untouched.
 
 Set `bootstrapFromSeed: false` to opt out.
+
+## First connection to a remote with history
+
+A directory that is not a checkout yet and holds no files is built from the remote. One that holds files is not: directory-sync refuses to connect, changes nothing, and the brain runs on its own content without Git. The refusal is logged at startup and reported by `directory-sync_status`, the Studio workspace and the `git-connection` operational health check. `git.whenBothHaveContent` makes the choice: `keep-brain` commits the directory's files over the remote's history and pushes them; `keep-repository` checks the remote out over the directory, deleting its files, after which the startup cleanup deletes their entities. See [Directory Sync Git Overview](../../docs/directory-sync-git.md#when-the-brain-and-the-repository-both-have-content).
