@@ -54,6 +54,14 @@ export function isFakePeerHost(host: string): boolean {
   return host.endsWith(".example");
 }
 
+/**
+ * Where a seed peer's name resolves in an eval. Every request to a peer is
+ * checked for a public address first, so the name needs one; it is never
+ * connected to, since the eval answers those hosts itself. 192.88.99.0/24
+ * was the 6to4 relay anycast, retired by RFC 7526.
+ */
+export const SEED_PEER_ADDRESS = "192.88.99.1";
+
 /** The hosts that are this machine, as a URL names them. */
 export const LOOPBACK_HOSTNAMES: ReadonlySet<string> = new Set([
   "localhost",

@@ -46,6 +46,13 @@ function deps(answers: Record<string, EntryResolution>): FollowDeps &
     requestRebuild: async (reason): Promise<void> => {
       rebuilds.push(reason);
     },
+    connectedBrains: async () => [
+      "yeehaa.io",
+      "gone.example",
+      "other.example",
+      "peer.example",
+      "slow.example",
+    ],
     copyOf: async () => undefined,
   };
 }
@@ -100,6 +107,26 @@ describe("resolving links to other brains", () => {
     expect(await entryLinkPages(brain.store)).toEqual({
       "@yeehaa.io/post/scale": "https://yeehaa.io/essays/scale",
     });
+  });
+
+  it("asks no brain this brain is not connected with, when saved or daily", async () => {
+    const brain = {
+      ...deps({}),
+      connectedBrains: async (): Promise<string[]> => ["yeehaa.io"],
+    };
+    await brain.store.set("@169.254.169.254/note/x", {
+      status: "unreachable",
+      resolvedAt: "2026-12-06T00:00:00.000Z",
+    });
+
+    await resolveNewLinks(
+      brain,
+      "[[@127.0.0.1:8443/note/x]] [[@stranger.example/note/y]]",
+      "2026-12-07T00:00:00.000Z",
+    );
+    await reresolveLinks(brain, "2026-12-07T01:00:00.000Z");
+
+    expect(brain.asked).toEqual([]);
   });
 
   it("asks again for an address it could not reach", async () => {
