@@ -29,6 +29,11 @@ The workflows use lane-scoped commands:
 
 Every package either lane publishes lands on the `latest` npm dist-tag, prerelease or not: the wrapper sets `.changeset/pre.json` aside for `changeset publish`, which otherwise picks `latest` or `alpha` per package from its registry history. CI publishes through trusted publishing, which covers `npm publish` only, so it cannot move a dist-tag afterwards.
 
+Once its registry checks pass, each release workflow tags the versions its
+version commit introduced, `name@version` (annotated, on that commit), and
+pushes the tags (`scripts/push-release-tags.ts`). A rerun finds its tags on
+origin; a tag on another commit fails the run.
+
 Unscoped publish commands are intentionally not exposed. The site pipeline also
 verifies prepared package metadata before npm publish and registry metadata
 after publish.

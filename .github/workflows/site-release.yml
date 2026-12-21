@@ -257,6 +257,12 @@ jobs:
         timeout-minutes: 40
         run: bun scripts/verify-published-peer-metadata.ts
 
+      # Each version this commit introduced gets its Changesets tag
+      # (name@version) on this commit, on origin. A rerun finds them there; a
+      # tag on another commit fails the run.
+      - name: Tag published versions
+        run: bun scripts/push-release-tags.ts site
+
   defer-stable-exit:
     name: Await Global Stable Version Commit
     needs: classify

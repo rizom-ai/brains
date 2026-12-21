@@ -275,6 +275,22 @@ describe("packed and publication gates", () => {
   });
 });
 
+describe("published versions are tagged", () => {
+  test.each([
+    ["release.yml", "Verify published core artifacts", "core"],
+    ["site-release.yml", "Verify registry and tarball metadata", "site"],
+  ])("%s tags its lane once %s has passed", (fileName, verification, lane) => {
+    const workflow = readWorkflow(fileName);
+    const step = workflowStep(fileName, "Tag published versions");
+    expect(workflow.indexOf("- name: Tag published versions")).toBeGreaterThan(
+      workflow.indexOf(`- name: ${verification}`),
+    );
+    expect(step).toContain(`bun scripts/push-release-tags.ts ${lane}`);
+    expect(step).not.toContain("continue-on-error");
+    expect(step).not.toContain("if:");
+  });
+});
+
 describe("release verification waits out registry propagation", () => {
   test.each([
     ["release.yml", "Verify published core artifacts"],
