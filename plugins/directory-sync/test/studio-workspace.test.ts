@@ -92,6 +92,7 @@ describe("directory-sync Studio workspace", () => {
     const gitSync = createMockGitSync({
       getStatus: mock(async () => ({
         isRepo: true,
+        connected: true,
         hasChanges: true,
         ahead: 1,
         behind: 0,
@@ -237,6 +238,7 @@ describe("directory-sync Studio workspace", () => {
       const git = createMockGitSync({
         getStatus: async () => ({
           isRepo: true,
+          connected: true,
           hasChanges: count > 0,
           branch: "main",
           ahead: 0,

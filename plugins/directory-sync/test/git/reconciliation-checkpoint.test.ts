@@ -319,6 +319,7 @@ describe("GitReconciliationService", () => {
     // The working tree after the pull, with one pulled file edited since.
     const getStatus = mock(async () => ({
       isRepo: true,
+      connected: true,
       hasChanges: true,
       ahead: 0,
       behind: 0,

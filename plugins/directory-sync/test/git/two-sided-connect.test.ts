@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -125,9 +126,11 @@ describe("connecting a repository with commits to a brain with content", () => {
   /** A repository as GitHub creates one with a README. */
   async function remoteWithReadme(
     others: Record<string, string> = {},
+    repository: string = remoteDir,
   ): Promise<void> {
     const seed = join(root, "seed");
-    await runGit(["clone", remoteDir, seed], root);
+    rmSync(seed, { recursive: true, force: true });
+    await runGit(["clone", repository, seed], root);
     writeFileSync(join(seed, "README.md"), "# Content\n");
     Object.entries(others).forEach(([path, text]) => {
       mkdirSync(dirname(join(seed, path)), { recursive: true });
@@ -151,24 +154,27 @@ describe("connecting a repository with commits to a brain with content", () => {
 
   const connect = (
     whenBothHaveContent?: "refuse" | "keep-brain" | "keep-repository",
+    gitUrl: string = remoteDir,
   ): ReturnType<typeof createBrokerGitSync> =>
     createBrokerGitSync({
       logger: createSilentLogger(),
       dataDir,
-      gitUrl: remoteDir,
+      gitUrl,
       authorName: "Test",
       authorEmail: "test@example.com",
       ...(whenBothHaveContent ? { whenBothHaveContent } : {}),
     });
 
   /** What the repository's branch holds, and how many commits it has. */
-  const remote = async (): Promise<{ files: string[]; commits: number }> => ({
-    files: (await runGit(["ls-tree", "-r", "--name-only", "main"], remoteDir))
+  const remote = async (
+    repository: string = remoteDir,
+  ): Promise<{ files: string[]; commits: number }> => ({
+    files: (await runGit(["ls-tree", "-r", "--name-only", "main"], repository))
       .trim()
       .split("\n")
       .filter(Boolean)
       .sort(),
-    commits: Number(await runGit(["rev-list", "--count", "main"], remoteDir)),
+    commits: Number(await runGit(["rev-list", "--count", "main"], repository)),
   });
 
   const brainIsIntact = async (): Promise<void> => {
@@ -343,4 +349,224 @@ describe("connecting a repository with commits to a brain with content", () => {
       await brainIsIntact();
     }, 60_000);
   });
+
+  /**
+   * The first connection could not reach the repository: the network was
+   * down, the token was wrong, or the repository did not exist yet.
+   */
+  describe("a repository the first connection could not reach", () => {
+    // Reproduced before the fix: the brain initialized locally as if the
+    // repository were empty, and the first pull that reached it merged the
+    // two unrelated histories with the repository winning, so post/first.md
+    // took the repository's text and README.md appeared, with no refusal.
+    let laterDir: string;
+
+    beforeEach(() => {
+      laterDir = join(root, "later.git");
+    });
+
+    const createLater = async (): Promise<void> => {
+      mkdirSync(laterDir);
+      await runGit(["init", "--bare", "--initial-branch=main"], laterDir);
+    };
+
+    /** Somebody else commits one file to the repository. */
+    const pushFromElsewhere = async (
+      repository: string,
+      path: string,
+      text: string,
+    ): Promise<void> => {
+      const other = join(root, "other");
+      rmSync(other, { recursive: true, force: true });
+      await runGit(["clone", repository, other], root);
+      writeFileSync(join(other, path), text);
+      await runGit(["add", "-A"], other);
+      await runGit(
+        [
+          "-c",
+          "user.name=Other",
+          "-c",
+          "user.email=other@example.com",
+          "commit",
+          "-m",
+          `Add ${path}`,
+        ],
+        other,
+      );
+      await runGit(["push", "origin", "HEAD:main"], other);
+    };
+
+    it("is not connected yet: the brain keeps its content and status says so", async () => {
+      await brainWithContent();
+
+      const gitSync = await connect(undefined, laterDir);
+      expect(await gitSync.initialize()).toBeUndefined();
+
+      expect((await gitSync.getStatus()).connected).toBe(false);
+      await expect(gitSync.pull()).rejects.toThrow(/not connected yet/);
+      await brainIsIntact();
+    }, 60_000);
+
+    it("refuses when it is first reached holding content, before any merge", async () => {
+      await brainWithContent();
+      const gitSync = await connect(undefined, laterDir);
+      await gitSync.initialize();
+      await createLater();
+      await remoteWithReadme(
+        { "post/first.md": "The repository's first\n" },
+        laterDir,
+      );
+
+      await expect(gitSync.pull()).rejects.toThrow(/both hold content/);
+
+      await brainIsIntact();
+      expect(existsSync(file("README.md"))).toBe(false);
+      expect(await remote(laterDir)).toEqual({
+        files: ["README.md", "post/first.md"],
+        commits: 1,
+      });
+      // Every later sync and start refuses again until a choice is made.
+      await expect(gitSync.pull()).rejects.toThrow(/both hold content/);
+      await gitSync.cleanup();
+      expect(await (await connect(undefined, laterDir)).initialize()).toEqual({
+        refused: "both-have-content",
+      });
+      await brainIsIntact();
+    }, 60_000);
+
+    it("keep-brain: when first reached, the brain's content becomes the repository's", async () => {
+      await brainWithContent();
+      const gitSync = await connect("keep-brain", laterDir);
+      await gitSync.initialize();
+      await createLater();
+      await remoteWithReadme(
+        { "post/first.md": "The repository's first\n" },
+        laterDir,
+      );
+
+      expect((await gitSync.pull()).files).toEqual([]);
+
+      await brainIsIntact();
+      expect(existsSync(file("README.md"))).toBe(false);
+      expect((await remote(laterDir)).files).toEqual([
+        "post/first.md",
+        "post/second.md",
+      ]);
+      expect(await runGit(["show", "main:post/first.md"], laterDir)).toBe(
+        "First post\n",
+      );
+      // The repository's earlier content stays in its history.
+      expect(await runGit(["log", "--all", "--format=%s"], laterDir)).toContain(
+        "Initial commit",
+      );
+      expect(await gitSync.getStatus()).toMatchObject({
+        connected: true,
+        ahead: 0,
+        behind: 0,
+      });
+    }, 60_000);
+
+    it("keep-repository: when first reached, the repository's content replaces the brain's", async () => {
+      await brainWithContent();
+      const gitSync = await connect("keep-repository", laterDir);
+      await gitSync.initialize();
+      await createLater();
+      await remoteWithReadme({}, laterDir);
+
+      const pulled = await gitSync.pull();
+
+      expect(pulled.files).toContain("README.md");
+      expect(existsSync(file("post/first.md"))).toBe(false);
+      expect(readFileSync(file("README.md"), "utf8")).toBe("# Content\n");
+      expect((await sync.removeOrphanedEntities()).deleted).toBe(2);
+      expect(await remote(laterDir)).toEqual({
+        files: ["README.md"],
+        commits: 1,
+      });
+      expect((await gitSync.getStatus()).connected).toBe(true);
+    }, 60_000);
+
+    it("takes the repository's content when the brain had none", async () => {
+      const gitSync = await connect(undefined, laterDir);
+      await gitSync.initialize();
+      await createLater();
+      await remoteWithReadme({}, laterDir);
+
+      expect((await gitSync.pull()).files).toContain("README.md");
+
+      expect(readFileSync(file("README.md"), "utf8")).toBe("# Content\n");
+      expect((await gitSync.getStatus()).connected).toBe(true);
+    }, 60_000);
+
+    it("pushes the brain's content to a repository that is empty when first reached", async () => {
+      await brainWithContent();
+      const gitSync = await connect(undefined, laterDir);
+      await gitSync.initialize();
+      await createLater();
+
+      await gitSync.pull();
+
+      await brainIsIntact();
+      expect((await remote(laterDir)).files).toEqual([
+        "post/first.md",
+        "post/second.md",
+      ]);
+      expect((await gitSync.getStatus()).connected).toBe(true);
+    }, 60_000);
+
+    it("once connected, going offline and coming back merges as an established connection does", async () => {
+      await brainWithContent();
+      const gitSync = await connect(undefined, laterDir);
+      await gitSync.initialize();
+      await createLater();
+      await gitSync.pull();
+
+      const away = join(root, "away.git");
+      renameSync(laterDir, away);
+      await expect(gitSync.pull()).rejects.toThrow(/Failed to pull/);
+      renameSync(away, laterDir);
+      await pushFromElsewhere(laterDir, "README.md", "# Content\n");
+
+      expect((await gitSync.pull()).files).toEqual(["README.md"]);
+      await brainIsIntact();
+      expect((await gitSync.getStatus()).connected).toBe(true);
+    }, 60_000);
+  });
+
+  it("an established connection that goes offline and comes back merges as before", async () => {
+    await brainWithContent();
+    const gitSync = await connect();
+    await gitSync.initialize();
+    await gitSync.pull();
+    expect((await gitSync.getStatus()).connected).toBe(true);
+
+    const away = join(root, "away.git");
+    renameSync(remoteDir, away);
+    await expect(gitSync.pull()).rejects.toThrow(/Failed to pull/);
+    renameSync(away, remoteDir);
+    await gitSync.cleanup();
+    // The repository moves on while the brain is offline, then restarts.
+    const other = join(root, "other");
+    await runGit(["clone", remoteDir, other], root);
+    writeFileSync(join(other, "README.md"), "# Content\n");
+    await runGit(["add", "-A"], other);
+    await runGit(
+      [
+        "-c",
+        "user.name=Other",
+        "-c",
+        "user.email=other@example.com",
+        "commit",
+        "-m",
+        "Add a README",
+      ],
+      other,
+    );
+    await runGit(["push"], other);
+
+    const restarted = await connect();
+    expect(await restarted.initialize()).toBeUndefined();
+    expect((await restarted.pull()).files).toEqual(["README.md"]);
+    await brainIsIntact();
+  }, 60_000);
 });

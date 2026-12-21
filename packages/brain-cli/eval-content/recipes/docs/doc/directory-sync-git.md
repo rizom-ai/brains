@@ -61,8 +61,11 @@ git ls-remote --heads <remote>
 What happens next depends on which side already holds content:
 
 ```text
-remote has no branches, or ls-remote fails
+remote has no branches
   -> git init in the directory; its files stay and the first sync pushes them
+ls-remote fails (network down, wrong token, repository not created yet)
+  -> not connected yet: git init in the directory, its files stay;
+     the first sync that reaches the repository decides as below
 remote has history, directory holds no files
   -> the remote is checked out in place
 remote has history, directory holds files
@@ -118,7 +121,36 @@ plugins:
       whenBothHaveContent: keep-brain
 ```
 
-The setting is read only while the directory is not a checkout yet. Remove it once the brain has connected.
+The setting is read only until the brain has connected: while the directory is not a checkout yet, or while the repository has never been reached. Remove it once the brain has connected.
+
+### When the first connection cannot reach the repository
+
+The network may be down, the token wrong, or the repository not created yet. directory-sync does not take an unreachable repository for an empty one. It initializes the directory locally and marks the checkout as not connected yet. The brain starts and keeps working on its own content, and commits it locally. `directory-sync_status` reports `git.connected: false` with the reason, and each failed sync records the Git error as an issue under **Content sync**.
+
+Every sync tries the repository again: the periodic sync every `syncInterval`, **Sync now**, and each start. The first one that reaches it decides as a first connection, before anything is merged:
+
+```text
+repository has no branch
+  -> the brain's history is pushed; connected
+repository holds the brain's own history (a push already landed)
+  -> connected; the sync merges as usual
+repository has history, the brain holds no files
+  -> the repository's files are taken; connected
+repository has history, the brain holds files
+  -> whenBothHaveContent: refuse (default)
+       nothing is merged or pushed and the sync fails with the refusal;
+       every later sync refuses again, and the next start runs without Git
+  -> whenBothHaveContent: keep-brain
+       the repository's history is merged in with the brain's files as the
+       result (git merge -s ours) and pushed; both histories stay
+  -> whenBothHaveContent: keep-repository
+       the repository's branch is checked out over the directory; the sync
+       deletes each entry whose file is gone and imports the repository's files
+```
+
+After the first contact, the connection is established. A repository that goes offline later, or a brain that restarts while it is unreachable, syncs again as before once the repository is back, and this decision is not made again.
+
+A checkout set up by an earlier version while its repository was unreachable is not marked, and still merges as an established connection does (below).
 
 If seed content is enabled and the sync directory is effectively empty, seed files are copied into the directory before import.
 
@@ -313,7 +345,7 @@ The remote's text of a conflicted file is held beside the checkout's git state u
 git commit -m "Auto-resolve merge conflict (the brain's version kept)"
 ```
 
-A checkout whose history shares no commit with the remote, such as a seeded directory meeting its remote for the first time, has no version both sides started from. There the remote wins:
+A connected checkout whose history shares no commit with the remote has no version both sides started from. This happens when the repository's history was replaced, or when an empty repository received other commits before the brain's first push. There the remote wins:
 
 ```bash
 git merge --no-edit --allow-unrelated-histories --strategy=recursive -Xtheirs refs/remotes/origin/main
