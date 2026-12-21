@@ -888,6 +888,10 @@ export class Shell implements IShell {
     return enabled && (hostname === "127.0.0.1" || hostname === "::1");
   }
 
+  public previewRequiresLogin(): boolean {
+    return this.config.http.previewRequiresLogin;
+  }
+
   /**
    * The brain's one HTTP listener, under the webserver's name: its daemon,
    * registered after the shell's own and started before initial sync, and

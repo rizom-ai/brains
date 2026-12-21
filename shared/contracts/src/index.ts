@@ -280,6 +280,7 @@ export {
   AUTH_BRAIN_ANCHOR_CONFIG_KINDS,
   AUTH_USER_ROLES,
   AUTH_USER_STATUSES,
+  previewLoginAdmits,
   type AuthAdminMutationAction,
   type AuthAdminPrincipal,
   type AuthAdminRole,

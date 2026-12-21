@@ -229,6 +229,7 @@ export async function createDeliveryViewFixtures(
     messaging: siteContext.messaging,
     siteUrl: siteContext.siteUrl,
     previewUrl: siteContext.previewUrl,
+    previewRequiresLogin: siteContext.previewRequiresLogin,
     studio: fixtureStudio(siteContext),
     config: siteBuilderConfigSchema.parse({}),
     routeRegistry: new RouteRegistry(siteContext.logger),

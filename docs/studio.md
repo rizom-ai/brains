@@ -138,6 +138,8 @@ A new entry of a publishable type starts as a draft. Studio asks only for what t
 - **Build preview** (Trusted) requests a rebuild of the preview site, which includes drafts. Check the latest build in **Builds** before inspecting the result. Locally, preview uses `http://preview.localhost:8080` and the live build uses `http://localhost:8080` (replace `8080` if configured differently).
 - **Publish site** (Admin) builds and publishes the production site, after a confirmation. Production includes only published entries.
 
+A preview that requires login opens only for admins, so only admins see **Open preview**; the page shows the live site to everyone else. Trusted members can still **Build preview** and check its builds. A public preview is linked for everyone who opens Site.
+
 Build details, routes and automation follow under **Technical**.
 
 **Traffic** (Admin, with `analytics` and Cloudflare configured) shows the last 7, 30 or 90 days of site traffic; see [Publishing Integrations](./publishing-integrations.md#site-analytics).
