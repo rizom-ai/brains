@@ -155,6 +155,26 @@ async function run(
   return { exit, output: stdout + stderr };
 }
 
+async function lockedVersion(root: string, dir: string): Promise<string> {
+  const lock: unknown = Bun.JSONC.parse(
+    await readFile(join(root, "bun.lock"), "utf8"),
+  );
+  const workspaces =
+    typeof lock === "object" && lock !== null && "workspaces" in lock
+      ? lock.workspaces
+      : undefined;
+  const entry =
+    typeof workspaces === "object" && workspaces !== null
+      ? Object.entries(workspaces).find(
+          ([path]) => path === `packages/${dir}`,
+        )?.[1]
+      : undefined;
+  if (typeof entry !== "object" || entry === null || !("version" in entry)) {
+    throw new Error(`bun.lock has no workspace packages/${dir}`);
+  }
+  return String(entry.version);
+}
+
 async function version(root: string, name: string): Promise<string> {
   const manifest: { version: string } = JSON.parse(
     await readFile(join(root, "packages", name, "package.json"), "utf8"),
@@ -177,6 +197,9 @@ test("first core CLI3 version archives old history without bumping the stashed s
   expect(await version(root, "brain")).toBe("0.2.0-alpha.8");
   expect(await version(root, "ops")).toBe("0.2.0-alpha.8");
   expect(await version(root, "site")).toBe("0.2.0-alpha.7");
+  // The version commit stages bun.lock too, so it must name the new versions.
+  expect(await lockedVersion(root, "brain")).toBe("0.2.0-alpha.8");
+  expect(await lockedVersion(root, "site")).toBe("0.2.0-alpha.7");
   expect(
     await readFile(join(root, ".changeset", "site--fresh.md"), "utf8"),
   ).toBe(siteSource);

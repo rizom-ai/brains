@@ -145,6 +145,7 @@ async function versionLane(lane: ReleaseLane): Promise<void> {
     await rmdir(join(changesetDir, "pre")).catch((error: unknown) => {
       if (!isNotFoundError(error)) throw error;
     });
+    await refreshLockfile();
     return;
   }
 
@@ -179,6 +180,20 @@ async function versionLane(lane: ReleaseLane): Promise<void> {
     await rm(stashDir, { recursive: true, force: true });
   }
 
+  if (exitCode !== 0) {
+    process.exit(exitCode);
+  }
+  await refreshLockfile();
+}
+
+/**
+ * Write the bumped workspace versions into bun.lock, which the version commit
+ * stages with the manifests. `changeset version` edits only the manifests, and
+ * `bun install --frozen-lockfile` accepts a lockfile whose workspace versions
+ * lag, so without this every release left bun.lock one version behind.
+ */
+async function refreshLockfile(): Promise<void> {
+  const exitCode = await run([process.execPath, "install", "--lockfile-only"]);
   if (exitCode !== 0) {
     process.exit(exitCode);
   }
