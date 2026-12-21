@@ -1,6 +1,7 @@
 import type { IRuntimeStateNamespace } from "@brains/sdk/internal/service-runtime";
 import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
 import { sha256Hex } from "@brains/utils/hash";
+import { headerlessDocument } from "@brains/utils/markdown-frontmatter";
 import { z } from "@brains/utils/zod";
 import { headingTitle, pastedBody, pastedHeader } from "./paste";
 import type { PastedPaperstage } from "./paste";
@@ -67,7 +68,12 @@ export function versionOf(paperstage: PastedPaperstage): string {
   ).slice(0, 32);
 }
 
-/** A paperstage as the editor holds it: a header with what its body does not say, then the body. */
+/**
+ * A paperstage as the editor holds it: a header with what its body does not
+ * say, then the body. A save reads the outline as a document, so a body with
+ * nothing to state over it goes under a header that states nothing, and no
+ * block it opens with is read back as the header.
+ */
 export function outlineOf(paperstage: PastedPaperstage): string {
   const { title, stage, paper } = paperstage.metadata;
   const body = paperstage.content.trim();
@@ -78,7 +84,7 @@ export function outlineOf(paperstage: PastedPaperstage): string {
   ];
   return header.length > 0
     ? `---\n${header.join("\n")}\n---\n\n${body}\n`
-    : `${body}\n`;
+    : headerlessDocument(`${body}\n`);
 }
 
 /** Whether a paperstage is shown in the gallery: published, for anyone. */

@@ -270,6 +270,29 @@ discord:
 `,
   } satisfies Record<string, string>;
 
+  it("init names the edited scaffold files it kept", async () => {
+    const repo = join(await createTempDir("brains-ops-cli-"), "rover-pilot");
+    const first = await runCommand({
+      command: "init",
+      args: [repo],
+      flags: {},
+    });
+    expect(first).toEqual({ success: true, message: `Initialized ${repo}` });
+
+    const workflow = join(repo, ".github", "workflows", "offboard-backups.yml");
+    await writeFile(workflow, "# operator-owned\n");
+    const rerun = await runCommand({
+      command: "init",
+      args: [repo],
+      flags: {},
+    });
+
+    expect(rerun.success).toBeTrue();
+    expect(rerun.message).toContain("  .github/workflows/offboard-backups.yml");
+    expect(rerun.message).toContain("bun x brains-ops init <empty-dir>");
+    expect(await readFile(workflow, "utf8")).toBe("# operator-owned\n");
+  });
+
   it("runs exact unowned legacy projection recovery behind confirmation", async () => {
     const calls: unknown[] = [];
     const result = await runCommand(

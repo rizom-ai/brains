@@ -18,8 +18,10 @@ import {
   PaperstageEditing,
   SAVE_PATH,
   SAVES_PER_HOUR,
+  type EditRuntime,
 } from "../src/edit";
 import { editRuntime } from "../src/intake-claims";
+import { pastedPaperstageSchema, type PastedPaperstage } from "../src/paste";
 import {
   DAY,
   brain,
@@ -831,4 +833,79 @@ describe("making a paperstage in the editor", () => {
     expect(EDITOR_SCRIPT).toContain("form.requestSubmit(");
     expect(() => new Function(EDITOR_SCRIPT)).not.toThrow();
   });
+});
+
+describe("a paperstage whose body opens with a `---` block", () => {
+  const secret = "a".repeat(64);
+  const key = sha256Hex(secret);
+  const id = `paperstage-paste-${key}`;
+
+  /** The editing routes over one stored paperstage, as the store hands its body back. */
+  async function editingOf(content: string): Promise<{
+    editing: PaperstageEditing;
+    stored: () => PastedPaperstage;
+  }> {
+    const { harness, now } = await brain();
+    let stored = pastedPaperstageSchema.parse({
+      id,
+      entityType: "paperstage",
+      content,
+      contentHash: sha256Hex(content),
+      created: new Date(now.value).toISOString(),
+      updated: new Date(now.value).toISOString(),
+      visibility: "restricted",
+      metadata: { title: "Heading", slug: "pasted", status: "draft" },
+    });
+    const runtime: EditRuntime = {
+      read: async (wanted) => (wanted === id ? stored : null),
+      write: async (next, expectedContentHash) => {
+        if (expectedContentHash !== stored.contentHash) return false;
+        stored = { ...next, contentHash: sha256Hex(next.content) };
+        return true;
+      },
+      reviewAgain: async () => {},
+      claimedBy: async () => [],
+      claimantsOf: async () => [],
+      keep: async () => {},
+      state: harness.getMockShell().getRuntimeState(),
+    };
+    const sessions = {
+      personOf: async (): Promise<string | undefined> => undefined,
+      emailOf: async (): Promise<string | undefined> => undefined,
+    };
+    return {
+      editing: new PaperstageEditing(runtime, sessions, () => now.value),
+      stored: () => stored,
+    };
+  }
+
+  // A body is text, whatever it opens with: the editor holds it under a
+  // header that states nothing, so a save never reads its opening block as
+  // the header and drops it.
+  for (const [name, body] of Object.entries({
+    "a block of fields": "---\nkey: value\n---\n\n# Heading\n\n## One",
+    "a block naming a title and a stage":
+      "---\ntitle: Not mine\nstage: night\n---\n\n# Heading\n\n## One",
+    "a rule, with a later rule and no YAML between":
+      "---\n\nKey: value\nthen a line of prose\n\n- [a link](https://example.com)\n\n---\n\n# Heading\n\n## One",
+    "a block labeled js": "---js\nfoo\n---\n\n# Heading\n\n## One",
+    "an empty block": "---\n---\n\n# Heading\n\n## One",
+  })) {
+    it(`keeps ${name} through a save`, async () => {
+      const { editing, stored } = await editingOf(body);
+      const { markdown, version } = loaded.parse(
+        await (
+          await editing.load(post(EDIT_PATH, { key, secret }), peer)
+        ).json(),
+      );
+      const saved = await editing.save(
+        post(SAVE_PATH, { key, secret, version, markdown }),
+        peer,
+      );
+      expect(saved.status).toBe(200);
+      expect(stored().content).toBe(body);
+      expect(stored().metadata.title).toBe("Heading");
+      expect(stored().metadata.stage).toBeUndefined();
+    });
+  }
 });
