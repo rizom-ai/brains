@@ -1,5 +1,19 @@
 # @brains/web-chat
 
+## 0.2.0-alpha.1131
+
+### Patch Changes
+
+- [#1771](https://github.com/rizom-ai/brains/pull/1771) [`fc15364`](https://github.com/rizom-ai/brains/commit/fc15364400d7064c7dee6750833197b5d54dbfbe) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Link guest citations to public directory profiles instead of messaging endpoints. Label profiles separately from Brains that answered, and preserve peer credits when a lookup and reply share an ID.
+
+- [#1782](https://github.com/rizom-ai/brains/pull/1782) [`4390df3`](https://github.com/rizom-ai/brains/commit/4390df39df87dd07ee33bfa26535d443b5ea4d49) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Reopen a private document draft alongside its Studio Chat conversation after a reload or on another device. Review conflicting drafts before choosing one. The library entry changes only when you save it.
+- Updated dependencies [[`8577cc7`](https://github.com/rizom-ai/brains/commit/8577cc7dccc17516011e4a1dfd5b5c2db7216f54), [`fc15364`](https://github.com/rizom-ai/brains/commit/fc15364400d7064c7dee6750833197b5d54dbfbe), [`4390df3`](https://github.com/rizom-ai/brains/commit/4390df39df87dd07ee33bfa26535d443b5ea4d49)]:
+  - @brains/utils@0.2.0-alpha.1131
+  - @brains/contracts@0.2.0-alpha.1131
+  - @brains/sdk@0.2.0-alpha.1131
+  - @brains/app-ui-react@0.2.0-alpha.1131
+  - @brains/console-theme@0.2.0-alpha.1131
+
 ## 0.2.0-alpha.1130
 
 ### Patch Changes
