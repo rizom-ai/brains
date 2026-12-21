@@ -12,6 +12,7 @@ import {
   type SyncOperationsDeps,
 } from "../src/lib/sync-operations";
 import type { BatchResult } from "../src/lib/batch-operations";
+import { GIT_NOT_CONNECTED_YET } from "../src/lib/git-connect-refusal";
 import type { GitLogEntry } from "../src/types";
 import { createMockDirectorySync, createMockGitSync } from "./fixtures";
 
@@ -141,6 +142,7 @@ describe("the status read", () => {
       gitSync: createMockGitSync({
         getStatus: async () => ({
           isRepo: true,
+          connected: true,
           hasChanges: true,
           ahead: 1,
           behind: 0,
@@ -154,6 +156,30 @@ describe("the status read", () => {
 
     expect(await readStatus(deps)).toMatchObject({
       git: { isRepo: true, branch: "main", hasChanges: true, ahead: 1 },
+    });
+  });
+
+  it("says the repository is not connected yet while it has never been reached", async () => {
+    const deps = depsWith({
+      gitSync: createMockGitSync({
+        getStatus: async () => ({
+          isRepo: true,
+          connected: false,
+          hasChanges: false,
+          ahead: 1,
+          behind: 0,
+          branch: "main",
+          files: [],
+        }),
+      }),
+    });
+
+    expect(await readStatus(deps)).toMatchObject({
+      git: {
+        isRepo: true,
+        connected: false,
+        notConnected: GIT_NOT_CONNECTED_YET,
+      },
     });
   });
 

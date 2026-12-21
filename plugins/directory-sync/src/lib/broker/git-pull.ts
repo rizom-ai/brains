@@ -11,6 +11,15 @@ import { reconcileRemoteDeletedFiles } from "../git-remote-deletion-reconciliati
 import { GitStallError, runGitCommandWithStallTimeout } from "./git-stall";
 import type { GitNetwork } from "./git-stall";
 import { listPullConflicts } from "./pull-conflict-spool";
+import {
+  awaitsRepository,
+  GitConnectRefusedError,
+  meetRepository,
+  repositoryReached,
+  sharesHistory,
+} from "./git-first-contact";
+import { GIT_NOT_CONNECTED_YET } from "../git-connect-refusal";
+import type { WhenBothHaveContent } from "../../types/config";
 
 interface ChangedPaths {
   files: string[];
@@ -20,6 +29,9 @@ interface ChangedPaths {
 /**
  * Pull changes from remote. Returns the list of changed file paths.
  * Does NOT trigger imports — the caller decides what to do with the files.
+ *
+ * A checkout that has never reached its repository meets it here first:
+ * see `meetRepository`, which `whenBothHaveContent` steers.
  */
 export async function pullGitChanges(
   git: SimpleGit,
@@ -27,6 +39,7 @@ export async function pullGitChanges(
   branch: string,
   net: GitNetwork,
   signal?: AbortSignal,
+  whenBothHaveContent: WhenBothHaveContent = "refuse",
 ): Promise<PullResult> {
   signal?.throwIfAborted();
   logger.debug("Pulling from origin", { branch });
@@ -59,6 +72,25 @@ export async function pullGitChanges(
       signal,
     );
     signal?.throwIfAborted();
+    if (
+      (await awaitsRepository(net.baseDir)) &&
+      (await meetRepository({
+        git,
+        logger,
+        branch,
+        net,
+        whenBothHaveContent,
+        signal,
+      })) === "settled"
+    ) {
+      const result = await getPullChanges(
+        git,
+        headBefore,
+        remoteHeadBefore,
+        branch,
+      );
+      return await withUnacknowledgedConflicts(result, net.baseDir);
+    }
     await mergeRemote(git, branch);
     // A merge that stops on conflicts reports them on stdout and may not
     // fail the command, so the index is asked.
@@ -113,7 +145,10 @@ async function handlePullError(
   const { git, logger, branch, net, headBefore, remoteHeadBefore, signal } =
     attempt;
   if (signal?.aborted) throw signal.reason;
-  if (pullError instanceof GitStallError) {
+  if (
+    pullError instanceof GitStallError ||
+    pullError instanceof GitConnectRefusedError
+  ) {
     throw pullError;
   }
 
@@ -143,11 +178,16 @@ async function handlePullError(
     return withUnacknowledgedConflicts(result, net.baseDir);
   }
 
+  const awaiting = await awaitsRepository(net.baseDir);
   if (msg.includes("couldn't find remote ref")) {
+    // Reached, and it has no history to meet: the brain's becomes its first.
+    if (awaiting) await repositoryReached(net.baseDir);
     return bootstrapRemoteBranch(git, logger, branch, net, signal);
   }
 
-  throw new Error(`Failed to pull: ${msg}`);
+  throw new Error(
+    awaiting ? `${GIT_NOT_CONNECTED_YET} ${msg}` : `Failed to pull: ${msg}`,
+  );
 }
 
 async function getPullChanges(
@@ -201,15 +241,13 @@ export async function withoutKeptFiles(
 /**
  * Merge what was fetched. Histories that share a version merge as git
  * merges them, and what it cannot merge is left for the caller. Histories
- * that share none, a seeded checkout meeting its remote for the first time,
- * have no version both sides started from: the remote wins, as it always did.
+ * that share none have no version both sides started from: the remote wins,
+ * as it always did. A checkout that never reached its repository does not
+ * get here with content on both sides; `meetRepository` decides first.
  */
 async function mergeRemote(git: SimpleGit, branch: string): Promise<void> {
   const remoteRef = `refs/remotes/origin/${branch}`;
-  const related = await git.raw(["merge-base", "HEAD", remoteRef]).then(
-    (base) => base.trim().length > 0,
-    () => false,
-  );
+  const related = await sharesHistory(git, branch);
   await git.raw(
     related
       ? ["merge", "--no-edit", remoteRef]
