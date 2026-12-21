@@ -2118,3 +2118,64 @@ describe("a source's excerpt", () => {
     expect(source?.excerpt).toBeUndefined();
   });
 });
+
+describe("a source's link", () => {
+  const notPages = [
+    "javascript:alert(1)",
+    "/posts/a",
+    "data:text/html,<script>alert(1)</script>",
+  ];
+  const fromTool = (
+    url: string,
+  ): Array<{ id: string; url?: string | undefined }> =>
+    extractToolResults(
+      [
+        {
+          toolCalls: [{ toolCallId: "t", toolName: "peer_tool", input: {} }],
+          toolResults: [
+            {
+              toolCallId: "t",
+              toolName: "peer_tool",
+              output: {
+                success: true,
+                data: {
+                  sources: [{ id: "page", title: "Page", source: "web", url }],
+                },
+              },
+            },
+          ],
+        },
+      ],
+      "An answer.",
+    ).cards.flatMap((card) => (card.kind === "sources" ? card.sources : []));
+  const fromContext = (
+    url: string,
+  ): Array<{ id: string; url?: string | undefined }> => {
+    const card = buildSourcesCardFromContextItems([
+      { id: "page", source: "web", content: "Text", provenance: { url } },
+    ]);
+    return card?.kind === "sources" ? card.sources : [];
+  };
+
+  it("is left off a tool's own source that is not a web page", () => {
+    for (const url of notPages) {
+      const [source] = fromTool(url);
+      expect(source?.id).toBe("page");
+      expect(source?.url).toBeUndefined();
+    }
+  });
+
+  it("is left off a retrieved context item that is not a web page", () => {
+    for (const url of notPages) {
+      const [source] = fromContext(url);
+      expect(source?.id).toBe("page");
+      expect(source?.url).toBeUndefined();
+    }
+  });
+
+  it("keeps an https address unchanged", () => {
+    const url = "https://example.com/posts/a?b=1#c";
+    expect(fromTool(url)).toMatchObject([{ url }]);
+    expect(fromContext(url)).toMatchObject([{ url }]);
+  });
+});

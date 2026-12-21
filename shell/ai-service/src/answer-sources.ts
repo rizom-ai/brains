@@ -479,7 +479,8 @@ export function buildToolSourcesCard(
   if (sources.length === 0) return undefined;
 
   const uniqueSources = new Map<string, SourceCitation>();
-  for (const source of sources) {
+  // Every card source passes the contract, which keeps only a web page link.
+  for (const source of sources.flatMap(validCitation)) {
     const prior = uniqueSources.get(source.id);
     // A directory lookup and the peer's own reply share an agent id.
     // Prefer the actual reply even if the lookup happened first.

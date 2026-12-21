@@ -1,5 +1,6 @@
 import { stripUndefinedDeep } from "@brains/utils/strip-undefined";
 import { z } from "@brains/utils/zod";
+import { httpUrlSchema } from "@brains/utils/http-url";
 import {
   formatEntryAddress,
   parseEntryAddress,
@@ -148,7 +149,7 @@ type SourceCitationSchema = z.ZodObject<{
   id: z.ZodString;
   title: z.ZodOptional<z.ZodString>;
   source: z.ZodString;
-  url: z.ZodOptional<z.ZodString>;
+  url: z.ZodCatch<z.ZodOptional<z.ZodURL>>;
   entityType: z.ZodOptional<z.ZodString>;
   entityId: z.ZodOptional<z.ZodString>;
   excerpt: z.ZodOptional<z.ZodString>;
@@ -166,7 +167,12 @@ export const SourceCitationSchema: SourceCitationSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1).optional(),
   source: z.string().min(1),
-  url: z.string().min(1).optional(),
+  /**
+   * The source's web page. Clients link it as it stands, so an address that
+   * is not an absolute http(s) URL (`javascript:`, `data:`, a bare path) is
+   * dropped and the source is shown without a link.
+   */
+  url: httpUrlSchema.optional().catch(undefined),
   entityType: z.string().min(1).optional(),
   entityId: z.string().min(1).optional(),
   excerpt: z.string().min(1).optional(),
