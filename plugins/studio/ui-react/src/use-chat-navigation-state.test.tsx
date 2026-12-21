@@ -27,6 +27,7 @@ afterEach(async () => {
 
 interface Props {
   draft?: string;
+  dirtyCanvas?: boolean;
   uploadCount?: number;
   uploadAttemptCount?: number;
   sending?: boolean;
@@ -43,6 +44,7 @@ async function render(
         reported.push(state);
       },
       draft: inner.draft ?? "",
+      dirtyCanvas: inner.dirtyCanvas ?? false,
       uploadCount: inner.uploadCount ?? 0,
       uploadAttemptCount: inner.uploadAttemptCount ?? 0,
       sending: inner.sending ?? false,
@@ -68,6 +70,7 @@ describe("useChatNavigationState", () => {
   it("counts an unsent draft, attached uploads and uploads still arriving", async () => {
     for (const props of [
       { draft: "Unsent" },
+      { dirtyCanvas: true },
       { uploadCount: 1 },
       { uploadAttemptCount: 1 },
     ]) {

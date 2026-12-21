@@ -1,5 +1,11 @@
 /** @jsxImportSource react */
-import { createContext, useContext, useState, type ReactElement } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactElement,
+} from "react";
 import {
   Button,
   Dialog,
@@ -17,6 +23,8 @@ import { errorMessage } from "./studio-chat-errors";
 
 interface EntryTools {
   types: EntityTypeInfo[];
+  canvasOpen: boolean;
+  openCanvas: (entry: EntityDetail, reply: string) => void;
   reference: (type: string, id: string, title: string) => void;
 }
 export const ChatEntryTools: React.Context<EntryTools | null> =
@@ -30,7 +38,7 @@ export function EntryActions({
 }): ReactElement | null {
   const tools = useContext(ChatEntryTools);
   const answer = useContext(ChatAnswer);
-  const [snapshot, setSnapshot] = useState<EntityDetail>();
+
   if (!tools) return null;
   const type = tools.types.find((item) => item.entityType === entry.entityType);
   return (
@@ -54,31 +62,36 @@ export function EntryActions({
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => setSnapshot(entry)}
+          disabled={tools.canvasOpen}
+          onClick={() => tools.openCanvas(entry, answer)}
         >
-          Edit beside reply
+          {tools.canvasOpen
+            ? "Close the open canvas first"
+            : "Edit beside reply"}
         </Button>
-      )}
-      {snapshot && (
-        <DocumentEditor
-          entry={snapshot}
-          answer={answer}
-          close={() => setSnapshot(undefined)}
-        />
       )}
     </div>
   );
 }
 
-function DocumentEditor({
+export interface CanvasDocument {
+  entry: EntityDetail;
+  answer: string;
+}
+export function DocumentEditor({
   entry,
   answer,
   close,
-}: {
-  entry: EntityDetail;
-  answer: string;
+  review,
+  onDirty,
+}: CanvasDocument & {
   close: () => void;
+  review: (text: string) => void;
+  onDirty: (value: boolean) => void;
 }): ReactElement {
+  const [expanded, setExpanded] = useState(true);
+  const [compare, setCompare] = useState(!answer);
+  const [folded, setFolded] = useState(false);
   const api = useStudioApi();
   const cache = useQueryClient();
   const [body, setBody] = useState(entry.body);
@@ -87,6 +100,13 @@ function DocumentEditor({
   const [error, setError] = useState("");
   const { entityType, id } = entry;
   const changed = body !== entry.body;
+  useEffect(() => {
+    onDirty(changed);
+    if (!changed) return;
+    const warn = (event: BeforeUnloadEvent): void => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return (): void => window.removeEventListener("beforeunload", warn);
+  }, [changed, onDirty]);
   const save = async (): Promise<void> => {
     if (!changed || busy) return;
     setBusy(true);
@@ -120,13 +140,74 @@ function DocumentEditor({
       setBusy(false);
     }
   };
+  const title = entry.displayTitle ?? id;
+  if (!expanded)
+    return (
+      <section
+        aria-label="Document canvas"
+        className={chatClass("", chatLayout.canvas)}
+      >
+        <div className={chatClass("", chatLayout.actions)}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-expanded={!folded}
+            onClick={() => setFolded(!folded)}
+          >
+            {folded ? "Show canvas" : "Fold canvas"}
+            {changed ? " · Unsaved" : ""}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setCompare(true);
+              setExpanded(true);
+            }}
+          >
+            Compare &amp; save
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={!body.trim() || body.length > 30000}
+            onClick={() => {
+              review(
+                `Suggest edits to the following draft of ${title}. Reply in chat only. Do not change the saved entry.\n\n${body}`,
+              );
+              setFolded(true);
+            }}
+          >
+            Ask for edits
+          </Button>
+        </div>
+        {!folded && (
+          <>
+            <strong>{title}</strong>
+            <textarea
+              aria-label="Canvas draft"
+              className={chatClass(
+                "",
+                chatLayout.findField,
+                chatLayout.canvasBody,
+              )}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+            />
+          </>
+        )}
+      </section>
+    );
   return (
     <Dialog
       open
       onOpenChange={(open) => {
         if (!open && !busy) {
-          if (changed) setDiscard(true);
-          else close();
+          setDiscard(false);
+          setExpanded(false);
         }
       }}
     >
@@ -144,9 +225,19 @@ function DocumentEditor({
               tabIndex={0}
               aria-label="Reference text"
             >
-              <strong>{answer ? "Reply" : "Original text"}</strong>
+              <strong>{compare ? "Original text" : "Reply"}</strong>
+              {answer && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setCompare(!compare)}
+                >
+                  {compare ? "View reply" : "Compare original"}
+                </Button>
+              )}
               <p className={chatClass("", chatLayout.paragraph)}>
-                {answer || entry.body}
+                {compare ? entry.body : answer}
               </p>
             </section>
             <textarea
@@ -192,7 +283,15 @@ function DocumentEditor({
                   variant="outline"
                   onClick={() => (changed ? setDiscard(true) : close())}
                 >
-                  Cancel
+                  Close canvas
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => setExpanded(false)}
+                >
+                  Keep beside chat
                 </Button>
                 <Button
                   type="button"
