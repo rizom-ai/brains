@@ -56,6 +56,8 @@ export interface ScheduledPublishPipeline extends PublishProcess {
   post(id: string): Promise<BaseEntity>;
   /** Write a status as an edit from outside the pipeline does. */
   setStatus(id: string, status: string): Promise<void>;
+  /** A new post arrives with this status, as a file import creates one. */
+  arrive(id: string, status: string): Promise<void>;
   /** Write with no event heard, as when the brain is down for an edit. */
   unheard(write: () => Promise<void>): Promise<void>;
   /** Who waits in the queue, once it has heard every change so far. */
@@ -154,6 +156,10 @@ export async function scheduledPublishPipeline(
   context.entityService.updateEntity = async (
     request,
   ): ReturnType<typeof update> => {
+    const previous = await context.entityService.getEntity({
+      entityType: request.entity.entityType,
+      id: request.entity.id,
+    });
     const written = await update(request);
     if (events.heard && !written.skipped) {
       await shell.getMessageBus().send({
@@ -162,6 +168,7 @@ export async function scheduledPublishPipeline(
           entityType: request.entity.entityType,
           entityId: request.entity.id,
           entity: await post(request.entity.id),
+          ...(previous && { previousMetadata: previous.metadata }),
         },
         sender: "test",
         broadcast: true,
@@ -191,6 +198,27 @@ export async function scheduledPublishPipeline(
       events.heard = false;
       await write().finally(() => {
         events.heard = true;
+      });
+    },
+    arrive: async (id, status): Promise<void> => {
+      await context.entityService.createEntity({
+        entity: {
+          id,
+          entityType: POST_TYPE,
+          visibility: "public",
+          content: `---\ntitle: ${id}\nstatus: ${status}\n---\n\nBody of ${id}`,
+          metadata: { title: id, status },
+        },
+      });
+      await shell.getMessageBus().send({
+        type: "entity:created",
+        payload: {
+          entityType: POST_TYPE,
+          entityId: id,
+          entity: await post(id),
+        },
+        sender: "test",
+        broadcast: true,
       });
     },
     setStatus: async (id, status): Promise<void> => {

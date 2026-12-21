@@ -158,7 +158,8 @@ describe("ContentPipelinePlugin", () => {
   });
 
   describe("queue rebuild on startup", () => {
-    it("should rebuild queue from queued entities during ready lifecycle", async () => {
+    // Without a queue record, a chosen time is unknown: hold, never publish.
+    it("holds queued entities that have no queue record during ready lifecycle", async () => {
       harness.addEntities([
         {
           id: "post-1",
@@ -189,11 +190,16 @@ describe("ContentPipelinePlugin", () => {
 
       await plugin.ready();
 
-      const queue = await plugin.getQueueManager().list("social-post");
-      expect(queue.length).toBe(2);
-      const queuedIds = queue.map((e) => e.entityId);
-      expect(queuedIds).toContain("post-1");
-      expect(queuedIds).toContain("post-2");
+      expect(await plugin.getQueueManager().list("social-post")).toEqual([]);
+      const statuses = await Promise.all(
+        ["post-1", "post-2", "post-3"].map(async (id) => {
+          const entity = await harness
+            .getEntityService()
+            .getEntity({ entityType: "social-post", id });
+          return entity?.metadata["status"];
+        }),
+      );
+      expect(statuses).toEqual(["failed", "failed", "draft"]);
     });
 
     it("ignores queued status on types without a publish provider", async () => {
@@ -221,12 +227,23 @@ describe("ContentPipelinePlugin", () => {
 
       await plugin.ready();
 
-      expect(await plugin.getQueueManager().list("social-post")).toHaveLength(
-        1,
-      );
+      expect(
+        (
+          await harness
+            .getEntityService()
+            .getEntity({ entityType: "social-post", id: "social-post" })
+        )?.metadata["status"],
+      ).toBe("failed");
       expect(await plugin.getQueueManager().list("workflow-card")).toHaveLength(
         0,
       );
+      expect(
+        (
+          await harness
+            .getEntityService()
+            .getEntity({ entityType: "workflow-card", id: "workflow-card" })
+        )?.metadata["status"],
+      ).toBe("queued");
     });
 
     it("should not add non-queued entities to queue", async () => {
