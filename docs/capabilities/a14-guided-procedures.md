@@ -10,5 +10,5 @@ bundles: [automation]
 docs: [docs/feature-overview]
 maturity: Pilot
 note: Only onboarding ships as a built-in guide. Other procedures are authored per brain.
-checkedAt: 0.2.0-alpha.1139
+checkedAt: 0.2.0-alpha.1142
 ---
