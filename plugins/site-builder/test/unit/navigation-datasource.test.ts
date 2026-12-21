@@ -26,6 +26,9 @@ const noCorpus: ServiceCorpusReads = {
   countEntities: unread,
   nearestToEntity: unread,
   projectSemanticSpace: unread,
+  getEntityReadForm: () => {
+    throw new Error("Navigation reads no records");
+  },
 };
 
 /** The source as the runtime serves it: its answer validated by the caller's schema. */

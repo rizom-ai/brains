@@ -116,9 +116,9 @@ async function writeWithAI(
 
 /**
  * The prompt to share a source entity: its type and slug, its title when
- * it has one, and its text. A declared source reads back as its body, its
- * frontmatter its metadata; a stored document carries its frontmatter in
- * its content.
+ * it has one, and its text, read in the form the source type's reads hand
+ * it back: a body is text whatever it opens with, a document carries its
+ * header.
  */
 async function sourcePrompt(
   runtime: EntityRuntime,
@@ -138,7 +138,10 @@ async function sourcePrompt(
   const slug = z
     .looseObject({ slug: z.string() })
     .safeParse(sourceEntity.metadata);
-  const source = recordFields(sourceEntity);
+  const source = recordFields(
+    sourceEntity,
+    runtime.anyEntities.getEntityReadForm(sourceEntityType),
+  );
   const sourceTitle = z
     .looseObject({ title: z.string() })
     .safeParse(source.fields);

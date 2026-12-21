@@ -11,22 +11,31 @@ import { createTestEntity } from "@brains/entity-service/test";
 describe("resolvePrompt", () => {
   let mockGetEntity: ReturnType<typeof mock>;
   let mockCreateEntity: ReturnType<typeof mock>;
-  let mockEntityService: Pick<IEntityService, "getEntity" | "createEntity">;
+  let mockEntityService: Pick<
+    IEntityService,
+    "getEntity" | "createEntity" | "getEntityReadForm"
+  >;
 
   beforeEach(() => {
     mockGetEntity = mock();
     mockCreateEntity = mock(() =>
       Promise.resolve({ entityId: "test", jobId: "" }),
     );
+    // The copies here are whole documents, as a read of a document type is.
     mockEntityService = {
       getEntity: mockGetEntity,
       createEntity: mockCreateEntity,
+      getEntityReadForm: (): "document" => "document",
     };
   });
 
   it("materializes a missing default in each brain's own store", async () => {
-    const store = (): Pick<IEntityService, "getEntity" | "createEntity"> => ({
+    const store = (): Pick<
+      IEntityService,
+      "getEntity" | "createEntity" | "getEntityReadForm"
+    > => ({
       getEntity: mock(() => Promise.resolve(null)),
+      getEntityReadForm: () => "document",
       createEntity: mock(() =>
         Promise.resolve({ entityId: "x", jobId: "", skipped: false }),
       ),

@@ -10,7 +10,9 @@ export function publicAskContent(
 ): AskContent | undefined {
   if (entity?.visibility !== "public") return undefined;
   try {
-    return askContentFromRecord(entity);
+    // An ordinary read of the declared copy: its content is the
+    // introduction, whatever it opens with, and its fields are metadata.
+    return askContentFromRecord(entity, "body");
   } catch {
     // Malformed optional copy is omitted, never replaced with fallback prose.
     return undefined;

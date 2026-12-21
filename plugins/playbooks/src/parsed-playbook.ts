@@ -73,11 +73,15 @@ export interface ParsedPlaybook {
   version: string;
 }
 
-/** One stored playbook, parsed, or none when its record is not a playbook. */
+/**
+ * One playbook from an ordinary read, parsed, or none when its record is
+ * not a playbook. Its content is its body, whatever it opens with, and its
+ * fields are its metadata.
+ */
 export function parsedPlaybook(
   record: EntityOf<typeof playbookEntity>,
 ): ParsedPlaybook | undefined {
-  const { fields, body } = recordFields(record);
+  const { fields, body } = recordFields(record, "body");
   const metadata = playbookFrontmatterSchema.safeParse(fields);
   if (!metadata.success) return undefined;
   const entity = playbookEntitySchema.safeParse({

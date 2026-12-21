@@ -113,7 +113,9 @@ async function selectSeriesInput(
     id: "style-guide",
   });
   const voiceGuidance = styleGuideEntity
-    ? formatVoiceGuidance(styleGuideFromRecord(styleGuideEntity))
+    ? // An ordinary read of the declared style guide: a body, with its
+      // fields as metadata.
+      formatVoiceGuidance(styleGuideFromRecord(styleGuideEntity, "body"))
     : "";
   return { members, existingSeries, voiceGuidance };
 }

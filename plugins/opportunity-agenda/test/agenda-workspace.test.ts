@@ -12,14 +12,19 @@ function suggested(
   reason: string,
   fit: string,
 ): Record_ {
-  const basis = suggestionBasis({
-    content: record.body ?? "",
-    metadata: opportunityMetadataSchema.parse({
-      kind: "grant",
-      applicant: "foundation",
-      ...record.metadata,
-    }),
-  });
+  // The brain here registers the type through a test adapter, read as a
+  // document.
+  const basis = suggestionBasis(
+    {
+      content: record.body ?? "",
+      metadata: opportunityMetadataSchema.parse({
+        kind: "grant",
+        applicant: "foundation",
+        ...record.metadata,
+      }),
+    },
+    "document",
+  );
   return {
     ...record,
     metadata: {

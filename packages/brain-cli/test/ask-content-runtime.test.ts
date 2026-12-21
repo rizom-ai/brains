@@ -38,7 +38,12 @@ async function publicCopy(store: DeclaredEntityStore): Promise<unknown> {
     entityType: "ask-content",
     id: "ask-content",
   });
-  return entity ? askContentFromRecord(entity) : null;
+  return entity
+    ? askContentFromRecord(
+        entity,
+        store.service.getEntityReadForm("ask-content"),
+      )
+    : null;
 }
 
 describe("the declared Ask copy on the entity store", () => {

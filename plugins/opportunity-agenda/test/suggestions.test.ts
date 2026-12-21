@@ -45,10 +45,13 @@ function entity(id: string, metadata: Metadata, body = ""): BaseEntity {
 
 /** The basis a record's suggestion would be prepared from now. */
 function basisOf(stored: BaseEntity): string {
-  return suggestionBasis({
-    content: stored.content,
-    metadata: opportunityMetadataSchema.parse(stored.metadata),
-  });
+  return suggestionBasis(
+    {
+      content: stored.content,
+      metadata: opportunityMetadataSchema.parse(stored.metadata),
+    },
+    "body",
+  );
 }
 
 function prepared(
@@ -84,6 +87,8 @@ function store(records: BaseEntity[]): Store {
     byId.get(id) ?? null;
   const listByStatus = async (status: string): Promise<BaseEntity[]> =>
     [...byId.values()].filter((record) => record.metadata["status"] === status);
+  // The records here are bodies, as a declared opportunity reads.
+  const readForm = (): "body" => "body";
   return {
     records: byId,
     writes,
@@ -93,6 +98,7 @@ function store(records: BaseEntity[]): Store {
     listener: {
       readStored,
       listByStatus,
+      readForm,
       enqueuePrepare: async (id): Promise<void> => {
         enqueued.push(`prepare:${id}`);
       },
@@ -103,6 +109,7 @@ function store(records: BaseEntity[]): Store {
     jobs: (answer): SuggestionJobDeps => ({
       readStored,
       listByStatus,
+      readForm,
       update: async (
         written,
         expectedContentHash,

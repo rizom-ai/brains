@@ -25,7 +25,7 @@ const morality = {
 
 describe("a note as its page reads it", () => {
   test("is its title and its body, without the header", () => {
-    expect(notePage(religion)).toEqual({
+    expect(notePage(religion, "document")).toEqual({
       id: "religion",
       title: "Religion",
       body: "All three read religion as *an answer* to something else. None stops at calling it false.\n\nFor Marx it answers a world.",
@@ -34,14 +34,15 @@ describe("a note as its page reads it", () => {
 
   test("goes by its id where it has no title", () => {
     expect(
-      notePage({ id: "religion", content: "An answer.", metadata: {} }).title,
+      notePage({ id: "religion", content: "An answer.", metadata: {} }, "body")
+        .title,
     ).toBe("religion");
   });
 });
 
 describe("the notes as their list reads them", () => {
   test("is every note by title, each with its opening sentence", () => {
-    expect(noteListPage([religion, morality])).toEqual({
+    expect(noteListPage([religion, morality], "document")).toEqual({
       notes: [
         {
           id: "morality-as-genealogy",
@@ -61,14 +62,17 @@ describe("the notes as their list reads them", () => {
 describe("a note that opens on a heading", () => {
   test("is listed by its first paragraph of text", () => {
     expect(
-      noteListPage([
-        {
-          id: "green",
-          content:
-            "# Green software\n\n## Why\n\nEnergy is a cost. So is carbon.\n",
-          metadata: { title: "Green software" },
-        },
-      ]).notes[0]?.opening,
+      noteListPage(
+        [
+          {
+            id: "green",
+            content:
+              "# Green software\n\n## Why\n\nEnergy is a cost. So is carbon.\n",
+            metadata: { title: "Green software" },
+          },
+        ],
+        "body",
+      ).notes[0]?.opening,
     ).toBe("Energy is a cost.");
   });
 });
@@ -77,18 +81,20 @@ describe("the notes' data source", () => {
   const reads: NoteReads = {
     listEntities: async () => [religion, morality],
     getEntity: async ({ id }) => (id === "religion" ? religion : null),
+    // The fixtures are whole documents, as a document type reads.
+    getEntityReadForm: () => "document",
   };
 
   test("lists the notes for the index page", async () => {
     expect(
       await readNotes(reads, { entityType: "note", query: { limit: 2 } }),
-    ).toEqual(noteListPage([religion, morality]));
+    ).toEqual(noteListPage([religion, morality], "document"));
   });
 
   test("gives one note for its page", async () => {
     expect(
       await readNotes(reads, { entityType: "note", query: { id: "religion" } }),
-    ).toEqual({ note: notePage(religion) });
+    ).toEqual({ note: notePage(religion, "document") });
   });
 
   test("fails for a note that is not there", async () => {
@@ -101,7 +107,7 @@ describe("the notes' data source", () => {
 describe("the notes' pages", () => {
   test("the list links every note by its title, under its opening", () => {
     const html = render(
-      <NoteListTemplate {...noteListPage([religion, morality])} />,
+      <NoteListTemplate {...noteListPage([religion, morality], "document")} />,
     );
 
     expect(html).toContain('href="/notes/religion"');
@@ -116,7 +122,9 @@ describe("the notes' pages", () => {
   });
 
   test("a note's page shows its title and its text as written", () => {
-    const html = render(<NoteDetailTemplate note={notePage(religion)} />);
+    const html = render(
+      <NoteDetailTemplate note={notePage(religion, "document")} />,
+    );
 
     expect(html).toContain("Religion</h1>");
     expect(html).toContain("<em>an answer</em>");

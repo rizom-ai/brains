@@ -1,4 +1,8 @@
-import type { BaseEntity, IEntityService } from "@brains/entity-service";
+import type {
+  BaseEntity,
+  EntityContentForm,
+  IEntityService,
+} from "@brains/entity-service";
 import {
   generateMarkdownWithFrontmatter,
   internalFullScope,
@@ -53,9 +57,12 @@ function parsePrompt(content: string): {
   return { body: parsed.content, frontmatter: parsed.metadata };
 }
 
-/** A prompt entity's body is its markdown with the frontmatter stripped. */
-function promptBody(content: string): string {
-  return parsePrompt(content).body;
+/**
+ * A prompt copy's text as an ordinary read hands it back: a body is the
+ * text, whatever it opens with; a document is the text below its header.
+ */
+function promptBody(content: string, form: EntityContentForm): string {
+  return form === "body" ? content.trim() : parsePrompt(content).body;
 }
 
 // Materialization reads a copy as stored (`source: true`): a declared prompt's
@@ -94,7 +101,7 @@ function defaultPromptEntity(
 
 /** Read an override without global caches, materialization, or tolerated read errors. */
 export async function readPromptOverride(
-  entityService: Pick<IEntityService, "getEntity">,
+  entityService: Pick<IEntityService, "getEntity" | "getEntityReadForm">,
   target: string,
   fallback: string,
   signal?: AbortSignal,
@@ -105,7 +112,9 @@ export async function readPromptOverride(
     visibilityScope: promptReadScope,
     ...(signal && { signal }),
   });
-  return entity?.content ? promptBody(entity.content) : fallback;
+  return entity?.content
+    ? promptBody(entity.content, entityService.getEntityReadForm("prompt"))
+    : fallback;
 }
 
 /**
@@ -126,8 +135,8 @@ function materializedIn(entityService: object): Set<string> {
 /**
  * Resolve a prompt by target name.
  *
- * Looks up a prompt entity in the database. If found, returns the body
- * (markdown content stripped of frontmatter). If not found, creates the
+ * Looks up a prompt entity in the database. If found, returns its text
+ * as its read form holds it. If not found, creates the
  * entity from the fallback default (materializing it in DB + on disk via
  * directory-sync auto-export), then returns the fallback.
  *
@@ -136,7 +145,7 @@ function materializedIn(entityService: object): Set<string> {
 /** The entity reads and writes prompt resolution performs. */
 export type PromptEntityStore = Pick<
   IEntityService,
-  "getEntity" | "createEntity"
+  "getEntity" | "createEntity" | "getEntityReadForm"
 >;
 
 export async function resolvePrompt(
@@ -158,7 +167,12 @@ export async function resolvePrompt(
     return fallback;
   }
 
-  if (entity?.content) return promptBody(entity.content);
+  if (entity?.content) {
+    return promptBody(
+      entity.content,
+      entityService.getEntityReadForm("prompt"),
+    );
+  }
   if (materializedIn(entityService).has(target)) return fallback;
 
   // Entity doesn't exist — materialize the default prompt

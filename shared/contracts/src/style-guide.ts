@@ -168,11 +168,6 @@ export interface FrontmatterRecord {
   readonly metadata?: Readonly<Record<string, unknown>> | undefined;
 }
 
-/** A record's body: its content without the header it carries when read as stored. */
-export function recordBody(record: Pick<FrontmatterRecord, "content">): string {
-  return parseMarkdown(record.content).content;
-}
-
 /**
  * A record's fields and its body. Its fields are its metadata, which keeps
  * one shape whatever form its file is in, so a reader never depends on how
@@ -216,9 +211,16 @@ export function storedDocumentParts(content: string): {
   return { header: parsed.frontmatter, body: parsed.content };
 }
 
-/** The style guide a stored style-guide record holds. */
-export function styleGuideFromRecord(record: FrontmatterRecord): StyleGuide {
-  const { fields, body } = recordFields(record);
+/**
+ * The style guide a stored style-guide record holds, in the form its reader
+ * holds it: an ordinary read's form is its type's read form, a declared
+ * style guide's body; a read as stored is its document.
+ */
+export function styleGuideFromRecord(
+  record: FrontmatterRecord,
+  form: EntityContentForm,
+): StyleGuide {
+  const { fields, body } = recordFields(record, form);
   return {
     ...styleGuideFrontmatterSchema.parse(fields),
     guidance: body,
@@ -230,6 +232,8 @@ export interface StyleGuideEntityReader {
     entityType: string;
     id: string;
   }): Promise<({ id: string } & FrontmatterRecord) | null>;
+  /** What an ordinary read of the type hands back in content. */
+  getEntityReadForm(entityType: string): EntityContentForm;
 }
 
 export async function fetchStyleGuide(
@@ -240,7 +244,7 @@ export async function fetchStyleGuide(
     id: "style-guide",
   });
   return entity?.id === "style-guide"
-    ? styleGuideFromRecord(entity)
+    ? styleGuideFromRecord(entity, reader.getEntityReadForm("style-guide"))
     : DEFAULT_STYLE_GUIDE;
 }
 

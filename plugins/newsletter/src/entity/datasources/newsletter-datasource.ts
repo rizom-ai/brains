@@ -6,13 +6,11 @@ import {
 import {
   entityRuntime,
   type AnyEntityReads,
-  parseMarkdownWithFrontmatter,
 } from "@brains/sdk/internal/entity-runtime";
 import { readString } from "@brains/utils/record-fields";
 import { truncateText } from "@brains/utils/string-utils";
 import { z } from "@brains/utils/zod";
 import {
-  newsletterFrontmatterSchema,
   newsletterStatusSchema,
   type Newsletter,
   type newsletterMetadataSchema,
@@ -28,18 +26,11 @@ type NewsletterDefinition = EntityDefinition<
 >;
 
 /**
- * The issue's body. A declared issue reads back as its body already; a
- * stored document's frontmatter is stripped, as the class's source did.
+ * The issue's body. A data source reads issues the ordinary way, and an
+ * ordinary read of a declared issue is its body, whatever it opens with.
  */
 function newsletterBody(newsletter: Newsletter): string {
-  try {
-    return parseMarkdownWithFrontmatter(
-      newsletter.content,
-      newsletterFrontmatterSchema,
-    ).content;
-  } catch {
-    return newsletter.content;
-  }
+  return newsletter.content;
 }
 
 /**

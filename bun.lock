@@ -68,6 +68,7 @@
       },
       "devDependencies": {
         "@brains/plugins": "workspace:*",
+        "@brains/test-utils": "workspace:*",
         "@brains/typescript-config": "workspace:*",
         "@types/bun": "^1.5.0",
         "bun-types": "^1.5.0",
@@ -2016,6 +2017,7 @@
         "@brains/utils": "workspace:*",
       },
       "devDependencies": {
+        "@brains/test-utils": "workspace:*",
         "@brains/typescript-config": "workspace:*",
         "@rizom/site": "workspace:*",
         "@types/node": "^24.13.3",

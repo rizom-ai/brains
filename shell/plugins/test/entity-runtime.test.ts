@@ -564,7 +564,13 @@ describe("entityRuntime(context) in a data source", () => {
     await source.fetch({}, output, { entityService: service });
 
     expect(refusals).toEqual({
-      reads: ["find", "getEntity", "getEntityTypes", "listEntities"],
+      reads: [
+        "find",
+        "getEntity",
+        "getEntityReadForm",
+        "getEntityTypes",
+        "listEntities",
+      ],
       nearest: expect.stringContaining(
         "nearest is not available in a data source",
       ),
