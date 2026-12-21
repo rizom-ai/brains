@@ -16,5 +16,6 @@ maturity:
   - part: Obsidian and Neovim
     tag: Pilot
     note: installed by hand
+# Guide review: applying a field suggestion in Ask is not a guide submission.
 checkedAt: 0.2.0-alpha.1124 # Account review: existing editor and Drive connection handoffs still open the requested form.
 ---

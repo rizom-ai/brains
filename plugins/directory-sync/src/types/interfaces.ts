@@ -7,6 +7,7 @@ import type {
   CleanupResult,
   DirectorySyncStatus,
   ExportResult,
+  GitConnectRefusal,
   GitLogEntry,
   GitReconciliationCheckpoint,
   GitReconciliationDelta,
@@ -128,7 +129,12 @@ export interface IDirectorySync {
  * Consumers accept this instead of the class, enabling clean test mocks.
  */
 export interface IGitSync {
-  initialize(): Promise<void>;
+  /**
+   * Prepare the checkout. Answers a refusal, having changed nothing, when
+   * the content directory and the repository both hold content and no
+   * choice between them is configured.
+   */
+  initialize(): Promise<GitConnectRefusal | undefined>;
   hasRemote(): boolean;
   getStatus(): Promise<GitSyncStatus>;
   hasLocalChanges(): Promise<boolean>;

@@ -11,5 +11,6 @@ packages:
 bundles: [core, web]
 docs: [docs/interface-setup]
 maturity: Production
+# Guide review: MCP caller routing cannot supply the server's guide step identifier.
 checkedAt: 0.2.0-alpha.1124
 ---

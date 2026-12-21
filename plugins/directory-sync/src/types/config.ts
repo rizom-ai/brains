@@ -4,6 +4,18 @@ import { DEFAULT_MAX_IMPORT_FILE_BYTES } from "../lib/oversized-file-error";
 import { ownerGitPolicy } from "../lib/owner-git-policy";
 
 /**
+ * What connecting does when the content directory and the repository both
+ * already hold content. Neither side is given up unless the owner says which.
+ */
+export const whenBothHaveContentSchema: z.ZodEnum<{
+  refuse: "refuse";
+  "keep-brain": "keep-brain";
+  "keep-repository": "keep-repository";
+}> = z.enum(["refuse", "keep-brain", "keep-repository"]);
+
+export type WhenBothHaveContent = z.output<typeof whenBothHaveContentSchema>;
+
+/**
  * Git configuration for directory sync
  */
 export const directorySyncGitConfigSchema: z.ZodObject<{
@@ -14,6 +26,7 @@ export const directorySyncGitConfigSchema: z.ZodObject<{
   authorName: z.ZodDefault<z.ZodString>;
   authorEmail: z.ZodDefault<z.ZodString>;
   bootstrapFromSeed: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>;
+  whenBothHaveContent: z.ZodDefault<typeof whenBothHaveContentSchema>;
 }> = z.object({
   repo: z.string().optional().describe("GitHub repo (owner/name)"),
   gitUrl: z
@@ -33,6 +46,11 @@ export const directorySyncGitConfigSchema: z.ZodObject<{
     .default(true)
     .describe(
       "Bootstrap a missing/empty local file:// content remote from seedContentPath",
+    ),
+  whenBothHaveContent: whenBothHaveContentSchema
+    .default("refuse")
+    .describe(
+      "First connection only, when the content directory and the repository both hold content: refuse (connect nothing), keep-brain (the brain's content becomes the repository's) or keep-repository (the repository's content replaces the brain's)",
     ),
 });
 

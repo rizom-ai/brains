@@ -16,5 +16,6 @@ maturity:
     tag: Production
   - part: several people, with a who-added-what record
     tag: Pilot
+# Guide review: Save only captures a separate note without submitting it for an outcome check.
 checkedAt: 0.2.0-alpha.1124 # Account review: Home capture and saved-note receipts stay separate from profile forms.
 ---

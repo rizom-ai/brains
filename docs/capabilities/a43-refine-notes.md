@@ -10,5 +10,6 @@ packages:
 bundles: [core, web]
 docs: [docs/studio]
 maturity: Shipped
+# Guide review: the new choice targets create/update proposals, not the Refine action.
 checkedAt: 0.2.0-alpha.1124 # Account review: Library selection and Refine remain outside Account navigation.
 ---

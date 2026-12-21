@@ -28,6 +28,8 @@ const DEFAULT_JWKS_TIMEOUT_MS = 5_000;
 /** A key set is a few hundred bytes per key; this leaves room for rotation. */
 const DEFAULT_JWKS_MAX_BYTES = 64 * 1024;
 const DEFAULT_JWKS_MAX_ENTRIES = 256;
+/** Signatures remembered at once; each is a few hundred bytes. */
+const DEFAULT_REPLAY_MAX_ENTRIES = 10_000;
 const JWKS_MAX_REDIRECTS = 3;
 
 export type HeaderBag = Headers | Record<string, string>;
@@ -48,6 +50,8 @@ export interface SignRequestOptions {
 export interface VerifyRequestOptions {
   now?: Date;
   freshnessWindowMs?: number;
+  /** Refuses a signature this verifier has already accepted. */
+  replayGuard?: SignatureReplayGuard;
 }
 
 export interface VerifiedSignature {
@@ -198,6 +202,51 @@ export class JwksResolver {
   }
 }
 
+/**
+ * The signatures a verifier has accepted, each kept until the freshness window
+ * would refuse it anyway, so the same signed bytes are answered once. Ed25519
+ * signs deterministically and the signed base carries the time and the body's
+ * digest, so a repeated signature is a repeated request. Bounded: past its
+ * size the expired go first, then the oldest.
+ */
+export class SignatureReplayGuard {
+  private readonly maxEntries: number;
+  /** Signature to the moment it stops verifying; oldest first. */
+  private readonly seen = new Map<string, number>();
+
+  constructor(options: { maxEntries?: number | undefined } = {}) {
+    this.maxEntries = options.maxEntries ?? DEFAULT_REPLAY_MAX_ENTRIES;
+  }
+
+  /** How many signatures are held now. */
+  get size(): number {
+    return this.seen.size;
+  }
+
+  /**
+   * Record a signature valid until `expiresAt`; false when it was already
+   * recorded and has not expired.
+   */
+  claim(signature: string, expiresAt: number, now: number): boolean {
+    const known = this.seen.get(signature);
+    if (known !== undefined && known > now) return false;
+    this.seen.delete(signature);
+    if (this.seen.size >= this.maxEntries) this.prune(now);
+    this.seen.set(signature, expiresAt);
+    return true;
+  }
+
+  private prune(now: number): void {
+    this.seen.forEach((expiresAt, signature) => {
+      if (expiresAt <= now) this.seen.delete(signature);
+    });
+    const oldest = this.seen.keys().next();
+    if (this.seen.size >= this.maxEntries && !oldest.done) {
+      this.seen.delete(oldest.value);
+    }
+  }
+}
+
 export async function signRequest(
   request: HttpSignatureRequest,
   privateKey: SigningKey,
@@ -275,6 +324,16 @@ export async function verifyRequest(
     throw new HttpSignatureVerificationError(
       "HTTP signature verification failed",
     );
+  }
+  if (
+    options.replayGuard &&
+    !options.replayGuard.claim(
+      signatureHeader,
+      parsed.created * 1000 + windowMs,
+      nowMs,
+    )
+  ) {
+    throw new HttpSignatureVerificationError("HTTP signature already used");
   }
 
   return {

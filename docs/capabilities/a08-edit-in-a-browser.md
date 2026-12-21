@@ -10,5 +10,6 @@ bundles: [web]
 docs: [docs/studio]
 maturity: Shipped
 note: actively evolving
+# Guide review: the choice applies to pending chat writes, not direct editor saves.
 checkedAt: 0.2.0-alpha.1124 # Account review: editor navigation and unsaved form retention checked in Studio.
 ---

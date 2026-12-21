@@ -13,5 +13,6 @@ bundles: [chat, web]
 docs: [docs/studio]
 maturity: Shipped
 note: off by default
+# Guide review: visitors are not offered admin guide submissions.
 checkedAt: 0.2.0-alpha.1124 # Account review: personal notification controls are not offered to public accounts.
 ---

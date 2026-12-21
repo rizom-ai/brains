@@ -10,5 +10,6 @@ packages:
 bundles: [web]
 docs: [docs/studio]
 maturity: Shipped
+# Guide review: submission belongs to the approval in the conversation, not the Home queue.
 checkedAt: 0.2.0-alpha.1124 # Account review: personal theme selection remains separate from Dashboard content.
 ---
