@@ -86,11 +86,12 @@ test.skipIf(!chrome || !built)(
         await navigator.serviceWorker.ready;
       });
       await page.goto(`${server.origin}/studio/workspaces/studio%3Aaccount`);
-      const button = page.getByRole("button", { name: "Studio notifications" });
-      const sections = page.getByLabel("Account section", { exact: true });
-      await sections.waitFor({ timeout: 8000 });
+      const button = page.getByRole("button", { name: /Studio notifications/ });
+      const notifications = page.getByRole("link", { name: /Notifications/ });
+      await notifications.waitFor({ timeout: 8000 });
+      expect(await notifications.innerText()).toContain("Off");
       expect(await button.isVisible()).toBe(false);
-      await sections.selectOption("account-preferences");
+      await notifications.click();
       await button.waitFor({ timeout: 8000 });
       const clears = (): Promise<string | null> =>
         page.locator("html").getAttribute("data-badge-clears");
@@ -117,7 +118,9 @@ test.skipIf(!chrome || !built)(
       ).toBeNull();
       await button.click();
       await page
-        .locator('[aria-label="Studio notifications"][aria-pressed="true"]')
+        .locator(
+          '[aria-label="Turn off Studio notifications"][aria-pressed="true"]',
+        )
         .waitFor({ timeout: 5000 });
       expect(actions[1]).toEqual({
         action: "enable",
@@ -126,6 +129,20 @@ test.skipIf(!chrome || !built)(
           keys: { auth: "a", p256dh: "b" },
         },
       });
+      await page.getByRole("button", { name: "Back to Account" }).click();
+      await notifications.waitFor();
+      expect(await notifications.innerText()).toMatch(/\bOn$/);
+      expect(
+        await notifications.evaluate((el) => document.activeElement === el),
+      ).toBe(true);
+      await page.setViewportSize({ width: 844, height: 390 });
+      await notifications.click();
+      await button.waitFor();
+      // The account heading must not push the control under the phone tabs.
+      const box = await button.boundingBox();
+      expect(box?.y).toBeGreaterThanOrEqual(56);
+      expect(box && box.y + box.height).toBeLessThanOrEqual(390 - 64);
+      await page.setViewportSize({ width: 390, height: 844 });
       await button.click();
       await page
         .locator('html[data-last-push-action="unsubscribed"]')

@@ -15,6 +15,14 @@ type PhoneIcon =
   | "latest"
   | "chat"
   | "more"
+  | "profile"
+  | "notifications"
+  | "system"
+  | "paper"
+  | "instrument"
+  | "security"
+  | "identities"
+  | "apps"
   | "saved";
 const glyphs: Record<PhoneIcon, ReactElement> = {
   back: <path d="M14.5 3.5 7 11l7.5 7.5" strokeWidth="2.25" />,
@@ -49,6 +57,40 @@ const glyphs: Record<PhoneIcon, ReactElement> = {
       <circle cx="11" cy="11" r="2" />
       <circle cx="18.5" cy="11" r="2" />
     </g>
+  ),
+  profile: (
+    <>
+      <circle cx="11" cy="6.5" r="4" />
+      <path d="M3.5 19a7.5 6 0 0 1 15 0" />
+    </>
+  ),
+  notifications: (
+    <path d="M4.5 9a6.5 6.5 0 1 1 13 0c0 3 1 4.5 2 6.5h-17c1-2 2-3.5 2-6.5Zm4 10a4 4 0 0 0 5 0" />
+  ),
+  system: (
+    <>
+      <circle cx="11" cy="11" r="8.5" />
+      <path fill="currentColor" stroke="none" d="M11 2.5a8.5 8.5 0 0 1 0 17Z" />
+    </>
+  ),
+  paper: (
+    <>
+      <circle cx="11" cy="11" r="4" />
+      <path d="M11 1v2m0 16v2M1 11h2m16 0h2M4 4l1.5 1.5m11 11L18 18M4 18l1.5-1.5m11-11L18 4" />
+    </>
+  ),
+  instrument: <path d="M20 13A9 9 0 0 1 9 2a9 9 0 1 0 11 11Z" />,
+  security: (
+    <path d="M11 2 3.5 5v5c0 4 3 7.5 7.5 10 4.5-2.5 7.5-6 7.5-10V5ZM8 10.5l2 2L14 8.5" />
+  ),
+  identities: (
+    <path d="m9 7 3.5-3.5a4.25 4.25 0 0 1 6 6L15 13m-2 2-3.5 3.5a4.25 4.25 0 0 1-6-6L7 9m1 5 6-6" />
+  ),
+  apps: (
+    <>
+      <rect x="12" y="7" width="8" height="13" rx="1.5" />
+      <path d="M8 15H3.5A1.5 1.5 0 0 1 2 13.5v-9A1.5 1.5 0 0 1 3.5 3H16M6 19h2m8-2h.1" />
+    </>
   ),
   saved: <path d="m3.5 11.5 4.7 4.7L18.5 6" strokeWidth="2.4" />,
 };

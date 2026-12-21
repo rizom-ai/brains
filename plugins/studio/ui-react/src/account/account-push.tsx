@@ -65,17 +65,22 @@ async function settings(
 }
 
 /** Permission is requested only from the click, never when Account opens. */
-export function AccountPush({
-  studioPath,
-}: {
-  studioPath: string;
-}): ReactElement | null {
+export function useAccountPush(
+  studioPath: string,
+  allowed: boolean,
+):
+  | {
+      summary: string;
+      control: ReactElement;
+    }
+  | undefined {
   const api = useStudioApi();
   const base = normalizeStudioBasePath(studioPath);
   const [state, setState] = useState<Settings>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   useEffect(() => {
+    if (!allowed) return;
     let active = true;
     void settings(api, base)
       .then((value) => {
@@ -88,8 +93,8 @@ export function AccountPush({
     return (): void => {
       active = false;
     };
-  }, [api, base]);
-  if (!state) return null;
+  }, [api, base, allowed]);
+  if (!allowed || !state) return;
   const { enabled, manager, publicKey } = state;
   const blocked = !enabled && Notification.permission === "denied";
   const topics =
@@ -136,29 +141,43 @@ export function AccountPush({
       setBusy(false);
     }
   };
-  return (
-    <>
-      <AccountRow
-        name="Notifications"
-        detail={
-          blocked
-            ? "Allow notifications in your browser settings to turn them on."
-            : `${topics} on this device, even when your session expires. Sign out to stop. Previews hide the details.`
-        }
-        action={
-          <Button
-            type="button"
-            variant="outline"
-            aria-label="Studio notifications"
-            aria-pressed={enabled}
-            disabled={busy || blocked}
-            onClick={() => void change()}
-          >
-            {enabled ? "Turn off" : "Turn on"}
-          </Button>
-        }
-      />
-      {error ? <p role="alert">{error}</p> : null}
-    </>
-  );
+  const summary = busy
+    ? "Updating…"
+    : blocked
+      ? "Blocked"
+      : enabled
+        ? "On"
+        : "Off";
+  return {
+    summary,
+    control: (
+      <>
+        <AccountRow
+          name={`Reminders · ${summary}`}
+          detail={
+            blocked
+              ? "Allow notifications in your browser settings to turn them on."
+              : `${topics} from this Brain on this device. Previews hide the details.`
+          }
+          action={
+            <Button
+              type="button"
+              variant="outline"
+              aria-label={
+                enabled
+                  ? "Turn off Studio notifications"
+                  : "Turn on Studio notifications"
+              }
+              aria-pressed={enabled}
+              disabled={busy || blocked}
+              onClick={() => void change()}
+            >
+              {busy ? "Updating…" : enabled ? "Turn off" : "Turn on"}
+            </Button>
+          }
+        />
+        {error ? <p role="alert">{error}</p> : null}
+      </>
+    ),
+  };
 }

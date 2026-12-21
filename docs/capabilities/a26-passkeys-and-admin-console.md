@@ -3,7 +3,7 @@ id: A26
 theme: Multiple people on one brain
 title: Passkey login + admin console
 canDo: Sign in with a passkey, and manage people, invitations, peers and an access trail from Studio
-feature: "`web` bundle — passkey sign-in at `/login`, Studio → Brain → Access & visitors → Administration; app passwords for the brain's drive"
+feature: "`web` bundle — passkey sign-in at `/login`, Account → Security for passkeys and sessions, Studio → Brain → Access & visitors → Administration; app passwords for the brain's drive"
 packages:
   - "@brains/auth-service"
   - "@brains/admin"
