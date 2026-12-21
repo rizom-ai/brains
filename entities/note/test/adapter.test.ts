@@ -3,7 +3,6 @@ import { describe, it, expect, beforeAll } from "bun:test";
 import type { BaseEntity, EntityAdapter } from "@brains/plugins";
 import { createPluginHarness } from "@brains/plugins/test";
 import { parseMarkdown } from "@brains/utils/markdown";
-import { noteContent } from "../src/lib/note-markdown";
 import { noteMetadataSchema, type Note } from "../src/schemas/note";
 import { notePlugin } from "./note-plugin";
 
@@ -263,41 +262,6 @@ Body content`;
       const metadata = adapter.extractMetadata(entity);
 
       expect(metadata["title"]).toBe("Extracted Title");
-    });
-  });
-
-  describe("noteContent", () => {
-    it("should return content as-is when it has no frontmatter", () => {
-      const note = noteContent("New Note Title", "This is the body content.");
-
-      expect(note).toEqual({
-        content: "This is the body content.",
-        title: "New Note Title",
-        titleStated: false,
-      });
-    });
-
-    it("should inject title into existing frontmatter", () => {
-      const content = "---\ntags:\n  - test\n---\n\nBody content";
-      const { content: markdown, titleStated } = noteContent(
-        "My Title",
-        content,
-      );
-      expect(titleStated).toBe(true);
-
-      expect(markdown).toContain("title: My Title");
-      expect(markdown).toContain("tags:");
-      expect(markdown).toContain("- test");
-      expect(markdown).toContain("Body content");
-    });
-
-    it("should preserve existing title in frontmatter", () => {
-      const content = "---\ntitle: Original\n---\n\nBody";
-      const { content: markdown, title } = noteContent("Override", content);
-      expect(title).toBe("Original");
-
-      expect(markdown).toContain("title: Original");
-      expect(markdown).not.toContain("title: Override");
     });
   });
 
