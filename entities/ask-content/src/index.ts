@@ -17,6 +17,7 @@ import {
 } from "@brains/sdk/entities";
 import {
   generateMarkdown,
+  headerlessDocument,
   parseMarkdown,
 } from "@brains/utils/markdown-frontmatter";
 
@@ -67,7 +68,9 @@ export const askContentDataSource: DataSourceDefinition = defineDataSource({
     const entity = await entities.get(askContent, "ask-content");
     if (entity?.visibility !== "public") return {};
     try {
-      return askContentFromRecord(entity);
+      // An ordinary read of the declared copy: its content is the
+      // introduction, whatever it opens with, and its fields are metadata.
+      return askContentFromRecord(entity, "body");
     } catch {
       // Malformed optional copy is omitted, never replaced with fallback prose.
       return {};
@@ -98,7 +101,7 @@ export function createAskContent(
   );
   return Object.keys(fields).length > 0
     ? generateMarkdown(fields, introduction)
-    : introduction;
+    : headerlessDocument(introduction);
 }
 
 /**
@@ -108,7 +111,11 @@ export function createAskContent(
 export function parseAskContent(markdown: string): AskContent {
   const { frontmatter, content } = parseMarkdown(markdown);
   const read = askContentBody.read(frontmatter, content);
-  return askContentFromRecord({ content: read.lead, metadata: read.header });
+  // The lead is the text below the header: a body.
+  return askContentFromRecord(
+    { content: read.lead, metadata: read.header },
+    "body",
+  );
 }
 
 export { type AskContent, type AskContentFrontmatter };
