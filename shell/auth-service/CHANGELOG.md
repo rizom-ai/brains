@@ -1,5 +1,17 @@
 # @brains/auth-service
 
+## 0.2.0-alpha.1122
+
+### Patch Changes
+
+- [#1738](https://github.com/rizom-ai/brains/pull/1738) [`a504826`](https://github.com/rizom-ai/brains/commit/a504826da681bfc38d39d5b0f6f03960c1e7600f) Thanks [@yeehaa123](https://github.com/yeehaa123)! - When several brains share localhost, the sign-in prompt now asks only for passkeys registered with the current brain. Hosted sign-in stays unchanged.
+- Updated dependencies [[`143a1f9`](https://github.com/rizom-ai/brains/commit/143a1f9712905c54aa6e147626777ff6cbc6033b)]:
+  - @brains/contracts@0.2.0-alpha.1122
+  - @brains/notifications@0.2.0-alpha.1122
+  - @brains/plugins@0.2.0-alpha.1122
+  - @brains/db@0.2.0-alpha.1122
+  - @brains/utils@0.2.0-alpha.1122
+
 ## 0.2.0-alpha.1121
 
 ### Patch Changes
