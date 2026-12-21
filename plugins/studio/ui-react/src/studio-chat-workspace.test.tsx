@@ -302,6 +302,9 @@ describe("rich dialogue in Studio Chat", () => {
                 state: "approval-requested",
                 toolName: "system_create",
                 summary: `Create ${id}`,
+                ...(id === "first"
+                  ? { playbookLabel: "Save for “Meeting handoff”" }
+                  : {}),
               })),
             },
           ],
@@ -326,6 +329,9 @@ describe("rich dialogue in Studio Chat", () => {
       '[role="dialog"] input[type="checkbox"]',
     );
     expect(options).toHaveLength(3);
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+      "Batch approval saves without advancing a guide.",
+    );
     click(options[0], "first");
     click(options[2], "third");
     choose("Approve selected");
@@ -337,6 +343,7 @@ describe("rich dialogue in Studio Chat", () => {
     expect(sends[0]).toContain("first");
     expect(sends[0]).toContain("third");
     expect(sends[0]).not.toContain("second");
+    expect(sends[0]).not.toContain("forPlaybook");
   });
 
   it("restores a personal draft and saves edits against the remote revision", async () => {
@@ -943,6 +950,70 @@ describe("rich dialogue in Studio Chat", () => {
     expect(document.querySelector('[role="dialog"]')).toBeNull();
     expect(document.activeElement).toBe(trigger);
   });
+
+  for (const [choice, approved, forPlaybook] of [
+    ["Cancel", false, false],
+    ["Save only", true, false],
+    ["Save for “Meeting handoff”", true, true],
+  ] as const) {
+    it(`submits one decision for a restored guide approval: ${choice}`, async () => {
+      const transport = chatFetch;
+      const requests: string[] = [];
+      chatFetch = async (input, init): Promise<Response> => {
+        if (String(input).startsWith("/api/chat/messages?id="))
+          return Response.json({
+            messages: [
+              {
+                id: "turn-1",
+                role: "assistant",
+                content: "Confirmation required.",
+                cards: [
+                  {
+                    kind: "tool-approval",
+                    id: "approval:choice",
+                    toolName: "system_create",
+                    summary: "Save meeting minutes?",
+                    state: "approval-requested",
+                    playbookLabel: "Save for “Meeting handoff”",
+                  },
+                ],
+              },
+            ],
+          });
+        if (String(input) === "/api/chat" && init?.method === "POST") {
+          requests.push(String(init.body));
+          return new Response('data: {"type":"finish"}\n\n', {
+            headers: { "Content-Type": "text/event-stream" },
+          });
+        }
+        return transport(input, init);
+      };
+      await mountChat(new StudioChatDraftStore());
+      const decisions = [
+        ...document.querySelectorAll(".studio-chat-approval-actions button"),
+      ];
+      expect(decisions.map((item) => item.textContent)).toEqual([
+        "Cancel",
+        "Ask for changes",
+        "Save for “Meeting handoff”",
+        "Save only",
+      ]);
+      expect(
+        decisions
+          .filter((item) => item.hasAttribute("data-primary"))
+          .map((item) => item.textContent),
+      ).toEqual(["Save only"]);
+      click(
+        decisions.find((item) => item.textContent === choice),
+        choice,
+      );
+      await settle();
+      expect(requests).toHaveLength(1);
+      expect(requests[0]).toContain(`"approved":${String(approved)}`);
+      expect(requests[0]?.includes('"forPlaybook":true')).toBe(forPlaybook);
+      expect(requests[0]).not.toContain("playbookStep");
+    });
+  }
 
   for (const [state, label] of [
     ["output-denied", "Declined"],

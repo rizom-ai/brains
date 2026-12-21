@@ -26,6 +26,31 @@ describe("BrainAgent stop conditions", () => {
     expect(shouldStop).toBe(true);
   });
 
+  it.each([
+    { prompt: undefined, stop: false },
+    { prompt: "Which article should we use?", stop: true },
+  ])("only stops for a scripted opening: $prompt", ({ prompt, stop }) => {
+    const tool = { toolName: "playbook_manage", toolCallId: "start" };
+    const currentState = {
+      instructions: ["Ask for the article if missing."],
+      ...(prompt ? { prompt } : {}),
+    };
+    expect(
+      shouldStopToolLoop({
+        steps: [
+          {
+            toolCalls: [
+              { ...tool, input: { action: "start", playbookId: "talk" } },
+            ],
+            toolResults: [
+              { ...tool, output: { success: true, data: { currentState } } },
+            ],
+          },
+        ],
+      }),
+    ).toBe(stop);
+  });
+
   it("stops the tool loop after playbook_manage starts a playbook", () => {
     const shouldStop = shouldStopToolLoop({
       steps: [

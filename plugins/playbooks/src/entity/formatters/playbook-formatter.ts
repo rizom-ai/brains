@@ -55,6 +55,13 @@ export class PlaybookBodyFormatter extends StructuredContentFormatter<PlaybookBo
               parser: parseOptionalList,
             },
             {
+              key: "verifyWrite",
+              label: "Verify Write",
+              type: "custom",
+              formatter: formatOptionalBoolean,
+              parser: parseOptionalBoolean,
+            },
+            {
               key: "transitions",
               label: "Transitions",
               type: "array",

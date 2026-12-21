@@ -83,6 +83,8 @@ export const chatLayout: Record<
   | "reviewJump"
   | "preview"
   | "reviewActions"
+  | "saveChoices"
+  | "saveForGuide"
   | "confirmButton"
   | "deleteButton"
   | "success"
