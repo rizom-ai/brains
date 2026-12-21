@@ -204,6 +204,6 @@ export const mapDetailsStyles: Record<
     overflowWrap: "anywhere",
   },
   mapList: { minWidth: 0, marginTop: 12 },
-  // The words of a map keep to the 11px floor of text that carries meaning.
-  mapListTrigger: { fontSize: 11 },
+  // The accent text is calibrated against the map ground, not a tinted fill.
+  mapListTrigger: { fontSize: 11, backgroundColor: "transparent" },
 });

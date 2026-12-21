@@ -10,6 +10,7 @@ import {
   createTestEntityAdapter,
 } from "@brains/plugins/test";
 import { createTempDir } from "@brains/test-utils";
+import { z } from "@brains/utils/zod";
 import {
   DECLARATIVE_DASHBOARD_WIDGET_RENDERER,
   dashboardWidgetRegisterContract,
@@ -21,7 +22,6 @@ const imagePath = `${dashboardAppearancePath}/image`;
 const draft = {
   ...defaultDashboardAppearance,
   introduction: "The public garden",
-  accent: "pine",
 };
 
 describe("public Dashboard appearance", () => {
@@ -99,7 +99,7 @@ describe("public Dashboard appearance", () => {
       ).status,
     ).toBe(403);
     for (const patch of [
-      { accent: "url(https://other.test)" },
+      { accent: "pine" },
       { css: "body{display:none}" },
       { introduction: "a".repeat(281) },
       { logoId: "https://other.test/a.png" },
@@ -111,6 +111,29 @@ describe("public Dashboard appearance", () => {
           .status,
       ).toBe(400);
     }
+  });
+  it("keeps the editorial content and revision of a card saved with an accent", async () => {
+    const store = harness.getMockShell().getRuntimeState().scoped({
+      namespace: "brains.dashboard.appearance",
+      schema: z.unknown(),
+    });
+    const saved = {
+      ...draft,
+      revision: 7,
+      logoId: "garden",
+      featured: { topics: "soil" },
+    };
+    await store.set("public-card", { ...saved, accent: "pine" });
+    const view = await (await request(dashboardAppearancePath, admin)).json();
+    expect(view.appearance).toEqual(saved);
+    const html = await (await request("/")).text();
+    expect(html).toContain(draft.introduction);
+    expect(html).not.toContain("data-profile-accent");
+    const edit = { ...draft, revision: 7 };
+    expect((await request(dashboardAppearancePath, admin, edit)).status).toBe(
+      200,
+    );
+    expect(await store.get("public-card")).toEqual({ ...edit, revision: 8 });
   });
   it("features only current public choices and falls back when one is withdrawn", async () => {
     const items = [
@@ -169,7 +192,7 @@ describe("public Dashboard appearance", () => {
       });
     }
     const html = await (await request("/")).text();
-    expect(html).toContain('data-profile-accent="pine"');
+    expect(html).not.toContain("data-profile-accent");
     expect(html).toContain(draft.introduction);
     expect(
       (

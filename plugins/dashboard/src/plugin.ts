@@ -102,14 +102,16 @@ export function createDashboardPackage(
       const { config } = context;
       const { logger } = runtime;
       const assetRegistry = new DashboardAssetRegistry(config.routePath);
-      const assetUrls = assetRegistry.createRenderUrls();
+      const assetUrls = assetRegistry.createRenderUrls(runtime.themeCSS);
       const widgetRegistry = new DashboardWidgetRegistry(logger);
       const datasource = new DashboardDataSource(widgetRegistry, logger);
       const appearance = new DashboardAppearanceService(
         runtime,
         context.runtimeState({
           namespace: "appearance",
-          schema: dashboardAppearanceSchema,
+          // Read the editorial fields of existing cards without the retired accent.
+          // The settings endpoint still accepts only the strict public contract.
+          schema: dashboardAppearanceSchema.strip(),
         }),
         config.routePath,
         async (signal) =>
