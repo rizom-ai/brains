@@ -254,15 +254,18 @@ Normal reconcile/deploy changes never imply destruction.
 Before changing anything, the apply path shuts each server down through the Hetzner
 API and keeps a snapshot image of it. The image is labeled with the handle, server ID
 and a deletion day 30 days out, and the log names it. If a shutdown or image fails,
-nothing is archived or deleted; a rerun keeps the image an earlier run took. Only then
-does it archive each private content repository, delete the user's main and preview
+nothing is archived or deleted. A rerun keeps the image an earlier run took while its
+deletion day is still ahead, and otherwise takes a fresh one with a new 30-day
+deletion day. Right before each server is deleted, apply looks the image up again at
+Hetzner and takes a fresh one if it is gone or due; if that fails, the server is not
+deleted. Only then does it archive each private content repository, delete the user's main and preview
 DNS records, destroy the dedicated Hetzner server, and remove desired state.
 Custom-domain users also lose their managed `www` record. The operation is idempotent.
 
 **Restore a final image only without public networking or behind a deny-all
 firewall:** the brain starts on boot and would otherwise act again. The scheduled
 **Prune offboard backups** workflow deletes images whose deletion day has come;
-offboarding prunes them too.
+offboarding itself never deletes an image.
 
 The equivalent operator-local commands are:
 
