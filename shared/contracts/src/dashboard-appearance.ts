@@ -1,13 +1,6 @@
 import { z } from "@brains/utils/zod";
 
 export const dashboardAppearancePath = "/api/console/appearance";
-export const dashboardAccents = [
-  "vermilion",
-  "pine",
-  "ocean",
-  "plum",
-  "ochre",
-] as const;
 export const dashboardIntroductionLimit = 280;
 const image = z.string().min(1).max(512).nullable();
 
@@ -35,7 +28,6 @@ export type DashboardChoice = z.output<typeof choice>;
 export const dashboardAppearanceSchema: z.ZodObject<
   {
     revision: z.ZodNumber;
-    accent: z.ZodEnum<{ [K in (typeof dashboardAccents)[number]]: K }>;
     introduction: z.ZodString;
     logoId: z.ZodNullable<z.ZodString>;
     coverId: z.ZodNullable<z.ZodString>;
@@ -44,7 +36,6 @@ export const dashboardAppearanceSchema: z.ZodObject<
   z.core.$strict
 > = z.strictObject({
   revision: z.number().int().nonnegative(),
-  accent: z.enum(dashboardAccents),
   introduction: z.string().max(dashboardIntroductionLimit),
   logoId: image,
   coverId: image,
@@ -53,7 +44,6 @@ export const dashboardAppearanceSchema: z.ZodObject<
 export type DashboardAppearance = z.output<typeof dashboardAppearanceSchema>;
 export const defaultDashboardAppearance: DashboardAppearance = {
   revision: 0,
-  accent: "vermilion",
   introduction: "",
   logoId: null,
   coverId: null,

@@ -11,5 +11,5 @@ packages:
 bundles: [core, web]
 docs: [docs/interface-setup]
 maturity: Production
-checkedAt: 0.2.0-alpha.1126
+checkedAt: 0.2.0-alpha.1126 # Dashboard styling leaves MCP access and connection instructions unchanged.
 ---

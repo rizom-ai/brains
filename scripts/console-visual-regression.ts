@@ -143,18 +143,15 @@ async function exerciseSurface(
     await verifyRecordTypography(page);
   if (surface === "studio-appearance") {
     await waitForSelector(page, "#appearance-intro");
-    await clickSelector(page, 'input[name="accent"][value="pine"]');
     await fillLabel(
       page,
       "Introduction",
       "Field notes from the public garden.",
     );
-    await waitForSelector(
-      page,
-      '#appearance-preview [data-profile-accent="pine"]',
-    );
     await waitForText(page, "Field notes from the public garden.");
     await evaluatePage(page, () => {
+      if (document.querySelector('input[name="accent"]'))
+        throw new Error("Dashboard colors must follow the site theme");
       const topic = document.querySelector<HTMLSelectElement>(
         'select:has(option[value="topic:trust"])',
       );
