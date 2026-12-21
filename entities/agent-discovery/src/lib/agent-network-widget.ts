@@ -33,7 +33,9 @@ export type {
 } from "./agent-network-schema";
 
 export async function buildAgentNetworkWidgetData(
-  context: Pick<AgentContext, "entityService" | "runtimeState">,
+  context: Pick<AgentContext, "runtimeState"> & {
+    readonly entityService: Pick<AgentContext["entityService"], "listEntities">;
+  },
   visibilityScope: ContentVisibility,
 ): Promise<AgentNetworkWidgetData> {
   const [agents, skills, trusted] = await Promise.all([

@@ -172,11 +172,16 @@ export class ChatResponseCoordinator {
       return true;
     }
 
+    const reply = input.message.trim().toLowerCase();
+    const forPlaybook =
+      reply === "yes for guide" ||
+      reply === `yes for guide ${routed.approvalId.toLowerCase()}`;
     await this.confirmApproval({
       thread: input.thread,
       conversationId: input.conversationId,
       approvalId: routed.approvalId,
       confirmed: routed.confirmed,
+      ...(forPlaybook ? { forPlaybook: true } : {}),
       userPermissionLevel: input.userPermissionLevel,
       isAnchor: input.isAnchor,
       ...(input.metadata ? { metadata: input.metadata } : {}),
@@ -189,6 +194,7 @@ export class ChatResponseCoordinator {
     conversationId: string;
     approvalId: string;
     confirmed: boolean;
+    forPlaybook?: boolean;
     userPermissionLevel: UserPermissionLevel;
     isAnchor: boolean;
     metadata?: Record<string, unknown>;
@@ -211,6 +217,7 @@ export class ChatResponseCoordinator {
             channelId: input.thread.id,
             channelName: input.thread.isDM ? "DM" : input.thread.channelId,
             ...input.metadata,
+            ...(input.forPlaybook ? { forPlaybook: true } : {}),
           },
         );
       // A confirmed action may generate a follow-up. Declining never does.
@@ -347,10 +354,14 @@ export class ChatResponseCoordinator {
             userPermissionLevel: input.userPermissionLevel,
           })
         : undefined;
-    const notice =
-      progress?.status === "answered"
-        ? this.notices.change(input.conversationId, progress.data)
-        : undefined;
+    // Native cards replace the receipt, not the guide's question or explanation.
+    const notice = [
+      input.confirmation?.confirmed && input.response.confirmationFollowUp,
+      progress?.status === "answered" &&
+        this.notices.change(input.conversationId, progress.data),
+    ]
+      .filter(Boolean)
+      .join("\n\n");
     const message = input.confirmation
       ? this.formatConfirmationResponsePayload(
           input.response,

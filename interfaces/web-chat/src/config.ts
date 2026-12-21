@@ -19,3 +19,5 @@ export const webChatConfigSchema: WebChatConfigSchema = z.object({
 
 export type WebChatConfig = z.output<typeof webChatConfigSchema>;
 export type WebChatConfigInput = z.input<typeof webChatConfigSchema>;
+
+export const webChatInterfaceType = "web-chat";

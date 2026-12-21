@@ -1,5 +1,6 @@
 import { z } from "@brains/utils/zod";
 import { parseEntryAddress } from "@brains/utils/entry-address";
+import { httpUrlSchema } from "@brains/utils/http-url";
 import { bytesOf, textOf } from "./hash";
 import { vaultShapesSchema, type VaultShape } from "./shapes";
 
@@ -162,7 +163,7 @@ type EntryLinkAnswerSchema = z.ZodDiscriminatedUnion<
     z.ZodObject<{
       status: z.ZodLiteral<"found">;
       title: z.ZodString;
-      url: z.ZodString;
+      url: z.ZodURL;
       stale: z.ZodOptional<z.ZodBoolean>;
     }>,
     z.ZodObject<{
@@ -187,7 +188,8 @@ const entryLinkAnswerSchema: EntryLinkAnswerSchema = z.discriminatedUnion(
     z.object({
       status: z.literal("found"),
       title: z.string(),
-      url: z.string(),
+      /** Only a web page: the editor opens it. */
+      url: httpUrlSchema,
       /** The page the brain last gave: it did not answer now. */
       stale: z.boolean().optional(),
     }),

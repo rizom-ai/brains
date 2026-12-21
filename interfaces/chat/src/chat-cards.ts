@@ -16,6 +16,7 @@ import type {
 // presses against these). Exported so the interface imports them from the
 // presentation layer rather than the reverse.
 export const APPROVAL_CONFIRM_ACTION = "approval.confirm";
+export const APPROVAL_PLAYBOOK_ACTION = "approval.playbook";
 export const APPROVAL_CANCEL_ACTION = "approval.cancel";
 export const PROMPT_ACTION = "chat.prompt";
 /** A button on a space notice; its value is the action the poster defined. */
@@ -254,9 +255,11 @@ export class ChatCardBuilder {
       type: "card",
       title: "Approvals pending",
       children: [
-        ...pendingConfirmations.map((confirmation) => ({
+        ...pendingConfirmations.map(({ id, summary, playbookLabel }) => ({
           type: "text" as const,
-          content: `${confirmation.id}: ${confirmation.summary}`,
+          content: playbookLabel
+            ? `${id}: ${summary}\n${playbookLabel}: reply “yes for guide ${id}”.`
+            : `${id}: ${summary}`,
         })),
         {
           type: "text",
@@ -272,8 +275,9 @@ export class ChatCardBuilder {
       { type: "text", content: confirmation.summary },
       {
         type: "text",
-        content:
-          "Confirm this action, or cancel it. You can also reply yes/no.",
+        content: confirmation.playbookLabel
+          ? "A plain yes saves only. Choose the guide to check this save against its requirements."
+          : "Confirm this action, or cancel it. You can also reply yes/no.",
       },
       {
         type: "actions",
@@ -281,10 +285,22 @@ export class ChatCardBuilder {
           {
             type: "button",
             id: APPROVAL_CONFIRM_ACTION,
-            label: "Confirm",
+            label: confirmation.playbookLabel ? "Save only" : "Confirm",
             style: "primary",
             value: confirmation.id,
           },
+          ...(confirmation.playbookLabel
+            ? [
+                {
+                  type: "button" as const,
+                  id: APPROVAL_PLAYBOOK_ACTION,
+                  label: this.truncateDiscordButtonLabel(
+                    confirmation.playbookLabel,
+                  ),
+                  value: confirmation.id,
+                },
+              ]
+            : []),
           {
             type: "button",
             id: APPROVAL_CANCEL_ACTION,

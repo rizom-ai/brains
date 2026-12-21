@@ -3,7 +3,7 @@ id: A12
 theme: Find answers and ask questions
 title: Ask it in the browser
 canDo: Ask the brain questions from a web page and get answers that cite their sources
-feature: Studio Chat (`/chat`) with editable questions from Home, synced drafts and bookmarks, text-only branches, linked footnotes and previews, uploads, tool activity and grouped approval review. Messages to other Brains require individual review.
+feature: Studio Chat (`/chat`) with editable questions from Home, synced drafts and bookmarks, text-only branches, linked footnotes, a document canvas, uploads, browser dictation, memory review, draft playbooks, tracked tasks and grouped approval review. Messages to other Brains require individual review. For guides that check saved content, batch approval saves only. Submit a record to the guide from its individual approval.
 note: Studio matches unambiguous inline record IDs to cited entries. It does not verify every URL in a reply.
 packages:
   - "@brains/studio"
@@ -11,5 +11,5 @@ packages:
 bundles: [web, chat]
 docs: [docs/studio]
 maturity: Production
-checkedAt: 0.2.0-alpha.1125 # Site styling leaves Ask admission and session checks unchanged.
+checkedAt: 0.2.0-alpha.1132 # Rewrites stage only the selected passage in the composer. Canvas recovery is signed-in only. Ask distinguishes profile links from peer bylines. Dashboard Ask still delegates admission and sessions to Web Chat. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save.
 ---

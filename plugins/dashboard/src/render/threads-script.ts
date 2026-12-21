@@ -22,7 +22,7 @@ export const THREADS_SCRIPT: string = String.raw`
           const entry=index.get(key)??{word:token,types:new Map(),score:0};
           const matches=entry.types.get(type)??[];
           const weight=el===title?5:el.matches('.brain-tags,.brain-example p')?2:1;
-          matches.push({title:title.textContent,description:panel.querySelector(':scope > div:first-child > p,.brain-answer p')?.textContent,text,offset:hit.index,token,weight,href:'#'+panel.id});
+          matches.push({label:panel.dataset.label,title:title.textContent,description:panel.querySelector(':scope > div:first-child > p,.brain-answer p')?.textContent,text,offset:hit.index,token,weight,href:'#'+panel.id});
           entry.score+=weight;
           entry.types.set(type,matches);
           index.set(key,entry);
@@ -48,7 +48,7 @@ export const THREADS_SCRIPT: string = String.raw`
         const pack=document.createElement('div');
         pack.className='thread-pack';pack.dataset.type=type;pack.dataset.count=hits.length;
         const label=document.createElement('h3');
-        label.textContent=document.getElementById(type).dataset.label+' · '+hits.length;
+        label.textContent=hits[0].label+' · '+hits.length;
         pack.append(label);
         function match(parent,hit) {
           const link=document.createElement('a'), copy=document.createElement('p');
@@ -72,16 +72,27 @@ export const THREADS_SCRIPT: string = String.raw`
         }
         results.append(pack);
       }
-      drawFan(section);
     }
+    const related=new Map();
     for(const entry of ranked.slice(0,7)) {
       const button=document.createElement('button');button.type='button';
       button.textContent=entry.word[0].toUpperCase()+entry.word.slice(1);
       button.onclick=()=>show(entry,button);words.append(button);
+      for(const hit of entry.types.get('topics')??[]) {
+        if(!related.has(hit.href)) related.set(hit.href,button);
+      }
     }
     section.hidden=false;
-    all(document,'[data-threads-link]').forEach(link=>link.hidden=false);
+    for(const link of all(visit,'[data-threads-link]')) {
+      const topic=link.closest('.brain-reading');
+      const button=topic && related.get('#'+topic.id);
+      if(topic && !button) continue;
+      if(button) {
+        link.textContent='Follow “'+button.textContent+'”';
+        link.onclick=()=>button.click();
+      }
+      link.hidden=false;
+    }
     words.firstElementChild.click();
-    new ResizeObserver(()=>drawFan(section)).observe(section.querySelector('.thread-fan'));
   }
 `;

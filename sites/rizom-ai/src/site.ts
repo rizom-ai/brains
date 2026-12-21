@@ -12,10 +12,15 @@ import { askedDataSource } from "./asked-datasource";
 import { writingTemplate } from "./writing";
 import { writingDataSource } from "./writing-datasource";
 import { workSections } from "./work";
+import { methodSections } from "./method/sections";
+import methodStyles from "./method/method.css" with { type: "text" };
+import methodScript from "./method/method.boot.js" with { type: "text" };
+import { hubsSections } from "./hubs/sections";
 import { foundationSections } from "./foundation/home";
 import { foundationWritingTemplate } from "./foundation/writing-chapter";
 import { foundationOrganism } from "./foundation/organism";
 import { readingSections } from "./foundation/reading";
+import { supportSections } from "./foundation/support";
 import {
   FOUNDATION_STYLESHEET_PATH,
   foundationStyles,
@@ -37,6 +42,8 @@ export const rizomAiSite: SitePackage = createRizomSite({
   staticAssets: {
     ...rizomAtprotoLexiconStaticAssets,
     [FOUNDATION_STYLESHEET_PATH]: foundationStyles,
+    "/styles/method.css": methodStyles,
+    "/method.js": methodScript,
   },
   runtime: {
     contentNamespace: "rizom",
@@ -58,8 +65,11 @@ export const rizomAiSite: SitePackage = createRizomSite({
     livingMemorySections,
     brainSections,
     workSections,
+    methodSections,
+    hubsSections,
     foundationSections,
     readingSections,
+    supportSections,
   ],
   // The archive (/writing) reads the plugins' lists through its own
   // datasource (see ./writing-datasource); entityDisplay supplies the labels

@@ -28,10 +28,13 @@ function shellSafe(value: string, name: string): string {
 
 export function renderPredeployBackupRemoteScript(options?: {
   captureProgramBase64?: string;
+  /** Where the brain's host paths live; tests point it at a scratch directory. */
+  hostRoot?: string;
 }): string {
   const captureProgramBase64 =
     options?.captureProgramBase64 ??
     Buffer.from("capture-program").toString("base64");
+  const hostRoot = options?.hostRoot ?? "/opt";
   return `#!/usr/bin/env bash
 set -euo pipefail
 umask 077
@@ -42,9 +45,10 @@ SERVICE_NAME="$3"
 DEFAULT_RETENTION_COUNT="$4"
 TOOL_VERSION="${PREDEPLOY_BACKUP_TOOL_VERSION}"
 CAPTURE_PROGRAM_BASE64="${captureProgramBase64}"
-state_root="/opt/brain-state"
-runtime_root="/opt/brain-runtime"
-content_root="/opt/brain-data"
+host_root="${hostRoot}"
+state_root="\${host_root}/brain-state"
+runtime_root="\${host_root}/brain-runtime"
+content_root="\${host_root}/brain-data"
 backup_root="\${state_root}/backups"
 
 mapfile -t containers < <(docker ps --filter "label=service=\${SERVICE_NAME}" --filter label=role=web --format '{{.ID}}')
@@ -54,7 +58,7 @@ if [ "\${#containers[@]}" -gt 1 ]; then
 fi
 if [ "\${#containers[@]}" -eq 0 ]; then
   has_state=false
-  for path in "$state_root" "$runtime_root" "$content_root" /opt/brain.yaml /opt/brain-dist; do
+  for path in "$state_root" "$runtime_root" "$content_root" "$host_root/brain.yaml" "$host_root/brain-dist"; do
     if [ -f "$path" ] || { [ -d "$path" ] && find "$path" -mindepth 1 -print -quit 2>/dev/null | grep -q .; }; then
       has_state=true
       break
@@ -98,10 +102,14 @@ if [ ! -d "$content_root" ]; then
   exit 1
 fi
 
+# Oldest first by capture time: a name ends in the capture's UTC stamp, after
+# a target label that is usually a commit hash, so the whole name does not
+# sort by age. A name without a stamp is never counted or removed.
 prune_verified() {
   local limit="$1"
   local preserve="\${2:-}"
   local candidates=()
+  local candidate captured
   shopt -s nullglob
   for candidate in "$backup_root"/predeploy-"$TARGET_HANDLE"-*; do
     case "$candidate" in *.incomplete) continue ;; esac
@@ -109,11 +117,13 @@ prune_verified() {
     [ -f "$candidate/manifest.json" ] || continue
     [ -f "$candidate/manifest.sha256" ] || continue
     grep -q '"outcome": "verified"' "$candidate/manifest.json" || continue
-    candidates+=("$candidate")
+    captured="\${candidate##*-}"
+    [[ "$captured" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || continue
+    candidates+=("$captured $candidate")
   done
   shopt -u nullglob
   if [ "\${#candidates[@]}" -le "$limit" ]; then return; fi
-  mapfile -t candidates < <(printf '%s\n' "\${candidates[@]}" | sort)
+  mapfile -t candidates < <(printf '%s\n' "\${candidates[@]}" | sort | cut -d' ' -f2-)
   local remove_count=$((\${#candidates[@]} - limit))
   for candidate in "\${candidates[@]}"; do
     [ "$remove_count" -gt 0 ] || break
@@ -124,6 +134,18 @@ prune_verified() {
 }
 
 install -d -m 700 "$backup_root"
+# One capture at a time per server. The lock ends with the run that holds it,
+# so while it is held, every half-written snapshot is from a run that died.
+exec 9> "$backup_root/.predeploy.lock"
+if ! flock -n 9; then
+  echo "pre-deploy snapshot: another capture is running on this server" >&2
+  exit 1
+fi
+shopt -s nullglob
+for abandoned in "$backup_root"/predeploy-*.incomplete; do
+  rm -rf -- "$abandoned"
+done
+shopt -u nullglob
 prune_verified "$DEFAULT_RETENTION_COUNT"
 state_bytes=0
 for database in "\${required_databases[@]}"; do
@@ -147,6 +169,12 @@ final="\${backup_root}/\${snapshot_id}"
 container_backup="/data/backups/\${snapshot_id}.incomplete"
 test ! -e "$incomplete"
 test ! -e "$final"
+# A failed or interrupted run removes its own half-written copy; once the
+# snapshot is finalized there is nothing left to remove.
+trap 'rm -rf -- "$incomplete"' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 install -d -m 700 "$incomplete"
 
 source_version="$(docker exec "$container" bun -e 'const pkg = await Bun.file("/app/node_modules/@rizom/brain/package.json").json(); process.stdout.write(pkg.version)')"
@@ -158,7 +186,7 @@ docker inspect "$container" --format '{{json .Mounts}}' > "$incomplete/container
 printf '%s\n' "$container" > "$incomplete/container-id.txt"
 printf '%s\n' "$source_image_id" > "$incomplete/container-image-id.txt"
 printf '%s\n' "$source_image_digest" > "$incomplete/container-image-digest.txt"
-cp /opt/brain.yaml "$incomplete/brain.yaml"
+cp "$host_root/brain.yaml" "$incomplete/brain.yaml"
 
 printf '%s' "$CAPTURE_PROGRAM_BASE64" | base64 -d | docker exec -i \
   -e BACKUP_DIR="$container_backup" \

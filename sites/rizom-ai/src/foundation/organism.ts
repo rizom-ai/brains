@@ -4,13 +4,14 @@
  * is never a node among them and never in the middle; it is the ground they
  * stand on.
  *
- * 0. The case: Brains joined to their neighbors, with no center.
- * 1. Members' writing: four authors keep an article beside them; the
+ * 0. The opening: the Brains apart, each on its own.
+ * 1. The case: Brains joined to their neighbors, with no center.
+ * 2. Members' writing: four authors keep an article beside them; the
  *    Foundation's selection is a thread through the articles, not a hub.
- * 2. The mission: the Brains move out of the middle and connect around it.
- * 3. Events: the same Brains meet in three smaller groups.
- * 4. Supporters contribute to a common line, not to a central owner.
- * 5. The ring returns above that line. The drawing leaves with this chapter.
+ * 3. The mission: the Brains move out of the middle and connect around it.
+ * 4. Events: the same Brains meet in three smaller groups.
+ * 5. Supporters contribute to a common line, not to a central owner.
+ * 6. The ring returns above that line. The drawing leaves with this chapter.
  */
 import { illustratedOrganism, nodeIcon } from "../story/glyph";
 import commonsStyles from "./commons.css" with { type: "text" };
@@ -57,6 +58,14 @@ const scattered: Point[] = [
   [215, 520],
 ];
 const L = ids(scattered.length, "L");
+
+/* ---- the opening: the same lights, apart, before any thread ---- */
+
+// Each stands farther out and a little off its place in the network.
+const apart: Point[] = scattered.map(([x, y]) => [
+  C + (x - C) * 1.18 + 14 * Math.sin(x * 0.07 + y * 0.13),
+  C + (y - C) * 1.18 + 14 * Math.cos(x * 0.11 - y * 0.05),
+]);
 
 const neighbors = threads("nb", [
   ["L0", "L1", -12],
@@ -189,9 +198,11 @@ export const foundationOrganism: Organism = illustratedOrganism({
     SV: "doc",
   },
   stages: [
-    // 0. The case.
+    // 0. The opening.
+    placed(apart, "L"),
+    // 1. The case.
     placed(scattered, "L"),
-    // 1. Members' writing.
+    // 2. Members' writing.
     {
       ...placed(scattered, "L", 6, 0.32),
       // Leave the selection thread clear of the other members' marks.
@@ -204,17 +215,17 @@ export const foundationOrganism: Organism = illustratedOrganism({
       ),
       ...placed(articleAt, "D"),
     },
-    // 2. The mission.
+    // 3. The mission.
     { ...placed(decentered, "L", 8), ...gathered(articleAt, "D", [C, C]) },
-    // 3. Events.
+    // 4. Events.
     { ...met, SV: at(screen, 1) },
-    // 4. Founding supporters.
+    // 5. Founding supporters.
     {
       ...placed(lifted, "L", 7, 0.8),
       ...rootPlaced,
       ...placed(giftAt, "G", 7),
     },
-    // 5. Why a foundation.
+    // 6. Why a foundation.
     {
       ...placed(held, "L"),
       ...rootPlaced,
@@ -236,6 +247,7 @@ export const foundationOrganism: Organism = illustratedOrganism({
     ...giving,
   ],
   visible: [
+    [],
     names(neighbors),
     [...names(authorship), ...names(selection)],
     names(around),
@@ -244,6 +256,7 @@ export const foundationOrganism: Organism = illustratedOrganism({
     [...names(around), ...names(root)],
   ],
   flowing: [
+    [],
     ["nb2", "nb9", "nb14"],
     names(selection),
     names(around).filter((_, i) => i % 3 === 0),
@@ -252,6 +265,7 @@ export const foundationOrganism: Organism = illustratedOrganism({
     [],
   ],
   labels: [
+    [],
     [],
     [[C, 584, "each article stays beside its author"]],
     [[C, C + 4, "no one in the middle"]],

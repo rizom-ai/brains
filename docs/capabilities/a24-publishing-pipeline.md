@@ -4,6 +4,7 @@ theme: Publishing and external presence
 title: Publishing pipeline
 canDo: Start a post draft from a saved note, then queue, schedule or retry publication from one board
 feature: "`@brains/content-pipeline`, Studio: Create draft from note keeps the original and requires an audience; editor publishing actions check the reviewed version; Publishing shows failures first with reasons and available retries, then drafts, queued or scheduled entries and publication history; optional scheduler pause in Capabilities"
+# Guide review: submitting a save to a guide does not approve publication.
 packages:
   - "@brains/content-pipeline"
   - "@brains/studio"
@@ -11,5 +12,5 @@ bundles: [publishing, web]
 docs: [docs/studio]
 maturity: Shipped
 note: scheduled publication verified locally; external delivery and retries tested with simulated providers
-checkedAt: 0.2.0-alpha.1125
+checkedAt: 0.2.0-alpha.1133 # Rewrite reviews never publish. Canvas sync cannot publish. The overview reads published work without changing publication or scheduling. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save.
 ---

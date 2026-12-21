@@ -24,6 +24,7 @@ export {
   withPersistValidator,
   withPublishedStatuses,
   withUnpublishedStatuses,
+  withUnpublishedDashboardReads,
   withUrlRoute,
   storedDocumentCodec,
   readingStoredDocument,
@@ -119,6 +120,10 @@ export type {
   StageAssetOptions,
   StagedAsset,
 } from "@brains/plugins";
-export { entityTitle, generateFrontmatter } from "@brains/entity-service";
+export {
+  editableFieldsOf,
+  entityTitle,
+  generateFrontmatter,
+} from "@brains/entity-service";
 // Whether a write hands in a body or the whole document.
 export type { EntityContentForm } from "@brains/contracts";

@@ -2,11 +2,15 @@ import type { SimpleGit } from "simple-git";
 import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
 import type { PullResult } from "../../types";
-import { commitGitChanges, pushGitChanges } from "./git-commit";
+import {
+  commitGitChanges,
+  pushGitChanges,
+  settleUnmergedFiles,
+} from "./git-commit";
 import { reconcileRemoteDeletedFiles } from "../git-remote-deletion-reconciliation";
 import { GitStallError, runGitCommandWithStallTimeout } from "./git-stall";
 import type { GitNetwork } from "./git-stall";
-import { listPullConflicts, spoolPullConflict } from "./pull-conflict-spool";
+import { listPullConflicts } from "./pull-conflict-spool";
 
 interface ChangedPaths {
   files: string[];
@@ -260,19 +264,9 @@ export async function tryResolveRemoteHead(
   }
 }
 
-/** Whether the index holds this side of a conflicted file. */
-const hasSide = (git: SimpleGit, side: 2 | 3, file: string): Promise<boolean> =>
-  git.raw(["cat-file", "-e", `:${side}:${file}`]).then(
-    () => true,
-    () => false,
-  );
-
 /**
- * Settle the files git could not merge. Text both sides changed keeps the
- * brain's side, and the remote's text is spooled to become a conflict. A
- * file the remote deleted and the brain changed stays. A file the brain
- * deleted and the remote changed comes back. A binary file takes the
- * remote's side, as it always did: it has no text to keep.
+ * Settle the files git could not merge, by the rule every commit follows,
+ * and conclude the merge.
  */
 async function resolveMergeConflicts(
   git: SimpleGit,
@@ -282,25 +276,7 @@ async function resolveMergeConflicts(
   conflictedFiles: string[],
 ): Promise<void> {
   logger.warn("Resolving merge conflict", { error: msg });
-  const remoteCommit = (await git.revparse(["MERGE_HEAD"])).trim();
-  for (const file of conflictedFiles) {
-    const ours = await hasSide(git, 2, file);
-    const theirs = await hasSide(git, 3, file);
-    if (ours && theirs && file.endsWith(".md")) {
-      await spoolPullConflict(baseDir, {
-        path: file,
-        text: await git.show([`:3:${file}`]),
-        remoteCommit,
-      });
-      await git.raw(["checkout", "--ours", "--", file]);
-    } else if (ours && !theirs) {
-      await git.raw(["checkout", "--ours", "--", file]);
-    } else if (theirs) {
-      await git.raw(["checkout", "--theirs", "--", file]);
-    } else {
-      await git.raw(["rm", "--force", "--", file]);
-    }
-  }
+  await settleUnmergedFiles(git, baseDir, conflictedFiles);
   await git.add(["-A"]);
   await git.commit("Auto-resolve merge conflict (the brain's version kept)");
 }

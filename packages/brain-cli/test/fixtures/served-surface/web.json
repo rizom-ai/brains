@@ -543,7 +543,8 @@
       "content-length": "9490",
       "content-type": "text/html; charset=utf-8",
       "date": "<date>",
-      "x-content-type-options": "nosniff"
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "DENY"
     }
   },
   {
@@ -672,7 +673,7 @@
     "status": 200,
     "headers": {
       "cache-control": "private, no-store",
-      "content-length": "22318 + 2 × <version>",
+      "content-length": "22217 + 2 × <version>",
       "content-type": "text/html; charset=utf-8",
       "date": "<date>"
     }
@@ -682,7 +683,7 @@
     "status": 200,
     "headers": {
       "cache-control": "private, no-store",
-      "content-length": "22328 + 2 × <version>",
+      "content-length": "22227 + 2 × <version>",
       "content-type": "text/html; charset=utf-8",
       "date": "<date>"
     }

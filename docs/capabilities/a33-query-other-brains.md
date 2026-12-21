@@ -11,5 +11,5 @@ bundles: [core]
 docs: [docs/connect-brains, docs/agent-discovery]
 maturity: Shipped
 note: real links exist, all between Rizom's own brains so far
-checkedAt: 0.2.0-alpha.1124 # Network styling does not change peer approval or query review.
+checkedAt: 0.2.0-alpha.1132 # Network styling does not change peer approval or query review. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save.
 ---

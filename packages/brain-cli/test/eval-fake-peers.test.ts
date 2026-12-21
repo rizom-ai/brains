@@ -7,6 +7,7 @@ import {
   createFakePeerFetch,
   isSafeSeedAgentUrl,
   readSeedPeers,
+  SEED_PEER_ADDRESS,
 } from "@brains/ai-evaluation";
 import {
   instantiatePluginPackageDefinition,
@@ -46,10 +47,13 @@ function seedAgentUrls(): Array<{ file: string; url: string }> {
   );
 }
 
+/** A seed peer's name, resolved as the eval resolves it. */
+const resolveHostname = async (): Promise<string[]> => [SEED_PEER_ADDRESS];
+
 /** The A2A interface as the brain composes it, asking peers through `fetch`. */
 function createA2APlugin(fetch: FetchLike): Plugin {
   const [plugin] = instantiatePluginPackageDefinition(
-    createA2AInterface({ fetch }),
+    createA2AInterface({ fetch, resolveHostname }),
     {},
     { name: "@brains/a2a", version: "0.0.0-test" },
     { pluginId: "a2a" },
@@ -94,7 +98,7 @@ describe("the agent network against the eval's fake peers", () => {
     );
     // The agent directory as the brain composes it, reaching peers through
     // the fake network.
-    const packages = createAgentDiscoveryPackages({ fetch });
+    const packages = createAgentDiscoveryPackages({ fetch, resolveHostname });
     const metadata = { name: "@brains/agent-discovery", version: "0.0.0-test" };
     for (const plugin of instantiatePluginPackageDefinition(
       packages.agentDiscovery,

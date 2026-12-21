@@ -202,6 +202,8 @@ const decryptUserSecretsOptionalSnippets = [
   'writeSecretGitHubEnv("DISCORD_PUBLIC_KEY", secrets["discordPublicKey"]);\nwriteSecretGitHubEnv("DISCORD_APPLICATION_ID", secrets["discordApplicationId"]);\n',
   'writeSecretGitHubEnv("ATPROTO_APP_PASSWORD", secrets["atprotoAppPassword"]);\n',
   '// Per-user Resend key for the newsletter (optional; from the user\'s encrypted\n// secrets file). It grants its whole Resend account, so it is never shared.\nwriteSecretGitHubEnv("RESEND_API_KEY", secrets["resendApiKey"]);\n',
+  '// The brain\'s own encryption key, which secrets:ensure-keys generates.\nwriteSecretGitHubEnv("BRAIN_ENCRYPTION_KEY", secrets["brainEncryptionKey"]);\n',
+  // The vintage that also read it under its earlier name.
   '// The brain\'s own encryption key, which secrets:ensure-keys generates.\nwriteSecretGitHubEnv(\n  "BRAIN_ENCRYPTION_KEY",\n  // Its earlier name, until secrets:ensure-keys rewrites the file.\n  secrets["brainEncryptionKey"] ?? secrets["accountSettingsEncryptionKey"],\n);\n',
   // The vintage that passed it under its earlier name.
   '// The brain\'s own encryption key, which secrets:ensure-keys generates.\nwriteSecretGitHubEnv(\n  "ACCOUNT_SETTINGS_ENCRYPTION_KEY",\n  secrets["accountSettingsEncryptionKey"],\n);\n',

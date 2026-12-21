@@ -5,11 +5,19 @@ import {
   withFrontmatterSchema,
   withPublishedStatuses,
 } from "@brains/sdk/internal/entity-runtime";
-import type { FetchLike } from "@brains/utils/fetch-like";
+import type { AgentNetwork } from "./lib/agent-context";
 import { agentMetadataOf } from "./lib/agent-content";
 import { agentGeneration } from "./lib/agent-generation";
 import { AGENT_ENTITY_TYPE } from "./lib/constants";
-import { agentFrontmatterSchema, agentMetadataSchema } from "./schemas/agent";
+import {
+  agentBodyFieldsSchema,
+  agentFrontmatterSchema,
+  agentMetadataSchema,
+} from "./schemas/agent";
+import {
+  formatAgentBody,
+  parseAgentBody,
+} from "@brains/sdk/internal/service-runtime";
 import { agentSightingsInbox } from "./agent-sightings-inbox";
 import {
   BoundContactApprovals,
@@ -26,6 +34,23 @@ const storedAgent = storedDocumentCodec<
   readAsWritten: true,
   // The agent adapter wrote an agent's body from the line under its header.
   prepare: bodyUnderHeader,
+  // Its body is its about, skills and notes, each a field: an editor
+  // presents them beside the header, the card's read-only, and never the
+  // body as text. A field a write leaves out is written empty.
+  bodyFields: {
+    schema: agentBodyFieldsSchema,
+    read: (body) => parseAgentBody(body),
+    write: (_body, values) => {
+      const { about, skills, notes } = agentBodyFieldsSchema
+        .partial()
+        .parse(values);
+      return formatAgentBody({
+        about: about ?? "",
+        skills: skills ?? [],
+        notes: notes ?? "",
+      });
+    },
+  },
 });
 
 /**
@@ -37,7 +62,7 @@ const storedAgent = storedDocumentCodec<
  * directory lists and looks it up by.
  */
 export function agentEntity(
-  fetch: FetchLike | undefined,
+  network: AgentNetwork = {},
   // A brain that installs the type without its directory approves no one.
   approvals: ContactApprovals = new BoundContactApprovals(),
   // Nor trusts anyone, so its Inbox revokes nothing.
@@ -71,7 +96,7 @@ export function agentEntity(
             "cardStaleAfter",
           ],
         },
-        generation: agentGeneration(fetch),
+        generation: agentGeneration(network),
       }),
       // The header the agent adapter declared: Studio's editor, the vault
       // and frontmatter extensions read it as the type's frontmatter.

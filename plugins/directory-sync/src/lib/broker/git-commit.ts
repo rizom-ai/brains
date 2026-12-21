@@ -3,6 +3,7 @@ import { getErrorMessage } from "@brains/utils/error";
 import type { Logger } from "@brains/utils/logger";
 import { GitStallError, runGitCommandWithStallTimeout } from "./git-stall";
 import type { GitNetwork } from "./git-stall";
+import { spoolPullConflict } from "./pull-conflict-spool";
 
 /** Stage and commit all changes. */
 export async function commitGitChanges(
@@ -12,9 +13,8 @@ export async function commitGitChanges(
 ): Promise<void> {
   const finalMessage = message ?? `Auto-sync: ${new Date().toISOString()}`;
 
-  await resolveLocalConflicts(git, logger);
+  await settleLeftoverConflicts(git, logger);
   await git.add(["-A"]);
-  await assertNoConflictMarkers(git);
 
   try {
     const result = await git.commit(finalMessage);
@@ -69,56 +69,61 @@ export async function pushGitChanges(
   logger.info("Pushed changes to remote");
 }
 
-async function resolveLocalConflicts(
+/** Whether the index holds this side of a conflicted file. */
+const hasSide = (git: SimpleGit, side: 2 | 3, file: string): Promise<boolean> =>
+  git.raw(["cat-file", "-e", `:${side}:${file}`]).then(
+    () => true,
+    () => false,
+  );
+
+/**
+ * Settle the files git left unmerged; git's index, never a file's text, says
+ * what is in conflict. Text both sides changed keeps the brain's side, and
+ * the remote's text is spooled to become a conflict. A file the remote
+ * deleted and the brain changed stays. A file the brain deleted and the
+ * remote changed comes back. A binary file takes the remote's side, as it
+ * always did: it has no text to keep.
+ */
+export async function settleUnmergedFiles(
+  git: SimpleGit,
+  baseDir: string,
+  files: string[],
+): Promise<void> {
+  const mergeHead = await git.revparse(["MERGE_HEAD"]).then(
+    (head) => head.trim(),
+    () => undefined,
+  );
+  for (const file of files) {
+    const ours = await hasSide(git, 2, file);
+    const theirs = await hasSide(git, 3, file);
+    if (ours && theirs && file.endsWith(".md")) {
+      await spoolPullConflict(baseDir, {
+        path: file,
+        text: await git.show([`:3:${file}`]),
+        remoteCommit: mergeHead ?? (await git.revparse([`:3:${file}`])).trim(),
+      });
+      await git.raw(["checkout", "--ours", "--", file]);
+    } else if (ours && !theirs) {
+      await git.raw(["checkout", "--ours", "--", file]);
+    } else if (theirs) {
+      await git.raw(["checkout", "--theirs", "--", file]);
+    } else {
+      await git.raw(["rm", "--force", "--", file]);
+    }
+  }
+}
+
+/** Settle what an interrupted merge left unmerged before staging over it. */
+async function settleLeftoverConflicts(
   git: SimpleGit,
   logger: Logger,
 ): Promise<void> {
-  const status = await git.status();
-  if (status.conflicted.length === 0) {
-    return;
-  }
+  const { conflicted } = await git.status();
+  if (conflicted.length === 0) return;
 
-  logger.warn("Resolving conflicts with local version", {
-    files: status.conflicted,
+  logger.warn("Settling files an earlier merge left unmerged", {
+    files: conflicted,
   });
-  for (const file of status.conflicted) {
-    await git.raw(["checkout", "--ours", file]);
-  }
-}
-
-async function assertNoConflictMarkers(git: SimpleGit): Promise<void> {
-  const diff = await git.diff(["--cached", "--name-only"]);
-  for (const file of diff.split("\n").filter((f) => f.trim())) {
-    try {
-      const content = await git.show([`:${file}`]);
-      if (containsConflictBlock(content)) {
-        throw new Error(
-          `Conflict markers found in ${file}. Manual intervention required.`,
-        );
-      }
-    } catch (error) {
-      if (error?.toString().includes("Conflict markers found")) throw error;
-      // Can't read file (deleted, binary) — skip check
-    }
-  }
-}
-
-function containsConflictBlock(content: string): boolean {
-  let state: "outside" | "local" | "remote" = "outside";
-
-  for (const line of content.split(/\r?\n/)) {
-    if (/^<{7,}(?: .*)?$/.test(line)) {
-      state = "local";
-      continue;
-    }
-    if (state === "local" && /^={7,}$/.test(line)) {
-      state = "remote";
-      continue;
-    }
-    if (state === "remote" && /^>{7,}(?: .*)?$/.test(line)) {
-      return true;
-    }
-  }
-
-  return false;
+  const baseDir = (await git.revparse(["--show-toplevel"])).trim();
+  await settleUnmergedFiles(git, baseDir, conflicted);
 }

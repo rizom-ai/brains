@@ -26,6 +26,7 @@ import {
   rm,
   rmdir,
 } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 const repositoryRoot = process.cwd();
@@ -140,6 +141,7 @@ async function versionLane(lane: ReleaseLane): Promise<void> {
     if (exitCode !== 0) {
       process.exit(exitCode);
     }
+    await formatChangelogs();
     // CLI 3 consumes the archive but leaves its empty directory behind. Never
     // discard remaining history: a nonempty archive must fail before publish.
     await rmdir(join(changesetDir, "pre")).catch((error: unknown) => {
@@ -179,6 +181,30 @@ async function versionLane(lane: ReleaseLane): Promise<void> {
     await rm(stashDir, { recursive: true, force: true });
   }
 
+  if (exitCode !== 0) {
+    process.exit(exitCode);
+  }
+  await formatChangelogs();
+}
+
+/**
+ * Changesets indents every line of a summary under its entry, its blank lines
+ * too, so a summary of more than one paragraph writes lines of spaces the
+ * format check rejects. The changelogs a version writes are formatted as
+ * every other file is.
+ */
+async function formatChangelogs(): Promise<void> {
+  const { packages } = await getPackages(repositoryRoot);
+  const changelogs = packages
+    .map(({ dir }) => join(dir, "CHANGELOG.md"))
+    .filter((path) => existsSync(path));
+  if (changelogs.length === 0) return;
+  const exitCode = await run([
+    process.execPath,
+    "fmt",
+    "--no-script",
+    ...changelogs,
+  ]);
   if (exitCode !== 0) {
     process.exit(exitCode);
   }

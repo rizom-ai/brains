@@ -6,13 +6,15 @@
   height: auto;
   gap: clamp(1rem, 1.8vw, 1.5rem);
 }
+/* The menu's trigger is the icon alone; its name is spoken, not shown. */
 .bar__menu {
   display: none;
   align-items: center;
-  gap: 0.5rem;
+  justify-content: center;
+  align-self: center;
+  min-width: var(--rizom-control-min-height);
   min-height: var(--rizom-control-min-height);
   color: var(--color-text);
-  font: 600 0.9375rem var(--font-body);
   cursor: pointer;
 }
 #site-menu {
@@ -64,7 +66,8 @@
     display: inline;
   }
 }
-@media (max-width: 48rem) {
+/* Keep the six-link menu and theme switch on one line above this width. */
+@media (max-width: 52rem) {
   .bar__inner {
     --nav-height: 4rem;
     padding: 0 1rem;

@@ -1,0 +1,107 @@
+import { z } from "@brains/utils/zod";
+import { chatIdSchema, type Strict } from "./chat-field-schemas";
+
+// A private working copy, never conversation content or a saved entry.
+export const chatCanvasLimit = 250_000;
+export const chatCanvasSchema: Strict<{
+  entityType: z.ZodString;
+  id: z.ZodString;
+  baseContentHash: z.ZodString;
+  body: z.ZodString;
+  folded: z.ZodBoolean;
+  cursor: z.ZodNumber;
+}> = z.strictObject({
+  entityType: chatIdSchema,
+  id: chatIdSchema,
+  baseContentHash: chatIdSchema,
+  body: z.string().max(chatCanvasLimit),
+  folded: z.boolean(),
+  cursor: z.number().int().min(0).max(chatCanvasLimit),
+});
+export const chatCanvasStateSchema: Strict<{
+  revision: z.ZodString;
+  value: z.ZodNullable<typeof chatCanvasSchema>;
+}> = z.strictObject({
+  revision: z.string().max(64),
+  value: chatCanvasSchema.nullable(),
+});
+export const chatCanvasRequestSchema: Strict<{
+  expectedUserId: z.ZodString;
+  session: z.ZodString;
+  canvas: z.ZodNullable<typeof chatCanvasStateSchema>;
+}> = z.strictObject({
+  expectedUserId: chatIdSchema,
+  session: chatIdSchema,
+  canvas: chatCanvasStateSchema.nullable(),
+});
+export const chatCanvasResponseSchema: Strict<{
+  revision: z.ZodString;
+  value: z.ZodNullable<typeof chatCanvasSchema>;
+  conflict: z.ZodBoolean;
+}> = chatCanvasStateSchema.extend({ conflict: z.boolean() });
+export type ChatCanvas = z.output<typeof chatCanvasSchema>;
+export type ChatCanvasState = z.output<typeof chatCanvasStateSchema>;
+export type ChatCanvasRequest = z.output<typeof chatCanvasRequestSchema>;
+export type ChatCanvasResponse = z.output<typeof chatCanvasResponseSchema>;
+
+const draftText = z.string().max(32000);
+type DraftSchema = Strict<{ text: z.ZodString; revision: z.ZodString }>;
+export const chatContinuityRequestSchema: Strict<{
+  expectedUserId: z.ZodString;
+  session: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+  pin: z.ZodOptional<Strict<{ id: z.ZodString; pinned: z.ZodBoolean }>>;
+  bookmark: z.ZodOptional<
+    Strict<{
+      conversationId: z.ZodString;
+      messageId: z.ZodString;
+      saved: z.ZodBoolean;
+    }>
+  >;
+  read: z.ZodOptional<Strict<{ id: z.ZodString; at: z.ZodString }>>;
+  draft: z.ZodOptional<DraftSchema>;
+}> = z.strictObject({
+  expectedUserId: chatIdSchema,
+  // Omit for marks only; null explicitly selects the new-conversation draft.
+  session: chatIdSchema.nullable().optional(),
+  pin: z.strictObject({ id: chatIdSchema, pinned: z.boolean() }).optional(),
+  bookmark: z
+    .strictObject({
+      conversationId: chatIdSchema,
+      messageId: chatIdSchema,
+      saved: z.boolean(),
+    })
+    .optional(),
+  read: z
+    .strictObject({
+      id: chatIdSchema,
+      at: z.string().datetime({ offset: true }),
+    })
+    .optional(),
+  draft: z
+    .strictObject({ text: draftText, revision: z.string().max(64) })
+    .optional(),
+});
+export const chatContinuitySchema: Strict<{
+  since: z.ZodNumber;
+  pins: z.ZodArray<z.ZodString>;
+  bookmarks: z.ZodOptional<
+    z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>>
+  >;
+  read: z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>>;
+  draft: DraftSchema;
+  conflict: z.ZodBoolean;
+}> = z.strictObject({
+  since: z.number(),
+  pins: z.array(chatIdSchema).max(500),
+  bookmarks: z
+    .array(z.tuple([chatIdSchema, chatIdSchema]))
+    .max(500)
+    .optional(),
+  read: z.array(z.tuple([chatIdSchema, z.string()])).max(500),
+  draft: z.strictObject({ text: draftText, revision: z.string() }),
+  conflict: z.boolean(),
+});
+export type ChatContinuityRequest = z.output<
+  typeof chatContinuityRequestSchema
+>;
+export type ChatContinuity = z.output<typeof chatContinuitySchema>;

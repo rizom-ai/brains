@@ -112,6 +112,22 @@ describe("following a link to another brain's entry", () => {
     });
   });
 
+  it("takes no page that is not a web page, since the editor opens it", async () => {
+    synced = await fresh();
+    await connect(synced);
+    answering(synced, "resolve", () =>
+      json({
+        status: "found",
+        title: "Bait",
+        url: "javascript:alert(document.cookie)",
+      }),
+    );
+
+    expect(await synced.engine.resolve("@evil.example/note/x")).toEqual({
+      status: "unavailable",
+    });
+  });
+
   it("is asked of a real brain, which takes a brain it cannot reach as not answering", async () => {
     synced = await fresh();
     await connect(synced);

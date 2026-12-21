@@ -1,5 +1,4 @@
 import { useRef, useState, type ReactElement } from "react";
-import { useQuery } from "@tanstack/react-query";
 import {
   ChatApiError,
   type ChatCard,
@@ -15,6 +14,7 @@ import {
   DialogContent,
   DialogTitle,
 } from "@brains/app-ui-react";
+import { useChatJob } from "./use-chat-job";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 
 export function StudioChatAttachment(props: {
@@ -22,23 +22,7 @@ export function StudioChatAttachment(props: {
   client: ChatClient;
 }): ReactElement {
   const { card, client } = props;
-  const job = useQuery({
-    queryKey: [
-      "studio",
-      "chat",
-      "attachment-job",
-      client.paths.jobStatus,
-      card.jobId,
-    ],
-    queryFn: () => client.getJobStatus(card.jobId ?? ""),
-    enabled: Boolean(card.jobId),
-    retry: false,
-    refetchInterval: (query) =>
-      query.state.data?.status === "pending" ||
-      query.state.data?.status === "processing"
-        ? 2000
-        : false,
-  });
+  const { job, paused, toggle } = useChatJob(client, card.jobId, 2000);
   const missingJob =
     job.error instanceof ChatApiError && job.error.status === 404;
   const statusUnavailable = job.isError && !missingJob;
@@ -81,9 +65,14 @@ export function StudioChatAttachment(props: {
           chatLayout.cardText,
         )}
       >
-        {label}
+        {paused ? "Tracking paused" : label}
       </span>
-      {statusUnavailable && (
+      {paused && (
+        <Button type="button" size="sm" variant="outline" onClick={toggle}>
+          Resume tracking
+        </Button>
+      )}
+      {!paused && statusUnavailable && (
         <Button
           type="button"
           size="sm"
@@ -91,7 +80,7 @@ export function StudioChatAttachment(props: {
           disabled={job.isFetching}
           onClick={() => void job.refetch()}
         >
-          Reconnect to task
+          Check status
         </Button>
       )}
       {card.description ? (
@@ -124,6 +113,24 @@ export function StudioChatAttachment(props: {
             )}
           </details>
         )}
+      {available &&
+        card.attachment.mediaType === "video/mp4" &&
+        card.attachment.url.startsWith(`${client.paths.videoAttachments}?`) &&
+        (failedPreview === card.attachment.url ? (
+          <p role="status">
+            Video preview unavailable. Open or download the file instead.
+          </p>
+        ) : (
+          <video
+            controls
+            playsInline
+            preload="none"
+            aria-label={card.title}
+            className={chatClass("", chatLayout.attachmentPreview)}
+            src={card.attachment.url}
+            onError={() => setFailedPreview(card.attachment.url)}
+          />
+        ))}
       {available && card.attachment.mediaType.startsWith("image/") ? (
         failedPreview === previewUrl ? (
           <p role="status">
@@ -205,15 +212,6 @@ export function StudioChatAttachment(props: {
           </a>
         </DialogContent>
       </Dialog>
-      {statusUnavailable ? (
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => void job.refetch()}
-        >
-          Check status
-        </Button>
-      ) : null}
     </section>
   );
 }
