@@ -11,5 +11,5 @@ packages:
 bundles: [web, chat]
 docs: [docs/studio]
 maturity: Production
-checkedAt: 0.2.0-alpha.1129 # Ask labels profile links separately from peer bylines; admission and session checks are unchanged.
+checkedAt: 0.2.0-alpha.1130
 ---

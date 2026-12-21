@@ -5,7 +5,9 @@ import { Window } from "happy-dom";
 import type { AuthAccountSnapshot } from "@brains/contracts";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AccountApp, type AccountBootstrap } from "./account-view";
+import { studioKeys } from "../queries";
 
 const bootstrap: AccountBootstrap = {
   displayName: "Mira Reyes",
@@ -136,6 +138,84 @@ function sectionHtml(html: string, id: string): string {
     (document) => document.getElementById(id)?.innerHTML ?? "",
   );
 }
+
+const MATRIX = {
+  id: "matrix-server:matrix",
+  pluginId: "matrix-server",
+  label: "Matrix",
+};
+
+/** The Account with Matrix placed on it, its view already loaded. */
+function renderWithMatrix(
+  snapshot: AuthAccountSnapshot = account,
+  overrides: Partial<AccountBootstrap> = {},
+): string {
+  const queryClient = new QueryClient();
+  queryClient.setQueryData(studioKeys.workspace(MATRIX.id, {}), {
+    data: {
+      view: {
+        title: "Matrix",
+        description: "@mira:brain.example.com",
+        status: { label: "Your brain keeps your keys", tone: "good" },
+        blocks: [{ type: "text", text: "Approve your new devices here." }],
+      },
+    },
+  });
+  return renderToStaticMarkup(
+    createElement(
+      QueryClientProvider,
+      { client: queryClient },
+      createElement(AccountApp, {
+        bootstrap: {
+          ...bootstrap,
+          sections: [MATRIX],
+          initialSection: MATRIX.id,
+          ...overrides,
+        },
+        initialAccount: snapshot,
+      }),
+    ),
+  );
+}
+
+describe("a workspace placed on the Account", () => {
+  it("is a section of its own, listed in the index and opened from it", () => {
+    const html = renderWithMatrix();
+
+    expect(indexLinks(html)).toContainEqual([
+      "Matrix",
+      "?section=matrix-server%3Amatrix",
+    ]);
+    const section = sectionText(html, "account-workspace-matrix-server-matrix");
+    expect(section).toContain("Matrix");
+    expect(section).toContain("@mira:brain.example.com");
+    expect(section).toContain("Your brain keeps your keys");
+    expect(section).toContain("Approve your new devices here.");
+  });
+
+  it("is where Connected accounts sends a person to link their Matrix accounts", () => {
+    const html = renderWithMatrix(
+      {
+        ...account,
+        connectedChannels: [
+          {
+            type: "matrix",
+            label: "@mira:team.example.com",
+            verifiedAt: JAN_1,
+          },
+        ],
+      },
+      { initialSection: "identities" },
+    );
+
+    expect(sectionHtml(html, "account-identities")).toContain(
+      'href="?section=matrix-server%3Amatrix"',
+    );
+    expect(sectionText(html, "account-identities")).toContain(
+      "Link or unlink your Matrix accounts in Matrix.",
+    );
+  });
+});
 
 describe("Account page", () => {
   it("keeps all forms mounted behind the account index", () => {

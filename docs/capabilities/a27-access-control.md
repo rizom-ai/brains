@@ -18,5 +18,5 @@ maturity:
   - part: individual read access in Studio
     tag: Pilot
     note: Readers read and search under Library → Shared with me. Private chat also requires existing Chat access and an encryption key.
-checkedAt: 0.2.0-alpha.1129 # Canvas edits and playbook creation use Studio's existing write permissions.
+checkedAt: 0.2.0-alpha.1130
 ---

@@ -13,5 +13,5 @@ bundles: [web]
 docs: [docs/studio]
 maturity: Shipped
 note: A Public invitation sets up an account, not access to an item. Keep the delivery channel, such as Matrix, connected until the recipient registers. For manual delivery, copy the single-use setup link before closing and send it privately. The recipient can register only after you confirm delivery.
-checkedAt: 0.2.0-alpha.1129 # Appearance remains admin-only and does not restyle Studio. Chat playbooks are restricted admin drafts.
+checkedAt: 0.2.0-alpha.1130
 ---

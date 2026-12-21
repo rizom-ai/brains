@@ -971,6 +971,23 @@ describe("Studio namespace on the workspace contracts", () => {
     });
   });
 
+  it("serves a workspace placed on the Account as an Account section", async () => {
+    const shell = createMockShell({ domain: "yeehaa.io" });
+    await studioPlugin({ routePath: "/studio" }).register(shell);
+    const context = createServicePluginContext(shell, "matrix-server");
+
+    expect(
+      await context.studio.registerWorkspace({
+        ...publishing,
+        id: "matrix-server:matrix",
+        section: "account",
+      }),
+    ).toEqual({
+      workspaceUrl:
+        "/studio/workspaces/studio%3Aaccount?section=matrix-server%3Amatrix",
+    });
+  });
+
   it("registers without a Studio, at no URL", async () => {
     const context = createServicePluginContext(
       createMockShell({ domain: "yeehaa.io" }),

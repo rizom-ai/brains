@@ -9,6 +9,7 @@ import { setStudioCanAsk } from "./studio-ask-availability";
 import { readPreferredBodyMode } from "./studio-body-view";
 import { parseDriveConnect } from "./account/drive-connect";
 import { useDraftRecovery } from "./use-draft-recovery";
+import type { StudioWorkspaceInfo } from "./api";
 import type { AccountBootstrap } from "./account/account-view";
 import { StudioStatus } from "./studio-status";
 import { StudioGroupingView } from "./studio-groupings";
@@ -174,6 +175,7 @@ function accountBootstrap(
   routePath: string,
   studioPath: string,
   rawSearch: string,
+  workspaces: readonly StudioWorkspaceInfo[],
 ): AccountBootstrap {
   const root = document.querySelector("[data-studio-root]");
   const displayName =
@@ -181,9 +183,15 @@ function accountBootstrap(
   const role = principalRole();
   const mcpUrl = root?.getAttribute("data-studio-mcp-url") ?? undefined;
   const davUrl = root?.getAttribute("data-studio-dav-url") ?? undefined;
-  const initialSection =
-    new URLSearchParams(rawSearch).get("section") ?? undefined;
+  const search = new URLSearchParams(rawSearch);
+  const initialSection = search.get("section") ?? undefined;
   const connect = parseDriveConnect(rawSearch);
+  // Plugins' workspaces placed on the Account, and the query the opened one reads.
+  const sections = workspaces
+    .filter((workspace) => workspace.section === "account")
+    .map(({ id, pluginId, label }) => ({ id, pluginId, label }));
+  search.delete("section");
+  const sectionQuery = Object.fromEntries(search);
   return {
     displayName,
     role,
@@ -194,6 +202,7 @@ function accountBootstrap(
     ...(davUrl ? { davUrl } : {}),
     ...(initialSection ? { initialSection } : {}),
     ...(connect ? { connect } : {}),
+    ...(sections.length ? { sections, sectionQuery } : {}),
   };
 }
 
@@ -369,6 +378,18 @@ export function App(): ReactElement {
   useEffect(() => {
     setAskSelection(null);
   }, [openEntryKey]);
+  // A workspace placed on the Account opens as its section there, keeping
+  // the query it was opened with.
+  const placedOnAccount =
+    activeWorkspace?.section === "account" ? activeWorkspace.id : null;
+  useEffect(() => {
+    if (!placedOnAccount) return;
+    const search = new URLSearchParams(routeSearch);
+    search.set("section", placedOnAccount);
+    router.history.replace(
+      `${studioWorkspacePath(studioBasePath, STUDIO_ACCOUNT_WORKSPACE_ID)}?${search.toString()}`,
+    );
+  }, [placedOnAccount, routeSearch, router, studioBasePath]);
   // What is opened is remembered in this browser, for the palette's Recent.
   const notedEntry = useRef<string | null>(null);
   useEffect(() => {
@@ -731,9 +752,12 @@ export function App(): ReactElement {
               <LazyAccountApp
                 onSectionChange={(section, fromIndex) => {
                   if (section) {
-                    router.history.push(`${accountPath}?section=${section}`, {
-                      accountIndex: fromIndex,
-                    });
+                    router.history.push(
+                      `${accountPath}?section=${encodeURIComponent(section)}`,
+                      {
+                        accountIndex: fromIndex,
+                      },
+                    );
                   } else if (
                     "accountIndex" in routeState &&
                     routeState.accountIndex &&
@@ -746,6 +770,7 @@ export function App(): ReactElement {
                   accountPath,
                   studioBasePath,
                   routeSearch,
+                  workspaces,
                 )}
               />
             )}
