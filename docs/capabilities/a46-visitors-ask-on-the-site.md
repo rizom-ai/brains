@@ -14,5 +14,5 @@ bundles: [chat, web]
 docs: [docs/studio]
 maturity: Shipped
 note: Off by default. The task center, memory review and draft playbooks are only in signed-in Studio Chat.
-checkedAt: 0.2.0-alpha.1131 # Agent card review: Studio keeps read-only fields on save; editing other fields is unchanged.
+checkedAt: 0.2.0-alpha.1131 # Guest answers retain peer credits and omit agent RPC links without changing public Ask policy. Agent card review: Studio keeps read-only fields on save.
 ---
