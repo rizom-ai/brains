@@ -31,6 +31,7 @@ import {
   stageOfflineBrain,
   verifyConfig,
   verifyInventory,
+  type StageOptions,
 } from "../lib/backup-inventory";
 import {
   rebuildInstruction,
@@ -61,9 +62,10 @@ async function temporary(
 async function capture(
   root: string,
   store: string,
-  domain: string,
+  domain: string | undefined,
   keys: RecoveryKeys,
   deps: RecoveryDeps,
+  options: StageOptions,
 ): Promise<string> {
   if (store === root || store.startsWith(root + sep))
     throw new RecoveryError("Choose a backup store outside the instance.");
@@ -77,6 +79,7 @@ async function capture(
       stage,
       domain,
       deps,
+      options,
     );
     const migrations = await verifyInventory(
       stage,
@@ -106,7 +109,7 @@ async function capture(
       );
       await readManifest(point, id, keys);
       await rename(point, join(store, id));
-      return `Encrypted local snapshot ${id} for ${domain}. No off-server copy was made. The brain was not restarted.`;
+      return `Encrypted local snapshot ${id}${domain ? ` for ${domain}` : ""}. No off-server copy was made. The brain was not restarted.`;
     });
   });
 }
@@ -115,7 +118,7 @@ async function restore(
   store: string,
   id: string,
   destination: string,
-  domain: string,
+  domain: string | undefined,
   keys: RecoveryKeys,
   deps: RecoveryDeps,
 ): Promise<string> {
@@ -123,8 +126,16 @@ async function restore(
   if (!(await lstat(point)).isDirectory())
     throw new RecoveryError("Expected a local snapshot directory.");
   const manifest = await readManifest(point, id, keys);
-  if (manifest.domain !== domain || manifest.brainVersion !== pkg.version)
-    throw new RecoveryError("Snapshot domain or software version mismatch.");
+  if (manifest.domain !== domain)
+    throw new RecoveryError(
+      manifest.domain === undefined
+        ? "This snapshot is of a brain without a domain: omit --domain."
+        : "Pass the domain this snapshot was captured for with --domain.",
+    );
+  if (manifest.brainVersion !== pkg.version)
+    throw new RecoveryError(
+      `Snapshot was captured with @rizom/brain ${manifest.brainVersion}: restore with that exact CLI version.`,
+    );
   const parent = await realpath(dirname(destination));
   const target = join(parent, basename(destination));
   if (target === store || target.startsWith(store + sep))
@@ -209,11 +220,11 @@ export async function approveRestore(
   flags: CliFlags,
 ): Promise<CommandResult> {
   const domain = getStringFlag(flags, "domain");
-  if (!domain || args.length !== 1 || !getBooleanFlag(flags, "reconciled"))
+  if (args.length !== 1 || !getBooleanFlag(flags, "reconciled"))
     return {
       success: false,
       message:
-        "Usage: brain recovery approve <snapshot-id> --domain <domain> --reconciled",
+        "Usage: brain recovery approve <snapshot-id> [--domain <domain>] --reconciled",
     };
   try {
     const held = await readHold(cwd);
@@ -257,22 +268,21 @@ export async function runRecovery(
   const id = args[0];
   if (
     command === "backup" &&
-    (!getBooleanFlag(flags, "stopped") || args.length || !domain || !directory)
+    (!getBooleanFlag(flags, "stopped") || args.length || !directory)
   )
     return {
       success: false,
       message:
-        "Stop all writers and automatic restarts. Usage: brain backup --stopped --domain <domain> --store <directory>",
+        "Stop all writers and automatic restarts. Usage: brain backup --stopped [--domain <domain>] --store <directory> [--ignore-stale-heartbeat]",
     };
   if (
-    !domain ||
     !directory ||
     (command === "restore" && (!to || !id || args.length !== 1))
   )
     return {
       success: false,
       message:
-        "Usage: brain restore <snapshot-id> --domain <domain> --store <directory> --to <new-directory>",
+        "Usage: brain restore <snapshot-id> [--domain <domain>] --store <directory> --to <new-directory>",
     };
   try {
     const keys = recoveryKeys(deps.env);
@@ -280,7 +290,12 @@ export async function runRecovery(
     const message =
       command === "restore" && id && to
         ? await restore(store, id, resolve(cwd, to), domain, keys, deps)
-        : await capture(await realpath(cwd), store, domain, keys, deps);
+        : await capture(await realpath(cwd), store, domain, keys, deps, {
+            ignoreStaleHeartbeat: getBooleanFlag(
+              flags,
+              "ignore-stale-heartbeat",
+            ),
+          });
     return { success: true, message };
   } catch (error) {
     // Parser and crypto errors may contain configuration or sealed data.
