@@ -52,7 +52,12 @@ describe("StyleGuidePlugin", () => {
     });
     expect(entity).not.toBeNull();
     if (!entity) throw new Error("Style guide was not created");
-    expect(styleGuideFromRecord(entity)).toEqual({
+    expect(
+      styleGuideFromRecord(
+        entity,
+        harness.getEntityService().getEntityReadForm("style-guide"),
+      ),
+    ).toEqual({
       name: "Default style guide",
       guidance: "",
     });
