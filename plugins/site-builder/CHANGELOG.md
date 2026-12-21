@@ -1,5 +1,21 @@
 # @brains/site-builder-plugin
 
+## 0.2.0-alpha.1136
+
+### Patch Changes
+
+- [#1761](https://github.com/rizom-ai/brains/pull/1761) [`1c1efd4`](https://github.com/rizom-ai/brains/commit/1c1efd4f76e2bfc6f198cee0447dddd9df067ea6) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The login-protected site preview, which includes drafts, now opens only for admins. Anyone else who signs in sees a page saying the preview is for admins, with the choice to sign out and sign in as an admin. The role is checked on every preview request, so an account that is no longer an admin loses preview access straight away. Admins sign in as before. Studio's Site page offers **Open preview** only to those who can open it: admins when the preview requires login, and everyone who opens Site when it is public. Trusted members can still build the preview.
+- Updated dependencies [[`1c1efd4`](https://github.com/rizom-ai/brains/commit/1c1efd4f76e2bfc6f198cee0447dddd9df067ea6)]:
+  - @brains/contracts@0.2.0-alpha.1136
+  - @brains/sdk@0.2.0-alpha.1136
+  - @rizom/brain-ui@0.2.0-alpha.1136
+  - @brains/site-composition@0.2.0-alpha.1136
+  - @brains/site-engine@0.2.0-alpha.1136
+  - @brains/image@0.2.0-alpha.1136
+  - @brains/installable@0.2.0-alpha.1136
+  - @brains/utils@0.2.0-alpha.1136
+  - @brains/webfonts@0.2.0-alpha.1136
+
 ## 0.2.0-alpha.1135
 
 ### Patch Changes
