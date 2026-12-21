@@ -4838,6 +4838,54 @@ describe("WebChatPlugin", () => {
     });
   });
 
+  it("includes current playbook progress only for an authorized admin thread", async () => {
+    harness.getMockShell().setConversationService(
+      makeFixedConversationService({
+        conversations: [makeConversation("web-session", "web-chat")],
+        messagesByConversation: { "web-session": [] },
+      }),
+    );
+    const plugin = adminPlugin();
+    await harness.installPlugin(plugin);
+    const progress = {
+      runId: "first",
+      title: "Welcome",
+      currentState: "idea",
+      linear: true,
+      completed: false,
+      canSkip: false,
+      steps: [
+        {
+          id: "idea",
+          title: "Capture an idea",
+          optional: false,
+          skipped: false,
+          done: false,
+        },
+      ],
+    };
+    const requests: unknown[] = [];
+    harness.subscribe("playbooks:progress", async (message) => {
+      requests.push(message.payload);
+      return { success: true, data: progress };
+    });
+    const route = getRoute(plugin, "/api/chat/messages", "GET");
+    await route?.handler(
+      new Request("http://brain/api/chat/messages?id=other"),
+    );
+    expect(requests).toHaveLength(0);
+    const response = await route?.handler(
+      new Request("http://brain/api/chat/messages?id=web-session"),
+    );
+    expect(await response?.json()).toEqual({
+      messages: [],
+      playbook: progress,
+    });
+    expect(requests).toEqual([
+      { conversationId: "web-session", userPermissionLevel: "admin" },
+    ]);
+  });
+
   it("loads web chat session messages for an Admin", async () => {
     const shell = harness.getMockShell();
     shell.setConversationService(

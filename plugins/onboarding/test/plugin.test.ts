@@ -116,35 +116,29 @@ describe("onboarding", () => {
       id: "onboarding",
       visibilityScope: "restricted",
     });
-    const firstLoop = await entityService.getEntity({
-      entityType: "playbook",
-      id: "first-knowledge-loop",
-      visibilityScope: "restricted",
-    });
-
     expect(setup?.metadata).toMatchObject({
-      title: "Brain Onboarding",
+      title: "Welcome to your brain",
       trigger: "first-admin-web-chat",
       lifecycle: "onboarding",
     });
-    expect(
-      setup?.content.match(/operation: \{ document: <full markdown> \}/g),
-    ).toHaveLength(2);
-    expect(setup?.content).not.toContain("the `content` argument");
-    expect(firstLoop?.metadata).toMatchObject({
-      title: "Brain First Knowledge Loop",
-      lifecycle: "onboarding",
-    });
-    // Only the step whose outcome is an answer in chat accepts a reply as proof.
-    // A declared playbook reads back its body; its metadata is checked above.
-    const loopStates = parsePlaybookBody(firstLoop?.content ?? "").states;
-    expect(
-      loopStates.find((state) => state.id === "retrieve-and-transform")
-        ?.provenBy,
-    ).toEqual(["reply"]);
-    expect(
-      loopStates.find((state) => state.id === "first-note"),
-    ).not.toHaveProperty("provenBy");
+    const guide = parsePlaybookBody(setup?.content ?? "");
+    expect(guide.states).toMatchObject([
+      { id: "capture-an-idea", provenBy: ["created:note:*", "created:link:*"] },
+      { id: "make-it-useful", provenBy: ["reply"] },
+      {
+        id: "personalize",
+        provenBy: ["updated:anchor-profile:*"],
+        transitions: [
+          { event: "NEXT", target: "finish" },
+          { event: "SKIP", operatorAction: true, target: "finish" },
+        ],
+      },
+      { id: "finish", transitions: [] },
+    ]);
+    expect(guide.states[0]?.prompt).toContain("rough idea");
+    expect(guide.states[1]?.instructions.join(" ")).toContain(
+      "Retrieve the saved item",
+    );
   });
 
   it("does not overwrite existing onboarding playbooks", async () => {
@@ -155,7 +149,7 @@ describe("onboarding", () => {
       "utf8",
     );
     const existingContent = bundled.replace(
-      "title: Brain Onboarding",
+      "title: Welcome to your brain",
       "title: Custom Onboarding",
     );
     expect(existingContent).not.toBe(bundled);
@@ -204,9 +198,8 @@ describe("onboarding", () => {
     expect(response.starters).toEqual([
       {
         id: "onboarding",
-        title: "Set up your brain",
-        description:
-          "Tune the brain identity and anchor profile before using the knowledge loop.",
+        title: "Try it with one idea",
+        description: "Save a thought and turn it into something you can use.",
         playbookId: "onboarding",
         lifecycle: "onboarding",
         starterPrompt: "Start playbook onboarding.",

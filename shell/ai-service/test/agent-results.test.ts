@@ -2009,6 +2009,22 @@ describe("a retrieved source as the site shows it", () => {
 });
 
 describe("a source's excerpt", () => {
+  it("never cites playbook instructions, even beside real sources", () => {
+    const run = {
+      id: "run",
+      source: "active-playbook",
+      content: "Private workflow instructions",
+    };
+    expect(buildSourcesCardFromContextItems([run])).toBeUndefined();
+    const card = buildSourcesCardFromContextItems([
+      run,
+      { id: "note", source: "note", content: "First frost" },
+    ]);
+    expect(card).toMatchObject({
+      sources: [{ id: "note", excerpt: "First frost" }],
+    });
+  });
+
   it("is the text of a source read directly, without its frontmatter", () => {
     const [source] = extractToolResults([
       {

@@ -19,7 +19,7 @@ describe("linked mentions", () => {
         "/studio",
       ),
     ).toBe(
-      "Read [Resilience Is Not Redundancy](/studio/entities/post/resilience) first; Resilience Is Not Redundancy explains why.",
+      "Read [Resilience Is Not Redundancy](/studio/entities/post/resilience)¹ first; Resilience Is Not Redundancy explains why.",
     );
   });
 

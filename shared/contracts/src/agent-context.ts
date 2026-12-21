@@ -15,6 +15,7 @@ export type AgentContextPermissionLevel = z.output<
 >;
 
 type AgentContextRequestSchema = z.ZodObject<{
+  phase: z.ZodOptional<z.ZodLiteral<"confirmation">>;
   conversationId: z.ZodString;
   message: z.ZodString;
   interfaceType: z.ZodString;
@@ -24,6 +25,8 @@ type AgentContextRequestSchema = z.ZodObject<{
 }>;
 
 export const agentContextRequestSchema: AgentContextRequestSchema = z.object({
+  /** An approved action just succeeded. Supply conversational guidance, not work to execute. */
+  phase: z.literal("confirmation").optional(),
   conversationId: z.string().min(1),
   message: z.string(),
   interfaceType: z.string().min(1),

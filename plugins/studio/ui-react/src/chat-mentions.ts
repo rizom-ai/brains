@@ -53,7 +53,7 @@ export function linkCitedTitles(
   sources: readonly CitedSource[],
   basePath: string,
 ): string {
-  return sources.reduce((text, source) => {
+  return sources.reduce((text, source, index) => {
     const title = source.title?.trim();
     if (!title || title.length < MIN_TITLE_LENGTH) return text;
     const entry = ownEntry(source);
@@ -61,7 +61,10 @@ export function linkCitedTitles(
     const at = text.indexOf(title);
     if (at < 0 || insideMarkup(text, at)) return text;
     const href = studioEntityPath(basePath, entry.type, entry.id);
-    return `${text.slice(0, at)}[${title}](${href})${text.slice(at + title.length)}`;
+    const marker = String(index + 1).replace(/\d/g, (digit) =>
+      "⁰¹²³⁴⁵⁶⁷⁸⁹".charAt(Number(digit)),
+    );
+    return `${text.slice(0, at)}[${title}](${href})${marker}${text.slice(at + title.length)}`;
   }, content);
 }
 

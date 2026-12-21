@@ -79,18 +79,17 @@ async function renderThread(
   });
   const sessionId = options.sessionId === undefined ? "one" : options.sessionId;
   if (options.cached)
-    queryClient.setQueryData(
-      studioChatKeys.messages(sessionId ?? ""),
-      options.cached,
-    );
+    queryClient.setQueryData(studioChatKeys.messages(sessionId ?? ""), {
+      messages: options.cached,
+    });
   let latest: ChatThread | undefined;
   let fetches = 0;
   function Probe(): null {
     latest = useChatThread({
       chatClient: {
-        getMessages: async (): Promise<ChatHistoryMessage[]> => {
+        getThread: async (): Promise<{ messages: ChatHistoryMessage[] }> => {
           fetches += 1;
-          return options.stored ?? [];
+          return { messages: options.stored ?? [] };
         },
       },
       sessionId,

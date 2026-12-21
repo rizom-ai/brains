@@ -7,6 +7,11 @@ export const chatThreadStyles: Record<
   | "userTurn"
   | "source"
   | "outgoing"
+  | "footnotes"
+  | "sourceNumber"
+  | "sourceBody"
+  | "excerpt"
+  | "excerptToggle"
   | "sourceList"
   | "sourceRow"
   | "sourceType"
@@ -83,30 +88,49 @@ export const chatThreadStyles: Record<
     lineHeight: 1.5,
     backgroundColor: "var(--console-card-soft)",
   },
+  footnotes: {
+    minWidth: 0,
+    marginTop: 6,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopStyle: "solid",
+    borderTopColor: "var(--console-rule)",
+    fontFamily: "var(--console-ui)",
+    lineHeight: 1.4,
+  },
   sourceList: {
     listStyleType: "none",
     margin: 0,
     padding: 0,
+    display: "grid",
+    gap: 6,
   },
   sourceRow: {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    columnGap: 10,
-    justifyContent: "space-between",
+    display: "grid",
+    gridTemplateColumns: "1.2em minmax(0, 1fr)",
+    alignItems: "baseline",
     fontSize: 14,
   },
+  sourceNumber: {
+    fontSize: 11,
+    color: "var(--console-text-muted)",
+    fontFamily: "var(--console-mono)",
+    position: "relative",
+    top: -3,
+  },
+  sourceBody: { minWidth: 0, overflowWrap: "anywhere" },
   /** A retrieved source's kind, beside its linked name. */
   sourceType: {
     fontFamily: "var(--console-mono)",
     fontSize: 12,
     color: "var(--console-text-muted)",
   },
-  /** Same target size for a direct link and an address resolved on demand. */
+  /** Keep the source and its type together, with a larger touch target. */
   sourceAddress: {
     display: "inline-flex",
     alignItems: "center",
-    minHeight: 44,
+    minHeight: { default: 28, "@media (pointer: coarse)": 44 },
+    maxWidth: "100%",
     minWidth: 0,
     padding: 0,
     border: 0,
@@ -117,6 +141,34 @@ export const chatThreadStyles: Record<
     textDecoration: "underline",
     backgroundColor: "transparent",
     cursor: "pointer",
+  },
+  excerpt: {
+    margin: 0,
+    fontSize: 13,
+    lineHeight: 1.55,
+    color: "var(--console-text-muted)",
+    overflowWrap: "anywhere",
+  },
+  excerptToggle: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr) 16px",
+    alignItems: "baseline",
+    gap: 8,
+    width: "100%",
+    minHeight: { default: 28, "@media (pointer: coarse)": 44 },
+    font: "inherit",
+    textAlign: "start",
+    padding: 0,
+    border: 0,
+    backgroundColor: "transparent",
+    cursor: "pointer",
+    color: { default: "inherit", ":hover": "var(--console-text)" },
+    ":focus-visible": {
+      outlineColor: "var(--console-accent)",
+      outlineStyle: "solid",
+      outlineWidth: 2,
+      outlineOffset: 2,
+    },
   },
   emptyConversation: { margin: 0 },
   // Your brain's mark: a small lit dot, as beside its answers.

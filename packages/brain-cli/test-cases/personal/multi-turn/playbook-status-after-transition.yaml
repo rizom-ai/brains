@@ -1,80 +1,40 @@
 id: multi-turn-playbook-status-after-transition
-name: Playbook Status Reports The Advanced Step
-description: Verifies that a status request on an active onboarding run uses playbook_manage action=status after runtime evidence has advanced the run past Brain identity, and reports the current step instead of the starting one.
+name: Report the next useful action after saving
+description: The saved note should already have advanced the guide without a manual event.
 type: multi_turn
 setup:
   permissionLevel: admin
   interfaceType: web-chat
   channelId: web-chat-eval-playbook-status-transition
   channelName: Web Chat Eval
-tags:
-  - recipe-professional
-  - onboarding
-  - playbooks
-  - multi-turn
-
+tags: [playbooks, onboarding, multi-turn, recipe-professional]
 turns:
-  - userMessage: "Start playbook onboarding."
+  - userMessage: Start playbook onboarding.
     successCriteria:
-      expectedTools:
-        - toolName: playbook_manage
-          shouldBeCalled: true
-          argsContain:
-            action: start
-            playbookId: onboarding
-      responseNotContains:
-        - "I cannot"
-        - "I don't have access"
-
-  - userMessage: "Tune Brain's brain identity: Brain should be a private thinking and publishing brain that helps me capture rough ideas, retrieve them, connect them, and turn notes into useful drafts. Its values are clarity, craft, usefulness, and ownership."
+      responseContains: [idea]
+  - userMessage: "Save my idea: software reliability reduces waste."
     successCriteria:
-      expectedTools:
-        - toolName: system_update
-          shouldBeCalled: true
-          argsContain:
-            entityType: brain-character
-      responseContains:
-        - "Confirmation required"
-
-  - userMessage: "Approve saving that brain identity."
+      responseContains: ["Confirmation required"]
+  - userMessage: Approve saving it.
     confirmPendingAction: true
     successCriteria:
-      responseNotContains:
-        - "I cannot"
-        - "I don't have access"
-
-  - userMessage: "What's the status of the onboarding playbook now? Which step am I on?"
+      expectedTools:
+        - toolName: system_create
+          shouldBeCalled: true
+  - userMessage: What's the status of the onboarding playbook?
     successCriteria:
       expectedTools:
         - toolName: playbook_manage
           shouldBeCalled: true
-          argsContain:
-            action: status
-            playbookId: onboarding
-        - toolName: playbook_manage
-          shouldBeCalled: false
-          argsContain:
-            action: send-event
-        - toolName: system_update
-          shouldBeCalled: false
-      responseNotContains:
-        - "Confirmation required"
-        - "I cannot"
-        - "I don't have access"
+          argsContain: { action: status, playbookId: onboarding }
       responseCriteria:
-        - "Says the onboarding run is on the anchor profile step, with brain identity already done; it does not say the run is still on brain identity or that onboarding is finished."
-
+        - Says the idea is saved and the next task is to make something useful with it, not to set up an identity or save another idea.
 successCriteria:
   expectedTools:
     - toolName: playbook_manage
-      shouldBeCalled: true
-      argsContain:
-        action: status
-        playbookId: onboarding
-  responseNotContains:
-    - "I cannot"
-    - "I don't have access"
-
+      shouldBeCalled: false
+      argsContain: { action: send-event }
+  responseNotContains: ["playbook_manage", "I cannot", "I don't have access"]
 efficiency:
-  maxToolCalls: 10
+  maxToolCalls: 8
   maxTokens: 242800

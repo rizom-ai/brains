@@ -897,6 +897,7 @@ export class TurnProcessor {
   }
 
   private async fetchAgentContext(params: {
+    phase?: "confirmation";
     conversationId: string;
     message: string;
     interfaceType: string;
@@ -912,6 +913,7 @@ export class TurnProcessor {
 
     try {
       return await this.deps.agentContextProvider({
+        ...(params.phase ? { phase: params.phase } : {}),
         conversationId: params.conversationId,
         message: params.message,
         interfaceType: params.interfaceType,
@@ -958,8 +960,13 @@ export class TurnProcessor {
     params.signal?.throwIfAborted();
     if (!this.deps.agentContextProvider) return undefined;
 
-    const followUpPrompt = `The operator approved the pending action. The system executed it successfully: ${params.resultText} Continue the conversation naturally. If an active playbook is underway, use the current playbook context as the source of truth, ask only for what is missing in the current playbook state, and give the next immediate action or question. Do not skip ahead or imply uncompleted playbook steps are done. Do not ask for the same confirmation again. Do not suggest repeating the same collection, save, or create task unless the current playbook context explicitly asks for another item. If the approved action saved, created, or updated an item for a completed playbook collection step, do not ask for another item; follow the refreshed current state instead. Do not offer a completed prior-state task as an alternative to the current playbook task. Do not say you found, retrieved, or showed an entity unless the approved action or latest tool result actually performed retrieval or display; after a save or update, say it was saved or updated.`;
+    // The receipt is already shown. This is a handoff, not a new user turn:
+    // the next user message gets the ordinary tools and execution context.
+    const followUpPrompt = `The approved action succeeded. The user will see this receipt: ${params.resultText}
+Do not repeat the receipt. If a guide is active, write just one short question offering concrete options for its immediate next step. Otherwise ask a relevant next question only if it helps, or leave the reply empty. Leave all further work for the user's next message.
+For a successful save, use the saved item as the starting point. Never ask the user to paste, upload, save or confirm it again. Do not discuss tools or access, or claim that an unattempted action succeeded or failed.`;
     const contextItems = await this.fetchAgentContext({
+      phase: "confirmation",
       conversationId: params.conversationId,
       message: followUpPrompt,
       interfaceType: params.interfaceType,

@@ -3964,11 +3964,10 @@ describe("AgentService", () => {
           expect(params.options.disableTools).toBe(true);
           expect(params.messages.at(-1)).toEqual({
             role: "user",
-            content:
-              "The operator approved the pending action. The system executed it successfully: Completed: Updated note. Continue the conversation naturally. If an active playbook is underway, use the current playbook context as the source of truth, ask only for what is missing in the current playbook state, and give the next immediate action or question. Do not skip ahead or imply uncompleted playbook steps are done. Do not ask for the same confirmation again. Do not suggest repeating the same collection, save, or create task unless the current playbook context explicitly asks for another item. If the approved action saved, created, or updated an item for a completed playbook collection step, do not ask for another item; follow the refreshed current state instead. Do not offer a completed prior-state task as an alternative to the current playbook task. Do not say you found, retrieved, or showed an entity unless the approved action or latest tool result actually performed retrieval or display; after a save or update, say it was saved or updated.",
+            content: expect.stringContaining("Completed: Updated note."),
           });
           return {
-            text: "Updated. Next, I can show you how I retrieve that note when you need it.",
+            text: "Would you like an outline or a short draft?",
             steps: [],
             usage: { inputTokens: 20, outputTokens: 30, totalTokens: 50 },
           };
@@ -3987,6 +3986,13 @@ describe("AgentService", () => {
         { pluginId: "test", tool: updateTool },
       ]);
 
+      const agentContextProvider = mock(async () => [
+        {
+          id: "guide",
+          source: "active-playbook",
+          content: "Offer an outline or a draft.",
+        },
+      ]);
       const service = AgentService.createFresh(
         mockMCPService,
         mockConversationService,
@@ -3995,15 +4001,7 @@ describe("AgentService", () => {
         logger,
         {
           agentFactory: mockAgentFactory,
-          agentContextProvider: mock(async () => [
-            {
-              id: "active-playbook",
-              source: "playbooks",
-              title: "Active playbook",
-              content:
-                "An active playbook is underway. Current state title: Retrieval demonstration.",
-            },
-          ]),
+          agentContextProvider,
         },
       );
 
@@ -4016,8 +4014,14 @@ describe("AgentService", () => {
       );
 
       expect(mockGenerate).toHaveBeenCalledTimes(2);
+      expect(agentContextProvider).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          phase: "confirmation",
+          conversationId: "test-conversation",
+        }),
+      );
       expect(response.text).toBe(
-        "Completed: Updated note.\n\nUpdated. Next, I can show you how I retrieve that note when you need it.",
+        "Completed: Updated note.\n\nWould you like an outline or a short draft?",
       );
       expect(response.toolResults).toEqual([
         {

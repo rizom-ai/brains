@@ -158,20 +158,9 @@ describe("the declared playbook on the entity store", () => {
     "seeds onboarding's %s playbook as the class stored and exported it",
     async (id) => {
       const opened = await store();
-      const markdown = await readFile(
-        join(
-          import.meta.dir,
-          "..",
-          "..",
-          "..",
-          "plugins",
-          "onboarding",
-          "content",
-          "playbook",
-          `${id}.md`,
-        ),
-        "utf8",
-      );
+      // Replay the original two guides, now replaced by a single journey.
+      const seeded = main.seeds[id];
+      const markdown = `${seeded.exported}\n`;
       const asker = createServicePluginContext(opened.shell, "onboarding");
       expect(
         await asker.messaging.request(playbookSeedContract, { id, markdown }),
@@ -181,7 +170,6 @@ describe("the declared playbook on the entity store", () => {
         await asker.messaging.request(playbookSeedContract, { id, markdown }),
       ).toEqual({ status: "answered", data: { created: false } });
 
-      const seeded = main.seeds[id];
       expect((await opened.stored("playbook", id))?.content).toBe(
         seeded.stored,
       );

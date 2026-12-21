@@ -2,7 +2,11 @@ import type { EntityChangePayload } from "@brains/plugins";
 import { createMockShell } from "@brains/plugins/test";
 import { describe, it, expect } from "bun:test";
 
-import { playbookBodySchema, type PlaybookBody } from "../src/entity";
+import {
+  parsePlaybookBody,
+  playbookBodySchema,
+  type PlaybookBody,
+} from "../src/entity";
 import { PlaybookRunStore, type PlaybookRun } from "../src/run-store";
 import { RunEngine, type GoalCheckResult } from "../src/lib/run-engine";
 
@@ -30,6 +34,7 @@ const body: PlaybookBody = playbookBodySchema.parse({
 });
 
 function createEngine(options?: {
+  playbook?: PlaybookBody;
   goalCheckResult?: GoalCheckResult;
   goalCheckError?: Error;
 }): {
@@ -56,7 +61,9 @@ function createEngine(options?: {
     getPlaybook: async (
       playbookId: string,
     ): Promise<{ version: string; body: PlaybookBody } | undefined> =>
-      playbookId === "test-playbook" ? { version: "hash-1", body } : undefined,
+      playbookId === "test-playbook"
+        ? { version: "hash-1", body: options?.playbook ?? body }
+        : undefined,
     withRunLock: <T>(_runId: string, operation: () => Promise<T>): Promise<T> =>
       operation(),
   });
@@ -74,6 +81,103 @@ async function startRun(
     conversationId,
   });
 }
+
+describe("short guides", () => {
+  const guide = parsePlaybookBody(`# First idea
+
+Make one thought useful.
+
+## Capture
+
+Save the original.
+
+Done when:
+- Created: note or link
+
+## Transform
+
+Make an outline from the saved idea.
+
+Done when:
+- The reply contains an outline.
+
+## Personalize
+
+This step is optional.
+
+Offer to remember a preference.
+
+Done when:
+- Updated: anchor-profile
+
+## Finish
+
+Your original is saved.`);
+
+  it.each(["note", "link"])(
+    "accepts a new %s, judges only the reply, and lets the user decline",
+    async (entityType) => {
+      const { engine, store, goalCheckCalls } = createEngine({
+        playbook: guide,
+        goalCheckResult: { met: true, reason: "An outline was delivered" },
+      });
+      const conversationId = "guide";
+      const run = await engine.createStartedRun({
+        playbookId: "test-playbook",
+        playbookVersion: "hash-1",
+        body: guide,
+        conversationId,
+      });
+      const item = { conversationId, entityType, entityId: "first" };
+      await engine.recordEntityEventEvidence("updated", item);
+      await engine.recordEntityEventEvidence("created", {
+        ...item,
+        entityType: "post",
+      });
+      expect((await store.findById(run.id))?.currentState).toBe("capture");
+      await engine.recordEntityEventEvidence("created", item);
+      expect((await store.findById(run.id))?.currentState).toBe("transform");
+      expect(goalCheckCalls).toHaveLength(0);
+      const timestamp = new Date().toISOString();
+      await engine.recordAssistantReplyEvidence("conversation-service", {
+        conversationId,
+        role: "assistant",
+        messageId: "answer",
+        content: "1. Problem\n2. Solution",
+        timestamp,
+        metadata: {
+          assistantTurn: {
+            startedAt: timestamp,
+            retrieved: [{ entityType, entityId: "first" }],
+          },
+        },
+      });
+      const current = await store.findById(run.id);
+      if (!current) throw new Error("Missing run");
+      expect(current.currentState).toBe("personalize");
+      expect(current.evidence.at(-1)?.data["retrieved"]).toEqual([
+        { entityType, entityId: "first", savedEarlierInRun: true },
+      ]);
+      expect((await engine.transitionRun(current, guide, "NEXT")).success).toBe(
+        false,
+      );
+      expect(await engine.transitionRun(current, guide, "SKIP")).toMatchObject({
+        success: true,
+        currentState: "finish",
+      });
+      await engine.recordEntityEventEvidence("updated", {
+        conversationId,
+        entityType: "anchor-profile",
+        entityId: "anchor-profile",
+      });
+      expect(await store.findById(run.id)).toMatchObject({
+        status: "completed",
+        currentState: "finish",
+      });
+      expect(goalCheckCalls).toHaveLength(1);
+    },
+  );
+});
 
 describe("createStartedRun", () => {
   it("persists an active run at the initial state", async () => {
@@ -213,6 +317,35 @@ describe("recordEntityEventEvidence", () => {
     // Goal met + single NEXT: the run auto-advances.
     expect(updated?.currentState).toBe("review");
     expect(updated?.completedStates).toEqual(["draft"]);
+  });
+
+  it("requires the exact write even on manual NEXT and never asks the judge", async () => {
+    const playbook = {
+      ...body,
+      states: body.states.map((state) =>
+        state.id === "draft"
+          ? { ...state, provenBy: ["updated:note:note-1"] }
+          : state,
+      ),
+    };
+    const { engine, store, goalCheckCalls } = createEngine({ playbook });
+    const run = await startRun(engine);
+    expect((await engine.transitionRun(run, playbook, "NEXT")).success).toBe(
+      false,
+    );
+    await engine.recordEntityEventEvidence("created", payload(run));
+    await engine.recordEntityEventEvidence("updated", {
+      ...payload(run),
+      entityId: "note-2",
+    });
+    await engine.recordEntityEventEvidence("updated", {
+      ...payload(run),
+      entityType: "post",
+    });
+    expect((await store.findById(run.id))?.currentState).toBe("draft");
+    await engine.recordEntityEventEvidence("updated", payload(run));
+    expect((await store.findById(run.id))?.currentState).toBe("review");
+    expect(goalCheckCalls).toHaveLength(0);
   });
 
   it("persists a not-met verdict without advancing", async () => {

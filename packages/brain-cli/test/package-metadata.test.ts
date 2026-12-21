@@ -239,11 +239,9 @@ describe("@rizom/brain package metadata", () => {
       "playbook",
     );
 
-    for (const fileName of ["onboarding.md", "first-knowledge-loop.md"]) {
-      expect(readPackageFile(join("dist", "onboarding", fileName))).toBe(
-        readFileSync(join(sourceDir, fileName), "utf8"),
-      );
-    }
+    expect(readPackageFile(join("dist", "onboarding", "onboarding.md"))).toBe(
+      readFileSync(join(sourceDir, "onboarding.md"), "utf8"),
+    );
   });
 
   it("declares deploy helper scripts in the package files contract", () => {

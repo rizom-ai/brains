@@ -5,12 +5,14 @@ import { defineBusContract, type BusContract } from "./bus-contract";
 type AgentEventActionSchema = z.ZodObject<{
   type: z.ZodLiteral<"event">;
   event: z.ZodString;
+  runId: z.ZodOptional<z.ZodString>;
   fromState: z.ZodOptional<z.ZodString>;
 }>;
 
 export const agentEventActionSchema: AgentEventActionSchema = z.object({
   type: z.literal("event"),
   event: z.string().min(1),
+  runId: z.string().min(1).optional(),
   /** State id the action was rendered for; lets handlers reject stale events. */
   fromState: z.string().min(1).optional(),
 });

@@ -113,7 +113,9 @@ async function renderStream(
           harness.calls.push(call);
           return respond(call);
         },
-        getMessages: async (): Promise<ChatHistoryMessage[]> => harness.history,
+        getThread: async (): Promise<{ messages: ChatHistoryMessage[] }> => ({
+          messages: harness.history,
+        }),
         runAction: async (): Promise<
           Awaited<ReturnType<ChatClient["runAction"]>>
         > => ({
@@ -167,11 +169,9 @@ describe("useChatStream", () => {
     expect(harness.stream().pendingMessages).toEqual([]);
     expect(harness.stream().stream).toBeNull();
     expect(harness.stream().sending).toBe(false);
-    expect(
-      harness.client.getQueryData<ChatHistoryMessage[]>(
-        studioChatKeys.messages("c1"),
-      ),
-    ).toEqual(harness.history);
+    expect(harness.client.getQueryData(studioChatKeys.messages("c1"))).toEqual({
+      messages: harness.history,
+    });
   });
 
   it("records an interrupted response with its retry when the server stops", async () => {

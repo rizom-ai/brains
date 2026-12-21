@@ -28,32 +28,15 @@ const onboardingConfigSchema: z.ZodObject<
 export type OnboardingConfig = z.output<typeof onboardingConfigSchema>;
 export type OnboardingConfigInput = z.input<typeof onboardingConfigSchema>;
 
-interface BundledPlaybook {
-  id: string;
-  fileName: string;
-  starter?: LifecycleStarterRegistration | undefined;
-}
-
-const bundledPlaybooks: BundledPlaybook[] = [
-  {
-    id: "onboarding",
-    fileName: "onboarding.md",
-    starter: {
-      id: "onboarding",
-      trigger: "first-admin-web-chat",
-      playbookId: "onboarding",
-      once: true,
-      starterText: "Set up your brain",
-      description:
-        "Tune the brain identity and anchor profile before using the knowledge loop.",
-      starterPrompt: "Start playbook onboarding.",
-    },
-  },
-  {
-    id: "first-knowledge-loop",
-    fileName: "first-knowledge-loop.md",
-  },
-];
+const starter: LifecycleStarterRegistration = {
+  id: "onboarding",
+  trigger: "first-admin-web-chat",
+  playbookId: "onboarding",
+  once: true,
+  starterText: "Try it with one idea",
+  description: "Save a thought and turn it into something you can use.",
+  starterPrompt: "Start playbook onboarding.",
+};
 
 async function readBundledPlaybook(fileName: string): Promise<string> {
   try {
@@ -69,8 +52,7 @@ async function readBundledPlaybook(fileName: string): Promise<string> {
 }
 
 /**
- * Onboarding: the bundled playbooks that set a new brain up, and the
- * starter that offers the first one to the first admin in web chat.
+ * Seed one guided first experience and register its admin chat starter.
  */
 const onboardingPackage: ServicePackageDefinition<
   typeof onboardingConfigSchema
@@ -82,31 +64,21 @@ const onboardingPackage: ServicePackageDefinition<
       const { messaging } = context;
       const runtime = serviceRuntime(context);
 
-      // Seeded once startup content settles, so a content repo's own
-      // playbooks are imported first and never preceded by the bundled ones.
-      // The playbook type's steward writes each only where none exists.
+      // Import the owner's guide first. The seed never overwrites a stored guide.
       runtime.listen(SYSTEM_CHANNELS.startupContentSettled, async () => {
-        for (const playbook of bundledPlaybooks) {
-          const seeded = await messaging.request(playbookSeedContract, {
-            id: playbook.id,
-            markdown: await readBundledPlaybook(playbook.fileName),
-          });
-          if (seeded.status !== "answered") {
-            throw new Error(
-              `Bundled playbook "${playbook.id}" was not seeded: ${seeded.status === "failed" ? seeded.error.message : "no playbook plugin answers"}`,
-            );
-          }
+        const seeded = await messaging.request(playbookSeedContract, {
+          id: starter.playbookId,
+          markdown: await readBundledPlaybook("onboarding.md"),
+        });
+        if (seeded.status !== "answered") {
+          throw new Error(
+            `Bundled playbook "${starter.playbookId}" was not seeded: ${seeded.status === "failed" ? seeded.error.message : "no playbook plugin answers"}`,
+          );
         }
       });
 
       runtime.ready(async () => {
-        for (const playbook of bundledPlaybooks) {
-          if (!playbook.starter) continue;
-          await messaging.request(
-            lifecycleStarterRegistrationContract,
-            playbook.starter,
-          );
-        }
+        await messaging.request(lifecycleStarterRegistrationContract, starter);
       });
       return [];
     },

@@ -506,6 +506,10 @@ export {
   type LifecycleStarterRegistration,
 } from "./playbook-lifecycle-starter";
 export {
+  playbookProgressContract,
+  type PlaybookProgress,
+} from "./playbook-progress";
+export {
   playbookSeedContract,
   type PlaybookSeed,
   type PlaybookSeedResult,
