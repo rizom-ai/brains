@@ -4,7 +4,9 @@ import {
   createMockShell,
   createServicePluginContext,
   createTestEntityAdapter,
+  type BaseEntity,
 } from "@brains/plugins/test";
+import { readMarkdownFrontmatter } from "@brains/utils/markdown-frontmatter";
 import { PublicationQueueService } from "../src/publication-queue-service";
 import { markEntityPublished } from "../src/publish-state-updater";
 import { QueueManager } from "../src/queue-manager";
@@ -17,7 +19,14 @@ async function createFixture(bodyRead = false): Promise<Context> {
     "content-pipeline",
   );
   const adapter = createTestEntityAdapter("social-post");
-  if (bodyRead) adapter.metadataFromFrontmatter = true;
+  if (bodyRead) {
+    // A type whose metadata is its frontmatter: it writes a body, and its
+    // reads hand back the body alone, as a declared type's do.
+    adapter.metadataFromFrontmatter = true;
+    adapter.fromMarkdown = (markdown): Partial<BaseEntity> => ({
+      content: readMarkdownFrontmatter(markdown).content,
+    });
+  }
   context.entities.register("social-post", baseEntitySchema, adapter);
   await context.entityService.createEntity({
     entity: {

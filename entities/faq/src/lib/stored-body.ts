@@ -14,8 +14,11 @@ const ALTERNATIVE_HEADING = /^### /;
 
 const CODE_FENCE = /^\s*(```|~~~)/;
 
-/** A body in the formatter's layout always has its answer under a heading. */
-const ANSWER_HEADING_LINE = /^## Answer[ \t]*$/m;
+/**
+ * A body in the formatter's layout always has its answer under a heading,
+ * written `## Answer` or underlined with dashes by a hand edit.
+ */
+const ANSWER_HEADING_LINE = /^(?:## Answer[ \t]*|Answer[ \t]*\n-+[ \t]*)$/m;
 
 export function isStoredFaqBody(body: string): boolean {
   return !ANSWER_HEADING_LINE.test(body);

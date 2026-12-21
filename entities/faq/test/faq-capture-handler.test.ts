@@ -476,6 +476,7 @@ describe("FaqCaptureHandler", () => {
             ]),
             metadata: faqMetadata(frontmatter),
           },
+          options: { contentForm: "document" },
         });
       }
       return apply(request);

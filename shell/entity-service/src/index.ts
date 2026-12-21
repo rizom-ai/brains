@@ -297,7 +297,12 @@ export {
   yamlFileOf,
   type StorageFormat,
 } from "./yaml-storage";
-export { framedDocument } from "./entity-serializer";
+export {
+  framedDocument,
+  writesDocument,
+  writtenDocument,
+  type WrittenFormAdapter,
+} from "./entity-serializer";
 export {
   ENTITY_SYSTEM_FIELDS,
   entityTitle,

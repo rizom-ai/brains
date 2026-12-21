@@ -75,6 +75,22 @@ function toItem({ entity, frontmatter, alternatives }: ParsedFaq): InboxItem[] {
   ];
 }
 
+/**
+ * A FAQ's items, or none when its body does not read: one such FAQ must
+ * not take the Inbox's list of FAQs with it. Opening or acting on it, and
+ * every job that reads it, still report it.
+ */
+function readableItems(record: unknown): InboxItem[] {
+  let parsed: ParsedFaq;
+  try {
+    parsed = parse(record);
+  } catch {
+    // The list has no logger; the FAQ's own reads report what is wrong.
+    return [];
+  }
+  return toItem(parsed);
+}
+
 function chosenAnswer(faq: ParsedFaq, actionId: string): string {
   if (actionId === "publish" && faq.frontmatter.status === "draft")
     return faq.answer;
@@ -102,7 +118,7 @@ export const faqInbox: EntityInboxDeclaration<FaqDefinition> = {
         limit: 1000,
         sort: [{ field: "updated", direction: "desc" }],
       })
-    ).flatMap((record) => toItem(parse(record))),
+    ).flatMap(readableItems),
   resolveDetail: async (itemId, { records, signal }) => {
     signal.throwIfAborted();
     const record = await records.get(itemId);
