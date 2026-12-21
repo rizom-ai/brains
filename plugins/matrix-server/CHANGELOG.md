@@ -1,5 +1,24 @@
 # @brains/matrix-server
 
+## 0.2.0-alpha.1133
+
+### Patch Changes
+
+- [#1777](https://github.com/rizom-ai/brains/pull/1777) [`4f2b27d`](https://github.com/rizom-ai/brains/commit/4f2b27de12ee90c7ace0ac7580d3c8d19d0f06c1) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A brain whose Matrix keys were stored before it encrypted them, as on releases from alpha.875 to alpha.888, works again. Its Matrix page and account lookup failed, its people got no "your brain" device, and its bot ran without encryption, because the brain refused every row that wasn't encrypted. matrix-server now reads such a row once and saves it back encrypted straight away. The shell's sealer gains `isSealed`, so the owner of stored data can find rows written before encryption. Opening a value that isn't sealed still fails.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1133
+  - @brains/contracts@0.2.0-alpha.1133
+  - @brains/utils@0.2.0-alpha.1133
+
+## 0.2.0-alpha.1132
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1132
+  - @brains/contracts@0.2.0-alpha.1132
+  - @brains/utils@0.2.0-alpha.1132
+
 ## 0.2.0-alpha.1131
 
 ### Patch Changes

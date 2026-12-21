@@ -1,5 +1,29 @@
 # @brains/site-atlas
 
+## 0.2.0-alpha.1133
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1133
+  - @brains/site-engine@0.2.0-alpha.1133
+  - @rizom/brain-ui@0.2.0-alpha.1133
+  - @brains/contracts@0.2.0-alpha.1133
+  - @brains/site-composition@0.2.0-alpha.1133
+  - @brains/utils@0.2.0-alpha.1133
+
+## 0.2.0-alpha.1132
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1132
+  - @brains/site-engine@0.2.0-alpha.1132
+  - @rizom/brain-ui@0.2.0-alpha.1132
+  - @brains/contracts@0.2.0-alpha.1132
+  - @brains/site-composition@0.2.0-alpha.1132
+  - @brains/utils@0.2.0-alpha.1132
+
 ## 0.2.0-alpha.1131
 
 ### Patch Changes

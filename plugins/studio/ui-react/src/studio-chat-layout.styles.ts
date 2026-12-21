@@ -80,6 +80,7 @@ export const chatLayout: Record<
   | "reader"
   | "readerHead"
   | "readerText"
+  | "rewriteRow"
   | "added"
   | "removed"
   | "reviewJump"

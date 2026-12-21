@@ -5,6 +5,7 @@ import {
   chmod,
   lstat,
   mkdtemp,
+  readdir,
   readFile,
   readlink,
   rm,
@@ -157,6 +158,244 @@ VERIFICATION=passed
       `docker exec "$container" bun -e '\n${renderPredeployReadinessProgram()}'`,
     );
     expect(renderPredeployReadinessProgram()).not.toContain("'");
+  });
+});
+
+describe.skipIf(!LINUX)("predeploy snapshot retention on the host", () => {
+  const HANDLE = "smoke";
+
+  /**
+   * A host with a healthy runtime, its databases and content, and fakes for
+   * the two commands that reach outside it: `docker` (the runtime, whose
+   * capture writes into the snapshot directory as the mounted volume would)
+   * and `df`. `FAKE_CAPTURE` chooses how the capture ends.
+   */
+  async function fakeHost(): Promise<{
+    hostRoot: string;
+    backupRoot: string;
+    fakeBin: string;
+  }> {
+    const root = await mkdtemp(join(tmpdir(), "predeploy-host-"));
+    temporaryDirectories.push(root);
+    const hostRoot = join(root, "opt");
+    const stateRoot = join(hostRoot, "brain-state");
+    const backupRoot = join(stateRoot, "backups");
+    const fakeBin = join(root, "bin");
+    await Bun.$`mkdir -p ${backupRoot} ${join(hostRoot, "brain-runtime", "auth")} ${join(hostRoot, "brain-data")} ${fakeBin}`.quiet();
+    await Promise.all(
+      [
+        "brain.db",
+        "brain-jobs.db",
+        "conversations.db",
+        "embeddings.db",
+        "runtime-state.db",
+      ]
+        .map((name) => join(stateRoot, name))
+        .concat(join(hostRoot, "brain-runtime", "auth", "auth.db"))
+        .map((path) => writeFile(path, "db")),
+    );
+    await writeFile(join(hostRoot, "brain.yaml"), "bundles: [core]\n");
+    await writeFile(
+      join(fakeBin, "docker"),
+      `#!/usr/bin/env bash
+case "$1" in
+  ps) echo runtime ;;
+  inspect)
+    case "$*" in
+      *State.Status*) echo running ;;
+      *State.Health*) echo healthy ;;
+      *json*) echo '{}' ;;
+      *) echo sha256:image ;;
+    esac ;;
+  image) echo image@sha256:digest ;;
+  exec)
+    if [ "$2" != -i ]; then
+      case "$*" in *pkg.version*) printf 0.0.0 ;; esac
+      exit 0
+    fi
+    cat > /dev/null
+    for arg in "$@"; do
+      case "$arg" in BACKUP_DIR=*) dir="${backupRoot}/\${arg##*/}" ;; esac
+    done
+    echo database > "$dir/brain.db"
+    case "$FAKE_CAPTURE" in
+      fail) echo "error: brain.db: capture failed" >&2; exit 1 ;;
+      slow) touch "${join(root, "capturing")}"; sleep 1 ;;
+    esac
+    printf '{\\n  "outcome": "verified"\\n}\\n' > "$dir/manifest.json"
+    chmod 600 "$dir"/* ;;
+esac
+`,
+      { mode: 0o755 },
+    );
+    await writeFile(
+      join(fakeBin, "df"),
+      "#!/usr/bin/env bash\necho Avail\necho 1000000000000000\n",
+      { mode: 0o755 },
+    );
+    return { hostRoot, backupRoot, fakeBin };
+  }
+
+  /** A verified snapshot as an earlier run left it. */
+  async function verifiedSnapshot(
+    backupRoot: string,
+    name: string,
+  ): Promise<void> {
+    const dir = join(backupRoot, name);
+    await Bun.$`mkdir -p ${dir}`.quiet();
+    await writeFile(
+      join(dir, "manifest.json"),
+      '{\n  "outcome": "verified"\n}\n',
+    );
+    await writeFile(join(dir, "manifest.sha256"), "");
+  }
+
+  function spawnBackup(
+    host: Awaited<ReturnType<typeof fakeHost>>,
+    capture: "verified" | "fail" | "slow",
+  ): Bun.Subprocess<"pipe", "pipe", "pipe"> {
+    const child = Bun.spawn(
+      ["bash", "-s", "--", HANDLE, "abcdef0123456789", "brain", "5"],
+      {
+        stdin: "pipe",
+        stdout: "pipe",
+        stderr: "pipe",
+        env: {
+          ...process.env,
+          PATH: `${host.fakeBin}:${process.env["PATH"] ?? ""}`,
+          FAKE_CAPTURE: capture,
+        },
+      },
+    );
+    void child.stdin.write(
+      renderPredeployBackupRemoteScript({ hostRoot: host.hostRoot }),
+    );
+    void child.stdin.end();
+    return child;
+  }
+
+  async function runBackup(
+    host: Awaited<ReturnType<typeof fakeHost>>,
+    capture: "verified" | "fail",
+  ): Promise<{ exitCode: number; stdout: string; stderr: string }> {
+    const child = spawnBackup(host, capture);
+    const [exitCode, stdout, stderr] = await Promise.all([
+      child.exited,
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+    ]);
+    return { exitCode, stdout, stderr };
+  }
+
+  async function appears(path: string, attempts = 500): Promise<boolean> {
+    if (await Bun.file(path).exists()) return true;
+    if (attempts === 0) return false;
+    await Bun.sleep(10);
+    return appears(path, attempts - 1);
+  }
+
+  async function snapshots(backupRoot: string): Promise<string[]> {
+    return (await readdir(backupRoot))
+      .filter((name) => name.startsWith("predeploy-"))
+      .sort();
+  }
+
+  it("keeps the most recent captures, whatever their commit hashes", async () => {
+    const host = await fakeHost();
+    // The commit hash sorts opposite to the capture time.
+    const days = ["01", "02", "03", "04", "05", "06"];
+    const names = days.map(
+      (day, index) =>
+        `predeploy-${HANDLE}-${String(9 - index).repeat(12)}-202001${day}T000000Z`,
+    );
+    await Promise.all(
+      names.map((name) => verifiedSnapshot(host.backupRoot, name)),
+    );
+
+    const result = await runBackup(host, "verified");
+
+    expect(result.exitCode).toBe(0);
+    const created = result.stdout.match(/^SNAPSHOT_ID=(.+)$/m)?.[1];
+    expect(created).toStartWith(`predeploy-${HANDLE}-abcdef012345-`);
+    expect(await snapshots(host.backupRoot)).toEqual(
+      [...names.slice(2), String(created)].sort(),
+    );
+  });
+
+  it("leaves nothing behind when the capture fails", async () => {
+    const host = await fakeHost();
+    const earlier = `predeploy-${HANDLE}-aaaaaaaaaaaa-20200101T000000Z`;
+    await verifiedSnapshot(host.backupRoot, earlier);
+
+    const result = await runBackup(host, "fail");
+
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain("capture failed");
+    expect(await snapshots(host.backupRoot)).toEqual([earlier]);
+  });
+
+  it("leaves nothing behind when the run is interrupted", async () => {
+    const host = await fakeHost();
+    const child = spawnBackup(host, "slow");
+    const marker = join(host.hostRoot, "..", "capturing");
+    expect(await appears(marker)).toBe(true);
+
+    child.kill("SIGTERM");
+
+    expect(await child.exited).not.toBe(0);
+    expect(await snapshots(host.backupRoot)).toEqual([]);
+  });
+
+  it("removes what an earlier crashed run left half-written", async () => {
+    const host = await fakeHost();
+    const crashed = join(
+      host.backupRoot,
+      `predeploy-${HANDLE}-aaaaaaaaaaaa-20200101T000000Z.incomplete`,
+    );
+    await Bun.$`mkdir -p ${crashed}`.quiet();
+    await writeFile(join(crashed, "brain.db"), "partial copy");
+
+    const result = await runBackup(host, "verified");
+
+    expect(result.exitCode).toBe(0);
+    expect(await snapshots(host.backupRoot)).toEqual([
+      String(result.stdout.match(/^SNAPSHOT_ID=(.+)$/m)?.[1]),
+    ]);
+  });
+
+  it("never touches a capture another run is still writing", async () => {
+    const host = await fakeHost();
+    const writing = join(
+      host.backupRoot,
+      `predeploy-${HANDLE}-aaaaaaaaaaaa-20200101T000000Z.incomplete`,
+    );
+    await Bun.$`mkdir -p ${writing}`.quiet();
+    const locked = join(host.hostRoot, "..", "locked");
+    // Without forking, so stopping it releases the lock at once.
+    const other = Bun.spawn([
+      "flock",
+      "--no-fork",
+      join(host.backupRoot, ".predeploy.lock"),
+      "sh",
+      "-c",
+      `touch "${locked}" && exec sleep 30`,
+    ]);
+    try {
+      expect(await appears(locked)).toBe(true);
+
+      const result = await runBackup(host, "verified");
+
+      expect(result.exitCode).not.toBe(0);
+      expect(result.stderr).toContain(
+        "pre-deploy snapshot: another capture is running on this server",
+      );
+      expect(await snapshots(host.backupRoot)).toEqual([
+        `predeploy-${HANDLE}-aaaaaaaaaaaa-20200101T000000Z.incomplete`,
+      ]);
+    } finally {
+      other.kill();
+      await other.exited;
+    }
   });
 });
 

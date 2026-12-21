@@ -71,18 +71,24 @@ import {
   verifyStudioProfileNavigation,
 } from "./console-visual/studio-checks";
 import {
-  captureEditorProperties,
-  captureSystemBody,
   exerciseStudioConflict,
-  exerciseStudioDelete,
-  exerciseStudioEditor,
-  exerciseStudioAsk,
-  exerciseStudioPalette,
   exerciseStudioInvalid,
   exerciseStudioUpload,
+} from "./console-visual/studio-draft-flows";
+import {
+  captureEditorProperties,
+  exerciseStudioEditor,
+} from "./console-visual/studio-editor-flows";
+import {
+  exerciseStudioAsk,
+  exerciseStudioDelete,
+  exerciseStudioPalette,
+} from "./console-visual/studio-entry-action-flows";
+import {
+  captureSystemBody,
   exerciseSystemBodyModes,
   verifySystemSavePayload,
-} from "./console-visual/studio-editor-flows";
+} from "./console-visual/studio-system-editor-flows";
 import {
   exerciseContentSync,
   exerciseStudioAccount,

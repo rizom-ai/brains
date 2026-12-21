@@ -1,5 +1,42 @@
 # @brains/core
 
+## 0.2.0-alpha.1133
+
+### Patch Changes
+
+- [#1790](https://github.com/rizom-ai/brains/pull/1790) [`0a740b1`](https://github.com/rizom-ai/brains/commit/0a740b14fb70cdc63250a2a1ab050757c90c4c61) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `system_update` now leaves the fields the brain owns as stored in every operation. A fields operation already refused one; an `edits`, `content`, `document` or `source` operation is now refused too when the text it would store changes a field a schema marks as provenance or hidden, in the frontmatter or in a body read as fields, such as an agent's about and skills. The refusal names the fields and nothing is written. An update that leaves them as stored, such as a rewrite of an agent's notes, is saved as before.
+- Updated dependencies [[`4f2b27d`](https://github.com/rizom-ai/brains/commit/4f2b27de12ee90c7ace0ac7580d3c8d19d0f06c1), [`0a740b1`](https://github.com/rizom-ai/brains/commit/0a740b14fb70cdc63250a2a1ab050757c90c4c61)]:
+  - @brains/plugins@0.2.0-alpha.1133
+  - @brains/image@0.2.0-alpha.1133
+  - @brains/http-host@0.2.0-alpha.1133
+  - @brains/atproto-contracts@0.2.0-alpha.1133
+  - @brains/contracts@0.2.0-alpha.1133
+  - @brains/operation-context@0.2.0-alpha.1133
+  - @brains/site-composition@0.2.0-alpha.1133
+  - @brains/utils@0.2.0-alpha.1133
+  - @brains/recurring-checks@0.2.0-alpha.1133
+  - @brains/runtime-state@0.2.0-alpha.1133
+  - @brains/scheduler@0.2.0-alpha.1133
+  - @brains/templates@0.2.0-alpha.1133
+
+## 0.2.0-alpha.1132
+
+### Patch Changes
+
+- Updated dependencies [[`1c08192`](https://github.com/rizom-ai/brains/commit/1c08192d9e5f5352ed79292cda8455b145042a3a)]:
+  - @brains/plugins@0.2.0-alpha.1132
+  - @brains/image@0.2.0-alpha.1132
+  - @brains/http-host@0.2.0-alpha.1132
+  - @brains/atproto-contracts@0.2.0-alpha.1132
+  - @brains/contracts@0.2.0-alpha.1132
+  - @brains/operation-context@0.2.0-alpha.1132
+  - @brains/site-composition@0.2.0-alpha.1132
+  - @brains/utils@0.2.0-alpha.1132
+  - @brains/recurring-checks@0.2.0-alpha.1132
+  - @brains/runtime-state@0.2.0-alpha.1132
+  - @brains/scheduler@0.2.0-alpha.1132
+  - @brains/templates@0.2.0-alpha.1132
+
 ## 0.2.0-alpha.1131
 
 ### Patch Changes

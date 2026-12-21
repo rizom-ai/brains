@@ -176,9 +176,17 @@ export function uneditableFieldsError(
     (name) => !editable.has(name) && !allow.includes(name),
   );
   if (refused.length === 0) return undefined;
+  return notSettableError(entityType, refused, [...editable]);
+}
+
+/** The refusal naming fields a caller cannot set, with those it can. */
+export function notSettableError(
+  entityType: string,
+  refused: readonly string[],
+  settable: readonly string[],
+): string {
   const named = refused.map((name) => `"${name}"`).join(", ");
-  const settable = [...editable].join(", ") || "none";
-  return `A ${entityType} has no ${refused.length > 1 ? "fields" : "field"} ${named} a caller can set; its fields are ${settable}.`;
+  return `A ${entityType} has no ${refused.length > 1 ? "fields" : "field"} ${named} a caller can set; its fields are ${settable.join(", ") || "none"}.`;
 }
 
 /** A record with its `fields` list, when it has one, as a map. */

@@ -129,6 +129,8 @@ brain tool system_update '{
 
 Each `oldText` must occur exactly once in the original content. Up to 50 non-overlapping edits can be proposed together; an empty `newText` deletes the matched text. All edits are checked before any is applied, and unchanged text is not regenerated. Ambiguous, missing, or overlapping matches are rejected.
 
+Every operation leaves the fields the brain owns as stored: the fields a schema marks `studioWidget: "provenance"` or `"hidden"`, such as where an entry came from or an agent's card. A `fields` operation that names one is refused. An `edits`, `content`, `document` or `source` operation is refused when the text it would store changes one, in the frontmatter or in a body the type reads as fields. The refusal names the fields and those a caller can set, and nothing is written. Send the replacement with those fields as `system_get` returned them.
+
 Use the `content` operation only for intentional whole-document replacement; text without frontmatter replaces the body and keeps the stored frontmatter. Use the `source` operation to replace content with text the user supplied in a conversation message, selected by exact boundaries. Flat `fields`, `edits`, or `content` arguments, unknown arguments, and mixed operations are rejected. Source-derived metadata is refreshed when its source changes, including a note title derived from an edited heading.
 
 The initial call proposes changes without writing them. Approve through the confirmation flow; stale or altered approvals are rejected. Basic MCP clients continue to use agent-backed `chat` and `confirm`, not direct mutation tools.

@@ -133,10 +133,23 @@ export interface EntityAdapter<
   /**
    * Optional: the body fields an editor edits beside the header, as it
    * presents them: fields the stored form keeps in its body that are
-   * fields, not writing. Each is among bodyFieldKeys; the type's own
-   * reading and writing of a document moves them between it and metadata.
+   * fields, not writing. Each is among bodyFieldKeys, and the type's own
+   * reading and writing of a document moves them between it and metadata,
+   * unless documentBodyFields states how they are read and written.
    */
   bodyFieldsSchema?: z.ZodObject<z.ZodRawShape>;
+
+  /**
+   * Optional: how bodyFieldsSchema's fields are read from a stored document
+   * and written into one, for a type whose metadata does not hold them (one
+   * read as its stored document, its metadata only what it indexes).
+   * Without it they are metadata fields, moved by the type's own reading
+   * and writing.
+   */
+  documentBodyFields?: {
+    read(document: string): Record<string, unknown>;
+    write(document: string, values: Record<string, unknown>): string;
+  };
 
   /** Optional: Zod schema for frontmatter fields. Used by Studio config generation. */
   frontmatterSchema?: z.ZodObject<z.ZodRawShape>;

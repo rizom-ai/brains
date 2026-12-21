@@ -336,6 +336,11 @@ export { findEntityByIdentifier, resolveEntityOrError } from "./find-entity";
 export type { EntityLookupOptions, ResolvedEntity } from "./find-entity";
 export { editableFieldsOf } from "./editable-fields";
 export {
+  bodyFieldsOfAdapter,
+  changedBrainOwnedFields,
+  type AdapterBodyFields,
+} from "./brain-owned-fields";
+export {
   openOfflineEntityDatabase,
   readBinaryAssetInventory,
   readInlineBinaryRow,

@@ -95,6 +95,8 @@ You can create and update entities through several paths:
 - direct edits to markdown files in `brain-data/` when `directory-sync` is active
 - generation jobs owned by entity plugins, for example link capture, image generation, newsletter generation, and social-post generation
 
+Some fields are the brain's own record, such as where an entry came from or the state of its processing. A schema marks them `studioWidget: "provenance"` or `"hidden"`. Studio shows them read-only or leaves them off its form, and `system_create` and `system_update` do not set them. `system_update` refuses a `fields` operation that names one, and refuses an `edits`, `content`, `document` or `source` operation whose result would change one, naming the fields. Values are compared as the fields read them, so restating a field in another order or quoting changes nothing.
+
 ## Identity entities
 
 ### `brain-character`
@@ -918,13 +920,15 @@ Frontmatter the brain records about where the agent came from, read-only:
 - `discoveredAt`
 - `introducedBy`, `hops`: on an agent sighted through a connected peer's directory
 
-Studio shows the read-only fields as facts, and `system_update` refuses a fields operation that sets one.
+Studio shows the read-only fields as facts, and `system_update` refuses any operation that would change one.
 
-Parsed body sections include:
+The body has three sections, which Studio edits as fields rather than as markdown text:
 
-- `about`: from the peer's card
-- `skills`: from the peer's card
-- `notes`: the owner's own
+- `about`: from the peer's card, read-only
+- `skills`: from the peer's card, read-only
+- `notes`: the owner's own, editable
+
+A Studio save keeps the stored `about` and `skills` and writes only `notes`. A `system_update` that replaces or edits the document is stored only when `about` and `skills` read as they are stored, so it can change `notes` and nothing else of the body.
 
 `did` is retired; `repoDid` and `brainDid` replace it.
 
