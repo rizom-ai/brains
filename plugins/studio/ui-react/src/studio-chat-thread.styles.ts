@@ -27,6 +27,7 @@ export const chatThreadStyles: Record<
   | "reader"
   | "readerHead"
   | "readerText"
+  | "rewriteRow"
   | "added"
   | "removed"
   | "preview"
@@ -293,6 +294,15 @@ export const chatThreadStyles: Record<
     width: "100%",
     boxSizing: "border-box",
     flexShrink: 0,
+  },
+  rewriteRow: {
+    display: "grid",
+    gridTemplateColumns: "minmax(0,1fr)",
+    gap: 8,
+    padding: 16,
+    marginBottom: 14,
+    borderRadius: 10,
+    backgroundColor: "var(--console-card-soft)",
   },
   readerText: {
     overflowY: "auto",

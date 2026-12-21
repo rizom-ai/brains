@@ -42,6 +42,10 @@ export interface SiteLayoutOptions {
   site?: RizomSite;
   /** Whether the strip naming both sites sits above the bar (default: true for a site). */
   strip?: boolean;
+  /** Whether the bar's wordmark carries the site's domain (default: true for a site). */
+  barSuffix?: boolean;
+  /** The pages that close with the newsletter as a chapter of their own, not in the footer. */
+  signupChapter?: string[];
   /** The light the page wears (data-room): fixed, or by path. */
   room: Room | ((path: string) => Room);
   /** The bar's links: the same on every page, or by path. */
@@ -122,7 +126,6 @@ const COLUMNS: {
     heading: "rizom.ai",
     site: "ai",
     links: [
-      { label: "The Brain", href: "/" },
       { label: "Documentation", href: "https://docs.rizom.ai" },
       { label: "Ask the network", href: "/ask" },
       { label: "GitHub ↗", href: "https://github.com/rizom-ai" },
@@ -132,12 +135,13 @@ const COLUMNS: {
     heading: "Rizom Foundation",
     site: "ai",
     links: [
-      { label: "The Foundation", href: "/foundation" },
+      { label: "The Foundation", href: "/" },
       { label: "Common Sense", href: "/common-sense" },
       { label: "Writing", href: "/writing" },
       { label: "Events", href: "/events" },
       { label: "Founding supporters", href: "/support" },
-      { label: "The board", href: "/foundation#board" },
+      { label: "The board", href: "/#board" },
+      { label: "Bluesky ↗", href: "https://bsky.app/profile/rizom.ai" },
     ],
   },
   {
@@ -186,7 +190,26 @@ export function isPublication(path: string): boolean {
 }
 
 function isCurrent(path: string, href: string): boolean {
-  return path === href || path.startsWith(`${href}/`);
+  return path === href || (href !== "/" && path.startsWith(`${href}/`));
+}
+
+/** The newsletter as a page's closing chapter: its name, its line, its form. */
+function SignupChapter({
+  signup,
+  entries,
+}: {
+  signup: SiteSignup;
+  entries: SiteSlotEntry[];
+}): JSX.Element {
+  return (
+    <section id="newsletter" className="chapter" data-title={signup.label}>
+      <p className="eyebrow">{signup.label}</p>
+      <h2>{signup.line}</h2>
+      <div className="signup signup--chapter">
+        <SignupForms entries={entries} />
+      </div>
+    </section>
+  );
 }
 
 function Strip({ site }: { site: RizomSite }): JSX.Element {
@@ -217,10 +240,14 @@ function Strip({ site }: { site: RizomSite }): JSX.Element {
 
 function Wordmark({
   site,
+  label = site,
   className,
   home,
 }: {
+  /** The domain shown after the wordmark. */
   site: RizomSite | undefined;
+  /** The domain the link is named by, shown or not. */
+  label?: RizomSite | undefined;
   className: string;
   home?: boolean;
 }): JSX.Element {
@@ -228,7 +255,7 @@ function Wordmark({
     <a
       href="/"
       className={`wordmark ${className}`}
-      aria-label={site ? `rizom.${site}` : home ? "Rizom home" : "Rizom"}
+      aria-label={label ? `rizom.${label}` : home ? "Rizom home" : "Rizom"}
     >
       <img
         className="wordmark__image wordmark__image--positive"
@@ -282,7 +309,8 @@ function Bar({
     <header className="bar sticky top-0 z-[100] border-b border-theme-light bg-nav-fade backdrop-blur-[12px]">
       <div className="bar__inner shell mx-auto flex h-[4.6rem] max-w-[80rem] items-center gap-4 px-4 sm:gap-8 sm:px-6 md:px-10 xl:px-20">
         <Wordmark
-          site={options.site}
+          site={options.barSuffix === false ? undefined : options.site}
+          label={options.site}
           className="text-[clamp(22px,5.5vw,26px)]"
           home
         />
@@ -331,9 +359,13 @@ function Bar({
           )}
         </a>
         {compactMenu && (
-          <button type="button" className="bar__menu" popoverTarget="site-menu">
-            Menu
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+          <button
+            type="button"
+            className="bar__menu"
+            popoverTarget="site-menu"
+            aria-label="Menu"
+          >
+            <svg width="20" height="20" viewBox="0 0 16 16" aria-hidden="true">
               <path
                 d="M1 5h14M1 11h14"
                 stroke="currentColor"
@@ -432,6 +464,9 @@ function SiteChrome({
   const archive = publication && links.find((link) => link.href === "/writing");
   const signup = options.signup;
   const entries = signup ? (slots?.getSlot(SIGNUP_SLOT) ?? []) : [];
+  const offered = signup && entries.length > 0 ? signup : undefined;
+  // A page that closes with the newsletter does not repeat it in the footer.
+  const closing = offered && options.signupChapter?.includes(path);
   return (
     <RizomFrame>
       <div data-room={room} className="relative">
@@ -453,7 +488,10 @@ function SiteChrome({
             />
           )}
           {figure !== undefined ? (
-            <StoryPage figure={figure}>{children}</StoryPage>
+            <StoryPage figure={figure}>
+              {children}
+              {closing && <SignupChapter signup={offered} entries={entries} />}
+            </StoryPage>
           ) : (
             children
           )}
@@ -466,8 +504,8 @@ function SiteChrome({
           )}
         </main>
         <SiteFooter siteInfo={siteInfo} options={options}>
-          {signup && entries.length > 0 && (
-            <SignupInFooter signup={signup} entries={entries} />
+          {offered && !closing && (
+            <SignupInFooter signup={offered} entries={entries} />
           )}
         </SiteFooter>
       </div>
@@ -486,6 +524,10 @@ export interface ChromeOptions {
   site?: RizomSite;
   /** Whether the strip naming both sites sits above the bar (default: true for a site). */
   strip?: boolean;
+  /** Whether the bar's wordmark carries the site's domain (default: true for a site). */
+  barSuffix?: boolean;
+  /** The story pages that close with the newsletter as a chapter of their own, not in the footer. */
+  signupChapter?: string[];
   /** The light the page wears (data-room): fixed, or by path. Its call to action is the one for that room. */
   room: Room | ((path: string) => Room);
   /** The pages told as a story, and the drawing each scrolls beside; null for a page that brings its own. */
@@ -509,6 +551,8 @@ function chromeOptions(
   return {
     ...(options.site !== undefined && { site: options.site }),
     ...(options.strip !== undefined && { strip: options.strip }),
+    ...(options.barSuffix !== undefined && { barSuffix: options.barSuffix }),
+    ...(options.signupChapter && { signupChapter: options.signupChapter }),
     room: options.room,
     figures: options.figures,
     barLinks: words.bar.map((link) => {

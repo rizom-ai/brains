@@ -18,5 +18,5 @@ maturity:
   - part: individual read access in Studio
     tag: Pilot
     note: Readers read and search under Library → Shared with me. Private chat also requires existing Chat access and an encryption key.
-checkedAt: 0.2.0-alpha.1133 # Recovery rechecks conversation and entry access. The public overview and its reading screens use the same anonymous projections. Studio write permissions are unchanged. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save. Update review: a replacement leaves brain-owned fields as stored.
+checkedAt: 0.2.0-alpha.1133 # Accepting text grants no write authority. Recovery rechecks conversation and entry access. The public overview and its reading screens use the same anonymous projections. Studio write permissions are unchanged. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save. Update review: a replacement leaves brain-owned fields as stored.
 ---
