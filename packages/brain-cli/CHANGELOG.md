@@ -1,5 +1,11 @@
 # @rizom/brain
 
+## 0.2.0-alpha.1128
+
+### Patch Changes
+
+- [#1754](https://github.com/rizom-ai/brains/pull/1754) [`bf964cd`](https://github.com/rizom-ai/brains/commit/bf964cd8116a1485ac04c77e2199d435df78f1f8) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The OAuth approval page can no longer be shown inside another site's frame, so no page can trick a signed-in user into approving a client with a hidden click. Every sign-in, setup and approval page now refuses framing and restricts which scripts and styles can run.
+
 ## 0.2.0-alpha.1127
 
 ### Patch Changes
