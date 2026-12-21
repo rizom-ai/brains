@@ -1,5 +1,17 @@
 # @brains/site-content
 
+## 0.2.0-alpha.1142
+
+### Patch Changes
+
+- [#1808](https://github.com/rizom-ai/brains/pull/1808) [`1ae8c96`](https://github.com/rizom-ai/brains/commit/1ae8c962fcdfe7eecd76daf680d12cd0471e4f7b) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A text that opens with a `---` block now shows whole wherever the brain publishes it or builds a prompt from it: a block of `key: value` lines between `---` rules, a horizontal rule with another one further down, a `---js` line, or two `---` lines with nothing between them. This covers blog posts, social posts and their AT Protocol records, decks, newsletters, seminar notes and the chair's reading of them, the Ask introduction in the chat and on the home page, the style guide's voice guidance, prompt overrides, playbooks, and the opportunity agenda's notes and suggestions. Before, such an opening was taken for the text's header: the page, record or prompt lost it, or the read failed, which emptied a deck, left a playbook out of the list or stopped a document from being attached to its card. A card whose text opens with a `documents:` block keeps its own attached documents when a new one replaces them.
+- Updated dependencies [[`1ae8c96`](https://github.com/rizom-ai/brains/commit/1ae8c962fcdfe7eecd76daf680d12cd0471e4f7b)]:
+  - @brains/contracts@0.2.0-alpha.1142
+  - @brains/sdk@0.2.0-alpha.1142
+  - @brains/content-formatters@0.2.0-alpha.1142
+  - @brains/site-composition@0.2.0-alpha.1142
+  - @brains/utils@0.2.0-alpha.1142
+
 ## 0.2.0-alpha.1141
 
 ### Patch Changes

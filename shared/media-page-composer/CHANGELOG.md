@@ -1,5 +1,17 @@
 # @brains/media-page-composer
 
+## 0.2.0-alpha.1142
+
+### Patch Changes
+
+- Updated dependencies [[`1ae8c96`](https://github.com/rizom-ai/brains/commit/1ae8c962fcdfe7eecd76daf680d12cd0471e4f7b)]:
+  - @brains/contracts@0.2.0-alpha.1142
+  - @brains/sdk@0.2.0-alpha.1142
+  - @rizom/brain-ui@0.2.0-alpha.1142
+  - @brains/site-engine@0.2.0-alpha.1142
+  - @brains/media-renderer@0.2.0-alpha.1142
+  - @brains/utils@0.2.0-alpha.1142
+
 ## 0.2.0-alpha.1141
 
 ### Patch Changes

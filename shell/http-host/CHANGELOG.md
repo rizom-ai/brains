@@ -1,5 +1,15 @@
 # @brains/http-host
 
+## 0.2.0-alpha.1142
+
+### Patch Changes
+
+- [#1806](https://github.com/rizom-ai/brains/pull/1806) [`1cda1d0`](https://github.com/rizom-ai/brains/commit/1cda1d022d5bef0ee685d8514154be8745680888) Thanks [@yeehaa123](https://github.com/yeehaa123)! - `brain start` on a port another process holds now prints one line naming the port and how to pick another (`port` in `brain.yaml`), and exits with status 1. Before, the same message was buried in several kilobytes of minified bundle source and Bun's own error.
+- Updated dependencies [[`1ae8c96`](https://github.com/rizom-ai/brains/commit/1ae8c962fcdfe7eecd76daf680d12cd0471e4f7b)]:
+  - @brains/contracts@0.2.0-alpha.1142
+  - @brains/plugins@0.2.0-alpha.1142
+  - @brains/utils@0.2.0-alpha.1142
+
 ## 0.2.0-alpha.1141
 
 ### Patch Changes

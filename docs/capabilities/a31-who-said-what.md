@@ -11,5 +11,5 @@ bundles: [chat]
 docs: []
 maturity: Pilot
 note: records who spoke; linking one person across channels is unverified
-checkedAt: 0.2.0-alpha.1142
+checkedAt: 0.2.0-alpha.1143
 ---
