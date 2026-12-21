@@ -1,21 +1,13 @@
 import { describe, expect, test } from "bun:test";
+import { BODY_OPENING_BLOCK_CASES } from "@brains/test-utils";
 import { publicAskContent } from "../src/ask-content";
 
+/*
+ * The copy as an ordinary read of the declared Ask copy hands it back: its
+ * introduction is its content, its fields are its metadata.
+ */
 describe("public Ask content boundary", () => {
   test("exposes only bounded public copy", () => {
-    expect(
-      publicAskContent({
-        visibility: "public",
-        content:
-          "---\ntitle: Authored welcome\ntopics: [Authored topic]\n---\nAuthored introduction.",
-      }),
-    ).toEqual({
-      title: "Authored welcome",
-      topics: ["Authored topic"],
-      introduction: "Authored introduction.",
-    });
-  });
-  test("reads a declared record, its frontmatter being its metadata", () => {
     expect(
       publicAskContent({
         visibility: "public",
@@ -40,7 +32,8 @@ describe("public Ask content boundary", () => {
     expect(
       publicAskContent({
         visibility: "public",
-        content: "---\ntopics: invalid\n---",
+        content: "",
+        metadata: { topics: "invalid" },
       }),
     ).toBeUndefined();
     expect(
@@ -49,3 +42,22 @@ describe("public Ask content boundary", () => {
     expect(publicAskContent({ visibility: "public", content: "" })).toEqual({});
   });
 });
+
+/* An introduction is shown whole, whatever it opens with. */
+describe.each(BODY_OPENING_BLOCK_CASES)(
+  "an Ask introduction that opens with %s",
+  (_name, body) => {
+    test("is the introduction the chat shows", () => {
+      expect(
+        publicAskContent({
+          visibility: "public",
+          content: body,
+          metadata: { title: "Ask us" },
+        }),
+      ).toEqual({
+        title: "Ask us",
+        introduction: body.trim(),
+      });
+    });
+  },
+);
