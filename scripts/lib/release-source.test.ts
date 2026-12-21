@@ -6,6 +6,7 @@ import { gitIn } from "./version-commit";
 import { rm as remove } from "node:fs/promises";
 import {
   RELEASE_BOT_EMAIL,
+  graduationSource,
   pushPathFilter,
   releaseSource,
   unfinishedGraduation,
@@ -286,5 +287,48 @@ describe("unfinishedGraduation", () => {
     await graduate();
     await land("feat: after the release");
     expect(await finding(["0.2.0"])).toBeUndefined();
+  });
+
+  describe("as the commit a Site CI run was pinned to", () => {
+    const pinned = (
+      sha: string,
+      published: readonly string[] = [],
+    ): ReturnType<typeof graduationSource> =>
+      graduationSource({
+        git: gitIn(repo, developerEnv),
+        main: "main",
+        pinned: sha,
+        isPublished: async (version) => published.includes(version),
+      });
+    const refusal = "is not an unfinished stable graduation";
+
+    test("is released from itself once main has moved", async () => {
+      const version = await graduate();
+      await land("feat: landed meanwhile");
+      expect(await pinned(version)).toEqual({
+        release: true,
+        sha: version,
+        verified: version,
+      });
+    });
+
+    test("refuses any other commit on main", async () => {
+      await graduate();
+      const later = await land("feat: landed meanwhile");
+      await expect(pinned(later)).rejects.toThrow(refusal);
+    });
+
+    test("refuses the graduation once its Brain is published", async () => {
+      const version = await graduate();
+      await expect(pinned(version, ["0.2.0"])).rejects.toThrow(refusal);
+    });
+
+    test("refuses every pin while the prerelease line runs", async () => {
+      const start = await commitFiles(developerEnv, "chore: start", {
+        [PRE]: preState("pre"),
+        [BRAIN]: brain("0.2.0-alpha.5"),
+      });
+      await expect(pinned(start)).rejects.toThrow(refusal);
+    });
   });
 });

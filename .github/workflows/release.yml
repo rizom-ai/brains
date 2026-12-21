@@ -190,63 +190,16 @@ jobs:
       # shared version-commit lock. Retries skip dispatch only when every
       # site-lane package is on npm at its version: a published @rizom/site
       # with an unpublished theme is an unfinished site release.
+      #
+      # A resumed graduation has this commit checked out while main has moved
+      # on, and a dispatch can only name the branch. So Site CI is dispatched
+      # on main pinned to this commit: it checks this commit, and Site Release
+      # publishes it.
       - name: Coordinate stable site publication
         if: steps.release_mode.outputs.mode != 'standard'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          release_sha="$(git rev-parse HEAD)"
-
-          if bun scripts/site-lane-published.ts; then
-            echo "The stable site lane is already published."
-            exit 0
-          fi
-
-          latest_run_id() {
-            gh run list \
-              --workflow "$1" \
-              --branch main \
-              --commit "$release_sha" \
-              --limit 1 \
-              --json databaseId \
-              --jq '.[0].databaseId // empty'
-          }
-
-          wait_for_new_run() {
-            local workflow="$1"
-            local previous="$2"
-            local label="$3"
-            local run_id
-            for attempt in {1..60}; do
-              run_id="$(latest_run_id "$workflow")"
-              if [ -n "$run_id" ] && [ "$run_id" != "$previous" ]; then
-                echo "$run_id"
-                return 0
-              fi
-              sleep 5
-            done
-            echo "Timed out waiting for ${label} at ${release_sha}." >&2
-            return 1
-          }
-
-          previous_site_ci="$(latest_run_id site-ci.yml)"
-          previous_site_release="$(latest_run_id site-release.yml)"
-          gh workflow run site-ci.yml --ref main
-
-          site_ci_run="$(wait_for_new_run site-ci.yml "$previous_site_ci" "Site CI")"
-          echo "Waiting for Site CI run ${site_ci_run}."
-          gh run watch "$site_ci_run" --exit-status
-
-          site_release_run="$(wait_for_new_run site-release.yml "$previous_site_release" "Site Release")"
-          echo "Waiting for Site Release run ${site_release_run}."
-          gh run watch "$site_release_run" --exit-status
-
-          if ! bun scripts/site-lane-published.ts --wait; then
-            echo "Site Release completed without publishing every site-lane package." >&2
-            exit 1
-          fi
-          echo "Verified the stable site lane on npm."
+        run: bun scripts/graduation-site-release.ts "$(git rev-parse HEAD)"
 
       - name: Run exact stable-site registry matrix
         if: steps.release_mode.outputs.mode != 'standard'

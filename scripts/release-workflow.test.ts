@@ -224,9 +224,10 @@ describe("releases publish the commit CI verified", () => {
     expect(jobCondition(workflow, "release")).toContain(
       "needs.classify.outputs.release == 'true'",
     );
-    // Stable publication stays pinned to the generated version commit.
+    // Stable publication stays pinned to the generated version commit: the
+    // one Core Release pinned Site CI to, or the one the run started on.
     expect(checkoutRef(workflow, "release")).toBe(
-      "${{ needs.classify.outputs.mode == 'stable-version' && github.event.workflow_run.head_sha || needs.classify.outputs.sha }}",
+      "${{ needs.classify.outputs.mode == 'stable-version' && (needs.classify.outputs.graduation || github.event.workflow_run.head_sha) || needs.classify.outputs.sha }}",
     );
   });
 
@@ -346,17 +347,14 @@ describe("core release workflow", () => {
     expect(siteStep).toContain(
       "if: steps.release_mode.outputs.mode != 'standard'",
     );
-    expect(siteStep).toContain("gh workflow run site-ci.yml --ref main");
-    expect(siteStep).toContain('gh run watch "$site_ci_run" --exit-status');
+    // Dispatching Site CI pinned to this commit, waiting for it and for Site
+    // Release, and confirming the whole site lane on npm are tested in
+    // scripts/lib/graduation-site-release.test.ts.
     expect(siteStep).toContain(
-      'gh run watch "$site_release_run" --exit-status',
+      'bun scripts/graduation-site-release.ts "$(git rev-parse HEAD)"',
     );
-    // Skipped, and confirmed after Site Release, only when every site-lane
-    // package is on npm at its version: a published site with an unpublished
-    // theme is an unfinished site release.
-    expect(siteStep).toContain("bun scripts/site-lane-published.ts");
-    expect(siteStep).toContain("bun scripts/site-lane-published.ts --wait");
-    expect(siteStep).not.toContain('npm view "@rizom/site@${expected_site}"');
+    // A dispatch on main alone checks main's tip, not this commit.
+    expect(siteStep).not.toContain("gh workflow run");
 
     const evidenceStep = workflowStep(
       "release.yml",

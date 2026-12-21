@@ -10,6 +10,7 @@ import { AccountApp, type AccountBootstrap } from "./account-view";
 const bootstrap: AccountBootstrap = {
   displayName: "Mira Reyes",
   role: "trusted",
+  brandName: "Rover Collective",
   routePath: "/studio/workspaces/studio%3Aaccount",
   studioPath: "/studio",
 };
@@ -116,7 +117,7 @@ function indexLinks(
 ): Array<[string, string]> {
   return withDocument(html, (document) =>
     [...document.querySelectorAll(`${selector} a`)].map((link) => [
-      link.textContent,
+      link.querySelector("[data-account-label]")?.textContent ?? "",
       link.getAttribute("href") ?? "",
     ]),
   );
@@ -144,23 +145,21 @@ describe("Account page", () => {
     expect(html).not.toContain('role="tabpanel"');
     expect(sectionTitles(html)).toEqual([
       "Profile",
-      "Sign-in",
+      "Appearance",
+      "Security",
       "Linked identities",
       "Mailbox",
-      "Preferences",
     ]);
   });
 
-  it("says once what the page is for, without the shared-services disclaimers", () => {
+  it("identifies the signed-in person and Brain outside the profile form", () => {
     const html = render({ ...account, pluginSettings: [mailbox] });
 
     expect(html).toContain("<h1");
     expect(html).toContain("Your account");
-    expect(
-      html.split(
-        "Your profile, security and personal connections. Only you see this page.",
-      ),
-    ).toHaveLength(2);
+    expect(html).toContain("Trusted · Rover Collective");
+    expect(html).not.toContain("data-account-jump");
+    expect(html).not.toContain("data-account-pills");
     expect(html).not.toContain("not shared services");
     expect(html).not.toContain("not services configured");
     expect(html).not.toContain("do not configure shared services");
@@ -171,19 +170,21 @@ describe("Account page", () => {
     const html = render({ ...account, pluginSettings: [mailbox] });
 
     expect(indexLinks(html)).toEqual([
-      ["My profile", "?section=profile"],
+      ["Profile", "?section=profile"],
+      ["Appearance", "?section=appearance"],
       ["Security", "?section=security"],
       ["Connected accounts", "?section=identities"],
-      ["Preferences", "?section=preferences"],
     ]);
-    expect(indexLinks(html, "[data-account-pills]")).toEqual(indexLinks(html));
+    expect(html).toContain("Linked identities · Mailbox");
     const linked = render(
       { ...account, pluginSettings: [mailbox] },
       { initialSection: "settings" },
     );
     withDocument(linked, (doc) => {
       expect(
-        doc.querySelector("[data-account-index] [aria-current]")?.textContent,
+        doc.querySelector(
+          "[data-account-index] [aria-current] [data-account-label]",
+        )?.textContent,
       ).toBe("Connected accounts");
       expect(
         doc.querySelector("#account-settings-mailbox")?.closest("[hidden]"),
@@ -198,21 +199,30 @@ describe("Account page", () => {
     const current = withDocument(render(), (document) =>
       [
         ...document.querySelectorAll(
-          '[data-account-index] [aria-current="true"]',
+          '[data-account-index] [aria-current="true"] [data-account-label]',
         ),
       ].map((link) => link.textContent),
     );
-    expect(current).toEqual(["My profile"]);
+    expect(current).toEqual(["Profile"]);
   });
 
   describe("Profile", () => {
-    it("shows the person with their initials and their role as a chip", () => {
-      const profile = sectionHtml(render(), "account-profile");
-
-      expect(profile).toContain(">MR</span>");
-      expect(profile).toMatch(/class="people-detail-name [^"]+">Mira Reyes/);
-      expect(profile).toContain('data-account-role="trusted"');
-      expect(profile).toContain(">Trusted</span>");
+    it("keeps the account identity visible alongside security and profile settings", () => {
+      const html = render(account, { initialSection: "security" });
+      const profile = sectionHtml(html, "account-profile");
+      withDocument(html, (doc) => {
+        const identity = doc.querySelector(".account-identity");
+        expect(identity?.closest("[hidden]")).toBeNull();
+        expect(identity?.querySelector(".account-avatar")?.textContent).toBe(
+          "MR",
+        );
+        expect(
+          identity?.querySelector(".people-detail-name")?.textContent,
+        ).toBe("Mira Reyes");
+        expect(
+          identity?.querySelector('[data-account-role="trusted"]')?.textContent,
+        ).toBe("Trusted · Rover Collective");
+      });
       expect(profile).toContain("Your name");
       expect(profile).toContain('id="display-name"');
     });
@@ -535,7 +545,7 @@ describe("Account page", () => {
     };
     const drive = (html: string): string => sectionHtml(html, "account-drive");
 
-    it("groups Drive with AI tools without growing the index", () => {
+    it("groups Drive and AI tools under Apps & devices and opens each direct link", () => {
       const html = render(account, {
         davUrl,
         mcpUrl: "https://becca.rizom.ai/mcp",
@@ -543,13 +553,37 @@ describe("Account page", () => {
 
       expect(sectionTitles(html)).toEqual([
         "Profile",
-        "Sign-in",
+        "Appearance",
+        "Security",
         "Linked identities",
         "AI tools",
         "Drive",
-        "Preferences",
       ]);
-      expect(indexLinks(html)).toHaveLength(4);
+      expect(indexLinks(html).at(-1)).toEqual([
+        "Apps & devices",
+        "?section=apps",
+      ]);
+      for (const initialSection of ["drive", "ai-tools"]) {
+        withDocument(
+          render(account, {
+            davUrl,
+            mcpUrl: "https://becca.rizom.ai/mcp",
+            initialSection,
+          }),
+          (doc) => {
+            expect(
+              doc
+                .querySelector('[aria-current="true"]')
+                ?.getAttribute("aria-controls"),
+            ).toBe("account-apps");
+            expect(
+              doc
+                .getElementById(`account-${initialSection}`)
+                ?.closest("[hidden]"),
+            ).toBeNull();
+          },
+        );
+      }
     });
 
     it("has no Drive section without a drive address", () => {
@@ -700,10 +734,10 @@ describe("Account page", () => {
     it("adds an AI tools section when the brain serves MCP", () => {
       expect(sectionTitles(render(account, { mcpUrl }))).toEqual([
         "Profile",
-        "Sign-in",
+        "Appearance",
+        "Security",
         "Linked identities",
         "AI tools",
-        "Preferences",
       ]);
     });
 

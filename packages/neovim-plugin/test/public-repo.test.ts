@@ -67,13 +67,28 @@ describe("what is published as the Neovim plugin's repository", () => {
       .parse(
         await Bun.file(join(root, "..", "brain-cli", "package.json")).json(),
       );
-    const alpha = (version: string): number =>
-      Number.parseInt(version.split("alpha.")[1] ?? "0", 10);
 
     // The command it names is no newer than the one here, which has --json,
     // conflicts and Connect.
-    expect(alpha(release.minBrainCli)).toBeLessThanOrEqual(
-      alpha(brainCli.version),
-    );
+    expect(meetsFloor(brainCli.version, release.minBrainCli)).toBe(true);
   });
+
+  it.each([
+    ["0.2.0-alpha.1122", true],
+    ["0.2.0-alpha.819", true],
+    ["0.2.0-alpha.818", false],
+    ["0.2.0", true],
+    ["0.2.1", true],
+    ["0.1.9", false],
+  ])(
+    "counts brain %s as meeting a 0.2.0-alpha.819 floor: %p",
+    (version, ok) => {
+      expect(meetsFloor(version, "0.2.0-alpha.819")).toBe(ok);
+    },
+  );
 });
+
+/** Semver order: a stable release is newer than its own prereleases. */
+function meetsFloor(version: string, floor: string): boolean {
+  return Bun.semver.order(version, floor) >= 0;
+}

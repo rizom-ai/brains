@@ -1,6 +1,7 @@
 /** @jsxImportSource react */
-import { Button, Input, NativeSelect, Switch } from "@brains/app-ui-react";
-import { applyClimateChoice, useClimateChoice } from "../studio-climate";
+import { Button, Input, Switch } from "@brains/app-ui-react";
+import { applyClimateChoice, type ClimateChoice } from "../studio-climate";
+import { StudioPhoneIcon } from "../studio-phone-icon";
 import type {
   AuthAccountPasskey,
   AuthAccountPluginSettingsField,
@@ -14,15 +15,12 @@ import {
   accountClass,
   accountStyles as accountLayout,
 } from "../studio-account.styles";
-import { typographyStyles } from "../studio-typography.styles";
-import { useStudioInstall } from "../studio-install";
-import { AccountPush } from "./account-push";
+import type { useStudioInstall } from "../studio-install";
 import { capitalize } from "@brains/utils/string-utils";
 import {
   accountDate,
   accountSessionRow,
   channelName,
-  initials,
   studioEntityHref,
 } from "./account-format";
 import {
@@ -43,9 +41,9 @@ interface AccountSectionProps {
 
 /** Who you are here: name, role, and who changes the role. */
 export function AccountProfileSection(
-  props: AccountSectionProps & { title: string; studioPath: string },
+  props: AccountSectionProps & { studioPath: string },
 ): ReactElement {
-  const { account, actions, title, studioPath } = props;
+  const { account, actions, studioPath } = props;
   const role = account.role;
   const profileHref = account.profileEntityId
     ? studioEntityHref(studioPath, account.profileEntityId)
@@ -53,32 +51,6 @@ export function AccountProfileSection(
   const changed = actions.displayName.trim() !== account.displayName;
   return (
     <AccountSection id="account-profile" title="Profile">
-      <div className={accountClass("account-identity", accountLayout.who)}>
-        <span
-          className={accountClass("account-avatar", accountLayout.avatar)}
-          aria-hidden="true"
-        >
-          {initials(title)}
-        </span>
-        <span>
-          <span
-            className={accountClass(
-              "people-detail-name",
-              accountLayout.name,
-              typographyStyles.secondaryDisplay,
-            )}
-          >
-            {title}
-          </span>
-          <span
-            data-account-role={role}
-            className={accountClass("account-role", accountLayout.role)}
-          >
-            {capitalize(role)}
-          </span>
-        </span>
-      </div>
-
       {account.profileEntityId ? (
         <>
           <p
@@ -153,48 +125,66 @@ export function AccountProfileSection(
   );
 }
 
-export function AccountPreferencesSection({
-  account,
-  studioPath,
+export const themeLabels = {
+  system: "System",
+  paper: "Light",
+  instrument: "Dark",
+} as const;
+
+export function AccountAppearance({
+  climate,
 }: {
-  account: AuthAccountSnapshot;
-  studioPath: string;
+  climate: ClimateChoice;
 }): ReactElement {
-  const install = useStudioInstall();
-  const climate = useClimateChoice();
   return (
-    <AccountSection id="account-preferences" title="Preferences">
-      <AccountRow
-        name="Studio theme"
-        detail="Applies to Studio and Dashboard on this device only."
-        action={
-          <NativeSelect
-            aria-label="Studio theme"
-            value={climate}
-            xstyle={accountLayout.textInput}
-            onChange={(event) => {
-              const value = event.currentTarget.value;
-              if (
-                value === "system" ||
-                value === "paper" ||
-                value === "instrument"
-              )
-                applyClimateChoice(value);
-            }}
+    <AccountSection
+      id="account-appearance"
+      title="Appearance"
+      intro="Choose a theme for Studio and Dashboard on this device. System follows your device settings."
+    >
+      <div
+        role="group"
+        aria-label="Studio theme"
+        className={accountClass("", accountLayout.themes)}
+      >
+        {(["system", "paper", "instrument"] as const).map((choice) => (
+          <button
+            key={choice}
+            type="button"
+            aria-pressed={choice === climate}
+            className={accountClass(
+              "",
+              accountLayout.theme,
+              choice === climate && accountLayout.selected,
+            )}
+            onClick={() => applyClimateChoice(choice)}
           >
-            <option value="system">System</option>
-            <option value="paper">Light</option>
-            <option value="instrument">Dark</option>
-          </NativeSelect>
-        }
-      />
+            <StudioPhoneIcon name={choice} />
+            {themeLabels[choice]}
+          </button>
+        ))}
+      </div>
+    </AccountSection>
+  );
+}
+
+export function AccountInstall({
+  install,
+}: {
+  install: NonNullable<ReturnType<typeof useStudioInstall>>;
+}): ReactElement {
+  return (
+    <AccountSection
+      id="account-install"
+      title={install === "ios" ? "Home Screen" : "Install Studio"}
+    >
       {install === "ios" ? (
         <AccountNote>
           To open Studio as an app, tap Share, then Add to Home Screen.
         </AccountNote>
-      ) : install ? (
+      ) : (
         <AccountRow
-          name="Install Studio"
+          name="On this device"
           detail="Open Studio in its own window. A connection is required."
           action={
             <Button type="button" variant="outline" onClick={install}>
@@ -202,8 +192,7 @@ export function AccountPreferencesSection({
             </Button>
           }
         />
-      ) : null}
-      {account.role !== "public" && <AccountPush studioPath={studioPath} />}
+      )}
     </AccountSection>
   );
 }
@@ -520,7 +509,7 @@ export function AccountSignInSection(props: AccountSectionProps): ReactElement {
   const { account, actions } = props;
   const { busy } = actions;
   return (
-    <AccountSection id="account-sign-in" title="Sign-in">
+    <AccountSection id="account-sign-in" title="Security">
       <AccountDetailSection title="Passkeys">
         <AccountRows>
           {account.passkeys.map((passkey) => (

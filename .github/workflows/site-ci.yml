@@ -1,9 +1,24 @@
 name: Site CI
 
+# A run pinned to a commit says so in its title: Site Release reads the commit
+# back from it, and Core Release finds the run by it. Blank for every other
+# run, which keeps GitHub's own title.
+run-name: ${{ inputs.sha && format('Site CI at {0}', inputs.sha) || '' }}
+
 on:
   # Core Release dispatches this check set after writing the global stable
   # version commit. GITHUB_TOKEN pushes do not trigger push workflows.
   workflow_dispatch:
+    inputs:
+      # A dispatch names a branch, never a commit, so it always starts on
+      # main's tip. A stable graduation resumed after main has moved still has
+      # to check its version commit, so that commit arrives here.
+      sha:
+        description: >
+          Stable graduation only: the version commit to check instead of
+          main's tip. Core Release sets it; leave it empty otherwise.
+        required: false
+        type: string
   push:
     branches: ["main"]
     paths:
@@ -85,9 +100,24 @@ jobs:
     timeout-minutes: 25
     runs-on: ubuntu-latest
     steps:
+      # The title promises Site Release exactly this commit. A branch name
+      # would check out one thing while Site Release, finding no commit in the
+      # title, released main's tip on the strength of this run.
+      - name: Require a full commit id to pin this run
+        if: inputs.sha != ''
+        env:
+          PINNED_SHA: ${{ inputs.sha }}
+        run: |
+          if [[ ! "$PINNED_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error title=Invalid pin::The sha input must be a full 40-character commit id." >&2
+            exit 1
+          fi
+
       - name: Check out code
         uses: actions/checkout@v5
         with:
+          # The pinned commit; empty checks out what triggered the run.
+          ref: ${{ inputs.sha }}
           fetch-depth: 2
 
       - name: Setup Node

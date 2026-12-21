@@ -1,20 +1,31 @@
 import * as stylex from "@stylexjs/stylex";
 
 const PHONE = "@media (max-width: 640px)";
-// The index sits beside the column only where both fit; below, pills.
-const INDEXED = "@media (min-width: 1200px)";
 
 type Name =
   | "page"
+  | "pageHead"
+  | "detailHeader"
+  | "compactIndex"
   | "column"
   | "index"
   | "indexLink"
-  | "indexLinkCurrent"
-  | "pills"
-  | "jump"
   | "picker"
-  | "pill"
-  | "pillCurrent"
+  | "selected"
+  | "layout"
+  | "split"
+  | "rail"
+  | "back"
+  | "panels"
+  | "compactWho"
+  | "smallAvatar"
+  | "glyph"
+  | "label"
+  | "hint"
+  | "value"
+  | "shortcuts"
+  | "themes"
+  | "theme"
   | "section"
   | "sectionTitle"
   | "reading"
@@ -64,13 +75,38 @@ type Name =
   | "pane";
 
 export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
-  // The index and the column side by side where they fit, centered.
+  // In landscape Studio's own bar already names the page.
+  pageHead: {
+    display: {
+      default: "block",
+      "@media (min-width: 641px) and (max-height: 520px)": "none",
+    },
+  },
+  detailHeader: {
+    display: {
+      default: "block",
+      "@media (min-width: 641px) and (max-height: 520px)": "flex",
+    },
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 16,
+  },
+  compactIndex: {
+    gridTemplateColumns: {
+      default: "minmax(0, 1fr)",
+      "@media (min-width: 641px) and (max-height: 520px)":
+        "repeat(2, minmax(0, 1fr))",
+    },
+    columnGap: 16,
+  },
   page: {
-    display: { default: "block", [INDEXED]: "grid" },
-    gridTemplateColumns: { default: null, [INDEXED]: "168px minmax(0, 712px)" },
-    columnGap: 20,
-    justifyContent: "center",
-    alignItems: "start",
+    "@media (max-height: 520px)": { paddingTop: 12 },
+    maxWidth: 1040,
+    marginInline: "auto",
+    scrollMarginTop: {
+      default: 0,
+      [PHONE]: "calc(56px + env(safe-area-inset-top))",
+    },
     width: "100%",
     boxSizing: "border-box",
     minWidth: 0,
@@ -81,67 +117,32 @@ export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
   },
   // One readable column: 640px of content between the page's insets.
   column: {
-    gridColumn: { default: null, [INDEXED]: "2" },
     width: "100%",
     maxWidth: { default: 712, [PHONE]: "none" },
-    marginInline: { default: "auto", [INDEXED]: 0 },
+    marginInline: "auto",
     boxSizing: "border-box",
     minWidth: 0,
   },
-  index: {
-    display: { default: "none", [INDEXED]: "grid" },
-    gridColumn: "1",
-    gap: 2,
-    position: "sticky",
-    top: 36,
-    alignSelf: "start",
-    // Level with the first section's heading, under the page head.
-    marginTop: 158,
+  layout: {
+    marginTop: { default: 26, [PHONE]: 0, "@media (max-height: 520px)": 0 },
     fontFamily: "var(--console-ui)",
-    fontSize: 14,
   },
-  indexLink: {
-    paddingBlock: 6,
-    paddingInlineStart: 12,
-    borderLeftWidth: 2,
-    borderLeftStyle: "solid",
-    borderLeftColor: "var(--console-rule-strong)",
-    color: {
-      default: "var(--console-text-muted)",
-      ":hover": "var(--console-text)",
-    },
-    textDecoration: "none",
-    outlineStyle: "none",
-    borderRadius: 2,
-    boxShadow: {
-      default: "none",
-      ":focus-visible": "0 0 0 2px var(--console-accent)",
-    },
+  split: {
+    display: "grid",
+    gridTemplateColumns: "minmax(252px, 32%) minmax(0, 1fr)",
+    columnGap: "clamp(22px, 3vw, 44px)",
+    alignItems: "start",
   },
-  indexLinkCurrent: {
-    borderLeftColor: "var(--console-accent)",
-    color: "var(--console-text)",
-    fontWeight: 600,
-  },
-  // A native picker stays within reach below the phone bar, even with
-  // several plugin settings, AI tools and Drive on the same account.
-  jump: {
+  rail: {
     position: "sticky",
-    top: "calc(56px + env(safe-area-inset-top))",
-    zIndex: 2,
-    display: "flex",
-    alignItems: "center",
-    gap: 16,
-    marginTop: 8,
-    backgroundColor: "var(--console-bg)",
-    color: "var(--console-text-muted)",
-    fontFamily: "var(--console-ui)",
-    fontWeight: 600,
-    fontSize: 14,
-    borderBottomWidth: 1,
-    borderBottomStyle: "solid",
-    borderBottomColor: "var(--console-rule)",
+    top: 12,
+    minWidth: 0,
+    maxHeight: "calc(100dvh - 100px)",
+    overflowY: "auto",
+    paddingInline: 3,
+    paddingBlock: 4,
   },
+  panels: { minWidth: 0 },
   picker: {
     flex: 1,
     minWidth: 0,
@@ -155,47 +156,126 @@ export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
     fontSize: 16,
     outlineOffset: -2,
   },
-  // On a tablet: short buttons under the head.
-  pills: {
-    display: { default: "flex", [INDEXED]: "none" },
-    flexWrap: "wrap",
-    gap: 6,
-    marginTop: { default: 20, [PHONE]: 12 },
+  index: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 2 },
+  indexLink: {
+    display: "flex",
+    alignItems: "center",
+    minHeight: {
+      default: 64,
+      [PHONE]: "clamp(54px, 9dvh, 66px)",
+      "@media (max-height: 520px)": 54,
+    },
+    gap: 12,
+    paddingBlock: {
+      default: 10,
+      [PHONE]: "clamp(4px, 4dvh - 19px, 10px)",
+      "@media (max-height: 520px)": 4,
+    },
+    paddingInline: { default: 10, [PHONE]: 6 },
+    boxSizing: "border-box",
+    borderRadius: 12,
+    textDecoration: "none",
+    color: "var(--console-text-muted)",
+    backgroundColor: {
+      default: "transparent",
+      ":hover": "var(--console-accent-soft)",
+    },
+    outlineOffset: 2,
+    ":focus-visible": { outline: "2px solid var(--console-accent)" },
   },
-  pill: {
-    flex: "1 1 auto",
-    minHeight: 36,
+  glyph: {
     display: "grid",
     placeItems: "center",
-    paddingInline: 10,
-    borderRadius: 999,
-    boxShadow: {
-      default: "inset 0 0 0 1px var(--console-rule-strong)",
-      ":focus-visible":
-        "inset 0 0 0 1px var(--console-rule-strong), 0 0 0 2px var(--console-accent)",
-    },
-    outlineStyle: "none",
-    fontFamily: "var(--console-ui)",
-    fontSize: 13,
-    fontWeight: 500,
-    color: "var(--console-text-muted)",
-    textDecoration: "none",
-    whiteSpace: "nowrap",
+    flex: "0 0 auto",
+    color: "var(--console-accent-text)",
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: "var(--console-accent-soft)",
   },
-  pillCurrent: {
+  label: {
+    display: "block",
+    fontSize: { default: 16, [PHONE]: 18 },
+    fontFamily: "var(--console-display)",
+    lineHeight: 1.25,
+    fontWeight: 560,
+    color: "var(--console-text)",
+    overflowWrap: "anywhere",
+  },
+  hint: {
+    display: "block",
+    fontSize: 14,
+    lineHeight: 1.35,
+    marginTop: 3,
+    color: "var(--console-text-muted)",
+    overflowWrap: "anywhere",
+  },
+  value: { fontSize: 14, fontWeight: 600, color: "var(--console-accent-text)" },
+  selected: {
     backgroundColor: "var(--console-accent-soft)",
     boxShadow: "inset 0 0 0 1px var(--console-accent)",
     color: "var(--console-accent-text)",
+  },
+  back: {
+    display: { default: "inline-flex", [PHONE]: "none" },
+    minHeight: 44,
+    alignItems: "center",
+    gap: 6,
+    color: "var(--console-accent-text)",
+    backgroundColor: "transparent",
+    borderWidth: 0,
+    padding: 0,
+    cursor: "pointer",
+    fontFamily: "inherit",
     fontWeight: 600,
+    fontSize: 16,
+    marginBottom: 12,
+  },
+  shortcuts: {
+    display: "flex",
+    flexWrap: "wrap",
+    columnGap: 20,
+    fontSize: 15,
+    fontWeight: 600,
+    marginBottom: 8,
+  },
+  themes: {
+    display: "grid",
+    gridTemplateColumns: "repeat(3, minmax(0,1fr))",
+    gap: 8,
+  },
+  theme: {
+    display: "grid",
+    justifyItems: "center",
+    alignContent: "center",
+    gap: 10,
+    paddingBlock: 16,
+    paddingInline: 4,
+    fontFamily: "inherit",
+    fontWeight: 600,
+    fontSize: 16,
+    color: "var(--console-text)",
+    backgroundColor: {
+      default: "transparent",
+      ":hover": "var(--console-accent-soft)",
+    },
+    boxShadow: "inset 0 0 0 1px var(--console-rule-strong)",
+    borderWidth: 0,
+    borderRadius: 12,
+    cursor: "pointer",
+    overflowWrap: "anywhere",
   },
   section: {
     minWidth: 0,
-    paddingTop: { default: 30, [PHONE]: 16 },
+    paddingTop: { default: 26, ":first-child": 0 },
     paddingBottom: { default: 34, [PHONE]: 16 },
     borderBottomWidth: { default: 1, ":last-child": 0 },
     borderBottomStyle: "solid",
     borderBottomColor: "var(--console-rule)",
-    scrollMarginTop: { default: 16, [PHONE]: 0 },
+    scrollMarginTop: {
+      default: 16,
+      [PHONE]: "calc(72px + env(safe-area-inset-top))",
+    },
   },
   connectionPage: {
     width: "100%",
@@ -306,15 +386,31 @@ export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
     lineHeight: 1.6,
   },
   who: {
+    "@media (max-height: 520px)": { paddingBottom: 8, marginBottom: 5 },
     display: "flex",
     alignItems: "center",
     gap: 16,
-    marginBottom: { default: 22, [PHONE]: 14 },
+    marginBottom: { default: 12, [PHONE]: "clamp(4px, 4dvh - 19px, 12px)" },
+    paddingInline: 6,
+    paddingBottom: { default: 20, [PHONE]: "clamp(10px, 4dvh - 12px, 20px)" },
+    borderBottomWidth: 1,
+    borderBottomStyle: "solid",
+    borderBottomColor: "var(--console-rule-strong)",
     overflowWrap: "anywhere",
   },
+  compactWho: {
+    paddingBottom: 16,
+    marginBottom: 20,
+    "@media (max-height: 520px)": {
+      paddingBottom: 4,
+      marginBottom: 8,
+      borderBottomWidth: 0,
+    },
+  },
+  smallAvatar: { width: 40, height: 40, fontSize: 18 },
   avatar: {
-    width: { default: 64, [PHONE]: 48 },
-    height: { default: 64, [PHONE]: 48 },
+    width: { default: 48, [PHONE]: "clamp(44px, 7dvh, 56px)" },
+    height: { default: 48, [PHONE]: "clamp(44px, 7dvh, 56px)" },
     display: "inline-grid",
     placeItems: "center",
     flex: "0 0 auto",
@@ -329,20 +425,15 @@ export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
   },
   name: {
     display: "block",
-    marginBottom: 6,
+    marginBottom: 3,
     color: "var(--console-text)",
   },
   role: {
-    display: "inline-flex",
-    alignItems: "center",
-    paddingBlock: 2,
-    paddingInline: 9,
-    borderRadius: 999,
-    boxShadow: "inset 0 0 0 1px var(--console-rule-strong)",
-    color: "var(--console-text-dim)",
+    display: "block",
+    color: "var(--console-text-muted)",
     fontFamily: "var(--console-ui)",
-    fontSize: 12,
-    fontWeight: 600,
+    fontSize: { default: 14, [PHONE]: 15 },
+    lineHeight: 1.35,
   },
   portal: {
     color: "var(--console-text)",
@@ -471,21 +562,19 @@ export const accountStyles: Record<Name, stylex.StyleXStyles> = stylex.create({
     color: "var(--console-err)",
   },
   feedback: {
-    [PHONE]: {
-      position: "sticky",
-      top: "calc(101px + env(safe-area-inset-top))",
-      zIndex: 1,
-      backgroundColor: "var(--console-bg)",
-      maxHeight: "20dvh",
-      overflowY: "auto",
-      overflowWrap: "anywhere",
-    },
+    position: "sticky",
+    top: { default: 0, [PHONE]: "calc(56px + env(safe-area-inset-top))" },
+    zIndex: 1,
+    backgroundColor: "var(--console-bg)",
+    maxHeight: "20dvh",
+    overflowY: "auto",
+    overflowWrap: "anywhere",
     color: "var(--console-ok)",
     fontFamily: "var(--console-ui)",
     fontSize: 13,
     lineHeight: 1.5,
     minHeight: { default: 22, ":empty": 0 },
-    margin: { default: "12px 0 0", ":empty": 0 },
+    margin: { default: "0 0 12px", ":empty": 0 },
   },
   feedbackError: { color: "var(--console-err)" },
   loading: {

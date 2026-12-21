@@ -46,7 +46,7 @@ export const authReinitializeAccess: BrainCommand = defineCommand({
     }),
 });
 
-/** Shared by the offline asset commands, which all check database leases. */
+/** Shared by the offline commands that check database leases. */
 const STALE_HEARTBEAT_FLAG = {
   type: "boolean",
   description:
@@ -57,7 +57,8 @@ const recoveryFlags = {
   domain: {
     type: "string",
     placeholder: "<domain>",
-    description: "Expected instance domain from brain.yaml",
+    description:
+      "Expected instance domain from brain.yaml (omit for a brain without one)",
   },
   store: {
     type: "string",
@@ -76,6 +77,7 @@ export const backupCommand: BrainCommand = defineCommand({
       type: "boolean",
       description: "Confirm all writers and automatic restarts are stopped",
     },
+    "ignore-stale-heartbeat": STALE_HEARTBEAT_FLAG,
   },
   run: async ({ args, flags }, cwd) =>
     (await import("./commands/backup")).runRecovery("backup", cwd, args, flags),
@@ -112,7 +114,7 @@ export const reviewExports: BrainCommand = defineCommand({
 
 export const approveRecovery: BrainCommand = defineCommand({
   name: "recovery:approve",
-  usage: "<snapshot-id> --domain <domain> --reconciled",
+  usage: "<snapshot-id> [--domain <domain>] --reconciled",
   description:
     "Release the restored instance's startup hold without starting it",
   flags: {
