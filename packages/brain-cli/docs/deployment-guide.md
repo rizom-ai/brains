@@ -45,10 +45,15 @@ KAMAL_SSH_PRIVATE_KEY_FILE=~/.ssh/mybrain_deploy_ed25519
 
 **Before provisioning:** verify the target repository, domain, provider accounts, expected costs and recovery plan. The example below starts a new instance. If you already have one, [back it up](../../../docs/guides/self-hosting.md#back-up-and-recover-a-local-brain) and run `brain init . --deploy` inside it instead of creating another directory. Existing `brain.yaml` values win over init flags. Check `domain:` explicitly before issuing a certificate or pushing secrets. Review the generated files before pushing; deployment does not copy your local data.
 
+A deployed brain must serve HTTP: Kamal routes to it and waits for `/health/ready`. The `headless` recipe selects only `core`, which starts no HTTP listener; such a brain serves MCP over stdio and exits when stdin closes, so its container would restart forever. `brain init --deploy` therefore refuses a brain whose bundles start no HTTP listener, whether the recipe or an existing `brain.yaml` selects them. Deploy the `personal`, `professional` or `team` recipe, or add the `web` bundle, and run a headless brain locally.
+
 ```bash
 # Scaffold with deploy files
 brain init mybrain --deploy --domain mybrain.example.com
 cd mybrain
+
+# Write bun.lock and commit it: the image installs exactly what it pins
+bun install
 
 # Put local secrets in .env.local, including:
 # OPENAI_API_KEY=... (and the keys of any other provider your models use)
@@ -142,7 +147,9 @@ mybrain/
   seed-content/                       # First-boot markdown
   src/site.tsx, src/theme.css         # Site recipes only: local site and theme
   config/deploy.yml                   # Kamal deployment config
+  bun.lock                            # Committed lockfile the image installs from
   deploy/Dockerfile                   # Repo-local runtime image build
+  .dockerignore                       # Keeps .git, env files and local state out of the image
   deploy/scripts/*.ts                 # Provisioning, DNS, backup, model, homeserver, watchdog helpers
   scripts/extract-brain-config.rb     # Reads brain.yaml into the deploy job's environment
   .env.example                        # Secret template
@@ -399,6 +406,8 @@ The workflow updates DNS before Kamal deploys, because `kamal-proxy` healthcheck
 - publishes to `ghcr.io/${{ github.repository_owner }}/${{ github.event.repository.name }}`
 - tags both `latest` and `${{ github.sha }}`
 - adds Kamal's required `service=brain` label
+- installs the dependencies the committed `bun.lock` pins, and fails without one or when it no longer matches `package.json`
+- builds from the repository root, minus what `.dockerignore` lists: `.git`, `.env` files, `.kamal`, `node_modules`, local data and build output and the origin certificate files. `brain init . --deploy` adds a missing `.dockerignore` to an existing instance
 
 ### `Deploy`
 
@@ -418,6 +427,7 @@ The workflow updates DNS before Kamal deploys, because `kamal-proxy` healthcheck
 - installs the container health watchdog
 - finishes with `Verify origin TLS` for every served hostname
 - runs remote diagnostics only after successful verification, using the same isolated trust configuration
+- stops after 40 minutes; Provision stops after 15
 
 ### <a name="pre-deploy-rollback-snapshot"></a>Pre-deploy rollback snapshot
 
@@ -425,7 +435,7 @@ Existing stateful targets are captured under `/opt/brain-state/backups/` before 
 
 With a content repository, the snapshot preserves exact Git refs plus staged, unstaged, untracked, and ignored state. Without one, it archives the local `brain-data` directory in `content.tar` and compares the archive with the original files. A missing configured checkout still stops deployment.
 
-The default retention is the five most recent verified snapshots per target, by capture time. Snapshot files are private (`0600`) and completed directories use `0700`; `.incomplete` directories are never rollback points. A capture that fails or is interrupted removes its own `.incomplete` directory, and the next capture removes any left by a run that crashed. One capture runs on a server at a time; a second one stops with "another capture is running on this server". These snapshots remain on the same server and therefore do not replace encrypted off-host disaster recovery. Restore is deliberately manual and requires separate approval.
+The default retention is the five most recent verified snapshots per target, by capture time. Snapshot files are private (`0600`) and completed directories use `0700`; `.incomplete` directories are never rollback points. A capture that fails or is interrupted removes its own `.incomplete` directory, and the next capture removes any left by a run that crashed. One capture runs on a server at a time; a second one stops with "another capture is running on this server". The capture refuses a runtime that does not answer its readiness check within 15 seconds, and its SSH session stops after 20 minutes; set `PREDEPLOY_BACKUP_TIMEOUT_SECONDS` on the step (up to 3600) for a brain whose capture takes longer, and raise the job's `timeout-minutes` with it. These snapshots remain on the same server and therefore do not replace encrypted off-host disaster recovery. Restore is deliberately manual and requires separate approval.
 
 The [offline recovery drill](../../../docs/guides/self-hosting.md#rehearse-an-encrypted-local-restore) is for a stopped local instance with the standard layout. It does not read these rollback snapshots, cover deployed volumes or change the deployment gate.
 

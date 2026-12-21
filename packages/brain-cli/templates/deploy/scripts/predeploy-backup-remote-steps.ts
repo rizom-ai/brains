@@ -7,13 +7,19 @@
  * reclaims and reruns it, so it is named and backed up as it stands. So is a
  * pending job this version never claims (a newer version queued it, or its
  * plugin is gone): it cannot drain, and waits for a version that runs it.
- * A runtime from before the count was reported has none to name.
+ * A runtime from before the count was reported has none to name. A runtime
+ * that does not answer within `timeoutMs` is refused rather than waited on.
  */
 export function renderPredeployReadinessProgram(
   healthUrl: string = "http://127.0.0.1:8080/health/ready",
+  timeoutMs: number = 15_000,
 ): string {
-  return `const response = await fetch(${JSON.stringify(healthUrl)});
-const health = await response.json();
+  return `const signal = AbortSignal.timeout(${timeoutMs});
+const answer = await fetch(${JSON.stringify(healthUrl)}, { signal }).then(async (response) => ({ response, health: await response.json() })).catch((error) => {
+  console.error("pre-deploy snapshot: current runtime did not answer its readiness check (" + (error?.name ?? "error") + ")");
+  process.exit(1);
+});
+const { response, health } = answer;
 const queue = health.resources?.queue;
 if (response.status !== 200 || health.status !== "ready") {
   console.error("pre-deploy snapshot: current runtime is not ready");

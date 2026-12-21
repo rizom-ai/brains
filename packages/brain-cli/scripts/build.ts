@@ -53,6 +53,7 @@ copyDeployScripts(join(packageDir, "templates", "deploy", "scripts"), [
   "pull-local-models.ts",
   "reload-homeserver.ts",
   "update-dns.ts",
+  "write-kamal-secrets.ts",
   "write-ssh-key.ts",
 ]);
 
