@@ -1,4 +1,4 @@
-import { recordBody, generationResultSchema } from "@brains/contracts";
+import { generationResultSchema, recordFields } from "@brains/contracts";
 import type {
   EntityGenerationContext,
   EntityGenerationDeclaration,
@@ -129,12 +129,15 @@ async function readSourceMaterial(
       `Source not found: ${missing.map((id) => `${entityType}/${id}`).join(", ")}`,
     );
   }
+  // Each source is read in the form its type's reads hand it back: a body
+  // is text whatever it opens with, a document carries its header.
+  const form = runtime.anyEntities.getEntityReadForm(entityType);
   return sources
     .flatMap(({ id, entity }) => {
       if (!entity) return [];
       const title = entity.metadata["title"];
       return [
-        `## ${typeof title === "string" ? title : id}\n\n${recordBody(entity)}`,
+        `## ${typeof title === "string" ? title : id}\n\n${recordFields(entity, form).body}`,
       ];
     })
     .join("\n\n---\n\n");

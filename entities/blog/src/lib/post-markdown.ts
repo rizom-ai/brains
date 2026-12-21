@@ -1,9 +1,6 @@
 import { recordFields } from "@brains/contracts";
 import type { EntityMarkdownCodec } from "@brains/sdk/entities";
-import {
-  generateMarkdown,
-  parseMarkdown,
-} from "@brains/utils/markdown-frontmatter";
+import { generateMarkdown } from "@brains/utils/markdown-frontmatter";
 import {
   blogPostFrontmatterSchema,
   blogPostWithDataSchema,
@@ -70,16 +67,14 @@ export const postMarkdown: EntityMarkdownCodec<typeof blogPostMetadataSchema> =
  * A post as a site reads it, as the blog plugin class's data source read
  * it: its record, its content the document it is stored as, so the site
  * finds the images its frontmatter names, its frontmatter and its body.
- * A declared post's content is its body and its frontmatter its metadata;
- * a stored document carries its frontmatter in its content.
+ * It takes an ordinary read: its content is the post's body, whatever it
+ * opens with, and its frontmatter is its metadata.
  */
 export function postWithData(entity: BlogPost): BlogPostWithData {
-  const { fields, body } = recordFields(entity);
-  const stored =
-    Object.keys(parseMarkdown(entity.content).frontmatter).length > 0;
+  const { fields, body } = recordFields(entity, "body");
   return blogPostWithDataSchema.parse({
     ...entity,
-    content: stored ? entity.content : postDocument(entity),
+    content: postDocument(entity),
     frontmatter: blogPostFrontmatterSchema.parse(fields),
     body,
   });
