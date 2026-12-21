@@ -1,4 +1,3 @@
-import { readMarkdownFrontmatter } from "@brains/utils/markdown-frontmatter";
 import { z } from "@brains/utils/zod";
 import { summaryBodySchema, type SummaryEntry } from "../schemas/summary";
 import { escapeRegExp } from "@brains/utils/string-utils";
@@ -99,11 +98,11 @@ export const summaryBodyCodec: z.ZodCodec<
   encode: ({ entries }) => renderEntries(entries),
 });
 
-/** A summary's entries, from its body or a whole stored document. */
-export function parseSummaryBody(content: string): { entries: SummaryEntry[] } {
-  const body = content.startsWith("---")
-    ? readMarkdownFrontmatter(content).content
-    : content;
+/**
+ * A summary's entries, from its body: every reader holds a summary read as
+ * its body, and its codec writes one, so no part of it is read as a header.
+ */
+export function parseSummaryBody(body: string): { entries: SummaryEntry[] } {
   return z.decode(summaryBodyCodec, body);
 }
 
