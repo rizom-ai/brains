@@ -119,6 +119,21 @@ async function looseNote(opened: DeclaredEntityStore): Promise<void> {
   });
 }
 
+// Bodies that open with a `---` block: each is text, never a header.
+const bodies = [
+  ["a block of key: value lines", "---\nkey: value\n---\nAfter the block."],
+  [
+    "a block naming a title and a status",
+    "---\ntitle: Smuggled\nstatus: published\n---\nAfter the block.",
+  ],
+  [
+    "a horizontal rule and a later rule",
+    "---\n\nPart one.\n\n---\n\nPart two.",
+  ],
+  ["a ---js line", "---js\nconsole.log(1)\n---\nAfter."],
+  ["an empty block", "---\n---\nAfter the empty block."],
+] as const;
+
 const refined = [
   "---",
   "title: Push beats pull",
@@ -158,6 +173,76 @@ describe("a refined note where a grouping applies", () => {
     );
     expect(await opened.stored("refined-note", "push-beats-pull")).toBeNull();
   });
+
+  // A declared type's read hands back its body alone, and an update sends
+  // the body back: its membership is the stored header's, kept as stored.
+  test.each([...bodies, ["no block", "The rewritten argument."]])(
+    "takes an update of its body alone that opens with %s",
+    async (_case, body) => {
+      const opened = await store([projects]);
+      const placed = refined.replace(
+        "---\nThe worked-out",
+        "projects:\n  - Lighthouse\n---\nThe worked-out",
+      );
+      await imported(opened, "push-beats-pull", placed);
+      const read = await opened.service.getEntity({
+        entityType: "refined-note",
+        id: "push-beats-pull",
+      });
+      if (!read) throw new Error("The refined note was not stored");
+
+      await opened.service.updateEntity({ entity: { ...read, content: body } });
+
+      const stored = await opened.stored("refined-note", "push-beats-pull");
+      expect(stored?.content).toContain("projects:\n  - Lighthouse\n");
+      expect(
+        (
+          await opened.service.getEntity({
+            entityType: "refined-note",
+            id: "push-beats-pull",
+          })
+        )?.content,
+      ).toBe(body);
+    },
+  );
+
+  // A whole document handed in, as an editor saves one: its header is read,
+  // and the body under it is text, whatever it opens with.
+  test.each(bodies)(
+    "takes a whole document whose body opens with %s",
+    async (_case, body) => {
+      const opened = await store([projects]);
+      const placed = refined.replace(
+        "---\nThe worked-out",
+        "projects:\n  - Lighthouse\n---\nThe worked-out",
+      );
+      await imported(opened, "push-beats-pull", placed);
+      const read = await opened.service.getEntity({
+        entityType: "refined-note",
+        id: "push-beats-pull",
+      });
+      if (!read) throw new Error("The refined note was not stored");
+      const document = [
+        "---",
+        "title: Push beats pull",
+        "summary: Retitled in the editor.",
+        "projects:",
+        "  - Harbour",
+        "---",
+        body,
+        "",
+      ].join("\n");
+
+      await opened.service.updateEntity({
+        entity: { ...read, content: document },
+        options: { contentForm: "document" },
+      });
+
+      expect(
+        (await opened.stored("refined-note", "push-beats-pull"))?.content,
+      ).toBe(document);
+    },
+  );
 
   test("is stored with its membership in the file", async () => {
     const opened = await store([projects]);
@@ -235,6 +320,44 @@ describe("the declared refined note generation on the entity store", () => {
     expect(await opened.stored("refined-note", "push-beats-pull")).toBeNull();
     expect(await opened.stored("note", "dashboard")).not.toBeNull();
   });
+
+  // The record it fills is read as stored: its membership is its header's,
+  // and its body, whatever it opens with, is never read for one.
+  test.each(bodies)(
+    "keeps the membership of the record it fills, whose body opens with %s",
+    async (_case, body) => {
+      const opened = await store([projects]);
+      await looseNote(opened);
+      await imported(
+        opened,
+        "held",
+        [
+          "---",
+          "title: Held",
+          "summary: Already placed.",
+          "projects:",
+          "  - Lighthouse",
+          "---",
+          body,
+          "",
+        ].join("\n"),
+      );
+      reply = written;
+      choice = { grouping: "projects", value: "Harbour" };
+
+      expect(
+        await generate(
+          opened,
+          { sourceEntityType: "note", sourceEntityIds: ["dashboard"] },
+          "held",
+        ),
+      ).toMatchObject({ success: true, entityId: "held" });
+
+      const stored = (await opened.stored("refined-note", "held"))?.content;
+      expect(stored).toContain("projects:\n  - Lighthouse\n");
+      expect(stored).not.toContain("Harbour");
+    },
+  );
 
   test("fills system_generate's placeholder and places it", async () => {
     const opened = await store([projects]);
