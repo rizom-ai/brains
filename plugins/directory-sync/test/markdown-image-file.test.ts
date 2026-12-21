@@ -164,9 +164,10 @@ describe("an image kept as a markdown data URL file", () => {
 
   it("clears a pulled deletion of its markdown file once cleanup deletes it", async () => {
     rmSync(markdownPath());
-    await dirSync.recordPendingPullDeletes([
-      "image/relay-diagram-placeholder.md",
-    ]);
+    await dirSync.recordPendingPullDeletes(
+      ["image/relay-diagram-placeholder.md"],
+      "pull-batch",
+    );
     expect(
       await dirSync.pendingDelete("image", "relay-diagram-placeholder"),
     ).toBeDefined();

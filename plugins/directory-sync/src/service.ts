@@ -44,6 +44,7 @@ import type { SyncOperationsDeps } from "./lib/sync-operations";
 import { DirectorySyncOperationStatusService } from "./lib/directory-sync-operation-status";
 import { GitReconciliationService } from "./lib/git-reconciliation";
 import {
+  deleteBatchStateOf,
   runtimeStatePendingDeletes,
   type PendingDeleteRegistry,
 } from "./lib/pending-delete-registry";
@@ -129,7 +130,10 @@ export class DirectorySyncService {
     this.config = config;
     this.context = context;
     this.logger = context.logger;
-    this.pendingDeletes = runtimeStatePendingDeletes(context.runtimeState);
+    this.pendingDeletes = runtimeStatePendingDeletes(
+      context.runtimeState,
+      deleteBatchStateOf(context.jobs),
+    );
   }
 
   private getContext(): DirectorySyncContext {

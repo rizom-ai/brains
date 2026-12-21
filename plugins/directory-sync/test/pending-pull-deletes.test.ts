@@ -8,9 +8,10 @@ import { tmpdir } from "os";
 import { join } from "path";
 import { createSilentLogger } from "@brains/test-utils";
 import { DirectorySync } from "../src/lib/directory-sync";
+import { drainDurableEntityExports } from "../src/lib/durable-entity-export";
 import {
+  deleteBatchStateOf,
   memoryPendingDeletes,
-  PENDING_DELETE_LIFETIME_MS,
 } from "../src/lib/pending-delete-registry";
 import { TINY_PDF_BYTES } from "./fixtures";
 
@@ -39,7 +40,10 @@ describe("pending pull deletions", () => {
   it("tracks a missing pulled path until its entity delete completes", async () => {
     const directorySync = createDirectorySync();
 
-    await directorySync.recordPendingPullDeletes(["remote-deleted.md"]);
+    await directorySync.recordPendingPullDeletes(
+      ["remote-deleted.md"],
+      "pull-batch",
+    );
 
     expect(
       await directorySync.pendingDelete("note", "remote-deleted"),
@@ -66,7 +70,10 @@ describe("pending pull deletions", () => {
     writeFileSync(join(testDir, "resurrected.md"), "late export");
     const directorySync = createDirectorySync();
 
-    await directorySync.recordPendingPullDeletes(["resurrected.md"]);
+    await directorySync.recordPendingPullDeletes(
+      ["resurrected.md"],
+      "pull-batch",
+    );
 
     expect(
       await directorySync.pendingDelete("note", "resurrected"),
@@ -78,9 +85,10 @@ describe("pending pull deletions", () => {
     writeFileSync(join(testDir, "document", "kept.pdf"), TINY_PDF_BYTES);
     const directorySync = createDirectorySync();
 
-    await directorySync.recordPendingPullDeletes([
-      "document/kept.pdf.meta.json",
-    ]);
+    await directorySync.recordPendingPullDeletes(
+      ["document/kept.pdf.meta.json"],
+      "pull-batch",
+    );
 
     expect(
       await directorySync.pendingDelete("document", "kept"),
@@ -97,7 +105,10 @@ describe("pending pull deletions", () => {
       entityService,
       logger: createSilentLogger("pending-pull-cleanup"),
     });
-    await directorySync.recordPendingPullDeletes(["remote-deleted.md"]);
+    await directorySync.recordPendingPullDeletes(
+      ["remote-deleted.md"],
+      "pull-batch",
+    );
 
     await directorySync.removeOrphanedEntities();
 
@@ -109,7 +120,10 @@ describe("pending pull deletions", () => {
   it("does not retain pull deletions when entity removal is disabled", async () => {
     const directorySync = createDirectorySync(false);
 
-    await directorySync.recordPendingPullDeletes(["remote-deleted.md"]);
+    await directorySync.recordPendingPullDeletes(
+      ["remote-deleted.md"],
+      "pull-batch",
+    );
 
     expect(
       await directorySync.pendingDelete("note", "remote-deleted"),
@@ -117,23 +131,95 @@ describe("pending pull deletions", () => {
   });
 });
 
-describe("pending pull deletions over time", () => {
-  it("lapses once its lifetime is over, so a lost completion cannot hold exports back", async () => {
-    let now = 1_000;
-    const registry = memoryPendingDeletes(() => now);
-    const target = {
-      entityType: "note",
-      entityId: "remote-deleted",
-      filePath: "/sync/note/remote-deleted.md",
-    };
-    await registry.record(target);
+describe("a pending pull deletion and its delete job", () => {
+  const hour = 60 * 60 * 1000;
+  const target = {
+    entityType: "note",
+    entityId: "remote-deleted",
+    filePath: "/sync/note/remote-deleted.md",
+  };
 
-    now += PENDING_DELETE_LIFETIME_MS - 1;
-    expect(await registry.get("note", "remote-deleted")).toEqual({
-      ...target,
-      recordedAt: 1_000,
+  it("holds the entity's exports while its delete job waits, however long", async () => {
+    let now = 1_000;
+    const registry = memoryPendingDeletes(
+      () => now,
+      async () => "queued",
+    );
+    await registry.record(target, "batch-1");
+    // The delete job waits past an hour: the worker was down, or the queue long.
+    now += 2 * hour;
+    const original = createTestEntity("note", {
+      id: target.entityId,
+      created: new Date(0).toISOString(),
     });
-    now += 1;
-    expect(await registry.get("note", "remote-deleted")).toBeUndefined();
+    const written: string[] = [];
+
+    await drainDurableEntityExports({
+      listPendingEntityExports: async () => [
+        {
+          entityType: "note",
+          entityId: target.entityId,
+          operation: "upsert",
+          revision: "revision-1",
+          markedAt: now,
+        },
+      ],
+      getEntity: async () => original,
+      writeEntity: async (entity): Promise<void> => {
+        written.push(entity.id);
+      },
+      deleteEntityFile: async (): Promise<void> => {},
+      pendingRemoteDelete: (entityType, entityId) =>
+        registry.get(entityType, entityId),
+      completeRemoteDelete: (pending): Promise<void> =>
+        registry.complete(
+          pending.entityType,
+          pending.entityId,
+          pending.filePath,
+        ),
+      acknowledgeEntityExports: async ({ intents }) => intents.length,
+    });
+
+    expect(written).toEqual([]);
+    expect(await registry.get("note", target.entityId)).toBeDefined();
+  });
+
+  it("ends once its delete job has ended, completed or failed", async () => {
+    const registry = memoryPendingDeletes(Date.now, async () => "ended");
+    await registry.record(target, "batch-1");
+
+    expect(await registry.get("note", target.entityId)).toBeUndefined();
+  });
+
+  it("waits for its batch to be queued, and ends when none ever was", async () => {
+    let now = 1_000;
+    const registry = memoryPendingDeletes(
+      () => now,
+      async () => "absent",
+    );
+    await registry.record(target, "batch-never-queued");
+
+    expect(await registry.get("note", target.entityId)).toBeDefined();
+    now += 2 * hour;
+    expect(await registry.get("note", target.entityId)).toBeUndefined();
+  });
+});
+
+describe("a delete batch's state, as the job queue reports it", () => {
+  it.each([
+    ["pending", "queued"],
+    ["processing", "queued"],
+    ["completed", "ended"],
+    ["failed", "ended"],
+  ] as const)("reads a %s batch as %s", async (status, state) => {
+    const lookup = deleteBatchStateOf({
+      getBatchStatus: async () => ({ status }),
+    });
+    expect(await lookup("batch-1")).toBe(state);
+  });
+
+  it("reads a batch the queue does not hold as absent", async () => {
+    const lookup = deleteBatchStateOf({ getBatchStatus: async () => null });
+    expect(await lookup("batch-1")).toBe("absent");
   });
 });

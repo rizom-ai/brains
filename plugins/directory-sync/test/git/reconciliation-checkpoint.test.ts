@@ -296,9 +296,11 @@ describe("GitReconciliationService", () => {
       expect(checkpoint).toEqual(BASELINE);
       return incremental();
     });
-    const recordPendingPullDeletes = mock(async () => {
-      calls.push("pending-deletes");
-    });
+    const recordPendingPullDeletes = mock(
+      async (_paths: string[], _batchId: string) => {
+        calls.push("pending-deletes");
+      },
+    );
     const queueSyncBatch = mock(async () => {
       calls.push("queue");
       return {
@@ -347,11 +349,16 @@ describe("GitReconciliationService", () => {
     expect(await matchesHead?.(["note/changed.md", "note/deleted.md"])).toEqual(
       ["note/deleted.md"],
     );
-    expect(recordPendingPullDeletes).toHaveBeenCalledWith(["note/deleted.md"]);
+    // The deletions wait on the batch that deletes them: the one queued next.
+    expect(recordPendingPullDeletes).toHaveBeenCalledWith(
+      ["note/deleted.md"],
+      expect.any(String),
+    );
+    const [, recordedBatch] = recordPendingPullDeletes.mock.calls[0] ?? [];
     expect(queueSyncBatch).toHaveBeenCalledWith(
       context,
       "periodic-sync",
-      undefined,
+      { batchId: recordedBatch },
       ["note/changed.md", "note/deleted.md"],
       ["note/deleted.md"],
     );
@@ -400,7 +407,7 @@ describe("GitReconciliationService", () => {
     expect(queueSyncBatch).toHaveBeenCalledWith(
       context,
       "periodic-sync",
-      undefined,
+      { batchId: expect.any(String) },
       ["note/changed.md", "note/deleted.md"],
       ["note/deleted.md"],
     );
@@ -667,7 +674,7 @@ describe("GitReconciliationService", () => {
       expect(queueSyncBatch).toHaveBeenCalledWith(
         context,
         "startup-replay",
-        undefined,
+        { batchId: expect.any(String) },
         ["remote-after-checkpoint.md"],
         [],
       );

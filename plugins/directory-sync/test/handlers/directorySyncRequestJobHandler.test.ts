@@ -16,6 +16,7 @@ function createReconciliation(): ConstructorParameters<
       );
       await options.directorySync.recordPendingPullDeletes(
         pull.deletedFiles ?? [],
+        "pull-batch",
       );
       if (pull.files.length === 0) {
         return {
@@ -100,7 +101,10 @@ describe("DirectorySyncRequestJobHandler", () => {
     expect(calls).toEqual(["pull", "queue"]);
     expect(createProgressObserver).toHaveBeenCalledWith("run-1");
     expect(progress).toHaveBeenCalledTimes(2);
-    expect(recordPendingPullDeletes).toHaveBeenCalledWith(["deleted.md"]);
+    expect(recordPendingPullDeletes).toHaveBeenCalledWith(
+      ["deleted.md"],
+      "pull-batch",
+    );
     expect(queueSyncBatch).toHaveBeenCalledWith(
       context,
       "web-chat:channel-1",

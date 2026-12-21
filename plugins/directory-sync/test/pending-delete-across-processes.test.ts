@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createTestEntity } from "@brains/entity-service/test";
+import type { BatchJobStatus } from "@brains/plugins";
 import { createMockShell } from "@brains/plugins/test";
 import {
   createMockProgressReporter,
@@ -39,6 +40,18 @@ describe("a pending remote deletion across a brain's processes", () => {
     });
     // One brain: both processes read and write the same runtime state.
     workerShell.getRuntimeState = webShell.getRuntimeState;
+    // And the same job queue, where the pull's batch is still running.
+    webShell.jobs.getBatchStatus = async (
+      batchId,
+    ): Promise<BatchJobStatus> => ({
+      batchId,
+      totalOperations: 1,
+      completedOperations: 0,
+      failedOperations: 0,
+      errors: [],
+      status: "processing",
+    });
+    workerShell.jobs.getBatchStatus = webShell.jobs.getBatchStatus;
     const config = directorySyncConfigSchema.parse({
       autoSync: false,
       initialSync: false,
@@ -58,7 +71,10 @@ describe("a pending remote deletion across a brain's processes", () => {
     const workerSync = worker.getDirectorySync();
     if (!webSync || !workerSync) throw new Error("Directory sync not created");
 
-    await webSync.recordPendingPullDeletes(["note/remote-deleted.md"]);
+    await webSync.recordPendingPullDeletes(
+      ["note/remote-deleted.md"],
+      "pull-batch",
+    );
     expect(await webSync.pendingDelete("note", "remote-deleted")).toBeDefined();
 
     await new DirectoryDeleteJobHandler(

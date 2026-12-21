@@ -423,7 +423,10 @@ export class DirectorySync implements IDirectorySync {
     );
   }
 
-  async recordPendingPullDeletes(paths: string[]): Promise<void> {
+  async recordPendingPullDeletes(
+    paths: string[],
+    batchId: string,
+  ): Promise<void> {
     if (!this.deleteOnFileRemoval) return;
 
     for (const path of paths) {
@@ -435,7 +438,7 @@ export class DirectorySync implements IDirectorySync {
       ) {
         continue;
       }
-      await this.pendingDeletes.record(target);
+      await this.pendingDeletes.record(target, batchId);
     }
   }
 

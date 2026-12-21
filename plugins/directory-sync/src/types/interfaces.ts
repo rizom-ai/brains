@@ -105,7 +105,8 @@ export interface IDirectorySync {
   ignorePulledWatchPaths(paths: string[], matchesHead: MatchesHead): void;
   /** The paths whose files are not already their stored entity's export. */
   withoutStoredEchoes(paths: string[]): Promise<string[]>;
-  recordPendingPullDeletes(paths: string[]): Promise<void>;
+  /** Hold back exports of what a pull removed until the batch queued as `batchId` deletes it. */
+  recordPendingPullDeletes(paths: string[], batchId: string): Promise<void>;
   /** The remote deletion a pull recorded for this entity, while its delete job has not finished. */
   pendingDelete(
     entityType: string,

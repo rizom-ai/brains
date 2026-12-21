@@ -218,6 +218,7 @@ describe("durable entity export draining while a remote deletion is pending", ()
     entityType: intent.entityType,
     entityId: intent.entityId,
     filePath: "/sync/note/durable-note.md",
+    batchId: "pull-batch",
     recordedAt,
   };
 
