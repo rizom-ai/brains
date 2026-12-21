@@ -34,6 +34,7 @@ function createReconciliation(): PeriodicGitSyncOptions["reconciliation"] {
       options.signal?.throwIfAborted();
       await options.directorySync.recordPendingPullDeletes(
         pull.deletedFiles ?? [],
+        "pull-batch",
       );
       if (pull.files.length === 0) {
         return {
@@ -136,9 +137,10 @@ describe("setupPeriodicGitSync", () => {
         yield* TestClock.adjust(60);
         yield* yieldToFibers();
         expect(queueSyncBatchMock).toHaveBeenCalledTimes(1);
-        expect(recordPendingPullDeletesMock).toHaveBeenCalledWith([
-          "deleted.md",
-        ]);
+        expect(recordPendingPullDeletesMock).toHaveBeenCalledWith(
+          ["deleted.md"],
+          "pull-batch",
+        );
         expect(ignorePulledWatchPathsMock.mock.calls[0]?.[0]).toEqual([
           "a.md",
           "deleted.md",

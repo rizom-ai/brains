@@ -39,7 +39,8 @@ function createDeps(options?: { pushFails?: boolean }): {
     deleteEntityFile: async () => {
       order.push("delete");
     },
-    isPendingRemoteDelete: () => false,
+    pendingRemoteDelete: async () => undefined,
+    completeRemoteDelete: async () => {},
     commitAndPush: async () => {
       order.push("push");
       if (options?.pushFails) throw new Error("push failed");
@@ -208,5 +209,72 @@ describe("durable entity export draining", () => {
       expect.objectContaining({ message: "push failed" }),
     );
     expect(order).toEqual(["write", "push"]);
+  });
+});
+
+describe("durable entity export draining while a remote deletion is pending", () => {
+  const recordedAt = Date.parse("2026-12-01T12:00:00.000Z");
+  const remoteDelete = {
+    entityType: intent.entityType,
+    entityId: intent.entityId,
+    filePath: "/sync/note/durable-note.md",
+    batchId: "pull-batch",
+    recordedAt,
+  };
+
+  function pendingDeps(entity: BaseEntity | null): {
+    order: string[];
+    completed: unknown[];
+    deps: DurableEntityExportDeps<string>;
+  } {
+    const { deps, order } = createDeps();
+    const completed: unknown[] = [];
+    deps.getEntity = async (): Promise<BaseEntity | null> => entity;
+    deps.pendingRemoteDelete = async (): Promise<typeof remoteDelete> =>
+      remoteDelete;
+    deps.completeRemoteDelete = async (target): Promise<void> => {
+      completed.push(target);
+    };
+    return { order, completed, deps };
+  }
+
+  it("holds back the entity the remote deleted until its delete job runs", async () => {
+    const { deps, order, completed } = pendingDeps(
+      createTestEntity("note", {
+        id: intent.entityId,
+        created: new Date(recordedAt - 60_000).toISOString(),
+      }),
+    );
+
+    await drainDurableEntityExports(deps);
+
+    expect(order).toEqual(["ack"]);
+    expect(completed).toEqual([]);
+  });
+
+  it("exports an entity created again after the remote deletion", async () => {
+    const { deps, order, completed } = pendingDeps(
+      createTestEntity("note", {
+        id: intent.entityId,
+        created: new Date(recordedAt + 60_000).toISOString(),
+      }),
+    );
+
+    await drainDurableEntityExports(deps);
+
+    expect(order).toEqual(["write", "push", "checkpoint", "ack"]);
+    expect(completed).toEqual([remoteDelete]);
+  });
+
+  it("takes the entity's delete as the end of its remote deletion", async () => {
+    const { deps, order, completed } = pendingDeps(null);
+    deps.listPendingEntityExports = async (): Promise<
+      DurableEntityExportIntent[]
+    > => [{ ...intent, operation: "delete" }];
+
+    await drainDurableEntityExports(deps);
+
+    expect(order).toEqual(["ack"]);
+    expect(completed).toEqual([remoteDelete]);
   });
 });

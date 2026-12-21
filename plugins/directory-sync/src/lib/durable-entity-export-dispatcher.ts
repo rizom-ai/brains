@@ -14,6 +14,10 @@ import {
 } from "./durable-entity-export";
 
 import { EntityPlacementError } from "./entity-placement-error";
+import type {
+  PendingDelete,
+  PendingDeleteTarget,
+} from "./pending-delete-registry";
 
 const DEFAULT_RECONCILIATION_INTERVAL_MS = 5_000;
 const MAX_DRAIN_PASSES = 100;
@@ -33,7 +37,15 @@ export interface DurableEntityExportEntityService {
 }
 
 export interface DurableEntityExportDirectory {
-  isPendingDelete(entityType: string, entityId: string): boolean;
+  pendingDelete(
+    entityType: string,
+    entityId: string,
+  ): Promise<PendingDelete | undefined>;
+  completePendingDelete(
+    entityType: string,
+    entityId: string,
+    filePath: string,
+  ): Promise<void>;
   /** Remove the files, and the recorded version, of an entity that is gone. */
   removeEntityFiles(entityType: string, entityId: string): Promise<void>;
   /** Write an entity's file, keeping an edit the file holds as a conflict. */
@@ -200,8 +212,17 @@ export class DurableEntityExportDispatcher {
       ): Promise<void> => {
         await this.directorySync.removeEntityFiles(entityType, entityId);
       },
-      isPendingRemoteDelete: (entityType: string, entityId: string): boolean =>
-        this.directorySync.isPendingDelete(entityType, entityId),
+      pendingRemoteDelete: (
+        entityType: string,
+        entityId: string,
+      ): Promise<PendingDelete | undefined> =>
+        this.directorySync.pendingDelete(entityType, entityId),
+      completeRemoteDelete: (target: PendingDeleteTarget): Promise<void> =>
+        this.directorySync.completePendingDelete(
+          target.entityType,
+          target.entityId,
+          target.filePath,
+        ),
       acknowledgeEntityExports: async (
         request: Parameters<
           DurableEntityExportEntityService["acknowledgeEntityExports"]

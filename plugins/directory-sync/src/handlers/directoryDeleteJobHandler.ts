@@ -139,7 +139,7 @@ export class DirectoryDeleteJobHandler {
         total,
         message: `Kept ${deletion.entityType}:${deletion.entityId}`,
       });
-      this.directorySync.completePendingDelete(
+      await this.directorySync.completePendingDelete(
         deletion.entityType,
         deletion.entityId,
         deletion.filePath,
@@ -177,7 +177,7 @@ export class DirectoryDeleteJobHandler {
         message: `Deleted ${deletion.entityType}:${deletion.entityId}`,
       });
 
-      this.directorySync.completePendingDelete(
+      await this.directorySync.completePendingDelete(
         deletion.entityType,
         deletion.entityId,
         deletion.filePath,

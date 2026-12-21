@@ -109,7 +109,7 @@ export class BatchOperationsManager {
       },
       files,
     );
-    const rootJobId = createId();
+    const rootJobId = metadata?.batchId ?? createId();
     const expectedChildren = batchData.operations.length;
     const entityService = pluginContext.entityService;
     const operations = batchData.operations.map((operation, index) => {

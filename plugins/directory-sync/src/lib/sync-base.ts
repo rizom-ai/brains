@@ -69,7 +69,8 @@ const baseSchema: z.ZodObject<{
   fileBytes: z.string().min(1).optional(),
 });
 
-function keyOf(entityType: string, id: string): string {
+/** A runtime-state key per entity, hashed when the ID is too long for one. */
+export function entityStateKey(entityType: string, id: string): string {
   const key = `${entityType}:${id}`;
   return key.length <= MAX_KEY ? key : `sha256:${computeContentHash(key)}`;
 }
@@ -87,17 +88,17 @@ export function runtimeStateSyncBase(
   });
   return {
     get: async (entityType, id) =>
-      (await store.get(keyOf(entityType, id)))?.hash,
+      (await store.get(entityStateKey(entityType, id)))?.hash,
     fileBytes: async (entityType, id) =>
-      (await store.get(keyOf(entityType, id)))?.fileBytes,
+      (await store.get(entityStateKey(entityType, id)))?.fileBytes,
     set: async (entityType, id, hash, fileBytes): Promise<void> => {
-      await store.set(keyOf(entityType, id), {
+      await store.set(entityStateKey(entityType, id), {
         hash,
         ...(fileBytes !== undefined && { fileBytes }),
       });
     },
     delete: async (entityType, id): Promise<void> => {
-      await store.delete(keyOf(entityType, id));
+      await store.delete(entityStateKey(entityType, id));
     },
   };
 }
@@ -106,17 +107,18 @@ export function runtimeStateSyncBase(
 export function memorySyncBase(): SyncBaseStore {
   const bases = new Map<string, { hash: string; fileBytes?: string }>();
   return {
-    get: async (entityType, id) => bases.get(keyOf(entityType, id))?.hash,
+    get: async (entityType, id) =>
+      bases.get(entityStateKey(entityType, id))?.hash,
     fileBytes: async (entityType, id) =>
-      bases.get(keyOf(entityType, id))?.fileBytes,
+      bases.get(entityStateKey(entityType, id))?.fileBytes,
     set: async (entityType, id, hash, fileBytes): Promise<void> => {
-      bases.set(keyOf(entityType, id), {
+      bases.set(entityStateKey(entityType, id), {
         hash,
         ...(fileBytes !== undefined && { fileBytes }),
       });
     },
     delete: async (entityType, id): Promise<void> => {
-      bases.delete(keyOf(entityType, id));
+      bases.delete(entityStateKey(entityType, id));
     },
   };
 }

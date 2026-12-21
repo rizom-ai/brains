@@ -3,6 +3,7 @@ import type { BaseEntity } from "@brains/sdk/internal/entity-runtime";
 import type { ProgressReporter } from "@brains/utils/progress";
 import type { BatchMetadata } from "./batch";
 import type { MatchesHead } from "../lib/file-watcher";
+import type { PendingDelete } from "../lib/pending-delete-registry";
 import type {
   CleanupResult,
   DirectorySyncStatus,
@@ -104,8 +105,13 @@ export interface IDirectorySync {
   ignorePulledWatchPaths(paths: string[], matchesHead: MatchesHead): void;
   /** The paths whose files are not already their stored entity's export. */
   withoutStoredEchoes(paths: string[]): Promise<string[]>;
-  recordPendingPullDeletes(paths: string[]): Promise<void>;
-  isPendingDelete(entityType: string, entityId: string): boolean;
+  /** Hold back exports of what a pull removed until the batch queued as `batchId` deletes it. */
+  recordPendingPullDeletes(paths: string[], batchId: string): Promise<void>;
+  /** The remote deletion a pull recorded for this entity, while its delete job has not finished. */
+  pendingDelete(
+    entityType: string,
+    entityId: string,
+  ): Promise<PendingDelete | undefined>;
   /** Delete the entity of a removed file unless it changed since they agreed. */
   deleteForRemovedFile(
     entityType: string,
@@ -120,7 +126,7 @@ export interface IDirectorySync {
     entityType: string,
     entityId: string,
     filePath: string,
-  ): void;
+  ): Promise<void>;
   setWatchCallback(callback: (event: string, path: string) => void): void;
 }
 

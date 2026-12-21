@@ -258,11 +258,17 @@ export class GitReconciliationService {
       };
     }
 
-    await options.directorySync.recordPendingPullDeletes(delta.deletedFiles);
+    // Recorded under the batch that deletes them, before it is queued: an
+    // export in between would write back a file the pull removed.
+    const batchId = createId();
+    await options.directorySync.recordPendingPullDeletes(
+      delta.deletedFiles,
+      batchId,
+    );
     const batch = await options.directorySync.queueSyncBatch(
       options.context,
       options.source,
-      options.metadata,
+      { ...options.metadata, batchId },
       files,
       delta.deletedFiles,
     );

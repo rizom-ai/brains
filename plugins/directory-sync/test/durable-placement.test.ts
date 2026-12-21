@@ -53,7 +53,8 @@ async function fixture(): Promise<{
       writeEntityFile: (entity): Promise<void> => files.writeEntity(entity),
       removeEntityFiles: (entityType, id): Promise<void> =>
         files.deleteEntityFiles(entityType, id),
-      isPendingDelete: (): boolean => false,
+      pendingDelete: async (): Promise<undefined> => undefined,
+      completePendingDelete: async (): Promise<void> => {},
     },
     entityService: {
       listPendingEntityExports: async (): Promise<

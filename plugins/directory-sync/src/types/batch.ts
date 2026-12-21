@@ -11,6 +11,8 @@ export interface BatchMetadata {
   progressToken?: string | undefined;
   pluginId?: string | undefined;
   rootJobId?: string | undefined;
+  /** The id to queue the batch under, for a caller that needs it before. */
+  batchId?: string | undefined;
   // Routing context for progress messages
   interfaceType?: string | undefined;
   channelId?: string | undefined;

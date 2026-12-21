@@ -195,6 +195,7 @@ Post content here.`;
 
       expect(mockEntityService.createEntity).toHaveBeenCalledWith({
         stagedAsset: expect.anything(),
+        options: { deduplicateId: true },
         entity: expect.objectContaining({
           id: "my-awesome-post-cover",
           entityType: "image",
@@ -215,6 +216,7 @@ Post content here.`;
 
       expect(mockEntityService.createEntity).toHaveBeenCalledWith({
         stagedAsset: expect.anything(),
+        options: { deduplicateId: true },
         entity: expect.objectContaining({
           metadata: expect.objectContaining({
             title: "Cover image for My Awesome Post",
@@ -239,6 +241,7 @@ Post content here.`;
 
       expect(mockEntityService.createEntity).toHaveBeenCalledWith({
         stagedAsset: expect.anything(),
+        options: { deduplicateId: true },
         entity: expect.objectContaining({
           metadata: expect.objectContaining({
             title: "Cover image for My Awesome Post",
