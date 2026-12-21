@@ -30,6 +30,7 @@ const isFoundationPage = (path: string): boolean =>
 const AI_WORDS: ChromeWords = {
   bar: [
     { label: "Foundation", href: "/" },
+    { label: "Hubs", href: "/hubs" },
     { label: "Ask", href: "/ask" },
     { label: "Method", href: "/method" },
     { label: "Writing", href: "/writing" },

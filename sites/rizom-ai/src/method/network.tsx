@@ -1,5 +1,5 @@
 /** @jsxImportSource react */
-import { Fragment, type JSX } from "react";
+import { Fragment, type JSX, type ReactNode } from "react";
 import {
   answer,
   arms,
@@ -18,16 +18,20 @@ export function Arrow({ direction = "" }: { direction?: string }): JSX.Element {
   );
 }
 
-interface MapWords {
+/** The words every plate carries around its drawing. */
+export interface PlateWords {
   title: string;
+  captions: string[];
+  previous: string;
+  next: string;
+}
+
+interface MapWords extends PlateWords {
   question: string;
   referral: string;
   answer: string;
   expertise: string;
   adviser: string;
-  captions: string[];
-  previous: string;
-  next: string;
 }
 
 /** The same drawing for every view, including the initial, script-free plate. */
@@ -82,6 +86,68 @@ export function Plate({ words }: { words: MapWords }): JSX.Element {
     { paths: [[0, 2, 154, 153, 468, 310]], labels: [question, reply] },
   ];
   return (
+    <Frame words={words}>
+      <Network />
+      {views.map(({ paths, labels }, index) => (
+        <g
+          key={index}
+          data-view={words.captions[index]}
+          className={index === 0 ? "active" : undefined}
+        >
+          {paths.map((route, i) => {
+            const d = curve(route);
+            const [cx, cy] = point(route[0]);
+            return (
+              <Fragment key={d}>
+                <path className="route" d={d} />
+                <rect
+                  className="signal"
+                  x={-6.5}
+                  y={-6.5}
+                  width={13}
+                  height={13}
+                  style={{
+                    offsetPath: `path("${d}")`,
+                    animationDelay: index === 0 ? `${i * 850}ms` : undefined,
+                  }}
+                />
+                {index === 2 && (
+                  <circle className="marker" cx={cx} cy={cy} r={9} />
+                )}
+              </Fragment>
+            );
+          })}
+          {labels.map(({ id, label, dy }) => {
+            const [cx, cy] = point(id);
+            return (
+              <g key={id} transform={`translate(${cx} ${cy})`}>
+                <circle className="ring" r={19} />
+                <circle className="selected" r={13} />
+                <text className="annotation" y={dy}>
+                  {label}
+                </text>
+              </g>
+            );
+          })}
+        </g>
+      ))}
+    </Frame>
+  );
+}
+
+/**
+ * The plate around a drawing: its registration marks, its caption and the
+ * controls the page's script turns on. The drawing holds `[data-view]`
+ * groups, and the script shows one at a time.
+ */
+export function Frame({
+  words,
+  children,
+}: {
+  words: PlateWords;
+  children: ReactNode;
+}): JSX.Element {
+  return (
     <div className="track">
       <figure className="plate" id="figure" aria-label={words.title}>
         <svg className="map" viewBox="0 0 680 520" aria-hidden="true">
@@ -89,51 +155,7 @@ export function Plate({ words }: { words: MapWords }): JSX.Element {
             className="registration"
             d="M0 7h14M7 0v14 M666 7h14M673 0v14 M0 513h14M7 506v14 M666 513h14M673 506v14"
           />
-          <Network />
-          {views.map(({ paths, labels }, index) => (
-            <g
-              key={index}
-              data-view={words.captions[index]}
-              className={index === 0 ? "active" : undefined}
-            >
-              {paths.map((route, i) => {
-                const d = curve(route);
-                const [cx, cy] = point(route[0]);
-                return (
-                  <Fragment key={d}>
-                    <path className="route" d={d} />
-                    <rect
-                      className="signal"
-                      x={-6.5}
-                      y={-6.5}
-                      width={13}
-                      height={13}
-                      style={{
-                        offsetPath: `path("${d}")`,
-                        animationDelay:
-                          index === 0 ? `${i * 850}ms` : undefined,
-                      }}
-                    />
-                    {index === 2 && (
-                      <circle className="marker" cx={cx} cy={cy} r={9} />
-                    )}
-                  </Fragment>
-                );
-              })}
-              {labels.map(({ id, label, dy }) => {
-                const [cx, cy] = point(id);
-                return (
-                  <g key={id} transform={`translate(${cx} ${cy})`}>
-                    <circle className="ring" r={19} />
-                    <circle className="selected" r={13} />
-                    <text className="annotation" y={dy}>
-                      {label}
-                    </text>
-                  </g>
-                );
-              })}
-            </g>
-          ))}
+          {children}
         </svg>
         <figcaption>
           <span id="number">FIG. 01</span>
@@ -164,17 +186,28 @@ export function Plate({ words }: { words: MapWords }): JSX.Element {
   );
 }
 
-/** One route per response. A gap or a question mark distinguishes states without color. */
-export function AnswerMap(): JSX.Element {
+/**
+ * One route per response. A gap or a question mark distinguishes states
+ * without color. A bare map draws six plain arms, without the page's network
+ * behind them.
+ */
+export function AnswerMap({ bare = false }: { bare?: boolean }): JSX.Element {
   return (
     <svg className="map" viewBox="0 0 680 520" aria-hidden="true">
-      <use href="#method-threads" />
-      <use href="#method-members" />
+      {!bare && (
+        <>
+          <use href="#method-threads" />
+          <use href="#method-members" />
+        </>
+      )}
       {arms.map((route, i) => {
         const [cx, cy] = point(route[1]);
         return (
           <g className="arm" key={i} data-choice="">
-            <path d={curve(route)} pathLength={100} />
+            <path
+              d={bare ? `M${point(route[0])} L${cx},${cy}` : curve(route)}
+              pathLength={100}
+            />
             <circle cx={cx} cy={cy} r={25} />
             <text x={cx} y={cy + 10}>
               {i + 1}

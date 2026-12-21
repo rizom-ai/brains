@@ -1,6 +1,11 @@
 /** @jsxImportSource react */
 import type { JSX } from "react";
-import { defineSection, z, type SiteSectionDefinition } from "@rizom/site";
+import {
+  defineSection,
+  z,
+  type SectionMeta,
+  type SiteSectionDefinition,
+} from "@rizom/site";
 import { inline } from "../foundation/inline";
 import { AnswerMap, Arrow } from "./network";
 
@@ -57,6 +62,8 @@ const checkSchema = z.object({
     title: z.string(),
     intro: z.string(),
     download: z.string(),
+    // The name the downloaded exercise is saved under.
+    file: z.string().default("rizom-trace-one-decision.md"),
     questions: z.array(z.string()),
     followup: z.string(),
     fields: z.array(z.string()),
@@ -156,7 +163,7 @@ function Worksheet({ words }: { words: CheckCopy["worksheet"] }): JSX.Element {
           <div className="actions">
             <a
               className="action"
-              download="rizom-trace-one-decision.md"
+              download={words.file}
               href={`data:text/markdown;charset=utf-8,${encodeURIComponent(markdown)}`}
             >
               {words.download}
@@ -181,7 +188,13 @@ function Worksheet({ words }: { words: CheckCopy["worksheet"] }): JSX.Element {
 
 /** Kept in the document, never posted to a quiz-result target. Only the
  * separate, opt-in invitation uses the Foundation's forms service. */
-function Check(words: CheckCopy): JSX.Element {
+function Check({
+  words,
+  map,
+}: {
+  words: CheckCopy;
+  map: JSX.Element;
+}): JSX.Element {
   const { dimensions, options, controls } = words;
   return (
     <div className="method-page">
@@ -197,7 +210,7 @@ function Check(words: CheckCopy): JSX.Element {
                 {words.intro}
               </p>
               <div className="answer-map" aria-hidden="true">
-                <AnswerMap />
+                {map}
                 <div className="check-key">
                   <span>
                     <b className="line" /> {options.yes}
@@ -312,12 +325,20 @@ function Check(words: CheckCopy): JSX.Element {
   );
 }
 
-export const checkSection: SiteSectionDefinition = defineSection(
-  checkSchema,
-  Check,
-  {
-    title: "Team memory check",
-    description:
-      "Six private questions, three readings, a separate introduction request and a team worksheet",
-  },
-);
+/** A memory check beside the small map its page draws the answers on. */
+export function defineCheck(
+  map: JSX.Element,
+  meta: SectionMeta,
+): SiteSectionDefinition {
+  return defineSection(
+    checkSchema,
+    (words) => <Check words={words} map={map} />,
+    meta,
+  );
+}
+
+export const checkSection: SiteSectionDefinition = defineCheck(<AnswerMap />, {
+  title: "Team memory check",
+  description:
+    "Six private questions, three readings, a separate introduction request and a team worksheet",
+});

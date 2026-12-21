@@ -126,6 +126,7 @@ const COLUMNS: {
     heading: "rizom.ai",
     site: "ai",
     links: [
+      { label: "Hubs and networks", href: "/hubs" },
       { label: "Documentation", href: "https://docs.rizom.ai" },
       { label: "Ask the network", href: "/ask" },
       { label: "GitHub ↗", href: "https://github.com/rizom-ai" },

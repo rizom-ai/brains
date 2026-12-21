@@ -1,4 +1,4 @@
-/** Progressive enhancement for /method. All copy comes from the rendered sections. */
+/** Progressive enhancement for /method, /hubs and /challenge. All copy comes from the rendered sections. */
 (() => {
   const byId = (id) => document.getElementById(id);
   const stacked = matchMedia("(max-width: 55rem)");
@@ -161,7 +161,15 @@
     const error = form.querySelector(".form__error");
     const submit = form.querySelector("button");
     const notice = form.parentElement.querySelector(".form__notice");
+    // The check's own controls, on a page that has a check.
+    const controls = ["restart", "review"].map(byId).filter(Boolean);
+    const lock = (locked) =>
+      controls.forEach((control) => {
+        control.disabled = locked;
+      });
     let token;
+    // A form that needs this script is hidden until it runs.
+    form.hidden = false;
     form.onreset = () => {
       token = undefined;
       notice.hidden = true;
@@ -172,9 +180,16 @@
       event.preventDefault();
       if (submit.disabled) return;
       const body = new URLSearchParams(new FormData(form));
+      // A contact request keeps a name, an address and a message: any other
+      // answer leads the message, under its label.
+      form.querySelectorAll("[data-lead]").forEach((field) => {
+        const answer = `${field.dataset.lead}: ${body.get(field.name)}`;
+        body.set("message", `${answer}\n\n${body.get("message") ?? ""}`);
+        body.delete(field.name);
+      });
       error.hidden = true;
       submit.disabled = true;
-      byId("restart").disabled = byId("review").disabled = true;
+      lock(true);
       try {
         // A stalled connection must not leave the review/reset controls locked.
         const signal = AbortSignal.timeout(20000);
@@ -219,14 +234,12 @@
         error.hidden = false;
       } finally {
         submit.disabled = false;
-        byId("restart").disabled = byId("review").disabled = false;
+        lock(false);
       }
     };
   }
 
   if (byId("figure")) bindPlate(byId("figure"));
-  if (byId("test")) {
-    bindContact(byId("introduction"));
-    bindCheck(byId("test"));
-  }
+  document.querySelectorAll('form[action="/contact"]').forEach(bindContact);
+  if (byId("test")) bindCheck(byId("test"));
 })();

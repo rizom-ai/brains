@@ -46,6 +46,7 @@ describe("the one bar", () => {
       ),
     ).toEqual([
       "Foundation /",
+      "Hubs /hubs",
       "Ask /ask",
       "Method /method",
       "Writing /writing",
@@ -80,6 +81,9 @@ describe("the one bar", () => {
     );
     expect(bar(renderChrome("/method"))).toMatch(
       /href="\/method"[^>]*aria-current="page">Method/,
+    );
+    expect(bar(renderChrome("/hubs"))).toMatch(
+      /href="\/hubs"[^>]*aria-current="page">Hubs/,
     );
     expect(bar(renderChrome("/events"))).not.toContain('aria-current="page"');
   });
@@ -157,6 +161,7 @@ describe("the story shell", () => {
     expect(footer).not.toContain(">rizom.work</div>");
     expect(footer).not.toContain("rizom.foundation");
     expect(footer).not.toContain("The Brain");
+    expect(footer).toMatch(/<a href="\/hubs"[^>]*>Hubs and networks<\/a>/);
     expect(footer).toMatch(
       /<a href="https:\/\/docs\.rizom\.ai"[^>]*>Documentation<\/a>/,
     );
@@ -215,7 +220,14 @@ describe("the Foundation, on rizom.ai", () => {
 // rizom.ai is the Foundation's site: it sends no one to the company.
 describe("Rizom Work, not on rizom.ai", () => {
   test("no page's chrome links rizom.work, or a room for it here", () => {
-    for (const path of ["/", "/writing", "/method", "/support"]) {
+    for (const path of [
+      "/",
+      "/writing",
+      "/method",
+      "/hubs",
+      "/challenge",
+      "/support",
+    ]) {
       const html = renderChrome(path);
       expect(html).not.toContain("rizom.work");
       expect(html).not.toMatch(/href="\/work/);
