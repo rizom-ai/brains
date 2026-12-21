@@ -13,6 +13,7 @@ import {
   isDatabaseLeaseFresh,
   readDatabaseLeases,
 } from "@brains/entity-service";
+import { sharedUploadScope } from "@brains/plugins";
 import { createSealing } from "@brains/plugins/internal/sealing";
 import { runProcess } from "@brains/utils/run-process";
 import { z } from "@brains/utils/zod";
@@ -240,6 +241,22 @@ interface Inventory {
   stamps: string[];
 }
 
+// The temporary upload store is never archived (backup plan, section 1). The
+// exception for inputs of unfinished jobs is not built here.
+const uploadStore = join("data", sharedUploadScope.namespace);
+
+/** Regular files the backup leaves out of the snapshot. */
+async function countUploads(root: string): Promise<number> {
+  const info = await lstat(join(root, uploadStore));
+  if (!info.isDirectory())
+    throw new RecoveryError(`Expected a directory: ${uploadStore}.`);
+  const entries = await readdir(join(root, uploadStore), {
+    recursive: true,
+    withFileTypes: true,
+  });
+  return entries.filter((entry) => entry.isFile()).length;
+}
+
 /** Never follow a link out of the instance. Include dotfiles, empty directories,
  * ignored content, Git objects and the index, not just the committed tree. */
 async function inventory(
@@ -344,10 +361,11 @@ export async function reviewExportQueue(
   }
 }
 
+/** Answers how many uploaded files the snapshot leaves out. */
 async function checkStorage(
   root: string,
   deps: OfflineDatabaseDeps & { env: NodeJS.ProcessEnv },
-): Promise<void> {
+): Promise<number> {
   const custom = [
     deps.env["DATABASE_URL"] && "DATABASE_URL",
     resolve(root, deps.env["XDG_DATA_HOME"] ?? "data") !== join(root, "data") &&
@@ -359,6 +377,7 @@ async function checkStorage(
       `Only standard local data paths are supported: unset ${custom}.`,
     );
   const missing = new Set(Object.keys(databases));
+  let uploads = 0;
   for (const path of ["data", "data/auth"]) {
     const info = await lstat(join(root, path)).catch(() => undefined);
     if (!info?.isDirectory())
@@ -366,6 +385,10 @@ async function checkStorage(
     for (const name of await readdir(join(root, path))) {
       const file = join(path, name);
       if (file === "data/auth") continue;
+      if (file === uploadStore) {
+        uploads = await countUploads(root);
+        continue;
+      }
       missing.delete(file);
       const base = file.replace(/-(wal|shm)$/, "");
       if (!(base in databases) && base !== "data/embeddings.db")
@@ -385,6 +408,7 @@ async function checkStorage(
         `${path} is in use by process(es) ${holders.join(", ")}.`,
       );
   }
+  return uploads;
 }
 
 export interface StageOptions {
@@ -398,8 +422,8 @@ export async function stageOfflineBrain(
   domain: string | undefined,
   deps: OfflineDatabaseDeps & { env: NodeJS.ProcessEnv },
   options: StageOptions = {},
-): Promise<Inventory> {
-  await checkStorage(root, deps);
+): Promise<Inventory & { uploadsLeftOut: number }> {
+  const uploadsLeftOut = await checkStorage(root, deps);
   const offline = await resolveOfflineDatabase(
     root,
     "data/brain.db",
@@ -474,7 +498,7 @@ export async function stageOfflineBrain(
     if (JSON.stringify(before.stamps) !== JSON.stringify(after.stamps))
       throw new RecoveryError("Files changed during capture.");
     before.files.push(...Object.keys(databases));
-    return before;
+    return { ...before, uploadsLeftOut };
   } finally {
     await run.finish();
   }

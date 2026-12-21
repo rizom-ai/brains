@@ -34,6 +34,7 @@ import {
 import { runProcess, runProcessOrThrow } from "@brains/utils/run-process";
 import { createClient } from "@libsql/client";
 import pkg from "../package.json" with { type: "json" };
+import { readManifest, recoveryKeys } from "../src/lib/backup-archive";
 import { runRecovery } from "../src/commands/backup";
 import { parseArgs } from "../src/parse-args";
 import { runCommand } from "../src/run-command";
@@ -806,7 +807,7 @@ async function files(dir: string): Promise<Record<string, string>> {
   return Object.fromEntries(entries.flat());
 }
 
-test("a brain scaffolded by brain init with the default recipe and no domain backs up and restores with its seed content", async () => {
+test("a brain scaffolded by brain init with the default recipe and no domain backs up and restores with its seed content, leaving uploads out", async () => {
   await rm(join(source, "brain.yaml"));
   await rm(join(source, "package.json"));
   const init = await runCommand(
@@ -819,6 +820,14 @@ test("a brain scaffolded by brain init with the default recipe and no domain bac
   expect(config).not.toContain("domain:");
   const seedContent = await files(join(source, "seed-content"));
   expect(Object.keys(seedContent).length).toBeGreaterThan(0);
+  const upload = join(
+    source,
+    "data/upload/uploads",
+    `upload-${crypto.randomUUID()}`,
+  );
+  await mkdir(upload, { recursive: true });
+  await writeFile(join(upload, "content"), "uploaded bytes");
+  await writeFile(join(upload, "record.json"), "{}");
 
   const captured = await runRecovery(
     "backup",
@@ -830,6 +839,16 @@ test("a brain scaffolded by brain init with the default recipe and no domain bac
   expect(captured.success, captured.message).toBe(true);
   const [id] = await readdir(store);
   if (!id) throw new Error("No completed point");
+  expect(captured.message).toContain(
+    "Uploads were not captured: 2 file(s) in data/upload/ left out.",
+  );
+  const manifest = await readManifest(join(store, id), id, recoveryKeys(env));
+  const capturedPaths = [
+    ...manifest.directories,
+    ...manifest.files.map(({ path }) => path),
+  ];
+  expect(capturedPaths).toContain("data/brain.db");
+  expect(capturedPaths.some((path) => path.includes("upload"))).toBe(false);
   await rm(source, { recursive: true });
   const restoreTo = (
     to: string,
@@ -860,6 +879,7 @@ test("a brain scaffolded by brain init with the default recipe and no domain bac
   expect(restored.success, restored.message).toBe(true);
   expect(await readFile(join(target, "brain.yaml"), "utf8")).toBe(config);
   expect(await files(join(target, "seed-content"))).toEqual(seedContent);
+  expect(await readdir(join(target, "data"))).not.toContain("upload");
   const approve = (...flags: string[]): ReturnType<typeof runCommand> =>
     runCommand(
       parseArgs(["recovery", "approve", id, "--reconciled", ...flags]),
@@ -913,9 +933,10 @@ test("refusals name the unsupported setting, domain or path", async () => {
   );
   expect(await refusal()).toContain("--domain");
   await writeFile(join(source, "brain.yaml"), yaml);
-  const upload = join(source, "data/upload/uploads", crypto.randomUUID());
-  await mkdir(upload, { recursive: true });
-  await writeFile(join(upload, "content"), "uploaded");
+  await mkdir(join(source, "data/other"));
+  expect(await refusal()).toContain("data/other");
+  await rm(join(source, "data/other"), { recursive: true });
+  await writeFile(join(source, "data/upload"), "not the upload store");
   expect(await refusal()).toContain("data/upload");
   expect(await readdir(store)).toEqual([]);
 });

@@ -74,7 +74,7 @@ async function capture(
   // published, by renaming within the store's own filesystem.
   return temporary(root, async (stage) => {
     const capturedAt = new Date().toISOString();
-    const { files, directories } = await stageOfflineBrain(
+    const { files, directories, uploadsLeftOut } = await stageOfflineBrain(
       root,
       stage,
       domain,
@@ -109,7 +109,11 @@ async function capture(
       );
       await readManifest(point, id, keys);
       await rename(point, join(store, id));
-      return `Encrypted local snapshot ${id}${domain ? ` for ${domain}` : ""}. No off-server copy was made. The brain was not restarted.`;
+      const uploads =
+        uploadsLeftOut > 0
+          ? ` Uploads were not captured: ${uploadsLeftOut} file(s) in data/upload/ left out.`
+          : "";
+      return `Encrypted local snapshot ${id}${domain ? ` for ${domain}` : ""}.${uploads} No off-server copy was made. The brain was not restarted.`;
     });
   });
 }
