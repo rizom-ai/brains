@@ -10,5 +10,5 @@ packages:
 bundles: [core, web]
 docs: [docs/studio]
 maturity: Shipped
-checkedAt: 0.2.0-alpha.1124 # Account review: Library selection and Refine remain outside Account navigation.
+checkedAt: 0.2.0-alpha.1125 # Agent card review: Studio keeps read-only fields on save; editing other fields is unchanged.
 ---

@@ -16,5 +16,5 @@ maturity:
   - part: Obsidian and Neovim
     tag: Pilot
     note: installed by hand
-checkedAt: 0.2.0-alpha.1124 # Account review: existing editor and Drive connection handoffs still open the requested form.
+checkedAt: 0.2.0-alpha.1125 # Agent card review: Studio keeps read-only fields on save; editing other fields is unchanged.
 ---

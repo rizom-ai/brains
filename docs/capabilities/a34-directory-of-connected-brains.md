@@ -10,5 +10,5 @@ bundles: [core]
 docs: [docs/agent-discovery]
 maturity: Shipped
 note: few real peer brains exist yet
-checkedAt: 0.2.0-alpha.1122
+checkedAt: 0.2.0-alpha.1125 # Agent card review: a peer's card fields are read-only; the list, standing and calls are unchanged.
 ---

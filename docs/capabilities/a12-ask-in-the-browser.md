@@ -11,5 +11,5 @@ packages:
 bundles: [web, chat]
 docs: [docs/studio]
 maturity: Production
-checkedAt: 0.2.0-alpha.1125 # Account review: Chat approval reminders still require explicit opt-in on the device.
+checkedAt: 0.2.0-alpha.1125 # Agent card review: Studio keeps read-only fields on save; editing other fields is unchanged.
 ---
