@@ -375,3 +375,29 @@ test.each(["patch", "minor", "major"] as const)(
     if (type !== "patch") expect(client?.newVersion).toBe("2.0.0");
   },
 );
+
+test("a summary of more than one paragraph leaves formatted changelogs", async () => {
+  const root = await fixture();
+  const configPath = join(root, ".changeset", "config.json");
+  const config: Record<string, unknown> = JSON.parse(
+    await readFile(configPath, "utf8"),
+  );
+  await writeFile(
+    configPath,
+    JSON.stringify({ ...config, changelog: "@changesets/cli/changelog" }),
+  );
+  await writeFile(
+    join(root, ".changeset", "core--fresh.md"),
+    `---\n"@rizom/brain": patch\n---\n\nFirst paragraph.\n\nSecond paragraph.\n`,
+  );
+  const result = await run(root, "release-lane.ts", "version", "core");
+  expect(result).toMatchObject({ exit: 0 });
+  const changelog = await readFile(
+    join(root, "packages", "brain", "CHANGELOG.md"),
+    "utf8",
+  );
+  expect(changelog).toContain("Second paragraph.");
+  expect(changelog.split("\n").filter((line) => /^\s+$/.test(line))).toEqual(
+    [],
+  );
+});

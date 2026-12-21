@@ -51,10 +51,12 @@ const ALIVE_LABELS: Record<ReadinessState, string> = {
 
 function Identity({ input }: { input: DashboardRenderInput }): JSX.Element {
   const alive = readinessState(input.readiness);
+  const introduction = input.artwork?.introduction ?? input.profile.description;
   return (
     <div className="brain-about">
       <h3>{identitySource(input)}</h3>
       {input.character.role && <strong>{input.character.role}</strong>}
+      {introduction && <p>{introduction}</p>}
       {input.character.purpose && <p>{input.character.purpose}</p>}
       <p>
         {input.title === input.profile.name
@@ -315,7 +317,7 @@ export function OverviewPanel({
   return (
     <OperatorSection id="connect" aria-labelledby="connect-heading">
       <h2 className="brain-heading" id="connect-heading">
-        Connect
+        About &amp; connect
       </h2>
       <div className="brain-directory">
         <Identity input={input} />
