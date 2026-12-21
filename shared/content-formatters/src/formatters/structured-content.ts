@@ -12,6 +12,7 @@ import {
   getTextFromSection,
   getValueByPath,
   isLayoutHeading,
+  knownHeadings,
   setValueByPath,
 } from "./markdown-fields";
 
@@ -248,12 +249,15 @@ export class StructuredContentFormatter<T> implements ContentFormatter<T> {
     targetDepth: number,
     source: string,
   ): Map<string, RootContent[]> {
+    // A hand edit may underline a label the type names; the next write
+    // states it as `## Label`.
+    const known = knownHeadings(this.config.mappings, targetDepth);
     const sections = new Map<string, RootContent[]>();
     let currentSection: string | null = null;
     let currentContent: RootContent[] = [];
 
     for (const node of tree.children) {
-      if (isLayoutHeading(node, source) && node.depth === targetDepth) {
+      if (isLayoutHeading(node, source, known) && node.depth === targetDepth) {
         // Save previous section if exists
         if (currentSection) {
           sections.set(currentSection.toLowerCase(), currentContent);

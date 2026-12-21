@@ -152,6 +152,49 @@ describe("a FAQ answer reads back as written", () => {
       });
   }
 
+  it("imports a hand-edited file whose headings are underlined, and writes them as headings", async () => {
+    await service.createEntity({
+      entity: {
+        id: "steeping",
+        entityType: "faq",
+        content: generateMarkdownWithFrontmatter(
+          "Answer\n------\n\nThree minutes.\n\nSources\n-------\n\n- [Tea](note:tea)\n",
+          fields,
+        ),
+        metadata: faqMetadata(fields),
+      },
+      options: { contentForm: "document" },
+    });
+
+    const stored = await read("steeping");
+    expect(readFaq(stored)).toMatchObject({
+      answer: "Three minutes.",
+      sources: SOURCES,
+    });
+    expect(stored.content).toContain("## Answer");
+    expect(stored.content).toContain("## Sources");
+  });
+
+  it("refuses an answer holding a line that names a section, underlined", async () => {
+    await seed("steeping");
+    const before = await read("steeping");
+    // Read back, the line would open the Sources section.
+    const answer = "Steep it.\n\nSources\n-------\n\nA lid helps.";
+
+    expect(() => faqRecord(fields, answer, [], SOURCES)).toThrow(
+      "would not read back as written",
+    );
+    await expect(
+      service.updateEntity({
+        entity: {
+          ...before,
+          content: `${answer}\n\n## Alternative answers\n\n### One\n\nLonger.`,
+        },
+      }),
+    ).rejects.toThrow("would not read back as written");
+    expect((await read("steeping")).content).toBe(before.content);
+  });
+
   it("refuses a write whose body would not read back, and keeps the stored FAQ", async () => {
     await seed("steeping");
     const before = await read("steeping");

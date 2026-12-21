@@ -56,3 +56,61 @@ for (const layout of ["compact", "sectioned"] as const) {
     }
   });
 }
+
+/**
+ * A hand-edited file may underline the layout's own headings. A line
+ * whose text is one of the layout's labels, underlined with dashes at the
+ * top level, is that section's heading; an underlined first line is the
+ * title. Each is written back in the layout's own `## Label` form.
+ */
+const fieldsSchema = z.object({
+  answer: z.string(),
+  notes: z.string().optional(),
+});
+const fieldMappings: FieldMapping[] = [
+  { key: "answer", label: "Answer", type: "string" },
+  { key: "notes", label: "Notes", type: "string" },
+];
+const UNDERLINED: Record<string, string> = {
+  "sections underlined":
+    "Answer\n------\n\nThree minutes.\n\nNotes\n-----\n\nUse a lid.\n",
+  "a title and sections underlined":
+    "Entry\n=====\n\nAnswer\n------\n\nThree minutes.\n\nNotes\n-----\n\nUse a lid.\n",
+  "a title underlined over headings":
+    "Entry\n=====\n\n## Answer\n\nThree minutes.\n\n## Notes\n\nUse a lid.\n",
+};
+
+for (const layout of ["compact", "sectioned"] as const) {
+  describe(`an underlined heading in the ${layout} layout`, () => {
+    const formatter = new StructuredContentFormatter(fieldsSchema, {
+      title: "Entry",
+      mappings: fieldMappings,
+      ...(layout === "compact" && { layout: "compact" as const }),
+    });
+
+    for (const [name, markdown] of Object.entries(UNDERLINED)) {
+      it(`reads ${name} as the layout's own headings`, () => {
+        expect(formatter.parse(markdown)).toEqual({
+          answer: "Three minutes.",
+          notes: "Use a lid.",
+        });
+      });
+    }
+
+    it("writes them back as the layout writes headings", () => {
+      const written = formatter.format(
+        formatter.parse(UNDERLINED["sections underlined"] ?? ""),
+      );
+      expect(written).toContain("## Answer");
+      expect(written).toContain("## Notes");
+      expect(written).not.toContain("------");
+    });
+
+    it("keeps an underlined line that names no field as the field's text", () => {
+      const answer = "Steeping\n--------\n\nThree minutes.";
+      expect(formatter.parse(formatter.format({ answer }))).toEqual({
+        answer,
+      });
+    });
+  });
+}
