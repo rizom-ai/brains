@@ -137,13 +137,17 @@ describe("Studio delete mutation", () => {
     const result = await removeEntity(studioApi, {
       entityType: "field note",
       id: "day/one",
+      baseContentHash: "hash-day-one",
     });
 
     expect(requestedUrl).toBe(
       "/studio/api/entities?type=field%20note&id=day%2Fone",
     );
     expect(method).toBe("DELETE");
-    expect(payload).toEqual({ confirmed: true });
+    expect(payload).toEqual({
+      confirmed: true,
+      baseContentHash: "hash-day-one",
+    });
     expect(result).toEqual({ deleted: true });
   });
 });

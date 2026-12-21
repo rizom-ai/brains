@@ -727,15 +727,17 @@ export class StudioApi {
     return this.sendJson<RefineAnswer>(this.path("refine"), input);
   }
 
+  /** Delete the version the person saw: a newer one is refused with a 409. */
   async deleteEntity(
     entityType: string,
     id: string,
+    baseContentHash: string,
   ): Promise<{ deleted: boolean }> {
     return this.sendJson<{ deleted: boolean }>(
       this.path(
         `entities?type=${encodeURIComponent(entityType)}&id=${encodeURIComponent(id)}`,
       ),
-      { confirmed: true },
+      { confirmed: true, baseContentHash },
       { method: "DELETE" },
     );
   }

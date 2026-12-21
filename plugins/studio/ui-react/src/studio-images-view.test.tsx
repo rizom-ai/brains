@@ -4,6 +4,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it } from "bun:test";
 import { Window } from "happy-dom";
 import { act } from "react";
+import { z } from "@brains/utils/zod";
 import { createRoot, type Root } from "react-dom/client";
 import { StudioApi } from "./api";
 import { createStudioQueryClient } from "./query-client";
@@ -297,4 +298,106 @@ it("names the open image and deletes it when no entry uses it", async () => {
   await settle(
     () => document.querySelector("[data-studio-media-panel]") === null,
   );
+});
+
+it("refuses to delete an image changed since it was shown, then shows the latest", async () => {
+  const deletes: unknown[] = [];
+  let contentHash = "hash-shown";
+  const api = new StudioApi({
+    basePath: "/studio",
+    fetch: async (input, init): Promise<Response> => {
+      const url = new URL(String(input), "https://studio.test");
+      if (url.pathname.endsWith("/image-library"))
+        return Response.json({
+          total: 1,
+          images: [
+            {
+              id: "ledger",
+              title: "Ledger page",
+              alt: "",
+              altSource: "fallback",
+              updated: "2026-07-03T00:00:00.000Z",
+            },
+          ],
+        });
+      if (url.pathname.endsWith("/image-details"))
+        return Response.json({
+          id: "ledger",
+          title:
+            contentHash === "hash-shown" ? "Ledger page" : "Ledger, retitled",
+          alt: "",
+          altSource: "fallback",
+          contentHash,
+          usedIn: [],
+        });
+      if (url.pathname.endsWith("/entities") && init?.method === "DELETE") {
+        const body = z
+          .object({ confirmed: z.literal(true), baseContentHash: z.string() })
+          .parse(JSON.parse(String(init.body)));
+        deletes.push(body);
+        return body.baseContentHash === contentHash
+          ? Response.json({ deleted: true })
+          : Response.json(
+              {
+                error:
+                  "This entry changed since you opened it. Nothing was deleted. Review the latest version before deleting it.",
+                currentContentHash: contentHash,
+              },
+              { status: 409 },
+            );
+      }
+      return new Response(new Uint8Array([1]), {
+        headers: { "Content-Type": "image/png" },
+      });
+    },
+  });
+  const button = (text: string): HTMLButtonElement | undefined =>
+    [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+      (candidate) => candidate.textContent === text,
+    );
+  const confirmDelete = async (): Promise<void> => {
+    await act(async () => button("Delete image")?.click());
+    await settle(() => button("Delete") !== undefined);
+    await act(async () => button("Delete")?.click());
+  };
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={createStudioQueryClient()}>
+        <StudioApiProvider api={api}>
+          <StudioImagesView />
+        </StudioApiProvider>
+      </QueryClientProvider>,
+    ),
+  );
+  await settle(() => document.querySelector("[data-studio-image]") !== null);
+  await act(async () =>
+    document
+      .querySelector<HTMLButtonElement>('[data-studio-image="ledger"]')
+      ?.click(),
+  );
+  await settle(() => button("Delete image") !== undefined);
+
+  // Another writer retitles the image while it is shown.
+  contentHash = "hash-latest";
+  await confirmDelete();
+  await settle(() =>
+    document.body.textContent.includes("Nothing was deleted."),
+  );
+  expect(deletes).toEqual([{ confirmed: true, baseContentHash: "hash-shown" }]);
+  await settle(
+    () =>
+      document.querySelector<HTMLInputElement>(
+        "[data-studio-image-details] input",
+      )?.value === "Ledger, retitled",
+  );
+
+  // Deleting again, knowingly, deletes the version now shown.
+  await confirmDelete();
+  await settle(
+    () => document.querySelector("[data-studio-media-panel]") === null,
+  );
+  expect(deletes).toEqual([
+    { confirmed: true, baseContentHash: "hash-shown" },
+    { confirmed: true, baseContentHash: "hash-latest" },
+  ]);
 });
