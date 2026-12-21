@@ -25,6 +25,7 @@ const publishAttemptSchema: z.ZodObject<{
   startedAt: z.ZodString;
   owner: z.ZodString;
   heldUntil: z.ZodString;
+  preparing: z.ZodOptional<z.ZodLiteral<true>>;
   result: z.ZodOptional<typeof publishResultSchema>;
   publishResultIdField: z.ZodOptional<z.ZodString>;
   publishTimestampField: z.ZodOptional<z.ZodString>;
@@ -36,6 +37,12 @@ const publishAttemptSchema: z.ZodObject<{
   owner: z.string(),
   /** Until when its owner counts as alive; it moves this on while it is. */
   heldUntil: z.string().datetime(),
+  /**
+   * Set while its owner prepares the publish, before the provider is
+   * called: one whose owner is gone then did not go out. Without it, the
+   * provider may have been called.
+   */
+  preparing: z.literal(true).optional(),
   /** What the provider answered; none while it has not. */
   result: publishResultSchema.optional(),
   /** The fields the entity's type records a publish in. */
@@ -84,9 +91,10 @@ const DEFAULT_LEASE: PublishAttemptLease = {
 /**
  * The publishes under way, kept in runtime state so that one the brain could
  * not finish recording is never sent a second time. A provider call cannot be
- * taken back, so the attempt is written before it and removed once the entity
- * says published: an attempt whose owner is gone may have gone out if it has
- * no result, and did if it has one.
+ * taken back, so the attempt is written before the publish is prepared, and
+ * so before two overlapping publishes could both call it, and removed once
+ * the entity says published: an attempt whose owner is gone did not go out if
+ * it was preparing, may have if it has no result, and did if it has one.
  */
 export class PublishAttempts {
   private readonly store: ClassRuntimeStateStore<PublishAttempt>;
@@ -133,14 +141,17 @@ export class PublishAttempts {
   }
 
   /**
-   * Before the provider is called; none when one is on record already. The
-   * attempt is held, and kept alive, until `release` is called.
+   * Before the publish is prepared; none when one is on record already, or
+   * when `stale` (one whose owner stopped while preparing) is no longer
+   * what is on record. The attempt is held, and kept alive, until `release`
+   * is called; it says preparing until `sending`.
    */
   async begin(
     attempt: Omit<
       PublishAttempt,
-      "startedAt" | "result" | "owner" | "heldUntil"
+      "startedAt" | "result" | "owner" | "heldUntil" | "preparing"
     >,
+    stale?: PublishAttempt,
   ): Promise<{ attempt: PublishAttempt; release: () => void } | undefined> {
     const key = attemptKey(attempt.entityType, attempt.entityId);
     const started: PublishAttempt = {
@@ -148,8 +159,12 @@ export class PublishAttempts {
       owner: this.owner,
       startedAt: new Date(this.lease.now()).toISOString(),
       heldUntil: this.heldUntil(),
+      preparing: true,
     };
-    if (!(await this.store.setIfNotExists(key, started))) return undefined;
+    const taken = stale
+      ? await this.store.compareAndSet(key, stale, started)
+      : await this.store.setIfNotExists(key, started);
+    if (!taken) return undefined;
     this.underWay.add(key);
     const stop = this.lease.every(this.lease.durationMs / 3, async () => {
       const current = await this.store.get(key);
@@ -169,6 +184,32 @@ export class PublishAttempts {
     };
   }
 
+  /**
+   * Right before the provider is called: the attempt, no longer preparing,
+   * as now on record. None when it is no longer this one's, as when its
+   * lease lapsed and another process took it over: then it is not sent.
+   */
+  async sending(attempt: PublishAttempt): Promise<PublishAttempt | undefined> {
+    const key = attemptKey(attempt.entityType, attempt.entityId);
+    const current = await this.store.get(key);
+    if (!current || !this.isSame(current, attempt) || !current.preparing)
+      return undefined;
+    const { preparing: _preparing, ...rest } = current;
+    const next: PublishAttempt = { ...rest, heldUntil: this.heldUntil() };
+    // A beat may move its lease on meanwhile: then read it again.
+    return (await this.store.compareAndSet(key, current, next))
+      ? next
+      : this.sending(attempt);
+  }
+
+  /** A publish that will not be sent after all lets go of its entry. */
+  async abandon(attempt: PublishAttempt): Promise<void> {
+    const key = attemptKey(attempt.entityType, attempt.entityId);
+    const current = await this.store.get(key);
+    if (current?.preparing && this.isSame(current, attempt))
+      await this.store.delete(key);
+  }
+
   /** As soon as the provider has answered. */
   async sent(attempt: PublishAttempt, result: PublishResult): Promise<void> {
     await this.store.set(attemptKey(attempt.entityType, attempt.entityId), {
@@ -181,6 +222,13 @@ export class PublishAttempts {
   /** Once the entity says published, or the provider refused. */
   async clear(entityType: string, entityId: string): Promise<void> {
     await this.store.delete(attemptKey(entityType, entityId));
+  }
+
+  /** Whether `current` is the very attempt this process began. */
+  private isSame(current: PublishAttempt, attempt: PublishAttempt): boolean {
+    return (
+      current.owner === this.owner && current.startedAt === attempt.startedAt
+    );
   }
 
   private heldUntil(): string {
