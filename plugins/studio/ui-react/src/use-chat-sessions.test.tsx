@@ -115,6 +115,59 @@ async function renderSessions(
 }
 
 describe("useChatSessions", () => {
+  it("keeps pins and reading position across mounts only for the signed-in account", async () => {
+    const host = document.createElement("div");
+    host.setAttribute("data-studio-root", "");
+    host.setAttribute("data-studio-principal-id", "account-a");
+    document.body.append(host);
+    const first = await renderSessions({ sessionId: "a" });
+    await act(async () =>
+      first.sessions().sessionControls.marks.togglePin("a"),
+    );
+    const restored = await renderSessions();
+    expect(restored.sessions().sessionControls.marks.pins).toEqual(["a"]);
+    expect(
+      restored.sessions().sessionControls.marks.isUnread(session("a")),
+    ).toBe(false);
+    expect(
+      restored
+        .sessions()
+        .sessionControls.marks.isUnread(
+          session("a", { lastActiveAt: "2026-09-19T00:05:00.000Z" }),
+        ),
+    ).toBe(true);
+    host.setAttribute("data-studio-principal-id", "account-b");
+    const other = await renderSessions();
+    expect(other.sessions().sessionControls.marks.pins).toEqual([]);
+  });
+
+  it("finds approvals beyond the first page without opening message threads", async () => {
+    const first = Array.from({ length: 25 }, (_, i) => session(`c-${i}`));
+    const harness = await renderSessions({
+      chatClient: {
+        listSessions: async (query) =>
+          query?.offset === 25
+            ? [session("later", { pendingApprovals: 1 })]
+            : first,
+        renameSession: async () => renameResult,
+      },
+    });
+    await act(async () =>
+      harness.sessions().sessionControls.onView({
+        focus: "pending",
+        offset: 0,
+        archived: false,
+        query: "",
+      }),
+    );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(harness.sessions().sessions.map((item) => item.id)).toEqual([
+      "later",
+    ]);
+  });
+
   it("lists sessions for the current view", async () => {
     const harness = await renderSessions();
 

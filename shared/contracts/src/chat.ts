@@ -1,5 +1,6 @@
 import { z } from "@brains/utils/zod";
 import { sourceBrainSchema } from "./ask-box";
+import { assistantTurnSchema } from "./assistant-turn";
 import { askedBeforeSchema } from "./agent-response";
 import { askContentSchema } from "./ask-content";
 import { agentEventActionSchema, type AgentEventAction } from "./agent-action";
@@ -501,6 +502,7 @@ export interface ChatApiPaths {
   stream: string;
   actions: string;
   sessions: string;
+  continuity: string;
   sessionArchive: string;
   messages: string;
   uploads: string;
@@ -519,6 +521,7 @@ export function createChatApiPaths(
     stream: normalized,
     actions: `${normalized}/actions`,
     sessions: `${normalized}/sessions`,
+    continuity: `${normalized}/continuity`,
     sessionArchive: `${normalized}/sessions/archive`,
     messages: `${normalized}/messages`,
     uploads: `${normalized}/uploads`,
@@ -598,12 +601,20 @@ export const chatSessionSchema: Loose<{
   id: z.ZodString;
   title: z.ZodString;
   lastActiveAt: z.ZodString;
+  pendingApprovals: z.ZodOptional<z.ZodNumber>;
+  match: z.ZodOptional<
+    Strict<{ messageId: z.ZodString; excerpt: z.ZodString }>
+  >;
   archived: z.ZodOptional<z.ZodBoolean>;
   contextHandoff: z.ZodOptional<typeof chatContextHandoffRequestSchema>;
 }> = z.looseObject({
   id: chatIdSchema,
   title: chatTitleSchema,
   lastActiveAt: chatTimestampSchema,
+  pendingApprovals: z.number().int().nonnegative().optional(),
+  match: z
+    .strictObject({ messageId: chatIdSchema, excerpt: z.string().max(200) })
+    .optional(),
   archived: z.boolean().optional(),
   contextHandoff: chatContextHandoffRequestSchema.optional(),
 });
@@ -654,6 +665,7 @@ export const chatHistoryMessageSchema: Loose<{
   id: z.ZodString;
   role: z.ZodEnum<{ user: "user"; assistant: "assistant" }>;
   content: z.ZodString;
+  toolCalls: typeof assistantTurnSchema.shape.toolCalls;
   attachments: z.ZodOptional<z.ZodArray<typeof chatHistoryAttachmentSchema>>;
   cards: z.ZodOptional<z.ZodArray<typeof chatCardSchema>>;
   askedBefore: z.ZodOptional<typeof askedBeforeSchema>;
@@ -661,6 +673,7 @@ export const chatHistoryMessageSchema: Loose<{
   id: chatIdSchema,
   role: z.enum(["user", "assistant"]),
   content: z.string().max(1_000_000),
+  toolCalls: assistantTurnSchema.shape.toolCalls,
   attachments: z.array(chatHistoryAttachmentSchema).max(100).optional(),
   cards: z.array(chatCardSchema).max(100).optional(),
   /** A published FAQ gave this reply in the model's place. */
@@ -1229,6 +1242,72 @@ export type ChatContextHandoffResponse = z.output<
   typeof chatContextHandoffResponseSchema
 >;
 
+const draftText = z.string().max(32000);
+type DraftSchema = Strict<{ text: z.ZodString; revision: z.ZodString }>;
+export const chatContinuityRequestSchema: Strict<{
+  expectedUserId: z.ZodString;
+  session: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+  pin: z.ZodOptional<Strict<{ id: z.ZodString; pinned: z.ZodBoolean }>>;
+  bookmark: z.ZodOptional<
+    Strict<{
+      conversationId: z.ZodString;
+      messageId: z.ZodString;
+      saved: z.ZodBoolean;
+    }>
+  >;
+  read: z.ZodOptional<Strict<{ id: z.ZodString; at: z.ZodString }>>;
+  draft: z.ZodOptional<DraftSchema>;
+}> = z.strictObject({
+  expectedUserId: chatIdSchema,
+  // Omit for marks only; null explicitly selects the new-conversation draft.
+  session: chatIdSchema.nullable().optional(),
+  pin: z.strictObject({ id: chatIdSchema, pinned: z.boolean() }).optional(),
+  bookmark: z
+    .strictObject({
+      conversationId: chatIdSchema,
+      messageId: chatIdSchema,
+      saved: z.boolean(),
+    })
+    .optional(),
+  read: z
+    .strictObject({
+      id: chatIdSchema,
+      at: z.string().datetime({ offset: true }),
+    })
+    .optional(),
+  draft: z
+    .strictObject({ text: draftText, revision: z.string().max(64) })
+    .optional(),
+});
+export const chatContinuitySchema: Strict<{
+  since: z.ZodNumber;
+  pins: z.ZodArray<z.ZodString>;
+  bookmarks: z.ZodOptional<
+    z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>>
+  >;
+  read: z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>>;
+  draft: DraftSchema;
+  conflict: z.ZodBoolean;
+}> = z.strictObject({
+  since: z.number(),
+  pins: z.array(chatIdSchema).max(500),
+  bookmarks: z
+    .array(z.tuple([chatIdSchema, chatIdSchema]))
+    .max(500)
+    .optional(),
+  read: z.array(z.tuple([chatIdSchema, z.string()])).max(500),
+  draft: z.strictObject({ text: draftText, revision: z.string() }),
+  conflict: z.boolean(),
+});
+export type ChatContinuityRequest = z.output<
+  typeof chatContinuityRequestSchema
+>;
+export type ChatContinuity = z.output<typeof chatContinuitySchema>;
+
+export const branchChatSessionRequestSchema: Strict<{
+  messageId: z.ZodString;
+}> = z.strictObject({ messageId: chatIdSchema });
+
 export const renameChatSessionRequestSchema: Strict<{
   title: z.ZodString;
 }> = z
@@ -1346,6 +1425,7 @@ export interface ChatClient {
     options?: { signal?: AbortSignal | undefined },
   ): Promise<Response>;
   listSessions(query?: ChatSessionListQuery): Promise<ChatSession[]>;
+  syncChat(input: ChatContinuityRequest): Promise<ChatContinuity>;
   getMessages(conversationId: string): Promise<ChatHistoryMessage[]>;
   getGuestHistory(
     conversationId: string,
@@ -1355,6 +1435,10 @@ export interface ChatClient {
     conversationId: string,
     title: string,
   ): Promise<RenameChatSessionResponse>;
+  branchSession(
+    conversationId: string,
+    messageId: string,
+  ): Promise<ChatContextHandoffResponse>;
   archiveSession(conversationId: string): Promise<ArchiveChatSessionResponse>;
   deleteSession(conversationId: string): Promise<DeleteChatSessionResponse>;
   getJobStatus(jobId: string): Promise<ChatJobStatus>;
@@ -1607,6 +1691,30 @@ export function createChatClient(options: ChatClientOptions = {}): ChatClient {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
+        },
+      );
+    },
+    syncChat(input: ChatContinuityRequest): Promise<ChatContinuity> {
+      return requestJson("sync chat", paths.continuity, chatContinuitySchema, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(chatContinuityRequestSchema.parse(input)),
+      });
+    },
+    async branchSession(
+      conversationId: string,
+      messageId: string,
+    ): Promise<ChatContextHandoffResponse> {
+      return requestJson(
+        "branch session",
+        withId(paths.sessions, conversationId),
+        chatContextHandoffResponseSchema,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(
+            branchChatSessionRequestSchema.parse({ messageId }),
+          ),
         },
       );
     },

@@ -2,6 +2,38 @@ import * as stylex from "@stylexjs/stylex";
 
 /** The open conversation's turns: the manuscript, the brain's answers and their sources, cards and attachments. */
 export const chatThreadStyles: Record<
+  | "avatar"
+  | "turnMenu"
+  | "impact"
+  | "contextNote"
+  | "findField"
+  | "editRoom"
+  | "split"
+  | "readPane"
+  | "editBody"
+  | "batchList"
+  | "pick"
+  | "documentFrame"
+  | "runBar"
+  | "runStatus"
+  | "activity"
+  | "disclosure"
+  | "timeline"
+  | "review"
+  | "reviewFlag"
+  | "reviewTitle"
+  | "previewHead"
+  | "expandPreview"
+  | "reader"
+  | "readerHead"
+  | "readerText"
+  | "added"
+  | "removed"
+  | "preview"
+  | "reviewActions"
+  | "confirmButton"
+  | "deleteButton"
+  | "success"
   | "imageTrigger"
   | "fullImage"
   | "userTurn"
@@ -37,6 +69,281 @@ export const chatThreadStyles: Record<
   | "error",
   stylex.StyleXStyles
 > = stylex.create({
+  avatar: {
+    borderRadius: "50%",
+    backgroundColor: "var(--studio-selected, var(--console-card-soft))",
+    color: "var(--studio-on-selected, var(--console-text))",
+  },
+  turnMenu: {
+    marginInlineStart: "auto",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    color: "var(--console-text-muted)",
+    backgroundColor: "transparent",
+    borderWidth: 0,
+    borderRadius: 8,
+    minWidth: { default: 36, "@media (pointer: coarse)": 44 },
+    minHeight: { default: 28, "@media (pointer: coarse)": 44 },
+    transitionProperty: {
+      default: "background-color, color",
+      "@media (prefers-reduced-motion: reduce)": "none",
+    },
+    transitionDuration: "140ms",
+    cursor: "pointer",
+    letterSpacing: 1,
+    ":hover": {
+      backgroundColor: "var(--console-card-soft)",
+      color: "var(--console-text)",
+    },
+  },
+  impact: {
+    padding: 12,
+    borderRadius: 9,
+    backgroundColor: "var(--console-card-soft)",
+    display: "grid",
+    gap: 4,
+    fontSize: 14,
+  },
+  contextNote: {
+    fontFamily: "var(--console-ui)",
+    fontSize: 13,
+    lineHeight: 1.6,
+    color: "var(--console-text-muted)",
+    borderInlineStartWidth: 2,
+    borderInlineStartStyle: "solid",
+    borderInlineStartColor: "var(--console-rule-strong)",
+    paddingInlineStart: 12,
+  },
+  findField: {
+    width: "100%",
+    minWidth: 0,
+    boxSizing: "border-box",
+    padding: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "var(--console-rule-strong)",
+    borderStyle: "solid",
+    backgroundColor: "var(--console-card)",
+    color: "var(--console-text)",
+    fontSize: 16,
+    fontFamily: "var(--console-ui)",
+  },
+  editRoom: { maxWidth: 1440 },
+  split: {
+    display: "grid",
+    width: "100%",
+    flex: 1,
+    minHeight: 0,
+    gap: 18,
+    gridTemplateColumns: {
+      default: "repeat(2,minmax(0,1fr))",
+      "@media (max-width: 720px)": "minmax(0,1fr)",
+    },
+    gridTemplateRows: {
+      default: "minmax(0,1fr)",
+      "@media (max-width: 720px)": "minmax(0,2fr) minmax(0,3fr)",
+    },
+  },
+  readPane: {
+    overflowY: "auto",
+    fontSize: 16,
+    lineHeight: 1.7,
+    padding: 16,
+    backgroundColor: "var(--console-card-soft)",
+    borderRadius: 10,
+    overflowWrap: "anywhere",
+  },
+  editBody: {
+    resize: "none",
+    minHeight: 0,
+    height: "100%",
+    lineHeight: 1.7,
+    padding: 16,
+  },
+  batchList: {
+    display: "grid",
+    gap: 18,
+    maxHeight: "47dvh",
+    overflowY: "auto",
+    overscrollBehavior: "contain",
+    paddingInlineEnd: 4,
+    gridTemplateColumns: "minmax(0,1fr)",
+  },
+  pick: {
+    display: "flex",
+    gap: 10,
+    alignItems: "center",
+    fontSize: 14,
+    fontWeight: 600,
+    paddingBlock: 10,
+    cursor: "pointer",
+    overflowWrap: "anywhere",
+    accentColor: "var(--console-accent)",
+  },
+  documentFrame: {
+    width: "100%",
+    height: "54dvh",
+    borderWidth: 0,
+    borderRadius: 8,
+  },
+  runBar: { accentColor: "var(--console-accent)", maxWidth: "40%", height: 8 },
+  runStatus: {
+    display: "flex",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 10,
+    fontFamily: "var(--console-ui)",
+    fontSize: 13,
+    color: "var(--console-text-muted)",
+    marginBlock: 12,
+  },
+  activity: {
+    marginBlock: 12,
+    fontFamily: "var(--console-ui)",
+    fontSize: 14,
+    lineHeight: 1.6,
+    color: "var(--console-text-muted)",
+    overflowWrap: "anywhere",
+  },
+  disclosure: {
+    cursor: "pointer",
+    paddingBlock: 6,
+    fontSize: 14,
+    color: "var(--console-text-muted)",
+    ":hover": { color: "var(--console-text)" },
+  },
+  timeline: {
+    margin: "6px 8px",
+    paddingInlineStart: 24,
+    borderLeftStyle: "solid",
+    borderLeftWidth: 1,
+    borderLeftColor: "var(--console-rule)",
+    listStyleType: "disc",
+    lineHeight: 2,
+  },
+  review: {
+    "@media (max-width: 360px)": { gap: 5 },
+    scrollMarginBlock: 12,
+    ":focus": {
+      outlineWidth: 2,
+      outlineStyle: "solid",
+      outlineColor: "var(--console-accent)",
+      outlineOffset: 2,
+    },
+    padding: { default: 22, "@media (max-width: 640px)": 14 },
+    borderRadius: 17,
+    boxShadow: "var(--console-shadow-card)",
+    gridTemplateColumns: "minmax(0,1fr)",
+  },
+  reviewFlag: {
+    fontFamily: "var(--console-ui)",
+    fontSize: 13,
+    fontWeight: 600,
+    color: "var(--console-accent-text)",
+  },
+  reviewTitle: {
+    margin: 0,
+    fontFamily: "var(--console-display)",
+    fontSize: { default: 26, "@media (max-width: 640px)": 22 },
+    fontWeight: 550,
+    lineHeight: 1.25,
+    letterSpacing: "-0.025em",
+  },
+  previewHead: {
+    display: "flex",
+    gap: 8,
+    alignItems: "center",
+    justifyContent: "space-between",
+    fontSize: 13,
+    flexWrap: "wrap",
+  },
+  expandPreview: {
+    cursor: "pointer",
+    borderWidth: 0,
+    backgroundColor: "transparent",
+    color: "var(--console-accent-text)",
+    font: "inherit",
+    textDecoration: "underline",
+    textUnderlineOffset: 3,
+    minHeight: 32,
+    padding: 0,
+  },
+  reader: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 18,
+    alignItems: "start",
+    width: "100%",
+    maxWidth: 810,
+    marginInline: "auto",
+    boxSizing: "border-box",
+    padding: { default: 32, "@media (max-width: 640px)": 16 },
+    height: "100%",
+    minHeight: 0,
+  },
+  readerHead: {
+    display: "grid",
+    gap: 8,
+    paddingInlineEnd: 44,
+    maxHeight: "25%",
+    overflowY: "auto",
+    width: "100%",
+    boxSizing: "border-box",
+    flexShrink: 0,
+  },
+  readerText: {
+    overflowY: "auto",
+    whiteSpace: "pre-wrap",
+    overflowWrap: "anywhere",
+    fontFamily: "var(--console-ui)",
+    fontSize: 17,
+    lineHeight: 1.8,
+    margin: 0,
+    flex: 1,
+    width: "100%",
+    minHeight: 60,
+    padding: 4,
+    boxSizing: "border-box",
+  },
+  added: {
+    textDecoration: "none",
+    backgroundColor: "color-mix(in srgb, var(--console-ok) 17%, transparent)",
+    borderRadius: 3,
+  },
+  removed: {
+    textDecoration: "line-through",
+    textDecorationColor: "var(--console-err)",
+    backgroundColor: "color-mix(in srgb, var(--console-err) 12%, transparent)",
+    borderRadius: 3,
+  },
+  preview: {
+    fontFamily: "var(--console-ui)",
+    fontSize: 15,
+    borderRadius: 10,
+    padding: { default: 16, "@media (max-width: 360px)": 9 },
+  },
+  reviewActions: {
+    borderTopStyle: "solid",
+    borderTopWidth: 1,
+    borderTopColor: "var(--console-rule)",
+    paddingTop: 14,
+    marginTop: 4,
+    gap: 6,
+  },
+  confirmButton: {
+    marginInlineStart: "auto",
+    backgroundColor: "var(--console-text)",
+    borderColor: "var(--console-text)",
+    color: "var(--console-frame)",
+    fontWeight: 600,
+  },
+  deleteButton: {
+    backgroundColor: "var(--console-err)",
+    borderColor: "var(--console-err)",
+    color: "var(--console-frame)",
+  },
+  success: { color: "var(--console-ok)" },
   imageTrigger: {
     display: "block",
     width: "100%",
@@ -60,11 +367,11 @@ export const chatThreadStyles: Record<
   },
   userTurn: {
     marginLeft: "auto",
-    maxWidth: "min(580px, 100%)",
+    width: "fit-content",
+    maxWidth: "min(580px, 94%)",
     backgroundColor: "var(--console-card-soft)",
-    borderRadius: "12px 12px 2px 12px",
+    borderRadius: "19px 19px 4px 19px",
     padding: { default: "14px 16px", "@media (max-width: 640px)": "9px 13px" },
-    "@media (max-width: 640px)": { width: "fit-content", maxWidth: "94%" },
   },
   source: {
     whiteSpace: "pre-wrap",
@@ -170,7 +477,10 @@ export const chatThreadStyles: Record<
       outlineOffset: 2,
     },
   },
-  emptyConversation: { margin: 0 },
+  emptyConversation: {
+    margin: "clamp(16px, 10vh, 100px) 0 0",
+    color: "var(--console-text)",
+  },
   // Your brain's mark: a small lit dot, as beside its answers.
   brainMark: {
     flexShrink: 0,
@@ -229,11 +539,18 @@ export const chatThreadStyles: Record<
     },
   },
   turn: {
+    scrollMarginBlock: 20,
+    ":focus": {
+      outlineStyle: "solid",
+      outlineColor: "var(--console-accent)",
+      outlineWidth: 2,
+      outlineOffset: 5,
+    },
     display: "grid",
     gridTemplateColumns: "minmax(0,1fr)",
-    gap: { default: 8, "@media (max-width: 640px)": 4 },
+    gap: { default: 8, "@media (max-width: 640px)": 6 },
     padding: 0,
-    marginBottom: { default: 26, "@media (max-width: 640px)": 16 },
+    marginBottom: { default: 30, "@media (max-width: 640px)": 20 },
     minWidth: 0,
   },
   speaker: {
@@ -241,19 +558,20 @@ export const chatThreadStyles: Record<
     alignItems: "center",
     gap: 6,
     paddingTop: 0,
-    fontFamily: "var(--console-mono)",
-    fontSize: 11,
+    fontFamily: "var(--console-ui)",
+    fontWeight: 600,
+    fontSize: 14,
     lineHeight: 1.6,
-    color: "var(--console-text-muted)",
+    color: "var(--console-text)",
   },
   turnBody: {
     display: "grid",
     gap: 12,
     minWidth: 0,
     fontFamily: "var(--console-ui)",
-    fontSize: { default: 16, "@media (max-width: 640px)": 15 },
+    fontSize: 16,
     fontWeight: 400,
-    lineHeight: 1.65,
+    lineHeight: 1.62,
     color: "var(--console-text)",
     overflowWrap: "anywhere",
   },
@@ -281,9 +599,10 @@ export const chatThreadStyles: Record<
     borderWidth: 1,
     borderStyle: "solid",
     borderColor: "var(--console-rule)",
-    borderRadius: 5,
+    borderRadius: 14,
+    backgroundColor: "var(--console-card)",
     fontFamily: "var(--console-ui)",
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: 400,
     lineHeight: 1.6,
     overflowWrap: "anywhere",

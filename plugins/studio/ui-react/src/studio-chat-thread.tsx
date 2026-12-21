@@ -1,5 +1,6 @@
 /** @jsxImportSource react */
 import { Button } from "@brains/app-ui-react";
+import { ChatAnswer } from "./studio-chat-document";
 import { StudioChatAttachment } from "./studio-chat-attachment";
 import { chatClass, chatLayout } from "./studio-chat-layout.styles";
 import {
@@ -8,8 +9,15 @@ import {
   type ChatClient,
   type ChatHistoryMessage,
 } from "@brains/contracts/chat";
-import { useState, type ReactElement } from "react";
-import { type StudioChatApproval } from "./chat-workspace-model";
+import { useState, type ReactElement, type ReactNode } from "react";
+import { isRecord } from "@brains/utils/is-record";
+import {
+  type StudioChatApproval,
+  type ChatActivityEvent,
+} from "./chat-workspace-model";
+import { ChatActivity } from "./studio-chat-activity";
+import { EntryPreview, SavedResult } from "./studio-chat-result";
+import { ChatPreview } from "./studio-chat-preview";
 import { StudioMarkdown, useStudioLinkNavigation } from "./studio-markdown";
 import { getStudioRouterBasePath } from "./studio-router";
 import { isPlainLinkClick } from "./link-click";
@@ -39,6 +47,9 @@ export function ChatEmptyState(props: {
       )}
       aria-label="New conversation"
     >
+      <h2 className={chatClass("", chatLayout.reviewTitle)}>
+        What’s on your mind?
+      </h2>
       <p className={chatClass("", chatLayout.cardText)}>
         No messages yet. Your draft stays in the composer until you send it.
       </p>
@@ -73,6 +84,8 @@ export interface ChatTurnProposals {
 export function ChatTurn(props: {
   disabled: boolean;
   message: ChatHistoryMessage;
+  activity?: readonly ChatActivityEvent[] | undefined;
+  menu?: ReactNode;
   client: ChatClient;
   onAction: (action: ChatSuggestedAction) => Promise<void>;
   onApproval: (
@@ -89,14 +102,28 @@ export function ChatTurn(props: {
    */
   proposals?: ChatTurnProposals | undefined;
   resolvedApprovals?: ReadonlySet<ChatCard>;
+  context?: ReactNode;
+  onRevise?: ((title: string) => void) | undefined;
 }): ReactElement {
   const sources = citedSources(props.message.cards);
+  const activity =
+    props.activity ??
+    props.message.toolCalls?.map(
+      ({ toolName, ok, code }): ChatActivityEvent => ({
+        type: "data-status",
+        data: {
+          toolName,
+          status: ok ? "tool-completed" : "tool-failed",
+          ...(code ? { error: code } : {}),
+        },
+      }),
+    );
   const cards = props.message.cards?.filter((card) => card.kind !== "sources");
   const split =
     props.proposals && props.message.role === "assistant"
       ? splitProposals(props.message.content, props.proposals.fields)
       : { prose: props.message.content, proposals: [] };
-  return (
+  const turn = (
     <article
       className={chatClass(
         "studio-chat-turn",
@@ -104,16 +131,34 @@ export function ChatTurn(props: {
         props.message.role === "user" && chatLayout.userTurn,
       )}
       data-role={props.message.role}
+      data-chat-turn={props.message.id}
+      tabIndex={-1}
     >
       <span className={chatClass("studio-chat-turn-label", chatLayout.speaker)}>
         {props.message.role === "assistant" &&
           (props.speaker ?? "Brain") === "Your brain" && (
-            <span
+            <svg
               aria-hidden="true"
-              className={chatClass("", chatLayout.brainMark)}
-            />
+              viewBox="0 0 36 36"
+              width="28"
+              height="28"
+              className={chatClass("", chatLayout.avatar)}
+            >
+              <circle cx="18" cy="18" r="3.5" fill="currentColor" />
+              {Array.from({ length: 11 }, (_, index) => (
+                <path
+                  key={index}
+                  transform={`rotate(${(index * 360) / 11} 18 18)`}
+                  d={`M18 13l${index % 2 ? 1 : -1} -${index % 3 ? 6 : 4}`}
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                />
+              ))}
+            </svg>
           )}
         {props.message.role === "user" ? "You" : (props.speaker ?? "Brain")}
+        {props.menu}
       </span>
       <div
         className={chatClass(
@@ -125,6 +170,7 @@ export function ChatTurn(props: {
             chatLayout.answer,
         )}
       >
+        {activity && <ChatActivity events={activity} live={false} />}
         {split.proposals.map((proposal) => (
           <section
             key={proposal.field}
@@ -185,6 +231,7 @@ export function ChatTurn(props: {
             {attachment.filename}
           </p>
         ))}
+        {props.context}
         {sources.length > 0 && (
           <Footnotes sources={sources} answer={split.prose} />
         )}
@@ -199,6 +246,7 @@ export function ChatTurn(props: {
                 key={`${card.kind}-${card.id}`}
                 onAction={props.onAction}
                 onApproval={props.onApproval}
+                onRevise={props.onRevise}
               />
             ))}
           </div>
@@ -206,12 +254,20 @@ export function ChatTurn(props: {
       </div>
     </article>
   );
+  return (
+    <ChatAnswer.Provider
+      value={props.message.role === "assistant" ? props.message.content : ""}
+    >
+      {turn}
+    </ChatAnswer.Provider>
+  );
 }
 
 function MessageCard(props: {
   disabled: boolean;
   card: Exclude<ChatCard, { kind: "sources" }>;
   resolved: boolean;
+  onRevise?: ((title: string) => void) | undefined;
   client: ChatClient;
   onAction: (action: ChatSuggestedAction) => Promise<void>;
   onApproval: (
@@ -261,57 +317,62 @@ function MessageCard(props: {
     ...(card.input ? { input: card.input } : {}),
     ...(card.summary ? { title: card.summary } : {}),
   };
-  if (isPeerMessageTool(card.toolName)) {
-    if (props.resolved) return null;
-    if (!pending)
-      return (
-        <details className={chatClass("studio-chat-card", chatLayout.card)}>
-          <summary>
-            {card.state === "output-denied"
-              ? "Declined"
-              : card.state === "output-available"
-                ? "Sent"
-                : "Message review"}{" "}
-            · {card.summary}
-          </summary>
-          <pre
-            className={chatClass(
-              "studio-chat-card-preview",
-              chatLayout.outgoing,
-            )}
-            dir="auto"
-          >
-            {card.preview}
-          </pre>
-        </details>
-      );
+  if (pending)
     return (
       <ApprovalCard
         approval={approval}
+        preview={card.preview}
         disabled={props.disabled}
         onDecision={props.onApproval}
+        onRevise={props.onRevise}
       />
+    );
+  if (isPeerMessageTool(card.toolName)) {
+    if (props.resolved) return null;
+    return (
+      <details className={chatClass("studio-chat-card", chatLayout.card)}>
+        <summary>
+          {card.state === "output-denied"
+            ? "Declined"
+            : card.state === "output-available"
+              ? "Sent"
+              : "Message review"}{" "}
+          · {card.summary}
+        </summary>
+        <pre
+          className={chatClass("studio-chat-card-preview", chatLayout.outgoing)}
+          dir="auto"
+        >
+          {card.preview}
+        </pre>
+      </details>
     );
   }
   return (
     <section className={chatClass("studio-chat-card", chatLayout.card)}>
-      <span className={chatClass("studio-chat-card-kicker", chatLayout.kicker)}>
+      <span
+        className={chatClass(
+          "studio-chat-card-kicker",
+          chatLayout.kicker,
+          card.state === "output-error" && chatLayout.error,
+          card.state === "output-available" && chatLayout.success,
+        )}
+      >
         {props.resolved
           ? "Proposed action"
-          : pending
-            ? "Approval required"
-            : card.state === "approval-responded"
-              ? "Decision received · awaiting result"
-              : card.state === "output-available"
-                ? "Completed"
-                : card.state === "output-denied"
-                  ? "Declined"
-                  : "Action failed"}
+          : card.state === "approval-responded"
+            ? "Decision received · awaiting result"
+            : card.state === "output-available"
+              ? "Completed"
+              : card.state === "output-denied"
+                ? "Declined"
+                : "Action failed"}
       </span>
       <strong>{card.summary}</strong>
       {card.state === "output-available" && card.completionSummary && (
         <p>{card.completionSummary}</p>
       )}
+      <SavedResult card={card} />
       {card.error !== undefined && <p role="alert">{card.error}</p>}
       {(card.preview !== undefined || card.input !== undefined) && (
         <details>
@@ -344,39 +405,12 @@ function MessageCard(props: {
           </pre>
         </details>
       )}
-      {pending ? (
-        <div
-          className={chatClass(
-            "studio-chat-approval-actions",
-            chatLayout.actions,
-          )}
-        >
-          <button
-            className={chatClass(
-              "studio-chat-approval-action",
-              chatLayout.button,
-            )}
-            type="button"
-            disabled={props.disabled}
-            onClick={() => void props.onApproval(approval, false)}
-          >
-            Decline
-          </button>
-          <button
-            className={chatClass(
-              "studio-chat-approval-action",
-              chatLayout.button,
-              chatLayout.primaryButton,
-            )}
-            data-primary="true"
-            type="button"
-            disabled={props.disabled}
-            onClick={() => void props.onApproval(approval, true)}
-          >
-            Approve
-          </button>
-        </div>
-      ) : null}
+      {card.state === "output-error" && (
+        <p className={chatClass("", chatLayout.cardText)}>
+          Check what changed before asking to retry. Completed actions are not
+          undone.
+        </p>
+      )}
     </section>
   );
 }
@@ -431,6 +465,15 @@ function Footnotes({
                     · {type}
                   </span>
                 )}
+                {source.entityType &&
+                  source.entityId &&
+                  !source.brain &&
+                  !source.address && (
+                    <EntryPreview
+                      type={source.entityType}
+                      id={source.entityId}
+                    />
+                  )}
                 {excerpt &&
                   excerpt.toLowerCase() !== label.toLowerCase() &&
                   !prose.includes(excerpt.toLowerCase()) && (
@@ -485,25 +528,139 @@ function SourceExcerpt({
   );
 }
 
+function approvalLabel(
+  toolName: string,
+  input: StudioChatApproval["input"],
+): string {
+  if (isPeerMessageTool(toolName)) return "Send";
+  // Service action tools group operations under one name, unlike system tools.
+  const operation = toolName.endsWith("_act") ? input?.["action"] : toolName;
+  switch (operation) {
+    case "system_delete":
+    case "delete":
+      return "Delete";
+    case "system_publish":
+    case "publish":
+      return "Publish";
+    case "system_update":
+      return "Apply changes";
+    case "system_create":
+      return "Create";
+    default:
+      return "Approve";
+  }
+}
+
+function PublishImpact({
+  input,
+}: {
+  input: StudioChatApproval["input"];
+}): ReactElement {
+  const items = input?.["items"];
+  const targets =
+    Array.isArray(items) && items.length ? items.filter(isRecord) : [input];
+  return (
+    <div className={chatClass("", chatLayout.impact)}>
+      <strong>
+        Publishing can make this content visible outside your library.
+      </strong>
+      {targets.map((item, index) => {
+        const destination = [
+          item?.["destination"],
+          item?.["platform"],
+          item?.["platformId"],
+          item?.["url"],
+          input?.["platform"],
+        ].find((value) => typeof value === "string" && value.trim());
+        const audience = [
+          item?.["audience"],
+          item?.["visibility"],
+          input?.["audience"],
+        ].find((value) => typeof value === "string" && value.trim());
+        const id = item?.["entityId"] ?? item?.["id"];
+        // A prepared action can name its actual platform only in its signed
+        // summary. Do not infer an audience from a title or a platform name.
+        return (
+          <div key={index}>
+            {typeof id === "string" && <b>{id} · </b>}
+            {typeof destination === "string" &&
+              `Destination: ${destination} · `}
+            {typeof audience === "string"
+              ? `Audience: ${audience}`
+              : "Verify the audience before publishing."}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function ApprovalCard(props: {
   approval: StudioChatApproval;
+  preview?: string | undefined;
+  onRevise?: ((title: string) => void) | undefined;
   disabled: boolean;
-  onDecision: (
+  onDecision?: (
     approval: StudioChatApproval,
     approved: boolean,
   ) => Promise<void>;
 }): ReactElement {
-  const peer = isPeerMessageTool(props.approval.toolName);
+  const { toolName, input } = props.approval;
+  const peer = isPeerMessageTool(toolName);
+  // The live protocol appends previews to the title. Keep the original
+  // untouched for approval submission; history supplies a separate preview.
+  const [title, ...rest] =
+    !peer && props.preview === undefined
+      ? (props.approval.title ?? toolName).split("\n\n")
+      : [props.approval.title];
+  const preview = props.preview ?? rest.join("\n\n");
+  const action = approvalLabel(toolName, input);
+  const destructive = action === "Delete";
+  const target = [input?.["entityType"], input?.["id"]]
+    .filter((value) => typeof value === "string" && value)
+    .join(" · ");
   const message = props.approval.input?.["message"];
   const canReview = Boolean(
     props.approval.title && typeof message === "string" && message.trim(),
   );
   return (
-    <section className={chatClass("studio-chat-approval", chatLayout.card)}>
-      <span className={chatClass("studio-chat-card-kicker", chatLayout.kicker)}>
-        Approval required
+    <section
+      tabIndex={-1}
+      aria-label={`Approval required: ${title ?? toolName}`}
+      className={chatClass(
+        "studio-chat-card studio-chat-approval",
+        chatLayout.card,
+        chatLayout.review,
+      )}
+    >
+      <span
+        className={chatClass(
+          "studio-chat-card-kicker",
+          chatLayout.reviewFlag,
+          destructive && chatLayout.error,
+        )}
+      >
+        {destructive ? "Deletion · " : ""}Approval required
       </span>
-      <strong>{props.approval.title ?? props.approval.toolName}</strong>
+      <strong className={chatClass("", chatLayout.reviewTitle)}>
+        {title ?? toolName}
+      </strong>
+      {!peer && target && (
+        <span className={chatClass("", chatLayout.sourceType)}>{target}</span>
+      )}
+      {action === "Publish" && <PublishImpact input={input} />}
+      {destructive && (
+        <strong className={chatClass("", chatLayout.error)}>
+          Check the target carefully. You can’t undo deletion from this chat.
+        </strong>
+      )}
+      {!peer && preview && (
+        <ChatPreview
+          title={title ?? toolName}
+          toolName={toolName}
+          text={preview}
+        />
+      )}
       {peer ? (
         canReview && typeof message === "string" ? (
           <pre
@@ -522,8 +679,10 @@ export function ApprovalCard(props: {
         )
       ) : (
         props.approval.input !== undefined && (
-          <details>
-            <summary>Review exact action</summary>
+          <details open={!preview && destructive}>
+            <summary className={chatClass("", chatLayout.disclosure)}>
+              Review exact action
+            </summary>
             <pre className={chatClass("", chatLayout.source)}>
               {JSON.stringify(props.approval.input, null, 2)}
             </pre>
@@ -531,37 +690,55 @@ export function ApprovalCard(props: {
           </details>
         )
       )}
-      <div
-        className={chatClass(
-          "studio-chat-approval-actions",
-          chatLayout.actions,
-        )}
-      >
-        <button
+      {props.onDecision && (
+        <div
           className={chatClass(
-            "studio-chat-approval-action",
-            chatLayout.button,
+            "studio-chat-approval-actions",
+            chatLayout.actions,
+            chatLayout.reviewActions,
           )}
-          type="button"
-          disabled={props.disabled}
-          onClick={() => void props.onDecision(props.approval, false)}
         >
-          Decline
-        </button>
-        <button
-          className={chatClass(
-            "studio-chat-approval-action",
-            chatLayout.button,
-            chatLayout.primaryButton,
+          <button
+            className={chatClass(
+              "studio-chat-approval-action",
+              chatLayout.button,
+            )}
+            type="button"
+            disabled={props.disabled}
+            onClick={() => void props.onDecision?.(props.approval, false)}
+          >
+            {destructive ? "Keep" : "Decline"}
+          </button>
+          {props.onRevise && !destructive && (
+            <button
+              type="button"
+              className={chatClass(
+                "studio-chat-approval-action",
+                chatLayout.button,
+              )}
+              disabled={props.disabled}
+              onClick={() => props.onRevise?.(title ?? toolName)}
+            >
+              Ask for changes
+            </button>
           )}
-          data-primary="true"
-          type="button"
-          disabled={props.disabled || (peer && !canReview)}
-          onClick={() => void props.onDecision(props.approval, true)}
-        >
-          {peer ? "Send" : "Approve"}
-        </button>
-      </div>
+          <button
+            className={chatClass(
+              "studio-chat-approval-action",
+              chatLayout.button,
+              chatLayout.primaryButton,
+              chatLayout.confirmButton,
+              destructive && chatLayout.deleteButton,
+            )}
+            data-primary="true"
+            type="button"
+            disabled={props.disabled || (peer && !canReview)}
+            onClick={() => void props.onDecision?.(props.approval, true)}
+          >
+            {action}
+          </button>
+        </div>
+      )}
     </section>
   );
 }

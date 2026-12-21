@@ -12,6 +12,9 @@ const chatControls: Record<
 > = stylex.create({
   // A link drawn as a button (Open, Download) reads as one: no underline.
   button: {
+    ":is(.studio-chat-approval-actions *)": {
+      "@media (max-width: 360px)": { paddingInline: 5, fontSize: 13 },
+    },
     display: "inline-flex",
     alignItems: "center",
     textDecoration: "none",
@@ -20,11 +23,11 @@ const chatControls: Record<
     borderWidth: 1,
     borderStyle: "solid",
     borderColor: "var(--console-rule)",
-    borderRadius: 5,
+    borderRadius: 9,
     backgroundColor: "transparent",
     color: "var(--console-text)",
     fontFamily: "var(--console-ui)",
-    fontSize: 12,
+    fontSize: 14,
     cursor: "pointer",
     ":focus-visible": {
       outlineWidth: 2,
@@ -46,6 +49,44 @@ const chatControls: Record<
 });
 
 export const chatLayout: Record<
+  | "newChat"
+  | "avatar"
+  | "sessionRow"
+  | "pin"
+  | "turnMenu"
+  | "impact"
+  | "contextNote"
+  | "findField"
+  | "editRoom"
+  | "split"
+  | "readPane"
+  | "editBody"
+  | "batchList"
+  | "pick"
+  | "documentFrame"
+  | "runBar"
+  | "runStatus"
+  | "activity"
+  | "disclosure"
+  | "timeline"
+  | "reference"
+  | "review"
+  | "reviewFlag"
+  | "reviewTitle"
+  | "previewHead"
+  | "expandPreview"
+  | "reader"
+  | "readerHead"
+  | "readerText"
+  | "added"
+  | "removed"
+  | "reviewJump"
+  | "preview"
+  | "reviewActions"
+  | "confirmButton"
+  | "deleteButton"
+  | "success"
+  | "composerSpace"
   | "imageTrigger"
   | "fullImage"
   | "toolbar"

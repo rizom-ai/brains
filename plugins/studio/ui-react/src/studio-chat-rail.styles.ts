@@ -2,6 +2,9 @@ import * as stylex from "@stylexjs/stylex";
 
 /** The conversations rail: its head, its filters, and the conversations by day. */
 export const chatRailStyles: Record<
+  | "newChat"
+  | "sessionRow"
+  | "pin"
   | "sessionControls"
   | "sessionFilterSelect"
   | "conversations"
@@ -18,6 +21,29 @@ export const chatRailStyles: Record<
   | "timestamp",
   stylex.StyleXStyles
 > = stylex.create({
+  newChat: {
+    backgroundColor: "var(--studio-selected, var(--console-card))",
+    color: "var(--studio-on-selected, var(--console-text))",
+    borderRadius: 9,
+  },
+  sessionRow: { position: "relative", minWidth: 0 },
+  pin: {
+    position: "absolute",
+    top: 6,
+    right: 5,
+    width: 36,
+    height: 36,
+    borderWidth: 0,
+    borderRadius: 9,
+    fontSize: 18,
+    backgroundColor: "transparent",
+    color: "var(--console-text-muted)",
+    cursor: "pointer",
+    ":hover": {
+      backgroundColor: "var(--console-card-soft)",
+      color: "var(--console-text)",
+    },
+  },
   sessionControls: {
     display: "grid",
     gap: 8,
@@ -43,7 +69,8 @@ export const chatRailStyles: Record<
     borderRightWidth: { default: 1, "@media (max-width: 640px)": 0 },
     borderRightStyle: "solid",
     borderRightColor: "var(--console-rule)",
-    backgroundColor: "color-mix(in srgb, var(--console-card) 45%, transparent)",
+    backgroundColor:
+      "color-mix(in srgb, var(--console-card-soft) 65%, var(--console-frame))",
   },
   conversationsHidden: {
     display: {
@@ -98,6 +125,7 @@ export const chatRailStyles: Record<
     color: "var(--console-text-muted)",
   },
   sessionList: {
+    paddingInline: 10,
     display: "grid",
     alignContent: "start",
     minHeight: 0,
@@ -109,9 +137,10 @@ export const chatRailStyles: Record<
     gap: 2,
     width: "100%",
     minWidth: 0,
-    padding: { default: "9px 16px", "@media (max-width: 640px)": "12px 16px" },
-    borderWidth: 0,
-    borderLeftWidth: 2,
+    padding: "11px 40px 11px 12px",
+    marginBottom: 4,
+    borderWidth: 1,
+    borderRadius: 10,
     borderStyle: "solid",
     borderColor: "transparent",
     backgroundColor: "transparent",
@@ -127,13 +156,14 @@ export const chatRailStyles: Record<
     },
   },
   activeSession: {
-    borderLeftColor: "var(--console-accent)",
-    backgroundColor: "var(--console-frame)",
+    borderColor: "var(--console-rule-strong)",
+    backgroundColor: "var(--console-card)",
+    boxShadow: "var(--console-shadow-card)",
   },
   sessionTitle: {
     fontFamily: "var(--console-ui)",
     fontSize: 14,
-    fontWeight: 400,
+    fontWeight: 550,
     lineHeight: 1.45,
     overflowWrap: "anywhere",
     display: "-webkit-box",
