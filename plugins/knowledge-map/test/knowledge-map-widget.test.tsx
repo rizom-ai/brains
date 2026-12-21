@@ -312,4 +312,80 @@ describe("the knowledge map's Dashboard widget", () => {
     expect(html).toContain("<svg");
     expect(html).not.toContain("operator-spatial");
   });
+
+  it("maps no unpublished record for a viewer nobody signed in", async () => {
+    const shell = createMockShell();
+    const at = new Date(0).toISOString();
+    const records = [
+      { id: "future-of-work", entityType: "topic", status: undefined },
+      { id: "play-essay", entityType: "post", status: "published" },
+      { id: "secret-draft", entityType: "post", status: "draft" },
+    ];
+    shell.addEntities(
+      records.map(({ id, entityType, status }) => ({
+        id,
+        entityType,
+        content: `# Title of ${id}\n\nbody`,
+        contentHash: id,
+        visibility: "public" as const,
+        metadata: status ? { status } : {},
+        created: at,
+        updated: at,
+      })),
+    );
+    // The store's projection holds to the publish gate when asked to.
+    Object.assign(shell.getEntityService(), {
+      nearestToEntity: async () => [],
+      projectSemanticSpace: async (request: { publishedOnly?: boolean }) => ({
+        points: records
+          .filter(
+            ({ status }) =>
+              request.publishedOnly !== true || status !== "draft",
+          )
+          .map(({ id, entityType }, index) => ({
+            entityId: id,
+            entityType,
+            coordinates: [index, index],
+            distanceToOrigin: 0.2,
+          })),
+      }),
+    });
+    let registration: DashboardWidgetRegistration | undefined;
+    shell
+      .getMessageBus()
+      .subscribe<DashboardWidgetRegistration>(
+        "dashboard:register-widget",
+        (message) => {
+          registration = message.payload;
+          return { success: true };
+        },
+      );
+    await installMap(shell);
+    if (!registration) throw new Error("Knowledge Map was not registered");
+    const load = async (
+      caller: Parameters<
+        DashboardWidgetRegistration["dataProvider"]
+      >[0]["caller"],
+    ): Promise<string> =>
+      JSON.stringify(
+        await registration?.dataProvider({
+          caller,
+          signal: new AbortController().signal,
+        }),
+      );
+
+    const anonymous = await load(null);
+    expect(anonymous).toContain("Title of play-essay");
+    expect(anonymous).not.toContain("secret-draft");
+    expect(anonymous).not.toContain("secret draft");
+    // The owner's map still holds the draft.
+    expect(
+      await load({
+        actor: { id: "owner" },
+        ref: { kind: "user", userId: "owner" },
+        permission: "admin",
+        isAnchor: true,
+      }),
+    ).toContain("Title of secret-draft");
+  });
 });

@@ -1,5 +1,33 @@
 # @brains/content-pipeline
 
+## 0.2.0-alpha.1128
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1128
+  - @brains/contracts@0.2.0-alpha.1128
+  - @brains/utils@0.2.0-alpha.1128
+
+## 0.2.0-alpha.1127
+
+### Patch Changes
+
+- Updated dependencies [[`62e82c3`](https://github.com/rizom-ai/brains/commit/62e82c3e9f373e29f7fa914806a7c6b47712d8c7)]:
+  - @brains/sdk@0.2.0-alpha.1127
+  - @brains/contracts@0.2.0-alpha.1127
+  - @brains/utils@0.2.0-alpha.1127
+
+## 0.2.0-alpha.1126
+
+### Patch Changes
+
+- [#1760](https://github.com/rizom-ai/brains/pull/1760) [`7e772de`](https://github.com/rizom-ai/brains/commit/7e772dee52e04d01c01fecf829cce62135bec6ba) Thanks [@yeehaa123](https://github.com/yeehaa123)! - An entry is no longer sent twice when two publishes of it overlap, as with a double "Publish now" or a direct publish that lands on the queue's turn. The second is told a publish is already under way and sends nothing, and an entry published another way while its media was being prepared is not sent again.
+- Updated dependencies [[`1efdb89`](https://github.com/rizom-ai/brains/commit/1efdb894973da76825f1fc0af3404fef9701b201)]:
+  - @brains/contracts@0.2.0-alpha.1126
+  - @brains/sdk@0.2.0-alpha.1126
+  - @brains/utils@0.2.0-alpha.1126
+
 ## 0.2.0-alpha.1125
 
 ### Patch Changes

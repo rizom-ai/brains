@@ -30,14 +30,12 @@ export async function buildInsightsWidgetData(
 
 export function registerInsightsWidget(
   runtime: Pick<ServiceRuntime, "dashboardWidget">,
-  context: ClaimReader,
 ): void {
   registerClaimListWidget(runtime, {
     id: "insights",
     title: "Recent insights",
     priority: 31,
     empty: "No insights recorded yet.",
-    load: (visibilityScope) =>
-      buildInsightsWidgetData(context, visibilityScope),
+    load: buildInsightsWidgetData,
   });
 }

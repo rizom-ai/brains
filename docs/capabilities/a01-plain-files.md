@@ -11,5 +11,5 @@ packages:
 bundles: [core]
 docs: [docs/content-management, docs/entity-types-reference]
 maturity: Production
-checkedAt: 0.2.0-alpha.1125
+checkedAt: 0.2.0-alpha.1126
 ---

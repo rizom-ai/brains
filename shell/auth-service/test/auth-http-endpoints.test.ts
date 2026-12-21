@@ -146,10 +146,11 @@ describe("login page", () => {
       service.createAuthLoginResponse(new Request(`${ISSUER}/studio`)),
       await service.handleRequest(new Request(setupUrl)),
     ]) {
+      expect(response.headers.get("x-frame-options")).toBe("DENY");
       const policy = response.headers.get("content-security-policy");
       expect(policy).toContain("default-src 'none'");
       expect(policy).toContain("frame-ancestors 'none'");
-      expect(policy).toContain("form-action 'self'");
+      expect(policy).toContain("form-action 'self';");
       expect(policy).toContain("connect-src 'self'");
       expect(policy).not.toContain("'unsafe-inline'");
       const html = await response.text();
@@ -345,6 +346,55 @@ describe("authorize request validation", () => {
       }),
     );
   }
+
+  it("serves the consent page unframeable, with only its own nonced style", async () => {
+    const service = await makeService();
+    const client = await registerTestClient(service);
+    const params = authorizeParams(client, await pkceChallenge("v"));
+
+    const response = await authorizePageResponse(service, params);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-frame-options")).toBe("DENY");
+    const policy = response.headers.get("content-security-policy");
+    expect(policy).toContain("default-src 'none'");
+    expect(policy).toContain("frame-ancestors 'none'");
+    expect(policy).not.toContain("'unsafe-inline'");
+    const html = await response.text();
+    const nonce = /<style nonce="([\w+/=-]{22,})">/.exec(html)?.[1];
+    if (!nonce) throw new Error("Expected the consent style to carry a nonce");
+    expect(policy).toContain(`style-src 'nonce-${nonce}'`);
+  });
+
+  // Chrome checks form-action on the redirect that follows a form post, so
+  // the approval form must be allowed to land on the client's redirect URI.
+  it("lets the approval form follow its redirect to the client and nowhere else", async () => {
+    const service = await makeService();
+    const challenge = await pkceChallenge("v");
+    const cases: Array<[string, string]> = [
+      [REDIRECT_URI, "form-action 'self' http://127.0.0.1:6274;"],
+      [
+        "cursor://anysphere.cursor-mcp/oauth/callback",
+        "form-action 'self' cursor:;",
+      ],
+      ["https://a;frame-ancestors.example/cb", "form-action 'self';"],
+    ];
+
+    for (const [redirectUri, directive] of cases) {
+      const client = await service.registerClient({
+        redirect_uris: [redirectUri],
+        client_name: "Redirect client",
+      });
+      const response = await authorizePageResponse(
+        service,
+        authorizeParams(client, challenge, { redirect_uri: redirectUri }),
+      );
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-security-policy")).toContain(
+        directive,
+      );
+    }
+  });
 
   it("rejects unsupported response_type", async () => {
     const service = await makeService();
@@ -1150,6 +1200,10 @@ describe("setup page", () => {
     expect(response.status).toBe(404);
     expect(response.headers.get("content-type")).toBe(
       "text/html; charset=utf-8",
+    );
+    expect(response.headers.get("x-frame-options")).toBe("DENY");
+    expect(response.headers.get("content-security-policy")).toContain(
+      "frame-ancestors 'none'",
     );
     const html = await response.text();
     expect(html).toContain("This setup link is no longer active");
