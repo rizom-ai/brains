@@ -59,7 +59,7 @@ export interface CleanupPipelineDeps {
   entityTypes?: string[] | undefined;
   /** Whether a type is kept out of the content repo: it has no files to miss. */
   keptOutOfRepo?: ((entityType: string) => boolean) | undefined;
-  onEntityDeleted?: ((entity: BaseEntity) => void) | undefined;
+  onEntityDeleted?: ((entity: BaseEntity) => Promise<void>) | undefined;
 }
 
 /**
@@ -103,7 +103,7 @@ export async function removeOrphanedEntities(
           },
         });
         if (!deleted) continue;
-        deps.onEntityDeleted?.(entity);
+        await deps.onEntityDeleted?.(entity);
         recordCleanupDeleted(deps.logger, result, entity);
       } catch (error) {
         recordCleanupError(deps.logger, result, entity, error);

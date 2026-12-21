@@ -111,16 +111,18 @@ export class DirectoryOperationDeps {
       entityTypes,
       keptOutOfRepo: (entityType) => this.keptOutOfRepo(entityType),
       // The pulled deletion names whichever of its files was removed.
-      onEntityDeleted: (entity): void => {
-        this.options.fileOperations
-          .getEntityFileCandidates(entity)
-          .forEach((filePath) =>
-            this.options.pendingDeletes.complete(
-              entity.entityType,
-              entity.id,
-              filePath,
+      onEntityDeleted: async (entity): Promise<void> => {
+        await Promise.all(
+          this.options.fileOperations
+            .getEntityFileCandidates(entity)
+            .map((filePath) =>
+              this.options.pendingDeletes.complete(
+                entity.entityType,
+                entity.id,
+                filePath,
+              ),
             ),
-          );
+        );
       },
     };
   }

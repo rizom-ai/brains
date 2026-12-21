@@ -43,7 +43,10 @@ import { registerMessageHandlers } from "./lib/message-handlers";
 import type { SyncOperationsDeps } from "./lib/sync-operations";
 import { DirectorySyncOperationStatusService } from "./lib/directory-sync-operation-status";
 import { GitReconciliationService } from "./lib/git-reconciliation";
-import { PendingDeleteRegistry } from "./lib/pending-delete-registry";
+import {
+  runtimeStatePendingDeletes,
+  type PendingDeleteRegistry,
+} from "./lib/pending-delete-registry";
 import { DirectorySyncWorkspaceProvider } from "./lib/studio-workspace";
 import {
   DirectorySyncRuntime,
@@ -110,7 +113,8 @@ export class DirectorySyncService {
   private watcherOwned = false;
   private gitBackgroundStarted = false;
   private entityExportDispatcher: DurableEntityExportDispatcher | undefined;
-  private readonly pendingDeletes = new PendingDeleteRegistry();
+  /** Shared through runtime-state: a pull records, a delete job completes. */
+  private readonly pendingDeletes: PendingDeleteRegistry;
   /** Set when this start refused to connect the configured repository. */
   private gitConnectRefusal: string | undefined;
 
@@ -125,6 +129,7 @@ export class DirectorySyncService {
     this.config = config;
     this.context = context;
     this.logger = context.logger;
+    this.pendingDeletes = runtimeStatePendingDeletes(context.runtimeState);
   }
 
   private getContext(): DirectorySyncContext {

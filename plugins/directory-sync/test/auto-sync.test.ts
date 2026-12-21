@@ -339,7 +339,7 @@ describe("Export echo suppression", () => {
     const entityService = harness.getEntityService();
     entityService.getEntity = async (): Promise<BaseEntity> => entity;
     await dirSync.recordPendingPullDeletes(["remote-deleted.md"]);
-    expect(dirSync.isPendingDelete("note", "remote-deleted")).toBe(true);
+    expect(await dirSync.pendingDelete("note", "remote-deleted")).toBeDefined();
     expect(existsSync(join(testDir, "remote-deleted.md"))).toBe(false);
 
     await harness.sendMessage(

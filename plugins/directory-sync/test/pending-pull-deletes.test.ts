@@ -8,6 +8,10 @@ import { tmpdir } from "os";
 import { join } from "path";
 import { createSilentLogger } from "@brains/test-utils";
 import { DirectorySync } from "../src/lib/directory-sync";
+import {
+  memoryPendingDeletes,
+  PENDING_DELETE_LIFETIME_MS,
+} from "../src/lib/pending-delete-registry";
 import { TINY_PDF_BYTES } from "./fixtures";
 
 describe("pending pull deletions", () => {
@@ -37,19 +41,25 @@ describe("pending pull deletions", () => {
 
     await directorySync.recordPendingPullDeletes(["remote-deleted.md"]);
 
-    expect(directorySync.isPendingDelete("note", "remote-deleted")).toBe(true);
-    directorySync.completePendingDelete(
+    expect(
+      await directorySync.pendingDelete("note", "remote-deleted"),
+    ).toBeDefined();
+    await directorySync.completePendingDelete(
       "note",
       "remote-deleted",
       join(testDir, "different.md"),
     );
-    expect(directorySync.isPendingDelete("note", "remote-deleted")).toBe(true);
-    directorySync.completePendingDelete(
+    expect(
+      await directorySync.pendingDelete("note", "remote-deleted"),
+    ).toBeDefined();
+    await directorySync.completePendingDelete(
       "note",
       "remote-deleted",
       join(testDir, "remote-deleted.md"),
     );
-    expect(directorySync.isPendingDelete("note", "remote-deleted")).toBe(false);
+    expect(
+      await directorySync.pendingDelete("note", "remote-deleted"),
+    ).toBeUndefined();
   });
 
   it("tracks a remote deletion even if a late export recreated the file", async () => {
@@ -58,7 +68,9 @@ describe("pending pull deletions", () => {
 
     await directorySync.recordPendingPullDeletes(["resurrected.md"]);
 
-    expect(directorySync.isPendingDelete("note", "resurrected")).toBe(true);
+    expect(
+      await directorySync.pendingDelete("note", "resurrected"),
+    ).toBeDefined();
   });
 
   it("does not treat a sidecar-only deletion as an entity deletion", async () => {
@@ -70,7 +82,9 @@ describe("pending pull deletions", () => {
       "document/kept.pdf.meta.json",
     ]);
 
-    expect(directorySync.isPendingDelete("document", "kept")).toBe(false);
+    expect(
+      await directorySync.pendingDelete("document", "kept"),
+    ).toBeUndefined();
   });
 
   it("clears a pending pull deletion after initial-sync cleanup", async () => {
@@ -87,7 +101,9 @@ describe("pending pull deletions", () => {
 
     await directorySync.removeOrphanedEntities();
 
-    expect(directorySync.isPendingDelete("note", "remote-deleted")).toBe(false);
+    expect(
+      await directorySync.pendingDelete("note", "remote-deleted"),
+    ).toBeUndefined();
   });
 
   it("does not retain pull deletions when entity removal is disabled", async () => {
@@ -95,6 +111,29 @@ describe("pending pull deletions", () => {
 
     await directorySync.recordPendingPullDeletes(["remote-deleted.md"]);
 
-    expect(directorySync.isPendingDelete("note", "remote-deleted")).toBe(false);
+    expect(
+      await directorySync.pendingDelete("note", "remote-deleted"),
+    ).toBeUndefined();
+  });
+});
+
+describe("pending pull deletions over time", () => {
+  it("lapses once its lifetime is over, so a lost completion cannot hold exports back", async () => {
+    let now = 1_000;
+    const registry = memoryPendingDeletes(() => now);
+    const target = {
+      entityType: "note",
+      entityId: "remote-deleted",
+      filePath: "/sync/note/remote-deleted.md",
+    };
+    await registry.record(target);
+
+    now += PENDING_DELETE_LIFETIME_MS - 1;
+    expect(await registry.get("note", "remote-deleted")).toEqual({
+      ...target,
+      recordedAt: 1_000,
+    });
+    now += 1;
+    expect(await registry.get("note", "remote-deleted")).toBeUndefined();
   });
 });

@@ -26,7 +26,7 @@ describe("DirectoryDeleteJobHandler", () => {
         returns: { entityService: { deleteEntity: true } },
       });
       const mockProgressReporter = createMockProgressReporter();
-      const completePendingDelete = mock(() => {});
+      const completePendingDelete = mock(async () => {});
       const deleteForRemovedFile = mock(async () => "deleted" as const);
       const directorySync = createMockDirectorySync({
         completePendingDelete,
@@ -75,7 +75,7 @@ describe("DirectoryDeleteJobHandler", () => {
         errors: [],
         jobIds: [],
       }));
-      const completePendingDelete = mock(() => {});
+      const completePendingDelete = mock(async () => {});
       const base = createMockDirectorySync();
       const deleteForRemovedFile = mock(async () => "deleted" as const);
       const directorySync = createMockDirectorySync({
@@ -143,7 +143,7 @@ describe("DirectoryDeleteJobHandler", () => {
         errors: [],
         jobIds: [],
       }));
-      const completePendingDelete = mock(() => {});
+      const completePendingDelete = mock(async () => {});
       const base = createMockDirectorySync();
       const deleteForRemovedFile = mock(async () => "deleted" as const);
       const directorySync = createMockDirectorySync({
@@ -186,7 +186,7 @@ describe("DirectoryDeleteJobHandler", () => {
         returns: { entityService: { deleteEntity: true } },
       });
       const mockProgressReporter = createMockProgressReporter();
-      const completePendingDelete = mock(() => {});
+      const completePendingDelete = mock(async () => {});
       const deleteForRemovedFile = mock(async () => "deleted" as const);
       const handler = new DirectoryDeleteJobHandler(
         logger,
@@ -265,7 +265,7 @@ describe("DirectoryDeleteJobHandler", () => {
     });
 
     it("reports an entity that changed since its file was written as kept", async () => {
-      const completePendingDelete = mock(() => {});
+      const completePendingDelete = mock(async () => {});
       const handler = new DirectoryDeleteJobHandler(
         logger,
         createMockServicePluginContext(),
@@ -292,7 +292,7 @@ describe("DirectoryDeleteJobHandler", () => {
     it("should handle deletion errors gracefully", async () => {
       const mockContext = createMockServicePluginContext();
       const mockProgressReporter = createMockProgressReporter();
-      const completePendingDelete = mock(() => {});
+      const completePendingDelete = mock(async () => {});
       const handler = new DirectoryDeleteJobHandler(
         logger,
         mockContext,

@@ -167,16 +167,16 @@ describe("an image kept as a markdown data URL file", () => {
     await dirSync.recordPendingPullDeletes([
       "image/relay-diagram-placeholder.md",
     ]);
-    expect(dirSync.isPendingDelete("image", "relay-diagram-placeholder")).toBe(
-      true,
-    );
+    expect(
+      await dirSync.pendingDelete("image", "relay-diagram-placeholder"),
+    ).toBeDefined();
 
     const result = await dirSync.removeOrphanedEntities();
 
     expect(result.deleted).toBe(1);
-    expect(dirSync.isPendingDelete("image", "relay-diagram-placeholder")).toBe(
-      false,
-    );
+    expect(
+      await dirSync.pendingDelete("image", "relay-diagram-placeholder"),
+    ).toBeUndefined();
   });
 
   it("is removed by cleanup once its markdown file is gone", async () => {
