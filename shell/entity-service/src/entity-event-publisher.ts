@@ -31,6 +31,9 @@ function eventContextFields(
       : {}),
     ...(eventContext?.channelId ? { channelId: eventContext.channelId } : {}),
     ...(eventContext?.runId ? { runId: eventContext.runId } : {}),
+    ...(eventContext?.playbookStep
+      ? { playbookStep: eventContext.playbookStep }
+      : {}),
     ...(eventContext?.toolCallId
       ? { toolCallId: eventContext.toolCallId }
       : {}),

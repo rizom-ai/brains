@@ -25,6 +25,7 @@ import { guestTurnSettlement, type GuestPricing } from "./openai-guest-pricing";
 import { judgeGuestQuestion, neutralGuestRefusal } from "./guest-screening";
 import { reasoningProviderOptions } from "./generation-options";
 import { toolConfirmationSchema, type Tool } from "@brains/mcp-service";
+import { z } from "@brains/utils/zod";
 import type { IMessageBus } from "@brains/messaging-service";
 import {
   brainCallOptionsSchema,
@@ -95,6 +96,15 @@ export function localMemberTools(tools: Tool[]): Tool[] {
   );
 }
 
+// Without a scripted opening the tool result is guidance, not a reply.
+// Give the model a turn to ask for missing information or use what was supplied.
+const unscriptedStart = z.object({
+  success: z.literal(true),
+  data: z.object({
+    currentState: z.object({ prompt: z.undefined().optional() }),
+  }),
+});
+
 function isPlaybookStartInput(input: unknown): boolean {
   return (
     typeof input === "object" &&
@@ -121,12 +131,22 @@ export function shouldStopToolLoop(input: {
     latestStep?.toolResults?.some(
       (result) => toolConfirmationSchema.safeParse(result.output).success,
     ) ?? false;
-  const hasPlaybookStart =
-    latestStep?.toolCalls?.some(
-      (call) =>
-        call.toolName === "playbook_manage" && isPlaybookStartInput(call.input),
-    ) ?? false;
-  return hasConfirmation || hasPlaybookStart;
+  if (hasConfirmation) return true;
+  return (
+    latestStep?.toolCalls?.some((call) => {
+      if (
+        call.toolName !== "playbook_manage" ||
+        !isPlaybookStartInput(call.input)
+      )
+        return false;
+      const result = latestStep.toolResults?.find(
+        (item) =>
+          item.toolName === call.toolName &&
+          item["toolCallId"] === call.toolCallId,
+      );
+      return !unscriptedStart.safeParse(result?.output).success;
+    }) ?? false
+  );
 }
 
 /**

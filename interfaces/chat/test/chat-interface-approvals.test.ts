@@ -21,6 +21,136 @@ import type {
 describe("ChatInterface approvals", () => {
   const suite = setupChatInterfaceTest();
 
+  for (const adapter of ["discord", "slack"] as const) {
+    it(`keeps the guide's explanation after a successful native ${adapter} save`, async () => {
+      const explanation = "Meeting handoff is still open.";
+      suite.agentService.chat.mockResolvedValueOnce({
+        text: "Confirmation required.",
+        usage: { promptTokens: 1, completionTokens: 2, totalTokens: 3 },
+        pendingConfirmations: [
+          {
+            id: "approval-1",
+            toolName: "system_create",
+            summary: "Save minutes?",
+            args: {},
+            playbookLabel: "Save for “Meeting handoff”",
+            playbookStep: "visit-1",
+          },
+        ],
+      });
+      suite.agentService.confirmPendingAction.mockResolvedValueOnce({
+        text: `Completed: Saved note.\n\n${explanation}`,
+        confirmationFollowUp: explanation,
+        usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+      });
+      await suite.harness.installPlugin(
+        adapter === "slack"
+          ? createChatPlugin({ adapters: { slack: baseSlackConfig } })
+          : createPlugin(),
+      );
+      const chat = MockChatSdk.instances[0];
+      const thread =
+        adapter === "slack"
+          ? createThread({
+              id: "slack:C123:1712345678.000100",
+              channelId: "slack:C123",
+              adapter: { name: adapter },
+            })
+          : createThread();
+      await chat?.handlers.mentions[0]?.(thread, createMessage());
+      thread.post.mockClear();
+      await chat?.handlers.actions[0]?.handler({
+        actionId: "approval.playbook",
+        adapter: { name: adapter },
+        messageId: "approval-message-1",
+        openModal: mock(() => Promise.resolve(undefined)),
+        raw: {},
+        thread,
+        threadId: thread.id,
+        user: {
+          userId: "user-789",
+          userName: "mira",
+          fullName: "Mira Ops",
+          isBot: false,
+          isMe: false,
+        },
+        value: "approval-1",
+      });
+      expect(suite.agentService.confirmPendingAction).toHaveBeenCalledWith(
+        expect.any(String),
+        true,
+        "approval-1",
+        expect.objectContaining({ forPlaybook: true }),
+      );
+      expect(thread.post).toHaveBeenCalledTimes(1);
+      expect(thread.post).toHaveBeenCalledWith(
+        adapter === "slack"
+          ? { markdown: explanation }
+          : expect.objectContaining({
+              fallbackText: expect.stringContaining(explanation),
+            }),
+      );
+    });
+  }
+
+  it("offers a separate guide save on the card and in the text fallback", async () => {
+    suite.agentService.chat.mockResolvedValueOnce({
+      text: "Confirmation required.",
+      usage: { promptTokens: 1, completionTokens: 2, totalTokens: 3 },
+      pendingConfirmations: [
+        {
+          id: "approval-1",
+          toolName: "system_create",
+          summary: "Save minutes?",
+          args: {},
+          playbookLabel: "Save for “Meeting handoff”",
+          playbookStep: "visit-1",
+        },
+      ],
+    });
+    await suite.harness.installPlugin(createPlugin());
+    const chat = MockChatSdk.instances[0];
+    const thread = createThread();
+    await chat?.handlers.mentions[0]?.(thread, createMessage());
+    expect(thread.post).toHaveBeenCalledWith(
+      expect.objectContaining({
+        fallbackText: expect.stringContaining("yes for guide"),
+        card: expect.objectContaining({
+          children: expect.arrayContaining([
+            expect.objectContaining({
+              type: "actions",
+              children: [
+                expect.objectContaining({
+                  id: "approval.confirm",
+                  label: "Save only",
+                  style: "primary",
+                }),
+                expect.objectContaining({
+                  id: "approval.playbook",
+                  label: "Save for “Meeting handoff”",
+                }),
+                expect.objectContaining({
+                  id: "approval.cancel",
+                  label: "Cancel",
+                }),
+              ],
+            }),
+          ]),
+        }),
+      }),
+    );
+    await chat?.handlers.subscribedMessages[0]?.(
+      thread,
+      createMessage({ text: "yes for guide", isMention: false }),
+    );
+    expect(suite.agentService.confirmPendingAction).toHaveBeenCalledWith(
+      expect.any(String),
+      true,
+      "approval-1",
+      expect.objectContaining({ forPlaybook: true }),
+    );
+  });
+
   it("posts single pending approvals as concise SDK cards with yes/no fallback", async () => {
     suite.agentService.chat.mockResolvedValueOnce({
       text: "Please confirm.",
@@ -658,6 +788,47 @@ describe("ChatInterface approvals", () => {
     });
 
     expect(suite.agentService.confirmPendingAction).not.toHaveBeenCalled();
+  });
+
+  it("routes only the named guide save with multiple approvals", async () => {
+    suite.agentService.chat.mockResolvedValueOnce({
+      text: "Choose one.",
+      usage: { promptTokens: 1, completionTokens: 2, totalTokens: 3 },
+      pendingConfirmations: ["one", "two"].map((id) => ({
+        id: `approval-${id}`,
+        toolName: "system_create",
+        summary: `Save ${id}`,
+        args: {},
+        playbookLabel: "Save for “Meeting handoff”",
+        playbookStep: "visit-1",
+      })),
+    });
+    await suite.harness.installPlugin(createPlugin());
+    const chat = MockChatSdk.instances[0];
+    const thread = createThread();
+    await chat?.handlers.mentions[0]?.(thread, createMessage());
+    expect(thread.post).toHaveBeenCalledWith(
+      expect.objectContaining({
+        fallbackText: expect.stringContaining("yes for guide approval-two"),
+      }),
+    );
+    for (const text of ["yes for guide", "yes for guide approval-missing"]) {
+      await chat?.handlers.subscribedMessages[0]?.(
+        thread,
+        createMessage({ text, isMention: false }),
+      );
+      expect(suite.agentService.confirmPendingAction).not.toHaveBeenCalled();
+    }
+    await chat?.handlers.subscribedMessages[0]?.(
+      thread,
+      createMessage({ text: "yes for guide approval-two", isMention: false }),
+    );
+    expect(suite.agentService.confirmPendingAction).toHaveBeenCalledWith(
+      expect.any(String),
+      true,
+      "approval-two",
+      expect.objectContaining({ forPlaybook: true }),
+    );
   });
 
   it("requires explicit ids for multiple Slack approvals", async () => {
