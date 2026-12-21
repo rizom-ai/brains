@@ -7,6 +7,16 @@
 export const FOUNDATION_STYLESHEET_PATH = "/styles/foundation.css";
 
 export const foundationStyles = `
+/* The opening: the name's two halves, each in one bracket of the mark. */
+#foundation-opening.chapter { border: none; display: flex; flex-direction: column; justify-content: center; min-height: calc(100svh - var(--bar-height, 4.6rem)); padding-block: 2rem; }
+#foundation-opening h1 { container-type: inline-size; font-weight: 560; line-height: 1.055; letter-spacing: -0.014em; }
+#foundation-opening h1 :is(span, em) { display: block; position: relative; font-style: normal; font-size: min(14.55cqi, clamp(2.65rem, 8.65svh, 5.4rem)); padding-inline-start: 0.76em; inline-size: min-content; min-inline-size: min(6.15em, 100%); max-inline-size: 100%; overflow-wrap: break-word; }
+#foundation-opening h1 em { margin-top: 0.26em; padding-inline-end: 0.8em; }
+#foundation-opening h1 span::before, #foundation-opening h1 span + em::after { content: ""; position: absolute; inset: 0.035em auto 0.035em 0; width: 0.53em; border: solid currentColor; border-width: 0.13em 0 0.13em 0.13em; border-radius: 0.41em 0 0 0.41em; }
+#foundation-opening h1 span + em::after { inset-inline: auto 0; transform: rotate(180deg); border-color: var(--rizom-artwork); }
+#foundation-opening .lede { margin-top: 1.8rem; max-width: 26rem; color: var(--color-text); font: 400 clamp(1.08rem, min(5.05vw, 3.65svh), 1.375rem)/1.415 var(--font-body); text-wrap: pretty; }
+#foundation-opening .doors-in a { display: inline-flex; min-height: 44px; align-items: center; color: var(--color-text); text-decoration: none; border-bottom: 2px solid var(--rizom-artwork); font: 520 1.1rem/1.2 var(--font-display); }
+#foundation-opening .doors-in a:hover { color: var(--color-accent-text); }
 #foundation-hero .eyebrow { color: var(--color-heading); }
 #foundation-hero h1 { font-size: clamp(1.9rem, min(5.1cqi, 8.8svh), 4.6rem); font-weight: 540; line-height: 1.055; letter-spacing: -0.016em; }
 #foundation-hero h1 span { display: block; }
@@ -21,7 +31,7 @@ export const foundationStyles = `
 }
 
 /* A ruled register takes the full measure once the drawing has finished. */
-:is(#board, #follow).chapter { min-height: 0; padding-block: clamp(2.65rem, 8.5svh, 6rem); border-top: 1px solid var(--color-border); }
+:is(#board, #follow, #newsletter).chapter { min-height: 0; padding-block: clamp(2.65rem, 8.5svh, 6rem); border-top: 1px solid var(--color-border); }
 #board .people { gap: 0; }
 #board .people li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.2rem 1.25rem; padding-block: 1rem; border-bottom: 1px solid var(--color-border); }
 #board .people li:last-child { border: 0; padding-bottom: 0; }
@@ -30,18 +40,21 @@ export const foundationStyles = `
 }
 #board .people b { font: 510 clamp(1.24rem, 1.59cqi, 1.55rem)/1.2 var(--font-display); }
 #board .people span { margin: 0; font: 400 clamp(1.04rem, 1.36cqi, 1.22rem)/1.35 var(--font-body); color: var(--color-text-muted); }
+#board .board__words h2 { margin-bottom: 0; }
+#board .board__words p { margin-top: 1rem; }
+#newsletter .signup--chapter { max-width: 30rem; }
 #follow .follow { display: flex; flex-wrap: wrap; gap: 0.5rem 1.55rem; }
 #follow .follow a { display: flex; align-items: center; min-height: 44px; font: 560 1.2rem/1.3 var(--font-body); text-decoration: underline; text-underline-offset: 0.22em; text-decoration-thickness: 1px; color: var(--color-accent-text); border: none; }
 #follow .follow a:hover { text-decoration-thickness: 2px; }
 #follow .follow a::after { content: "\\00a0↗" / ""; }
 @supports (grid-template-rows: subgrid) {
-  :is(#board, #follow).chapter { max-width: none; }
+  :is(#board, #follow, #newsletter).chapter { max-width: none; }
   @media (width > 60rem) {
-    :is(#board, #follow).chapter { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); column-gap: clamp(2.8rem, 6cqi, 6rem); grid-template-rows: auto 1fr; align-items: start; }
-    .story :is(#board, #follow).chapter h2 { font-size: clamp(2.1rem, 3.2cqi, 3.25rem); line-height: 1.1; text-wrap: balance; }
-    :is(#board, #follow) :is(.people, .follow) { grid-area: 1 / 2 / -1 / 3; margin: 0; }
+    :is(#board, #follow, #newsletter).chapter { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); column-gap: clamp(2.8rem, 6cqi, 6rem); grid-template-rows: auto 1fr; align-items: start; }
+    .story :is(#board, #follow, #newsletter).chapter h2 { font-size: clamp(2.1rem, 3.2cqi, 3.25rem); line-height: 1.1; text-wrap: balance; }
+    :is(#board, #follow, #newsletter) :is(.people, .follow, .signup--chapter) { grid-area: 1 / 2 / -1 / 3; margin: 0; }
     #board .people li:first-child { padding-top: 0; }
-    #follow .follow { align-self: center; }
+    #follow .follow, #newsletter .signup--chapter { align-self: center; }
   }
 }
 

@@ -36,8 +36,8 @@ describe("illustration belongs to the story it explains", () => {
     expect(css).toContain("animation-timeline: --send");
   });
 
-  test("the Foundation retains its own continuous six-stage drawing", () => {
-    expect(foundationOrganism.stageCount).toBe(6);
+  test("the Foundation retains its own continuous seven-stage drawing", () => {
+    expect(foundationOrganism.stageCount).toBe(7);
     expect(renderToStaticMarkup(foundationOrganism.svg())).toContain(
       "commons-org",
     );

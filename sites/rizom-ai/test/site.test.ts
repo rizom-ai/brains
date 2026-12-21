@@ -6,11 +6,10 @@ describe("@rizom/site-rizom-ai", () => {
   test("exports a Rizom site definition for the AI site", () => {
     expect(site.layouts["default"]).toBeDefined();
     expect(site.routes.map((route) => route.id)).toEqual([
-      "brain",
+      "foundation",
       "method",
       "public-ask",
       "writing",
-      "foundation",
       "common-sense",
       "support",
       "subscribe-thanks",
@@ -35,43 +34,27 @@ describe("@rizom/site-rizom-ai", () => {
     ]);
   });
 
-  test("tells the Brain story on the homepage, with stable content IDs", () => {
-    const brain = site.routes.find((route) => route.id === "brain");
-    expect(brain?.path).toBe("/");
-    expect(site.routes.some((route) => route.path === "/brain")).toBe(false);
-    // Told as a story beside its drawing: why a brain, answers,
-    // capabilities, you, team and network, the collective, where this goes,
-    // ownership and starting points.
-    expect(brain?.sections?.map((s) => s.id)).toEqual([
-      "hero",
-      "why",
-      "capture",
-      "ask",
-      "run",
-      "connect",
-      "arc",
-      "your-data",
-      "quickstart",
-    ]);
-    expect(brain?.sections?.map((s) => s.template)).toEqual([
-      "brain:hero",
-      "brain:why",
-      "brain:capture",
-      "brain:ask",
-      "brain:run",
-      "brain:connect",
-      "living-memory:arc",
-      "brain:your-data",
-      "brain:quickstart",
+  test("the homepage is the Foundation's home, under the id its words are kept by", () => {
+    const home = site.routes.find((route) => route.path === "/");
+    expect(home?.id).toBe("foundation");
+    expect(site.routes.some((route) => route.id === "brain")).toBe(false);
+    expect(site.routes.some((route) => route.path === "/foundation")).toBe(
+      false,
+    );
+    expect(home?.sections?.map((s) => s.template)).toEqual([
+      "foundation:opening",
+      "foundation:hero",
+      "rizom:foundation-writing",
+      "foundation:mission",
+      "foundation:events",
+      "foundation:support",
+      "foundation:why",
+      "foundation:board",
     ]);
   });
 
-  test("has no Work page; the Foundation's home is here, at /foundation", () => {
-    const byId = (id: string): (typeof site.routes)[number] | undefined =>
-      site.routes.find((route) => route.id === id);
-
-    expect(byId("work")).toBeUndefined();
-    expect(byId("foundation")?.path).toBe("/foundation");
+  test("has no Work page", () => {
+    expect(site.routes.some((route) => route.id === "work")).toBe(false);
   });
 
   test("writing is one archive over the essays and presentations; the network page is gone", () => {

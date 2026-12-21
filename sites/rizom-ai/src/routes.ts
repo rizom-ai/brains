@@ -6,9 +6,11 @@ import { methodRoute } from "./method/copy";
 type Sections = NonNullable<RouteDefinitionInput["sections"]>;
 
 // The Foundation's home: its chapters in order. The ids are content identity
-// (site-content/foundation/<chapter>.md). The six illustrated chapters end
-// at Why; Board and Follow take the full width after the drawing.
+// (site-content/foundation/<chapter>.md). The seven illustrated chapters end
+// at Why; the board takes the full width after the drawing, and the layout
+// closes the page with the newsletter.
 const FOUNDATION_CHAPTERS = [
+  "opening",
   "hero",
   "writing",
   "mission",
@@ -16,38 +18,36 @@ const FOUNDATION_CHAPTERS = [
   "support",
   "why",
   "board",
-  "follow",
 ];
 
 /**
- * rizom.ai's routes: the platform's site. The homepage tells the Brain story;
- * the layout owns navigation (the one bar), so routes stay out of the entity nav.
+ * rizom.ai's routes: the Rizom Foundation's site. The homepage is the
+ * Foundation's home; the layout owns navigation (the one bar), so routes
+ * stay out of the entity nav.
  */
 // Every page's words live in the brain: each section's copy below is
 // written there once, then only the brain's is shown
 // (docs/plans/site-copy-in-the-brain.md).
 export const aiRoutes: RouteDefinitionInput[] = [
   {
-    // The handover uses inline illustrations. Keep the route and section ids:
-    // even the living-memory chapter reads its authored copy from brain:arc.
-    id: "brain",
+    // The homepage: the Foundation's home, told beside its drawing. The route
+    // keeps its id, which is where the brain holds its words. Every
+    // chapter starts from the copy the package carries (./foundation); the
+    // writing chapter shows the newest of /writing (./foundation/writing-chapter).
+    id: "foundation",
     path: "/",
     title: "Rizom",
     description:
-      "Independent by nature. Connected by choice. Rizom Brain is an open-source AI agent for you or your team. Ask other Brains for help without handing over your files.",
+      "The case for collective intelligence: memory that people and organizations own, connections no one in the middle owns, held as a commons that cannot be sold.",
     layout: "default",
     navigation: { show: false },
-    sections: [
-      { id: "hero", template: "brain:hero" },
-      { id: "why", template: "brain:why" },
-      { id: "capture", template: "brain:capture" },
-      { id: "ask", template: "brain:ask" },
-      { id: "run", template: "brain:run" },
-      { id: "connect", template: "brain:connect" },
-      { id: "arc", template: "living-memory:arc" },
-      { id: "your-data", template: "brain:your-data" },
-      { id: "quickstart", template: "brain:quickstart" },
-    ],
+    sections: FOUNDATION_CHAPTERS.flatMap((id): Sections => {
+      if (id === "writing") {
+        return [{ id, template: "rizom:foundation-writing", dataQuery: {} }];
+      }
+      const content = homeCopy[id];
+      return content ? [{ id, template: `foundation:${id}`, content }] : [];
+    }),
   },
   methodRoute,
   {
@@ -79,25 +79,6 @@ export const aiRoutes: RouteDefinitionInput[] = [
     navigation: { show: false },
     // The archive: everything on one thread, newest first.
     sections: [{ id: "archive", template: "rizom:writing", dataQuery: {} }],
-  },
-  {
-    // The Foundation's home, told beside its drawing in its own light. Every
-    // chapter starts from the copy the package carries (./foundation); the
-    // writing chapter shows the newest of /writing (./foundation/writing-chapter).
-    id: "foundation",
-    path: "/foundation",
-    title: "Rizom Foundation",
-    description:
-      "The case for collective intelligence: memory that people and organizations own, connections no one in the middle owns, held as a commons that cannot be sold.",
-    layout: "default",
-    navigation: { show: false },
-    sections: FOUNDATION_CHAPTERS.flatMap((id): Sections => {
-      if (id === "writing") {
-        return [{ id, template: "rizom:foundation-writing", dataQuery: {} }];
-      }
-      const content = homeCopy[id];
-      return content ? [{ id, template: `foundation:${id}`, content }] : [];
-    }),
   },
   {
     id: "common-sense",

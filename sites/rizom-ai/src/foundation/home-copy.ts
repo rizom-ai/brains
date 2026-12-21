@@ -5,8 +5,13 @@ import type { JsonObject } from "@rizom/site";
  * as site-content/home/<chapter>.md once edited there; until then these stand.
  */
 export const homeCopy: Record<string, JsonObject> = {
+  opening: {
+    headline: "Independent by nature. *Connected by choice.*",
+    lede: "Many places that each own what they build, connected to each other without a center in between.",
+    door: { label: "Read the case ↓", href: "#foundation-hero" },
+  },
   hero: {
-    eyebrow: "Rizom Foundation",
+    eyebrow: "The case",
     headline: "The case for *collective intelligence.*",
     lede: "A world in which intelligence is collective. People and organizations hold what they know, and why, so nothing depends on one indispensable person or one platform.",
     body: [
@@ -37,7 +42,7 @@ export const homeCopy: Record<string, JsonObject> = {
     cap: "Founding supporters",
     headline: "Start the first year, *with no say attached.*",
     intro:
-      "The Foundation takes no investors, so that its work stays open for good and belongs to no one. Its first year is started by founding supporters instead. We ask €50,000 in founding support, and any amount is welcome, from individuals and from organizations.",
+      "The Foundation takes no investors, so that its work stays open for good and belongs to no one. Its first year is started by founding supporters instead. We are looking first for funds that back trustworthy AI in the public interest. We ask €50,000 in founding support, and any amount is welcome, from individuals and from organizations.",
     options: [
       {
         name: "As a gift",
@@ -52,11 +57,7 @@ export const homeCopy: Record<string, JsonObject> = {
     ],
     aside:
       "A pledge buys no stake and no vote. Founding supporters get a quarterly founders' letter, a pledge they can trace to the work it paid for, their name among the founders if they want it, and a place in the network.",
-    pledge: {
-      label: "Pledge as a founding supporter",
-      href: "mailto:yeehaa@rizom.ai?subject=Founding%20pledge",
-    },
-    onward: { label: "Read: Become a founding supporter", href: "/support" },
+    pledge: { label: "Become a founding supporter", href: "/support" },
   },
   why: {
     cap: "Why a foundation",
@@ -77,16 +78,16 @@ export const homeCopy: Record<string, JsonObject> = {
         text: "Of those, so far.",
       },
       {
-        figure: "10,000+",
-        label: "Changes to the code",
-        text: "Every line public at [github.com/rizom-ai/brains](https://github.com/rizom-ai/brains).",
+        figure: "1",
+        label: "Lab committed",
+        text: "An organization has promised to pay for it. It has not started yet.",
       },
     ],
   },
   board: {
     cap: "The board",
-    headline:
-      "The license and the name *are decided by an independent majority.*",
+    headline: "Four of the five board members *are independent.*",
+    text: "The board decides two things: the license the code is published under, and who may use the Rizom name. The founder chairs it and can be outvoted.",
     members: [
       { name: "Jan Hein Hoogstad", role: "Chair · founder" },
       { name: "Annebeth Wilton", role: "Secretary · independent" },
@@ -100,7 +101,7 @@ export const homeCopy: Record<string, JsonObject> = {
     headline: "Essays and research, *as they are published.*",
     links: [
       {
-        label: "@rizom.ai on ATProto",
+        label: "@rizom.ai on Bluesky",
         href: "https://bsky.app/profile/rizom.ai",
       },
     ],
