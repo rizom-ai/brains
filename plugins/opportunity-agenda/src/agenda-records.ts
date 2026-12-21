@@ -4,6 +4,7 @@ import {
   type OpportunityMetadata,
   type StatusDate,
 } from "@brains/opportunity-pipeline";
+import type { EntityContentForm } from "@brains/sdk/internal/entity-runtime";
 import { formatShortDate } from "@brains/utils/date";
 import { parseEntryAddress } from "@brains/utils/entry-address";
 import { formatAmount, parseAmount, sumAmounts } from "./amount";
@@ -125,15 +126,18 @@ export function sumsOf(amounts: readonly (string | undefined)[]): string {
 }
 
 /** A record's prepared call, when it was prepared from what the record says now. */
-export function currentSuggestion(record: Record_): {
+export function currentSuggestion(
+  record: Record_,
+  form: EntityContentForm,
+): {
   suggestion?: { call: "go" | "pass"; reason: string; fit: string };
 } {
   const suggestion = suggestionOf(record.metadata);
   if (!suggestion) return {};
-  const basis = suggestionBasis({
-    content: record.content,
-    metadata: record.metadata,
-  });
+  const basis = suggestionBasis(
+    { content: record.content, metadata: record.metadata },
+    form,
+  );
   return suggestion.suggestionBasis === basis
     ? {
         suggestion: {
@@ -146,10 +150,13 @@ export function currentSuggestion(record: Record_): {
 }
 
 /** The call and reason a row shows, when its suggestion is current. */
-export function rowSuggestion(record: Record_): {
+export function rowSuggestion(
+  record: Record_,
+  form: EntityContentForm,
+): {
   suggestion?: { call: "go" | "pass"; reason: string };
 } {
-  const { suggestion } = currentSuggestion(record);
+  const { suggestion } = currentSuggestion(record, form);
   return suggestion
     ? { suggestion: { call: suggestion.call, reason: suggestion.reason } }
     : {};

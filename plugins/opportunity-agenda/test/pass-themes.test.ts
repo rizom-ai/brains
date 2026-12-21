@@ -2,6 +2,10 @@ import { describe, expect, it } from "bun:test";
 import { matchTheme, passThemes } from "../src/pass-themes";
 import { suggestionBasis } from "../src/suggestion-basis";
 
+// The records here are whole documents, as a document type reads.
+const documentBasis = (input: Parameters<typeof suggestionBasis>[0]): string =>
+  suggestionBasis(input, "document");
+
 const record = {
   content: "---\ntitle: Open Knowledge Fellowship\n---\nA year's funding.\n",
   metadata: {
@@ -19,13 +23,13 @@ const record = {
 
 describe("a suggestion's basis", () => {
   it("is a short hash, the same for the same record", () => {
-    const basis = suggestionBasis(record);
+    const basis = documentBasis(record);
     expect(basis).toMatch(/^[0-9a-f]{16}$/);
-    expect(suggestionBasis({ ...record })).toBe(basis);
+    expect(documentBasis({ ...record })).toBe(basis);
   });
 
   it("changes with every field a call is made from, and the body", () => {
-    const basis = suggestionBasis(record);
+    const basis = documentBasis(record);
     const changes: Record<string, unknown>[] = [
       { title: "Another title" },
       { kind: "grant" },
@@ -38,14 +42,14 @@ describe("a suggestion's basis", () => {
     ];
     for (const change of changes) {
       expect(
-        suggestionBasis({
+        documentBasis({
           ...record,
           metadata: { ...record.metadata, ...change },
         }),
       ).not.toBe(basis);
     }
     expect(
-      suggestionBasis({
+      documentBasis({
         ...record,
         content: "---\ntitle: Open Knowledge Fellowship\n---\nTwo years now.\n",
       }),
@@ -53,7 +57,7 @@ describe("a suggestion's basis", () => {
   });
 
   it("ignores the suggestion itself, the status and the frontmatter as written", () => {
-    const basis = suggestionBasis(record);
+    const basis = documentBasis(record);
     const decided = {
       ...record.metadata,
       status: "passed" as const,
@@ -64,7 +68,7 @@ describe("a suggestion's basis", () => {
       suggestionPreparedAt: "2026-12-11T12:00:00.000Z",
     };
     expect(
-      suggestionBasis({
+      documentBasis({
         content:
           "---\ntitle: Open Knowledge Fellowship\nsuggestedCall: go\nsuggestionBasis: x\n---\nA year's funding.\n",
         metadata: decided,
