@@ -75,7 +75,7 @@
 }
 .atlas-topics button:is([aria-pressed="true"], :hover, :focus-visible) {
   background: color-mix(in srgb, var(--color-secondary) 8%, transparent);
-  color: var(--color-secondary);
+  color: var(--console-secondary-text);
 }
 .atlas-topics button:focus-visible {
   outline: 2px solid var(--color-accent-text);
