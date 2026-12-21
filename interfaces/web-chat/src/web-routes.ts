@@ -1,5 +1,9 @@
 import { createChatApiPaths } from "@brains/contracts/chat";
-import type { WebRouteDefinition } from "@brains/sdk/internal/interface-runtime";
+import {
+  requireSameOriginJson,
+  requireSameOriginRequest,
+  type WebRouteDefinition,
+} from "@brains/sdk/internal/interface-runtime";
 
 interface WebChatRouteHandlers {
   handleChatPage(request: Request): Promise<Response>;
@@ -30,13 +34,51 @@ interface CreateWebChatRoutesOptions {
   handlers: WebChatRouteHandlers;
 }
 
+/** A chat route as it is listed here, before its handler is guarded. */
+interface ChatRoute extends WebRouteDefinition {
+  /**
+   * What a write carries: JSON unless named otherwise. `other` is a write
+   * with no body, or one that is not JSON (a multipart upload).
+   */
+  body?: "other";
+}
+
+const readMethods: ReadonlySet<WebRouteDefinition["method"]> = new Set([
+  undefined,
+  "GET",
+  "HEAD",
+  "OPTIONS",
+]);
+
+/**
+ * Puts the same-origin check in front of every write, so a handler added to
+ * the list cannot go without it. A browser attaches the session cookie to a
+ * request any page tells it to send, so a write that carries cookies must
+ * name the brain's own origin, and say its body is JSON where it is: a page
+ * elsewhere cannot send that without asking first. A write with no `Origin`
+ * is refused like one from elsewhere. A request without cookies is not
+ * signed in by one, so its handler decides who is calling.
+ */
+function guardCookieWrites({ body, ...route }: ChatRoute): WebRouteDefinition {
+  if (readMethods.has(route.method)) return route;
+  const requireSameOrigin =
+    body === "other" ? requireSameOriginRequest : requireSameOriginJson;
+  return {
+    ...route,
+    handler: (request, transport) =>
+      (request.headers.has("cookie")
+        ? requireSameOrigin(request)
+        : undefined) ?? route.handler(request, transport),
+  };
+}
+
 export function createWebChatRoutes({
   routePath,
   apiPath,
   handlers,
 }: CreateWebChatRoutesOptions): WebRouteDefinition[] {
   const paths = createChatApiPaths(apiPath);
-  return [
+  const routes: ChatRoute[] = [
     {
       path: routePath,
       method: "GET",
@@ -85,6 +127,7 @@ export function createWebChatRoutes({
       path: paths.sessions,
       method: "DELETE",
       public: true,
+      body: "other",
       handler: (request): Promise<Response> =>
         handlers.handleDeleteSessionRequest(request),
     },
@@ -99,6 +142,7 @@ export function createWebChatRoutes({
       path: paths.sessionArchive,
       method: "PUT",
       public: true,
+      body: "other",
       handler: (request): Promise<Response> =>
         handlers.handleArchiveSessionRequest(request),
     },
@@ -148,6 +192,7 @@ export function createWebChatRoutes({
       path: paths.uploads,
       method: "POST",
       public: true,
+      body: "other",
       handler: (request): Promise<Response> =>
         handlers.handleUploadRequest(request),
     },
@@ -173,4 +218,5 @@ export function createWebChatRoutes({
         handlers.handleRemoteAgentConfirmRequest(request),
     },
   ];
+  return routes.map(guardCookieWrites);
 }

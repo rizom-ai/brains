@@ -1163,6 +1163,164 @@ describe("WebChatPlugin", () => {
     ]);
   });
 
+  describe("a signed-in browser's requests from another origin", () => {
+    const sessionCookie = "brains_auth_session=session-token";
+    const chatBody = JSON.stringify({
+      id: "attacker-chosen",
+      messages: [
+        {
+          role: "user",
+          parts: [{ type: "text", text: "attacker instruction" }],
+        },
+      ],
+    });
+    const agentBody = JSON.stringify({
+      message: "attacker instruction",
+      conversationId: "attacker-chosen",
+    });
+
+    /** Signed in by the session cookie alone, as auth-service resolves it. */
+    function cookieSessionPlugin(): WebChatPlugin {
+      return createWebChatPlugin(
+        {},
+        {
+          resolveAuthPrincipal: async (request) =>
+            request.headers.get("cookie")?.includes(sessionCookie)
+              ? trustedPrincipal({ role: "admin", permissionLevel: "admin" })
+              : undefined,
+        },
+      );
+    }
+
+    /** What a page on a sibling subdomain can send without a preflight. */
+    function siblingSubdomainPost(path: string, body: string): Request {
+      return new Request(`https://brain.example.com${path}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "text/plain",
+          Origin: "https://evil.example.com",
+          Host: "brain.example.com",
+          Cookie: sessionCookie,
+        },
+        body,
+      });
+    }
+
+    it("refuses a chat turn posted from a sibling subdomain", async () => {
+      const plugin = cookieSessionPlugin();
+      const agent = createSpyAgentService();
+      harness.setAgentService(agent);
+      await harness.installPlugin(plugin);
+
+      const response = await requireRoute(plugin, "/api/chat", "POST").handler(
+        siblingSubdomainPost("/api/chat", chatBody),
+      );
+      await response.text();
+
+      expect(response.status).toBe(403);
+      expect(agent.chatCalls).toEqual([]);
+    });
+
+    it("refuses a remote-agent turn posted from a sibling subdomain", async () => {
+      const plugin = cookieSessionPlugin();
+      const agent = createSpyAgentService();
+      harness.setAgentService(agent);
+      await harness.installPlugin(plugin);
+
+      const response = await requireRoute(
+        plugin,
+        "/api/agent/chat",
+        "POST",
+      ).handler(siblingSubdomainPost("/api/agent/chat", agentBody));
+
+      expect(response.status).toBe(403);
+      expect(agent.chatCalls).toEqual([]);
+    });
+
+    it("refuses a same-origin chat turn whose body is not declared JSON", async () => {
+      const plugin = cookieSessionPlugin();
+      const agent = createSpyAgentService();
+      harness.setAgentService(agent);
+      await harness.installPlugin(plugin);
+
+      const response = await requireRoute(plugin, "/api/chat", "POST").handler(
+        new Request("https://brain.example.com/api/chat", {
+          method: "POST",
+          headers: {
+            "Content-Type": "text/plain",
+            Origin: "https://brain.example.com",
+            Host: "brain.example.com",
+            Cookie: sessionCookie,
+          },
+          body: chatBody,
+        }),
+      );
+
+      expect(response.status).toBe(415);
+      expect(agent.chatCalls).toEqual([]);
+    });
+
+    it("runs the turn the brain's own page posts", async () => {
+      const plugin = cookieSessionPlugin();
+      const agent = createSpyAgentService();
+      harness.setAgentService(agent);
+      await harness.installPlugin(plugin);
+
+      const response = await requireRoute(plugin, "/api/chat", "POST").handler(
+        new Request("http://brain.internal:8080/api/chat", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Origin: "https://brain.example.com",
+            "X-Forwarded-Host": "brain.example.com",
+            "X-Forwarded-Proto": "https",
+            Cookie: sessionCookie,
+          },
+          body: chatBody,
+        }),
+      );
+      await response.text();
+
+      expect(response.status).toBe(200);
+      expect(agent.chatCalls.map((call) => call.message)).toEqual([
+        "attacker instruction",
+      ]);
+    });
+
+    it("leaves a client that sends no cookie to the handler's own check", async () => {
+      const plugin = createWebChatPlugin(
+        {},
+        {
+          resolvePermissionLevel: async (request) =>
+            request.headers.get("authorization") === "Bearer eval-token"
+              ? "admin"
+              : "public",
+        },
+      );
+      const agent = createSpyAgentService();
+      harness.setAgentService(agent);
+      await harness.installPlugin(plugin);
+      const route = requireRoute(plugin, "/api/agent/chat", "POST");
+      const post = (authorization?: string): Promise<Response> =>
+        Promise.resolve(
+          route.handler(
+            new Request("http://brain/api/agent/chat", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                ...(authorization ? { Authorization: authorization } : {}),
+              },
+              body: agentBody,
+            }),
+          ),
+        );
+
+      expect((await post("Bearer eval-token")).status).toBe(200);
+      expect((await post()).status).toBe(403);
+      expect(agent.chatCalls).toHaveLength(1);
+    });
+  });
+
   it("creates remote-agent conversations with the server-derived person owner", async () => {
     const startCalls: Parameters<
       IConversationService["startConversation"]
