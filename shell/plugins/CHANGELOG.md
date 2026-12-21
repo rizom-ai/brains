@@ -1,5 +1,50 @@
 # @brains/plugins
 
+## 0.2.0-alpha.1127
+
+### Patch Changes
+
+- [#1757](https://github.com/rizom-ai/brains/pull/1757) [`62e82c3`](https://github.com/rizom-ai/brains/commit/62e82c3e9f373e29f7fa914806a7c6b47712d8c7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The public Dashboard now shows visitors only what the production site publishes. Drafts and other unpublished records no longer appear on the knowledge map or in the record counts, and the Agent Network and proximity map name approved contacts only. Contacts under review, archived contacts and sightings stay out. Top Wishes still lists every public wish except declined ones, by title, request count, priority and status, never what was asked in full. Signed-in operators see the same as before in Studio. The production site's knowledge map and topic neighbours also leave out unpublished records.
+- Updated dependencies [[`62e82c3`](https://github.com/rizom-ai/brains/commit/62e82c3e9f373e29f7fa914806a7c6b47712d8c7)]:
+  - @brains/entity-service@0.2.0-alpha.1127
+  - @brains/ai-service@0.2.0-alpha.1127
+  - @brains/content-service@0.2.0-alpha.1127
+  - @brains/identity-service@0.2.0-alpha.1127
+  - @brains/atproto-contracts@0.2.0-alpha.1127
+  - @brains/content-formatters@0.2.0-alpha.1127
+  - @brains/contracts@0.2.0-alpha.1127
+  - @brains/site-composition@0.2.0-alpha.1127
+  - @brains/utils@0.2.0-alpha.1127
+  - @brains/conversation-service@0.2.0-alpha.1127
+  - @brains/job-queue@0.2.0-alpha.1127
+  - @brains/mcp-service@0.2.0-alpha.1127
+  - @brains/messaging-service@0.2.0-alpha.1127
+  - @brains/recurring-checks@0.2.0-alpha.1127
+  - @brains/runtime-state@0.2.0-alpha.1127
+  - @brains/templates@0.2.0-alpha.1127
+
+## 0.2.0-alpha.1126
+
+### Patch Changes
+
+- Updated dependencies [[`1efdb89`](https://github.com/rizom-ai/brains/commit/1efdb894973da76825f1fc0af3404fef9701b201)]:
+  - @brains/contracts@0.2.0-alpha.1126
+  - @brains/atproto-contracts@0.2.0-alpha.1126
+  - @brains/content-formatters@0.2.0-alpha.1126
+  - @brains/site-composition@0.2.0-alpha.1126
+  - @brains/ai-service@0.2.0-alpha.1126
+  - @brains/content-service@0.2.0-alpha.1126
+  - @brains/conversation-service@0.2.0-alpha.1126
+  - @brains/entity-service@0.2.0-alpha.1126
+  - @brains/identity-service@0.2.0-alpha.1126
+  - @brains/job-queue@0.2.0-alpha.1126
+  - @brains/mcp-service@0.2.0-alpha.1126
+  - @brains/messaging-service@0.2.0-alpha.1126
+  - @brains/templates@0.2.0-alpha.1126
+  - @brains/recurring-checks@0.2.0-alpha.1126
+  - @brains/utils@0.2.0-alpha.1126
+  - @brains/runtime-state@0.2.0-alpha.1126
+
 ## 0.2.0-alpha.1125
 
 ### Patch Changes

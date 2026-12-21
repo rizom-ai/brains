@@ -9,7 +9,7 @@ import type { SetupFlow } from "./setup-flow";
 import type { WebAuthnEndpoints } from "./webauthn-endpoints";
 import {
   corsPreflightResponse,
-  passkeyPageResponse,
+  htmlResponse,
   jsonResponse,
   safeRelativeReturnTo,
   withCors,
@@ -279,7 +279,7 @@ function handleLoginPage(request: Request): Response {
   const returnTo = safeRelativeReturnTo(
     new URL(request.url).searchParams.get("return_to"),
   );
-  return passkeyPageResponse((nonce) => renderLoginPage(returnTo, nonce));
+  return htmlResponse((nonce) => renderLoginPage(returnTo, nonce));
 }
 
 async function handleLogout(

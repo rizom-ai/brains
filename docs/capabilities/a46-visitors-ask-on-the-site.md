@@ -13,5 +13,5 @@ bundles: [chat, web]
 docs: [docs/studio]
 maturity: Shipped
 note: off by default
-checkedAt: 0.2.0-alpha.1126 # Dashboard theme selection does not change the site's public Ask policy.
+checkedAt: 0.2.0-alpha.1128 # Dashboard theme selection does not change the site's public Ask policy.
 ---

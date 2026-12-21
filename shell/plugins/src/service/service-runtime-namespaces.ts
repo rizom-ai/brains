@@ -48,6 +48,7 @@ import type {
   BaseEntity,
   ContentVisibility,
   CountEntitiesRequest,
+  EntitySchema,
   GetEntityRawRequest,
   GetEntityRequest,
   IEntityService,
@@ -105,10 +106,21 @@ export type ServiceInteraction = Parameters<
  */
 export type ServiceStudio = FirstPartyStudio;
 
-/** The corpus reads a map draws from, passed through to an entity service. */
+/**
+ * The corpus reads a map draws from, passed through to an entity service;
+ * a schema given parses what they return, as the entity service's do.
+ */
 export interface ServiceCorpusReads {
   listEntities(request: ListEntitiesRequest): Promise<BaseEntity[]>;
+  listEntities<T extends BaseEntity>(
+    request: ListEntitiesRequest,
+    schema: EntitySchema<T>,
+  ): Promise<T[]>;
   getEntity(request: GetEntityRequest): Promise<BaseEntity | null>;
+  getEntity<T extends BaseEntity>(
+    request: GetEntityRequest,
+    schema: EntitySchema<T>,
+  ): Promise<T | null>;
   countEntities(request: CountEntitiesRequest): Promise<number>;
   nearestToEntity(request: NearestToEntityRequest): Promise<NearestEntity[]>;
   projectSemanticSpace(
@@ -152,6 +164,10 @@ export interface ServiceDashboardWidget<
    */
   readonly render?: DashboardWidgetRenderer | undefined;
   load(provider: {
+    /**
+     * What the viewer may read, and all a widget reads through: a viewer
+     * nobody signed in reads only what the production site publishes.
+     */
     readonly corpus: ServiceCorpusReads;
     /** What the viewer may read: pass it to every read. */
     readonly visibilityScope: ContentVisibility;

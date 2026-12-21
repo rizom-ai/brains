@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { defineBusContract, defineChannel } from "@brains/contracts";
 import { createMockLogger } from "@brains/test-utils";
 import { z } from "@brains/utils/zod";
+import { scopeEntityReads } from "@brains/entity-service";
 import { createMockShell, type MockShell } from "../src/test/mock-shell";
 import { baseEntitySchema, createTestEntityAdapter } from "../test";
 import {
@@ -1126,6 +1127,63 @@ describe("a first-party service's data source, template and widget", () => {
     ).toEqual({ count: 1 });
   });
 
+  it("holds a production build's semantic reads to the publish gate", async () => {
+    const shell = noted();
+    const asked: unknown[] = [];
+    Object.assign(shell.getEntityService(), {
+      projectSemanticSpace: async (request: unknown) => {
+        asked.push(request);
+        return { points: [] };
+      },
+      nearestToEntity: async (request: unknown) => {
+        asked.push(request);
+        return [];
+      },
+    });
+    await install(
+      shell,
+      defineServicePlugin(
+        { id: "probe", config: z.object({}) },
+        {
+          subscriptions: (context) => {
+            serviceRuntime(context).dataSource({
+              id: "space",
+              name: "Space",
+              description: "The corpus in semantic space",
+              fetch: async (_query, { corpus }) => {
+                await corpus.projectSemanticSpace({
+                  visibilityScope: "public",
+                });
+                await corpus.nearestToEntity({
+                  origin: { entityType: "topic", entityId: "t" },
+                  types: ["note"],
+                  visibilityScope: "public",
+                });
+                return { count: 0 };
+              },
+            });
+            return [];
+          },
+        },
+      ),
+    );
+    const source = shell.getDataSourceRegistry().get("probe:space");
+    if (!source?.fetch) throw new Error("No probe:space data source");
+    // As a production build hands it: reads limited to published, public work.
+    await source.fetch({}, mapData, {
+      publishedOnly: true,
+      entityService: scopeEntityReads(shell.getEntityService(), {
+        publishedOnly: true,
+        visibilityScope: "public",
+      }),
+    });
+
+    expect(asked).toEqual([
+      expect.objectContaining({ publishedOnly: true }),
+      expect.objectContaining({ publishedOnly: true }),
+    ]);
+  });
+
   it("serves a data source under the id its class gave it, unscoped, when it asks to", async () => {
     const shell = noted();
     await install(
@@ -1363,6 +1421,102 @@ describe("a first-party service's data source, template and widget", () => {
     expect(data).toMatchObject({ source: { count: 1 } });
     // A viewer nobody signed in reads as public.
     expect(loads).toEqual(["public"]);
+  });
+
+  it("hands an anonymous viewer's widget only what the production site publishes", async () => {
+    const shell = createMockShell();
+    const at = new Date().toISOString();
+    shell.addEntities(
+      [
+        ["published-note", "published"],
+        ["draft-note", "draft"],
+      ].map(([id, status]) => ({
+        id: id ?? "",
+        entityType: "note",
+        content: id ?? "",
+        contentHash: id ?? "",
+        metadata: { status },
+        visibility: "public" as const,
+        created: at,
+        updated: at,
+      })),
+    );
+    const registrations: DashboardWidgetRegistration[] = [];
+    shell
+      .getMessageBus()
+      .subscribe<DashboardWidgetRegistration>(
+        "dashboard:register-widget",
+        (message) => {
+          registrations.push(message.payload);
+          return { success: true };
+        },
+      );
+    const listed = z.object({ ids: z.array(z.string()), count: z.number() });
+    await install(
+      shell,
+      defineServicePlugin(
+        { id: "probe", config: z.object({}) },
+        {
+          subscriptions: (context) => {
+            serviceRuntime(context).dashboardWidget({
+              definition: defineDashboardWidget({
+                id: "notes",
+                title: "Notes",
+                group: "knowledge",
+                placement: "primary",
+                priority: 30,
+                permission: "public",
+                data: listed,
+                view: () => ({ blocks: [] }),
+              }),
+              render: { component: () => null },
+              load: async ({ corpus, visibilityScope }) => {
+                const request = {
+                  entityType: "note",
+                  options: { filter: { visibilityScope } },
+                };
+                return {
+                  ids: (await corpus.listEntities(request)).map(
+                    (entity) => entity.id,
+                  ),
+                  count: await corpus.countEntities(request),
+                };
+              },
+            });
+            return [];
+          },
+        },
+      ),
+    );
+    await shell.getMessageBus().send({
+      type: SYSTEM_CHANNELS.pluginsRegistered,
+      payload: {},
+      sender: "shell",
+    });
+    const [registration] = registrations;
+    if (!registration) throw new Error("The widget was not registered");
+    const load = (
+      caller: Parameters<typeof registration.dataProvider>[0]["caller"],
+    ): Promise<unknown> =>
+      registration.dataProvider({
+        caller,
+        signal: new AbortController().signal,
+      });
+
+    expect(await load(null)).toMatchObject({
+      source: { ids: ["published-note"], count: 1 },
+    });
+    // A signed-in operator reads their drafts, as before.
+    expect(
+      await load({
+        actor: { id: "u-1" },
+        ref: { kind: "user", userId: "u-1" },
+        permission: "admin",
+        isAnchor: true,
+      }),
+    ).toMatchObject({
+      source: { ids: ["draft-note", "published-note"], count: 2 },
+    });
   });
 
   it("registers no widget in a worker", async () => {

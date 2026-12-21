@@ -1,7 +1,6 @@
 import { channelLabel } from "@brains/action-items";
 import { defineDashboardWidget } from "@brains/sdk/services";
 import type { ServiceRuntime } from "@brains/sdk/internal/service-runtime";
-import type { MemoryEntityService } from "../memory-context";
 import {
   buildRecentConversationMemoryData,
   recentConversationMemoryDataSchema,
@@ -80,15 +79,15 @@ const recentMemoryWidget = defineDashboardWidget({
 
 export function registerRecentConversationMemoryWidget(
   runtime: Pick<ServiceRuntime, "dashboardWidget">,
-  context: {
-    readonly entityService: Pick<MemoryEntityService, "listEntities">;
-  },
 ): void {
   runtime.dashboardWidget({
     definition: recentMemoryWidget,
-    load: ({ visibilityScope, signal }) => {
+    load: ({ corpus, visibilityScope, signal }) => {
       signal.throwIfAborted();
-      return buildRecentConversationMemoryData(context, visibilityScope);
+      return buildRecentConversationMemoryData(
+        { entityService: corpus },
+        visibilityScope,
+      );
     },
   });
 }

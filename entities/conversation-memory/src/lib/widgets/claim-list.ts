@@ -91,7 +91,11 @@ export function registerClaimListWidget(
     priority: number;
     /** What the list says when there is nothing to list. */
     empty: string;
-    load: (visibilityScope: ContentVisibility) => Promise<ClaimListData>;
+    /** Reads through the viewer's corpus, at the viewer's scope. */
+    load: (
+      reader: ClaimReader,
+      visibilityScope: ContentVisibility,
+    ) => Promise<ClaimListData>;
   },
 ): void {
   runtime.dashboardWidget({
@@ -116,9 +120,9 @@ export function registerClaimListWidget(
         ],
       }),
     }),
-    load: ({ visibilityScope, signal }) => {
+    load: ({ corpus, visibilityScope, signal }) => {
       signal.throwIfAborted();
-      return widget.load(visibilityScope);
+      return widget.load({ entityService: corpus }, visibilityScope);
     },
   });
 }

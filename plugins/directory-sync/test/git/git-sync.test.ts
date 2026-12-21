@@ -224,25 +224,40 @@ describe("GitSync (simplified)", () => {
       expect(log).toContain("document conflict markers");
     });
 
-    it("should reject a complete unresolved conflict block", async () => {
-      const gs = await createGitSync();
-      await gs.initialize();
+    // Git, not a file's text, says what is in conflict: a note may show a
+    // whole conflict block, in a code fence or not.
+    const conflictExample = [
+      "<<<<<<< HEAD",
+      "mine",
+      "=======",
+      "theirs",
+      ">>>>>>> feature",
+    ];
+    for (const [where, lines] of [
+      ["inside a code fence", ["```", ...conflictExample, "```"]],
+      ["outside a code fence", conflictExample],
+    ] as const) {
+      it(`commits and pushes a note showing a whole conflict block ${where}`, async () => {
+        const gs = await createGitSync();
+        await gs.initialize();
+        const note = ["# Resolving conflicts", "", ...lines, ""].join("\n");
+        mkdirSync(join(dataDir, "note"), { recursive: true });
+        writeFileSync(join(dataDir, "note/git-tips.md"), note);
 
-      writeFileSync(
-        join(dataDir, "conflicted.md"),
-        [
-          "<<<<<<< HEAD",
-          "# Local",
-          "=======",
-          "# Remote",
-          ">>>>>>> origin/main",
-        ].join("\n"),
-      );
+        await gs.commit("git tips");
+        await gs.push();
+        writeFileSync(join(dataDir, "note/other.md"), "another note\n");
+        await gs.commit("another note");
+        await gs.push();
 
-      await expect(gs.commit("conflicted content")).rejects.toThrow(
-        "Conflict markers found in conflicted.md. Manual intervention required.",
-      );
-    });
+        expect(await runGit(["show", "main:note/git-tips.md"], remoteDir)).toBe(
+          note,
+        );
+        expect(await runGit(["show", "main:note/other.md"], remoteDir)).toBe(
+          "another note\n",
+        );
+      });
+    }
   });
 
   describe("commitAndPush", () => {
