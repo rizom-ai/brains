@@ -1,5 +1,17 @@
 # @rizom/site-rizom-ai
 
+## 0.2.0-alpha.330
+
+### Patch Changes
+
+- [#1771](https://github.com/rizom-ai/brains/pull/1771) [`fc15364`](https://github.com/rizom-ai/brains/commit/fc15364400d7064c7dee6750833197b5d54dbfbe) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Show cited profiles separately from responding Brains in Ask, repair saved profile links, and keep crowded network labels and tap targets clear on small screens.
+
+## 0.2.0-alpha.329
+
+### Patch Changes
+
+- [#1764](https://github.com/rizom-ai/brains/pull/1764) [`f05da15`](https://github.com/rizom-ai/brains/commit/f05da15a33eced1736e7aa9e3e85c7e7a7192fb7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Add the Rizom method at `/method` with an interactive research map, a browser-only team memory check, a downloadable worksheet and a separate opt-in request for a Knowledge Audit introduction.
+
 ## 0.2.0-alpha.328
 
 ### Patch Changes

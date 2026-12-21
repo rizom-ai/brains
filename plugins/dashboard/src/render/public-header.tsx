@@ -1,11 +1,8 @@
 /** @jsxImportSource react */
-import {
-  RIZOM_BRAND_ASSETS,
-  RIZOM_GLYPHS,
-  type RizomGlyph,
-} from "@brains/brand-rizom";
+import { RIZOM_GLYPHS, type RizomGlyph } from "@brains/brand-rizom";
 import type { JSX } from "react";
 import type { Collection } from "./explorer-data";
+import { AskPanel } from "./ask-panel";
 
 export function Glyph({ name }: { name: RizomGlyph }): JSX.Element {
   const [ink, signal] = RIZOM_GLYPHS[name];
@@ -25,8 +22,10 @@ export function Glyph({ name }: { name: RizomGlyph }): JSX.Element {
 }
 
 export function PublicHeader(props: {
+  title: string;
   homeHref: string;
   askHref?: string | undefined;
+  embeddedAsk: boolean;
   loginHref: string;
   collections: Collection[];
 }): JSX.Element {
@@ -35,51 +34,59 @@ export function PublicHeader(props: {
       <a
         className="brain-home"
         href={props.homeHref}
-        aria-label="Rizom · Public brain home"
+        aria-label={`${props.title} · Public brain home`}
       >
-        <img
-          className="brain-day"
-          alt=""
-          src={`data:image/svg+xml,${encodeURIComponent(RIZOM_BRAND_ASSETS.wordmark)}`}
-        />
-        <img
-          className="brain-night"
-          alt=""
-          src={`data:image/svg+xml,${encodeURIComponent(RIZOM_BRAND_ASSETS.wordmarkInverse)}`}
-        />
+        <span>{props.title}</span>
       </a>
-      <a className="brain-tab" href="#overview">
-        Canopy
-      </a>
-      {props.collections.length > 0 && (
-        <a className="brain-tab" data-threads-link="" href="#threads" hidden>
-          Threads
+      {props.askHref && (
+        <a className="public-header-ask brain-invite" href={props.askHref}>
+          <Glyph name="answer" /> Ask
         </a>
       )}
+      {props.embeddedAsk && <AskPanel title={props.title} />}
       <details className="brain-menu">
-        <summary>Index</summary>
-      </details>
-      <nav aria-label="Public actions">
-        <a href="#knowledge">Knowledge</a>
-        <a href="#network">Network</a>
-        <a href="#connect">Connect</a>
-        {props.askHref && (
-          <a className="public-header-ask brain-ask-link" href={props.askHref}>
-            Ask ↗
+        <summary aria-label="Menu">
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
+            <path d="M2 8h20M2 16h20" />
+          </svg>
+        </summary>
+        <nav className="brain-index" aria-label="Public actions">
+          <a href="#overview">Overview</a>
+          <a href="#knowledge">Knowledge</a>
+          <a href="#network">Network</a>
+          {props.collections.map(
+            ({ id, label }) =>
+              id !== "topics" &&
+              id !== "peers" && (
+                <a key={id} href={`#${id}`}>
+                  {id === "works" ? "Published work" : label}
+                </a>
+              ),
+          )}
+          <a href="#connect">About &amp; connect</a>
+          <button
+            type="button"
+            id="climateToggle"
+            className="public-header-climate brain-mode"
+            aria-label="Toggle climate"
+          >
+            ◐
+          </button>
+          <a
+            className="public-header-sign-in brain-login"
+            href={props.loginHref}
+          >
+            Sign in
           </a>
-        )}
-        <a className="public-header-sign-in brain-login" href={props.loginHref}>
-          Sign in
-        </a>
-      </nav>
-      <button
-        type="button"
-        id="climateToggle"
-        className="public-header-climate brain-mode"
-        aria-label="Toggle climate"
-      >
-        ◐
-      </button>
+        </nav>
+      </details>
     </header>
   );
 }

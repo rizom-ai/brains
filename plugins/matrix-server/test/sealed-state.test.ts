@@ -76,23 +76,30 @@ describe("sealed Matrix state", () => {
     ).toThrow();
   });
 
-  it("refuses a stored value whose named field is not sealed", async () => {
+  it("reads a row stored before encryption once, and saves it back encrypted", async () => {
     const raw = memoryStore<Held>();
     const store = sealedFields(
       raw,
       createSealer(SECRET),
-      ["recoveryKey"],
+      ["recoveryKey", "accessToken"],
       heldSchema,
     );
     const plain: Held = {
       keys: "held",
       recoveryKey: "EsTc plain",
-      accessToken: "t",
+      accessToken: "syt_plain",
       deviceId: "D",
     };
     raw.rows.set("@a:x", plain);
 
-    await expect(store.get("@a:x")).rejects.toThrow("not sealed");
+    expect(await store.get("@a:x")).toEqual(plain);
+
+    const stored = raw.rows.get("@a:x");
+    if (!stored) throw new Error("expected the row to be stored");
+    const sealer = createSealer(SECRET);
+    expect(sealer.isSealed(stored.recoveryKey)).toBe(true);
+    expect(sealer.isSealed(stored.accessToken)).toBe(true);
+    expect(await store.get("@a:x")).toEqual(plain);
   });
 
   it("leaves a value without the fields alone", async () => {

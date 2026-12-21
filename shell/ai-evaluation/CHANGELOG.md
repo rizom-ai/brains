@@ -1,5 +1,105 @@
 # @brains/ai-evaluation
 
+## 0.2.0-alpha.1132
+
+### Patch Changes
+
+- Updated dependencies [[`1c08192`](https://github.com/rizom-ai/brains/commit/1c08192d9e5f5352ed79292cda8455b145042a3a)]:
+  - @brains/plugins@0.2.0-alpha.1132
+  - @brains/app@0.2.0-alpha.1132
+  - @brains/ai-service@0.2.0-alpha.1132
+  - @brains/content-formatters@0.2.0-alpha.1132
+  - @brains/contracts@0.2.0-alpha.1132
+  - @brains/utils@0.2.0-alpha.1132
+  - @brains/mcp-service@0.2.0-alpha.1132
+  - @brains/templates@0.2.0-alpha.1132
+
+## 0.2.0-alpha.1131
+
+### Patch Changes
+
+- [#1756](https://github.com/rizom-ai/brains/pull/1756) [`8577cc7`](https://github.com/rizom-ai/brains/commit/8577cc7dccc17516011e4a1dfd5b5c2db7216f54) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Your Brain now fetches another brain's Agent Card, signing key and directory only from a public address. A host on a private, loopback or link-local address is refused, and so is a name that resolves to one or a redirect that points to one. A link to another brain's entry is checked when it is saved, and again each day, only when you are connected with that brain, so text a visitor sends through a form no longer makes your Brain contact anyone. A directory scan checks and saves at most 100 new agents, and reads at most 100 entries from each peer's directory.
+- Updated dependencies [[`8577cc7`](https://github.com/rizom-ai/brains/commit/8577cc7dccc17516011e4a1dfd5b5c2db7216f54), [`fc15364`](https://github.com/rizom-ai/brains/commit/fc15364400d7064c7dee6750833197b5d54dbfbe), [`4390df3`](https://github.com/rizom-ai/brains/commit/4390df39df87dd07ee33bfa26535d443b5ea4d49), [`b41d892`](https://github.com/rizom-ai/brains/commit/b41d892e28b59fab2adb503557a0e216b6cfab7e)]:
+  - @brains/plugins@0.2.0-alpha.1131
+  - @brains/utils@0.2.0-alpha.1131
+  - @brains/ai-service@0.2.0-alpha.1131
+  - @brains/contracts@0.2.0-alpha.1131
+  - @brains/app@0.2.0-alpha.1131
+  - @brains/content-formatters@0.2.0-alpha.1131
+  - @brains/mcp-service@0.2.0-alpha.1131
+  - @brains/templates@0.2.0-alpha.1131
+
+## 0.2.0-alpha.1130
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1130
+  - @brains/contracts@0.2.0-alpha.1130
+  - @brains/utils@0.2.0-alpha.1130
+  - @brains/ai-service@0.2.0-alpha.1130
+  - @brains/app@0.2.0-alpha.1130
+  - @brains/mcp-service@0.2.0-alpha.1130
+  - @brains/plugins@0.2.0-alpha.1130
+  - @brains/templates@0.2.0-alpha.1130
+
+## 0.2.0-alpha.1129
+
+### Patch Changes
+
+- [#1751](https://github.com/rizom-ai/brains/pull/1751) [`8fa17ec`](https://github.com/rizom-ai/brains/commit/8fa17ec9e1ac7a1069534746719f9eccc976285d) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Choose **Save only** to keep a side note separate, or **Save for** the named guide to check the saved record against its requirements. If the record falls short, it stays saved and the guide stays open. Authors can opt in by adding outcome bullets after a write condition. A write condition on its own still advances without an AI check.
+- Updated dependencies [[`8fa17ec`](https://github.com/rizom-ai/brains/commit/8fa17ec9e1ac7a1069534746719f9eccc976285d)]:
+  - @brains/contracts@0.2.0-alpha.1129
+  - @brains/ai-service@0.2.0-alpha.1129
+  - @brains/plugins@0.2.0-alpha.1129
+  - @brains/mcp-service@0.2.0-alpha.1129
+  - @brains/content-formatters@0.2.0-alpha.1129
+  - @brains/app@0.2.0-alpha.1129
+  - @brains/templates@0.2.0-alpha.1129
+  - @brains/utils@0.2.0-alpha.1129
+
+## 0.2.0-alpha.1128
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/content-formatters@0.2.0-alpha.1128
+  - @brains/contracts@0.2.0-alpha.1128
+  - @brains/utils@0.2.0-alpha.1128
+  - @brains/ai-service@0.2.0-alpha.1128
+  - @brains/app@0.2.0-alpha.1128
+  - @brains/mcp-service@0.2.0-alpha.1128
+  - @brains/plugins@0.2.0-alpha.1128
+  - @brains/templates@0.2.0-alpha.1128
+
+## 0.2.0-alpha.1127
+
+### Patch Changes
+
+- Updated dependencies [[`62e82c3`](https://github.com/rizom-ai/brains/commit/62e82c3e9f373e29f7fa914806a7c6b47712d8c7)]:
+  - @brains/plugins@0.2.0-alpha.1127
+  - @brains/ai-service@0.2.0-alpha.1127
+  - @brains/app@0.2.0-alpha.1127
+  - @brains/content-formatters@0.2.0-alpha.1127
+  - @brains/contracts@0.2.0-alpha.1127
+  - @brains/utils@0.2.0-alpha.1127
+  - @brains/mcp-service@0.2.0-alpha.1127
+  - @brains/templates@0.2.0-alpha.1127
+
+## 0.2.0-alpha.1126
+
+### Patch Changes
+
+- Updated dependencies [[`1efdb89`](https://github.com/rizom-ai/brains/commit/1efdb894973da76825f1fc0af3404fef9701b201)]:
+  - @brains/contracts@0.2.0-alpha.1126
+  - @brains/content-formatters@0.2.0-alpha.1126
+  - @brains/ai-service@0.2.0-alpha.1126
+  - @brains/app@0.2.0-alpha.1126
+  - @brains/mcp-service@0.2.0-alpha.1126
+  - @brains/plugins@0.2.0-alpha.1126
+  - @brains/templates@0.2.0-alpha.1126
+  - @brains/utils@0.2.0-alpha.1126
+
 ## 0.2.0-alpha.1125
 
 ### Patch Changes

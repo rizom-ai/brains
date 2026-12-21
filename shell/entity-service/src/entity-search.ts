@@ -525,6 +525,7 @@ export class EntitySearch {
         pointTypes ? Array.from(pointTypes) : undefined,
         request.visibilityScope,
         request.entities?.map(({ entityId }) => entityId),
+        request.publishedOnly === true,
       )
     ).filter((embedding) => !listed || listed.has(referenceKey(embedding)));
     const originReference = request.origin;
@@ -542,6 +543,7 @@ export class EntitySearch {
                 [originReference.entityType],
                 request.visibilityScope,
                 [originReference.entityId],
+                request.publishedOnly === true,
               )
             )[0]
           : undefined))
@@ -562,13 +564,20 @@ export class EntitySearch {
     });
   }
 
-  /** Read and decode vectors from the attached embedding database. */
+  /**
+   * Read and decode vectors from the attached embedding database, of
+   * published entities only when asked.
+   */
   private async readEmbeddings(
     types?: string[],
     visibilityScope?: ContentVisibility,
     entityIds?: readonly string[],
+    publishedOnly = false,
   ): Promise<SemanticEmbedding[]> {
-    const conditions = this.buildVisibilityConditions(visibilityScope);
+    const conditions = [
+      ...this.buildVisibilityConditions(visibilityScope),
+      ...this.buildPublishedConditions(publishedOnly),
+    ];
     // Only the types the brain loads: a row of a type it no longer loads
     // keeps its embedding, and no reader can parse it.
     const loaded = this.searchableTypes(types ?? []);

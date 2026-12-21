@@ -1,5 +1,109 @@
 # @brains/agent-discovery
 
+## 0.2.0-alpha.1132
+
+### Patch Changes
+
+- [#1786](https://github.com/rizom-ai/brains/pull/1786) [`1c08192`](https://github.com/rizom-ai/brains/commit/1c08192d9e5f5352ed79292cda8455b145042a3a) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A saved agent's about and skills now come only from that brain's verified card. Studio edits an agent's body as three fields instead of markdown text: it shows about and skills read-only, keeps their stored values on save whatever the request carries, and leaves your notes yours to edit.
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1132
+  - @brains/dashboard@0.2.0-alpha.1132
+  - @rizom/brain-ui@0.2.0-alpha.1132
+  - @brains/atproto-contracts@0.2.0-alpha.1132
+  - @brains/content-formatters@0.2.0-alpha.1132
+  - @brains/contracts@0.2.0-alpha.1132
+  - @brains/http-signatures@0.2.0-alpha.1132
+  - @brains/utils@0.2.0-alpha.1132
+
+## 0.2.0-alpha.1131
+
+### Patch Changes
+
+- [#1756](https://github.com/rizom-ai/brains/pull/1756) [`8577cc7`](https://github.com/rizom-ai/brains/commit/8577cc7dccc17516011e4a1dfd5b5c2db7216f54) Thanks [@yeehaa123](https://github.com/yeehaa123)! - Your Brain now fetches another brain's Agent Card, signing key and directory only from a public address. A host on a private, loopback or link-local address is refused, and so is a name that resolves to one or a redirect that points to one. A link to another brain's entry is checked when it is saved, and again each day, only when you are connected with that brain, so text a visitor sends through a form no longer makes your Brain contact anyone. A directory scan checks and saves at most 100 new agents, and reads at most 100 entries from each peer's directory.
+
+- [#1767](https://github.com/rizom-ai/brains/pull/1767) [`9362e48`](https://github.com/rizom-ai/brains/commit/9362e48da46239fd88c9c5ca9a391205f70cb434) Thanks [@yeehaa123](https://github.com/yeehaa123)! - A saved agent's name, kind, organization, brain name and endpoint now come only from that brain's verified card. Studio shows them read-only and `system_update` refuses to set them; the name you show the agent under, its status and your notes stay yours to edit. A Studio save also keeps the stored value of every read-only field, whatever the request carries.
+- Updated dependencies [[`8577cc7`](https://github.com/rizom-ai/brains/commit/8577cc7dccc17516011e4a1dfd5b5c2db7216f54), [`fc15364`](https://github.com/rizom-ai/brains/commit/fc15364400d7064c7dee6750833197b5d54dbfbe), [`7935bb5`](https://github.com/rizom-ai/brains/commit/7935bb50888ac201c1da9b8c88d88290670865f7), [`4390df3`](https://github.com/rizom-ai/brains/commit/4390df39df87dd07ee33bfa26535d443b5ea4d49)]:
+  - @brains/utils@0.2.0-alpha.1131
+  - @brains/contracts@0.2.0-alpha.1131
+  - @brains/dashboard@0.2.0-alpha.1131
+  - @brains/sdk@0.2.0-alpha.1131
+  - @rizom/brain-ui@0.2.0-alpha.1131
+  - @brains/atproto-contracts@0.2.0-alpha.1131
+  - @brains/content-formatters@0.2.0-alpha.1131
+  - @brains/http-signatures@0.2.0-alpha.1131
+
+## 0.2.0-alpha.1130
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/sdk@0.2.0-alpha.1130
+  - @rizom/brain-ui@0.2.0-alpha.1130
+  - @brains/dashboard@0.2.0-alpha.1130
+  - @brains/atproto-contracts@0.2.0-alpha.1130
+  - @brains/content-formatters@0.2.0-alpha.1130
+  - @brains/contracts@0.2.0-alpha.1130
+  - @brains/http-signatures@0.2.0-alpha.1130
+  - @brains/utils@0.2.0-alpha.1130
+
+## 0.2.0-alpha.1129
+
+### Patch Changes
+
+- Updated dependencies [[`8fa17ec`](https://github.com/rizom-ai/brains/commit/8fa17ec9e1ac7a1069534746719f9eccc976285d)]:
+  - @brains/contracts@0.2.0-alpha.1129
+  - @brains/sdk@0.2.0-alpha.1129
+  - @rizom/brain-ui@0.2.0-alpha.1129
+  - @brains/dashboard@0.2.0-alpha.1129
+  - @brains/atproto-contracts@0.2.0-alpha.1129
+  - @brains/content-formatters@0.2.0-alpha.1129
+  - @brains/http-signatures@0.2.0-alpha.1129
+  - @brains/utils@0.2.0-alpha.1129
+
+## 0.2.0-alpha.1128
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @brains/dashboard@0.2.0-alpha.1128
+  - @brains/sdk@0.2.0-alpha.1128
+  - @rizom/brain-ui@0.2.0-alpha.1128
+  - @brains/atproto-contracts@0.2.0-alpha.1128
+  - @brains/content-formatters@0.2.0-alpha.1128
+  - @brains/contracts@0.2.0-alpha.1128
+  - @brains/http-signatures@0.2.0-alpha.1128
+  - @brains/utils@0.2.0-alpha.1128
+
+## 0.2.0-alpha.1127
+
+### Patch Changes
+
+- [#1757](https://github.com/rizom-ai/brains/pull/1757) [`62e82c3`](https://github.com/rizom-ai/brains/commit/62e82c3e9f373e29f7fa914806a7c6b47712d8c7) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The public Dashboard now shows visitors only what the production site publishes. Drafts and other unpublished records no longer appear on the knowledge map or in the record counts, and the Agent Network and proximity map name approved contacts only. Contacts under review, archived contacts and sightings stay out. Top Wishes still lists every public wish except declined ones, by title, request count, priority and status, never what was asked in full. Signed-in operators see the same as before in Studio. The production site's knowledge map and topic neighbours also leave out unpublished records.
+- Updated dependencies [[`62e82c3`](https://github.com/rizom-ai/brains/commit/62e82c3e9f373e29f7fa914806a7c6b47712d8c7)]:
+  - @brains/sdk@0.2.0-alpha.1127
+  - @brains/dashboard@0.2.0-alpha.1127
+  - @rizom/brain-ui@0.2.0-alpha.1127
+  - @brains/atproto-contracts@0.2.0-alpha.1127
+  - @brains/content-formatters@0.2.0-alpha.1127
+  - @brains/contracts@0.2.0-alpha.1127
+  - @brains/http-signatures@0.2.0-alpha.1127
+  - @brains/utils@0.2.0-alpha.1127
+
+## 0.2.0-alpha.1126
+
+### Patch Changes
+
+- [#1758](https://github.com/rizom-ai/brains/pull/1758) [`1efdb89`](https://github.com/rizom-ai/brains/commit/1efdb894973da76825f1fc0af3404fef9701b201) Thanks [@yeehaa123](https://github.com/yeehaa123)! - The public Dashboard now follows the site’s colors and typography across Canopy, Threads and both maps. Brains without a site theme keep the Rizom design. Studio keeps its own styling and removes the separate accent picker without changing saved introductions, images or featured records.
+- Updated dependencies [[`1efdb89`](https://github.com/rizom-ai/brains/commit/1efdb894973da76825f1fc0af3404fef9701b201)]:
+  - @brains/dashboard@0.2.0-alpha.1126
+  - @brains/contracts@0.2.0-alpha.1126
+  - @rizom/brain-ui@0.2.0-alpha.1126
+  - @brains/sdk@0.2.0-alpha.1126
+  - @brains/atproto-contracts@0.2.0-alpha.1126
+  - @brains/content-formatters@0.2.0-alpha.1126
+  - @brains/http-signatures@0.2.0-alpha.1126
+  - @brains/utils@0.2.0-alpha.1126
+
 ## 0.2.0-alpha.1125
 
 ### Patch Changes

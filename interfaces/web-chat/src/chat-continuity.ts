@@ -1,9 +1,19 @@
 import {
+  chatCanvasRequestSchema,
+  chatCanvasResponseSchema,
+  chatCanvasStateSchema,
+  type ChatCanvas,
+  type ChatCanvasRequest,
+  type ChatCanvasState,
   chatContinuitySchema,
   chatContinuityRequestSchema,
 } from "@brains/contracts/chat";
-import type { ClassRuntimeState } from "@brains/sdk/internal/interface-runtime";
+import type {
+  ClassRuntimeState,
+  ClassRuntimeStateStore,
+} from "@brains/sdk/internal/interface-runtime";
 import { z } from "@brains/utils/zod";
+import { sha256Hex } from "@brains/utils/hash";
 
 const stateSchema = chatContinuitySchema
   .pick({ since: true, pins: true, read: true, bookmarks: true })
@@ -23,12 +33,73 @@ const stateSchema = chatContinuitySchema
       .optional(),
   });
 
+function canvasStore(
+  runtime: ClassRuntimeState,
+): ClassRuntimeStateStore<ChatCanvasState> {
+  return runtime.scoped({
+    namespace: "web-chat.canvas",
+    schema: chatCanvasStateSchema,
+  });
+}
+export async function clearSessionCanvases(
+  runtime: ClassRuntimeState,
+  session: string,
+): Promise<void> {
+  await canvasStore(runtime).clear({ keyPrefix: `${sha256Hex(session)}:` });
+}
+
+interface CanvasAccess {
+  conversation: (session: string) => Promise<boolean>;
+  entry: (ref: Pick<ChatCanvas, "entityType" | "id">) => Promise<boolean>;
+}
+
+// Keep document bodies out of the account-wide marks and message-draft record.
+// A null request reads. A null value clears but preserves the revision so a
+// delayed autosave cannot recreate a discarded draft.
+async function syncCanvas(
+  input: ChatCanvasRequest,
+  runtime: ClassRuntimeState,
+  userId: string,
+  access: CanvasAccess,
+): Promise<Response> {
+  const { session, canvas } = input;
+  if (input.expectedUserId !== userId)
+    return new Response("Account changed", { status: 403 });
+  if (!(await access.conversation(session)))
+    return new Response("Conversation not found", { status: 404 });
+  const store = canvasStore(runtime);
+  const key = `${sha256Hex(session)}:${sha256Hex(userId)}`;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const current = await store.get(key);
+    const state = current ?? { revision: "", value: null };
+    const conflict = !!canvas && canvas.revision !== state.revision;
+    const result =
+      canvas && !conflict
+        ? { revision: crypto.randomUUID(), value: canvas.value }
+        : state;
+    if (result.value && !(await access.entry(result.value)))
+      return new Response("Entry unavailable", { status: 403 });
+    if (canvas && !conflict) {
+      const written = current
+        ? await store.compareAndSet(key, current, result)
+        : await store.setIfNotExists(key, result);
+      if (!written) continue;
+    }
+    return Response.json(
+      chatCanvasResponseSchema.parse({ ...result, conflict }),
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
+  }
+  return new Response("Retry sync", { status: 409 });
+}
+
 /** Personal UI state, not conversation metadata: never shared with another
  * participant, submitted to the agent or used to grant conversation access. */
 export async function syncChatState(
   request: Request,
   runtime: ClassRuntimeState,
   userId: string,
+  access: CanvasAccess,
 ): Promise<Response> {
   const origin = request.headers.get("origin");
   if (
@@ -36,9 +107,10 @@ export async function syncChatState(
     !request.headers.get("content-type")?.startsWith("application/json")
   )
     return new Response("Forbidden", { status: 403 });
-  const parsed = chatContinuityRequestSchema.safeParse(
-    await request.json().catch(() => null),
-  );
+  const body: unknown = await request.json().catch(() => null);
+  const canvas = chatCanvasRequestSchema.safeParse(body);
+  if (canvas.success) return syncCanvas(canvas.data, runtime, userId, access);
+  const parsed = chatContinuityRequestSchema.safeParse(body);
   if (!parsed.success)
     return new Response("Invalid sync request", { status: 400 });
   const { expectedUserId, session, pin, read, draft, bookmark } = parsed.data;

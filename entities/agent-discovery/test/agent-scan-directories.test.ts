@@ -593,6 +593,133 @@ describe("agent_scan_directories", () => {
 
     await harness.reset();
   });
+  it("asks no directory or card on a private address, nor where a redirect points inside", async () => {
+    const asked: string[] = [];
+    const fetch: FetchLike = async (input, init) => {
+      const url = String(input);
+      asked.push(url);
+      const { hostname, pathname } = new URL(url);
+      if (pathname === "/.well-known/agent-directory.json") {
+        return hostname === "bouncer.example"
+          ? new Response(null, {
+              status: 307,
+              headers: { location: "https://169.254.169.254/latest/" },
+            })
+          : Response.json(
+              directoryOf("https://127.0.0.1:8443/a2a", "https://[::1]/a2a"),
+            );
+      }
+      // A fetch that follows redirects itself would ask here.
+      if (init?.redirect !== "manual") asked.push("followed");
+      return new Response("not found", { status: 404 });
+    };
+    const harness = createPluginHarness<Plugin>({ domain: "self.brain" });
+    await installAll(harness, agentDiscoveryPlugins());
+    await installAll(
+      harness,
+      agentToolsPlugins({
+        fetch,
+        resolveHostname: async (hostname) =>
+          hostname === "inside.example" ? ["10.0.0.7"] : ["93.184.215.14"],
+      }),
+    );
+    for (const id of ["kai.brain", "bouncer.example", "inside.example"]) {
+      await harness.getEntityService().createEntity({
+        entity: createTestAgent({ id, status: "approved" }),
+      });
+    }
+
+    const result = await harness.executeTool("agent_scan_directories", {});
+
+    expectSuccess(result);
+    expect(result.data).toMatchObject({
+      unreachablePeers: 2,
+      created: 0,
+      unverified: 2,
+    });
+    expect(asked.sort()).toEqual([
+      "https://bouncer.example/.well-known/agent-directory.json",
+      "https://kai.brain/.well-known/agent-directory.json",
+    ]);
+
+    await harness.reset();
+  });
+
+  it("reads at most 100 entries of one peer's directory in a scan", async () => {
+    // The first 100 entries name agents saved already; the rest are new.
+    const known = Array.from({ length: 100 }, (_, i) => `known${i}.example`);
+    const fresh = Array.from({ length: 50 }, (_, i) => `fresh${i}.example`);
+    const network = createMockNetwork({
+      "kai.brain": {
+        directory: directoryOf(
+          ...[...known, ...fresh].map((host) => `https://${host}/a2a`),
+        ),
+      },
+      ...Object.fromEntries(
+        fresh.map((host) => [host, { card: createAgentCard(host, "Fresh") }]),
+      ),
+    });
+    const harness = await setupHarness(network);
+    const entityService = harness.getEntityService();
+    await entityService.createEntity({
+      entity: createTestAgent({ id: "kai.brain", status: "approved" }),
+    });
+    for (const id of known) {
+      await entityService.createEntity({
+        entity: {
+          ...createTestAgent({ id, status: "approved" }),
+          visibility: "restricted",
+        },
+      });
+    }
+
+    const result = await harness.executeTool("agent_scan_directories", {});
+
+    expectSuccess(result);
+    expect(result.data).toMatchObject({ created: 0, alreadyKnown: 100 });
+    expect(
+      network.calls.filter((url) => url.endsWith("/agent-card.json")),
+    ).toEqual([]);
+
+    await harness.reset();
+  });
+
+  it("checks and saves at most 100 new agents in a scan, whatever the directories list", async () => {
+    const listed = (prefix: string): string[] =>
+      Array.from({ length: 80 }, (_, i) => `${prefix}${i}.example`);
+    const hosts = [...listed("a"), ...listed("b")];
+    const network = createMockNetwork({
+      "kai.brain": {
+        directory: directoryOf(...listed("a").map((h) => `https://${h}/a2a`)),
+      },
+      "lea.brain": {
+        directory: directoryOf(...listed("b").map((h) => `https://${h}/a2a`)),
+      },
+      ...Object.fromEntries(
+        hosts.map((host) => [host, { card: createAgentCard(host, "Listed") }]),
+      ),
+    });
+    const harness = await setupHarness(network);
+    for (const id of ["kai.brain", "lea.brain"]) {
+      await harness.getEntityService().createEntity({
+        entity: createTestAgent({ id, status: "approved" }),
+      });
+    }
+
+    const result = await harness.executeTool("agent_scan_directories", {});
+
+    expectSuccess(result);
+    expect(result.data).toMatchObject({ created: 100 });
+    expect(
+      network.calls.filter((url) => url.endsWith("/agent-card.json")),
+    ).toHaveLength(100);
+    expect(
+      await harness.getEntityService().listEntities({ entityType: "agent" }),
+    ).toHaveLength(102);
+
+    await harness.reset();
+  });
+
   it("leaves a sighting unverified when its card points at another host", async () => {
     const network = createMockNetwork({
       "kai.brain": {

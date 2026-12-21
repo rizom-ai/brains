@@ -1,13 +1,14 @@
 # @brains/dashboard
 
-The anonymous Dashboard opens on **Canopy**, a portrait built from the owner's
-public introduction, topics, advertised skills and approved connections. Each
-mark opens a public record. When there are no connections, published answers
+The anonymous Dashboard opens with the owner's introduction and an illustrated
+overview. On phones, whole branches open **Knowledge**, **Network** and **Skills**.
+With a fine pointer, individual marks also open their public records.
+When there are no connections, published answers
 can take their place; a citation is never a connection. The lines group records
 by kind, not by semantic distance. Search and the complete reading indexes sit
 behind the overview. Native fragment links work without JavaScript or embeddings.
 
-**Threads** appears when records in different collections share words. It
+**Knowledge → Follow a word** appears when records in different collections share words. It
 shows the actual wording in titles, descriptions, examples, tags and answers,
 not inferred associations. Visitors can edit and copy advertised examples
 without sending them to chat. Up to 12 ranked published answers come from FAQ;
@@ -20,11 +21,11 @@ Selecting a topic highlights its entries and links back to the reading.
 **Network** uses the Rizom Ask branching map. Only approved Brains count as
 connections; hollow marks are pending review. The nearest-first list also
 identifies sightings and archived records. Neither map needs chat enabled.
-**Connect** lists ownership and public contact routes. System status and
-public runtime checks are collapsed at the end.
+**Menu → About & connect** lists ownership and public contact routes. System status and
+public runtime checks are collapsed there. The menu also offers sign-in and the climate switch.
 
 With `plugins.dashboard.ask: true` (default `false`) and a route serving the
-`ask` role, opening **Ask a question** mounts the guest conversation from
+`ask` role, opening **Ask** mounts the guest conversation from
 `/ask/assets/`. Web Chat owns admission and keeps the conversation mounted
 when the invitation closes. Otherwise the invitation links to an available
 public Ask route. No chat invitation appears when neither option is available.
@@ -54,9 +55,9 @@ protocol includes stats, facts, notices, links, lists, tables, tabs, filters,
 matrices, spatial views, groups, flows, meters, progress, series charts, and host-resolved
 launch intents.
 
-Dashboard and Studio use the self-contained Rizom console design, independent of the website. **Studio → Brain → Appearance** previews the public heading. Only an administrator can read or update `/api/console/appearance`; saves require same-origin JSON and the current revision. The Dashboard stores the accent, introduction, logo and cover IDs, and optional featured record IDs in per-brain runtime state. The picker uses the same anonymous data as Canopy. Saves reject unavailable choices, and withdrawn records automatically drop out of the public portrait. The public image route accepts only a selected slot and matching revision and rechecks public visibility on each read. No custom CSS, remote image URLs, or private Library previews are served.
+The Dashboard uses the configured site’s theme tokens and fonts, including instance overrides, without its page layout. It falls back to Rizom when no site theme is configured. Studio always uses Rizom. **Studio → Brain → Appearance** previews the public content. Only an administrator can read or update `/api/console/appearance`; saves require same-origin JSON and the current revision. The Dashboard stores the introduction, logo and cover IDs, and optional featured record IDs in per-brain runtime state. The picker uses the same anonymous data as the overview. Saves reject unavailable choices, and withdrawn records automatically drop out of the public portrait. The public image route accepts only a selected slot and matching revision and rechecks public visibility on each read. Appearance settings cannot supply CSS, remote image URLs or private Library previews.
 
-The host serves its CSS, interaction controller, and shared Rizom theme CSS from
+The host serves its CSS, interaction controller, and resolved theme CSS from
 same-origin content-addressed URLs under `<routePath>/assets/`.
 
 See:

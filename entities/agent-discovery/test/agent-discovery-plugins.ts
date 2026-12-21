@@ -14,10 +14,20 @@ import packageJson from "../package.json";
 
 const metadata = { name: packageJson.name, version: packageJson.version };
 
+/** A test's peers are in no DNS; each resolves to a public address. */
+export const resolvePublicHost = async (): Promise<string[]> => [
+  "93.184.215.14",
+];
+
+/** The network a test hands the packages, its host names resolved without DNS. */
+function testNetwork(network: AgentNetwork): AgentNetwork {
+  return { resolveHostname: resolvePublicHost, ...network };
+}
+
 /** The agent type and its agent-discovery service, as the brain installs them. */
 export function agentDiscoveryPlugins(network: AgentNetwork = {}): Plugin[] {
   return instantiatePluginPackageDefinition(
-    createAgentDiscoveryPackages(network).agentDiscovery,
+    createAgentDiscoveryPackages(testNetwork(network)).agentDiscovery,
     {},
     metadata,
     { pluginId: "agent-discovery", ownedTypePluginId: "agent-entity" },
@@ -30,7 +40,7 @@ export function agentToolsPlugins(
   config: AgentToolsConfigInput = {},
 ): Plugin[] {
   return instantiatePluginPackageDefinition(
-    createAgentDiscoveryPackages(network).agentTools,
+    createAgentDiscoveryPackages(testNetwork(network)).agentTools,
     config,
     metadata,
     { pluginId: "agent" },

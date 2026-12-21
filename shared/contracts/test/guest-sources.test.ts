@@ -63,6 +63,23 @@ describe("guest source projection", () => {
     ).toEqual([]);
   });
 
+  it("keeps a saved agent's title but not a machine endpoint as its link", () => {
+    const agent = {
+      id: "agent:docs.example",
+      source: "agent",
+      entityType: "agent",
+      entityId: "docs.example",
+      title: "Docs",
+    };
+    const read = (url: string): unknown =>
+      getGuestSourceCards([{ ...card, sources: [{ ...agent, url }] }])[0]
+        ?.sources[0];
+    expect(read("https://docs.example/a2a")).toEqual(agent);
+    expect(read("https://docs.example/a2a/?v=1")).toEqual(agent);
+    const url = "https://example.org/agents/docs-example";
+    expect(read(url)).toEqual({ ...agent, url });
+  });
+
   it("deduplicates and bounds presentation size", () => {
     const result = getGuestSourceCards([
       {

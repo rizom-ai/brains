@@ -208,9 +208,56 @@ export function fanNetwork(
   });
 }
 
+/** Ease crowded neighbours apart in screen pixels. Always start at the real
+ * bearings so resizing or repeatedly opening the sheet never moves the map. */
+export function spaceNetwork(
+  points: { x: number; y: number }[],
+  width: number,
+  height: number,
+  gap: number,
+): { x: number; y: number }[] {
+  const pins = points.map(({ x, y }) => ({
+    x: (x * width) / 100,
+    y: (y * height) / 100,
+  }));
+  for (let pass = 0; pass < 12; pass++) {
+    let crowded = false;
+    for (const [i, a] of pins.entries()) {
+      for (let j = i + 1; j < pins.length; j++) {
+        const b = pins[j];
+        if (!b) continue;
+        const dx = b.x - a.x,
+          dy = b.y - a.y;
+        const distance = Math.hypot(dx, dy);
+        if (distance >= gap - 0.01) continue;
+        crowded = true;
+        const step = (gap - distance) / 2;
+        const x = distance ? (step * dx) / distance : step;
+        const y = distance ? (step * dy) / distance : 0;
+        a.x -= x;
+        a.y -= y;
+        b.x += x;
+        b.y += y;
+      }
+    }
+    if (!crowded) break;
+    for (const pin of pins) {
+      pin.x = Math.max(gap / 2, Math.min(width - gap / 2, pin.x));
+      pin.y = Math.max(gap / 2, Math.min(height - gap / 2, pin.y));
+    }
+  }
+  return pins.map(({ x, y }) => ({
+    x: (x * 100) / width,
+    y: (y * 100) / height,
+  }));
+}
+
 /** The room kit owns source matching and lending the drawing to a phone.
  * This page adds the question stem and temporary inspection over its matches. */
-export function listenToNetwork(fan: typeof fanNetwork): void {
+export function listenToNetwork(
+  fan: typeof fanNetwork,
+  space: typeof spaceNetwork,
+): void {
   const starters = document.querySelector("[data-kept-questions]");
   if (starters) {
     // No drafted topics: offer the owner's published questions, not demo copy.
@@ -242,6 +289,7 @@ export function listenToNetwork(fan: typeof fanNetwork): void {
       g,
     ]),
   );
+  const index = new Map(marks.map((mark, i) => [mark.dataset["brain"], i]));
   const points = marks.map((mark) => ({
     x: parseFloat(mark.style.left),
     y: parseFloat(mark.style.top),
@@ -271,16 +319,45 @@ export function listenToNetwork(fan: typeof fanNetwork): void {
         },
         layout === "stacked",
       );
+    const button = marks[0]?.querySelector("a")?.offsetWidth ?? 0;
+    const disc =
+      !spread && button && frame.width < 480
+        ? space(points, frame.width, frame.height, button + 3)
+        : points;
     marks.forEach((mark, i) => {
       const group = routes.get(mark.dataset["brain"]);
       const tip = spread?.[i];
-      const point = tip ?? points[i];
-      if (!point) return;
+      const start = points[i];
+      const point = tip ?? disc[i];
+      if (!point || !start) return;
       mark.style.left = `${point.x}%`;
       mark.style.top = `${point.y}%`;
       if (tip) group?.setAttribute("transform", tip.transform);
-      else group?.removeAttribute("transform");
+      else if (Math.hypot(point.x - start.x, point.y - start.y) > 0.001) {
+        // Keep each etched route rooted at Rizom and end it at its moved pin.
+        const angle =
+          Math.atan2(point.y - 50, point.x - 50) -
+          Math.atan2(start.y - 50, start.x - 50);
+        const scale =
+          Math.hypot(point.x - 50, point.y - 50) /
+          Math.hypot(start.x - 50, start.y - 50);
+        group?.setAttribute(
+          "transform",
+          `translate(50 50) rotate(${(angle * 180) / Math.PI}) scale(${scale}) translate(-50 -50)`,
+        );
+      } else group?.removeAttribute("transform");
     });
+    for (const link of art.querySelectorAll<SVGPathElement>(
+      "[data-from][data-to]",
+    )) {
+      const a = disc[index.get(link.dataset["from"]) ?? -1];
+      const b = disc[index.get(link.dataset["to"]) ?? -1];
+      if (a && b)
+        link.setAttribute(
+          "d",
+          `M${a.x} ${a.y} Q${(a.x + b.x) / 2} 50 ${b.x} ${b.y}`,
+        );
+    }
     const occupied = Array.from(art.querySelectorAll("i, .net-origin"), (el) =>
       el.getBoundingClientRect(),
     );
@@ -291,16 +368,16 @@ export function listenToNetwork(fan: typeof fanNetwork): void {
       const name = mark.querySelector<HTMLElement>(".net-name");
       if (!name?.offsetWidth) return [];
       const pin = mark.getBoundingClientRect();
-      return [
-        { name, pin, width: name.offsetWidth, height: name.offsetHeight },
-      ];
+      const { width, height } = name.getBoundingClientRect();
+      return [{ name, pin, width, height }];
     });
     // Give the least flexible (widest) labels first choice.
     labels.sort((a, b) => b.width - a.width);
     for (const { name, pin, width, height } of labels) {
       const x = pin.left + pin.width / 2,
         y = pin.top + pin.height / 2;
-      const gap = frame.width < 400 ? 9 : 12;
+      // Leave room for the corners of the rotated organization marks.
+      const gap = frame.width < 400 ? 11 : 13;
       const left = Math.max(
         frame.left,
         Math.min(frame.right - width, x - width / 2),
@@ -309,35 +386,52 @@ export function listenToNetwork(fan: typeof fanNetwork): void {
       const below = new DOMRect(left, y + gap, width, height);
       const sides =
         y < frame.top + frame.height / 2 ? [above, below] : [below, above];
-      for (const top of [
-        y - height / 2,
-        y - height * 0.65,
-        y - height * 0.8,
-        y - height,
-        y,
-        y - height - gap,
-        y + gap,
-      ]) {
-        sides.push(
-          new DOMRect(x + gap, top, width, height),
-          new DOMRect(x - gap - width, top, width, height),
+      const fits = (r: DOMRect): boolean =>
+        r.top >= frame.top - 10 &&
+        r.bottom <= bottom &&
+        r.left >= frame.left &&
+        r.right <= frame.right &&
+        !labels.some(
+          ({ pin: other }) =>
+            other !== pin &&
+            r.left + width / 2 > other.left &&
+            r.left + width / 2 < other.right &&
+            r.top + height / 2 > other.top &&
+            r.top + height / 2 < other.bottom,
+        ) &&
+        !occupied.some(
+          (o) =>
+            r.left < o.right + 1 &&
+            r.right > o.left - 1 &&
+            r.top < o.bottom + 1 &&
+            r.bottom > o.top - 1,
         );
+      let spot = sides.find(fits);
+      // When the usual positions fail, search a few pixels farther out on
+      // each side, keeping the name close to the pin it describes.
+      const cx = x - width / 2,
+        cy = y - height / 2;
+      for (let extra = 0; !spot && extra <= 28; extra += 3) {
+        const dx = width / 2 + gap + extra;
+        const dy = height / 2 + gap + extra;
+        for (let shift = 0; !spot && shift <= Math.max(dx, dy); shift += 3) {
+          for (const sign of [-1, 1]) {
+            if (shift <= dx)
+              spot = [
+                new DOMRect(cx + sign * shift, cy - dy, width, height),
+                new DOMRect(cx + sign * shift, cy + dy, width, height),
+              ].find(fits);
+            if (!spot && shift <= dy)
+              spot = [
+                new DOMRect(cx - dx, cy + sign * shift, width, height),
+                new DOMRect(cx + dx, cy + sign * shift, width, height),
+              ].find(fits);
+            if (spot) break;
+          }
+        }
       }
-      const spot =
-        sides.find(
-          (r) =>
-            r.top >= frame.top - 10 &&
-            r.bottom <= bottom &&
-            r.left >= frame.left &&
-            r.right <= frame.right &&
-            !occupied.some(
-              (o) =>
-                r.left < o.right + 1 &&
-                r.right > o.left - 1 &&
-                r.top < o.bottom + 1 &&
-                r.bottom > o.top - 1,
-            ),
-        ) ?? sides[0];
+      // The control retains its accessible name and the inspection caption.
+      name.style.visibility = spot ? "" : "hidden";
       if (!spot) continue;
       name.style.inset = `${spot.top - pin.top}px auto auto ${spot.left - pin.left}px`;
       occupied.push(spot);
@@ -565,7 +659,10 @@ export function listenToNetwork(fan: typeof fanNetwork): void {
     const lit = new Set(cited.map(({ key }) => key));
     for (const { key, source } of cited) sources.set(source.id, key);
     for (const source of unmatched) {
-      if (!source.brain || source.brain.name.toLowerCase() === "rizom")
+      if (
+        (!source.brain && !source.id.startsWith("agent:")) ||
+        source.brain?.name.toLowerCase() === "rizom"
+      )
         sources.set(source.id, "");
     }
     const local = [...sources.values()].includes("");
@@ -631,8 +728,10 @@ export function listenToNetwork(fan: typeof fanNetwork): void {
     if (activeAnswer()?.contains(row))
       return sources.get(row.getAttribute("data-ask-source") ?? "");
     // A source key is not unique across answers. For a previous reply,
-    // use only the Brain explicitly named on its own row, if unambiguous.
+    // use its own directory id or an unambiguous byline on that row.
     const name = row.getAttribute("data-ask-brain")?.toLowerCase();
+    const key = row.getAttribute("data-ask-source");
+    if (!name && key?.startsWith("agent:")) return key.slice(6) || undefined;
     if (!name || name === "rizom") return "";
     const matches = marks.filter(
       (mark) =>

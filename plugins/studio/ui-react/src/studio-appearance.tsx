@@ -6,7 +6,6 @@ import {
   Textarea,
 } from "@brains/app-ui-react";
 import {
-  dashboardAccents,
   dashboardFeatureKinds as features,
   dashboardAppearancePath,
   dashboardAppearanceViewSchema,
@@ -115,7 +114,6 @@ function AppearanceEditor({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const dirty =
-    draft.accent !== view.appearance.accent ||
     draft.introduction !== view.appearance.introduction ||
     draft.logoId !== view.appearance.logoId ||
     draft.coverId !== view.appearance.coverId ||
@@ -215,11 +213,11 @@ function AppearanceEditor({
     <div {...stylex.props(s.layout)}>
       <section
         {...stylex.props(s.preview)}
-        aria-label="Live Dashboard preview"
+        aria-label="Dashboard content preview"
         id="appearance-preview"
       >
         <div {...stylex.props(s.bar)}>
-          <span {...stylex.props(s.caption)}>Live preview</span>
+          <span {...stylex.props(s.caption)}>Content preview</span>
           <a
             {...stylex.props(base.portal)}
             href={view.href}
@@ -229,7 +227,7 @@ function AppearanceEditor({
             View published Dashboard ↗
           </a>
         </div>
-        <div {...stylex.props(s.card)} data-profile-accent={draft.accent}>
+        <div {...stylex.props(s.card)}>
           <OperatorMasthead
             heading="h2"
             title={view.title}
@@ -241,34 +239,6 @@ function AppearanceEditor({
       </section>
       <div {...stylex.props(base.stack)}>
         <fieldset disabled={busy} {...stylex.props(s.group, base.stack)}>
-          <fieldset {...stylex.props(s.group)}>
-            <legend>
-              <strong>Accent</strong> · {draft.accent}
-            </legend>
-            <div {...stylex.props(s.choices)}>
-              {dashboardAccents.map((accent) => (
-                <label
-                  key={accent}
-                  title={accent}
-                  data-profile-accent={accent}
-                  {...stylex.props(s.option)}
-                >
-                  <input
-                    type="radio"
-                    {...stylex.props(s.radio)}
-                    name="accent"
-                    value={accent}
-                    aria-label={accent}
-                    checked={draft.accent === accent}
-                    onChange={() => change({ accent })}
-                  />
-                  <span {...stylex.props(s.pigment)} aria-hidden="true">
-                    {draft.accent === accent ? "✓" : ""}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
           <div {...stylex.props(base.field)}>
             <div {...stylex.props(s.bar)}>
               <label htmlFor="appearance-intro">
@@ -299,7 +269,7 @@ function AppearanceEditor({
             (kind) => view.choices.length || draft.featured?.[kind],
           ) && (
             <div {...stylex.props(s.line, base.stack)}>
-              <strong>Featured on Canopy</strong>
+              <strong>Featured on the overview</strong>
               <span {...stylex.props(base.rowDetail)}>
                 Choose what visitors see first. Automatic selections follow your
                 public content.
@@ -428,7 +398,7 @@ export default function StudioAppearance(): ReactElement {
           title: "Appearance",
           totals: [],
         }}
-        intro="Personalise your public Dashboard. Your website and Studio stay the same."
+        intro="Choose what visitors see on your Dashboard. Colors and fonts follow your site theme, or Rizom’s if you don’t have one."
       />
       {view ? (
         <AppearanceEditor initial={view} />

@@ -92,8 +92,28 @@ export const agentStatusSchema = z
   .describe("Discovered for review, approved for calling, or archived");
 ```
 
-Frontmatter fields include `brainName`, `url`, `status`, `discoveredAt`, and
-optional ATProto provenance (`repoDid`, `brainDid`, `cardUri`).
+An agent's fields have two owners.
+
+- The peer's card: `name`, `kind`, `organization`, `brainName` and `url` in
+  the frontmatter, and the `about` and `skills` sections of the body. The
+  brain reads them from the verified card and refreshes them from it. They are
+  read-only in Studio, and `system_update` refuses a fields operation that
+  sets one.
+- The owner of this brain: `shownAs`, the name this brain shows the agent
+  under in place of its own, and `status` in the frontmatter, and the `notes`
+  section of the body.
+
+Studio edits an agent's body as these three fields, not as markdown text. It
+shows `about` and `skills` as facts and `notes` as a text field, and a save
+keeps the stored `about` and `skills` whatever the request carries.
+
+The brain also records where the agent came from: `discoveredAt`, the optional
+ATProto provenance (`repoDid`, `brainDid`, `cardUri`), and `introducedBy` and
+`hops` on an agent sighted through a peer's directory. These are read-only as
+well. The schemas mark every read-only field with `studioWidget: "provenance"`:
+`agentFrontmatterSchema` for the frontmatter and `agentBodyFieldsSchema` for
+the body.
+
 Stored and queried via `AgentDataSource`
 (`entities/agent-discovery/src/datasources/agent-datasource.ts`), which can
 filter by `status` and sorts by `discoveredAt DESC`.

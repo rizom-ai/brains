@@ -69,18 +69,24 @@ import {
   verifyStudioProfileNavigation,
 } from "./console-visual/studio-checks";
 import {
-  captureEditorProperties,
-  captureSystemBody,
   exerciseStudioConflict,
-  exerciseStudioDelete,
-  exerciseStudioEditor,
-  exerciseStudioAsk,
-  exerciseStudioPalette,
   exerciseStudioInvalid,
   exerciseStudioUpload,
+} from "./console-visual/studio-draft-flows";
+import {
+  captureEditorProperties,
+  exerciseStudioEditor,
+} from "./console-visual/studio-editor-flows";
+import {
+  exerciseStudioAsk,
+  exerciseStudioDelete,
+  exerciseStudioPalette,
+} from "./console-visual/studio-entry-action-flows";
+import {
+  captureSystemBody,
   exerciseSystemBodyModes,
   verifySystemSavePayload,
-} from "./console-visual/studio-editor-flows";
+} from "./console-visual/studio-system-editor-flows";
 import {
   exerciseContentSync,
   exerciseStudioAccount,
@@ -143,18 +149,15 @@ async function exerciseSurface(
     await verifyRecordTypography(page);
   if (surface === "studio-appearance") {
     await waitForSelector(page, "#appearance-intro");
-    await clickSelector(page, 'input[name="accent"][value="pine"]');
     await fillLabel(
       page,
       "Introduction",
       "Field notes from the public garden.",
     );
-    await waitForSelector(
-      page,
-      '#appearance-preview [data-profile-accent="pine"]',
-    );
     await waitForText(page, "Field notes from the public garden.");
     await evaluatePage(page, () => {
+      if (document.querySelector('input[name="accent"]'))
+        throw new Error("Dashboard colors must follow the site theme");
       const topic = document.querySelector<HTMLSelectElement>(
         'select:has(option[value="topic:trust"])',
       );

@@ -71,6 +71,7 @@ export type FileChatAttachment = z.output<typeof FileChatAttachmentSchema>;
 export type ChatAttachment = z.output<typeof ChatAttachmentSchema>;
 
 type ChatContextSchema = z.ZodObject<{
+  forPlaybook: z.ZodOptional<z.ZodBoolean>;
   guestExecution: z.ZodOptional<typeof guestExecutionPolicySchema>;
   guestScreening: z.ZodOptional<typeof guestScreeningSchema>;
   userPermissionLevel: z.ZodOptional<typeof UserPermissionLevelSchema>;
@@ -85,6 +86,8 @@ type ChatContextSchema = z.ZodObject<{
 }>;
 
 export const ChatContextSchema: ChatContextSchema = z.object({
+  /** Only read on explicit confirmation. Never supplies a run or step id. */
+  forPlaybook: z.boolean().optional(),
   guestExecution: guestExecutionPolicySchema.optional(),
   guestScreening: guestScreeningSchema.optional(),
   // Read as "public" when absent, for safety.

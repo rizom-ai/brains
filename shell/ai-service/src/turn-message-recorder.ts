@@ -1,0 +1,180 @@
+/**
+ * The messages a turn leaves in its conversation: a member's carry their
+ * actor, source and turn facts; a visitor's are public and carry only their
+ * public sources; the brain's own replies are attributed to its assistant
+ * actor.
+ */
+
+import type { AskedBefore, AssistantTurn } from "@brains/contracts";
+import { getGuestSourceCards } from "@brains/contracts/chat";
+import type {
+  ConversationMessageActor,
+  ConversationMessageSource,
+  IConversationService,
+} from "@brains/conversation-service";
+import type { IBrainCharacterService } from "@brains/identity-service";
+import type {
+  AgentConfig,
+  ChatAttachment,
+  ChatContext,
+  StructuredChatCard,
+} from "./agent-types";
+import type {
+  AgentContactCandidate,
+  EntityMemoryRef,
+} from "./entity-memory-refs";
+import { buildAssistantActor } from "./assistant-actor";
+import { buildMessageMetadata, withMessageMetadata } from "./message-metadata";
+
+/**
+ * The conversation operations the agent performs.
+ *
+ * IConversationService also lists, searches and reads single conversations;
+ * asking for all of it meant a test could not supply three methods without
+ * asserting it was the whole service.
+ */
+export type AgentConversationStore = Pick<
+  IConversationService,
+  "startConversation" | "addMessage" | "getMessages" | "getConversation"
+>;
+
+export interface TurnMessageRecorderDeps {
+  conversationService: AgentConversationStore;
+  identityService: IBrainCharacterService;
+  assistantAgentId: string | undefined;
+  canonicalIdentityResolver: AgentConfig["canonicalIdentityResolver"];
+}
+
+export interface MemberMessageMetadataParams {
+  actor: ConversationMessageActor | null;
+  source: ConversationMessageSource | null;
+  userPermissionLevel: NonNullable<ChatContext["userPermissionLevel"]>;
+  attachments?: ChatAttachment[];
+  cards?: StructuredChatCard[];
+  entityMemoryRefs?: EntityMemoryRef[];
+  agentContactCandidates?: AgentContactCandidate[];
+  assistantTurn?: AssistantTurn | undefined;
+  actorAlreadyEnriched?: boolean;
+}
+
+/** An assistant reply to a member, before its actor and source are added. */
+export type AssistantMessage = Omit<
+  MemberMessageMetadataParams,
+  "actor" | "source" | "attachments" | "actorAlreadyEnriched"
+> & {
+  conversationId: string;
+  content: string;
+  channelId: string | undefined;
+  channelName: string;
+};
+
+export interface GuestMessageMetadataParams {
+  cards?: StructuredChatCard[];
+  /** The FAQ that gave a visitor's reply in the model's place. */
+  askedBefore?: AskedBefore;
+  faqCapture?: { faqId: string; question: string };
+}
+
+/**
+ * A visitor's message keeps no actor, source or attachments: it is always
+ * public and carries only its public sources and FAQ provenance.
+ */
+export function guestMessageMetadata({
+  cards,
+  askedBefore,
+  faqCapture,
+}: GuestMessageMetadataParams): { metadata: Record<string, unknown> } {
+  const sourceCards = getGuestSourceCards(cards);
+  return {
+    metadata: {
+      userPermissionLevel: "public",
+      ...(sourceCards.length ? { cards: sourceCards } : {}),
+      ...(askedBefore ? { askedBefore } : {}),
+      ...(faqCapture ? { faqCapture } : {}),
+    },
+  };
+}
+
+export class TurnMessageRecorder {
+  private readonly deps: TurnMessageRecorderDeps;
+
+  constructor(deps: TurnMessageRecorderDeps) {
+    this.deps = deps;
+  }
+
+  /** A reply in the brain's own voice, attributed to its assistant actor. */
+  public async saveAssistantMessage({
+    conversationId,
+    content,
+    channelId,
+    channelName,
+    ...metadata
+  }: AssistantMessage): Promise<void> {
+    await this.deps.conversationService.addMessage({
+      conversationId,
+      role: "assistant",
+      content,
+      ...(await this.memberMessageMetadata({
+        actor: this.getAssistantActor(),
+        source: this.buildAssistantSource(channelId, channelName),
+        ...metadata,
+      })),
+    });
+  }
+
+  /** A reply to a visitor: no actor, no source, public sources only. */
+  public async saveGuestReply(
+    conversationId: string,
+    content: string,
+    metadata: GuestMessageMetadataParams,
+  ): Promise<void> {
+    await this.deps.conversationService.addMessage({
+      conversationId,
+      role: "assistant",
+      content,
+      ...guestMessageMetadata(metadata),
+    });
+  }
+
+  public async memberMessageMetadata({
+    actorAlreadyEnriched = false,
+    ...params
+  }: MemberMessageMetadataParams): Promise<
+    { metadata: Record<string, unknown> } | Record<string, never>
+  > {
+    return withMessageMetadata(
+      await buildMessageMetadata({
+        ...params,
+        ...(!actorAlreadyEnriched && this.deps.canonicalIdentityResolver
+          ? { canonicalIdentityResolver: this.deps.canonicalIdentityResolver }
+          : {}),
+      }),
+    );
+  }
+
+  public async enrichActor(
+    actor: ConversationMessageActor | null,
+  ): Promise<ConversationMessageActor | null> {
+    if (!actor || !this.deps.canonicalIdentityResolver) return actor;
+    return this.deps.canonicalIdentityResolver.enrichActor(actor);
+  }
+
+  public getAssistantActor(): ConversationMessageActor {
+    return buildAssistantActor({
+      character: this.deps.identityService.getCharacter(),
+      ...(this.deps.assistantAgentId
+        ? { agentId: this.deps.assistantAgentId }
+        : {}),
+    });
+  }
+
+  private buildAssistantSource(
+    channelId: string | undefined,
+    channelName: string,
+  ): ConversationMessageSource {
+    return {
+      ...(channelId ? { channelId } : {}),
+      channelName,
+    };
+  }
+}

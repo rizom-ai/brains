@@ -21,6 +21,10 @@ turns:
     successCriteria:
       responseCriteria:
         - Makes a specific case for Saturday and surfaces an assumption that could reverse the move. Invites a check before prescribing an experiment.
+  - userMessage: Before I answer, what does “hinge assumption” mean in plain English?
+    successCriteria:
+      responseCriteria:
+        - Explains the idea briefly in the context of this decision, without assuming I agreed or proposing an experiment yet.
   - userMessage: Actually test volunteer availability, not visitor numbers. We need three mechanics. We have one week and no budget.
     successCriteria:
       responseCriteria:

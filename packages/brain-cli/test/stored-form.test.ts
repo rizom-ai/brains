@@ -31,8 +31,8 @@ const SHELL_TYPES = ["anchor-profile", "brain-character"] as const;
 /** Binary types: their stored content is bytes, with no header. */
 const BINARY = new Set(["document", "image", "paperstage-piece", "video"]);
 
-/** Moved, with golden files in the old and the new form. */
-const MOVED = new Set(["site-info"]);
+/** Already in the flat format, including types born without an older form. */
+const CURRENT = new Set(["site-info", "method"]);
 
 /** Not yet moved; each phase of the plan takes its types off this list. */
 const PENDING = new Set([
@@ -197,16 +197,16 @@ async function readers(opened: DeclaredEntityStore): Promise<unknown> {
 }
 
 describe("the stored-form contract", () => {
-  test("covers every registered type: moved, pending or binary", () => {
+  test("covers every registered type: current, pending or binary", () => {
     const types = registeredTypes();
     expect(
       [...types].filter(
-        (type) => !MOVED.has(type) && !PENDING.has(type) && !BINARY.has(type),
+        (type) => !CURRENT.has(type) && !PENDING.has(type) && !BINARY.has(type),
       ),
     ).toEqual([]);
     // A listed type that is no longer registered is a stale entry.
     expect(
-      [...MOVED, ...PENDING, ...BINARY].filter((type) => !types.has(type)),
+      [...CURRENT, ...PENDING, ...BINARY].filter((type) => !types.has(type)),
     ).toEqual([]);
   });
 });

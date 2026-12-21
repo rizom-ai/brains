@@ -4,6 +4,9 @@ import { expectDefined } from "@brains/utils/expect-defined";
 import { parseA2AResponse, createAgentCallTool } from "../src/client";
 import { ANCHOR_EXTENSION_URI, parseAgentCard } from "@brains/plugins";
 
+/** A test's peers are in no DNS; each resolves to a public address. */
+const resolvePublicHost = async (): Promise<string[]> => ["93.184.216.34"];
+
 function createSavedAgentEntityService(agentId = "remote.example.com"): {
   getEntity: (request: { entityType: string; id: string }) => Promise<{
     id: string;
@@ -440,6 +443,7 @@ describe("A2A Client", () => {
     it("should not send Authorization headers", async () => {
       const capturedHeaders: Record<string, string>[] = [];
       const tool = createAgentCallTool({
+        resolveHostname: resolvePublicHost,
         fetch: createMockFetch(capturedHeaders),
         entityService: createSavedAgentEntityService(),
         isContactApproved: async () => true,
@@ -458,6 +462,7 @@ describe("A2A Client", () => {
       const capturedHeaders: Record<string, string>[] = [];
       const signedUrls: string[] = [];
       const tool = createAgentCallTool({
+        resolveHostname: resolvePublicHost,
         fetch: createMockFetch(capturedHeaders),
         requestSigner: async (request) => {
           signedUrls.push(String(request.url));
@@ -556,6 +561,7 @@ describe("A2A Client", () => {
       ]);
       let approved = true;
       const tool = createAgentCallTool(() => ({
+        resolveHostname: resolvePublicHost,
         fetch: async (url, init): Promise<Response> => {
           requests.push(init?.method ?? "GET");
           return stream(url, init);
@@ -619,6 +625,7 @@ describe("A2A Client", () => {
       const tool = createAgentCallTool({
         entityService: createSavedAgentEntityService(),
         isContactApproved: async () => true,
+        resolveHostname: resolvePublicHost,
         fetch: async (url, init) => {
           if (init?.method !== "POST") return card(url, init);
           attempts++;
@@ -642,6 +649,7 @@ describe("A2A Client", () => {
 
     it("should read SSE stream and return completed result", async () => {
       const tool = createAgentCallTool({
+        resolveHostname: resolvePublicHost,
         fetch: createStreamFetch([
           { state: "working", final: false },
           { state: "completed", final: true, text: "Final answer" },
@@ -670,6 +678,7 @@ describe("A2A Client", () => {
         },
       ];
       const tool = createAgentCallTool({
+        resolveHostname: resolvePublicHost,
         fetch: createStreamFetch([
           { state: "working", final: false },
           {
@@ -695,6 +704,7 @@ describe("A2A Client", () => {
 
     it("returns empty sources when the stream carries no artifact", async () => {
       const tool = createAgentCallTool({
+        resolveHostname: resolvePublicHost,
         fetch: createStreamFetch([
           { state: "completed", final: true, text: "Plain answer" },
         ]),
@@ -713,6 +723,7 @@ describe("A2A Client", () => {
     it("does not substitute a placeholder for a missing or blank completed answer", async () => {
       for (const text of ["", "  \n"]) {
         const tool = createAgentCallTool({
+          resolveHostname: resolvePublicHost,
           fetch: createStreamFetch([{ state: "completed", final: true, text }]),
           entityService: createSavedAgentEntityService(),
           isContactApproved: async () => true,
@@ -730,6 +741,7 @@ describe("A2A Client", () => {
 
     it("should handle failed task via SSE stream", async () => {
       const tool = createAgentCallTool({
+        resolveHostname: resolvePublicHost,
         fetch: createStreamFetch([
           { state: "working", final: false },
           {
@@ -762,6 +774,7 @@ describe("A2A Client", () => {
 
     it("should handle stream that closes without final event", async () => {
       const tool = createAgentCallTool({
+        resolveHostname: resolvePublicHost,
         fetch: createStreamFetch([
           { state: "working", final: false },
           // stream closes without final: true
@@ -817,6 +830,7 @@ describe("A2A Client", () => {
         });
       };
       const tool = createAgentCallTool({
+        resolveHostname: resolvePublicHost,
         fetch: fetchFn,
         entityService: createSavedAgentEntityService(),
         isContactApproved: async () => true,
@@ -868,6 +882,7 @@ describe("A2A Client", () => {
       };
 
       const tool = createAgentCallTool({
+        resolveHostname: resolvePublicHost,
         fetch: fetchFn,
         entityService: createSavedAgentEntityService(),
         isContactApproved: async () => true,
@@ -929,6 +944,7 @@ describe("A2A Client", () => {
       };
 
       const tool = createAgentCallTool({
+        resolveHostname: resolvePublicHost,
         fetch: fetchFn,
         entityService: createSavedAgentEntityService(),
         isContactApproved: async () => true,
@@ -996,6 +1012,7 @@ describe("A2A Client", () => {
         });
       };
       const tool = createAgentCallTool({
+        resolveHostname: resolvePublicHost,
         fetch: fetchFn,
         entityService: createSavedAgentEntityService(),
         isContactApproved: async () => true,
@@ -1064,6 +1081,7 @@ describe("A2A Client", () => {
       };
 
       const tool = createAgentCallTool({
+        resolveHostname: resolvePublicHost,
         fetch: fetchFn,
         entityService: createSavedAgentEntityService(),
         isContactApproved: async () => true,
@@ -1118,6 +1136,7 @@ describe("A2A Client", () => {
       };
 
       const tool = createAgentCallTool({
+        resolveHostname: resolvePublicHost,
         fetch: fetchFn,
         entityService: createSavedAgentEntityService(),
         isContactApproved: async () => true,
@@ -1181,6 +1200,7 @@ describe("A2A Client", () => {
       };
 
       const tool = createAgentCallTool({
+        resolveHostname: resolvePublicHost,
         fetch: fetchFn,
         entityService: createSavedAgentEntityService(),
         isContactApproved: async () => true,
@@ -1217,6 +1237,7 @@ describe("A2A Client", () => {
       };
 
       const tool = createAgentCallTool({
+        resolveHostname: resolvePublicHost,
         fetch: fetchFn,
         entityService: createSavedAgentEntityService(),
         isContactApproved: async () => true,

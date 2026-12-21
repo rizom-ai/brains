@@ -150,7 +150,7 @@ describe("@rizom/site-rizom-ai package boundary", () => {
           ],
           consumerDir,
         );
-        expect(output.trim()).toBe("brain / function function");
+        expect(output.trim()).toBe("foundation / function function");
 
         const productionRender = await runCommand(
           [

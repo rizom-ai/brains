@@ -34,7 +34,9 @@ const skillsWidgetDataSchema: SkillsWidgetDataSchema = z.object({
 
 /** The skills the caller may see, for the dashboard. */
 export async function buildSkillsWidgetData(
-  context: Pick<AgentContext, "entityService">,
+  context: {
+    readonly entityService: Pick<AgentContext["entityService"], "listEntities">;
+  },
   visibilityScope: ContentVisibility,
 ): Promise<z.input<typeof skillsWidgetDataSchema>> {
   const skills = await context.entityService.listEntities(
@@ -92,13 +94,12 @@ const skillsWidget = defineDashboardWidget({
  */
 export function registerSkillsDashboardWidget(
   runtime: Pick<ServiceRuntime, "dashboardWidget">,
-  context: Pick<AgentContext, "entityService">,
 ): void {
   runtime.dashboardWidget({
     definition: skillsWidget,
-    load: async ({ visibilityScope, signal }) => {
+    load: async ({ corpus, visibilityScope, signal }) => {
       signal.throwIfAborted();
-      return buildSkillsWidgetData(context, visibilityScope);
+      return buildSkillsWidgetData({ entityService: corpus }, visibilityScope);
     },
   });
 }

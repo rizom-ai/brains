@@ -11,6 +11,7 @@ import site, { foundationOrganism } from "../src";
 import { AiLayout } from "../src/layout";
 import { foundationSections } from "../src/foundation/home";
 import { readingSections } from "../src/foundation/reading";
+import { supportSections } from "../src/foundation/support";
 import {
   WritingChapter,
   writingChapterSchema,
@@ -30,6 +31,7 @@ const route = (id: string): RouteDefinitionInput => {
 const groups: Record<string, SiteSectionGroup> = {
   foundation: foundationSections,
   reading: readingSections,
+  support: supportSections,
 };
 
 /** The writing chapter, from what the archive's datasource reads. */
@@ -74,7 +76,7 @@ function renderRoute(id: string): string {
 }
 
 const FOUNDATION_PAGES = [
-  "/foundation",
+  "/",
   "/common-sense",
   "/support",
   "/writing",
@@ -86,17 +88,46 @@ describe("the Foundation's pages on rizom.ai", () => {
     const paths = Object.fromEntries(
       site.routes.map((entry) => [entry.id, entry.path]),
     );
-    expect(paths["foundation"]).toBe("/foundation");
+    expect(paths["foundation"]).toBe("/");
     expect(paths["common-sense"]).toBe("/common-sense");
     expect(paths["support"]).toBe("/support");
     expect(paths["writing"]).toBe("/writing");
     expect(paths["events"]).toBe("/events");
   });
 
-  test("the home runs through eight chapters, in the mockup's order", () => {
+  // The brain keeps its own text per section id. A section whose shape
+  // changed takes a new id, so a brain holding the earlier text starts it
+  // from the new copy instead of failing to build.
+  test("the founding-supporters page keeps no reshaped section under its earlier id", () => {
+    const ids = (route("support").sections ?? []).map((section) => section.id);
+    expect(ids).toEqual([
+      "ask",
+      "goals",
+      "why",
+      "benefits",
+      "proof",
+      "giving",
+      "pledge-form",
+      "close",
+    ]);
+    for (const earlier of [
+      "head",
+      "opening",
+      "why-now",
+      "gets",
+      "trust",
+      "ways",
+      "pledge",
+    ]) {
+      expect(ids).not.toContain(earlier);
+    }
+  });
+
+  test("the home runs through eight chapters, the opening first", () => {
     expect(
       (route("foundation").sections ?? []).map((section) => section.id),
     ).toEqual([
+      "opening",
       "hero",
       "writing",
       "mission",
@@ -104,7 +135,6 @@ describe("the Foundation's pages on rizom.ai", () => {
       "support",
       "why",
       "board",
-      "follow",
     ]);
     const html = renderRoute("foundation");
     expect(html.match(/<section [^>]*class="chapter"/g)).toHaveLength(8);
@@ -177,10 +207,42 @@ describe("the Foundation's pages on rizom.ai", () => {
     expect(html.match(/· independent<\/span>/g)).toHaveLength(4);
   });
 
-  test("its essays and research are followed on the organization's own ATProto account", () => {
+  test("the opening sets the name's two halves in the mark's two brackets", () => {
     const html = renderRoute("foundation");
-    expect(html).toContain('href="https://bsky.app/profile/rizom.ai"');
-    expect(html).not.toContain("profile/rizom.foundation");
+    expect(html).toContain(
+      '<section id="foundation-opening" class="chapter" data-title="Rizom">',
+    );
+    expect(html).toContain(
+      "<h1><span>Independent by nature. </span><em>Connected by choice.</em></h1>",
+    );
+    expect(html).toContain('<a href="#foundation-hero">Read the case ↓</a>');
+    expect(html.indexOf('id="foundation-opening"')).toBeLessThan(
+      html.indexOf('id="foundation-hero"'),
+    );
+  });
+
+  test("the board says how many are independent and what it decides", () => {
+    const html = renderRoute("foundation");
+    expect(html).toContain(
+      '<div class="board__words"><h2>Four of the five board members <em>are independent.</em></h2><p>The board decides two things:',
+    );
+  });
+
+  test("the supporters chapter leads to the supporters page with one button", () => {
+    const html = renderRoute("foundation");
+    expect(html).toContain(
+      '<a class="cta" href="/support">Become a founding supporter</a></section>',
+    );
+    expect(html).not.toContain("mailto:");
+    expect(html).toContain(
+      "funds that back trustworthy AI in the public interest",
+    );
+  });
+
+  test("the figures count use, independence and committed work, not code changes", () => {
+    const html = renderRoute("foundation");
+    expect(html).toContain("<dt>1</dt><dd><b>Lab committed</b>");
+    expect(html).not.toContain("10,000");
   });
 
   test("the founding ask names no deadline", () => {
@@ -199,10 +261,90 @@ describe("the Foundation's pages on rizom.ai", () => {
     expect(html).toContain('href="/support"');
   });
 
-  test("the founding-supporters page ends on the pledge and a way back to Common Sense", () => {
+  test("the founding-supporters page opens on the ask and leads down to the pledge", () => {
     const html = renderRoute("support");
+    expect(html.match(/<h1>/g)).toHaveLength(1);
     expect(html).toContain("<h1>Become a founding supporter</h1>");
-    expect(html).toContain("mailto:yeehaa@rizom.ai?subject=Founding%20pledge");
+    expect(html).toContain(
+      '<p class="sup-ask__sum">€50,000</p><p>in founding support, to start the Foundation’s first year. Anything beyond that takes the work further.</p><a class="sup-button" href="#pledge">Pledge as a founding supporter ↓</a>',
+    );
+    expect(html).toContain('<a href="#goals">What it pays for ↓</a>');
+    expect(html).toContain('<section class="sup-goals" id="goals">');
+    expect(html).toContain('<section class="sup-pledge" id="pledge">');
+  });
+
+  test("the four promises are numbered, the hub's first, with the way to what hubs are offered", () => {
+    const html = renderRoute("support");
+    expect(
+      [...html.matchAll(/<span>(\d\d)<\/span><dt>([^<]+)<\/dt>/g)].map(
+        ([, number, term]) => `${number} ${term}`,
+      ),
+    ).toEqual([
+      "01 An ecosystem that remembers",
+      "02 Organizations that hold their own memory",
+      "03 A method that no longer depends on its author",
+      "04 Research anyone can check",
+    ]);
+    expect(html).toContain(
+      '<a href="/hubs">What the Foundation offers hubs →</a></dd>',
+    );
+  });
+
+  test("the parts of the founding-supporters page carry pictograms, figures and links to check", () => {
+    const html = renderRoute("support");
+    expect(html).toContain(
+      '<p class="sup-statement">The Foundation takes no investors, so that its work stays open for good and belongs to no one.</p>',
+    );
+    expect(html).not.toMatch(/why now|The timing is good/i);
+    expect(
+      [...html.matchAll(/data-glyph="([a-z]+)"/g)].map(([, name]) => name),
+    ).toEqual(["file", "link", "person", "network", "person", "team"]);
+    expect(html).toContain(
+      "<div><b>15+</b><span>Brains in use</span><small>Each owned by whoever runs it.</small></div>",
+    );
+    expect(html).toContain("<h3>The work is already running.</h3>");
+    expect(html).toContain("<h3>The structure protects what you fund.</h3>");
+    expect(html).not.toContain("10,000");
+    expect(html).toContain(
+      '<p class="sup-links"><a href="https://github.com/rizom-ai/brains">Read the code on GitHub ↗</a><a href="/ask">Ask the Foundation’s Brain →</a><a href="/#board">Meet the board →</a></p>',
+    );
+    expect(html).toContain("public-benefit institution (ANBI)");
+  });
+
+  test("the founding-supporters page ends on the pledge form, the signature and a way back to Common Sense", () => {
+    const html = renderRoute("support");
+    expect(html).not.toContain("mailto:");
+    expect(html).toContain(
+      '<h2 id="pledge-title">Tell us what you have in mind.</h2>',
+    );
+    expect(html).toMatch(
+      /<form id="pledge-form"[^>]* hidden="" action="\/contact" method="post">/,
+    );
+    expect(
+      [...html.matchAll(/<label for="pledge-[a-z]+">([^<]+)<\/label>/g)].map(
+        ([, label]) => label,
+      ),
+    ).toEqual([
+      "You are writing for",
+      "Your name",
+      "Fund or organization",
+      "Email address",
+      "What you have in mind",
+    ]);
+    expect(html).toContain(
+      "<option>A fund</option><option>An organization</option><option>Yourself</option>",
+    );
+    expect(html).toContain(
+      '<button type="submit" class="sup-button">Send</button>',
+    );
+    // Without the script the form stays closed and /contact takes the pledge.
+    expect(html).toContain(
+      '<noscript><a class="sup-button" href="/contact?topic=Founding%20pledge">Open the contact form</a></noscript>',
+    );
+    expect(html).toContain('<script src="/method.js" defer=""></script>');
+    expect(html.indexOf('id="pledge"')).toBeLessThan(
+      html.indexOf("Jan Hein Hoogstad, founder and chair"),
+    );
     expect(html).toContain('<a href="/common-sense">Read Common Sense</a>');
   });
 
@@ -241,17 +383,18 @@ describe("the Foundation's pages in rizom.ai's chrome", () => {
       expect(html).toContain('aria-label="rizom.ai"');
       expect(html).not.toContain('aria-label="Rizom sites"');
     }
-    expect(page("/")).toContain('<div data-room="brain" class="relative">');
+    expect(page("/method")).toContain(
+      '<div data-room="brain" class="relative">',
+    );
   });
 
-  test("ask for founding support in the bar, in one word on a phone; the platform's pages offer to get started", () => {
-    for (const path of FOUNDATION_PAGES) {
+  test("every page asks for founding support in the bar, in one word on a phone", () => {
+    for (const path of ["/method", "/ask", ...FOUNDATION_PAGES]) {
       const html = page(path);
       expect(html).toContain(">Become a founding supporter</span>");
       expect(html).toContain(">Pledge</span>");
+      expect(html).not.toContain("Get started");
     }
-    expect(page("/")).toMatch(/<a href="\/#quickstart"[^>]*>Get started<\/a>/);
-    expect(page("/")).not.toContain("Become a founding supporter");
   });
 
   test("the bar links the Foundation from every page", () => {
@@ -260,11 +403,11 @@ describe("the Foundation's pages in rizom.ai's chrome", () => {
         page(path).indexOf("<header"),
         page(path).indexOf("</header>"),
       );
-      expect(bar).toMatch(/<a href="\/foundation"[^>]*>Foundation<\/a>/);
+      expect(bar).toMatch(/<a href="\/"[^>]*>Foundation<\/a>/);
     }
   });
 
-  test("every page carries the same bar: the site is the Foundation's, the platform's pages and its own alike", () => {
+  test("every page carries the same bar: the Foundation first, the code one link away", () => {
     const barLinks = (path: string): string[] => {
       const html = page(path);
       const bar = html.slice(
@@ -276,23 +419,32 @@ describe("the Foundation's pages in rizom.ai's chrome", () => {
         (m) => `${m[2]} ${m[1]}`,
       );
     };
-    for (const path of ["/", "/ask", ...FOUNDATION_PAGES]) {
-      expect(barLinks(path).slice(0, 4)).toEqual([
-        "The Brain /",
-        "Foundation /foundation",
+    for (const path of [
+      "/",
+      "/method",
+      "/hubs",
+      "/challenge",
+      "/ask",
+      ...FOUNDATION_PAGES,
+    ]) {
+      expect(barLinks(path).slice(0, 6)).toEqual([
+        "Foundation /",
+        "Hubs /hubs",
+        "Ask /ask",
+        "Method /method",
         "Writing /writing",
-        "Docs https://docs.rizom.ai",
+        "GitHub https://github.com/rizom-ai/brains",
       ]);
     }
   });
 
-  test("only the Foundation's home is told beside its drawing, of six stages", () => {
-    expect(page("/foundation")).toContain(
-      'class="figure commons-org" data-stage="0" data-stages="6"',
+  test("only the homepage is told beside the drawing, of seven stages", () => {
+    expect(page("/")).toContain(
+      'class="figure commons-org" data-stage="0" data-stages="7"',
     );
     expect(page("/common-sense")).not.toContain("<figure");
     expect(page("/support")).not.toContain("<figure");
-    expect(foundationOrganism.stageCount).toBe(6);
+    expect(foundationOrganism.stageCount).toBe(7);
   });
 
   test("rizom.ai serves both drawings' styles, the Foundation's stylesheet and the lexicons", () => {
@@ -309,7 +461,7 @@ describe("the Foundation's pages in rizom.ai's chrome", () => {
 describe("the Foundation's drawing", () => {
   test("the closing ring has the same fourteen peers as the mission and no more traffic", () => {
     const css = foundationOrganism.css();
-    for (const stage of [2, 5]) {
+    for (const stage of [3, 6]) {
       const rules = css
         .split("\n")
         .filter((line) =>
@@ -320,13 +472,37 @@ describe("the Foundation's drawing", () => {
           (line) => line.includes("-l-ar") && line.includes("opacity: 1;"),
         ),
       ).toHaveLength(14);
-      if (stage === 5) {
+      if (stage === 6) {
         expect(
           rules.some(
             (line) => line.includes("-f-") && line.includes("opacity: 1;"),
           ),
         ).toBe(false);
       }
+    }
+  });
+
+  test("opens with the fourteen Brains apart: no thread drawn, none in its later place", () => {
+    const rules = (stage: number): string[] =>
+      foundationOrganism
+        .css()
+        .split("\n")
+        .filter((line) =>
+          line.startsWith(`.commons-org[data-stage="${stage}"] #commons-org-`),
+        );
+    const drawn = (stage: number): string[] =>
+      rules(stage).filter(
+        (line) => line.includes("-l-") && line.includes("stroke-dashoffset: 0"),
+      );
+    expect(drawn(0)).toHaveLength(0);
+    expect(drawn(1)).toHaveLength(17);
+    const places = (stage: number): string[] =>
+      rules(stage).filter((line) => /#commons-org-art-L\d+ /.test(line));
+    expect(places(0)).toHaveLength(14);
+    for (const [i, line] of places(0).entries()) {
+      expect(line.replace('data-stage="0"', "")).not.toBe(
+        places(1)[i]?.replace('data-stage="1"', ""),
+      );
     }
   });
 

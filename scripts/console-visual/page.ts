@@ -14,9 +14,12 @@ import {
   withDeadline,
 } from "./case-deadline";
 
-interface BrowserNetworkEvent {
-  requestId: string;
-}
+const networkEvent = z.object({
+  requestId: z.string(),
+  loaderId: z.string().optional(),
+  type: z.string().optional(),
+  request: z.object({ url: z.string() }).optional(),
+});
 
 /** A page script as a stalled-call error names it: one line, 160 characters at most. */
 export function scriptExcerpt(script: string): string {
@@ -440,70 +443,65 @@ export async function elementBounds(
   );
 }
 
-function networkRequestFromEvent(
-  event: Event,
-): BrowserNetworkEvent | undefined {
-  if (!("data" in event)) return undefined;
-  const data = event.data;
-  if (
-    typeof data !== "object" ||
-    data === null ||
-    !("requestId" in data) ||
-    typeof data.requestId !== "string"
-  ) {
-    return undefined;
-  }
-  return { requestId: data.requestId };
-}
-
-function framedDocument(event: Event, pageUrl: string): boolean {
-  if (!("data" in event)) return false;
-  const data: unknown = event.data;
-  if (typeof data !== "object" || data === null) return false;
-  const type = "type" in data ? data.type : undefined;
-  const request = "request" in data ? data.request : undefined;
-  const requestUrl =
-    typeof request === "object" && request !== null && "url" in request
-      ? request.url
-      : undefined;
-  return (
-    type === "Document" &&
-    typeof requestUrl === "string" &&
-    requestUrl !== pageUrl
-  );
+// CDP can report pagehide fetches from the departing document even after
+// the next navigation starts. They may never finish on this target. Track
+// the requested document's loader, not every request observed on the tab.
+export function watchNavigation(
+  page: EventTarget,
+  url: string,
+  now: () => number = () => performance.now(),
+): { idle: () => boolean; dispose: () => void } {
+  const target = new URL(url);
+  target.hash = "";
+  const active = new Set<string>();
+  let loader: string | undefined;
+  let lastActivity = now();
+  const start = (event: Event): void => {
+    if (!("data" in event)) return;
+    const { data } = networkEvent.safeParse(event.data);
+    if (!data) return;
+    if (data.type === "Document") {
+      // Framed documents are settled independently by their own flows.
+      if (data.request?.url !== target.href) return;
+      loader = data.loaderId;
+      active.clear();
+    }
+    if (loader && data.loaderId && loader !== data.loaderId) return;
+    active.add(data.requestId);
+    lastActivity = now();
+  };
+  const finish = (event: Event): void => {
+    if (!("data" in event)) return;
+    const { data } = networkEvent.safeParse(event.data);
+    if (data && active.delete(data.requestId)) lastActivity = now();
+  };
+  page.addEventListener("Network.requestWillBeSent", start);
+  page.addEventListener("Network.loadingFinished", finish);
+  page.addEventListener("Network.loadingFailed", finish);
+  return {
+    idle: (): boolean => active.size === 0 && now() - lastActivity >= 500,
+    dispose: (): void => {
+      page.removeEventListener("Network.requestWillBeSent", start);
+      page.removeEventListener("Network.loadingFinished", finish);
+      page.removeEventListener("Network.loadingFailed", finish);
+    },
+  };
 }
 
 export async function navigateToNetworkIdle(
   page: Bun.WebView,
   url: string,
 ): Promise<void> {
-  const activeRequests = new Set<string>();
-  let lastActivity = performance.now();
   await page.cdp("Network.enable");
-  page.addEventListener("Network.requestWillBeSent", (event: Event) => {
-    const request = networkRequestFromEvent(event);
-    if (!request) return;
-    // A framed page, such as a site preview, loads in its own process, so its
-    // document never reports finishing here; the flow that shows it waits
-    // for it instead.
-    if (framedDocument(event, url)) return;
-    activeRequests.add(request.requestId);
-    lastActivity = performance.now();
-  });
-  const finish = (event: Event): void => {
-    const request = networkRequestFromEvent(event);
-    if (!request) return;
-    activeRequests.delete(request.requestId);
-    lastActivity = performance.now();
-  };
-  page.addEventListener("Network.loadingFinished", finish);
-  page.addEventListener("Network.loadingFailed", finish);
-  await page.navigate(url);
-  await waitForPage(`network idle for ${url}`, () =>
-    Promise.resolve(
-      activeRequests.size === 0 && performance.now() - lastActivity >= 500,
-    ),
-  );
+  const watch = watchNavigation(page, url);
+  try {
+    await page.navigate(url);
+    await waitForPage(`network idle for ${url}`, () =>
+      Promise.resolve(watch.idle()),
+    );
+  } finally {
+    watch.dispose();
+  }
 }
 
 export async function waitForVisualStability(page: Bun.WebView): Promise<void> {

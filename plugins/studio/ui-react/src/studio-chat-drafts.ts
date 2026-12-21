@@ -6,6 +6,7 @@ export interface StudioChatDraft {
   readonly uploads: ChatUploadResponse[];
 }
 export interface StudioChatNavigationState {
+  readonly dirtyCanvas?: boolean;
   readonly hasDraft: boolean;
   readonly busy: boolean;
 }
@@ -13,7 +14,11 @@ export function shouldBlockChatNavigation(
   state: StudioChatNavigationState,
   nextPath: string,
 ): boolean {
-  return state.busy || (state.hasDraft && nextPath !== STUDIO_CHAT_ROUTE_PATH);
+  return (
+    state.busy ||
+    Boolean(state.dirtyCanvas) ||
+    (state.hasDraft && nextPath !== STUDIO_CHAT_ROUTE_PATH)
+  );
 }
 const EMPTY: StudioChatDraft = { text: "", uploads: [] };
 

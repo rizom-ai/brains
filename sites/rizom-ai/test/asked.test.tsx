@@ -121,6 +121,29 @@ describe("the Asked-before chapter", () => {
     expect(second?.querySelector(".asked__by")).toBe(null);
   });
 
+  test("links saved directory citations to known profiles without claiming those Brains answered", () => {
+    const document = new Window().document;
+    const sources = ["jo.rizom.ai", "unknown.example"].map((id) => ({
+      id: `agent:${id}`,
+      title: id,
+      url: `https://${id}/a2a`,
+      brain: null,
+    }));
+    document.body.innerHTML = renderToStaticMarkup(
+      <Asked
+        {...askedSchema.parse({ ...map, faqs: [{ ...faqs[0], sources }] })}
+      />,
+    );
+    expect(document.querySelector(".asked__by")).toBeNull();
+    expect(document.querySelector(".asked__piece b")?.textContent).toBe(
+      "Profile",
+    );
+    expect(document.querySelectorAll(".asked__piece a")).toHaveLength(1);
+    expect(
+      document.querySelector(".asked__piece a")?.getAttribute("href"),
+    ).toBe("/agents/jo-rizom-ai");
+  });
+
   test("draws no network of its own: the page's drawing serves, lit by the open question", () => {
     const document = render();
     expect(document.querySelector("#asked .net-layer")).toBe(null);

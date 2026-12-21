@@ -30,13 +30,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   useEffect,
   useMemo,
+  useSyncExternalStore,
   useRef,
   useState,
   type FormEvent,
   type ReactElement,
 } from "react";
 import { STUDIO_CHAT_WORKSPACE_ID } from "../../src/chat-workspace";
-import type { EntityTypeInfo, StudioWorkspaceInfo } from "./api";
+import type { EntityDetail, EntityTypeInfo, StudioWorkspaceInfo } from "./api";
 import type { StudioChatHandoff } from "../../src/chat-handoff-contract";
 import { useStudioNavigationCollapsed } from "./studio-navigation-state";
 import { StudioChrome } from "./studio-chrome";
@@ -55,6 +56,7 @@ import { StudioPlaybookProgress } from "./studio-playbook-progress";
 import { StudioChatInterruption } from "./studio-chat-interruption";
 import { StudioChatThreadHead } from "./studio-chat-thread-head";
 import { STUDIO_ACCOUNT_WORKSPACE_ID } from "../../src/account-workspace";
+import { studioChatDraftKey } from "./studio-chat-draft-key";
 import { useChatDraft } from "./use-chat-draft";
 import { useChatSessions } from "./use-chat-sessions";
 import { useChatStream } from "./use-chat-stream";
@@ -71,9 +73,13 @@ import type { LibraryNavigation } from "./grouping-url-query";
 import { ChatDraftSync } from "./studio-chat-sync";
 import { ReplyContext } from "./studio-chat-result";
 import { BatchReview, reviewQueue } from "./studio-chat-batch";
-import { ChatEntryTools } from "./studio-chat-document";
+import { ChatEntryTools, DocumentEditor } from "./studio-chat-document";
+import { CanvasSession } from "./chat-canvas-session";
+import { studioPrincipalId } from "./ui-utils";
+import { useStudioApi } from "./studio-api-context";
 import { wikiLinkMarkdown } from "@brains/utils/wiki-link";
-import { ChatTasks } from "./studio-chat-tasks";
+import { ChatTasks, TaskCenter } from "./studio-chat-tasks";
+import { Takeaways } from "./studio-chat-takeaways";
 import { SessionRail } from "./studio-chat-rail";
 
 /** Studio's address for an entry, under its base path. */
@@ -212,7 +218,27 @@ export function StudioChatWorkspace(
   const composerHasContent = Boolean(draft) || uploads.length > 0;
   // Anything the composer holds, including uploads still being retried.
   const draftPending = composerHasContent || uploadAttempts.length > 0;
-  const archiveBlocked = sending || uploading || draftPending;
+  const principal = studioPrincipalId();
+  const api = useStudioApi();
+  const session = props.sessionId;
+  const canvas = useMemo(
+    () =>
+      new CanvasSession(
+        principal && session
+          ? {
+              expectedUserId: principal,
+              session,
+              sync: chatClient.syncCanvas,
+              load: (type, id): Promise<EntityDetail> =>
+                api.fetchEntity(type, id),
+            }
+          : undefined,
+      ),
+    [principal, session, chatClient, api],
+  );
+  const canvasOpen = useSyncExternalStore(canvas.subscribe, canvas.hasDocument);
+  const dirtyCanvas = useSyncExternalStore(canvas.subscribe, canvas.atRisk);
+  const archiveBlocked = sending || uploading || draftPending || canvasOpen;
   const {
     archiving,
     archiveCurrent,
@@ -250,6 +276,7 @@ export function StudioChatWorkspace(
   useChatNavigationState({
     onChange: props.onNavigationStateChange,
     draft,
+    dirtyCanvas,
     uploadCount: uploads.length,
     uploadAttemptCount: uploadAttempts.length,
     sending,
@@ -273,6 +300,10 @@ export function StudioChatWorkspace(
     pendingMessages,
     stream,
   });
+  useEffect(() => {
+    if (!historyOpening && !historyFailed) return canvas.connect();
+    return undefined;
+  }, [canvas, historyOpening, historyFailed]);
   const resolvedApprovals = resolvedApprovalRequests(visibleMessages);
   // A missing citation is not proof that no search was made. Offer a
   // separate lookup of the person's own words, never the model's reply.
@@ -354,9 +385,16 @@ export function StudioChatWorkspace(
   const focusComposer = (): void => {
     threadScrollRef.current
       ?.closest(".studio-chat-thread")
-      ?.querySelector<HTMLTextAreaElement>("textarea")
+      ?.querySelector<HTMLTextAreaElement>(".studio-chat-message")
       ?.focus();
   };
+  // Pending uploads belong to the current draft, not to the next staged request.
+  const stageBlocked =
+    sending ||
+    uploading ||
+    uploadAttempts.length > 0 ||
+    archiving ||
+    deletion.deleting;
   const stagePrompt = (text: string): void => {
     if (currentDraftKey.current !== draftKey) return;
     draftStore.offerQuestion(draftKey, text);
@@ -536,6 +574,12 @@ export function StudioChatWorkspace(
               <SessionRail
                 {...chatSessions.sessionControls}
                 activeSessionId={props.sessionId}
+                hasDraft={(id) => {
+                  const local = draftStore.read(
+                    studioChatDraftKey(props.apiPath, id),
+                  );
+                  return Boolean(local.text || local.uploads.length);
+                }}
                 activeStatus={
                   sending
                     ? "In progress"
@@ -578,9 +622,30 @@ export function StudioChatWorkspace(
                 <StudioChatThreadHead
                   sessionId={props.sessionId}
                   sessions={chatSessions}
+                  tools={(leave) => (
+                    <>
+                      <TaskCenter
+                        client={chatClient}
+                        visit={(id) => leave(() => navigateToSession(id))}
+                      />
+                      <Takeaways
+                        key={draftKey}
+                        messages={visibleMessages}
+                        canCreateGuide={props.types.some(
+                          (type) =>
+                            type.entityType === "playbook" &&
+                            type.capabilities.canCreate &&
+                            type.hasBody,
+                        )}
+                        stageBlocked={stageBlocked}
+                        stage={(prompt) => leave(() => stagePrompt(prompt))}
+                      />
+                    </>
+                  )}
                   archiving={archiving}
                   archiveBlocked={archiveBlocked}
                   draftPending={draftPending}
+                  canvasOpen={canvasOpen}
                   onArchive={() => void archiveCurrent()}
                   deletion={deletion}
                   contextCards={contextCards}
@@ -598,6 +663,23 @@ export function StudioChatWorkspace(
                   }
                   phoneShown={!chatSessions.conversationsOpen}
                 />
+                {!historyFailed && (
+                  <DocumentEditor
+                    key={draftKey}
+                    canvas={canvas}
+                    messages={visibleMessages}
+                    settled={
+                      !sending &&
+                      !stream &&
+                      !interrupted &&
+                      !error &&
+                      !historyOpening &&
+                      !playbook
+                    }
+                    types={props.types}
+                    review={stageBlocked ? undefined : stagePrompt}
+                  />
+                )}
                 <div
                   ref={threadScrollRef}
                   tabIndex={0}
@@ -677,11 +759,7 @@ export function StudioChatWorkspace(
                             <MessageActions
                               message={message}
                               previous={visibleMessages[index - 1]}
-                              disabled={
-                                sending ||
-                                uploading ||
-                                uploadAttempts.length > 0
-                              }
+                              disabled={stageBlocked}
                               onDraft={stagePrompt}
                               bookmarked={bookmarks.includes(message.id)}
                               toggleBookmark={() => {
@@ -767,10 +845,7 @@ export function StudioChatWorkspace(
                         onRestore={(retry) => {
                           setDraft(retry.text);
                           setUploads([...retry.uploads]);
-                          threadScrollRef.current
-                            ?.closest(".studio-chat-thread")
-                            ?.querySelector<HTMLTextAreaElement>("textarea")
-                            ?.focus();
+                          focusComposer();
                         }}
                       />
                     )}
@@ -973,6 +1048,7 @@ export function StudioChatWorkspace(
                       current.filter((upload) => upload.id !== id),
                     )
                   }
+                  voiceKey={draftKey}
                   onFiles={uploadFiles}
                   onSubmit={submit}
                   onStop={hasActiveStream() ? stopActiveStream : undefined}
@@ -988,6 +1064,8 @@ export function StudioChatWorkspace(
     <ChatEntryTools.Provider
       value={{
         types: props.types,
+        canvasOpen,
+        openCanvas: canvas.open,
         reference: (type, id, words) => {
           setDraft(
             `${draft}${draft && !/\s$/.test(draft) ? " " : ""}${wikiLinkMarkdown({ type, id, words })} `,

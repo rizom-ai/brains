@@ -750,6 +750,7 @@ export async function executeAgentCall(
     if (options.review) return options.review(agentId, false);
     const verified = await fetchVerifiedAgentCard(agentId, {
       fetch: fetchFn,
+      resolveHostname: deps.resolveHostname,
       timeoutMs: networkOptions.requestTimeoutMs,
       signal,
     });
@@ -819,6 +820,7 @@ export async function executeAgentCall(
   if (options.review) return options.review(agentId, true);
   const verified = await fetchVerifiedAgentCard(agentId, {
     fetch: fetchFn,
+    resolveHostname: deps.resolveHostname,
     timeoutMs: networkOptions.requestTimeoutMs,
     signal,
   });

@@ -144,6 +144,16 @@ export function getBlockedTransitions(
   );
 }
 
+/** An approval belongs to one visit, not a later step or a restarted run. */
+export function playbookStepKey(run: PlaybookRun): string {
+  return JSON.stringify([
+    run.id,
+    run.playbookVersion,
+    run.currentState,
+    run.stateEnteredAt,
+  ]);
+}
+
 /** Evidence that is unscoped or scoped to the given state. */
 export function evidenceForState(
   run: PlaybookRun,
