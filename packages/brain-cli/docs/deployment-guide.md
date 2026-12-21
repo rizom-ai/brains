@@ -45,16 +45,21 @@ KAMAL_SSH_PRIVATE_KEY_FILE=~/.ssh/mybrain_deploy_ed25519
 
 **Before provisioning:** verify the target repository, domain, provider accounts, expected costs and recovery plan. The example below starts a new instance. If you already have one, [back it up](../../../docs/guides/self-hosting.md#back-up-and-recover-a-local-brain) and run `brain init . --deploy` inside it instead of creating another directory. Existing `brain.yaml` values win over init flags. Check `domain:` explicitly before issuing a certificate or pushing secrets. Review the generated files before pushing; deployment does not copy your local data.
 
+A deployed brain must serve HTTP: Kamal routes to it and waits for `/health/ready`. The `headless` recipe selects only `core`, which starts no HTTP listener; such a brain serves MCP over stdio and exits when stdin closes, so its container would restart forever. `brain init --deploy` therefore refuses a brain whose bundles start no HTTP listener, whether the recipe or an existing `brain.yaml` selects them. Deploy the `personal`, `professional` or `team` recipe, or add the `web` bundle, and run a headless brain locally.
+
 ```bash
 # Scaffold with deploy files
 brain init mybrain --deploy --domain mybrain.example.com
 cd mybrain
 
+# Write bun.lock and commit it: the image installs exactly what it pins
+bun install
+
 # Put local secrets in .env.local, including:
 # OPENAI_API_KEY=... (and the keys of any other provider your models use)
 # GIT_SYNC_TOKEN=...
 # BRAIN_ENCRYPTION_KEY=... (at least 32 random characters; see Local secret sources)
-# MAIL_TO=... MAIL_API_KEY=... MAIL_FROM=...
+# Optional mail: MAIL_API_KEY=... needs MAIL_TO=... and MAIL_FROM=...
 # HCLOUD_TOKEN=...
 # HCLOUD_SSH_KEY_NAME=...
 # HCLOUD_SERVER_TYPE=...
@@ -142,7 +147,9 @@ mybrain/
   seed-content/                       # First-boot markdown
   src/site.tsx, src/theme.css         # Site recipes only: local site and theme
   config/deploy.yml                   # Kamal deployment config
+  bun.lock                            # Committed lockfile the image installs from
   deploy/Dockerfile                   # Repo-local runtime image build
+  .dockerignore                       # Keeps .git, env files and local state out of the image
   deploy/scripts/*.ts                 # Provisioning, DNS, backup, model, homeserver, watchdog helpers
   scripts/extract-brain-config.rb     # Reads brain.yaml into the deploy job's environment
   .env.example                        # Secret template
@@ -309,9 +316,9 @@ Recommended local values:
 
 GitHub stores the pushed runtime/deploy values as normal secrets in the default GitHub Secrets mode, including `KAMAL_SSH_PRIVATE_KEY`, `CERTIFICATE_PEM`, and `PRIVATE_KEY_PEM`. In Bitwarden mode, GitHub should keep only `BWS_ACCESS_TOKEN`; Bitwarden stores the app/runtime/deploy secret values.
 
-The generated `.env.schema` marks `GIT_SYNC_TOKEN` and the three `MAIL_*` values as required, so the deploy's Varlock validation needs them set. Other integrations are optional; see the [brain.yaml Reference](./brain-yaml-reference.md#integrations).
+The generated `.env.schema` marks `GIT_SYNC_TOKEN` as required, so the deploy's Varlock validation needs it set. Mail is optional: with no `MAIL_*` value set, the brain logs the first setup link and you send invitations yourself. Once `MAIL_API_KEY` is set, the schema requires `MAIL_TO` and `MAIL_FROM` too, so a deploy with only part of the mail settings stops at validation. Other integrations are optional; see the [brain.yaml Reference](./brain-yaml-reference.md#integrations).
 
-`BRAIN_ENCRYPTION_KEY` encrypts the secrets the brain stores: connections added in Studio, per-account plugin settings, model settings saved from Studio, and the Matrix keys it holds. The scaffolded `brain.yaml` of the personal, professional and team recipes enables the Studio settings that need it, so set it before the first deploy. It must be at least 32 characters; generate one with:
+`BRAIN_ENCRYPTION_KEY` encrypts the secrets the brain stores: connections added in Studio, per-account plugin settings, model settings saved from Studio, and the Matrix keys it holds. The scaffolded `brain.yaml` of the personal, professional and team recipes enables the Studio settings that need it, so set it before the first deploy: for those recipes the generated `.env.schema` marks it required, `brain secrets:push --dry-run` lists it under "Required before first deploy", and the deploy's Varlock validation stops without it. Without the key the brain still starts, but none of those Studio settings can be saved. A `headless` brain enables none of them and does not need it. It must be at least 32 characters; generate one with:
 
 ```bash
 bun -e 'console.log(require("node:crypto").randomBytes(48).toString("base64url"))'
@@ -389,6 +396,20 @@ The generated workflow uses `bunx varlock@1.1.0`, not `npx -y varlock`, because 
 
 The workflow updates DNS before Kamal deploys, because `kamal-proxy` healthchecks need the hostnames to resolve during rollout.
 
+## Proxy in front
+
+Sign-in, forms and other public routes limit each visitor. The brain tells visitors apart by address, and `http.proxy` in `brain.yaml` says which proxy is in front and so which one header to read:
+
+| `http.proxy`           | In front of the brain                                                                                     | Visitor address                  |
+| ---------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `cloudflare` (default) | Cloudflare, then the server's Kamal proxy: the generated deployment                                       | `CF-Connecting-IP`               |
+| `reverse-proxy`        | A proxy that sets or appends `X-Forwarded-For` (Kamal's proxy, nginx, Caddy, Traefik), without Cloudflare | the last `X-Forwarded-For` entry |
+| `none`                 | Nothing: the brain's port is reachable directly                                                           | the connection's own address     |
+
+A header is read only from a connection on a loopback or private network, where the proxy connects from. A connection from a public address is the visitor itself, whatever its headers say.
+
+The generated deployment needs no setting: its firewall admits only Cloudflare to the web ports, Cloudflare sets `CF-Connecting-IP`, and Kamal's proxy passes it on. Set `reverse-proxy` when another proxy replaces Cloudflare: Kamal's proxy passes a client's own `CF-Connecting-IP` through unchanged, so the default would let a visitor choose their address. Set `none` when the brain is reachable without a proxy from a private network or through Docker Desktop's port forwarding, which makes every connection come from a private address.
+
 ## CI/CD
 
 `brain init --deploy` scaffolds three workflows: manual **Provision new server** (see [enrollment](#enroll-the-server)), **Publish Image** and **Deploy**.
@@ -399,6 +420,8 @@ The workflow updates DNS before Kamal deploys, because `kamal-proxy` healthcheck
 - publishes to `ghcr.io/${{ github.repository_owner }}/${{ github.event.repository.name }}`
 - tags both `latest` and `${{ github.sha }}`
 - adds Kamal's required `service=brain` label
+- installs the dependencies the committed `bun.lock` pins, and fails without one or when it no longer matches `package.json`
+- builds from the repository root, minus what `.dockerignore` lists: `.git`, `.env` files, `.kamal`, `node_modules`, local data and build output and the origin certificate files. `brain init . --deploy` adds a missing `.dockerignore` to an existing instance
 
 ### `Deploy`
 
@@ -418,6 +441,7 @@ The workflow updates DNS before Kamal deploys, because `kamal-proxy` healthcheck
 - installs the container health watchdog
 - finishes with `Verify origin TLS` for every served hostname
 - runs remote diagnostics only after successful verification, using the same isolated trust configuration
+- stops after 40 minutes; Provision stops after 15
 
 ### <a name="pre-deploy-rollback-snapshot"></a>Pre-deploy rollback snapshot
 
@@ -425,7 +449,7 @@ Existing stateful targets are captured under `/opt/brain-state/backups/` before 
 
 With a content repository, the snapshot preserves exact Git refs plus staged, unstaged, untracked, and ignored state. Without one, it archives the local `brain-data` directory in `content.tar` and compares the archive with the original files. A missing configured checkout still stops deployment.
 
-The default retention is the five most recent verified snapshots per target, by capture time. Snapshot files are private (`0600`) and completed directories use `0700`; `.incomplete` directories are never rollback points. A capture that fails or is interrupted removes its own `.incomplete` directory, and the next capture removes any left by a run that crashed. One capture runs on a server at a time; a second one stops with "another capture is running on this server". These snapshots remain on the same server and therefore do not replace encrypted off-host disaster recovery. Restore is deliberately manual and requires separate approval.
+The default retention is the five most recent verified snapshots per target, by capture time. Snapshot files are private (`0600`) and completed directories use `0700`; `.incomplete` directories are never rollback points. A capture that fails or is interrupted removes its own `.incomplete` directory, and the next capture removes any left by a run that crashed. One capture runs on a server at a time; a second one stops with "another capture is running on this server". The capture refuses a runtime that does not answer its readiness check within 15 seconds, and its SSH session stops after 20 minutes; set `PREDEPLOY_BACKUP_TIMEOUT_SECONDS` on the step (up to 3600) for a brain whose capture takes longer, and raise the job's `timeout-minutes` with it. These snapshots remain on the same server and therefore do not replace encrypted off-host disaster recovery. Restore is deliberately manual and requires separate approval.
 
 The [offline recovery drill](../../../docs/guides/self-hosting.md#rehearse-an-encrypted-local-restore) is for a stopped local instance with the standard layout. It does not read these rollback snapshots, cover deployed volumes or change the deployment gate.
 
@@ -514,6 +538,8 @@ The brain's HTTP host exposes three health surfaces:
 - `/health/ready` checks web-critical database and routing readiness;
 - `/health/operate` checks worker sessions, queue leases, projection circuits,
   daemons, and operational app metadata in addition to routing dependencies.
+
+These answer without a session, so each check shows only its name and status (`healthy`, `degraded` or `unhealthy`). The reason a check failed is in the brain's log (`kamal app logs`), written when an endpoint's problems change.
 
 Kamal uses `/health/ready` for zero-downtime rollout, so worker-only degradation
 does not replace a web-serving container. Configure the deployment's external

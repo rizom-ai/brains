@@ -12,7 +12,33 @@ For a **new** private pilot handle only, an operator can opt into automatic trus
 2. Commit the new `users/<handle>.yaml` first. After approving the cost, dispatch **Provision new server** with that handle and `create:rover-<handle>`. The runner checks its IPv4 with ipify and AWS, creates the server powered off behind a dedicated SSH-only firewall, then verifies attachment before booting. Within five minutes of creation it captures one Ed25519 key, reconnects strictly and runs only `true`. No private key goes in cloud-init. It rechecks ownership, restores normal origin rules for subsequent runners, and opens a signed-off, pin-only PR. It merges only on the original base with passing checks and the exact proved head. No per-key approval is required.
 3. Confirm the merged record in `deploy/hosts/` before first Deploy. Provisioning itself does not deploy, upload application secrets, change DNS or bypass backup gates. Upgrade all verifiers before using `provision-tofu`. Older consumers reject the new record.
 
-If interrupted, check the private run receipt, provider inventory, `main` and any open PR. Keep an unmerged pin out of service. Do not repeat creation, switch to another key, or delete resources automatically. Existing hosts, prior pins (even deleted records) and retired handles require separate lifecycle review.
+If interrupted, check the private run receipt, provider inventory, `main` and any open PR. Keep an unmerged pin out of service. Nothing retries or deletes automatically, and do not switch to another key. Existing hosts, prior pins (even deleted records) and retired handles require separate lifecycle review.
+
+### After a failed provision
+
+A failed run is not retried: the workflow runs only on a run's first attempt, so **Re-run** skips the job, and a new dispatch refuses while anything from the failed one exists. It refuses a handle that has a server labeled `brain=rover-<handle>` or named `rover-<handle>`, a firewall labeled `brain=rover-<handle>`, or a `deploy/hosts/rover-<handle>.json` anywhere in the history of `main`. Clean up by hand, then dispatch again.
+
+What a run leaves depends on where it stopped. The job log names each resource as it is created (`Provisioning run <run-id>: firewall <id>`, then `server <id>, created …, action <id>`):
+
+- Stopped before the firewall line: nothing at Hetzner. Fix the reported cause and dispatch again.
+- After the firewall line: the firewall `rover-<handle>-origin`, labeled `brain=rover-<handle>` and `provision=<run-id>`, allowing SSH only from that run's runner.
+- After the server line: also the server `rover-<handle>` with the same labels, powered off or running, and its primary IPv4. If the run got as far as restoring the firewall, it has the normal origin rules.
+- Failed in **Publish only the proved binding through a checked PR**: also the branch `ops/first-use-<run-id>` and possibly an open PR, **Enroll new server for <handle>**. The pin in it was proved by that run alone; do not merge it by hand.
+
+To remove them, with the project-scoped token of the intended project:
+
+1. List what carries the handle's label, and check each `provision` label and ID against the failed run's log. Remove nothing that another run created.
+
+   ```sh
+   hcloud server list --selector brain=rover-<handle>
+   hcloud firewall list --selector brain=rover-<handle>
+   ```
+
+2. Delete the server first (a firewall that is still applied cannot be deleted), then the firewall: `hcloud server delete <server-id>`, `hcloud firewall delete <firewall-id>`. Check `hcloud primary-ip list` for an unassigned address the server left and delete it.
+3. Close the enrollment PR, if there is one, and delete `ops/first-use-<run-id>`.
+4. Confirm `main` has no `deploy/hosts/rover-<handle>.json`, then dispatch **Provision new server** again.
+
+A pin that was merged is an enrolled server, not a failed provision: retire it as described under **Retire an existing pilot**.
 
 If `.github/workflows/deploy.yml` or `.github/workflows/deploy.yaml` contains `snapshot_id` (even in a comment), `init` and `upgrade` refuse in-place refresh before writing files or installing packages. The stock template does not preserve a mandatory snapshot receipt gate. Generate a starter in a separate empty directory and review the differences instead. Keep the deployed checks and their companion scripts together. Do not remove the gate to run a refresh.
 
@@ -28,12 +54,15 @@ Explicit builds (`brain_version` and `site_packages` dispatch inputs) build exac
 
 1. Confirm the exact content repository, DNS names, provider project and server ID. Preview with `HCLOUD_PROJECT` set to the enrolled project. An active pin permits preview only.
 2. In a separate reviewed change on `main`, change the matching full fleet binding to `revoked`. Keep the ID, key and user configuration. Drain existing deployments and maintenance; never rerun pre-enrollment jobs. A revoked pin is not authorization to delete a server.
-3. From a clean current `main`, preview again. Only after separate destructive approval use the manual Offboard workflow or `--apply --confirm 'sunset:pilot:alice=41,bob=42'` with the **actual** project and sorted handle/ID pairs. Apply requires a GitHub origin and `GH_TOKEN` with Actions read access. It stops if any other workflow is outstanding. The old handles-only confirmation no longer works. Before anything is changed, apply shuts each server down through the Hetzner API and keeps a snapshot image of it, labeled with the handle, server ID and a deletion day 30 days out. If a shutdown or image fails, nothing is archived or deleted. A rerun keeps the image an earlier run took of the same server. The log names each image and its deletion day. **Restore an image only without public networking or behind a deny-all firewall: the brain starts on boot.**
+3. From a clean current `main`, preview again. Only after separate destructive approval use the manual Offboard workflow or `--apply --confirm 'sunset:pilot:alice=41,bob=42'` with the **actual** project and sorted handle/ID pairs. Apply requires a GitHub origin and `GH_TOKEN` with Actions read access. It stops if any other workflow is outstanding. The old handles-only confirmation no longer works. Before anything is changed, apply shuts each server down through the Hetzner API and keeps a snapshot image of it, labeled with the handle, server ID and a deletion day 30 days out. If a shutdown or image fails, nothing is archived or deleted. A rerun keeps the image an earlier run took of the same server while its deletion day is still ahead; once that day has come, the rerun takes a fresh image with a new 30-day deletion day. Right before each server is deleted, apply looks the image up again at Hetzner and takes a fresh one if it is gone or due; if that fails, the server is not deleted. The log names each image and its deletion day. **Restore an image only without public networking or behind a deny-all firewall: the brain starts on boot.**
 4. If interrupted, leave trust revoked. Review inventory and retry from a fresh current checkout while desired state still exists. An absent label alone never proves deletion. If the server ID, repo or DNS disagrees, stop and investigate. After confirmed deletion and desired-state removal, mark the retained binding `retired` in a separate reviewed change; never reuse it for another server.
 
 ## Commands
 
-- `brains-ops init <repo>`
+- `brains-ops init <repo>` — creates the pilot repo scaffold, or refreshes an existing one. A rerun rewrites a scaffold file only when it is a copy this or an earlier version generated; it keeps any other copy, and `packageManager` in `package.json`, and lists what it kept. To see this version's copies, run `brains-ops init <empty-dir>` and diff.
+- `brains-ops upgrade <repo> [--to <version>]` — runs `bun add --dev --exact @rizom/ops@<version>` (`latest` by default), then the new version's `brains-ops init .`, which lists the files it kept. It refuses, like `init`, before installing anything when Deploy holds a snapshot receipt gate. The scaffolded Upgrade workflow runs it on a schedule and opens a PR; see the operator playbook.
+- `brains-ops images:lock <repo> [--brain-version <version>] [--site-packages <pins>]` — writes `deploy/runtime/<image-tag>/package.json` and `bun.lock` for every image the fleet declares, or for one exact Brain version and its site/theme pins, for review and commit before Build. It must run on Bun 1.5.0 and resolves with lifecycle scripts disabled and never builds, publishes, deploys or contacts a host. An existing entry is validated, never refreshed. A failed new entry keeps an `.incomplete` marker and its diagnostics, and Build refuses it. `--site-packages` needs `--brain-version`.
+- `brains-ops user:provision <repo> <handle>` — the step inside the **Provision new server** workflow, not an operator command: it refuses outside the first attempt of a `workflow_dispatch` run on `main`, and without `PROVISION_FIRST_USE=allow-fresh-tofu-v1` and `CONFIRM_PROVISION=create:rover-<handle>`. It creates the server, proves its first key and writes `deploy/hosts/rover-<handle>.json`; the workflow commits it and opens the PR. See **After a failed provision** for what a failure leaves.
 - `brains-ops crossover:stage <source-repo> <output-dir> <bundle-review.yaml> [site-pins.yaml]` — creates a separate secret-free capability-bundle review copy without mutating the source; the bundle review must match every explicit source selection, and a reviewed pins file is required when hosted site overrides exist
 - `brains-ops migrate:provider-keys <repo>` — moves a pilot repo from the single `AI_API_KEY` to `OPENAI_API_KEY`: renames the `aiApiKey` selector and overrides, the `.env.schema` variable (keeping its source) and the deploy secret list, and re-encrypts overriding users' secrets (needs `AGE_SECRET_KEY` only when a user or cohort overrides the key); run `brains-ops init <repo>` afterwards to refresh the deploy scripts
 - `brains-ops render <repo>` — regenerates `views/users.md` and fills status columns from built-in live probes (`DNS`, `/health/ready`, unauthenticated `/mcp`)
@@ -42,7 +71,7 @@ Explicit builds (`brain_version` and `site_packages` dispatch inputs) build exac
   - The address is for setup **and default notifications**. Pipe one verified address to standard input, not a command argument. For example, in a private Bash session: `read -rs address && printf '%s\n' "$address" | brains-ops user:add . orchard --cohort trial --anchor-kind team --setup-email-stdin; unset address`. The address is stored in the private registry, not the public profile. Use one writer per checkout. Review the staged user, cohort, mail configuration and costs separately. The command does not provision, deploy, send email or grant access.
 - `brains-ops onboard <repo> <handle>` — creates/seeds the user's content repo using `CONTENT_REPO_ADMIN_TOKEN` for GitHub repo administration and `GIT_SYNC_TOKEN` for git clone/push
 - `brains-ops user:offboard <repo> <handle>...` — preview retirement; see the required approvals below
-- `brains-ops offboard:prune-backups [--dry-run]` — deletes offboarded servers' final images once their deletion day has come; the scheduled Prune offboard backups workflow and every offboarding run it, with `HCLOUD_TOKEN`
+- `brains-ops offboard:prune-backups [--dry-run]` — deletes offboarded servers' final images once their deletion day has come; the scheduled Prune offboard backups workflow runs it with `HCLOUD_TOKEN`; offboarding itself never deletes an image
 - `brains-ops age-key:bootstrap <repo>`
 - `brains-ops ssh-key:bootstrap <repo>`
 - `brains-ops cert:bootstrap <repo>` — without a handle this requests a shared wildcard and sets the zone to Full (strict). Use `--handle <handle>` for a dedicated origin certificate as described below.

@@ -67,6 +67,23 @@ describe("deriveNavigationModel", () => {
     ).toEqual([systemType]);
   });
 
+  it("lists a workspace placed on the Account in no section", () => {
+    const model = deriveNavigationModel({
+      types: [type(systemType, "system")],
+      workspaces: [
+        workspace("matrix-server:matrix", "account"),
+        workspace("fixture:settings", "brain"),
+      ],
+      active: null,
+    });
+    const listed = model.brainTypeGroups.flatMap((group) =>
+      (group.workspaces ?? []).map((item) => item.id),
+    );
+
+    expect(listed).toContain("fixture:settings");
+    expect(listed).not.toContain("matrix-server:matrix");
+  });
+
   it("lists a contained type only inside its container", () => {
     const model = deriveNavigationModel({
       types: [type("book"), { ...type("book-section"), containedIn: "book" }],

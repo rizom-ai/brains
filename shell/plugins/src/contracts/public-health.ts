@@ -1,6 +1,13 @@
 import { z } from "@brains/utils/zod";
 import type { AppInfo } from "./app-info";
 import { backgroundWorkInfoSchema } from "./runtime-app-info";
+import type {
+  RuntimeHealthCheck,
+  RuntimeProjectionCircuitSignal,
+  RuntimeProjectionSignals,
+  RuntimeReadiness,
+  RuntimeResourceSignals,
+} from "./runtime-health";
 
 /**
  * A daemon's state as a caller without a session may see it. The message and
@@ -95,5 +102,64 @@ export function toPublicHealthInfo(info: AppInfo): PublicHealthInfo {
     version: info.version,
     uptime: info.uptime,
     daemons: info.daemons.map(toPublicDaemonHealth),
+  };
+}
+
+/**
+ * A readiness check as a caller without a session may see it: its name and
+ * one of the fixed statuses. The message and details stay out: they carry raw
+ * error text (paths, SQL, stack fragments, upstream responses) and entity ids.
+ */
+export type PublicRuntimeHealthCheck = Pick<
+  RuntimeHealthCheck,
+  "name" | "status"
+>;
+
+/** An open projection circuit without its reason, which names entities. */
+export type PublicProjectionCircuitSignal = Omit<
+  RuntimeProjectionCircuitSignal,
+  "reason"
+>;
+
+/**
+ * The unauthenticated `/health/ready` and `/health/operate` readiness. Status
+ * fields and numeric signals are kept for probes and the deploy gate; the
+ * full readiness stays in-process (`context.readiness()`) and in the log.
+ */
+export type PublicRuntimeReadiness = Omit<
+  RuntimeReadiness,
+  "checks" | "resources"
+> & {
+  checks: PublicRuntimeHealthCheck[];
+  resources: Omit<RuntimeResourceSignals, "projection"> & {
+    projection: Omit<RuntimeProjectionSignals, "openCircuits"> & {
+      openCircuits: PublicProjectionCircuitSignal[];
+    };
+  };
+};
+
+export function toPublicRuntimeReadiness(
+  readiness: RuntimeReadiness,
+): PublicRuntimeReadiness {
+  const { projection } = readiness.resources;
+  return {
+    status: readiness.status,
+    operationalStatus: readiness.operationalStatus,
+    checkedAt: readiness.checkedAt,
+    checks: readiness.checks.map(({ name, status }) => ({ name, status })),
+    resources: {
+      ...readiness.resources,
+      projection: {
+        initialized: projection.initialized,
+        trackedRoots: projection.trackedRoots,
+        openCircuits: projection.openCircuits.map(
+          ({ projectionId, openedAt, expiresAt }) => ({
+            projectionId,
+            openedAt,
+            expiresAt,
+          }),
+        ),
+      },
+    },
   };
 }

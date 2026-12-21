@@ -211,6 +211,7 @@ Tap your initial → **Your account**. Check your name, role and Brain before ma
 - **Appearance**: choose System, Light or Dark for Studio and Dashboard on this device. This does not change the public website.
 - **Security**: your passkeys and active sessions.
 - **Connected accounts**: linked identities and personal plugin settings, such as your mailbox.
+- **Matrix**: on a brain with its own Matrix server, your Matrix account, your recovery key, new devices waiting for approval, and Matrix accounts from other servers you link here.
 - **Apps & devices**: installation, **AI tools** for the MCP address, and **Drive** for app passwords. Only available options appear. See [The Drive and Obsidian](./drive-and-obsidian.md).
 
 ### <a name="connect-an-assistant"></a>Connect Claude or ChatGPT

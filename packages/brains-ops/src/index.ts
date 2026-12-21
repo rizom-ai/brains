@@ -1,4 +1,4 @@
-export { initPilotRepo } from "./init";
+export { initPilotRepo, type InitPilotRepoResult } from "./init";
 export {
   loadPilotRegistry,
   type LoadPilotRegistryOptions,

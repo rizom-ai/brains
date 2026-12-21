@@ -1,4 +1,8 @@
 import { z } from "@brains/utils/zod";
+import {
+  DEFAULT_TRUSTED_PROXY,
+  trustedProxySchema,
+} from "@brains/utils/network";
 
 /**
  * The `http` section of brain.yaml: how the runtime's one listener serves.
@@ -15,6 +19,7 @@ export const httpSettingsSchema: z.ZodObject<
     previewDistDir: z.ZodOptional<z.ZodString>;
     sharedImagesDir: z.ZodOptional<z.ZodString>;
     edgeCacheSeconds: z.ZodOptional<z.ZodNumber>;
+    proxy: z.ZodOptional<typeof trustedProxySchema>;
   },
   z.core.$strict
 > = z.strictObject({
@@ -68,6 +73,11 @@ export const httpSettingsSchema: z.ZodObject<
     .describe(
       "Seconds a CDN edge may keep a production site page (CDN-Cache-Control, e.g. 300); pair with a purge provider. Absent: no edge directive",
     ),
+  proxy: trustedProxySchema
+    .optional()
+    .describe(
+      "What is in front of the brain, so which header names a visitor for per-visitor limits: cloudflare (default, the generated deployment), reverse-proxy (a proxy that sets X-Forwarded-For, without Cloudflare) or none (exposed directly)",
+    ),
 });
 
 export type HttpSettings = z.output<typeof httpSettingsSchema>;
@@ -83,6 +93,7 @@ export const httpHostConfigSchema: z.ZodObject<
     previewDistDir: z.ZodOptional<z.ZodString>;
     sharedImagesDir: z.ZodOptional<z.ZodString>;
     edgeCacheSeconds: z.ZodOptional<z.ZodNumber>;
+    proxy: z.ZodDefault<typeof trustedProxySchema>;
     port: z.ZodDefault<z.ZodNumber>;
   },
   z.core.$strict
@@ -90,6 +101,7 @@ export const httpHostConfigSchema: z.ZodObject<
   enabled: z.boolean().default(false),
   preview: z.boolean().default(true),
   previewRequiresLogin: z.boolean().default(true),
+  proxy: trustedProxySchema.default(DEFAULT_TRUSTED_PROXY),
   port: z.number().default(8080).describe("Port of the production listener"),
 });
 

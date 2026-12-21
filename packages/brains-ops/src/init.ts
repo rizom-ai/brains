@@ -24,6 +24,7 @@ import {
 import { isErrnoException, isNotFoundError } from "@brains/utils/predicates";
 import { writeUsersTable } from "./render-users-table";
 import { fileExists } from "./fs-paths";
+import { z } from "@brains/utils/zod";
 
 const starterFilePaths = [
   "pilot.yaml",
@@ -90,6 +91,15 @@ const firstRunOnlyStarterFilePaths = new Set<(typeof starterFilePaths)[number]>(
     "docs/canonical-crossover-record.md",
   ],
 );
+/**
+ * Files the operator is expected to change. A rerun never reports them as
+ * kept: they are the repo's own configuration, not scaffold that drifted.
+ * `package.json` is compared by its `packageManager` field instead.
+ */
+const operatorOwnedStarterFilePaths = new Set<
+  (typeof starterFilePaths)[number]
+>(["pilot.yaml", "package.json", ...firstRunOnlyStarterFilePaths]);
+
 const templateRootDir = fileURLToPath(
   new URL("../templates/rover-pilot/", import.meta.url),
 );
@@ -337,7 +347,23 @@ export async function assertRefreshableScaffold(
   }
 }
 
-export async function initPilotRepo(rootDir: string): Promise<void> {
+/** What a rerun left as the operator had it. */
+export interface InitPilotRepoResult {
+  /**
+   * Scaffold files that differ from this version's and are not a known
+   * earlier generated copy, so they may hold operator edits and were not
+   * rewritten. Sorted repo-relative paths.
+   */
+  keptFiles: string[];
+  /** Set when package.json's `packageManager` differs from the scaffold's. */
+  packageManager?: { current: string | undefined; scaffold: string };
+}
+
+type StarterWriteOutcome = "written" | "current" | "kept";
+
+export async function initPilotRepo(
+  rootDir: string,
+): Promise<InitPilotRepoResult> {
   await assertRefreshableScaffold(rootDir);
   await mkdir(rootDir, { recursive: true });
 
@@ -358,27 +384,58 @@ export async function initPilotRepo(rootDir: string): Promise<void> {
     .map(async (relativePath) => {
       const targetPath = join(rootDir, relativePath);
       await mkdir(dirname(targetPath), { recursive: true });
-      await writeStarterFileIfMissing(relativePath, targetPath);
+      const outcome = await writeStarterFileIfMissing(relativePath, targetPath);
+      return { relativePath, outcome };
     });
 
-  await Promise.all(templateWrites);
+  const writes = await Promise.all(templateWrites);
 
   if (!usersTableExists) {
     await writeUsersTable(rootDir);
   }
+
+  const keptFiles = writes
+    .filter(
+      ({ relativePath, outcome }) =>
+        outcome === "kept" && !operatorOwnedStarterFilePaths.has(relativePath),
+    )
+    .map(({ relativePath }) => relativePath)
+    .sort();
+  const packageManager = await packageManagerDrift(rootDir);
+  return { keptFiles, ...(packageManager ? { packageManager } : {}) };
+}
+
+const packageManagerSchema = z.looseObject({
+  packageManager: z.string().optional(),
+});
+
+/** The repo's pinned package manager, when it is not what init writes. */
+async function packageManagerDrift(
+  rootDir: string,
+): Promise<InitPilotRepoResult["packageManager"]> {
+  const scaffoldManifest = packageManagerSchema.parse(
+    JSON.parse(await renderStarterFile("package.json")),
+  );
+  const repoManifest = packageManagerSchema.parse(
+    JSON.parse(await readFile(join(rootDir, "package.json"), "utf8")),
+  );
+  const scaffold = scaffoldManifest.packageManager;
+  const current = repoManifest.packageManager;
+  if (scaffold === undefined || current === scaffold) return undefined;
+  return { current, scaffold };
 }
 
 async function writeStarterFileIfMissing(
   relativePath: StarterFilePath,
   targetPath: string,
-): Promise<void> {
+): Promise<StarterWriteOutcome> {
   const content = await renderStarterFile(relativePath);
   try {
     await writeFile(targetPath, content, { flag: "wx" });
     if (executableStarterFilePaths.has(relativePath)) {
       await chmod(targetPath, 0o755);
     }
-    return;
+    return "written";
   } catch (err: unknown) {
     if (!(isErrnoException(err) && err.code === "EEXIST")) {
       throw err;
@@ -390,7 +447,7 @@ async function writeStarterFileIfMissing(
     if (executableStarterFilePaths.has(relativePath)) {
       await chmod(targetPath, 0o755);
     }
-    return;
+    return "current";
   }
 
   if (!isStaleVintage(relativePath, current, content)) {
@@ -407,13 +464,14 @@ async function writeStarterFileIfMissing(
         await writeFile(targetPath, pinned + current.slice(header.length));
       }
     }
-    return;
+    return "kept";
   }
 
   await writeFile(targetPath, content);
   if (executableStarterFilePaths.has(relativePath)) {
     await chmod(targetPath, 0o755);
   }
+  return "written";
 }
 
 async function renderStarterFile(relativePath: string): Promise<string> {
@@ -448,4 +506,28 @@ function renderTemplate(templateContent: string): string {
       "__PREDEPLOY_BACKUP_SKIP_CONDITION__",
       predeployBackupSkipCondition,
     );
+}
+
+/**
+ * Tell the operator what a rerun left alone. A kept file never takes this
+ * version's changes, so without the list an edited workflow or script stays
+ * on its old vintage silently, upgrade after upgrade.
+ */
+export function describeKeptScaffold(result: InitPilotRepoResult): string[] {
+  const { keptFiles, packageManager } = result;
+  if (keptFiles.length === 0 && !packageManager) return [];
+  return [
+    ...(keptFiles.length > 0
+      ? [
+          `Kept ${keptFiles.length} scaffold file(s) as they are: each differs from this version's copy and is not one an earlier version generated, so it may hold your edits:`,
+          ...keptFiles.map((path) => `  ${path}`),
+        ]
+      : []),
+    ...(packageManager
+      ? [
+          `Kept package.json packageManager ${packageManager.current ?? "(unset)"}; this version scaffolds ${packageManager.scaffold}.`,
+        ]
+      : []),
+    "To see this version's copies, run `bun x brains-ops init <empty-dir>` and diff each file above against the one in <empty-dir>.",
+  ];
 }

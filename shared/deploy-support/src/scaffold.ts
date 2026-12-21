@@ -209,6 +209,8 @@ jobs:
   provision:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # Server creation waits at most five minutes for the machine to run.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2
@@ -253,6 +255,9 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    # A deploy takes about four minutes; the predeploy backup's SSH session
+    # stops at twenty, and a first model pull needs the rest.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
         with:
@@ -373,52 +378,7 @@ ${workflowSecretsEnv}
           NODE
 
       - name: Write .kamal/secrets
-        run: |
-          mkdir -p .kamal
-          node <<'NODE'
-          import { readFileSync, writeFileSync } from "node:fs";
-          const deployYaml = readFileSync('config/deploy.yml', 'utf8');
-          const env = JSON.parse(readFileSync('/tmp/varlock-env.json', 'utf8'));
-          const secretNames = new Set([
-            'KAMAL_REGISTRY_PASSWORD',
-            'CERTIFICATE_PEM',
-            'PRIVATE_KEY_PEM',
-          ]);
-
-          let inSecrets = false;
-          for (const line of deployYaml.split(/\\r?\\n/)) {
-            if (/^\\s*secret:\\s*$/.test(line)) {
-              inSecrets = true;
-              continue;
-            }
-
-            if (inSecrets) {
-              const match = line.match(/^\\s{4}-\\s*([A-Z0-9_]+)\\s*$/);
-              if (match) {
-                secretNames.add(match[1]);
-                continue;
-              }
-
-              if (/^\\S/.test(line)) {
-                break;
-              }
-            }
-          }
-
-          const lines = [];
-          for (const name of secretNames) {
-            const value = env[name];
-            if (value === null || value === undefined) {
-              continue;
-            }
-
-            const text = String(value);
-            const escaped = text.replace(/'/g, "\\'");
-            lines.push(name + "='" + escaped + "'");
-          }
-
-          writeFileSync('.kamal/secrets', lines.join('\\n') + '\\n');
-          NODE
+        run: bun deploy/scripts/write-kamal-secrets.ts --deploy-config config/deploy.yml
 
 ${installKamal}
 

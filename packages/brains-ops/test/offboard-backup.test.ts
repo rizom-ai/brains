@@ -210,6 +210,25 @@ describe("Hetzner image offboard backups", () => {
     expect(await backups.find(subject)).toEqual(taken);
   });
 
+  it("finds the image deleted last when an expired one has not been pruned yet", async () => {
+    const provider = hetzner("off");
+    const backups = store(provider.fetch);
+    const image = (
+      id: number,
+      deleteAfter: string,
+    ): Record<string, unknown> => ({
+      id,
+      status: "available",
+      labels: {
+        "brains-offboard-handle": "bob",
+        "brains-offboard-server": "42",
+        "brains-offboard-delete-after": deleteAfter,
+      },
+    });
+    provider.images.push(image(960, "2026-12-20"), image(961, "2027-01-19"));
+    expect((await backups.find(subject))?.id).toBe("961");
+  });
+
   it("lists every expired backup across pages and deletes only those", async () => {
     const provider = hetzner();
     const dates = [

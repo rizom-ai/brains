@@ -121,7 +121,9 @@ describe("MatrixLinks", () => {
 });
 
 describe("the link page", () => {
-  const WORKSPACE = "/studio/workspaces/matrix-server%3Amatrix";
+  // The Matrix page is a section of the Account.
+  const WORKSPACE =
+    "/studio/workspaces/studio%3Aaccount?section=matrix-server%3Amatrix";
 
   it("sends a signed-out visitor to sign in and back", async () => {
     const handler = linkRouteHandler({
@@ -165,7 +167,7 @@ describe("the link page", () => {
     );
 
     expect(completed).toEqual([{ token: "T1", userId: "usr_ada" }]);
-    expect(linked.headers.get("location")).toBe(`${WORKSPACE}?link=linked`);
-    expect(failed.headers.get("location")).toBe(`${WORKSPACE}?link=failed`);
+    expect(linked.headers.get("location")).toBe(`${WORKSPACE}&link=linked`);
+    expect(failed.headers.get("location")).toBe(`${WORKSPACE}&link=failed`);
   });
 });

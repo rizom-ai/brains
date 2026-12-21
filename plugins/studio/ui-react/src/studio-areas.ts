@@ -43,7 +43,7 @@ export const SYSTEM_TYPE_GROUPS = [
  * Kept apart from the navigation that renders it so that the navigation and
  * the hook driving it can both ask, without importing each other.
  */
-export type StudioArea = StudioWorkspaceInfo["section"];
+export type StudioArea = Exclude<StudioWorkspaceInfo["section"], "account">;
 
 export function studioTypeGroup(
   type: Pick<EntityTypeInfo, "entityType" | "classification">,
@@ -57,9 +57,11 @@ export function studioArea(
   entityType: Pick<EntityTypeInfo, "entityType" | "classification"> | null,
   workspace: Pick<StudioWorkspaceInfo, "id" | "section"> | null,
 ): StudioArea | null {
-  // A workspace names its section. Account is reached from the account menu.
+  // A workspace names its section. Account, and what is placed on it, is
+  // reached from the account menu.
   if (workspace)
-    return workspace.id === STUDIO_ACCOUNT_WORKSPACE_ID
+    return workspace.id === STUDIO_ACCOUNT_WORKSPACE_ID ||
+      workspace.section === "account"
       ? null
       : workspace.section;
   return entityType?.classification === "system" ? "brain" : "library";

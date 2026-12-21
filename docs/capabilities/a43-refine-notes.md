@@ -11,5 +11,5 @@ packages:
 bundles: [core, web]
 docs: [docs/studio]
 maturity: Shipped
-checkedAt: 0.2.0-alpha.1136 # Passage review is separate from Refine. No automatic refinement on recovery. Public reading screens do not expose Studio’s Refine action. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save. Brain sign-in review: Studio's Account → Security gains linked brains; this capability's surface is unchanged.
+checkedAt: 0.2.0-alpha.1137 # Passage review is separate from Refine. No automatic refinement on recovery. Public reading screens do not expose Studio’s Refine action. Agent card review: read-only fields keep their stored value on save. Agent card body review: read-only body fields keep their stored value on save. Brain sign-in review: Studio's Account → Security gains linked brains; this capability's surface is unchanged. Account sections review: plugins can add a section to Account, and the Matrix page moved there from Brain; this capability's surface is unchanged.
 ---

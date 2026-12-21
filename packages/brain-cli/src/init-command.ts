@@ -125,6 +125,12 @@ export const initCommand: BrainCommand = defineCommand({
       ? await promptInitOptions(initialOptions, dir)
       : initialOptions;
 
+    if (finalOptions.deploy) {
+      const { deployRefusal } = await import("./commands/init");
+      const refusal = deployRefusal(dir, finalOptions.recipe);
+      if (refusal) return { success: false, message: refusal };
+    }
+
     // The keys, from flags or from the questions, must cover the models the
     // brain runs, or init would write a brain that cannot start.
     if (finalOptions.apiKeys) {
