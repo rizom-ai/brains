@@ -339,6 +339,48 @@ describe("published versions are tagged", () => {
     expect(step).not.toContain("continue-on-error");
     expect(step).not.toContain("if:");
   });
+
+  test.each(["release.yml", "site-release.yml"])(
+    "%s can push tags: write access and the full history",
+    (fileName) => {
+      const job = z
+        .looseObject({
+          permissions: z.record(z.string(), z.string()),
+          steps: z.array(
+            z.looseObject({
+              uses: z.string().optional(),
+              with: z.record(z.string(), z.unknown()).optional(),
+            }),
+          ),
+        })
+        .parse(parseWorkflow(fileName).jobs["release"]);
+      expect(job.permissions["contents"]).toBe("write");
+      expect(
+        job.steps.find(({ uses }) => uses?.startsWith("actions/checkout@"))
+          ?.with?.["fetch-depth"],
+      ).toBe(0);
+    },
+  );
+
+  // A pushed tag starts no workflow: every push trigger names branches only.
+  test.each(workflowFiles)("%s does not run for a pushed tag", (fileName) => {
+    const parsed = parseYamlDocument(
+      readWorkflow(fileName),
+      z.looseObject({
+        on: z.looseObject({
+          push: z.looseObject({ tags: z.unknown().optional() }).optional(),
+          create: z.unknown().optional(),
+          release: z.unknown().optional(),
+        }),
+      }),
+    );
+    if (!parsed.ok) throw new Error(`Invalid ${fileName}: ${parsed.error}`);
+    const { on } = parsed.data;
+    expect(on.create).toBeUndefined();
+    expect(on.release).toBeUndefined();
+    expect(on.push?.tags).toBeUndefined();
+    if (on.push !== undefined) expect(on.push).toHaveProperty("branches");
+  });
 });
 
 describe("release verification waits out registry propagation", () => {

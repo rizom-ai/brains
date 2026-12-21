@@ -14,11 +14,8 @@ import { relative } from "node:path";
 import { packageMatchesReleaseLane } from "@brains/build-tools";
 import { getErrorMessage } from "@brains/utils/error";
 import { getPackages } from "@manypkg/get-packages";
-import {
-  siteLaneScope,
-  verifyStableCandidate,
-  type RegistryGitHead,
-} from "./lib/stable-candidate";
+import { siteLaneScope, verifyStableCandidate } from "./lib/stable-candidate";
+import { npmGitHead } from "./lib/npm-git-head";
 import { gitIn } from "./lib/version-commit";
 
 const [release = "HEAD", ...rest] = process.argv.slice(2);
@@ -28,25 +25,6 @@ if (rest.length > 0) {
   );
   process.exit(2);
 }
-
-/** npm answers E404 for a version it never published. */
-const registryGitHead: RegistryGitHead = async (name, version) => {
-  const child = Bun.spawn(["npm", "view", `${name}@${version}`, "gitHead"], {
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    child.exited,
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-  ]);
-  if (exitCode !== 0) {
-    if (`${stdout}${stderr}`.includes("E404")) return undefined;
-    throw new Error(`npm view ${name}@${version} failed: ${stderr.trim()}`);
-  }
-  const gitHead = stdout.trim();
-  return gitHead === "" ? undefined : gitHead;
-};
 
 const rootDir = process.cwd();
 const { packages } = await getPackages(rootDir);
@@ -72,7 +50,7 @@ try {
   const verified = await verifyStableCandidate({
     git: gitIn(rootDir),
     release,
-    registryGitHead,
+    registryGitHead: npmGitHead,
     siteScope,
   });
   const pair = Object.entries(verified.nomination)

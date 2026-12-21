@@ -3,7 +3,11 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getErrorMessage } from "@brains/utils/error";
-import { pushReleaseTags, type TaggedPackage } from "./release-tags";
+import {
+  pushReleaseTags,
+  type PublishedFrom,
+  type TaggedPackage,
+} from "./release-tags";
 import { gitIn } from "./version-commit";
 
 // Real repositories, isolated from the machine's git configuration.
@@ -20,7 +24,11 @@ const env = {
 let root: string;
 let origin: string;
 let runner: string;
+/** Published c@3.0.0 before tagging began. */
 let seed: string;
+/** The commit that introduced tagging. */
+let epoch: string;
+/** The version commit that published a@1.1.0 and b@1.1.0. */
 let release: string;
 
 async function git(cwd: string, ...args: string[]): Promise<string> {
@@ -43,26 +51,39 @@ async function writeVersions(versions: Record<string, string>): Promise<void> {
 
 async function commit(message: string): Promise<string> {
   await git(runner, "add", "-A");
-  await git(runner, "commit", "--quiet", "-m", message);
+  await git(runner, "commit", "--quiet", "--allow-empty", "-m", message);
   await git(runner, "push", "--quiet", "origin", "HEAD:main");
   return git(runner, "rev-parse", "HEAD");
 }
 
-/** The lane's packages as the checked-out commit declares them. */
-function lane(versions: Record<string, string>): TaggedPackage[] {
-  return Object.entries(versions).map(([dir, version]) => ({
-    name: `@x/${dir}`,
-    version,
-    manifest: `${dir}/package.json`,
-  }));
-}
-
 const released = { a: "1.1.0", b: "1.1.0", c: "3.0.0" };
 
-function tag(packages = lane(released)): ReturnType<typeof pushReleaseTags> {
+/** The lane's packages as the checkout declares them. */
+const lane: TaggedPackage[] = Object.entries(released).map(
+  ([dir, version]) => ({ name: `@x/${dir}`, version }),
+);
+
+/** What npm records: c from before tagging, a and b from the release. */
+function registry(
+  overrides: Record<string, string | undefined> = {},
+): PublishedFrom {
+  const sources: Record<string, string | undefined> = {
+    "@x/a@1.1.0": release,
+    "@x/b@1.1.0": release,
+    "@x/c@3.0.0": seed,
+    ...overrides,
+  };
+  return async (name, version) => sources[`${name}@${version}`];
+}
+
+function tag(
+  publishedFrom: PublishedFrom = registry(),
+): ReturnType<typeof pushReleaseTags> {
   return pushReleaseTags({
     git: gitIn(runner, env),
-    packages,
+    packages: lane,
+    publishedFrom,
+    epoch,
     log: (): void => {},
   });
 }
@@ -74,7 +95,7 @@ function refusal(pending: Promise<unknown>): Promise<string> {
   );
 }
 
-/** Each tag on origin with its commit and object type. */
+/** Each tag on origin with its object type and commit. */
 async function originTags(): Promise<string[]> {
   const listing = await git(
     origin,
@@ -100,7 +121,8 @@ beforeEach(async () => {
   await git(runner, "checkout", "--quiet", "-b", "main");
   await writeVersions({ a: "1.0.0", b: "1.0.0", c: "3.0.0" });
   seed = await commit("seed");
-  // The version commit bumps a and b; c was released earlier.
+  await Bun.write(join(runner, "tagging.ts"), "// tags releases\n");
+  epoch = await commit("feat: tag releases");
   await writeVersions(released);
   release = await commit("chore(release): version packages");
 });
@@ -110,7 +132,7 @@ afterEach(async () => {
 });
 
 describe("pushReleaseTags", () => {
-  test("tags each version the commit introduced, annotated, on origin", async () => {
+  test("tags each version published since tagging began, annotated, on origin", async () => {
     expect(await tag()).toEqual({
       pushed: ["@x/a@1.1.0", "@x/b@1.1.0"],
       existing: [],
@@ -130,6 +152,32 @@ describe("pushReleaseTags", () => {
       existing: ["@x/a@1.1.0", "@x/b@1.1.0"],
     });
     expect(await originTags()).toEqual(before);
+  });
+
+  test("a rerun on a new version commit still tags the commit npm records", async () => {
+    // Re-running the failed job versions its source again: a second version
+    // commit with the same versions, which joins main through a merge.
+    await git(runner, "checkout", "--quiet", "--detach", epoch);
+    await writeVersions(released);
+    await git(runner, "add", "-A");
+    await git(runner, "commit", "--quiet", "-m", "chore(release): again");
+
+    await tag();
+
+    expect(await originTags()).toEqual([
+      `@x/a@1.1.0 tag ${release}`,
+      `@x/b@1.1.0 tag ${release}`,
+    ]);
+  });
+
+  test("a later run on a moved main finishes what a failed run left", async () => {
+    await Bun.write(join(runner, "notes.md"), "later\n");
+    await commit("docs: notes");
+
+    expect(await tag()).toMatchObject({
+      pushed: ["@x/a@1.1.0", "@x/b@1.1.0"],
+    });
+    expect(await originTags()).toContain(`@x/a@1.1.0 tag ${release}`);
   });
 
   test("pushes the tags changeset publish left on the commit as they are", async () => {
@@ -155,7 +203,7 @@ describe("pushReleaseTags", () => {
     await git(runner, "tag", "--delete", "@x/b@1.1.0");
 
     expect(await refusal(tag())).toBe(
-      `Release tags already name other commits than ${release}:\n- @x/b@1.1.0 is on ${seed} on origin`,
+      `Release tags already name other commits than the versions were published from:\n- @x/b@1.1.0 is on ${seed} on origin, not ${release}`,
     );
     expect(await originTags()).toEqual([`@x/b@1.1.0 tag ${seed}`]);
   });
@@ -164,26 +212,24 @@ describe("pushReleaseTags", () => {
     await git(runner, "tag", "-a", "@x/a@1.1.0", "-m", "elsewhere", seed);
 
     expect(await refusal(tag())).toBe(
-      `Release tags already name other commits than ${release}:\n- @x/a@1.1.0 is on ${seed} locally`,
+      `Release tags already name other commits than the versions were published from:\n- @x/a@1.1.0 is on ${seed} locally, not ${release}`,
     );
     expect(await originTags()).toEqual([]);
   });
 
-  test("a commit that introduces no version tags nothing", async () => {
-    await Bun.write(join(runner, "notes.md"), "no release\n");
-    await commit("docs: notes");
-
-    expect(await tag()).toEqual({ pushed: [], existing: [] });
-    expect(await originTags()).toEqual([]);
+  test("leaves a version npm does not have untagged", async () => {
+    expect(await tag(registry({ "@x/b@1.1.0": undefined }))).toEqual({
+      pushed: ["@x/a@1.1.0"],
+      existing: [],
+    });
   });
 
-  test("tags a package the commit adds", async () => {
-    await writeVersions({ d: "0.1.0" });
-    const added = await commit("feat: add d");
+  test("refuses a source commit this clone does not have", async () => {
+    const missing = "0".repeat(40);
 
-    expect(
-      await tag([...lane(released), ...lane({ d: "0.1.0" })]),
-    ).toMatchObject({ pushed: ["@x/d@0.1.0"] });
-    expect(await originTags()).toEqual([`@x/d@0.1.0 tag ${added}`]);
+    expect(await refusal(tag(registry({ "@x/a@1.1.0": missing })))).toBe(
+      `npm records @x/a@1.1.0 as published from ${missing}, which this clone does not have.`,
+    );
+    expect(await originTags()).toEqual([]);
   });
 });

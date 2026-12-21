@@ -1,56 +1,72 @@
-import { z } from "@brains/utils/zod";
 import type { Git, GitResult } from "./version-commit";
 
 /** A published package of the lane, as the checked-out commit declares it. */
 export interface TaggedPackage {
   name: string;
   version: string;
-  /** Its package.json, relative to the repository root. */
-  manifest: string;
 }
+
+/** The commit npm records as a published version's source, if any. */
+export type PublishedFrom = (
+  name: string,
+  version: string,
+) => Promise<string | undefined>;
 
 export interface ReleaseTagResult {
   /** Tags this run created or pushed. */
   pushed: string[];
-  /** Tags origin already had on the release commit. */
+  /** Tags origin already had on their version commit. */
   existing: string[];
 }
 
-const manifestSchema = z.looseObject({ version: z.string() });
-
 /**
- * Gives every package version the checked-out release commit introduced its
- * Changesets tag, `name@version`, annotated, on that commit, on origin.
+ * Gives each package version the lane declares its Changesets tag,
+ * `name@version`, annotated, on origin, on the commit npm records as the
+ * version's source: the version commit the release published, also when
+ * the checkout is a rerun's new version commit or a later main.
  *
- * A version the commit introduced is one its first parent does not declare:
- * the version commit bumps it. A package the commit left alone keeps the tag
- * of the commit that released it, so it is not tagged again here.
+ * Only versions published from `epoch` or a descendant are tagged, the
+ * commit that introduced this tagging: older versions stay untagged. A
+ * version npm does not have is not tagged.
  *
- * Reruns are safe: a tag origin already has on this commit is left alone, and
- * a local one on this commit (`changeset publish` writes one for every
- * package it published) is pushed as it is. A tag on any other commit means
- * that version was released from different source, so this refuses, naming
- * every such tag, before it creates or pushes any.
+ * Reruns finish what a failed run left: a tag origin already has on its
+ * version commit is left alone, and a local one there (`changeset publish`
+ * writes one for every package it published) is pushed as it is. A tag on
+ * any other commit means that version was released from different source, so
+ * this refuses, naming every such tag, before it creates or pushes any.
  */
 export async function pushReleaseTags(options: {
   git: Git;
   packages: readonly TaggedPackage[];
+  publishedFrom: PublishedFrom;
+  epoch: string;
   log?: (line: string) => void;
 }): Promise<ReleaseTagResult> {
-  const { git, packages } = options;
+  const { git, packages, publishedFrom, epoch } = options;
   const log = options.log ?? console.log;
-  const head = await succeed(git, ["rev-parse", "HEAD^{commit}"]);
 
-  const introduced = await Promise.all(
-    packages.map(async (pkg) =>
-      (await parentVersion(git, pkg.manifest)) === pkg.version
-        ? []
-        : [`${pkg.name}@${pkg.version}`],
-    ),
+  const sources = await Promise.all(
+    packages.map(async ({ name, version }) => {
+      const tag = `${name}@${version}`;
+      const source = await publishedFrom(name, version);
+      if (source === undefined) {
+        log(`${tag} is not on npm; nothing to tag.`);
+        return [];
+      }
+      const present = await git(["cat-file", "-e", `${source}^{commit}`]);
+      if (present.exitCode !== 0)
+        throw new Error(
+          `npm records ${tag} as published from ${source}, which this clone does not have.`,
+        );
+      const since = await git(["merge-base", "--is-ancestor", epoch, source]);
+      if (since.exitCode === 1) return [];
+      if (since.exitCode !== 0) throw failure("git merge-base", since);
+      return [{ tag, source }];
+    }),
   );
-  const tags = introduced.flat().sort();
-  if (tags.length === 0) {
-    log("This commit introduces no package version; nothing to tag.");
+  const wanted = sources.flat().sort((a, b) => a.tag.localeCompare(b.tag));
+  if (wanted.length === 0) {
+    log("No version published since tagging began; nothing to tag.");
     return { pushed: [], existing: [] };
   }
 
@@ -58,37 +74,53 @@ export async function pushReleaseTags(options: {
     await succeed(git, ["ls-remote", "--tags", "origin"]),
   );
   const states = await Promise.all(
-    tags.map(async (tag) => ({
+    wanted.map(async ({ tag, source }) => ({
       tag,
+      source,
       remote: remote.get(tag),
       local: await localTag(git, tag),
     })),
   );
 
-  const conflicts = states.flatMap(({ tag, remote: onOrigin, local }) => {
-    if (onOrigin !== undefined && onOrigin !== head)
-      return [`${tag} is on ${onOrigin} on origin`];
-    if (onOrigin === undefined && local && local.commit !== head)
-      return [`${tag} is on ${local.commit} locally`];
-    return [];
-  });
+  const conflicts = states.flatMap(
+    ({ tag, source, remote: onOrigin, local }) => {
+      if (onOrigin !== undefined && onOrigin !== source)
+        return [`${tag} is on ${onOrigin} on origin, not ${source}`];
+      if (onOrigin === undefined && local && local.commit !== source)
+        return [`${tag} is on ${local.commit} locally, not ${source}`];
+      return [];
+    },
+  );
   if (conflicts.length > 0)
     throw new Error(
-      `Release tags already name other commits than ${head}:\n${conflicts
+      `Release tags already name other commits than the versions were published from:\n${conflicts
         .map((line) => `- ${line}`)
         .join("\n")}`,
     );
 
-  const existing = states.filter(({ remote: onOrigin }) => onOrigin === head);
+  const existing = states.filter(
+    ({ source, remote: onOrigin }) => onOrigin === source,
+  );
   const missing = states.filter(
     ({ remote: onOrigin }) => onOrigin === undefined,
   );
-  await missing.reduce<Promise<void>>(async (previous, { tag, local }) => {
-    await previous;
-    if (local?.annotated) return;
-    // A lightweight tag on this commit becomes the annotated one.
-    await succeed(git, ["tag", "--force", "--annotate", tag, "-m", tag, head]);
-  }, Promise.resolve());
+  await missing.reduce<Promise<void>>(
+    async (previous, { tag, source, local }) => {
+      await previous;
+      if (local?.annotated) return;
+      // A lightweight tag on the version commit becomes the annotated one.
+      await succeed(git, [
+        "tag",
+        "--force",
+        "--annotate",
+        tag,
+        "-m",
+        tag,
+        source,
+      ]);
+    },
+    Promise.resolve(),
+  );
   if (missing.length > 0)
     await succeed(git, [
       "push",
@@ -97,20 +129,14 @@ export async function pushReleaseTags(options: {
       ...missing.map(({ tag }) => `refs/tags/${tag}:refs/tags/${tag}`),
     ]);
 
-  const pushed = missing.map(({ tag }) => tag);
-  pushed.forEach((tag) => log(`Tagged ${tag} at ${head}.`));
-  existing.forEach(({ tag }) => log(`${tag} is already tagged at ${head}.`));
-  return { pushed, existing: existing.map(({ tag }) => tag) };
-}
-
-/** The version the first parent declares; none for a new package or a root commit. */
-async function parentVersion(
-  git: Git,
-  manifest: string,
-): Promise<string | undefined> {
-  const shown = await git(["show", `HEAD^:${manifest}`]);
-  if (shown.exitCode !== 0) return undefined;
-  return manifestSchema.parse(JSON.parse(shown.stdout)).version;
+  missing.forEach(({ tag, source }) => log(`Tagged ${tag} at ${source}.`));
+  existing.forEach(({ tag, source }) =>
+    log(`${tag} is already tagged at ${source}.`),
+  );
+  return {
+    pushed: missing.map(({ tag }) => tag),
+    existing: existing.map(({ tag }) => tag),
+  };
 }
 
 /** Each tag's commit on origin: the peeled line for an annotated tag. */
