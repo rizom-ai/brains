@@ -4,7 +4,6 @@ import {
   ownColumns,
   type SiteLayout,
 } from "./site-layout";
-import { brainOrganism } from "./story/brain-organism";
 import { chromeLayoutCopy, type ChromeWords } from "./chrome-words";
 import { foundationOrganism } from "./foundation/organism";
 
@@ -13,7 +12,7 @@ import { foundationOrganism } from "./foundation/organism";
  * writing and its events.
  */
 const FOUNDATION_PAGES = new Set([
-  "/foundation",
+  "/",
   "/common-sense",
   "/support",
   "/writing",
@@ -24,21 +23,25 @@ const isFoundationPage = (path: string): boolean =>
 
 /**
  * rizom.ai's chrome words, its brain's from its first start: one bar for the
- * whole site, the platform the Foundation holds and the Foundation's own
- * pages (the code is linked from the footer and the docs); the platform's
- * pages offer to get started, the Foundation's own ask for founding support;
- * the newsletter is its own monthly letter, offered at the foot of every page.
+ * whole site, the Foundation first and the code one link away; every page
+ * asks for founding support; the newsletter is its own monthly letter,
+ * offered at the foot of every page and as the homepage's closing chapter.
  */
 const AI_WORDS: ChromeWords = {
   bar: [
-    { label: "The Brain", href: "/" },
+    { label: "Foundation", href: "/" },
+    { label: "Ask", href: "/ask" },
     { label: "Method", href: "/method" },
-    { label: "Foundation", href: "/foundation" },
     { label: "Writing", href: "/writing" },
-    { label: "Docs", href: "https://docs.rizom.ai" },
+    { label: "GitHub", href: "https://github.com/rizom-ai/brains" },
   ],
   cta: [
-    { room: "brain", label: "Get started", short: "", href: "/#quickstart" },
+    {
+      room: "brain",
+      label: "Become a founding supporter",
+      short: "Pledge",
+      href: "/support",
+    },
     {
       room: "foundation",
       label: "Become a founding supporter",
@@ -65,13 +68,14 @@ export const aiLayoutCopy: ReturnType<typeof chromeLayoutCopy> =
 export const AiLayout: SiteLayout = createSiteLayout({
   site: "ai",
   strip: false,
+  barSuffix: false,
+  signupChapter: ["/"],
   room: (path) => (isFoundationPage(path) ? "foundation" : "brain"),
   words: AI_WORDS,
-  barRooms: { "/foundation": "foundation" },
+  barRooms: { "/": "foundation" },
   // The Ask room brings its own drawing and has no figure.
   figures: {
-    "/": { className: "brain-org", organism: brainOrganism },
-    "/foundation": { className: "commons-org", organism: foundationOrganism },
+    "/": { className: "commons-org", organism: foundationOrganism },
     "/ask": null,
   },
 });

@@ -136,6 +136,7 @@ describe("the footer's columns", () => {
           (link) =>
             link.href.startsWith("/") ||
             link.href.startsWith("https://github.com") ||
+            link.href.startsWith("https://bsky.app") ||
             link.href === "https://docs.rizom.ai",
         ),
       ).toBe(true);
@@ -153,18 +154,18 @@ describe("the footer's columns", () => {
   test("on rizom.work, rizom.ai's homepage, its docs and the Foundation's pages", () => {
     const [ai, foundation] = rizomFooter("work");
     expect(ai?.links.map((link) => link.href)).toEqual([
-      "https://rizom.ai",
       "https://docs.rizom.ai",
       "https://rizom.ai/ask",
       "https://github.com/rizom-ai",
     ]);
     expect(foundation?.links.map((link) => link.href)).toEqual([
-      "https://rizom.ai/foundation",
+      "https://rizom.ai",
       "https://rizom.ai/common-sense",
       "https://rizom.ai/writing",
       "https://rizom.ai/events",
       "https://rizom.ai/support",
-      "https://rizom.ai/foundation#board",
+      "https://rizom.ai/#board",
+      "https://bsky.app/profile/rizom.ai",
     ]);
   });
 });

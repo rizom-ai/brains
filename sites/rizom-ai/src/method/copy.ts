@@ -163,7 +163,7 @@ export const methodRoute: RouteDefinitionInput = {
         ],
         note: "**In development:** We’re investigating whether everyday work can reveal changes in a team’s knowledge map. Today the audit relies on people describing and checking those relationships.",
         links: [
-          { label: "Run a Brain", href: "/#quickstart" },
+          { label: "Run a Brain", href: "https://docs.rizom.ai" },
           { label: "Source code", href: "https://github.com/rizom-ai/brains" },
         ],
       },
