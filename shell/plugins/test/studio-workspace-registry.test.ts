@@ -52,6 +52,26 @@ describe("StudioWorkspaceRegistry", () => {
     expect(registry.workspaceUrlOf("fixture:tasks")).toBeUndefined();
   });
 
+  it("tells the host each workspace's section, so it can serve the Account's own", () => {
+    const registry = new StudioWorkspaceRegistry();
+    registry.register(workspace("fixture:tasks"));
+    registry.register({ ...workspace("fixture:mine"), section: "account" });
+    registry.mountHost({
+      ...host,
+      workspaceUrl: (id: string, section: string): string =>
+        section === "account"
+          ? `/studio/workspaces/studio:account?section=${id}`
+          : `/studio/workspaces/${id}`,
+    });
+
+    expect(registry.workspaceUrlOf("fixture:tasks")).toBe(
+      "/studio/workspaces/fixture:tasks",
+    );
+    expect(registry.workspaceUrlOf("fixture:mine")).toBe(
+      "/studio/workspaces/studio:account?section=fixture:mine",
+    );
+  });
+
   it("refuses a second host", () => {
     const registry = new StudioWorkspaceRegistry();
     registry.mountHost(host);

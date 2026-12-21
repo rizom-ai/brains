@@ -104,7 +104,10 @@ export function linkRouteHandler(deps: {
       () => "linked",
       () => "failed",
     );
-    return redirect(`${deps.workspacePath}?link=${outcome}`);
+    // The page may already carry a query, as an Account section does.
+    const page = new URL(deps.workspacePath, url.origin);
+    page.searchParams.set("link", outcome);
+    return redirect(`${page.pathname}${page.search}`);
   };
 }
 

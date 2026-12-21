@@ -234,9 +234,16 @@ function ChatIcon(): ReactElement {
 
 /** The channel identities this brain recognizes as you; an admin links them. */
 export function AccountIdentitiesSection(
-  props: Pick<AccountSectionProps, "account">,
+  props: Pick<AccountSectionProps, "account"> & {
+    /** The Account section where a person links their own Matrix accounts. */
+    matrixSection?: string | undefined;
+  },
 ): ReactElement {
   const channels = props.account.connectedChannels;
+  const matrix =
+    props.matrixSection && channels.some((channel) => channel.type === "matrix")
+      ? props.matrixSection
+      : undefined;
   return (
     <AccountSection id="account-identities" title="Linked identities">
       {channels.length === 0 ? (
@@ -259,6 +266,13 @@ export function AccountIdentitiesSection(
         An admin links or unlinks these. Ask one if something is missing or
         wrong.
       </AccountNote>
+      {matrix && (
+        <AccountNote>
+          <a href={`?section=${encodeURIComponent(matrix)}`}>
+            Link or unlink your Matrix accounts in Matrix.
+          </a>
+        </AccountNote>
+      )}
     </AccountSection>
   );
 }

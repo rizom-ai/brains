@@ -248,7 +248,8 @@ const matrixWorkspace = defineStudioWorkspace({
     "Your Matrix account on this brain and the keys it keeps for you.",
   priority: 60,
   permission: "public",
-  section: "brain",
+  // A person's own Matrix account, keys and devices: theirs alone.
+  section: "account",
   // The agent reads and acts on the account through matrix-server_account and _act.
   agent: false,
   query: querySchema,

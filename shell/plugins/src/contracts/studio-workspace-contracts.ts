@@ -106,6 +106,8 @@ const studioWorkspaceAliasSchema: StudioWorkspaceAliasSchema = z
 /**
  * Studio's fixed sections. A workspace names the one it belongs to; plugins
  * cannot add sections, so navigation keeps its shape however many install.
+ * "account" is no navigation area: such a workspace is a section of the
+ * person's Account page, for what is theirs alone.
  */
 export const STUDIO_SECTIONS = [
   "home",
@@ -113,6 +115,7 @@ export const STUDIO_SECTIONS = [
   "publish",
   "chat",
   "brain",
+  "account",
 ] as const;
 
 export type StudioSection = (typeof STUDIO_SECTIONS)[number];
