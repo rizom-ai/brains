@@ -333,12 +333,30 @@ export class BrainSignIn {
           "You are no longer signed in as the person who started the link.",
         );
       }
+      // One account there belongs to one person here. A removed link frees
+      // the account, so only a current holder refuses.
+      const holder = await this.options.resolveLinked(
+        account.issuer,
+        account.subject,
+      );
+      const alreadyLinked = (): Promise<BrainSignInOutcome> =>
+        fail(
+          "already_linked",
+          `This ${otherHost} account is already linked to another account here.`,
+        );
+      if ("userId" in holder && holder.userId !== userId) {
+        return alreadyLinked();
+      }
       try {
         await this.options.link(userId, account);
       } catch {
+        // Refused by the store: held by a person here who is not active.
+        if ("refused" in holder && holder.refused === "inactive") {
+          return alreadyLinked();
+        }
         return fail(
-          "already_linked",
-          `This ${otherHost} account is already linked to another account here.`,
+          "link_failed",
+          `Your ${otherHost} account could not be linked. Try again, or ask an admin.`,
         );
       }
       return { ok: true, location: pending.returnTo, cookies: clear };
@@ -441,6 +459,9 @@ export class BrainSignIn {
           issuer: pending.issuer,
           audience: pending.clientId,
           algorithms: ["ES256"],
+          // Present, not only valid when present: a token without an expiry
+          // or a nonce is refused.
+          requiredClaims: ["exp", "iat", "sub", "nonce"],
           currentDate: new Date(this.now()),
         },
       );

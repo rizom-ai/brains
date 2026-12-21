@@ -131,7 +131,12 @@ const startAnswerSchema = z.object({ location: z.url() });
 async function roundTrip(
   browser: Browser,
   input: { mode: "link" | "sign-in"; domain: string; returnTo?: string },
-): Promise<{ start: Response; callback?: Response; askedOnA: boolean }> {
+): Promise<{
+  start: Response;
+  location?: string;
+  callback?: Response;
+  askedOnA: boolean;
+}> {
   const start = await browser.request(`${B}/auth/brain-sign-in/start`, {
     method: "POST",
     headers: { origin: B, "content-type": "application/json" },
@@ -167,7 +172,7 @@ async function roundTrip(
   }
   expect(callbackUrl.startsWith(`${B}/auth/brain-sign-in/callback`)).toBe(true);
   const callback = await browser.request(callbackUrl);
-  return { start, callback, askedOnA };
+  return { start, location, callback, askedOnA };
 }
 
 interface Brains {
@@ -333,6 +338,73 @@ describe("linking a brain", () => {
     ).toBe(false);
   });
 
+  it("refuses an A account already linked to another person on B, and records it", async () => {
+    const brains = await twoBrains();
+    await linkA(brains);
+    // Another person on B, in a browser still signed in to the same A account.
+    const other = await brains.b.createUser({ displayName: "Other person" });
+    const otherBrowser = new Browser(brains.network);
+    otherBrowser.setCookie(
+      B,
+      (await brains.b.createAuthSession(other.userId)).cookie,
+    );
+    otherBrowser.setCookie(
+      A,
+      (await brains.a.createAuthSession(brains.personOnA)).cookie,
+    );
+
+    const { callback } = await roundTrip(otherBrowser, {
+      mode: "link",
+      domain: "a.example",
+      returnTo: "/studio",
+    });
+
+    expect(callback?.status).toBe(400);
+    expect(await callback?.text()).toContain(
+      "already linked to another account here",
+    );
+    const linked = (await brains.b.listUserIdentities(other.userId)).filter(
+      (identity) => identity.type === "oauth",
+    );
+    expect(linked).toEqual([]);
+    const audit = await brains.b.listAuditEvents();
+    expect(
+      audit.some(
+        (event) =>
+          event.action === "auth.brain_sign_in.failed" &&
+          event.metadata?.["reason"] === "already_linked",
+      ),
+    ).toBe(true);
+  });
+
+  it("sends a PKCE challenge that is base64url(SHA-256(verifier)), RFC 7636", async () => {
+    const brains = await twoBrains();
+    const verifiers: string[] = [];
+    brains.network.intercept = async (request, answer): Promise<Response> => {
+      if (new URL(request.url).pathname === "/token") {
+        const body = new URLSearchParams(await request.clone().text());
+        verifiers.push(body.get("code_verifier") ?? "");
+      }
+      return answer();
+    };
+
+    const { location, callback } = await roundTrip(brains.browser, {
+      mode: "link",
+      domain: "a.example",
+    });
+
+    expect(callback?.status).toBe(302);
+    const params = new URL(location ?? "").searchParams;
+    expect(params.get("code_challenge_method")).toBe("S256");
+    expect(verifiers).toHaveLength(1);
+    const verifier = verifiers[0] ?? "";
+    expect(verifier).toMatch(/^[A-Za-z0-9_-]{43,128}$/);
+    const expected = Buffer.from(
+      await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)),
+    ).toString("base64url");
+    expect(params.get("code_challenge")).toBe(expected);
+  });
+
   it("needs a session on B", async () => {
     const network = new Network();
     await makeBrain(A, network);
@@ -444,6 +516,8 @@ describe("signing in through a brain", () => {
      */
     async function withForgedIdToken(forge: {
       claims?: Record<string, unknown>;
+      /** Claims the forged token leaves out. */
+      omit?: string[];
       publishKey?: boolean;
     }): Promise<{ response: Response | undefined; brains: Brains }> {
       const brains = await twoBrains();
@@ -468,7 +542,12 @@ describe("signing in through a brain", () => {
           .looseObject({ id_token: z.string() })
           .parse(await response.json());
         const original = decodeJwt(tokens.id_token);
-        const idToken = await new SignJWT({ ...original, ...forge.claims })
+        const claims: Record<string, unknown> = {
+          ...original,
+          ...forge.claims,
+        };
+        for (const name of forge.omit ?? []) delete claims[name];
+        const idToken = await new SignJWT(claims)
           .setProtectedHeader({ alg: "ES256", kid: "forged" })
           .sign(privateKey);
         return Response.json({ ...tokens, id_token: idToken });
@@ -507,6 +586,16 @@ describe("signing in through a brain", () => {
       const { response } = await withForgedIdToken({
         claims: { exp: Math.floor(Date.now() / 1000) - 60 },
       });
+      expect(response?.status).toBe(400);
+    });
+
+    it("without an expiry", async () => {
+      const { response } = await withForgedIdToken({ omit: ["exp"] });
+      expect(response?.status).toBe(400);
+    });
+
+    it("without a nonce", async () => {
+      const { response } = await withForgedIdToken({ omit: ["nonce"] });
       expect(response?.status).toBe(400);
     });
 
