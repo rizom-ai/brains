@@ -170,6 +170,36 @@ Body`,
     expect(enqueue).toHaveBeenCalledTimes(1);
   });
 
+  // A type read as its body: its fields are its metadata, and the body is
+  // text whatever it opens with.
+  it.each([
+    ["a block of key: value lines", "---\nkey: value\n---\nAfter the block."],
+    [
+      "a block naming a title and a status",
+      "---\ntitle: Smuggled\nstatus: published\n---\nAfter the block.",
+    ],
+    [
+      "a horizontal rule and a later rule",
+      "---\n\nPart one.\n\n---\n\nPart two.",
+    ],
+    ["a ---js line", "---js\nconsole.log(1)\n---\nAfter."],
+    ["an empty block", "---\n---\nAfter the empty block."],
+  ])(
+    "enqueues for a record read as its body that opens with %s",
+    async (_case, body) => {
+      const { preflight, enqueue, context } = createPreflight();
+      context.entityService.getEntityReadForm = (): "body" => "body";
+
+      const result = await preflight.ensureForEntity({
+        ...createPublishedPost({ content: "Body" }),
+        content: body,
+      });
+
+      expect(result).toEqual({ checked: 1, enqueued: 1, skipped: 0 });
+      expect(enqueue).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it("skips when no attachment provider exists", async () => {
     const { preflight, enqueue } = createPreflight({ hasProvider: false });
 
