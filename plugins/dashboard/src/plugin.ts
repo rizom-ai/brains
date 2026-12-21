@@ -4,6 +4,7 @@ import {
   dashboardWidgetUnregisterContract,
   hasPermission,
   serviceRuntime,
+  viewerEntityReads,
   withWebRoutes,
   type ServiceRuntime,
 } from "@brains/sdk/internal/service-runtime";
@@ -226,7 +227,9 @@ function dashboardRoutes(
             appearance.artwork(),
             loadPortrait(runtime, widgetRegistry, datasource, request.signal),
             runtime.identity.getAppInfo(),
-            runtime.entityReads.getEntityCounts("public"),
+            // The page's viewer is nobody signed in: what the production
+            // site publishes, never a draft.
+            viewerEntityReads(runtime.entityReads, null).getEntityCounts(),
             // What /health/ready says publicly, without its checks. Unread,
             // the page says it does not know rather than that all is well.
             runtime.readiness().then(

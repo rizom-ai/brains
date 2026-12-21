@@ -68,6 +68,30 @@ export function createMockEntityService(
     };
   }
 
+  // The real publish gate: the statuses the type's adapter declares
+  // published, every status but those it withholds, or, for a type that
+  // declares neither, published, active, or no status at all.
+  function isPublished(entity: BaseEntity): boolean {
+    const status = entity.metadata["status"];
+    const adapter = store.adapters.get(entity.entityType);
+    if (adapter?.publishedStatuses && adapter.publishedStatuses.length > 0) {
+      return (
+        typeof status === "string" && adapter.publishedStatuses.includes(status)
+      );
+    }
+    if (status === undefined) return true;
+    if (
+      adapter?.unpublishedStatuses &&
+      adapter.unpublishedStatuses.length > 0
+    ) {
+      return !(
+        typeof status === "string" &&
+        adapter.unpublishedStatuses.includes(status)
+      );
+    }
+    return status === "published" || status === "active";
+  }
+
   // Overloaded like the real service: without a schema reads return the
   // stored BaseEntity view; with one they parse, so T is proven not asserted.
   async function getEntityFake(
@@ -90,17 +114,7 @@ export function createMockEntityService(
       request.visibilityScope ?? "public",
     ).includes(entity.visibility);
     if (!visible) return null;
-    // The real publish gate's default lifecycle: published, active, or a
-    // type with no status at all.
-    const status = entity.metadata["status"];
-    if (
-      request.publishedOnly &&
-      status !== undefined &&
-      status !== "published" &&
-      status !== "active"
-    ) {
-      return null;
-    }
+    if (request.publishedOnly && !isPublished(entity)) return null;
     const read = readEntity(entity, request.source);
     if (!read) return null;
     return schema ? schema.parse(read) : read;
@@ -174,14 +188,7 @@ export function createMockEntityService(
         entity.content.toLowerCase().includes(contentContains),
       );
     if (request.options?.publishedOnly) {
-      // The publish gate a single read applies: published, active, or a
-      // type with no status at all.
-      results = results.filter((e) => {
-        const status = e.metadata["status"];
-        return (
-          status === undefined || status === "published" || status === "active"
-        );
-      });
+      results = results.filter(isPublished);
     }
     if (request.options?.filter?.metadata) {
       const filterEntries = Object.entries(request.options.filter.metadata);

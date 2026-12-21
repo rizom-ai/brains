@@ -39,6 +39,8 @@ import {
   type OperatorRuntimeIdentity,
 } from "./operator-runtime-errors";
 import { meetsPermission } from "./contract-assertions";
+import { createEntityReader } from "../entity/entity-reader";
+import { viewerEntityReads } from "./viewer-entity-reads";
 import type { BasePluginContext } from "../base/context";
 import type { OperatorCaller } from "./operator-context-contract";
 
@@ -192,7 +194,14 @@ export function createDeclarativeDashboardWidgetRegistration<
         : {}),
       provider: runtimeProvider,
       context: input.context,
-      entities: input.entities,
+      // A viewer nobody signed in reads what the production site publishes,
+      // whatever reader the widget's package brings.
+      entities: runtimeProvider.caller
+        ? input.entities
+        : createEntityReader(
+            viewerEntityReads(input.context.entityService, null),
+            "public",
+          ),
       accountSettings: input.accountSettings,
     });
     runtimeProvider.signal.throwIfAborted();

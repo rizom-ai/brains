@@ -212,6 +212,11 @@ export interface ProjectSemanticSpaceRequest {
   maxNeighborDistance?: number;
   /** Undefined fails closed to public-only visibility. */
   visibilityScope?: ContentVisibility | undefined;
+  /**
+   * Only entities their type counts as published, origin included, as for
+   * published-only listings.
+   */
+  publishedOnly?: boolean | undefined;
 }
 
 export interface SemanticSpacePoint extends SemanticEntityReference {

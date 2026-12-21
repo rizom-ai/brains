@@ -155,6 +155,81 @@ describe("declared dashboard widgets", () => {
     }
   });
 
+  it("loads for a viewer nobody signed in only what the production site publishes", async () => {
+    const story = defineEntity({
+      type: "story",
+      purpose: "A story the public dashboard lists.",
+      metadata: z.object({ title: z.string(), status: z.string() }),
+    });
+    const storyWidget = defineDashboardWidget({
+      id: "stories",
+      title: "Stories",
+      group: "knowledge",
+      placement: "secondary",
+      permission: "public",
+      data: z.object({ titles: z.array(z.string()), count: z.number() }),
+      digest: ({ data }) => ({
+        items: [{ label: "Stories", value: data.titles.join(", ") }],
+      }),
+      view: ({ data }) => ({
+        blocks: [
+          { type: "stats", items: [{ label: "Stories", value: data.count }] },
+        ],
+      }),
+    });
+    const lister = defineEntity({
+      type: "story-lister",
+      purpose: "Lists stories on the dashboard.",
+      metadata: z.object({}),
+      dashboardWidgets: (context) => [
+        storyWidget.bind(context, async ({ entities }) => ({
+          titles: (await entities.list(story)).map(
+            (entry) => entry.metadata.title,
+          ),
+          count: await entities.count(story),
+        })),
+      ],
+    });
+    const { harness, registered } = await install([story, lister]);
+    try {
+      for (const status of ["published", "draft"]) {
+        await harness.getEntityService().createEntity({
+          entity: {
+            id: status,
+            entityType: "story",
+            content: "",
+            metadata: { title: `A ${status} story`, status },
+            visibility: "public",
+          },
+        });
+      }
+      const [widget] = registered;
+      if (!widget) throw new Error("No widget registered");
+      const anonymous = await widget.dataProvider({
+        caller: null,
+        signal: new AbortController().signal,
+      });
+      expect(JSON.stringify(anonymous)).not.toContain("A draft story");
+      expect(anonymous).toMatchObject({
+        digest: { items: [{ label: "Stories", value: "A published story" }] },
+        view: { blocks: [{ items: [{ label: "Stories", value: 1 }] }] },
+      });
+      // A signed-in operator still sees the draft.
+      const operator = await widget.dataProvider({
+        caller: {
+          actor: { id: "operator" },
+          ref: { kind: "user", userId: "operator" },
+          permission: "admin",
+          isAnchor: false,
+        },
+        signal: new AbortController().signal,
+      });
+      expect(JSON.stringify(operator)).toContain("A draft story");
+    } finally {
+      await harness.reset();
+    }
+  });
+
   it("refuses a widget that was not bound by a definition", async () => {
     const outcome = await install([
       defineEntity({

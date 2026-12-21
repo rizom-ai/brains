@@ -1153,6 +1153,7 @@ export {
   classEntityServiceOf,
   type ServiceClassEntityService,
 } from "./service/class-entity-service";
+export { viewerEntityReads } from "./operator/viewer-entity-reads";
 export type {
   ServiceEntityMirror,
   ServiceEntityMirrorClient,
