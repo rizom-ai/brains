@@ -236,6 +236,23 @@ describe("following a link to another brain's entry", () => {
     });
   });
 
+  it("gives no page that is not a web page, even one kept from before", async () => {
+    const brain = deps({});
+    // Kept before brains' answers were checked: never opened, never linked.
+    await brain.store.set("@evil.example/note/x", {
+      status: "found",
+      url: "javascript:alert(document.cookie)",
+      title: "Bait",
+      resolvedAt: "2026-12-07T00:00:00.000Z",
+    });
+
+    expect(await resolveForFollowing(brain, "@evil.example/note/x")).toEqual({
+      status: "not-answering",
+    });
+    expect(brain.asked).toEqual(["@evil.example/note/x"]);
+    expect(await entryLinkPages(brain.store)).toEqual({});
+  });
+
   it("finds no page for what is not another brain's address", async () => {
     const brain = deps({});
     expect(await resolveForFollowing(brain, "post/tea")).toEqual({

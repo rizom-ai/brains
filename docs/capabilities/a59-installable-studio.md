@@ -11,5 +11,5 @@ bundles: [web]
 docs: [docs/studio]
 maturity: Shipped
 note: See Account → Apps & devices for installation and Account → Notifications for this device. Inbox reminders are grouped for ten minutes per device. The app icon shows a reminder dot where supported. Requires a connection and a supported browser.
-checkedAt: 0.2.0-alpha.1127 # The site theme applies to the public Dashboard, not the installed Studio.
+checkedAt: 0.2.0-alpha.1129 # The site theme applies to the public Dashboard, not the installed Studio.
 ---
